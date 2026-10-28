@@ -1,6 +1,6 @@
 axonn_drift_tree: /opt/axonn/build
 axonn_drift_playbook: ops/ansible/site.yml
-axonn_drift_summary: /var/lib/lagrange/drift.json
+axonn_drift_summary: /var/lib/axonn/drift.json
 axonn_drift_script: /usr/local/sbin/axonn-drift-summarize
 axonn_drift_schedule: daily
 axonn_drift_delay: 1h

@@ -14,7 +14,7 @@ garage() { /usr/local/bin/garage -c /etc/garage.toml "$@"; }
 with_env() { (set -a && . "$1" && set +a && shift && "$@"); }
 today() { date -u +%F; }
 
-mkdir -p /stubs /var/lib/axonn-backup /etc/axonn/secrets /etc/stunnel /etc/pgbackrest /var/lib/lagrange/tenants
+mkdir -p /stubs /var/lib/axonn-backup /etc/axonn/secrets /etc/stunnel /etc/pgbackrest /var/lib/axonn/tenants
 cat >/stubs/systemctl <<'STUB'
 #!/bin/sh
 echo "$*" >>/tmp/systemctl.calls
@@ -223,7 +223,7 @@ fact objects_recovered "$(cmp -s /tmp/asset.bin /var/tmp/objects/t1/asset.bin &&
 AXONN_BACKUP_NOW="$(date -u -d '+36 days' +%F)" with_env /etc/axonn/backup-rclone.env axonn-objects-prune
 fact objects_history_after_retention "$(with_env /etc/axonn/backup-rclone.env rclone lsf -R --files-only crypt:objects-history | wc -l | tr -d ' ')"
 
-workspace=/var/lib/lagrange/tenants/t1/p1
+workspace=/var/lib/axonn/tenants/t1/p1
 workspace_marker="workspace-file-marker-$(openssl rand -hex 8)"
 mkdir -p "$workspace"
 git -C "$workspace" init -q
@@ -264,8 +264,8 @@ kill "$load"
 wait "$load" 2>/dev/null || true
 fact drill_exit "$rc"
 fact drill_out "$out"
-fact drill_last "$(cat /var/lib/lagrange/drill/last.json 2>/dev/null)"
-fact drill_left_running "$(pgrep -fc 'postgres -D /var/lib/lagrange/drill' || true)"
+fact drill_last "$(cat /var/lib/axonn/drill/last.json 2>/dev/null)"
+fact drill_left_running "$(pgrep -fc 'postgres -D /var/lib/axonn/drill' || true)"
 timelines=0
 for stanza in platform tenants; do
   n=$(with_env /etc/axonn/backup-rclone.env rclone lsf "garage:axonn-backups/pgbackrest/archive/$stanza/18-1/" | grep -vc '^00000001' || true)

@@ -1,6 +1,6 @@
 axonn_release_root: /opt/axonn/current
 axonn_release_bin: "{{ axonn_release_root }}/bin/{{ axonn_release_name }}"
-axonn_release_tmp: /var/lib/lagrange/release-tmp
+axonn_release_tmp: /var/lib/axonn/release-tmp
 axonn_slot_bin: /opt/axonn/deployed/slot-%i/bin/{{ axonn_release_name }}
 axonn_slots: "{{ axonn_slot_table | list }}"
 axonn_slot_stop_timeout: 720
@@ -10,7 +10,7 @@ axonn_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_AP
 axonn_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
 
 axonn_platform_db_name: axonn_prod
-axonn_platform_db_user: lagrange_app
+axonn_platform_db_user: axonn_app
 axonn_platform_statement_timeout: 60s
 axonn_platform_pg_port: 5432
 

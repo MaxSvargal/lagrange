@@ -18,7 +18,7 @@ FREE_PERCENT = int(os.environ.get("AXONN_STATUS_FREE_PERCENT", "15"))
 DRIFT_HOURS = int(os.environ.get("AXONN_STATUS_DRIFT_HOURS", "26"))
 VOLUMES = {
     "root": "/",
-    "tenants": os.environ.get("AXONN_TENANT_ROOT", "/var/lib/lagrange/tenants"),
+    "tenants": os.environ.get("AXONN_TENANT_ROOT", "/var/lib/axonn/tenants"),
     "database": os.environ.get("AXONN_DATABASE_ROOT", "/var/lib/postgresql"),
 }
 SIGNAL = re.compile(r"signal=(\S+) state=(ok|fail)(?: detail=(.*))?$")

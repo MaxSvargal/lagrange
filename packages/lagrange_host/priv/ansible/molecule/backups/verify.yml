@@ -3,7 +3,7 @@
   gather_facts: false
   become: true
   vars:
-    axonn_backup_tenant_root: /var/lib/lagrange/tenants
+    axonn_backup_tenant_root: /var/lib/axonn/tenants
     axonn_backup_restic_env: /etc/axonn/backup-restic.env
     axonn_verify_units:
       - {name: platform-diff, signal: backup-platform}
@@ -268,7 +268,7 @@
       ansible.builtin.shell: |
         set -e
         systemctl start axonn-backup-restore-drill.service
-        cat {{ axonn_backup_drill_dir | default('/var/lib/lagrange/drill') }}/last.json
+        cat {{ axonn_backup_drill_dir | default('/var/lib/axonn/drill') }}/last.json
       args:
         executable: /bin/bash
       register: axonn_verify_drill

@@ -106,7 +106,7 @@ if config_env() == :test do
   config :lagrange_platform, identity_from: {"Axonn (test)", "noreply@axonn.test"}
 
   config :lagrange_platform, Lagrange.Platform.TestRepo,
-    username: "lagrange_app",
+    username: "axonn_app",
     password: System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
     hostname:
       System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),

@@ -56,7 +56,7 @@ defmodule Lagrange.Observability.HostDrift do
   end
 
   defp path,
-    do: Lagrange.Config.get_env(:lagrange_observability, :drift_path, "/var/lib/lagrange/drift.json")
+    do: Lagrange.Config.get_env(:lagrange_observability, :drift_path, "/var/lib/axonn/drift.json")
 
   defp count(n) when is_integer(n) and n >= 0, do: n
   defp count(_), do: 0

@@ -181,7 +181,7 @@
 
     - name: The drift summary
       ansible.builtin.slurp:
-        src: /var/lib/lagrange/drift.json
+        src: /var/lib/axonn/drift.json
       register: axonn_verify_drift_current
 
     - name: A current escrow reports nothing
@@ -210,7 +210,7 @@
 
     - name: The drift summary and the journal
       ansible.builtin.shell: |
-        cat /var/lib/lagrange/drift.json
+        cat /var/lib/axonn/drift.json
         journalctl -u axonn-drift.service --since "{{ axonn_verify_drift_since.stdout }}" --no-pager -o cat
       register: axonn_verify_drift
       changed_when: false
