@@ -112,10 +112,12 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
   describe "observability/FR-010/S1" do
     @describetag scenario: "observability/FR-010/S1"
 
+    @tag subject: "observability/FR-010/S1"
     test "a fast query span with no parent is dropped" do
       assert {:drop, [], _} = decide(sampler(), root(), query(900))
     end
 
+    @tag subject: "observability/FR-010/a-slow-or-failed-query-span-with-no"
     test "a slow, or failed, query span with no parent is kept" do
       assert {:record_and_sample, _, _} = decide(sampler(), root(), query(10_000))
 
@@ -123,10 +125,12 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
                decide(sampler(), root(), query(900, %{"error.type": "Postgrex.Error"}))
     end
 
+    @tag subject: "observability/FR-010/the-threshold-is-the-sampler-s-option"
     test "the threshold is the sampler's option" do
       assert {:record_and_sample, _, _} = decide(sampler(%{slow_us: 500}), root(), query(900))
     end
 
+    @tag subject: "observability/FR-010/a-failed-query-carries-error-type-and-a"
     test "a failed query carries error.type, and a begin carries its operation" do
       :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
       on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
@@ -164,10 +168,12 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
   describe "observability/FR-010/S2" do
     @describetag scenario: "observability/FR-010/S2"
 
+    @tag subject: "observability/FR-010/S2"
     test "a fast query under a kept parent is kept by default" do
       assert {:record_and_sample, _, _} = decide(sampler(), under(true), query(900))
     end
 
+    @tag subject: "observability/FR-010/transaction-drops-a-fast-begin-or-commit-under"
     test "transaction drops a fast begin or commit under a parent, and keeps a select" do
       tier = sampler(%{ecto: :transaction})
 
@@ -180,6 +186,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
       assert {:record_and_sample, _, _} = decide(tier, under(true), query(900))
     end
 
+    @tag subject: "observability/FR-010/all-drops-every-fast-query-under-a-parent"
     test "all drops every fast query under a parent, and keeps a slow one" do
       tier = sampler(%{ecto: :all})
       assert {:drop, _, _} = decide(tier, under(true), query(900))
@@ -190,6 +197,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
   describe "observability/FR-010/S3" do
     @describetag scenario: "observability/FR-010/S3"
 
+    @tag subject: "observability/FR-010/S3"
     test "a periodic job root is kept for one trace id in N, carrying SampleRate" do
       assert {:record_and_sample, [{"SampleRate", @rate}], _} =
                decide(sampler(), root(), job(@minutely), @rate * 7)
@@ -207,6 +215,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
       assert kept in 60..150
     end
 
+    @tag subject: "observability/FR-010/a-quarter-hourly-root-is-sampled-a-daily"
     test "a quarter-hourly root is sampled; a daily one, or any other job, is kept" do
       assert {:drop, _, _} = decide(sampler(), root(), job(inspect(__MODULE__.Quarterly)), 1)
 
@@ -217,6 +226,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
                decide(sampler(), root(), job("Lagrange.Promoted.Asked"), 1)
     end
 
+    @tag subject: "observability/FR-010/a-periodic-worker-s-job-under-a-parent"
     test "a periodic worker's job under a parent follows the parent" do
       assert {:record_and_sample, [], _} = decide(sampler(), under(true), job(@minutely), 1)
       assert {:drop, _, _} = decide(sampler(), under(false), job(@minutely), @rate)
@@ -226,6 +236,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
   describe "observability/FR-010/S4" do
     @describetag scenario: "observability/FR-010/S4"
 
+    @tag subject: "observability/FR-010/S4"
     test "a kept periodic root's children carry its SampleRate; a dropped root's are dropped" do
       {:record_and_sample, _, tracestate} = decide(sampler(), root(), job(@minutely), @rate)
 
@@ -235,6 +246,7 @@ defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
       assert {:drop, _, _} = decide(sampler(), under(false), %{"ash.action": "read"})
     end
 
+    @tag subject: "observability/FR-010/a-kept-periodic-root-leaves-the-node-through"
     test "a kept periodic root leaves the node through Egress carrying SampleRate" do
       :otel_simple_processor.set_exporter(Lagrange.Tracing.Egress, {:otel_exporter_pid, self()})
       on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
