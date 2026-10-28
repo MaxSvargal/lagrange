@@ -6,7 +6,6 @@ if Mix.env() == :test do
     fake for the test, and a `tenant`, its `scope` and a `project` in the
     context.
     """
-    @moduledoc tier: :internal
     use ExUnit.CaseTemplate
 
     alias Lagrange.Engine.Test.Glue

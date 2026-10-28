@@ -1618,6 +1618,7 @@ module Lagrange.Engine.Tenants.ActiveCache
 module Lagrange.Engine.Tenants.OnlyWhileActive
 module Lagrange.Engine.TerminalCause
 module Lagrange.Engine.Test
+module Lagrange.Engine.Test.Case
 module Lagrange.Engine.Test.Glue
 module Lagrange.Engine.Test.Report
 module Lagrange.Engine.Thread

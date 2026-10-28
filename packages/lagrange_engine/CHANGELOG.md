@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Test.Case` is public API, in `api.snapshot`.
 - `Lagrange.Deliverables` is a Spark DSL with the same syntax. A declaration
   that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`
   module whose artifacts or start form lack a declared type or placeholder
