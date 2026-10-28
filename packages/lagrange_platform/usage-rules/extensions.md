@@ -1,0 +1,67 @@
+# Extensions
+
+A package contributes to a product only through `Lagrange.Extension`
+(`platform/FR-072`): its children, queues, crontab, routes, Ash domains,
+migrations, tenant content, capabilities, boot checks and config keys. Every
+callback is optional. `mix lagrange.gen.extension APP` scaffolds a package.
+
+```elixir
+defmodule MyExt.Extension do
+  @behaviour Lagrange.Extension
+
+  @impl Lagrange.Extension
+  def children(options), do: [{MyExt.Supervisor, options}]
+
+  @impl Lagrange.Extension
+  def queues, do: [my_ext: 2, {:capability, :app_hosting, {:my_ext_hosting, 1}}]
+
+  @impl Lagrange.Extension
+  def routes do
+    quote do
+      scope "/my-ext", MyExtWeb do
+        pipe_through :browser
+        get "/", PageController, :index
+      end
+    end
+  end
+
+  @impl Lagrange.Extension
+  def config_keys, do: [{:my_ext, MyExt, [rates: [type: :string]]}]
+end
+```
+
+The product registers it, in start order:
+
+```elixir
+extensions do
+  extension(MyExt.Extension, options: [port: MyApp.Ports.MyExt])
+end
+```
+
+- Without an `extensions` section a product runs the default set (model
+  access and storage; billing runs in the kernel). An empty section runs the
+  kernel only. The kernel (platform services, engine, observability) always
+  runs and is never registered.
+- A registered module must implement `Lagrange.Extension`, once; otherwise
+  the product does not compile.
+- Wrap a child, queue or cron entry as `{:capability, name, entry}` to start
+  it only when the product holds `name`: declared under `capabilities`, or in
+  a registered extension's `provides/0`.
+- The boot stops when two extensions give one queue different limits or
+  provide one capability, when a `requires/0` capability is not held, when a
+  `config_keys/0` key has the wrong type, or when a declared inbound source
+  has no `/webhooks/:source` route. A domain missing from `ash_domains` app
+  env, or `available` jobs on a queue nothing runs, only warns.
+- `options:` reach `children/1`; wire a port through them, never by naming
+  another extension.
+- The router mounts every route with one call, after the pipelines:
+
+  ```elixir
+  use AshAuthentication.Phoenix.Router
+  import LagrangeWeb.Shell.Router
+  shell_pipelines otp_app: :lagrange_platform
+  lagrange_routes()
+  ```
+
+- With a section and no `migration_apps`, the repo migrates the kernel's
+  layers, each extension's `migrations_path/0`, then its own.

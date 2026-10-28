@@ -14,6 +14,9 @@ Shop.Orders
 docs/agents/new-topic.md
 packages/lagrange_engine/lib/lagrange/engine/x.ex
 
+# Planned: arrives with register-billing-as-an-extension.
+Lagrange.Billing.Extension
+
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents
 Axonn.Agents.Workers.RunStageWorker

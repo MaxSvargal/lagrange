@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Kernel` holds the engine's queues and crontab;
+  `Lagrange.Engine.Config.jobs/0` reads them from it for one pin
+  (`platform/FR-072`).
+
 - The examples formatter fails a run on a test key two modules hold under
   `LAGRANGE_PREPUSH` as well as `AXONN_PREPUSH`.
 

@@ -43,24 +43,5 @@ defmodule Lagrange.Platform.Config do
 
   @doc "The Oban queues the platform's workers run on (`platform/FR-071`), and its contexts' crontab."
   @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
-  def jobs do
-    [
-      queues: [
-        tenant_work: 10,
-        notifications: 5,
-        identity_mail: 2,
-        effects: 5,
-        metering_write: 10,
-        billing_events: 2,
-        tenancy_reconcile: 1,
-        tenant_purge: 1,
-        content_backfill: 1,
-        maintenance: 1
-      ],
-      crontab:
-        Lagrange.Tenancy.crontab() ++
-          Lagrange.Accounts.crontab() ++
-          Lagrange.Operators.crontab() ++ Lagrange.Billing.crontab()
-    ]
-  end
+  def jobs, do: [queues: Lagrange.Platform.Kernel.queues(), crontab: Lagrange.Platform.Kernel.crontab()]
 end

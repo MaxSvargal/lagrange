@@ -19,7 +19,8 @@ defmodule Lagrange.Product.Declaration do
           kinds: [atom()],
           meters: [Lagrange.Product.Meter.t()],
           sources: [Lagrange.Product.Source.t()],
-          capabilities: [atom()]
+          capabilities: [atom()],
+          extensions: [Lagrange.Product.Extension.t()] | nil
         }
 
   @doc "Reads the configured product's declaration and caches it."
@@ -36,7 +37,8 @@ defmodule Lagrange.Product.Declaration do
       kinds: Enum.map(Info.kinds(product), & &1.name),
       meters: Info.meters(product),
       sources: Info.sources(product),
-      capabilities: Info.capabilities(product)
+      capabilities: Info.capabilities(product),
+      extensions: Info.extensions(product)
     }
 
     :persistent_term.put(@key, declaration)
@@ -105,4 +107,8 @@ defmodule Lagrange.Product.Declaration do
   @doc "The capabilities the product owns, whose processes, queues and routes the release holds."
   @spec capabilities() :: [atom()]
   def capabilities, do: get().capabilities
+
+  @doc "The registered extensions, or `nil` when the product declares no `extensions` section."
+  @spec extensions() :: [Lagrange.Product.Extension.t()] | nil
+  def extensions, do: get().extensions
 end

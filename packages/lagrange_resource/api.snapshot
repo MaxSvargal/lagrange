@@ -1,4 +1,15 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Extension.ash_domains/0
+callback Lagrange.Extension.boot_checks/0
+callback Lagrange.Extension.children/1
+callback Lagrange.Extension.config_keys/0
+callback Lagrange.Extension.crontab/0
+callback Lagrange.Extension.migrations_path/0
+callback Lagrange.Extension.provides/0
+callback Lagrange.Extension.queues/0
+callback Lagrange.Extension.requires/0
+callback Lagrange.Extension.routes/0
+callback Lagrange.Extension.tenant_content/0
 callback Lagrange.Owner.Drain.drain/1
 callback Lagrange.Resource.Effect.run/2
 callback Lagrange.Resource.Effects.Outbox.record/1
@@ -75,6 +86,9 @@ fun Lagrange.Env.all/0
 fun Lagrange.Env.child/0
 fun Lagrange.Env.get/1
 fun Lagrange.Env.get/2
+fun Lagrange.Extension.extension?/1
+fun Lagrange.Extension.get/2
+fun Lagrange.Extension.get/3
 fun Lagrange.Owner.adopt/1
 fun Lagrange.Owner.adopt/2
 fun Lagrange.Owner.as/2
@@ -160,6 +174,7 @@ module Lagrange.Checksum
 module Lagrange.Config
 module Lagrange.Domain
 module Lagrange.Env
+module Lagrange.Extension
 module Lagrange.Owner
 module Lagrange.Owner.Drain
 module Lagrange.Resource

@@ -1,0 +1,6 @@
+# Changelog
+
+## Unreleased
+
+- `<%= @module %>.Extension` registers the package with a product
+  (`extensions do extension <%= @module %>.Extension end`).

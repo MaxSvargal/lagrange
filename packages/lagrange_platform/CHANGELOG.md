@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A product declaration's `extensions` section registers each
+  `Lagrange.Extension`, in start order; without it the default set runs, and
+  an empty one runs the kernel only (`platform/FR-072`). A module that does
+  not implement the contract, or one named twice, fails compilation.
+- `Lagrange.Platform.Kernel` holds the platform services' queues and crontab;
+  `Lagrange.Platform.Config.jobs/0` reads them from it for one pin.
+- `Lagrange.Storage.Extension` registers storage's Ash domains.
+- `Lagrange.Platform.Migrations.paths/1` derives the layers from the
+  registered extensions when `migration_apps` is unset and the product
+  declares an `extensions` section; tenant content adds each extension's
+  `tenant_content/0`.
+- `mix lagrange.gen.extension APP` scaffolds an extension package.
+
 - `Lagrange.Platform.Application.boot!/0` loads the product declaration and
   refuses to boot when `config :lagrange_platform, product:` is unset or not a
   `Lagrange.Product` module, listing every failing boot check at once

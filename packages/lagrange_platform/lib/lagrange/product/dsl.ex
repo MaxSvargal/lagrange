@@ -1,12 +1,13 @@
 defmodule Lagrange.Product.Dsl do
   @moduledoc """
   The sections of a product declaration (`platform/FR-035`): `identity`,
-  `notifications`, `guidance`, `meters`, `inbound` and `capabilities`
-  (`platform/FR-037`).
+  `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
+  (`platform/FR-037`) and `extensions` (`platform/FR-072`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Product.{Capability, Channel, Kind, Meter, Source, Subject, Transformers, Verifiers}
+  alias Lagrange.Product.{Capability, Channel, Extension, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
     name: :identity,
@@ -127,8 +128,26 @@ defmodule Lagrange.Product.Dsl do
     entities: [@capability]
   }
 
+  @extension %Spark.Dsl.Entity{
+    name: :extension,
+    describe: "A `Lagrange.Extension` the release runs.",
+    target: Extension,
+    args: [:module],
+    schema: [
+      module: [type: :atom, required: true],
+      options: [type: :keyword_list, default: [], doc: "What the extension's `children/1` receives."]
+    ]
+  }
+
+  @extensions %Spark.Dsl.Section{
+    name: :extensions,
+    describe:
+      "The extensions the release runs, in start order. Without the section, the platform's default set; an empty one runs the kernel only.",
+    entities: [@extension]
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@identity, @notifications, @guidance, @meters, @inbound, @capabilities],
+    sections: [@identity, @notifications, @guidance, @meters, @inbound, @capabilities, @extensions],
     transformers: [Transformers.Check],
-    verifiers: [Verifiers.Modules]
+    verifiers: [Verifiers.Modules, Verifiers.Extensions]
 end

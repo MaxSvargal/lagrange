@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
+  sign-in, organization and invitation routes and each registered
+  extension's `routes/0` with one call (`web-shell/FR-410`).
+
 ## 0.1.0
 
 ### Breaking

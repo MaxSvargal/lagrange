@@ -129,7 +129,10 @@
         "queue-depth poller; no Ash resource owns `oban_jobs`",
     "packages/lagrange_platform/lib/lagrange/tenancy/workers/resume_suspended_jobs.ex" =>
       "retries a tenant's `Oban.Job` rows a suspension cancelled, by `args->>'tenant_id'` " <>
-        "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`"
+        "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
+    "packages/lagrange_model_access/lib/lagrange/model_access/platform_application.ex" =>
+      "counts `available` `Oban.Job` rows per queue outside the running set at boot; " <>
+        "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
     "packages/lagrange_app/lib/lagrange_app/probe.ex" =>
