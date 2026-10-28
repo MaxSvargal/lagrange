@@ -6,7 +6,7 @@ defmodule Lagrange.Tenancy.Purge do
   The steps come from the resources' `tenant_content` declarations
   (`Lagrange.Tenancy.Content`, `tenancy/FR-016`); a table keyed by an
   organization is either a step, removed with a step's batch, or a key of
-  `kept/0` with its reason. `PurgeCoversEveryTenantTableTest`
+  `kept/0` with its reason. `Lagrange.Tenancy.ContentDeclaredTest`
   holds the derived steps to the schema.
   """
   @moduledoc tier: :internal

@@ -1,5 +1,6 @@
 defmodule LagrangeTestKit do
   use Boundary, check: [in: false, out: false]
+
   @moduledoc """
   The test kit for an application on `lagrange_app` (`testing/FR-055`), whose
   public surface is `surface/0`; anything else is internal. A suite's start
@@ -130,6 +131,12 @@ defmodule LagrangeTestKit do
       practice: "seed-state-directly",
       replaces: [:action_chains],
       example: "test/examples/seed_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.TenantIsolation, :assert_isolated, 2},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/examples/tenant_isolation_test.exs"
     },
     %{
       entry: {:tag, :quarantine},

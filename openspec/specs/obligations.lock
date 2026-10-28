@@ -1688,6 +1688,9 @@ testing/FR-085	c41ee12f4385
 testing/FR-295	e13007341d30
 	testing/FR-295/S1	b1b11a835c6a
 	testing/FR-295/S2	e163cf90f821
+testing/FR-296	8734028f6f16
+	testing/FR-296/S1	b959f6469a4d
+	testing/FR-296/S2	4b8eca6b6d24
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5
