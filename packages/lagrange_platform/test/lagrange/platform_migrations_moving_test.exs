@@ -40,7 +40,7 @@ defmodule Lagrange.Platform.MigrationsMovingTest do
     %{dir: dir, table: table, admin: admin, versions: [expand, contract, later]}
   end
 
-  @tag scenario: "deployment/FR-089/S1"
+  @tag subject: "Lagrange.Platform.Migrations/move-sees-expand-applied-contract-pending"
   test "the move sees the expansion applied and the contraction pending", ctx do
     [expand, contract, later] = ctx.versions
     test = self()
@@ -55,7 +55,7 @@ defmodule Lagrange.Platform.MigrationsMovingTest do
     assert columns(ctx.admin, ctx.table) == ["id", "later", "moved"]
   end
 
-  @tag scenario: "deployment/FR-089/S2"
+  @tag subject: "Lagrange.Platform.Migrations/failed-move-applies-nothing-from-contraction"
   test "a failed move applies nothing from the contraction on", ctx do
     [expand | _] = ctx.versions
 

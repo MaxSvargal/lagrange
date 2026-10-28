@@ -44,7 +44,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     |> Ash.create!()
   end
 
-  @tag scenario: "observability/FR-005/S2"
+  @tag subject: "Lagrange.Observability.Effects.NotifyOperators/mails-and-posts-chat"
   test "a firing alert mails every operator and posts its rule to the operator chat" do
     chat()
     alert = fire("axonn.slo.test.chat")
@@ -57,7 +57,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     assert text =~ "14.4"
   end
 
-  @tag scenario: "observability/FR-005/S2"
+  @tag subject: "Lagrange.Observability.Effects.NotifyOperators/chat-refusal-still-mails"
   test "a chat that refuses the post still leaves every operator mailed" do
     chat()
 
@@ -76,7 +76,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     assert log =~ "operator chat"
   end
 
-  @tag scenario: "observability/FR-005/S2"
+  @tag subject: "Lagrange.Observability.Effects.NotifyOperators/no-chat-posts-nothing"
   test "no operator chat configured posts nothing" do
     alert = fire("axonn.slo.test.nochat")
 

@@ -61,7 +61,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     {:ok, facts: facts, log: out}
   end
 
-  @tag scenario: "deployment/FR-041/S1/stanzas-and-check"
+  @tag subject: "LagrangeHost/backups-stanzas-and-check"
   test "pgBackRest creates each stanza once and its check passes", %{facts: f, log: log} do
     for stanza <- ["platform", "tenants"] do
       assert f["stanza_created_#{stanza}"] == "1", log
@@ -72,7 +72,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["full_backups"] == "0", log
   end
 
-  @tag scenario: "deployment/FR-041/S1/point-in-time"
+  @tag subject: "LagrangeHost/backups-point-in-time"
   test "deployment/FR-041/S1 -- a deleted row comes back from a point in time", %{
     facts: f,
     log: log
@@ -82,13 +82,13 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["pitr_archive_mode"] == "off", log
   end
 
-  @tag scenario: "deployment/FR-041/S2/container"
+  @tag subject: "LagrangeHost/backups-copies-hold-no-plaintext"
   test "deployment/FR-041/S2 -- the copies hold no plaintext", %{facts: f, log: log} do
     assert String.to_integer(f["raw_files"]) > 0, log
     assert f["plaintext_hits"] == "0", log
   end
 
-  @tag scenario: "deployment/FR-041/S4/container"
+  @tag subject: "LagrangeHost/backups-deleted-asset-recovered"
   test "deployment/FR-041/S4 -- a deleted asset is recovered within retention", %{
     facts: f,
     log: log
@@ -99,7 +99,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["objects_history_after_retention"] == "0", log
   end
 
-  @tag scenario: "deployment/FR-041/S1/workspace-snapshot"
+  @tag subject: "LagrangeHost/backups-workspace-snapshot"
   test "a project workspace comes back from its snapshot with git fsck clean", %{
     facts: f,
     log: log
@@ -110,7 +110,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["files_head"] == "1", log
   end
 
-  @tag scenario: "deployment/FR-041/S1/in-place-restore-refused"
+  @tag subject: "LagrangeHost/backups-in-place-restore-refused"
   test "an in-place restore with the platform running is refused naming the unit", %{
     facts: f,
     log: log
@@ -121,7 +121,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     end
   end
 
-  @tag scenario: "deployment/FR-042/S1/container"
+  @tag subject: "LagrangeHost/restore-drill-under-write-load"
   test "deployment/FR-042/S1 -- a healthy drill under write load passes and records its times",
        %{facts: f, log: log} do
     assert f["drill_exit"] == "0", log
@@ -131,7 +131,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["drill_left_running"] == "0", log
   end
 
-  @tag scenario: "deployment/FR-042/S1/scratch-pushes-nothing"
+  @tag subject: "LagrangeHost/restore-drill-scratch-pushes-nothing"
   test "the drill's scratch clusters push nothing into production's archive", %{
     facts: f,
     log: log
@@ -139,7 +139,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["archive_foreign_timelines"] == "0", log
   end
 
-  @tag scenario: "deployment/FR-042/S3/container"
+  @tag subject: "LagrangeHost/restore-drill-ledger-row-checksums"
   test "deployment/FR-042/S3 -- a modified or lost ledger row fails naming database, table and both checksums",
        %{facts: f, log: log} do
     for kind <- ["modified", "deleted"] do
@@ -156,7 +156,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["drill_signal"] =~ "user.err", log
   end
 
-  @tag scenario: "deployment/FR-042/S4/container"
+  @tag subject: "LagrangeHost/restore-drill-does-not-fit"
   test "deployment/FR-042/S4 -- a drill that does not fit reports both numbers and production answers",
        %{facts: f, log: log} do
     assert f["drill_small_exit"] == "1", log
@@ -167,7 +167,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["production_answers"] == "11", log
   end
 
-  @tag scenario: "deployment/FR-042/S2/container"
+  @tag subject: "LagrangeHost/restore-drill-wal-hole"
   test "deployment/FR-042/S2 -- a hole in the WAL archive fails the drill naming the cluster and the range",
        %{facts: f, log: log} do
     assert f["hole_setup"] == "0", log

@@ -11,7 +11,7 @@ defmodule Lagrange.Promoted.RunTheEngineWithoutTheBuilder.StepQueueTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
 
-  @tag scenario: "agents/FR-494/S1"
+  @tag subject: "Lagrange.Engine.Flow/step-names-queue-runs-there"
   test "a step that names a queue runs there", %{scope: scope} do
     report = Lagrange.Engine.Test.run(Lagrange.Engine.Test.Flows.Queued, %{}, scope: scope)
     run_id = report.run.id

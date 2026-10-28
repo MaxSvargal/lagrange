@@ -38,7 +38,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
     File.write!(Path.join(dir, "log"), log)
   end
 
-  @tag subject: "design/FR-179/S4"
+  @tag subject: "Mix.Tasks.LagrangeGen.Prewarm.Lock/rewritten-lock-written-back"
   test "a lock the build rewrites is written back and then accepted", %{
     tmp_dir: dir,
     docker: docker,
@@ -54,7 +54,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
     assert File.read!(lock) == @resolved
   end
 
-  @tag subject: "design/FR-179/S5"
+  @tag subject: "Mix.Tasks.LagrangeGen.Prewarm.Lock/would-rewrite-fails-check"
   test "a lock the build would rewrite fails the check and prints the lines", %{
     tmp_dir: dir,
     docker: docker,

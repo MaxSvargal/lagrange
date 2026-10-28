@@ -54,10 +54,7 @@ defmodule LagrangeWeb.InteractionTest do
   end
 
   describe "FR-003 — some tiers are not the author's choice" do
-    @tag subject: [
-           "LagrangeWeb.Interaction/entry-destroys-data-rebinds-organization",
-           "studio/FR-430/S2"
-         ]
+    @tag subject: "LagrangeWeb.Interaction/entry-destroys-data-rebinds-organization"
     test "every entry that destroys data, rebinds the organization, changes public reachability or crosses the revocation boundary is :confirmed" do
       violations =
         Interaction.all()
@@ -79,7 +76,7 @@ defmodule LagrangeWeb.InteractionTest do
   end
 
   describe "studio/FR-430 and studio/FR-431 — what a registry entry must state" do
-    @tag scenario: "studio/FR-430/S3"
+    @tag subject: "LagrangeWeb.Interaction/no-reason-gives-slowness"
     test "no entry's reason gives slowness as the case for its tier" do
       slow = ~w(slow slower slowness expensive costly takes latency laggy)
 
@@ -92,7 +89,7 @@ defmodule LagrangeWeb.InteractionTest do
       assert offenders == [], "reasons citing slowness: #{inspect(offenders)}"
     end
 
-    @tag scenario: "studio/FR-431/S4"
+    @tag subject: "LagrangeWeb.Interaction/states-first-render"
     test "every entry states what holds on the disconnected first render" do
       for entry <- Interaction.all() do
         assert entry.first_render in Interaction.first_render_states(),
@@ -100,7 +97,7 @@ defmodule LagrangeWeb.InteractionTest do
       end
     end
 
-    @tag scenario: "studio/FR-432/S1"
+    @tag subject: "LagrangeWeb.Interaction/acknowledged-never-delete"
     test "only creation, publish and the probe's run are acknowledged, never a delete" do
       acknowledged = Interaction.by_tier(:acknowledged) |> Enum.map(& &1.key) |> Enum.sort()
 
@@ -114,7 +111,7 @@ defmodule LagrangeWeb.InteractionTest do
   end
 
   describe "FR-011a — a :local entry must not name a value the server also holds" do
-    @tag subject: ["LagrangeWeb.Interaction/local-interaction-owned-client", "studio/FR-431/S2"]
+    @tag subject: "LagrangeWeb.Interaction/local-interaction-owned-client"
     test "every :local interaction is owned by the client" do
       violations = Enum.reject(Interaction.by_tier(:local), &(&1.owner == :client))
 
@@ -137,7 +134,7 @@ defmodule LagrangeWeb.InteractionTest do
              """
     end
 
-    @tag subject: ["LagrangeWeb.Interaction/no-two-entries-claim-value", "studio/FR-431/S1"]
+    @tag subject: "LagrangeWeb.Interaction/no-two-entries-claim-value"
     test "no two entries claim one value from different sides" do
       # The build already refuses this (`LagrangeWeb.Interaction`'s contested-state
       # check). Asserted here too because the build check is the kind that gets
@@ -156,7 +153,7 @@ defmodule LagrangeWeb.InteractionTest do
   end
 
   describe "FR-050…FR-053 — the address holds what the builder is looking at, and nothing more" do
-    @tag subject: ["LagrangeWeb.Interaction/no-local-interaction-address-effect", "studio/FR-431/S3"]
+    @tag subject: "LagrangeWeb.Interaction/no-local-interaction-address-effect"
     test "no :local interaction has an address effect (FR-012, T041)" do
       # ⚠️ The tier boundary as data: an address change is a round trip
       # (`<.link patch>` locks the control that triggered it), so an interaction
@@ -196,7 +193,7 @@ defmodule LagrangeWeb.InteractionTest do
   end
 
   describe "R1 — exactly one tier, and it is a real one" do
-    @tag subject: ["LagrangeWeb.Interaction/entry-records-exactly-tier-known", "studio/FR-430/S1"]
+    @tag subject: "LagrangeWeb.Interaction/entry-records-exactly-tier-known"
     test "every entry records exactly one tier from the known set" do
       violations = Enum.reject(Interaction.all(), &(&1.tier in Interaction.tiers()))
       assert violations == [], describe(violations)

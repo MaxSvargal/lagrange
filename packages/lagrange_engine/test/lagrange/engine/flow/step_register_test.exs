@@ -25,7 +25,7 @@ defmodule Lagrange.Engine.Flow.StepRegisterTest do
 
   defp rows(module, steps), do: for(step <- steps, do: {inspect(module), step})
 
-  @tag subject: "agents/FR-544/S1"
+  @tag subject: "Lagrange.Engine.Flow.StepRegister#rename-without-was-fails"
   test "a rename without was: fails, naming the flow, the step and both fixes" do
     flow = compile(S1, "step :approve, run: Lagrange.Engine.Test.Flows.Bodies.Mark")
 
@@ -35,7 +35,7 @@ defmodule Lagrange.Engine.Flow.StepRegisterTest do
     assert finding =~ "retire :review, resume_at:"
   end
 
-  @tag subject: "agents/FR-544/S2"
+  @tag subject: "Lagrange.Engine.Flow.StepRegister#declared-rename-passes"
   test "a declared rename passes, and the register holds both names" do
     flow = compile(S2, "step :approve, run: Lagrange.Engine.Test.Flows.Bodies.Mark, was: [:review]")
 

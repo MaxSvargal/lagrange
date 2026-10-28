@@ -9,7 +9,7 @@ defmodule Lagrange.Promoted.ServeAssetsAndWebhooksFromTheFramework.RunStatusTest
   alias Lagrange.Engine.Port.RunView
   alias Lagrange.Engine.RunStatus
 
-  @tag scenario: "agents/FR-493/S1"
+  @tag subject: "Lagrange.Engine.RunStatus.derive/second-product-reads-status"
   test "a second product reads its project's status from the run" do
     assert RunStatus.derive({:ok, run(:admitted)}) == :queued
 

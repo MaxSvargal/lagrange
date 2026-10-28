@@ -31,7 +31,7 @@ defmodule Lagrange.Engine.RunRecordFactTest do
   defp types(run, scope),
     do: run.id |> Engine.list_run_artifacts!(scope: scope) |> Enum.map(& &1.type)
 
-  @tag subject: "agents/FR-540/S1"
+  @tag subject: "Lagrange.Engine/run-fact-declared-recorded-in-tenant"
   test "agents/FR-540/S1 -- a declared fact is recorded and read back in its tenant only", ctx do
     content = %{"goal" => "a bakery site"}
 
@@ -47,7 +47,7 @@ defmodule Lagrange.Engine.RunRecordFactTest do
     refute match?({:ok, %{}}, Engine.latest_artifact(ctx.run.id, :memo, scope: other))
   end
 
-  @tag subject: "agents/FR-540/S2"
+  @tag subject: "Lagrange.Engine/run-fact-undeclared-refused"
   test "agents/FR-540/S2 -- an undeclared fact is refused, naming it and the declared types",
        ctx do
     before = types(ctx.run, ctx.scope)

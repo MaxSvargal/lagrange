@@ -29,7 +29,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> List.first()
 
-  @tag subject: ["LagrangeWeb.Shell.Layout/inspector-dock", "studio/FR-530/S2"]
+  @tag subject: "LagrangeWeb.Shell.Layout/inspector-dock"
   test "the editor floats in a dock over the card, not beside it (studio/FR-530/S2, BUG-031)" do
     doc = render_layout(true)
 
@@ -46,7 +46,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     assert render_layout(false) |> attribute("#studio-inspector-dock", "data-filled") == "false"
   end
 
-  @tag subject: ["LagrangeWeb.Shell.Layout/inspector-collapses", "studio/FR-531/S1"]
+  @tag subject: "LagrangeWeb.Shell.Layout/inspector-collapses"
   test "a resize released below half the minimum collapses the dock to its toolbar (studio/FR-531/S1)" do
     doc = render_layout(true)
 
@@ -58,7 +58,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     assert attribute(doc, "#studio-inspector-expand", "phx-click") =~ ~s(["open"])
   end
 
-  @tag subject: ["LagrangeWeb.Shell.Layout/inspector-sheet", "studio/FR-537/S1"]
+  @tag subject: "LagrangeWeb.Shell.Layout/inspector-sheet"
   test "below the column tier the dock is a sheet with a grip that collapses it (studio/FR-537/S1, BUG-047)" do
     doc = render_layout(true)
     grip = "#studio-inspector-dock > #studio-inspector-sheet-resize"
@@ -72,7 +72,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     assert attribute(doc, grip, "data-collapse-value") == "collapsed"
   end
 
-  @tag subject: ["LagrangeWeb.Shell.Layout/bottom-bar", "studio/FR-532/S1"]
+  @tag subject: "LagrangeWeb.Shell.Layout/bottom-bar"
   test "the project arrangement has a menu bar that opens the chat and editor sheets (studio/FR-532/S1, BUG-045)" do
     doc = render_layout(false)
 

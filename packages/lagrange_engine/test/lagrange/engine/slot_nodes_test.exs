@@ -36,7 +36,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
     assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
   end
 
-  @tag subject: "deployment/FR-086/S1"
+  @tag subject: "LagrangeHost/slot-port-base-moves-own-ports"
   test "a slot's port base moves that slot's ports and no other file", %{tmp_dir: dir} do
     moved =
       ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})

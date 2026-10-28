@@ -10,7 +10,7 @@ defmodule KitTest.Examples.DatabaseImageTest do
     :ok
   end
 
-  @tag subject: "deployment/FR-053/test-kit-reads-the-pin"
+  @tag subject: "LagrangeTestKit.Database.image/reads-the-pin"
   test "the image is the nearest services.env's, found above the working directory", %{tmp_dir: dir} do
     File.write!(Path.join(dir, "services.env"), "# pin\nAXONN_POSTGRES_IMAGE=pg:1@sha256:abc\n")
 
@@ -23,7 +23,7 @@ defmodule KitTest.Examples.DatabaseImageTest do
     assert Database.image(%{"AXONN_POSTGRES_IMAGE" => "pg:2"}, dir) == "pg:2"
   end
 
-  @tag subject: "deployment/FR-053/test-kit-names-both-sources"
+  @tag subject: "LagrangeTestKit.Database.image/names-both-sources"
   test "with neither, it raises naming the variable and the file" do
     error = assert_raise RuntimeError, fn -> Database.image(%{}, "/") end
 

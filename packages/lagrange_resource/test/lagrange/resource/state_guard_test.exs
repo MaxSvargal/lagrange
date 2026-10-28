@@ -13,7 +13,7 @@ defmodule Lagrange.Resource.StateGuardTest do
   @guard Lagrange.Resource.Changes.RequireState
   @states [:a, :b, :c]
 
-  @tag scenario: "agents/FR-262/S1"
+  @tag subject: "Lagrange.Resource.Verifiers.StateGuard/guard-names-from-states"
   property "a resource compiles exactly when its guard names its transition's from-states" do
     check all(from <- states(), guard <- states(), max_runs: 40) do
       module = Compile.unique(__MODULE__)
@@ -30,13 +30,13 @@ defmodule Lagrange.Resource.StateGuardTest do
     end
   end
 
-  @tag scenario: "agents/FR-262/S2"
+  @tag subject: "Lagrange.Resource.Verifiers.StateGuard/allowed-cases-compile"
   test "an unguarded transition, a guarded non-transition and a shared action compile" do
     module = Compile.unique(__MODULE__)
     assert {:ok, ^module} = Compile.compile(the_allowed_cases(module), module)
   end
 
-  @tag subject: "agents/FR-262/wildcard"
+  @tag subject: "Lagrange.Resource.Verifiers.StateGuard/wildcard"
   test "a wildcard transition agrees only with a guard naming every declared state" do
     module = Compile.unique(__MODULE__)
     source = one_transition(module, ":*", state([:z, :c, :b, :a]))
@@ -54,7 +54,7 @@ defmodule Lagrange.Resource.StateGuardTest do
         {"a nil state", "{#{inspect(@guard)}, state: nil}"},
         {"a list of strings", ~s({#{inspect(@guard)}, state: ["a"]})}
       ] do
-    @tag subject: "agents/FR-262/unreadable/#{label}"
+    @tag subject: "Lagrange.Resource.Verifiers.StateGuard/unreadable/#{label}"
     test "a guard with #{label} fails the build with the guard's own message" do
       module = Compile.unique(__MODULE__)
 

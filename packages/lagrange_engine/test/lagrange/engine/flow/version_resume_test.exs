@@ -37,7 +37,7 @@ defmodule Lagrange.Engine.Flow.VersionResumeTest do
     end
   end
 
-  @tag subject: "agents/FR-543/S1"
+  @tag subject: "Lagrange.Engine.Flow.Conformance.assert_renamed/resumes-without-rerun"
   test "a renamed step resumes, and the step before it is not run again", %{scope: scope} do
     done = Conformance.assert_renamed(Versions.V1, Versions.Renamed, scope: scope, signal: {:reviewed, %{}})
 
@@ -46,14 +46,14 @@ defmodule Lagrange.Engine.Flow.VersionResumeTest do
              %{outline: 1, review: 1, enrich: 1, publish: 1}
   end
 
-  @tag subject: "agents/FR-543/S2"
+  @tag subject: "Lagrange.Engine.Flow.Conformance.assert_retired/resumes-at-retire-target"
   test "a job naming a retired step resumes at the step its retire names", %{scope: scope} do
     Conformance.assert_retired(Versions.V1, Versions.Retired, @parked ++ [scope: scope])
 
     assert hits() == [:outline, :publish]
   end
 
-  @tag subject: "agents/FR-543/S3"
+  @tag subject: "Lagrange.Engine.Flow.Conformance.assert_dropped/fails-flow-changed"
   test "a job naming a step no declaration resolves fails its run with :flow_changed",
        %{scope: scope} do
     Conformance.assert_dropped(Versions.V1, Versions.Dropped, @parked ++ [scope: scope])

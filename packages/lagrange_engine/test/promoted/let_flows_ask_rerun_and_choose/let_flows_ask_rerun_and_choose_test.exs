@@ -40,7 +40,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
   defp recorded(report, role), do: Enum.filter(report.stages, &(&1.role == role))
   defp step(report, name), do: Enum.find(report.steps, &(&1.step == name and is_nil(&1.item)))
 
-  @tag scenario: "agents/FR-476/S1"
+  @tag subject: "Lagrange.Engine.Flow.Asks/map-items-asked-one-by-one"
   test "map items are asked one by one and a skipped item leaves the join", %{scope: scope} do
     report = Test.run(AskFlows.Scripts, %{"ideas" => ["x", "y", "z"]}, scope: scope)
 
@@ -62,7 +62,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
     assert hits(:collect) == [["script of x", "script of z"]]
   end
 
-  @tag scenario: "agents/FR-476/S2"
+  @tag subject: "Lagrange.Engine.Flow.Asks/step-without-ask-approved"
   test "a step without an ask is approved and the next step starts without parking",
        %{scope: scope} do
     report = Test.run(Lagrange.Engine.Test.Flows.Fanout, %{"items" => [1, 2]}, scope: scope)
@@ -73,7 +73,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
     assert Enum.all?(report.steps, &(&1.state == :approved))
   end
 
-  @tag scenario: "agents/FR-477/S1"
+  @tag subject: "Lagrange.Engine.Flow.Asks/regenerate-new-seed-parks-again"
   test "regenerate with a new seed runs a second attempt and parks on the ask again",
        %{scope: scope} do
     report = Test.run(AskFlows.Write, %{"topic" => "cats", "seed" => 1}, scope: scope)
@@ -88,7 +88,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
     assert report.run.state != :completed
   end
 
-  @tag scenario: "agents/FR-477/S2"
+  @tag subject: "Lagrange.Engine.Flow.Asks/edited-text-replaces-result"
   test "an edited text replaces the result, with its author, without running the step",
        %{scope: scope} do
     report = Test.run(AskFlows.Write, %{"topic" => "cats"}, scope: scope)
@@ -166,7 +166,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowJobsTest do
 
   defp render(report), do: Enum.find(report.stages, &(&1.role == :render_job))
 
-  @tag scenario: "agents/FR-480/S1"
+  @tag subject: "Lagrange.Engine.Flow/job-webhook-completes-step"
   test "a webhook completes the step, its cost settles once, and the next step runs",
        %{scope: scope} do
     report = Test.run(AskFlows.Jobs, %{"topic" => "film"}, scope: scope)
@@ -192,7 +192,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowJobsTest do
     assert Decimal.equal?(again.run.spent_usd, Decimal.new("0.30"))
   end
 
-  @tag scenario: "agents/FR-480/S2"
+  @tag subject: "Lagrange.Engine.Flow/job-lost-webhook-recovered-by-poll"
   test "a lost webhook is recovered by the next poll", %{scope: scope} do
     report = Test.run(AskFlows.Jobs, %{"topic" => "film"}, scope: scope)
     assert report.run.state == :waiting
@@ -206,8 +206,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowJobsTest do
     assert Decimal.equal?(report.run.spent_usd, Decimal.new("0.20"))
   end
 
-  @tag scenario: "agents/FR-480/S2"
-  @tag subject: "agents/FR-480/S2/deadline-fails-step-job-timeout-releases"
+  @tag subject: "Lagrange.Engine.Flow/job-deadline-fails-step-releases"
   test "a deadline fails the step with :job_timeout, releases its reservation and cancels",
        %{scope: scope} do
     report = Test.run(AskFlows.Jobs, %{"topic" => "film"}, scope: scope)
@@ -274,7 +273,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowRollbackTest do
     report
   end
 
-  @tag scenario: "agents/FR-478/S1"
+  @tag subject: "Lagrange.Engine.Flow.Asks/rollback-reuses-unchanged-step"
   test "an unchanged step is reused after a rollback and a step off the path is never stale",
        %{scope: scope} do
     report = at_c(scope)
@@ -303,7 +302,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowRollbackTest do
     assert Enum.all?(rows(report, :chain_d), &is_nil(&1.stale_at))
   end
 
-  @tag scenario: "agents/FR-478/S2"
+  @tag subject: "Lagrange.Engine.Flow.Asks/rollback-reruns-changed-dependants"
   test "a changed step reruns its dependants in order, each reserving first", %{scope: scope} do
     report = at_c(scope)
     report = Test.answer(report, :back, %{"rollback_to" => "chain_a"})
@@ -369,7 +368,7 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowVariantsTest do
     end
   end
 
-  @tag scenario: "agents/FR-479/S1"
+  @tag subject: "Lagrange.Engine.Flow.Asks/chosen-variant-flows-on"
   test "only the chosen variant flows on, and all three stay in the run", %{scope: scope} do
     report = Test.run(AskFlows.Variants, %{"topic" => "sea"}, scope: scope)
 

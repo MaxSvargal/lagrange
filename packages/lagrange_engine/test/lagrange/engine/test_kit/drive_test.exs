@@ -18,7 +18,7 @@ defmodule Lagrange.Engine.Test.DriveTest do
     %{supervisor: supervisor}
   end
 
-  @tag subject: "agents/FR-464/run-parks-ends-waits-signal"
+  @tag subject: "Lagrange.Engine.Test/run-parks-ends-waits-signal"
   test "a run that parks, ends or waits on a signal says so", %{scope: scope} do
     parked = run(EchoPipeline, "say it", scope: scope)
     assert parked.stop == :gate
@@ -26,7 +26,7 @@ defmodule Lagrange.Engine.Test.DriveTest do
     assert run(Flows.Signals, %{}, scope: scope).stop == :signal
   end
 
-  @tag subject: "agents/FR-464/stage-snoozed-stage-cap-runs"
+  @tag subject: "Lagrange.Engine.Test/stage-snoozed-stage-cap-runs"
   test "a stage snoozed at the stage cap runs when the clock reaches its snooze",
        %{scope: scope, supervisor: supervisor} do
     :ok = Clock.Fake.bind()
@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.Test.DriveTest do
     assert parked.gate.kind == :echo_ack
   end
 
-  @tag subject: "agents/FR-464/run-left-snoozed-past-deadline"
+  @tag subject: "Lagrange.Engine.Test/run-left-snoozed-past-deadline"
   test "a run left snoozed past the deadline raises, naming its state and jobs",
        %{scope: scope, supervisor: supervisor} do
     fill(supervisor)
