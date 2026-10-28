@@ -2,9 +2,9 @@ alias Lagrange.Platform.TestRepo
 
 LagrangeTestKit.start(
   storage:
-    {:axonn, Lagrange.Storage.Filesystem,
+    {:lagrange_platform, Lagrange.Storage.Filesystem,
      Application.fetch_env!(:lagrange_platform, Lagrange.Storage.Filesystem)[:root]},
-  objects: {:axonn, Lagrange.Storage.Objects},
+  objects: {:lagrange_platform, Lagrange.Storage.Objects},
   migrations:
     Enum.map(
       ~w(packages/lagrange_platform packages/lagrange_model_access packages/lagrange_engine apps/axonn),
