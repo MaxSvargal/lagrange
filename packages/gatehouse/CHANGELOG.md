@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `mix gatehouse.tier --ceiling <file>` counts the framework modules a
+  product names that are neither public nor extension tier, reading each
+  module's tier from the resolved dependencies that hold an `api.snapshot`,
+  so a `LAGRANGE_PATH` checkout is the one read. It fails past the count the
+  ceiling file holds, naming each module the files at `HEAD` did not name
+  and its file, or when the file is missing; a lower count passes and prints
+  the ceiling to commit. `Gatehouse.Tier.framework/1`, `references/2` and
+  `verdict/3` are its parts.
 - `Gatehouse.SourceRules.AshWay`, `OutsideCalls`, `StageKills`, `Telemetry`,
   `OwnerLookup` and `TestHygiene` ship the source rules a project kept its
   own copy of. Each reads `source_rules:` in `.gatehouse.exs` (`lib:`,

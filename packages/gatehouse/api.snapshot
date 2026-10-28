@@ -471,6 +471,11 @@ fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
+fun Gatehouse.Tier.framework/0
+fun Gatehouse.Tier.framework/1
+fun Gatehouse.Tier.references/2
+fun Gatehouse.Tier.verdict/2
+fun Gatehouse.Tier.verdict/3
 fun Gatehouse.config/0
 fun Gatehouse.version/0
 module Gatehouse
@@ -544,6 +549,7 @@ module Gatehouse.Tests.Settings
 module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
+module Gatehouse.Tier
 module Mix.Tasks.Gatehouse.Affected
 module Mix.Tasks.Gatehouse.Api
 module Mix.Tasks.Gatehouse.Boundary.Adopt
@@ -561,3 +567,4 @@ module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
 module Mix.Tasks.Gatehouse.Table
+module Mix.Tasks.Gatehouse.Tier
