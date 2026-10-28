@@ -57,7 +57,25 @@
     exemptions: "ops/baselines/boundary_exemptions.tsv",
     roots: "packages/*"
   ],
-  package_surface: [packages: "packages/*", consumers: ["packages/*"]],
+  package_surface: [
+    packages: "packages/*",
+    consumers: ["packages/*"],
+    os_env_exempt: [
+      "packages/gatehouse/lib/**/*.ex",
+      "packages/lagrange_test_kit/lib/**/*.ex",
+      "packages/*/lib/lagrange/test_kit/**/*.ex",
+      "packages/*/lib/mix/**/*.ex",
+      "packages/lagrange_ai/lib/**/*.ex",
+      "packages/lagrange_app/lib/lagrange_app/env.ex",
+      "packages/lagrange_resource/lib/lagrange/env.ex",
+      "packages/lagrange_engine/lib/lagrange/engine/executor/recording/secrets.ex",
+      "packages/lagrange_model_access/lib/lagrange/model_access/cli/env.ex",
+      "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex",
+      "packages/lagrange_model_access/lib/lagrange/model_access/credentials/env.ex",
+      "packages/lagrange_platform/lib/lagrange/platform_release_database.ex",
+      "packages/lagrange_platform/lib/lagrange/storage/repository/availability.ex"
+    ]
+  ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],

@@ -208,4 +208,63 @@ defmodule Gatehouse.PackageSurfaceTest do
     assert [{"lib/pkg/verifier.ex", 3}, {"lib/pkg/verifier.ex", 5}] =
              PackageSurface.dsl_errors(root)
   end
+
+  @tag scenario: "testing/FR-291/S1"
+  test "a read through another package's Config wrapper is an env row", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/rates.ex" => """
+        defmodule Pkg.Rates do
+          def all, do: Lagrange.Config.get_env(:pkg, Pkg.Rates, [])
+          def own, do: Pkg.Config.get_env(:pkg, :own)
+        end
+        """
+      })
+
+    assert [{"lib/pkg/rates.ex", 2}] = PackageSurface.env_reads(root)
+    assert {baseline, _ceiling} = PackageSurface.render(root, PackageSurface.uses([], root))
+    assert baseline =~ "env lib/pkg/rates.ex 1"
+  end
+
+  @tag scenario: "testing/FR-291/S2"
+  test "a runtime OS env read is reported by file, line and variable", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/url.ex" => """
+        defmodule Pkg.Url do
+          def base, do: System.get_env("IDENTITY_BASE_URL")
+          def token, do: Lagrange.Env.get("PKG_TOKEN")
+        end
+        """
+      })
+
+    problems = PackageSurface.problems(root, PackageSurface.uses([], root))
+    assert "lib/pkg/url.ex:2 reads the OS env IDENTITY_BASE_URL (platform/FR-070)" in problems
+    assert "lib/pkg/url.ex:3 reads the OS env PKG_TOKEN (platform/FR-070)" in problems
+  end
+
+  @tag scenario: "testing/FR-291/S3"
+  test "a read inside a raise message or an exempt file is not reported", %{tmp_dir: tmp} do
+    root =
+      package(tmp, %{
+        "lib/pkg/url.ex" => ~S'''
+        defmodule Pkg.Url do
+          def base do
+            Lagrange.Config.get_env(:pkg, :base_url) ||
+              raise """
+              Set it in `config/runtime.exs`, e.g. System.get_env("IDENTITY_BASE_URL")
+              """
+          end
+        end
+        ''',
+        "lib/mix/tasks/pkg.preflight.ex" => """
+        defmodule Mix.Tasks.Pkg.Preflight do
+          def run(_args), do: System.get_env("PKG_DB_AUTOSTART")
+        end
+        """
+      })
+
+    exempt = [Path.join(root, "lib/mix/tasks/pkg.preflight.ex")]
+    assert PackageSurface.os_env_reads(root, exempt) == []
+  end
 end

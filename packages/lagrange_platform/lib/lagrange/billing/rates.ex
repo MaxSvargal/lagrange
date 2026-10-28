@@ -1,8 +1,9 @@
 defmodule Lagrange.Billing.Rates do
   @moduledoc """
   The operator's exchange rates (`billing/FR-020`), from
-  `config :lagrange_platform, Lagrange.Billing.Rates, rates: "USD:AMD=365,USD:EUR=0.92"`,
-  and the one conversion every charge and purchase uses.
+  `config :lagrange_platform, Lagrange.Billing, rates: "USD:AMD=365,USD:EUR=0.92"`
+  (the old `Lagrange.Billing.Rates, rates:` key is read when it is unset,
+  `platform/FR-070`), and the one conversion every charge and purchase uses.
   """
   @moduledoc tier: :internal
 
@@ -12,12 +13,13 @@ defmodule Lagrange.Billing.Rates do
 
   @doc "The configured rates as `%{{from, to} => Decimal}`; a malformed pair is skipped."
   @spec all() :: %{{String.t(), String.t()} => Decimal.t()}
-  def all do
-    :lagrange_platform
-    |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.get(:rates)
-    |> parse()
-  end
+  def all, do: parse(configured(Lagrange.Billing) || configured(__MODULE__))
+
+  @doc "Whether the old `Lagrange.Billing.Rates, rates:` key is set beside the new one."
+  @spec both_keys_set?() :: boolean()
+  def both_keys_set?, do: configured(Lagrange.Billing) != nil and configured(__MODULE__) != nil
+
+  defp configured(key), do: :lagrange_platform |> Lagrange.Config.get_env(key, []) |> Keyword.get(:rates)
 
   @doc false
   @spec parse(String.t() | nil) :: %{{String.t(), String.t()} => Decimal.t()}

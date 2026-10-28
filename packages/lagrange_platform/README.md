@@ -72,7 +72,11 @@ config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
 
 `Lagrange.Platform.Application.boot!/0` refuses to boot a release whose
 `product:` is unset or names a module that does not use `Lagrange.Product`,
-and lists every failing boot check in one message (`platform/FR-068`).
+and lists every failing boot check in one message (`platform/FR-068`). The
+checks include `identity_base_url`, `identity_from` and the
+`Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (at least 32 bytes).
+The framework reads none of them from the OS environment: map your own
+variables to these keys in `config/runtime.exs` (`platform/FR-070`).
 `Lagrange.Platform.Application.children/3` starts
 `Lagrange.Storage.Repository.Guard` first, so a node without git refuses to
 boot too.

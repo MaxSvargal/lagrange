@@ -622,11 +622,43 @@ unused Lagrange.Tracing.enabled?/0
 unused Lagrange.Tracing.run_root/1
 unused Lagrange.Tracing.start_child/2
 unused Lagrange.Tracing.with_span/3
+env lib/lagrange/engine/atlas.ex 1
+env lib/lagrange/engine/atlas/live.ex 1
+env lib/lagrange/engine/changes/settle_lapsed_stage.ex 1
+env lib/lagrange/engine/event_catalogue.ex 1
+env lib/lagrange/engine/executor/recording.ex 1
+env lib/lagrange/engine/executor/recording/fixtures.ex 2
+env lib/lagrange/engine/gates.ex 1
+env lib/lagrange/engine/invariants.ex 2
+env lib/lagrange/engine/mcp.ex 1
 env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1
+env lib/lagrange/engine/pipeline.ex 2
+env lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex 1
 env lib/lagrange/engine/pipelines/read.ex 1
-env lib/lagrange/engine/prompt.ex 1
-env lib/lagrange/engine/prompt/subject.ex 1
+env lib/lagrange/engine/port/agent_runs.ex 1
+env lib/lagrange/engine/port/fake.ex 1
+env lib/lagrange/engine/profiles/defaults.ex 2
+env lib/lagrange/engine/profiles/subjects.ex 1
+env lib/lagrange/engine/prompt/versions.ex 1
+env lib/lagrange/engine/role_options.ex 1
+env lib/lagrange/engine/roles/model/guard.ex 2
+env lib/lagrange/engine/run.ex 1
+env lib/lagrange/engine/runtime.ex 1
+env lib/lagrange/engine/stage_runner.ex 1
+env lib/lagrange/engine/start.ex 1
 env lib/lagrange/engine/tenant_admission.ex 1
+env lib/lagrange/engine/tenants/active_cache.ex 1
+env lib/lagrange/engine/waiting.ex 2
+env lib/lagrange/engine/workers/compact_run_history_worker.ex 1
+env lib/lagrange/engine/workers/raw_capture_sweep_worker.ex 1
 env lib/lagrange/engine/workspace.ex 1
+env lib/lagrange/test_kit/conformance/ports.ex 1
+env lib/lagrange/test_kit/examples/coverage.ex 1
+env lib/lagrange/test_kit/examples/fakes.ex 1
+env lib/lagrange/test_kit/examples/formatter.ex 1
+env lib/lagrange/test_kit/examples/properties.ex 4
+env lib/lagrange/test_kit/generated_app.ex 1
+env lib/lagrange/test_kit/glue.ex 1
+env lib/lagrange/tracing.ex 3
 unused Lagrange.Engine.Test.Race.check/4

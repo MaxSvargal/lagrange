@@ -8,18 +8,19 @@ defmodule Lagrange.Platform.Application do
 
   alias Lagrange.Product.Declaration
 
-  @checks []
+  require Logger
 
   @doc """
   The checks a product runs before its tree starts: the product declaration
-  loaded and every boot check passed over it (`platform/FR-068`), tracing
+  loaded and every boot check passed over it (`platform/FR-068`), the
+  identity and de-identification keys set (`platform/FR-070`), tracing
   attached when configured, the delegated CLI launchable where agents run,
   and a stop grace above the harness's own escalation. Raises on a
   misconfigured node.
   """
   @spec boot!() :: :ok
   def boot! do
-    :ok = check!(@checks)
+    :ok = check!(checks())
     :ok = Lagrange.Tracing.setup()
     _ = Lagrange.Engine.Roles.Model.Guard.verify_at_boot!()
     :ok = Lagrange.Engine.Runtime.verify_stop_grace!()
@@ -40,6 +41,35 @@ defmodule Lagrange.Platform.Application do
       failures ->
         raise ArgumentError,
               "this release cannot boot:\n\n" <> Enum.map_join(failures, "\n\n", &("  * " <> &1))
+    end
+  end
+
+  defp checks do
+    [
+      read(&Lagrange.Accounts.IdentityUrl.base_url/0),
+      read(&Lagrange.Mailer.Identity.from/0),
+      read(&Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0),
+      fn _declaration ->
+        if Lagrange.Billing.Rates.both_keys_set?() do
+          Logger.warning(
+            "`config :lagrange_platform, Lagrange.Billing.Rates, rates:` is ignored: " <>
+              "`Lagrange.Billing, rates:` is set. Remove the old key."
+          )
+        end
+
+        :ok
+      end
+    ]
+  end
+
+  defp read(reader) do
+    fn _declaration ->
+      try do
+        _ = reader.()
+        :ok
+      rescue
+        error -> {:error, error |> Exception.message() |> String.trim()}
+      end
     end
   end
 

@@ -292,6 +292,7 @@ fun Lagrange.Metering.Bounds.api_requests_per_minute/0
 fun Lagrange.Metering.Bounds.deduplication_window_ms/0
 fun Lagrange.Metering.Bounds.retention_ms/0
 fun Lagrange.Metering.Changes.DeidentifyTenantRecords.deidentify/1
+fun Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0
 fun Lagrange.Metering.Changes.DeidentifyTenantRecords.offboard/1
 fun Lagrange.Metering.Changes.DeidentifyTenantRecords.surrogate_for/1
 fun Lagrange.Metering.ConsumptionRecord.token_units/0

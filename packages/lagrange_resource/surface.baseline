@@ -15,5 +15,11 @@ unused Lagrange.Scope.from_session/2
 unused Lagrange.Verification.Runtime.mode/0
 unused Lagrange.Verification.Runtime.record/1
 env lib/lagrange/config.ex 3
+env lib/lagrange/resource.ex 2
+env lib/lagrange/resource/effects.ex 1
+env lib/lagrange/resource/effects/check.ex 1
+env lib/lagrange/resource/objectives.ex 1
 env lib/lagrange/resource/platform_repo.ex 1
+env lib/lagrange/scope.ex 1
+env lib/lagrange/verification/runtime.ex 1
 dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1

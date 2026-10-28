@@ -1,6 +1,8 @@
 defmodule Lagrange.ModelAccess.BootCheckTest do
   use ExUnit.Case, async: true
 
+  alias Lagrange.Billing.Rates
+  alias Lagrange.Metering.Changes.DeidentifyTenantRecords
   alias Lagrange.Platform.Application, as: Platform
   alias Lagrange.Platform.Test.FixtureProduct
   alias Lagrange.Platform.TestRepo
@@ -79,4 +81,49 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     assert Supervisor.which_children(pid) == []
     Supervisor.stop(pid)
   end
+
+  @tag scenario: "platform/FR-070/S1"
+  test "sign-in links carry the base URL a product maps from its own variable" do
+    LagrangeTestKit.Config.with_config(:lagrange_platform, identity_base_url: "https://reelsberry.test/")
+
+    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") == "https://reelsberry.test/sign-in/token"
+  end
+
+  @tag scenario: "platform/FR-070/S2"
+  test "an unset de-identification key is reported at boot by its config name" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [DeidentifyTenantRecords])
+
+    error = assert_raise ArgumentError, &Platform.boot!/0
+    assert error.message =~ "config :lagrange_platform, #{inspect(DeidentifyTenantRecords)}"
+    assert failures(error) == 1
+  end
+
+  @tag scenario: "platform/FR-070/S3"
+  test "a missing identity sender and a short key stop the boot in one raise" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [:identity_from])
+
+    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      DeidentifyTenantRecords => [key: String.duplicate("k", 16)]
+    })
+
+    error = assert_raise ArgumentError, &Platform.boot!/0
+    assert error.message =~ "config :lagrange_platform, :identity_from"
+    assert error.message =~ "#{inspect(DeidentifyTenantRecords)}, key:` must be at least 32 bytes"
+    assert failures(error) == 2
+  end
+
+  @tag scenario: "platform/FR-070/S4"
+  test "the Lagrange.Billing rates win over the old key, with one warning at boot" do
+    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      Lagrange.Billing => [rates: "USD:EUR=0.5"],
+      Rates => [rates: "USD:EUR=0.9"]
+    })
+
+    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.boot!/0)
+
+    assert {:ok, 500, _rate} = Rates.convert(1_000, "USD", "EUR")
+    assert length(String.split(log, "Lagrange.Billing.Rates, rates:")) == 2
+  end
+
+  defp failures(error), do: length(String.split(error.message, "\n  * ")) - 1
 end

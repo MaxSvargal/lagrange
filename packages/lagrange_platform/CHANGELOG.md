@@ -14,3 +14,10 @@
   `data-app` and the identity mail's brand read it (`platform/FR-069`). The
   sign-in banner shows `product_name:` when it is configured and no text
   otherwise.
+- `boot!/0` also refuses to boot when `identity_base_url`, `identity_from` or
+  the `Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (at least 32
+  bytes) is unset, naming each key (`platform/FR-070`).
+- Exchange rates move to `config :lagrange_platform, Lagrange.Billing, rates:`.
+  The old `Lagrange.Billing.Rates, rates:` key is still read when the new one
+  is unset, for one pin; when both are set the new one wins and the boot logs
+  a warning naming the old key.
