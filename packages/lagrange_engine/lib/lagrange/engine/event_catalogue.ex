@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.EventCatalogue do
 
   def outward(%{kind: :gate_opened} = event), do: {"gate.opened", data(event)}
   def outward(%{kind: :gate_decided} = event), do: {"gate.decided", data(event)}
+  def outward(%{kind: :artifact_recorded} = event), do: {"artifact.recorded", data(event)}
   def outward(_event), do: nil
 
   @doc "Hands an outward event to every configured sink, inside the caller's transaction."

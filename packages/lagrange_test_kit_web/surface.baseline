@@ -1,3 +1,9 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-env lib/lagrange/test_kit/journey.ex 1
-env lib/lagrange/test_kit/surface/test.ex 1
+own-package LagrangeWeb.Journey.files/0
+own-package LagrangeWeb.Journey.lint/1
+own-package LagrangeWeb.Journey.prepare/3
+own-package LagrangeWeb.Journey.ratchet/0
+own-package LagrangeWeb.Journey.session/2
+own-package LagrangeWeb.Journey.smoke/0
+own-package LagrangeWeb.Surface.Test.Gate.check/3
+own-package LagrangeWeb.Surface.Test.Gate.presentations/0

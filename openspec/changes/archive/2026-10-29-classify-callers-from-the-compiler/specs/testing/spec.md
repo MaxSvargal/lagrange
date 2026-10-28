@@ -4,9 +4,11 @@
 
 The surface step SHALL classify every public function from the compiler's
 call data as dead, test-only, own-package, cross-package, product or
-callback. The baseline SHALL hold only dead and test-only rows, and an
-own-package function SHALL be hidden from the documented API, or the step
-SHALL fail naming it.
+callback. The baseline SHALL hold only dead, test-only and product rows and
+the own-package rows it held when this requirement landed; any other
+documented own-package function SHALL be hidden from the documented API, or
+the step SHALL fail naming it. A product row SHALL keep its class when no
+product checkout is present, reported as unverified.
 
 #### Scenario: an aliased call counts {#testing/FR-305/S1}
 - **WHEN** another package calls a function only through an `alias`

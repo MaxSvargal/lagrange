@@ -17,6 +17,7 @@ defmodule Ops.Gates.SourceRules do
     Gatehouse.SourceRules.StageKills,
     Gatehouse.SourceRules.TestHygiene,
     Gatehouse.SourceRules.Shell,
+    Gatehouse.SourceRules.NewExports,
     Ops.Gates.SourceRules.HostPackage
   ]
 

@@ -1,0 +1,10 @@
+## 1. Stale rows
+
+- [x] 1.1 `Gatehouse.Bookkeeping.stale/3` over every violation and ceiling kind. Verify: test keyed `testing/FR-303/S4`; oracle: the rewritten file's bytes.
+  - Decided 2026-10-29: `stale(kind, text, held)` takes the kind and the text, and `held` as the keys that still hold or a predicate, and returns the stale rows and the text without them. Passing the kind keeps a fixture free of glob settings; a dropped row's leading comment lines stay. `:register` and `:ledger` files record history and return no stale row.
+- [x] 1.2 `package_surface`, `graph`, `complexity` and the bytes and test ceilings call it and fail. Verify: tests keyed `testing/FR-303/S1`-`S3`; oracle: the named rows.
+  - Decided 2026-10-29: Lagrange has no complexity step yet (`report-complexity-ceilings` is open), so its ceilings get `stale/3` when that step lands. The graph check is pure over parsed rows, so it finds its stale baseline edges and ceiling rows itself, as `stale` findings that `--check` fails on.
+  - Decided 2026-10-29: an advisory check fails on a stale row through a new `Gatehouse.Finding` field, `blocking: true`; doc and spec byte ceilings and `package_surface` use it. A `test.ceiling` row is stale when no suite check reads its key; `hygiene_*` rows stay with the test-hygiene source rule in `ops`. Scalar ceilings (`options.ceiling` and the like) hold one number and are never stale.
+  - Decided 2026-10-29: `mix gatehouse.surface [--write]` runs the step on its own and is the fix the failure names; an `unused` row another package now calls names that caller.
+- [x] 1.3 Lagrange's baselines rewritten once. Verify: `mix precommit` passes. {no-behavior: baseline rows}
+  - Decided 2026-10-29: only the 29 stale `surface.baseline` rows were dropped (the eight `Axonn.Agents.*` rows among them), leaving the report-only rows for `classify-callers-from-the-compiler`; `openspec/specs/bytes.ceiling` was rewritten by `mix gatehouse.openspec.bytes --write`, dropping 26 rows for specs that moved to products.

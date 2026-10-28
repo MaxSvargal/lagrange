@@ -4,7 +4,8 @@ defmodule Gatehouse.DocRules do
   `(unenforced)`, and each `<ref>` resolves to a gate step, a name under
   `known:` or a tracked file (`verification/FR-048`). The `(unenforced)`
   count against its ceiling, the rule count against its record and a doc
-  over its byte row are reported, never failed (`testing/FR-059`).
+  over its byte row are reported, never failed (`testing/FR-059`); a byte
+  row naming no doc fails (`testing/FR-303`).
 
   The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
   `count:`, `bytes:` and `unenforced:` (the files holding the rule count,
@@ -327,7 +328,7 @@ defmodule Gatehouse.DocRules do
 
     for note <- notes, do: Mix.shell().info([:yellow, "reported: doc_rules: #{note}"])
 
-    case forbid(check(docs, known?), forbidden(root)) do
+    case forbid(check(docs, known?), forbidden(root) ++ stale_bytes(docs, file.(:bytes))) do
       :ok ->
         Mix.shell().info(
           "doc_rules: every rule names its check; #{recorded || rule_count(docs)} rules, " <>
@@ -341,6 +342,17 @@ defmodule Gatehouse.DocRules do
         Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`
         """)
     end
+  end
+
+  defp stale_bytes(_docs, nil), do: []
+
+  defp stale_bytes(docs, path) do
+    held = MapSet.new(docs, &elem(&1, 0))
+    {rows, _text} = Gatehouse.Bookkeeping.stale(:bytes, File.read!(path), held)
+
+    for row <- rows,
+        do:
+          "#{Path.basename(path)}: #{row.key} is no doc this check reads; `mix gatehouse.doc_rules --write` drops the row"
   end
 
   defp forbid(:ok, []), do: :ok

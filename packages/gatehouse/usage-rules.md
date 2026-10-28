@@ -29,3 +29,7 @@
   CI-only variables in `ci_env:`; list readers other than `Application`
   in `config: [readers:]`. Run `mix gatehouse.registries --write` once to
   baseline what exists, then fix rows rather than add them.
+- A public function the diff adds with no caller in `lib/` outside its module
+  fails the `new_exports` source rule: make it `defp`, add `@doc false`, or
+  name it in the package's usage rules. List behaviours a framework calls by
+  name under `package_surface: [callbacks: [...]]`.

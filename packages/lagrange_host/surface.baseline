@@ -1,0 +1,20 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+data lib/lagrange_host.ex Code.eval_file
+own-package LagrangeHost.Deploy.log_path/3
+own-package LagrangeHost.Deploy.tee/4
+own-package LagrangeHost.Inventory.resolve/3
+own-package LagrangeHost.Logs.command/3
+own-package LagrangeHost.Molecule.run/4
+own-package LagrangeHost.Molecule.scenario/3
+own-package LagrangeHost.Molecule.scenarios/2
+own-package LagrangeHost.Rehearse.fixture/1
+own-package LagrangeHost.Rehearse.run/2
+own-package LagrangeHost.Remote.run/5
+own-package LagrangeHost.Remote.ssh/2
+own-package LagrangeHost.Tools.ensure/3
+own-package LagrangeHost.ansible_core/2
+own-package LagrangeHost.converge/3
+own-package LagrangeHost.load/1
+own-package LagrangeHost.package_roles/0
+own-package LagrangeHost.priv/0
+own-package LagrangeHost.roles_path/2

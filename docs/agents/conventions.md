@@ -124,10 +124,18 @@ package on `plug`.
 - A `level: platform` draft's proposal names two consumers, the first by a
   file that exists, with `Cost:` and `Escape hatch:` lines, or says
   `one (incubating)` and names no `packages/<name>/lib` path. (unenforced)
-- `mix package_surface`, a `precommit` step (`Gatehouse.PackageSurface`, the kit half `Ops.KitSurface`): no new
+- `mix gatehouse.surface [--write]`, a `precommit` step (`Gatehouse.PackageSurface`, the kit half `Ops.KitSurface`): no new
   export or option that nothing outside the package uses, no rules held as
   data, and `Application` env read only in the package's Config module,
-  against `packages/*/surface.baseline` and `options.ceiling`.
+  against `packages/*/surface.baseline` and `options.ceiling`; a baseline row
+  that no longer holds fails. Each public function is classed from the
+  compiler's call data (`dead`, `test-only`, `own-package`, `cross-package`,
+  `product`, `callback`); a documented `own-package` function the baseline
+  does not hold fails: add `@doc false` or `tier: :internal`.
+- The `new_exports` source rule fails a public `def` the diff adds with no
+  caller in `lib/` outside its module, unless it is `@impl`, `@doc false`,
+  `tier: :internal`, a `callbacks:` behaviour's, or named in the package's
+  usage rules.
 
 ## Naming
 

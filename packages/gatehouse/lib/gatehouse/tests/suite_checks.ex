@@ -3,11 +3,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
   Static checks over a test tree and the seeded repeat check: an
   `async: false` whose `# Sync:` reason names no accepted resource
   (`testing/FR-081`), a key two tests hold, a private path, address or
-  credential, and the rows of `dir/test.ceiling` (`lines N`, `sync N`,
-  `unkeyed N`, `quarantine N`). A tree is `dir/test`.
+  credential, the rows of `dir/test.ceiling` (`lines N`, `sync N`,
+  `unkeyed N`, `quarantine N`) and a row there no check reads
+  (`testing/FR-303`). A tree is `dir/test`.
   """
 
-  @checks [:overlap, :sync, :private]
+  @checks [:overlap, :sync, :private, :stale]
+  @ceiling_keys ~w(lines sync unkeyed quarantine wall polls)
   @source_exts ~w(.ex .exs)
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
   @sync_reason ~r/^\s*#\s*Sync:\s*(\S.*)$/
@@ -46,6 +48,20 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def findings(dir, check, opts \\ [])
 
   def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
+
+  def findings(dir, :stale, _opts) do
+    with {:ok, text} <- File.read(Path.join(dir, "test.ceiling")),
+         {[_ | _] = rows, _text} <- Gatehouse.Bookkeeping.stale(:keyed, text, &read?/1) do
+      for row <- rows,
+          do: %{
+            file: "test.ceiling",
+            line: nil,
+            detail: "#{row.key}: a row no check reads; drop it"
+          }
+    else
+      _ -> []
+    end
+  end
 
   def findings(dir, :sync, _opts) do
     accepted = sync_reasons(dir)
@@ -107,6 +123,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   end
 
   defp describe(test), do: "#{test.file}:#{test.line} #{inspect(test.name)}"
+
+  defp read?(key), do: key in @ceiling_keys or String.starts_with?(key, "hygiene_")
 
   # -- ceilings --------------------------------------------------------------
 

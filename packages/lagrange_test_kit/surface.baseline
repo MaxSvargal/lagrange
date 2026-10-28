@@ -1,0 +1,47 @@
+# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+dead LagrangeTestKit.Clock.advance/1
+dead LagrangeTestKit.Clock.freeze/1
+dead LagrangeTestKit.Owner.as/2
+dead LagrangeTestKit.Owner.carry/0
+dead LagrangeTestKit.Ports.expect_port/3
+dead LagrangeTestKit.Ports.stub_port/2
+dead LagrangeTestKit.Seed.seed!/2
+dead LagrangeTestKit.ServicePin.read!/1
+dead LagrangeTestKit.Shares.capacities/1
+dead LagrangeTestKit.Shares.override/2
+dead LagrangeTestKit.Shares.start_link/1
+dead LagrangeTestKit.surface/0
+own-package LagrangeTestKit.ConnCase.as_owner/2
+own-package LagrangeTestKit.DataCase.errors_on/1
+own-package LagrangeTestKit.DataCase.refute_tenant_schemas!/1
+own-package LagrangeTestKit.DataCase.setup_sandbox/2
+own-package LagrangeTestKit.DataCase.start_owner/1
+own-package LagrangeTestKit.DataCase.sweep!/1
+own-package LagrangeTestKit.Database.dead_run_databases/2
+own-package LagrangeTestKit.Database.image/2
+own-package LagrangeTestKit.Database.reap/1
+own-package LagrangeTestKit.Database.remove_server/1
+own-package LagrangeTestKit.Database.server_state/1
+own-package LagrangeTestKit.Database.stale_templates/3
+own-package LagrangeTestKit.Database.template_name/1
+own-package LagrangeTestKit.Database.unavailable/0
+own-package LagrangeTestKit.Events.listen/1
+own-package LagrangeTestKit.Owner.adopt/2
+own-package LagrangeTestKit.Owner.close/1
+own-package LagrangeTestKit.Owner.lookup/0
+own-package LagrangeTestKit.Owner.open/2
+own-package LagrangeTestKit.Owner.owner_of/1
+own-package LagrangeTestKit.Owner.value/2
+own-package LagrangeTestKit.Shares.claim/2
+own-package LagrangeTestKit.Shares.claim_tags/1
+test-only LagrangeTestKit.Database.committed/3
+test-only LagrangeTestKit.Database.url_for/3
+test-only LagrangeTestKit.TenantIsolation.assert_isolated/2
+test-only LagrangeTestKit.on?/1
+env lib/lagrange_test_kit.ex 3
+env lib/lagrange_test_kit/config.ex 1
+env lib/lagrange_test_kit/conn_case.ex 1
+env lib/lagrange_test_kit/ports.ex 1
+env lib/lagrange_test_kit/queries.ex 1
+env lib/lagrange_test_kit/state.ex 1
+env lib/lagrange_test_kit/switch.ex 1

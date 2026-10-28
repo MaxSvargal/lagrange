@@ -1,5 +1,5 @@
 defmodule Gatehouse.PackageSurface.Check do
-  @moduledoc "Each package's surface past its baseline and ceiling, and its OS env reads, reported (`platform/FR-040`, `testing/FR-059`, `testing/FR-291`)."
+  @moduledoc "Each package's surface past its baseline and ceiling, and its OS env reads, reported; a stale row or an unhidden own-package function fails (`platform/FR-040`, `testing/FR-059`, `testing/FR-291`, `testing/FR-303`, `testing/FR-305`)."
   @behaviour Gatehouse.Check
 
   alias Gatehouse.PackageSurface
@@ -11,13 +11,19 @@ defmodule Gatehouse.PackageSurface.Check do
   def findings(root) do
     exempt = PackageSurface.os_env_exempt(root)
 
-    for package <- PackageSurface.packages(root),
-        uses = PackageSurface.uses(PackageSurface.consumer_roots(package, root), package),
-        problem <- PackageSurface.problems(package, uses, exempt) do
+    for {package, uses} <- PackageSurface.contexts(root),
+        uses = Map.put(uses, :classes, PackageSurface.classes(package, uses)),
+        {blocking, problem} <-
+          Enum.map(PackageSurface.problems(package, uses, exempt), &{false, &1}) ++
+            Enum.map(
+              PackageSurface.stale(package, uses) ++ PackageSurface.unhidden(package, uses),
+              &{true, &1}
+            ) do
       %Gatehouse.Finding{
         rule: "package_surface",
         file: Path.relative_to(package, root),
-        message: problem
+        message: problem,
+        blocking: blocking
       }
     end
   end

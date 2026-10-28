@@ -192,4 +192,12 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
       assert status != 0
     end
   end
+
+  @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
+  test "a test.ceiling row no check reads is stale", %{tmp_dir: dir} do
+    put(dir, "test.ceiling", "lines 10\nhygiene_sleep 0\nretired 3\n")
+
+    assert [%{file: "test.ceiling", detail: "retired: a row no check reads; drop it"}] =
+             SuiteChecks.findings(dir, :stale)
+  end
 end

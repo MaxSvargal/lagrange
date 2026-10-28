@@ -76,6 +76,8 @@ defmodule Gatehouse.Graph do
     * `listed export` -- an export listed though a source exports it already;
     * `baseline` -- a context edge over its baseline row or missing from it;
     * `ceiling` -- a context listing more or fewer exports than its ceiling;
+    * `stale` -- a baseline edge that carries nothing, or a ceiling row for
+      no context (`testing/FR-303`);
     * `surface` -- a module of a `surface:` namespace that `surface:` lacks.
 
   The baseline, ceilings and surface are skipped when `nil`.
@@ -180,20 +182,29 @@ defmodule Gatehouse.Graph do
 
   defp baseline(between, rows) do
     rows = Map.new(rows, fn {from, to, count} -> {{from, to}, count} end)
-    {over, _under} = Baseline.compare(rows, between)
+    {over, under} = Baseline.compare(rows, between)
 
-    for {from, to, was, now} <- over,
+    for({from, to, was, now} <- over,
         do:
           finding(
             "baseline",
             "#{label(from)} to #{label(to)} carries #{now}, the baseline #{was || 0}"
           )
+    ) ++
+      for {from, to, _was, 0} <- under,
+          do:
+            finding(
+              "stale",
+              "#{label(from)} to #{label(to)} carries none; `--write-baseline` drops the row"
+            )
   end
 
   defp ceiling(_contexts, nil), do: []
 
   defp ceiling(contexts, ceilings) do
-    for {name, entry} <- Enum.sort(contexts),
+    named = MapSet.new(contexts, fn {name, _entry} -> label(name) end)
+
+    for({name, entry} <- Enum.sort(contexts),
         count = length(entry[:exports] || []),
         count != ceilings[label(name)],
         do:
@@ -201,6 +212,10 @@ defmodule Gatehouse.Graph do
             "ceiling",
             "#{label(name)}: #{count} exports, the ceiling #{ceilings[label(name)] || "none"}"
           )
+    ) ++
+      for {name, _count} <- Enum.sort(ceilings),
+          not MapSet.member?(named, name),
+          do: finding("stale", "#{name}: a ceiling row for no context")
   end
 
   defp surface(_into, nil), do: []

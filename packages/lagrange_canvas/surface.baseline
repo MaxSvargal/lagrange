@@ -1,12 +1,14 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-unused LagrangeCanvas.Fold.ClassExpression.express/4
-unused LagrangeCanvas.Fold.Scanner.mark/1
-unused LagrangeCanvas.Fold.Scanner.marker/0
-unused LagrangeCanvas.Fold.Scanner.starts/1
-unused LagrangeCanvas.Vocabulary.admissible?/1
-unused LagrangeCanvas.Vocabulary.asset_id/1
-unused LagrangeCanvas.Vocabulary.insert/1
-unused LagrangeCanvas.Vocabulary.move/1
-unused LagrangeCanvas.Vocabulary.properties/0
-unused LagrangeCanvas.Vocabulary.rich_text/1
-unused LagrangeCanvas.Vocabulary.token/1
+own-package LagrangeCanvas.Fold.ClassExpression.express/4
+own-package LagrangeCanvas.Fold.Scanner.mark/1
+test-only LagrangeCanvas.Fold.Scanner.marker/0
+own-package LagrangeCanvas.Fold.Scanner.starts/1
+own-package LagrangeCanvas.Vocabulary.admissible?/1
+own-package LagrangeCanvas.Vocabulary.asset_id/1
+own-package LagrangeCanvas.Vocabulary.insert/1
+own-package LagrangeCanvas.Vocabulary.move/1
+dead LagrangeCanvas.Vocabulary.properties/0
+own-package LagrangeCanvas.Vocabulary.rich_text/1
+own-package LagrangeCanvas.Vocabulary.token/1
+own-package LagrangeCanvas.Vocabulary.reduce/2
+own-package LagrangeCanvas.Vocabulary.writes/0

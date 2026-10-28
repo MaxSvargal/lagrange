@@ -187,8 +187,7 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
     """
       * No delegated driver is wired, so the backend has nothing to launch through.
 
-        Set AXONN_DELEGATED_DRIVER=cli (which is also what an unset variable now
-        means), or name the module directly:
+        Name the driver module:
 
             config :lagrange_engine, Lagrange.Engine.Roles.Model,
               delegated_driver: Lagrange.ModelAccess.Cli
@@ -198,9 +197,10 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
   defp explain({:storage_root, :storage_root_not_configured}) do
     """
       * No tenant storage root is configured, so no run has a directory to work in
-        and the CLI cannot be confined to one (022 FR-005, D35).
+        and the CLI cannot be confined to one.
 
-        Set AXONN_TENANT_STORAGE_ROOT to an ABSOLUTE path this node may write.
+        Set `config :lagrange_platform, Lagrange.Storage.Filesystem, root:` to an
+        ABSOLUTE path this node may write.
         Every run's files land under <root>/<tenant>/<run>, so it must be a
         directory whose contents this deployment is willing to treat as tenant
         data. config/dev.exs supplies a repository-local default; there is
@@ -213,8 +213,9 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
     """
       * The tenant storage root #{inspect(root)} is not an absolute path.
 
-        Set AXONN_TENANT_STORAGE_ROOT to an absolute path. A relative root would
-        resolve against whatever directory the node happened to start in.
+        Set `config :lagrange_platform, Lagrange.Storage.Filesystem, root:` to an
+        absolute path. A relative root would resolve against whatever directory
+        the node happened to start in.
     """
   end
 
@@ -222,7 +223,8 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
     """
       * The tenant storage root is unusable: #{inspect(other)}.
 
-        Set AXONN_TENANT_STORAGE_ROOT to an absolute path this node may write.
+        Set `config :lagrange_platform, Lagrange.Storage.Filesystem, root:` to an
+        absolute path this node may write.
     """
   end
 

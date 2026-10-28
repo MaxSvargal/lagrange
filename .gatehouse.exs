@@ -60,7 +60,9 @@
   ],
   package_surface: [
     packages: "packages/*",
-    consumers: ["packages/*"],
+    consumers: ["packages/*", "ops"],
+    products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    callbacks: [AshAuthentication.Secret],
     os_env_exempt: [
       "packages/gatehouse/lib/**/*.ex",
       "packages/lagrange_test_kit/lib/**/*.ex",

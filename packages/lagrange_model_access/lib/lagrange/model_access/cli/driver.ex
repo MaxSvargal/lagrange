@@ -8,7 +8,9 @@ defmodule Lagrange.ModelAccess.Cli.Driver do
   `invoke/3` returns events, never a usage map.
 
   `Lagrange.ModelAccess.Cli` is the real implementation. Wiring it is a
-  deployment decision (`AXONN_DELEGATED_DRIVER`); an unwired host gets
+  deployment decision
+  (`config :lagrange_engine, Lagrange.Engine.Roles.Model, delegated_driver:`);
+  an unwired host gets
   `{:error, {:backend_not_wired, :delegated_cli}}`, and
   `Lagrange.Engine.Roles.Model.Guard` refuses to boot a host with no driver.
 
