@@ -70,6 +70,11 @@ defmodule Gatehouse.Tests.LanesTest do
     assert Enum.uniq(held) == [:ran]
   end
 
+  test "a project that names no lane table runs its one suite at its root", %{root: root} do
+    assert Lanes.table(root) == Lanes.OneSuite
+    assert Lanes.OneSuite.base_lanes() == [{"test", "", [], []}]
+  end
+
   test "--dry-run prints each lane with its env and runs nothing", %{root: root} do
     assert :ok = Lanes.main(["--dry-run", "--set", "first"], root: root, table: Table)
     assert_received {:mix_shell, :info, ["one: mix test in one MIX_ENV=test"]}

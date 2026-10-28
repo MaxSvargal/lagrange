@@ -73,12 +73,20 @@ defmodule Gatehouse.Tests.Lanes do
                         cases: 0
   end
 
-  @doc "The lane table module of the project at `root`."
+  defmodule OneSuite do
+    @moduledoc "The lane table of a project whose `.gatehouse.exs` names none: its one suite."
+    @behaviour Gatehouse.Tests.Lanes.Table
+
+    @impl true
+    def base_lanes, do: [{"test", "", [], []}]
+
+    @impl true
+    def split(_name), do: :single
+  end
+
+  @doc "The lane table module of the project at `root`, `OneSuite` when it names none."
   def table(root \\ Gatehouse.Config.root()) do
-    case Settings.get(root).lanes do
-      nil -> Mix.raise("tests: [lanes:] names no lane table in .gatehouse.exs")
-      module -> Code.ensure_loaded!(module)
-    end
+    Code.ensure_loaded!(Settings.get(root).lanes || OneSuite)
   end
 
   @doc """

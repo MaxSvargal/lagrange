@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A project whose `.gatehouse.exs` names no `tests: [lanes:]` table runs
+  its one suite at its root, so the default `prepush` gate's
+  `test.affected` works without a table.
+
 ## 0.1.0
 
 - First release: gates, source rules, test selection and lanes, mutation

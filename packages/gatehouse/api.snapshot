@@ -497,6 +497,7 @@ module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Closure.Graph
 module Gatehouse.Tests.Lanes
+module Gatehouse.Tests.Lanes.OneSuite
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Quarantine
 module Gatehouse.Tests.Recorder
