@@ -68,7 +68,8 @@ defmodule Ops.Gates do
             fix:
               {:edit,
                "the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips"}
-          )
+          ),
+          Gatehouse.Steps.step(:"deps.audit")
         ]
 
     checked = Enum.map(static, & &1.name)

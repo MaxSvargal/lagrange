@@ -68,6 +68,7 @@ fails on a difference or a step with no fix.
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips |
+| `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:"deps.audit"`, which runs `mix
+  gatehouse.deps_audit`: `mix hex.audit` and `mix deps.audit` against the
+  committed `deps.accepted`. An unaccepted retired package or advisory
+  fails, named with its patched versions; a stale row and an unreachable
+  feed are reported.
+- A keyword `gates:` names `:complexity`, which reports each package's
+  measures above its `complexity.ceiling`.
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

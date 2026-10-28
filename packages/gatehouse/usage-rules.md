@@ -10,3 +10,7 @@
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix
+  deps.audit` (add `mix_audit`), and fails on a finding `deps.accepted` does
+  not name. Clear an advisory with an in-range `mix deps.update`; accept one
+  only with a row and its reason, and remove a row once it matches nothing.

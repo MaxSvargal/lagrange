@@ -2,7 +2,7 @@ defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules` and
-  `:complexity`, plus
+  `:complexity` and `:"deps.audit"`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -102,6 +102,19 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows"}
+    }
+  end
+
+  def step(:"deps.audit") do
+    %Step{
+      name: "deps.audit",
+      checks: "no retired package or advisory in mix.lock outside deps.accepted",
+      command: "gatehouse.deps_audit",
+      run: task("gatehouse.deps_audit"),
+      guards: :security,
+      fix:
+        {:edit,
+         "bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason"}
     }
   end
 

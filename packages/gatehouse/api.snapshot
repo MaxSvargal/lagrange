@@ -109,6 +109,8 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.DepsAudit.report/4
+fun Gatehouse.DepsAudit.run/1
 fun Gatehouse.DocRules.blocks/1
 fun Gatehouse.DocRules.byte_ceilings/0
 fun Gatehouse.DocRules.byte_ceilings/1
@@ -477,6 +479,7 @@ module Gatehouse.CompileConnected
 module Gatehouse.Complexity
 module Gatehouse.Config
 module Gatehouse.Config.Section
+module Gatehouse.DepsAudit
 module Gatehouse.DocRules
 module Gatehouse.Finding
 module Gatehouse.Gate
@@ -536,6 +539,7 @@ module Mix.Tasks.Gatehouse.BoundaryCoverage
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
 module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.Complexity
+module Mix.Tasks.Gatehouse.DepsAudit
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix

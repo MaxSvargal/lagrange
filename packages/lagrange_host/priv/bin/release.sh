@@ -19,6 +19,8 @@
 #   internal-port        print the serving slot's internal endpoint port
 #   prune                remove releases nothing points at, oldest first
 #   digest DIR           print the content digest of a release directory
+#   sbom DIR             write DIR/bom.json, the CycloneDX SBOM of the locked
+#                        dependencies, when the product depends on sbom
 #
 # The release name (AXONN_RELEASE) and the layout root (AXONN_ROOT) come from the
 # environment or ops/host/product.env:
@@ -190,6 +192,17 @@ smoke_gateway() {
 			"$erts/bin/erlexec" -noshell -eval 'halt().' >&2
 }
 
+write_sbom() {
+	local rel="$1" recurse=()
+	grep -q apps_path mix.exs && recurse=(--recurse)
+	if ! mix help sbom.cyclonedx >/dev/null 2>&1; then
+		say "the product does not depend on sbom; $rel has no bom.json"
+		return 0
+	fi
+	mix sbom.cyclonedx ${recurse[@]+"${recurse[@]}"} --force --no-enhance-metadata --no-vulnerabilities --output "$rel/bom.json" >&2 ||
+		say "the SBOM could not be written; $rel has no bom.json"
+}
+
 cmd_build() {
 	local sha="$1" staged tmp commit
 	valid_sha "$sha" || die "not a full commit id: $sha"
@@ -219,6 +232,7 @@ cmd_build() {
 	mix release "$RELEASE_NAME" --overwrite --path "$tmp" >&2
 
 	[ -x "$tmp/bin/$RELEASE_NAME" ] || die "the release assembled no executable"
+	write_sbom "$tmp"
 	mkdir -p "$tmp/ops"
 	cp -a ops/ansible ops/host ops/caddy "$tmp/ops/"
 	mkdir -p "$tmp/packages/lagrange_host"
@@ -512,6 +526,7 @@ prune)
 	cmd_prune_deployed
 	;;
 digest) tree_digest "${2:-}" ;;
+sbom) write_sbom "${2:-.}" ;;
 *)
 	sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
 	exit 2

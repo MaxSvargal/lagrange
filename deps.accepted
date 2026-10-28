@@ -1,0 +1,2 @@
+# Advisories and retired packages the deps.audit step accepts (testing/FR-297).
+# A row: <advisory id or CVE> <package> <reason>, or retired <package> <reason>.

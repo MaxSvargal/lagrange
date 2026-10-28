@@ -42,6 +42,7 @@ defmodule Lagrange.Workspace.MixProject do
       {:lagrange_ops, path: "ops", only: [:dev, :test], runtime: false, env: Mix.env()},
       {:igniter, "~> 0.6", runtime: false},
       {:sobelow, "~> 0.13", only: [:dev, :test], runtime: false},
+      {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       {:stream_data, "~> 1.0"},
       {:plug, "~> 1.15"},
