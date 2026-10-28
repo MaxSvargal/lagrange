@@ -2,26 +2,20 @@
 # number when its context lists fewer; raising one is a reviewed decision.
 Accounts	18	# change: grant-asked-hosts-and-hold-back-guessing
 Assets	1
-Axonn	16	# change: run-the-engine-without-the-builder
+Lagrange	19
 Billing	1	# change: resume-suspended-jobs-and-check-queues
-Build	33	# change: move-run-facts-into-the-products
 Deliverables	0
-Design	92	# change: open-a-design-in-its-own-tab
 Effects	0
-Engine	123	# change: move-run-facts-into-the-products
-Hosting	39	# change: back-up-and-restore-the-platform
+Engine	121
 Http	2
 Mailer	2
 Metering	2
 ModelAccess	12
-Observability	0
+Observability	1
 Operators	8	# change: resume-suspended-jobs-and-check-queues
 Passkeys	6
 Product	3	# change: refine-the-platform-and-framework
-Release	1
-Routing	12
 Storage	8
-Studio	10	# change: move-the-product-out-of-the-engine
 Tenancy	9	# change: resume-suspended-jobs-and-check-queues
 Tracing	1
 Verification	1	# change: refine-the-platform-and-framework

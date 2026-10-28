@@ -1,22 +1,6 @@
 # Test files that enforce a declaration rule from outside (`testing/FR-085`).
 # A row only falls: move its rule into the DSL's verifier (`testing/FR-084`)
 # and delete the row.
-apps/axonn/test/axonn/accounts/platform_role_reach_test.exs
-apps/axonn/test/axonn/design/phase_is_the_one_writer_test.exs
-apps/axonn/test/axonn/design/planning_guard_test.exs
-apps/axonn/test/axonn/engine/vocabularies/the_roles_are_declared_in_exactly_one_place_test.exs
-apps/axonn/test/axonn/resource/operator_access_capture_test.exs
-apps/axonn/test/axonn/resource/tenant_isolation/adopting_the_extension_changes_no_authorization_outcome_test.exs
-apps/axonn/test/axonn/resource/tenant_isolation_listing_test.exs
-apps/axonn/test/axonn/routing/authorization_schedule_test.exs
-apps/axonn/test/axonn/routing/tenant_id_is_never_an_actor_source_test.exs
-apps/axonn/test/mix_tasks/mutation_test.exs
-apps/axonn/test/promoted/derive_admin_pages_from_resources/retention_test.exs
-apps/axonn/test/promoted/every_tenant_row_carries_its_tenant/tenant_content_test.exs
-apps/axonn/test/promoted/name_the_engine/engine_is_named_test.exs
-apps/axonn/test/promoted/sandbox_isolation_is_graded/owner_isolation_test.exs
-apps/axonn/test/promoted/stand_up_the_admin_app/release_test.exs
-apps/axonn_web/test/axonn_web/feed_rule_test.exs
 packages/lagrange_gen/test/lagrange_gen/accounts_test.exs
 packages/lagrange_gen/test/lagrange_gen/recipes_test.exs
 packages/lagrange_model_access/test/lagrange/model_access/credential_placement_test.exs

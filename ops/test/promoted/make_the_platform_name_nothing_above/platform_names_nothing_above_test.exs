@@ -8,9 +8,8 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
   use ExUnit.Case, async: true
 
   @platform ~w(Accounts Assets Billing Mailer Metering Operators Passkeys
-               Storage Tenancy Axonn)
-  @above ~w(Engine ModelAccess Tracing Build Design Studio Release Application
-            Routing Hosting)
+               Storage Tenancy Lagrange)
+  @above ~w(Engine ModelAccess Tracing Deliverables Observability)
 
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 

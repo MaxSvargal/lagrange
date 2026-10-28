@@ -5,28 +5,37 @@ defmodule Ops.ContextExports do
   `ops/contexts.exs` declares, per context, its layer and the modules other
   contexts and the web apps may name. Each Ash domain in `ash_domains` and
   its resources are exported without being listed (`platform/FR-030`). This
-  module reads every cross-context reference in the umbrella's lib trees by
+  module reads every cross-context reference in the packages' lib trees by
   full module name and reports each one whose target is not exported, each
-  listed export nothing outside names, and each context whose listed count
+  listed export nothing in this repository names, and each context whose listed count
   differs from its ceiling in `ops/baselines/context_exports.tsv`
   (`platform/FR-031`).
 
-  A context is a directory under `apps/axonn/lib/axonn`, plus `Axonn` for the
-  modules beside the directories. A file outside every context (`application.ex`,
-  `lib/mix`, `axonn_web`, `axonn_admin`) may name only exported modules. An
-  export covers its own module and none nested in it. A module a file
-  defines is not a reference from that file.
+  A context is a directory under a tree `Ops.DomainGraph.package_roots/0` names, plus
+  `Lagrange` for the modules beside the directories. A file outside every
+  context (`lib/mix`, a package's other modules) may name only exported
+  modules. An export covers its own module and none nested in it. A module a
+  file defines is not a reference from that file.
   """
 
-  @callers ~w(apps/axonn/lib apps/axonn_web/lib apps/axonn_admin/lib packages/lagrange_admin_kit/lib packages/lagrange_engine/lib packages/lagrange_platform/lib packages/lagrange_model_access/lib packages/lagrange_web_kit/lib)
-  @source_root "apps/axonn/lib/axonn"
+  @root Path.expand("../..", __DIR__)
+  @substrate ~w(packages/lagrange_resource/lib)
   @declaration "ops/contexts.exs"
   @ceilings "ops/baselines/context_exports.tsv"
 
   @behaviour Gatehouse.Graph.Source
 
-  @doc "The lib trees whose files are callers, relative to the repository root."
-  def callers, do: @callers
+  @doc """
+  The lib trees whose files are callers, relative to `repo_root`: every
+  package's but the substrate's (`#{Enum.join(@substrate, ", ")}`), whose
+  modules every context compiles against and which is no context.
+  """
+  def callers(repo_root \\ @root) do
+    for lib <- Path.wildcard(Path.join(repo_root, "packages/*/lib")),
+        relative = Path.relative_to(lib, repo_root),
+        relative not in @substrate,
+        do: relative
+  end
 
   @doc "The declaration path, relative to the repository root."
   def declaration_path, do: @declaration
@@ -37,7 +46,7 @@ defmodule Ops.ContextExports do
     declaration
   end
 
-  @doc "The full module name of every `Axonn` or `Lagrange` module named in `path`."
+  @doc "The full module name of every `Lagrange` module named in `path`."
   def references(path),
     do:
       path
@@ -45,19 +54,14 @@ defmodule Ops.ContextExports do
       |> Gatehouse.Graph.References.full_names(Ops.DomainGraph.namespace())
 
   @doc "The context of the real tree that `module` belongs to, or nil."
-  def owner(module), do: owner(module, ["Axonn" | Ops.DomainGraph.nodes()] -- ["Application"])
+  def owner(module), do: owner(module, Ops.DomainGraph.nodes())
 
-  @doc "The context among `names` that `module` belongs to, or nil outside `Axonn` and `Lagrange`."
+  @doc "The context among `names` that `module` belongs to, or nil outside `Lagrange`."
   def owner(module, names) do
     case Module.split(module) do
-      [root, segment | _] when root in ~w(Axonn Lagrange) ->
-        if segment in names, do: segment, else: "Axonn"
-
-      [root] when root in ~w(Axonn Lagrange) ->
-        "Axonn"
-
-      _ ->
-        nil
+      ["Lagrange", segment | _] -> if segment in names, do: segment, else: "Lagrange"
+      ["Lagrange"] -> "Lagrange"
+      _ -> nil
     end
   end
 
@@ -71,10 +75,12 @@ defmodule Ops.ContextExports do
   """
   def measure(repo_root, names) do
     paths =
-      for caller <- @callers,
+      for caller <- callers(repo_root),
           path <- Path.wildcard(Path.join([repo_root, caller, "**/*.ex"])),
           not Ops.TestKitPaths.test_kit?(path),
           do: path
+
+    if paths == [], do: raise("no package lib under #{repo_root}")
 
     parsed =
       paths
@@ -104,34 +110,26 @@ defmodule Ops.ContextExports do
     with true <- Code.ensure_loaded?(module),
          source when is_list(source) <- module.module_info(:compile)[:source] do
       source = List.to_string(source)
-      Enum.any?(@callers, &String.contains?(source, "/" <> &1 <> "/"))
+      Enum.any?(callers(), &String.contains?(source, "/" <> &1 <> "/"))
     else
       _ -> false
     end
   end
 
   defp caller_owner(file, names) do
-    root =
-      Enum.find(
-        [@source_root | Ops.DomainGraph.package_roots()],
-        @source_root,
-        &String.starts_with?(file, &1 <> "/")
-      )
-
-    case Path.relative_to(file, root) do
-      ^file ->
-        if file == "apps/axonn/lib/axonn.ex", do: "Axonn", else: :outside
-
-      "application.ex" ->
+    case Enum.find(Ops.DomainGraph.package_roots(), &String.starts_with?(file, &1 <> "/")) do
+      nil ->
         :outside
 
-      relative ->
+      root ->
+        relative = Path.relative_to(file, root)
+
         context =
           if String.contains?(relative, "/"),
             do: relative |> String.split("/") |> hd() |> Macro.camelize(),
             else: relative |> Path.rootname() |> Macro.camelize()
 
-        if context in names, do: context, else: "Axonn"
+        if context in names, do: context, else: "Lagrange"
     end
   end
 
@@ -277,8 +275,8 @@ defmodule Ops.ContextExports do
       end)
 
     header = """
-    # Each context's layer (ADR 0008) and the modules other contexts, the shell
-    # and the web apps may name (`platform/FR-003`). Read by `Ops.DomainGraph`
+    # Each context's layer (ADR 0008) and the modules other contexts and the
+    # packages may name (`platform/FR-003`). Read by `Ops.DomainGraph`
     # and `Ops.ContextExports`; nothing in a release reads it.
     #
     # A new reference into another context names one of its exports, or adds

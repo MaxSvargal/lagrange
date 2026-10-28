@@ -1,6 +1,6 @@
 # The accepted domain reference graph: the most references each edge may
 # carry. One tab-separated `from`, `to`, `count` line per cross-domain
-# edge, from `apps/axonn/lib/axonn`, counted off the AST.
+# edge, from the context packages' `lib/lagrange`, counted off the AST.
 #
 #     mix ops.domain_graph --write-baseline
 #
@@ -15,12 +15,6 @@ Accounts	Verification	1
 Assets	Operators	1
 Assets	Storage	10
 Assets	Tenancy	1
-Axonn	Accounts	5
-Axonn	Billing	1
-Axonn	Metering	1
-Axonn	Operators	6
-Axonn	Storage	2
-Axonn	Tenancy	1
 Billing	Accounts	5
 Billing	Http	1
 Billing	Metering	6
@@ -29,6 +23,12 @@ Billing	Product	3
 Billing	Tenancy	9
 Engine	Tracing	16
 Engine	Verification	1
+Lagrange	Accounts	5
+Lagrange	Billing	1
+Lagrange	Metering	1
+Lagrange	Operators	6
+Lagrange	Storage	2
+Lagrange	Tenancy	1
 Metering	Product	2
 Metering	Tenancy	2
 ModelAccess	Assets	5

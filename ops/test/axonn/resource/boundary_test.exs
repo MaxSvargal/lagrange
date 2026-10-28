@@ -1,5 +1,5 @@
 # ⚠️ `Code.require_file/2` before `defmodule`, and guarded against a second
-# load, for the reasons `Axonn.DomainGraphBaselineTest` states at length:
+# load, for the reasons `Lagrange.DomainGraphBaselineTest` states at length:
 # `Ops.DomainGraph` is a build tool that is deliberately not compiled into any
 # application, and loading it in `setup_all` would leave the test bodies
 # compiling against an unavailable module.
@@ -81,7 +81,7 @@ defmodule Axonn.Resource.BoundaryTest do
       |> File.read!()
       |> Code.string_to_quoted!()
       |> Macro.prewalk([], fn
-        {:__aliases__, _meta, [:Axonn, segment | _rest]} = node, acc when is_atom(segment) ->
+        {:__aliases__, _meta, [:Lagrange, segment | _rest]} = node, acc when is_atom(segment) ->
           {node, [Atom.to_string(segment) | acc]}
 
         node, acc ->

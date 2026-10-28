@@ -1,7 +1,8 @@
 defmodule Ops.DomainGraph do
   @moduledoc """
-  The domain reference graph of `apps/axonn/lib/axonn` and the engine and platform packages,
-  measured rather than remembered.
+  The domain reference graph of the context packages' `lib/lagrange` trees,
+  measured rather than remembered. `lagrange_resource` is the substrate every
+  context compiles against, not a context, and is left out.
 
   `mix ops.domain_graph` prints the matrix and, with `--check`, is
   the `domain_graph` precommit step holding the baseline and `forbidden/3`.
@@ -9,7 +10,7 @@ defmodule Ops.DomainGraph do
   `boundary` runs beside it, not instead (`verification/FR-085`): every L1
   domain is an opt-out boundary and the compiler checks only the project it
   compiles. It has no baseline or ranks, and it reports a cycle as a compile
-  warning (three pairs today, all among Build, Design and Studio). `check/2`
+  warning. `check/2`
   is the enforcement (`verification/FR-043`): a new edge, or an edge over its
   baseline count, fails with the edge named; an edge under its count passes
   and names the command that lowers the baseline.
@@ -31,12 +32,12 @@ defmodule Ops.DomainGraph do
   docs, comments and heredocs fall out by construction rather than by a regex
   that has to be right about delimiter nesting.
 
-  What is counted: every `{:__aliases__, _, [:Axonn, Segment | _]}` node in a
-  `.ex` file under `apps/axonn/lib/axonn`, attributed to the domain that owns
-  the file's directory, excluding self-references. An `alias Axonn.Design`
+  What is counted: every `{:__aliases__, _, [:Lagrange, Segment | _]}` node in a
+  `.ex` file under a context package's `lib/lagrange` tree, attributed to the domain that
+  owns the file's directory, excluding self-references. An `alias Lagrange.Engine`
   counts -- it is a real compile-time reference. So does a module assembled
-  from its name (`Module.concat/1` over a literal `Axonn` list or `~w`, or an
-  `:"Elixir.Axonn.<Segment>"` atom): the edge is real at run time.
+  from its name (`Module.concat/1` over a literal `Lagrange` list or `~w`, or an
+  `:"Elixir.Lagrange.<Segment>"` atom): the edge is real at run time.
   """
 
   @behaviour Gatehouse.Graph.Source
@@ -44,7 +45,7 @@ defmodule Ops.DomainGraph do
   @declaration Path.expand("../contexts.exs", __DIR__)
   @external_resource @declaration
 
-  @source_root "apps/axonn/lib/axonn"
+  @root Path.expand("../..", __DIR__)
   @package_roots [
     "packages/lagrange_engine/lib/lagrange",
     "packages/lagrange_platform/lib/lagrange",
@@ -54,16 +55,12 @@ defmodule Ops.DomainGraph do
 
   @doc """
   The node layer of ADR 0008: `:l1` platform services, `:l2` framework, `:l3`
-  products and shell. Each context's layer is declared in `ops/contexts.exs`;
-  `Application`, the shell's `application.ex`, is not a context and is `:l3`.
-  A directory with no entry fails the graph test.
+  products. Each context's layer is declared in `ops/contexts.exs`. A
+  directory with no entry fails the graph test.
   """
   def layers do
     {declaration, _binding} = Code.eval_file(@declaration)
-
-    declaration
-    |> Map.new(fn {name, entry} -> {name, entry[:layer]} end)
-    |> Map.put("Application", :l3)
+    Map.new(declaration, fn {name, entry} -> {name, entry[:layer]} end)
   end
 
   @doc "The rank of every `:l1` context in `ops/contexts.exs` (`platform/FR-012`)."
@@ -79,21 +76,18 @@ defmodule Ops.DomainGraph do
   @doc "The `graph: [namespace:]` of `.gatehouse.exs`, the roots every measured module sits under."
   def namespace, do: @namespace
 
-  @platform_contexts ~w(Accounts Billing Hosting Metering Operators Repo Storage Tenancy)
+  @platform_contexts ~w(Accounts Billing Metering Operators Storage Tenancy)
 
   @doc """
   The edges of `counts` no baseline may admit, each as a line naming the edge and the
-  rule: an email domain proven through the platform resolver (`platform/FR-034`), an
-  engine that names no product, model access or platform context (`engine/FR-391`,
-  `FR-441`, `FR-442`), a platform node that names nothing above it or nothing of
-  equal or higher rank (`platform/FR-001`, `FR-012`), and a framework node that names
-  no product (`model-access/FR-042`).
+  rule: an engine that names no model access or platform context (`engine/FR-441`,
+  `FR-442`), a platform node that names nothing above it or nothing of equal or
+  higher rank (`platform/FR-001`, `FR-012`), and a framework node that names no
+  product (`model-access/FR-042`).
   """
   def forbidden(counts, layers \\ layers(), ranks \\ ranks()) do
     named =
-      [{"Accounts", "Routing", "pass the lookup in instead"}] ++
-        for(p <- ~w(Build Design Studio), do: {"Engine", p, "declare a seam in the pipeline"}) ++
-        [{"Engine", "ModelAccess", "call Lagrange.Engine.Harness or Lagrange.Engine.Models"}] ++
+      [{"Engine", "ModelAccess", "call Lagrange.Engine.Harness or Lagrange.Engine.Models"}] ++
         for(p <- @platform_contexts, do: {"Engine", p, "reach the platform through a port"})
 
     explicit =
@@ -115,27 +109,26 @@ defmodule Ops.DomainGraph do
   end
 
   @doc """
-  The nodes, in the order the matrix prints them: one per directory under
-  `#{@source_root}`, `Axonn` for the modules that sit beside the directories,
-  and `Application` for `application.ex`.
+  The nodes, in the order the matrix prints them: one per directory under a
+  measured tree, and `Lagrange` for the modules that sit beside the directories.
   """
-  def nodes do
-    directories = directory_nodes()
+  def nodes, do: Enum.sort(["Lagrange" | directory_nodes()]) |> Enum.uniq()
 
-    Enum.sort(directories ++ ["Axonn", "Application"])
-    |> Enum.uniq()
+  @doc """
+  The trees this measurement reads, relative to the repository root. Raises
+  when one is missing under `repo_root`: a graph over a missing tree passes
+  every rule over it.
+  """
+  def package_roots(repo_root \\ @root) do
+    case Enum.reject(@package_roots, &File.dir?(Path.join(repo_root, &1))) do
+      [] -> @package_roots
+      missing -> raise "no #{Enum.join(missing, ", ")} under #{repo_root}"
+    end
   end
 
-  @doc "The path this measurement reads, relative to the repository root."
-  def source_root, do: @source_root
-
-  @doc "The package trees measured beside `#{@source_root}`; their directories are nodes too."
-  def package_roots, do: @package_roots
-
   defp directory_nodes do
-    for source <- [@source_root | @package_roots],
-        root = Path.expand(Path.join("../..", source), __DIR__),
-        File.dir?(root),
+    for source <- package_roots(),
+        root = Path.join(@root, source),
         entry <- File.ls!(root),
         File.dir?(Path.join(root, entry)),
         not Ops.TestKitPaths.test_kit?(Path.join(source, entry) <> "/"),
@@ -150,9 +143,8 @@ defmodule Ops.DomainGraph do
   def measure(repo_root) do
     segments = Map.new(directory_nodes(), &{String.to_atom(&1), &1})
 
-    for source <- [@source_root | @package_roots],
+    for source <- package_roots(repo_root),
         root = Path.join(repo_root, source),
-        File.dir?(root),
         directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
         path <- Path.wildcard(Path.join(root, "**/*.ex")),
         not Ops.TestKitPaths.test_kit?(path),
@@ -166,9 +158,6 @@ defmodule Ops.DomainGraph do
     relative = Path.relative_to(path, root)
 
     cond do
-      relative == "application.ex" ->
-        "Application"
-
       String.contains?(relative, "/") ->
         relative |> String.split("/") |> hd() |> Macro.camelize()
 
@@ -176,26 +165,26 @@ defmodule Ops.DomainGraph do
         relative |> Path.rootname() |> Macro.camelize()
 
       true ->
-        "Axonn"
+        "Lagrange"
     end
   end
 
   @doc """
-  The segments after `Axonn` of every module reference in `path`: an alias,
-  `Module.concat/1` over a literal list or `~w` sigil starting with `Axonn`,
-  and an atom `:"Elixir.Axonn.<Segment>..."`.
+  The segments after `Lagrange` of every module reference in `path`: an alias,
+  `Module.concat/1` over a literal list or `~w` sigil starting with `Lagrange`,
+  and an atom `:"Elixir.Lagrange.<Segment>..."`.
   """
   def references(path), do: path |> walk() |> Gatehouse.Graph.References.segments(@namespace)
 
   @doc """
   Every module name written in `path`, in source order, as tagged name parts:
 
-    * `{:alias, parts}` -- an alias starting with `Axonn`;
-    * `{:multi, base, suffixes}` -- `alias Axonn.X.{A, B.C}`;
+    * `{:alias, parts}` -- an alias starting with `Lagrange`;
+    * `{:multi, base, suffixes}` -- `alias Lagrange.X.{A, B.C}`;
     * `{:concat, parts, complete?}` -- `Module.concat/1` over a list or `~w`,
       with its literal leading parts and whether every part was literal;
-    * `{:atom, parts}` -- an `:"Elixir.Axonn..."` atom;
-    * `{:via, parts}` -- `A.B` where `A` is a local alias of an `Axonn` module.
+    * `{:atom, parts}` -- an `:"Elixir.Lagrange..."` atom;
+    * `{:via, parts}` -- `A.B` where `A` is a local alias of a `Lagrange` module.
 
   `references/1` and `Ops.ContextExports.references/1` both read this one walk.
   """
@@ -230,7 +219,7 @@ defmodule Ops.DomainGraph do
     header = """
     # The accepted domain reference graph: the most references each edge may
     # carry. One tab-separated `from`, `to`, `count` line per cross-domain
-    # edge, from `#{@source_root}`, counted off the AST.
+    # edge, from the context packages' `lib/lagrange`, counted off the AST.
     #
     #     mix ops.domain_graph --write-baseline
     #
@@ -259,13 +248,8 @@ defmodule Ops.DomainGraph do
      )}
   end
 
-  defp qualified(node) do
-    product = Path.expand(Path.join(["../..", @source_root, Macro.underscore(node)]), __DIR__)
-
-    if node in ["Axonn", "Application"] or File.dir?(product) or File.regular?(product <> ".ex"),
-      do: "Axonn.#{node}",
-      else: "Lagrange.#{node}"
-  end
+  defp qualified("Lagrange"), do: "Lagrange"
+  defp qualified(node), do: "Lagrange.#{node}"
 
   @doc """
   The `domain_graph` precommit step's result: `{:ok, report}`, naming each

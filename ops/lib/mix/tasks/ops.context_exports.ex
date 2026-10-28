@@ -10,7 +10,9 @@ defmodule Mix.Tasks.Ops.ContextExports do
   With no flag it prints each reference to an unexported module, each listed
   export nothing outside its context names, each listed export that Ash
   domains already export, and each context whose count differs from its
-  ceiling, and exits 1 on any but the last, which is reported.
+  ceiling. It exits 1 on an unexported reference or a listing a domain
+  already exports. An unused export and a ceiling drift are reported: the
+  products that name an export live outside this repository.
 
   `--seed` writes the first declaration, every module reached from outside
   today, to `ops/contexts.exs` or PATH. It refuses when the target exists.
@@ -36,7 +38,7 @@ defmodule Mix.Tasks.Ops.ContextExports do
           exit({:shutdown, 1})
         end
 
-        layers = Map.delete(Ops.DomainGraph.layers(), "Application")
+        layers = Ops.DomainGraph.layers()
         File.write!(target, Ops.ContextExports.seed(repo_root, layers))
         IO.puts("wrote #{target}")
 
@@ -71,7 +73,7 @@ defmodule Mix.Tasks.Ops.ContextExports do
         for {name, count, ceiling} <- drift,
             do: IO.puts("reported: #{name} lists #{count} exports against its ceiling #{ceiling}")
 
-        if violations != [] or unused != [] or generated != [], do: exit({:shutdown, 1})
+        if violations != [] or generated != [], do: exit({:shutdown, 1})
     end
   end
 end

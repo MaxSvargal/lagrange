@@ -54,7 +54,7 @@ defmodule Mix.Tasks.Ops.DomainGraph do
         IO.puts("edges, one line each:")
 
         for {{from, to}, count} <- Enum.sort(counts) do
-          IO.puts("  Axonn.#{from} -> Axonn.#{to}  #{count}")
+          IO.puts("  Lagrange.#{from} -> Lagrange.#{to}  #{count}")
         end
       end
 

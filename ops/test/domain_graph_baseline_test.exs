@@ -1,4 +1,6 @@
-defmodule Axonn.DomainGraphBaselineTest do
+Ops.TestSupport.MeasuredTree.warm(:domain_graph, Path.expand("../..", __DIR__))
+
+defmodule Lagrange.DomainGraphBaselineTest do
   @moduledoc """
   The layer rules over the domain reference graph, on fixture graphs, and a
   baseline that names only known nodes. The measured tree is the
@@ -10,21 +12,19 @@ defmodule Axonn.DomainGraphBaselineTest do
 
   defp repo_root, do: Path.expand("../..", __DIR__)
 
-  @layers %{"Accounts" => :l1, "Routing" => :l1, "Engine" => :l2, "Build" => :l3}
-  @ranks %{"Accounts" => 1, "Routing" => 2}
+  @layers %{"Tenancy" => :l1, "Accounts" => :l1, "Engine" => :l2, "Product" => :l3}
+  @ranks %{"Tenancy" => 1, "Accounts" => 2}
 
   defp forbidden(counts), do: Ops.DomainGraph.forbidden(counts, @layers, @ranks)
 
   @tag subject: "Ops.DomainGraph/forbidden-names-each-rule"
   test "each rule names its edge whatever the baseline admits" do
     for {edge, named} <- [
-          {{"Accounts", "Routing"}, "Accounts -> Routing (1): pass the lookup in"},
-          {{"Engine", "Build"}, "Engine -> Build (1): declare a seam"},
           {{"Engine", "ModelAccess"}, "Engine -> ModelAccess (1)"},
-          {{"Engine", "Hosting"}, "Engine -> Hosting (1): reach the platform through a port"},
+          {{"Engine", "Tenancy"}, "Engine -> Tenancy (1): reach the platform through a port"},
           {{"Accounts", "Engine"}, "a l1 node names a l2 node"},
-          {{"Engine", "Build"}, "a l2 node names a l3 node"},
-          {{"Accounts", "Routing"}, "equal or higher rank"}
+          {{"Engine", "Product"}, "a l2 node names a l3 node"},
+          {{"Tenancy", "Accounts"}, "equal or higher rank"}
         ] do
       assert Enum.any?(forbidden(%{edge => 1}), &(&1 =~ named)), "#{inspect(edge)}: #{named}"
     end
@@ -33,10 +33,32 @@ defmodule Axonn.DomainGraphBaselineTest do
   @tag subject: "Ops.DomainGraph/forbidden-admits-downward"
   test "edges down the layers and ranks pass" do
     assert forbidden(%{
-             {"Build", "Engine"} => 4,
+             {"Product", "Engine"} => 4,
              {"Engine", "Accounts"} => 0,
-             {"Routing", "Accounts"} => 1
+             {"Accounts", "Tenancy"} => 1
            }) == []
+  end
+
+  @tag subject: "Ops.DomainGraph/measured-tree-within-rules"
+  test "the measured tree is not empty, breaks no rule and stays within the baseline" do
+    measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
+
+    baseline =
+      repo_root() |> Path.join(@baseline_path) |> File.read!() |> Gatehouse.Graph.Baseline.read()
+
+    assert map_size(measured) > 0
+    assert Ops.DomainGraph.forbidden(measured) == []
+    assert {[], _under} = Ops.DomainGraph.check(baseline, measured)
+  end
+
+  @tag subject: "Ops.ContextExports/measured-tree-at-ceilings"
+  test "the packages name other contexts and each context sits at its ceiling" do
+    declaration = Ops.ContextExports.contexts(repo_root())
+
+    assert Ops.ContextExports.measure(repo_root(), Map.keys(declaration)) != []
+
+    assert Ops.ContextExports.ceiling_drift(declaration, Ops.ContextExports.ceilings(repo_root())) ==
+             []
   end
 
   @tag subject: "Ops.DomainGraph/baseline-not-empty-names-only"
