@@ -55,7 +55,7 @@ defmodule Axonn.Promoted.SplitTheWebCompositionRoot.WebCompositionRootTest do
   @tag subject: "platform/FR-049/S2/base-s-verified-routes-use-configured"
   test "the base's verified routes use the configured endpoint and router" do
     config = Config.Reader.read!(Path.join(repo_root(), "config/config.exs"), env: :test)
-    base = config |> Keyword.fetch!(:axonn_web) |> Keyword.get(LagrangeWeb, [])
+    base = Keyword.fetch!(config, :lagrange_web_kit)
 
     assert base[:endpoint] == AxonnWeb.Endpoint
     assert base[:router] == AxonnWeb.Router
