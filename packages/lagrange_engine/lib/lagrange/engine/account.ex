@@ -83,7 +83,7 @@ defmodule Lagrange.Engine.Account do
   defp lines({:interrupted, _reason, events}) when is_list(events), do: events
   defp lines(_never_launched), do: nil
 
-  # The call's GenAI usage, on its `axonn.model.delegated_cli` span.
+  # The call's GenAI usage, on its `lagrange.model.delegated_cli` span.
   defp trace(figures) do
     %{
       "gen_ai.usage.input_tokens" => figures[:input_tokens],

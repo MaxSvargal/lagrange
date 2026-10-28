@@ -275,8 +275,8 @@ defmodule Lagrange.Engine.Roles.Model do
   # row from inside it.
   defp invoke(context, driver, {phase, launch}, {prompt, sent}, opts, attribution, reply) do
     Lagrange.Tracing.with_span(
-      "axonn.model.delegated_cli",
-      %{"axonn.phase" => to_string(phase)},
+      "lagrange.model.delegated_cli",
+      %{"lagrange.phase" => to_string(phase)},
       fn ->
         :ok = Runtime.register_invocation(context.run.id)
         request = request(context, phase, prompt, launch)

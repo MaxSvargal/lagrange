@@ -1,10 +1,11 @@
-axonn_storage_dir: /var/lib/axonn
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_storage_dir: "/var/lib/{{ lagrange_product }}"
 
-axonn_releases_dir: /opt/axonn/releases
-axonn_deployed_dir: /opt/axonn/deployed
-axonn_serving_link: /opt/axonn/current
-axonn_release_tmp_dir: /var/lib/axonn/release-tmp
+axonn_releases_dir: "/opt/{{ lagrange_product }}/releases"
+axonn_deployed_dir: "/opt/{{ lagrange_product }}/deployed"
+axonn_serving_link: "/opt/{{ lagrange_product }}/current"
+axonn_release_tmp_dir: "/var/lib/{{ lagrange_product }}/release-tmp"
 axonn_release_dirs:
-  - {path: "{{ axonn_releases_dir }}", owner: axonn-ci, group: axonn-ci, mode: "0755"}
-  - {path: "{{ axonn_deployed_dir }}", owner: axonn-deploy, group: axonn-deploy, mode: "0755"}
-  - {path: "{{ axonn_release_tmp_dir }}", owner: axonn, group: axonn, mode: "0700"}
+  - {path: "{{ axonn_releases_dir }}", owner: "{{ lagrange_product }}-ci", group: "{{ lagrange_product }}-ci", mode: "0755"}
+  - {path: "{{ axonn_deployed_dir }}", owner: "{{ lagrange_product }}-deploy", group: "{{ lagrange_product }}-deploy", mode: "0755"}
+  - {path: "{{ axonn_release_tmp_dir }}", owner: "{{ lagrange_product }}", group: "{{ lagrange_product }}", mode: "0700"}

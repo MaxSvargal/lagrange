@@ -2,8 +2,8 @@
 # Managed by ops/ansible (role toolchain).
 #
 # Run a command as a host account under the pinned toolchain:
-#   axonn-as [-n] [-e] ACCOUNT COMMAND...
-#   axonn-as [-n] -s COMMAND...           as the caller, keeping its HOME
+#   lagrange-as [-n] [-e] ACCOUNT COMMAND...
+#   lagrange-as [-n] -s COMMAND...           as the caller, keeping its HOME
 #
 #   -n  without mise, for git and the like
 #   -e  keep the caller's environment instead of resetting it
@@ -13,7 +13,7 @@
 # account's own HOME, so nothing under another account's home is written.
 set -euo pipefail
 
-die() { printf 'axonn-as: %s\n' "$*" >&2; exit 2; }
+die() { printf 'lagrange-as: %s\n' "$*" >&2; exit 2; }
 
 plain=0 keep=0 same=0
 while [ $# -gt 0 ]; do
@@ -27,11 +27,11 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$same" -eq 1 ]; then
-  [ $# -ge 1 ] || die "usage: axonn-as [-n] -s COMMAND..."
+  [ $# -ge 1 ] || die "usage: lagrange-as [-n] -s COMMAND..."
   account="$(id -un)"
   home="${HOME:-}"
 else
-  [ $# -ge 2 ] || die "usage: axonn-as [-n] [-e] ACCOUNT COMMAND..."
+  [ $# -ge 2 ] || die "usage: lagrange-as [-n] [-e] ACCOUNT COMMAND..."
   account="$1"; shift
   home=""
 fi

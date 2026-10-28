@@ -16,15 +16,15 @@ defmodule Mix.Tasks.Host.Rollback do
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
-    rollback = ["sudo", "-n", "/opt/axonn/build/ops/host/deploy.sh", "--rollback"]
-    status = ["sudo", "/usr/local/bin/axonn-status"]
-
-    with {:ok, 0} <- LagrangeHost.Remote.run(config, root, opts[:host], rollback),
-         {:ok, 0} <- LagrangeHost.Remote.run(config, root, opts[:host], status) do
+    with {:ok, 0} <- remote(config, root, opts[:host], :rollback),
+         {:ok, 0} <- remote(config, root, opts[:host], :status) do
       :ok
     else
       {:ok, status} -> Mix.raise("host.rollback: the host command exited #{status}")
       {:error, message} -> Mix.raise("host.rollback: #{message}")
     end
   end
+
+  defp remote(config, root, host, command),
+    do: LagrangeHost.Remote.run(config, root, host, LagrangeHost.host_command(config, command))
 end

@@ -9,15 +9,19 @@ defmodule LagrangeTestKit.Database do
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
   process is gone and templates unused for three days.
-  `AXONN_TEST_FRESH_SERVER=1` gives a run a server of its own.
+  `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own. A
+  `LAGRANGE_TEST_*` variable is read before its `AXONN_TEST_*` name, and
+  role setup holds both role locks (`testing/FR-292`).
   """
 
   @shared_name "axonn-test-pg"
   @server_label "axonn.test.server"
   @owner_label "axonn.test.owner"
   @legacy_label "axonn.worktree"
-  @run_prefix "axonn_test_"
-  @template_prefix "axonn_tpl_"
+  @run_prefix "lagrange_test_"
+  @run_prefixes ["lagrange_test_", "axonn_test_"]
+  @template_prefix "lagrange_tpl_"
+  @role_locks ["axonn_test_roles", "lagrange_test_roles"]
   @template_idle_seconds 3 * 24 * 3600
   @idle_minutes 30
   @settings [
@@ -34,6 +38,8 @@ defmodule LagrangeTestKit.Database do
   JOIN information_schema.tables t USING (table_schema, table_name)
   WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.column_name = ANY($1)
   """
+
+  import LagrangeTestKit.Env, only: [renamed: 2, both: 2]
 
   @type run :: %{url: String.t(), database: String.t(), server: map()}
 
@@ -57,34 +63,35 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The server image a run starts: `AXONN_POSTGRES_IMAGE` in `env`, else the
-  same key of the nearest `services.env` above `dir`. Raises naming both when
-  neither exists.
+  The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` or
+  `AXONN_POSTGRES_IMAGE` in `env`, else the same keys of the nearest
+  `services.env` above `dir`. Raises naming both when neither exists.
   """
   @spec image(map(), Path.t()) :: String.t()
   def image(env \\ System.get_env(), dir \\ File.cwd!()) do
-    with nil <- env["AXONN_POSTGRES_IMAGE"],
+    with nil <- renamed(env, "POSTGRES_IMAGE"),
          path when is_binary(path) <- LagrangeTestKit.ServicePin.nearest(dir),
          image when is_binary(image) <-
            path
            |> File.read!()
            |> LagrangeTestKit.ServicePin.parse()
-           |> Map.get("AXONN_POSTGRES_IMAGE") do
+           |> renamed("POSTGRES_IMAGE") do
       image
     else
       image when is_binary(image) ->
         image
 
       _ ->
-        raise "no test database image: set AXONN_POSTGRES_IMAGE, or add " <>
-                "AXONN_POSTGRES_IMAGE to a services.env at or above #{Path.expand(dir)}"
+        raise "no test database image: set LAGRANGE_POSTGRES_IMAGE, or add " <>
+                "LAGRANGE_POSTGRES_IMAGE (or AXONN_POSTGRES_IMAGE) to a services.env " <>
+                "at or above #{Path.expand(dir)}"
     end
   end
 
   @doc """
   `{:named, url}` when `env` names a server, otherwise `{:run, run}`: a
   database cloned for this run on the shared server, or on one of its own
-  with `own: true` or `AXONN_TEST_FRESH_SERVER=1`. Options: `template:`, the
+  with `own: true` or `LAGRANGE_TEST_FRESH_SERVER=1`. Options: `template:`, the
   files whose contents name the template; `build:`, a function given the
   template's URL that creates and fills it; `live:`, a function returning
   the templates not to drop however old.
@@ -102,7 +109,7 @@ defmodule LagrangeTestKit.Database do
         ensure_docker!()
         template = if opts[:build], do: template_name(Keyword.get(opts, :template, []))
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
-        own? = Keyword.get(opts, :own, env["AXONN_TEST_FRESH_SERVER"] == "1")
+        own? = Keyword.get(opts, :own, renamed(env, "TEST_FRESH_SERVER") == "1")
         server = if own?, do: own_server(), else: shared_server()
         {server, database} = clone_with_retry(server, template, opts[:build], name, own?)
         {:run, %{url: url(server.port, database), database: database, server: server}}
@@ -120,7 +127,8 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   A `build:` that runs `mix args` in `dir` with the template's server and
-  name in `AXONN_DB_*` and `AXONN_TEST_DB_*`, plus `env`.
+  name in `AXONN_DB_*` and in `LAGRANGE_TEST_DB_*` and `AXONN_TEST_DB_*`,
+  plus `env`.
   """
   @spec mix_build(Path.t(), [String.t()], [{String.t(), String.t()}]) :: (String.t() -> :ok)
   def mix_build(dir, args, env \\ []) do
@@ -128,17 +136,16 @@ defmodule LagrangeTestKit.Database do
       %URI{port: port, path: "/" <> database} = URI.parse(url)
       port = to_string(port)
 
-      env = [
-        {"AXONN_DB_HOST", "localhost"},
-        {"AXONN_DB_PORT", port},
-        {"AXONN_TEST_DB_HOST", "localhost"},
-        {"AXONN_TEST_DB_PORT", port},
-        {"AXONN_TEST_DB_NAME", database},
-        {"AXONN_DB_SUPERUSER", "postgres"},
-        {"AXONN_DB_SUPERPASS", "postgres"},
-        {"MIX_ENV", "test"}
-        | env
-      ]
+      env =
+        [
+          {"AXONN_DB_HOST", "localhost"},
+          {"AXONN_DB_PORT", port},
+          {"AXONN_DB_SUPERUSER", "postgres"},
+          {"AXONN_DB_SUPERPASS", "postgres"},
+          {"MIX_ENV", "test"}
+        ] ++
+          both("TEST_DB_HOST", "localhost") ++
+          both("TEST_DB_PORT", port) ++ both("TEST_DB_NAME", database) ++ env
 
       {_, status} = System.cmd("mix", args, cd: dir, env: env, into: IO.binstream(:stdio, :line))
       if status != 0, do: Mix.raise("building the test template failed (#{status})")
@@ -147,7 +154,7 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The template a set of files names: `axonn_tpl_` and the first 16 hex of
+  The template a set of files names: `lagrange_tpl_` and the first 16 hex of
   sha256 over the server image and each file's name and contents, sorted.
   A missing file counts as empty.
   """
@@ -236,9 +243,9 @@ defmodule LagrangeTestKit.Database do
   defp named_url(env, host, name) do
     user = Map.get(env, "AXONN_DB_SUPERUSER", "postgres")
     pass = Map.get(env, "AXONN_DB_SUPERPASS", "postgres")
-    port = env["AXONN_TEST_DB_PORT"] || env["AXONN_DB_PORT"] || "5432"
-    database = env["AXONN_TEST_DB_NAME"] || name
-    "ecto://#{user}:#{pass}@#{env["AXONN_TEST_DB_HOST"] || host}:#{port}/#{database}"
+    port = renamed(env, "TEST_DB_PORT") || env["AXONN_DB_PORT"] || "5432"
+    database = renamed(env, "TEST_DB_NAME") || name
+    "ecto://#{user}:#{pass}@#{renamed(env, "TEST_DB_HOST") || host}:#{port}/#{database}"
   end
 
   defp url(port, database), do: "ecto://postgres:postgres@localhost:#{port}/#{database}"
@@ -460,7 +467,7 @@ defmodule LagrangeTestKit.Database do
 
   defp build_template(server, template, build) do
     building = template <> "_building"
-    query!(server, "SELECT pg_advisory_lock(hashtext('axonn_test_roles'))")
+    for lock <- @role_locks, do: query!(server, "SELECT pg_advisory_lock(hashtext($1))", [lock])
 
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
@@ -480,7 +487,8 @@ defmodule LagrangeTestKit.Database do
         ~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false)
       )
     after
-      query!(server, "SELECT pg_advisory_unlock(hashtext('axonn_test_roles'))")
+      for lock <- Enum.reverse(@role_locks),
+          do: query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [lock])
     end
   end
 
@@ -590,7 +598,7 @@ defmodule LagrangeTestKit.Database do
 
     templates =
       for [name, true, used] <- rows,
-          String.starts_with?(name, @template_prefix),
+          String.starts_with?(name, [@template_prefix, "axonn_tpl_"]),
           do: {name, used}
 
     case stale_templates(templates, live, System.os_time(:second)) do
@@ -600,12 +608,13 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The run databases among `names` whose run is gone: `axonn_test_<pid>_<suffix>`
-  and anything derived from it, where `alive?.(pid)` is false.
+  The run databases among `names` whose run is gone: `lagrange_test_<pid>_<suffix>`
+  or the old pin's `axonn_test_<pid>_<suffix>`, and anything derived from
+  it, where `alive?.(pid)` is false.
   """
   def dead_run_databases(names, alive?) do
     for name <- names,
-        [_, pid] <- [Regex.run(~r/\A#{@run_prefix}(\d+)_[0-9a-f]+(?:_.*)?\z/, name)],
+        [_, pid] <- [Regex.run(~r/\A(?:#{Enum.join(@run_prefixes, "|")})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)],
         not alive?.(String.to_integer(pid)),
         do: name
   end

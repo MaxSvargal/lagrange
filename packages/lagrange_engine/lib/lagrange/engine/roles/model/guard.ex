@@ -7,7 +7,7 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
   `verify!/0` takes nothing: there is one backend. A deployment that still sets
   the `:backend` key is not refused; `verify_at_boot!/0` logs that it is ignored.
 
-  ⚠️ The test suite runs this check only under `AXONN_INTEGRATION_CLI=1`
+  ⚠️ The test suite runs this check only under `LAGRANGE_INTEGRATION_CLI=1`
   (`verify_at_boot?/0`): a node that will not launch an agent must not refuse
   over a binary.
 

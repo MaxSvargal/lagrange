@@ -41,7 +41,7 @@ defmodule Mix.Tasks.Host.Deploy do
   end
 
   defp status(config, root, name) do
-    case LagrangeHost.Remote.run(config, root, name, ["sudo", "/usr/local/bin/axonn-status"]) do
+    case LagrangeHost.Remote.run(config, root, name, LagrangeHost.host_command(config, :status)) do
       {:ok, status} -> status
       {:error, message} -> Mix.raise("host.deploy: #{message}")
     end

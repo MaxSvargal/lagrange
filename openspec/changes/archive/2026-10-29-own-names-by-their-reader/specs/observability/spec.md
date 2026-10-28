@@ -12,4 +12,5 @@ product SHALL be identified by the `service.name` resource attribute.
 
 #### Scenario: the egress allowlist follows {#observability/FR-011/S2}
 - **WHEN** an attribute named `lagrange.run.id` is set on a span
-- **THEN** the exporter keeps it, and an `axonn.`-prefixed attribute is not emitted by framework code
+- **THEN** the exporter keeps it, and an `axonn.`-prefixed attribute set by framework code is not emitted
+- **AND** for the pin that renames it, the exporter also emits it as `axonn.run.id`

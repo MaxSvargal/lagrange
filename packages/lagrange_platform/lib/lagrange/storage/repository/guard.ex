@@ -39,7 +39,7 @@ defmodule Lagrange.Storage.Repository.Guard do
   the same outage on any image that ships without it.
 
   So `config/test.exs` gates this on `AXONN_INTEGRATION_GIT=1`, exactly as it
-  gates the CLI check on `AXONN_INTEGRATION_CLI=1`. Every other deployment
+  gates the CLI check on `LAGRANGE_INTEGRATION_CLI=1`. Every other deployment
   defaults to on.
 
   ⚠️ **Off does not make git optional for tests that need it**:

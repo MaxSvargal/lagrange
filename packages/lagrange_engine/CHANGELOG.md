@@ -4,6 +4,18 @@
 
 - The examples formatter fails a run on a test key two modules hold under
   `LAGRANGE_PREPUSH` as well as `AXONN_PREPUSH`.
+- The coverage formatter reads `LAGRANGE_ENGINE_TEST_COVERAGE`, else
+  `AXONN_ENGINE_TEST_COVERAGE`, for this release (`testing/FR-292`).
+
+### Breaking
+
+- Span and event names are `lagrange.*`: `lagrange.flow.<flow>.run`,
+  `lagrange.flow.<flow>.step.<step>`, `lagrange.model.delegated_cli` and
+  `lagrange.wall` replace their `axonn.*` names in this release; a query or
+  trigger filtering on a span name needs the new one (`observability/FR-011`).
+- Span attributes are `lagrange.*`. For this release the exporter also writes
+  each one under its `axonn.*` name, so attribute queries keep working while
+  they move.
 
 ## 0.1.0
 

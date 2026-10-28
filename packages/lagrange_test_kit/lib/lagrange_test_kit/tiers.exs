@@ -8,10 +8,11 @@ defmodule LagrangeTestKit.Tiers.Generic do
         tag: :machine_global,
         needs: "the whole Postgres cluster to itself",
         turned_on:
-          "on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1`",
+          "on by default; excluded under `MIX_TEST_PARTITION` unless `LAGRANGE_MACHINE_GLOBAL=1`",
         probe: fn env ->
-          env["AXONN_MACHINE_GLOBAL"] == "1" or
-            (env["MIX_TEST_PARTITION"] in [nil, ""] and env["AXONN_TEST_SHARED_SERVER"] != "1")
+          (env["LAGRANGE_MACHINE_GLOBAL"] || env["AXONN_MACHINE_GLOBAL"]) == "1" or
+            (env["MIX_TEST_PARTITION"] in [nil, ""] and
+               (env["LAGRANGE_TEST_SHARED_SERVER"] || env["AXONN_TEST_SHARED_SERVER"]) != "1")
         end
       ],
       [
@@ -26,14 +27,14 @@ defmodule LagrangeTestKit.Tiers.Generic do
       [
         tag: :integration_cli,
         needs: "the real agent CLI",
-        turned_on: "`AXONN_INTEGRATION_CLI=1`",
-        switch: "AXONN_INTEGRATION_CLI"
+        turned_on: "`LAGRANGE_INTEGRATION_CLI=1`",
+        switch: "LAGRANGE_INTEGRATION_CLI"
       ],
       [
         tag: :playwright,
         needs: "a browser driver AND the Chromium build that driver pins",
         turned_on:
-          "probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER`",
+          "probed (driver, then `browsers.json` against the registry) / `LAGRANGE_REQUIRE_BROWSER`",
         probe: fn _env ->
           playwright = Application.get_env(:phoenix_test, :playwright, [])
 
@@ -46,14 +47,14 @@ defmodule LagrangeTestKit.Tiers.Generic do
       [
         tag: :a11y,
         needs: "a browser driver",
-        turned_on: "`AXONN_A11Y=1`",
-        switch: "AXONN_A11Y"
+        turned_on: "`LAGRANGE_A11Y=1`",
+        switch: "LAGRANGE_A11Y"
       ],
       [
         tag: :record_golden,
         needs: "nothing outside the suite; it rewrites committed fixtures",
-        turned_on: "`AXONN_RECORD_GOLDEN=1`",
-        switch: "AXONN_RECORD_GOLDEN"
+        turned_on: "`LAGRANGE_RECORD_GOLDEN=1`",
+        switch: "LAGRANGE_RECORD_GOLDEN"
       ],
       [
         tag: :quarantine,
@@ -63,8 +64,8 @@ defmodule LagrangeTestKit.Tiers.Generic do
       [
         tag: :soak,
         needs: "nothing — time",
-        turned_on: "`AXONN_SOAK=1`",
-        switch: "AXONN_SOAK"
+        turned_on: "`LAGRANGE_SOAK=1`",
+        switch: "LAGRANGE_SOAK"
       ]
     ]
   end

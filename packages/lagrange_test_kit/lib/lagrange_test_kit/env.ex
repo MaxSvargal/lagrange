@@ -41,4 +41,15 @@ defmodule LagrangeTestKit.Env do
       :error -> System.get_env(name, default)
     end
   end
+
+  @doc """
+  `LAGRANGE_<name>` in `env`, else `AXONN_<name>`: a renamed tooling variable
+  in the pin that renames it (`testing/FR-292`).
+  """
+  @spec renamed(map(), String.t()) :: String.t() | nil
+  def renamed(env, name), do: env["LAGRANGE_" <> name] || env["AXONN_" <> name]
+
+  @doc "`{name, value}` under both names of a renamed tooling variable, for a child process."
+  @spec both(String.t(), String.t()) :: [{String.t(), String.t()}]
+  def both(name, value), do: [{"LAGRANGE_" <> name, value}, {"AXONN_" <> name, value}]
 end

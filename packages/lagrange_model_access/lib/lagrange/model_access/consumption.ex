@@ -158,11 +158,11 @@ defmodule Lagrange.ModelAccess.Consumption do
       end
 
     %{
-      "axonn.backend_kind" => "delegated_cli",
-      "axonn.model_ref" => Map.get(metadata, :model_ref),
-      "axonn.outcome" => outcome_name(Map.get(metadata, :outcome, :completed)),
-      "axonn.harness.duration_ms" => result["duration_ms"],
-      "axonn.harness.duration_api_ms" => result["duration_api_ms"]
+      "lagrange.backend_kind" => "delegated_cli",
+      "lagrange.model_ref" => Map.get(metadata, :model_ref),
+      "lagrange.outcome" => outcome_name(Map.get(metadata, :outcome, :completed)),
+      "lagrange.harness.duration_ms" => result["duration_ms"],
+      "lagrange.harness.duration_api_ms" => result["duration_api_ms"]
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
     |> Lagrange.Tracing.set_attributes()
@@ -500,8 +500,8 @@ defmodule Lagrange.ModelAccess.Consumption do
         {identity, key_origin} = delegated_identity(metadata)
 
         Lagrange.Tracing.set_attributes(%{
-          "axonn.source_event_id" => "#{identity}:requests",
-          "axonn.funding_source" => to_string(funding_source)
+          "lagrange.source_event_id" => "#{identity}:requests",
+          "lagrange.funding_source" => to_string(funding_source)
         })
 
         base = %{

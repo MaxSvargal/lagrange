@@ -1,9 +1,10 @@
-axonn_drift_tree: /opt/axonn/build
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_drift_tree: "/opt/{{ lagrange_product }}/build"
 axonn_drift_playbook: ops/ansible/site.yml
-axonn_drift_summary: /var/lib/axonn/drift.json
+axonn_drift_summary: "/var/lib/{{ lagrange_product }}/drift.json"
 axonn_drift_script: /usr/local/sbin/axonn-drift-summarize
 axonn_drift_schedule: daily
 axonn_drift_delay: 1h
 axonn_drift_escrow_file: ops/secrets/platform.sops.yaml
 axonn_drift_ansible_core: "{{ lookup('ansible.builtin.ini', 'ANSIBLE_CORE type=properties file=' ~ axonn_repo_root ~ '/ops/ansible/tools.pin') }}"
-axonn_drift_collections: /opt/axonn/ansible-collections
+axonn_drift_collections: "/opt/{{ lagrange_product }}/ansible-collections"

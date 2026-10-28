@@ -1,0 +1,23 @@
+- name: Converge the host-wide names
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    lagrange_product: axonn
+    axonn_mise_data: /opt/mise
+    axonn_mise_config: /etc/mise.toml
+  tasks:
+    - name: The account helper
+      ansible.builtin.include_role:
+        name: toolchain
+        tasks_from: as.yml
+
+    - name: The status reader
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: status.yml
+
+    - name: The drift units
+      ansible.builtin.include_role:
+        name: drift
+        tasks_from: units.yml

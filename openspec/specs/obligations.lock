@@ -573,6 +573,10 @@ deployment/FR-072	2f11cef86de5
 	deployment/FR-072/S1	c6906f652a29
 	deployment/FR-072/S2	62122f9227f1
 	deployment/FR-072/S3	ebf5dc5fa922
+deployment/FR-093	53993ea629c5
+	deployment/FR-093/S1	b109a70ae255
+	deployment/FR-093/S2	fa9cad613fe7
+	deployment/FR-093/S3	1debb1af9c2c
 engine/FR-391	1598605bebbb
 	engine/FR-391/S1	a68c5f45425a
 	engine/FR-391/S2	c74e726ee31c
@@ -962,6 +966,9 @@ observability/FR-010	610f5b47cf18
 	observability/FR-010/S2	343345f2639d
 	observability/FR-010/S3	c3ba5fb90548
 	observability/FR-010/S4	ba2720c204da
+observability/FR-011	1ac64321a505
+	observability/FR-011/S1	f4edc0cb4162
+	observability/FR-011/S2	d9710245d958
 operators/FR-001	2f6400841129
 	operators/FR-001/S1	3813fddfea51
 	operators/FR-001/S2	eff8fc5e0387
@@ -1707,6 +1714,10 @@ testing/FR-291	e56d94bfc079
 	testing/FR-291/S1	f744fbdb0b2f
 	testing/FR-291/S2	c08c66b98c5c
 	testing/FR-291/S3	114f8ed2db18
+testing/FR-292	4532d00598b4
+	testing/FR-292/S1	b3fb93f7b1e1
+	testing/FR-292/S2	96052e052e2f
+	testing/FR-292/S3	d0f0d6f8f2cb
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

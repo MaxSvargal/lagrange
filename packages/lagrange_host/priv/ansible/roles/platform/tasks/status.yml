@@ -1,10 +1,17 @@
 - name: The status reader
   ansible.builtin.copy:
-    src: axonn-status
-    dest: /usr/local/bin/axonn-status
+    src: lagrange-status
+    dest: /usr/local/bin/lagrange-status
     owner: root
     group: root
     mode: "0755"
+
+- name: The status reader's old name, for one pin
+  ansible.builtin.file:
+    src: /usr/local/bin/lagrange-status
+    dest: /usr/local/bin/axonn-status
+    state: link
+    force: true
 
 - name: The sandbox launch record
   ansible.builtin.copy:

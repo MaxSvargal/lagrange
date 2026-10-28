@@ -3,7 +3,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
 
   @moduletag :tmp_dir
 
-  @script Path.join(LagrangeHost.package_roles(), "platform/files/axonn-status")
+  @script Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")
@@ -52,7 +52,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
     )
   end
 
-  describe "deployment/FR-080: axonn-status reads the host in one call" do
+  describe "deployment/FR-080: lagrange-status reads the host in one call" do
     test "S1: a healthy host prints each item and exits 0", ctx do
       assert {out, 0} = status(ctx)
       assert out =~ "ok release serving=aaa111 previous=bbb222"
@@ -93,10 +93,10 @@ defmodule LagrangeHost.LagrangeStatusTest do
     end
 
     test "the remote command is quoted word by word" do
-      assert {"ssh", ["max@h", "sudo /usr/local/bin/axonn-status 'a b' 'it'\\''s'"]} =
+      assert {"ssh", ["max@h", "sudo /usr/local/bin/lagrange-status 'a b' 'it'\\''s'"]} =
                LagrangeHost.Remote.ssh("max@h", [
                  "sudo",
-                 "/usr/local/bin/axonn-status",
+                 "/usr/local/bin/lagrange-status",
                  "a b",
                  "it's"
                ])

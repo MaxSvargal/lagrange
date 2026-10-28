@@ -66,7 +66,7 @@ defmodule LagrangeTestKit.PoolWaits do
   defp sizing(size, max_cases) when size > max_cases,
     do: "max_cases #{max_cases} + reserve #{size - max_cases}"
 
-  defp sizing(_size, max_cases), do: "max_cases #{max_cases}, AXONN_TEST_POOL_SIZE"
+  defp sizing(_size, max_cases), do: "max_cases #{max_cases}, LAGRANGE_TEST_POOL_SIZE"
 
   defp plural(1, word), do: word
   defp plural(_count, word), do: word <> "s"

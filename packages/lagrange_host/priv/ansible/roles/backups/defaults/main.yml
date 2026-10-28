@@ -1,11 +1,12 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
 axonn_backups_enabled: true
 
 axonn_backup_garage_local: true
 axonn_backup_garage_bin: "{{ axonn_garage_bin | default('/usr/local/bin/garage') }}"
 axonn_backup_garage_conf: "{{ axonn_garage_conf | default('/etc/garage.toml') }}"
 axonn_backup_garage_stamp: "{{ axonn_garage_home | default('/var/lib/garage') }}/.provisioned"
-axonn_backup_assets_bucket: "{{ axonn_objects_bucket | default('axonn-assets') }}"
-axonn_backup_platform_key_name: "{{ axonn_objects_key_name | default('axonn') }}"
+axonn_backup_assets_bucket: "{{ axonn_objects_bucket | default(lagrange_product ~ '-assets') }}"
+axonn_backup_platform_key_name: "{{ axonn_objects_key_name | default(lagrange_product) }}"
 
 axonn_backup_s3_endpoint: http://127.0.0.1:9000
 axonn_backup_s3_region: garage
@@ -24,21 +25,21 @@ axonn_backup_archive_queue_max: 4GiB
 axonn_backup_retention_days: 35
 axonn_backup_slice_memory_max: 1G
 axonn_backup_state_dir: /var/lib/axonn-backup
-axonn_backup_platform_unit: axonn.service
-axonn_backup_drill_dir: /var/lib/axonn/drill
-axonn_backup_rehearsal_dir: /var/lib/axonn/rehearsal
+axonn_backup_platform_unit: "{{ lagrange_product }}.service"
+axonn_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
+axonn_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 axonn_backup_rehearsal_port: 5690
 axonn_restore_max_connections: 20
-axonn_backup_rehearsal_database: axonn_prod
-axonn_backup_rehearsal_env: /etc/axonn/axonn.env
-axonn_backup_release_current: /opt/axonn/deployed/current
+axonn_backup_rehearsal_database: "{{ lagrange_product }}_prod"
+axonn_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
+axonn_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
 axonn_rehearsal_recipient: ""
 axonn_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
-axonn_backup_rclone_env: /etc/axonn/backup-rclone.env
+axonn_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
 
-axonn_backup_restic_env: /etc/axonn/backup-restic.env
-axonn_backup_tenant_root: "{{ axonn_tenant_root | default('/var/lib/axonn/tenants') }}"
+axonn_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
+axonn_backup_tenant_root: "{{ axonn_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
 
 axonn_backup_units:
   - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ axonn_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: /usr/local/sbin/axonn-files-snapshot}

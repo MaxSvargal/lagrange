@@ -247,6 +247,10 @@ fun Gatehouse.PackageSurface.exports/1
 fun Gatehouse.PackageSurface.logic_as_data/1
 fun Gatehouse.PackageSurface.main/1
 fun Gatehouse.PackageSurface.main/2
+fun Gatehouse.PackageSurface.old_name_problems/2
+fun Gatehouse.PackageSurface.old_name_rule/0
+fun Gatehouse.PackageSurface.old_name_rule/1
+fun Gatehouse.PackageSurface.old_names/2
 fun Gatehouse.PackageSurface.options/1
 fun Gatehouse.PackageSurface.os_env_exempt/0
 fun Gatehouse.PackageSurface.os_env_exempt/1

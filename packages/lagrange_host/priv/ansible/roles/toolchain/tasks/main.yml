@@ -146,12 +146,7 @@
     - not ansible_check_mode
 
 - name: The helper that runs a command as an account under the pinned toolchain
-  ansible.builtin.template:
-    src: axonn-as.j2
-    dest: "{{ axonn_toolchain_as }}"
-    owner: root
-    group: root
-    mode: "0755"
+  ansible.builtin.import_tasks: as.yml
 
 - name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
   ansible.builtin.command:

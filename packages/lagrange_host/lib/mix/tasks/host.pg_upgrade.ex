@@ -24,7 +24,7 @@ defmodule Mix.Tasks.Host.PgUpgrade do
         {:error, message} -> Mix.raise("host.pg_upgrade: #{message}")
       end
 
-    playbook = Path.join("/opt/axonn/deployed/current", config.playbook)
+    playbook = Path.join("/opt/#{config.release}/deployed/current", config.playbook)
     to = if opts[:to], do: ["--to", Integer.to_string(opts[:to])], else: []
     apply = if opts[:apply], do: ["--apply"], else: []
     script = Path.join(LagrangeHost.priv(), "bin/pg-upgrade.sh")

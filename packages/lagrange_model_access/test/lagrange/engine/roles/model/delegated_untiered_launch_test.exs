@@ -34,8 +34,8 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.UntieredLaunchTest do
 
   # The refusal exists only while the tier is off. With the switch on, a run
   # here would launch the binary this module exists to keep unlaunched.
-  if System.get_env("AXONN_INTEGRATION_CLI") == "1" do
-    @moduletag skip: "AXONN_INTEGRATION_CLI=1: the tier is on and the refusal is lifted"
+  if "1" in [System.get_env("LAGRANGE_INTEGRATION_CLI"), System.get_env("AXONN_INTEGRATION_CLI")] do
+    @moduletag skip: "LAGRANGE_INTEGRATION_CLI=1: the tier is on and the refusal is lifted"
   end
 
   setup do
@@ -72,7 +72,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.UntieredLaunchTest do
 
   @tag subject: "Lagrange.ModelAccess.Cli/real-agent-cli-refused-when"
   test "🔒 the real agent CLI is refused when the tier is off", ctx do
-    assert_raise RuntimeError, ~r/AXONN_INTEGRATION_CLI/, fn ->
+    assert_raise RuntimeError, ~r/LAGRANGE_INTEGRATION_CLI/, fn ->
       Cli.invoke("go", paths(ctx.attribution), env: @credential, deadline_ms: 5_000)
     end
   end

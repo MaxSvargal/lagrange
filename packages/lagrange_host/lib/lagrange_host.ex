@@ -52,6 +52,16 @@ defmodule LagrangeHost do
     config
   end
 
+  @doc """
+  The command a `host.*` task runs on the host, under the product's `/opt/<release>`
+  (`deployment/FR-093`).
+  """
+  @spec host_command(config(), :rollback | :status) :: [String.t()]
+  def host_command(config, :rollback),
+    do: ["sudo", "-n", "/opt/#{config.release}/build/ops/host/deploy.sh", "--rollback"]
+
+  def host_command(_config, :status), do: ["sudo", "/usr/local/bin/lagrange-status"]
+
   @doc "The package's roles directory."
   @spec package_roles() :: Path.t()
   def package_roles, do: Application.app_dir(:lagrange_host, "priv/ansible/roles")
@@ -94,7 +104,8 @@ defmodule LagrangeHost do
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
       {"AXONN_HOST_ANSIBLE", Path.dirname(playbook)},
-      {"AXONN_REPO_ROOT", root}
+      {"AXONN_REPO_ROOT", root},
+      {"LAGRANGE_PRODUCT", config.release}
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}

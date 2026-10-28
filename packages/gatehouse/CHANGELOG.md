@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `package_surface:` takes `old_name:` (a regex) and `old_name_allowed:`
+  (prefixes that stay); `Gatehouse.PackageSurface.old_names/2` lists the
+  matches in a package's `lib`, and the check reports a package past its
+  `old-names.ceiling` (`testing/FR-292`).
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

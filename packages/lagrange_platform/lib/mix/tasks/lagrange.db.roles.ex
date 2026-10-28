@@ -9,8 +9,8 @@ defmodule Mix.Tasks.Lagrange.Db.Roles do
   ## Why this is a task and not a migration
 
   Migrations run *as* the application role, over a database that already exists.
-  These roles have to exist before that — `axonn_app` is who the migration
-  connects as. So this runs earlier, as a superuser, and is the one piece of
+  These roles have to exist before that — the repo's `:username`
+  (`<app>_app`, from the product's name) is who the migration connects as. So this runs earlier, as a superuser, and is the one piece of
   setup that cannot bootstrap itself.
 
   ## The separation being created

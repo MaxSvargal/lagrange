@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # Sourced by a deploy's host half (deployment/FR-081): one deploy at a time per host,
 # and one line per deploy in deploys.log: SHA OPERATOR START END OUTCOME.
-DEPLOY_LOCK="${AXONN_DEPLOY_LOCK:-/run/axonn/deploy.lock}"
-DEPLOY_LOG="${AXONN_DEPLOY_LOG:-/var/log/axonn/deploys.log}"
-DEPLOY_OUTCOME="${AXONN_DEPLOY_OUTCOME:-/run/axonn/deploy.outcome}"
+# The product comes from LAGRANGE_PRODUCT, its `ops/host.exs` release (deployment/FR-093).
+DEPLOY_LOCK="${AXONN_DEPLOY_LOCK:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.lock}"
+DEPLOY_LOG="${AXONN_DEPLOY_LOG:-/var/log/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploys.log}"
+DEPLOY_OUTCOME="${AXONN_DEPLOY_OUTCOME:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.outcome}"
 
 _deploy_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 

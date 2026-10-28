@@ -85,11 +85,11 @@ defmodule Lagrange.Engine.Executor do
       },
       fn ->
         Lagrange.Tracing.with_span(
-          "axonn.flow.#{flow}.step.#{stage.role}",
+          "lagrange.flow.#{flow}.step.#{stage.role}",
           %{
-            "axonn.run_id": run.id,
-            "axonn.flow": to_string(flow),
-            "axonn.step": to_string(stage.role)
+            "lagrange.run_id": run.id,
+            "lagrange.flow": to_string(flow),
+            "lagrange.step": to_string(stage.role)
           },
           fn -> executor(decl).run(context, pipeline, decl) end
         )

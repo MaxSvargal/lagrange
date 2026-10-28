@@ -3,7 +3,7 @@ defmodule LagrangeHost.LagrangeAsTest do
 
   @moduletag :tmp_dir
 
-  @template Path.join(LagrangeHost.package_roles(), "toolchain/templates/axonn-as.j2")
+  @template Path.join(LagrangeHost.package_roles(), "toolchain/templates/lagrange-as.j2")
   @data "/opt/shared/mise"
   @config "/etc/shared/mise.toml"
 
@@ -12,7 +12,7 @@ defmodule LagrangeHost.LagrangeAsTest do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
-    helper = Path.join(bin, "axonn-as")
+    helper = Path.join(bin, "lagrange-as")
 
     @template
     |> File.read!()

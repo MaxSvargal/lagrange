@@ -21,6 +21,7 @@ fun LagrangeHost.Tools.ensure/3
 fun LagrangeHost.ansible_core/2
 fun LagrangeHost.converge/2
 fun LagrangeHost.converge/3
+fun LagrangeHost.host_command/2
 fun LagrangeHost.load/1
 fun LagrangeHost.package_roles/0
 fun LagrangeHost.priv/0

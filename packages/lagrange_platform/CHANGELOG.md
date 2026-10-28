@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The starter's test repo connects as `<app>_app` and reads
+  `LAGRANGE_TEST_DB_*`, the role `mix lagrange.db.roles` creates.
+
 - `Lagrange.Platform.Application.boot!/0` loads the product declaration and
   refuses to boot when `config :lagrange_platform, product:` is unset or not a
   `Lagrange.Product` module, listing every failing boot check at once

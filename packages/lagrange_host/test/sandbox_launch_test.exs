@@ -4,7 +4,7 @@ defmodule LagrangeHost.SandboxLaunchTest do
   @moduletag :tmp_dir
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/axonn-sandbox-launch")
-  @status Path.join(LagrangeHost.package_roles(), "platform/files/axonn-status")
+  @status Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")

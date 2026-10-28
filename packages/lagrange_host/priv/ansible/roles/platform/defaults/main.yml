@@ -1,7 +1,8 @@
-axonn_release_root: /opt/axonn/current
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_release_root: "/opt/{{ lagrange_product }}/current"
 axonn_release_bin: "{{ axonn_release_root }}/bin/{{ axonn_release_name }}"
-axonn_release_tmp: /var/lib/axonn/release-tmp
-axonn_slot_bin: /opt/axonn/deployed/slot-%i/bin/{{ axonn_release_name }}
+axonn_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
+axonn_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ axonn_release_name }}"
 axonn_slots: "{{ axonn_slot_table | list }}"
 axonn_slot_stop_timeout: 720
 
@@ -9,8 +10,8 @@ axonn_generated_env_secrets: []
 axonn_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
 axonn_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
 
-axonn_platform_db_name: axonn_prod
-axonn_platform_db_user: axonn_app
+axonn_platform_db_name: "{{ lagrange_product }}_prod"
+axonn_platform_db_user: "{{ lagrange_product }}_app"
 axonn_platform_statement_timeout: 60s
 axonn_platform_pg_port: 5432
 
@@ -22,16 +23,16 @@ axonn_env_stamp_paths: []
 axonn_env_extra_secrets: []
 
 axonn_platform_hardening:
-  - User=axonn
-  - Group=axonn
-  - Slice=axonn.slice
-  - WorkingDirectory=/opt/axonn
-  - EnvironmentFile=/etc/axonn/axonn.env
+  - "User={{ lagrange_product }}"
+  - "Group={{ lagrange_product }}"
+  - "Slice={{ lagrange_product }}.slice"
+  - "WorkingDirectory=/opt/{{ lagrange_product }}"
+  - "EnvironmentFile=/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
   - ProtectSystem=full
   - ProtectHome=tmpfs
   - "BindPaths=/run/user/{{ axonn_uid }}"
   - PrivateTmp=true
-  - ReadWritePaths=/var/lib/axonn /run/axonn-db /opt/axonn
+  - "ReadWritePaths=/var/lib/{{ lagrange_product }} /run/axonn-db /opt/{{ lagrange_product }}"
   - "Environment=PATH={{ axonn_agent_cli_prefix }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   - "Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}"
   - "Environment=RELEASE_TMP={{ axonn_release_tmp }}"
@@ -54,5 +55,5 @@ axonn_caddy_file: /etc/caddy/Caddyfile
 axonn_caddy_src: "{{ axonn_repo_root }}/ops/caddy/Caddyfile"
 axonn_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
-axonn_marker_dir: /etc/axonn
-axonn_marker: /etc/axonn/production-host
+axonn_marker_dir: "/etc/{{ lagrange_product }}"
+axonn_marker: "/etc/{{ lagrange_product }}/production-host"

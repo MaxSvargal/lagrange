@@ -51,7 +51,7 @@ defmodule Gatehouse.SourceRules.Shell do
         "raw_account_switch",
         [:accounts],
         code_lines(&Regex.match?(@raw_switch, &1)),
-        "switch accounts through `axonn-as`, not `setpriv`, `sudo -u` or `runuser -u`"
+        "switch accounts through `lagrange-as`, not `setpriv`, `sudo -u` or `runuser -u`"
       ),
       configured(
         "account_name_literal",

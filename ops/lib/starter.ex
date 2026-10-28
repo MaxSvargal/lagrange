@@ -19,7 +19,10 @@ defmodule Ops.Starter do
     {"AXONN_DB_PORT", nil},
     {"AXONN_TEST_DB_HOST", nil},
     {"AXONN_TEST_DB_PORT", nil},
-    {"AXONN_TEST_DB_NAME", nil}
+    {"AXONN_TEST_DB_NAME", nil},
+    {"LAGRANGE_TEST_DB_HOST", nil},
+    {"LAGRANGE_TEST_DB_PORT", nil},
+    {"LAGRANGE_TEST_DB_NAME", nil}
   ]
 
   @packages ~w(lagrange_platform lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)

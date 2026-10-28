@@ -24,7 +24,7 @@
 - name: The release environment
   ansible.builtin.template:
     src: "{{ axonn_release_env_template }}"
-    dest: /etc/axonn/axonn.env
+    dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
     owner: "{{ axonn_accounts.serve.name }}"
     group: "{{ axonn_accounts.serve.name }}"
     mode: "0600"
@@ -33,7 +33,7 @@
 - name: Operator-supplied secrets still missing
   ansible.builtin.debug:
     msg: >-
-      {{ item }} is not set in /etc/axonn/axonn.env;
+      {{ item }} is not set in /etc/{{ lagrange_product }}/{{ lagrange_product }}.env;
       {{ 'the release will refuse to boot' if item in axonn_operator_secrets_fatal
       else degraded_consequences[item] }}
   vars:
@@ -49,8 +49,8 @@
     executable: /bin/bash
     cmd: |
       set -o pipefail
-      declared="$(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' /etc/axonn/axonn.env | tr -d '=' | sort -u)"
-      sourced="$(env -i bash -c "set -a; . /etc/axonn/axonn.env 2>/dev/null; set +a; compgen -e" | sort -u)"
+      declared="$(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' /etc/{{ lagrange_product }}/{{ lagrange_product }}.env | tr -d '=' | sort -u)"
+      sourced="$(env -i bash -c "set -a; . /etc/{{ lagrange_product }}/{{ lagrange_product }}.env 2>/dev/null; set +a; compgen -e" | sort -u)"
       comm -23 <(printf '%s\n' "$declared") <(printf '%s\n' "$sourced")
   register: axonn_env_unsourceable
   changed_when: false
@@ -61,13 +61,13 @@
   ansible.builtin.assert:
     that: axonn_env_unsourceable.stdout | trim | length == 0
     fail_msg: >-
-      /etc/axonn/axonn.env does not source in bash; these names never get set:
+      /etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not source in bash; these names never get set:
       {{ axonn_env_unsourceable.stdout_lines | join(' ') }}
     quiet: true
 
 - name: The maintenance sweeps production runs (deployment/FR-074)
   ansible.builtin.command:
-    cmd: grep -cxE 'AXONN_(SANDBOX_REAP_RECLAIM|RUN_HISTORY_COMPACTION_ENABLED)=true' /etc/axonn/axonn.env
+    cmd: grep -cxE 'AXONN_(SANDBOX_REAP_RECLAIM|RUN_HISTORY_COMPACTION_ENABLED)=true' /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
   register: axonn_env_maintenance
   changed_when: false
   failed_when: axonn_env_maintenance.stdout | trim != '2'
@@ -83,7 +83,7 @@
     executable: /bin/bash
     cmd: |
       set -a
-      . /etc/axonn/axonn.env
+      . /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
       set +a
       cd "$(mktemp -d)" || exit 70
       {{ axonn_release_bin }} eval ":ok"
@@ -98,7 +98,7 @@
   ansible.builtin.assert:
     that: axonn_env_boot.rc == 0
     fail_msg: >-
-      /etc/axonn/axonn.env does NOT boot the installed release (rc={{ axonn_env_boot.rc }}):
+      /etc/{{ lagrange_product }}/{{ lagrange_product }}.env does NOT boot the installed release (rc={{ axonn_env_boot.rc }}):
       {{ (axonn_env_boot.stdout ~ axonn_env_boot.stderr).splitlines()[-5:] | join(' | ') }}
     quiet: true
   when: axonn_env_boot is not skipped
@@ -139,7 +139,7 @@
     quiet: true
 
 - name: Read the idle-stop switch from the file
-  ansible.builtin.command: grep -c '^AXONN_IDLE_STOP_ENABLED=true$' /etc/axonn/axonn.env
+  ansible.builtin.command: grep -c '^AXONN_IDLE_STOP_ENABLED=true$' /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
   register: axonn_idle_stop_line
   changed_when: false
   failed_when: false
@@ -148,6 +148,6 @@
 - name: Read-back, the idle sweep is switched on
   ansible.builtin.assert:
     that: axonn_idle_stop_line.stdout | trim == '1'
-    fail_msg: "/etc/axonn/axonn.env does not set AXONN_IDLE_STOP_ENABLED=true; idle sandboxes would never stop"
+    fail_msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not set AXONN_IDLE_STOP_ENABLED=true; idle sandboxes would never stop"
     quiet: true
   when: not ansible_check_mode

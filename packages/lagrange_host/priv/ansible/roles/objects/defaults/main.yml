@@ -1,11 +1,12 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
 axonn_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ axonn_garage_version }}/x86_64-unknown-linux-musl/garage"
 axonn_garage_bin: /usr/local/bin/garage
 axonn_garage_conf: /etc/garage.toml
 axonn_garage_home: /var/lib/garage
 axonn_garage_unit: /etc/systemd/system/garage.service
 axonn_objects_endpoint: http://127.0.0.1:9000
-axonn_objects_bucket: axonn-assets
-axonn_objects_key_name: axonn
+axonn_objects_bucket: "{{ lagrange_product }}-assets"
+axonn_objects_key_name: "{{ lagrange_product }}"
 axonn_objects_stamp: "{{ axonn_garage_home }}/.provisioned"
 axonn_objects_rules_stamp: "{{ axonn_garage_home }}/.bucket-rules"
-axonn_release_env: /etc/axonn/axonn.env
+axonn_release_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"

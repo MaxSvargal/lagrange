@@ -1,3 +1,4 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
 axonn_service_accounts:
   - {name: "{{ axonn_accounts.serve.name }}", home: "{{ axonn_accounts.serve.home }}", create_home: false, nologin_only: false}
   - {name: postgres, home: /var/lib/postgresql, create_home: false, nologin_only: false}
@@ -5,10 +6,10 @@ axonn_service_accounts:
 
 axonn_ci_forbidden_groups: ["{{ axonn_accounts.serve.name }}", caddy, sudo, admin, postgres]
 
-axonn_secrets_dir: /etc/axonn/secrets
+axonn_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 
 axonn_restore: false
-axonn_restore_env_file: /etc/axonn/axonn.env
+axonn_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 axonn_restore_escrow_file: ops/secrets/platform.sops.yaml
 axonn_hidepid_group: adm
 axonn_restore_required_secrets: []

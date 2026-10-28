@@ -9,7 +9,7 @@ Type=exec
 {% for line in axonn_platform_hardening %}
 {{ line }}
 {% endfor %}
-EnvironmentFile=/etc/axonn/slot-%i.env
+EnvironmentFile=/etc/{{ lagrange_product }}/slot-%i.env
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_slot_bin }} start
 KillMode=mixed
 Restart=on-failure

@@ -47,14 +47,14 @@ repository's `ops/tiers.exs`.
 
 | Tag | Needs | Turned on by | Runs in |
 | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | `prepush` package suites |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `LAGRANGE_MACHINE_GLOBAL=1` | `prepush` package suites |
 | `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | `prepush` package suites |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | `mix test.live` on request; the `live` gate |
+| `:integration_cli` | the real agent CLI | `LAGRANGE_INTEGRATION_CLI=1` | `mix test.live` on request; the `live` gate |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
-| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | a product's web lane |
-| `:a11y` | a browser driver | `AXONN_A11Y=1` | a product's web lane |
-| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
-| `:soak` | nothing — time | `AXONN_SOAK=1` | a product's web lane |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `LAGRANGE_REQUIRE_BROWSER` | a product's web lane |
+| `:a11y` | a browser driver | `LAGRANGE_A11Y=1` | a product's web lane |
+| `:record_golden` | nothing; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
+| `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
