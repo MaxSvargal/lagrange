@@ -283,6 +283,15 @@ defmodule Ops.Gates do
         run: task("gatehouse.quarantine", ["--check"]),
         fix: {:edit, "fix the test above, drop its tag"}
       ),
+      %{
+        Gatehouse.Steps.step(:codemap)
+        | paths: [
+            "docs/agents/codemap.md",
+            "packages/*/mix.exs",
+            "ops/layers.exs",
+            "packages/gatehouse/lib/gatehouse/codemap.ex"
+          ]
+      },
       step(
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",

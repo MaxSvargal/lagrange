@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `mix gatehouse.codemap [--write]` writes or checks the table between
+  `<!-- codemap:start -->` and `<!-- codemap:end -->` in the doc
+  `codemap: [doc:, packages:, layers:]` names: a row per package (path,
+  layer, `mix.exs` description) and per `brief:` context (directory, layer,
+  moduledoc), each with its first sentence. A keyword `gates:` names
+  `:codemap`.
 - `mix gatehouse.brief <Context> [--json]` prints a context's layer, rank,
   callees, exports, Ash domains with their resources and actions, the
   requirements naming its modules, its test command and the `precommit`

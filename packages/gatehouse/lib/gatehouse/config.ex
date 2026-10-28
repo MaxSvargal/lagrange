@@ -22,6 +22,7 @@ defmodule Gatehouse.Config do
     :mutation,
     :shell,
     :brief,
+    :codemap,
     :extensions
   ]
 

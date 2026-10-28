@@ -2,6 +2,7 @@
   gates: Ops.Gates,
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
+  codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",

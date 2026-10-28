@@ -1,8 +1,8 @@
 defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
-  `:format`, `:quarantine`, `:graph`, `:"test.affected"` and `:doc_rules`, plus
-  `{name, check_module}` for a `Gatehouse.Check`.
+  `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules` and
+  `:codemap`, plus `{name, check_module}` for a `Gatehouse.Check`.
   """
 
   alias Gatehouse.Step
@@ -89,6 +89,16 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.doc_rules",
       run: task("gatehouse.doc_rules"),
       fix: {:edit, "the rule above: cite the check that holds it, or reword it as advice"}
+    }
+  end
+
+  def step(:codemap) do
+    %Step{
+      name: "codemap",
+      checks: "the codemap's table matches the packages and contexts (`testing/FR-301`)",
+      command: "gatehouse.codemap",
+      run: task("gatehouse.codemap"),
+      fix: {:run, "mix gatehouse.codemap --write"}
     }
   end
 
