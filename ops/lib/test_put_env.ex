@@ -13,34 +13,13 @@ defmodule Ops.TestPutEnv do
 
   @root Path.expand("../..", __DIR__)
   @tests [
-    "apps/*/test/**/*_test.exs",
     "packages/*/test/**/*_test.exs",
-    "apps/*/test/support/**/*.ex",
     "packages/*/test/support/**/*.ex"
   ]
 
-  @os_env_sites [
-    "apps/axonn/test/axonn/accounts/identity_base_url_config_test.exs",
-    "apps/axonn/test/axonn/design/materializer/scaffold_runtime_test.exs",
-    "apps/axonn/test/axonn/design/reference/discovery_config_test.exs",
-    "apps/axonn/test/axonn/design/reference/images_config_test.exs",
-    "apps/axonn/test/axonn/design/refero/credential_test.exs",
-    "apps/axonn/test/axonn/engine/roles/model/delegated_cli_unconfinable_host_test.exs",
-    "apps/axonn/test/axonn/hosting/ai_token_config_test.exs",
-    "apps/axonn/test/axonn/hosting/beam_bundlers_config_test.exs",
-    "apps/axonn/test/axonn/mailer/unisender_go/credential_test.exs",
-    "apps/axonn/test/axonn/routing/origin_config_test.exs",
-    "apps/axonn/test/axonn/routing/reconcile_schedule_test.exs",
-    "apps/axonn/test/axonn/tracing_wired_test.exs",
-    "apps/axonn/test/contract/maintenance_switches_test.exs",
-    "apps/axonn/test/promoted/prewarm_a_beam_sandbox_from_the_host/beam_prewarm_config_test.exs",
-    "apps/axonn/test/promoted/size_sandboxes_by_use/idle_stop_enabled_test.exs"
-  ]
+  @os_env_sites []
 
   @ours [
-    :axonn,
-    :axonn_web,
-    :axonn_admin,
     :lagrange_engine,
     :lagrange_platform,
     :lagrange_resource,
@@ -148,7 +127,7 @@ defmodule Ops.TestPutEnv do
 
   defp known_apps do
     projects =
-      ["deps/*", "apps/*", "packages/*"]
+      ["deps/*", "packages/*"]
       |> Enum.flat_map(&Path.wildcard(Path.join(@root, &1)))
       |> Enum.map(&String.to_atom(Path.basename(&1)))
 

@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Lint ops/ansible and the host package's roles at the production profile, under the pins in ops/ansible/tools.pin.
+# Lint the host package's roles at the production profile, under the package's tool pins.
 set -uo pipefail
 
-cd "$(dirname "$0")/../ansible" || exit 1
+cd "$(dirname "$0")/../../packages/lagrange_host/priv/ansible" || exit 1
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "!! uv is not installed; brew install uv" >&2
   exit 2
 fi
 
-REPO_ROOT="$(cd ../.. && pwd)"
 # shellcheck source=../../packages/lagrange_host/priv/bin/pins.sh
-. "$REPO_ROOT/packages/lagrange_host/priv/bin/pins.sh" || exit 2
+. ../bin/pins.sh || exit 2
 
 if [ ! -d .collections/ansible_collections ]; then
   uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
@@ -19,7 +18,4 @@ if [ ! -d .collections/ansible_collections ]; then
 fi
 
 export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
-status=0
-uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint || status=1
-(cd ../../packages/lagrange_host/priv/ansible && uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint) || status=1
-exit "$status"
+uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint

@@ -3,7 +3,5 @@
 *.ceiling              merge=bookkeeping
 ops/baselines/*.tsv    merge=bookkeeping
 packages/*/surface.baseline merge=bookkeeping
-openspec/promoted.tsv  merge=bookkeeping
 openspec/changes/archive/INDEX.tsv merge=bookkeeping
-apps/*/priv/flow_steps.register merge=bookkeeping
 openspec/specs/obligations.lock merge=bookkeeping

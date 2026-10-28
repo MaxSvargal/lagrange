@@ -16,7 +16,15 @@ defmodule Axonn.Platform.BackupsContainerTest do
     {_built, 0} =
       System.cmd(
         "docker",
-        ["build", "-q", "-t", @image, "-f", "packages/lagrange_host/priv/molecule/Dockerfile.backups", "docker"],
+        [
+          "build",
+          "-q",
+          "-t",
+          @image,
+          "-f",
+          "packages/lagrange_host/priv/molecule/Dockerfile.backups",
+          "packages/lagrange_host/priv/molecule"
+        ],
         cd: @root,
         stderr_to_stdout: true
       )

@@ -1,8 +1,0 @@
-defmodule Lagrange.Engine.RunTest do
-  use ExUnit.Case, async: true
-
-  test "runs" do
-    send(self(), :ran)
-    assert_receive :ran
-  end
-end

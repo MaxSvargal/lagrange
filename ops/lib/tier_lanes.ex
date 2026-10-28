@@ -124,10 +124,7 @@ defmodule Ops.TierLanes do
   defp name(kind, tag, suite) do
     prefix = if kind == :gate, do: "tier", else: "live"
 
-    case Path.basename(suite) do
-      "axonn" -> "#{prefix}-#{tag}"
-      other -> "#{prefix}-#{tag}-#{String.replace_prefix(other, "axonn_", "")}"
-    end
+    "#{prefix}-#{tag}-#{String.replace_prefix(Path.basename(suite), "lagrange_", "")}"
   end
 
   defp base(env, suite) when is_function(env, 1), do: env.(suite)

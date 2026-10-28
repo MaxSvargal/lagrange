@@ -1,7 +1,0 @@
-defmodule LagrangeGen.GenTest do
-  use ExUnit.Case, async: true
-
-  test "generates" do
-    assert is_atom(LagrangeGen)
-  end
-end

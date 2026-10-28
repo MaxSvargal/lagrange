@@ -12,7 +12,15 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
   @setup ~w(local.hex local.rebar deps.get assets.setup)
   @mix ~r/(?:^|[\s;(&|])mix\s+([\w.]+)/
 
-  defp pipeline, do: YamlElixir.read_from_file!(Path.join(@root, ".gitlab-ci.yml"))
+  defp pipeline do
+    doc = read(".gitlab-ci.yml")
+
+    for %{"local" => file} <- List.wrap(doc["include"]), reduce: doc do
+      acc -> Map.merge(read(String.trim_leading(file, "/")), acc)
+    end
+  end
+
+  defp read(file), do: YamlElixir.read_from_file!(Path.join(@root, file))
 
   defp job(doc, name) do
     definition = Map.fetch!(doc, name)

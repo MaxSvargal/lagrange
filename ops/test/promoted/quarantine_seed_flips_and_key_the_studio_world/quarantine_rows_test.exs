@@ -3,8 +3,7 @@ defmodule Axonn.Promoted.QuarantineSeedFlipsAndKeyTheStudioWorld.QuarantineRowsT
   use ExUnit.Case, async: true
 
   @root Path.expand("../../../..", __DIR__)
-  @dirs ["apps/axonn", "apps/axonn_web", "apps/axonn_admin"] ++
-          ~w(packages/lagrange_engine packages/lagrange_model_access packages/lagrange_platform packages/lagrange_resource)
+  @dirs ~w(packages/lagrange_engine packages/lagrange_model_access packages/lagrange_platform packages/lagrange_resource)
 
   @tag subject: "testing/FR-050/S3/every-app-package-holds-quarantine-row"
   test "every app and package holds a quarantine row and is within it" do

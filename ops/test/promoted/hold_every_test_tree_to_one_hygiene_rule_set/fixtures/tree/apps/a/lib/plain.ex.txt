@@ -1,3 +1,0 @@
-defmodule A.Plain do
-  def name, do: "plain"
-end

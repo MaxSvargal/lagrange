@@ -1,3 +1,0 @@
-defmodule Lagrange.Engine.Clock do
-  def now, do: DateTime.utc_now()
-end

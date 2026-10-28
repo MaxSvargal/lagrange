@@ -122,17 +122,6 @@ defmodule Ops.Gates.SourceRules.Core do
         "Lagrange.Platform.Application.boot!/0 no longer calls Lagrange.Tracing.setup/0"
       ),
       requires(
-        "tracing_wired",
-        "apps/axonn/lib/axonn/application.ex",
-        ast(
-          &match?(
-            {{:., _, [{:__aliases__, _, [:Lagrange, :Platform, :Application]}, :boot!]}, _, []},
-            &1
-          )
-        ),
-        "Axonn.Application.start/2 no longer calls Lagrange.Platform.Application.boot!/0"
-      ),
-      requires(
         "agent_kit_generator",
         "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.contact.ex",
         text("defmodule"),
@@ -275,10 +264,15 @@ defmodule Ops.Gates.SourceRules.Core do
   end
 
   defp event_kind_rows(root) do
+    case File.read(Path.join(root, @event_kinds)) do
+      {:ok, source} -> kinds(source)
+      {:error, :enoent} -> []
+    end
+  end
+
+  defp kinds(source) do
     {_, rows} =
-      root
-      |> Path.join(@event_kinds)
-      |> File.read!()
+      source
       |> Code.string_to_quoted!()
       |> Macro.prewalk(nil, fn
         {:@, _, [{:kinds, _, [rows]}]} = node, nil when is_list(rows) -> {node, rows}

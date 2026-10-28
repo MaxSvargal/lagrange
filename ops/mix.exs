@@ -1,9 +1,9 @@
-defmodule Axonn.Ops.MixProject do
+defmodule Lagrange.Ops.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :axonn_ops,
+      app: :lagrange_ops,
       version: "0.1.0",
       config_path: "../config/config.exs",
       deps_path: "../deps",
@@ -22,7 +22,8 @@ defmodule Axonn.Ops.MixProject do
   defp deps do
     [
       {:gatehouse, path: "../packages/gatehouse", only: [:dev, :test], runtime: false},
-      {:gatehouse_openspec, path: "../packages/gatehouse_openspec", only: [:dev, :test], runtime: false},
+      {:gatehouse_openspec,
+       path: "../packages/gatehouse_openspec", only: [:dev, :test], runtime: false},
       {:lagrange_gen, path: "../packages/lagrange_gen", only: [:dev, :test], runtime: false},
       {:lagrange_host, path: "../packages/lagrange_host", only: [:dev, :test], runtime: false},
       {:igniter, "~> 0.6", optional: true}

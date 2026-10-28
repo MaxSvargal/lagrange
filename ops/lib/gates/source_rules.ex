@@ -19,16 +19,7 @@ defmodule Ops.Gates.SourceRules do
     Ops.Gates.SourceRules.TestHygiene,
     Ops.Gates.SourceRules.PlatformMechanics,
     Gatehouse.SourceRules.Shell,
-    Ops.Gates.SourceRules.HostPackage,
-    Ops.Gates.ProductRules.Core,
-    Ops.Gates.ProductRules.Web,
-    Ops.Gates.ProductRules.AdapterReaders,
-    Ops.Gates.ProductRules.StudioTimers,
-    Ops.Gates.ProductRules.ConsumptionRows,
-    Ops.Gates.ProductRules.SmokeFiles,
-    Ops.Gates.ProductRules.JourneyWaits,
-    Ops.Gates.ProductRules.FormRecovery,
-    Ops.Gates.ProductRules.HostEnvironment
+    Ops.Gates.SourceRules.HostPackage
   ]
 
   @doc "The glob of every app's and package's `lib/` modules."
@@ -40,7 +31,7 @@ defmodule Ops.Gates.SourceRules do
     Map.fetch!(seams, name)
   end
 
-  @doc "The rule modules, the framework's here and the product's under `Ops.Gates.ProductRules`."
+  @doc "The rule modules."
   def modules, do: @rules
 
   @doc "Loads the rule modules."

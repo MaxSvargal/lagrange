@@ -1,6 +1,0 @@
-Code.require_file("support/one.exs", __DIR__)
-Code.require_file("support/two.exs", __DIR__)
-Code.require_file("support/three.exs", __DIR__)
-Code.require_file("support/four.exs", __DIR__)
-Code.require_file("fixtures/shop/mix.exs", __DIR__)
-ExUnit.start()

@@ -1,8 +1,8 @@
 defmodule Ops.Lanes do
   @moduledoc """
-  Axonn's lane table for `Gatehouse.Tests.Lanes` (`testing/FR-064`): one lane
-  per app and package with a test helper, `apps/axonn` split by
-  `:machine_global`, and the contract, tier, live and property sets.
+  Lagrange's lane table for `Gatehouse.Tests.Lanes` (`testing/FR-064`): one
+  lane per package with a test helper and one for `ops`, and the contract,
+  tier and live sets.
   """
   @behaviour Gatehouse.Tests.Lanes.Table
 
@@ -15,19 +15,6 @@ defmodule Ops.Lanes do
     env = lane_env()
 
     Enum.flat_map(test_dirs(), fn
-      "apps/axonn" = dir ->
-        [
-          {"axonn", dir, ["--exclude", "machine_global:true"], env},
-          {"axonn-machine-global", dir, ["--only", "machine_global:true"],
-           [{"AXONN_MACHINE_GLOBAL", "1"} | env]}
-        ]
-
-      "apps/axonn_web" = dir ->
-        [{"axonn_web", dir, [], web_env(env)}]
-
-      "apps/" <> name = dir ->
-        [{name, dir, [], env}]
-
       "packages/" <> name = dir ->
         [{name, dir, [], [{"MIX_DEPS_PATH", deps()} | env]}]
 
@@ -37,15 +24,12 @@ defmodule Ops.Lanes do
   end
 
   @impl true
-  def split("axonn-machine-global"), do: :serial
-  def split(name) when name in ["axonn", "axonn_web"], do: :partitioned
   def split(_name), do: :single
 
   @impl true
-  def prepare(lanes, dir), do: with_generated_deps(lanes, dir)
+  def prepare(lanes, _dir), do: lanes
 
   @impl true
-  def compiled("apps/" <> _app), do: ["--no-compile", "--no-deps-check"]
   def compiled(_own_build), do: []
 
   @impl true
@@ -57,39 +41,32 @@ defmodule Ops.Lanes do
   end
 
   @impl true
-  def gate_lanes(args) do
-    if ["--part", "product"] in Enum.chunk_every(args, 2, 1),
-      do: [],
-      else: contract_lanes([]) ++ due_tiers()
-  end
+  def gate_lanes(_args), do: contract_lanes([]) ++ due_tiers()
 
   @impl true
   def named_lanes("contracts", changes), do: contract_lanes(changes)
   def named_lanes("tiers", _args), do: due_tiers()
   def named_lanes("live", _args), do: Enum.map(Ops.TierLanes.live(&suite_env/1), &elem(&1, 1))
-  def named_lanes("properties", _args), do: property_lanes()
 
   @impl true
-  def at_once, do: env_count("AXONN_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
+  def at_once, do: env_count("LAGRANGE_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
 
   @impl true
-  def partitions, do: env_count("AXONN_TEST_PARTITIONS", 4)
+  def partitions, do: env_count("LAGRANGE_TEST_PARTITIONS", 4)
 
   @impl true
-  def cases, do: env_count("AXONN_TEST_CASES", div(System.schedulers_online() * 3, 2))
+  def cases, do: env_count("LAGRANGE_TEST_CASES", div(System.schedulers_online() * 3, 2))
 
   @impl true
-  def suite_env("apps/axonn_web"), do: web_env(lane_env())
   def suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
   def suite_env(_suite), do: lane_env()
 
   @doc """
-  A lane per app or package the graders' `contract.yaml` scenarios name, `axonn` for a
+  A lane per package the graders' `contract.yaml` scenarios name, `ops` for a
   grader no scenario names. `changes` narrows the run to those change ids;
   with none, a draft's graders and a contract's fixtures stay out.
   """
   def contract_lanes(changes) do
-    env = lane_env()
     apps = contract_apps()
 
     @root
@@ -101,18 +78,13 @@ defmodule Ops.Lanes do
       change = Enum.at(Path.split(path), 2)
       if changes == [], do: not draft?(change), else: change in changes
     end)
-    |> Enum.group_by(&Map.get(apps, &1, "axonn"))
+    |> Enum.group_by(&Map.get(apps, &1, "ops"))
     |> Enum.sort()
     |> Enum.map(fn {app, files} ->
-      dir =
-        if File.dir?(Path.join(@root, "packages/" <> app)),
-          do: "packages/" <> app,
-          else: "apps/" <> app
+      {dir, up} = if app == "ops", do: {"ops", "../"}, else: {"packages/" <> app, "../../"}
 
-      app_env = if app == "axonn_web", do: web_env(env), else: suite_env(dir)
-
-      {"contracts-" <> app, dir, ["--exclude", "pending" | Enum.map(files, &("../../" <> &1))],
-       app_env}
+      {"contracts-" <> app, dir, ["--exclude", "pending" | Enum.map(files, &(up <> &1))],
+       suite_env(dir)}
     end)
   end
 
@@ -130,7 +102,7 @@ defmodule Ops.Lanes do
   end
 
   defp due_tier({name, dir, ["--only", tag], env}, graph, passes) do
-    store = Path.join([Path.dirname(passes), "axonn-test-tiers", tag])
+    store = Path.join([Path.dirname(passes), "lagrange-test-tiers", tag])
 
     files =
       for test <- graph.tests,
@@ -152,15 +124,6 @@ defmodule Ops.Lanes do
 
   defp due_tier(lane, _graph, _store), do: [lane]
 
-  defp property_lanes do
-    env = [{"AXONN_PROPERTY_RUNS", System.get_env("AXONN_PROPERTY_RUNS", "1000")} | lane_env()]
-
-    [
-      {"properties-axonn", "apps/axonn", ["--only", "property"], env},
-      {"properties-axonn_web", "apps/axonn_web", ["--only", "property"], web_env(env)}
-    ]
-  end
-
   defp draft?(change) do
     case File.read(Path.join([@root, "openspec/changes", change, ".openspec.yaml"])) do
       {:ok, yaml} -> yaml =~ ~r/^status:\s*draft\s*$/m
@@ -177,22 +140,8 @@ defmodule Ops.Lanes do
         do: {Path.relative_to(Path.join(Path.dirname(yaml), test), @root), app}
   end
 
-  defp with_generated_deps(lanes, dir) do
-    if Enum.any?(lanes, &String.starts_with?(elem(&1, 0), "axonn-machine-global")) do
-      case Ops.GeneratedDeps.fill(Path.join(dir, "generated-deps"), @root) do
-        {:ok, extra} ->
-          Enum.map(lanes, fn {n, d, a, env} -> {n, d, a, extra ++ env} end)
-
-        {:error, output} ->
-          Mix.raise("filling the generated apps' dependency cache failed\n" <> output)
-      end
-    else
-      lanes
-    end
-  end
-
   defp test_dirs do
-    ["{apps,packages}/*/test/test_helper.exs", "ops/test/test_helper.exs"]
+    ["packages/*/test/test_helper.exs", "ops/test/test_helper.exs"]
     |> Enum.flat_map(&Path.wildcard(Path.join(@root, &1)))
     |> Enum.map(&(&1 |> Path.dirname() |> Path.dirname() |> Path.relative_to(@root)))
     |> Enum.sort()
@@ -200,10 +149,7 @@ defmodule Ops.Lanes do
 
   defp deps, do: Path.join(@root, "deps")
 
-  defp lane_env, do: [{"MIX_ENV", "test"}, {"AXONN_TEST_FRESH_DB", "1"}]
-
-  defp web_env(env),
-    do: env ++ [{"AXONN_REQUIRE_BROWSER", "1"}, {"AXONN_A11Y", "1"}, {"AXONN_SOAK", "1"}]
+  defp lane_env, do: [{"MIX_ENV", "test"}]
 
   defp env_count(name, default) do
     case Integer.parse(System.get_env(name, "")) do

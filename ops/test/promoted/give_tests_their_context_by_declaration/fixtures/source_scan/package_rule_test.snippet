@@ -1,9 +1,0 @@
-defmodule A.PackageRuleTest do
-  use ExUnit.Case, async: true
-
-  @root Path.expand("../../..", __DIR__)
-
-  test "it holds" do
-    assert Path.wildcard(Path.join(@root, "packages/*/lib/**/*.ex")) != []
-  end
-end

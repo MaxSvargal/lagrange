@@ -1,3 +1,0 @@
-defmodule AxonnWeb.BrowserMerge do
-  def assigns(view), do: :sys.get_state(view.pid)
-end

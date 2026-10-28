@@ -39,7 +39,10 @@ defmodule Ops.ContextExports do
 
   @doc "The full module name of every `Axonn` or `Lagrange` module named in `path`."
   def references(path),
-    do: path |> Ops.DomainGraph.walk() |> Gatehouse.Graph.References.full_names(Ops.DomainGraph.namespace())
+    do:
+      path
+      |> Ops.DomainGraph.walk()
+      |> Gatehouse.Graph.References.full_names(Ops.DomainGraph.namespace())
 
   @doc "The context of the real tree that `module` belongs to, or nil."
   def owner(module), do: owner(module, ["Axonn" | Ops.DomainGraph.nodes()] -- ["Application"])
@@ -52,7 +55,9 @@ defmodule Ops.ContextExports do
 
       [root] when root in ~w(Axonn Lagrange) ->
         "Axonn"
-      _ -> nil
+
+      _ ->
+        nil
     end
   end
 
@@ -73,7 +78,8 @@ defmodule Ops.ContextExports do
 
     parsed =
       paths
-      |> Task.async_stream(&{&1, MapSet.new(Gatehouse.Graph.References.defined(&1)), references(&1)},
+      |> Task.async_stream(
+        &{&1, MapSet.new(Gatehouse.Graph.References.defined(&1)), references(&1)},
         ordered: true,
         timeout: :infinity
       )

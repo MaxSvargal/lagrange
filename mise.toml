@@ -1,21 +1,8 @@
 # The toolchain this repository is built with, stated once (`deployment/FR-004`).
-#
-# Every consumer READS this file rather than restating it: `mise install` on a
-# developer machine and in every `.gitlab-ci.yml` job, and
-# the `base` role on the production host.
-# `openspec/changes/migrate-from-a-release-not-a-mix-task/contract/toolchain_pin_test.exs`
-# fails on a second declaration anywhere in the tracked tree.
-#
-# ⚠️ Docker base images are the one restatement left: `FROM elixir:<tag>`
-# names a published image and the tag is the only way to say which one. The
-# same grader holds `docker/Dockerfile.{isolation,loop,routing,studio}` to
-# these exact values -- the official `elixir:1.20.4-otp-29` image reports OTP
-# 29.1.2 in its `OTP_VERSION` file, which is where the erlang patch below comes
-# from. `docker/Dockerfile.sandbox-fullstack` is the TENANT toolchain and is
-# not bound by this file.
-#
-# `apps/*/mix.exs` declares `elixir: "~> 1.20"` -- a floor, deliberately. This
-# file is the build, which is pinned.
+# Every consumer reads this file rather than restating it: `mise install` on a
+# developer machine and in every `ci/gate.gitlab-ci.yml` job.
+# A package's `mix.exs` declares `elixir: "~> 1.18"` or similar -- a floor;
+# this file is the build, which is pinned.
 [tools]
 erlang = "29.1.2"
 elixir = "1.20.4-otp-29"

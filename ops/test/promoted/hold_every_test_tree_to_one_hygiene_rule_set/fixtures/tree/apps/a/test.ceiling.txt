@@ -1,2 +1,0 @@
-hygiene_put_env 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
-hygiene_support_require 4 # change: hold-every-test-tree-to-one-hygiene-rule-set

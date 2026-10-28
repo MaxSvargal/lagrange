@@ -1,5 +1,3 @@
 [
-  plugins: [Phoenix.LiveView.HTMLFormatter],
-  inputs: ["mix.exs", "config/*.exs"],
-  subdirectories: ["apps/*"]
+  inputs: ["mix.exs", ".gatehouse.exs", "config/*.exs", "ops/*.exs", "ops/{lib,test}/**/*.{ex,exs}"]
 ]

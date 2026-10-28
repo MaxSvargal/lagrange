@@ -14,8 +14,6 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   alias LagrangeGen.TestHygiene, as: Rows
 
   @tests [
-    "apps/*/test/**/*.{ex,exs}",
-    "apps/*/dev/test_kit/**/*.ex",
     "packages/*/test/**/*.{ex,exs}",
     "ops/test/**/*.{ex,exs}"
   ]
@@ -25,27 +23,14 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   @practices "docs/agents/testing-practices.md"
   @since "hold-every-test-tree-to-one-hygiene-rule-set"
   @permitted %{
-    internet_host: %{
-      "ops/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
-        "the hygiene graders write each row's hit into the trees they check",
-      "apps/axonn/test/promoted/take_payments_through_ameriabank/ameriabank_bindings_test.exs" =>
-        "the bank's SOAP namespace URIs, never dialed",
-      "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_bank_stub.ex" =>
-        "the bank's SOAP namespace URIs, never dialed"
-    },
+    internet_host: %{},
     put_env: %{
       "packages/lagrange_ai/test/test_helper.exs" =>
-        "points the node-wide Req options at the fake before any test starts",
-      "apps/axonn/test/promoted/take_payments_through_ameriabank/support/ameriabank_env.ex" =>
-        "lagrange_payments reads :providers and :fake from the node's env, which no per-process config reaches"
+        "points the node-wide Req options at the fake before any test starts"
     },
     sleep: %{
       "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
-        "the generated-app gate graders write a sleeping test for the hygiene check to find",
-      "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
-        "the hygiene graders write each row's hit into the trees they check",
-      "ops/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>
-        "the hygiene graders write each row's hit into the trees they check"
+        "the generated-app gate graders write a sleeping test for the hygiene check to find"
     },
     support_require: %{
       "packages/lagrange_browser/test/test_helper.exs" =>
@@ -64,41 +49,17 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       "packages/lagrange_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/lagrange_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
       "packages/lagrange_payments/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "apps/axonn/test/axonn/engine/drop_the_old_engine_names_migration_test.exs" =>
-        "loads the migration module, which a migrated database has not compiled",
-      "apps/axonn/test/axonn/hosting/availability_backfill_test.exs" =>
-        "loads the migration module, which a migrated database has not compiled",
-      "apps/axonn/test/axonn/hosting/production_environment_backfill_test.exs" =>
-        "loads the migration module, which a migrated database has not compiled",
-      "apps/axonn/test/axonn/hosting/drop_the_old_platform_names_migration_test.exs" =>
-        "loads the migration module, which a migrated database has not compiled"
+        "loads the mutant `GATEHOUSE_MUTANT` names"
     },
     polls: %{
       "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
         "the stage-cap graders time how long the kit's settle waits",
-      "apps/axonn_web/test/support/frame_probe.ex" =>
-        "a reseed detaches the design frame with no event to wait on, so the lookup retries",
-      "apps/axonn_web/test/axonn_web/frame_probe_test.exs" =>
-        "the frame recorder is a bare process with no reply to wait on",
       "packages/lagrange_model_access/test/support/eventually.ex" =>
         "the package's wait primitive, which the subprocess tests use where no event is emitted"
     },
-    process_internals: %{
-      "apps/axonn_web/test/support/browser_merge.ex" =>
-        "the browser client's proxy merges the view's own state"
-    },
-    oban_testing_use: %{
-      "apps/axonn/test/support/data_case.ex" => "the case template that declares it",
-      "apps/axonn_web/test/support/conn_case.ex" => "the case template that declares it",
-      "apps/axonn_admin/test/support/conn_case.ex" => "the case template that declares it",
-      "apps/axonn_web/test/axonn_web/browser/studio_shell_test.exs" =>
-        "a browser helper module beside the test, on no case template"
-    },
-    os_env: %{
-      "apps/axonn/test/contract/maintenance_switches_test.exs" =>
-        "reads config/runtime.exs, which reads the switches from the OS environment"
-    },
+    process_internals: %{},
+    oban_testing_use: %{},
+    os_env: %{},
     wall_clock: %{
       "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>
         "the engine clock is the one reader of the wall clock"

@@ -135,6 +135,7 @@ defmodule Ops.DomainGraph do
   defp directory_nodes do
     for source <- [@source_root | @package_roots],
         root = Path.expand(Path.join("../..", source), __DIR__),
+        File.dir?(root),
         entry <- File.ls!(root),
         File.dir?(Path.join(root, entry)),
         not Ops.TestKitPaths.test_kit?(Path.join(source, entry) <> "/"),
@@ -151,6 +152,7 @@ defmodule Ops.DomainGraph do
 
     for source <- [@source_root | @package_roots],
         root = Path.join(repo_root, source),
+        File.dir?(root),
         directories = for(entry <- File.ls!(root), File.dir?(Path.join(root, entry)), do: entry),
         path <- Path.wildcard(Path.join(root, "**/*.ex")),
         not Ops.TestKitPaths.test_kit?(path),

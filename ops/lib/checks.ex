@@ -1,5 +1,5 @@
 defmodule Ops.Checks do
-  @moduledoc "Axonn's own checks as `Gatehouse.Check` modules (D7)."
+  @moduledoc "Lagrange's own checks as `Gatehouse.Check` modules (D7)."
 
   @doc "`rows` of `%{file:, line:, detail:}` as findings of `rule`, files relative to `root`."
   def findings(rows, rule, root) do
@@ -52,17 +52,5 @@ defmodule Ops.TestPutEnv.Check do
     |> Ops.TestPutEnv.test_files()
     |> Ops.TestPutEnv.findings()
     |> Ops.Checks.findings("test_put_env", root)
-  end
-end
-
-defmodule Ops.JourneyActs.Check do
-  @moduledoc "Journeys whose acts miss a browser or a registered hook (`verification/FR-062`)."
-  @behaviour Gatehouse.Check
-
-  @impl true
-  def findings(root) do
-    []
-    |> Ops.JourneyActs.findings()
-    |> Ops.Checks.findings("journey_acts", root)
   end
 end
