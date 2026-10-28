@@ -106,8 +106,9 @@ children = [
 The platform's workers run on the Oban queues `:effects`, `:tenant_work`,
 `:tenant_purge`, `:tenancy_reconcile`, `:billing_events`,
 `:metering_write`, `:notifications`, `:identity_mail`,
-`:content_backfill` and `:hosting_reconcile`; give each a limit in the
-host's Oban config.
+`:content_backfill` and `:maintenance`; give each a limit in the host's
+Oban config. `:maintenance` runs the platform's sweeps (passkey challenge
+expiry, idempotency-key pruning, the asset sweep) one at a time.
 
 ## Usage
 

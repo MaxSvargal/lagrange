@@ -21,3 +21,9 @@
   The old `Lagrange.Billing.Rates, rates:` key is still read when the new one
   is unset, for one pin; when both are set the new one wins and the boot logs
   a warning naming the old key.
+- The platform's sweeps (both passkey challenge expiry workers, the
+  idempotency-key prune and the asset sweep) run on a new `maintenance: 1`
+  queue, and the platform no longer declares `hosting_reconcile`
+  (`platform/FR-071`). A product that keeps `hosting_reconcile` drains the
+  jobs already enqueued there; elsewhere the next scheduled run goes on
+  `maintenance`.

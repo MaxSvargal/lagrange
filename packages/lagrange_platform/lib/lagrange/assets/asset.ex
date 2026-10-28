@@ -125,7 +125,7 @@ defmodule Lagrange.Assets.Asset do
     scheduled_actions do
       schedule :sweep, "41 4 * * *" do
         action(:sweep_abandoned)
-        queue(:hosting_reconcile)
+        queue(:maintenance)
         max_attempts(3)
         actor_persister(:none)
         worker_module_name(Lagrange.Assets.Asset.AshOban.ActionWorker.Sweep)

@@ -1,6 +1,6 @@
 defmodule Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker do
   @moduledoc "Removes expired `Lagrange.Accounts.PasskeyChallenge` rows every 15 minutes."
-  use Oban.Worker, queue: :hosting_reconcile, max_attempts: 3
+  use Oban.Worker, queue: :maintenance, max_attempts: 3
 
   require Logger
 
