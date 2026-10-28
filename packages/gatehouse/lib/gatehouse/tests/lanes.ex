@@ -458,7 +458,7 @@ defmodule Gatehouse.Tests.Lanes do
     }
 
     case Enum.reject(selection.tests, fn test ->
-           Enum.any?(dirs, &String.starts_with?(test, &1 <> "/"))
+           Enum.any?(dirs, &Affected.in_dir?(test, &1))
          end) do
       [] -> :ok
       orphans -> Mix.raise("no lane runs these selected files:\n  " <> Enum.join(orphans, "\n  "))

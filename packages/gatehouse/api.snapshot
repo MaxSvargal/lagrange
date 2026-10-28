@@ -306,6 +306,7 @@ fun Gatehouse.Tests.Affected.balanced/3
 fun Gatehouse.Tests.Affected.cache/1
 fun Gatehouse.Tests.Affected.full/1
 fun Gatehouse.Tests.Affected.graph/2
+fun Gatehouse.Tests.Affected.in_dir?/2
 fun Gatehouse.Tests.Affected.lane_files/4
 fun Gatehouse.Tests.Affected.lane_key/2
 fun Gatehouse.Tests.Affected.longest_first/2

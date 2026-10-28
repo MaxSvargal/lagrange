@@ -112,7 +112,7 @@ defmodule Gatehouse.Tests.Affected do
     for {name, app_dir, _args, _env} <- lanes do
       files =
         for test <- selection.tests,
-            String.starts_with?(test, app_dir <> "/"),
+            in_dir?(test, app_dir),
             not is_map_key(held, test),
             name != serial or MapSet.member?(selection.machine_global, test),
             do: Path.relative_to(test, app_dir)
@@ -120,6 +120,10 @@ defmodule Gatehouse.Tests.Affected do
       {name, files}
     end
   end
+
+  @doc "Whether `test` lies under the lane directory `dir`, `\"\"` being the project itself."
+  def in_dir?(_test, ""), do: true
+  def in_dir?(test, dir), do: String.starts_with?(test, dir <> "/")
 
   @doc "The key a lane's wall time is recorded under: its app and the test files its `args` name."
   def lane_key(app_dir, args) do
