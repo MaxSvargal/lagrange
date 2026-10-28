@@ -4,10 +4,8 @@ defmodule Gatehouse.PackageSurface do
   held as data (`platform/FR-041`), `Application` env read outside the
   package's Config module, directly or through another package's Config
   wrapper (`platform/FR-042`, `testing/FR-291`), and OS env read outside the
-  `os_env_exempt:` paths (`testing/FR-291`).
-
-  Reads source with `Code.string_to_quoted/2`, never compiled code, so it
-  grades an uncompiled directory.
+  `os_env_exempt:` paths (`testing/FR-291`). Reads source, never compiled
+  code, so it grades an uncompiled directory.
 
   `<package>/surface.baseline` holds `unused <Module>.<name>/<arity>`,
   `option <name>`, `data <file> <form>` and `env <file> <count>` rows;
@@ -344,7 +342,9 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp config_wrapper?(parts, config),
-    do: List.last(parts) == :Config and Enum.all?(parts, &is_atom/1) and Module.concat(parts) != config
+    do:
+      List.last(parts) == :Config and Enum.all?(parts, &is_atom/1) and
+        Module.concat(parts) != config
 
   @doc """
   Each OS env read (`System.get_env`, `System.fetch_env`, `*.Env.get`) under
@@ -786,7 +786,13 @@ defmodule Gatehouse.PackageSurface do
     results =
       packages
       |> Task.async_stream(
-        &run_package(&1, package_uses(&1, roots[&1], globbed, parsed, by_root), argv, root, exempt),
+        &run_package(
+          &1,
+          package_uses(&1, roots[&1], globbed, parsed, by_root),
+          argv,
+          root,
+          exempt
+        ),
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)
