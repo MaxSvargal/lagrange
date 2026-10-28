@@ -1,0 +1,129 @@
+defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependenciesTest do
+  @moduledoc """
+  `platform/FR-067/S1`, `S2` -- a package's lib names only modules its own
+  package, a production dependency, or a guarded optional dependency
+  defines, and never a module defined under a package's test tree.
+  """
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Graph.References
+
+  @root Path.expand("../../../..", __DIR__)
+  @kinds [:prod, :optional, :test]
+
+  setup_all do
+    packages =
+      for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")),
+          do: mix |> Path.dirname() |> Path.basename()
+
+    lib = defined(packages, "lib/**/*.ex")
+    test = defined(packages, "test/**/*.{ex,exs}")
+
+    namespaces =
+      (Map.keys(lib) ++ Map.keys(test))
+      |> Enum.map(&(&1 |> Module.split() |> hd() |> String.to_atom()))
+      |> Enum.uniq()
+
+    %{packages: packages, lib: lib, test_support: test, namespaces: namespaces}
+  end
+
+  @tag scenario: "platform/FR-067/S1"
+  test "every module a package's lib names is its own, a production dependency's or a guarded optional one's",
+       %{packages: packages, lib: lib, namespaces: namespaces} do
+    deps = Map.new(packages, &{&1, deps(&1, packages)})
+
+    bad =
+      for package <- packages,
+          {path, names} <- names(package, namespaces),
+          guarded <- [guarded(path, lib)],
+          name <- names,
+          owners = owners(name, lib),
+          owners != [],
+          package not in owners,
+          not Enum.any?(owners, &allowed?(deps[package], &1, guarded)),
+          uniq: true,
+          do:
+            "#{Path.relative_to(path, @root)}: #{inspect(name)} (#{Enum.join(owners, ", ")})"
+
+    assert bad == [], Enum.join(bad, "\n")
+  end
+
+  @tag scenario: "platform/FR-067/S2"
+  test "no package's lib names a module defined under a package's test tree",
+       %{packages: packages, lib: lib, test_support: test, namespaces: namespaces} do
+    bad =
+      for package <- packages,
+          {path, names} <- names(package, namespaces),
+          name <- names,
+          Map.has_key?(test, name),
+          not Map.has_key?(lib, name),
+          uniq: true,
+          do: "#{Path.relative_to(path, @root)}: #{inspect(name)}"
+
+    assert bad == [], Enum.join(bad, "\n")
+  end
+
+  defp defined(packages, glob) do
+    for package <- packages,
+        path <- Path.wildcard(Path.join([@root, "packages", package, glob])),
+        module <- References.defined(path),
+        reduce: %{} do
+      acc -> Map.update(acc, module, [package], &Enum.uniq([package | &1]))
+    end
+  end
+
+  defp names(package, namespaces) do
+    for path <- Path.wildcard(Path.join([@root, "packages", package, "lib/**/*.ex"])) do
+      {path, path |> References.walk(namespaces) |> References.full_names(namespaces)}
+    end
+  end
+
+  defp owners(name, lib) do
+    name
+    |> Module.split()
+    |> prefixes()
+    |> Enum.find_value([], &Map.get(lib, Module.concat(&1)))
+  end
+
+  defp prefixes(parts) when length(parts) < 2, do: []
+  defp prefixes(parts), do: [parts | prefixes(Enum.drop(parts, -1))]
+
+  defp allowed?(deps, owner, guarded) do
+    case deps[owner] do
+      :prod -> true
+      :optional -> owner in guarded
+      _ -> false
+    end
+  end
+
+  defp guarded(path, lib) do
+    for [module] <-
+          Regex.scan(~r/Code\.ensure_loaded\?\(([A-Z][\w.]*)\)/, File.read!(path),
+            capture: :all_but_first
+          ),
+        module = Module.concat([module]),
+        owner <- Map.get(lib, module) || owners(module, lib),
+        uniq: true,
+        do: owner
+  end
+
+  defp deps(package, packages) do
+    source = File.read!(Path.join([@root, "packages", package, "mix.exs"]))
+
+    for [tuple, dep] <- Regex.scan(~r/\{:([a-z_]+),[^}]*\}/, source),
+        dep in packages,
+        reduce: %{} do
+      acc -> Map.update(acc, dep, kind(tuple), &stronger(&1, kind(tuple)))
+    end
+  end
+
+  defp stronger(a, b), do: Enum.find(@kinds, &(&1 in [a, b]))
+
+  defp kind(tuple) do
+    cond do
+      tuple =~ "optional: true" -> :optional
+      tuple =~ ~r/only:\s*(:test|:dev|\[\s*:(dev|test)\s*(,\s*:(dev|test)\s*)?\])/ -> :test
+      true -> :prod
+    end
+  end
+end

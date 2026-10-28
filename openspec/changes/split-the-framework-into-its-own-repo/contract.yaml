@@ -1,0 +1,30 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: platform/FR-011/S1
+    test: contract/package_roles_test.exs
+  - id: platform/FR-011/S2
+    test: contract/package_roles_test.exs
+  - id: platform/FR-011/S3
+    test: contract/package_roles_test.exs
+  - id: platform/FR-011/S5
+    test: contract/package_dependency_roles_test.exs
+  - id: platform/FR-055/S1
+    test: contract/framework_out_of_apps_test.exs
+  - id: platform/FR-055/S2
+    test: contract/package_owns_its_data_test.exs
+  - id: platform/FR-056/S1
+    test: contract/package_tree_closed_test.exs
+  - id: platform/FR-056/S2
+    test: contract/package_names_no_repo_path_test.exs
+  - id: platform/FR-057/S1
+    test: contract/framework_name_test.exs
+  - id: platform/FR-057/S2
+    test: contract/framework_name_test.exs
+  - id: platform/FR-057/S3
+    test: contract/package_names_no_product_app_test.exs
+  - id: platform/FR-067/S1
+    test: contract/package_names_its_dependencies_test.exs
+  - id: platform/FR-067/S2
+    test: contract/package_names_its_dependencies_test.exs
