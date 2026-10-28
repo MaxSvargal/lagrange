@@ -1,259 +1,91 @@
-# OpenSpec project configuration.
-#
-# This file -- NOT the generated skills under .claude/skills/openspec-* -- is the
-# supported customization seam. Everything here flows into
-# `openspec instructions <artifact> --json`, which the generated skills read and
-# apply as binding constraints.
-#
-# Do not edit the generated skills to inject project rules. They are regenerated
-# by `openspec update`, so an edit there is lost on the next CLI upgrade and has
-# to be maintained in two places until it is.
-#
-# `context:` below is the ONLY project text OpenSpec delivers, and it goes into
-# every artifact prompt (`openspec instructions proposal --json | jq -r .context
-# | wc -c` measures it). A rule that lives only in a file this block points at is
-# hoped for, not delivered. So anything an agent can violate silently belongs
-# here; everything else is a pointer, and a rule already stated for one artifact
-# under `rules:` is not repeated here.
+# OpenSpec project configuration. `context:` is the only project text OpenSpec
+# delivers into every artifact prompt; anything else is a pointer.
 
 schema: axonn
 
-# Injected into EVERY artifact prompt. Hard limit is 50 KB, but the real budget
-# is attention, not bytes: this competes with the artifact instruction and the
-# change itself. Keep it a set of pointers plus the rules that must not be
-# missed -- not a manual.
 context: |
-  Axonn is an Elixir umbrella (apps/: axonn, axonn_web, axonn_admin) built on Ash Framework
-  3.x with AshPostgres. Confinement is two libraries outside the platform,
-  ex_sandbox and ash_sandbox, both from hex. Neither may reference Axonn.
+  Lagrange is a generic agent framework: Elixir packages under packages/
+  (lagrange_* and the gate tooling gatehouse and gatehouse_openspec), built on
+  Ash Framework 3.x with AshPostgres. A product depends on them by path or hex;
+  no package names a product.
 
-  Read openspec/principles.md (the product's principles) and
-  packages/gatehouse_openspec/priv/openspec/principles.md (the process
-  principles) for the thirteen principles and the reasoning behind them,
-  and docs/agents/conventions.md for the gates, the naming rules and the
-  capability-to-domain table. Neither is injected; the rules below are.
+  Read packages/gatehouse_openspec/priv/openspec/principles.md for the process
+  principles, and docs/agents/conventions.md for the gates, the naming rules
+  and the capability-to-package table. Neither is injected; the rules below are.
 
   THE USER'S EXPERIENCE COMES FIRST, in every proposal, design, option list
-  and fix. Rank alternatives by what the person using the product experiences,
-  ahead of implementation convenience or strictness. Never refuse, block or
-  fail a person's action over a defect the platform can tolerate, record or
-  repair: accept it, log the issue as context for the next stage (planner,
-  coder), and let that stage fix it. Refuse only when going ahead would harm the
-  person: lost data, broken isolation, a wrong charge, a security hole. A design
-  is a prototype, and if a browser renders it, it is valid input.
+  and fix. Never refuse, block or fail a person's action over a defect the
+  platform can tolerate, record or repair: accept it, log it for the next
+  stage, and let that stage fix it. Refuse only when going ahead would harm the
+  person: lost data, broken isolation, a wrong charge, a security hole.
 
-  THE DSL WINS. The Ash resource DSL is the source of truth for structure:
-  attributes, constraints, identities, actions, arguments, relationships,
-  policies and multitenancy. Two consequences:
-
-    - `ash-derived` zones, in each capability's `contract.md`, are written by
-      `mix openspec.ash.sync` only
-      (`pawl hook derived-zone` refuses a hand edit).
-    - Never restate a declared fact in prose. If `mix openspec.ash.sync` can
-      derive it, writing it again is a defect (Principle III exclusivity), not
-      coverage -- it creates a second place to update and a second thing to
-      drift.
-
-  Prose carries only the residue: behavior the DSL cannot express. In practice
-  that is domain-module functions (e.g. Lagrange.ModelAccess.credential_problem/2),
-  escape hatches, cross-resource behavior, and the reasons behind declarations.
+  THE DSL WINS. The Ash resource DSL is the source of truth for structure.
+  Never restate a declared fact in prose; prose carries only the residue the
+  DSL cannot express.
 
   THE ASH WAY, NOT THE ECTO WAY. Load the `ash-framework` skill before touching
-  a resource or a read. In-memory filtering of a read and raw `Repo`/`Ecto.Query`
-  fail `ash_way/*_is_enumerated_test.exs` outside their enumerated sites.
+  a resource or a read.
 
-  EXTRACT, DON'T INVENT (Principle XIII). Package code is extracted from a
-  product that runs it when a second consumer needs it: a `level: platform`
-  draft names both consumers, its Cost and its Escape hatch, or stays in the
-  product as `one (incubating)` (`mix openspec.check`). A package takes
-  behaviour as modules and callbacks, never rules held as data, and reads
-  `Application` env in its Config module only (`mix package_surface`).
+  EXTRACT, DON'T INVENT. Package code is extracted from a product that runs it
+  when a second consumer needs it. A package takes behaviour as modules and
+  callbacks, never rules held as data, and reads `Application` env in its
+  Config module only (`mix precommit`, step `package_surface`).
 
   READ-ONLY TO AN IMPLEMENTING AGENT: openspec/specs/**,
-  openspec/changes/*/contract.yaml, openspec/principles.md and
-  packages/gatehouse_openspec/priv/openspec/principles.md. These state what
-  you are graded against (Principle X). If a task cannot be satisfied as written,
-  write a Spec Change Request from
+  openspec/changes/*/contract.yaml and
+  packages/gatehouse_openspec/priv/openspec/principles.md. If a task cannot be
+  satisfied as written, write a Spec Change Request from
   packages/gatehouse_openspec/priv/openspec/templates/scr.md and STOP. Never
-  weaken a check to pass it: no deleted tests, no loosened assertions, no widened
-  policies, no regenerated snapshots, no `--no-verify`.
+  weaken a check to pass it.
 
-  BLAST RADIUS DRIVES AUTONOMY, and the mapping is not advisory -- `pawl run`
-  enforces it:
+  CAPABILITIES are the directories under openspec/specs/. A new requirement
+  takes `mix openspec.id.next <namespace>`. Requirement ids are permanent;
+  never renumber. Scenario ids are addressable as
+  {#capability/requirement/S2}, and a package test keys the scenario it grades.
 
-    - contained (template gallery, editor UI, docs, CLI flags)  -> unattended
-    - coupled   (generation pipeline, preview, deploy, API shape) -> attended
-    - critical  (tenant context, sandbox boundaries, credentials,
-                 billing, offboarding)                          -> human-authored
+  TESTS ARE ORACLES. Invariant-shaped behaviour is a property over generated
+  inputs (`stream_data`). Logic you authored carries a fault-injection record
+  under its task. Flake is a defect in the test: wait on a state predicate,
+  never on a sleep or a retry.
 
-  CAPABILITIES are the directories under openspec/specs/. Eleven are
-  declarative, one per Ash.Domain in config/config.exs `ash_domains`; the
-  rest (studio-*, deployment, admin-console) own no resource and are graded by
-  their scenarios alone, invisible to `mix openspec.ash.sync`. The table in
-  docs/agents/conventions.md, "Naming", maps each one. Siblings share their
-  parent's id namespace (`studio/FR-NNN`, `design/FR-NNN`, `agents/FR-NNN`):
-  a new requirement takes `mix openspec.id.next <namespace>` and goes to the
-  sibling whose code owns its state. Seeding a capability is a change, not a
-  directory.
-
-  REQUIREMENT IDS ARE PERMANENT AND THE NAMESPACE MATTERS. `NNN-FR-xxx` means a
-  Spec Kit spec stated it and the OpenSpec spec carries it forward unchanged;
-  `<capability>/FR-xxx` means no Spec Kit predecessor -- found while building,
-  first stated here. Attaching an `NNN-` number to a requirement that spec never
-  made credits it with a decision it did not take. Never renumber either form.
-  Scenario ids are addressable as {#capability/requirement/S2} and tests tag
-  `@tag criterion: "..."` so coverage is computable.
-
-  TESTS ARE ORACLES, NOT COMPANY FOR THE CODE (Principle IX). Three rules bind
-  every change:
-
-    - Invariant-shaped behavior is a PROPERTY over generated inputs
-      (`stream_data`, already a dependency), not a table of examples the
-      implementation was shown. If you can say "for all X, Y holds", write it
-      that way; if the invariant does not exist, say so in tasks.md.
-    - Logic you authored carries a FAULT-INJECTION record under its task;
-      `mix mutants.check` (in `openspec.check`) fails a tick without one.
-    - Browser tests assert BUSINESS PROCESS, never appearance. Golden
-      screenshots and pixel diffs are not oracles: they go red on a font
-      shift and stay green on a broken flow. Assert the journey a user runs,
-      and conformance against a published value -- token snapshot, computed
-      style, geometry, WCAG threshold. Flake is a defect in the test, not
-      weather: wait on a state predicate, never on a sleep, a retry-to-green or
-      a longer timeout. A visual assertion whose predicate cannot be stated is
-      deleted, not tolerated.
-
-  Moduledocs state the invariant, the requirement id and today's traps.
-  History lives in git and in archived changes; `mix lint.comments` fails it.
+  Moduledocs state the job and the requirement id. History lives in git and
+  in archived changes.
 
 rules:
   proposal:
-    - Non-Goals are mandatory and load-bearing. An implementing agent with no
-      stated non-goals will build the thing you deliberately excluded, and the
-      runner will halt it as scope creep.
-    - Name affected capabilities from openspec/specs/. Do not invent one
-      (there is no storage or observability capability).
-    - Ask about anything that would materially change scope, observable
-      behavior, compatibility or acceptance criteria; assume the rest and record
-      the assumption. The clarification budget is 3. Material ambiguity left at
-      the budget means the change is not ready to run.
-
-  contract:
-    - Every line must be decidable by introspecting the Ash DSL. If it cannot be
-      settled mechanically, it is a prose requirement and belongs in specs/.
-    - Declare escape hatches explicitly - manual actions, modify_query, inline
-      anonymous changes. An undeclared one that verify finds reads as scope creep.
-    - Mark anonymous functions, expr(...) bodies and function/MFA defaults as
-      opaque. They do not serialize stably and cannot be diffed textually.
-    - Do not author criterion ids. verify derives them from structure.
+    - Non-Goals are mandatory.
+    - Name affected capabilities from openspec/specs/. Do not invent one.
+    - The clarification budget is 3; assume the rest and record the assumption.
 
   specs:
-    - Residue only. Restating a declared attribute, constraint, identity, action
-      or policy is a defect under Principle III, not coverage.
-    - Carry namespaced requirement IDs across from Spec Kit verbatim
-      (028-FR-030 stays 028-FR-030). Renumbering breaks the audit trail.
+    - Residue only. Restating a declared attribute, constraint, identity,
+      action or policy is a defect, not coverage.
 
   design:
-    - The Principle XI reuse record is mandatory, and a record naming zero
-      candidate packages or modules fails the Constitution Check - it reads as
-      "I did not look". Search deps/ and the existing mix tasks first.
-    - State the rule's enforcement mechanism. A rule with no mechanism is a
-      proposal to add one, and should be written as such.
+    - The reuse record is mandatory; a record naming zero candidate packages or
+      modules reads as "I did not look".
+    - State the rule's enforcement mechanism.
 
   tasks:
-    - Each task must state how to verify it is done. The loop runner feeds one
-      task per fresh agent context; a task that cannot be checked from its own
-      text will stall the loop.
-    - Size tasks to one session. Sprawling tasks produce diffs that exceed the
-      runner's per-iteration ceiling and get rejected wholesale.
-    - A task that changes behavior names its oracle, not its test count -- the
-      property and the invariant it generates over, the fault it injects and
-      the test that must catch it, or the published value it conforms against.
-      "Add tests" is not an oracle.
-    - A task whose subject is a user-visible flow verifies it as a browser
-      journey through the product, not as a look. Name the acts and the state
-      the product must claim after each one.
-    - "A ticked task that changed behavior carries its fault-injection record,
-      two lines indented under it, in exactly this shape --
+    - Each task states how to verify it is done, and is sized to one session.
+    - A task that changes behaviour names its oracle, not its test count.
+    - "A ticked task that changed behaviour carries its fault-injection record,
+      two lines indented under it --
       `Fault-injection: <path> -- <the edit you made>` then
-      `Caught-by: <test path>[:line] -- <test name>`. Write it with
-      `mix mutate --function Mod.fun/n --record <change>/<task>`, which runs
-      the mutant and records the test it watched fail; a survivor is accepted
-      only with `--accept ... --reason`. Long form and a worked example are in
+      `Caught-by: <test path>[:line] -- <test name>`. Long form:
       docs/agents/testing-evidence.md."
 
 operations:
   apply:
     guidance:
       - One task per iteration. Finish it and stop.
-      - "Make the smallest complete change: reuse before you write, no
-        abstraction, option or for-later code the task does not ask for, but
-        reach every caller, test and fixture the change breaks. Report what you
-        skipped or did not check."
-      - At most TWO sub-agents at once; wait for two to report before a third.
-        Every lane reports into this one context window. For a fact one
-        `git grep` finds, use none. Only the user asking for parallel work
-        lifts this; a skill that fans out by design is not its own permission.
-      - Never edit inside ash-derived markers. Change the resource; the zone is
-        regenerated from it (inside a pawl run the runner does this after your
-        turn, so do not run `mix openspec.ash.sync` there).
-      - contract.yaml is read-only during implementation. If the contract is
-        wrong or cannot be satisfied as written, write a Spec Change Request
-        from packages/gatehouse_openspec/priv/openspec/templates/scr.md.
-        Never amend the contract to match what you built; that is self-grading.
-      - A test that fails intermittently is not done. Never buy green with a
-        sleep, a retry, a longer timeout or a loosened selector. Wait on the
-        state predicate, or delete the assertion and say why in tasks.md.
-      - Before calling a task done, break the logic you just wrote, confirm the
-        scoped suite goes red, and record the mutant and its catcher. A suite
-        that survives your fault is measuring nothing.
-      - Baseline against `main`, never your merge-base. Run
-        `git fetch && git log --oneline HEAD..main` before you start and before
-        calling any failure pre-existing; non-empty means merge first. A
-        merge-base cannot tell you a failure was already fixed on `main`.
-      - A failure outside this change's scope belongs to the change that owns
-        it. Report it and move on; another worktree is likely fixing it, and two
-        patches for one defect become a merge conflict. See
-        docs/agents/baseline-and-collisions.md.
-      - A scenario's test lives at openspec/changes/<change-id>/contract/, never
-        under apps/<app>/test/contract/. It is the only path
-        `openspec.ash.verify` resolves, and it is read-only to you so you cannot
-        edit your own grader. Name the module `Contract.X` (not
-        `Axonn.Contract.X`) with a moduletag naming the full scenario id. One
-        misfiled test makes the scenario `ungradeable`, and that takes the whole
-        change to exit 3.
-      - Run only the tests related to the task (`mix test path/to/thing_test.exs`,
-        a line number, or a tag), while iterating and before calling it done.
-        Run a full suite only when a task asks for one. Parallel full runs are
-        safe; each `mix test` gets its own PostgreSQL container unless
-        `AXONN_DB_HOST` is set.
-      - Never push to the remote origin unless the user explicitly asks in that
-        turn, even right after archiving and merging to `main`. A prior push
-        approval does not carry forward.
-      - Escalate without stopping. Guessing produces plausible wrong work that
-        costs more to unwind than escalation costs to resolve. When something
-        blocks ONE task (an unsatisfiable contract, a read-only artifact that
-        must change, a question only a human can answer), write the Spec Change
-        Request, note it on that task, and carry on with every task that does
-        not depend on the answer. Stop the whole run only when proceeding under
-        any assumption would be unsafe or would make the work useless if the
-        answer came back the other way.
-      - A human-authored task means a human must ratify the ARTIFACT, not that
-        the rest of the change waits. Draft the amendment where the task says it
-        goes, tick the task, and say plainly in your report that a human has to
-        ratify it. An unticked task that is actually done reads as work
-        remaining.
+      - Make the smallest complete change and reach every caller, test and
+        fixture it breaks.
+      - contract.yaml is read-only during implementation.
+      - Run only the tests related to the task while iterating.
+      - Never push unless the user explicitly asks in that turn.
   archive:
     guidance:
-      - Archive is the commit point of the spec, and is a human act. Never
-        archive a change whose verify has not passed.
-      - After `openspec archive`, run `mix openspec.evidence`. It replaces
-        dated incident narrative the archive copied into the living spec with
-        a pointer to the archived change; `mix openspec.check` fails until it
-        has run.
-      - Then run `mix gatehouse.openspec.lock --write` and commit the lock
-        with the archive; its diff names each requirement the archive changed.
-        A spec the archive grew past its row in `openspec/specs/bytes.ceiling`
-        fails `mix openspec.check`; raise the row in the same commit.
-      - Merging the archived change to `main` does not authorize pushing it
-        to the remote origin. Never push unless the user explicitly asks in
-        that turn, archive-and-merge included.
+      - Archive is the commit point of the spec, and is a human act.
+      - After archiving, run `mix gatehouse.openspec.lock --write` and commit
+        the lock with the archive.

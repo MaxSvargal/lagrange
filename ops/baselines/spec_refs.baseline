@@ -4,7 +4,6 @@
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config
-Fixture.Flow
 Pkg.Config.get/1
 Pkg.Worker
 Pkg.Public
@@ -12,11 +11,7 @@ Pkg.Behaviour
 Pkg.Helper
 Shop.Basket
 Shop.Orders
-apps/axonn/lib/axonn/gone.ex
-apps/axonn/lib/axonn/webhooks
-apps/axonn/lib/axonn/webhooks/
 docs/agents/new-topic.md
-packages/lagrange_engine/lib/lagrange/engine/x.ex
 
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents
@@ -26,7 +21,6 @@ Axonn.Workers
 AxonnWeb.Components.Studio.PageCollection
 AxonnWeb.Live.Studio.PageCollectionPane
 Ops.TestClosure.Recorder
-apps/axonn/dev/mix_tasks/openspec.ids.check.ex
 openspec/specs/hosting/
 ops/baselines/engine_product_words.tsv
 ops/ci/successors.yml
@@ -35,20 +29,17 @@ ops/lib/test_closure/recorder.ex
 ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
 
 # Drift: the requirement no longer holds and needs a change of its own.
-apps/axonn/test/axonn/design/port/boundary_test.exs
 
 # Renamed to ops/engine_ports.exs by tidy-the-host-tooling-before-packaging; the spec follows when a change next edits it.
 ops/ports.exs
 
 # Renamed by split-the-framework-into-its-own-repo outside any requirement (a Purpose, Non-Goals or reasoning table), which no delta reaches; the prose follows when the capability's spec is next edited.
 Axonn.Assets
-Axonn.Engine.Gates
 Axonn.Metering
 Axonn.ModelAccess
 Axonn.ModelAccess.Backend
 Axonn.ModelAccess.Cli.Events
 Axonn.ModelAccess.Credential
-Axonn.Scope.Checks.OwnsParent
 Axonn.Tenancy
 Axonn.Webhooks
 
@@ -65,7 +56,6 @@ Axonn.Engine.Gate
 Axonn.Engine.Gate.InvalidAnswer
 Axonn.Engine.Gates.ask/2
 Axonn.Engine.Gates.decide/4
-Axonn.Engine.Gates.wait_seconds/0
 Axonn.Engine.Harness
 Axonn.Engine.Harness.Event
 Axonn.Engine.Harness.Fake
@@ -77,29 +67,21 @@ Axonn.Engine.Mcp
 Axonn.Engine.Message
 Axonn.Engine.Meter
 Axonn.Engine.Models
-Axonn.Engine.Pause
 Axonn.Engine.Performance.Stages
 Axonn.Engine.Pipeline
 Axonn.Engine.Pipeline.Dsl
 Axonn.Engine.Pipeline.Info.artifact/2
 Axonn.Engine.Pipeline.Info.artifacts/1
 Axonn.Engine.Pipelines.capability/3
-Axonn.Engine.Pipelines.declared/0
 Axonn.Engine.Run
 Axonn.Engine.RunEvent.kinds/0
-Axonn.Engine.RunStatus.status/0
 Axonn.Engine.Stage
 Axonn.Engine.Store
 Axonn.Engine.Supervisor
 Axonn.Engine.Tenants
 Axonn.Engine.Test.Case
-Axonn.Engine.Transitions.refused?/1
 Axonn.Engine.Workspace
-Axonn.Http
-Axonn.Metering.AccountingGap
-Axonn.Metering.Bounds
 Axonn.Metering.ConsumptionRecord
-Axonn.ModelAccess.Bounds
 Axonn.ModelAccess.Cli
 Axonn.ModelAccess.Cli.Args
 Axonn.ModelAccess.EngineHarness
@@ -128,9 +110,7 @@ AxonnWeb.InternalEndpoint.Guard
 AxonnWeb.Journey
 AxonnWeb.Shell.Gate
 AxonnWeb.Shell.Live
-AxonnWeb.Shell.State
 AxonnWeb.Surface.Test
-Mix.Tasks.Axonn.Db.Roles
 packages/axonn_engine
 packages/axonn_engine/lib
 packages/axonn_engine/lib/axonn/engine
@@ -143,3 +123,31 @@ packages/axonn_resource
 packages/axonn_resource/usage-rules.md
 packages/axonn_web_kit
 packages/axonn_web_kit/lib/axonn_web/shell/
+
+# Named by the product: a product module or path in a framework spec, which the prose drops when the requirement next changes.
+Axonn.Accounts
+Axonn.Build
+Axonn.Build.Pipeline
+Axonn.DataCase
+Axonn.Design
+Axonn.Design.PageCollection.offered/1
+Axonn.Design.Reference
+Axonn.Design.Variant
+Axonn.Engine
+Axonn.Engine.Test
+Axonn.Engine.Test.answer/3
+Axonn.Hosting
+Axonn.Hosting.Project
+Axonn.OpenspecCheck.Consumers.check/1
+Axonn.Release
+Axonn.Repo
+Axonn.Sandbox
+Axonn.Studio
+Axonn.TestSupport
+AxonnWeb.Components.Studio
+AxonnWeb.Surface.Targets
+docs/explanation/kernel-boundaries.md
+docs/reference/pipelines/
+openspec/changes/archive/
+openspec/specs/sandbox/spec.md
+ops/ported_references.exs

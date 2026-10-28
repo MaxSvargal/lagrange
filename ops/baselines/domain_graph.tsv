@@ -6,113 +6,53 @@
 #
 # lowers every count to the measured one and drops vanished edges. It
 # raises nothing without `--allow-raise`.
+Accounts	Http	4
 Accounts	Mailer	4
 Accounts	Passkeys	8
-Accounts	Product	6	# change: refine-the-platform-and-framework
-Accounts	Tenancy	15
-Accounts	Verification	1	# change: refine-the-platform-and-framework
-Application	Build	1
-Application	Design	14
-Application	Engine	5
-Application	Hosting	7
-Application	ModelAccess	2
-Application	Observability	1
-Application	Product	1	# change: refine-the-platform-and-framework
-Application	Routing	5
-Application	Storage	1
-Application	Studio	2
-Application	Tracing	1
-Assets	Storage	5
-Axonn	Accounts	2
-Axonn	Operators	1
+Accounts	Product	10
+Accounts	Tenancy	17
+Accounts	Verification	1
+Assets	Operators	1
+Assets	Storage	10
+Assets	Tenancy	1
+Axonn	Accounts	5
+Axonn	Billing	1
+Axonn	Metering	1
+Axonn	Operators	6
 Axonn	Storage	2
+Axonn	Tenancy	1
+Billing	Accounts	5
 Billing	Http	1
-Billing	Metering	9
+Billing	Metering	6
 Billing	Operators	2
-Billing	Product	2	# change: refine-the-platform-and-framework
-Billing	Tenancy	12
-Billing	Webhooks	5
-Build	Accounts	4	# change: refine-the-platform-and-framework
-Build	Assets	1
-Build	Billing	2	# change: refine-the-platform-and-framework
-Build	Design	75	# change: move-the-product-out-of-the-engine
-Build	Engine	170	# change: move-the-product-out-of-the-engine
-Build	Hosting	31	# change: refine-the-platform-and-framework
-Build	Http	1
-Build	Metering	1
-Build	Product	1	# change: refine-the-platform-and-framework
-Build	Storage	7
-Build	Studio	1
-Design	Accounts	4
-Design	Assets	20
-Design	Build	18	# change: refine-the-platform-and-framework
-Design	Engine	204	# change: move-the-product-out-of-the-engine
-Design	Hosting	39
-Design	Http	22
-Design	Metering	1
-Design	ModelAccess	22
-Design	Operators	19
-Design	Storage	28
-Design	Studio	2
-Design	Tenancy	5
+Billing	Product	3
+Billing	Tenancy	9
 Engine	Tracing	16
 Engine	Verification	1
-Hosting	Accounts	7	# change: refine-the-platform-and-framework
-Hosting	Billing	1
-Hosting	Http	1
-Hosting	Metering	1
-Hosting	ModelAccess	2
-Hosting	Operators	1
-Hosting	Product	1	# change: refine-the-platform-and-framework
-Hosting	Routing	15
-Hosting	Storage	16
-Hosting	Tenancy	4
-Metering	Product	2	# change: refine-the-platform-and-framework
+Metering	Product	2
 Metering	Tenancy	2
-ModelAccess	Assets	1
-ModelAccess	Engine	30
-ModelAccess	Http	3
-ModelAccess	Metering	2
-ModelAccess	Operators	9
-ModelAccess	Storage	1
-ModelAccess	Tenancy	3
-ModelAccess	Tracing	2
+ModelAccess	Assets	5
+ModelAccess	Billing	1
+ModelAccess	Engine	48
+ModelAccess	Http	1
+ModelAccess	Metering	3
+ModelAccess	Operators	11
+ModelAccess	Storage	7
+ModelAccess	Tenancy	8
+ModelAccess	Tracing	3
+ModelAccess	Webhooks	1
+Observability	Accounts	1
 Observability	Effects	1
 Observability	Engine	1
+Observability	Http	1
 Observability	Mailer	2
 Observability	Operators	1
 Observability	Verification	2
 Operators	Accounts	14
 Operators	Passkeys	16
 Operators	Tenancy	4
-Release	Accounts	2
-Release	Billing	2
-Release	Build	3
-Release	Design	3
-Release	Engine	4
-Release	Hosting	5
-Release	Metering	1
-Release	ModelAccess	1
-Release	Operators	9
-Release	Storage	4
-Release	Tenancy	4
-Routing	Accounts	3
-Routing	Tenancy	2
-Routing	Verification	1	# change: refine-the-platform-and-framework
 Storage	Tenancy	1
-Studio	Accounts	3
-Studio	Assets	1
-Studio	Billing	3
-Studio	Build	11
-Studio	Design	87
-Studio	Engine	93	# change: move-the-product-out-of-the-engine
-Studio	Hosting	46
-Studio	Metering	4
-Studio	ModelAccess	2
-Studio	Operators	1
-Studio	Routing	10
-Studio	Storage	12
-Studio	Tenancy	8
-Webhooks	Accounts	3
+Tracing	Engine	1
+Webhooks	Accounts	5
 Webhooks	Http	3
-Webhooks	Product	1	# change: refine-the-platform-and-framework
+Webhooks	Product	1
