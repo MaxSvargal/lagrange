@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
+  after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this
   package ships: a `pre-push` that runs `mix prepush` for the trunk and
   `mix openspec.check` otherwise. A repository's own hooks path is kept.

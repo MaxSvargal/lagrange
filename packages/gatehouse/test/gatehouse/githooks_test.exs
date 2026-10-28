@@ -33,5 +33,4 @@ defmodule Gatehouse.GithooksTest do
     assert Githooks.install(root) == {:kept, ".githooks"}
     assert git!(root, ["config", "core.hooksPath"]) == ".githooks"
   end
-
 end

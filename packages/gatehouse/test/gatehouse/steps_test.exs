@@ -49,8 +49,11 @@ defmodule Gatehouse.StepsTest do
   end
 
   test "a keyword gate builds the built-in steps and check pairs in order" do
-    steps = Gates.steps(:precommit, gates: [precommit: [:compile, :format, {:hygiene, Advice}]])
-    assert Enum.map(steps, & &1.name) == ["compile", "format", "hygiene"]
+    steps =
+      Gates.steps(:precommit, gates: [precommit: [:compile, :format, :graph, {:hygiene, Advice}]])
+
+    assert Enum.map(steps, & &1.name) == ["compile", "format", "graph", "hygiene"]
+    assert Enum.at(steps, 2).needs == ["compile"]
     assert Enum.at(steps, 1).scope == "format"
     assert List.last(steps).checks =~ "Advice"
   end

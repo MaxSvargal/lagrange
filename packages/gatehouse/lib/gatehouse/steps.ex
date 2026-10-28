@@ -1,7 +1,7 @@
 defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
-  `:format`, `:quarantine`, `:"test.affected"` and `:doc_rules`, plus
+  `:format`, `:quarantine`, `:graph`, `:"test.affected"` and `:doc_rules`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -57,6 +57,17 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.quarantine --check",
       run: task("gatehouse.quarantine", ["--check"]),
       fix: {:edit, "fix the test above, drop its tag"}
+    }
+  end
+
+  def step(:graph) do
+    %Step{
+      name: "graph",
+      checks: "names only exports and the framework's api.snapshot",
+      command: "gatehouse.graph --check",
+      run: task("gatehouse.graph", ["--check"]),
+      needs: [@compile_step],
+      fix: {:edit, "the reference above: name an export, or list it in the contexts file"}
     }
   end
 
