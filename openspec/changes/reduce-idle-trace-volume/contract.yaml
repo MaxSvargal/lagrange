@@ -1,0 +1,16 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: observability/FR-010/S1
+    test: contract/sampler_test.exs
+    app: lagrange_engine
+  - id: observability/FR-010/S2
+    test: contract/sampler_test.exs
+    app: lagrange_engine
+  - id: observability/FR-010/S3
+    test: contract/sampler_test.exs
+    app: lagrange_engine
+  - id: observability/FR-010/S4
+    test: contract/sampler_test.exs
+    app: lagrange_engine

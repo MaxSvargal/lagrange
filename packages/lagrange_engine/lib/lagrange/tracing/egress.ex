@@ -113,7 +113,9 @@ defmodule Lagrange.Tracing.Egress do
              "axonn.port",
              "axonn.attempt",
              "axonn.actor_kind",
-             "axonn.item"
+             "axonn.item",
+             # `Lagrange.Tracing.Sampler`'s weight on a head-sampled trace.
+             "SampleRate"
            ])
 
   # The events a span may carry out: this platform's own, by name. Any other
