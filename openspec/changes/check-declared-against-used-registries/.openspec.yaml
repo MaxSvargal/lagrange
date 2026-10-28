@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-29
+status: in-progress
+level: platform
+depends_on: [fail-the-gate-on-stale-rows, give-platform-sweeps-their-own-queue, read-config-not-os-env]
+blast_radius: contained
+autonomy: unattended

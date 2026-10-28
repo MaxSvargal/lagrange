@@ -22,8 +22,8 @@ Depends on: none.
   `report-size-ceilings-and-drop-the-raise-count` rule), each row over its
   ceiling, naming the files.
 - `--write` only lowers rows.
-- Every gatehouse ceiling reader reports a row whose path is missing as
-  stale, and `--write` drops it.
+- A stale row is `fail-the-gate-on-stale-rows`'s, for every bookkeeping
+  kind; this step reports measures only.
 
 ## Non-Goals
 

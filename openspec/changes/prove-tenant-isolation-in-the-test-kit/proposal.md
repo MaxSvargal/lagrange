@@ -59,3 +59,8 @@ its tests; one test in each product.
 
 Cost: one helper. Escape hatch: `skip: [Resource]` with a reason, printed
 in the test output.
+
+## Follow-ups
+
+- `prepare-row-level-security` makes this helper run with row-level
+  security enabled (`testing/FR-304/S3`).

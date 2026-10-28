@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-29
+status: in-progress
+level: platform
+depends_on: [split-the-platform-package, give-platform-sweeps-their-own-queue, add-the-extension-contract, prepare-row-level-security]
+blast_radius: critical
+autonomy: human-authored
