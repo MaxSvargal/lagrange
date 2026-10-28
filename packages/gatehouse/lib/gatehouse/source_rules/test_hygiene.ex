@@ -1,80 +1,55 @@
-defmodule Ops.Gates.SourceRules.TestHygiene do
+defmodule Gatehouse.SourceRules.TestHygiene do
   @moduledoc """
-  `LagrangeGen.TestHygiene`'s rows over every test tree (`testing/FR-053`): a hit
-  on a line the diff adds is refused with its replacement, and the hits
+  A project's test-hygiene rows over every test tree (`testing/FR-053`): a
+  hit on a line the diff adds is refused with its replacement, and the hits
   already in a tree count against its `test.ceiling` row, whose overflow is
   reported (`testing/FR-059`). A root that is not its own git repository
   counts every line as added.
+
+  `source_rules:` in `.gatehouse.exs` names the `tests:` globs scanned, the
+  `seams:` file whose row per rule name maps a permitted file to its reason,
+  and `hygiene:`: `rows:`, the module holding the rows (`rules/0`,
+  `findings/1,2` and `added_lines/1`); `projects:`, the globs a clock row's
+  own globs are relative to; `clock:`, more files the clock rows read;
+  `practices:`, the doc each refusal links; and `since:`, the change a seeded
+  ceiling row names. Without `hygiene:` the rules check nothing.
   """
 
   @behaviour Gatehouse.SourceRules
 
-  import Gatehouse.SourceRules, only: [files: 2, lines: 4, rule: 2]
-
-  alias LagrangeGen.TestHygiene, as: Rows
-
-  @tests [
-    "packages/*/test/**/*.{ex,exs}",
-    "ops/test/**/*.{ex,exs}"
-  ]
-  @projects "packages/*"
-  @engine_lib "packages/lagrange_engine/lib/**/*.ex"
-  @practices "docs/agents/testing-practices.md"
-  @since "hold-every-test-tree-to-one-hygiene-rule-set"
-  @permitted %{
-    internet_host: %{},
-    put_env: %{
-      "packages/lagrange_ai/test/test_helper.exs" =>
-        "points the node-wide Req options at the fake before any test starts"
-    },
-    sleep: %{
-      "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
-        "the generated-app gate graders write a sleeping test for the hygiene check to find"
-    },
-    support_require: %{
-      "packages/lagrange_platform/test/lagrange/outbox/worker_name_migrations_test.exs" =>
-        "loads the migration templates a product copies, which nothing compiles",
-      "packages/lagrange_browser/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_media/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_canvas/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_fonts/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_site/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_web_kit/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
-      "packages/lagrange_payments/test/test_helper.exs" =>
-        "loads the mutant `GATEHOUSE_MUTANT` names"
-    },
-    polls: %{
-      "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
-        "the stage-cap graders time how long the kit's settle waits",
-      "packages/lagrange_model_access/test/support/eventually.ex" =>
-        "the package's wait primitive, which the subprocess tests use where no event is emitted"
-    },
-    process_internals: %{},
-    oban_testing_use: %{},
-    os_env: %{},
-    wall_clock: %{
-      "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>
-        "the engine clock is the one reader of the wall clock"
-    }
-  }
+  import Gatehouse.SourceRules, only: [config: 0, files: 2, lines: 4, rule: 2, seam: 2]
 
   @impl true
-  def rules do
-    memo = make_ref()
+  def rules, do: rules(config())
 
-    rows = for row <- Rows.rules(), do: rule(to_string(row.name), &refused(&1, row, memo))
+  @doc "The rules over the `source_rules:` section `config`."
+  def rules(config) do
+    case config[:hygiene] do
+      nil ->
+        []
 
-    rows ++
-      [rule("hygiene_permitted", &stale(&1, memo)), rule("hygiene_ceiling", &over(&1, memo))]
+      hygiene ->
+        memo = make_ref()
+        rows = hygiene[:rows]
+        config = Keyword.put(config, :permitted, permitted(config, rows))
+
+        refusals =
+          for row <- rows.rules(),
+              do: rule(to_string(row.name), &refused(&1, row, config, memo))
+
+        refusals ++
+          [
+            rule("hygiene_permitted", &stale(&1, config, memo)),
+            rule("hygiene_ceiling", &over(&1, config, memo))
+          ]
+    end
+  end
+
+  defp permitted(config, rows) do
+    for row <- rows.rules(), into: %{} do
+      entries = seam(config, to_string(row.name))
+      {row.name, if(is_map(entries), do: entries, else: Map.new(entries, &{&1, "listed"}))}
+    end
   end
 
   @doc """
@@ -82,19 +57,32 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   true` also writes a missing row at its count.
   """
   def lower(root, opts \\ []) do
-    counts = counts(root, scan(root, make_ref()).hits)
+    config = Gatehouse.Config.section(:source_rules, root)
+
+    case config[:hygiene] do
+      nil ->
+        []
+
+      hygiene ->
+        lower(root, Keyword.put(config, :permitted, permitted(config, hygiene[:rows])), opts)
+    end
+  end
+
+  defp lower(root, config, opts) do
+    counts = counts(root, scan(root, config, make_ref()).hits)
 
     for tree <- counts |> Map.keys() |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort(),
         path = Path.join([root, tree, "test.ceiling"]),
         text = if(File.regular?(path), do: File.read!(path), else: ""),
-        lowered = lower_text(text, tree, counts, opts[:seed]),
+        lowered = lower_text(text, tree, counts, config, opts[:seed]),
         lowered != text do
       File.write!(path, lowered)
       Path.join(tree, "test.ceiling")
     end
   end
 
-  defp lower_text(text, tree, counts, seed?) do
+  defp lower_text(text, tree, counts, config, seed?) do
+    hygiene = config[:hygiene]
     held = ceilings(text)
 
     lowered =
@@ -102,7 +90,7 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       |> String.split("\n")
       |> Enum.map(fn line ->
         with [key, n | _] <- String.split(line),
-             {:ok, rule} <- rule_of(key),
+             {:ok, rule} <- rule_of(key, hygiene[:rows]),
              count = Map.get(counts, {tree, rule}, 0),
              true <- count < String.to_integer(n) do
           String.replace(line, ~r/^(\S+\s+)\d+/, "\\g{1}#{count}")
@@ -113,11 +101,11 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
       |> Enum.join("\n")
 
     missing =
-      for row <- Rows.rules(),
+      for row <- hygiene[:rows].rules(),
           count = Map.get(counts, {tree, row.name}, 0),
           count > 0,
           not Map.has_key?(held, row_key(row.name)),
-          do: "#{row_key(row.name)} #{count} # change: #{@since}\n"
+          do: "#{row_key(row.name)} #{count} # change: #{hygiene[:since]}\n"
 
     cond do
       !seed? or missing == [] -> lowered
@@ -126,25 +114,26 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     end
   end
 
-  defp refused(root, row, memo) do
-    %{hits: hits, added: added, origins: origins} = scan(root, memo)
+  defp refused(root, row, config, memo) do
+    %{hits: hits, added: added, origins: origins} = scan(root, config, memo)
     own = Enum.filter(hits, fn {_rel, rule, _line} -> rule == row.name end)
     counts = Enum.frequencies_by(own, &elem(&1, 0))
 
     for {rel, _rule, line} <- own,
         added?(added, rel, line),
-        counts[rel] > before(root, origins, rel, row.name),
+        counts[rel] > before(root, origins, rel, row.name, config[:hygiene][:rows]),
         do: %{
           file: rel,
           line: line,
-          message: "use #{row.instead} #{row.hint} (#{@practices}##{row.anchor})"
+          message:
+            "use #{row.instead} #{row.hint} (#{config[:hygiene][:practices]}##{row.anchor})"
         }
   end
 
-  defp stale(root, memo) do
-    %{matched: matched} = scan(root, memo)
+  defp stale(root, config, memo) do
+    %{matched: matched} = scan(root, config, memo)
 
-    for {rule, entries} <- Enum.sort(@permitted),
+    for {rule, entries} <- Enum.sort(config[:permitted]),
         {rel, reason} <- Enum.sort(entries),
         not MapSet.member?(matched, {rel, rule}),
         do: %{
@@ -154,8 +143,8 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         }
   end
 
-  defp over(root, memo) do
-    counts = counts(root, scan(root, memo).hits)
+  defp over(root, config, memo) do
+    counts = counts(root, scan(root, config, memo).hits)
 
     for {{tree, rule}, count} <- Enum.sort(counts),
         key = row_key(rule),
@@ -180,16 +169,16 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
   defp row_key(:polls), do: "polls"
   defp row_key(rule), do: "hygiene_#{rule}"
 
-  defp rule_of("polls"), do: {:ok, :polls}
+  defp rule_of("polls", _rows), do: {:ok, :polls}
 
-  defp rule_of("hygiene_" <> name) do
-    case Enum.find(Rows.rules(), &(to_string(&1.name) == name)) do
+  defp rule_of("hygiene_" <> name, rows) do
+    case Enum.find(rows.rules(), &(to_string(&1.name) == name)) do
       nil -> :error
       row -> {:ok, row.name}
     end
   end
 
-  defp rule_of(_key), do: :error
+  defp rule_of(_key, _rows), do: :error
 
   defp tree_ceilings(root, tree) do
     path = Path.join([root, tree, "test.ceiling"])
@@ -205,12 +194,12 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
         do: {key, String.to_integer(n)}
   end
 
-  defp scan(root, memo) do
+  defp scan(root, config, memo) do
     key = {__MODULE__, memo, root}
 
     case Process.get(key) do
       nil ->
-        scan = scan(root)
+        scan = scan(root, config)
         Process.put(key, scan)
         scan
 
@@ -219,18 +208,22 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     end
   end
 
-  defp scan(root) do
-    md5 = Rows.module_info(:md5)
+  defp scan(root, config) do
+    hygiene = config[:hygiene]
+    rows = hygiene[:rows]
+    md5 = rows.module_info(:md5)
+    projects = Keyword.get(hygiene, :projects, [])
 
     tests =
-      for rel <- files(root, @tests),
-          {rule, line} <- lines(root, rel, {:hygiene, md5}, &test_hits/1),
+      for rel <- files(root, Keyword.get(config, :tests, [])),
+          {rule, line} <- lines(root, rel, {:hygiene, md5}, &test_hits(&1, rows)),
           do: {rel, rule, line}
 
     clocks =
-      for %{trees: {:clock, globs}} = row <- Rows.rules(),
-          rel <- files(root, [@engine_lib | Enum.map(globs, &Path.join(@projects, &1))]),
-          line <- lines(root, rel, {:hygiene, row.name, md5}, &clock_lines(&1, row.name)),
+      for %{trees: {:clock, globs}} = row <- rows.rules(),
+          clock = for(project <- projects, glob <- globs, do: Path.join(project, glob)),
+          rel <- files(root, Keyword.get(hygiene, :clock, []) ++ clock),
+          line <- lines(root, rel, {:hygiene, row.name, md5}, &clock_lines(&1, rows, row.name)),
           do: {rel, row.name, line}
 
     all = tests ++ clocks
@@ -238,17 +231,17 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     %{
       hits:
         Enum.reject(all, fn {rel, rule, _} ->
-          Map.has_key?(Map.get(@permitted, rule, %{}), rel)
+          Map.has_key?(Map.get(config[:permitted], rule, %{}), rel)
         end),
       matched: MapSet.new(all, fn {rel, rule, _} -> {rel, rule} end),
-      added: added(root),
+      added: added(root, rows),
       origins: origins(root)
     }
   end
 
-  defp test_hits(source), do: for(f <- Rows.findings(source), do: {f.rule, f.line})
+  defp test_hits(source, rows), do: for(f <- rows.findings(source), do: {f.rule, f.line})
 
-  defp clock_lines(source, name), do: for(f <- Rows.findings(source, [name]), do: f.line)
+  defp clock_lines(source, rows, name), do: for(f <- rows.findings(source, [name]), do: f.line)
 
   defp added?(:all, _rel, _line), do: true
 
@@ -260,14 +253,14 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     end
   end
 
-  defp added(root) do
+  defp added(root, rows) do
     with {"\n", 0} <- git(root, ["rev-parse", "--show-prefix"]),
          {diff, 0} <- git(root, ["diff", "--unified=0", "--no-color", "--no-ext-diff", "HEAD"]),
          {untracked, 0} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
       untracked
       |> String.split("\n", trim: true)
       |> Map.new(&{&1, :all})
-      |> Map.merge(Rows.added_lines(diff))
+      |> Map.merge(rows.added_lines(diff))
     else
       _ -> :all
     end
@@ -286,10 +279,10 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     end
   end
 
-  defp before(root, origins, rel, rule) do
+  defp before(root, origins, rel, rule, rows) do
     with {:ok, origin} <- Map.fetch(origins, rel),
          {source, 0} <- git(root, ["show", "HEAD:" <> origin]) do
-      source |> Rows.findings([rule]) |> length()
+      source |> rows.findings([rule]) |> length()
     else
       _ -> 0
     end

@@ -1,0 +1,127 @@
+defmodule KitTest.Isolation do
+  @moduledoc false
+  @section %Spark.Dsl.Section{
+    name: :tenant_isolation,
+    schema: [isolated?: [type: {:in, [true, false, :by_check]}]]
+  }
+
+  use Spark.Dsl.Extension, sections: [@section]
+end
+
+defmodule KitTest.Isolated do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource KitTest.Kept
+    resource KitTest.Unseedable
+  end
+end
+
+defmodule KitTest.Leaking do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource KitTest.Leaky
+  end
+end
+
+defmodule KitTest.TenantRows do
+  @moduledoc false
+  defmacro __using__(opts) do
+    quote do
+      use Ash.Resource,
+        domain: unquote(opts[:domain]),
+        data_layer: Ash.DataLayer.Ets,
+        authorizers: [Ash.Policy.Authorizer],
+        extensions: [KitTest.Isolation]
+
+      ets do
+        private? true
+      end
+
+      tenant_isolation do
+        isolated?(true)
+      end
+
+      multitenancy do
+        strategy :attribute
+        attribute :tenant_id
+      end
+
+      attributes do
+        uuid_primary_key :id
+        attribute :tenant_id, :uuid, allow_nil?: false, public?: true
+        attribute :title, :string, allow_nil?: false, public?: true
+      end
+    end
+  end
+end
+
+defmodule KitTest.Kept do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Isolated
+
+  actions do
+    defaults [:read, :destroy, create: [:title], update: [:title]]
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if always()
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if expr(tenant_id == ^context(:tenant_id))
+    end
+  end
+end
+
+defmodule KitTest.Leaky do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Leaking
+
+  actions do
+    defaults [:read, :destroy, create: [:title], update: [:title]]
+
+    read :everything do
+      multitenancy :bypass
+    end
+  end
+
+  policies do
+    bypass action(:everything) do
+      authorize_if always()
+    end
+
+    policy action_type(:create) do
+      authorize_if always()
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if expr(tenant_id == ^context(:tenant_id))
+    end
+  end
+end
+
+defmodule KitTest.Unseedable do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Isolated
+
+  actions do
+    defaults [:read]
+
+    create :create do
+      primary? true
+      accept [:title]
+      validate fn _changeset, _context -> {:error, field: :title, message: "is never valid"} end
+    end
+  end
+
+  policies do
+    policy always() do
+      authorize_if expr(tenant_id == ^context(:tenant_id))
+    end
+  end
+end

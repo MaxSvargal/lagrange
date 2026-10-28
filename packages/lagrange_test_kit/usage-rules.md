@@ -20,6 +20,11 @@
   the test ends).
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
+- Tenant isolation: one test calls `assert_isolated(domains)`, which proves
+  every resource declaring `isolated?(true)` across two tenants: each read,
+  update and destroy reaches a tenant A row for A and never for B. Pass
+  `tenants:`, `scope:` (the action options for a tenant) and
+  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row.
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
 - `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of

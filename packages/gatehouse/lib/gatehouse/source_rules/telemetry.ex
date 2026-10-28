@@ -1,32 +1,32 @@
-defmodule Ops.Gates.SourceRules.Telemetry do
+defmodule Gatehouse.SourceRules.Telemetry do
   @moduledoc """
-  Every `:telemetry.execute` call site under the packages' `lib/` names an event
-  its emitting module's `events/0` declares (`testing/FR-026`). Four shapes of
-  event name are read: a literal list; a list ending in a variable, checked on
-  its literal prefix and length; `@prefix ++ [...]`, resolving the file's own
-  `@prefix [...]`; and `@prefix ++ suffix` or a bare 0-arity call, which state
-  no length and are skipped.
+  Every `:telemetry.execute` call site under the `lib:` globs of
+  `source_rules:` in `.gatehouse.exs` names an event its emitting module's
+  `events/0` declares (`testing/FR-026`). Four shapes of event name are read:
+  a literal list; a list ending in a variable, checked on its literal prefix
+  and length; `@prefix ++ [...]`, resolving the file's own `@prefix [...]`;
+  and `@prefix ++ suffix` or a bare 0-arity call, which state no length and
+  are skipped.
 
-  The files under `telemetry_derived` emit the families
-  `Lagrange.Observability.Catalog` derives from a product's declarations,
-  which the framework alone has none of, and are skipped.
-
-  The declaring modules are listed by hand in `ops/seams.exs`: discovery
-  would pass by construction for a new emitter that forgot to declare. The
-  modules are loaded from the compiled build.
+  The declaring modules are the `telemetry_declared` row of the `seams:`
+  file, listed by hand: discovery would pass by construction for a new
+  emitter that forgot to declare. They are loaded from the compiled build.
+  The files of its `telemetry_derived` row emit families derived at run time
+  and are skipped.
   """
 
   @behaviour Gatehouse.SourceRules
 
-  import Gatehouse.SourceRules, only: [files: 2, rule: 2]
-  import Ops.Gates.SourceRules, only: [seam: 1]
+  import Gatehouse.SourceRules, only: [config: 0, files: 2, rule: 2, seam: 2]
 
   @impl true
-  def rules, do: [rule("telemetry_declared", &telemetry_declared/1)]
+  def rules, do: rules(config())
 
-  @doc "The findings of `telemetry_declared` over `root`."
-  def telemetry_declared(root) do
-    case declared(root) do
+  @doc "The rules over the `source_rules:` section `config`."
+  def rules(config), do: [rule("telemetry_declared", &telemetry_declared(&1, config))]
+
+  defp telemetry_declared(root, config) do
+    case declared(root, config) do
       {:error, module} ->
         [
           %{
@@ -37,36 +37,35 @@ defmodule Ops.Gates.SourceRules.Telemetry do
         ]
 
       declared ->
-        for {file, line, name} <- call_sites(root),
+        for {file, line, name} <- call_sites(root, config),
             name != :skip,
             not declared?(name, declared),
             do: %{
               file: file,
               line: line,
               message:
-                "#{inspect(name)} is declared by no events/0 in the telemetry_declared row of ops/seams.exs; add the event or its module"
+                "#{inspect(name)} is declared by no events/0 in the telemetry_declared row of #{config[:seams]}; add the event or its module"
             }
     end
   end
 
-  defp declared(root) do
+  defp declared(root, config) do
     env = if Code.ensure_loaded?(Mix), do: Mix.env(), else: :dev
 
     for ebin <- Path.wildcard(Path.join(root, "_build/#{env}/lib/*/ebin")),
         do: Code.prepend_path(ebin)
 
-    Enum.reduce_while(seam("telemetry_declared"), [], fn module, acc ->
+    Enum.reduce_while(seam(config, "telemetry_declared"), [], fn module, acc ->
       if Code.ensure_loaded?(module) and function_exported?(module, :events, 0),
         do: {:cont, acc ++ module.events()},
         else: {:halt, {:error, module}}
     end)
   end
 
-  @doc "Every `:telemetry.execute` call site in the packages' `lib/` as `{file, line, name}`."
-  def call_sites(root) do
-    derived = seam("telemetry_derived")
+  defp call_sites(root, config) do
+    derived = seam(config, "telemetry_derived")
 
-    for rel <- files(root, "packages/*/lib/**/*.ex"),
+    for rel <- files(root, Keyword.get(config, :lib, [])),
         rel not in derived,
         site <- scan(rel, File.read!(Path.join(root, rel))),
         do: site

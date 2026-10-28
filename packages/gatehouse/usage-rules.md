@@ -10,3 +10,7 @@
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
+  others) among your rule modules and configure them under `source_rules:`;
+  a file a rule permits goes in a row of the `seams:` file, with its reason,
+  not in a local copy of the rule.

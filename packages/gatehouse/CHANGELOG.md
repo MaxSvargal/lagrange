@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `Gatehouse.SourceRules.AshWay`, `OutsideCalls`, `StageKills`, `Telemetry`,
+  `OwnerLookup` and `TestHygiene` ship the source rules a project kept its
+  own copy of. Each reads `source_rules:` in `.gatehouse.exs` (`lib:`,
+  `tests:`, `seams:`, and `http:`, `stages:`, `owner:`, `hygiene:` for the
+  rules that name a project's modules); a rule whose key is absent checks
+  nothing. `Gatehouse.SourceRules.config/0` reads the section and `seam/2`
+  a rule's row of the `seams:` file.
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

@@ -107,6 +107,16 @@ defmodule Ops.Gates do
           needs: checked,
           after: Enum.map(tests, & &1.name),
           fix: lane_fix
+        ),
+        step(
+          "canary",
+          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`)",
+          command: "lagrange.canary",
+          run: fn _argv -> Ops.Canary.report(@root) end,
+          needs: [@compile_step],
+          after: [],
+          fix:
+            {:edit, "the product printed above: file its fix with the Lagrange commit it names"}
         )
       ]
   end
@@ -245,6 +255,7 @@ defmodule Ops.Gates do
           "ops/baselines/engine_product_words.tsv",
           "ops/lib/gates/source_rules**",
           "ops/seams.exs",
+          ".gatehouse.exs",
           "ops/test/**",
           "**/*.sh"
         ],

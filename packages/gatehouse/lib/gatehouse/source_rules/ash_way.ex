@@ -1,10 +1,14 @@
-defmodule Ops.Gates.SourceRules.AshWay do
-  @moduledoc "Raw `Repo`/`Ecto` access and Ash reads filtered in memory, each only in its permitted files (`testing/FR-026`)."
+defmodule Gatehouse.SourceRules.AshWay do
+  @moduledoc """
+  Raw `Repo`/`Ecto` access and Ash reads filtered in memory, each only in its
+  permitted files (`testing/FR-026`). `source_rules:` in `.gatehouse.exs`
+  names the `lib:` globs scanned and the `seams:` file whose `raw_ecto` and
+  `read_then_filter` rows permit a file.
+  """
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
-  import Ops.Gates.SourceRules, only: [lib: 0, seam: 1]
 
   @repo_reads_nothing [
     :config,
@@ -30,22 +34,28 @@ defmodule Ops.Gates.SourceRules.AshWay do
   ]
 
   @impl true
-  def rules do
+  def rules, do: rules(config())
+
+  @doc "The rules over the `source_rules:` section `config`."
+  def rules(config) do
+    lib = Keyword.get(config, :lib, [])
+    seams = Keyword.get(config, :seams, "the seams file")
+
     [
       only_in(
         "raw_ecto",
-        lib(),
+        lib,
         ast(&raw_node?/1),
-        seam("raw_ecto"),
-        "reaches past Ash to Repo/Ecto; use the Ash spelling, or argue for an entry in ops/seams.exs",
+        seam(config, "raw_ecto"),
+        "reaches past Ash to Repo/Ecto; use the Ash spelling, or argue for an entry in #{seams}",
         exact: true
       ),
       only_in(
         "read_then_filter",
-        lib(),
+        lib,
         ast(&in_memory_node?/1),
-        seam("read_then_filter"),
-        "filters an Ash read in memory; put the condition in the query, or argue for an entry in ops/seams.exs",
+        seam(config, "read_then_filter"),
+        "filters an Ash read in memory; put the condition in the query, or argue for an entry in #{seams}",
         exact: true
       )
     ]
