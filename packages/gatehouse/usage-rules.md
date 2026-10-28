@@ -33,3 +33,8 @@
   fails the `new_exports` source rule: make it `defp`, add `@doc false`, or
   name it in the package's usage rules. List behaviours a framework calls by
   name under `package_surface: [callbacks: [...]]`.
+- `mix gatehouse.tier --ceiling <file>` holds a product's references to
+  internal framework modules under a committed count. Its parts are
+  `Gatehouse.Tier.framework/1` (each framework module's tier),
+  `Gatehouse.Tier.references/2` (the product files naming internal ones)
+  and `Gatehouse.Tier.verdict/3`.

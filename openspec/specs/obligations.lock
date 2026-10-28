@@ -1717,6 +1717,12 @@ testing/FR-291	e56d94bfc079
 	testing/FR-291/S1	f744fbdb0b2f
 	testing/FR-291/S2	c08c66b98c5c
 	testing/FR-291/S3	114f8ed2db18
+testing/FR-293	1dcabc26df52
+	testing/FR-293/S1	8968e4093bf3
+	testing/FR-293/S2	8b8865a72416
+	testing/FR-293/S3	e023a79c6570
+	testing/FR-293/S4	83ffdbac88e5
+	testing/FR-293/S5	0320260af576
 testing/FR-295	e13007341d30
 	testing/FR-295/S1	b1b11a835c6a
 	testing/FR-295/S2	e163cf90f821

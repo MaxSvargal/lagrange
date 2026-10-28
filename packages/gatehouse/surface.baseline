@@ -18,6 +18,9 @@ dead Gatehouse.Tests.Closure.references/2
 dead Gatehouse.Tests.Closure.tests/1
 dead Gatehouse.Tests.Repeat.product/3
 dead Gatehouse.Tests.SuiteChecks.owner/2
+own-package Gatehouse.Tier.framework/1
+own-package Gatehouse.Tier.references/2
+own-package Gatehouse.Tier.verdict/3
 dead Gatehouse.config/0
 dead Gatehouse.version/0
 own-package Gatehouse.Bookkeeping.Attributes.uncovered/2
