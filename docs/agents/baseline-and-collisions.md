@@ -96,7 +96,7 @@ different rows of `studio-surface.ceiling` merge cleanly, and a ceiling row
 both changed takes the lower value of each field. A conflict in
 `ops/baselines/compile_connected.tsv` means both branches moved the same
 row; the marker names the command that re-measures it on the merged tree. Run
-it there and keep its output, rather than pick a side. Gettext catalogues
+it there and keep its output over either side's. Gettext catalogues
 carry no line numbers and sort by msgid, so two branches that each add a
 string merge as text without a conflict.
 

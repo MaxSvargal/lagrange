@@ -45,12 +45,12 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `oban_testing_use` | `use Oban.Testing` | P6 |
 | `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` | P10 |
 
-A product's source rule `platform_mechanics` counts its tests' reaches
-into a package's queues, workers, processes past its kit (P7).
+A product's `platform_mechanics` rule counts test reaches past a
+package's kit to its queues, workers, processes (P7).
 
 ## Enforced today
 
 A test line adds no pattern above; use the practice's entry. (check: source_rules)
 
 A module that sets `async: false` must carry a `# Sync:` reason on the line
-above, naming the shared state it guards. (check: package_tests)
+above, naming the shared state. (check: package_tests)
