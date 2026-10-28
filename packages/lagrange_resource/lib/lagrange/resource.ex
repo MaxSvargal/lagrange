@@ -161,6 +161,7 @@ defmodule Lagrange.Resource do
     sections: [@tenant_isolation, @tenant_content, Lagrange.Resource.Objectives.section()],
     transformers: [
       Lagrange.Resource.Transformers.TenantFromParent,
+      Lagrange.Resource.Transformers.RowLevelSecurity,
       Lagrange.Resource.Transformers.Observability
     ],
     verifiers: [
@@ -174,6 +175,14 @@ defmodule Lagrange.Resource do
   @doc "The repo `config :lagrange_resource, :repo` names (`engine/FR-442`)."
   @spec repo() :: module()
   def repo, do: Lagrange.Config.fetch_env!(:lagrange_resource, :repo)
+
+  @doc """
+  The repo the named system paths (purge, export) read and write across
+  tenants through (`platform/FR-078`): `config :lagrange_resource, :system_repo`,
+  connecting as a role that bypasses row-level security, or `repo/0`.
+  """
+  @spec system_repo() :: module()
+  def system_repo, do: Lagrange.Config.get_env(:lagrange_resource, :system_repo) || repo()
 
   @doc "Whether `actor` is the `operator` struct of `config :lagrange_resource, :operator_access`."
   @spec operator?(term()) :: boolean()

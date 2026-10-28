@@ -90,3 +90,29 @@ config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
 Use `Lagrange.Tenancy.suspend_tenant/3`, `resume_tenant/2`,
 `offboard_tenant/2`, `set_tenant_plan/3` and their siblings. Never write a
 tenant's `state` or `plan` directly.
+
+## Row-level security sits behind one switch
+
+Every tenant table carries a derived `lagrange_tenant` policy, generated into
+the migrations from its `tenant_content` key. It admits only rows of the
+transaction's `lagrange.tenant`, which the platform repo sets from the
+action's tenant, transaction-locally.
+
+```elixir
+config :lagrange_platform, :row_level_security, true
+
+MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
+```
+
+- Off by default. The release applies the switch after its migrations;
+  `mix lagrange.rls --enable | --disable | --check` does it by hand, and
+  `--check` names a tenant table without its policy.
+- With it on, a read outside a transaction sees no tenant row and logs a
+  warning naming the resource: wrap it in `with_tenant/2`. Run the suite with
+  `LagrangeTestKit.RowLevelSecurity.enforced/3` before switching it on.
+- Never `SET` the tenant for a session: a pooled connection would carry it to
+  the next checkout.
+- A path that reads across tenants (the purge, the export, a sweep) uses
+  `Lagrange.Resource.system_repo/0`, from a named module only. Configure it as
+  `config :lagrange_resource, :system_repo`, a repo connecting as the host's
+  system role, which bypasses row-level security.

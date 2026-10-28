@@ -418,6 +418,14 @@ fun Lagrange.Platform.Repo.PoolSize.check/1
 fun Lagrange.Platform.Repo.PoolSize.default/0
 fun Lagrange.Platform.Repo.PoolSize.default/1
 fun Lagrange.Platform.Repo.PoolSize.shortfall/2
+fun Lagrange.Platform.RowLevelSecurity.apply/1
+fun Lagrange.Platform.RowLevelSecurity.coverage/1
+fun Lagrange.Platform.RowLevelSecurity.disable/1
+fun Lagrange.Platform.RowLevelSecurity.disable/2
+fun Lagrange.Platform.RowLevelSecurity.enable/1
+fun Lagrange.Platform.RowLevelSecurity.enable/2
+fun Lagrange.Platform.RowLevelSecurity.status/1
+fun Lagrange.Platform.RowLevelSecurity.tables/0
 fun Lagrange.Platform.Serving.serving?/0
 fun Lagrange.Platform.Serving.stop/0
 fun Lagrange.Platform.Starter.files/1
@@ -733,6 +741,7 @@ module Lagrange.Platform.Release.Database
 module Lagrange.Platform.Release.Template
 module Lagrange.Platform.Repo
 module Lagrange.Platform.Repo.PoolSize
+module Lagrange.Platform.RowLevelSecurity
 module Lagrange.Platform.Serving
 module Lagrange.Platform.Starter
 module Lagrange.Platform.Supervisor
@@ -783,5 +792,6 @@ module Mix.Tasks.Lagrange.Migrate
 module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable
 module Mix.Tasks.Lagrange.Operators.Enable
+module Mix.Tasks.Lagrange.Rls
 module Mix.Tasks.Lagrange.Tenancy.Purge
 module Mix.Tasks.LagrangePlatform.Install

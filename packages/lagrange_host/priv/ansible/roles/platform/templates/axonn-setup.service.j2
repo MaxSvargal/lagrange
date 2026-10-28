@@ -11,6 +11,7 @@ RemainAfterExit=yes
 {% for line in axonn_platform_hardening %}
 {{ line }}
 {% endfor %}
+EnvironmentFile=-{{ axonn_platform_migrator_env }}
 ExecStart={{ axonn_release_bin }} eval Axonn.Release.setup()
 
 [Install]

@@ -4,7 +4,8 @@ defmodule Mix.Tasks.Lagrange.Migrate do
 
   @moduledoc """
   Runs `Lagrange.Platform.Migrations.migrate/3` for the product's repo, as the
-  release's `migrate/0` does (`platform/FR-047`, `platform/FR-051`).
+  release's `migrate/0` does (`platform/FR-047`, `platform/FR-051`), then
+  switches row-level security as configured (`platform/FR-078`).
 
       mix lagrange.migrate [--quiet] [--migrations-path DIR ...]
 
@@ -33,7 +34,10 @@ defmodule Mix.Tasks.Lagrange.Migrate do
     {:ok, _, _} =
       Ecto.Migrator.with_repo(
         Lagrange.Platform.Release.repo(),
-        &Lagrange.Platform.Migrations.migrate(&1, paths, log)
+        fn repo ->
+          Lagrange.Platform.Migrations.migrate(repo, paths, log)
+          Lagrange.Platform.RowLevelSecurity.apply(repo)
+        end
       )
 
     :ok

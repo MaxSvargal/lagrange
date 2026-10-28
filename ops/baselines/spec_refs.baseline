@@ -70,3 +70,5 @@ docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
 openspec/specs/sandbox/spec.md
 ops/ported_references.exs
+# Not yet landed: prove-tenant-isolation-in-the-test-kit adds it, wrapping LagrangeTestKit.RowLevelSecurity.enforced/3.
+LagrangeTestKit.TenantIsolation.assert_isolated/2

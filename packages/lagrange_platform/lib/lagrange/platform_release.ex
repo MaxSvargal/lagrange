@@ -86,7 +86,8 @@ defmodule Lagrange.Platform.Release do
   Applies every pending migration of each layer the repo's `migration_apps`
   names (`platform/FR-047`), with the repo started only for the run, calling
   `moves` before the first pending contraction
-  (`Lagrange.Platform.Migrations.migrate_moving/4`).
+  (`Lagrange.Platform.Migrations.migrate_moving/4`), then switches row-level
+  security on the tenant tables as configured (`platform/FR-078`).
   """
   @spec migrate((-> :ok | {:error, term()})) :: {:ok, [integer()]} | {:error, term()}
   def migrate(moves \\ fn -> :ok end) do
@@ -94,10 +95,14 @@ defmodule Lagrange.Platform.Release do
 
     {:ok, result, _apps} =
       Ecto.Migrator.with_repo(repo(), fn repo ->
-        run_bounded(
-          repo,
-          &Lagrange.Platform.Migrations.migrate_moving(repo, nil, moves, dynamic_repo: &1)
-        )
+        with {:ok, _} = done <-
+               run_bounded(
+                 repo,
+                 &Lagrange.Platform.Migrations.migrate_moving(repo, nil, moves, dynamic_repo: &1)
+               ) do
+          Lagrange.Platform.RowLevelSecurity.apply(repo)
+          done
+        end
       end)
 
     result

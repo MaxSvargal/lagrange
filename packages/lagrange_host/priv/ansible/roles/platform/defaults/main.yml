@@ -11,6 +11,10 @@ axonn_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_EN
 
 axonn_platform_db_name: axonn_prod
 axonn_platform_db_user: axonn_app
+axonn_platform_db_migrator: "{{ axonn_platform_db_user }}_migrator"
+axonn_platform_db_system: "{{ axonn_platform_db_user }}_system"
+axonn_platform_migrator_env: /etc/axonn/migrator.env
+axonn_platform_migrator_on: "{{ axonn_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') | length > 0 }}"
 axonn_platform_statement_timeout: 60s
 axonn_platform_pg_port: 5432
 
