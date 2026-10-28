@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Lagrange.Deliverables` is a Spark DSL with the same syntax. A declaration
+  that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`
+  module whose artifacts or start form lack a declared type or placeholder
+  fails to compile.
 - `Lagrange.Engine.Flow` is the one DSL entry point. `use
   Lagrange.Engine.Pipeline.Dsl` still compiles, through `Flow`, with a
   deprecation warning; it is removed in the next release.

@@ -28,7 +28,8 @@ Depends on: none.
 
 ### New Capabilities
 
-None.
+- `agents`: the product-facing agent declarations the engine reads,
+  seeded with `agents/FR-489` moved from axonn unchanged.
 
 ### Modified Capabilities
 
