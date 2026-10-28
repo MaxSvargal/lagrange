@@ -9,6 +9,7 @@ ConditionPathExists={{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway
 User=axonn
 Group=axonn
 Slice=axonn-gateway.slice
+Environment=LANG=C.UTF-8
 Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ axonn_uid }}/bus
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway start

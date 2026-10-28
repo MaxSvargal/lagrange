@@ -173,8 +173,21 @@ build_gateway() {
 	rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
 	(cd "$work" && mix deps.get --only prod >&2 && mix release ex_sandbox_gateway --overwrite --path "$GATEWAY_ROOT/.$id.tmp" >&2)
 	rm -rf -- "$work"
+	if ! smoke_gateway "$GATEWAY_ROOT/.$id.tmp"; then
+		rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
+		say "gateway release $id cannot start a sandbox node; not installed"
+		return 0
+	fi
 	mv -- "$GATEWAY_ROOT/.$id.tmp" "$GATEWAY_ROOT/$id"
 	say "gateway release $id built"
+}
+
+smoke_gateway() {
+	local rel="$1" erts
+	erts="$(echo "$rel"/erts-*)"
+	"$rel/bin/ex_sandbox_gateway" eval ':crypto.strong_rand_bytes(1)' >&2 &&
+		ROOTDIR="$rel" BINDIR="$erts/bin" EMU=beam PROGNAME=erl \
+			"$erts/bin/erlexec" -noshell -eval 'halt().' >&2
 }
 
 cmd_build() {

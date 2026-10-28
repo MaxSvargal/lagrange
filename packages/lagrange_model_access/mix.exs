@@ -98,7 +98,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:ash_sandbox, "~> 0.2"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "9081d9c1a178fbc31531ba073afeb900f0fea59c",
+       ref: "b3f4b5e989ac19aad0903ade35486a410c354127",
        override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
