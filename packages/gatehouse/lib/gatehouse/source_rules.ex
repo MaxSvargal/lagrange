@@ -70,12 +70,12 @@ defmodule Gatehouse.SourceRules do
     if :persistent_term.get(@scan, nil) != scan, do: :persistent_term.put(@scan, scan)
   end
 
-  @doc "The paths under `root` matching `globs`, relative to it and sorted."
+  @doc "The paths matching `globs` under `root`, relative to it, a glob that leaves `root` with `..`, and sorted."
   def files(root, globs) do
     globs
     |> List.wrap()
     |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
-    |> Enum.map(&Path.relative_to(&1, root))
+    |> Enum.map(&Path.relative_to(&1, root, force: true))
     |> Enum.reject(&excluded?/1)
     |> Enum.uniq()
     |> Enum.sort()

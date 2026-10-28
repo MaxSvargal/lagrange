@@ -82,6 +82,16 @@ defmodule Gatehouse.SourceRulesTest do
       assert matcher.("a\nbad") == [1]
       assert SourceRules.section("start", nil, SourceRules.text("bad")).("start\n\nbad") == [3]
     end
+
+    @tag subject: "Gatehouse.SourceRules/files-2-reaches-sibling-checkout"
+    @tag :tmp_dir
+    test "files/2 names a file a glob reaches beside root with `..`", %{tmp_dir: dir} do
+      put(dir, "product/lib/a.ex", "")
+      put(dir, "framework/lib/b.ex", "")
+
+      assert SourceRules.files(Path.join(dir, "product"), ["lib/*.ex", "../framework/lib/*.ex"]) ==
+               ["../framework/lib/b.ex", "lib/a.ex"]
+    end
   end
 
   describe "running rule modules" do
