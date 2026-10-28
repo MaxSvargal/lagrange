@@ -31,7 +31,7 @@ defmodule Ops.Gates do
 
   @impl true
   def wrap(:prepush, run) do
-    System.put_env("AXONN_PREPUSH", "1")
+    System.put_env("LAGRANGE_PREPUSH", "1")
     run.()
   end
 

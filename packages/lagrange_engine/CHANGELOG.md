@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The examples formatter fails a run on a test key two modules hold under
+  `LAGRANGE_PREPUSH` as well as `AXONN_PREPUSH`.
+
 ## 0.1.0
 
 ### Breaking
