@@ -35,6 +35,13 @@ config/test.exs
 
 # Drift: the requirement no longer holds and needs a change of its own.
 
+# Moved into gatehouse.graph by ops-dedupe: each repo checks its own context graph; the specs follow when a change next edits them.
+Ops.ContextExports
+Ops.DomainGraph
+Ops.DomainGraph.upward/2
+ops/baselines/context_exports.tsv
+ops/baselines/domain_graph.tsv
+
 # Renamed to ops/engine_ports.exs by tidy-the-host-tooling-before-packaging; the spec follows when a change next edits it.
 ops/ports.exs
 

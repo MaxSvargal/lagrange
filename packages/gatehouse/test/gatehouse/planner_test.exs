@@ -18,6 +18,20 @@ defmodule Gatehouse.PlannerTest do
     assert planner.("format", ["lib/a.ex"]) == {:run, ["lib/a.ex"]}
   end
 
+  test "a scoped plan runs whole, on its selection, or skips" do
+    assert Gatehouse.Planner.narrow(true, ["a"]) == {:run, []}
+    assert Gatehouse.Planner.narrow(false, ["a"]) == {:run, ["a"]}
+    assert Gatehouse.Planner.narrow(false, []) == :skip
+
+    assert Gatehouse.Planner.captures(
+             ["packages/b/lib/x.ex", "packages/a/mix.exs", "packages/b/mix.exs", "README.md"],
+             ~r{\A(packages/[^/]+)/}
+           ) == ["packages/a", "packages/b"]
+
+    read = fn path -> if path == "gone.sh", do: {:error, :enoent}, else: {:ok, ""} end
+    assert Gatehouse.Planner.existing(["a.sh", "gone.sh"], read) == ["a.sh"]
+  end
+
   @segments ~w(lib test a b)
   @names ~w(a.ex b.exs x.sh c.md)
 

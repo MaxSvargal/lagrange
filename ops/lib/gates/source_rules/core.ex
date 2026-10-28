@@ -231,7 +231,10 @@ defmodule Ops.Gates.SourceRules.Core do
       end),
       rule("tenancy_names_no_participant", fn root ->
         for rel <- files(root, ["#{@tenancy}/**/*.ex", "#{@tenancy}.ex"]),
-            segment <- Ops.DomainGraph.references(Path.join(root, rel)),
+            segment <-
+              Path.join(root, rel)
+              |> Gatehouse.Graph.References.walk(Lagrange)
+              |> Gatehouse.Graph.References.segments(Lagrange),
             segment in @higher,
             uniq: true,
             do: %{

@@ -270,6 +270,24 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  @doc "Prints `run_check/2`'s text, raising with it when the check failed."
+  @spec check!(module(), Path.t()) :: :ok
+  def check!(module, root) do
+    case run_check(module, root) do
+      {:ok, text} -> Mix.shell().info(text)
+      {:failed, text} -> Mix.raise(text)
+    end
+  end
+
+  @doc "Runs the script at `path` under `root` with `args`, from `root`; prints its output, or raises with it on a non-zero exit."
+  @spec script!(Path.t(), [String.t()], Path.t()) :: :ok
+  def script!(path, args, root) do
+    case System.cmd(Path.join(root, path), args, stderr_to_stdout: true, cd: root) do
+      {output, 0} -> Mix.shell().info(output)
+      {output, _status} -> Mix.raise(output)
+    end
+  end
+
   @doc """
   Runs `gate` and raises naming every failed and skipped step when any did
   not pass. `precommit` runs scoped by the diff; any other gate runs whole,

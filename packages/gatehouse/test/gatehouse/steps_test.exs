@@ -43,6 +43,11 @@ defmodule Gatehouse.StepsTest do
     assert Gates.run_check(Clean, "/r") == {:ok, ""}
   end
 
+  test "check! raises with a failed check's findings and passes a clean one" do
+    assert_raise Mix.Error, ~r/no sleep/, fn -> Gates.check!(Found, "/r") end
+    assert Gates.check!(Clean, "/r") == :ok
+  end
+
   test "a keyword gate builds the built-in steps and check pairs in order" do
     steps = Gates.steps(:precommit, gates: [precommit: [:compile, :format, {:hygiene, Advice}]])
     assert Enum.map(steps, & &1.name) == ["compile", "format", "hygiene"]

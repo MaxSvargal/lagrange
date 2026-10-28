@@ -8,11 +8,17 @@ defmodule Gatehouse.Graph.Contexts do
   @doc "`contexts` as a map of name to a map of its options."
   def normalize(contexts), do: Map.new(contexts, fn {name, opts} -> {name, Map.new(opts)} end)
 
-  @doc "The module a context `name` stands for: itself, or `namespace.name`, the first namespace of a list."
+  @doc """
+  The module a context `name` stands for: itself, or `namespace.name`, the
+  first namespace of a list; the context named after `namespace` stands
+  for `namespace`.
+  """
   def module(name, _namespace) when is_atom(name), do: name
   def module(name, [namespace | _]), do: module(name, namespace)
   def module(name, nil), do: Module.concat([name])
-  def module(name, namespace), do: Module.concat(namespace, name)
+
+  def module(name, namespace),
+    do: if(inspect(namespace) == name, do: namespace, else: Module.concat(namespace, name))
 
   @doc """
   The edges of `counts` between two ranked contexts whose target ranks equal

@@ -12,7 +12,7 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
 
   @tag subject: "engine/FR-441/no-module-under-axonn-engine"
   test "no module under Lagrange.Engine references ModelAccess" do
-    measured = Ops.DomainGraph.measure(repo_root())
+    measured = Ops.TestSupport.MeasuredTree.domain_graph(repo_root())
     assert Map.get(measured, {"Engine", "ModelAccess"}, 0) == 0
   end
 end

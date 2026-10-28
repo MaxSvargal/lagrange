@@ -246,7 +246,6 @@ defmodule Ops.Gates do
           "ops/lib/gates/source_rules**",
           "ops/seams.exs",
           "ops/test/**",
-          "ops/lib/domain_graph.ex",
           "**/*.sh"
         ],
         run: fn _argv -> Runs.source_rules() end,
@@ -257,7 +256,7 @@ defmodule Ops.Gates do
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
-        run: fn argv -> Runs.shellcheck(argv) end,
+        run: &Gatehouse.Gates.script!("ops/scripts/shellcheck.sh", &1, @root),
         after: [],
         fix: {:edit, "each file:line shellcheck printed above"}
       ),
@@ -267,7 +266,7 @@ defmodule Ops.Gates do
           "packages/lagrange_host/priv/ansible/**",
           "ops/scripts/ansible-lint.sh"
         ],
-        run: fn _argv -> Runs.ansible_lint() end,
+        run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,
         after: [],
         fix: {:edit, "each file:line above"}
       ),
@@ -281,7 +280,7 @@ defmodule Ops.Gates do
       step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
-        run: fn _argv -> Runs.quarantine() end,
+        run: task("gatehouse.quarantine", ["--check"]),
         fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
@@ -337,7 +336,7 @@ defmodule Ops.Gates do
           "ops/baselines/rule_tests.tsv",
           "packages/gatehouse/lib/gatehouse/tests/rule_tests.ex"
         ],
-        run: fn _argv -> Runs.check(Gatehouse.Tests.RuleTests) end,
+        run: fn _argv -> Gatehouse.Gates.check!(Gatehouse.Tests.RuleTests, @root) end,
         fix:
           {:edit,
            "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}

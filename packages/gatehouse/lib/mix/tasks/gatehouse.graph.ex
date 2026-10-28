@@ -3,23 +3,56 @@ defmodule Mix.Tasks.Gatehouse.Graph do
   @shortdoc "Checks the edges of the graph: sources against layers, contexts and baseline"
   @moduledoc """
   Prints each finding of `Gatehouse.Graph.violations/2` over the edges of
-  the `graph: [sources:]` in `.gatehouse.exs`.
+  the `graph:` in `.gatehouse.exs`.
 
-      mix gatehouse.graph           # prints the findings
-      mix gatehouse.graph --check   # also fails on any finding
+      mix gatehouse.graph                                  # prints the findings
+      mix gatehouse.graph --check                          # also fails on a finding
+      mix gatehouse.graph --write-baseline [--allow-raise] # rewrites the baseline
+
+  `--check` reports a `baseline` or `ceiling` finding without failing on it.
+  `--write-baseline` lowers each edge of `graph: [baseline:]` to its measured
+  count and drops vanished ones; with `--allow-raise` it writes the measure.
   """
   use Mix.Task
+
+  alias Gatehouse.Graph.Baseline
+
+  @reported ["baseline", "ceiling"]
 
   @impl Mix.Task
   def run(args) do
     Mix.Task.run("compile")
     root = Gatehouse.Config.root()
     config = Gatehouse.Graph.config(root)
-    findings = Gatehouse.Graph.violations(Gatehouse.Graph.edges(root, config), config)
+    edges = Gatehouse.Graph.edges(root, config)
 
+    if "--write-baseline" in args,
+      do: write_baseline(root, config, edges, "--allow-raise" in args),
+      else: check(edges, config, "--check" in args)
+  end
+
+  defp check(edges, config, check?) do
+    findings = Gatehouse.Graph.violations(edges, config)
     Enum.each(findings, &Mix.shell().info(Gatehouse.Finding.describe(&1)))
+    failing = Enum.reject(findings, &(&1.rule in @reported))
 
-    if "--check" in args and findings != [],
-      do: Mix.raise("#{length(findings)} graph finding(s)")
+    if check? and failing != [], do: Mix.raise("#{length(failing)} graph finding(s)")
+  end
+
+  defp write_baseline(root, config, edges, raise?) do
+    path = Path.join(root, Gatehouse.Config.section(:graph, root)[:baseline])
+    contexts = Map.new(config[:contexts])
+
+    measured =
+      for {from, to, n} <- edges, is_map_key(contexts, to), reduce: %{} do
+        acc -> Map.update(acc, {from, to}, n, &(&1 + n))
+      end
+
+    text = File.read!(path)
+    header = text |> String.split("\n") |> Enum.take_while(&String.starts_with?(&1, "#"))
+    counts = if raise?, do: measured, else: Baseline.lowered(Baseline.read(text), measured)
+
+    File.write!(path, Baseline.write(Enum.join(header, "\n") <> "\n", counts))
+    Mix.shell().info("gatehouse.graph: wrote #{Path.relative_to(path, root)}")
   end
 end

@@ -51,27 +51,6 @@
       "packages/lagrange_web_kit/"
     ],
     capability: [],
-    product: %{
-      reelsberry: ["apps/reelsberry/lib/"],
-      axonn: [
-        "apps/axonn/lib/axonn.ex",
-        "apps/axonn/lib/axonn/application.ex",
-        "apps/axonn/lib/axonn/application/",
-        "apps/axonn/lib/axonn/build/",
-        "apps/axonn/lib/axonn/design/",
-        "apps/axonn/lib/axonn/hosting/",
-        "apps/axonn/lib/axonn/release/",
-        "apps/axonn/lib/axonn/release.ex",
-        "apps/axonn/lib/axonn/repo.ex",
-        "apps/axonn/lib/axonn/routing/",
-        "apps/axonn/lib/axonn/studio/",
-        "apps/axonn/lib/axonn/studio.ex",
-        "apps/axonn/lib/mix/",
-        "apps/axonn_admin/lib/",
-        "apps/axonn_web/lib/axonn_web/plugs/cold_start.ex",
-        "apps/axonn_web/lib/axonn_web/plugs/front_door.ex",
-        "apps/axonn_web/lib/"
-      ]
-    }
+    product: %{}
   ]
 }

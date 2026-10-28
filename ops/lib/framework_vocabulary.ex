@@ -74,7 +74,13 @@ defmodule Ops.FrameworkVocabulary do
   @doc "The baseline's test-tree rows, `path => ceiling` over every word (`testing/FR-007`)."
   def read_paths(text), do: text |> rows() |> Map.filter(fn {name, _} -> path?(name) end)
 
-  defp rows(text), do: Ops.ContextExports.read_ceilings(text)
+  defp rows(text) do
+    for line <- String.split(text, "\n", trim: true),
+        not String.starts_with?(line, "#"),
+        [name, ceiling | _annotation] = String.split(line, "\t"),
+        into: %{},
+        do: {name, String.to_integer(ceiling)}
+  end
 
   defp path?(name), do: String.contains?(name, "/")
 

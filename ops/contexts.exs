@@ -1,6 +1,6 @@
 # Each context's layer (ADR 0008) and the modules other contexts and the
-# packages may name (`platform/FR-003`). Read by `Ops.DomainGraph`
-# and `Ops.ContextExports`; nothing in a release reads it.
+# packages may name (`platform/FR-003`). Read by `Ops.Layers`
+# and `Ops.ReferenceLayers`; nothing in a release reads it.
 #
 # Each `:l1` context has a rank (`platform/FR-012`): it may name only `:l1`
 # contexts of lower rank, so two of equal rank never name each other.
@@ -8,9 +8,8 @@
 # A new reference into another context names one of its exports, or adds
 # the module to that context's `exports` in the same diff. An export covers
 # its own module only. Each Ash domain in `ash_domains` and its resources
-# are exported without being listed here (`platform/FR-030`). An export
-# nothing outside names fails, and `ops/baselines/context_exports.tsv` caps
-# each context's count (`platform/FR-031`).
+# are exported without being listed here (`platform/FR-030`). A product
+# checks its own references with `mix gatehouse.graph`.
 %{
   "Accounts" => [
     layer: :l1,

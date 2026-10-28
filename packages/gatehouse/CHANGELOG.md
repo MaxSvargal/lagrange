@@ -7,6 +7,16 @@
   package surface checks, extracted from the Axonn repository's `ops/` tools.
 - `mix gatehouse.boundary.adopt` puts every module of a Mix project in a
   boundary.
+- `Gatehouse.Planner.run_on/1`, `narrow/2`, `captures/2`, `existing/2` and
+  `reader/0` build a planner's `plan/2`; `Gatehouse.Gates.check!/2` and
+  `script!/3` are the step bodies around a check and a script.
+- `graph: [root:, namespace:, contexts:, callers:, ceilings:]` measures a
+  product's context graph with `Gatehouse.Graph.Tree`, and
+  `Gatehouse.Graph.Surface` limits the framework modules it names to those
+  a resolved dependency's `api.snapshot` lists. `Gatehouse.Graph.violations/2`
+  adds the `listed export`, `ceiling` and `surface` rules;
+  `mix gatehouse.graph --check` fails on all but `baseline` and `ceiling`,
+  and `--write-baseline [--allow-raise]` re-measures the baseline.
 
 ### Breaking
 

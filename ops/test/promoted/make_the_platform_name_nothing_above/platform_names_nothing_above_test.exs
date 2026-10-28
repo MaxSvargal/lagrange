@@ -42,6 +42,10 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
     path = Path.join(tmp_dir, "probe.ex")
     File.write!(path, source)
 
-    assert Enum.sort(Ops.DomainGraph.references(path)) == [:Engine, :ModelAccess, :Platform]
+    assert Enum.sort(
+             path
+             |> Gatehouse.Graph.References.walk(Lagrange)
+             |> Gatehouse.Graph.References.segments(Lagrange)
+           ) == [:Engine, :ModelAccess, :Platform]
   end
 end

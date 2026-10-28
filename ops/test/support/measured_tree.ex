@@ -1,15 +1,25 @@
 defmodule Ops.TestSupport.MeasuredTree do
   @moduledoc """
-  The checkout's domain graph and context-export violations, measured once
+  The checkout's domain graph and layer violations, measured once
   per test run and shared by every test that reads the real tree
   (`testing/FR-014`). Fixture trees are measured directly, never through here.
   """
 
-  @doc "`Ops.DomainGraph.measure/1` of `root`, computed once per run."
+  @package_roots ~w(
+    packages/lagrange_engine/lib/lagrange
+    packages/lagrange_platform/lib/lagrange
+    packages/lagrange_model_access/lib/lagrange
+    packages/lagrange_observability/lib/lagrange
+  )
+
+  @doc """
+  `%{{from, to} => count}` over the context packages' `lib/lagrange` trees of
+  `root`, a directory per context, computed once per run.
+  """
   def domain_graph(root), do: once({:domain_graph, root})
 
-  @doc "`Ops.ContextExports.violations/2` of `root` against its own declaration, computed once per run."
-  def export_violations(root), do: once({:export_violations, root})
+  @doc "`ops/contexts.exs` of `root`."
+  def contexts(root), do: root |> Path.join("ops/contexts.exs") |> Code.eval_file() |> elem(0)
 
   @doc "`Ops.Layers.violations/3` of `root` against its own declaration, computed once per run."
   def layer_violations(root), do: once({:layer_violations, root})
@@ -36,14 +46,44 @@ defmodule Ops.TestSupport.MeasuredTree do
     end
   end
 
-  defp compute({:domain_graph, root}), do: Ops.DomainGraph.measure(root)
+  defp compute({:domain_graph, root}) do
+    trees = for tree <- @package_roots, do: {tree, directories(Path.join(root, tree))}
 
-  defp compute({:export_violations, root}),
-    do: Ops.ContextExports.violations(root, Ops.ContextExports.contexts(root))
+    owned =
+      for {tree, directories} <- trees,
+          path <- Path.wildcard(Path.join([root, tree, "**/*.ex"])),
+          not Ops.TestKitPaths.test_kit?(path),
+          do: {path, owner(Path.relative_to(path, Path.join(root, tree)), directories)}
+
+    nodes =
+      for {tree, directories} <- trees,
+          directory <- directories,
+          not Ops.TestKitPaths.test_kit?(Path.join(tree, directory) <> "/"),
+          into: %{},
+          do: {String.to_atom(Macro.camelize(directory)), Macro.camelize(directory)}
+
+    Gatehouse.Graph.measure(owned, namespace: Lagrange, nodes: nodes)
+  end
 
   defp compute({:layer_violations, root}),
-    do:
-      Ops.Layers.violations(root, Ops.Layers.declaration(root), Ops.ContextExports.contexts(root))
+    do: Ops.Layers.violations(root, Ops.Layers.declaration(root), contexts(root))
+
+  defp directories(tree) do
+    unless File.dir?(tree), do: raise("no #{tree}")
+    for entry <- File.ls!(tree), File.dir?(Path.join(tree, entry)), do: entry
+  end
+
+  defp owner(relative, directories) do
+    case Path.split(relative) do
+      [file] ->
+        if Path.rootname(file) in directories,
+          do: Macro.camelize(Path.rootname(file)),
+          else: "Lagrange"
+
+      [directory | _] ->
+        Macro.camelize(directory)
+    end
+  end
 
   defp agent(kind) do
     case Agent.start(fn -> %{} end, name: Module.concat(__MODULE__, Macro.camelize("#{kind}"))) do
