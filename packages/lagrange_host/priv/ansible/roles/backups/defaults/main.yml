@@ -28,6 +28,7 @@ axonn_backup_platform_unit: axonn.service
 axonn_backup_drill_dir: /var/lib/lagrange/drill
 axonn_backup_rehearsal_dir: /var/lib/lagrange/rehearsal
 axonn_backup_rehearsal_port: 5690
+axonn_restore_max_connections: 20
 axonn_backup_rehearsal_database: axonn_prod
 axonn_backup_rehearsal_env: /etc/axonn/axonn.env
 axonn_backup_release_current: /opt/axonn/deployed/current

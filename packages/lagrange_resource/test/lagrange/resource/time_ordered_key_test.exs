@@ -8,7 +8,7 @@ defmodule Lagrange.Resource.TimeOrderedKeyTest do
 
   alias Lagrange.Resource.Test.Compile
 
-  @tag subject: ["testing/FR-084/S1", "Axonn/no-resource-mints-random-uuid"]
+  @tag subject: ["testing/FR-084/S1", "Lagrange.Resource/no-resource-mints-random-uuid"]
   test "a random UUID primary key fails the build naming the module, the path and the fix" do
     module = Compile.unique(__MODULE__)
 

@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
 
   @moduletag :tmp_dir
 
-  test "the package names no product and depends only on gatehouse" do
+  test "the package names no product and depends at runtime only on gatehouse" do
     package = Path.expand("../../..", __DIR__)
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
@@ -26,7 +26,7 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
         |> List.last()
       )
 
-    assert Enum.map(deps, &List.last/1) -- ["ex_doc", "stream_data"] == ["gatehouse"]
+    assert Enum.map(deps, &List.last/1) -- ["boundary", "ex_doc", "stream_data"] == ["gatehouse"]
   end
 
   test "an unlinked scenario is found in a fixture project", %{tmp_dir: root} do

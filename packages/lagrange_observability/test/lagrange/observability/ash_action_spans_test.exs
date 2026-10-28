@@ -38,7 +38,7 @@ defmodule Lagrange.AshActionSpansTest do
   @probe_action :get_by_email
   @probe_resource Lagrange.Accounts.User
 
-  @tag subject: "Axonn/read-action-produces-ash-telemetry"
+  @tag subject: "Lagrange.Observability/read-action-produces-ash-telemetry"
   test "a read action produces an Ash telemetry span" do
     handler = "ash-action-span-#{System.unique_integer([:positive])}"
     test_pid = self()

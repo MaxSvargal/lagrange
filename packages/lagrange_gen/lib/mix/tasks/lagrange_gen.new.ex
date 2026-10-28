@@ -3,8 +3,8 @@ defmodule Mix.Tasks.LagrangeGen.New do
   @example "mix lagrange_gen.new shop --render live --app shop"
   @moduledoc """
   Writes a new application from the base template, with one home page
-  (`design/FR-327`). It carries copies of `lagrange_app`, `lagrange_gen` and
-  `lagrange_test_kit` under `vendor/`, which its `mix.exs` names by path
+  (`design/FR-327`). It carries copies of `lagrange_app`, `lagrange_gen`,
+  `lagrange_test_kit` and `gatehouse` under `vendor/`, which its `mix.exs` names by path
   (`platform/FR-015`, `testing/FR-057`).
 
   `--render plain` serves pages from a controller and loads no client;
@@ -66,8 +66,14 @@ defmodule Mix.Tasks.LagrangeGen.New do
     deps = Mix.Project.deps_paths()
     app = deps[:lagrange_app] || Path.expand("../lagrange_app", gen)
     kit = deps[:lagrange_test_kit] || Path.expand("../lagrange_test_kit", gen)
+    gates = deps[:gatehouse] || Path.expand("../gatehouse", gen)
 
-    for {package, root} <- [lagrange_app: app, lagrange_gen: gen, lagrange_test_kit: kit],
+    for {package, root} <- [
+          lagrange_app: app,
+          lagrange_gen: gen,
+          lagrange_test_kit: kit,
+          gatehouse: gates
+        ],
         relative <-
           @top ++
             Enum.map(

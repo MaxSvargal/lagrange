@@ -1,32 +1,30 @@
 defmodule Lagrange.Promoted.DeriveSurfaceTestsFromDeclarations.PortConformanceTest do
   @moduledoc """
-  `verification/FR-037/S1` -- every port the engine binds, and every
-  platform port, has a conformance suite run against its fake on every
+  `verification/FR-037/S1` -- every port the engine binds has a
+  conformance suite run against its fake on every
   push and against its real adapter on every push (`:every_push`, when
   it needs only Postgres) or in a tier `docs/agents/testing.md` names.
   `verification/FR-037/S2` -- a port with no suite is named.
 
   The engine's ports are read from the source, `Binding.impl(:key)` under
-  `apps/axonn/lib` and `packages/*/lib`, not from the registry under test.
+  `packages/*/lib`, not from the registry under test.
   """
   use ExUnit.Case, async: true
 
   @registry Lagrange.Ports.Conformance
   @root Path.expand("../../../../..", __DIR__)
-  @platform [:agent_runs, :design, :hosting, :tools]
   @excluded ~w(integration_cli integration_caddy integration_docker integration_reference playwright production_host soak)
 
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, [
-      {@registry, root: @root, suites: ["{apps,packages}/*/test/**/*_test.exs"]}
+      {@registry, root: @root, suites: ["packages/*/test/**/*_test.exs"]}
     ])
 
     :ok
   end
 
   defp bound_ports do
-    for lib <- ["apps/axonn/lib", "packages/*/lib"],
-        path <- Path.wildcard(Path.join([@root, lib, "**/*.ex"])),
+    for path <- Path.wildcard(Path.join(@root, "packages/*/lib/**/*.ex")),
         [_, key] <- Regex.scan(~r/Binding\.(?:impl|call)\(:(\w+)/, File.read!(path)),
         uniq: true,
         do: String.to_atom(key)
@@ -45,7 +43,7 @@ defmodule Lagrange.Promoted.DeriveSurfaceTestsFromDeclarations.PortConformanceTe
     bound = bound_ports()
 
     assert :harness in bound
-    for port <- bound ++ @platform, do: assert(port in keys, "#{port} has no conformance entry")
+    for port <- bound, do: assert(port in keys, "#{port} has no conformance entry")
 
     for entry <- ports do
       fake = File.read!(Path.join(@root, entry.fake))

@@ -23,7 +23,7 @@ defmodule Lagrange.Promoted.RefineThePlatformAndFramework.NotificationActionTest
   @path "/workspace/studio?run=5b1f0c52-6c19-4a43-8d0e-2a3c8c1f7a10&view=checkpoint"
 
   describe "accounts/FR-042/S1" do
-    @tag subject: "Axonn/notification-action-a-mail-carrying-the-action-holds-one"
+    @tag subject: "Lagrange.Accounts.Notification.Mail/notification-action-a-mail-carrying-the-action-holds-one"
     test "a mail carrying the action holds one link to the checkpoint on the release's host" do
       deliver_with_action()
 
@@ -36,7 +36,7 @@ defmodule Lagrange.Promoted.RefineThePlatformAndFramework.NotificationActionTest
       end)
     end
 
-    @tag subject: "Axonn/notification-action-the-link-carries-no-credential-so-following"
+    @tag subject: "Lagrange.Accounts.Notification.Mail/notification-action-the-link-carries-no-credential-so-following"
     test "the link carries no credential, so following it asks for the person's session" do
       deliver_with_action()
 
@@ -48,7 +48,7 @@ defmodule Lagrange.Promoted.RefineThePlatformAndFramework.NotificationActionTest
       end)
     end
 
-    @tag subject: "Axonn/notification-action-a-mail-without-an-action-holds-no"
+    @tag subject: "Lagrange.Accounts.Notification.Mail/notification-action-a-mail-without-an-action-holds-no"
     test "a mail without an action holds no action link" do
       email =
         new()

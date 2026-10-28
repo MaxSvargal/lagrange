@@ -11,7 +11,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
   @root Path.expand("../../../../..", __DIR__)
   @render Path.join(@root, "packages/lagrange_host/priv/bin/render.sh")
   @template Path.join(@root, "packages/lagrange_host/priv/ansible/roles/platform/templates/slot.env.j2")
-  @table "@" <> Path.join(@root, "ops/ansible/inventory/group_vars/all/slots.yml")
+  @table "@" <> Path.expand("../../fixtures/slots.yml", __DIR__)
   @pubsub Lagrange.Platform.PubSub
 
   setup %{tmp_dir: dir} do

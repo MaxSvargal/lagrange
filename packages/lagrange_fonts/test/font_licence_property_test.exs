@@ -64,7 +64,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
   end
 
   describe "never raises" do
-    @tag subject: "Axonn.Design.Reference/arbitrary-bytes-bytes-behind-every"
+    @tag subject: "LagrangeFonts.FontLicence/arbitrary-bytes-bytes-behind-every"
     property "on arbitrary bytes, and on bytes behind every magic number" do
       check all(
               magic <- member_of(["", <<0x00010000::32>>, "true", "OTTO", "wOFF", "wOF2"]),
@@ -74,7 +74,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
       end
     end
 
-    @tag subject: "Axonn.Design.Reference/every-truncation-generated-font"
+    @tag subject: "LagrangeFonts.FontLicence/every-truncation-generated-font"
     property "on every truncation of a generated font" do
       check all(
               container <- container(),
@@ -94,7 +94,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
     # The real files are 22-122 KB, so every offset of every file is a few
     # hundred thousand reads. The directory region, where every length the reader
     # follows lives, gets every offset; the table data gets a spread.
-    @tag subject: "Axonn.Design.Reference/truncations-real-files"
+    @tag subject: "LagrangeFonts.FontLicence/truncations-real-files"
     test "on truncations of the real files" do
       for file <-
             ~w(lobster-latin-400-normal.woff2 lobster-latin-400-normal.woff RockSalt-Regular.ttf) do
@@ -111,7 +111,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
     end
   end
 
-  @tag subject: "Axonn.Design.Reference/licence-depends-only-nameid-13"
+  @tag subject: "LagrangeFonts.FontLicence/licence-depends-only-nameid-13"
   property "the licence depends only on nameID 13 and 14" do
     check all(
             container <- container(),
@@ -142,7 +142,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
     end
   end
 
-  @tag subject: "Axonn.Design.Reference/licence-moves-when-nameid-13"
+  @tag subject: "LagrangeFonts.FontLicence/licence-moves-when-nameid-13"
   property "the licence moves when nameID 13 and 14 do" do
     check all(text <- member_of(@texts), url <- member_of(@urls)) do
       expected =
@@ -159,7 +159,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
     end
   end
 
-  @tag subject: "Axonn.Design.Reference/restricted-exactly-fstype-bit-1"
+  @tag subject: "LagrangeFonts.FontLicence/restricted-exactly-fstype-bit-1"
   test "restricted? is exactly fsType bit 1, over every fsType" do
     for fs_type <- 0..0xFFFF do
       assert read!(FontFiles.font(fs_type: fs_type)).restricted? == ((fs_type &&& 0x0002) != 0),

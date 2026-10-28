@@ -27,10 +27,10 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   # fail on the correct implementation; the extracted `ex_sandbox` and
   # `ash_sandbox` packages live there and are covered by their own gates.
   #
-  # ⚠️ Every entry must name an existing app: a missing one makes
+  # ⚠️ Every entry must name an existing package: a missing one makes
   # `source_files/1` return `[]`, and the "the search is looking at something"
   # test below goes red.
-  @app_lib_dirs ~w(axonn axonn_web)
+  @app_lib_dirs ~w(lagrange_platform lagrange_web_kit lagrange_admin_kit)
 
   # Deliberately blunt. Each fragment is a call that only appears when
   # something here is doing the dependency's job.
@@ -102,16 +102,15 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   @tooling ~w(packages/lagrange_gen/ packages/gatehouse/ packages/gatehouse_openspec/)
 
   defp source_files(dir) do
-    Path.wildcard(Path.join([@root, "apps", dir, "lib", "**", "*.ex"]))
+    Path.wildcard(Path.join([@root, "packages", dir, "lib", "**", "*.ex"]))
   end
 
   defp all_source_files,
     do:
-      Enum.flat_map(@app_lib_dirs, &source_files/1) ++
-        Enum.reject(
-          Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"])),
-          &String.starts_with?(Path.relative_to(&1, @root), @tooling)
-        )
+      Enum.reject(
+        Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"])),
+        &String.starts_with?(Path.relative_to(&1, @root), @tooling)
+      )
 
   # Prose discusses these fragments in order to forbid them -- this very file
   # would fail its own search if it were in scope -- so the search runs against
@@ -148,15 +147,15 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
            Only #{length(files)} source files were found under #{@root}.
 
            The search below has been passing over an almost-empty list. Either
-           the repository moved, or `@app_lib_dirs` no longer names the apps.
+           the repository moved, or `@app_lib_dirs` no longer names the packages.
            """
 
-    # Named, because a glob that silently stopped matching `axonn_web` would
-    # still satisfy the count above from `axonn` alone -- and the web layer is
-    # where a hand-written session is most likely to be written.
+    # Named, because a glob that silently stopped matching `lagrange_web_kit`
+    # would still satisfy the count above from the others -- and the web layer
+    # is where a hand-written session is most likely to be written.
     for dir <- @app_lib_dirs do
       refute source_files(dir) == [],
-             "no `.ex` files found under apps/#{dir}/lib -- the search does not cover it"
+             "no `.ex` files found under packages/#{dir}/lib -- the search does not cover it"
     end
   end
 
@@ -193,12 +192,12 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   test "identity code does not mint its own randomness" do
     identity_files =
       Path.wildcard(
-        Path.join([@root, "packages", "lagrange_platform", "lib", "axonn", "accounts", "**", "*.ex"])
+        Path.join([@root, "packages", "lagrange_platform", "lib", "lagrange", "accounts", "**", "*.ex"])
       ) ++
         Path.wildcard(
-          Path.join([@root, "packages", "lagrange_platform", "lib", "axonn", "accounts.ex"])
+          Path.join([@root, "packages", "lagrange_platform", "lib", "lagrange", "accounts.ex"])
         ) ++
-        Enum.filter(source_files("axonn_web"), fn path ->
+        Enum.filter(source_files("lagrange_web_kit"), fn path ->
           Path.basename(path) =~ ~r/auth|session|user/
         end)
 

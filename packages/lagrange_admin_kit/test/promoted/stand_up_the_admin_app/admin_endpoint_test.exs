@@ -21,7 +21,7 @@ defmodule Lagrange.Promoted.StandUpTheAdminApp.AdminEndpointTest do
   end
 
   describe "admin-console/FR-001/S1" do
-    @tag subject: "AxonnAdminWeb.Endpoint/a-customer-page-is-not-found-on"
+    @tag subject: "LagrangeAdminKit.Endpoint/a-customer-page-is-not-found-on"
     test "a customer page is not found on the admin origin", %{conn: conn} do
       for path <- ["/workspace/studio", "/sign-up"] do
         assert status_of(fn -> get(conn, path) end) == 404
@@ -30,7 +30,7 @@ defmodule Lagrange.Promoted.StandUpTheAdminApp.AdminEndpointTest do
   end
 
   describe "admin-console/FR-001/S2" do
-    @tag subject: "AxonnAdminWeb.Endpoint/a-customer-origin-cannot-open-the-admin"
+    @tag subject: "LagrangeAdminKit.Endpoint/a-customer-origin-cannot-open-the-admin"
     test "a customer origin cannot open the admin socket; the admin origin can" do
       {_path, handler, socket_opts} =
         Enum.find(@endpoint.__sockets__(), fn {_, handler, _} ->
@@ -67,12 +67,12 @@ defmodule Lagrange.Promoted.StandUpTheAdminApp.AdminEndpointTest do
   end
 
   describe "admin-console/FR-013/S1" do
-    @tag subject: "AxonnAdminWeb.Endpoint/the-sign-in-page-is-hardened"
+    @tag subject: "LagrangeAdminKit.Endpoint/the-sign-in-page-is-hardened"
     test "the sign-in page is hardened", %{conn: conn} do
       conn |> get("/sign-in") |> assert_hardened()
     end
 
-    @tag subject: "AxonnAdminWeb.Endpoint/a-signed-in-page-is-hardened"
+    @tag subject: "LagrangeAdminKit.Endpoint/a-signed-in-page-is-hardened"
     test "a signed-in page is hardened", %{conn: conn} do
       conn = conn |> sign_in(enrolled_operator()) |> get("/operators")
       assert conn.status == 200

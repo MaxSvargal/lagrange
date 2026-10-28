@@ -119,6 +119,9 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.NewAppTestTreeTest
 
         assert Map.has_key?(files, "vendor/lagrange_test_kit/mix.exs"),
                "vendor/lagrange_test_kit is not in the app"
+
+        assert Map.has_key?(files, "vendor/gatehouse/mix.exs"),
+               "vendor/gatehouse, which mix.exs names, is not in the app"
       end
     end
   end

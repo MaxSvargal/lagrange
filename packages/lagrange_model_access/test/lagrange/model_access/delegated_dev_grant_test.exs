@@ -75,23 +75,23 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
     # build that actually carried the grant: `permit_extra_subpaths` is read with
     # `Application.compile_env/3`, so under `MIX_ENV=test` it is `[]` whatever
     # `config/dev.exs` says. The only way to observe the `:dev` profile from here
-    # is to read the one file allowed to set it -- which is also the file a
+    # is to read the config files that could set it -- which are also where a
     # future edit would put the grant back into.
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/other-build-configures-one-either"
     test "🔒 and no OTHER build configures one either" do
-      dev_config = Path.expand("../../../../../config/dev.exs", __DIR__)
-      assert File.exists?(dev_config), "expected `config/dev.exs` at #{dev_config}"
-
-      source = File.read!(dev_config)
+      root = Path.expand("../../../../..", __DIR__)
+      configs = Enum.flat_map(~w(config packages/*/config), &Path.wildcard(Path.join([root, &1, "*.exs"])))
+      assert configs != [], "no config files found under #{root}"
 
       configured =
-        source
-        |> String.split("\n")
-        |> Enum.reject(&String.starts_with?(String.trim_leading(&1), "#"))
-        |> Enum.filter(&(&1 =~ "permit_extra_subpaths"))
+        for config <- configs,
+            line <- String.split(File.read!(config), "\n"),
+            not String.starts_with?(String.trim_leading(line), "#"),
+            line =~ "permit_extra_subpaths",
+            do: line
 
       assert configured == [], """
-      `config/dev.exs` configures `:permit_extra_subpaths` again:
+      A config file configures `:permit_extra_subpaths` again:
 
       #{Enum.join(configured, "\n")}
 
