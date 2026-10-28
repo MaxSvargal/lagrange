@@ -31,6 +31,16 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
     assert mix =~ ~s(prepush: "gatehouse.run prepush")
   end
 
+  @tag subject: "LagrangeGen.Lanes.base_lanes/one-lane-runs-the-app-suite"
+  test "the generated config names a lane table whose one lane takes every selected test" do
+    {config, _binding} = Code.eval_file(Path.join(@base, ".gatehouse.exs.eex"))
+    table = config[:tests][:lanes]
+    selection = %{tests: ["test/shop_web/page_test.exs"], machine_global: MapSet.new()}
+
+    assert Gatehouse.Tests.Affected.lane_files(table.base_lanes(), selection, %{}, nil) ==
+             [{"app", ["test/shop_web/page_test.exs"]}]
+  end
+
   @tag scenario: "verification/FR-066/S3"
   @tag :tmp_dir
   test "a hygiene finding in a generated app is printed and passes", %{tmp_dir: dir} do
