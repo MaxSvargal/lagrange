@@ -427,7 +427,7 @@ exit non-zero.
 - **THEN** the merge succeeds with the lower value of each field
 
 #### Scenario: both sides change one baseline row {#verification/FR-050/S3}
-- **WHEN** both sides change the same `domain_graph.tsv` row to different values
+- **WHEN** both sides change the same `compile_connected.tsv` row to different values
 - **THEN** the driver exits non-zero and only that row carries conflict markers
 
 #### Scenario: both sides change one count {#verification/FR-050/S4}
@@ -1158,8 +1158,11 @@ edge baseline and migration parser SHALL live in `packages/gatehouse` as
 graph config, it SHALL return `Gatehouse.Finding` structs without reading
 files. Edge sources beyond the AST SHALL plug in through
 `Gatehouse.Graph.Source`, listed under `graph:` in `.gatehouse.exs`.
-Axonn's `Ops.Layers`, `Ops.DomainGraph` and `Ops.ContextExports` SHALL
-call it with Axonn's data.
+`graph: [root:]` SHALL measure a product's tree, one context per
+directory, and `mix gatehouse.graph --check` SHALL fail when product code
+names a framework module that no resolved dependency's `api.snapshot`
+lists. Lagrange's ops suite SHALL measure its own packages through
+`Gatehouse.Graph.measure/2`.
 
 #### Scenario: the engine names no framework {#verification/FR-067/S1}
 - **WHEN** every file under `packages/gatehouse/lib/gatehouse/graph` and `packages/gatehouse/lib/gatehouse/graph.ex` is read
@@ -1170,8 +1173,8 @@ call it with Axonn's data.
 - **THEN** one finding names the edge `Shop.Orders -> Shop.Basket` and none names `Shop.Basket -> Shop.Orders`
 
 #### Scenario: Axonn configures the engine {#verification/FR-067/S3}
-- **WHEN** the root `.gatehouse.exs` is read
-- **THEN** `graph:` names `ops/layers.exs`, `ops/contexts.exs` and `ops/baselines/domain_graph.tsv`
+- **WHEN** Axonn's `.gatehouse.exs` is read
+- **THEN** `graph:` names a `root:`, a `namespace:` and a `contexts:` file, and `mix gatehouse.graph --check` fails on a framework module no `api.snapshot` lists
 
 ### Requirement: `verification/FR-068` — the OpenSpec process checks are the `gatehouse_openspec` package's, configured by paths
 
