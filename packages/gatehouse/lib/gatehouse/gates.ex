@@ -266,6 +266,7 @@ defmodule Gatehouse.Gates do
     cond do
       findings == [] -> {:ok, ""}
       Gatehouse.Check.blocking?(module) -> {:failed, text}
+      Enum.any?(findings, &Map.get(&1, :blocking, false)) -> {:failed, text}
       true -> {:ok, text}
     end
   end

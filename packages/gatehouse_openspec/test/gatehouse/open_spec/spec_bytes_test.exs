@@ -48,6 +48,14 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
     assert File.read!(Path.join(root, @ceiling)) == "# rows\n#{@billing} 60\n#{@routing} 50\n"
   end
 
+  @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
+  test "a row for a spec that is gone is a blocking finding", %{tmp_dir: root} do
+    File.rm!(Path.join(root, @routing))
+
+    assert [%{blocking: true, file: @ceiling, message: message}] = SpecBytes.findings(root)
+    assert message =~ "#{@routing} is no living spec"
+  end
+
   test "with no bytes setting the check finds nothing", %{tmp_dir: root} do
     config(root, [])
     put(root, @billing, String.duplicate("b", 500))

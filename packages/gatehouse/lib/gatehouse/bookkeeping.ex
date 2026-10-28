@@ -27,6 +27,7 @@ defmodule Gatehouse.Bookkeeping do
   @annotation ~r/\s+#\s*change:\s*(\S+)\s*$/
   @integer ~r/\A-?\d+\z/
   @ceilings [:surface, :bytes, :prose, :keyed, :scalar]
+  @history [:register, :ledger]
   @defaults [kinds: [keyed: ["**/test.ceiling"], scalar: ["**/*.ceiling"]], hints: %{}]
 
   @type kind ::
@@ -111,6 +112,10 @@ defmodule Gatehouse.Bookkeeping do
   @spec parse(String.t(), String.t(), settings()) :: doc()
   def parse(path, text, settings \\ settings()) do
     kind = kind(path, settings) || raise ArgumentError, "#{path} is not a ceiling or a baseline"
+    parse_as(kind, path, text)
+  end
+
+  defp parse_as(kind, path, text) do
     lines = String.split(text, "\n")
     {header, rest} = Enum.split_while(lines, &(not data?(&1)))
 
@@ -129,6 +134,30 @@ defmodule Gatehouse.Bookkeeping do
   def render(%{header: header, rows: rows, tail: tail}) do
     body = Enum.flat_map(rows, fn {lead, row} -> lead ++ [row.line] end)
     Enum.join(header ++ body ++ tail, "\n")
+  end
+
+  @doc """
+  The rows of `text`, a file of `kind`, whose key `held` (the keys that
+  still hold, or a predicate on a key) does not hold, and `text` without
+  those row lines, every other line byte for byte (`testing/FR-303`). A
+  `:register` or `:ledger` file records history, so none of its rows is
+  stale.
+  """
+  @spec stale(kind(), String.t(), Enumerable.t() | (String.t() -> boolean())) ::
+          {[row()], String.t()}
+  def stale(kind, text, _held) when kind in @history, do: {[], text}
+
+  def stale(kind, text, held) do
+    held? = if is_function(held, 1), do: held, else: &Enum.member?(held, &1)
+    %{header: header, rows: rows, tail: tail} = parse_as(kind, "", text)
+    gone = for {_lead, row} <- rows, not held?.(row.key), do: row
+
+    body =
+      Enum.flat_map(rows, fn {lead, row} ->
+        if held?.(row.key), do: lead ++ [row.line], else: lead
+      end)
+
+    {gone, Enum.join(header ++ body ++ tail, "\n")}
   end
 
   @doc "The rows of a document by key; a key written twice keeps its last row."

@@ -83,6 +83,20 @@ defmodule Gatehouse.GraphTest do
       assert for({"baseline", _} <- messages(edges, contexts: @contexts), do: 1) == []
     end
 
+    @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
+    test "a baseline edge carrying none and a ceiling row for no context are stale" do
+      config = [
+        contexts: @contexts,
+        baseline: [{Shop.Web, Shop.Basket, 2}],
+        ceilings: %{"Shop.Gone" => 1}
+      ]
+
+      assert for({"stale", m} <- messages([], config), do: m) == [
+               "Shop.Web to Shop.Basket carries none; `--write-baseline` drops the row",
+               "Shop.Gone: a ceiling row for no context"
+             ]
+    end
+
     test "an export a source already exports is a listed export" do
       config = [contexts: @contexts, exports: %{Shop.Basket => [Shop.Basket.Line]}]
 

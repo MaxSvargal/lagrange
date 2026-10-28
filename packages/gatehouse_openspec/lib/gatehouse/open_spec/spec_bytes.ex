@@ -1,7 +1,8 @@
 defmodule Gatehouse.OpenSpec.SpecBytes do
   @moduledoc """
   Reports each living `spec.md` larger than its row in the `bytes:`
-  ceiling, or with no row (`verification/FR-071`); it never blocks. Rows are `<path> <bytes>`, as
+  ceiling, or with no row (`verification/FR-071`), and blocks only on a
+  row naming no living spec (`testing/FR-303`). Rows are `<path> <bytes>`, as
   `Gatehouse.DocRules.read_bytes/1` reads them; with no `bytes:` setting
   the check finds nothing.
   """
@@ -20,9 +21,21 @@ defmodule Gatehouse.OpenSpec.SpecBytes do
         []
 
       file ->
-        ceilings = root |> Path.join(file) |> File.read!() |> DocRules.read_bytes()
-        for {path, size} <- sizes(root), message = message(size, ceilings[path], file),
-            do: %Finding{rule: "spec bytes", file: path, message: message}
+        text = root |> Path.join(file) |> File.read!()
+        ceilings = DocRules.read_bytes(text)
+        sizes = sizes(root)
+        {stale, _text} = Gatehouse.Bookkeeping.stale(:bytes, text, Map.keys(sizes))
+
+        for({path, size} <- sizes, message = message(size, ceilings[path], file),
+            do: %Finding{rule: "spec bytes", file: path, message: message}) ++
+          for row <- stale,
+              do: %Finding{
+                rule: "spec bytes",
+                file: file,
+                message:
+                  "#{row.key} is no living spec; `mix gatehouse.openspec.bytes --write` drops the row",
+                blocking: true
+              }
     end
   end
 

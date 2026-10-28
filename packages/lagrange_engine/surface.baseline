@@ -2,14 +2,6 @@
 data lib/lagrange/engine/registry.ex Code.eval_quoted
 option invariant
 option pure
-unused Axonn.Agents.Experiments.GuardrailWorker.perform/1
-unused Axonn.Agents.Replays.ReplayWorker.perform/1
-unused Axonn.Agents.Workers.CompactRunHistoryWorker.perform/1
-unused Axonn.Agents.Workers.RawCaptureSweepWorker.perform/1
-unused Axonn.Agents.Workers.RestoreWorker.perform/1
-unused Axonn.Agents.Workers.RunReconcileWorker.perform/1
-unused Axonn.Agents.Workers.RunStageWorker.perform/1
-unused Axonn.Agents.Workers.SettleStageWorker.perform/1
 unused Lagrange.Engine.Account.record/3
 unused Lagrange.Engine.Admission.reconcile/2
 unused Lagrange.Engine.Admission.release/1
@@ -66,15 +58,11 @@ unused Lagrange.Engine.ClientError.sources/0
 unused Lagrange.Engine.Clock.bound?/0
 unused Lagrange.Engine.Clock.in_ms/1
 unused Lagrange.Engine.Clock.monotonic_time/1
-unused Lagrange.Engine.Config.all/0
 unused Lagrange.Engine.Config.fetch!/1
-unused Lagrange.Engine.Config.get/2
 unused Lagrange.Engine.Config.oban/0
 unused Lagrange.Engine.Config.pipelines/0
 unused Lagrange.Engine.Config.port/1
 unused Lagrange.Engine.Config.pubsub/0
-unused Lagrange.Engine.Config.put/2
-unused Lagrange.Engine.Config.queues/0
 unused Lagrange.Engine.Config.task_supervisor/0
 unused Lagrange.Engine.Conversation.prompt/2
 unused Lagrange.Engine.Conversation.turn/1
@@ -522,7 +510,6 @@ unused Lagrange.Engine.StageRunner.child_spec/1
 unused Lagrange.Engine.StageRunner.config/1
 unused Lagrange.Engine.StageRunner.registry/0
 unused Lagrange.Engine.StageRunner.run/3
-unused Lagrange.Engine.StageRunner.running/1
 unused Lagrange.Engine.StageRunner.running/2
 unused Lagrange.Engine.StageRunner.start/1
 unused Lagrange.Engine.StageRunner.start_stage/3
@@ -538,7 +525,6 @@ unused Lagrange.Engine.Store.run_archive_key/2
 unused Lagrange.Engine.Store.transcript_key/3
 unused Lagrange.Engine.Successor.build/4
 unused Lagrange.Engine.Suggestions.key/0
-unused Lagrange.Engine.Supervisor.start_link/1
 unused Lagrange.Engine.Teardown.abandon_directives/2
 unused Lagrange.Engine.Teardown.cancelling_job_states/0
 unused Lagrange.Engine.Teardown.end_design_phase/2
@@ -598,7 +584,6 @@ unused Lagrange.Engine.Workspace.migration_version/1
 unused Lagrange.Engine.Workspace.open_host_requests/2
 unused Lagrange.Engine.Workspace.pinned/1
 unused Lagrange.Engine.Workspace.platform_author/0
-unused Lagrange.Engine.Workspace.project/0
 unused Lagrange.Engine.Workspace.publish_ref/3
 unused Lagrange.Engine.Workspace.record_holder_restore/3
 unused Lagrange.Engine.Workspace.record_holder_sandbox/3
@@ -625,8 +610,6 @@ unused Lagrange.Tracing.with_span/3
 env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1
 env lib/lagrange/engine/pipelines/read.ex 1
-env lib/lagrange/engine/prompt.ex 1
-env lib/lagrange/engine/prompt/subject.ex 1
 env lib/lagrange/engine/tenant_admission.ex 1
 env lib/lagrange/engine/workspace.ex 1
 unused Lagrange.Engine.Test.Race.check/4

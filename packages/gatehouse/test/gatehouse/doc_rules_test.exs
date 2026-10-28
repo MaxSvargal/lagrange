@@ -162,6 +162,20 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.lower_ceiling("# comment\n68\n", 70) == "# comment\n68\n"
   end
 
+  @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
+  test "a byte row for a missing doc fails, naming it, and --write drops it", %{root: root} do
+    DocRules.main(["--write"], root)
+    ceiling = Path.join(root, "docs/bytes.ceiling")
+    File.write!(ceiling, File.read!(ceiling) <> "docs/gone.md 9\n")
+
+    assert_raise Mix.Error, ~r/docs\/gone.md is no doc this check reads/, fn ->
+      DocRules.main([], root)
+    end
+
+    DocRules.main(["--write"], root)
+    refute File.read!(ceiling) =~ "docs/gone.md"
+  end
+
   test "main reports, writes and raises on an uncited rule", %{root: root} do
     DocRules.main(["--write"], root)
     assert_received {:mix_shell, :info, ["doc_rules: every rule names its check" <> _]}

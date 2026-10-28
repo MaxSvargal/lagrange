@@ -16,7 +16,7 @@ defmodule Gatehouse.PackageSurface do
   of the directories whose `lib`, `test` and `dev` call them).
   """
 
-  alias Gatehouse.Config
+  alias Gatehouse.{Bookkeeping, Config}
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
@@ -69,7 +69,7 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp called?(uses, module, name, arity),
-    do: MapSet.member?(uses.calls, {module, name, arity})
+    do: Map.has_key?(uses.calls, {module, name, arity})
 
   @doc "Every public function under `<package_root>/lib` as `{module, name, min_arity, max_arity}`, less `@impl` and `@doc false` ones."
   def exports(package_root) do
@@ -395,7 +395,8 @@ defmodule Gatehouse.PackageSurface do
   @doc """
   What the files under `consumer_roots` use: `calls`, remote calls and
   captures as `{module, name, arity}` with aliases resolved within the file,
-  and local calls to an imported or used module; `names`, every local call
+  and local calls to an imported or used module, each to the first module of
+  a file that makes it; `names`, every local call
   name and keyword key. Files under `<exclude>/lib` and `<exclude>/test` are
   not read.
   """
@@ -432,8 +433,8 @@ defmodule Gatehouse.PackageSurface do
     do: files |> Enum.map(&Map.fetch!(by_file, &1)) |> union()
 
   defp union(uses) do
-    Enum.reduce(uses, %{calls: MapSet.new(), names: MapSet.new()}, fn uses, acc ->
-      %{calls: MapSet.union(acc.calls, uses.calls), names: MapSet.union(acc.names, uses.names)}
+    Enum.reduce(uses, %{calls: %{}, names: MapSet.new()}, fn uses, acc ->
+      %{calls: Map.merge(uses.calls, acc.calls), names: MapSet.union(acc.names, uses.names)}
     end)
   end
 
@@ -454,7 +455,9 @@ defmodule Gatehouse.PackageSurface do
     aliases = aliases(ast)
     imports = imports(ast, aliases)
     {_, acc} = Macro.prewalk(ast, %{calls: [], names: []}, &collect(&1, &2, aliases, imports))
-    %{calls: MapSet.new(acc.calls), names: MapSet.new(acc.names)}
+    caller = ast |> defined([]) |> List.first() || path
+
+    %{calls: Map.new(acc.calls, &{&1, caller}), names: MapSet.new(acc.names)}
   end
 
   defp collect(
@@ -627,6 +630,49 @@ defmodule Gatehouse.PackageSurface do
     rows ++ env ++ dsl_errors ++ over
   end
 
+  @doc """
+  The rows of `<package_root>/surface.baseline` that no longer hold, each
+  named with its caller when it has one (`testing/FR-303`).
+  """
+  def stale(package_root, uses) do
+    case File.read(Path.join(package_root, @baseline)) do
+      {:ok, text} ->
+        {rows, _text} = Bookkeeping.stale(:package_surface, text, held(measure(package_root, uses)))
+        for row <- rows, do: "#{@baseline}: #{row.key} no longer holds#{why(row.key, uses)}"
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp held(measured) do
+    counted =
+      for {kind, counts} <- [env: measured.env, dslerror: measured.dsl_errors],
+          {file, count} <- counts,
+          count > 0,
+          do: "#{kind} #{file}"
+
+    MapSet.new(measured.rows ++ counted)
+  end
+
+  defp why("unused " <> mfa, uses) do
+    with [_, module, name, arity] <- Regex.run(~r{\A(.+)\.([^./]+)/(\d+)\z}, mfa),
+         {:ok, caller} <-
+           Map.fetch(
+             uses.calls,
+             {Module.concat([module]), String.to_atom(name), String.to_integer(arity)}
+           ) do
+      ": #{label(caller)} calls it"
+    else
+      _ -> ": no public export is named so"
+    end
+  end
+
+  defp why(_row, _uses), do: ""
+
+  defp label(caller) when is_atom(caller), do: inspect(caller)
+  defp label(caller), do: Path.relative_to_cwd(caller)
+
   defp measure(package_root, uses) do
     unused =
       for {module, name, arity} <- unused_in(package_root, uses),
@@ -702,7 +748,7 @@ defmodule Gatehouse.PackageSurface do
     {baseline, "options #{measured.options}\n"}
   end
 
-  @doc "`mix package_surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
+  @doc "`mix gatehouse.surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
   def main(argv, root \\ File.cwd!()) do
     packages = packages(root)
     roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
@@ -742,12 +788,18 @@ defmodule Gatehouse.PackageSurface do
 
       :ok
     else
-      try do
-        check_with(package, uses)
-        Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
-        :ok
-      rescue
-        error in Mix.Error -> {:error, Exception.message(error)}
+      check_with(package, uses)
+
+      case stale(package, uses) do
+        [] ->
+          Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
+          :ok
+
+        rows ->
+          {:error,
+           "package_surface: #{relative(package, root)}: stale rows\n" <>
+             Enum.map_join(rows, "\n", &"  #{&1}") <>
+             "\nFix: `mix gatehouse.surface --write` drops them."}
       end
     end
   end

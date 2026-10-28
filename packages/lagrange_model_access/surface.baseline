@@ -122,7 +122,6 @@ unused Lagrange.ModelAccess.Images.Batch.running/1
 unused Lagrange.ModelAccess.Images.Batch.start/3
 unused Lagrange.ModelAccess.Images.Batch.topic/1
 unused Lagrange.ModelAccess.Images.Gemini.configured?/0
-unused Lagrange.ModelAccess.Images.Gemini.generate/1
 unused Lagrange.ModelAccess.Images.settings/1
 unused Lagrange.ModelAccess.InvocationIdentity.identified?/1
 unused Lagrange.ModelAccess.InvocationIdentity.origins/0

@@ -50,6 +50,7 @@ fun Gatehouse.Bookkeeping.row/2
 fun Gatehouse.Bookkeeping.rows/1
 fun Gatehouse.Bookkeeping.settings/0
 fun Gatehouse.Bookkeeping.settings/1
+fun Gatehouse.Bookkeeping.stale/3
 fun Gatehouse.BoundaryAdopt.apply_edits/2
 fun Gatehouse.BoundaryAdopt.enable/1
 fun Gatehouse.BoundaryAdopt.plan/2
@@ -252,6 +253,7 @@ fun Gatehouse.PackageSurface.packages/1
 fun Gatehouse.PackageSurface.problems/2
 fun Gatehouse.PackageSurface.render/2
 fun Gatehouse.PackageSurface.settings/1
+fun Gatehouse.PackageSurface.stale/2
 fun Gatehouse.PackageSurface.unused/2
 fun Gatehouse.PackageSurface.unused_options/2
 fun Gatehouse.PackageSurface.uses/1
@@ -542,4 +544,5 @@ module Mix.Tasks.Gatehouse.Mutate
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
+module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table
