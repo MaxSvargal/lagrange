@@ -44,7 +44,6 @@ defmodule Lagrange.Promoted.ResumeSuspendedJobsAndCheckQueues.StepQueueBootTest 
     on_exit(fn -> Lagrange.Engine.Config.put(:pipelines, previous) end)
   end
 
-  @tag scenario: "agents/FR-494/S2"
   test "a product whose flow step names a queue its Oban lacks does not boot" do
     error =
       assert_raise ArgumentError, fn ->
@@ -63,7 +62,6 @@ defmodule Lagrange.Promoted.ResumeSuspendedJobsAndCheckQueues.StepQueueBootTest 
            )
   end
 
-  @tag subject: "agents/FR-494/a-product-without-a-flow-registry-boots"
   test "a product whose configured registry is not loaded boots with no flows to check" do
     Lagrange.Engine.Config.put(:pipelines, Lagrange.ModelAccess.NoSuchRegistry)
 
