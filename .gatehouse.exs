@@ -38,7 +38,7 @@
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling"],
+      keyed: ["**/test.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]

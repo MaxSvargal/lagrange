@@ -1,0 +1,6 @@
+modules_over_400 2
+functions_over_40 4
+moduledocs_over_15 0
+config_keys 1
+env_vars 0
+single_impl_behaviours 0

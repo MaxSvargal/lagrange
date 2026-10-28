@@ -95,6 +95,8 @@ fun Gatehouse.CompileConnected.read/1
 fun Gatehouse.CompileConnected.render/1
 fun Gatehouse.CompileConnected.settings/0
 fun Gatehouse.CompileConnected.settings/1
+fun Gatehouse.Complexity.measure/1
+fun Gatehouse.Complexity.write/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -472,6 +474,7 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.CompileConnected
+module Gatehouse.Complexity
 module Gatehouse.Config
 module Gatehouse.Config.Section
 module Gatehouse.DocRules
@@ -532,6 +535,7 @@ module Mix.Tasks.Gatehouse.Boundary.Adopt
 module Mix.Tasks.Gatehouse.BoundaryCoverage
 module Mix.Tasks.Gatehouse.BoundaryOptOuts
 module Mix.Tasks.Gatehouse.CompileConnected
+module Mix.Tasks.Gatehouse.Complexity
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix

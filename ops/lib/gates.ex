@@ -328,6 +328,10 @@ defmodule Ops.Gates do
         run: fn _argv -> Runs.package_surface() end,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
+      %{
+        Gatehouse.Steps.step(:complexity)
+        | paths: ["packages/*/{lib,test}/**", "packages/*/complexity.ceiling"]
+      },
       step(
         "rule_tests",
         "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",

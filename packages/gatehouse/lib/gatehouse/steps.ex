@@ -1,7 +1,8 @@
 defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
-  `:format`, `:quarantine`, `:graph`, `:"test.affected"` and `:doc_rules`, plus
+  `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules` and
+  `:complexity`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -89,6 +90,18 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.doc_rules",
       run: task("gatehouse.doc_rules"),
       fix: {:edit, "the rule above: cite the check that holds it, or reword it as advice"}
+    }
+  end
+
+  def step(:complexity) do
+    %Step{
+      name: "complexity",
+      checks: "each package's size, config reads and lone behaviours under their ceilings; overflow is reported",
+      command: "gatehouse.complexity",
+      run: task("gatehouse.complexity"),
+      fix:
+        {:edit,
+         "the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows"}
     }
   end
 
