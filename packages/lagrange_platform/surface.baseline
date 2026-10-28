@@ -78,6 +78,12 @@ own-package Lagrange.Passkeys.verify_registration/3
 own-package Lagrange.Platform.Config.all/0
 own-package Lagrange.Platform.Config.oban/0
 own-package Lagrange.Platform.Config.repo/0
+own-package Lagrange.Platform.RowLevelSecurity.apply/1
+own-package Lagrange.Platform.RowLevelSecurity.coverage/1
+own-package Lagrange.Platform.RowLevelSecurity.disable/2
+own-package Lagrange.Platform.RowLevelSecurity.enable/2
+own-package Lagrange.Platform.RowLevelSecurity.status/1
+own-package Lagrange.Platform.RowLevelSecurity.tables/0
 own-package Lagrange.Product.Declaration.kinds/0
 own-package Lagrange.Product.Declaration.meters/0
 own-package Lagrange.Product.Declaration.sources/0
@@ -94,7 +100,11 @@ own-package Lagrange.Product.units/0
 own-package Lagrange.Storage.Author.message_with_trailers/2
 own-package Lagrange.Storage.Filesystem.remove_tenant/1
 own-package Lagrange.Storage.Objects.configuration/0
+own-package Lagrange.Storage.Objects.delete_export/3
+own-package Lagrange.Storage.Objects.export_key/3
 own-package Lagrange.Storage.Objects.key/1
+own-package Lagrange.Storage.Objects.list_keys/2
+own-package Lagrange.Storage.Objects.presign_get/2
 own-package Lagrange.Storage.Objects.tenant_prefix/1
 own-package Lagrange.Storage.Repository.Guard.verify!/0
 test-only Lagrange.Storage.Repository.available?/0
@@ -112,6 +122,8 @@ own-package Lagrange.Tenancy.FoundingBound.max/0
 own-package Lagrange.Tenancy.FoundingBound.occupies_slot?/1
 own-package Lagrange.Tenancy.FoundingBound.room_for_one?/1
 own-package Lagrange.Tenancy.FoundingBound.slot_occupying/1
+own-package Lagrange.Tenancy.Lifecycle.collect/2
+own-package Lagrange.Tenancy.Lifecycle.first/2
 own-package Lagrange.Tenancy.Lifecycle.participants/0
 own-package Lagrange.Tenancy.Lifecycle.plan/1
 own-package Lagrange.Tenancy.Lifecycle.run/3

@@ -187,7 +187,8 @@ defmodule Lagrange.Tenancy.Tenant do
   # adds no foreign key: it only names the join. The member resource is
   # configured, so Tenancy names no higher context (`platform/FR-012`).
   relationships do
-    has_many :memberships, Application.compile_env!(:lagrange_platform, [__MODULE__, :member_resource]) do
+    has_many :memberships,
+             Application.compile_env!(:lagrange_platform, [__MODULE__, :member_resource]) do
       destination_attribute(:tenant_id)
       public?(false)
     end
@@ -476,8 +477,9 @@ defmodule Lagrange.Tenancy.Tenant do
 
     destroy :finalize_offboarding do
       description("""
-      Runs the lifecycle's `offboarded` step (each participant may refuse,
-      and a refusal changes nothing), queues the purge of the tenant's
+      Queues the organization's export (`tenancy/FR-032`), runs the
+      lifecycle's `offboarded` step (each participant may refuse, and a
+      refusal changes nothing), queues the purge of the tenant's
       content (`tenancy/FR-015`), and then destroys the row.
 
       ⚠️ **There is no per-tenant schema to drop** (`tenancy/FR-001`,
@@ -489,6 +491,7 @@ defmodule Lagrange.Tenancy.Tenant do
 
       require_atomic?(false)
 
+      change(Lagrange.Tenancy.Changes.ExportBeforePurge)
       change({Lagrange.Tenancy.Changes.RunLifecycle, step: :offboarded})
 
       change(Lagrange.Tenancy.Changes.QueuePurge)

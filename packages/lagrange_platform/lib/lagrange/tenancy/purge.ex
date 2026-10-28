@@ -56,7 +56,7 @@ defmodule Lagrange.Tenancy.Purge do
     unowned =
       Map.new(@unowned, fn {table, column} ->
         {count, _} =
-          Lagrange.Resource.repo().delete_all(
+          Lagrange.Resource.system_repo().delete_all(
             from(r in table, where: field(r, ^String.to_existing_atom(column)) == ^tenant_id)
           )
 
@@ -82,7 +82,7 @@ defmodule Lagrange.Tenancy.Purge do
     query = if after_id, do: Ash.Query.filter(selected, id > ^after_id), else: selected
     {:ok, ids_query} = Ash.Query.data_layer_query(query)
 
-    case ids_query |> Lagrange.Resource.repo().all() |> Enum.map(& &1.id) do
+    case ids_query |> Lagrange.Resource.system_repo().all() |> Enum.map(& &1.id) do
       [] ->
         Map.put_new(counts, table(resource), 0)
 
@@ -106,7 +106,7 @@ defmodule Lagrange.Tenancy.Purge do
 
   defp delete_where(resource, ref, ids) do
     {:ok, delete} = resource |> Ash.Query.filter(^ref in ^ids) |> Ash.Query.data_layer_query()
-    {count, _} = Lagrange.Resource.repo().delete_all(Ecto.Query.exclude(delete, :select))
+    {count, _} = Lagrange.Resource.system_repo().delete_all(Ecto.Query.exclude(delete, :select))
     count
   end
 

@@ -1,0 +1,95 @@
+defmodule Lagrange.Platform.RowLevelSecurity do
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
+  @moduledoc """
+  Switches row-level security on the tenant tables and checks their policies
+  (`platform/FR-078`, `testing/FR-304`).
+
+  The policies come with the migrations; `config :lagrange_platform,
+  :row_level_security` decides whether the tables enforce them, and `apply/1`,
+  run after the release's migrations, makes the database match it.
+  """
+
+  alias Lagrange.Resource.RowLevelSecurity, as: Policy
+
+  @type coverage :: %{missing: [String.t()], orphans: [String.t()]}
+
+  @doc "The table of every tenant resource that carries the derived policy, sorted."
+  @spec tables() :: [String.t()]
+  def tables do
+    Lagrange.Tenancy.Content.resources()
+    |> Enum.map(fn {resource, _key} -> resource end)
+    |> Enum.filter(&policy?/1)
+    |> Enum.map(&AshPostgres.DataLayer.Info.table/1)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  @doc "Enables or disables enforcement on every tenant table as the switch says."
+  @spec apply(module()) :: :ok
+  def apply(repo) do
+    if Policy.enabled?(), do: enable(repo), else: disable(repo)
+  end
+
+  @doc "Enables and forces row-level security on every tenant table."
+  @spec enable(module(), [String.t()]) :: :ok
+  def enable(repo, tables \\ tables()) do
+    alter(repo, tables, "ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
+  end
+
+  @doc "Disables row-level security on every tenant table; the policies stay."
+  @spec disable(module(), [String.t()]) :: :ok
+  def disable(repo, tables \\ tables()) do
+    alter(repo, tables, "NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY")
+  end
+
+  @doc "Each tenant table and whether it enforces its policy."
+  @spec status(module()) :: %{String.t() => boolean()}
+  def status(repo) do
+    %{rows: rows} =
+      repo.query!(
+        "SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class " <>
+          "WHERE relnamespace = 'public'::regnamespace AND relname = ANY($1)",
+        [tables()]
+      )
+
+    Map.new(rows, fn [table, on] -> {table, on} end)
+  end
+
+  @doc """
+  The tenant tables with no derived policy in the database, and the derived
+  policies on tables no tenant resource declares.
+  """
+  @spec coverage(module()) :: coverage()
+  def coverage(repo) do
+    %{rows: rows} =
+      repo.query!(
+        "SELECT tablename FROM pg_policies WHERE schemaname = 'public' AND policyname = $1",
+        [Policy.policy()]
+      )
+
+    present = MapSet.new(rows, &hd/1)
+    declared = MapSet.new(tables())
+
+    %{
+      missing: declared |> MapSet.difference(present) |> Enum.sort(),
+      orphans:
+        present
+        |> MapSet.difference(declared)
+        |> Enum.map(&"#{Policy.policy()} on #{&1}")
+        |> Enum.sort()
+    }
+  end
+
+  defp policy?(resource) do
+    AshPostgres.DataLayer.Info.table(resource) &&
+      Enum.any?(
+        AshPostgres.DataLayer.Info.custom_statements(resource),
+        &(&1.name == Policy.statement())
+      )
+  end
+
+  defp alter(repo, tables, clause) do
+    Enum.each(tables, &repo.query!(~s{ALTER TABLE "#{&1}" #{clause}}))
+  end
+end

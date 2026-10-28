@@ -11,7 +11,8 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
       reason;
     * `from` or `removed_with` does not name a `belongs_to`;
     * `removed_with` sits beside `kept`;
-    * `kept` or `unowned_rows` is blank.
+    * `kept`, `unowned_rows` or `export_reason` is blank;
+    * `export false` gives no `export_reason` (`tenancy/FR-033`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
@@ -32,7 +33,8 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
          :ok <- key_not_null(dsl, key),
          :ok <- belongs_to(dsl, :from),
          :ok <- belongs_to(dsl, :removed_with),
-         :ok <- not_removed_and_kept(dsl) do
+         :ok <- not_removed_and_kept(dsl),
+         :ok <- export_explained(dsl) do
       not_blank(dsl)
     end
   end
@@ -76,8 +78,14 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
       else: :ok
   end
 
+  defp export_explained(dsl) do
+    if option_value(dsl, :export) == {:ok, false} and option_value(dsl, :export_reason) == :error,
+      do: error(dsl, :export, "`export false` needs an `export_reason`"),
+      else: :ok
+  end
+
   defp not_blank(dsl) do
-    Enum.find_value([:kept, :unowned_rows], :ok, fn option ->
+    Enum.find_value([:kept, :unowned_rows, :export_reason], :ok, fn option ->
       with {:ok, reason} <- option_value(dsl, option),
            true <- String.trim(reason) == "" do
         error(dsl, option, "the reason may not be blank")

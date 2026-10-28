@@ -1,0 +1,53 @@
+defmodule Lagrange.Tenancy.ExportDownload do
+  @moduledoc """
+  One download of an export's archive: who, when, from which address
+  (`tenancy/FR-031`).
+  """
+  use Ash.Resource,
+    otp_app: :lagrange_platform,
+    domain: Lagrange.Tenancy,
+    data_layer: AshPostgres.DataLayer,
+    fragments: [Lagrange.Resource.PlatformRepo],
+    extensions: [Lagrange.Resource]
+
+  postgres do
+    table("tenant_export_downloads")
+  end
+
+  tenant_isolation do
+    isolated?(false)
+    reason("an audit record read by operators, never by a tenant")
+  end
+
+  tenant_content do
+    key(:tenant_id)
+    kept("tenancy/FR-031: the audit of who downloaded an organization's archive outlives it")
+  end
+
+  attributes do
+    uuid_v7_primary_key(:id)
+
+    attribute :export_id, :uuid do
+      allow_nil?(false)
+      public?(true)
+    end
+
+    attribute :tenant_id, :uuid do
+      allow_nil?(false)
+      public?(true)
+    end
+
+    attribute(:user_id, :uuid, public?: true)
+    attribute(:ip, :string, public?: true)
+
+    create_timestamp(:inserted_at)
+  end
+
+  actions do
+    defaults([:read])
+
+    create :record do
+      accept([:export_id, :tenant_id, :user_id, :ip])
+    end
+  end
+end

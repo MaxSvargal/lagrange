@@ -1,5 +1,6 @@
 defmodule Lagrange.Storage.Objects do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Where one asset's bytes live in the object store.
 
@@ -172,6 +173,58 @@ defmodule Lagrange.Storage.Objects do
     with {:ok, tenant} <- segment(tenant_id, :tenant_id) do
       {:ok, tenant <> "/"}
     end
+  end
+
+  @doc """
+  Where one file of an organization's export lives (`tenancy/FR-031`):
+  `exports/<tenant_id>/<export_id>/<name>`.
+
+  ⚠️ Outside the tenant's prefix, so the purge's `delete_prefix/2` leaves an
+  archive the owner has not downloaded yet; `delete_export/3` removes it.
+  """
+  @spec export_key(term(), term(), term()) ::
+          {:ok, String.t()} | {:error, {:unsafe_object_segment, atom()}}
+  def export_key(tenant_id, export_id, name) do
+    with {:ok, tenant} <- segment(tenant_id, :tenant_id),
+         {:ok, export} <- segment(export_id, :export_id),
+         {:ok, name} <- segment(name, :name) do
+      {:ok, Enum.join(["exports", tenant, export, name], "/")}
+    end
+  end
+
+  @doc "Every key under one tenant's prefix; a store that is not configured holds none."
+  @spec list_keys(term(), keyword()) ::
+          {:ok, [String.t()]} | {:error, refusal() | {:unsafe_object_segment, :tenant_id}}
+  def list_keys(tenant_id, opts \\ []) do
+    with {:ok, prefix} <- tenant_prefix(tenant_id) do
+      case configuration() do
+        {:ok, _store} ->
+          each_page(prefix, nil, opts, [], fn keys, acc -> {:ok, acc ++ keys} end)
+
+        {:error, {:object_store_not_configured, _missing}} ->
+          {:ok, []}
+      end
+    end
+  end
+
+  @doc "Removes every file of one export; an export already gone is `:ok`."
+  @spec delete_export(term(), term(), keyword()) ::
+          :ok | {:error, refusal() | {:unsafe_object_segment, atom()}}
+  def delete_export(tenant_id, export_id, opts \\ []) do
+    with {:ok, key} <- export_key(tenant_id, export_id, "x"),
+         {:ok, _keys} <-
+           each_page(String.trim_trailing(key, "x"), nil, opts, [], fn keys, acc ->
+             with :ok <- delete_keys(keys, opts), do: {:ok, acc}
+           end) do
+      :ok
+    end
+  end
+
+  @doc "A presigned GET of `key`, valid for at most 15 minutes."
+  @spec presign_get(String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, {:object_store_not_configured, [atom()]}}
+  def presign_get(key, opts \\ []) when is_binary(key) do
+    with {:ok, store} <- configuration(), do: {:ok, Presign.url(store, :get, key, [], opts)}
   end
 
   @doc """
@@ -668,19 +721,28 @@ defmodule Lagrange.Storage.Objects do
   end
 
   defp delete_pages(prefix, token, opts) do
+    with {:ok, _} <-
+           each_page(prefix, token, opts, [], fn keys, acc ->
+             with :ok <- delete_keys(keys, opts), do: {:ok, acc}
+           end),
+         do: :ok
+  end
+
+  defp each_page(prefix, token, opts, acc, fun) do
     params =
       [{"list-type", "2"}, {"prefix", prefix}] ++
         if(token, do: [{"continuation-token", token}], else: [])
 
     with {:ok, %{status: 200, body: %{"ListBucketResult" => listing}}} <-
            request(:get, "", opts, params: params, decode_body: true),
-         :ok <- delete_keys(listing |> Map.get("Contents", []) |> Enum.map(& &1["Key"]), opts) do
+         keys = listing |> Map.get("Contents", []) |> List.wrap() |> Enum.map(& &1["Key"]),
+         {:ok, acc} <- fun.(keys, acc) do
       case listing do
         %{"IsTruncated" => "true", "NextContinuationToken" => next} ->
-          delete_pages(prefix, next, opts)
+          each_page(prefix, next, opts, acc, fun)
 
         _ ->
-          :ok
+          {:ok, acc}
       end
     else
       {:ok, %{status: 200}} -> {:error, {:object_store_refused, 200}}

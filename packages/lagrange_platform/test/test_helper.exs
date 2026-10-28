@@ -3,7 +3,8 @@ alias Lagrange.Platform.TestRepo
 migrations =
   Enum.map(
     ~w(lagrange_platform/priv/repo lagrange_model_access/priv/repo lagrange_engine/priv/repo
-       lagrange_observability/priv/repo lagrange_platform/dev/standalone),
+       lagrange_observability/priv/repo lagrange_platform/dev/standalone
+       lagrange_platform/test/support),
     &Path.expand("../../#{&1}/migrations", __DIR__)
   )
 

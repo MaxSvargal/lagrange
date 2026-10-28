@@ -7,6 +7,8 @@ callback Lagrange.Resource.Effects.Outbox.run_due/0
 callback Lagrange.Scope.TenantSource.fetch/1
 callback Lagrange.Scope.TenantSource.state/1
 callback Lagrange.Verification.Recorder.record/1
+dsl Lagrange.Resource option tenant_content.export
+dsl Lagrange.Resource option tenant_content.export_reason
 dsl Lagrange.Resource option tenant_content.from
 dsl Lagrange.Resource option tenant_content.kept
 dsl Lagrange.Resource option tenant_content.key
@@ -104,6 +106,15 @@ fun Lagrange.Resource.Objectives.edits/1
 fun Lagrange.Resource.Objectives.funnel_store/0
 fun Lagrange.Resource.Objectives.funnels/1
 fun Lagrange.Resource.Objectives.slos/1
+fun Lagrange.Resource.RowLevelSecurity.begin/2
+fun Lagrange.Resource.RowLevelSecurity.enabled?/0
+fun Lagrange.Resource.RowLevelSecurity.outside_transaction/1
+fun Lagrange.Resource.RowLevelSecurity.policy/0
+fun Lagrange.Resource.RowLevelSecurity.put/2
+fun Lagrange.Resource.RowLevelSecurity.set/2
+fun Lagrange.Resource.RowLevelSecurity.setting/0
+fun Lagrange.Resource.RowLevelSecurity.statement/0
+fun Lagrange.Resource.RowLevelSecurity.statements/3
 fun Lagrange.Resource.Span.actor_kind/1
 fun Lagrange.Resource.Span.close_action/0
 fun Lagrange.Resource.Span.emit/3
@@ -126,6 +137,7 @@ fun Lagrange.Resource.Verification.Info.verified?/1
 fun Lagrange.Resource.operator?/1
 fun Lagrange.Resource.operator_access/1
 fun Lagrange.Resource.repo/0
+fun Lagrange.Resource.system_repo/0
 fun Lagrange.Scope.Checks.agrees?/3
 fun Lagrange.Scope.Checks.owner_of/3
 fun Lagrange.Scope.Checks.parent/3
@@ -181,6 +193,7 @@ module Lagrange.Resource.Info
 module Lagrange.Resource.Objectives
 module Lagrange.Resource.OperatorAccess
 module Lagrange.Resource.PlatformRepo
+module Lagrange.Resource.RowLevelSecurity
 module Lagrange.Resource.Span
 module Lagrange.Resource.TenantOwned
 module Lagrange.Resource.Validations.HouseWorkOnly

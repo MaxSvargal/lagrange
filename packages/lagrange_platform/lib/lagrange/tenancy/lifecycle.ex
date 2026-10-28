@@ -9,6 +9,11 @@ defmodule Lagrange.Tenancy.Lifecycle do
   refuse; a refusal rolls the action back and its reason reaches the caller.
   A step that runs in an action may also be implemented with a trailing
   keyword list, which carries the action's `:actor`.
+
+  The `export_*` callbacks serve the organization's export
+  (`tenancy/FR-031`): `export_recipients/1` and `export_objects/1` are
+  gathered from every participant, and the archive's storage callbacks are
+  answered by the first participant that implements them.
   """
   @moduledoc tier: :extension
 
@@ -36,7 +41,50 @@ defmodule Lagrange.Tenancy.Lifecycle do
   @doc "The tenant's content is purged, after its row is deleted."
   @callback purge(tenant_id :: String.t()) :: :ok | {:error, term()}
 
-  @optional_callbacks plan: 1,
+  @doc "Addresses the organization's export is mailed to, captured when the export is queued."
+  @callback export_recipients(tenant_id :: String.t()) :: [String.t()]
+
+  @doc "Keys of the organization's stored objects, to copy into the archive."
+  @callback export_objects(tenant_id :: String.t()) :: {:ok, [String.t()]} | {:error, term()}
+
+  @doc "Copies one stored object to `path`; `:missing` when the store has no such object."
+  @callback export_object(key :: String.t(), path :: Path.t()) ::
+              :ok | :missing | {:error, term()}
+
+  @doc "Stores the local file `path` as the export's file `name`."
+  @callback put_export(
+              tenant_id :: String.t(),
+              export_id :: String.t(),
+              name :: String.t(),
+              path :: Path.t()
+            ) ::
+              :ok | {:error, term()}
+
+  @doc "Copies the export's file `name` to `path`; `:missing` when it was never stored."
+  @callback get_export(
+              tenant_id :: String.t(),
+              export_id :: String.t(),
+              name :: String.t(),
+              path :: Path.t()
+            ) ::
+              :ok | :missing | {:error, term()}
+
+  @doc "A short-lived URL of the export's file `name`."
+  @callback export_url(tenant_id :: String.t(), export_id :: String.t(), name :: String.t()) ::
+              {:ok, String.t()} | {:error, term()}
+
+  @doc "Removes every file of the export."
+  @callback delete_export(tenant_id :: String.t(), export_id :: String.t()) ::
+              :ok | {:error, term()}
+
+  @optional_callbacks export_recipients: 1,
+                      export_objects: 1,
+                      export_object: 2,
+                      put_export: 4,
+                      get_export: 4,
+                      export_url: 3,
+                      delete_export: 2,
+                      plan: 1,
                       plan_changed: 3,
                       offboarding: 1,
                       offboarding: 2,
@@ -47,7 +95,8 @@ defmodule Lagrange.Tenancy.Lifecycle do
 
   @doc "The configured participants, in order."
   @spec participants() :: [module()]
-  def participants, do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:participants] || []
+  def participants,
+    do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:participants] || []
 
   @doc """
   Runs `step` with `args` on every participant that implements it, in order,
@@ -77,6 +126,29 @@ defmodule Lagrange.Tenancy.Lifecycle do
       true ->
         :ok
     end
+  end
+
+  @doc """
+  The answer of the first participant that implements `step` with `args`,
+  as `{:ok, answer}`, or `:none` when no participant implements it.
+  """
+  @spec first(atom(), list()) :: {:ok, term()} | :none
+  def first(step, args) do
+    Enum.find_value(participants(), :none, fn participant ->
+      Code.ensure_loaded(participant)
+
+      if function_exported?(participant, step, length(args)),
+        do: {:ok, apply(participant, step, args)}
+    end)
+  end
+
+  @doc "The answers of every participant that implements `step` with `args`, in order."
+  @spec collect(atom(), list()) :: [term()]
+  def collect(step, args) do
+    for participant <- participants(),
+        Code.ensure_loaded?(participant),
+        function_exported?(participant, step, length(args)),
+        do: apply(participant, step, args)
   end
 
   @doc "The plan the first participant answering `plan/1` gives, or `:none`."

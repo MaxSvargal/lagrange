@@ -32,6 +32,17 @@ defmodule Lagrange.Resource.TenantContentTest do
              compile(~s{key(:other_id)\nunowned_rows("rows of no organization")})
   end
 
+  @tag subject: "tenancy/FR-033/S1"
+  test "an export skip without a reason fails compilation naming the resource" do
+    {module, result} = compile("key(:tenant_id)\nexport(false)")
+    assert {:error, error} = result
+    assert Exception.message(error) =~ "export_reason"
+    assert Exception.message(error) =~ inspect(module)
+
+    assert {_module, {:ok, _}} =
+             compile(~s{key(:tenant_id)\nexport(false)\nexport_reason("rebuilt from exported rows")})
+  end
+
   defp compile(declaration, opts \\ []) do
     module = Compile.unique(__MODULE__)
 

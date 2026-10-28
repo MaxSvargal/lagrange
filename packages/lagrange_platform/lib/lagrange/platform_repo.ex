@@ -8,6 +8,10 @@ defmodule Lagrange.Platform.Repo do
   `Module.default(otp_app: app)`, as `Lagrange.Platform.Repo.PoolSize` derives
   it; a configured `{m, f, a}` pool size is replaced with its
   result.
+
+  Each Ash transaction starts by setting the tenant its action recorded, for
+  the row-level security policies (`platform/FR-078`), and `with_tenant/2`
+  runs a function in a transaction with the tenant set.
   """
   @moduledoc tier: :extension
 
@@ -23,6 +27,18 @@ defmodule Lagrange.Platform.Repo do
 
       @impl AshPostgres.Repo
       def min_pg_version, do: %Version{major: 17, minor: 0, patch: 0}
+
+      @impl AshPostgres.Repo
+      def on_transaction_begin(reason),
+        do: Lagrange.Resource.RowLevelSecurity.begin(__MODULE__, reason)
+
+      @doc "Runs `fun` in a transaction whose row-level security tenant is `tenant`."
+      def with_tenant(tenant, fun) when is_function(fun, 0) do
+        transaction(fn ->
+          Lagrange.Resource.RowLevelSecurity.set(__MODULE__, tenant)
+          fun.()
+        end)
+      end
 
       @impl Ecto.Repo
       def init(type, config) do

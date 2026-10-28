@@ -51,6 +51,8 @@ fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
+fun LagrangeTestKit.RowLevelSecurity.bypassing/3
+fun LagrangeTestKit.RowLevelSecurity.enforced/3
 fun LagrangeTestKit.Seed.seed!/1
 fun LagrangeTestKit.Seed.seed!/2
 fun LagrangeTestKit.Shares.capacities/0
@@ -79,6 +81,7 @@ module LagrangeTestKit.Events
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Ports
 module LagrangeTestKit.Queries
+module LagrangeTestKit.RowLevelSecurity
 module LagrangeTestKit.Seed
 module LagrangeTestKit.Shares
 module LagrangeTestKit.TenantIsolation

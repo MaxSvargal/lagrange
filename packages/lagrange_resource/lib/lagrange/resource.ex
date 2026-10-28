@@ -86,6 +86,13 @@ defmodule Lagrange.Resource do
         key :tenant_id
         kept "metering/FR-029: de-identified by finalize, kept for invoices and audits"
       end
+      """,
+      """
+      tenant_content do
+        key :tenant_id
+        export false
+        export_reason "a cache rebuilt from the exported rows"
+      end
       """
     ],
     schema: [
@@ -119,6 +126,18 @@ defmodule Lagrange.Resource do
         Why some rows hold no organization (the key stays nullable): platform
         rows the removal never reaches.
         """
+      ],
+      export: [
+        type: :boolean,
+        default: true,
+        doc: """
+        Whether the organization's export carries these rows (`tenancy/FR-033`).
+        `false` needs `export_reason`, which the export's manifest records.
+        """
+      ],
+      export_reason: [
+        type: :string,
+        doc: "Why the export leaves these rows out."
       ]
     ]
   }
@@ -161,6 +180,7 @@ defmodule Lagrange.Resource do
     sections: [@tenant_isolation, @tenant_content, Lagrange.Resource.Objectives.section()],
     transformers: [
       Lagrange.Resource.Transformers.TenantFromParent,
+      Lagrange.Resource.Transformers.RowLevelSecurity,
       Lagrange.Resource.Transformers.Observability
     ],
     verifiers: [
@@ -174,6 +194,14 @@ defmodule Lagrange.Resource do
   @doc "The repo `config :lagrange_resource, :repo` names (`engine/FR-442`)."
   @spec repo() :: module()
   def repo, do: Lagrange.Config.fetch_env!(:lagrange_resource, :repo)
+
+  @doc """
+  The repo the named system paths (purge, export) read and write across
+  tenants through (`platform/FR-078`): `config :lagrange_resource, :system_repo`,
+  connecting as a role that bypasses row-level security, or `repo/0`.
+  """
+  @spec system_repo() :: module()
+  def system_repo, do: Lagrange.Config.get_env(:lagrange_resource, :system_repo) || repo()
 
   @doc "Whether `actor` is the `operator` struct of `config :lagrange_resource, :operator_access`."
   @spec operator?(term()) :: boolean()

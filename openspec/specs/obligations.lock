@@ -1266,6 +1266,12 @@ platform/FR-071	a1f270e466a7
 	platform/FR-071/S1	cb0e3e3d3f34
 	platform/FR-071/S2	f6620cc59e1f
 	platform/FR-071/S3	b2fdb5fed164
+platform/FR-078	47f80573b6ad
+	platform/FR-078/S1	29049dadb0a1
+	platform/FR-078/S2	4132d9609d9e
+	platform/FR-078/S3	0b9602697a87
+	platform/FR-078/S4	72dc77627535
+	platform/FR-078/S5	c248f848613d
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e
@@ -1363,6 +1369,17 @@ tenancy/FR-029	7369bfc4f047
 tenancy/FR-030	815534182197
 	tenancy/FR-030/S1	e3fe906a51b3
 	tenancy/FR-030/S2	998413e21f8d
+tenancy/FR-031	250ea9691c72
+	tenancy/FR-031/S1	22024ba2514d
+	tenancy/FR-031/S2	bcd2f5a5d051
+	tenancy/FR-031/S3	b2d7f78a450c
+	tenancy/FR-031/S4	47b96d1cdb10
+	tenancy/FR-031/S5	5b71afa160e1
+tenancy/FR-032	87d643697507
+	tenancy/FR-032/S1	42d5bd3463ee
+	tenancy/FR-032/S2	9a5de7460834
+tenancy/FR-033	7ec1325a3da7
+	tenancy/FR-033/S1	d4a6168b22cd
 testing/FR-001	af00ceb52f1f
 	testing/FR-001/S1	0d919c7d83b6
 	testing/FR-001/S2	b405f27daa09
@@ -1746,6 +1763,10 @@ testing/FR-303	954b039d360e
 	testing/FR-303/S2	d16b7e493e83
 	testing/FR-303/S3	3f023a77e60f
 	testing/FR-303/S4	405d3277309e
+testing/FR-304	5f4d51645c07
+	testing/FR-304/S1	ff4ad2035c51
+	testing/FR-304/S2	7f63148d4199
+	testing/FR-304/S3	ee485839fcf1
 testing/FR-305	c4a820ae911f
 	testing/FR-305/S1	1ed9ce168e76
 	testing/FR-305/S2	7d5214bb4650

@@ -90,3 +90,61 @@ config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
 Use `Lagrange.Tenancy.suspend_tenant/3`, `resume_tenant/2`,
 `offboard_tenant/2`, `set_tenant_plan/3` and their siblings. Never write a
 tenant's `state` or `plan` directly.
+
+## Row-level security sits behind one switch
+
+Every tenant table carries a derived `lagrange_tenant` policy, generated into
+the migrations from its `tenant_content` key. It admits only rows of the
+transaction's `lagrange.tenant`, which the platform repo sets from the
+action's tenant, transaction-locally.
+
+```elixir
+config :lagrange_platform, :row_level_security, true
+
+MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
+```
+
+- Off by default. The release applies the switch after its migrations;
+  `mix lagrange.rls --enable | --disable | --check` does it by hand, and
+  `--check` names a tenant table without its policy.
+- With it on, a read outside a transaction sees no tenant row and logs a
+  warning naming the resource: wrap it in `with_tenant/2`. Run the suite with
+  `LagrangeTestKit.RowLevelSecurity.enforced/3` over
+  `Lagrange.Platform.RowLevelSecurity.tables/0` before switching it on.
+- Never `SET` the tenant for a session: a pooled connection would carry it to
+  the next checkout.
+- A path that reads across tenants (the purge, the export, a sweep) uses
+  `Lagrange.Resource.system_repo/0`, from a named module only. Configure it as
+  `config :lagrange_resource, :system_repo`, a repo connecting as the host's
+  system role, which bypasses row-level security.
+
+## Offer the export, declare what it skips
+
+An organization's export (`tenancy/FR-031`) writes one JSONL file per
+resource the purge removes, its stored objects and a manifest into one
+archive, and mails its members a link that works for 24 hours. The archive
+is removed after 7 days. Finalizing an offboarding exports first, and the
+purge waits for it.
+
+```elixir
+case Lagrange.Tenancy.request_export(scope.tenant.id, actor: user) do
+  {:ok, export} -> {:ok, export.id}
+  {:error, error} -> {:error, Exception.message(error)}
+end
+
+{:ok, url} = Lagrange.Tenancy.Export.download(token, user_id: user.id, ip: ip)
+```
+
+- Put the button where the organization's members manage it; a second
+  request while one runs, or within 24 hours, is refused with the export or
+  the next allowed time.
+- Route `GET /exports/:token` to a controller that redirects to
+  `Export.download/2`'s URL; that records who downloaded it.
+- Attributes marked `sensitive?: true` are never exported. Mark a secret
+  sensitive and it stays out.
+- A table rebuilt from exported rows declares `export false` with an
+  `export_reason`; without the reason it does not compile.
+- `config :lagrange_platform, Lagrange.Tenancy.Export, operators_address: "..."`
+  receives the link when an organization has no members left;
+  `before_purge: false` turns the pre-purge export off.
+- Schedule `Lagrange.Tenancy.crontab/0`: it removes expired archives.

@@ -11,6 +11,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	check-the-products-at-lagrange-head	platform	testing	testing/FR-295				Lagrange's gate never builds a product.
 2026-10-29	classify-callers-from-the-compiler	platform	testing	testing/FR-305,testing/FR-306				`Gatehouse.PackageSurface` reads source with `Code.string_to_quoted/2` and counts only other packages as callers.
 2026-10-29	declare-deliverables-with-spark	platform	agents	agents/FR-489				`Lagrange.Deliverables` (`agents/FR-489`, specified in axonn's `openspec/specs/agents-runs/spec.md` and graded by axonn's `apps/axonn/test/promoted/deliver_run_results/deliverables_test.exs`; Lagrange has no test of it) is the one product DSL written with hand-rolled macros (`deliverables.ex`, `import ...
+2026-10-29	export-a-tenants-data	platform	tenancy	tenancy/FR-031,tenancy/FR-032,tenancy/FR-033				An organization can be offboarded and purged, but its owner cannot take its data out first.
 2026-10-29	fail-the-gate-on-stale-rows	platform	testing	testing/FR-303				No bookkeeping kind fails on a stale row.
 2026-10-29	fix-framework-name-leaks	structure						Three places in the framework still describe axonn instead of what the framework does.
 2026-10-29	generate-the-codemap	platform	testing	testing/FR-301				`docs/agents/codemap.md` is hand-kept: 46 lines in Lagrange, 100 in axonn, where it changed in 77 commits.
@@ -18,6 +19,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	keep-products-on-the-public-tier	platform	testing	testing/FR-293				The framework marks 729 modules `@moduledoc false` or `tier: :internal` (`gatehouse/graph/references.ex:185-191`), 81 `tier: :extension` and 2 `tier: :public`.
 2026-10-29	merge-the-flow-dsls	platform	engine		engine/FR-399			`Lagrange.Engine.Pipeline.Dsl` (`pipeline/dsl.ex`) and `Lagrange.Engine.Flow` (`flow.ex`) load the same three Spark extensions; `Flow` adds only `Lagrange.Engine.Flow.Observability`, whose `observability` section is optional.
 2026-10-29	move-the-generic-source-rules-into-gatehouse	platform						`move-gate-machinery-into-gatehouse` (axonn, archived) and Lagrange 5873aba8 moved the planner, graph and gate glue into gatehouse.
+2026-10-29	prepare-row-level-security	platform	platform,testing	platform/FR-078,testing/FR-304				Tenant isolation is enforced in the application only (Ash attribute multitenancy, `Verifiers.TenantIsolation`, the `ash_way` source rule).
 2026-10-29	prove-tenant-isolation-in-the-test-kit	platform	testing	testing/FR-296				Tenant isolation is enforced in the application only:
 2026-10-29	publish-the-pipeline-test-case	platform						`engine/FR-445` promises products `Lagrange.Engine.Test.Case`, and axonn and Reelsberry both use it, but its moduledoc says `tier: :internal`, so it is absent from `packages/lagrange_engine/api.snapshot` and `gatehouse.api` would let a rename break both products' suites without a `### Breaking` entry.
 2026-10-29	ratchet-requirement-ids-the-specs-lack	platform	testing	testing/FR-298				Lagrange's code cites requirement ids that no Lagrange spec holds.

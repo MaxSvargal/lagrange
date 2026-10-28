@@ -105,6 +105,9 @@ end
 - `removed_with: relationship` deletes these rows with that parent.
   `kept: "reason"` instead keeps them. Never both.
 - A nullable key needs `unowned_rows: "reason"`.
+- Its row-level security policy reads the transaction-local setting
+  `Lagrange.Resource.RowLevelSecurity.setting/0` names; the platform repo
+  sets it from the action's tenant.
 
 ## Testing
 

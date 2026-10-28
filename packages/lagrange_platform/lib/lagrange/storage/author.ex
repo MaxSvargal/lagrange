@@ -1,5 +1,6 @@
 defmodule Lagrange.Storage.Author do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Who a workspace commit is by, in the form the history attributes.
 
@@ -72,7 +73,11 @@ defmodule Lagrange.Storage.Author do
   """
   @spec platform() :: t()
   def platform,
-    do: %__MODULE__{name: Lagrange.Platform.Config.product_name(), email: @platform_email, origin: :platform}
+    do: %__MODULE__{
+      name: Lagrange.Platform.Config.product_name(),
+      email: @platform_email,
+      origin: :platform
+    }
 
   @doc """
   A person, by the identity they are known by in the product.

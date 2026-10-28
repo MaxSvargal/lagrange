@@ -1,5 +1,6 @@
 defmodule Lagrange.Storage.Repository do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The one place in the platform that runs `git`.
 

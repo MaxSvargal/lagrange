@@ -140,7 +140,8 @@ defmodule Lagrange.Tenancy.FairEngine do
 
   if Mix.env() == :test do
     @impl Oban.Engine
-    def insert_job(conf, changeset, opts), do: Basic.insert_job(conf, carry_owner(changeset), opts)
+    def insert_job(conf, changeset, opts),
+      do: Basic.insert_job(conf, carry_owner(changeset), opts)
 
     @impl Oban.Engine
     def insert_all_jobs(conf, changesets, opts),

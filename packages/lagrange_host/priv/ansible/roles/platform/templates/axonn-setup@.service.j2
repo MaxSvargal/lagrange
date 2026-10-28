@@ -10,4 +10,5 @@ Type=oneshot
 {{ line }}
 {% endfor %}
 EnvironmentFile=/etc/axonn/slot-%i.env
+EnvironmentFile=-{{ axonn_platform_migrator_env }}
 ExecStart={{ axonn_slot_bin }} eval Axonn.Release.setup()

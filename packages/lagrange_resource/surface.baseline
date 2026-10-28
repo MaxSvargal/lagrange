@@ -5,6 +5,8 @@ own-package Lagrange.Resource.Effects.entry/5
 own-package Lagrange.Resource.Effects.outbox/0
 dead Lagrange.Resource.Objectives.edits/1
 own-package Lagrange.Resource.Objectives.funnel_store/0
+own-package Lagrange.Resource.RowLevelSecurity.outside_transaction/1
+own-package Lagrange.Resource.RowLevelSecurity.put/2
 own-package Lagrange.Resource.Span.outcome/1
 own-package Lagrange.Resource.Span.report_tenant/1
 dead Lagrange.Resource.Verification.Info.ensures/1
