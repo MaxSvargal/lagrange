@@ -49,9 +49,11 @@ One engine module and a new Lagrange test of it. Reelsberry's
 Cost: one Spark extension. Escape hatch: none needed, the syntax is
 unchanged.
 
-## Open questions
+## Open Questions
 
-- `agents/FR-489` is a framework requirement specified in axonn. Should it
-  move into Lagrange's `agents` spec (an archive of an axonn change removing
-  it and a Lagrange change adding it under the same id), or stay in axonn
-  with Lagrange testing it unkeyed?
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- `agents/FR-489` moves into Lagrange's `agents` spec under the same id: a
+  Lagrange change adds it and an axonn change removes it, both archived in
+  the same pin bump. A framework requirement lives with the code that
+  implements it.

@@ -206,6 +206,9 @@ it.
 
 ## Open Questions
 
-- Whether `routes/0` returns a quoted scope or a `forward` target. It is
-  decided against the admin kit's mounts in task 2.1, and neither choice
-  changes the specs.
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- `routes/0` returns a quoted scope, which a router macro in the product
+  expands. A `forward` would put an extension's LiveViews behind a second
+  router, where the product's verified routes and `live_session` hooks do
+  not reach them.

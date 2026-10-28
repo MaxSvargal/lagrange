@@ -80,7 +80,12 @@ is shared. Precedent for a window: `LAGRANGE_PREPUSH` beside `AXONN_PREPUSH`
 
 ## Open Questions
 
-- Which Honeycomb queries name `axonn.*` (the MCP was not reachable).
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- The implementer lists the saved Honeycomb queries, boards and triggers
+  that name `axonn.*` through the Honeycomb MCP before the rename lands,
+  and updates each one in the same window in which both names are emitted.
+  The list goes into tasks.md.
 
 ## Follow-up
 

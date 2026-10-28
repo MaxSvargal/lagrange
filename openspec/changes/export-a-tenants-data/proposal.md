@@ -76,11 +76,10 @@ Cost: one worker, one Ash resource, one DSL option. Escape hatch: the
 pre-purge export can be turned off per product
 (`config :lagrange_platform, Lagrange.Tenancy.Export, before_purge: false`).
 
-## Open questions
+## Open Questions
 
-- Window length. The purge runs after `finalize_offboarding`; this change
-  assumes the window before it is long enough for an export. Not verified
-  that every product has a grace period before finalize; if not, the
-  export runs at `finalize` on the system repo, before the purge's first
-  pass.
-- Archive retention after delivery (proposal: 7 days, then removed).
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- A product with no grace period before `finalize_offboarding` runs the
+  export at finalize on the system repo, before the purge's first pass.
+- An archive is kept for 7 days after delivery, then removed.

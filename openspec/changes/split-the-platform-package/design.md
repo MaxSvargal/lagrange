@@ -47,8 +47,8 @@ inside `lagrange_platform` are:
   `config :lagrange_platform, Lagrange.Billing.Rates, ...` and similar
   today. A moved module reads its own app's key first and
   `:lagrange_platform` second, and the boot logs one warning per key read
-  from the old app. Whether the old app stays the permanent home of these
-  keys is an open question.
+  from the old app. The keys move to their new app once the fallback ends
+  (Open Questions).
 - **Migrations move with their package and keep their versions.**
   `schema_migrations` holds versions only, so an existing database sees no
   new migration. A fresh database must run every package's migrations: the
@@ -83,6 +83,8 @@ inside `lagrange_platform` are:
 
 ## Open Questions
 
-- Whether config keys move to the new apps (`:lagrange_billing`,
-  `:lagrange_storage`) after the one-pin fallback, or stay under
-  `:lagrange_platform` for good.
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- Config keys move to the new apps (`:lagrange_billing`,
+  `:lagrange_storage`) once the one-pin fallback ends: a name takes the
+  prefix of the code that reads it.

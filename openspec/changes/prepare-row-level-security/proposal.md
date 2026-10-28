@@ -88,15 +88,14 @@ system role), the test kit. Metric: tenant tables without a policy (target
 Cost: one transformer, one repo callback, one role. Escape hatch:
 `mix lagrange.rls --disable`.
 
-## Open questions
+## Open Questions
 
-- Which role owns the tables on a host today. `platform_db.yml` creates the
-  app role `NOSUPERUSER,NOCREATEDB,NOCREATEROLE`; whether migrations run as
-  that role or a separate one is not verified. If the app role owns them,
-  `FORCE` covers it, but a separate migrator role is the stronger setup.
-- Where the tenant is set: `on_transaction_begin/1` receives only a
-  reason, and Lagrange keeps no process tenant. The plan is a transformer-
-  added hook; the coordinator suggested the repo callback. Both views kept
-  until the implementer checks what ash_postgres passes in the reason.
-- Whether operator console queries get the system role or set a house
-  tenant per organization they read.
+Resolved by the user, 2026-10-29, taking the recommended option:
+
+- Table owner: verified, the app role owns every table today (tasks.md
+  2.3). The change adds a migrator role and transfers ownership.
+- Where the tenant is set: the transformer-added hook.
+  `on_transaction_begin/1` receives only a reason, and Lagrange keeps no
+  process tenant.
+- Operator console queries use the system role, from named modules only,
+  audited.

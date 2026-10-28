@@ -126,10 +126,11 @@ All of these sit below the new package.
 
 ## Open Questions
 
-- Whether this change and axonn's `register-hosting-as-an-extension` are
-  `critical` rather than `coupled`, since stage 2 moves sandbox-boundary
-  code.
+Resolved by the user, 2026-10-29, taking the recommended option:
 
-- Whether the AI gateway, which generated apps call, belongs in this
-  package or in its own. It is decided at stage 2, and either choice keeps
-  the specs.
+- This change and axonn's `register-hosting-as-an-extension` stay
+  `critical`: stage 2 moves sandbox-boundary code
+  (`openspec/config.yaml:81-87` in axonn).
+- The AI gateway stays in the hosting package. Generated apps, which only
+  hosting runs, are its one caller; it moves to its own package when a
+  second caller appears.
