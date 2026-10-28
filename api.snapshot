@@ -109,6 +109,7 @@ module LagrangePayments.OrderNumbers
 module LagrangePayments.Period
 module LagrangePayments.Proration
 module LagrangePayments.Provider
+module LagrangePayments.Providers.AmeriaBank
 module LagrangePayments.Providers.Fake
 module LagrangePayments.Providers.Stripe
 module LagrangePayments.Renewal
