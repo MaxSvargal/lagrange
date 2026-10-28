@@ -46,7 +46,6 @@ Axonn.ModelAccess.Backend
 Axonn.ModelAccess.Cli.Events
 Axonn.ModelAccess.Credential
 Axonn.Tenancy
-Axonn.Webhooks
 
 # Named by the product: a product module or path in a framework spec, which the prose drops when the requirement next changes.
 Axonn.Accounts

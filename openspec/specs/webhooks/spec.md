@@ -4,9 +4,9 @@
 How the platform tells a tenant's own systems what happened, and how it
 accepts events other systems send it. Outbound events are signed per
 Standard Webhooks and delivered at least once to each subscribed endpoint.
-Inbound events are verified, and each one is processed once. The structure
-lives in `Axonn.Webhooks` and is derived by `mix openspec.ash.sync`; this
-prose carries only what the DSL cannot say.
+Inbound events are verified, and each one is processed once. The resources
+live in `Lagrange.Webhooks`; this prose carries only what the DSL cannot
+say.
 
 ## Requirements
 
