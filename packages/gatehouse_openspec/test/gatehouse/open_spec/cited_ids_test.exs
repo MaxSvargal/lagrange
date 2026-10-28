@@ -1,0 +1,80 @@
+defmodule Gatehouse.OpenSpec.CitedIdsTest do
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.{CitedIds, IdNext}
+
+  @moduletag :tmp_dir
+  @ceiling "ops/cited.tsv"
+
+  setup %{tmp_dir: root} do
+    git_init(root)
+    config(root, trees: ["lib"], cited: @ceiling)
+    put(root, "openspec/changes/.keep", "")
+
+    put(root, "openspec/specs/deployment/spec.md", """
+    ### Requirement: `deployment/FR-072` — a host converges
+
+    #### Scenario: it converges {#deployment/FR-072/S1}
+    """)
+
+    put(root, "lib/host.ex", """
+    # Holds deployment/FR-072 and cites deployment/FR-075, agents/FR-440.
+    # See ../agents/FR-1 and apps/agents/FR-2: paths, not citations.
+    """)
+
+    put(root, "openspec/changes/archive/old/tasks.md", "deployment/FR-120\n")
+    put(root, @ceiling, "# rows\nagents\t1\ndeployment\t1\n")
+    commit(root, "tree")
+    :ok
+  end
+
+  test "the unheld citations are counted per namespace outside the OpenSpec root",
+       %{tmp_dir: root} do
+    assert CitedIds.counts(root) == %{"agents" => 1, "deployment" => 1}
+    assert CitedIds.findings(root) == []
+    assert CitedIds.Lowered.findings(root) == []
+  end
+
+  @tag scenario: "testing/FR-298/S1"
+  test "testing/FR-298/S1 a new unheld citation over the ceiling fails naming the file and the id",
+       %{tmp_dir: root} do
+    assert Gatehouse.Check.blocking?(CitedIds)
+    put(root, "lib/agent.ex", "# `agents/FR-441` runs the agent.\n")
+
+    assert messages(CitedIds.findings(root)) == [
+             "lib/agent.ex:1: cited ids: agents/FR-441 is held by no spec; agents cites 2, over its row of 1 in #{@ceiling}"
+           ]
+  end
+
+  @tag subject: "Gatehouse.OpenSpec.CitedIds.Lowered.findings/1/under-row-reports-lower-row"
+  test "a namespace under its row is reported with the row to lower it to", %{tmp_dir: root} do
+    refute Gatehouse.Check.blocking?(CitedIds.Lowered)
+    put(root, "lib/host.ex", "# Holds deployment/FR-072.\n")
+    commit(root, "drop the citations")
+
+    assert messages(CitedIds.Lowered.findings(root)) == [
+             "#{@ceiling}: cited ids: agents cites 0 ids no spec holds, under its row of 1; lower it to 0",
+             "#{@ceiling}: cited ids: deployment cites 0 ids no spec holds, under its row of 1; lower it to 0"
+           ]
+
+    CitedIds.write(root)
+    assert CitedIds.read(root, @ceiling) == %{}
+  end
+
+  @tag subject: "Gatehouse.OpenSpec.CitedIds.findings/1/no-changed-file-names-every-citation"
+  test "with no changed file a namespace over its row names every citation", %{tmp_dir: root} do
+    put(root, @ceiling, "# rows\ndeployment\t1\n")
+    commit(root, "drop the agents row")
+
+    assert messages(CitedIds.findings(root)) == [
+             "lib/host.ex:1: cited ids: agents/FR-440 is held by no spec; agents cites 1, over its row of 0 in #{@ceiling}"
+           ]
+  end
+
+  @tag scenario: "testing/FR-298/S2"
+  test "testing/FR-298/S2 allocation skips a number the source cites", %{tmp_dir: root} do
+    assert IdNext.next("deployment", 1, root) == {:ok, ["deployment/FR-076"]}
+  end
+end

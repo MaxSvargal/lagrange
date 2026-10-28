@@ -3,7 +3,9 @@
 - List `Gatehouse.OpenSpec` under `extensions:` in `.gatehouse.exs`; its
   paths come from `openspec:`.
 - Take a new requirement id from `mix gatehouse.openspec.id_next`; never
-  reuse a gap.
+  reuse a gap. It skips every number the source cites.
+- Cite only an id a spec holds; `cited:` holds the per-namespace count of
+  those no spec holds, and it only falls.
 - A change's `status:` is one of the configured vocabulary; `draft` with a
   ticked task is `in-progress`.
 - At archive, each contract test becomes a row of `<root>/promoted.tsv`

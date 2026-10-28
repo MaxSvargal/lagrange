@@ -1695,6 +1695,12 @@ testing/FR-295	e13007341d30
 testing/FR-296	8734028f6f16
 	testing/FR-296/S1	b959f6469a4d
 	testing/FR-296/S2	4b8eca6b6d24
+testing/FR-298	0aea23b87e20
+	testing/FR-298/S1	4e7b0f9ce8ec
+	testing/FR-298/S2	f8333eeae71a
+testing/FR-301	67118dc348aa
+	testing/FR-301/S1	e82dcbe4953f
+	testing/FR-301/S2	54f17a8948c3
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5
@@ -1820,10 +1826,11 @@ verification/FR-045	2776ba8dc509
 verification/FR-046	826be6d8bc9b
 	verification/FR-046/S1	c9f703236c21
 	verification/FR-046/S2	6e1d4efceec8
-verification/FR-047	d2f0e778e151
-	verification/FR-047/S1	d446976ff2c5
+verification/FR-047	a5f68a8ac875
+	verification/FR-047/S1	d371911874cb
 	verification/FR-047/S2	9e6538b6fadf
-	verification/FR-047/S3	132706c7adae
+	verification/FR-047/S3	4646c89b9df8
+	verification/FR-047/S4	b24f8cf22299
 verification/FR-048	b20741038481
 	verification/FR-048/S1	875409816ec5
 	verification/FR-048/S2	71500e6e9620

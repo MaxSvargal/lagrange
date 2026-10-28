@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `Gatehouse.OpenSpec.CitedIds` counts, per namespace, the requirement ids
+  source under `trees:` cites and no living spec, active change or upstream
+  spec holds, and fails a namespace over its row in the `cited:` ceiling;
+  `CitedIds.Lowered` reports one under its row. `mix gatehouse.openspec.cited
+  --write` writes the rows. `mix gatehouse.openspec.id_next` skips every
+  number the source cites. `ScenarioLinks.requirements/1` lists the held
+  requirement ids.
+
 - `mix gatehouse.openspec.schemas` links `openspec/schemas` to the shipped
   schemas of the `gatehouse_openspec` the project resolved, read at run
   time, and `mix gatehouse.openspec.check` repairs that link first. A file

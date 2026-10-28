@@ -14,3 +14,8 @@
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
   not in a local copy of the rule.
+- `mix gatehouse.brief <Context>` prints what to know before editing a
+  context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
+  live, and `contexts:` and `namespace:` default to `graph:`'s.
+- `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
+  package's `mix.exs` description or a context's `@moduledoc`, not the row.

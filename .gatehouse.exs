@@ -2,6 +2,7 @@
   gates: Ops.Gates,
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
+  codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
@@ -99,6 +100,7 @@
     unlinked: "ops/baselines/unlinked_scenarios.baseline",
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
-    refs: "ops/baselines/spec_refs.baseline"
+    refs: "ops/baselines/spec_refs.baseline",
+    cited: "ops/baselines/cited_ids.tsv"
   ]
 ]

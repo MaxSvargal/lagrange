@@ -2,10 +2,11 @@ defmodule Gatehouse.OpenSpec.IdNext do
   @moduledoc """
   The next free requirement ids for a capability. Taken means declared: the
   numbers on `### Requirement:` heading lines of a tracked `spec.md` under
-  the OpenSpec root, archive included, and allocation is monotonic from the
-  highest, so a gap is never reused. Nothing is reserved; two authors asking
-  at once get the same answer, and `Gatehouse.OpenSpec.Ids` catches that.
-  Standard library only.
+  the OpenSpec root, archive included, or cited by tracked source
+  (`Gatehouse.OpenSpec.CitedIds`, `testing/FR-298`), and allocation is
+  monotonic from the highest, so a gap is never reused. Nothing is reserved;
+  two authors asking at once get the same answer, and
+  `Gatehouse.OpenSpec.Ids` catches that.
   """
 
   @heading_id ~r/^\#\#\#\s+Requirement:.*?`(?<ns>[a-z][a-z0-9-]*)\/FR-[0-9]/m
@@ -28,7 +29,11 @@ defmodule Gatehouse.OpenSpec.IdNext do
         {:error, unknown(capability, known, dir)}
 
       true ->
-        taken = declared(capability, root, dir)
+        cited =
+          for %{namespace: ^capability, number: n} <- Gatehouse.OpenSpec.CitedIds.cited(root),
+              do: n
+
+        taken = declared(capability, root, dir) ++ cited
         first = if taken == [], do: 1, else: Enum.max(taken) + 1
 
         {:ok,

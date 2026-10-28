@@ -9,6 +9,17 @@
   rules that name a project's modules); a rule whose key is absent checks
   nothing. `Gatehouse.SourceRules.config/0` reads the section and `seam/2`
   a rule's row of the `seams:` file.
+- `mix gatehouse.codemap [--write]` writes or checks the table between
+  `<!-- codemap:start -->` and `<!-- codemap:end -->` in the doc
+  `codemap: [doc:, packages:, layers:]` names: a row per package (path,
+  layer, `mix.exs` description) and per `brief:` context (directory, layer,
+  moduledoc), each with its first sentence. A keyword `gates:` names
+  `:codemap`.
+- `mix gatehouse.brief <Context> [--json]` prints a context's layer, rank,
+  callees, exports, Ash domains with their resources and actions, the
+  requirements naming its modules, its test command and the `precommit`
+  steps on its files (`Gatehouse.Brief`). `.gatehouse.exs` takes a
+  `brief: [trees:, tests:, contexts:, namespace:]` section.
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

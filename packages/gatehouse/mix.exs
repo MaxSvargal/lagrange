@@ -9,6 +9,7 @@ defmodule Gatehouse.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
@@ -38,6 +39,10 @@ defmodule Gatehouse.MixProject do
   end
 
   defp deps do
-    [{:boundary, "~> 0.10", runtime: false}, {:ex_doc, "~> 0.34", only: :dev, runtime: false}]
+    [
+      {:boundary, "~> 0.10", runtime: false},
+      {:ash, "~> 3.0", only: :test},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+    ]
   end
 end
