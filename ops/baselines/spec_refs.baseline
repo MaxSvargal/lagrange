@@ -28,6 +28,10 @@ ops/lib/mutation/record.ex
 ops/lib/test_closure/recorder.ex
 ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
 
+# A host app's file: the spec names what a product built on the framework keeps.
+config/runtime.exs
+config/test.exs
+
 # Drift: the requirement no longer holds and needs a change of its own.
 
 # Renamed to ops/engine_ports.exs by tidy-the-host-tooling-before-packaging; the spec follows when a change next edits it.
@@ -148,6 +152,5 @@ AxonnWeb.Components.Studio
 AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
-openspec/changes/archive/
 openspec/specs/sandbox/spec.md
 ops/ported_references.exs
