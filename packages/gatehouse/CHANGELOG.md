@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `mix gatehouse.githooks` points `core.hooksPath` at the hooks this
+  package ships: a `pre-push` that runs `mix prepush` for the trunk and
+  `mix openspec.check` otherwise. A repository's own hooks path is kept.
+
 ## 0.1.0
 
 - First release: gates, source rules, test selection and lanes, mutation

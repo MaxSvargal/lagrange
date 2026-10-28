@@ -168,6 +168,8 @@ fun Gatehouse.Gates.steps/2
 fun Gatehouse.Gates.summary/1
 fun Gatehouse.Gates.tree_hash/0
 fun Gatehouse.Gates.tree_hash/1
+fun Gatehouse.Githooks.dir/0
+fun Gatehouse.Githooks.install/1
 fun Gatehouse.Glob.match?/2
 fun Gatehouse.Glob.to_regex/1
 fun Gatehouse.Graph.Baseline.compare/2
@@ -462,6 +464,7 @@ module Gatehouse.DocRules
 module Gatehouse.Finding
 module Gatehouse.Gate
 module Gatehouse.Gates
+module Gatehouse.Githooks
 module Gatehouse.Glob
 module Gatehouse.Graph
 module Gatehouse.Graph.Baseline
@@ -515,6 +518,7 @@ module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.DocRules
 module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix
+module Mix.Tasks.Gatehouse.Githooks
 module Mix.Tasks.Gatehouse.Graph
 module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Mutate
