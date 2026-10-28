@@ -20,7 +20,8 @@ defmodule Lagrange.Storage.RepositoryEnsureTest do
 
   - mutant: `ensure/1` always calls `initialize/1` -> red on "running it twice moved HEAD".
   - mutant: the baseline commit drops `--allow-empty` -> red on the empty-directory draw.
-  - mutant: `repository?/1` reads `--git-dir` as yes/no -> red on "a directory inside another repository gets its own".
+  - mutant: `repository?/1` reads `--show-prefix` as yes/no -> red on "a directory inside another repository gets its own".
+  - mutant: `repository?/1` reads `--git-dir` as `.git` -> red on "a linked worktree's top is left as it is".
   - mutant: `repository?/1` compares `--show-toplevel` with the root -> green; only a symlinked root separates them.
   """
   use ExUnit.Case, async: true
@@ -89,6 +90,26 @@ defmodule Lagrange.Storage.RepositoryEnsureTest do
 
       refute git(outer, ["status", "--porcelain"]) =~ "workspaces/env-1/mix.exs",
              "the outer repository can see into the workspace's own history"
+    end
+  end
+
+  describe "ensure/1 at a linked worktree's top" do
+    @tag subject: "Lagrange.Storage.Repository/linked-worktree-top-left-as-is"
+    test "a linked worktree's top is left as it is" do
+      main = fresh()
+      seed_repository(main)
+
+      root =
+        Path.join(Filesystem.root(), "repository-test/wt-#{System.unique_integer([:positive])}")
+
+      on_exit(fn -> File.rm_rf!(root) end)
+      git(main, ["worktree", "add", "--quiet", "-b", "side", root])
+      head = git(root, ["rev-parse", "HEAD"])
+
+      Repository.ensure(root)
+
+      assert git(root, ["rev-parse", "HEAD"]) == head,
+             "ensure/1 committed a baseline onto the worktree's branch"
     end
   end
 

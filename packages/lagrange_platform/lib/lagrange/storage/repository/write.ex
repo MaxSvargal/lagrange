@@ -533,11 +533,12 @@ defmodule Lagrange.Storage.Repository.Write do
     end
   end
 
-  # ⚠️ `--git-dir` answers exactly `.git` at a repository's top. A path
-  # comparison with `--show-toplevel` breaks on symlinks such as macOS `/tmp`.
+  # ⚠️ `--show-prefix` is empty exactly at a work tree's top, a linked worktree
+  # included. A path comparison with `--show-toplevel` breaks on symlinks such
+  # as macOS `/tmp`.
   defp repository?(root) do
-    case Repository.git(root, ["rev-parse", "--git-dir"]) do
-      {:ok, output} -> String.trim(output) == ".git"
+    case Repository.git(root, ["rev-parse", "--show-prefix"]) do
+      {:ok, output} -> String.trim(output) == ""
       {:error, _} -> false
     end
   end
