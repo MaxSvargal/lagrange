@@ -1690,6 +1690,14 @@ testing/FR-303	954b039d360e
 	testing/FR-303/S2	d16b7e493e83
 	testing/FR-303/S3	3f023a77e60f
 	testing/FR-303/S4	405d3277309e
+testing/FR-305	c4a820ae911f
+	testing/FR-305/S1	1ed9ce168e76
+	testing/FR-305/S2	7d5214bb4650
+	testing/FR-305/S3	27e58ab0f2f7
+testing/FR-306	d939094f5569
+	testing/FR-306/S1	13975f775c0e
+	testing/FR-306/S2	8608396bd8f3
+	testing/FR-306/S3	518e09e48088
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

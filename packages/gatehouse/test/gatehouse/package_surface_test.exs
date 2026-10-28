@@ -101,7 +101,7 @@ defmodule Gatehouse.PackageSurfaceTest do
       package(tmp, %{
         "lib/pkg.ex" => "defmodule Pkg do\n  def used, do: :ok\n  def spare, do: :ok\nend\n",
         "lib/pkg/dsl.ex" => @dsl,
-        "surface.baseline" => "unused Pkg.spare/0\noption backoff\n",
+        "surface.baseline" => "dead Pkg.spare/0\noption backoff\n",
         "options.ceiling" => "options 2\n"
       })
 

@@ -238,9 +238,14 @@ fun Gatehouse.PackageSurface.Api.problems/1
 fun Gatehouse.PackageSurface.Api.problems/2
 fun Gatehouse.PackageSurface.Api.render/1
 fun Gatehouse.PackageSurface.Api.rows/1
+fun Gatehouse.PackageSurface.Callers.callback?/5
+fun Gatehouse.PackageSurface.Callers.ebin/1
+fun Gatehouse.PackageSurface.Callers.read/1
 fun Gatehouse.PackageSurface.check/2
+fun Gatehouse.PackageSurface.classes/2
 fun Gatehouse.PackageSurface.consumer_roots/1
 fun Gatehouse.PackageSurface.consumer_roots/2
+fun Gatehouse.PackageSurface.contexts/1
 fun Gatehouse.PackageSurface.dsl_errors/1
 fun Gatehouse.PackageSurface.env_reads/1
 fun Gatehouse.PackageSurface.exports/1
@@ -254,6 +259,7 @@ fun Gatehouse.PackageSurface.problems/2
 fun Gatehouse.PackageSurface.render/2
 fun Gatehouse.PackageSurface.settings/1
 fun Gatehouse.PackageSurface.stale/2
+fun Gatehouse.PackageSurface.unhidden/2
 fun Gatehouse.PackageSurface.unused/2
 fun Gatehouse.PackageSurface.unused_options/2
 fun Gatehouse.PackageSurface.uses/1
@@ -502,6 +508,7 @@ module Gatehouse.Mutation.Runner
 module Gatehouse.Mutation.Scope
 module Gatehouse.PackageSurface
 module Gatehouse.PackageSurface.Api
+module Gatehouse.PackageSurface.Callers
 module Gatehouse.PackageSurface.Check
 module Gatehouse.Planner
 module Gatehouse.Planner.Whole
@@ -510,6 +517,7 @@ module Gatehouse.Result
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
+module Gatehouse.SourceRules.NewExports
 module Gatehouse.SourceRules.Shell
 module Gatehouse.Step
 module Gatehouse.Steps

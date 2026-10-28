@@ -4,19 +4,30 @@ defmodule Gatehouse.PackageSurface do
   held as data (`platform/FR-041`), `Application` env read outside the
   package's Config module (`platform/FR-042`).
 
-  Reads source with `Code.string_to_quoted/2`, never compiled code, so it
-  grades an uncompiled directory.
+  Each public function gets one class from its callers (`testing/FR-305`):
+  `callback`, `cross-package`, `product`, `own-package`, `test-only` or
+  `dead`. Callers come from the compiler's call data of each compiled
+  package (`Gatehouse.PackageSurface.Callers`) and from parsed source for
+  test files, products and an uncompiled package. A documented
+  `own-package` function the baseline does not hold fails: hide it with
+  `@doc false` or `tier: :internal`.
 
-  `<package>/surface.baseline` holds `unused <Module>.<name>/<arity>`,
-  `option <name>`, `data <file> <form>` and `env <file> <count>` rows;
-  `<package>/options.ceiling` holds `options <n>`. Both only shrink.
+  `<package>/surface.baseline` holds `dead`, `test-only`, `own-package` and
+  `product` rows of `<Module>.<name>/<arity>`, `option <name>`,
+  `data <file> <form>` and `env <file> <count>` rows; `<package>/options.ceiling`
+  holds `options <n>`. Both only shrink. A `product` row records the last run
+  that read the products; with none to read it is kept, unverified.
 
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
-  the package directories, `.` for a single project) and `consumers:` (globs
-  of the directories whose `lib`, `test` and `dev` call them).
+  the package directories, `.` for a single project), `consumers:` (globs
+  of the directories whose `lib`, `test` and `dev` call them), `products:`
+  (the same, for product checkouts) and `callbacks:` (behaviours whose
+  callbacks a framework calls by name).
   """
 
   alias Gatehouse.{Bookkeeping, Config}
+  alias Gatehouse.Graph.References
+  alias Gatehouse.PackageSurface.Callers
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
@@ -26,7 +37,13 @@ defmodule Gatehouse.PackageSurface do
   @data_types [:string, :map, :term]
   @dsl_structs [[:Spark, :Dsl, :Entity], [:Spark, :Dsl, :Section]]
 
-  @settings [packages: ".", consumers: []]
+  @settings [packages: ".", consumers: [], products: [], callbacks: []]
+  @classes %{
+    dead: "dead",
+    test_only: "test-only",
+    own_package: "own-package",
+    product: "product"
+  }
 
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
@@ -70,6 +87,76 @@ defmodule Gatehouse.PackageSurface do
 
   defp called?(uses, module, name, arity),
     do: Map.has_key?(uses.calls, {module, name, arity})
+
+  @doc """
+  Each export of `package_root` as `{module, name, max_arity}` with its
+  `class` and whether its module is `hidden?` (`tier: :internal`), from the
+  callers in `uses` (`testing/FR-305`).
+  """
+  def classes(package_root, %{classes: classes}) when is_binary(package_root), do: classes
+
+  def classes(package_root, uses) do
+    compiled = Map.get(uses, :compiled, %{modules: %{}, calls: %{}})
+    own = Map.get_lazy(uses, :own, fn -> own_uses(package_root) end)
+    products = Map.get(uses, :products)
+    callbacks = Map.get(uses, :callbacks, [])
+    recorded = if products, do: MapSet.new(), else: read_baseline(Path.join(package_root, @baseline)).rows
+    tiers = package_root |> lib_files() |> Enum.reduce(%{}, &Map.merge(&2, References.tiers(&1)))
+    package = Path.expand(package_root)
+
+    for {module, name, min, max} <- exports(package_root), into: %{} do
+      arities = Enum.to_list(min..max//1)
+
+      origins =
+        for arity <- arities,
+            caller <- Map.get(compiled.calls, {module, name, arity}, []),
+            %{package: from, where: where} <- [compiled.modules[caller]],
+            uniq: true,
+            do: {Path.expand(from) == package, where}
+
+      in? = fn uses -> Enum.any?(arities, &called?(uses, module, name, &1)) end
+      row = "#{@classes.product} #{inspect(module)}.#{name}/#{max}"
+
+      class =
+        cond do
+          Enum.any?(arities, &Callers.callback?(compiled, callbacks, module, name, &1)) -> :callback
+          in?.(uses) or Enum.any?(origins, &(not elem(&1, 0))) -> :cross_package
+          products && in?.(products) -> :product
+          MapSet.member?(recorded, row) -> :product
+          in?.(own.lib) or {true, :lib} in origins -> :own_package
+          in?.(own.test) or {true, :test} in origins -> :test_only
+          true -> :dead
+        end
+
+      {{module, name, max}, %{class: class, hidden?: tiers[module] == :internal}}
+    end
+  end
+
+  defp own_uses(package_root) do
+    %{
+      lib: uses([Path.join(package_root, "lib")]),
+      test: uses(Enum.map(~w(test dev), &Path.join(package_root, &1)))
+    }
+  end
+
+  @doc """
+  Each documented function of `package_root` only its own package calls that
+  its `surface.baseline` does not hold (`testing/FR-305`); none for a
+  package with no baseline, whose rows are only reported.
+  """
+  def unhidden(package_root, uses) do
+    path = Path.join(package_root, @baseline)
+    allowed = read_baseline(path).rows
+
+    for {{module, name, arity}, %{class: :own_package, hidden?: false}} <-
+          Enum.sort(classes(package_root, uses)),
+        File.exists?(path),
+        row = "#{@classes.own_package} #{inspect(module)}.#{name}/#{arity}",
+        row not in allowed,
+        do:
+          "#{inspect(module)}.#{name}/#{arity} is documented and only its own package calls it: " <>
+            "add `@doc false` or give its module `tier: :internal`"
+  end
 
   @doc "Every public function under `<package_root>/lib` as `{module, name, min_arity, max_arity}`, less `@impl` and `@doc false` ones."
   def exports(package_root) do
@@ -602,11 +689,28 @@ defmodule Gatehouse.PackageSurface do
 
   @doc "The rows, env reads and option count of `package_root` its baseline and ceiling do not hold."
   def problems(package_root, uses) do
-    allowed = package_root |> Path.join(@baseline) |> read_baseline()
+    path = Path.join(package_root, @baseline)
+    allowed = read_baseline(path)
     measured = measure(package_root, uses)
+    ratcheted? = File.exists?(path)
 
     rows =
-      for row <- measured.rows, row not in allowed.rows, do: "not in #{@baseline}: #{row}"
+      for row <- measured.rows,
+          row not in allowed.rows,
+          not (ratcheted? and String.starts_with?(row, @classes.own_package <> " ")),
+          do: "not in #{@baseline}: #{row}"
+
+    unverified =
+      case Map.get(uses, :products, :absent) do
+        nil ->
+          case Enum.count(measured.rows, &String.starts_with?(&1, @classes.product <> " ")) do
+            0 -> []
+            n -> ["product rows unverified: #{n}, no product checkout under `products:`"]
+          end
+
+        _read ->
+          []
+      end
 
     env =
       for {file, count} <- measured.env,
@@ -627,7 +731,7 @@ defmodule Gatehouse.PackageSurface do
         do: ["#{@ceiling}: #{measured.options} options > #{ceiling}"],
         else: []
 
-    rows ++ env ++ dsl_errors ++ over
+    rows ++ unverified ++ env ++ dsl_errors ++ over
   end
 
   @doc """
@@ -638,7 +742,8 @@ defmodule Gatehouse.PackageSurface do
     case File.read(Path.join(package_root, @baseline)) do
       {:ok, text} ->
         {rows, _text} = Bookkeeping.stale(:package_surface, text, held(measure(package_root, uses)))
-        for row <- rows, do: "#{@baseline}: #{row.key} no longer holds#{why(row.key, uses)}"
+        for row <- rows,
+            do: "#{@baseline}: #{row.key} no longer holds#{why(row.key, package_root, uses)}"
 
       {:error, _} ->
         []
@@ -655,29 +760,33 @@ defmodule Gatehouse.PackageSurface do
     MapSet.new(measured.rows ++ counted)
   end
 
-  defp why("unused " <> mfa, uses) do
-    with [_, module, name, arity] <- Regex.run(~r{\A(.+)\.([^./]+)/(\d+)\z}, mfa),
-         {:ok, caller} <-
-           Map.fetch(
-             uses.calls,
-             {Module.concat([module]), String.to_atom(name), String.to_integer(arity)}
-           ) do
-      ": #{label(caller)} calls it"
+  defp why(row, package_root, uses) do
+    with [_, class, module, name, arity] <-
+           Regex.run(~r{\A(dead|test-only|own-package|product|unused) (.+)\.([^./]+)/(\d+)\z}, row) do
+      mfa = {Module.concat([module]), String.to_atom(name), String.to_integer(arity)}
+
+      case {Map.fetch(uses.calls, mfa), classes(package_root, uses)[mfa]} do
+        {{:ok, caller}, _} -> ": #{label(caller)} calls it"
+        {_, nil} -> ": no public export is named so"
+        {_, %{class: now}} when class != "unused" -> ": it is #{now |> to_string() |> String.replace("_", "-")} now"
+        {_, _} -> ""
+      end
     else
-      _ -> ": no public export is named so"
+      _ -> ""
     end
   end
-
-  defp why(_row, _uses), do: ""
 
   defp label(caller) when is_atom(caller), do: inspect(caller)
   defp label(caller), do: Path.relative_to_cwd(caller)
 
   defp measure(package_root, uses) do
     unused =
-      for {module, name, arity} <- unused_in(package_root, uses),
+      for {{module, name, arity}, %{class: class, hidden?: hidden?}} <- classes(package_root, uses),
+          row = @classes[class],
+          row != nil,
+          not (class == :own_package and hidden?),
           uniq: true,
-          do: "unused #{inspect(module)}.#{name}/#{arity}"
+          do: "#{row} #{inspect(module)}.#{name}/#{arity}"
 
     options = for name <- unused_options_in(package_root, uses), do: "option #{name}"
 
@@ -750,22 +859,10 @@ defmodule Gatehouse.PackageSurface do
 
   @doc "`mix gatehouse.surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
   def main(argv, root \\ File.cwd!()) do
-    packages = packages(root)
-    roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
-    globbed = roots |> Map.values() |> List.flatten() |> Enum.uniq() |> globbed()
-    parsed = globbed |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
-
-    by_root =
-      globbed
-      |> Task.async_stream(fn {dir, files} -> {dir, merge_uses(files, parsed)} end,
-        timeout: :infinity
-      )
-      |> Map.new(fn {:ok, pair} -> pair end)
-
     results =
-      packages
-      |> Task.async_stream(
-        &run_package(&1, package_uses(&1, roots[&1], globbed, parsed, by_root), argv, root),
+      root
+      |> contexts()
+      |> Task.async_stream(fn {package, uses} -> run_package(package, uses, argv, root) end,
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)
@@ -776,7 +873,85 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
+  @doc """
+  Each package under `root` with what calls it: `uses/2` of its consumers,
+  plus `:own` (its own `lib` and its `test` and `dev`, parsed), `:products`
+  (`nil` with no product checkout), `:compiled` (`Callers.read/1` of every
+  compiled package) and `:callbacks`.
+  """
+  def contexts(root) do
+    settings = settings(root)
+    packages = packages(root)
+    roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
+    own = Map.new(packages, &{&1, %{lib: [Path.join(&1, "lib")], test: Enum.map(~w(test dev), fn dir -> Path.join(&1, dir) end)}})
+    products = product_roots(settings[:products], root)
+
+    globbed =
+      (Map.values(roots) ++ Enum.flat_map(own, fn {_, own} -> own.lib ++ own.test end) ++ [products || []])
+      |> List.flatten()
+      |> Enum.uniq()
+      |> globbed()
+
+    parsed = globbed |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
+
+    by_root =
+      globbed
+      |> Task.async_stream(fn {dir, files} -> {dir, merge_uses(files, parsed)} end,
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
+
+    projects =
+      for glob <- settings[:consumers],
+          mix <- Path.wildcard(Path.join(root, glob <> "/mix.exs")),
+          into: MapSet.new(packages),
+          do: Path.dirname(mix)
+
+    compiled =
+      projects
+      |> Enum.flat_map(fn package ->
+        case Callers.ebin(package) do
+          nil -> []
+          ebin -> [{package, ebin}]
+        end
+      end)
+      |> Map.new()
+      |> Callers.read()
+
+    product_uses = if products, do: products |> Enum.map(&by_root[&1]) |> union()
+
+    for package <- packages, into: %{} do
+      uses = package_uses(package, roots[package], globbed, parsed, by_root)
+
+      {package,
+       Map.merge(uses, %{
+         own: %{
+           lib: own[package].lib |> Enum.map(&by_root[&1]) |> union(),
+           test: own[package].test |> Enum.map(&by_root[&1]) |> union()
+         },
+         products: product_uses,
+         compiled: compiled,
+         callbacks: settings[:callbacks]
+       })}
+    end
+  end
+
+  defp product_roots(globs, root) do
+    dirs =
+      for glob <- globs,
+          dir <- Path.wildcard(Path.expand(glob, root)),
+          File.exists?(Path.join(dir, "mix.exs")),
+          sub <- ~w(lib test dev),
+          File.dir?(Path.join(dir, sub)),
+          uniq: true,
+          do: Path.join(dir, sub)
+
+    if dirs != [], do: Enum.sort(dirs)
+  end
+
   defp run_package(package, uses, argv, root) do
+    uses = Map.put(uses, :classes, classes(package, uses))
+
     if "--write" in argv do
       {baseline, ceiling} = render(package, uses)
       File.write!(Path.join(package, @baseline), baseline)
@@ -790,16 +965,16 @@ defmodule Gatehouse.PackageSurface do
     else
       check_with(package, uses)
 
-      case stale(package, uses) do
-        [] ->
+      case {stale(package, uses), unhidden(package, uses)} do
+        {[], []} ->
           Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
           :ok
 
-        rows ->
+        {stale, unhidden} ->
           {:error,
-           "package_surface: #{relative(package, root)}: stale rows\n" <>
-             Enum.map_join(rows, "\n", &"  #{&1}") <>
-             "\nFix: `mix gatehouse.surface --write` drops them."}
+           "package_surface: #{relative(package, root)}:\n" <>
+             Enum.map_join(stale ++ unhidden, "\n", &"  #{&1}") <>
+             "\nFix: hide an own-package function; then `mix gatehouse.surface --write` drops the stale rows."}
       end
     end
   end

@@ -170,6 +170,8 @@
       "a gate tool: names modules the scanned packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/package_surface/api.ex" =>
       "a gate tool: names modules the scanned packages declare, in a mix run",
+    "packages/gatehouse/lib/gatehouse/source_rules/new_exports.ex" =>
+      "a gate tool: names modules the diff's source declares, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/affected.ex" =>
       "a gate tool: names test partitions of the tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>

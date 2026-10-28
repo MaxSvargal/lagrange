@@ -10,3 +10,7 @@
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- A public function the diff adds with no caller in `lib/` outside its module
+  fails the `new_exports` source rule: make it `defp`, add `@doc false`, or
+  name it in the package's usage rules. List behaviours a framework calls by
+  name under `package_surface: [callbacks: [...]]`.

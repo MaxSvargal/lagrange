@@ -57,7 +57,12 @@
     exemptions: "ops/baselines/boundary_exemptions.tsv",
     roots: "packages/*"
   ],
-  package_surface: [packages: "packages/*", consumers: ["packages/*"]],
+  package_surface: [
+    packages: "packages/*",
+    consumers: ["packages/*", "ops"],
+    products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    callbacks: [AshAuthentication.Secret]
+  ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],

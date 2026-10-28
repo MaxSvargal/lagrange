@@ -26,20 +26,20 @@ defmodule Gatehouse.StaleRowsTest do
 
   @tag subject: "testing/FR-303/S1/a-deleted-functions-row-fails"
   test "a row for a function no module defines fails the step, naming it", %{tmp_dir: tmp} do
-    project(tmp, "unused Lagrange.Billing.account_for/1\nunused Pkg.spare/0\n", @app)
+    project(tmp, "dead Lagrange.Billing.account_for/1\ndead Pkg.spare/0\n", @app)
 
     error = assert_raise Mix.Error, fn -> PackageSurface.main([], tmp) end
-    assert error.message =~ "unused Lagrange.Billing.account_for/1 no longer holds"
+    assert error.message =~ "dead Lagrange.Billing.account_for/1 no longer holds"
     refute error.message =~ "Pkg.spare/0"
   end
 
   @tag subject: "testing/FR-303/S2/a-fixed-violations-row-fails"
   test "a row for a function another package now calls fails, naming the caller",
        %{tmp_dir: tmp} do
-    project(tmp, "unused Pkg.spare/0\n", "defmodule App do\n  def go, do: {Pkg.used(), Pkg.spare()}\nend\n")
+    project(tmp, "dead Pkg.spare/0\n", "defmodule App do\n  def go, do: {Pkg.used(), Pkg.spare()}\nend\n")
 
     error = assert_raise Mix.Error, fn -> PackageSurface.main([], tmp) end
-    assert error.message =~ "unused Pkg.spare/0 no longer holds: App calls it"
+    assert error.message =~ "dead Pkg.spare/0 no longer holds: App calls it"
 
     PackageSurface.main(["--write"], tmp)
     assert PackageSurface.main([], tmp) == :ok
