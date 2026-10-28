@@ -42,8 +42,6 @@ defmodule Ops.Gates.SourceRules.TestHygiene do
     sleep: %{
       "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
         "the generated-app gate graders write a sleeping test for the hygiene check to find",
-      "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
-        "the stage-cap graders hold slots with sleeping stages",
       "apps/axonn/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/generated_app_advice_test.exs" =>
         "the hygiene graders write each row's hit into the trees they check",
       "ops/test/promoted/hold_every_test_tree_to_one_hygiene_rule_set/test_hygiene_test.exs" =>

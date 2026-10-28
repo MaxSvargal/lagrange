@@ -9,22 +9,22 @@ defmodule Axonn.Promoted.ShareOneTunedTestDatabase.IdleDatabaseCasesTest do
   @moduletag timeout: :timer.minutes(10)
 
   @app Path.expand("../../../../apps/axonn", __DIR__)
-  @probe_dir Path.join(@app, "test/promoted_probes_idle")
 
   @tag subject: "testing/FR-021/S1"
   test "only the database case that ran no query is named" do
-    File.mkdir_p!(@probe_dir)
-    on_exit(fn -> File.rm_rf!(@probe_dir) end)
     n = System.unique_integer([:positive])
+    probe_dir = Path.join(@app, "test/promoted_probes_idle_#{n}")
+    File.mkdir_p!(probe_dir)
+    on_exit(fn -> File.rm_rf!(probe_dir) end)
 
-    File.write!(Path.join(@probe_dir, "busy_#{n}_test.exs"), """
+    File.write!(Path.join(probe_dir, "busy_#{n}_test.exs"), """
     defmodule PromotedProbe.Busy#{n}Test do
       use Axonn.DataCase, async: true
       test "queries", do: Ecto.Adapters.SQL.query!(Axonn.Repo, "SELECT 1")
     end
     """)
 
-    File.write!(Path.join(@probe_dir, "idle_#{n}_test.exs"), """
+    File.write!(Path.join(probe_dir, "idle_#{n}_test.exs"), """
     defmodule PromotedProbe.Idle#{n}Test do
       use Axonn.DataCase, async: true
       test "adds", do: assert(1 + 1 == 2)
@@ -32,7 +32,7 @@ defmodule Axonn.Promoted.ShareOneTunedTestDatabase.IdleDatabaseCasesTest do
     """)
 
     {out, 0} =
-      System.cmd("mix", ["test", @probe_dir],
+      System.cmd("mix", ["test", probe_dir],
         cd: @app,
         env: [{"MIX_ENV", "test"}],
         stderr_to_stdout: true

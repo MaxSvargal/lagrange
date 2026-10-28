@@ -124,6 +124,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.RacesTest do
       refute to_string(name) =~ "pause_unguarded"
     end
 
+    @tag subject: "Lagrange.Resource.Test.Transitions/eight-callers-one-succeeds"
     test "eight callers from the guarded state: one succeeds, seven are refused naming it" do
       assert apply(@transitions, :guarded, [Experiment]) == [pause: [:running]]
 
@@ -144,6 +145,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.RacesTest do
       assert apply(@transitions, :one_winner, [result, [:running]]) == :ok
     end
 
+    @tag subject: "Lagrange.Resource.Test.Transitions/guard-removed-check-fails"
     test "with the guard removed, the derived check fails" do
       result =
         apply(@transitions, :race, [
@@ -179,6 +181,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.RacesTest do
       assert [{_name, :passed}] = run_tests(module, context)
     end
 
+    @tag subject: "Lagrange.Engine.Test.Race/one-of-expiry-and-decision-changes-run"
     test "exactly one of the expiry and the decision changes the run", %{scope: scope} do
       for _round <- 1..4 do
         parked =

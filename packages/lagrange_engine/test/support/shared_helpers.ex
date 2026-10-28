@@ -122,6 +122,7 @@ defmodule Lagrange.Engine.Test.SharedHelpers do
       ["Lagrange", "Engine" | _] -> :lagrange_engine
       ["Lagrange", "Tracing" | _] -> :lagrange_engine
       ["Lagrange", "ModelAccess" | _] -> :lagrange_model_access
+      ["Lagrange" | _] -> :lagrange_platform
       _ -> :axonn
     end
   rescue

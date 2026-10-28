@@ -5,16 +5,12 @@ defmodule Lagrange.OwnerProdTest do
   @tag scenario: "testing/FR-082/S2"
   test "compiled for :prod, the owner seam runs the call with no lookup" do
     source = File.read!(Path.expand("../../lib/lagrange/owner.ex", __DIR__))
-    prod = String.replace(source, "defmodule Lagrange.Owner do", "defmodule Contract.ProdOwner do")
-    test_env = Mix.env()
+    prod =
+      source
+      |> String.replace("defmodule Lagrange.Owner do", "defmodule Contract.ProdOwner do")
+      |> String.replace("Mix.env()", ":prod")
 
-    [{module, beam}] =
-      try do
-        Mix.env(:prod)
-        Code.compile_string(prod)
-      after
-        Mix.env(test_env)
-      end
+    [{module, beam}] = Code.compile_string(prod)
 
     {:ok, {_, [imports: imports]}} = :beam_lib.chunks(beam, [:imports])
     refute Enum.any?(imports, &match?({LagrangeTestKit.Owner, _, _}, &1))

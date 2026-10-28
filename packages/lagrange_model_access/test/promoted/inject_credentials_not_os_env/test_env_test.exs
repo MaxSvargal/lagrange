@@ -65,7 +65,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.RightTest do
 end
 
 defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.EmptyProviderTest do
-  @moduledoc "Promoted out of `inject-credentials-not-os-env` (`testing/FR-049`): the empty provider supplies nothing the environment holds. The offline golden replay is graded by `Axonn.Eval.GoldenSetOfflineTest`."
+  @moduledoc "Promoted out of `inject-credentials-not-os-env` (`testing/FR-049`): the empty provider supplies nothing the OS env holds. The offline golden replay is graded by `Axonn.Eval.GoldenSetOfflineTest`."
   use ExUnit.Case, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -76,7 +76,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.EmptyProviderTest do
 
   describe "testing/FR-049/S2" do
     @describetag subject: "testing/FR-049/S2/empty-provider-supplies-nothing"
-    test "the empty provider supplies nothing the environment holds" do
+    test "the empty provider supplies nothing the OS env holds" do
       Read.declare(%{"CLAUDE_CODE_OAUTH_TOKEN" => "contract-oauth-credential"})
 
       assert apply(Module.concat(@credentials, Env), :fetch, ["CLAUDE_CODE_OAUTH_TOKEN"]) ==
@@ -169,7 +169,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
 
   describe "testing/FR-049/S4" do
     @describetag subject: "testing/FR-049/S4"
-    test "compiled for :prod, the reader contains no declared-environment lookup" do
+    test "compiled for :prod, the reader contains no declared-env lookup" do
       source = Lagrange.Env.module_info(:compile)[:source] |> to_string() |> File.read!()
 
       prod =

@@ -24,7 +24,7 @@ defmodule Lagrange.Engine.Promoted.LetTheKitDriveStages.Support do
   defp fill(_run, _ms, 0, held), do: held
 
   defp fill(run, ms, count, held) do
-    case StageRunner.start_stage(StageRunner, run.pipeline, fn -> Process.sleep(ms) end) do
+    case StageRunner.start_stage(StageRunner, run.pipeline, fn -> receive(after: (ms -> :ok)) end) do
       {:ok, pid} ->
         fill(run, ms, if(count == :infinity, do: count, else: count - 1), [pid | held])
 
@@ -121,7 +121,7 @@ defmodule Lagrange.Engine.Promoted.LetTheKitDriveStages.LeftRunningTest do
 
     left =
       for _slot <- 1..2 do
-        assert {:ok, pid} = StageRunner.start(fn -> Process.sleep(60_000) end)
+        assert {:ok, pid} = StageRunner.start(fn -> receive(after: (60_000 -> :ok)) end)
         pid
       end
 
@@ -151,7 +151,7 @@ defmodule Lagrange.Engine.Promoted.LetTheKitDriveStages.NextTestTest do
 
     taken =
       for _slot <- 1..2 do
-        assert {:ok, pid} = StageRunner.start(fn -> Process.sleep(60_000) end)
+        assert {:ok, pid} = StageRunner.start(fn -> receive(after: (60_000 -> :ok)) end)
         pid
       end
 

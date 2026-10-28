@@ -248,13 +248,21 @@ defmodule Ops.DomainGraph do
     {over, under} = Gatehouse.Graph.Baseline.compare(baseline, measured)
 
     {for {from, to, was, now} <- over do
-       edge = "Axonn.#{from} -> Axonn.#{to}"
+       edge = "#{qualified(from)} -> #{qualified(to)}"
        if was, do: "  OVER  #{edge}  #{was} -> #{now}", else: "  NEW   #{edge}  (#{now})"
      end,
      for(
        {from, to, was, now} <- under,
-       do: "  UNDER Axonn.#{from} -> Axonn.#{to}  #{was} -> #{now}"
+       do: "  UNDER #{qualified(from)} -> #{qualified(to)}  #{was} -> #{now}"
      )}
+  end
+
+  defp qualified(node) do
+    product = Path.expand(Path.join(["../..", @source_root, Macro.underscore(node)]), __DIR__)
+
+    if node in ["Axonn", "Application"] or File.dir?(product) or File.regular?(product <> ".ex"),
+      do: "Axonn.#{node}",
+      else: "Lagrange.#{node}"
   end
 
   @doc """
