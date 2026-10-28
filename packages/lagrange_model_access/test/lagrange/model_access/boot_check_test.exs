@@ -1,0 +1,129 @@
+defmodule Lagrange.ModelAccess.BootCheckTest do
+  use ExUnit.Case, async: true
+
+  alias Lagrange.Billing.Rates
+  alias Lagrange.Metering.Changes.DeidentifyTenantRecords
+  alias Lagrange.Platform.Application, as: Platform
+  alias Lagrange.Platform.Test.FixtureProduct
+  alias Lagrange.Platform.TestRepo
+  alias Lagrange.Product.Declaration
+
+  setup do
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{
+      Lagrange.Engine.Roles.Model =>
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
+    })
+  end
+
+  @tag scenario: "platform/FR-068/S1"
+  test "a release with no product configured does not boot" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [:product])
+
+    error = assert_raise ArgumentError, &Platform.boot!/0
+    assert error.message =~ "config :lagrange_platform, product:"
+    assert error.message =~ "config/config.exs"
+  end
+
+  @tag scenario: "platform/FR-068/S2"
+  test "a release naming a declared product boots and serves that declaration" do
+    assert :ok = Platform.boot!()
+    assert Declaration.get().product == FixtureProduct
+    assert Declaration.identity() == Lagrange.Product.Info.identity(FixtureProduct)
+  end
+
+  @tag scenario: "platform/FR-068/S3"
+  test "every failing boot check is reported in one raise" do
+    checks = [
+      fn %{product: FixtureProduct} -> {:error, "the first check failed"} end,
+      fn _declaration -> :ok end,
+      fn _declaration -> {:error, "the second check failed"} end
+    ]
+
+    error = assert_raise ArgumentError, fn -> Platform.check!(checks) end
+    assert error.message =~ "the first check failed"
+    assert error.message =~ "the second check failed"
+  end
+
+  @tag scenario: "platform/FR-068/S3"
+  test "a missing product is reported beside every other failing check" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [:product])
+
+    error =
+      assert_raise ArgumentError, fn ->
+        Platform.check!([fn nil -> {:error, "the other check failed"} end])
+      end
+
+    assert error.message =~ "config :lagrange_platform, product:"
+    assert error.message =~ "the other check failed"
+  end
+
+  @tag scenario: "platform/FR-068/S4"
+  test "a product that is not a declaration does not boot" do
+    for product <- [Lagrange.ModelAccess.BootCheckTest.Missing, Enum] do
+      LagrangeTestKit.Config.with_config(:lagrange_platform, product: product)
+
+      error = assert_raise ArgumentError, &Platform.boot!/0
+      assert error.message =~ inspect(product)
+      assert error.message =~ "not a product declaration"
+    end
+  end
+
+  @tag scenario: "platform/FR-068/S5"
+  test "the platform's guard starts first, and beside a product's own guard" do
+    [guard | _] = Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
+
+    assert %{start: {Lagrange.Storage.Repository.Guard, :start_link, _}} = guard
+    assert {:ok, pid} = Supervisor.start_link([Lagrange.Storage.Repository.Guard, guard], strategy: :one_for_one)
+    assert Supervisor.which_children(pid) == []
+    Supervisor.stop(pid)
+  end
+
+  @tag scenario: "platform/FR-070/S1"
+  test "sign-in links carry the base URL a product maps from its own variable" do
+    LagrangeTestKit.Config.with_config(:lagrange_platform, identity_base_url: "https://reelsberry.test/")
+
+    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") == "https://reelsberry.test/sign-in/token"
+  end
+
+  @tag scenario: "platform/FR-070/S2"
+  test "an unset de-identification key is reported at boot by its config name" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [DeidentifyTenantRecords])
+
+    error = assert_raise ArgumentError, &Platform.boot!/0
+    assert error.message =~ "config :lagrange_platform, #{inspect(DeidentifyTenantRecords)}"
+    assert failures(error) == 1
+  end
+
+  @tag scenario: "platform/FR-070/S3"
+  test "a missing identity sender and a short key stop the boot in one raise" do
+    LagrangeTestKit.Config.without_config(:lagrange_platform, [:identity_from])
+
+    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      DeidentifyTenantRecords => [key: String.duplicate("k", 16)]
+    })
+
+    error = assert_raise ArgumentError, &Platform.boot!/0
+    assert error.message =~ "config :lagrange_platform, :identity_from"
+    assert error.message =~ "#{inspect(DeidentifyTenantRecords)}, key:` must be at least 32 bytes"
+    assert failures(error) == 2
+  end
+
+  @tag scenario: "platform/FR-070/S4"
+  test "the Lagrange.Billing rates win over the old key, with one warning at boot" do
+    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      Lagrange.Billing => [rates: "USD:EUR=0.5"],
+      Rates => [rates: "USD:EUR=0.9"]
+    })
+
+    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.boot!/0)
+
+    assert {:ok, 500, _rate} = Rates.convert(1_000, "USD", "EUR")
+    assert length(String.split(log, "Lagrange.Billing.Rates, rates:")) == 2
+  end
+
+  defp failures(error), do: length(String.split(error.message, "\n  * ")) - 1
+end

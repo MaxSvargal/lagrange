@@ -71,7 +71,7 @@ defmodule Lagrange.Engine.Mcp do
     result(id, %{
       "protocolVersion" => Map.get(params, "protocolVersion", @protocol),
       "capabilities" => %{"tools" => %{}},
-      "serverInfo" => %{"name" => "axonn", "version" => "1"}
+      "serverInfo" => %{"name" => Lagrange.Config.product_name(), "version" => "1"}
     })
   end
 

@@ -217,5 +217,47 @@ unused Lagrange.Webhooks.Signature.sign/4
 unused Lagrange.Webhooks.Signature.verify/4
 unused Lagrange.Webhooks.event_types/0
 unused Lagrange.Webhooks.replay_delivery/2
+env lib/lagrange/accounts/api_idempotency_key.ex 1
+env lib/lagrange/accounts/identity_url.ex 1
+env lib/lagrange/accounts/local_identity.ex 1
+env lib/lagrange/accounts/notification/telegram.ex 1
+env lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex 1
+env lib/lagrange/accounts/verify_email_domain.ex 1
 env lib/lagrange/assets/asset.ex 2
+env lib/lagrange/billing/billing.ex 2
+env lib/lagrange/billing/conversion.ex 1
+env lib/lagrange/billing/payments.ex 2
+env lib/lagrange/billing/rates.ex 1
+env lib/lagrange/billing/subscriptions.ex 2
+env lib/lagrange/effects/run.ex 1
+env lib/lagrange/http/destination.ex 1
+env lib/lagrange/mailer/capture_adapter.ex 2
+env lib/lagrange/mailer/identity.ex 1
+env lib/lagrange/mailer/unisender_go/credential.ex 1
+env lib/lagrange/metering/bounds.ex 1
+env lib/lagrange/metering/changes/deidentify_tenant_records.ex 1
+env lib/lagrange/metering/metering.ex 1
+env lib/lagrange/metering/period_sums.ex 1
+env lib/lagrange/operators/audit.ex 1
+env lib/lagrange/operators/checks/password_auth_enabled.ex 1
+env lib/lagrange/operators/commands.ex 1
+env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
+env lib/lagrange/operators/totp.ex 1
+env lib/lagrange/passkeys.ex 2
+env lib/lagrange/platform_drain.ex 1
+env lib/lagrange/platform_repo_pool_size.ex 1
+env lib/lagrange/product/declaration.ex 1
+env lib/lagrange/secrets.ex 2
+env lib/lagrange/storage/filesystem.ex 1
+env lib/lagrange/storage/objects.ex 1
+env lib/lagrange/storage/repository/guard.ex 1
+env lib/lagrange/tenancy/content.ex 1
+env lib/lagrange/tenancy/lifecycle.ex 1
 env lib/lagrange/tenancy/tenant.ex 2
+env lib/lagrange/tenancy/workers/tenant_worker.ex 1
+env lib/lagrange/verification/resolver.ex 1
+env lib/lagrange/webhooks.ex 1
+env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
+env lib/lagrange/webhooks/inbound.ex 1
+env lib/mix/tasks/lagrange.db.preflight.ex 2
+env lib/mix/tasks/lagrange.headless.ex 1

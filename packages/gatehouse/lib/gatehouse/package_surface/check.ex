@@ -1,5 +1,5 @@
 defmodule Gatehouse.PackageSurface.Check do
-  @moduledoc "Each package's surface past its baseline and ceiling, reported (`platform/FR-040`, `testing/FR-059`)."
+  @moduledoc "Each package's surface past its baseline and ceiling, and its OS env reads, reported (`platform/FR-040`, `testing/FR-059`, `testing/FR-291`)."
   @behaviour Gatehouse.Check
 
   alias Gatehouse.PackageSurface
@@ -9,9 +9,11 @@ defmodule Gatehouse.PackageSurface.Check do
 
   @impl true
   def findings(root) do
+    exempt = PackageSurface.os_env_exempt(root)
+
     for package <- PackageSurface.packages(root),
         uses = PackageSurface.uses(PackageSurface.consumer_roots(package, root), package),
-        problem <- PackageSurface.problems(package, uses) do
+        problem <- PackageSurface.problems(package, uses, exempt) do
       %Gatehouse.Finding{
         rule: "package_surface",
         file: Path.relative_to(package, root),

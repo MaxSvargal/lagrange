@@ -7,3 +7,14 @@ if config_env() != :test and System.get_env("ANTHROPIC_API_KEY") do
 
   config :lagrange_model_access, Lagrange.ModelAccess.Api, api_key: System.get_env("ANTHROPIC_API_KEY")
 end
+
+if config_env() == :prod do
+  identity_from = System.get_env("IDENTITY_FROM")
+
+  config :lagrange_platform,
+    identity_base_url: System.get_env("IDENTITY_BASE_URL"),
+    identity_from: identity_from && Lagrange.Mailer.Identity.parse(identity_from)
+
+  config :lagrange_platform, Lagrange.Metering.Changes.DeidentifyTenantRecords,
+    key: System.get_env("METERING_DEIDENTIFICATION_KEY")
+end

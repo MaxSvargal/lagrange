@@ -127,7 +127,7 @@ defmodule Lagrange.Accounts.MailLayout do
     |> String.trim()
   end
 
-  defp brand, do: Lagrange.Product.Declaration.identity().name
+  defp brand, do: Lagrange.Platform.Config.product_name()
 
   defp fallback(:ru), do: "Если кнопка не открывается, скопируйте этот адрес в браузер:"
   defp fallback(_en), do: "If the button does not work, copy this address into your browser:"

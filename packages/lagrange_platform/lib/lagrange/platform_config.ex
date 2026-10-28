@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Config do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The platform's processes, repo and name as the host names them (`platform/FR-009`):
   `config :lagrange_platform, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
@@ -30,7 +31,7 @@ defmodule Lagrange.Platform.Config do
 
   @doc "The name a person reads for the product: in its pages, mail, passkeys and commit trailers."
   @spec product_name() :: String.t()
-  def product_name, do: Keyword.get(all(), :product_name, "Lagrange")
+  defdelegate product_name, to: Lagrange.Config
 
   @doc "The `{module, function}` component the root layout renders first in `<body>`, or nil."
   @spec root_extras() :: {module(), atom()} | nil
@@ -40,7 +41,7 @@ defmodule Lagrange.Platform.Config do
   @spec oban() :: atom()
   def oban, do: Keyword.get(all(), :oban, Oban)
 
-  @doc "The Oban queues the platform's workers run on, and its contexts' crontab."
+  @doc "The Oban queues the platform's workers run on (`platform/FR-071`), and its contexts' crontab."
   @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
   def jobs do
     [
@@ -54,11 +55,12 @@ defmodule Lagrange.Platform.Config do
         tenancy_reconcile: 1,
         tenant_purge: 1,
         content_backfill: 1,
-        hosting_reconcile: 1
+        maintenance: 1
       ],
       crontab:
         Lagrange.Tenancy.crontab() ++
-          Lagrange.Accounts.crontab() ++ Lagrange.Operators.crontab() ++ Lagrange.Billing.crontab()
+          Lagrange.Accounts.crontab() ++
+          Lagrange.Operators.crontab() ++ Lagrange.Billing.crontab()
     ]
   end
 end

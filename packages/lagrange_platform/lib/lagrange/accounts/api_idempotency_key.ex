@@ -63,7 +63,7 @@ defmodule Lagrange.Accounts.ApiIdempotencyKey do
     scheduled_actions do
       schedule :prune, "23 * * * *" do
         action(:prune_expired)
-        queue(:hosting_reconcile)
+        queue(:maintenance)
         max_attempts(3)
         actor_persister(:none)
         worker_module_name(Lagrange.Accounts.ApiIdempotencyKey.AshOban.ActionWorker.Prune)

@@ -4,7 +4,7 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorker do
 
   ## Concurrency 1
 
-  Like `hosting_reconcile: 1` in `config/config.exs`: two overlapping sweeps
+  Like the platform's `maintenance: 1` queue: two overlapping sweeps
   would each find work the other had started, and this one destroys sandboxes.
 
   ⚠️ The limit is per node, so two nodes run two sweeps. That is safe only

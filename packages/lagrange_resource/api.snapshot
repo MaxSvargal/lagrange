@@ -70,6 +70,7 @@ fun Lagrange.Config.fetch_env/2
 fun Lagrange.Config.get_env/2
 fun Lagrange.Config.get_env/3
 fun Lagrange.Config.product_app/0
+fun Lagrange.Config.product_name/0
 fun Lagrange.Env.all/0
 fun Lagrange.Env.child/0
 fun Lagrange.Env.get/1

@@ -1337,3 +1337,98 @@ below it in `ops/layers.exs`.
 #### Scenario: no package's code reaches into another package's test support {#platform/FR-067/S2}
 - **WHEN** the modules defined under `packages/*/test` are listed
 - **THEN** no file under `packages/*/lib` names one of them
+
+### Requirement: `platform/FR-068` — the product is checked at boot
+
+A release SHALL refuse to boot when `config :lagrange_platform, product:` is
+unset or names a module that is not a product declaration, with a message
+that names the key and the file to set it in. The same boot SHALL run every
+registered boot check over the loaded declaration and report all failures in
+one message.
+
+#### Scenario: no product, no boot {#platform/FR-068/S1}
+- **WHEN** a release starts with no `product:` configured
+- **THEN** the boot stops before any child starts
+- **AND** the message names `config :lagrange_platform, product:` and `config/config.exs`
+
+#### Scenario: a declared product boots {#platform/FR-068/S2}
+- **WHEN** a release starts with `product:` naming a module that uses `Lagrange.Product`
+- **THEN** it boots, and the first mail, charge and inbound webhook read that declaration
+
+#### Scenario: every failing check is reported at once {#platform/FR-068/S3}
+- **WHEN** two boot checks fail
+- **THEN** the boot message lists both
+
+#### Scenario: `product:` names a module that is not a declaration {#platform/FR-068/S4}
+- **WHEN** `product:` names a module that does not exist or does not use `Lagrange.Product`
+- **THEN** the boot stops before any child starts
+- **AND** the message names the module and says it is not a product declaration
+
+#### Scenario: a product that still starts its own guard boots {#platform/FR-068/S5}
+- **WHEN** a product's own child list also contains `Lagrange.Storage.Repository.Guard`, as axonn's does before its pin bump
+- **THEN** the release boots with one guard running
+
+### Requirement: `platform/FR-069` — one product name wherever a person sees one
+
+Every product name the platform shows a person or a client (page titles,
+the passkey relying-party name, the TOTP issuer, the mail sender name, the
+MCP `serverInfo.name` and the admin root's `data-app`) SHALL be the declared
+identity name, unless the release sets `product_name:`, which then wins
+everywhere.
+
+#### Scenario: the declared name shows {#platform/FR-069/S1}
+- **WHEN** a product declares identity name "Reelsberry" and sets no `product_name:`
+- **THEN** the sign-in page title, the passkey prompt, the TOTP issuer and the MCP `serverInfo.name` all read "Reelsberry"
+
+#### Scenario: the override wins everywhere {#platform/FR-069/S2}
+- **WHEN** `product_name: "Axonn"` is set and the identity name differs
+- **THEN** every surface listed reads "Axonn"
+
+### Requirement: `platform/FR-070` — a serving release reads configuration, not the OS environment
+
+Framework code that runs while a release serves SHALL read deployment values
+from application configuration, which the product sets in its runtime
+configuration, and SHALL NOT read OS environment variables. Tooling that runs
+outside a serving release, the test kit, child-process environment
+passthrough and code compiled into generated applications are exempt.
+
+#### Scenario: a product maps its own variable {#platform/FR-070/S1}
+- **WHEN** a product sets the identity base URL from `REELSBERRY_BASE_URL` in its runtime configuration and exports no `IDENTITY_BASE_URL`
+- **THEN** sign-in links carry that URL
+
+#### Scenario: an unset secret is reported at boot, not mid-action {#platform/FR-070/S2}
+- **WHEN** a release starts without the metering deidentification key configured
+- **THEN** the boot reports the missing key by its config name
+- **AND** no tenant deletion fails halfway on it
+
+#### Scenario: a missing identity key stops the boot {#platform/FR-070/S3}
+- **WHEN** a release starts with `identity_from` unset and a deidentification key of 16 bytes
+- **THEN** the boot raises once, naming `identity_from` and the short key
+- **AND** no child of the supervision tree starts
+
+#### Scenario: both rates keys are set during the rename window {#platform/FR-070/S4}
+- **WHEN** a product sets `Lagrange.Billing, rates:` and the old `Lagrange.Billing.Rates, rates:` to different values
+- **THEN** conversions use the `Lagrange.Billing` rates
+- **AND** the boot logs one warning naming the old key
+
+### Requirement: `platform/FR-071` — platform workers run on platform queues
+
+The platform SHALL run its own workers and scheduled actions only on queues
+it declares, and SHALL declare no queue named for a product capability. A
+job already enqueued on a queue the platform stopped using SHALL still run
+where a product keeps that queue, and SHALL be enqueued again on the new
+queue by its schedule where none does.
+
+#### Scenario: housekeeping runs without hosting {#platform/FR-071/S1}
+- **WHEN** a product with no hosting capability boots with the platform's queues
+- **THEN** passkey challenge expiry, idempotency-key pruning and the asset sweep run
+- **AND** no queue named `hosting_reconcile` is started by the platform
+
+#### Scenario: housekeeping does not wait behind hosting {#platform/FR-071/S2}
+- **WHEN** a hosting reconcile job is executing in axonn
+- **THEN** a due passkey challenge expiry job starts without waiting for it
+
+#### Scenario: a stranded old job does not block the new schedule {#platform/FR-071/S3}
+- **WHEN** a passkey challenge expiry job sits `available` on `hosting_reconcile` in a product that runs no such queue
+- **THEN** the next scheduled expiry is inserted on `maintenance` and runs
+- **AND** the stranded job is not counted as a duplicate of it

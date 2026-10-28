@@ -69,6 +69,22 @@ defmodule Lagrange.Config do
   def product_app, do: :lagrange_platform |> fetch_env!(:product) |> Application.get_application()
 
   @doc """
+  The name a person reads for the product (`platform/FR-069`): `product_name:`
+  under `config :lagrange_platform, Lagrange.Platform` when set, else the
+  configured product's declared identity name.
+  """
+  @spec product_name() :: String.t()
+  def product_name do
+    :lagrange_platform
+    |> get_env(Lagrange.Platform, [])
+    |> Keyword.get_lazy(:product_name, fn ->
+      :lagrange_platform
+      |> fetch_env!(:product)
+      |> Spark.Dsl.Extension.get_opt([:identity], :name)
+    end)
+  end
+
+  @doc """
   The Ash domains the running product holds: `ash_domains(product_app())`, or
   every loaded application's when no application holds the product.
   """

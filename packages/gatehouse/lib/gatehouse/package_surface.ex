@@ -2,7 +2,9 @@ defmodule Gatehouse.PackageSurface do
   @moduledoc """
   A package's surface against its consumers (`platform/FR-040`), behaviour
   held as data (`platform/FR-041`), `Application` env read outside the
-  package's Config module (`platform/FR-042`).
+  package's Config module, directly or through another package's Config
+  wrapper (`platform/FR-042`, `testing/FR-291`), and OS env read outside the
+  `os_env_exempt:` paths (`testing/FR-291`).
 
   Reads source with `Code.string_to_quoted/2`, never compiled code, so it
   grades an uncompiled directory.
@@ -13,7 +15,8 @@ defmodule Gatehouse.PackageSurface do
 
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
   the package directories, `.` for a single project) and `consumers:` (globs
-  of the directories whose `lib`, `test` and `dev` call them).
+  of the directories whose `lib`, `test` and `dev` call them) and
+  `os_env_exempt:` (globs of the files that may read the OS env).
   """
 
   alias Gatehouse.Config
@@ -22,11 +25,12 @@ defmodule Gatehouse.PackageSurface do
   @ceiling "options.ceiling"
   @evaluators [:eval_string, :eval_quoted, :eval_file]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :get_all_env, :compile_env, :compile_env!]
+  @os_env_reads [:get_env, :fetch_env, :fetch_env!]
   @data_names [:rule, :rules, :expression, :condition, :script, :steps, :workflow]
   @data_types [:string, :map, :term]
   @dsl_structs [[:Spark, :Dsl, :Entity], [:Spark, :Dsl, :Section]]
 
-  @settings [packages: ".", consumers: []]
+  @settings [packages: ".", consumers: [], os_env_exempt: []]
 
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
@@ -307,7 +311,11 @@ defmodule Gatehouse.PackageSurface do
 
   # -- environment -----------------------------------------------------------
 
-  @doc "Each `Application` env read under `<package_root>/lib` outside the file defining `<Root>.Config`, as `{file, line}`."
+  @doc """
+  Each `Application` env read under `<package_root>/lib` outside the file
+  defining `<Root>.Config`, directly or through another `*.Config` module, as
+  `{file, line}`.
+  """
   @spec env_reads(Path.t()) :: [{String.t(), pos_integer()}]
   def env_reads(package_root) do
     config = Module.concat(root_parts(package_root) ++ [:Config])
@@ -315,22 +323,72 @@ defmodule Gatehouse.PackageSurface do
     for path <- lib_files(package_root),
         ast = parse(path),
         config not in defined(ast, []),
-        line <- env_lines(ast),
+        line <- env_lines(ast, config),
         do: {relative(path, package_root), line}
   end
 
-  defp env_lines(ast) do
+  defp env_lines(ast, config) do
     {_, found} =
       Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, [:Application]}, fun]}, meta, _} = node, acc
-        when fun in @env_reads ->
-          {node, [meta[:line] | acc]}
+        {{:., _, [{:__aliases__, _, parts}, fun]}, meta, _} = node, acc
+        when fun in @env_reads and is_list(parts) ->
+          if parts == [:Application] or config_wrapper?(parts, config),
+            do: {node, [meta[:line] | acc]},
+            else: {node, acc}
 
         node, acc ->
           {node, acc}
       end)
 
     Enum.sort(found)
+  end
+
+  defp config_wrapper?(parts, config),
+    do: List.last(parts) == :Config and Enum.all?(parts, &is_atom/1) and Module.concat(parts) != config
+
+  @doc """
+  Each OS env read (`System.get_env`, `System.fetch_env`, `*.Env.get`) under
+  `<package_root>/lib` outside the `exempt` files, as `{file, line, variable}`.
+  """
+  @spec os_env_reads(Path.t(), [Path.t()]) :: [{String.t(), pos_integer(), String.t()}]
+  def os_env_reads(package_root, exempt \\ []) do
+    exempt = MapSet.new(exempt, &Path.expand/1)
+
+    for path <- lib_files(package_root),
+        not MapSet.member?(exempt, Path.expand(path)),
+        {line, variable} <- path |> parse() |> os_env_lines(),
+        do: {relative(path, package_root), line, variable}
+  end
+
+  defp os_env_lines(ast) do
+    {_, found} =
+      Macro.prewalk(ast, [], fn
+        {{:., _, [{:__aliases__, _, parts}, fun]}, meta, args} = node, acc
+        when is_list(parts) and is_list(args) ->
+          if os_env_read?(parts, fun),
+            do: {node, [{meta[:line], variable(args)} | acc]},
+            else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.sort(found)
+  end
+
+  defp os_env_read?([:System], fun), do: fun in @os_env_reads
+  defp os_env_read?(parts, fun), do: List.last(parts) == :Env and fun in [:get, :all]
+
+  defp variable([name | _]) when is_binary(name), do: name
+  defp variable([name | _]), do: Macro.to_string(name)
+  defp variable([]), do: "*"
+
+  @doc "The files under `repo_root` its `os_env_exempt:` globs match."
+  @spec os_env_exempt(Path.t()) :: [Path.t()]
+  def os_env_exempt(repo_root \\ File.cwd!()) do
+    for glob <- settings(repo_root)[:os_env_exempt],
+        path <- Path.wildcard(Path.join(repo_root, glob)),
+        do: Path.expand(path)
   end
 
   @doc "Each `Spark.Error.DslError` raised under `<package_root>/lib` with no `path:`, as `{file, line}`."
@@ -577,11 +635,11 @@ defmodule Gatehouse.PackageSurface do
   form and env read `<package_root>/surface.baseline` does not hold, and an
   option count over `<package_root>/options.ceiling`.
   """
-  def check(package_root, consumer_roots),
-    do: check_with(package_root, uses(consumer_roots, package_root))
+  def check(package_root, consumer_roots, exempt \\ []),
+    do: check_with(package_root, uses(consumer_roots, package_root), exempt)
 
-  defp check_with(package_root, uses) do
-    case problems(package_root, uses) do
+  defp check_with(package_root, uses, exempt) do
+    case problems(package_root, uses, exempt) do
       [] ->
         :ok
 
@@ -590,15 +648,19 @@ defmodule Gatehouse.PackageSurface do
         reported: package_surface: #{relative(package_root, File.cwd!())}:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
         Fix: call it from a consumer, make it `defp`, `@doc false` or `@impl`, or delete it;
-        move an env read into the package's Config module.
+        move an env read into the package's Config module; read the OS env in the
+        product's runtime config and pass the value as configuration.
         """)
 
         :ok
     end
   end
 
-  @doc "The rows, env reads and option count of `package_root` its baseline and ceiling do not hold."
-  def problems(package_root, uses) do
+  @doc """
+  The rows, env reads and option count of `package_root` its baseline and
+  ceiling do not hold, and each OS env read outside the `exempt` files.
+  """
+  def problems(package_root, uses, exempt \\ []) do
     allowed = package_root |> Path.join(@baseline) |> read_baseline()
     measured = measure(package_root, uses)
 
@@ -624,7 +686,11 @@ defmodule Gatehouse.PackageSurface do
         do: ["#{@ceiling}: #{measured.options} options > #{ceiling}"],
         else: []
 
-    rows ++ env ++ dsl_errors ++ over
+    os_env =
+      for {file, line, variable} <- os_env_reads(package_root, exempt),
+          do: "#{file}:#{line} reads the OS env #{variable} (platform/FR-070)"
+
+    rows ++ env ++ dsl_errors ++ over ++ os_env
   end
 
   defp measure(package_root, uses) do
@@ -705,6 +771,7 @@ defmodule Gatehouse.PackageSurface do
   @doc "`mix package_surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
   def main(argv, root \\ File.cwd!()) do
     packages = packages(root)
+    exempt = os_env_exempt(root)
     roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
     globbed = roots |> Map.values() |> List.flatten() |> Enum.uniq() |> globbed()
     parsed = globbed |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
@@ -719,7 +786,7 @@ defmodule Gatehouse.PackageSurface do
     results =
       packages
       |> Task.async_stream(
-        &run_package(&1, package_uses(&1, roots[&1], globbed, parsed, by_root), argv, root),
+        &run_package(&1, package_uses(&1, roots[&1], globbed, parsed, by_root), argv, root, exempt),
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)
@@ -730,7 +797,7 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
-  defp run_package(package, uses, argv, root) do
+  defp run_package(package, uses, argv, root, exempt) do
     if "--write" in argv do
       {baseline, ceiling} = render(package, uses)
       File.write!(Path.join(package, @baseline), baseline)
@@ -743,7 +810,7 @@ defmodule Gatehouse.PackageSurface do
       :ok
     else
       try do
-        check_with(package, uses)
+        check_with(package, uses, exempt)
         Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
         :ok
       rescue

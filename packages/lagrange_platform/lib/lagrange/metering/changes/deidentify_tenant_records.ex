@@ -116,9 +116,9 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
     end
   end
 
-  # Raises rather than defaulting: a fallback key in version control makes
-  # every surrogate invertible.
-  defp key do
+  @doc "The configured de-identification key; raises when it is unset or under 32 bytes."
+  @spec key() :: binary()
+  def key do
     case Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:key] do
       key when is_binary(key) and byte_size(key) >= 32 ->
         key
@@ -139,7 +139,8 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
         """
 
       _short ->
-        raise "metering de-identification key must be at least 32 bytes"
+        raise "metering de-identification key `config :lagrange_platform, #{inspect(__MODULE__)}, key:` " <>
+                "must be at least 32 bytes"
     end
   end
 end

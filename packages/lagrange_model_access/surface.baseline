@@ -141,3 +141,5 @@ unused Lagrange.ModelAccess.Usage.unmeterable/0
 env lib/lagrange/model_access/cli/env.ex 1
 env lib/lagrange/model_access/cli/invoke.ex 2
 env lib/lagrange/model_access/cli/launch.ex 1
+env lib/lagrange/model_access/credentials.ex 1
+env lib/lagrange/model_access/platform_application.ex 3

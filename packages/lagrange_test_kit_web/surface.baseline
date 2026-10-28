@@ -1,1 +1,3 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+env lib/lagrange/test_kit/journey.ex 1
+env lib/lagrange/test_kit/surface/test.ex 1

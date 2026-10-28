@@ -6,16 +6,95 @@ defmodule Lagrange.Platform.Application do
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
+  alias Lagrange.Product.Declaration
+
+  require Logger
+
   @doc """
-  The checks a product runs before its tree starts: tracing attached when
-  configured, the delegated CLI launchable where agents run, and a stop
-  grace above the harness's own escalation. Raises on a misconfigured node.
+  The checks a product runs before its tree starts: the product declaration
+  loaded and every boot check passed over it (`platform/FR-068`), the
+  identity and de-identification keys set (`platform/FR-070`), tracing
+  attached when configured, the delegated CLI launchable where agents run,
+  and a stop grace above the harness's own escalation. Raises on a
+  misconfigured node.
   """
   @spec boot!() :: :ok
   def boot! do
+    :ok = check!(checks())
     :ok = Lagrange.Tracing.setup()
     _ = Lagrange.Engine.Roles.Model.Guard.verify_at_boot!()
     :ok = Lagrange.Engine.Runtime.verify_stop_grace!()
+  end
+
+  @doc """
+  Loads the configured product declaration and runs each of `checks` over it
+  (`nil` when it did not load); raises once listing every failure.
+  """
+  @spec check!([(Declaration.t() | nil -> :ok | {:error, String.t()})]) :: :ok
+  def check!(checks) do
+    {declaration, loaded} = load_declaration()
+
+    case loaded ++ for(check <- checks, {:error, message} <- [check.(declaration)], do: message) do
+      [] ->
+        :ok
+
+      failures ->
+        raise ArgumentError,
+              "this release cannot boot:\n\n" <> Enum.map_join(failures, "\n\n", &("  * " <> &1))
+    end
+  end
+
+  defp checks do
+    [
+      read(&Lagrange.Accounts.IdentityUrl.base_url/0),
+      read(&Lagrange.Mailer.Identity.from/0),
+      read(&Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0),
+      fn _declaration ->
+        if Lagrange.Billing.Rates.both_keys_set?() do
+          Logger.warning(
+            "`config :lagrange_platform, Lagrange.Billing.Rates, rates:` is ignored: " <>
+              "`Lagrange.Billing, rates:` is set. Remove the old key."
+          )
+        end
+
+        :ok
+      end
+    ]
+  end
+
+  defp read(reader) do
+    fn _declaration ->
+      try do
+        _ = reader.()
+        :ok
+      rescue
+        error -> {:error, error |> Exception.message() |> String.trim()}
+      end
+    end
+  end
+
+  defp load_declaration do
+    case Lagrange.Config.fetch_env(:lagrange_platform, :product) do
+      :error ->
+        {nil,
+         [
+           "`config :lagrange_platform, product:` is unset. Set it in `config/config.exs` " <>
+             "to the module that uses `Lagrange.Product`."
+         ]}
+
+      {:ok, product} ->
+        if is_atom(product) and Code.ensure_loaded?(product) and
+             Spark.Dsl.is?(product, Lagrange.Product) do
+          {Declaration.load!(), []}
+        else
+          {nil,
+           [
+             "`config :lagrange_platform, product:` names #{inspect(product)}, which is not a " <>
+               "product declaration: no module that uses `Lagrange.Product`. Set it in " <>
+               "`config/config.exs`."
+           ]}
+        end
+    end
   end
 
   @doc """
@@ -72,6 +151,7 @@ defmodule Lagrange.Platform.Application do
     if is_list(oban[:queues]), do: :ok = Lagrange.Engine.Flow.Runner.verify_queues!(oban[:queues])
 
     [
+      Supervisor.child_spec(Lagrange.Storage.Repository.Guard, id: :repository_guard),
       repo,
       {Phoenix.PubSub, name: Lagrange.Platform.Config.pubsub()},
       {Task.Supervisor, name: Lagrange.TaskSupervisor},
