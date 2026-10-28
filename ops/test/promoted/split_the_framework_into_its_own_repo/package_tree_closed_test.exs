@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageTreeClosedTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageTreeClosedTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-056/S1` -- every package path dependency stays in packages.
   """
   use ExUnit.Case, async: true

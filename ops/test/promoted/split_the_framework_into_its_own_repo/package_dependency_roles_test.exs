@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageDependencyRolesTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageDependencyRolesTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-011/S5` -- every package depends only on the roles its own role allows.
   An optional compile-time dependency (an installer's hook) is not one.
   """

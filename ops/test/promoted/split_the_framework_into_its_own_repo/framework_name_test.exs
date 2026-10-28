@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.FrameworkNameTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.FrameworkNameTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-057/S1` -- no package is named after the product.
   `platform/FR-057/S2` -- no package source names a product module.
   """

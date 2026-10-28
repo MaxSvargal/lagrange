@@ -114,7 +114,7 @@ SHALL learn nothing from the same request.
 
 Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
-`Axonn.Accounts.User` is the resource authentication itself reads. Admitting
+`Lagrange.Accounts.User` is the resource authentication itself reads. Admitting
 members to this question MUST NOT admit anyone to any other read of it — not to
 the subject lookup performed on every request, not to the email lookup, and not
 to sign-in. This is asserted directly rather than argued, because a widening
@@ -336,7 +336,7 @@ composes the message.
 
 The configured value is read at send time, not captured at compile time, so a
 release can change it without a rebuild. This is the rule
-`Axonn.Accounts.IdentityUrl` already applies to the host these emails link to,
+`Lagrange.Accounts.IdentityUrl` already applies to the host these emails link to,
 for the same reason: the two are halves of one identity, and a deployment that
 could configure the link but not the sender would mail working links from a
 domain it does not own.
@@ -1520,7 +1520,7 @@ Membership SHALL decide whether a scope may be built and SHALL filter no
 data. Identity resources (users, memberships) SHALL never be tenant-scoped.
 
 #### Scenario: identity resources are not tenant-scoped {#accounts/FR-054/S1}
-- **WHEN** the multitenancy strategy of `Axonn.Accounts.User` and `Axonn.Accounts.Membership` is read
+- **WHEN** the multitenancy strategy of `Lagrange.Accounts.User` and `Lagrange.Accounts.Membership` is read
 - **THEN** neither is tenant-scoped
 
 ### Requirement: `accounts/FR-055` — the unavailable page offers organization creation

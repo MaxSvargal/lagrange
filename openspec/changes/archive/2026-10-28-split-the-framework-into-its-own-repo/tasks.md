@@ -37,3 +37,4 @@
   {no-behavior: baseline rows only}
   Result: `platform/FR-011/S4` and `testing/FR-022/S4` to `S6` take rows in `ops/baselines/unlinked_scenarios.baseline`; the old `platform/FR-011/S1` to `S3` rows leave, since the new scenarios under those ids have tests.
   Decision: `testing/FR-022/S4` and `S5` grade `Ops.ProductTests`, which lives in the product's `ops/lib` and reads its apps; this tree has no such check, so its fixture test stays in the product (design D3).
+  Result: archiving left 81 `ops/baselines/spec_refs.baseline` rows naming the old `Axonn.*` and `packages/axonn_*` names the deltas replaced; they leave, and the illustrative `x.ex` row follows its path to `packages/lagrange_engine`.

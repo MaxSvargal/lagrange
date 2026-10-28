@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageOwnsItsDataTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageOwnsItsDataTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-055/S2` -- a framework or platform resource's migrations live in its package.
   """
   use ExUnit.Case, async: true

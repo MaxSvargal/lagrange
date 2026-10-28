@@ -19,7 +19,7 @@ outside its tenant's prefix.
 Derivation MUST refuse rather than sanitise. A component that cannot be made
 into a safe path segment is an error, and the error MUST name the **field**
 that was unsafe and never the value — the discipline
-`Axonn.Storage.Filesystem` already states for `{:error, {:unsafe_storage_segment,
+`Lagrange.Storage.Filesystem` already states for `{:error, {:unsafe_storage_segment,
 :tenant_ref}}`, for the same reason: the value is attacker-controlled and the
 error is read by an operator.
 

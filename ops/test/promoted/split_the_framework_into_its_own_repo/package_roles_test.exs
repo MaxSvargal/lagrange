@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageRolesTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageRolesTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-011/S1` -- there is one package tree.
   `platform/FR-011/S2` -- every package has exactly one role.
   `platform/FR-011/S3` -- a package a tenant installs reaches into no framework.

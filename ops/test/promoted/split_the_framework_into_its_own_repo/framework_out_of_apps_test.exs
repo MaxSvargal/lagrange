@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.FrameworkOutOfAppsTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.FrameworkOutOfAppsTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-055/S1` -- the framework and platform lists name only packages.
   """
   use ExUnit.Case, async: true

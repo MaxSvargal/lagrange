@@ -7,8 +7,8 @@ TBD - created by archiving change split-the-studio-shell-spec-by-owner. Update P
 
 ### Requirement: `web-shell/FR-393` — one component draws every gate's ask
 
-`<.gate ask={@ask} />` (`AxonnWeb.Shell.Gate`) SHALL draw an
-`%Axonn.Engine.Gate.Ask{}` as its `as` says:
+`<.gate ask={@ask} />` (`LagrangeWeb.Shell.Gate`) SHALL draw an
+`%Lagrange.Engine.Gate.Ask{}` as its `as` says:
 - `:modal`: a modal dialog holding a form with one field per input and
   choice, then one button per action;
 - `:choice`: each option of its choice with its label and preview, then
@@ -117,11 +117,11 @@ export `render/1` SHALL fail the build with a message naming the module and
 
 ### Requirement: `web-shell/FR-405` — a shell view declares its panes in a callback
 
-A LiveView that uses `AxonnWeb.Shell.Live` SHALL declare its panes by
+A LiveView that uses `LagrangeWeb.Shell.Live` SHALL declare its panes by
 defining `panes/0`, returning `[artifacts: map, asks: map]`. The shell
 SHALL validate the result after the module compiles and SHALL fail the
 compile naming any module that is not loaded or does not export
-`render/1`. `AxonnWeb.Shell.Live` SHALL NOT evaluate quoted options at
+`render/1`. `LagrangeWeb.Shell.Live` SHALL NOT evaluate quoted options at
 compile time.
 
 #### Scenario: a pane that cannot render fails the compile {#web-shell/FR-405/S1}
@@ -156,7 +156,7 @@ the kind and the view.
 
 ### Requirement: `web-shell/FR-407` — shell source text names no product
 
-No file under `packages/axonn_web_kit/lib/axonn_web/shell/` SHALL name a product
+No file under `packages/lagrange_web_kit/lib/lagrange_web/shell/` SHALL name a product
 module (`Axonn.Design`, `Axonn.Build`, `Axonn.Hosting`, `Axonn.Studio`,
 `AxonnWeb.Components.Studio` or a module under them) anywhere in its text,
 docs and comments included. `mix lint.comments` SHALL report each match

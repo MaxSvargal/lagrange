@@ -98,7 +98,7 @@ the same event id.
 
 ### Requirement: `webhooks/FR-004` — inbound events are verified, then processed once
 
-Each inbound source SHALL implement `Axonn.Webhooks.Inbound`: a key,
+Each inbound source SHALL implement `Lagrange.Webhooks.Inbound`: a key,
 verification of the raw body and headers against the source's secret,
 normalization of the payload, its idempotency key, and the handling of a
 normalized event. Receiving SHALL verify first. An unverified delivery

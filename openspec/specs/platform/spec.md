@@ -9,15 +9,15 @@ kernel they and the engine share. A platform unit names nothing above it.
 
 ### Requirement: `platform/FR-004` — the resource kernel names no platform context
 
-The `Axonn.Resource` extension and `Axonn.Scope`, with their checks,
+The `Lagrange.Resource` extension and `Lagrange.Scope`, with their checks,
 changes, transformers and verifiers, SHALL live in the Mix project
-`packages/axonn_resource`. That project SHALL depend on `ash` and
+`packages/lagrange_resource`. That project SHALL depend on `ash` and
 `ash_postgres` and on no other runtime library, and SHALL NOT depend on
 `apps/axonn`.
 
 No module of the package SHALL name an `Axonn` module the package does not
 define. What the kernel needs from the platform SHALL come from the
-`:axonn_resource` application environment: the operator check, the step-up
+`:lagrange_resource` application environment: the operator check, the step-up
 check and the audit change that `OperatorAccess` injects, the repo
 `PlatformRepo` sets, and the tenant source `Scope` reads a tenant through.
 
@@ -34,7 +34,7 @@ is active SHALL be the tenant source's answer.
 - **AND** its global changes include the configured audit change on create, update and destroy
 
 #### Scenario: an inactive tenant gets no scope {#platform/FR-004/S3}
-- **WHEN** `Axonn.Scope.for_tenant/2` is called for a suspended tenant
+- **WHEN** `Lagrange.Scope.for_tenant/2` is called for a suspended tenant
 - **THEN** it returns `{:error, :tenant_suspended}`
 - **AND** for an active tenant it returns a scope whose `tenant_id/1` is that tenant's id
 
@@ -113,7 +113,7 @@ relationships with `module_layer/1` is not empty, naming each reference.
 - **THEN** it returns an empty list
 
 #### Scenario: a platform relationship to a product resource is reported {#platform/FR-032/S2}
-- **WHEN** `reverse/2` is given `{Axonn.Hosting.Project, :templates, Axonn.Design.Template}` and `{Axonn.Design.Variant, :run, Axonn.Engine.Run}` with `module_layer/1`
+- **WHEN** `reverse/2` is given `{Axonn.Hosting.Project, :templates, Axonn.Design.Template}` and `{Axonn.Design.Variant, :run, Lagrange.Engine.Run}` with `module_layer/1`
 - **THEN** it returns the first and not the second
 
 #### Scenario: a module with no layer fails {#platform/FR-032/S3}
@@ -159,14 +159,14 @@ foreign key between the tables of a ported source and destination. The
 - **THEN** each reference it returns is among `relationships/1` of the configured domains
 
 #### Scenario: a ported reference is dropped as a relationship and as its foreign key {#platform/FR-043/S2}
-- **WHEN** `without_ported/2` is given `{Axonn.Engine.Thread, :project, Axonn.Hosting.Project}` as ported, that relationship, another of the same source and destination, the foreign key from `engine_threads` to `hosting_projects`, and one from `engine_threads` to `engine_runs`
+- **WHEN** `without_ported/2` is given `{Lagrange.Engine.Thread, :project, Axonn.Hosting.Project}` as ported, that relationship, another of the same source and destination, the foreign key from `engine_threads` to `hosting_projects`, and one from `engine_threads` to `engine_runs`
 - **THEN** it returns the other relationship and the `engine_runs` key
 
 ### Requirement: `platform/FR-005` — the kernel derives a domain's isolation cases
 
-`Axonn.Resource.Test.Isolation.cases(domain)` SHALL return one case
+`Lagrange.Resource.Test.Isolation.cases(domain)` SHALL return one case
 `{resource, kind}` for each resource of the domain whose policies isolate
-on the tenant (`Axonn.Resource.TenantIsolation.classify/1` answers
+on the tenant (`Lagrange.Resource.TenantIsolation.classify/1` answers
 `{:recognised, _}`) and each of `:read`, `:update`, `:destroy` for which
 the resource has a primary action. A resource whose policies do not
 concern the tenant SHALL have no case.
@@ -181,7 +181,7 @@ concern the tenant SHALL have no case.
 
 ### Requirement: `platform/FR-006` — a case seeds two tenants and proves one cannot reach the other
 
-`Axonn.Resource.Test.Isolation.check(case, tenants, opts)` SHALL seed a
+`Lagrange.Resource.Test.Isolation.check(case, tenants, opts)` SHALL seed a
 row of the case's resource for each of two tenants and, acting with the
 first tenant's scope, read, update or destroy the second tenant's row.
 It SHALL answer `:isolated` when the second tenant's row was not
@@ -199,7 +199,7 @@ each.
 
 ### Requirement: `platform/FR-007` — every tenant-scoped resource is covered or excepted
 
-`Axonn.Resource.Test.Isolation.uncovered(domains, except)` SHALL list
+`Lagrange.Resource.Test.Isolation.uncovered(domains, except)` SHALL list
 each tenant-scoped resource of the domains that has no case and is not
 in `except`. An exception SHALL carry a reason; one without SHALL raise.
 
@@ -211,44 +211,24 @@ in `except`. An exception SHALL carry a reason; one without SHALL raise.
 - **WHEN** `uncovered/2` runs over the configured domains with the platform's exceptions
 - **THEN** it returns an empty list
 
-### Requirement: `platform/FR-011` — the tenant SDK is its own tree and depends on no Axonn package
-
-The packages a tenant application installs SHALL live under `sdk/`, and
-no package under `packages/` SHALL be one a tenant installs. No package
-under `sdk/` SHALL depend on a package under `packages/` or an umbrella
-app, and no `sdk/` source SHALL name an `Axonn.*` module. The catalog
-SHALL offer items only from packages under `sdk/`.
-
-#### Scenario: the SDK packages are under sdk {#platform/FR-011/S1}
-- **WHEN** the repository's package directories are listed
-- **THEN** `axonn_gen`, `axonn_app`, `axonn_ai` and `axonn_payments` are under `sdk/` and none of them is under `packages/`
-
-#### Scenario: no SDK package reaches into Axonn {#platform/FR-011/S2}
-- **WHEN** each `sdk/*` package's dependencies and source are read
-- **THEN** no dependency is an umbrella app or a package under `packages/`, and no source file names an `Axonn.` module
-
-#### Scenario: the catalog offers only SDK items {#platform/FR-011/S3}
-- **WHEN** the catalog's items are listed
-- **THEN** every package item's package is a directory under `sdk/`, and the chat and payments items are among them
-
 ### Requirement: `platform/FR-008` — the platform is a package below the engine and the products
 
 Every context `ops/contexts.exs` places at layer `:l1` SHALL be compiled
-from `packages/axonn_platform` as the application `:axonn_platform`. That
-application SHALL depend on no umbrella app and not on `:axonn_engine`.
+from `packages/lagrange_platform` as the application `:lagrange_platform`. That
+application SHALL depend on no umbrella app and not on `:lagrange_engine`.
 
 #### Scenario: the platform's modules belong to its package {#platform/FR-008/S1}
-- **WHEN** the modules of the application `:axonn_platform` are listed
-- **THEN** they include `Axonn.Tenancy.Tenant`, `Axonn.Accounts.User` and `Axonn.Billing`, and the application `:axonn` lists none of them
+- **WHEN** the modules of the application `:lagrange_platform` are listed
+- **THEN** they include `Lagrange.Tenancy.Tenant`, `Lagrange.Accounts.User` and `Lagrange.Billing`, and the application `:axonn` lists none of them
 
 #### Scenario: the package depends on nothing above it {#platform/FR-008/S2}
-- **WHEN** the applications `:axonn_platform` depends on are read
-- **THEN** none of `:axonn`, `:axonn_web`, `:axonn_admin` or `:axonn_engine` is among them
+- **WHEN** the applications `:lagrange_platform` depends on are read
+- **THEN** none of `:axonn`, `:axonn_web`, `:axonn_admin` or `:lagrange_engine` is among them
 
 ### Requirement: `platform/FR-009` — the platform writes through the configured repo
 
 No platform module SHALL name `Axonn.Repo`; platform resources and
-queries SHALL use the repo `config :axonn_resource, :repo` names.
+queries SHALL use the repo `config :lagrange_resource, :repo` names.
 
 #### Scenario: no platform source names the app's repo {#platform/FR-009/S1}
 - **WHEN** the package's source is searched
@@ -256,13 +236,13 @@ queries SHALL use the repo `config :axonn_resource, :repo` names.
 
 ### Requirement: `platform/FR-010` — the host starts the platform as one child
 
-The package SHALL provide `Axonn.Platform.Supervisor`, which starts the
+The package SHALL provide `Lagrange.Platform.Supervisor`, which starts the
 platform's processes; the host SHALL start the platform by putting that
 child in its tree.
 
 #### Scenario: one child runs the platform {#platform/FR-010/S1}
 - **WHEN** the host application is running
-- **THEN** `Axonn.Platform.Supervisor` is a live, registered process
+- **THEN** `Lagrange.Platform.Supervisor` is a live, registered process
 
 ### Requirement: `platform/FR-012` — platform contexts reference only lower ranks
 
@@ -285,7 +265,7 @@ fail while any upward edge exists.
 
 ### Requirement: `platform/FR-013` — a tenant's lifecycle is an extension point
 
-`Axonn.Tenancy.Lifecycle` SHALL define the steps of a tenant's lifecycle
+`Lagrange.Tenancy.Lifecycle` SHALL define the steps of a tenant's lifecycle
 (a plan change, offboarding, purge) as callbacks, run every participant
 the configuration lists at each step within the step's transaction, and
 refuse a step a participant refuses. The participants SHALL be named only
@@ -465,40 +445,40 @@ retention age SHALL never be removed by a prune.
 ### Requirement: `platform/FR-014` — the SDK's generator and the library an application runs are two packages
 
 The tenant SDK SHALL ship what writes an application and what a written
-application names as two packages. `axonn_gen` SHALL hold the generators,
+application names as two packages. `lagrange_gen` SHALL hold the generators,
 the catalog items and the plan they apply, and an application SHALL list it
-for development and test only. `axonn_app` SHALL hold every SDK module that
+for development and test only. `lagrange_app` SHALL hold every SDK module that
 generated code, or a check the platform runs inside an application, names.
-`axonn_app` SHALL NOT depend on Igniter or on `axonn_gen`. Neither package
+`lagrange_app` SHALL NOT depend on Igniter or on `lagrange_gen`. Neither package
 SHALL depend on an Axonn package or name an `Axonn.` module, and each SHALL
-define modules only under its own root (`AxonnGen`, `AxonnApp`). The
-catalog SHALL run a generator item as `mix axonn_gen.gen.<id>`. A generated
-application's `.gatehouse.exs` MAY name an `AxonnGen` check, since its
+define modules only under its own root (`LagrangeGen`, `LagrangeApp`). The
+catalog SHALL run a generator item as `mix lagrange_gen.gen.<id>`. A generated
+application's `.gatehouse.exs` MAY name an `LagrangeGen` check, since its
 gates run in development and test only (`verification/FR-066`).
 
 #### Scenario: generated code names only the runtime library {#platform/FR-014/S1}
 - **WHEN** an application with an entity and an operation is generated, and the SDK names in its files are collected
-- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `AxonnGen.` name, and each `AxonnApp.` name is a module `axonn_app` defines
+- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `LagrangeGen.` name, and each `LagrangeApp.` name is a module `lagrange_app` defines
 
 #### Scenario: the runtime library has no Igniter dependency {#platform/FR-014/S2}
-- **WHEN** `axonn_app`'s dependencies and source are read
+- **WHEN** `lagrange_app`'s dependencies and source are read
 - **THEN** it lists no `igniter` dependency and no source file names `Igniter`
 
 #### Scenario: neither package reaches into Axonn {#platform/FR-014/S3}
 - **WHEN** the two packages' dependencies and modules are read
-- **THEN** neither depends on an Axonn package or names an `Axonn.` module, `axonn_app` does not depend on `axonn_gen`, each defines modules only under its own root, and no package defines `AxonnKit`
+- **THEN** neither depends on an Axonn package or names an `Axonn.` module, `lagrange_app` does not depend on `lagrange_gen`, each defines modules only under its own root, and no package defines `AxonnKit`
 
 #### Scenario: the catalog runs the generator package {#platform/FR-014/S4}
 - **WHEN** a generator item is installed
-- **THEN** the command the catalog runs is `mix axonn_gen.gen.<id>`, and every item `axonn_gen` ships is in the catalog
+- **THEN** the command the catalog runs is `mix lagrange_gen.gen.<id>`, and every item `lagrange_gen` ships is in the catalog
 
 ### Requirement: `platform/FR-015` — an application depends on the runtime library by version, and a vendored one is upgraded when it next builds
 
-Until `axonn_app` and `axonn_gen` are published together with the rest of
+Until `lagrange_app` and `lagrange_gen` are published together with the rest of
 the SDK, a generated application SHALL carry a copy of each under
-`vendor/axonn_app` and `vendor/axonn_gen`, the release the platform ships,
-and its `mix.exs` SHALL name `axonn_app` in every environment and
-`axonn_gen` for development and test by the relative `path:` of that copy.
+`vendor/lagrange_app` and `vendor/lagrange_gen`, the release the platform ships,
+and its `mix.exs` SHALL name `lagrange_app` in every environment and
+`lagrange_gen` for development and test by the relative `path:` of that copy.
 The platform SHALL write the copies when it generates or materializes the
 application, installs a catalog item into it, or proves it, and SHALL
 repoint an application whose `mix.exs` names either package by registry
@@ -508,7 +488,7 @@ replace the dependency, rewrite every `AxonnKit` name in the application's
 own files to its new module and remove `vendor/axonn_kit`. A vendored kit
 file that differs from the release it was copied from SHALL be named for
 the Coder, and SHALL NOT stop the upgrade or the build. An application that
-already depends on `axonn_app` SHALL NOT be upgraded. The platform SHALL
+already depends on `lagrange_app` SHALL NOT be upgraded. The platform SHALL
 NOT change an application that is not being built.
 
 #### Scenario: an application generated today vendors nothing and compiles {#platform/FR-015/S1}
@@ -517,7 +497,7 @@ NOT change an application that is not being built.
 
 #### Scenario: a vendored application is upgraded and compiles {#platform/FR-015/S2}
 - **WHEN** the upgrade runs on an application generated before this change, which vendors `axonn_kit`
-- **THEN** `vendor/axonn_kit` is gone, no file outside `vendor/axonn_gen` names `AxonnKit`, its `mix.exs` names `axonn_app` by `path: "vendor/axonn_app"`, and it compiles
+- **THEN** `vendor/axonn_kit` is gone, no file outside `vendor/lagrange_gen` names `AxonnKit`, its `mix.exs` names `lagrange_app` by `path: "vendor/lagrange_app"`, and it compiles
 
 #### Scenario: an edited vendored file is named, not fatal {#platform/FR-015/S3}
 - **WHEN** the vendored application has edited `vendor/axonn_kit/lib/axonn_kit/samples.ex` and kept `LICENSE` as released
@@ -528,12 +508,12 @@ NOT change an application that is not being built.
 - **THEN** it runs no command, changes no file and reports nothing upgraded
 
 #### Scenario: an application named by registry version is repointed {#platform/FR-015/S5}
-- **WHEN** a proof restores an application whose `mix.exs` names `axonn_app` and `axonn_gen` by `~> 1.0` from the `axonn` organization, with no `vendor/` copy
+- **WHEN** a proof restores an application whose `mix.exs` names `lagrange_app` and `lagrange_gen` by `~> 1.0` from the `axonn` organization, with no `vendor/` copy
 - **THEN** its `mix.exs` names both by their `vendor/` paths, the copies equal the release, and a second restore writes nothing
 
 #### Scenario: an application generated today carries the SDK release by path {#platform/FR-015/S6}
 - **WHEN** the platform generates an application
-- **THEN** its files under `vendor/axonn_app` and `vendor/axonn_gen` are the release the platform ships, and its `mix.exs` names `axonn_app` by `path: "vendor/axonn_app"` and `axonn_gen` by `path: "vendor/axonn_gen"` for development and test only
+- **THEN** its files under `vendor/lagrange_app` and `vendor/lagrange_gen` are the release the platform ships, and its `mix.exs` names `lagrange_app` by `path: "vendor/lagrange_app"` and `lagrange_gen` by `path: "vendor/lagrange_gen"` for development and test only
 
 ### Requirement: `platform/FR-003` — a context is reached only through the modules it exports
 
@@ -573,8 +553,8 @@ the export to the target's entry in the same diff.
 ### Requirement: `platform/FR-001` — a platform service names no framework or product module
 
 A platform service SHALL NOT reference a module of a layer above it: the
-framework (`Axonn.Engine`, `Axonn.ModelAccess`, `Axonn.ImageGeneration`,
-`Axonn.Tracing`) or a product or the shell (`Axonn.Build`, `Axonn.Design`,
+framework (`Lagrange.Engine`, `Lagrange.ModelAccess`, `Axonn.ImageGeneration`,
+`Lagrange.Tracing`) or a product or the shell (`Axonn.Build`, `Axonn.Design`,
 `Axonn.Studio`, `Axonn.Release`). The platform services are the namespaces
 ADR 0008 places in L1: `Accounts`, `Assets`, `Billing`, `Mailer`,
 `Metering`, `Operators`, `Passkeys`, `Resource`, `Routing`, `Sandbox`,
@@ -622,7 +602,7 @@ no `Axonn.` module. What it needs from the platform SHALL come through
 an argument or a behaviour that the caller fills. A package SHALL NOT
 depend on Ash, Ecto, Postgrex, Oban or Phoenix, or on an umbrella app,
 so its own suite runs with no database. Its only path dependencies SHALL
-be other packages and, for its tests, the `gatehouse` kit under `sdk/`.
+be other packages and, for its tests, the `gatehouse` kit.
 `ops/layers.exs` SHALL declare each package `library`.
 
 The three egress proxies SHALL be one proxy in `axonn_browser`, so one
@@ -636,7 +616,7 @@ address policy decides every request a confined browser or CLI makes.
 #### Scenario: a library depends on nothing that needs a database {#platform/FR-039/S2}
 - **WHEN** each package's `mix.exs` is read
 - **THEN** it depends on none of `ash`, `ash_postgres`, `ecto`, `ecto_sql`, `postgrex`, `oban`, `phoenix` and `phoenix_live_view`, and on no umbrella app
-- **AND** a path dependency points only at another package under `packages/` or at `sdk/gatehouse`
+- **AND** a path dependency points only at another package under `packages/`
 - **AND** the package has its own `test/test_helper.exs`
 
 #### Scenario: the layer declaration holds each library {#platform/FR-039/S3}
@@ -652,9 +632,9 @@ address policy decides every request a confined browser or CLI makes.
 ### Requirement: `platform/FR-002` — hosting, image model access and tenant workers use the vocabulary's names
 
 The context that hosts generated applications SHALL be the `Axonn.Hosting`
-namespace and Ash domain. Image model access SHALL be `Axonn.ModelAccess.Images`.
+namespace and Ash domain. Image model access SHALL be `Lagrange.ModelAccess.Images`.
 The tenant-fair Oban engine and the per-tenant worker base SHALL be in
-`Axonn.Tenancy`. No module SHALL be named under `Axonn.Sandbox`,
+`Lagrange.Tenancy`. No module SHALL be named under `Axonn.Sandbox`,
 `Axonn.ImageGeneration` or `Axonn.Workers`. `Sandbox` remains the word for
 an isolated runtime: the `ex_sandbox` and `ash_sandbox` libraries, and
 columns and modules that name that runtime.
@@ -690,7 +670,7 @@ derived from `Axonn.Hosting` SHALL be written into it.
 
 ### Requirement: `platform/FR-038` — the engine's source holds no product prompt, module or item word
 
-The engine's source, `packages/axonn_engine/lib/axonn/engine`, SHALL hold only code
+The engine's source, `packages/lagrange_engine/lib/lagrange/engine`, SHALL hold only code
 and prompts that any pipeline uses. A prompt, module or worker that one
 product uses SHALL live with that product, and the product SHALL load
 its own prompts. The engine SHALL name the units a flow fans out over as
@@ -1097,7 +1077,7 @@ settlement.
 ### Requirement: `platform/FR-054` — a resource adopts its tenant plumbing by naming one extension
 
 A resource whose rows belong to one tenant SHALL be able to adopt its
-tenant plumbing by naming one extension beside `Axonn.Resource`. The
+tenant plumbing by naming one extension beside `Lagrange.Resource`. The
 plumbing is:
 - a required `tenant_id`;
 - attribute multitenancy on it;
@@ -1107,7 +1087,7 @@ plumbing is:
 - the declaration that the resource is tenant-isolated, keyed by
   `tenant_id`.
 
-`Axonn.Resource` itself SHALL add none of this. A resource that names
+`Lagrange.Resource` itself SHALL add none of this. A resource that names
 nothing keeps exactly what it writes.
 
 Each element the resource writes itself SHALL win, and adopting twice SHALL
@@ -1132,9 +1112,9 @@ whether written or added.
 - **THEN** the build fails, naming the resource's `isolated?(true)` claim
 
 #### Scenario: the extension is refused without the resource extension {#platform/FR-054/S4}
-- **GIVEN** a resource that names the extension but not `Axonn.Resource`
+- **GIVEN** a resource that names the extension but not `Lagrange.Resource`
 - **WHEN** it compiles
-- **THEN** the build fails, naming `Axonn.Resource`
+- **THEN** the build fails, naming `Lagrange.Resource`
 
 ### Requirement: `platform/FR-060` — every package module is public, extension or internal, and the tier is read from the module
 
@@ -1256,3 +1236,104 @@ naming the file and module when any of this stops holding.
 - **GIVEN** the installer's templates are changed to call a module tiered internal
 - **WHEN** the gate step runs
 - **THEN** it fails naming the generated file and the internal module
+
+### Requirement: `platform/FR-011` — every package lives in one tree and declares the role that limits what it may depend on
+
+Every Mix package SHALL live under `packages/`; there SHALL be no `sdk/`
+tree. Every Mix package under `packages/` SHALL be assigned exactly one
+role in `ops/layers.exs`: framework, platform, library (a standalone
+library), tenant runtime or platform client. A library, tenant-runtime or
+platform-client package SHALL NOT depend on a framework or platform package
+or on an umbrella app. A platform package SHALL NOT depend on a framework
+package. The catalog SHALL offer package items only from library,
+tenant-runtime or platform-client packages.
+
+#### Scenario: there is one package tree {#platform/FR-011/S1}
+- **WHEN** the repository's package directories are listed
+- **THEN** there is no `sdk/` directory, and `axonn_gen`, `axonn_app`, `axonn_ai`, `axonn_payments`, `axonn_test_kit`, `gatehouse` and `gatehouse_openspec` (or their renamed successors) are under `packages/`
+
+#### Scenario: every package has exactly one role {#platform/FR-011/S2}
+- **WHEN** each Mix package under `packages/` is looked up in `ops/layers.exs`
+- **THEN** exactly one of the framework, platform, library, tenant-runtime and platform-client lists names its directory
+
+#### Scenario: a package a tenant installs reaches into no framework {#platform/FR-011/S3}
+- **WHEN** the dependencies of each library, tenant-runtime and platform-client package are read
+- **THEN** none is a framework package, a platform package or an umbrella app
+
+#### Scenario: the catalog offers only installable packages {#platform/FR-011/S4}
+- **WHEN** the catalog's package items are listed
+- **THEN** every item's package is a library, tenant-runtime or platform-client package under `packages/`, and the chat and payments items are among them
+
+#### Scenario: every package depends only on the roles its own role allows {#platform/FR-011/S5}
+- **WHEN** the runtime and test dependencies of every Mix package under `packages/` are read with each package's role
+- **THEN** a library depends only on libraries; a tenant-runtime or platform-client package only on libraries and tenant-runtime packages; a platform package on no framework package; and no package on an umbrella app
+
+### Requirement: `platform/FR-055` — no framework or platform code lives in an app
+
+No file under `apps/` SHALL be assigned the framework or platform layer in
+`ops/layers.exs`. Framework and platform code SHALL live only in packages,
+so that every umbrella app holds product code alone. The migrations and
+resource snapshots of a package's resources SHALL live in that package.
+
+#### Scenario: the framework and platform lists name only packages {#platform/FR-055/S1}
+- **WHEN** the framework and platform lists of `ops/layers.exs` are read
+- **THEN** every path in them starts with `packages/`
+
+#### Scenario: a framework or platform resource's migrations live in its package {#platform/FR-055/S2}
+- **WHEN** the tables created by migrations under `apps/*/priv` are compared with the tables of resources a package defines
+- **THEN** no migration under `apps/*/priv` creates or alters a table of a package's resource
+
+### Requirement: `platform/FR-056` — a package depends on nothing outside the package tree
+
+No package under `packages/` SHALL declare a path dependency that resolves
+outside `packages/`, and no package SHALL depend on an umbrella app, so the
+package tree can leave the repository whole. No package source SHALL name a
+path of this repository outside its own directory, and a product SHALL
+reach a package's source only through Mix's resolved dependency paths.
+
+#### Scenario: every package path dependency stays in packages {#platform/FR-056/S1}
+- **WHEN** every `path:` dependency in every `packages/*/mix.exs` is resolved
+- **THEN** each resolves to a directory under `packages/`, and no dependency names an umbrella app
+
+#### Scenario: no package source names a path of this repository {#platform/FR-056/S2}
+- **WHEN** every `.ex` file under `packages/*/lib` is read
+- **THEN** no string literal in it names `apps/` or a path outside the package's own directory, and no product module reads a package's source through a path to `packages/`
+
+### Requirement: `platform/FR-057` — the framework does not carry the product's name
+
+No package under `packages/` SHALL be named with the product's `axonn_`
+prefix, and no package source SHALL define or name a module under the
+product's `Axonn`, `AxonnWeb` or `AxonnAdminWeb` namespaces. No package
+source SHALL name the product's OTP applications (`:axonn`, `:axonn_web`,
+`:axonn_admin`): a package reads its configuration from its own OTP
+application and emits telemetry under the `:lagrange` prefix. The product
+SHALL keep those names.
+
+#### Scenario: no package is named after the product {#platform/FR-057/S1}
+- **WHEN** the Mix packages under `packages/` and their OTP application names are listed
+- **THEN** none starts with `axonn_`
+
+#### Scenario: no package source names a product module {#platform/FR-057/S2}
+- **WHEN** every `.ex` and `.exs` file under `packages/*/lib` is read
+- **THEN** none defines or names a module under `Axonn.`, `AxonnWeb.` or `AxonnAdminWeb.`, or one named `Axonn`, `AxonnWeb` or `AxonnAdminWeb`
+
+#### Scenario: no package source names a product OTP application {#platform/FR-057/S3}
+- **WHEN** every `.ex` and `.exs` file under `packages/*/lib` and `packages/*/config` is read
+- **THEN** none names the atom `:axonn`, `:axonn_web` or `:axonn_admin`, so no package reads the product's configuration or emits an event under the product's prefix
+
+### Requirement: `platform/FR-067` — a package's code names only modules its production dependencies define
+
+A module under `packages/*/lib` SHALL name only modules defined in its own
+package, in a package it depends on outside `only: [:dev, :test]`, or in a
+package it declares `optional: true` and guards with `Code.ensure_loaded?/1`,
+so the dependency graph `ops/layers.exs` checks is the graph the code
+follows. No package's application tree SHALL be started from a package
+below it in `ops/layers.exs`.
+
+#### Scenario: a package names no module outside its production dependencies {#platform/FR-067/S1}
+- **WHEN** every remote call, alias and `use` in `packages/*/lib` is resolved to the package that defines its module
+- **THEN** each resolves to the package itself, a production dependency of it, or an optional dependency guarded by `Code.ensure_loaded?/1`
+
+#### Scenario: no package's code reaches into another package's test support {#platform/FR-067/S2}
+- **WHEN** the modules defined under `packages/*/test` are listed
+- **THEN** no file under `packages/*/lib` names one of them

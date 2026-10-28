@@ -606,9 +606,7 @@ platform/FR-008/S1
 platform/FR-008/S2
 platform/FR-009/S1
 platform/FR-010/S1
-platform/FR-011/S1
-platform/FR-011/S2
-platform/FR-011/S3
+platform/FR-011/S4
 platform/FR-012/S1
 platform/FR-012/S2
 platform/FR-012/S3
@@ -778,6 +776,9 @@ testing/FR-020/S4
 testing/FR-022/S1
 testing/FR-022/S2
 testing/FR-022/S3
+testing/FR-022/S4
+testing/FR-022/S5
+testing/FR-022/S6
 testing/FR-024/S1
 testing/FR-027/S1
 testing/FR-027/S2

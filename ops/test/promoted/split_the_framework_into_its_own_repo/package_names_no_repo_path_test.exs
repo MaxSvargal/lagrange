@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoRepoPathTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoRepoPathTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-056/S2` -- no package source names a path of this repository.
   """
   use ExUnit.Case, async: true

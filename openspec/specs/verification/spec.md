@@ -74,7 +74,7 @@ file. An unknown context SHALL print the declared context names and exit
 non-zero.
 
 #### Scenario: a brief lists the context's resources and gates {#verification/FR-047/S1}
-- **WHEN** `mix axonn.context.brief Axonn.Webhooks` runs
+- **WHEN** `mix axonn.context.brief Lagrange.Webhooks` runs
 - **THEN** it prints the context's layer and rank, each of its resources with its actions, and the gate steps whose scope covers `apps/axonn/lib/axonn/webhooks`
 
 #### Scenario: a new resource appears with no doc edit {#verification/FR-047/S2}
@@ -117,7 +117,7 @@ The step SHALL fail when the sync would change any file, and its fix
 SHALL be `mix usage_rules.sync --yes`, which `mix fix` runs.
 
 #### Scenario: a package rule edited without a resync fails {#verification/FR-055/S1}
-- **WHEN** a line is added to `packages/axonn_resource/usage-rules.md` and the skills are not resynced
+- **WHEN** a line is added to `packages/lagrange_resource/usage-rules.md` and the skills are not resynced
 - **THEN** `precommit` fails on the `usage_rules` step and names `mix usage_rules.sync --yes` as its fix
 
 #### Scenario: an unrelated diff skips the step {#verification/FR-055/S2}
@@ -172,7 +172,7 @@ no opt-out.
 - **THEN** the app's row falls by one and no row rises
 
 #### Scenario: the shell has none {#verification/FR-057/S3}
-- **WHEN** the baseline check reads `packages/axonn_web_kit/lib/axonn_web/shell/`
+- **WHEN** the baseline check reads `packages/lagrange_web_kit/lib/lagrange_web/shell/`
 - **THEN** it finds no opt-out module there
 
 ### Requirement: `verification/FR-020` — mutation testing runs only when asked
@@ -476,7 +476,7 @@ SHALL run it.
 - **THEN** it raises naming the first two and not the third
 
 #### Scenario: an incubating proposal stays out of the packages, and approved changes are not read {#verification/FR-058/S3}
-- **WHEN** the check reads a platform draft whose section reads `one (incubating)`, an approved change with no `level:`, and a second incubating draft whose `tasks.md` names `packages/axonn_engine/lib/axonn/engine/x.ex`
+- **WHEN** the check reads a platform draft whose section reads `one (incubating)`, an approved change with no `level:`, and a second incubating draft whose `tasks.md` names `packages/lagrange_engine/lib/lagrange/engine/x.ex`
 - **THEN** it raises naming only the third
 
 ### Requirement: `verification/FR-001` — an example lives in a companion module and runs as a test named by its subject key
@@ -771,7 +771,7 @@ block ready to paste into the companion.
 
 ### Requirement: `verification/FR-029` — each generic renderer has one derived suite
 
-`AxonnWeb.Surface.Test` SHALL keep a registry of the generic renderers
+`LagrangeWeb.Surface.Test` SHALL keep a registry of the generic renderers
 that draw declarations: gate asks, run progress, role words, terminal
 causes, refusals, action forms and walls. Each entry SHALL name a derived
 suite, or SHALL give a reason why it has none. `completeness/1` SHALL
@@ -865,7 +865,7 @@ hand-written tests SHALL remain reported as unkeyed.
 
 ### Requirement: `verification/FR-034` — journeys are one form for pages and products
 
-`use AxonnWeb.Journey` SHALL declare journeys:
+`use LagrangeWeb.Journey` SHALL declare journeys:
 - each journey's state SHALL be built from `given` and `actor`, as in the
   examples kit;
 - its steps SHALL be a person's acts (`visit`, `fill`, `press`,
@@ -934,7 +934,7 @@ or a model judge. No image comparison SHALL be an oracle.
 
 ### Requirement: `verification/FR-037` — each port has one conformance suite
 
-`Axonn.Ports.Conformance` SHALL list each port the engine binds with
+`Lagrange.Ports.Conformance` SHALL list each port the engine binds with
 `Binding.impl/1`, and each platform port (agent runs, design, hosting,
 tools). Each conformance suite SHALL declare the port it checks, the adapter
 it runs against and its tier, and the registry SHALL be read from those
@@ -1072,7 +1072,7 @@ a journey file or its support.
 
 ### Requirement: `verification/FR-064` — the gate tools are a framework package any project configures
 
-The generic gate tools SHALL live in the framework package `sdk/gatehouse`.
+The generic gate tools SHALL live in the framework package `packages/gatehouse`.
 That package SHALL depend on nothing beyond Elixir, Mix and ExUnit, and no
 file under its `lib` SHALL name an `Axonn`, `AxonnWeb` or `Ops` module or an
 `apps/`, `packages/` or `ops/` path. It SHALL read a project's settings from
@@ -1085,7 +1085,7 @@ SHALL carry a `@moduledoc`, and its `mix.exs` SHALL list the files a hex
 package ships.
 
 #### Scenario: the package names no product {#verification/FR-064/S1}
-- **WHEN** every file under `sdk/gatehouse/lib` and `sdk/gatehouse/mix.exs` is read
+- **WHEN** every file under `packages/gatehouse/lib` and `packages/gatehouse/mix.exs` is read
 - **THEN** none names `Axonn`, `AxonnWeb`, `Ops.`, `apps/`, `packages/` or `ops/`
 - **AND** `mix.exs` declares no dependency other than `ex_doc` for `:dev`
 
@@ -1095,12 +1095,12 @@ package ships.
 - **AND** its `steps(:precommit)` returns `Gatehouse.Step` structs with the same names, in the same order, as the table in `docs/agents/gates.md`
 
 #### Scenario: every public module is documented {#verification/FR-064/S3}
-- **WHEN** each module compiled from `sdk/gatehouse/lib` is inspected
+- **WHEN** each module compiled from `packages/gatehouse/lib` is inspected
 - **THEN** each has a `@moduledoc` that is not `false`, or is a Mix task with a `@shortdoc`
 
 ### Requirement: `verification/FR-065` — no tool is loaded by path
 
-No file under `apps/`, `packages/`, `sdk/` or `ops/lib`, and no root
+No file under `apps/`, `packages/` or `ops/lib`, and no root
 `mix.exs` or `.gatehouse.exs`, SHALL call `Code.require_file` on a file
 under `ops/lib`. Root `mix.exs` and every umbrella app that uses `Ops.*`
 SHALL take `ops/` as the path dependency `:axonn_ops` with
@@ -1109,7 +1109,7 @@ the same way. The `precommit`, `prepush` and `fix` aliases SHALL run
 `gatehouse.run precommit`, `gatehouse.run prepush` and `gatehouse.fix`.
 
 #### Scenario: nothing path-loads ops code {#verification/FR-065/S1}
-- **WHEN** every tracked `.ex` and `.exs` file under `apps/`, `packages/`, `sdk/` and `ops/lib`, and root `mix.exs`, is read
+- **WHEN** every tracked `.ex` and `.exs` file under `apps/`, `packages/` and `ops/lib`, and root `mix.exs`, is read
 - **THEN** none calls `Code.require_file` with a path containing `ops/lib`
 
 #### Scenario: ops is a dev and test dependency {#verification/FR-065/S2}
@@ -1123,7 +1123,7 @@ the same way. The `precommit`, `prepush` and `fix` aliases SHALL run
 
 ### Requirement: `verification/FR-066` — a generated app has precommit and prepush from the package
 
-`AxonnGen.dependencies/0` SHALL include
+`LagrangeGen.dependencies/0` SHALL include
 `{:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}`,
 and the build's release SHALL vendor `gatehouse` beside the other framework
 packages. A generated app SHALL get a `.gatehouse.exs` and the aliases
@@ -1136,12 +1136,12 @@ test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 (`testing/FR-054`: a generated app gets advice, never a refusal).
 
 #### Scenario: the scaffold depends on the package {#verification/FR-066/S1}
-- **WHEN** `AxonnGen.dependencies/0` is called and the release's package list is read
+- **WHEN** `LagrangeGen.dependencies/0` is called and the release's package list is read
 - **THEN** the list holds the `gatehouse` entry with `only: [:dev, :test], runtime: false`
 - **AND** the release vendors `gatehouse`
 
 #### Scenario: a generated app's gates are the default set {#verification/FR-066/S2}
-- **WHEN** `priv/base/.gatehouse.exs.eex` and `priv/base/mix.exs.eex` in `sdk/axonn_gen` are read
+- **WHEN** `priv/base/.gatehouse.exs.eex` and `priv/base/mix.exs.eex` in `packages/lagrange_gen` are read
 - **THEN** the config names the steps `compile`, `deps.unlock`, `format`, `test_hygiene` and `quarantine` for precommit, and adds `test.affected` for prepush
 - **AND** `mix.exs.eex` holds the `precommit` and `prepush` aliases
 
@@ -1152,7 +1152,7 @@ test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 ### Requirement: `verification/FR-067` — the layer and context-graph engine is `Gatehouse.Graph`
 
 The layer map, context ranks and exports, module-reference measurement,
-edge baseline and migration parser SHALL live in `sdk/gatehouse` as
+edge baseline and migration parser SHALL live in `packages/gatehouse` as
 `Gatehouse.Graph`, which SHALL name no `Ash`, `Spark` or `Foundry` module.
 `Gatehouse.Graph.violations/2` SHALL be public and pure: given edges and a
 graph config, it SHALL return `Gatehouse.Finding` structs without reading
@@ -1162,7 +1162,7 @@ Axonn's `Ops.Layers`, `Ops.DomainGraph` and `Ops.ContextExports` SHALL
 call it with Axonn's data.
 
 #### Scenario: the engine names no framework {#verification/FR-067/S1}
-- **WHEN** every file under `sdk/gatehouse/lib/gatehouse/graph` and `sdk/gatehouse/lib/gatehouse/graph.ex` is read
+- **WHEN** every file under `packages/gatehouse/lib/gatehouse/graph` and `packages/gatehouse/lib/gatehouse/graph.ex` is read
 - **THEN** none names `Ash`, `Spark` or `Foundry`
 
 #### Scenario: a rank violation is found from given edges {#verification/FR-067/S2}
@@ -1554,7 +1554,7 @@ Every Mix project under `apps/` and `packages/` that has a `lib` directory SHALL
 `Gatehouse.BoundaryOptOuts` SHALL count an opt-out declared in `lib`, `dev`, `test/support` or `test/promoted/*/support`, whether written as `use Boundary` or through a wrapper listed in `uses:`; and SHALL attribute it to the module that encloses the `use` line, never to a `defmodule` shown inside a documentation string.
 
 #### Scenario: a wrapper opt-out counts {#verification/FR-091/S1}
-- **WHEN** a module declares `use Axonn.Domain` with `boundary: [check: [in: false, out: false]]`
+- **WHEN** a module declares `use Lagrange.Domain` with `boundary: [check: [in: false, out: false]]`
 - **THEN** it is counted exactly as the same options on `use Boundary`
 
 #### Scenario: a defmodule in a moduledoc is not the module {#verification/FR-091/S2}
@@ -1585,7 +1585,7 @@ Every Mix project under `apps/` and `packages/` that has a `lib` directory SHALL
 - **THEN** the tool offers no shared root for that namespace and lists the task as not placed, naming the target
 
 ### Requirement: `verification/FR-100` — the gettext step sees every msgid the app and the web kit call
-The precommit `gettext` step SHALL fail when the web app's catalogue lacks a msgid that `apps/axonn_web` or `packages/axonn_web_kit` calls, and `mix gettext.extract` in `apps/axonn_web` SHALL write that msgid back with a reference relative to the umbrella root for a kit file.
+The precommit `gettext` step SHALL fail when the web app's catalogue lacks a msgid that `apps/axonn_web` or `packages/lagrange_web_kit` calls, and `mix gettext.extract` in `apps/axonn_web` SHALL write that msgid back with a reference relative to the umbrella root for a kit file.
 
 #### Scenario: a missing msgid fails the step {#verification/FR-100/S1}
 - **WHEN** one msgid called from the app and one called from the kit are deleted from `default.pot` and the precommit `gettext` step runs

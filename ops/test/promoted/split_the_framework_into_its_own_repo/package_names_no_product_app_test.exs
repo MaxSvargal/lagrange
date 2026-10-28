@@ -1,4 +1,4 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoProductAppTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoProductAppTest do
   @moduledoc "`platform/FR-057/S3` -- no package source or config names a product OTP app."
   use ExUnit.Case, async: true
 

@@ -135,8 +135,8 @@ release during a deploy MUST NOT stop or restart the edge.
 
 Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
-The gate is `AxonnWeb.InternalEndpoint`, bound to a loopback address by
-`config/config.exs`, with `AxonnWeb.InternalEndpoint.Guard` refusing to boot on
+The gate is `LagrangeWeb.InternalEndpoint`, bound to a loopback address by
+`config/config.exs`, with `LagrangeWeb.InternalEndpoint.Guard` refusing to boot on
 a routable address. The bind is the whole of its protection: Caddy has no
 credential to present mid-handshake.
 

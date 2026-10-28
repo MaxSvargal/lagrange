@@ -1,5 +1,7 @@
-defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependenciesTest do
+defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependenciesTest do
   @moduledoc """
+  Promoted out of the archived change split-the-framework-into-its-own-repo.
+
   `platform/FR-067/S1`, `S2` -- a package's lib names only modules its own
   package, a production dependency, or a guarded optional dependency
   defines, and never a module defined under a package's test tree.
@@ -42,8 +44,7 @@ defmodule Contract.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependenciesTe
           package not in owners,
           not Enum.any?(owners, &allowed?(deps[package], &1, guarded)),
           uniq: true,
-          do:
-            "#{Path.relative_to(path, @root)}: #{inspect(name)} (#{Enum.join(owners, ", ")})"
+          do: "#{Path.relative_to(path, @root)}: #{inspect(name)} (#{Enum.join(owners, ", ")})"
 
     assert bad == [], Enum.join(bad, "\n")
   end

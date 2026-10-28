@@ -51,7 +51,7 @@ credential value off.
 
 #### Scenario: no public function returns a credential record {#model-access/015-FR-005/S1}
 
-- **WHEN** any of the three `Axonn.ModelAccess` domain-module functions is called
+- **WHEN** any of the three `Lagrange.ModelAccess` domain-module functions is called
 - **THEN** the returned value contains no secret, no encrypted secret, and no credential id
 - **AND** the credential record is not returned and not inspected whole
 
@@ -60,7 +60,7 @@ credential value off.
 `credential_funding_source/2` MUST return `{:ok, :platform | :tenant}` or `:error`.
 
 A caller MUST NOT read `:error` as `:platform`. An unestablished funder becomes an
-accounting gap, never a defaulted row — the same rule `Axonn.Metering` states for
+accounting gap, never a defaulted row — the same rule `Lagrange.Metering` states for
 its own writes.
 
 #### Scenario: an unestablished funder is an error, not a default {#model-access/015-FR-024/S1}
@@ -154,7 +154,7 @@ left absent.
 omit a guarantee. The table is data rather than prose for exactly this reason: a table in
 a moduledoc cannot be read at runtime and written onto a run, so the absence it describes
 would be as invisible as this requirement forbids. *(This file does not restate the table
-— `Axonn.ModelAccess.Backend` holds it.)*
+— `Lagrange.ModelAccess.Backend` holds it.)*
 
 #### Scenario: guarantee/2 is total over kinds and guarantees {#model-access/015-FR-014/S1}
 
@@ -292,7 +292,7 @@ gone.
 
 The tenant being asked about is the tenant the call is already being made for, so there is
 no scope to borrow — the resolution happens on the control plane before any actor context
-exists, the same position as `Axonn.Metering`'s writes. Neither function returns anything
+exists, the same position as `Lagrange.Metering`'s writes. Neither function returns anything
 from which a credential could be reconstructed (`015-FR-005`).
 
 #### Scenario: the unauthorized reads leak nothing {#model-access/FR-006/S1}
@@ -517,7 +517,7 @@ after it is submitted.
 
 What it adds is the rule for
 the one path that legitimately handles the value — the form the person types it
-into. MEASURED, and recorded in `Axonn.ModelAccess.Credential`'s own moduledoc:
+into. MEASURED, and recorded in `Lagrange.ModelAccess.Credential`'s own moduledoc:
 the resource's redaction does not cover a changeset in flight. A form that
 re-renders itself after a validation failure is holding that changeset, and it
 is the place a secret gets echoed back onto a page.
@@ -690,7 +690,7 @@ toward the total that is refused.
 A tool set stated at launch is a boundary only if the child cannot obtain,
 through some other mechanism, a capability the set does not name.
 
-MEASURED and recorded in `Axonn.ModelAccess.Cli.Args`: the flag
+MEASURED and recorded in `Lagrange.ModelAccess.Cli.Args`: the flag
 that pins the built-in **tool** set does not pin the built-in **agent** set. An agent is launched with a tool set of its own, which is not derived
 from its parent's.
 
@@ -739,7 +739,7 @@ Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/a
 
 - **WHEN** a module needs the no-output deadline
 - **THEN** it reads it from `model-access`
-- **AND** `Axonn.ModelAccess.Cli` reads it the same way
+- **AND** `Lagrange.ModelAccess.Cli` reads it the same way
 - **AND** no module outside the delegated-CLI driver names the adapter to get it
 
 #### Scenario: funding and usage are model-access vocabulary {#model-access/FR-021/S2}
@@ -1420,28 +1420,28 @@ independently of the baseline.
 
 ### Requirement: `model-access/FR-043` — ModelAccess is a package that depends on no app
 
-`Axonn.ModelAccess` and every module under it SHALL be compiled from
-`packages/axonn_model_access` as the application `:axonn_model_access`,
+`Lagrange.ModelAccess` and every module under it SHALL be compiled from
+`packages/lagrange_model_access` as the application `:lagrange_model_access`,
 which SHALL depend on no umbrella app.
 
 #### Scenario: ModelAccess's modules belong to its package {#model-access/FR-043/S1}
-- **WHEN** the modules of the application `:axonn_model_access` are listed
-- **THEN** they include `Axonn.ModelAccess.EngineHarness`, `Axonn.ModelAccess.EngineModels` and `Axonn.ModelAccess.Cli`, and the application `:axonn` lists none of them
+- **WHEN** the modules of the application `:lagrange_model_access` are listed
+- **THEN** they include `Lagrange.ModelAccess.EngineHarness`, `Lagrange.ModelAccess.EngineModels` and `Lagrange.ModelAccess.Cli`, and the application `:axonn` lists none of them
 
 #### Scenario: the package depends on no app {#model-access/FR-043/S2}
-- **WHEN** the applications `:axonn_model_access` depends on are read
-- **THEN** none of `:axonn`, `:axonn_web` or `:axonn_admin` is among them, and `:axonn_engine` and `:axonn_platform` are
+- **WHEN** the applications `:lagrange_model_access` depends on are read
+- **THEN** none of `:axonn`, `:axonn_web` or `:axonn_admin` is among them, and `:lagrange_engine` and `:lagrange_platform` are
 
 ### Requirement: `model-access/FR-044` — the host binds the engine's model ports to ModelAccess
 
 The host's configuration SHALL bind the engine's `harness` and `models`
-ports to `Axonn.ModelAccess.EngineHarness` and
-`Axonn.ModelAccess.EngineModels` outside the test environment; neither
+ports to `Lagrange.ModelAccess.EngineHarness` and
+`Lagrange.ModelAccess.EngineModels` outside the test environment; neither
 package SHALL name the other's binding.
 
 #### Scenario: production binds the adapters {#model-access/FR-044/S1}
 - **WHEN** the `:prod` configuration is evaluated
-- **THEN** the engine's `harness` port is `Axonn.ModelAccess.EngineHarness` and its `models` port is `Axonn.ModelAccess.EngineModels`
+- **THEN** the engine's `harness` port is `Lagrange.ModelAccess.EngineHarness` and its `models` port is `Lagrange.ModelAccess.EngineModels`
 
 ### Requirement: `model-access/FR-050` — the `:api` kind runs the agent loop in the platform, with the same tools
 
@@ -1450,7 +1450,7 @@ provider's messages API. It SHALL be offered the same tools a `:delegated_cli`
 invocation of the same profile is offered. File, search and shell tools SHALL
 execute inside the run's sandbox with the same grants, and the engine's MCP
 tools SHALL be called through the same server. It SHALL report through
-`Axonn.Engine.Harness` the same events, outcomes, interruption and
+`Lagrange.Engine.Harness` the same events, outcomes, interruption and
 cancellation semantics as the delegated CLI, so the engine cannot tell which
 kind ran. Each model call SHALL be recorded with its model, prompt version,
 measured tokens and cost.

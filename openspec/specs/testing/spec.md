@@ -67,7 +67,11 @@ A product app's test SHALL NOT take as its subject a module that a framework
 package defines. The precommit product-tests step SHALL refuse such a test,
 naming its file, line, the module and the package that defines it. A module
 defined in the product app is not a framework module, even when its name
-shares a package's namespace.
+shares a package's namespace. A test file that names a module a product app's
+`lib` or test support defines, other than its `ConnCase` or `DataCase`, needs
+the product, so it is a product test of the framework's use and is not
+refused. A test under an app SHALL carry only the product's requirement
+ids; a framework requirement's scenarios SHALL be tested in a package.
 
 #### Scenario: an app test keyed to a package's module is refused {#testing/FR-022/S1}
 - **WHEN** an app test's subject names a module that a package's `lib` defines
@@ -80,6 +84,18 @@ shares a package's namespace.
 #### Scenario: the product app holds no framework subjects {#testing/FR-022/S3}
 - **WHEN** the product-tests check runs over every product app in the repository
 - **THEN** it reports no framework subject
+
+#### Scenario: a test that needs the product is a product test of the framework's use {#testing/FR-022/S4}
+- **WHEN** an app test's subject names a package's module, and its file names a module the product's `lib` or test support defines
+- **THEN** the product-tests check reports nothing for it
+
+#### Scenario: the case templates alone do not make a test need the product {#testing/FR-022/S5}
+- **WHEN** an app test's subject names a package's module, and the only product modules its file names are a `ConnCase` or `DataCase`
+- **THEN** the product-tests check fails, naming the test's file and line, the module and the package
+
+#### Scenario: an app test carries no framework requirement id {#testing/FR-022/S6}
+- **WHEN** the requirement ids tagged by every test under `apps/` are read with the capability that holds each id
+- **THEN** none is held by a framework capability, and a failure names the test's file and line, the id and the package that should prove it
 
 ### Requirement: `testing/FR-023` — a moved test's archived pointer is repaired
 
@@ -195,10 +211,10 @@ the `:integration_cli` tier, run only through `mix test.live` on request.
 ### Requirement: `testing/FR-011` — a product test takes a framework form
 
 Each product test file SHALL be classified by the form it uses:
-- an examples companion (`use Axonn.Examples`);
+- an examples companion (`use Lagrange.Examples`);
 - a derived surface suite;
-- a journey (`use AxonnWeb.Journey`);
-- an engine-kit run (`Axonn.Engine.Test.Case`);
+- a journey (`use LagrangeWeb.Journey`);
+- an engine-kit run (`Lagrange.Engine.Test.Case`);
 - a port conformance suite;
 - a contract grader.
 
@@ -226,7 +242,7 @@ that behaviour belongs to the framework package's tests.
 - **THEN** the overlap check fails, naming the test
 
 #### Scenario: a product test of a framework module is reported {#testing/FR-012/S2}
-- **WHEN** a product test file is keyed `subject: "Axonn.Engine.Pipeline.run"`
+- **WHEN** a product test file is keyed `subject: "Lagrange.Engine.Pipeline.run"`
 - **THEN** the overlap check reports it as a framework subject in a product tree
 
 ### Requirement: `testing/FR-013` — a browser test is a smoke journey
@@ -236,7 +252,7 @@ A product test SHALL run in a real browser only as a journey marked
 SHALL be refused.
 
 #### Scenario: a browser test outside a smoke journey is refused {#testing/FR-013/S1}
-- **WHEN** a test module tagged `:playwright` does not use `AxonnWeb.Journey`
+- **WHEN** a test module tagged `:playwright` does not use `LagrangeWeb.Journey`
 - **THEN** the form check fails, naming the file
 
 ### Requirement: `testing/FR-014` — product tests are fast by default
@@ -1354,7 +1370,7 @@ remain.
 
 ### Requirement: `testing/FR-063` — the test kit starts a suite's database
 
-`AxonnTestKit.start/1` SHALL take the suite's repos and its migration paths
+`LagrangeTestKit.start/1` SHALL take the suite's repos and its migration paths
 and, when no `DATABASE_URL` or `AXONN_DB_HOST` names a server, SHALL start or
 reuse the shared test server, give the run its own database and point each
 repo at it before the first test. A framework package, an umbrella app and a
@@ -1365,7 +1381,7 @@ stop before any test with one line naming what to install or set.
 
 #### Scenario: a package suite gets its database from the kit {#testing/FR-063/S1}
 - **WHEN** a framework package's test helper is read
-- **THEN** it starts through `AxonnTestKit.start/1` with its repos and migration paths
+- **THEN** it starts through `LagrangeTestKit.start/1` with its repos and migration paths
 - **AND** its `mix.exs` names no path under `apps/`
 
 #### Scenario: a suite runs with the developer server stopped {#testing/FR-063/S2}
@@ -1413,7 +1429,7 @@ set, and SHALL keep that requirement's refusal.
 - **THEN** it holds `sleep`, `polls`, `put_env`, `os_env`, `process_internals`, `wall_clock`, `internet_host` and `support_require`, each with its trees, replacing helper, practices anchor and introducing change, and no other gate step defines any of them
 
 #### Scenario: a new hit in a package test is refused with its replacement {#testing/FR-053/S2}
-- **GIVEN** a diff that adds `:sys.get_state(pid)` to a test file under `packages/axonn_engine/test`
+- **GIVEN** a diff that adds `:sys.get_state(pid)` to a test file under `packages/lagrange_engine/test`
 - **WHEN** the `source_rules` step runs
 - **THEN** it fails naming the file and line, `process_internals`, the public message or event to assert instead, and the practices-doc anchor
 
@@ -1428,12 +1444,12 @@ set, and SHALL keep that requirement's refusal.
 - **THEN** that app's `hygiene_support_require` row falls by three, and raising it by one without a `Ratchet-Raise:` trailer fails the step
 
 #### Scenario: an SDK tree is read {#testing/FR-053/S5}
-- **GIVEN** a diff that adds `Process.sleep(10)` to a test under `sdk/axonn_gen/test`
+- **GIVEN** a diff that adds `Process.sleep(10)` to a test under `packages/lagrange_gen/test`
 - **WHEN** the `source_rules` step runs
 - **THEN** it fails naming `sleep` and the event assertion to use
 
 #### Scenario: a clock read is refused only where a clock port is declared {#testing/FR-053/S6}
-- **GIVEN** a diff that adds `DateTime.utc_now()` to a module under `packages/axonn_engine/lib`, and another that adds it to a `lib` module in no declared clock tree
+- **GIVEN** a diff that adds `DateTime.utc_now()` to a module under `packages/lagrange_engine/lib`, and another that adds it to a `lib` module in no declared clock tree
 - **WHEN** the `source_rules` step runs
 - **THEN** the first is refused naming the engine clock's function, and the second is not reported
 
@@ -1480,7 +1496,7 @@ with success.
 
 #### Scenario: one matcher module, two readers {#testing/FR-054/S4}
 - **WHEN** the `ops` rule set and the platform's test answer are resolved
-- **THEN** both read the rows of `AxonnGen.TestHygiene`, and `mix axonn_gen.check_tests` in a generated app prints the findings and exits 0
+- **THEN** both read the rows of `LagrangeGen.TestHygiene`, and `mix lagrange_gen.check_tests` in a generated app prints the findings and exits 0
 
 ### Requirement: `testing/FR-057` — a new generated app's test tree starts on the framework's test kit
 
@@ -1497,7 +1513,7 @@ run async by default and SHALL pass twice in a row.
 
 #### Scenario: the helper loads nothing {#testing/FR-057/S1}
 - **WHEN** a new app is generated
-- **THEN** its `test/test_helper.exs` calls `AxonnTestKit.start/1` with its repo and holds no `Code.require_file`, and `test/support` is in its `elixirc_paths(:test)`
+- **THEN** its `test/test_helper.exs` calls `LagrangeTestKit.start/1` with its repo and holds no `Code.require_file`, and `test/support` is in its `elixirc_paths(:test)`
 
 #### Scenario: the cases are declarations {#testing/FR-057/S2}
 - **WHEN** a new app's `test/support/data_case.ex` and `conn_case.ex` are read
@@ -1541,21 +1557,21 @@ the app still has. It SHALL NOT change a test file.
 - **THEN** each row they set up comes from `seed!/2`, and none calls a create action to set up state
 
 #### Scenario: generated code reads time through the reader {#testing/FR-058/S3}
-- **WHEN** the code the generators write and `AxonnApp.Probe` are searched for direct wall-clock reads
-- **THEN** none is found, and each reads `AxonnApp.Clock.now/0`
+- **WHEN** the code the generators write and `LagrangeApp.Probe` are searched for direct wall-clock reads
+- **THEN** none is found, and each reads `LagrangeApp.Clock.now/0`
 
 #### Scenario: the guides name the practices {#testing/FR-058/S4}
-- **WHEN** a generated app's `AGENTS.md` and `axonn_gen`'s usage rules are rendered
+- **WHEN** a generated app's `AGENTS.md` and `lagrange_gen`'s usage rules are rendered
 - **THEN** each has a "Tests" section naming each practice of `docs/agents/testing-practices.md` with its kit entry, in the same order
 
 #### Scenario: an upgrade leaves the app's tests alone {#testing/FR-058/S5}
 - **GIVEN** an app generated before this change, with `test/support/samples.exs`, a hand-edited operation test and a test the person wrote
-- **WHEN** `mix axonn_gen.upgrade` runs and the suite runs
+- **WHEN** `mix lagrange_gen.upgrade` runs and the suite runs
 - **THEN** no file under `test/` other than `test_helper.exs` and new `test/support/*.ex` files changed, `samples.exs` still loads, and the suite passes as before
 
 ### Requirement: `testing/FR-065` — a run's files go with the run
 
-When a suite passes a storage root to `AxonnTestKit.start/1`, the kit SHALL
+When a suite passes a storage root to `LagrangeTestKit.start/1`, the kit SHALL
 give the run its own folder under that root, named for the run's OS process,
 and SHALL point the suite's storage at it before the first test. Before the
 run starts, the kit SHALL remove every run folder under the root whose OS
@@ -1820,24 +1836,24 @@ be reported with its domain, function and action.
 
 The test closure, the recorded-pass store, the affected selection, the
 recorder, the side-by-side lanes with their retry and the quarantine SHALL
-live in `sdk/gatehouse` under `Gatehouse.Tests`. They SHALL take a
+live in `packages/gatehouse` under `Gatehouse.Tests`. They SHALL take a
 project's source, test and global-file globs, its serial tags, its store
 name and its lane table from `.gatehouse.exs`. Axonn's `.gatehouse.exs`
 SHALL keep the store name `axonn-test-passes`, so passes recorded before
 the move still select. The recorder SHALL be attached by
-`AxonnTestKit.start/1` when the `gatehouse` dependency is loaded and
+`LagrangeTestKit.start/1` when the `gatehouse` dependency is loaded and
 `GATEHOUSE_TEST_PASSES` is set. It SHALL be attached by no test helper
 loading a file by path.
 
 #### Scenario: Axonn's selection is configured, not coded {#testing/FR-064/S1}
 - **WHEN** the root `.gatehouse.exs` is read
 - **THEN** its `tests:` entry names the source, test and global globs and the store name `axonn-test-passes`
-- **AND** no file under `sdk/gatehouse/lib/gatehouse/tests` holds a path regex naming `apps`, `packages` or `sdk`
+- **AND** no file under `packages/gatehouse/lib/gatehouse/tests` holds a path regex naming `apps` or `packages`
 
 #### Scenario: the kit attaches the recorder from the dependency {#testing/FR-064/S2}
-- **WHEN** `sdk/axonn_test_kit/lib` and every `test/test_helper.exs` under `packages/` and `sdk/` are read
+- **WHEN** `packages/lagrange_test_kit/lib` and every `test/test_helper.exs` under `packages/` are read
 - **THEN** none names `ops/lib/test_closure/recorder.ex` or `Ops.TestClosure.Recorder`
-- **AND** `AxonnTestKit` attaches `Gatehouse.Tests.Recorder`, and `sdk/axonn_test_kit/mix.exs` declares `gatehouse` as `optional: true`
+- **AND** `LagrangeTestKit` attaches `Gatehouse.Tests.Recorder`, and `packages/lagrange_test_kit/mix.exs` declares `gatehouse` as `optional: true`
 
 #### Scenario: the lane aliases call the package {#testing/FR-064/S3}
 - **WHEN** root `mix.exs` is read

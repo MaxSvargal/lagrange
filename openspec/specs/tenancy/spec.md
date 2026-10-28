@@ -376,7 +376,7 @@ the build.
 - **WHEN** the removal's steps are read
 - **THEN** they are exactly the declared resources whose rows are deleted
 - **AND** every child appears before each parent its foreign key would block
-- **AND** the removal's source names no module outside `Axonn.Tenancy` and `Axonn.Resource`
+- **AND** the removal's source names no module outside `Lagrange.Tenancy` and `Lagrange.Resource`
 
 #### Scenario: removing one organization leaves another's run children {#tenancy/FR-016/S4}
 - **WHEN** organizations A and B each have a run with events, stages and a wall, and A's content is removed
@@ -469,7 +469,7 @@ nothing.
 
 ### Requirement: `tenancy/FR-020` — a fair fetch reads at most its demand per tenant
 
-A queue fetch (`Axonn.Tenancy.FairEngine`) SHALL keep its order, every
+A queue fetch (`Lagrange.Tenancy.FairEngine`) SHALL keep its order, every
 tenant's first job, then every second, each tenant's own by priority, then
 schedule, then id, while ranking at most as many of one tenant's available
 jobs as the fetch asks for, so its cost follows the number of tenants

@@ -1,0 +1,10 @@
+# change	test	live
+2026-10-28-split-the-framework-into-its-own-repo	contract/framework_name_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/framework_name_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/framework_out_of_apps_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/framework_out_of_apps_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_dependency_roles_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_dependency_roles_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_names_its_dependencies_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_names_its_dependencies_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_names_no_product_app_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_names_no_product_app_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_names_no_repo_path_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_names_no_repo_path_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_owns_its_data_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_owns_its_data_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_roles_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_roles_test.exs
+2026-10-28-split-the-framework-into-its-own-repo	contract/package_tree_closed_test.exs	ops/test/promoted/split_the_framework_into_its_own_repo/package_tree_closed_test.exs

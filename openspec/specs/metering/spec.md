@@ -13,7 +13,7 @@ in `Axonn.Metering` and is derived by `mix openspec.ash.sync`.
 A tenant scope SHALL be able to read the consumption records referencing it, and
 SHALL read no record referencing another tenant.
 
-`Axonn.Metering.ConsumptionRecord`'s moduledoc notes that a defect here exposes
+`Lagrange.Metering.ConsumptionRecord`'s moduledoc notes that a defect here exposes
 every other tenant's spend, which is why the assertion is written as a frozen
 test rather than left to the policy being present.
 
