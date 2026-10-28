@@ -44,3 +44,12 @@ paths, which are per-product values, not hosting code.
 
 - **Role order changes a converge.** Mitigation: S1 requires equality for
   axonn before `site.yml` is replaced.
+
+## Conflict with axonn's `package-the-host-tooling`
+
+That completed change (9 of 9 tasks) placed confinement, gateway and
+toolchain in the platform and kept the builder roles in axonn. This change
+splits confinement, moves gateway and the builder roles to
+`lagrange_hosting`, and keeps toolchain in the kernel. The difference
+follows the extension contract, which did not exist then; the completed
+change is not edited.

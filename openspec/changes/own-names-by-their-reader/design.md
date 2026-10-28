@@ -28,6 +28,18 @@ is shared. Precedent for a window: `LAGRANGE_PREPUSH` beside `AXONN_PREPUSH`
 - **Span names change in one release.** Dual-emitting spans doubles trace
   volume; a one-time query update is an operator cost, not a user one.
 - **Multi-app pieces are a separate change** (`host-several-products-on-one-host`).
+- **Host scripts and mix tasks.** Scripts the framework installs take
+  `lagrange-*`: `axonn-as` (`roles/toolchain/templates/axonn-as.j2`) becomes
+  `lagrange-as`, `axonn-status` (`roles/platform/tasks/status.yml`) becomes
+  `lagrange-status`; the converge leaves an `axonn-*` symlink for one pin.
+  Paths the mix tasks hardcode derive from `release:` in `ops/host.exs`:
+  `host.rollback.ex` names `/opt/axonn/build/ops/host/deploy.sh` and
+  `/usr/local/bin/axonn-status`; the deploy log is
+  `/var/log/<p>/deploys.log` (`priv/bin/deploy-lock.sh`).
+- **The test-role lock is taken under both names for one pin.** A suite on
+  the old pin takes `axonn_test_roles`, one on the new pin
+  `lagrange_test_roles`; taking both, in that order, keeps two suites on one
+  Postgres serialized during the window.
 
 ## Reuse record
 
@@ -49,6 +61,13 @@ is shared. Precedent for a window: `LAGRANGE_PREPUSH` beside `AXONN_PREPUSH`
   in the release that renames; unverified which exist.
 - [A host-wide unit rename leaves two units running] → the converge disables
   the old unit in the same play; the role test asserts one.
+- [`mix host.rollback` switches the release only; it does not reconverge
+  roles] → after a rollback the host keeps the `lagrange-*` units and
+  scripts, and the old release's tooling calls `axonn-*` names: the one-pin
+  symlinks cover it. A rollback past two pins needs a converge at the old
+  pin.
+- [A converge is re-run] → it finds the new units enabled and the old ones
+  absent and changes nothing (FR-093/S3).
 - [The window closes while an external CI still sets `AXONN_*`] → the
   window closes only after `git grep AXONN_TEST_` is empty in every repo.
 
@@ -62,3 +81,10 @@ is shared. Precedent for a window: `LAGRANGE_PREPUSH` beside `AXONN_PREPUSH`
 ## Open Questions
 
 - Which Honeycomb queries name `axonn.*` (the MCP was not reachable).
+
+## Follow-up
+
+- Product words in framework code ("studio": `Passkeys.relying_party(:studio)`,
+  `accounts.ex:47`; `Operators.studio_account/1`, `accounts/user.ex:588-589`;
+  92 mentions in 31 `lagrange_platform/lib` files) belong to the
+  product-identity class and are not renamed here.

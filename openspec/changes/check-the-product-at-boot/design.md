@@ -27,7 +27,9 @@ defaults to `"Lagrange"`; mail reads `identity().name` instead.
   compiles; a product that relies on the fallback gets the declared name
   after a recompile.
 - **The guard moves into `children/3`.** Every product writes workspaces; a
-  host without git fails at the first write today.
+  host without git fails at the first write today. A product child with the
+  guard's id is dropped, because two children with one id stop the
+  supervisor from starting.
 
 ## Reuse record
 
@@ -51,4 +53,8 @@ keyed to them in `lagrange_model_access` and `lagrange_platform`.
 
 ## Migration Plan
 
-axonn deletes its own guard child in the pin bump that takes this change.
+axonn deletes its own guard child (`apps/axonn/lib/axonn/application.ex:74`)
+in the pin bump that takes this change (`rely-on-the-shared-boot-check`).
+Until it does, `children/3` drops the duplicate (FR-068/S5), so the pin bump
+and the deletion need not land in one commit. Rollback: reverting the pin
+restores lazy loading; no stored data changes.

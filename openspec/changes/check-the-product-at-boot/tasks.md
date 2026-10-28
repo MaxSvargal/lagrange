@@ -1,7 +1,7 @@
 ## 1. Boot check
 
-- [ ] 1.1 Load the declaration in `boot!/0` and raise naming the key when it is unset or not a declaration; fold a check list and report all failures. Verify: tests keyed `platform/FR-068/S1`, `S2`, `S3` pass; oracle: boot outcome and message text.
-- [ ] 1.2 Add `Lagrange.Storage.Repository.Guard` first in `children/3`. Verify: the `children/3` test lists it first.
+- [ ] 1.1 Load the declaration in `boot!/0` and raise naming the key when it is unset or not a declaration; fold a check list and report all failures. Verify: tests keyed `platform/FR-068/S1`, `S2`, `S3`, `S4` pass; oracle: boot outcome and message text.
+- [ ] 1.2 Add `Lagrange.Storage.Repository.Guard` first in `children/3`, dropping a product child with the same id. Verify: the `children/3` test lists it first; test keyed `platform/FR-068/S5`.
 
 ## 2. One name
 

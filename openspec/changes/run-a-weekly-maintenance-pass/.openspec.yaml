@@ -2,3 +2,6 @@ schema: axonn
 created: 2026-10-29
 status: in-progress
 level: platform
+depends_on: [report-complexity-ceilings, delete-the-unused-public-surface, check-the-products-at-lagrange-head, audit-dependencies-in-the-gate, generate-the-codemap]
+blast_radius: contained
+autonomy: unattended

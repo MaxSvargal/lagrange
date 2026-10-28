@@ -53,7 +53,8 @@ One gatehouse task. Products add one ceiling file and a gate step.
 ## Consumers
 
 - axonn: ceiling 142 (`ratchet-internal-framework-references`).
-- Reelsberry: ceiling 1, falling to 0 after the test-case change.
+- Reelsberry: ceiling 1, falling to 0 after the test-case change; it adopts the
+  ceiling in `register-the-product`.
 
 Cost: one mix task. Escape hatch: raise the ceiling in the product's diff,
 which a reviewer sees.

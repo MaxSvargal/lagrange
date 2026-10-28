@@ -40,6 +40,21 @@ inside `lagrange_platform` are:
   With axonn as its only consumer it could return to axonn, but that
   contradicts the user's extraction direction, so it stays.
 - **Every module keeps its name**, so no stored-name migration is needed.
+- **Layout.** Each extension package holds its contract at
+  `lib/lagrange/<ext>/extension.ex` (`Lagrange.Billing.Extension` in
+  `lagrange_billing/lib/lagrange/billing/extension.ex`).
+- **Config keys keep their app for one pin.** Products set
+  `config :lagrange_platform, Lagrange.Billing.Rates, ...` and similar
+  today. A moved module reads its own app's key first and
+  `:lagrange_platform` second, and the boot logs one warning per key read
+  from the old app. Whether the old app stays the permanent home of these
+  keys is an open question.
+- **Migrations move with their package and keep their versions.**
+  `schema_migrations` holds versions only, so an existing database sees no
+  new migration. A fresh database must run every package's migrations: the
+  registered set's `migrations_path/0` replaces `migration_apps`, and a
+  first-run test migrates an empty database and compares it with a schema
+  dump taken before the split.
 
 ## Reuse record
 
@@ -60,3 +75,14 @@ inside `lagrange_platform` are:
   billing's DSL section.
 - **A large diff.** Mitigation: moves only, one package at a time, with
   the suites green between each.
+- **A product pins a package that no longer exists.** `lagrange_platform`
+  stays as a dependency-only package, so a product's `{:lagrange_platform,
+  ...}` entry resolves the new packages with no edit.
+- **Rollback.** Reverting the pin restores one package; module names,
+  config keys and migration versions are unchanged, so no data changes.
+
+## Open Questions
+
+- Whether config keys move to the new apps (`:lagrange_billing`,
+  `:lagrange_storage`) after the one-pin fallback, or stay under
+  `:lagrange_platform` for good.

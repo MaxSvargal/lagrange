@@ -2,3 +2,6 @@ schema: axonn
 created: 2026-10-29
 status: in-progress
 level: platform
+depends_on: [brief-a-context-from-gatehouse]
+blast_radius: contained
+autonomy: unattended

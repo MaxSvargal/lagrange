@@ -2,4 +2,6 @@ schema: axonn
 created: 2026-10-29
 status: in-progress
 level: platform
-skip_specs: true
+depends_on: [add-the-extension-contract, extract-app-hosting]
+blast_radius: coupled
+autonomy: attended

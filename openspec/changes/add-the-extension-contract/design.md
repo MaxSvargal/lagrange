@@ -131,10 +131,21 @@ it.
 - **Ash keeps reading `ash_domains` from app env** in its mix tasks. The
   boot check compares that list with the registered extensions'
   `ash_domains/0` and names the difference.
+- **Extension modules are `<Package>.Extension`.** `Lagrange.Billing` is an
+  Ash domain (`billing/billing.ex`, `use Lagrange.Domain`) and cannot also
+  be the behaviour's module, so each extension is its own module:
+  `Lagrange.Billing.Extension`, `Lagrange.ModelAccess.Extension`,
+  `Lagrange.Storage.Extension`, `LagrangeAdminWeb.Extension` and
+  `Lagrange.Hosting.Extension`.
 - **The product side is a Spark section.** `extensions do extension
-  Lagrange.Billing end` goes in `Lagrange.Product`. With no section the
-  default is every platform extension, so existing products change
-  nothing.
+  Lagrange.Billing.Extension end` goes in `Lagrange.Product`. With no
+  section the default set is what `children/3` starts today
+  (`platform_application.ex:64-93`): billing, model access and storage
+  (billing joins the set in `register-billing-as-an-extension`; until then
+  it runs as kernel). The
+  admin kit and hosting are never in the default set, so a product gains
+  neither by upgrading. An empty section runs the kernel only. Naming one
+  extension twice fails to compile.
 - **Cross-extension calls go through ports.** The consumer declares a
   behaviour, the provider implements it, and the product's declaration
   wires them. Boundary checks the edges. The precedents are
@@ -173,11 +184,22 @@ it.
   started-child order before and after.
 - **Route paths could collide.** Mitigation: Phoenix reports duplicate
   routes at compile time.
+- **A product drops an extension with jobs still queued.** Its queue stops,
+  so `available` jobs wait and are not discarded; registering it again runs
+  them. The boot logs one warning per non-empty unregistered queue.
+- **`ash_domains` in app env and the registered set differ during the
+  one-pin window.** The boot logs a warning naming the difference and does
+  not stop: Ash's mix tasks still read app env, and refusing the boot over
+  a list the platform derives would harm no one it protects.
+- **A `config_keys/0` schema rejects a value.** The boot stops naming the
+  extension, the key and the `Spark.Options` error; a serving release with
+  a malformed key would fail its first request instead.
 
 ## Migration Plan
 
-1. Land the contract, with the platform extensions registered by default.
-   Products change nothing.
+1. Land the contract, with billing, model access and storage registered by
+   default. Products change nothing. Rollback: revert the pin; no stored
+   data changes.
 2. `extract-app-hosting` stage 1 is the acceptance test.
 3. `register-billing-as-an-extension` makes billing opt-in.
 4. The products declare their sets and delete their duplicated keys.

@@ -12,12 +12,16 @@ is the contract's acceptance test and goes first).
 
 ## What Changes
 
-- `Lagrange.Billing` and `lagrange_payments` implement `Lagrange.Extension`.
-  Billing provides `:billing` and requires `:metering`.
+- One module, `Lagrange.Billing.Extension`, implements `Lagrange.Extension`
+  for billing and `lagrange_payments`. It provides `:billing` and requires
+  `:metering`, which the kernel always provides.
 - Its queue, crons, Stripe webhook route and boot checks leave the kernel
   lists.
 - The default extension set keeps billing, so a product without an
   `extensions` section is unchanged.
+- In a product that does not register billing, `seed_plans` returns an error
+  naming the extension, and the Stripe webhook path answers 404, so Stripe
+  retries the event and none is lost if billing is registered later.
 
 ## Non-Goals
 
@@ -33,7 +37,9 @@ None.
 
 ### Modified Capabilities
 
-None. This is graded by `platform/FR-072/S1`, `S2` and `S5`.
+- `platform`: adds `platform/FR-077` (a product that does not register
+  billing runs no billing work). The contract itself is graded by
+  `platform/FR-072/S1` and `S6`.
 
 ## Impact
 

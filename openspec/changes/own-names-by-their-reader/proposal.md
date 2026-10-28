@@ -44,6 +44,7 @@ Depends on: `check-the-product-at-boot`, `read-config-not-os-env`.
 - Renaming the generated-app contract.
 - Provisioning a second product; only the derivation and checks ship.
 - Making internal names configurable.
+- Renaming the "studio" product word in framework code (follow-up in design.md).
 
 ## Capabilities
 

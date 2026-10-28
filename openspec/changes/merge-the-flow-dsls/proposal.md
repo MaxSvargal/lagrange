@@ -5,7 +5,9 @@
 `Lagrange.Engine.Flow.Observability`, whose `observability` section is
 optional. A product author picks between two entry points that differ by one
 optional section, and `usage-rules.md:8-12` has to explain the difference.
-Callers: Lagrange 18 `Pipeline.Dsl` / 35 `Flow`, axonn 14 / 12, Reelsberry 2 / 2.
+Callers of `use Lagrange.Engine.Pipeline.Dsl`: Lagrange 20 in 18 files (15 `.ex`/`.exs`, the starter template
+`priv/templates/starter/lib/__app__/summarize.ex.eex` and two usage-rules pages), axonn 12 in 11 files,
+Reelsberry none in code (its `.claude/skills/lagrange-framework/references/` copy mentions it).
 
 Depends on: none.
 
@@ -15,8 +17,9 @@ Depends on: none.
   section; nothing is added to it.
 - `Lagrange.Engine.Pipeline.Dsl` stays for one pin as `use Lagrange.Engine.Flow`
   plus a compile warning naming the replacement, then is deleted.
-- Lagrange's own 18 callers move in this change; axonn
-  (`use-the-one-flow-dsl`) and Reelsberry (`register-the-product`) move theirs.
+- Lagrange's own 18 callers move in this change; the starter template is among them, so a new product
+  starts on `Flow`. axonn moves its 11 files in `use-the-one-flow-dsl`;
+  Reelsberry has none.
 - `engine/FR-399` names the flow declaration instead of `Pipeline.Dsl`.
 - **BREAKING** (second pin): `Lagrange.Engine.Pipeline.Dsl` is removed; the
   engine CHANGELOG names it under `### Breaking`.
@@ -44,8 +47,8 @@ under `documentation/dsls/`, the api snapshot and CHANGELOG.
 
 ## Consumers
 
-- axonn: 14 modules `use Lagrange.Engine.Pipeline.Dsl` today.
-- Reelsberry: 2 modules do.
+- axonn: 11 files (12 `use` lines) `use Lagrange.Engine.Pipeline.Dsl` today.
+- Reelsberry: no module does; its vendored skill reference regenerates from Lagrange's usage rules.
 
 Cost: none added; one module removed.
 Escape hatch: none needed; the sections are unchanged.

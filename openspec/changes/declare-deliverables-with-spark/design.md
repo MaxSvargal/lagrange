@@ -12,7 +12,8 @@
 
 ## Enforcement
 
-The existing `agents/FR-489` tests pass unchanged. A new test shows that
+The existing `agents/FR-489` tests, which live in axonn and Reelsberry, pass
+unchanged. A new test shows that
 a wrong placeholder fails compilation.
 
 ## Risks / Trade-offs

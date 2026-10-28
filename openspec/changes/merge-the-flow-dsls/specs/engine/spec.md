@@ -28,3 +28,7 @@ type of the same name SHALL fail to compile.
 - **WHEN** a type declares `extract: {M, :plan}` and `M` exports `plan/1` but not `plan/2`
 - **THEN** compilation fails naming the type and `M.plan/2`
 
+#### Scenario: a declaration through the old name compiles for one pin {#engine/FR-399/S4}
+- **WHEN** a module uses `Lagrange.Engine.Pipeline.Dsl` and declares the same artifacts as through `Lagrange.Engine.Flow`
+- **THEN** it compiles with one deprecation warning naming `Lagrange.Engine.Flow`
+- **AND** `Lagrange.Engine.Pipeline.Info.artifacts/1` returns the same declarations for both

@@ -25,8 +25,16 @@ product's. axonn's capability filter drops hosting queues when
 ## Enforcement
 
 FR-071/S1 is graded by a test over `oban_config/2` with no product queues;
-S2 by a test that holds the hosting queue busy and asserts expiry runs.
+S2 by a test that holds the hosting queue busy and asserts expiry runs;
+S3 by a test that inserts a stranded job before the cron tick.
 
 ## Risks / Trade-offs
 
 - [Worker module names unchanged, so no orphaned job class] → none.
+- [Oban uniqueness counts the stranded `available` job and refuses the new
+  insert, so a sweep never runs again] → the unique keys of the four
+  workers include `:queue`, or the uniqueness states exclude `available`;
+  FR-071/S3 grades it.
+- [Rolling deploy across two nodes: the old node still enqueues on
+  `hosting_reconcile`] → axonn runs that queue, so the jobs run; Reelsberry
+  runs one node.

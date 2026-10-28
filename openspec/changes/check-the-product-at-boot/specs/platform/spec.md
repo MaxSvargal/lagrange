@@ -21,6 +21,15 @@ one message.
 - **WHEN** two boot checks fail
 - **THEN** the boot message lists both
 
+#### Scenario: `product:` names a module that is not a declaration {#platform/FR-068/S4}
+- **WHEN** `product:` names a module that does not exist or does not use `Lagrange.Product`
+- **THEN** the boot stops before any child starts
+- **AND** the message names the module and says it is not a product declaration
+
+#### Scenario: a product that still starts its own guard boots {#platform/FR-068/S5}
+- **WHEN** a product's own child list also contains `Lagrange.Storage.Repository.Guard`, as axonn's does before its pin bump
+- **THEN** the release boots with one guard running
+
 ### Requirement: `platform/FR-069` — one product name wherever a person sees one
 
 Every product name the platform shows a person or a client (page titles,

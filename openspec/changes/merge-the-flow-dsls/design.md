@@ -13,7 +13,7 @@ refuses an `slo` on an undeclared step and a ratio outside (0, 1); with no
   mostly use it. The specs name `Pipeline.Dsl` once (FR-399) and call the
   declaration "a pipeline" in prose; the prose stays, since `pipeline` is
   still a section of the flow.
-- **One-pin shim, then delete.** axonn and Reelsberry pin Lagrange by git;
+- **One-pin shim, then delete.** axonn pins Lagrange by git (Reelsberry has no caller);
   deleting at once breaks their next bump. The shim warns at compile time
   so the products' `--warnings-as-errors` builds show the move as a task,
   not a break; the products move in the same pin bump.
@@ -26,8 +26,8 @@ refuses an `slo` on an undeclared step and a ratio outside (0, 1); with no
 
 ## Enforcement
 
-After the second pin, `git grep "Pipeline.Dsl" -- packages apps` is empty
-except the CHANGELOG; `gatehouse.api` refuses the removal without the
+After the second pin, `git grep "use Lagrange.Engine.Pipeline.Dsl" -- packages apps`
+is empty except the CHANGELOG (`Pipeline.Dsl.Extension` keeps the bare name); `gatehouse.api` refuses the removal without the
 `### Breaking` line.
 
 ## Risks / Trade-offs

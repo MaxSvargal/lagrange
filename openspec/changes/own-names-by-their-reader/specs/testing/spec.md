@@ -15,3 +15,7 @@ pin. The advisory lock that serializes test-role setup SHALL be
 #### Scenario: the new name wins {#testing/FR-292/S2}
 - **WHEN** both `LAGRANGE_TEST_DB_PORT` and `AXONN_TEST_DB_PORT` are set and differ
 - **THEN** the test kit uses `LAGRANGE_TEST_DB_PORT`
+
+#### Scenario: suites on the old and new pin share one Postgres {#testing/FR-292/S3}
+- **WHEN** a suite on the old pin and a suite on the renaming pin set up test roles on one Postgres at the same time
+- **THEN** their role setup runs one after the other

@@ -3,3 +3,6 @@ created: 2026-10-29
 status: in-progress
 level: platform
 skip_specs: true
+depends_on: [check-the-products-at-lagrange-head, split-the-platform-package]
+blast_radius: coupled
+autonomy: attended

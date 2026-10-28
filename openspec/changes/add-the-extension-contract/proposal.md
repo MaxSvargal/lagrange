@@ -24,7 +24,8 @@ Depends on: `check-the-product-at-boot` (boot checks),
   runtime registry.
 - **Kernel plus extensions.** These always run and are never registered:
   - tenancy, accounts, passkeys and operators;
-  - mailer, inbound webhooks and effects;
+  - mailer, inbound webhooks and effects (the outbox after
+    `rename-effects-to-outbox`);
   - metering;
   - engine, resource, observability, and release and serving.
 
@@ -37,9 +38,11 @@ Depends on: `check-the-product-at-boot` (boot checks),
 - **`mix lagrange.gen.extension`** scaffolds a package with the behaviour,
   CHANGELOG, usage rules and spec namespace.
 - **`extensions` section in `Lagrange.Product`.** The product names the
-  extensions it runs. A verifier refuses a module that does not implement
-  the behaviour, naming the file. The platform's services are the default
-  set.
+  extensions it runs, each a `<Package>.Extension` module. A verifier
+  refuses a module that does not implement the behaviour, and a module named
+  twice, naming the file. With no section the default set is billing, model
+  access and storage, what `children/3` starts today; an empty section runs
+  the kernel only. The admin kit and hosting are never default.
 - **Folds.** `children/3`, `oban_config/2` and the crontab fold over the
   registered set, after a fixed core of repo, PubSub, TaskSupervisor and
   Oban. A child, queue or cron whose extension declares a capability the

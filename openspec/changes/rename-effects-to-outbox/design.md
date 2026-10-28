@@ -4,7 +4,13 @@
   inserted in the caller's transaction, which is the transactional-outbox
   pattern.
 - **A migration pair per product**, on the `move-the-old-slot-framework-names`
-  pattern: the rename in release N, an idempotent rerun in N+1.
+  pattern: the rename in release N, an idempotent rerun in N+1. It rewrites
+  `oban_jobs.worker` for jobs in `available`, `scheduled` and `retryable`
+  only; finished jobs keep the old name as history.
+- **The old worker module delegates for one pin.** A rolling deploy runs an
+  old node beside a new one; the old node enqueues under the old name after
+  the expansion migration ran. The delegating worker runs those jobs, and
+  the contraction in N+1 renames any left.
 
 ## Other misleading names, with evidence
 
@@ -40,4 +46,10 @@ fixture job.
 ## Risks / Trade-offs
 
 - **Jobs enqueued under the old name during the deploy.** Mitigation:
-  the contraction release.
+  the delegating old worker, then the contraction release.
+- **Rollback to the old pin after the expansion ran.** The old code has no
+  `Lagrange.Outbox.Workers.RunEffect`; its renamed jobs fail as unknown
+  workers. Mitigation: the migration's `down` renames them back, and the
+  rollback runs it before switching the release.
+- **Re-run.** Both migrations match on the old name only, so a second run
+  changes no row.

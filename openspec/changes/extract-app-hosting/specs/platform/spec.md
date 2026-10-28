@@ -40,3 +40,7 @@ without hosting.
 #### Scenario: a product without the extension hosts nothing {#platform/FR-034/S3}
 - **WHEN** a product that does not register the hosting extension boots
 - **THEN** no hosting child, queue, schedule or route starts, and its own flows run unchanged
+
+#### Scenario: hosting registered without a product port stops the boot {#platform/FR-034/S4}
+- **WHEN** a product registers the hosting extension and names no module implementing its product port
+- **THEN** the boot stops naming the hosting extension and the missing port option

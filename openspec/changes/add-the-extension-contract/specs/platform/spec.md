@@ -12,6 +12,8 @@ different limits, or claiming the same capability, SHALL stop the boot
 naming both. An extension that requires a capability no registered
 extension provides SHALL stop the boot naming the extension and the
 capability. Kernel services SHALL always run and SHALL NOT be registered.
+With no `extensions` section the registered set SHALL be billing, model
+access and storage; an empty section SHALL register none.
 
 #### Scenario: a registered extension starts {#platform/FR-072/S1}
 - **WHEN** a product registers an extension declaring a child and a queue
@@ -30,5 +32,28 @@ capability. Kernel services SHALL always run and SHALL NOT be registered.
 - **THEN** the boot stops naming both extensions and the queue
 
 #### Scenario: a missing required capability stops the boot {#platform/FR-072/S5}
-- **WHEN** a product registers billing without metering
-- **THEN** the boot stops with one message naming `Lagrange.Billing` and the `:metering` capability
+- **WHEN** a product registers a fixture extension that requires `:fixture_capability` and no registered extension provides it
+- **THEN** the boot stops with one message naming the fixture extension and `:fixture_capability`
+
+#### Scenario: no section runs today's set, an empty section the kernel only {#platform/FR-072/S6}
+- **WHEN** one product declares no `extensions` section and another declares an empty one
+- **THEN** the first starts the billing, model access and storage children and queues, as `children/3` does today
+- **AND** the second starts only the kernel prefix, the engine and the kernel services
+
+#### Scenario: an extension named twice does not compile {#platform/FR-072/S7}
+- **WHEN** a product's `extensions` section names `Lagrange.Billing.Extension` twice
+- **THEN** compilation fails naming the module and the declaring file
+
+#### Scenario: an invalid extension config key stops the boot {#platform/FR-072/S8}
+- **WHEN** an extension's `config_keys/0` declares `rates` as a string and the product sets it to a list
+- **THEN** the boot stops naming the extension, the key and the expected type
+
+#### Scenario: a stale `ash_domains` list warns and boots {#platform/FR-072/S9}
+- **WHEN** a product's `ash_domains` app env omits a domain a registered extension declares
+- **THEN** the release boots
+- **AND** logs one warning naming the missing domain and the extension
+
+#### Scenario: an unregistered extension's queued jobs wait {#platform/FR-072/S10}
+- **WHEN** a product stops registering an extension while jobs sit `available` on its queue
+- **THEN** those jobs are neither run nor discarded
+- **AND** the boot logs one warning naming the queue and its job count

@@ -16,3 +16,8 @@ queue by its schedule where none does.
 #### Scenario: housekeeping does not wait behind hosting {#platform/FR-071/S2}
 - **WHEN** a hosting reconcile job is executing in axonn
 - **THEN** a due passkey challenge expiry job starts without waiting for it
+
+#### Scenario: a stranded old job does not block the new schedule {#platform/FR-071/S3}
+- **WHEN** a passkey challenge expiry job sits `available` on `hosting_reconcile` in a product that runs no such queue
+- **THEN** the next scheduled expiry is inserted on `maintenance` and runs
+- **AND** the stranded job is not counted as a duplicate of it

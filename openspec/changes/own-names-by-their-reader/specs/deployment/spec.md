@@ -15,3 +15,8 @@ change to its derived names.
 #### Scenario: a second product gets its own names {#deployment/FR-093/S2}
 - **WHEN** an inventory adds `lagrange_product: reelsberry` with its own port base
 - **THEN** its role is `reelsberry_app`, its env file `/etc/reelsberry/reelsberry.env`, its nodes `reelsberry_<slot>@127.0.0.1`
+
+#### Scenario: a host-wide rename leaves one unit and converges again cleanly {#deployment/FR-093/S3}
+- **WHEN** a host with today's `axonn-*` host-wide units and scripts converges, and then converges again
+- **THEN** after the first run only the `lagrange-*` units are enabled and each old script name links to its new one
+- **AND** the second run reports no change

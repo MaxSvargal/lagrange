@@ -2,3 +2,6 @@ schema: axonn
 created: 2026-10-29
 status: in-progress
 level: platform
+depends_on: [check-the-product-at-boot]
+blast_radius: coupled
+autonomy: attended

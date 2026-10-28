@@ -15,3 +15,15 @@ ceiling to commit.
 #### Scenario: a falling count passes {#testing/FR-293/S2}
 - **WHEN** a product stops naming an internal module
 - **THEN** the gate passes and prints the lower ceiling
+
+#### Scenario: a missing ceiling file fails with the count to commit {#testing/FR-293/S3}
+- **WHEN** the gate runs in a product with no ceiling file at the given path
+- **THEN** it fails naming the path and today's count
+
+#### Scenario: a swap at equal count passes and names the new module {#testing/FR-293/S4}
+- **WHEN** a product drops one internal reference and adds another in the same diff
+- **THEN** the gate passes and prints the newly named module and its file
+
+#### Scenario: the framework is found where the product's build finds it {#testing/FR-293/S5}
+- **WHEN** a product points its Lagrange dependency at a path other than `deps/lagrange`, as axonn does with `LAGRANGE_PATH`
+- **THEN** the gate reads module tiers from that path

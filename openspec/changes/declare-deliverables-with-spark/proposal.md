@@ -1,6 +1,9 @@
 ## Why
 
-`Lagrange.Deliverables` (`agents/FR-489`) is the one product DSL written
+`Lagrange.Deliverables` (`agents/FR-489`, specified in axonn's
+`openspec/specs/agents-runs/spec.md` and graded by axonn's
+`apps/axonn/test/promoted/deliver_run_results/deliverables_test.exs`;
+Lagrange has no test of it) is the one product DSL written
 with hand-rolled macros (`deliverables.ex`, `import ... only: [flow: 2]`).
 Every other product DSL is Spark: `Lagrange.Product`,
 `Lagrange.Engine.Flow` and `LagrangeAdminWeb.ProductAdmin`. A
@@ -29,11 +32,13 @@ None.
 
 ### Modified Capabilities
 
-None. `agents/FR-489` is unchanged, and its tests grade the move.
+None. `agents/FR-489` is unchanged, and its tests grade the move: axonn's
+promoted test and Reelsberry's `test/reelsberry/deliverables_test.exs`, run
+against a pin that carries this change.
 
 ## Impact
 
-One engine module and its tests. Reelsberry's
+One engine module and a new Lagrange test of it. Reelsberry's
 `deliverables/declared.ex` keeps its source.
 
 ## Consumers
@@ -43,3 +48,10 @@ One engine module and its tests. Reelsberry's
 
 Cost: one Spark extension. Escape hatch: none needed, the syntax is
 unchanged.
+
+## Open questions
+
+- `agents/FR-489` is a framework requirement specified in axonn. Should it
+  move into Lagrange's `agents` spec (an archive of an axonn change removing
+  it and a Lagrange change adding it under the same id), or stay in axonn
+  with Lagrange testing it unkeyed?

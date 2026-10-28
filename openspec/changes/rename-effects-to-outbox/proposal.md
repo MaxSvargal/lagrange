@@ -20,10 +20,15 @@ Depends on: none.
   `Outbox.Attempt` and `Outbox.Workers.RunEffect`. The current
   `Effects.Outbox` functions move onto `Lagrange.Outbox`.
 - `Lagrange.Effects` stays for one pin as a deprecated alias module that
-  delegates. The next pin deletes it under `### Breaking`.
+  delegates, and `Lagrange.Effects.Workers.RunEffect` stays as an Oban
+  worker that delegates `perform/1`, so a job an old node enqueues during a
+  rolling deploy still runs. The next pin deletes both under `### Breaking`.
 - The products ship a migration that renames stored
   `oban_jobs.worker` `Lagrange.Effects.Workers.RunEffect`, plus its
   contraction in the next release.
+- The prune schedule keeps its pinned
+  `worker_module_name(Lagrange.Effects.Run.AshOban.ActionWorker.Prune)`
+  (`effects/run.ex:62`), so its stored jobs need no rename.
 - The resource DSL's `effects do` section keeps its name. It declares
   side effects, and the outbox delivers them.
 - Spec ids stay.
@@ -31,6 +36,7 @@ Depends on: none.
 ## Non-Goals
 
 - Renaming the `effect_runs` table.
+- Renaming the `effects` Oban queue: products list it in their queue config.
 
 ## Capabilities
 
@@ -49,7 +55,9 @@ The stored worker name needs a two-release migration.
 
 ## Consumers
 
-- axonn and Reelsberry: both run declared effects.
+- axonn and Reelsberry: both run declared effects. axonn ships the migration
+  pair in `adopt-the-framework-names-and-config-keys`, Reelsberry in
+  `register-the-product`.
 
 Cost: a rename plus one migration pair per product. Escape hatch: the
 alias module for one pin.

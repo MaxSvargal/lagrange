@@ -58,6 +58,21 @@ All of these sit below the new package.
      release after stage 2.
 
   Stage 1 proves the contract and the boundary before any file moves.
+- **Who does what.** Lagrange (this change) owns the `lagrange_hosting`
+  package skeleton, the `Lagrange.Hosting.Product` behaviour,
+  `Lagrange.Hosting.Extension`, the modules it receives in stage 2 and the
+  rename statements of both migrations, shipped as templates with tests.
+  axonn (`register-hosting-as-an-extension`) owns the port implementation,
+  the registration, deleting the moved modules, the renamed-worker shims and
+  running both migrations in its releases.
+- **Worker shims stay until stage 3 ships.** A rolling deploy runs an old
+  node beside a new one; the old node enqueues `Axonn.Hosting.*` workers
+  after the expansion ran. axonn's shims, one per renamed worker, delegate
+  `perform/1` and are deleted with the contraction.
+- **Hosting registered without a port stops the boot.** The extension's
+  boot check requires a module implementing `Lagrange.Hosting.Product` in
+  its options; without one, publish and preview would fail on a tenant's
+  first deploy instead.
 - **First consumer.** Hosting is not the extension contract's first real
   consumer. The platform services are, because their callbacks restate
   lists that already exist, so a fault shows up in every product at once.
@@ -87,8 +102,18 @@ All of these sit below the new package.
 ## Risks / Trade-offs
 
 - **Jobs enqueued under old module names are discarded after the
-  deploy.** Mitigation: two-release contraction, as for
-  `move-the-old-slot-framework-names`.
+  deploy.** Mitigation: the worker shims, then the two-release
+  contraction, as for `move-the-old-slot-framework-names`.
+- **`effect_runs.resource` rows written with old names during the window.**
+  An old node records effects under `Axonn.Hosting.*` after the expansion.
+  The contraction in stage 3 renames them; until then the old module names
+  resolve through the shims.
+- **Re-running a migration.** Both match the old prefix only, so a second
+  run changes no row.
+- **Blast radius.** Stage 2 moves the BEAM sandbox, placement and egress
+  code, the tenant isolation boundary for generated apps. The change is
+  marked `coupled`; whether it is `critical` (human-authored) is an open
+  question.
 - **Stage 2 is a large diff, roughly 170 files and 120 tests.**
   Mitigation: it is mechanical after stage 1. Run axonn's hosting suites
   before and after and require equal results.
@@ -100,6 +125,10 @@ All of these sit below the new package.
   proposal's paths.
 
 ## Open Questions
+
+- Whether this change and axonn's `register-hosting-as-an-extension` are
+  `critical` rather than `coupled`, since stage 2 moves sandbox-boundary
+  code.
 
 - Whether the AI gateway, which generated apps call, belongs in this
   package or in its own. It is decided at stage 2, and either choice keeps
