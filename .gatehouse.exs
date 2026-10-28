@@ -39,7 +39,7 @@
       surface: ["**/studio-surface.ceiling"],
       prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling"],
+      keyed: ["**/test.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
@@ -59,6 +59,19 @@
     roots: "packages/*"
   ],
   package_surface: [packages: "packages/*", consumers: ["packages/*"]],
+  registries: [
+    baseline: "ops/baselines/registries.baseline",
+    config: [
+      readers: [
+        Application,
+        Lagrange.Config,
+        LagrangeApp.Config,
+        {LagrangePayments.Config, :lagrange_payments},
+        {Lagrange.ModelAccess.Config, :lagrange_model_access, [:of]}
+      ],
+      external: [:ash_domains]
+    ]
+  ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],

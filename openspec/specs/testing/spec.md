@@ -2148,3 +2148,59 @@ next-id allocator SHALL never answer a number that tracked source cites.
 #### Scenario: allocation skips a cited number {#testing/FR-298/S2}
 - **WHEN** source cites `deployment/FR-075` and no spec holds it
 - **THEN** the next deployment id is above every cited and held number
+
+### Requirement: `testing/FR-299` — complexity is ratcheted per package
+
+The gate SHALL measure, per package, modules over 400 lines, functions over
+40 lines, moduledocs over 15 lines, application config keys read,
+environment variables read, and behaviours with one implementation and no
+test double, and SHALL report each measure above its committed ceiling,
+naming the files. Writing the ceiling SHALL only lower it.
+
+#### Scenario: a module grows past the ceiling {#testing/FR-299/S1}
+- **WHEN** a commit makes one more module exceed 400 lines than the ceiling allows
+- **THEN** the step reports the measure and names the module
+
+#### Scenario: writing never raises {#testing/FR-299/S2}
+- **WHEN** `--write` runs while a measure is above its row
+- **THEN** the row keeps its value
+
+### Requirement: `testing/FR-297` — dependency advisories are gated against an accepted list
+
+The prepush gate SHALL fail on any advisory or retired package in the
+project's locked dependencies that the committed accepted list does not
+name, naming the package, the advisory and the in-range version that clears
+it when one exists. An accepted row whose advisory no longer applies SHALL
+be reported as stale.
+
+#### Scenario: a new advisory fails {#testing/FR-297/S1}
+- **WHEN** a locked package gains an advisory not on the accepted list
+- **THEN** the step fails naming the package and the advisory
+
+#### Scenario: an accepted advisory passes {#testing/FR-297/S2}
+- **WHEN** the only advisories are on the accepted list
+- **THEN** the step passes and prints the accepted count
+
+### Requirement: `testing/FR-307` — declared and used registry keys agree
+
+The gate SHALL compare, for Oban queues, config keys, runtime environment
+variables and test subjects, the keys each registry declares with the keys
+code uses, SHALL fail on a key declared and never used or used and never
+declared unless the baseline holds it, and SHALL fail on a worker that
+runs on a queue only another extension declares.
+
+#### Scenario: a worker on another extension's queue fails {#testing/FR-307/S1}
+- **WHEN** a platform worker declares `queue: :hosting_reconcile` and only the hosting extension declares that queue
+- **THEN** the step fails naming the worker and both extensions
+
+#### Scenario: a key set and never read fails {#testing/FR-307/S2}
+- **WHEN** `config/config.exs` sets a key no code reads
+- **THEN** the step fails naming the key and its location
+
+#### Scenario: an env var missing from the template fails {#testing/FR-307/S3}
+- **WHEN** `runtime.exs` reads an env var the env template does not list
+- **THEN** the step fails naming the variable
+
+#### Scenario: a test of a deleted module fails {#testing/FR-307/S4}
+- **WHEN** a test file names a module that is no longer compiled
+- **THEN** the step fails naming the file and the module

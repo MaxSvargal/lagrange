@@ -1,8 +1,9 @@
 defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
-  `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules` and
-  `:codemap`, plus `{name, check_module}` for a `Gatehouse.Check`.
+  `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
+  `:codemap`, `:complexity`, `:"deps.audit"` and `:registries`, plus
+  `{name, check_module}` for a `Gatehouse.Check`.
   """
 
   alias Gatehouse.Step
@@ -99,6 +100,45 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.codemap",
       run: task("gatehouse.codemap"),
       fix: {:run, "mix gatehouse.codemap --write"}
+    }
+  end
+
+  def step(:complexity) do
+    %Step{
+      name: "complexity",
+      checks:
+        "each package's size, config reads and lone behaviours under their ceilings; overflow is reported",
+      command: "gatehouse.complexity",
+      run: task("gatehouse.complexity"),
+      fix:
+        {:edit,
+         "the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows"}
+    }
+  end
+
+  def step(:"deps.audit") do
+    %Step{
+      name: "deps.audit",
+      checks: "no retired package or advisory in mix.lock outside deps.accepted",
+      command: "gatehouse.deps_audit",
+      run: task("gatehouse.deps_audit"),
+      guards: :security,
+      fix:
+        {:edit,
+         "bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason"}
+    }
+  end
+
+  def step(:registries) do
+    %Step{
+      name: "registries",
+      checks:
+        "every declared queue, config key, env var and test subject is used, and every used one declared",
+      command: "gatehouse.registries",
+      run: task("gatehouse.registries"),
+      fix:
+        {:edit,
+         "the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows"}
     }
   end
 

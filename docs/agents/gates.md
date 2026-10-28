@@ -42,6 +42,8 @@ fails on a difference or a step with no fix.
 | `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`) | diff |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | diff | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
+| `complexity` | each package's size, config reads and lone behaviours under their ceilings; overflow is reported | diff |  |  | edit the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows |
+| `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | diff |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 
@@ -64,10 +66,13 @@ fails on a difference or a step with no fix.
 | `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | whole | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
 | `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
+| `complexity` | each package's size, config reads and lone behaviours under their ceilings; overflow is reported | whole |  |  | edit the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows |
+| `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | whole |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips |
+| `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |

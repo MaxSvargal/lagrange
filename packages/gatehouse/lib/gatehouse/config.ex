@@ -17,6 +17,8 @@ defmodule Gatehouse.Config do
     :boundary,
     :compile_connected,
     :skill_budget,
+    :complexity,
+    :registries,
     :package_surface,
     :graph,
     :mutation,

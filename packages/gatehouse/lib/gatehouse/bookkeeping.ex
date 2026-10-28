@@ -27,7 +27,7 @@ defmodule Gatehouse.Bookkeeping do
   @annotation ~r/\s+#\s*change:\s*(\S+)\s*$/
   @integer ~r/\A-?\d+\z/
   @ceilings [:surface, :bytes, :prose, :keyed, :scalar]
-  @defaults [kinds: [keyed: ["**/test.ceiling"], scalar: ["**/*.ceiling"]], hints: %{}]
+  @defaults [kinds: [keyed: ["**/test.ceiling", "**/complexity.ceiling"], scalar: ["**/*.ceiling"]], hints: %{}]
 
   @type kind ::
           :surface

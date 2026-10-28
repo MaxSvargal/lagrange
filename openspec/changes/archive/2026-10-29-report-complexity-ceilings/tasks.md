@@ -1,0 +1,9 @@
+## 1. Measure
+
+- [x] 1.1 The `complexity` step and its ceiling file. Verify: tests keyed `testing/FR-299/S1`, `S2`; oracle: the module path in the report.
+  - Decided 2026-10-29: `Gatehouse.Complexity` is a non-blocking `Gatehouse.Check` with `mix gatehouse.complexity [--write]` and the built-in step `:complexity`; the `complexity:` section takes `packages:` (default `packages/*`). Rows are keyed (`**/complexity.ceiling` joins the `keyed:` bookkeeping kind), so a merge adds counts.
+  - Decided 2026-10-29: measures read the AST of `lib/**/*.ex`. A module counts every line of its `defmodule`; a function clause excludes heredoc lines (string and sigil); config keys are literal `Application.get_env/fetch_env/compile_env` keys and environment variables literal `System.get_env/fetch_env` names, pipes included, so reads inside generated-code templates do not count. A behaviour is lone when one `@behaviour` in any package's `lib` names it and no `test/` module or `Mox.defmock(for:)` does.
+  - Decided 2026-10-29: `--write` lowers a row above its measure and adds a missing row at its measure (a first baseline); it never raises a row and leaves an unknown row to `fail-the-gate-on-stale-rows`.
+  - Fault injection 2026-10-29: `count < held` → `count != held` fails S2; `lines > 400` → `lines >= 0` fails S1 and the measure test.
+- [x] 1.2 Lagrange baselines written. Verify: each package's `complexity.ceiling` matches the numbers in the proposal. {no-behavior: baseline rows}
+  - Decided 2026-10-29: written by `mix gatehouse.complexity --write`. Totals: modules_over_400 98 (proposal 98), moduledocs_over_15 235 (233), functions_over_40 75 (224 counted heredoc lines; 235 here without the exclusion the design asks for), config_keys 24 (59) and env_vars 12 (47) as literal reads in code rather than text matches, single_impl_behaviours 20 (16).

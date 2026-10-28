@@ -20,6 +20,18 @@
   requirements naming its modules, its test command and the `precommit`
   steps on its files (`Gatehouse.Brief`). `.gatehouse.exs` takes a
   `brief: [trees:, tests:, contexts:, namespace:]` section.
+- A keyword `gates:` names `:registries`, which runs `mix
+  gatehouse.registries`: Oban queues, config keys, env vars and test
+  subjects declared against used, a worker on another extension's queue,
+  each against `registries.baseline`. `--write` baselines the first run
+  and afterwards only drops stale rows.
+- A keyword `gates:` names `:"deps.audit"`, which runs `mix
+  gatehouse.deps_audit`: `mix hex.audit` and `mix deps.audit` against the
+  committed `deps.accepted`. An unaccepted retired package or advisory
+  fails, named with its patched versions; a stale row and an unreachable
+  feed are reported.
+- A keyword `gates:` names `:complexity`, which reports each package's
+  measures above its `complexity.ceiling`.
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

@@ -68,7 +68,8 @@ defmodule Ops.Gates do
             fix:
               {:edit,
                "the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips"}
-          )
+          ),
+          Gatehouse.Steps.step(:"deps.audit")
         ]
 
     checked = Enum.map(static, & &1.name)
@@ -356,6 +357,19 @@ defmodule Ops.Gates do
         run: fn _argv -> Runs.package_surface() end,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
+      %{
+        Gatehouse.Steps.step(:complexity)
+        | paths: ["packages/*/{lib,test}/**", "packages/*/complexity.ceiling"]
+      },
+      %{
+        Gatehouse.Steps.step(:registries)
+        | paths: [
+            "packages/*/{lib,dev,test,config,priv}/**",
+            "config/**",
+            "ops/baselines/registries.baseline",
+            ".gatehouse.exs"
+          ]
+      },
       step(
         "rule_tests",
         "tests enforcing a declaration rule from outside are reported (`testing/FR-085`)",
