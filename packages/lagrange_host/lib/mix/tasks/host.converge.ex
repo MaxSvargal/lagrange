@@ -9,14 +9,14 @@ defmodule Mix.Tasks.Host.Converge do
       mix host.converge [--check] [--host NAME] [-- ansible-playbook args]
 
   `--check` adds `--check --diff`. `--host` limits the run to one inventory host.
-  Arguments after `--` go to `ansible-playbook`.
+  Every other argument, and every argument after `--`, goes to `ansible-playbook`.
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(argv) do
     {own, extra} = Enum.split_while(argv, &(&1 != "--"))
-    {opts, _, _} = OptionParser.parse(own, strict: [check: :boolean, host: :string])
+    {opts, forwarded} = own_options(own, [], [])
 
     root = File.cwd!()
     config = LagrangeHost.load(root)
@@ -27,7 +27,7 @@ defmodule Mix.Tasks.Host.Converge do
       LagrangeHost.converge(config, root,
         check: opts[:check],
         limit: limit,
-        args: Enum.drop(extra, 1)
+        args: forwarded ++ Enum.drop(extra, 1)
       )
 
     case System.cmd(exe, args, [into: IO.stream()] ++ cmd_opts) do
@@ -35,6 +35,19 @@ defmodule Mix.Tasks.Host.Converge do
       {_, status} -> Mix.raise("host.converge: ansible-playbook exited #{status}")
     end
   end
+
+  defp own_options([], opts, forwarded), do: {opts, Enum.reverse(forwarded)}
+
+  defp own_options(["--check" | rest], opts, fwd),
+    do: own_options(rest, [{:check, true} | opts], fwd)
+
+  defp own_options(["--host", name | rest], opts, fwd),
+    do: own_options(rest, [{:host, name} | opts], fwd)
+
+  defp own_options(["--host=" <> name | rest], opts, fwd),
+    do: own_options(rest, [{:host, name} | opts], fwd)
+
+  defp own_options([arg | rest], opts, fwd), do: own_options(rest, opts, [arg | fwd])
 
   defp limit(_config, _root, nil), do: nil
 
