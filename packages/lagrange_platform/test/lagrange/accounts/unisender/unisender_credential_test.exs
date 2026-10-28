@@ -27,7 +27,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderCredentialTest do
   defp apps_root do
     root = repo_root()
 
-    assert File.dir?(Path.join(root, "apps")),
+    assert File.dir?(Path.join(root, "packages")),
            "repo_root/0 does not resolve to the repository: #{repo_root()}"
 
     root
@@ -62,10 +62,9 @@ defmodule Lagrange.Accounts.Unisender.UnisenderCredentialTest do
 
   describe "the credential's name" do
     @tag scenario: "accounts/FR-008/S2"
-    test "occurs in exactly one module under apps/" do
+    test "occurs in exactly one module under packages/" do
       readers =
         [
-          Path.join(apps_root(), "apps/*/lib/**/*.ex"),
           Path.join(apps_root(), "packages/lagrange_platform/lib/**/*.ex")
         ]
         |> Enum.flat_map(&Path.wildcard/1)
