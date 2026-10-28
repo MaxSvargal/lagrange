@@ -12,6 +12,7 @@ defmodule Lagrange.Tenancy.Telemetry do
   | `[:lagrange, :tenancy, :reconciled]` | the reconcile sweep completes a pass | `Lagrange.Tenancy.Workers.TenancyReconciler` | `stranded_tenants`, `discards_queued`, `queue_failures` |
   | `[:lagrange, :tenancy, :worker, :executed]` | a `TenantWorker`-based job runs its tenant-scoped work | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id` |
   | `[:lagrange, :tenancy, :worker, :refused]` | a `TenantWorker`-based job refuses to run | `Lagrange.Tenancy.Workers.TenantWorker` | `worker`, `tenant_id`, `reason` |
+  | `[:lagrange, :tenancy, :export_failed]` | an organization's export fails for good; the purge proceeds | `Lagrange.Tenancy.Export` | `tenant_id`, `export_id`, `reason` |
   """
   @moduledoc tier: :internal
 
@@ -28,7 +29,8 @@ defmodule Lagrange.Tenancy.Telemetry do
       [:lagrange, :tenancy, :tenant_stranded],
       [:lagrange, :tenancy, :reconciled],
       [:lagrange, :tenancy, :worker, :executed],
-      [:lagrange, :tenancy, :worker, :refused]
+      [:lagrange, :tenancy, :worker, :refused],
+      [:lagrange, :tenancy, :export_failed]
     ]
   end
 end

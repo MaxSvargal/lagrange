@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Lagrange.Storage.TestGitTemplate do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true, check: [in: false, out: false]
+
     @moduledoc """
     A workspace as `Lagrange.Storage.Workspace.Session.ensure/1` leaves an empty
     directory, built once per test module and copied into each test
@@ -39,7 +40,13 @@ if Mix.env() == :test do
     @doc false
     @spec workspace!(String.t()) :: Path.t()
     def workspace!(group) do
-      root = Path.join([Lagrange.Storage.Filesystem.root(), group, "w-#{System.unique_integer([:positive])}"])
+      root =
+        Path.join([
+          Lagrange.Storage.Filesystem.root(),
+          group,
+          "w-#{System.unique_integer([:positive])}"
+        ])
+
       ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(root) end)
       copy!(Process.get(__MODULE__), root)
     end

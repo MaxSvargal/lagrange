@@ -1,5 +1,11 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Tenancy.Lifecycle.delete_export/2
+callback Lagrange.Tenancy.Lifecycle.export_object/2
+callback Lagrange.Tenancy.Lifecycle.export_objects/1
+callback Lagrange.Tenancy.Lifecycle.export_recipients/1
+callback Lagrange.Tenancy.Lifecycle.export_url/3
+callback Lagrange.Tenancy.Lifecycle.get_export/4
 callback Lagrange.Tenancy.Lifecycle.offboarded/1
 callback Lagrange.Tenancy.Lifecycle.offboarded/2
 callback Lagrange.Tenancy.Lifecycle.offboarding/1
@@ -8,6 +14,7 @@ callback Lagrange.Tenancy.Lifecycle.offboarding_committed/1
 callback Lagrange.Tenancy.Lifecycle.plan/1
 callback Lagrange.Tenancy.Lifecycle.plan_changed/3
 callback Lagrange.Tenancy.Lifecycle.purge/1
+callback Lagrange.Tenancy.Lifecycle.put_export/4
 callback Lagrange.Tenancy.Workers.TenantWorker.perform_scoped/2
 callback Lagrange.Verification.Resolver.cname_chain/1
 callback Lagrange.Verification.Resolver.txt/1
@@ -513,10 +520,13 @@ fun Lagrange.Storage.Objects.create_multipart/2
 fun Lagrange.Storage.Objects.create_multipart/3
 fun Lagrange.Storage.Objects.delete/1
 fun Lagrange.Storage.Objects.delete/2
+fun Lagrange.Storage.Objects.delete_export/2
+fun Lagrange.Storage.Objects.delete_export/3
 fun Lagrange.Storage.Objects.delete_prefix/1
 fun Lagrange.Storage.Objects.delete_prefix/2
 fun Lagrange.Storage.Objects.digest/1
 fun Lagrange.Storage.Objects.digest/2
+fun Lagrange.Storage.Objects.export_key/3
 fun Lagrange.Storage.Objects.get/1
 fun Lagrange.Storage.Objects.get/2
 fun Lagrange.Storage.Objects.get_range/2
@@ -524,10 +534,14 @@ fun Lagrange.Storage.Objects.get_range/3
 fun Lagrange.Storage.Objects.head/1
 fun Lagrange.Storage.Objects.head/2
 fun Lagrange.Storage.Objects.key/1
+fun Lagrange.Storage.Objects.list_keys/1
+fun Lagrange.Storage.Objects.list_keys/2
 fun Lagrange.Storage.Objects.list_parts/2
 fun Lagrange.Storage.Objects.list_parts/3
 fun Lagrange.Storage.Objects.max_bytes/0
 fun Lagrange.Storage.Objects.part_bytes/0
+fun Lagrange.Storage.Objects.presign_get/1
+fun Lagrange.Storage.Objects.presign_get/2
 fun Lagrange.Storage.Objects.presign_parts/3
 fun Lagrange.Storage.Objects.presign_parts/4
 fun Lagrange.Storage.Objects.put/3
@@ -599,6 +613,8 @@ fun Lagrange.Tenancy.FoundingBound.max/0
 fun Lagrange.Tenancy.FoundingBound.occupies_slot?/1
 fun Lagrange.Tenancy.FoundingBound.room_for_one?/1
 fun Lagrange.Tenancy.FoundingBound.slot_occupying/1
+fun Lagrange.Tenancy.Lifecycle.collect/2
+fun Lagrange.Tenancy.Lifecycle.first/2
 fun Lagrange.Tenancy.Lifecycle.participants/0
 fun Lagrange.Tenancy.Lifecycle.plan/1
 fun Lagrange.Tenancy.Lifecycle.run/2
@@ -766,6 +782,8 @@ module Lagrange.Storage.Repository.Guard
 module Lagrange.Storage.TenantLifecycle
 module Lagrange.Storage.Workspace.Session
 module Lagrange.Tenancy
+module Lagrange.Tenancy.ExportDownload
+module Lagrange.Tenancy.ExportRun
 module Lagrange.Tenancy.FairEngine
 module Lagrange.Tenancy.FoundingBound
 module Lagrange.Tenancy.Lifecycle
@@ -793,5 +811,6 @@ module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable
 module Mix.Tasks.Lagrange.Operators.Enable
 module Mix.Tasks.Lagrange.Rls
+module Mix.Tasks.Lagrange.Tenancy.Export
 module Mix.Tasks.Lagrange.Tenancy.Purge
 module Mix.Tasks.LagrangePlatform.Install

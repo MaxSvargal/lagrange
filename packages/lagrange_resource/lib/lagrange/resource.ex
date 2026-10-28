@@ -86,6 +86,13 @@ defmodule Lagrange.Resource do
         key :tenant_id
         kept "metering/FR-029: de-identified by finalize, kept for invoices and audits"
       end
+      """,
+      """
+      tenant_content do
+        key :tenant_id
+        export false
+        export_reason "a cache rebuilt from the exported rows"
+      end
       """
     ],
     schema: [
@@ -119,6 +126,18 @@ defmodule Lagrange.Resource do
         Why some rows hold no organization (the key stays nullable): platform
         rows the removal never reaches.
         """
+      ],
+      export: [
+        type: :boolean,
+        default: true,
+        doc: """
+        Whether the organization's export carries these rows (`tenancy/FR-033`).
+        `false` needs `export_reason`, which the export's manifest records.
+        """
+      ],
+      export_reason: [
+        type: :string,
+        doc: "Why the export leaves these rows out."
       ]
     ]
   }

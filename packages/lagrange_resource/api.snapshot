@@ -7,6 +7,8 @@ callback Lagrange.Resource.Effects.Outbox.run_due/0
 callback Lagrange.Scope.TenantSource.fetch/1
 callback Lagrange.Scope.TenantSource.state/1
 callback Lagrange.Verification.Recorder.record/1
+dsl Lagrange.Resource option tenant_content.export
+dsl Lagrange.Resource option tenant_content.export_reason
 dsl Lagrange.Resource option tenant_content.from
 dsl Lagrange.Resource option tenant_content.kept
 dsl Lagrange.Resource option tenant_content.key

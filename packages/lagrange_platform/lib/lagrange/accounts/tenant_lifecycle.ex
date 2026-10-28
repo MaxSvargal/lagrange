@@ -11,10 +11,20 @@ defmodule Lagrange.Accounts.TenantLifecycle do
   configured before `Lagrange.Metering.TenantLifecycle`, so sessions are told
   before the rows they read are scrubbed. A failure refuses the step, so the
   tenant row survives and the teardown is retryable.
+
+  The organization's export is mailed to its members (`tenancy/FR-031`).
   """
   @behaviour Lagrange.Tenancy.Lifecycle
 
   alias Lagrange.Accounts
+
+  @impl true
+  def export_recipients(tenant_id) do
+    tenant_id
+    |> Accounts.memberships_in!(authorize?: false, load: [:user])
+    |> Enum.map(&to_string(&1.user.email))
+    |> Enum.uniq()
+  end
 
   @impl true
   def offboarded(tenant, opts) do

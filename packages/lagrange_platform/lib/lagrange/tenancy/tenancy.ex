@@ -96,6 +96,13 @@ defmodule Lagrange.Tenancy do
       define(:list_tenants, action: :read)
       define(:list_active_tenants, action: :active)
     end
+
+    resource Lagrange.Tenancy.ExportRun do
+      define(:request_export, action: :request, args: [:tenant_id])
+      define(:get_export, action: :read, get_by: [:id])
+    end
+
+    resource(Lagrange.Tenancy.ExportDownload)
   end
 
   @doc """
@@ -179,5 +186,9 @@ defmodule Lagrange.Tenancy do
 
   @doc "The Oban crontab of this context's sweeps."
   @spec crontab() :: [{String.t(), module()}]
-  def crontab, do: [{"*/15 * * * *", Lagrange.Tenancy.Workers.TenancyReconciler}]
+  def crontab,
+    do: [
+      {"*/15 * * * *", Lagrange.Tenancy.Workers.TenancyReconciler},
+      {"17 3 * * *", Lagrange.Tenancy.Workers.ExpireExports}
+    ]
 end

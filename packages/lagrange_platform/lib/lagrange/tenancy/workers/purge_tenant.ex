@@ -4,8 +4,10 @@ defmodule Lagrange.Tenancy.Workers.PurgeTenant do
   removes its stored objects and workspace), then its content rows
   (`tenancy/FR-015`).
 
-  Pass 1 queues pass 2 an hour later, for work that wrote after it. A tenant
-  id that still has a `tenants` row is cancelled, never purged.
+  Pass 1 first waits for the organization's export (`tenancy/FR-032`),
+  snoozing while it runs, and queues pass 2 an hour later, for work that
+  wrote after it. A tenant id that still has a `tenants` row is cancelled,
+  never purged.
   """
   use Oban.Worker,
     queue: :tenant_purge,
@@ -14,6 +16,7 @@ defmodule Lagrange.Tenancy.Workers.PurgeTenant do
 
   require Logger
 
+  alias Lagrange.Tenancy.Export
   alias Lagrange.Tenancy.Lifecycle
   alias Lagrange.Tenancy.Purge
   alias Lagrange.Tenancy.Tenant
@@ -48,6 +51,7 @@ defmodule Lagrange.Tenancy.Workers.PurgeTenant do
     pass = Map.get(args, "pass", 1)
 
     with :absent <- tenant_row(tenant_id),
+         :ok <- await_export(tenant_id, pass),
          :ok <- Lifecycle.run(:purge, [tenant_id]),
          {:ok, removed} <- Purge.run(tenant_id),
          :ok <- next_pass(tenant_id, pass) do
@@ -60,9 +64,13 @@ defmodule Lagrange.Tenancy.Workers.PurgeTenant do
       :ok
     else
       :present -> {:cancel, :tenant_still_exists}
+      {:snooze, seconds} -> {:snooze, seconds}
       {:error, reason} -> {:error, reason}
     end
   end
+
+  defp await_export(tenant_id, 1), do: Export.await(tenant_id)
+  defp await_export(_tenant_id, _pass), do: :ok
 
   defp tenant_row(tenant_id) do
     case Ash.get(Tenant, tenant_id, authorize?: false, not_found_error?: false) do

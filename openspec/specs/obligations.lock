@@ -1341,6 +1341,17 @@ tenancy/FR-029	7369bfc4f047
 tenancy/FR-030	815534182197
 	tenancy/FR-030/S1	e3fe906a51b3
 	tenancy/FR-030/S2	998413e21f8d
+tenancy/FR-031	250ea9691c72
+	tenancy/FR-031/S1	22024ba2514d
+	tenancy/FR-031/S2	bcd2f5a5d051
+	tenancy/FR-031/S3	b2d7f78a450c
+	tenancy/FR-031/S4	47b96d1cdb10
+	tenancy/FR-031/S5	5b71afa160e1
+tenancy/FR-032	87d643697507
+	tenancy/FR-032/S1	42d5bd3463ee
+	tenancy/FR-032/S2	9a5de7460834
+tenancy/FR-033	7ec1325a3da7
+	tenancy/FR-033/S1	d4a6168b22cd
 testing/FR-001	af00ceb52f1f
 	testing/FR-001/S1	0d919c7d83b6
 	testing/FR-001/S2	b405f27daa09

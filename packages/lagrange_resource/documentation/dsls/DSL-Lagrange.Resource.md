@@ -126,6 +126,15 @@ end
 
 ```
 
+```
+tenant_content do
+  key :tenant_id
+  export false
+  export_reason "a cache rebuilt from the exported rows"
+end
+
+```
+
 
 
 
@@ -138,6 +147,8 @@ end
 | [`removed_with`](#tenant_content-removed_with){: #tenant_content-removed_with } | `atom` |  | A `belongs_to` whose destination is removed: the removal deletes this resource's rows by the parent ids of each of the parent's batches, so the resource is not a step of its own. |
 | [`kept`](#tenant_content-kept){: #tenant_content-kept } | `String.t` |  | Why the removal keeps these rows. A kept resource is never a removal step. |
 | [`unowned_rows`](#tenant_content-unowned_rows){: #tenant_content-unowned_rows } | `String.t` |  | Why some rows hold no organization (the key stays nullable): platform rows the removal never reaches. |
+| [`export`](#tenant_content-export){: #tenant_content-export } | `boolean` | `true` | Whether the organization's export carries these rows (`tenancy/FR-033`). `false` needs `export_reason`, which the export's manifest records. |
+| [`export_reason`](#tenant_content-export_reason){: #tenant_content-export_reason } | `String.t` |  | Why the export leaves these rows out. |
 
 
 
