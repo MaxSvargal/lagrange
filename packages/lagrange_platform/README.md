@@ -70,6 +70,18 @@ config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
   ]
 ```
 
+`Lagrange.Platform.Application.boot!/0` refuses to boot a release whose
+`product:` is unset or names a module that does not use `Lagrange.Product`,
+and lists every failing boot check in one message (`platform/FR-068`).
+`Lagrange.Platform.Application.children/3` starts
+`Lagrange.Storage.Repository.Guard` first, so a node without git refuses to
+boot too.
+
+Every name a person reads (page titles, passkey prompts, the TOTP issuer, mail
+and the MCP server) is the product's declared identity name; set
+`product_name:` under `config :lagrange_platform, Lagrange.Platform` to show a
+different one (`platform/FR-069`).
+
 `Lagrange.Tenancy.Tenant` and `Lagrange.Assets.Asset` read their keys at compile
 time. The object store, the storage root, the mailer and the token signing
 secret are runtime settings; see `usage-rules/storage_and_http.md` and

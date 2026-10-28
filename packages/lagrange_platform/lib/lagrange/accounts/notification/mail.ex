@@ -43,7 +43,7 @@ defmodule Lagrange.Accounts.Notification.Mail do
   def organization_name(tenant_id) do
     case Ash.get(Tenant, tenant_id, authorize?: false) do
       {:ok, %Tenant{name: name}} -> name
-      _unavailable -> "an organization on #{Lagrange.Product.Declaration.identity().name}"
+      _unavailable -> "an organization on #{Lagrange.Platform.Config.product_name()}"
     end
   end
 

@@ -30,7 +30,7 @@ defmodule Lagrange.Platform.Config do
 
   @doc "The name a person reads for the product: in its pages, mail, passkeys and commit trailers."
   @spec product_name() :: String.t()
-  def product_name, do: Keyword.get(all(), :product_name, "Lagrange")
+  defdelegate product_name, to: Lagrange.Config
 
   @doc "The `{module, function}` component the root layout renders first in `<body>`, or nil."
   @spec root_extras() :: {module(), atom()} | nil
