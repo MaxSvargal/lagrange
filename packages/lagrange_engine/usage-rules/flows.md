@@ -81,7 +81,7 @@ end
 
 ## Running
 
-The engine (`apps/axonn`) admits a run with
+The engine admits a run with
 `Lagrange.Engine.Flow.Runner.start(flow, input, scope: scope)`. A flow's
 steps become its stages and roles, each role carrying its step's words.
 A flow needs no `roles` block; a step that declares words and also has a

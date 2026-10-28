@@ -1,6 +1,6 @@
 # lagrange_platform usage rules
 
-The services every Axonn product runs on: tenancy, accounts, billing,
+The services every Lagrange product runs on: tenancy, accounts, billing,
 metering, operators, storage, assets, mail, effects and webhooks. A product
 declares itself with `Lagrange.Product` and reaches the platform through its
 domains' code interfaces.
@@ -27,7 +27,7 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 - Name the host's PubSub, task supervisor and Oban under
   `config :lagrange_platform, Lagrange.Platform`, and the repo under
   `config :lagrange_resource, :repo`. Read them through
-  `Lagrange.Platform.Config`; never name `Axonn.Repo` in platform code.
+  `Lagrange.Platform.Config`; never name a product's repo in platform code.
 - Start `Lagrange.Platform.Supervisor` after the repo, PubSub and Oban.
 - A package reads its environment in its `Config` module only.
 

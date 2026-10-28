@@ -1,6 +1,6 @@
 # lagrange_resource usage rules
 
-The Ash resource kernel of an Axonn platform: every persisted resource
+The Ash resource kernel of a Lagrange platform: every persisted resource
 says whether it is tenant-isolated, reads and writes through a tenant
 scope, and guards its state transitions. The checks run at compile time
 and fail the build. `Lagrange.Resource` declares and verifies and injects

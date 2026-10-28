@@ -1,6 +1,6 @@
 # lagrange_model_access usage rules
 
-How an Axonn platform reaches a model provider and on whose credential:
+How a Lagrange platform reaches a model provider and on whose credential:
 the engine's harness and models ports over the local agent CLI, a
 tenant's own provider key, the model pins and tier bindings, and image
 generation.

@@ -56,8 +56,8 @@ end
   even on a pass.
 - `execute/3` runs only after a passing self-check. A failure is
   `{:error, cause, detail}` with a declared cause atom, never free text.
-- In the platform, `use Lagrange.Engine.Roles.Base, role: name` supplies the
-  order the three run in. It lives in `apps/axonn`, not this package.
+- `use Lagrange.Engine.Roles.Base, role: name` supplies the order the three
+  run in.
 
 ## Invariants (`Lagrange.Engine.Invariant`)
 

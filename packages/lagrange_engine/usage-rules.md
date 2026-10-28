@@ -1,6 +1,6 @@
 # lagrange_engine usage rules
 
-What a product writes against to run on the Axonn engine: the declarations
+What a product writes against to run on the Lagrange engine: the declarations
 and behaviours, and the engine that runs them.
 
 ## Pick the DSL

@@ -1,6 +1,6 @@
 # lagrange_ai usage rules
 
-A chat and an assistant for an Axonn application. Every model call goes
+A chat and an assistant for a Lagrange application. Every model call goes
 through the platform's AI gateway on the owner's credits; the application
 never holds a provider key.
 
