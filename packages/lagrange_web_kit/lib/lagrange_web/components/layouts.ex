@@ -8,6 +8,14 @@ defmodule LagrangeWeb.Layouts do
   # Embeds layouts/*, including the root.html.heex HTML skeleton.
   embed_templates "layouts/*"
 
+  @doc "The product's own markup for every page, from `Lagrange.Platform.Config.root_extras/0`."
+  def root_extras(assigns) do
+    case Lagrange.Platform.Config.root_extras() do
+      {module, function} -> apply(module, function, [assigns])
+      nil -> ~H""
+    end
+  end
+
   @doc """
   The layout for the `ash_authentication_phoenix` pages, replacing the
   library's `live.html.heex`.

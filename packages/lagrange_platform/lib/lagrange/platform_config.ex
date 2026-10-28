@@ -3,7 +3,7 @@ defmodule Lagrange.Platform.Config do
   @moduledoc """
   The platform's processes, repo and name as the host names them (`platform/FR-009`):
   `config :lagrange_platform, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
-  `oban:` and `product_name:`; the repo is `config :lagrange_resource, :repo`.
+  `oban:`, `product_name:` and `root_extras:`; the repo is `config :lagrange_resource, :repo`.
   """
 
   @app :lagrange_platform
@@ -31,6 +31,10 @@ defmodule Lagrange.Platform.Config do
   @doc "The name a person reads for the product: in its pages, mail, passkeys and commit trailers."
   @spec product_name() :: String.t()
   def product_name, do: Keyword.get(all(), :product_name, "Lagrange")
+
+  @doc "The `{module, function}` component the root layout renders first in `<body>`, or nil."
+  @spec root_extras() :: {module(), atom()} | nil
+  def root_extras, do: Keyword.get(all(), :root_extras)
 
   @doc "The Oban instance the platform enqueues on."
   @spec oban() :: atom()
