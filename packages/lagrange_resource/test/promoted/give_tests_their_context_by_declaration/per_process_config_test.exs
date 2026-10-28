@@ -42,16 +42,12 @@ defmodule Lagrange.Promoted.GiveTestsTheirContextByDeclaration.PerProcessConfigT
   test "compiled for :prod, the readers contain no override lookup" do
     source = File.read!(Path.expand("../../../lib/lagrange/config.ex", __DIR__))
 
-    prod = String.replace(source, "defmodule Lagrange.Config do", "defmodule Contract.ProdConfig do")
-    test_env = Mix.env()
+    prod =
+      source
+      |> String.replace("defmodule Lagrange.Config do", "defmodule Contract.ProdConfig do")
+      |> String.replace("Mix.env()", ":prod")
 
-    [{module, beam}] =
-      try do
-        Mix.env(:prod)
-        Code.compile_string(prod)
-      after
-        Mix.env(test_env)
-      end
+    [{module, beam}] = Code.compile_string(prod)
 
     {:ok, {_, [imports: imports]}} = :beam_lib.chunks(beam, [:imports])
     refute {:erlang, :process_info, 2} in imports
