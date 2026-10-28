@@ -77,6 +77,7 @@
     unlinked: "ops/baselines/unlinked_scenarios.baseline",
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
-    refs: "ops/baselines/spec_refs.baseline"
+    refs: "ops/baselines/spec_refs.baseline",
+    cited: "ops/baselines/cited_ids.tsv"
   ]
 ]

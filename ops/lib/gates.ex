@@ -175,6 +175,14 @@ defmodule Ops.Gates do
           {:edit,
            "each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline"}
       ),
+      spec_check("cited ids", Gatehouse.OpenSpec.CitedIds,
+        fix:
+          {:edit,
+           "each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows"}
+      ),
+      spec_check("cited ids lowered", Gatehouse.OpenSpec.CitedIds.Lowered,
+        fix: {:run, "mix gatehouse.openspec.cited --write"}
+      ),
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),

@@ -88,6 +88,8 @@ fails on a difference or a step with no fix.
 | archive binaries | edit each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it |
 | obligation lock | edit each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it |
 | spec refs | edit each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline |
+| cited ids | edit each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows |
+| cited ids lowered | run `mix gatehouse.openspec.cited --write` |
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |

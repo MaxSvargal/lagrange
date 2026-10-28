@@ -31,11 +31,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   @spec findings(Path.t()) :: [Finding.t()]
   def findings(root) do
     settings = Gatehouse.OpenSpec.settings(root)
-    dir = settings[:root]
-    living = ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
-    active = ids(active_delta_files(root, dir), root)
     upstream = upstream(root, settings)
-    held = [living, active | Enum.map(upstream, &upstream_ids/1)]
+    [living | _] = held = held(root, settings, upstream)
 
     known = %{
       scenarios:
@@ -248,6 +245,23 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   end
 
   # -- specs -----------------------------------------------------------------
+
+  @doc "The requirement ids the living specs, the active changes and the upstream specs hold."
+  @spec requirements(Path.t()) :: MapSet.t(String.t())
+  def requirements(root) do
+    settings = Gatehouse.OpenSpec.settings(root)
+
+    root
+    |> held(settings, upstream(root, settings))
+    |> Enum.reduce(MapSet.new(), &MapSet.union(&1.requirements, &2))
+  end
+
+  defp held(root, settings, upstream) do
+    dir = settings[:root]
+    living = ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
+    active = ids(active_delta_files(root, dir), root)
+    [living, active | Enum.map(upstream, &upstream_ids/1)]
+  end
 
   defp upstream(root, settings),
     do: for(dir <- settings[:upstream], do: Path.expand(dir, root))

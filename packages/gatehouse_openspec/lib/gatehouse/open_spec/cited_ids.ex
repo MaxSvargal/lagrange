@@ -1,0 +1,179 @@
+defmodule Gatehouse.OpenSpec.CitedIds do
+  @moduledoc """
+  Requirement ids that files git does not ignore under the `trees:`, outside
+  the OpenSpec root, cite while no living spec, active change or upstream
+  spec holds them, counted per namespace against the `cited:` ceiling (`testing/FR-298`). A
+  namespace over its row fails, naming each of its citations in the files
+  changed since `HEAD`, or every one when none changed; `Lowered` reports a
+  namespace under its row. Rows are `<namespace>\\t<count>`; with no `cited:`
+  setting the check finds nothing.
+  """
+
+  @behaviour Gatehouse.Check
+
+  alias Gatehouse.Finding
+  alias Gatehouse.OpenSpec.ScenarioLinks
+
+  @pattern "(^|[^A-Za-z0-9_/.-])[a-z][a-z0-9-]*/FR-[0-9]+"
+  @id ~r{([a-z][a-z0-9-]*)/FR-([0-9]+)$}
+
+  @type citation :: %{
+          id: String.t(),
+          namespace: String.t(),
+          number: non_neg_integer(),
+          file: String.t(),
+          line: pos_integer()
+        }
+
+  @doc "Every requirement id the files git does not ignore under the `trees:` cite, outside the OpenSpec root."
+  @spec cited(Path.t()) :: [citation()]
+  def cited(root) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    paths = settings[:trees] ++ [":(exclude)#{settings[:root]}"]
+    args = ["grep", "--untracked", "-n", "-o", "-I", "-E", @pattern, "--" | paths]
+
+    case System.cmd("git", args, cd: root) do
+      {out, 0} -> out |> String.split("\n", trim: true) |> Enum.flat_map(&citation/1)
+      {_out, 1} -> []
+      {out, code} -> raise "git grep exited #{code}\n#{out}"
+    end
+  end
+
+  defp citation(row) do
+    with [file, line, match] <- String.split(row, ":", parts: 3),
+         [id, namespace, number] <- Regex.run(@id, match) do
+      [
+        %{
+          id: id,
+          namespace: namespace,
+          number: String.to_integer(number),
+          file: file,
+          line: String.to_integer(line)
+        }
+      ]
+    else
+      _ -> []
+    end
+  end
+
+  @doc "The citations whose id no living spec, active change or upstream spec holds."
+  @spec unheld(Path.t()) :: [citation()]
+  def unheld(root) do
+    held =
+      for id <- ScenarioLinks.requirements(root),
+          [_, namespace, number] <- [Regex.run(@id, id)],
+          into: MapSet.new(),
+          do: {namespace, String.to_integer(number)}
+
+    Enum.reject(cited(root), &MapSet.member?(held, {&1.namespace, &1.number}))
+  end
+
+  @doc "Unheld citations per namespace."
+  @spec counts(Path.t()) :: %{String.t() => pos_integer()}
+  def counts(root), do: root |> unheld() |> Enum.frequencies_by(& &1.namespace)
+
+  @impl true
+  def findings(root) do
+    with file when is_binary(file) <- Gatehouse.OpenSpec.settings(root)[:cited] do
+      ceilings = read(root, file)
+      changed = changed(root)
+
+      for {namespace, list} <- root |> unheld() |> Enum.group_by(& &1.namespace) |> Enum.sort(),
+          row = Map.get(ceilings, namespace, 0),
+          length(list) > row,
+          citation <- named(list, changed) do
+        %Finding{
+          rule: "cited ids",
+          file: citation.file,
+          line: citation.line,
+          message:
+            "#{citation.id} is held by no spec; #{namespace} cites #{length(list)}, over its row of #{row} in #{file}"
+        }
+      end
+    else
+      nil -> []
+    end
+  end
+
+  defp named(list, changed) do
+    case Enum.filter(list, &MapSet.member?(changed, &1.file)) do
+      [] -> list
+      touched -> touched
+    end
+  end
+
+  defp changed(root) do
+    with {diff, 0} <-
+           System.cmd("git", ~w(diff --name-only --relative HEAD),
+             cd: root,
+             stderr_to_stdout: true
+           ),
+         {new, 0} <- System.cmd("git", ~w(ls-files --others --exclude-standard), cd: root) do
+      MapSet.new(String.split(diff <> new, "\n", trim: true))
+    else
+      _ -> MapSet.new()
+    end
+  end
+
+  @doc "The `cited:` rows under `root`."
+  @spec read(Path.t(), Path.t()) :: %{String.t() => non_neg_integer()}
+  def read(root, file) do
+    path = Path.join(root, file)
+
+    for line <- if(File.regular?(path), do: path |> File.read!() |> String.split("\n"), else: []),
+        not String.starts_with?(line, "#"),
+        [namespace, count] <- [String.split(line, "\t")],
+        into: %{},
+        do: {namespace, String.to_integer(String.trim(count))}
+  end
+
+  @doc "Writes today's count of each namespace into the `cited:` file."
+  @spec write(Path.t()) :: :ok
+  def write(root) do
+    file = Gatehouse.OpenSpec.settings(root)[:cited] || raise "no `openspec: [cited: path]`"
+
+    rows =
+      root |> counts() |> Enum.sort() |> Enum.map_join(fn {ns, count} -> "#{ns}\t#{count}\n" end)
+
+    File.write!(
+      Path.join(root, file),
+      "# Requirement ids cited outside openspec/ that no spec holds, per namespace (testing/FR-298).\n" <>
+        "# `mix openspec.check` fails a rise; `mix gatehouse.openspec.cited --write` rewrites the rows.\n" <>
+        rows
+    )
+  end
+
+  defmodule Lowered do
+    @moduledoc """
+    Reports each namespace citing fewer unheld ids than its `cited:` row,
+    with the row to lower it to (`testing/FR-298`); it never blocks.
+    """
+
+    @behaviour Gatehouse.Check
+
+    alias Gatehouse.OpenSpec.CitedIds
+
+    @impl true
+    def blocking?, do: false
+
+    @impl true
+    def findings(root) do
+      with file when is_binary(file) <- Gatehouse.OpenSpec.settings(root)[:cited] do
+        counts = CitedIds.counts(root)
+
+        for {namespace, row} <- root |> CitedIds.read(file) |> Enum.sort(),
+            count = Map.get(counts, namespace, 0),
+            count < row do
+          %Finding{
+            rule: "cited ids",
+            file: file,
+            message:
+              "#{namespace} cites #{count} ids no spec holds, under its row of #{row}; lower it to #{count}"
+          }
+        end
+      else
+        nil -> []
+      end
+    end
+  end
+end

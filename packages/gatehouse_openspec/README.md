@@ -33,6 +33,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `Gatehouse.OpenSpec.PendingGraders` | a `pending:` tag naming no open task |
 | `Gatehouse.OpenSpec.ArchivedScenarios` | an archived contract test with no `promoted.tsv` row, a row naming a missing file, or a file left under an archived `contract/` |
 | `Gatehouse.OpenSpec.ScenarioLinks` | a scenario no test keys, and a test key naming nothing |
+| `Gatehouse.OpenSpec.CitedIds` | a namespace citing more requirement ids no spec holds than its `cited:` row; `CitedIds.Lowered` reports one under its row |
 | `Gatehouse.OpenSpec.GraderRefs` | a grader's `source_of(Module)` naming a module no file defines |
 
 | Task | Does |
@@ -41,6 +42,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
+| `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
 
 ## Process defaults
 

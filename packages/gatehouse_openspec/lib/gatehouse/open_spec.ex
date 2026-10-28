@@ -14,6 +14,8 @@ defmodule Gatehouse.OpenSpec do
   * `bytes` -- the byte ceiling of each living `spec.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
+  * `cited` -- the ceiling, per namespace, of requirement ids the source
+    cites and no spec holds.
   * `upstream` -- roots of the projects this one builds on, whose living
     requirements and scenarios a test key, and whose source modules a
     subject, may name.
@@ -38,6 +40,7 @@ defmodule Gatehouse.OpenSpec do
     bytes: nil,
     lock: nil,
     refs: nil,
+    cited: nil,
     upstream: [],
     validate: ["openspec", "validate", "--all", "--no-interactive"],
     tolerated_invalid: [],
@@ -80,6 +83,8 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.SpecRefs,
+      Gatehouse.OpenSpec.CitedIds,
+      Gatehouse.OpenSpec.CitedIds.Lowered,
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs
     ]
