@@ -209,7 +209,7 @@ cmd_build() {
 	mkdir -p "$tmp/ops"
 	cp -a ops/ansible ops/host ops/caddy "$tmp/ops/"
 	mkdir -p "$tmp/packages/lagrange_host"
-	cp -a packages/lagrange_host/priv "$tmp/packages/lagrange_host/"
+	cp -a "$(dirname -- "${BASH_SOURCE[0]}")/.." "$tmp/packages/lagrange_host/priv"
 	cp -a mise.toml "$tmp/"
 	[ "$(cat "$tmp/COMMIT")" = "$sha" ] || die "the release names $(cat "$tmp/COMMIT"), not $sha"
 

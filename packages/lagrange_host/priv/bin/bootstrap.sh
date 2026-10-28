@@ -12,6 +12,7 @@ set -euo pipefail
 
 HOST="${1:-}"
 REPO_ROOT="${AXONN_REPO_ROOT:-$PWD}"
+FRAMEWORK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 PRODUCT_ENV="${AXONN_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
 ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^AXONN_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
 ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
@@ -117,13 +118,15 @@ step "copying the playbook and the files its roles place"
 ssh -o BatchMode=yes "$ADMIN_USER@$HOST" 'mkdir -p ~/axonn-host'
 (cd -- "$REPO_ROOT" && rsync -az --relative --delete \
 	--exclude '.collections' --exclude '.ansible' \
-	ops/ansible ops/host ops/caddy packages/lagrange_host/priv mise.toml docker/sandbox-prewarm \
-	packages/lagrange_browser/priv/template-recorder \
+	ops/ansible ops/host ops/caddy mise.toml docker/sandbox-prewarm \
+	"$ADMIN_USER@$HOST:axonn-host/")
+(cd -- "$FRAMEWORK_ROOT" && rsync -az --relative --delete \
+	packages/lagrange_host/priv packages/lagrange_browser/priv/template-recorder \
 	"$ADMIN_USER@$HOST:axonn-host/")
 printf '  ok    ops/ansible and the files the roles place\n'
 
 step "installing the pinned Ansible"
-. "$REPO_ROOT/packages/lagrange_host/priv/bin/pins.sh" || die "no ANSIBLE_CORE pin"
+. "$FRAMEWORK_ROOT/packages/lagrange_host/priv/bin/pins.sh" || die "no ANSIBLE_CORE pin"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd axonn-host/ops/ansible && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
 
