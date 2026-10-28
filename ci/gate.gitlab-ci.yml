@@ -1,0 +1,40 @@
+# The gate jobs a Lagrange repository or a product built on it extends.
+# Include it from another project with
+#   include:
+#     - project: <group>/lagrange
+#       ref: main
+#       file: ci/gate.gitlab-ci.yml
+# The toolchain is `mise.toml`'s; no file here names a version.
+
+.lagrange_toolchain:
+  before_script:
+    - mise install
+    - eval "$(mise env -s bash)"
+    - mix local.hex --force --if-missing
+    - mix local.rebar --force --if-missing
+  cache:
+    key:
+      files: [mix.lock]
+    paths: [deps, _build]
+
+# The catch ledger each gate appends to (`verification/FR-078`).
+.lagrange_catches:
+  after_script:
+    - cp "$(git rev-parse --git-common-dir)/gatehouse/ledger.tsv" gatehouse-ledger.tsv || true
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - gatehouse-ledger.tsv
+
+.lagrange_gate:
+  extends: [.lagrange_toolchain, .lagrange_catches]
+  stage: gate
+  interruptible: true
+  variables:
+    MIX_ENV: test
+    GIT_DEPTH: "50"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success

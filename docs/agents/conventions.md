@@ -1,4 +1,4 @@
-# Axonn — project conventions
+# Lagrange — project conventions
 
 The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
 Elixir and web conventions. `openspec/principles.md` states what binds.
@@ -200,7 +200,7 @@ Two checks hold it:
   migration marked `@contraction true`. A rename is add, backfill, switch
   reads, contract; a type change is a contraction. An index on an existing
   table is `concurrently: true` with `@disable_ddl_transaction true` and
-  `@disable_migration_lock true`. (check: migrations.check)
+  `@disable_migration_lock true`. (unenforced)
 - One package tree, `packages/`; a package's role is the `ops/layers.exs`
   layer that names its directory (`platform/FR-011`):
   - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
@@ -238,7 +238,7 @@ Two checks hold it:
   the DSL carries its own prose. `mix openspec.ash.sync` lists the public
   actions missing one (inside a pawl run the runner does it for you). Write
   it on the action, not as prose in the spec (Principle III). Never hand-edit
-  an `<!-- ash-derived:start -->` region: change the resource and re-sync. (check: openspec.ash.sync)
+  an `<!-- ash-derived:start -->` region: change the resource and re-sync. (unenforced)
 - Consult usage rules before using a dependency's API. Never assume framework
   behavior from memory — `mix usage_rules.search_docs` exists for this. (unenforced)
 - Touching a resource, action, policy, calculation, aggregate or migration:
@@ -254,7 +254,7 @@ Two checks hold it:
   it after the commit, with retries and one idempotency key per run. A
   generic action records it with `Lagrange.Resource.Effects.enqueue/4`. Tests
   call `Lagrange.Resource.Effects.Testing.run_effects/0` to make it happen.
-  `mix effects.check` fails on a new call site (`platform/FR-023`). (check: effects.check)
+  `mix effects.check` fails on a new call site (`platform/FR-023`). (unenforced)
 - A context is reached from outside only through its exports
   (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
   `apps/axonn/lib/axonn` and for the top-level `Axonn` modules, the modules
@@ -268,7 +268,7 @@ Two checks hold it:
   the list shrinks (`platform/FR-031`).
   `mix ops.context_exports` prints all of these. (check: context_exports)
 - An Ash relationship or a foreign key never points to a higher layer
-  (`platform/FR-032`, `platform/FR-033`). (check: reference_layers)
+  (`platform/FR-032`, `platform/FR-033`). (unenforced)
 
 ## Web layer
 
@@ -306,73 +306,9 @@ only. The reasons are in
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
   down. A block that must stay long (a state table) carries
-  `lint.comments:long`. (check: lint.comments)
+  `lint.comments:long`. (unenforced)
 
-Styling and assets:
-
-- `assets/css/tokens/theme.css` is the one hand-authored token source. Every
-  colour is written there once per appearance: light on `:root`, dark in
-  its `@variant dark` block (the choice, or the system when there is none). Components use the role classes that
-  `app.css` maps onto it: no raw colours, no daisyUI classes, no `@apply`.
-  `mix design.lint` enforces this in `precommit`, and the FR-262/S4 browser
-  check holds every text role to 4.5:1 on every ground.
-- Buttons take a `variant`: `default`, `secondary`, `special`, `destructive`,
-  `positive`, `attention`, `outline`, `inverse`, `ghost` or `link`. The face
-  is `ax-control` and its layers; a call site never composes its own
-  (`design.lint` `bespoke_button_layer`). (check: design.lint)
-- A selectable list row is `ax-row`, selected through `aria-current` or
-  `aria-selected`. A floating surface or role border is drawn with
-  `ax-hairline`.
-- Tailwind v4 has no `tailwind.config.js`; keep the `@import`/`@source` lines at
-  the top of `assets/css/app.css`.
-- Only the `app.js` and `app.css` bundles exist. Import vendor code into them.
-  Page JavaScript is a colocated hook
-  (`<script :type={Phoenix.LiveView.ColocatedHook}>`), never a plain inline
-  `<script>`. (check: source_rules)
-- Use `<.icon name="lucide-...">` and `<.input>` from `core_components.ex`.
-  `icon/1` refuses a name outside the pinned Lucide set, takes its colour from
-  its container, and is `aria-hidden`.
-  `icon_glyphs_test.exs` checks every `lucide-<name>` in `lib` and
-  `assets/js` against the pinned set.
-  Passing `class` to `<.input>` replaces its default classes, so style it
-  fully.
-- `flash_group/1` lives in `LagrangeWeb.Layouts`. Studio renders its own shell and
-  does not use `Layouts.app/1`.
-
-Gates:
-
-- `boundary` compiler: components call no `Axonn.*` at runtime and reference no
-  `AxonnWeb.Live.Studio`.
-- `design.lint` `component_has_no_socket`: components take no socket.
-- `design.lint` `component_declares_attrs`: components read only declared
-  assigns.
-- `design.lint` `live_component`: no LiveComponent under `components/studio`
-  but the allowlisted `transcript_row.ex`; `live/studio/` is not scanned.
-- `apps/axonn_web/studio-surface.ceiling`: per-file lines, comment lines and
-  counted hits never grow without an edit to the row. A new file needs a row. (check: design.lint)
-- `AxonnWeb.Live.Studio.Routes`: two panes claiming one event is a duplicate
-  key in a map literal, a warning that `--warnings-as-errors` fails.
-
-Browser errors and the frame origin:
-
-- The frame origin (`AxonnWeb.FrameEndpoint`) stays write-free: no session, no
-  parsers, no route that accepts a report (`studio/FR-152`). A preview's errors leave
-  by `postMessage` to the Studio page that frames it, and Studio sends them over its
-  own LiveView socket as `client_error` (`LagrangeWeb.Shell.Live.ErrorPane`). Never add
-  an intake route to the frame origin: agent-authored script runs there.
-  (check: apps/axonn_web/test/axonn_web/controllers/frame_controller_test.exs:21)
-- The reporters: `assets/js/inspector/frame.js` in a design's frame (`fault`,
-  `console_error`); `priv/scaffold/inspector.js` in a materialized
-  application, inlined only behind the dev-only `:studio_inspector` flag, so
-  nothing published runs it; `assets/js/studio/error_reporter.js` for Studio
-  itself, which `app.js` wraps every hook in. None changes the page it
-  watches, and none is written into a design's document.
-- The server decides whose an error is: the tenant from the socket, the
-  variant and run from the canvas item it placed. A report's own ids are
-  ignored, and an item the socket did not place is dropped.
-
-
-Components in the admin app (`apps/axonn_admin`):
+Components in an admin app built on `lagrange_admin_kit`:
 
 - An admin page is built from `<.page_header>`, `<.card>`, `<.table>`,
   `<.status_badge>` and `<.modal>` in `LagrangeAdminWeb.CoreComponents`. A
@@ -394,10 +330,7 @@ prints each overflow as a finding and exits 0; a reviewer reads the findings
 and decides (`testing/FR-059`). A row a measure falls under is lowered by
 its `--write` task, and a raise needs no trailer.
 
-- A studio file under every cap in the header of
-  `apps/axonn_web/studio-surface.ceiling` needs no row.
-- When a number falls, lower the row: `mix design.lint --write` for the
-  studio ceiling, `mix ops.domain_graph
+- When a number falls, lower the row: `mix ops.domain_graph
   --write-baseline` for the domain graph.
 
 ## Testing

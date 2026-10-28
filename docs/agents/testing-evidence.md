@@ -20,8 +20,7 @@ unstated -- <rule>` for behavior no requirement states yet. *Deleted*: a
 pinned sibling catches the same fault, proven by one injection that turns
 both red; a security, tenancy or data test is never deleted this way. `mix
 lint.comments` fails a test file in none of the three, on the files a commit
-touches and over the whole tree before a push to `main`. (check:
-lint.comments)
+touches and over the whole tree before a push to `main`. (unenforced)
 
 ## Linking a scenario to its test
 
@@ -31,13 +30,13 @@ only a requirement links none of its scenarios, and an interpolated key links
 by its literal prefix. One test covering several scenarios takes a list,
 `@tag subject: ["<id>/S1", "<id>/S2"]`; each key links its scenario. A living scenario with no test is listed in
 `ops/baselines/unlinked_scenarios.baseline`; a linked one is removed from it.
-(check: product_tests)
+(unenforced)
 
 **A subject key is `Module`, `Module.function` or `Module.function/arity`,
 then `/<behaviour>`.** The module must be defined in `lib`, `dev`,
 `priv/repo`, `test/support` or `ops/lib`, and the function public at that
 arity (`defp` does not count). A key that is neither a subject nor a scenario
-id is an orphan. (check: product_tests)
+id is an orphan. (unenforced)
 
 `mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
 test, or an `Lagrange.Examples` example, that fails with "body not written".
@@ -69,7 +68,7 @@ implementation rather than the requirement: the fix is a better oracle, not
 more coverage. It runs on demand only, never in a gate. `mix mutants.check`
 fails `mix verify` when a behavior-changing task is ticked with no record: it
 catches a missing record, not a missing injection, which is why `mix mutate`
-writes the record from a mutant it watched die. (check: mutants.check)
+writes the record from a mutant it watched die. (unenforced)
 
 **The record grammar.** Two lines, indented under the task, written by `mix
 mutate --function Mod.fun/2 --record <change>/<task>` from the first killed
@@ -120,8 +119,7 @@ not assert a picture: golden screenshots and pixel diffs stay ruled out
 A browser test asserts what the system does (state, data flow, keyboard
 operability, focus order, ARIA exposure, persistence, streaming, timing) and
 never how it is drawn. A rendered-appearance question belongs in `mix
-design.lint` and the token source. (check:
-apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs)
+design.lint` and the token source. (unenforced)
 
 **A browser test reads the document and the accessibility tree.** It finds a
 control by role, label or id, and asserts text, attributes, `data-state` and
@@ -131,7 +129,7 @@ reads-style: <reason>` line under its `defmodule`: fidelity to a value the
 design publishes, focus visibility, a control shown or hidden, or a wait
 that grades nothing. The discipline test scans the browser, promoted and
 support trees and names any file that reads style without that line.
-(check: apps/axonn_web/test/axonn_web/browser/appearance_discipline_test.exs)
+(unenforced)
 
 **Flake is a defect in the test.** An intermittent browser failure is a
 missing predicate. Wait on the state the product will be in, never on a

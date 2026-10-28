@@ -53,4 +53,4 @@ queues, workers, processes past its kit (P7).
 A test line adds no pattern above; use the practice's entry. (check: source_rules)
 
 A module that sets `async: false` must carry a `# Sync:` reason on the line
-above, naming the shared state it guards. (check: product_tests, package_tests)
+above, naming the shared state it guards. (check: package_tests)

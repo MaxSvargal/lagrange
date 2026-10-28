@@ -67,7 +67,7 @@ A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
 refuses one over 14 days old or on a test the push changed.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**
-Its "Runs in" must name the job that runs it. (check: tier table)
+Its "Runs in" must name the job that runs it. (unenforced)
 
 ## Surfaces and journeys
 

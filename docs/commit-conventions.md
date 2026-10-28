@@ -81,7 +81,7 @@ The scheme would cost twelve to eighteen characters of a subject line that
 already runs to a median of 65 here, and it would buy a machine-readable type
 tag in place of a human-readable reason.
 
-If a package in `apps/` is ever published from this repository, revisit it for
+If a package is ever published from this repository, revisit it for
 that package alone. Until then the `because` clause is doing the job the type
 prefix would do, and doing more of it.
 

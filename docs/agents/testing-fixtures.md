@@ -30,10 +30,10 @@ Identity attributes in tests need globally unique values, not
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
 adds `use LagrangeTestKit.Shares`. Resources: `apps/axonn/test/shares.exs`.
 Set config with `with_config/2`, never `Application.put_env/3`; the Studio world is `AxonnWeb.TestSupport.StudioWorld`, compiled, and binds the design stream per test. A `:machine_global` module left `async: false`
-carries `# Sync: name -- cause` (`testing/FR-028`). (check: product_tests)
+carries `# Sync: name -- cause` (`testing/FR-028`). (unenforced)
 
 Wait with `listen/1` and `assert_event/3` (`LagrangeTestKit.Events`), not a
-poll: the `test.ceiling` `polls` row caps those. (check: product_tests)
+poll: the `test.ceiling` `polls` row caps those. (unenforced)
 
 A view's timed redraw goes through `LagrangeWeb.Shell.Redraw.schedule/3`: set
 `with_config(:lagrange_web_kit, redraw: :manual)`, wait with
@@ -61,7 +61,7 @@ destroys it as another. `Lagrange.Resource.Test.Isolation`
 (`packages/lagrange_resource/test/support/`, `platform/FR-005`-`007`)
 derives those cases from each resource's tenant policy;
 `apps/axonn/test/platform/isolation/` runs them for every domain, async. `CompletenessTest` fails when a tenant-scoped resource has no case or
-exception. (check: apps/axonn/test/platform/isolation)
+exception. (unenforced)
 
 Exceptions live in `Axonn.TestSupport.Isolation.exceptions/0`, each with a
 reason, keyed by resource or `{resource, kind}`. Add one only when the kit
@@ -113,7 +113,7 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
 * A model credential goes through `Lagrange.ModelAccess.Credentials`; a test
   that must hold none sets `with_config(:lagrange_model_access,
   [{Lagrange.ModelAccess.Credentials, Lagrange.ModelAccess.Credentials.None}])`,
-  whatever the shell exported. (check: apps/axonn/test/eval/golden_set_offline_test.exs)
+  whatever the shell exported. (unenforced)
 
 `Ops.TestPutEnv` in `precommit` fails on `Application.put_env` in a touched
 test file of an app or package that reads `Lagrange.Config`, and on
@@ -143,7 +143,7 @@ outside the transaction needs a sweep at suite start as well as an `on_exit`.
   developer's sandboxes; use a mount under `System.tmp_dir!/0` plus an age floor.
 * **It must not fail the run:** a red suite over an unremovable volume is worse
   than the leak.
-  (check: apps/axonn/test/mix/tasks/axonn_test_container_volumes_test.exs:69)
+  (unenforced)
 
 ## Traps
 

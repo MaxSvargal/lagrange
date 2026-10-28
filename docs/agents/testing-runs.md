@@ -20,7 +20,7 @@ skip. A module named only at run time is outside the closure
 (`mix test.lanes --full` reports it); name it where the parse sees it. A
 grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
-(check: apps/axonn/test/promoted/select_tests_by_what_they_load/affected_test.exs:32)
+(unenforced)
 
 `.githooks/pre-push` runs `prepush` only for a push to `refs/heads/main` (or
 `master`); every other push gets `mix openspec.check`. `mix setup` installs
@@ -45,7 +45,7 @@ removes it.
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
 any value, opts out onto that server's one database; set it only on
-purpose. (check: apps/axonn/test/promoted/share_one_tuned_test_database/run_databases_test.exs)
+purpose. (unenforced)
 
 **Every run prints the database cases that ran no query** (`FR-021`); move
 them to `ExUnit.Case`. A full run writes them to `_build/test/idle_db.tsv`,
@@ -104,13 +104,13 @@ false` would run in no shard at all.
   `AxonnWeb.BrowserCase` failure lists the error reports logged since its
   test began (`AxonnWeb.TestSupport.ServerCrashes`): a LiveView that
   crash-loops on mount looks, from the page, like a predicate that never
-  comes true. (check: apps/axonn_web/test/support/server_crashes.ex)
+  comes true. (unenforced)
 * **A nested LiveView gets its parent's assigns on the dead render only.**
   `assign_new` shares them once; the connected mount sees only `:session`,
   and a page reached by live navigation never had a dead render. Pass what
   the child rebinds in `:session`, as
   `OrganizationSettingsLive.Embedded.session/1` does.
-  (check: apps/axonn_web/test/axonn_web/live/organization_settings_test.exs)
+  (unenforced)
 * **`document.documentElement.lang` does not follow live navigation**;
   assert on the control's own state, such as `aria-checked`.
   (check: apps/axonn_web/test/axonn_web/browser/keyboard_test.exs)
