@@ -1,7 +1,7 @@
 # Writing tests here
 
 A test's rules live next to the machinery that enforces them:
-`apps/axonn/test/support/data_case.ex` for the sandbox tag, the tier
+`packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex` for the sandbox tag, the tier
 registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages disagree with them, the code wins.
 
 | Read | When |
@@ -17,8 +17,8 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 
 | While you are | Run | Costs |
 | --- | --- | --- |
-| iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in `apps/axonn`, reused server, MEASURED 2026-09-26 |
-| iterating inside one app | `mix test --exclude machine_global:true` from that app | 109.0s / 2192 tests in `apps/axonn`, MEASURED 2026-09-03 |
+| iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in the Axonn product's `apps/axonn`, reused server, MEASURED 2026-09-26 |
+| iterating inside one package | `MIX_DEPS_PATH=../../deps mix test --exclude machine_global:true` from `packages/<p>` | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
@@ -42,26 +42,20 @@ A test that needs something this machine may lack is a tier: excluded by
 default, turned on by one switch, declared once in the registry
 ([`testing-tiers.md`](testing-tiers.md)).
 
-| Tag | Needs | Turned on by | Modules | Runs in |
-| --- | --- | --- | --- | --- |
-| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | 40 | `prepush` own lanes |
-| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | 17 | `prepush` suites |
-| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | 10 | `mix test.live` on request; the `live` gate, nightly |
-| `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | 1 | `mix test.live` on request |
-| `:integration_caddy` | a real Caddy admin socket | probed, after `docker compose --profile routing up -d` | 4 | `prepush` through `docker/run-routing-tests.sh` (`mix test.tiers`) |
-| `:integration_reference` | the public internet | `AXONN_INTEGRATION_REFERENCE=1` | 1 | `prepush` tier lane (`mix test.tiers`) |
-| `:linux_bind_mount` | a bind mount that does not remap uids — Linux, not Docker Desktop's VM | probed — `:os.type()` is `{:unix, :linux}` | 1 | `prepush` tier lane on Linux only |
-| `:production_host` | the provisioned production host | probed — `/etc/axonn/production-host`, the file the `platform` role places | 14 | `ops/host/graders.sh`, on the host |
-| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | 16 | `prepush` web lane (required) |
-| `:a11y` | a browser driver | `AXONN_A11Y=1` | 2 | `prepush` web lane |
-| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | 1 | `mix fix --golden` (`Ops.GoldenRepair`), its diff reviewed and committed |
-| `:soak` | nothing — time | `AXONN_SOAK=1` | 1 | `prepush` web lane |
-| `:network` | hosts outside the run; no network guard | `AXONN_TEST_NETWORK=1` | 2 | by hand |
-| `:model` | a model provider; no network guard | `AXONN_TEST_MODEL=1` | 0 | by hand |
-| `:quarantine` | nothing (it flips) | `--only quarantine` | 1 | `prepush` report-only step `test.quarantine` |
+The registry is `LagrangeTestKit.Tiers`: the kit's `tiers.exs` and this
+repository's `ops/tiers.exs`.
 
-Modules counts the modules, `describe`s and tests carrying the tag, through
-one level of `use` and smoke journeys; `mix openspec.check` checks it.
+| Tag | Needs | Turned on by | Runs in |
+| --- | --- | --- | --- |
+| `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `AXONN_MACHINE_GLOBAL=1` | `prepush` package suites |
+| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | `prepush` package suites |
+| `:integration_cli` | the real agent CLI | `AXONN_INTEGRATION_CLI=1` | `mix test.live` on request; the `live` gate |
+| `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
+| `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `AXONN_REQUIRE_BROWSER` | a product's web lane |
+| `:a11y` | a browser driver | `AXONN_A11Y=1` | a product's web lane |
+| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `AXONN_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
+| `:soak` | nothing — time | `AXONN_SOAK=1` | a product's web lane |
+| `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
 refuses one over 14 days old or on a test the push changed.
@@ -78,7 +72,7 @@ hand (`verification/FR-029` to `FR-037`).
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
   `:refusal`, `:action_form`, `:wall`) with its
   suite or the reason it has none. A suite is one line, `use LagrangeWeb.Surface.Test, kind: kind`, in
-  `apps/axonn_web/test/axonn_web/surfaces/`; it registers one test per
+  a product's `test/<app>_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
 - **The four gate checks.** Every declared gate ask is drawn and checked:
@@ -91,31 +85,29 @@ hand (`verification/FR-029` to `FR-037`).
   the test with the derived key it repeats, and the examples formatter
   reports the key held twice; then delete it. A behaviour no derived check
   holds keeps its test.
-- **Journeys.** `use LagrangeWeb.Journey` in `test/axonn_web/journeys/` writes
+- **Journeys.** `use LagrangeWeb.Journey` in `test/<app>_web/journeys/` writes
   a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
   and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
   `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
-  `:playwright`, under `apps/axonn_web/smoke.ceiling`.
+  `:playwright`, under the app's `smoke.ceiling`.
 - **Act placement.** An `act` runs in a browser; end it with `needs: :live`
   and it runs against the LiveView, no browser session opened. Every other
   step is `:live`. Name the client hooks an act drives with `hooks: [...]`;
   a smoke journey holds a `needs: :browser` step, and a registered hook no
-  browser act names is listed in `apps/axonn_web/test/journey_hooks.uncovered`,
-  which only shrinks (`mix precommit`, step `journey_acts`).
-- **Waits.** A journey waits in the page: `AxonnWeb.BrowserCase.await_page/4`
-  for the top page, `AxonnWeb.TestSupport.FrameProbe.await!/4` inside a
-  design frame, or an event. `Eventually` and monotonic-deadline loops in a
+  browser act names is listed in the app's `test/journey_hooks.uncovered`,
+  which only shrinks (a product's `precommit` step `journey_acts`).
+- **Waits.** A journey waits in the page: the product's
+  `BrowserCase.await_page/4` for the top page, a frame probe inside a frame,
+  or an event. `Eventually` and monotonic-deadline loops in a
   journey file or the support it requires are refused (`journey_waits`
   source rule); the files it still allows only shrink.
 - **Composed flows.** A companion `for:` a flow module takes `steps`
   examples (`start`, `tick`, `signal`, `answer`, then `outcome` and
   `expect roles:`); `steps` and `on` are exclusive.
-- **Visual targets.** `AxonnWeb.Surface.Targets` lists every gate
-  presentation in its default, refused and preview states; `lint/1` judges
-  them by `mix design.lint`'s token rules; `/dev/surfaces` draws them.
 - **Ports.** `Lagrange.Ports.Conformance` registers each port's fake suite and
   its real adapter's suite with a tier, or why it has none;
-  `apps/axonn/test/axonn/verification/ports_conformance_test.exs` fails on a
+  `packages/lagrange_engine/test/promoted/derive_surface_tests_from_declarations/port_conformance_test.exs`
+  fails on a
   bound port with no entry.
 
 The pilot's counts and what it kept:

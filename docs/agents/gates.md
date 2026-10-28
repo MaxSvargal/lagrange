@@ -177,26 +177,26 @@ The rehearsal is `molecule test -s push_deploy`, run by hand and not in
 `axonn-rehearsal-export`, in the `backups` role once
 `axonn_rehearsal_recipient` is set, leaves as
 `/var/lib/axonn/rehearsal/latest.dump.age` by running
-`Axonn.Release.rehearsal_export/1` on a scratch restore (`deployment/FR-085`).
+the release's `rehearsal_export/1` on a scratch restore
+(`deployment/FR-085`; the role names `Axonn.Release`, the Axonn product's).
 
 ### Lanes
 
-- **The suites run side by side, the app suites in partitions**, each lane
+- **The suites run side by side**, one lane per package with a
+  `test/test_helper.exs` and one for `ops` (`Ops.Lanes.base_lanes/0`), each
   its own `mix test`, Postgres container and `TMPDIR`, ports hashed from
-  `MIX_TEST_PARTITION`. `AXONN_TEST_PARTITIONS` sets the partitions (default
-  4), `AXONN_TEST_LANES` and `AXONN_TEST_CASES` the lanes and their shared
-  cases at once (default 0.5 and 1.5 per scheduler). `mix test.lanes` runs
-  every suite so; up to ten failed tests rerun alone, flaky if they pass.
-- **`:machine_global` has its own `prepush` lanes**, started first:
-  `apps/axonn` with and without `machine_global:true`
-  (`AXONN_MACHINE_GLOBAL`), `apps/axonn_web` with `AXONN_REQUIRE_BROWSER`,
-  `AXONN_A11Y` and `AXONN_SOAK`, and every other app and package with a
-  `test/test_helper.exs` (`base_lanes/0`, `partitioned/2` in `mix.exs`). A
+  `MIX_TEST_PARTITION`. `LAGRANGE_TEST_LANES` and `LAGRANGE_TEST_CASES` set
+  the lanes and their shared cases at once (default 0.5 and 1.5 per
+  scheduler); `LAGRANGE_TEST_PARTITIONS` the partitions of a split lane
+  (default 4). `mix test.lanes` runs every suite so; up to ten failed tests
+  rerun alone, flaky if they pass.
+- **A product's lane table may split an app into partitions** and give
+  `:machine_global` lanes of its own; every Lagrange lane is `:single`. A
   selected test file under no lane fails the step.
-- **Each app runs its own `test` alias in its own directory** with
-  `--suite-dir`, one shell-out and log per lane.
-- **The build lock is keyed on the path string**: the two apps share one
-  `_build`; worktrees that symlink one collide, so clone it with `cp -Rc`.
+- **Each package runs its own `test` alias in its own directory**, one
+  shell-out and log per lane.
+- **The build lock is keyed on the path string**: worktrees that symlink one
+  `_build` collide, so clone it with `cp -Rc`.
 
 ### Loop
 

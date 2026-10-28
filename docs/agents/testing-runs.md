@@ -38,9 +38,7 @@ unused for three days are reaped.
 
 **A run gets its own server only when it reaches the cluster**:
 `:machine_global` files not excluded, or `AXONN_MACHINE_GLOBAL=1` or
-`AXONN_TEST_FRESH_SERVER=1` (`run_mode/3`). `AXONN_TEST_FRESH_DB=1`, which
-`mix prepush` sets, keeps the shared server; `mix axonn.test.db --stop`
-removes it.
+`AXONN_TEST_FRESH_SERVER=1` (`run_mode/3`).
 
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
@@ -51,10 +49,9 @@ purpose. (unenforced)
 them to `ExUnit.Case`. A full run writes them to `_build/test/idle_db.tsv`,
 graded against `idle_db` in `test.ceiling`.
 
-⚠️ **The database is not the only shared resource.** `apps/axonn_web`'s
+⚠️ **The database is not the only shared resource.** A product's test
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
-(`config/test.exs`) unless `AXONN_WEB_TEST_PORT` sets it; two suites on
-one port fail with `:eaddrinuse` or in unrelated modules.
+(`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so
@@ -82,9 +79,10 @@ false` would run in no shard at all.
 ## What bounds a hung test
 
 * **The default ceiling is 60 000 ms and nothing here changes it.** No
-  `test_helper.exs` passes `timeout:`; the only `@tag timeout:` is `900_000`
-  on six `:integration_docker` modules. The slowest untiered test is 8.7 s in
-  `apps/axonn` and 14.9 s in `apps/axonn_web`, so the headroom is a ceiling
+  `test_helper.exs` passes `timeout:`. MEASURED in the Axonn product: the
+  only `@tag timeout:` is `900_000` on six `:integration_docker` modules,
+  and the slowest untiered test is 8.7 s in `apps/axonn` and 14.9 s in
+  `apps/axonn_web`, so the headroom is a ceiling
   working as intended (the section above).
 * **`setup_all` is not bounded by the tag.** The tag bounds the test body
   only.
@@ -92,18 +90,18 @@ false` would run in no shard at all.
   implies `--trace`. Profile with an external wall clock.
 * **CI jobs declare `timeout-minutes`**, set several times above the
   measurement.
-* **`Axonn.TestSupport.Watchdog`** is an ExUnit formatter in both
-  `test_helper.exs` files: a run that stops making progress prints what last
+* **The Axonn product's `Axonn.TestSupport.Watchdog`** is an ExUnit
+  formatter in its `test_helper.exs` files: a run that stops making progress prints what last
   started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `AXONN_INTEGRATION_CLI=1`; `AXONN_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 
 ## A browser step that failed
 
-* **Read the server errors under the message first.** Every
-  `AxonnWeb.BrowserCase` failure lists the error reports logged since its
-  test began (`AxonnWeb.TestSupport.ServerCrashes`): a LiveView that
-  crash-loops on mount looks, from the page, like a predicate that never
+* **Read the server errors under the message first.** In the Axonn
+  product every `AxonnWeb.BrowserCase` failure lists the error reports
+  logged since its test began (`AxonnWeb.TestSupport.ServerCrashes`): a
+  LiveView that crash-loops on mount looks, from the page, like a predicate that never
   comes true. (unenforced)
 * **A nested LiveView gets its parent's assigns on the dead render only.**
   `assign_new` shares them once; the connected mount sees only `:session`,
@@ -113,7 +111,6 @@ false` would run in no shard at all.
   (unenforced)
 * **`document.documentElement.lang` does not follow live navigation**;
   assert on the control's own state, such as `aria-checked`.
-  (check: apps/axonn_web/test/axonn_web/browser/keyboard_test.exs)
 
 A browser log holds NUL bytes: send it to a file and read it with
 `LC_ALL=C grep -a`. The browser serves `priv/static`, so `mix assets.build`
@@ -125,8 +122,8 @@ screenshots to `${TMPDIR}reference-parity`.
 `AXONN_TRACING=1` turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
 tracer, the Ecto and Oban handlers, and context carried across the stage job
 and task. `config/runtime.exs` reads it once and `Lagrange.Tracing.setup/0`
-attaches everything or nothing. No test is excluded without it. The tracing
-tests (`Axonn.TracingTest`, `Axonn.Tracing.RunTraceTest`) attach tracing for
-their own module through `Lagrange.Tracing.Egress` and restore the starting
-state on exit; `Axonn.TracingWiredTest` fails if the wiring is removed. All
-three are `async: false`.
+attaches everything or nothing. No test is excluded without it. The Axonn
+product's tracing tests (`Axonn.TracingTest`, `Axonn.Tracing.RunTraceTest`)
+attach tracing for their own module through `Lagrange.Tracing.Egress` and
+restore the starting state on exit; `Axonn.TracingWiredTest` fails if the
+wiring is removed. All three are `async: false`.

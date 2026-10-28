@@ -12,7 +12,7 @@ documentation already exists, under `openspec/`. It needs no second copy.
    read-only set, blast radius to autonomy, the capability list, the ID namespaces.
    `docs/agents/conventions.md` elaborates the rest: stack, layout, naming and ID
    detail in full, Elixir conventions, gate tiers.
-3. **The Ash resources themselves**, under `apps/axonn/lib/axonn/<Domain>/`. **The DSL is
+3. **The Ash resources themselves**, under `packages/*/lib/lagrange/`. **The DSL is
    the specification.** Attributes, types, constraints, identities, relationships, actions,
    policies, multitenancy and state machines are declared, not described. Read the
    declaration before you read prose about it.

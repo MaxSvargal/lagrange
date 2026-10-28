@@ -8,9 +8,8 @@ A tier is one registry entry with one switch or probe: the kit's
 `tiers.exs`, or `ops/tiers.exs` for this product's tiers and where each
 runs. A suite names its tiers in `LagrangeTestKit.start(tiers: ...)`.
 
-`:soak` holds `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two 36-stream
-cases (`SC-010`, `FR-021`), 25.1 s of a 285.2 s `apps/axonn_web` run. It is
-tiered because it is load-sensitive. The tag is earned by a workload with no
+In Axonn, `:soak` holds `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two
+36-stream cases, 25.1 s of a 285.2 s `apps/axonn_web` run: load-sensitive. The tag is earned by a workload with no
 shorter equivalent, not by slowness: measure what the long run buys before
 reaching for it. A soak test that fails only under the gate's own load is
 recorded as a finding.
@@ -20,17 +19,17 @@ checks were withdrawn.
 
 `:playwright` needs the driver (`npm ci` against `package-lock.json`) and
 the Chromium revision its `browsers.json` pins, installed in the
-machine-wide registry. `mix assets.setup` installs both, and
-`AxonnWeb.PlaywrightBrowsers` names a mismatch (revisions wanted and
-present, registry path, install command) in the exclusion banner. With
-`AXONN_REQUIRE_BROWSER` set, the mismatch raises instead.
+machine-wide registry. `mix assets.setup` installs both, and a browser
+probe (Axonn's `AxonnWeb.PlaywrightBrowsers`) names a mismatch (revisions
+wanted and present, registry path, install command) in the exclusion
+banner. With `AXONN_REQUIRE_BROWSER` set, the mismatch raises instead.
 
-A smoke journey (`apps/axonn_web/test/axonn_web/journeys/*_smoke_test.exs`)
+A smoke journey (a product's `test/<app>_web/journeys/*_smoke_test.exs`)
 holds only the journey kit's verbs, no `def` (`verification/FR-061`), and
 passes both under LiveViewTest and in the browser; `smoke.ceiling` counts
 them. A flow the verbs cannot express, such as a canvas drag, a frame or a
-live reload, is not a smoke journey. A core one goes to the browser tier,
-`apps/axonn_web/test/axonn_web/browser/`, as a `use LagrangeWeb.Journey,
+live reload, is not a smoke journey. A core one goes to the browser tier, the
+product's `test/<app>_web/browser/`, as a `use LagrangeWeb.Journey,
 browser: true` module whose acts drive the page. Any other goes to a module
 test of its context.
 

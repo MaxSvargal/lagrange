@@ -118,15 +118,12 @@ no reason to copy code or narrow a change. The home is the first that fits:
 3. a new package in a `library`, `tenant_runtime` or `platform_client`
    role, for code a tenant application installs.
 
-`apps/axonn_web` is no shared home (`axonn_admin` takes it in tests only):
-web code two apps share goes to a package on `plug`.
+A product's web app is no shared home: web code two apps share goes to a
+package on `plug`.
 
-Two checks hold it:
-
-- `mix openspec.check` (`Axonn.OpenspecCheck.Consumers`): a
-  `level: platform` draft's proposal names two consumers, the first by a
+- A `level: platform` draft's proposal names two consumers, the first by a
   file that exists, with `Cost:` and `Escape hatch:` lines, or says
-  `one (incubating)` and names no `packages/<name>/lib` path.
+  `one (incubating)` and names no `packages/<name>/lib` path. (unenforced)
 - `mix package_surface`, a `precommit` step (`Gatehouse.PackageSurface`, the kit half `Ops.KitSurface`): no new
   export or option that nothing outside the package uses, no rules held as
   data, and `Application` env read only in the package's Config module,
@@ -135,51 +132,29 @@ Two checks hold it:
 ## Naming
 
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
-- Capability directories are named for what they cover. Eleven are declarative and
-  match a domain kebab-cased; the rest own no resource. For the declarative eleven,
-  `config/config.exs`'s `ash_domains` is the authoritative list:
+- Capability directories are named for what they cover. The declarative ones
+  match a domain kebab-cased; the rest own no resource. Each package's
+  `config/config.exs` `ash_domains` is the authoritative list:
 
   | Capability | Domain | Notes |
   |---|---|---|
   | `accounts` | `Lagrange.Accounts` | Token, User, Membership, Invitation, Event |
-  | `agents` | `Lagrange.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
-  | `sandbox` | `Axonn.Hosting` | includes `Project` — there is no `projects` capability |
+  | `engine` | `Lagrange.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
   | `tenancy` | `Lagrange.Tenancy` | Tenant |
   | `metering` | `Lagrange.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
-  | `routing` | `Axonn.Routing` | DomainRegistration, AuthorizationRecord |
   | `model-access` | `Lagrange.ModelAccess` | Credential, plus domain-module escape hatches |
-  | `design` | `Axonn.Design` | Variant |
   | `assets` | `Lagrange.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
   | `billing` | `Lagrange.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `LagrangePayments` (`own-subscriptions-through-payments`) |
   | `operators` | `Lagrange.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
-  alone (`mix openspec.ash.sync` sees only `ash_domains`). The studio
-  surface is seven: `studio-shell`, `studio-transcript`, `studio-composer`,
-  `studio-canvas`, `studio-editing`, `studio-application` and
-  `studio-settings`, sharing the `studio/FR-NNN` namespace (`mix
-  openspec.id.next studio` mints the next id). `deployment` and
-  `admin-console` (`apps/axonn_admin`) are domain-less too.
+  alone (`mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
+  `admin-console` (`packages/lagrange_admin_kit`) and `web-shell`.
 
   Read a requirement with `mix gatehouse.openspec.show <id|capability>`.
 
-  `design`, `agents` and `sandbox` have siblings sharing the parent's namespace:
-  `design-gallery`, `design-pages`, `design-materialization`,
-  `design-research`, `design-catalog`, `design-lanes`, `design-capture`,
-  `agents-briefing`, `agents-transcript`, `agents-roles`, `agents-runs`,
-  `agents-flows`, `agents-records`, and `sandbox-deployments`.
-  The parent keeps its Purpose, Non-Goals, its `contract.md` and the
-  requirements about the domain's resources; a new requirement goes to the
-  sibling whose code owns its behaviour.
-
-  `design-catalog`: the database is the template catalog; the seed only adds a missing
-  slug and reports a changed shipped document as drift. A template is one or more
-  pages, its digest derived from them. `design-gallery`: every page is previewed from
-  the gallery origin only, not inline on Studio's or the admin's. An item listing only
-  reads items: `Axonn.Design.Items` answers what a run may be given.
-
-  There is no `preview`, `storage`, `adapters`, `observability` or
-  `verification` capability; seeding one takes a change.
+  There is no `preview`, `storage` or `adapters` capability; seeding one
+  takes a change.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
   keeps its prefix wherever it lands. See [`domain.md`](domain.md).
 - Two ID namespaces exist, and picking the wrong one falsifies the record:
@@ -203,17 +178,17 @@ Two checks hold it:
   `@disable_migration_lock true`. (unenforced)
 - One package tree, `packages/`; a package's role is the `ops/layers.exs`
   layer that names its directory (`platform/FR-011`):
-  - `framework` and `platform` packages are Axonn's own, layered as ADR 0008.
-    A `library` package takes its own root (`LagrangeMedia`); the rest live
-    under `Axonn.*`. Products stay in `apps/`.
+  - `framework` and `platform` packages are Lagrange's own, layered as ADR
+    0008. A `library` package takes its own root (`LagrangeMedia`); the rest
+    live under `Lagrange.*`. Products live in their own repositories.
   - `library`, `tenant_runtime` and `platform_client` packages are what a
     tenant application installs. Generated code names only `LagrangeApp`
     modules (`platform/FR-014`), and an application depends on them by
     `LagrangeGen.dependencies/0`. Their names are written into tenant source:
     treat them as public API and change them only additively.
   - An installable package depends on no framework or platform package and
-    no app, and names no `Axonn.*` module. It meets the platform over HTTP
-    only.
+    no product, and names no `Lagrange.*` module. It meets the platform over
+    HTTP only.
 
 ## Elixir conventions
 
@@ -256,9 +231,8 @@ Two checks hold it:
   call `Lagrange.Resource.Effects.Testing.run_effects/0` to make it happen.
   `mix effects.check` fails on a new call site (`platform/FR-023`). (unenforced)
 - A context is reached from outside only through its exports
-  (`platform/FR-003`). `ops/contexts.exs` lists, per directory under
-  `apps/axonn/lib/axonn` and for the top-level `Axonn` modules, the modules
-  other contexts, `axonn_web` and `axonn_admin` may name. A new reference
+  (`platform/FR-003`). `ops/contexts.exs` lists, per context, its layer and
+  the modules other contexts and the web apps may name. A new reference
   into another context names one of its exports, or adds the module to that
   context's `exports` in the same diff. An export covers its own module, not
   the modules nested in it. Ash domains in `ash_domains` and their resources
@@ -269,44 +243,20 @@ Two checks hold it:
   `mix ops.context_exports` prints all of these. (check: context_exports)
 - An Ash relationship or a foreign key never points to a higher layer
   (`platform/FR-032`, `platform/FR-033`). (unenforced)
-
-## Web layer
-
-The studio surface in `apps/axonn_web` is layered, and dependencies point down
-only. The reasons are in
-[ADR 0005](../../openspec/adr/0005-the-studio-web-surface-is-layered.md) and
-[ADR 0006](../../openspec/adr/0006-a-self-contained-pane-is-a-component.md).
-
-| Layer | Where | Owns | Must not |
-|---|---|---|---|
-| L4 shell | `live/studio_live.ex` | mount, params, routing through `AxonnWeb.Live.Studio.Routes`, root render | re-implement a pane |
-| L3 pane | `live/studio/<feature>.ex`: a LiveComponent when no sibling reads its assigns, else a parent module | its assigns, its domain calls; the parent keeps every subscription | reach into another pane's assigns |
-| L2b presenter | beside its slice or component | pure domain-to-view mapping | hold a socket or a process |
-| L2 component | `components/studio/**` | typed `attr`/`slot` in, HEEx out | take a socket, `assign`, call `Axonn.*` at runtime, reference `AxonnWeb.Live.*` |
-| L1 kit | `shell/ui/*`, `core_components.ex` | styling primitives | know the studio |
-
-- A pane whose assigns no sibling reads is a LiveComponent in `live/studio/`;
-  the parent forwards its messages with `send_update/3`. A pane that shares
-  the run or the canvas stays a parent module. Under `components/studio/` the
-  only LiveComponent is `TranscriptRow`'s measured diff isolation.
-- A live view follows a run or a resource through `LagrangeWeb.Shell.Live.RunFeed`
-  (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event
-  (`studio/FR-400`); nothing under `live/` subscribes itself.
-  (check: apps/axonn_web/test/axonn_web/feed_rule_test.exs)
-- A colocated hook over 60 lines keeps its `<script :type={Phoenix.LiveView.ColocatedHook}>`
-  block in the component, but its body is two lines,
-  `import hook from "@/js/studio/<component>/<hook>.js"; export default hook`
-  (`@` is the esbuild alias for `assets/`). Pure helpers go in a sibling module
-  with a `*.test.js` beside it, run by `npm test` in `assets/`.
 - Comments: the moduledoc states the job, the contract and the requirement
   id; history is in git. No restating the code, the spec or tasks.md, no
   decision records, no narration; a comment earns its place only for a
   present trap the code cannot show. Budget: a
   moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
-  only. `mix lint.comments` enforces it; `apps/*/prose.ceiling` only goes
-  down. A block that must stay long (a state table) carries
+  only. A block that must stay long (a state table) carries
   `lint.comments:long`. (unenforced)
+
+## Web layer
+
+- A live view follows a run or a resource through `LagrangeWeb.Shell.Live.RunFeed`
+  (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event;
+  nothing under `live/` subscribes itself. (unenforced)
 
 Components in an admin app built on `lagrange_admin_kit`:
 

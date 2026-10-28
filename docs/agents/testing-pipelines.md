@@ -27,7 +27,7 @@ cheapest that can see its subject:
   sandbox, binds all six engine ports to their fakes for this test and its
   tasks, and gives `scope`, `tenant` and `project`, from the app's
   `config :lagrange_engine, Lagrange.Engine.Test, glue:`
-  (`Axonn.TestSupport.EngineTestGlue`).
+  (`Lagrange.Engine.Test.PlatformGlue` here).
 * **Decide.** `decide(:planner, reply, pass: :brief, input: %{...}, plan:
   %{...}, known: %{...})` returns the role's decision: `{:ok, output}`,
   `{:reask, detail}` or `{:error, outcome, detail}`. `reply` is a map or
@@ -38,8 +38,7 @@ cheapest that can see its subject:
   in order. A map reply is the role's structured output; a turn past the
   script raises naming the role and the turn. An unscripted role gets the
   fake's fixed reply.
-* **Run.** `run(Axonn.Build.Pipeline, instruction, scope: ctx.scope,
-  route: :app_feature)` admits the run and drains it in the test's process
+* **Run.** `run(EchoPipeline, instruction, scope: ctx.scope)` admits the run and drains it in the test's process
   until it ends or parks. The `Report` holds `run`, `stages`, `verdicts`,
   `gate`, `artifacts` and `events`. `answer(report, action, inputs)`
   decides the open gate and drains again (options: `inputs:`, `drive:
@@ -78,15 +77,15 @@ cheapest that can see its subject:
 * **The clock** (`testing/FR-040`). A drive runs on a fake clock moved to
   the next due job. A test that binds or ticks it, or starts a flow, owns
   it: drives stop at `:timer`. `real_clock: true` keeps wall time.
-* **Adapters.** `config/test.exs` names the fakes. `Axonn.DataCase`,
+* **Adapters.** `config/test.exs` names the fakes. A product's `DataCase`,
   `ConnCase` and `BrowserCase` bind the platform adapters by name; a plain
   `ExUnit.Case` that drives one binds it with `Lagrange.Engine.Test.bind/2`.
-* **Coverage.** `mix engine.test.coverage --pipeline Axonn.Build.Pipeline
-  [files]` lists the stages, gates, artifacts and checks no kit test
-  reached.
+* **Coverage.** `Lagrange.Engine.Test.CoverageFormatter` prints at the
+  suite's end the stages, gates, artifacts and checks of each pipeline no
+  kit test reached.
 
-`apps/axonn/test/axonn/build/acceptance_answers_test.exs` is the worked
-example.
+The worked example is the Axonn product's
+`apps/axonn/test/axonn/build/acceptance_answers_test.exs`.
 
 ## Examples and contracts
 
@@ -110,7 +109,7 @@ a broken one raises `Lagrange.Verification.Violated`; in prod it is recorded
 as an `Lagrange.Verification.Violation` row and the action's result stands.
 
 **Write the companion.** One `*_examples_test.exs` per action, under
-`apps/axonn/test`, one `example` per declared outcome:
+the package's `test/`, one `example` per declared outcome:
 
 ```elixir
 defmodule Lagrange.Billing.LedgerWithdrawExamples do
@@ -172,7 +171,7 @@ for state the `given` form cannot build. The suite counts escapes
 growth shows.
 
 **`untested`.** An action with no examples states why. The reasons are
-counted against `apps/axonn/untested.ceiling`; a ceiling falls freely and
+counted against the package's `untested.ceiling`; a ceiling falls freely and
 rises only by a committed edit.
 
 **What the gates check.**
@@ -200,29 +199,24 @@ A call whose key has no recording ends the run with `:recording_missing`;
 its `detail` names the key, the nearest recorded key and the differing
 components. A replayed invocation has `origin: :replayed`, reports the
 recorded cost, opens no budget call and is not in `tenant_spend`.
-(check: apps/axonn/test/promoted/replay_runs_from_recordings/record_and_replay_test.exs:96)
+(check: packages/lagrange_engine/test/promoted/replay_runs_from_recordings/request_key_test.exs)
 
-* **Record.** `mix axonn.experiment.replay --mode record` admits each pair's
-  runs in `:record`; `--mode recorded --from REPLAY_ID` replays one at zero
-  estimate. In a test, `Axonn.Engine.Test.RecordedRuns` drives a planner run
-  on `CountingExecutor` in either mode.
-* **Export.** `mix axonn.recordings.export REPLAY_ID --to DIR --reason WHY`
-  writes `DIR/<item>/<arm>/<operation>-<ordinal>-<digest>.json` and a
-  manifest beside them (each run's spec and recorded outcome). It refuses a
-  replay with a run outside the house tenant, and one whose recordings hold a
-  line on the `Recording.Secrets` deny-list, naming each, and writes nothing
-  then.
+* **Record and export.** `Lagrange.Engine.Evals.Replays.Command` admits
+  each pair's runs in `:record`, or replays one at zero estimate.
+  `Lagrange.Engine.Executor.Recording.Export` writes
+  `DIR/<item>/<arm>/<operation>-<ordinal>-<digest>.json` and a manifest
+  beside them (each run's spec and recorded outcome). It refuses a replay
+  with a run outside the house tenant, and one whose recordings hold a line
+  on the `Recording.Secrets` deny-list, naming each, and writes nothing
+  then. The Axonn product's tasks are `mix axonn.experiment.replay` and
+  `mix axonn.recordings.export`.
 * **Re-record.** A changed prompt, executor version or input changes the key,
   so its replay ends `:recording_missing` with the components to blame.
   `mix fix --golden` records each golden set afresh and replaces it when only
   the fields its manifest lists as `volatile:` moved; otherwise it keeps the
   set and names the item, field and both values. Review the diff for tenant
   content before committing.
-* **Golden set offline.** Sets live in
-  `apps/axonn/test/fixtures/recordings/golden/<set>/v<n>/`;
-  `Recording.replay_fixtures/2` replays the newest version with
-  `network: :deny`, and `apps/axonn/test/eval/golden_set_offline_test.exs` runs every set
-  async on `Credentials.None`.
-
-Committed single-stage fixtures live in `apps/axonn/test/fixtures/recordings/`
-and play through `Axonn.TestSupport.RecordingDriver`.
+* **Golden set offline.** In the Axonn product, sets live in
+  `apps/axonn/test/fixtures/recordings/golden/<set>/v<n>/`, replayed with
+  `network: :deny` on `Credentials.None`; single-stage fixtures play through
+  its `TestSupport.RecordingDriver`.

@@ -48,9 +48,9 @@ wherever you write tests. Behavior you can phrase as "for all X, Y holds"
 (normalization, ordering, idempotence, round-trips, quota arithmetic,
 hostname and slug handling) is a `property`, not a table of examples: an
 implementation can memorize a table. Where the interesting inputs are a
-small hostile alphabet, a seeded loop beats a generator
-(`apps/axonn/test/axonn/routing/hostname_normalization_test.exs`); say so in
-the test when you choose it.
+small hostile alphabet, a seeded loop beats a generator (the Axonn
+product's `apps/axonn/test/axonn/routing/hostname_normalization_test.exs`);
+say so in the test when you choose it.
 
 ## Fault injection
 
@@ -77,8 +77,8 @@ pair:
 
 ```
 - [x] 3.2 Reject a hostname label longer than 63 characters
-  Fault-injection: apps/axonn/lib/axonn/routing/hostname.ex -- flipped `<=` to `<` in label_ok?/1
-  Caught-by: apps/axonn/test/axonn/routing/hostname_test.exs:41 -- "rejects a 64-character label"
+  Fault-injection: packages/<p>/lib/<p>/hostname.ex -- flipped `<=` to `<` in label_ok?/1
+  Caught-by: packages/<p>/test/<p>/hostname_test.exs:41 -- "rejects a 64-character label"
 ```
 
 `Fault-injection:` names a path and, after ` -- `, the edit made to it,
@@ -108,9 +108,8 @@ gate. The reason is mandatory. The alternatives are in
 
 ## Browser tests
 
-**Browser tests assert business process, not appearance.** The suite in
-`apps/axonn_web/test/axonn_web/browser/` runs `phoenix_test_playwright`
-against the real product and asserts the journey a user runs (sign in,
+**Browser tests assert business process, not appearance.** A product's
+browser suite runs `phoenix_test_playwright` against the real product and asserts the journey a user runs (sign in,
 create the organization, send the brief, watch the frame arrive, edit the
 element) as acts and the state the product must claim after each. It must
 not assert a picture: golden screenshots and pixel diffs stay ruled out
@@ -134,10 +133,10 @@ support trees and names any file that reads style without that line.
 **Flake is a defect in the test.** An intermittent browser failure is a
 missing predicate. Wait on the state the product will be in, never on a
 sleep, a retry-to-green or a raised timeout. Where the predicate cannot be
-stated, delete the assertion and say so.
-`apps/axonn_web/test/axonn_web/browser/front_door_test.exs`
-and `apps/axonn/test/axonn/design/variant_selectability_test.exs` carry
-worked examples. (unenforced)
+stated, delete the assertion and say so. In the Axonn product,
+`apps/axonn_web/test/axonn_web/browser/front_door_test.exs` and
+`apps/axonn/test/axonn/design/variant_selectability_test.exs` carry worked
+examples. (unenforced)
 
 **Signing an agent's browser in.** To look at a signed-in page in a browser
 you drive (the desktop app's built-in browser, Chrome), run `mix

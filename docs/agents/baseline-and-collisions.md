@@ -7,7 +7,7 @@ concurrent work from being done twice, and the incident that produced them.
 
 ## The incident, because the rule is only credible with it
 
-MEASURED 2026-09-01. `studio-chat-and-canvas-fidelity` ended its run with ten
+MEASURED 2026-09-01 in the Axonn product. `studio-chat-and-canvas-fidelity` ended its run with ten
 failing tests across three files — `studio_design_brief_test.exs`,
 `studio_breadth_path_test.exs`, `studio_code_view_test.exs`. All ten failed on
 the same assertion:
@@ -54,8 +54,7 @@ Report it, and keep a fix for it out of the change you are running. `tasks.md`
 for `studio-chat-and-canvas-fidelity` said so in writing, in the task that
 uncovered the failures:
 
-> Run `mix test --exclude integration_docker` in `apps/axonn_web` and in
-> `apps/axonn`, and **report any failure that predates this change rather than
+> Run `mix test --exclude integration_docker` in each app, and **report any failure that predates this change rather than
 > folding a fix for it into these tasks.**
 
 The reasoning is not tidiness. A failure caused by another in-flight change is
