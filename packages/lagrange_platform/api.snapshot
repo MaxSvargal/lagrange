@@ -375,6 +375,7 @@ fun Lagrange.Platform.Config.oban/0
 fun Lagrange.Platform.Config.product_name/0
 fun Lagrange.Platform.Config.pubsub/0
 fun Lagrange.Platform.Config.repo/0
+fun Lagrange.Platform.Config.root_extras/0
 fun Lagrange.Platform.Config.task_supervisor/0
 fun Lagrange.Platform.Drain.Signal.install/0
 fun Lagrange.Platform.Drain.begin/0
