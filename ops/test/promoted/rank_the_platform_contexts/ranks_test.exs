@@ -11,8 +11,10 @@ defmodule Axonn.Promoted.RankThePlatformContexts.RanksTest do
   @root Path.expand("../../../..", __DIR__)
 
   defp platform do
-    {declaration, _binding} = Code.eval_file(Path.join(@root, "ops/contexts.exs"))
-    for {name, entry} <- declaration, entry[:layer] == :l1, into: %{}, do: {name, entry[:rank]}
+    for {name, entry} <- Ops.TestSupport.MeasuredTree.contexts(@root),
+        entry[:layer] == :l1,
+        into: %{},
+        do: {name, entry[:rank]}
   end
 
   @tag subject: "platform/FR-012/a-reference-to-a-higher-or"

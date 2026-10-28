@@ -29,6 +29,36 @@ defmodule Gatehouse.Planner do
 
   def plan(_step, _changed, _planner), do: {:run, []}
 
+  @doc "`:skip` for no arguments, else `{:run, argv}`."
+  @spec run_on([String.t()]) :: :skip | {:run, [String.t()]}
+  def run_on([]), do: :skip
+  def run_on(argv), do: {:run, argv}
+
+  @doc "`{:run, []}` when `whole?`, else `run_on(selected)`."
+  @spec narrow(boolean(), [String.t()]) :: :skip | {:run, [String.t()]}
+  def narrow(true, _selected), do: {:run, []}
+  def narrow(false, selected), do: run_on(selected)
+
+  @doc "The first capture of `pattern` in each of `paths` it matches, distinct and sorted."
+  @spec captures([String.t()], Regex.t()) :: [String.t()]
+  def captures(paths, pattern) do
+    Enum.sort(
+      for path <- paths, [_, capture | _] <- [Regex.run(pattern, path)], uniq: true, do: capture
+    )
+  end
+
+  @doc "The `paths` `read` still finds."
+  @spec existing([String.t()], (String.t() -> {:ok, String.t()} | {:error, term()})) ::
+          [String.t()]
+  def existing(paths, read), do: Enum.filter(paths, &match?({:ok, _}, read.(&1)))
+
+  @doc "Reads a changed path from the repository root: `{:ok, text}`, or `{:error, _}` once it is gone."
+  @spec reader() :: (String.t() -> {:ok, String.t()} | {:error, File.posix()})
+  def reader do
+    root = Gatehouse.ChangedFiles.root()
+    &File.read(Path.join(root, &1))
+  end
+
   @doc "The configured planner as a function, `Gatehouse.Planner.Whole` when none is set."
   def function(config) do
     module = Keyword.get(config, :planner, Gatehouse.Planner.Whole)

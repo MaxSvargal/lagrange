@@ -23,6 +23,8 @@ defmodule Ops.DiffScope do
 
   @behaviour Gatehouse.Planner
 
+  import Gatehouse.Planner, only: [captures: 2, existing: 2, narrow: 2, run_on: 1]
+
   @steps ~w(format shellcheck package_tests gate_answers test_put_env ash_codegen boundary.packages)
 
   @format_inputs [
@@ -57,88 +59,62 @@ defmodule Ops.DiffScope do
   """
   @spec plan(String.t(), [String.t()], (String.t() -> {:ok, String.t()} | {:error, term()})) ::
           :skip | {:run, [String.t()]}
-  def plan(step, paths, read \\ default_reader())
+  def plan(step, paths, read \\ Gatehouse.Planner.reader())
 
   def plan("format", paths, read) do
     paths
     |> Enum.filter(fn path -> Enum.any?(@format_inputs, &Regex.match?(&1, path)) end)
-    |> Enum.filter(&match?({:ok, _}, read.(&1)))
+    |> existing(read)
     |> run_on()
   end
 
   def plan("shellcheck", paths, read) do
-    if "ops/scripts/shellcheck.sh" in paths do
-      {:run, []}
-    else
-      paths
-      |> Enum.filter(&String.ends_with?(&1, ".sh"))
-      |> Enum.filter(&match?({:ok, _}, read.(&1)))
-      |> run_on()
-    end
+    narrow(
+      "ops/scripts/shellcheck.sh" in paths,
+      paths |> Enum.filter(&String.ends_with?(&1, ".sh")) |> existing(read)
+    )
   end
 
   def plan("ash_codegen", paths, _read) do
-    dirs = for path <- paths, [_, dir] <- [Regex.run(@codegen_source, path)], uniq: true, do: dir
-
-    cond do
-      Enum.any?(paths, &String.starts_with?(&1, "config/")) -> {:run, []}
-      dirs == [] -> :skip
-      true -> {:run, Enum.sort(dirs)}
-    end
+    narrow(
+      Enum.any?(paths, &String.starts_with?(&1, "config/")),
+      captures(paths, @codegen_source)
+    )
   end
 
   def plan("package_tests", paths, _read) do
-    dirs = for path <- paths, [_, dir] <- [Regex.run(@package_test, path)], uniq: true, do: dir
-
-    cond do
-      Enum.any?(paths, &Regex.match?(@package_tests_tool, &1)) -> {:run, []}
-      dirs == [] -> :skip
-      true -> {:run, Enum.sort(dirs)}
-    end
+    narrow(
+      Enum.any?(paths, &Regex.match?(@package_tests_tool, &1)),
+      captures(paths, @package_test)
+    )
   end
 
   def plan("gate_answers", paths, read) do
-    tests = Enum.filter(paths, &Regex.match?(@gate_answer_test, &1))
-
-    cond do
+    narrow(
       Enum.any?(
         paths,
         &(&1 == "packages/lagrange_engine/lib/lagrange/engine/gate_answers.ex" or
-              gate_source?(&1, read))
-      ) ->
-        {:run, []}
-
-      tests == [] ->
-        :skip
-
-      true ->
-        {:run, tests}
-    end
+            gate_source?(&1, read))
+      ),
+      Enum.filter(paths, &Regex.match?(@gate_answer_test, &1))
+    )
   end
 
   def plan("boundary.packages", paths, _read) do
-    dirs =
-      for path <- paths, [_, dir] <- [Regex.run(@boundary_package, path)], uniq: true, do: dir
-
-    cond do
-      Enum.any?(paths, &Regex.match?(@boundary_whole, &1)) -> {:run, []}
-      dirs == [] -> :skip
-      true -> {:run, Enum.sort(dirs)}
-    end
+    narrow(
+      Enum.any?(paths, &Regex.match?(@boundary_whole, &1)),
+      captures(paths, @boundary_package)
+    )
   end
 
   def plan("test_put_env", paths, _read) do
-    tests =
+    narrow(
+      "ops/lib/test_put_env.ex" in paths,
       Enum.filter(
         paths,
         &(Regex.match?(@gate_answer_test, &1) or Regex.match?(@test_support, &1))
       )
-
-    cond do
-      "ops/lib/test_put_env.ex" in paths -> {:run, []}
-      tests == [] -> :skip
-      true -> {:run, tests}
-    end
+    )
   end
 
   defp gate_source?(path, read) do
@@ -147,13 +123,5 @@ defmodule Ops.DiffScope do
         {:ok, text} -> String.contains?(text, "gates do")
         {:error, _gone} -> true
       end
-  end
-
-  defp run_on([]), do: :skip
-  defp run_on(argv), do: {:run, argv}
-
-  defp default_reader do
-    root = Gatehouse.ChangedFiles.root()
-    &File.read(Path.join(root, &1))
   end
 end

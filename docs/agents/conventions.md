@@ -236,11 +236,9 @@ package on `plug`.
   into another context names one of its exports, or adds the module to that
   context's `exports` in the same diff. An export covers its own module, not
   the modules nested in it. Ash domains in `ash_domains` and their resources
-  are exported without being listed (`platform/FR-030`); listing one, or
-  listing a module nothing outside names, fails. Each context's listed count
-  equals its ceiling in `ops/baselines/context_exports.tsv`; lower it when
-  the list shrinks (`platform/FR-031`).
-  `mix ops.context_exports` prints all of these. (check: context_exports)
+  are exported without being listed (`platform/FR-030`). A product checks its own
+  contexts with `mix gatehouse.graph --check`, and names a package module
+  only when the package's `api.snapshot` lists it. (check: layers)
 - An Ash relationship or a foreign key never points to a higher layer
   (`platform/FR-032`, `platform/FR-033`). (unenforced)
 - Comments: the moduledoc states the job, the contract and the requirement
@@ -280,8 +278,8 @@ prints each overflow as a finding and exits 0; a reviewer reads the findings
 and decides (`testing/FR-059`). A row a measure falls under is lowered by
 its `--write` task, and a raise needs no trailer.
 
-- When a number falls, lower the row: `mix ops.domain_graph
-  --write-baseline` for the domain graph.
+- When a number falls, lower the row with the `--write` task its hint in
+  `.gatehouse.exs` names.
 
 ## Testing
 

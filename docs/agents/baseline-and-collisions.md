@@ -94,8 +94,8 @@ merge by row key, not as text (`Gatehouse.Bookkeeping`, run by
 registered by `mix setup`; [gates.md](gates.md)). Two branches that touch
 different rows of `studio-surface.ceiling` merge cleanly, and a ceiling row
 both changed takes the lower value of each field. A conflict in
-`ops/baselines/domain_graph.tsv` means both branches moved the same edge;
-the marker names the command that re-measures it on the merged tree. Run
+`ops/baselines/compile_connected.tsv` means both branches moved the same
+row; the marker names the command that re-measures it on the merged tree. Run
 it there and keep its output, rather than pick a side. Gettext catalogues
 carry no line numbers and sort by msgid, so two branches that each add a
 string merge as text without a conflict.

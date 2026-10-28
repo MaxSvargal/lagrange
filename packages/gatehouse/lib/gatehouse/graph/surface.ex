@@ -1,0 +1,42 @@
+defmodule Gatehouse.Graph.Surface do
+  @moduledoc """
+  The framework's public surface (`verification/FR-067`): every `module` row
+  of the `api.snapshot` of each resolved dependency that has one. A product
+  names a framework module only when the surface lists it.
+  """
+
+  alias Gatehouse.Graph.References
+
+  @elixir [:elixir, :mix, :ex_unit, :eex, :iex, :logger]
+
+  @doc "The directories of `paths`, the resolved dependencies by default, that hold an `api.snapshot`."
+  def packages(paths \\ Map.values(Mix.Project.deps_paths())),
+    do: paths |> Enum.filter(&File.regular?(Path.join(&1, "api.snapshot"))) |> Enum.sort()
+
+  @doc "The modules the `api.snapshot` of each of `packages` lists."
+  def modules(packages) do
+    for package <- packages,
+        "module " <> name <-
+          package |> Path.join("api.snapshot") |> File.read!() |> String.split("\n"),
+        into: MapSet.new(),
+        do: Module.concat([String.trim(name)])
+  end
+
+  @doc "The root namespaces of `modules`, those Elixir itself ships left out."
+  def namespaces(modules) do
+    for module <- modules,
+        root = Module.concat([hd(Module.split(module))]),
+        Application.get_application(root) not in @elixir,
+        uniq: true,
+        do: root
+  end
+
+  @doc "The modules the `lib` of each of `packages` defines."
+  def defined(packages) do
+    for package <- packages,
+        path <- Path.wildcard(Path.join(package, "lib/**/*.ex")),
+        module <- References.defined(path),
+        into: MapSet.new(),
+        do: module
+  end
+end

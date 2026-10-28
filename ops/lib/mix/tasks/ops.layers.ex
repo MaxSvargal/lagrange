@@ -39,7 +39,7 @@ defmodule Mix.Tasks.Ops.Layers do
   end
 
   defp check(root, declaration) do
-    violations = Ops.Layers.violations(root, declaration, Ops.ContextExports.contexts(root))
+    violations = Ops.Layers.violations(root, declaration, contexts(root))
     ceiling = declaration[:ceiling] || if(declaration[:mode] == :blocking, do: 0)
     facades = Ops.Layers.facades(root)
 
@@ -66,4 +66,6 @@ defmodule Mix.Tasks.Ops.Layers do
         0
     end
   end
+
+  defp contexts(root), do: root |> Path.join("ops/contexts.exs") |> Code.eval_file() |> elem(0)
 end

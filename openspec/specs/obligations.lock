@@ -1081,7 +1081,7 @@ platform/FR-011	2665d4ca4f4d
 	platform/FR-011/S4	4c8ffc019564
 	platform/FR-011/S5	fceca5d6db1b
 platform/FR-012	8867376febb3
-	platform/FR-012/S1	166485db55c5
+	platform/FR-012/S1	17e73b868bef
 	platform/FR-012/S2	131e227c3396
 	platform/FR-012/S3	e0b50a16327a
 platform/FR-013	f36dd0e7bb26
@@ -1129,9 +1129,9 @@ platform/FR-030	d4846af2b5cc
 	platform/FR-030/S2	a0b87e6068ad
 	platform/FR-030/S3	3c48faf35918
 	platform/FR-030/S4	18f25406091f
-platform/FR-031	d3e17c1541e2
+platform/FR-031	f8a50f02cd26
 	platform/FR-031/S1	22bf12a73733
-	platform/FR-031/S2	4869ed9734cd
+	platform/FR-031/S2	6c4dd693a101
 	platform/FR-031/S3	8efee3b3abb8
 platform/FR-032	d42b82f44d3b
 	platform/FR-032/S1	ee689f9687ea
@@ -1825,7 +1825,7 @@ verification/FR-049	160bb9c77398
 verification/FR-050	e43c8305c15e
 	verification/FR-050/S1	eb143596da46
 	verification/FR-050/S2	61923ad27198
-	verification/FR-050/S3	2940984e4d1a
+	verification/FR-050/S3	2f8ed1eb5c32
 	verification/FR-050/S4	9c392c1e9e4c
 	verification/FR-050/S5	28d3b50db543
 verification/FR-051	c2f5a50550d0
@@ -1877,10 +1877,10 @@ verification/FR-066	2fcf4fb15a2b
 	verification/FR-066/S1	b0b1dba37edd
 	verification/FR-066/S2	390fc851e26c
 	verification/FR-066/S3	c28db6a256c9
-verification/FR-067	e197e871e38f
+verification/FR-067	9f3bd765aa11
 	verification/FR-067/S1	be2f1e1f12c0
 	verification/FR-067/S2	861e064c3428
-	verification/FR-067/S3	8d540666ca3f
+	verification/FR-067/S3	ef52743ef670
 verification/FR-068	a91846b309f4
 	verification/FR-068/S1	c4294a42d0cf
 	verification/FR-068/S2	3fe09868e6fe

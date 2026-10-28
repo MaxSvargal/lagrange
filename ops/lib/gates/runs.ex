@@ -185,16 +185,6 @@ defmodule Ops.Gates.Runs do
     :exit, _ -> false
   end
 
-  def shellcheck(paths) do
-    case System.cmd(Path.join(@root, "ops/scripts/shellcheck.sh"), paths,
-           stderr_to_stdout: true,
-           cd: @root
-         ) do
-      {output, 0} -> Mix.shell().info(output)
-      {output, _} -> Mix.raise(output)
-    end
-  end
-
   @doc "Scans every package against its own `.sobelow-skips`."
   def sobelow(argv) do
     packages =
@@ -226,23 +216,6 @@ defmodule Ops.Gates.Runs do
     case failures do
       [] -> Mix.shell().info("sobelow: #{length(packages)} packages clean")
       reports -> Mix.raise("sobelow report:\n" <> Enum.join(reports, "\n"))
-    end
-  end
-
-  def ansible_lint do
-    case System.cmd(Path.join(@root, "ops/scripts/ansible-lint.sh"), [],
-           stderr_to_stdout: true,
-           cd: @root
-         ) do
-      {output, 0} -> Mix.shell().info(output)
-      {output, _} -> Mix.raise(output)
-    end
-  end
-
-  def check(module) do
-    case Gatehouse.Gates.run_check(module, @root) do
-      {:ok, text} -> Mix.shell().info(text)
-      {:failed, text} -> Mix.raise(text)
     end
   end
 
@@ -285,17 +258,6 @@ defmodule Ops.Gates.Runs do
 
   def source_rules do
     Ops.Gates.SourceRules.main([])
-  end
-
-  def quarantine do
-    {failing, reported} = Gatehouse.Tests.Quarantine.main(@root)
-
-    for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
-
-    case failing do
-      [] -> Mix.shell().info("quarantine: clean")
-      findings -> Mix.raise("quarantine report:\n" <> Enum.join(findings, "\n"))
-    end
   end
 
   def gate_answers(argv) do

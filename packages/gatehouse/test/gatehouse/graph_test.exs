@@ -2,7 +2,7 @@ defmodule Gatehouse.GraphTest do
   use ExUnit.Case, async: true
 
   alias Gatehouse.Graph
-  alias Gatehouse.Graph.{Baseline, Contexts, Layers, Migrations, References}
+  alias Gatehouse.Graph.{Baseline, Contexts, Layers, Migrations, References, Surface, Tree}
 
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
@@ -81,6 +81,34 @@ defmodule Gatehouse.GraphTest do
              ]
 
       assert for({"baseline", _} <- messages(edges, contexts: @contexts), do: 1) == []
+    end
+
+    test "an export a source already exports is a listed export" do
+      config = [contexts: @contexts, exports: %{Shop.Basket => [Shop.Basket.Line]}]
+
+      assert {"listed export", "Shop.Basket.Line: listed, though Shop.Basket exports it already"} in messages(
+               [],
+               config
+             )
+    end
+
+    test "a context listing other than its ceiling is a ceiling finding" do
+      ceilings = %{"Shop.Orders" => 1, "Shop.Basket" => 3}
+      found = for {"ceiling", m} <- messages([], contexts: @contexts, ceilings: ceilings), do: m
+
+      assert found == [
+               "Shop.Basket: 2 exports, the ceiling 3",
+               "Shop.Web: 0 exports, the ceiling none"
+             ]
+    end
+
+    test "a framework module the surface lacks is a surface finding" do
+      edges = [{"Orders", Kit.Mailer, 2}, {"Orders", Kit.Mailer.Smtp, 1}, {"Orders", Other.X, 1}]
+      config = [contexts: %{"Orders" => []}, surface: MapSet.new([Kit.Mailer])]
+
+      assert for({"surface", m} <- messages(edges, config), do: m) == [
+               "Orders -> Kit.Mailer.Smtp (1): in no package's api.snapshot"
+             ]
     end
   end
 
@@ -172,6 +200,11 @@ defmodule Gatehouse.GraphTest do
 
       assert Contexts.owner(Shop.Basket.X, Contexts.normalize([{"Basket", []}]), Shop) == "Basket"
     end
+
+    test "module/2 reads the namespace's own name as the namespace" do
+      assert Contexts.module("Shop", Shop) == Shop
+      assert Contexts.module("Basket", Shop) == Shop.Basket
+    end
   end
 
   describe "References" do
@@ -198,6 +231,56 @@ defmodule Gatehouse.GraphTest do
     test "defined/1 lists the modules a file defines", %{tmp_dir: dir} do
       path = put(dir, "a.ex", "defmodule Shop.A do\n defmodule B, do: nil\nend\n")
       assert Shop.A in References.defined(path)
+    end
+  end
+
+  describe "Surface" do
+    @tag :tmp_dir
+    test "the snapshot rows of each package that has one, by root namespace", %{tmp_dir: dir} do
+      put(dir, "kit/api.snapshot", "module Kit.Mailer\n  def deliver/1\nmodule Mix.Tasks.Kit\n")
+      put(dir, "kit/lib/kit/mailer.ex", "defmodule Kit.Mailer do\nend\n")
+      File.mkdir_p!(Path.join(dir, "bare"))
+
+      packages = Surface.packages([Path.join(dir, "bare"), Path.join(dir, "kit")])
+      assert packages == [Path.join(dir, "kit")]
+
+      modules = Surface.modules(packages)
+      assert modules == MapSet.new([Kit.Mailer, Mix.Tasks.Kit])
+      assert Surface.namespaces(modules) == [Kit]
+      assert Surface.defined(packages) == MapSet.new([Kit.Mailer])
+    end
+  end
+
+  describe "Tree" do
+    @tag :tmp_dir
+    test "measure/4 counts context edges and the modules each file names", %{tmp_dir: dir} do
+      put(dir, "lib/shop/orders/place.ex", """
+      defmodule Shop.Orders.Place do
+        def run, do: {Shop.Basket.Line.x(), Shop.Basket.total(), Kit.Mailer.go(), Kit.Registry}
+      end
+      """)
+
+      put(dir, "lib/shop/basket/line.ex", "defmodule Shop.Basket.Line do\nend\n")
+      put(dir, "lib/shop/basket.ex", "defmodule Shop.Basket do\nend\n")
+      put(dir, "lib/shop/repo.ex", "defmodule Shop.Repo do\nend\n")
+      put(dir, "web/page.ex", "defmodule ShopWeb.Page do\n def x, do: Shop.Repo.all()\nend\n")
+
+      graph = [root: "lib/shop", namespace: Shop, callers: ["web"]]
+      edges = Tree.measure(dir, graph, [Kit], MapSet.new([Kit.Mailer]))
+
+      assert {"Orders", "Basket", 2} in edges
+      assert {"Orders", Shop.Basket.Line, 1} in edges
+      assert {"Orders", Kit.Mailer, 1} in edges
+      assert {"web", Shop.Repo, 1} in edges
+      refute Enum.any?(edges, &(elem(&1, 1) == Kit.Registry))
+      refute Enum.any?(edges, &(elem(&1, 0) == "Basket" and elem(&1, 1) == Shop.Basket))
+    end
+
+    @tag :tmp_dir
+    test "a missing root raises", %{tmp_dir: dir} do
+      assert_raise RuntimeError, ~r/no lib\/shop/, fn ->
+        Tree.measure(dir, [root: "lib/shop", namespace: Shop], [], MapSet.new())
+      end
     end
   end
 

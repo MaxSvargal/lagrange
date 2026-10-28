@@ -166,9 +166,7 @@ fails on a difference or a step with no fix.
 
 ### Host build
 
-The step `prewarm_lock` fails a template, `mise.toml` or `prewarm-build.sh`
-change until `mix lagrange_gen.prewarm.lock --write` regenerates the sandbox
-image's lock (`design/FR-179`). On the host, `axonn-as` runs a command as
+On the host, `axonn-as` runs a command as
 another account (the build account for a checkout and its release), and a
 path the build account does not own fails the rehearsal naming it.
 

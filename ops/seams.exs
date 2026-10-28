@@ -154,8 +154,14 @@
   "no_runtime_atoms" => %{
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/graph.ex" =>
+      "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph/contexts.ex" =>
       "a gate tool: names modules the scanned source declares, in a mix run",
+    "packages/gatehouse/lib/gatehouse/graph/surface.ex" =>
+      "a gate tool: names modules the packages' api.snapshot lists, in a mix run",
+    "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
+      "a gate tool: names the context directories of the scanned tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph/references.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/mutation/scope.ex" =>

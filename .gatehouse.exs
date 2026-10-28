@@ -45,7 +45,6 @@
     ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
-      "ops/baselines/domain_graph.tsv" => "mix ops.domain_graph --write-baseline",
       "ops/baselines/compile_connected.tsv" =>
         "mix gatehouse.compile_connected --write --allow-raise"
     }
@@ -67,13 +66,6 @@
       "packages/lagrange_host/priv/bin/**/*.sh",
       "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
     ]
-  ],
-  graph: [
-    layers: "ops/layers.exs",
-    contexts: "ops/contexts.exs",
-    baseline: "ops/baselines/domain_graph.tsv",
-    namespace: [Lagrange],
-    sources: [Ops.DomainGraph, Ops.ContextExports, Ops.ReferenceLayers]
   ],
   extensions: [Gatehouse.OpenSpec],
   openspec: [

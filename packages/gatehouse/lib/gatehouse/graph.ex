@@ -7,10 +7,12 @@ defmodule Gatehouse.Graph do
 
   `graph:` in `.gatehouse.exs` names the files: `layers:` (a file returning
   the layer map, or a map or keyword list holding it under `:layers`),
-  `contexts:`, `baseline:`, `namespace:` and `sources:`.
+  `contexts:`, `baseline:`, `ceilings:`, `namespace:` and `sources:`.
+  `root:` adds `Gatehouse.Graph.Tree` to the sources and checks the
+  product against `Gatehouse.Graph.Surface`.
   """
 
-  alias Gatehouse.Graph.{Baseline, Contexts, References}
+  alias Gatehouse.Graph.{Baseline, Contexts, References, Surface}
 
   @type edge :: {term(), term(), pos_integer()}
 
@@ -64,15 +66,19 @@ defmodule Gatehouse.Graph do
 
   @doc """
   The findings of `edges` against `config` (`layers:`, `contexts:`,
-  `baseline:`, `namespace:`, `public:`), reading no file:
+  `baseline:`, `ceilings:`, `surface:`, `namespace:`, `public:`), reading
+  no file:
 
     * `rank` -- a context names one of its layer of equal or higher rank;
     * `layer` -- a context names one of a later layer in `layers:`;
     * `export` -- a context names another's module it does not export;
     * `unused export` -- an export no other context names;
-    * `baseline` -- a context edge over its baseline row or missing from it.
+    * `listed export` -- an export listed though a source exports it already;
+    * `baseline` -- a context edge over its baseline row or missing from it;
+    * `ceiling` -- a context listing more or fewer exports than its ceiling;
+    * `surface` -- a module of a `surface:` namespace that `surface:` lacks.
 
-  The baseline is skipped when `config[:baseline]` is `nil`.
+  The baseline, ceilings and surface are skipped when `nil`.
   """
   def violations(edges, config) do
     namespace = config[:namespace]
@@ -100,7 +106,10 @@ defmodule Gatehouse.Graph do
       layer(between, contexts, order) ++
       export(owned, exports, public) ++
       unused(contexts, between, owned, namespace) ++
-      baseline(between, config[:baseline])
+      listed(contexts, config[:exports] || %{}) ++
+      baseline(between, config[:baseline]) ++
+      ceiling(contexts, config[:ceilings]) ++
+      surface(into, config[:surface])
   end
 
   defp rank(between, contexts) do
@@ -145,11 +154,26 @@ defmodule Gatehouse.Graph do
     named =
       MapSet.new(
         Enum.map(owned, &elem(&1, 1)) ++
-          for({{_from, to}, _} <- between, ns <- List.wrap(namespace || [nil]), do: Contexts.module(to, ns))
+          for(
+            {{_from, to}, _} <- between,
+            ns <- List.wrap(namespace || [nil]),
+            do: Contexts.module(to, ns)
+          )
       )
 
     for module <- Contexts.unused(contexts, named),
         do: finding("unused export", "#{label(module)}: an export no other context names")
+  end
+
+  defp listed(contexts, extra) do
+    for {name, entry} <- Enum.sort(contexts),
+        module <- entry[:exports] || [],
+        module in Map.get(extra, name, []),
+        do:
+          finding(
+            "listed export",
+            "#{label(module)}: listed, though #{label(name)} exports it already"
+          )
   end
 
   defp baseline(_between, nil), do: []
@@ -166,6 +190,35 @@ defmodule Gatehouse.Graph do
           )
   end
 
+  defp ceiling(_contexts, nil), do: []
+
+  defp ceiling(contexts, ceilings) do
+    for {name, entry} <- Enum.sort(contexts),
+        count = length(entry[:exports] || []),
+        count != ceilings[label(name)],
+        do:
+          finding(
+            "ceiling",
+            "#{label(name)}: #{count} exports, the ceiling #{ceilings[label(name)] || "none"}"
+          )
+  end
+
+  defp surface(_into, nil), do: []
+
+  defp surface(into, surface) do
+    namespaces = Surface.namespaces(surface)
+
+    for {{from, module}, n} <- Enum.sort(into),
+        module?(module),
+        Module.concat([hd(Module.split(module))]) in namespaces,
+        not MapSet.member?(surface, module),
+        do:
+          finding(
+            "surface",
+            "#{label(from)} -> #{label(module)} (#{n}): in no package's api.snapshot"
+          )
+  end
+
   defp module?(term), do: is_atom(term) and String.starts_with?(Atom.to_string(term), "Elixir.")
 
   defp finding(rule, message), do: %Gatehouse.Finding{rule: rule, message: message}
@@ -175,22 +228,36 @@ defmodule Gatehouse.Graph do
 
   @doc """
   `graph:` of `root`'s `.gatehouse.exs` with its files read: `layers:` from
-  the layer file, `contexts:` and `baseline:` rows, each
-  source's `exported/2` merged under `exports:`.
+  the layer file, `contexts:`, `baseline:` and `ceilings:` rows, each
+  source's `exported/2` merged under `exports:`, and with `root:` the
+  `surface:` of the resolved dependencies.
   """
   def config(root \\ Gatehouse.Config.root()) do
     graph = Gatehouse.Config.section(:graph, root)
     declared = eval(root, graph[:layers]) || []
     layers = declared[:layers] || declared
+    tree = if graph[:root], do: [Gatehouse.Graph.Tree], else: []
 
     [
       namespace: graph[:namespace],
       layers: layers,
       contexts: eval(root, graph[:contexts]) || [],
       baseline: rows(root, graph[:baseline]),
+      ceilings: ceilings(root, graph[:ceilings]),
+      surface: graph[:root] && Surface.modules(Surface.packages()),
       exports: exports(root, graph),
-      sources: graph[:sources] || []
+      sources: tree ++ (graph[:sources] || [])
     ]
+  end
+
+  defp ceilings(_root, nil), do: nil
+
+  defp ceilings(root, path) do
+    for line <- root |> Path.join(path) |> File.read!() |> String.split("\n", trim: true),
+        not String.starts_with?(line, "#"),
+        [name, count | _] = String.split(line, "\t"),
+        into: %{},
+        do: {name, String.to_integer(String.trim(count))}
   end
 
   defp eval(_root, nil), do: nil

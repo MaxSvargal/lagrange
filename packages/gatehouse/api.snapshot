@@ -147,6 +147,7 @@ fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
 fun Gatehouse.Gates.changed/0
+fun Gatehouse.Gates.check!/2
 fun Gatehouse.Gates.fix/1
 fun Gatehouse.Gates.fix/2
 fun Gatehouse.Gates.fix_plan/1
@@ -163,6 +164,7 @@ fun Gatehouse.Gates.run/2
 fun Gatehouse.Gates.run_check/2
 fun Gatehouse.Gates.run_with_ledger/2
 fun Gatehouse.Gates.run_with_ledger/3
+fun Gatehouse.Gates.script!/3
 fun Gatehouse.Gates.steps/1
 fun Gatehouse.Gates.steps/2
 fun Gatehouse.Gates.summary/1
@@ -196,6 +198,12 @@ fun Gatehouse.Graph.References.full_names/2
 fun Gatehouse.Graph.References.segments/2
 fun Gatehouse.Graph.References.tiers/1
 fun Gatehouse.Graph.References.walk/2
+fun Gatehouse.Graph.Surface.defined/1
+fun Gatehouse.Graph.Surface.modules/1
+fun Gatehouse.Graph.Surface.namespaces/1
+fun Gatehouse.Graph.Surface.packages/0
+fun Gatehouse.Graph.Surface.packages/1
+fun Gatehouse.Graph.Tree.measure/4
 fun Gatehouse.Graph.config/0
 fun Gatehouse.Graph.config/1
 fun Gatehouse.Graph.edges/2
@@ -247,8 +255,13 @@ fun Gatehouse.PackageSurface.unused/2
 fun Gatehouse.PackageSurface.unused_options/2
 fun Gatehouse.PackageSurface.uses/1
 fun Gatehouse.PackageSurface.uses/2
+fun Gatehouse.Planner.captures/2
+fun Gatehouse.Planner.existing/2
 fun Gatehouse.Planner.function/1
+fun Gatehouse.Planner.narrow/2
 fun Gatehouse.Planner.plan/3
+fun Gatehouse.Planner.reader/0
+fun Gatehouse.Planner.run_on/1
 fun Gatehouse.Planner.scoped?/1
 fun Gatehouse.Report.main/1
 fun Gatehouse.Report.main/2
@@ -473,6 +486,8 @@ module Gatehouse.Graph.Layers
 module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
+module Gatehouse.Graph.Surface
+module Gatehouse.Graph.Tree
 module Gatehouse.Mutation
 module Gatehouse.Mutation.CLI
 module Gatehouse.Mutation.Catch

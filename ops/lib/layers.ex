@@ -43,7 +43,13 @@ defmodule Ops.Layers do
 
   def references(path) do
     own = Gatehouse.SourceCache.fetch(__MODULE__, :references, path, &web_references/1)
-    Enum.uniq(Ops.ContextExports.references(path) ++ own)
+
+    names =
+      path
+      |> Gatehouse.Graph.References.walk(Lagrange)
+      |> Gatehouse.Graph.References.full_names(Lagrange)
+
+    Enum.uniq(names ++ own)
   end
 
   defp web_references(source) do
@@ -97,10 +103,10 @@ defmodule Ops.Layers do
           do: {module, owner(file, declaration)}
 
     exported =
-      for {_name, modules} <- Ops.ContextExports.exports(contexts, domains(root, files)),
-          module <- modules,
-          into: MapSet.new(),
-          do: module
+      MapSet.new(
+        for({_name, entry} <- contexts, module <- entry[:exports] || [], do: module) ++
+          Enum.flat_map(domains(root, files), fn {domain, resources} -> [domain | resources] end)
+      )
 
     tiers = for {_, _, _, tiers} <- parsed, reduce: %{}, do: (acc -> Map.merge(acc, tiers))
     public? = &(MapSet.member?(exported, &1) or tiers[&1] in [:public, :extension])

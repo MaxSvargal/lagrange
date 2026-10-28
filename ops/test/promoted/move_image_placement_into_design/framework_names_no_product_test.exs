@@ -12,7 +12,10 @@ defmodule Axonn.Promoted.MoveImagePlacementIntoDesign.FrameworkNamesNoProductTes
 
   @tag subject: "model-access/FR-042/no-l2-node-references-l3"
   test "no L2 node references an L3 node" do
-    layers = Ops.DomainGraph.layers()
+    layers =
+      Map.new(Ops.TestSupport.MeasuredTree.contexts(repo_root()), fn {name, entry} ->
+        {name, entry[:layer]}
+      end)
 
     edges =
       for {{from, to}, count} <- Ops.TestSupport.MeasuredTree.domain_graph(repo_root()),
