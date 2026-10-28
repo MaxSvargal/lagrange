@@ -1,5 +1,7 @@
-defmodule Lagrange.Contract.ReduceIdleTraceVolume.SamplerTest do
+defmodule Lagrange.Promoted.ReduceIdleTraceVolume.SamplerTest do
   @moduledoc """
+  Promoted out of the archived change reduce-idle-trace-volume.
+
   `observability/FR-010` -- which spans `Lagrange.Tracing.Sampler` keeps, and
   that a head-sampled trace leaves the node carrying its weight.
   """
@@ -212,7 +214,7 @@ defmodule Lagrange.Contract.ReduceIdleTraceVolume.SamplerTest do
                decide(sampler(), root(), job(inspect(__MODULE__.Daily)), 1)
 
       assert {:record_and_sample, [], _} =
-               decide(sampler(), root(), job("Lagrange.Contract.Asked"), 1)
+               decide(sampler(), root(), job("Lagrange.Promoted.Asked"), 1)
     end
 
     test "a periodic worker's job under a parent follows the parent" do
