@@ -61,6 +61,7 @@ SLOTS=(a b)
 SLOT_ENV="${AXONN_SLOT_ENV:-/etc/axonn}"
 HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
+EDGE_ASK="${AXONN_EDGE_ASK:-http://127.0.0.1:4009}"
 
 # shellcheck source=packages/lagrange_host/priv/bin/gateway.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
@@ -199,8 +200,8 @@ cmd_build() {
 	mix compile >&2
 	prune_moved_colocated
 	for app in ${ASSET_APPS//,/ }; do
-		mix cmd --app "$app" mix assets.setup >&2
-		mix cmd --app "$app" mix assets.deploy >&2
+		mix "do" --app "$app" assets.setup >&2
+		mix "do" --app "$app" assets.deploy >&2
 	done
 	mix release "$RELEASE_NAME" --overwrite --path "$tmp" >&2
 
@@ -286,6 +287,14 @@ slot_answers() {
 	return 1
 }
 
+edge_asks() {
+	local code
+	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
+		"$EDGE_ASK/internal/tls/authorize?domain=readiness.invalid")" || return 1
+	case "$code" in [234]??) return 0 ;; esac
+	return 1
+}
+
 wait_healthy() {
 	local slot="$1" waited=0
 	until slot_answers "$slot"; do
@@ -366,6 +375,8 @@ switch_to() {
 		say "slot $idle answers; loading the edge's slot upstreams"
 		systemctl_as_deploy reload caddy.service
 		sleep "$EDGE_SETTLE"
+		edge_asks ||
+			say "WARNING: the edge's ask site ($EDGE_ASK) does not answer after the reload, so no new hostname gets a certificate; check AXONN_ASK_UPSTREAM in /etc/caddy/caddy.env and reload caddy"
 		say "draining $LEGACY"
 		systemctl_as_deploy stop --no-block "$LEGACY"
 		systemctl_as_deploy disable "$LEGACY"
@@ -452,17 +463,16 @@ cmd_internal_port() {
 }
 
 prune_dir() {
-	local dir="$1" keep="$2" cur prev entry
+	local dir="$1" keep="$2" pinned=" " link entry
 	[ -d "$dir" ] || return 0
-	cur="$(basename -- "$(readlink -f "$CURRENT" 2>/dev/null || echo none)")"
-	prev="$(basename -- "$(readlink -f "$PREVIOUS" 2>/dev/null || echo none)")"
+	for link in "$CURRENT" "$PREVIOUS" "$DEPLOYED"/slot-*; do
+		[ -L "$link" ] && pinned+="$(basename -- "$(readlink -f "$link")") "
+	done
 	# shellcheck disable=SC2012
 	ls -1t -- "$dir" | while IFS= read -r entry; do
 		[ -d "$dir/$entry" ] && [ ! -L "$dir/$entry" ] || continue
 		case "$entry" in .*) continue ;; esac
-		if [ "$entry" = "$cur" ] || [ "$entry" = "$prev" ]; then
-			continue
-		fi
+		case "$pinned" in *" $entry "*) continue ;; esac
 		if [ "$keep" -gt 0 ]; then
 			keep=$((keep - 1))
 			continue

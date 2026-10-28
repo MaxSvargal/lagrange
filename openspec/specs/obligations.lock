@@ -1953,10 +1953,11 @@ design/FR-049	c21ef9489531
 design/FR-051	baea8836891b
 	design/FR-051/S1	b2f09a0953ef
 	design/FR-051/S2	e3c584018e42
-design/FR-052	e2218d18a662
+design/FR-052	32a783087de8
 	design/FR-052/S1	da40d4328905
 	design/FR-052/S2	2506222dc040
 	design/FR-052/S3	614b60110984
+	design/FR-052/S4	693478ed53de
 design/FR-053	2e9d9b71417a
 	design/FR-053/S1	667d469fbfba
 	design/FR-053/S2	c410b5907f10
@@ -4891,13 +4892,14 @@ studio/FR-292	f71dee45bf8a
 	studio/FR-292/S1	b21cdf09740a
 	studio/FR-292/S2	d2d3eb7c36cf
 	studio/FR-292/S3	d11cab6853a4
-studio/FR-294	5ac78b6a9cec
+studio/FR-294	f45666eaad4e
 	studio/FR-294/S1	d750d87a1f5a
 	studio/FR-294/S2	148b08e13a2d
 	studio/FR-294/S3	7193e57181ae
 	studio/FR-294/S4	31c18b6ff613
 	studio/FR-294/S5	cc8028ba9357
 	studio/FR-294/S6	7eb6b52afa2e
+	studio/FR-294/S7	4f9ebc42398b
 studio/FR-295	4c982287b9e5
 	studio/FR-295/S1	f9f37af06240
 	studio/FR-295/S2	949dcf28274a
