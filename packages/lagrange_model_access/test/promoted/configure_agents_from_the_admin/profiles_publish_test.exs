@@ -77,7 +77,7 @@ defmodule Lagrange.Promoted.ConfigureAgentsFromTheAdmin.TierBindingTest do
 
   describe "a rollback is a new version" do
     @tag subject: "admin-console/FR-023/S2"
-    test "rolling a global layer back from 3 to 1 publishes 4 with 1's settings", %{
+    test "rolling a global layer back from 3 to 1 writes version 4 with 1's settings", %{
       operator: op
     } do
       for {turns, n} <- Enum.with_index([30, 50, 70], 1) do

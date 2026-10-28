@@ -70,7 +70,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
     end)
   end
 
-  @doc "Publishes a version of the image model the gateway routes to."
+  @doc "Adds a version of the image model the gateway routes to."
   def model! do
     Lagrange.ModelAccess.publish_image_model!(
       %{
@@ -112,7 +112,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
     {store, [transport: transport]}
   end
 
-  @doc "Lets an asset reach 5 GB, the ceiling a product deploys."
+  @doc "Lets an asset reach 5 GB, the ceiling a product ships."
   def asset_ceiling do
     LagrangeTestKit.Config.with_config(:lagrange_platform, [
       {Lagrange.Storage.Objects,

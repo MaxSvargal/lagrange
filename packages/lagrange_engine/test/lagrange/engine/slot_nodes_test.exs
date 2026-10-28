@@ -30,7 +30,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
   end
 
   @tag subject: "deployment/FR-071/S2"
-  test "progress recorded on the outgoing slot reaches a page on the incoming slot", ctx do
+  test "progress recorded on the outgoing slot reaches a subscriber on the incoming slot", ctx do
     topic = Lagrange.Engine.Events.topic(Ecto.UUID.generate())
     event = {:stage_progress, %{step: "plan"}}
     assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
@@ -52,7 +52,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
   defp render(dir, slot, extra \\ []) do
     File.mkdir_p!(dir)
-    dest = Path.join(dir, "slot-#{slot}.env")
+    dest = Path.join(dir, "slot-#{slot}.out")
 
     {out, status} =
       System.cmd(@render, [@template, dest, @table, "axonn_slot=#{slot}" | extra],

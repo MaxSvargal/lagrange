@@ -58,7 +58,7 @@ defmodule Lagrange.Promoted.GiveTestsTheirContextByDeclaration.PerProcessConfigT
     refute {Process, :info, 2} in imports
 
     with_config(:axonn, [{@key, :overridden}])
-    assert module.get_env(:axonn, @key, :environment) == :environment
+    assert module.get_env(:axonn, @key, :default) == :default
   end
 end
 

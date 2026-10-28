@@ -11,8 +11,6 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
   alias Lagrange.Platform.Application, as: Platform
   alias Lagrange.Platform.TestRepo
 
-  @builder ~w(Hosting Routing Design Build Studio)
-
   @tag scenario: "platform/FR-052/S1"
   test "the platform's list starts the platform's supervisors and none of the builder's processes" do
     modules =
@@ -28,7 +26,7 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
         do: assert(supervisor in modules)
 
     assert [] == Enum.filter(modules, &axonn?/1)
-    assert [] == Enum.filter(Process.registered(), &builder?/1)
+    assert [] == Enum.filter(Process.registered(), &axonn?/1)
   end
 
   defp module(%{start: {module, _fun, _args}}), do: module
@@ -36,13 +34,6 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
   defp module(module) when is_atom(module), do: module
 
   defp axonn?(name), do: match?(["Axonn" | _], split(name))
-
-  defp builder?(name) do
-    case split(name) do
-      ["Axonn", context | _rest] -> context in @builder
-      _other -> false
-    end
-  end
 
   defp split(name) do
     Module.split(name)

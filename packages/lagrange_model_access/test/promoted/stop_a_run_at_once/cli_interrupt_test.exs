@@ -65,7 +65,7 @@ defmodule Lagrange.Promoted.StopARunAtOnce.CliInterruptTest do
 
     {:ok,
      marker: marker,
-     instruction: "#{marker} design a home page",
+     instruction: "#{marker} write a greeting",
      attribution: %{
        tenant_ref: Ash.UUID.generate(),
        run_ref: Ash.UUID.generate(),

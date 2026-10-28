@@ -14,3 +14,4 @@ publish	109	# change: refine-the-platform-and-framework
 packages/lagrange_resource/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_platform/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_model_access/test	0	# change: make-the-framework-tests-open-source-ready
+packages/lagrange_engine/test	1	# change: split-the-framework-into-its-own-repo
