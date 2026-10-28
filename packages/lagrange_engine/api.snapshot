@@ -630,9 +630,8 @@ fun Lagrange.Engine.Explain.pages/0
 fun Lagrange.Engine.Explain.pipeline/1
 fun Lagrange.Engine.Explain.reads/0
 fun Lagrange.Engine.Explain.reads?/2
-fun Lagrange.Engine.Explain.root/0
 fun Lagrange.Engine.Explain.stale/1
-fun Lagrange.Engine.Explain.write/0
+fun Lagrange.Engine.Explain.write/1
 fun Lagrange.Engine.Feed.absorb/2
 fun Lagrange.Engine.Feed.cursor/1
 fun Lagrange.Engine.Feed.decided?/2

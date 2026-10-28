@@ -30,10 +30,6 @@ defmodule Lagrange.Engine.Explain do
           line: pos_integer()
         }
 
-  @doc "The umbrella root every path here is relative to."
-  @spec root() :: String.t()
-  def root, do: @root
-
   @doc "Each shipped pipeline declaring model options, with its page's path; test fixtures have none."
   @spec pages() :: %{module() => String.t()}
   def pages do
@@ -53,14 +49,14 @@ defmodule Lagrange.Engine.Explain do
     for {module, text} <- pages, text != pipeline(module), do: module
   end
 
-  @doc "Writes every page of `pages/0`."
-  @spec write() :: [String.t()]
-  def write do
+  @doc "Writes every page of `pages/0` under the project at `root`."
+  @spec write(String.t()) :: [String.t()]
+  def write(root) do
     reads = reads()
 
     for {module, path} <- pages() do
-      File.mkdir_p!(Path.join(@root, @pages))
-      File.write!(Path.join(@root, path), pipeline(module, reads))
+      File.mkdir_p!(Path.join(root, @pages))
+      File.write!(Path.join(root, path), pipeline(module, reads))
       path
     end
   end

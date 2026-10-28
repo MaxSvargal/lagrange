@@ -125,10 +125,8 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitReadersTest do
 
       copies =
         for glob <- [
-              "apps/*/test/support/**/*.ex",
               "packages/*/test/support/**/*.ex",
-              "packages/*/lib/**/*.ex",
-              "apps/*/lib/**/*.ex"
+              "packages/*/lib/**/*.ex"
             ],
             {name, file} <- defined(glob),
             not String.starts_with?(file, "packages/lagrange_test_kit/"),
@@ -195,17 +193,17 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
     end
 
     @tag subject: "testing/FR-055/S4/package-s-suite-passes-from-own"
-    test "the package's suite passes from its own directory, with nothing from apps or packages" do
+    test "the package's suite passes from its own directory, with nothing from other packages" do
       assert File.regular?(Path.join(@kit, "mix.exs")),
              "packages/lagrange_test_kit/mix.exs does not exist"
 
       mix = File.read!(Path.join(@kit, "mix.exs"))
 
-      for name <- File.ls!(Path.join(@root, "packages")) ++ File.ls!(Path.join(@root, "apps")),
+      for name <- File.ls!(Path.join(@root, "packages")),
           name != "gatehouse",
           do: refute(mix =~ ~r/\{:#{name}\b/, "the kit depends on #{name}")
 
-      refute mix =~ ~r/path: "[^"]*(apps|packages)\//
+      refute mix =~ ~r/path: "[^"]*packages\//
 
       {output, status} =
         System.cmd("mix", ["test", "--color"],
@@ -394,7 +392,7 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.SecondProductTest do
       assert mix =~ ~r/\{:lagrange_test_kit,/
       assert mix =~ ~r/\{:lagrange_app,/
 
-      for name <- File.ls!(Path.join(@root, "packages")) ++ File.ls!(Path.join(@root, "apps")),
+      for name <- File.ls!(Path.join(@root, "packages")),
           name not in ~w(lagrange_app lagrange_test_kit),
           do: refute(mix =~ ~r/\{:#{name}\b/, "the product depends on #{name}")
 

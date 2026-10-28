@@ -17,3 +17,6 @@
   a project plan is a product's resource (`platform/FR-057`).
 - `Lagrange.Engine.Roles.PromptSections.with_build/2` is `with_items/2`, and
   `with_direction/2` is `with_choice/2`.
+- `Lagrange.Engine.Explain.write/0` is `write/1`, taking the root of the
+  project whose pipelines it documents, and `root/0` is gone: the pages
+  belong to that project, not to the Lagrange checkout.
