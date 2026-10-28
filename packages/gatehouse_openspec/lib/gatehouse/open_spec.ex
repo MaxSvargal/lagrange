@@ -1,5 +1,6 @@
 defmodule Gatehouse.OpenSpec do
   use Boundary, check: [in: false, out: false]
+
   @moduledoc """
   The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
   in `.gatehouse.exs`:
@@ -13,6 +14,9 @@ defmodule Gatehouse.OpenSpec do
   * `bytes` -- the byte ceiling of each living `spec.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
+  * `upstream` -- roots of the projects this one builds on, whose living
+    requirements and scenarios a test key, and whose source modules a
+    subject, may name.
   * `validate` -- the command that validates the tree, `tolerated_invalid`
     the names it may reject.
   * `statuses` and `renames` -- the `status:` vocabulary, and the words
@@ -34,6 +38,7 @@ defmodule Gatehouse.OpenSpec do
     bytes: nil,
     lock: nil,
     refs: nil,
+    upstream: [],
     validate: ["openspec", "validate", "--all", "--no-interactive"],
     tolerated_invalid: [],
     statuses: ~w(draft approved in-progress verified archived),

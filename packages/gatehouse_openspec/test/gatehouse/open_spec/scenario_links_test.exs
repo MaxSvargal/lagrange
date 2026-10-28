@@ -199,4 +199,40 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert [_, _] = ScenarioLinks.for_diff(root, ["unlinked.baseline"])
     assert [_, _] = ScenarioLinks.for_diff(root, ["apps/a/lib/router.ex"])
   end
+
+  test "a key may name an upstream project's scenario, and a subject its module", %{root: root} do
+    upstream = Path.join(root, "upstream")
+    config(upstream, trees: ["packages"], source_dirs: ["lib"])
+
+    put(upstream, "openspec/specs/kernel/spec.md", """
+    ### Requirement: `kernel/FR-001` — a kernel boots
+
+    #### Scenario: it boots {#kernel/FR-001/S1}
+    - **WHEN** it starts
+    - **THEN** it runs
+    """)
+
+    put(upstream, "packages/k/lib/kernel.ex", "defmodule K.Kernel do\n  def boot, do: :ok\nend\n")
+    put(upstream, "packages/k/test/.keep", "")
+
+    test_file(root, "apps/a/test/route_test.exs", [
+      "routing/FR-001/S1",
+      "routing/FR-001/S2",
+      "kernel/FR-001/S1/boots",
+      "K.Kernel.boot/0"
+    ])
+
+    assert [_, _] = of(root, :orphan_key) ++ of(root, :subject)
+
+    config(root,
+      trees: ["apps"],
+      source_dirs: ["lib", "test/support"],
+      unlinked: "unlinked.baseline",
+      upstream: ["upstream"]
+    )
+
+    assert of(root, :orphan_key) == []
+    assert of(root, :subject) == []
+    assert of(root, :unlinked) == []
+  end
 end

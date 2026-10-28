@@ -78,6 +78,18 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     assert failure(root) =~ "apps/axonn/test/gone_test.exs"
   end
 
+  @tag scenario: "testing/FR-080/S3"
+  @tag subject: "testing/FR-080/S3/live-test-under-upstream-root"
+  test "a live test under an upstream root resolves", %{root: root} do
+    ledger(root, [[@change, "contract/a_test.exs", "packages/k/test/moved_test.exs"]])
+    assert failure(root) =~ "packages/k/test/moved_test.exs"
+
+    write(root, "upstream/packages/k/test/moved_test.exs", "")
+    Gatehouse.OpenSpec.TreeFixture.config(root, upstream: ["upstream"])
+
+    assert ArchivedScenarios.findings(root) == []
+  end
+
   @tag scenario: "testing/FR-080/S4"
   test "any file left in an archived contract directory fails, named", %{root: root} do
     ledger(root, [[@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"]])

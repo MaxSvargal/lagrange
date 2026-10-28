@@ -2,8 +2,8 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
   @moduledoc """
   An archived change's contract tests stop running, so each `test:` under
   `contract/` in its `contract.yaml` is a row of the promotion ledger naming
-  the live test that grades its behaviour, and no file is left under its
-  `contract/` directory (`testing/FR-080`). A row whose live test git records
+  the live test that grades its behaviour, here or under an `upstream:` root,
+  and no file is left under its `contract/` directory (`testing/FR-080`). A row whose live test git records
   as renamed is repaired by `Gatehouse.OpenSpec.PromotedPointers.fix/2`.
   """
 
@@ -36,9 +36,11 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
       for {:malformed, line} <- malformed,
           do: finding(ledger, line, "is not `change<TAB>test<TAB>live`")
 
+    roots = [root | Enum.map(Gatehouse.OpenSpec.settings(root)[:upstream], &Path.expand(&1, root))]
+
     dangling =
       for row <- rows,
-          not File.exists?(Path.join(root, row.live)),
+          not Enum.any?(roots, &File.exists?(Path.join(&1, row.live))),
           do:
             finding(
               ledger,

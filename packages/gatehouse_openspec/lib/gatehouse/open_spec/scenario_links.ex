@@ -34,14 +34,13 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
     dir = settings[:root]
     living = ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
     active = ids(active_delta_files(root, dir), root)
+    upstream = upstream(root, settings)
+    held = [living, active | Enum.map(upstream, &upstream_ids/1)]
 
     known = %{
       scenarios:
-        MapSet.union(
-          MapSet.new(Map.keys(living.scenarios)),
-          MapSet.new(Map.keys(active.scenarios))
-        ),
-      requirements: MapSet.union(living.requirements, active.requirements)
+        Enum.reduce(held, MapSet.new(), &MapSet.union(MapSet.new(Map.keys(&1.scenarios)), &2)),
+      requirements: Enum.reduce(held, MapSet.new(), &MapSet.union(&1.requirements, &2))
     }
 
     cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
@@ -70,7 +69,12 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
           do:
             finding(:baselined_linked, baseline_file, nil, "#{id} is linked now; remove its row")
 
-    keyed = key_findings(tests, known, definitions(root, cache?, settings))
+    defs =
+      Enum.reduce(upstream, definitions(root, cache?, settings), fn up, defs ->
+        Map.merge(definitions(up, false), defs, fn _module, theirs, ours -> ours ++ theirs end)
+      end)
+
+    keyed = key_findings(tests, known, defs)
     if cache?, do: Gatehouse.SourceCache.save()
     unlinked ++ stale ++ baselined_linked ++ keyed
   end
@@ -244,6 +248,14 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   end
 
   # -- specs -----------------------------------------------------------------
+
+  defp upstream(root, settings),
+    do: for(dir <- settings[:upstream], do: Path.expand(dir, root))
+
+  defp upstream_ids(root) do
+    dir = Gatehouse.OpenSpec.settings(root)[:root]
+    ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
+  end
 
   defp active_delta_files(root, openspec) do
     for dir <- Path.wildcard(Path.join([root, openspec, "changes/*"])),
