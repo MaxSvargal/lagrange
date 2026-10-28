@@ -14,6 +14,10 @@ defmodule Mix.Tasks.Lagrange.InstallTest do
     + |      {:usage_rules, "~> 1.0", only: [:dev]}
     """)
     |> assert_has_task("usage_rules.sync", [])
+    |> assert_creates(".gatehouse.exs")
+    |> assert_has_patch(".gitignore", """
+    + |/openspec/schemas
+    """)
     |> then(fn igniter ->
       mix = igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
       assert mix =~ ~s(package_skills: [:gatehouse_openspec])
@@ -21,6 +25,39 @@ defmodule Mix.Tasks.Lagrange.InstallTest do
       refute mix =~ ~s("phoenix-framework")
       refute mix =~ ~s("ash-framework")
       assert mix =~ ~s(setup: ["deps.get", "gatehouse.openspec.schemas", "gatehouse.githooks"])
+      assert mix =~ ~s(precommit: ["gatehouse.run precommit"])
+      assert mix =~ ~s(prepush: ["gatehouse.run prepush"])
+      assert mix =~ ~s("openspec.check": ["gatehouse.openspec.check"])
+
+      assert mix =~
+               ~s(preferred_envs: [precommit: :test, prepush: :test, "openspec.check": :test])
+
+      assert mix =~
+               ~r/\{:gatehouse, "~> 0.1",\s+path: "[^"]*gatehouse",\s+only: \[:dev, :test\],\s+runtime: false\}/
+
+      assert mix =~
+               ~r/\{:gatehouse_openspec, "~> 0.1",\s+path: "[^"]*gatehouse_openspec",\s+only: \[:dev, :test\],\s+runtime: false\}/
+    end)
+  end
+
+  test "a product's own gate config is kept" do
+    test_project(
+      files: %{
+        ".gatehouse.exs" => "[gates: [precommit: [:format]]]\n"
+      }
+    )
+    |> install()
+    |> assert_unchanged(".gatehouse.exs")
+  end
+
+  test "a product that depends on gatehouse already keeps its dependency" do
+    test_project()
+    |> Igniter.Project.Deps.add_dep({:gatehouse, "~> 0.1", only: :dev})
+    |> install()
+    |> then(fn igniter ->
+      mix = igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
+      assert mix =~ ~s({:gatehouse, "~> 0.1", only: :dev})
+      refute mix =~ ~s({:gatehouse, path:)
     end)
   end
 

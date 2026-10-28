@@ -9,8 +9,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     them directly, from the dependencies' usage rules and syncs the OpenSpec skills of
     `gatehouse_openspec`; `AGENTS.md`, with a `CLAUDE.md` that imports it; and
     a `setup` alias that links the OpenSpec schemas and the git hooks of the
-    resolved packages. Run it again after an upgrade: what a product already
-    configured stays as it is, and the synced skills follow the new Lagrange.
+    resolved packages; the `precommit`, `prepush` and `openspec.check` aliases
+    those hooks run, in the `test` environment; the `gatehouse` and
+    `gatehouse_openspec` dependencies beside the resolved `lagrange_gen`; a
+    default `.gatehouse.exs`; and `/openspec/schemas` in `.gitignore`. Run it
+    again after an upgrade: what a product already configured stays as it is,
+    and the synced skills follow the new Lagrange.
 
     ```bash
     #{@example}
@@ -21,6 +25,17 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Igniter.Mix.Task
 
     @setup ["gatehouse.openspec.schemas", "gatehouse.githooks"]
+    @gates [
+      precommit: "gatehouse.run precommit",
+      prepush: "gatehouse.run prepush",
+      "openspec.check": "gatehouse.openspec.check"
+    ]
+    @gatehouse_exs """
+    [
+      extensions: [Gatehouse.OpenSpec],
+      openspec: [root: "openspec", trees: ["."]]
+    ]
+    """
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -32,6 +47,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       igniter
       |> Igniter.Project.Deps.add_dep({:usage_rules, "~> 1.0", only: [:dev]}, on_exists: :skip)
+      |> Igniter.Project.Deps.add_dep(gate_dep(:gatehouse), on_exists: :skip)
+      |> Igniter.Project.Deps.add_dep(gate_dep(:gatehouse_openspec), on_exists: :skip)
       |> Igniter.Project.MixProject.update(:project, [:usage_rules], fn
         nil -> {:ok, {:code, Sourceror.parse_string!(config)}}
         zipper -> {:ok, zipper}
@@ -44,7 +61,47 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           Igniter.Project.TaskAliases.add_alias(acc, :setup, task, if_exists: :append)
         end)
       )
+      |> then(
+        &Enum.reduce(@gates, &1, fn {name, task}, acc ->
+          acc
+          |> Igniter.Project.TaskAliases.add_alias(name, [task])
+          |> Igniter.Project.MixProject.update(:cli, [:preferred_envs, name], fn
+            nil -> {:ok, {:code, :test}}
+            zipper -> {:ok, zipper}
+          end)
+        end)
+      )
+      |> then(
+        &if Igniter.exists?(&1, ".gatehouse.exs"),
+          do: &1,
+          else: Igniter.create_new_file(&1, ".gatehouse.exs", @gatehouse_exs)
+      )
+      |> Igniter.create_or_update_file(".gitignore", "/openspec/schemas\n", &ignore_schemas/1)
       |> Igniter.add_task("usage_rules.sync")
+    end
+
+    defp gate_dep(name) do
+      packages = Path.dirname(Mix.Project.deps_paths()[:lagrange_gen] || File.cwd!())
+      sibling = Path.join(packages, to_string(name))
+
+      opts = [only: [:dev, :test], runtime: false]
+
+      if File.regular?(Path.join(sibling, "mix.exs")),
+        do: {name, "~> 0.1", [path: Path.relative_to_cwd(sibling)] ++ opts},
+        else: {name, "~> 0.1", opts}
+    end
+
+    defp ignore_schemas(source) do
+      content = Rewrite.Source.get(source, :content)
+
+      if content |> String.split("\n") |> Enum.member?("/openspec/schemas"),
+        do: source,
+        else:
+          Rewrite.Source.update(
+            source,
+            :content,
+            String.trim_trailing(content) <> "\n/openspec/schemas\n"
+          )
     end
 
     @third_party [
