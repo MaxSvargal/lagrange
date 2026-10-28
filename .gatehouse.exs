@@ -67,6 +67,29 @@
       "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
     ]
   ],
+  source_rules: [
+    lib: "packages/*/lib/**/*.ex",
+    tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
+    seams: "ops/seams.exs",
+    http: {Lagrange.Http, "packages/lagrange_platform/lib/lagrange/http.ex"},
+    owner: [
+      module: Lagrange.Owner,
+      file: "packages/lagrange_resource/lib/lagrange/owner.ex",
+      key: :axonn_owner
+    ],
+    stages: [
+      runner: Lagrange.Engine.StageRunner,
+      supervisor: Lagrange.Engine.StageSupervisor,
+      stop: "Lagrange.Engine.Test.stop_started_by"
+    ],
+    hygiene: [
+      rows: LagrangeGen.TestHygiene,
+      projects: ["packages/*"],
+      clock: ["packages/lagrange_engine/lib/**/*.ex"],
+      practices: "docs/agents/testing-practices.md",
+      since: "hold-every-test-tree-to-one-hygiene-rule-set"
+    ]
+  ],
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",

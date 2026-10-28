@@ -74,6 +74,25 @@ defmodule Gatehouse.SourceRules do
   @doc "The names of the rules of `modules`."
   def names(modules), do: for(module <- modules, rule <- module.rules(), do: rule.name)
 
+  @doc "The `source_rules:` section of `.gatehouse.exs`, which the shipped rule modules read."
+  def config, do: Gatehouse.Config.section(:source_rules)
+
+  @doc """
+  The files the seams file under `config`'s `seams:` permits the rule `name`,
+  a list or a map of file to reason; `[]` when it has no row. The path is
+  relative to the project root.
+  """
+  def seam(config, name) do
+    case config[:seams] do
+      nil ->
+        []
+
+      path ->
+        {seams, _binding} = Code.eval_file(Path.expand(path, Gatehouse.Config.root()))
+        Map.get(seams, name, [])
+    end
+  end
+
   defp prepare(modules, opts) do
     digest = :erlang.md5(Enum.map(modules, & &1.module_info(:md5)))
     scan = %{digest: digest, exclude: List.wrap(opts[:exclude])}

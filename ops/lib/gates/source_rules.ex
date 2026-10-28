@@ -8,15 +8,14 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "packages/*/lib/**/*.ex"
-  @seams Path.join(@root, "ops/seams.exs")
   @rules [
     Ops.Gates.SourceRules.Core,
-    Ops.Gates.SourceRules.AshWay,
-    Ops.Gates.SourceRules.Telemetry,
-    Ops.Gates.SourceRules.OwnerLookup,
-    Ops.Gates.SourceRules.OutsideCalls,
-    Ops.Gates.SourceRules.StageKills,
-    Ops.Gates.SourceRules.TestHygiene,
+    Gatehouse.SourceRules.AshWay,
+    Gatehouse.SourceRules.Telemetry,
+    Gatehouse.SourceRules.OwnerLookup,
+    Gatehouse.SourceRules.OutsideCalls,
+    Gatehouse.SourceRules.StageKills,
+    Gatehouse.SourceRules.TestHygiene,
     Gatehouse.SourceRules.Shell,
     Ops.Gates.SourceRules.HostPackage
   ]
@@ -25,10 +24,7 @@ defmodule Ops.Gates.SourceRules do
   def lib, do: @lib
 
   @doc "The files the seam rule `name` permits, from `ops/seams.exs`."
-  def seam(name) do
-    {seams, _binding} = Code.eval_file(@seams)
-    Map.fetch!(seams, name)
-  end
+  def seam(name), do: Gatehouse.SourceRules.seam(Gatehouse.SourceRules.config(), name)
 
   @doc "The rule modules."
   def modules, do: @rules

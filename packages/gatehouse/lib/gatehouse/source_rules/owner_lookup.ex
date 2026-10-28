@@ -1,34 +1,47 @@
-defmodule Ops.Gates.SourceRules.OwnerLookup do
+defmodule Gatehouse.SourceRules.OwnerLookup do
   @moduledoc """
   The test owner is looked up in one place, compiled for `:test` only
-  (`testing/FR-029`).
+  (`testing/FR-029`). `source_rules:` in `.gatehouse.exs` names the `lib:`
+  globs scanned, the `seams:` file whose `owner_lookup_confined` row permits
+  a walk of `$callers`, and `owner: [module:, file:, key:]`: the lookup's
+  module and file and the key a carrier puts the owner under; without
+  `owner:` the rules check nothing.
   """
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules
-  import Ops.Gates.SourceRules, only: [seam: 1]
-
-  @owner "packages/lagrange_resource/lib/lagrange/owner.ex"
-  @scan "packages/*/lib/**/*.ex"
 
   @impl true
-  def rules do
-    [
-      only_in(
-        "owner_lookup_confined",
-        @scan,
-        text([~s(:"$callers"), ~s(:"$ancestors")]),
-        seam("owner_lookup_confined"),
-        "walks $callers or $ancestors; read the test owner through Lagrange.Owner.lookup/0"
-      ),
-      rule("owner_lookup_test_only", &test_only/1)
-    ]
+  def rules, do: rules(config())
+
+  @doc "The rules over the `source_rules:` section `config`."
+  def rules(config) do
+    case config[:owner] do
+      nil ->
+        []
+
+      owner ->
+        lib = Keyword.get(config, :lib, [])
+
+        [
+          only_in(
+            "owner_lookup_confined",
+            lib,
+            text([~s(:"$callers"), ~s(:"$ancestors")]),
+            seam(config, "owner_lookup_confined"),
+            "walks $callers or $ancestors; read the test owner through #{inspect(owner[:module])}.lookup/0"
+          ),
+          rule("owner_lookup_test_only", &test_only(&1, lib, owner))
+        ]
+    end
   end
 
-  @doc "The findings of `owner_lookup_test_only` over `root`."
-  def test_only(root) do
-    case File.read(Path.join(root, @owner)) do
+  defp test_only(root, lib, owner) do
+    file = owner[:file]
+    name = owner[:module] |> Module.split() |> List.last()
+
+    case File.read(Path.join(root, file)) do
       {:ok, source} ->
         {prod, test} = branches(source)
 
@@ -39,17 +52,17 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
             !returns_nil?(prod, :lookup) && "the :prod lookup/0 is not nil"
           ]
           |> Enum.filter(& &1)
-          |> Enum.map(&%{file: @owner, line: nil, message: &1})
+          |> Enum.map(&%{file: file, line: nil, message: &1})
 
         own ++
-          for rel <- files(root, @scan),
-              rel != @owner,
+          for rel <- files(root, lib),
+              rel != file,
               {outside, _inside} = branches(File.read!(Path.join(root, rel))),
-              mentions?(outside, [{:Owner, :lookup}, :axonn_owner]),
+              mentions?(outside, [{name, :lookup} | List.wrap(owner[:key])]),
               do: %{file: rel, line: nil, message: "reads the owner outside `Mix.env() == :test`"}
 
       {:error, _} ->
-        [%{file: @owner, line: nil, message: "no owner lookup"}]
+        [%{file: file, line: nil, message: "no owner lookup"}]
     end
   end
 
@@ -78,7 +91,7 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
           {node, true}
 
         {{:., _, [{:__aliases__, _, aliases}, function]}, _, _} = node, false ->
-          {node, {List.last(aliases), function} in needles}
+          {node, {alias_name(List.last(aliases)), function} in needles}
 
         atom, false when is_atom(atom) ->
           {atom, atom in needles}
@@ -92,6 +105,9 @@ defmodule Ops.Gates.SourceRules.OwnerLookup do
 
     found
   end
+
+  defp alias_name(part) when is_atom(part), do: Atom.to_string(part)
+  defp alias_name(_part), do: nil
 
   defp returns_nil?(ast, name) do
     {_, found} =

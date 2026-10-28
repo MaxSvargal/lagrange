@@ -1,6 +1,7 @@
-# The files each framework seam rule permits, and the modules that declare
-# telemetry events, read by Ops.Gates.SourceRules.seam/1 (`testing/FR-026`); a
-# reason, where a file has one, says why it may.
+# The files each source rule permits, and the modules that declare telemetry
+# events, read by Gatehouse.SourceRules.seam/2 through `source_rules: [seams:]`
+# in .gatehouse.exs (`testing/FR-026`); a reason, where a file has one, says
+# why it may. A test-hygiene row is keyed by its rule's name.
 %{
   "repository_writers" => [
     "packages/lagrange_platform/lib/lagrange/storage/workspace/session.ex"
@@ -247,9 +248,11 @@
     "packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex" =>
       "every caller passes literal keys"
   },
-  "owner_lookup_confined" => [
-    "packages/lagrange_resource/lib/lagrange/owner.ex"
-  ],
+  "owner_lookup_confined" => %{
+    "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
+    "packages/gatehouse/lib/gatehouse/source_rules/owner_lookup.ex" =>
+      "the rule itself, which names the walk it looks for"
+  },
   "telemetry_declared" => [
     Lagrange.Accounts.Telemetry,
     Lagrange.Tenancy.Telemetry,
@@ -264,5 +267,39 @@
   "telemetry_derived" => [
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex",
     "packages/lagrange_observability/lib/lagrange/observability/step_cost.ex"
-  ]
+  ],
+  "put_env" => %{
+    "packages/lagrange_ai/test/test_helper.exs" =>
+      "points the node-wide Req options at the fake before any test starts"
+  },
+  "sleep" => %{
+    "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
+      "the generated-app gate graders write a sleeping test for the hygiene check to find"
+  },
+  "support_require" => %{
+    "packages/lagrange_browser/test/test_helper.exs" =>
+      "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_media/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_canvas/test/test_helper.exs" =>
+      "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_web_kit/test/test_helper.exs" =>
+      "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/lagrange_payments/test/test_helper.exs" =>
+      "loads the mutant `GATEHOUSE_MUTANT` names"
+  },
+  "polls" => %{
+    "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
+      "the stage-cap graders time how long the kit's settle waits",
+    "packages/lagrange_model_access/test/support/eventually.ex" =>
+      "the package's wait primitive, which the subprocess tests use where no event is emitted"
+  },
+  "wall_clock" => %{
+    "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>
+      "the engine clock is the one reader of the wall clock"
+  }
 }
