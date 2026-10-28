@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Test.ArtifactPipeline do
   `:broken`, whose extract raises; `:draft` is retired. Registered in
   `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   alias Lagrange.Engine.Test.ArtifactHooks
 
@@ -92,7 +92,7 @@ defmodule Lagrange.Engine.Test.DurablePipeline do
   `keeper` produces `:kept` (durable) and `:loose`; each extract raises when
   the output's `"explode"` names it. Registered in `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   alias Lagrange.Engine.Test.ArtifactHooks
 
@@ -135,7 +135,7 @@ defmodule Lagrange.Engine.Test.FactPipeline do
   A pipeline declaring one product fact, `:memo`, and no `:shape`
   (`agents/FR-540`). Registered in `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   alias Lagrange.Engine.Test.ArtifactHooks
 

@@ -3,7 +3,7 @@ defmodule Lagrange.Engine.Test.ToolFivePipeline do
   Five tool stages in a row, the baseline `test/bench/flow_overhead.exs`
   times (`agents/FR-469`). Registered in `config/test.exs` only.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:tool_five)
 

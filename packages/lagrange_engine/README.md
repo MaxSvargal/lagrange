@@ -1,7 +1,7 @@
 # lagrange_engine
 
-The Lagrange engine, the framework's one package: the pipeline DSL
-(`Lagrange.Engine.Pipeline.Dsl`, read through `Lagrange.Engine.Pipeline.Info`),
+The Lagrange engine, the framework's one package: the flow DSL
+(`Lagrange.Engine.Flow`, read through `Lagrange.Engine.Pipeline.Info`),
 the engine's own declaration, the behaviours a product's seam modules
 implement (`Lifecycle`, `Restorable`, `PromptSource`, `ProfileSource`,
 `Observer`, `Check`, `Tool`, `Roles.Role`, `Invariant`), and the runtime that

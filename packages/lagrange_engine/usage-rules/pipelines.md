@@ -1,11 +1,11 @@
 # Pipelines
 
-A pipeline is a module that `use`s `Lagrange.Engine.Pipeline.Dsl`. A small
+A pipeline is a module that `use`s `Lagrange.Engine.Flow`. A small
 one, with a check and a gate:
 
 ```elixir
 defmodule MyApp.EchoPipeline do
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:echo)
 

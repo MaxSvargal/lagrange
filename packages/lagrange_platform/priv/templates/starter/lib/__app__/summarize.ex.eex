@@ -1,6 +1,6 @@
 defmodule <%= @module %>.Summarize do
   @moduledoc "The starter pipeline: one stage whose role summarizes the run's instruction."
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:summarize)
   conversation(true)

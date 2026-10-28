@@ -1,17 +1,19 @@
 defmodule Lagrange.Engine.Pipeline.Dsl do
   @moduledoc """
-  The DSL a product declares its pipeline in (`agents/FR-392`): a flow whose
-  stages read as model or tool steps (`agents/FR-461`). The build refuses a
-  declaration whose successors, roles or hooks do not resolve;
-  `Lagrange.Engine.Pipeline.Info` reads it.
+  The former name of `Lagrange.Engine.Flow` (`engine/FR-399`): `use` it and
+  the module is declared through `Lagrange.Engine.Flow`, with one compile
+  warning naming the replacement. Removed in the next pin.
   """
   @moduledoc tier: :extension
-  use Spark.Dsl,
-    default_extensions: [
-      extensions: [
-        Lagrange.Engine.Pipeline.Dsl.Extension,
-        Lagrange.Engine.Flow.Dsl.Extension,
-        Lagrange.Engine.Executors.Model.Dsl
-      ]
-    ]
+
+  defmacro __using__(opts) do
+    IO.warn(
+      "use Lagrange.Engine.Pipeline.Dsl is deprecated; use Lagrange.Engine.Flow instead",
+      __CALLER__
+    )
+
+    quote do
+      use Lagrange.Engine.Flow, unquote(opts)
+    end
+  end
 end

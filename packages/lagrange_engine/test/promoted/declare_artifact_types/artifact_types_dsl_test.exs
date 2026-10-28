@@ -26,7 +26,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
     [{module, _}] =
       Code.compile_string("""
       defmodule #{name} do
-        use Lagrange.Engine.Pipeline.Dsl
+        use Lagrange.Engine.Flow
 
         #{body}
       end

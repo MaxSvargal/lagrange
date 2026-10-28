@@ -1,6 +1,6 @@
 defmodule Lagrange.TestKitWeb.Fixture.SignOff do
   @moduledoc "The fixture product's pipeline (`testing/FR-036`): `drafting` parks on `:sign_off`, then `filing` ends the run."
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:sign_off)
 

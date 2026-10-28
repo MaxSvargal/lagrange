@@ -22,7 +22,7 @@ defmodule Lagrange.Engine.Test.FixtureProduct do
   meter, all in neutral words. `:report_writer` writes a `:report`, `:report_written`
   judges it, the run parks on `:report_review`, and `:report_signer` ends it.
   """
-  use Lagrange.Engine.Pipeline.Dsl
+  use Lagrange.Engine.Flow
 
   pipeline_name(:fixture)
 
