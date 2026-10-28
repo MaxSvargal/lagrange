@@ -250,25 +250,29 @@ defmodule LagrangeGen.PageData do
     """
   end
 
-  def ensure_records(igniter, %{kind: :create}), do: igniter
+  if Code.ensure_loaded?(Igniter) do
+    def ensure_records(igniter, %{kind: :create}), do: igniter
 
-  def ensure_records(igniter, %{table: table}) do
-    path = LagrangeGen.web_dir(igniter) <> "/page_data.ex"
-    read = "#{inspect(LagrangeGen.domain(igniter))}.list_#{table}_for_visitor(visitor_id, query)"
+    def ensure_records(igniter, %{table: table}) do
+      path = LagrangeGen.web_dir(igniter) <> "/page_data.ex"
 
-    igniter
-    |> LagrangeGen.insert(
-      path,
-      "def load(page, visitor_id)",
-      "def load(page, _visitor_id)",
-      "def load(page, visitor_id)"
-    )
-    |> LagrangeGen.insert(
-      path,
-      ~r/\b#{table}: records\(/,
-      "values: %{}",
-      "values: %{},\n      #{table}: records(fn query -> #{read} end)"
-    )
-    |> LagrangeGen.insert(path, "defp records(", ~r/end\s*\z/, records(%{}) <> "end\n")
+      read =
+        "#{inspect(LagrangeGen.domain(igniter))}.list_#{table}_for_visitor(visitor_id, query)"
+
+      igniter
+      |> LagrangeGen.insert(
+        path,
+        "def load(page, visitor_id)",
+        "def load(page, _visitor_id)",
+        "def load(page, visitor_id)"
+      )
+      |> LagrangeGen.insert(
+        path,
+        ~r/\b#{table}: records\(/,
+        "values: %{}",
+        "values: %{},\n      #{table}: records(fn query -> #{read} end)"
+      )
+      |> LagrangeGen.insert(path, "defp records(", ~r/end\s*\z/, records(%{}) <> "end\n")
+    end
   end
 end
