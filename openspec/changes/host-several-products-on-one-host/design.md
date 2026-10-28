@@ -13,7 +13,7 @@
 
 ## Enforcement
 
-Molecule scenarios keyed `deployment/FR-074/S1` to `S3`.
+Molecule scenarios keyed `deployment/FR-094/S1` to `S3`.
 
 ## Risks / Trade-offs
 

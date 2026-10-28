@@ -6,9 +6,9 @@
 
 ## 2. Host
 
-- [ ] 2.1 Add `lagrange_product` and derive every per-product default from it. Verify: molecule test keyed `deployment/FR-073/S1`; oracle: rendered unit, env file and role names equal today's for `axonn`.
+- [ ] 2.1 Add `lagrange_product` and derive every per-product default from it. Verify: molecule test keyed `deployment/FR-093/S1`; oracle: rendered unit, env file and role names equal today's for `axonn`.
 - [ ] 2.2 Host-wide roles take `lagrange-*` names and disable the old units. Verify: molecule converge leaves one alert unit enabled.
-- [ ] 2.3 Per-product node names. Verify: molecule test keyed `deployment/FR-073/S2`.
+- [ ] 2.3 Per-product node names. Verify: molecule test keyed `deployment/FR-093/S2`.
 
 ## 3. Guard
 

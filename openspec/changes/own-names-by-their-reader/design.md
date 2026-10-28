@@ -38,7 +38,7 @@ is shared. Precedent for a window: `LAGRANGE_PREPUSH` beside `AXONN_PREPUSH`
 
 ## Enforcement
 
-- Role tests (molecule) grade FR-073/S1-S3.
+- Role tests (molecule) grade FR-093/S1-S2.
 - A `git grep -E "AXONN_|axonn[-_.]" -- packages` ceiling in `package_surface`
   reports new framework uses outside the generated-app contract list.
 - Tests keyed FR-011 and FR-292 in the engine and the test kit.

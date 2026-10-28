@@ -53,7 +53,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-073` (host resources are named per product).
+- `deployment`: adds `deployment/FR-093` (host resources are named per product).
 - `observability`: adds `observability/FR-011` (internal telemetry names are the framework's).
 - `testing`: adds `testing/FR-292` (renamed tooling variables have a one-pin window).
 

@@ -43,7 +43,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-074`. One host serves several
+- `deployment`: adds `deployment/FR-094`. One host serves several
   products.
 
 ## Impact

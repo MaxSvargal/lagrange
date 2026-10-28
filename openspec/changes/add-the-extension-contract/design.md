@@ -117,7 +117,7 @@ it.
   | `tenant_content/0` | `tenant_content_domains` |
   | `provides/0`, `requires/0` | capability filters |
   | `boot_checks/0` | the boot-check list |
-  | `config_keys/0` | keys validated at boot |
+  | `config_keys/0` | a `Spark.Options` schema per key, validated at boot |
 
 - **Dropped from the sketch, because the code has no list behind them:**
   - telemetry catalog: 31 `:telemetry.execute` sites in 28 files, and no

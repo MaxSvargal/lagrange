@@ -61,7 +61,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-075`. A product's host playbook is
+- `deployment`: adds `deployment/FR-095`. A product's host playbook is
   derived from its extensions.
 
 ## Impact

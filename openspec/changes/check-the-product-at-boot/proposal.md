@@ -16,7 +16,7 @@ Depends on: none.
   it. A missing or invalid `product:` stops the boot with a message naming the
   key and the module to set it to.
 - Boot checks are a list of functions over the declaration, so a later
-  extension contract (`design-the-extension-contract`) contributes its own
+  extension contract (`add-the-extension-contract`) contributes its own
   without a second validator.
 - Every name a person sees (page titles, passkey relying-party name, TOTP
   issuer, mail sender name, MCP `serverInfo.name`, the admin root's

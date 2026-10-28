@@ -36,7 +36,7 @@ paths, which are per-product values, not hosting code.
 
 ## Enforcement
 
-- `deployment/FR-075/S1` compares the derived list with axonn's
+- `deployment/FR-095/S1` compares the derived list with axonn's
   `site.yml`.
 - Molecule scenarios converge each extension.
 
