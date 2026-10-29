@@ -34,6 +34,7 @@ ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
 # A host app's file: the spec names what a product built on the framework keeps.
 config/runtime.exs
 config/test.exs
+ops/ansible/site.yml
 
 # Drift: the requirement no longer holds and needs a change of its own.
 

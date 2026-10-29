@@ -5,21 +5,40 @@
 # before the playbook may touch sshd_config (deployment/FR-013).
 #
 # Usage:
-#   packages/lagrange_host/priv/bin/bootstrap.sh 130.17.18.224
+#   packages/lagrange_host/priv/bin/bootstrap.sh [--root DIR] 130.17.18.224
 #   ADMIN_USER=admin ADMIN_KEY=~/.ssh/id_ed25519.pub packages/lagrange_host/priv/bin/bootstrap.sh <host>
 #
+# DIR is the product checkout, whose ops/host.exs names `release` and `playbook`;
+# without --root it is $LAGRANGE_PRODUCT_ROOT, or the git checkout holding the
+# working directory.
 set -euo pipefail
 
+REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${AXONN_REPO_ROOT:-}}"
+if [ "${1:-}" = --root ]; then
+	REPO_ROOT="${2:-}"
+	shift 2 || true
+fi
 HOST="${1:-}"
-REPO_ROOT="${AXONN_REPO_ROOT:-$PWD}"
+REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 FRAMEWORK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+HOST_EXS="$REPO_ROOT/ops/host.exs"
+[ -f "$HOST_EXS" ] || {
+	printf 'bootstrap: no %s; pass --root DIR\n' "$HOST_EXS" >&2
+	exit 2
+}
+RELEASE="$(sed -n 's/.*release: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
+PLAYBOOK="$(sed -n 's/.*playbook: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
+PLAYBOOK="${PLAYBOOK:-ops/ansible/site.yml}"
+ROLES="$(sed -n 's/.*roles: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
+ROLES="${ROLES:-ops/ansible/roles}"
+REMOTE_DIR="$RELEASE-host"
 PRODUCT_ENV="${AXONN_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
 ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^AXONN_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
 ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
 ROOT_LOGIN="${ROOT_LOGIN:-root}"
 
-if [ -z "$HOST" ]; then
-	printf 'usage: %s <host-or-ip>\n' "$0" >&2
+if [ -z "$HOST" ] || [ -z "$RELEASE" ]; then
+	printf 'usage: %s [--root DIR] <host-or-ip>, DIR/ops/host.exs naming a release\n' "$0" >&2
 	exit 2
 fi
 
@@ -115,22 +134,37 @@ fi
 # ---------------------------------------------------------------------------
 
 step "copying the playbook and the files its roles place"
-ssh -o BatchMode=yes "$ADMIN_USER@$HOST" 'mkdir -p ~/axonn-host'
+ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "mkdir -p ~/$REMOTE_DIR"
+product_paths=()
+for path in "$(dirname -- "$PLAYBOOK")" "$ROLES" ops/host ops/caddy mise.toml docker/sandbox-prewarm; do
+	[ -e "$REPO_ROOT/$path" ] && product_paths+=("$path")
+done
 (cd -- "$REPO_ROOT" && rsync -az --relative --delete \
 	--exclude '.collections' --exclude '.ansible' \
-	ops/ansible ops/host ops/caddy mise.toml docker/sandbox-prewarm \
-	"$ADMIN_USER@$HOST:axonn-host/")
+	"${product_paths[@]}" "$ADMIN_USER@$HOST:$REMOTE_DIR/")
+framework_paths=(packages/lagrange_host/priv)
+roles_path="\$HOME/$REMOTE_DIR/$ROLES"
+for roles in "$FRAMEWORK_ROOT"/packages/*/priv/ansible/roles; do
+	package="${roles#"$FRAMEWORK_ROOT"/}"
+	package="${package%/priv/ansible/roles}"
+	[ "$package" = packages/lagrange_host ] || framework_paths+=("$package/priv")
+done
+for package in "${framework_paths[@]}"; do
+	roles_path="$roles_path:\$HOME/$REMOTE_DIR/$package/ansible/roles"
+done
 (cd -- "$FRAMEWORK_ROOT" && rsync -az --relative --delete \
-	packages/lagrange_host/priv packages/lagrange_browser/priv/template-recorder \
-	"$ADMIN_USER@$HOST:axonn-host/")
-printf '  ok    ops/ansible and the files the roles place\n'
+	--exclude '.collections' --exclude 'node_modules' \
+	"${framework_paths[@]}" "$ADMIN_USER@$HOST:$REMOTE_DIR/")
+printf '  ok    %s and the files the roles place\n' "${product_paths[*]}"
+
+PLAY_DIR="$REMOTE_DIR/$(dirname -- "$PLAYBOOK")"
 
 step "installing the pinned Ansible"
 . "$FRAMEWORK_ROOT/packages/lagrange_host/priv/bin/pins.sh" || die "no ANSIBLE_CORE pin"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
-	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd axonn-host/ops/ansible && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
+	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd $PLAY_DIR && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
 
-PLAY="cd axonn-host/ops/ansible && sudo ansible-playbook -i localhost, --connection=local site.yml"
+PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELEASE ansible-playbook -i localhost, --connection=local $(basename -- "$PLAYBOOK")"
 
 step "running the playbook (apply)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \

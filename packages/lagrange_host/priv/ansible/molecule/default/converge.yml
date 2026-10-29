@@ -1,5 +1,8 @@
 - name: Converge the role under test on the Lima VM
   hosts: all
   gather_facts: true
+  become: true
+  vars:
+    axonn_restart_services: true
   roles:
     - role: "{{ lookup('env', 'AXONN_ROLE') | default('base', true) }}"

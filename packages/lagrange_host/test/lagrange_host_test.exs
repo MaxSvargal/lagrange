@@ -34,7 +34,7 @@ defmodule LagrangeHostTest do
       config = product(root)
       put(root, "ops/host_roles/base/tasks/main.yml", "- ansible.builtin.meta: noop\n")
 
-      [first, second] = config |> LagrangeHost.roles_path(root) |> String.split(":")
+      [first, second | _others] = config |> LagrangeHost.roles_path(root) |> String.split(":")
 
       assert first == Path.join(root, "ops/host_roles")
       assert second == LagrangeHost.package_roles()

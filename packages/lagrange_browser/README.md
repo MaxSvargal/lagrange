@@ -18,6 +18,10 @@ A sandboxed Chromium and its one guarded way out:
 - `LagrangeBrowser.EgressBridge`: carries a Docker capture sandbox's
   connections to its proxy.
 
+`priv/ansible/roles/browser` installs the pinned playwright on the host,
+after every extension's roles, for a product that depends on the package
+(`deployment/FR-095`).
+
 The caller passes `:destination` (as `LagrangeSite.Address` takes it) to the
 proxy, renders and captures.
 

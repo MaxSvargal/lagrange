@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lint the host package's roles at the production profile, under the package's tool pins.
+# Lint every package's host roles at the production profile, under the host package's tool pins.
 set -uo pipefail
 
 cd "$(dirname "$0")/../../packages/lagrange_host/priv/ansible" || exit 1
@@ -17,5 +17,16 @@ if [ ! -d .collections/ansible_collections ]; then
     ansible-galaxy collection install -r requirements.yml -p .collections >&2 || exit 2
 fi
 
+roles_path=""
+for dir in "$PWD"/../../../*/priv/ansible/roles; do
+  roles_path="$roles_path${roles_path:+:}$(cd "$dir" && pwd)"
+done
+
 export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
-uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint
+export ANSIBLE_ROLES_PATH="$roles_path"
+config="$PWD/.ansible-lint"
+status=0
+for dir in "$PWD"/../../../*/priv/ansible; do
+  (cd "$dir" && uv tool run --from "ansible-lint==${ANSIBLE_LINT}" ansible-lint -c "$config") || status=1
+done
+exit "$status"

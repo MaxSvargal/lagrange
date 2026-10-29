@@ -11,6 +11,11 @@ fun LagrangeHost.Molecule.run/3
 fun LagrangeHost.Molecule.run/4
 fun LagrangeHost.Molecule.scenario/3
 fun LagrangeHost.Molecule.scenarios/2
+fun LagrangeHost.Playbook.derive/3
+fun LagrangeHost.Playbook.derive/4
+fun LagrangeHost.Playbook.dir/2
+fun LagrangeHost.Playbook.drift/2
+fun LagrangeHost.Playbook.write/2
 fun LagrangeHost.Rehearse.fixture/1
 fun LagrangeHost.Rehearse.run/2
 fun LagrangeHost.Remote.run/4
@@ -30,6 +35,7 @@ module LagrangeHost.Deploy
 module LagrangeHost.Inventory
 module LagrangeHost.Logs
 module LagrangeHost.Molecule
+module LagrangeHost.Playbook
 module LagrangeHost.Rehearse
 module LagrangeHost.Remote
 module LagrangeHost.Tools

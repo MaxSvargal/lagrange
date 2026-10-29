@@ -1,0 +1,39 @@
+- name: Converge the pinned browser over the kernel's toolchain on the Lima VM
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    lagrange_product: demo
+    axonn_repo_root: "{{ lookup('env', 'AXONN_REPO_ROOT') }}"
+    axonn_accounts:
+      serve: {name: demo}
+    axonn_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+    axonn_mise_list: /etc/apt/sources.list.d/mise.list
+    axonn_mise_config: /etc/demo/mise.toml
+    axonn_mise_data: /opt/demo/mise
+    axonn_mise_apt: >-
+      {{ lookup('ansible.builtin.env', 'AXONN_MISE_APT', default='')
+         or lookup('ansible.builtin.ini', 'AXONN_MISE_APT', type='properties', file=playbook_dir ~ '/../../../../../../services.env') }}
+    axonn_pin_file: mise.toml
+    axonn_toolchain_tools: [node]
+    axonn_node_version: "22.20.0"
+    axonn_toolchain_pins: {node: "{{ axonn_node_version }}"}
+  pre_tasks:
+    - name: The bwrap the smoke runs under
+      ansible.builtin.apt:
+        name: [bubblewrap, git]
+        state: present
+        update_cache: true
+    - name: The serving account
+      ansible.builtin.user:
+        name: demo
+        home: /opt/demo
+        system: true
+    - name: The browser's inputs where a release would carry them
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../../template-recorder/"
+        dest: /opt/demo/build/deps/lagrange/packages/lagrange_browser/priv/template-recorder/
+        mode: preserve
+  roles:
+    - role: toolchain
+    - role: browser

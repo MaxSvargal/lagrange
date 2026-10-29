@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `mix lagrange.host.playbook` writes the product's host `site.yml` and
+  `group_vars/all/extensions.yml` from its registered extensions: the
+  kernel's roles, each extension's in registration order, each library's,
+  then the product's `ops/ansible/roles/roles.exs`. `--check` names the
+  files that differ (`deployment/FR-095`).
+
 - The package is `lagrange_kernel`: billing moves to `lagrange_billing` and
   storage and assets to `lagrange_storage`; `lagrange_platform` depends on all
   three. `Lagrange.Platform.Application` moves here from
@@ -91,6 +97,21 @@
   failing the job (`tenancy/FR-031`).
 
 ### Breaking
+
+- Host roles split by extension (`deployment/FR-095`): `lagrange_host` keeps
+  the kernel's; hosting's, model access's and the browser's ship in their
+  packages. A product drops its copies of `builder_platform`,
+  `builder_storage`, `registry`, `buildtools` and the prewarm and browser
+  parts of `runtime`, lists its own roles in `ops/ansible/roles/roles.exs`,
+  and generates `site.yml` with `mix lagrange.host.playbook`. A roles path
+  set by hand must name every package's `priv/ansible/roles`;
+  `host.converge` and `bootstrap.sh` do. The budget asserts run from
+  `databases`' `preflight` tasks, not from `site.yml`.
+- `bootstrap.sh` and `pg-upgrade.sh` take the product root as `--root DIR` or
+  `LAGRANGE_PRODUCT_ROOT` (else the git root, else the cwd) and read the
+  release and playbook from its `ops/host.exs`. `bootstrap.sh` syncs to
+  `~/<release>-host`; `pg-upgrade.sh --push` no longer reads `AXONN_PLAYBOOK`
+  from `ops/host/product.env`.
 
 - `Lagrange.Effects.Run` is `Lagrange.Outbox.Run`, with `prune_cutoff/0`; the
   `effect_runs` table and the `effects` queue keep their names

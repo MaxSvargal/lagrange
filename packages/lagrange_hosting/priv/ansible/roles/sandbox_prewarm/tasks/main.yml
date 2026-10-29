@@ -1,0 +1,73 @@
+- name: Where the prebuilt set's inputs live
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      for d in {{ axonn_prewarm_sources | map('quote') | join(' ') }}; do
+        if [ -f "$d/mix.exs" ] && [ -f "$d/mix.lock" ]; then printf '%s' "$d"; exit 0; fi
+      done
+  register: axonn_prewarm_source
+  changed_when: false
+  check_mode: false
+
+- name: Read-back, the prebuilt set has a source
+  ansible.builtin.assert:
+    that: axonn_prewarm_source.stdout | length > 0
+    fail_msg: >-
+      no prebuilt set source (docker/sandbox-prewarm under {{ axonn_repo_root }} or /opt/{{ lagrange_product }}/build)
+    quiet: true
+
+- name: The pinned toolchain
+  ansible.builtin.stat:
+    path: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_elixir_version }}/bin/mix"
+  register: axonn_prewarm_mix
+
+- name: Read-back, the pinned toolchain is installed
+  ansible.builtin.assert:
+    that: axonn_prewarm_mix.stat.exists
+    fail_msg: the pinned toolchain is not installed under {{ axonn_mise_data }}; run --tags toolchain first
+    quiet: true
+
+- name: The inputs the set is stamped with
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      src={{ axonn_prewarm_source.stdout | quote }}
+      { sha256sum -- "$src/mix.exs" "$src/mix.lock" | awk '{print $1}'
+        printf 'erlang %s\nelixir %s\nmix_env dev test\n' {{ axonn_erlang_version | quote }} {{ axonn_elixir_version | quote }}; }
+  register: axonn_prewarm_inputs
+  changed_when: false
+  check_mode: false
+
+- name: The installed set's stamp
+  ansible.builtin.slurp:
+    src: "{{ axonn_prewarm_dir }}/.inputs"
+  register: axonn_prewarm_stamp
+  failed_when: false
+  check_mode: false
+
+- name: The installed set's files
+  ansible.builtin.stat:
+    path: "{{ axonn_prewarm_dir }}/{{ item }}"
+  loop: [mix.lock, bin/esbuild, bin/tailwind]
+  register: axonn_prewarm_files
+
+- name: Does the set match its inputs
+  ansible.builtin.command: "true"
+  register: axonn_prewarm_state
+  changed_when: >-
+    (axonn_prewarm_stamp.content | default('') | b64decode | trim) != (axonn_prewarm_inputs.stdout | trim)
+    or (axonn_prewarm_files.results | rejectattr('stat.exists') | list | length > 0)
+  check_mode: false
+
+- name: Build the prebuilt dependency set in a confinement, swapped in whole
+  ansible.builtin.script:
+    cmd: prewarm-build.sh
+  environment:
+    INPUTS_DIR: "{{ axonn_prewarm_source.stdout }}"
+    ERLANG: "{{ axonn_mise_data }}/installs/erlang/{{ axonn_erlang_version }}"
+    ELIXIR: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_elixir_version }}"
+    DEST: "{{ axonn_prewarm_dir }}"
+    INPUTS: "{{ axonn_prewarm_inputs.stdout }}"
+  when: axonn_prewarm_state is changed
+  changed_when: true

@@ -1,0 +1,93 @@
+- name: Provision the production host
+  hosts: platform
+  gather_facts: true
+  ignore_errors: "{{ ansible_check_mode }}"
+  pre_tasks:
+    - name: The memory floors fit in half of MemTotal
+      ansible.builtin.assert:
+        that:
+          - (2 * ((axonn_platform_min_mb | int) + (axonn_platform_db_min_mb | int))) <= (axonn_total_mb | int)
+        fail_msg: >-
+          memory budget does not fit: floors platform_min={{ axonn_platform_min_mb }}
+          + platform_db_min={{ axonn_platform_db_min_mb }} exceed half of MemTotal {{ axonn_total_mb }}MB
+        quiet: true
+      ignore_errors: false
+      tags: [always]
+    - name: The platform cluster's connections fit its memory ceiling
+      ansible.builtin.assert:
+        that:
+          - (axonn_platform_shared_mb | int) + (axonn_platform_max_connections | int) * (axonn_platform_work_mb | int) <= (axonn_platform_memory_high_mb | int)
+        fail_msg: >-
+          cluster platform: max_connections {{ axonn_platform_max_connections }} x work_mem {{ axonn_platform_work_mb }}MB
+          + shared_buffers {{ axonn_platform_shared_mb }}MB exceeds the ceiling {{ axonn_platform_memory_high_mb }}MB
+        quiet: true
+      ignore_errors: false
+      tags: [always]
+    - name: The tenants cluster's connections fit its memory ceiling
+      ansible.builtin.assert:
+        that:
+          - (axonn_tenant_shared_mb | int) + (axonn_tenant_max_connections | int) * (axonn_tenant_work_mb | int) <= (axonn_tenants_memory_high_mb | int)
+        fail_msg: >-
+          cluster tenants: max_connections {{ axonn_tenant_max_connections }} x work_mem {{ axonn_tenant_work_mb }}MB
+          + shared_buffers {{ axonn_tenant_shared_mb }}MB exceeds the ceiling {{ axonn_tenants_memory_high_mb }}MB
+        quiet: true
+      ignore_errors: false
+      tags: [always]
+    - name: The pooler leaves the tenants cluster its reserved connections
+      ansible.builtin.assert:
+        that:
+          - (axonn_pgb_max_db_connections | int) <= (axonn_tenant_max_connections | int) - (axonn_tenant_reserved_connections | int)
+        fail_msg: >-
+          pgbouncer max_db_connections {{ axonn_pgb_max_db_connections }} exceeds the tenants cluster's
+          max_connections {{ axonn_tenant_max_connections }} less {{ axonn_tenant_reserved_connections }} reserved
+        quiet: true
+      ignore_errors: false
+      tags: [always]
+    - name: The PostgreSQL major version the clusters run
+      ansible.builtin.include_role:
+        name: databases
+        tasks_from: detect_version
+      tags: [always]
+  roles:
+    - role: accounts
+      tags: [accounts]
+    - role: base
+      tags: [base]
+    - role: buildtools
+      tags: [buildtools]
+    - role: access
+      tags: [access]
+    - role: firewall
+      tags: [firewall]
+    - role: confinement
+      tags: [confinement]
+    - role: storage
+      tags: [storage]
+    - role: builder_storage
+      tags: [storage, builder_storage]
+    - role: databases
+      tags: [databases]
+    - role: objects
+      tags: [objects]
+    - role: backups
+      tags: [backups]
+    - role: runtime
+      tags: [runtime]
+    - role: platform
+      tags: [platform]
+    - role: builder_platform
+      tags: [platform, builder_platform]
+    - role: escrow
+      tags: [never, escrow]
+    - role: drift
+      tags: [drift]
+    - role: alerting
+      tags: [alerting]
+    - role: registry
+      tags: [registry]
+  post_tasks:
+    - name: The host carries the verification marker
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: marker
+      tags: [verification_marker]

@@ -32,5 +32,6 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	register-billing-as-an-extension	platform	platform	platform/FR-077				Billing runs in every product.
 2026-10-29	rename-effects-to-outbox	platform						`Lagrange.Effects` is a transactional outbox:
 2026-10-29	report-complexity-ceilings	platform	testing	testing/FR-299				Gatehouse ratchets layers, tiers, seams, the public surface, test lines, role options, spec and doc bytes.
+2026-10-29	split-host-roles-by-extension	platform	deployment	deployment/FR-095				All 15 host roles live in `lagrange_host/priv/ansible/roles`, whatever they serve:
 2026-10-29	split-the-platform-package	platform	testing		testing/FR-291			The package boundaries do not follow the kernel and extension split in `add-the-extension-contract`:
 2026-10-29	take-the-sandbox-gateway-lifecycle	platform	deployment	deployment/FR-091	deployment/FR-015			The product repository's change `let-sandboxes-outlive-a-deploy` moved the sandbox gateway into a unit of its own and is its record: proposal, design, tasks and evidence.

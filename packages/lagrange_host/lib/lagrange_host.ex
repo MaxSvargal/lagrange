@@ -13,7 +13,8 @@ defmodule LagrangeHost do
   * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
-  product's roles first, then the package's.
+  product's roles first, then the package's, then those of every other package that keeps a
+  `priv/ansible/roles/roles.exs` (`LagrangeHost.Playbook`).
   """
 
   @config_file "ops/host.exs"
@@ -67,10 +68,10 @@ defmodule LagrangeHost do
   @spec priv() :: Path.t()
   def priv, do: Application.app_dir(:lagrange_host, "priv")
 
-  @doc "The roles path Ansible searches: the product's roles first, then the package's."
+  @doc "The roles path Ansible searches: the product's roles, this package's, then every other package's."
   @spec roles_path(config(), Path.t()) :: String.t()
   def roles_path(config, root),
-    do: Enum.join([Path.expand(config.roles, root), package_roles()], ":")
+    do: Enum.join([Path.expand(config.roles, root) | LagrangeHost.Playbook.package_dirs()], ":")
 
   @doc "The Ansible release the product's pin file names."
   @spec ansible_core(config(), Path.t()) :: String.t()

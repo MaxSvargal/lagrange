@@ -84,6 +84,7 @@ defmodule LagrangeKernel.MixProject do
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
+      {:lagrange_host, path: "../lagrange_host", runtime: false},
       {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},

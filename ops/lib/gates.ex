@@ -283,7 +283,7 @@ defmodule Ops.Gates do
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [
-          "packages/lagrange_host/priv/ansible/**",
+          "packages/*/priv/ansible/**",
           "ops/scripts/ansible-lint.sh"
         ],
         run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,

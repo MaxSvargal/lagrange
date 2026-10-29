@@ -1,0 +1,34 @@
+- name: Install ffmpeg
+  ansible.builtin.apt:
+    name: ffmpeg
+    state: present
+
+- name: The installed ffmpeg series
+  ansible.builtin.shell:
+    cmd: set -o pipefail && /usr/bin/ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3
+    executable: /bin/bash
+  register: axonn_ffmpeg_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, ffmpeg is in the pinned series
+  ansible.builtin.assert:
+    that: >-
+      axonn_ffmpeg_installed.stdout == axonn_ffmpeg_series
+      or axonn_ffmpeg_installed.stdout is match(axonn_ffmpeg_series ~ '[.-]')
+    fail_msg: ffmpeg {{ axonn_ffmpeg_installed.stdout | default('absent', true) }} is not in the pinned {{ axonn_ffmpeg_series }} series
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Find ffprobe at the path media work names
+  ansible.builtin.stat:
+    path: /usr/bin/ffprobe
+  register: axonn_ffprobe
+
+- name: Read-back, ffprobe is executable
+  ansible.builtin.assert:
+    that: axonn_ffprobe.stat.exists and axonn_ffprobe.stat.executable
+    fail_msg: ffprobe is not at /usr/bin/ffprobe
+    quiet: true
+  when: not ansible_check_mode

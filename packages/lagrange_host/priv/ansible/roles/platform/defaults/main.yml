@@ -5,6 +5,7 @@ axonn_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
 axonn_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ axonn_release_name }}"
 axonn_slots: "{{ axonn_slot_table | list }}"
 axonn_slot_stop_timeout: 720
+axonn_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
 
 axonn_generated_env_secrets: []
 axonn_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
