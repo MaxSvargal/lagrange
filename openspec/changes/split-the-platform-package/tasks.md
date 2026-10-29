@@ -3,6 +3,7 @@
 - [ ] 1.1 Create `lagrange_billing` from billing and `lagrange_payments`, and move the payments providers out of `product/dsl.ex` into billing's DSL contribution. Verify: billing suites pass; `gatehouse.api` shows only moved rows.
 - [ ] 1.2 Create `lagrange_storage` from storage and assets. Verify: storage and assets suites pass; `gatehouse.api` shows only moved rows.
 - [ ] 1.3 Rename the rest to `lagrange_kernel`, move `Platform.Application` and `Platform.Ports.*` into it, and keep `lagrange_platform` as a dependency-only package. Verify: axonn and Reelsberry compile unchanged against the pin.
+  - Decided 2026-10-29: 1.1, 1.2 and 1.3 land in one record. The compatibility `lagrange_platform` depends on billing and storage, and they depend on the kernel, so extracting either before the rename leaves a cycle or drops billing from products. Kernel code that names billing or storage today: `platform_config.ex` `jobs/0` (read the extensions through `Lagrange.Extension.get/3` on runtime atoms), `platform_supervisor.ex` (the storage workspace registry and supervisor move to `Lagrange.Storage.Extension.children/1`), `product/dsl.ex` (a doc string only), `mix lagrange.billing.seed_plans` (moves with billing), and `config/config.exs` (`Tenant` `period_platform_tokens`, lifecycle participants). `Lagrange.Platform.Application` names `Lagrange.Engine.Kernel` and `Lagrange.ModelAccess.Extension`, and engine depends on platform, so the moved module refers to both as runtime atoms.
 
 ## 2. Merges
 
