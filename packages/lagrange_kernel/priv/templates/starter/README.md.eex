@@ -14,6 +14,13 @@ The tests need PostgreSQL: Docker, or `DATABASE_URL`.
 A real model answers in dev when `ANTHROPIC_API_KEY` is set in the
 environment (`config/runtime.exs`).
 
+## Worked example
+
+Lagrange's gate generates this product, installs storage into it with
+`mix lagrange_storage.install`, runs its tests and `mix lagrange.doctor`,
+then builds its release and boots it (`ops/lib/starter.ex` in the Lagrange
+repository). Those are the steps a new product takes, in order.
+
 ## Next steps
 
 Each package's usage rules and DSL cheat sheets say what to declare next:

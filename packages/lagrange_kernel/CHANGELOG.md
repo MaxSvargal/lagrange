@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The starter product depends on `igniter` in dev and test, so the extension
+  installers run in it; reads `DATABASE_URL` outside test; and its tests
+  connect as `axonn_app`, the role the test template creates. Its README
+  names the gate step that installs, boots and runs it (`platform/FR-076`).
 - `mix lagrange_kernel.upgrade <from> <to>` renames `Lagrange.Effects` and
   its modules to `Lagrange.Outbox` and drops
   `config :lagrange_platform, :tenant_content_domains`, each only when the

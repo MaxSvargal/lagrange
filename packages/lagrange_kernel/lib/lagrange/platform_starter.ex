@@ -30,7 +30,8 @@ defmodule Lagrange.Platform.Starter do
 
   defp deps(packages) do
     runtime = for package <- @packages, do: dep(package, packages, "env: Mix.env()")
-    Enum.join(runtime ++ [dep(:lagrange_test_kit, packages, "only: :test")], ",\n")
+    igniter = ~s(      {:igniter, "~> 0.6", only: [:dev, :test]})
+    Enum.join(runtime ++ [dep(:lagrange_test_kit, packages, "only: :test"), igniter], ",\n")
   end
 
   defp dep(package, nil, opts), do: ~s(      {:#{package}, "~> 0.1", #{opts}})

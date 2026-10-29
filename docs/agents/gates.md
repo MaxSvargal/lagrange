@@ -52,7 +52,7 @@ fails on a difference or a step with no fix.
 | Step | Checks | Scope | Needs | Guards | Fix |
 |---|---|---|---|---|---|
 | `compile` | compiles with warnings as errors | whole |  |  | edit the file and line the compiler above |
-| `packages compile alone` | kernel packages and the starter product compile alone (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`) | whole |  |  | edit the package file and line the compiler above |
+| `packages compile alone` | kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`) | whole |  |  | edit the package file and line the compiler above |
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused` |
 | `format` | the formatter would change nothing | whole |  |  | run `mix format` |
 | `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
