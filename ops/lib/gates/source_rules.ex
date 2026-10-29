@@ -18,7 +18,8 @@ defmodule Ops.Gates.SourceRules do
     Gatehouse.SourceRules.TestHygiene,
     Gatehouse.SourceRules.Shell,
     Gatehouse.SourceRules.NewExports,
-    Ops.Gates.SourceRules.HostPackage
+    Ops.Gates.SourceRules.HostPackage,
+    Ops.Gates.SourceRules.UsageRules
   ]
 
   @doc "The glob of every package's `lib/` modules."

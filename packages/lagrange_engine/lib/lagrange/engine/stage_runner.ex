@@ -23,19 +23,20 @@ defmodule Lagrange.Engine.StageRunner do
 
   `config :lagrange_engine, Lagrange.Engine.StageRunner`:
 
-  - `concurrency`: the node's stage cap;
-  - `lease_ms`: how long a lease lives unrenewed;
-  - `renew_ms`: how often the keeper renews;
+  - `concurrency`: the node's stage cap (default 4);
+  - `lease_ms`: how long a lease lives unrenewed (default 90_000);
+  - `renew_ms`: how often the keeper renews (default 30_000);
   - `resume_allowance`: how many times a lapsed stage is resumed before its
-    run is stranded;
+    run is stranded (default 2);
   - `await_ms`: how long a start job waits on a silent stage before leaving it
-    to settle itself. 0 in production; tests use it to settle quick stages in
-    the job.
+    to settle itself (default 0). 0 in production; tests use it to settle
+    quick stages in the job.
   """
 
   alias Lagrange.Engine.Pipelines
 
   @registry Lagrange.Engine.StageRunner.Registry
+  @defaults [concurrency: 4, renew_ms: 30_000, await_ms: 0]
 
   @doc "The Registry a running stage's waiter registers its run id in."
   @spec registry() :: module()
@@ -404,11 +405,11 @@ defmodule Lagrange.Engine.StageRunner do
       Task.Supervisor.children(Lagrange.Engine.RoleSupervisor)
   end
 
-  @doc "A value from `config :lagrange_engine, Lagrange.Engine.StageRunner`."
+  @doc "A value from `config :lagrange_engine, Lagrange.Engine.StageRunner`, or its default."
   @spec config(atom()) :: term()
   def config(key) do
     :lagrange_engine
     |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.fetch!(key)
+    |> Keyword.get_lazy(key, fn -> Keyword.fetch!(@defaults, key) end)
   end
 end

@@ -4,7 +4,8 @@ defmodule Gatehouse.Brief do
   (`verification/FR-047`): its layer, rank and allowed callees and its exports
   (the contexts file), its Ash domains with their resources and actions, the
   requirements whose spec text names its modules, the command for its tests
-  and the `precommit` steps that cover its files, each with its fix.
+  (with the tests `openspec/promoted.tsv` carries that name its modules) and
+  the `precommit` steps that cover its files, each with its fix.
 
   `brief:` in `.gatehouse.exs` names `trees:`, each `{app, lib}` an app
   directory and the lib directory holding its contexts, and `tests:`, the
@@ -97,7 +98,7 @@ defmodule Gatehouse.Brief do
           Enum.map(owned, &inspect/1),
           Keyword.get_lazy(settings, :specs, fn -> specs(settings) end)
         ),
-      test_command: test_command(files, settings),
+      test_command: test_command(files, promoted_tests(settings, context) -- files, settings),
       gates:
         gates(files, Keyword.get_lazy(settings, :planner, fn -> planner(settings) end), settings)
     }
@@ -280,19 +281,50 @@ defmodule Gatehouse.Brief do
     |> Enum.sort()
   end
 
-  defp test_command(files, settings) do
+  @doc false
+  @spec promoted_tests(keyword(), String.t()) :: [String.t()]
+  def promoted_tests(settings, context) do
+    root = settings[:root]
+    namespace = inspect(settings[:namespace])
+    openspec = Keyword.get(settings[:config] || [], :openspec, [])[:root] || "openspec"
+    module = ~r/(?<![\w.])#{Regex.escape(namespace <> "." <> context)}(?![\w])/
+
+    rows =
+      case File.read(Path.join([root, openspec, "promoted.tsv"])) do
+        {:ok, text} when context != namespace -> String.split(text, "\n", trim: true)
+        _none -> []
+      end
+
+    Enum.sort(
+      for row <- rows,
+          not String.starts_with?(row, "#"),
+          [_change, _test, live | _] <- [String.split(row, "\t")],
+          {:ok, source} <- [File.read(Path.join(root, live))],
+          Regex.match?(module, source),
+          uniq: true,
+          do: live
+    )
+  end
+
+  defp test_command(files, promoted, settings) do
     tests = settings[:tests]
 
-    commands =
+    own =
       for {app, _lib} <- settings[:trees],
-          targets =
-            files
-            |> Enum.filter(&String.starts_with?(&1, Path.join(app, tests) <> "/"))
-            |> Enum.map(&String.replace_prefix(&1, app <> "/", ""))
-            |> Enum.map(&test_target(&1, tests))
-            |> Enum.uniq(),
-          targets != [],
-          do: "(cd #{app} && mix test " <> Enum.join(targets, " ") <> ")"
+          file <- files,
+          String.starts_with?(file, Path.join(app, tests) <> "/"),
+          do: {app, test_target(String.replace_prefix(file, app <> "/", ""), tests)}
+
+    carried =
+      for path <- promoted,
+          [app, rel] <- [String.split(path, "/test/", parts: 2)],
+          do: {app, Path.join("test", rel)}
+
+    targets = Enum.uniq(own ++ carried)
+
+    commands =
+      for app <- targets |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
+          do: "(cd #{app} && mix test " <> Enum.join(for({^app, t} <- targets, do: t), " ") <> ")"
 
     if commands != [], do: Enum.join(commands, "; ")
   end

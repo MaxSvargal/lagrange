@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `lagrange_browser` is named with `env: Mix.env()` like its sibling path
+  deps, so a product naming it the same way resolves without a conflict.
+
 ## 0.1.0
 
 - The package: hosting moves out of axonn as `Lagrange.Hosting.*`, registered

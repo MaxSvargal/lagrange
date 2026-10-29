@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Lagrange.Platform.Repo.PoolSize.default/1` counts the queues Oban runs,
+  the kernel's and extensions' gathered ones beside `config :<otp_app>, Oban`'s,
+  so a product listing only its own queues no longer gets a pool short by
+  every gathered slot.
 - The package is `lagrange_kernel`: billing moves to `lagrange_billing` and
   storage and assets to `lagrange_storage`; `lagrange_platform` depends on all
   three. `Lagrange.Platform.Application` moves here from

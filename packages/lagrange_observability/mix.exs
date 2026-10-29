@@ -19,7 +19,7 @@ defmodule LagrangeObservability.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib mix.exs README.md LICENSE)
+        files: ~w(lib mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",

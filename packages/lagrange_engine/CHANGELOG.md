@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A product that registers no pipeline boots without config:
+  `Lagrange.Engine.Roles.Model.Guard`'s `verify_at_boot?` defaults to
+  whether any pipeline is registered, and `Lagrange.Engine.StageRunner`'s
+  `concurrency`, `renew_ms` and `await_ms` default to 4, 30_000 and 0.
 - `Lagrange.Engine.Test.Case` is public API, in `api.snapshot`.
 - `Lagrange.Deliverables` is a Spark DSL with the same syntax. A declaration
   that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`

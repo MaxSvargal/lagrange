@@ -2,7 +2,8 @@ defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
-  `:codemap`, `:complexity`, `:"deps.audit"`, `:registries` and `:tier`, plus
+  `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries` and
+  `:tier`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -114,6 +115,16 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows"}
+    }
+  end
+
+  def step(:deprecations) do
+    %Step{
+      name: "deprecations",
+      checks: "deprecations past their removal date, or with none, are reported (`testing/FR-300`)",
+      command: "gatehouse.deprecations",
+      run: task("gatehouse.deprecations"),
+      fix: {:edit, "remove the deprecated function above, or give its message a removal date"}
     }
   end
 
