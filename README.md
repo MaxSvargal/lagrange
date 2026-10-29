@@ -46,7 +46,9 @@ way, e.g. `{:lagrange_engine, path: lagrange("lagrange_engine")}`.
 
 `mix lagrange_gen.install` (from `lagrange_gen`) then adds the gate aliases,
 the gatehouse deps, a default `.gatehouse.exs` and the git hooks. Bump the
-pin by changing `ref:` and running `mix deps.update lagrange`.
+pin with `mix lagrange.upgrade <ref>`: it rewrites `ref:`, updates the
+dependency, runs the packages' upgraders and the precommit gate, and writes
+the commit message to `tmp/lagrange_upgrade_message.txt`.
 
 ## Working in this repository
 

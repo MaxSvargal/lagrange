@@ -35,3 +35,4 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	report-complexity-ceilings	platform	testing	testing/FR-299				Gatehouse ratchets layers, tiers, seams, the public surface, test lines, role options, spec and doc bytes.
 2026-10-29	split-the-platform-package	platform	testing		testing/FR-291			The package boundaries do not follow the kernel and extension split in `add-the-extension-contract`:
 2026-10-29	take-the-sandbox-gateway-lifecycle	platform	deployment	deployment/FR-091	deployment/FR-015			The product repository's change `let-sandboxes-outlive-a-deploy` moved the sandbox gateway into a unit of its own and is its record: proposal, design, tasks and evidence.
+2026-10-29	upgrade-a-product-pin	platform	platform	platform/FR-075				A product pins Lagrange as one git dependency, `{:lagrange, git: ..., ref: "<sha>"}`, and takes each package by path under `deps/lagrange` (Reelsberry `mix.exs:56-60`).

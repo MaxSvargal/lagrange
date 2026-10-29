@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade <from> <to>` renames `Lagrange.Effects` and
+  its modules to `Lagrange.Outbox` and drops
+  `config :lagrange_platform, :tenant_content_domains`, each only when the
+  refs cross the commit that changed it; `Lagrange.Product.Upgrade` runs a
+  package upgrader's steps that way (`platform/FR-075`).
 - `mix lagrange_kernel.install` makes the project a starter product by
   editing it: missing deps, `mod` and `elixirc_paths` in `mix.exs`, missing
   keys in existing config files, the Ash and Ecto formatter imports; other

@@ -26,7 +26,6 @@ own-package LagrangeApp.Traits.by/1
 own-package LagrangeApp.Wiring.check/2
 own-package LagrangeApp.Wiring.seed_findings/2
 test-only LagrangeApp.Config.get_env/3
-test-only LagrangeApp.Env.get/2
 test-only LagrangeApp.LastGoodBuild.reload/2
 test-only LagrangeApp.Port.impl/2
 test-only LagrangeApp.Probe.command/0

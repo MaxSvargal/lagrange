@@ -1,0 +1,190 @@
+defmodule Mix.Tasks.Lagrange.UpgradeTest do
+  @moduledoc "A pin bump runs in one command (`platform/FR-075`)."
+  # Sync: node_cwd -- the task reads the product from the working directory and the Mix env, which the test changes
+  use ExUnit.Case, async: false
+  @moduletag :tmp_dir
+
+  @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
+
+  @old """
+  defmodule LagrangeFixture.Old do
+    def hello, do: :world
+  end
+  """
+
+  @new """
+  defmodule LagrangeFixture.New do
+    def hello, do: :world
+  end
+  """
+
+  @upgrader """
+  defmodule Mix.Tasks.LagrangeFixture.Upgrade do
+    use Mix.Task
+
+    def run(_argv) do
+      for path <- Path.wildcard("lib/**/*.ex"),
+          do: File.write!(path, String.replace(File.read!(path), "LagrangeFixture.Old", "LagrangeFixture.New"))
+    end
+  end
+  """
+
+  setup %{tmp_dir: tmp} do
+    LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
+    previous_shell = Mix.shell()
+    Mix.shell(Mix.Shell.Process)
+
+    on_exit(fn -> Mix.shell(previous_shell) end)
+
+    framework = Path.join(tmp, "framework")
+    package = Path.join(framework, "packages/lagrange_fixture")
+
+    write(package, %{
+      "mix.exs" =>
+        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|,
+      "CHANGELOG.md" => "# Changelog\n\n## Unreleased\n",
+      "lib/lagrange_fixture/old.ex" => @old
+    })
+
+    old = record(framework, "Add the fixture package")
+    File.rm!(Path.join(package, "lib/lagrange_fixture/old.ex"))
+
+    write(package, %{
+      "lib/lagrange_fixture/new.ex" => @new,
+      "lib/mix/tasks/lagrange_fixture.upgrade.ex" => @upgrader,
+      "CHANGELOG.md" =>
+        "# Changelog\n\n## Unreleased\n\n### Breaking\n\n- `LagrangeFixture.Old` is `LagrangeFixture.New`.\n"
+    })
+
+    new = record(framework, "Rename LagrangeFixture.Old to LagrangeFixture.New")
+    product = Path.join(tmp, "product")
+
+    write(product, %{
+      "mix.exs" => """
+      defmodule Product.MixProject do
+        use Mix.Project
+
+        def project,
+          do: [app: :product, version: "0.1.0", deps: deps(), aliases: [precommit: ["compile --warnings-as-errors"]]]
+
+        defp deps do
+          [
+            {:lagrange, git: #{inspect(framework)}, ref: "#{old}", manager: :make, app: false, compile: false},
+            {:lagrange_fixture, path: "deps/lagrange/packages/lagrange_fixture"}
+          ]
+        end
+      end
+      """,
+      "lib/product.ex" =>
+        "defmodule Product do\n  def hello, do: LagrangeFixture.Old.hello()\nend\n"
+    })
+
+    {_out, 0} =
+      System.cmd("mix", ["deps.get"],
+        cd: product,
+        env: Enum.map(@cleared, &{&1, nil}),
+        stderr_to_stdout: true
+      )
+
+    %{product: product, old: old, new: new}
+  end
+
+  defp write(dir, files) do
+    for {path, contents} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(dir, path)))
+      File.write!(Path.join(dir, path), contents)
+    end
+  end
+
+  defp record(repo, subject) do
+    git =
+      &System.cmd("git", ["-c", "user.name=t", "-c", "user.email=t@t" | &1],
+        cd: repo,
+        stderr_to_stdout: true
+      )
+
+    if !File.dir?(Path.join(repo, ".git")), do: {_out, 0} = git.(["init", "--quiet"])
+    {_out, 0} = git.(["add", "-A"])
+    {_out, 0} = git.(["commit", "--quiet", "-m", subject])
+    {sha, 0} = git.(["rev-parse", "HEAD"])
+    String.trim(sha)
+  end
+
+  defp output do
+    receive do
+      {:mix_shell, _kind, [text]} -> text <> output()
+    after
+      0 -> ""
+    end
+  end
+
+  defp tree(product) do
+    for glob <- ~w(mix.exs mix.lock lib/**/* tmp/**/*),
+        path <- Path.wildcard(Path.join(product, glob)),
+        File.regular?(path),
+        into: %{},
+        do: {path, File.read!(path)}
+  end
+
+  @tag scenario: "platform/FR-075/S1"
+  test "a pin bump rewrites a renamed module, prints the gate and lists the rename", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+
+    assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{new}"|
+    assert File.read!(Path.join(product, "lib/product.ex")) =~ "LagrangeFixture.New.hello()"
+    printed = output()
+    assert printed =~ "lagrange_fixture.upgrade: ok"
+    assert printed =~ "precommit: ok"
+
+    message = File.read!(Path.join(product, "tmp/lagrange_upgrade_message.txt"))
+    assert message =~ "Move the Lagrange pin to #{new}"
+    assert message =~ "#{old}..#{new}"
+    assert message =~ "Rename LagrangeFixture.Old to LagrangeFixture.New"
+    assert message =~ "- `LagrangeFixture.Old` is `LagrangeFixture.New`."
+  end
+
+  @tag scenario: "platform/FR-075/S2"
+  test "a dry run prints the diff and the message, and writes nothing", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    before = tree(product)
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run"]) end)
+
+    assert tree(product) == before
+    printed = output()
+    assert printed =~ ~s|- ref: "#{old}"\n+ ref: "#{new}"|
+    assert printed =~ "lagrange_fixture.upgrade: planned"
+    assert printed =~ "- `LagrangeFixture.Old` is `LagrangeFixture.New`."
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/json-prints-the-steps"
+  test "--json prints the steps and their results", %{product: product, new: new} do
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run", "--json"]) end)
+
+    assert %{
+             "steps" => [
+               %{"step" => "pin"},
+               %{"step" => "lagrange_fixture.upgrade", "result" => "planned"},
+               %{"step" => "message"}
+             ]
+           } =
+             JSON.decode!(output())
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/refuses-an-unknown-ref"
+  test "a ref the framework checkout lacks leaves the pin as it is", %{product: product} do
+    before = tree(product)
+
+    assert_raise Mix.Error, ~r/no ref deadbeef/, fn ->
+      File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run(["deadbeef"]) end)
+    end
+
+    assert tree(product) == before
+  end
+end

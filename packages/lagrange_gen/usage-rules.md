@@ -61,3 +61,17 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 - Never remove a scoped resource's policies or its authorizer. Change
   what a role may run in `<App>.Accounts.Roles`'s `@matrix`, which the
   `Role` check reads.
+
+## Bump the pin
+
+- Run `mix lagrange.upgrade <ref>`, never a hand edit of `ref:`
+  (`platform/FR-075`). `--dry-run` first prints the diff, the upgraders and
+  the message without writing.
+- Review the diff and commit with `git commit -F tmp/lagrange_upgrade_message.txt`;
+  the task never commits.
+- A failing `precommit` line after the upgrade is what the upgraders could
+  not do: fix it by hand, then rerun `mix precommit`.
+- A framework change that renames a module or moves a config key ships a
+  step in its package's `<package>.upgrade` task, keyed with
+  `Lagrange.Product.Upgrade.run/4` to the commit that made the change, and
+  names it in the package's CHANGELOG.

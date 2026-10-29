@@ -378,6 +378,8 @@ fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
+fun Lagrange.Product.Upgrade.move_config/3
+fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0
@@ -535,6 +537,7 @@ module Lagrange.Product.Declaration
 module Lagrange.Product.Info
 module Lagrange.Product.Installer
 module Lagrange.Product.Meter
+module Lagrange.Product.Upgrade
 module Lagrange.Secrets
 module Lagrange.Slug
 module Lagrange.Tenancy
@@ -571,4 +574,5 @@ module Mix.Tasks.Lagrange.Rls
 module Mix.Tasks.Lagrange.Tenancy.Export
 module Mix.Tasks.Lagrange.Tenancy.Purge
 module Mix.Tasks.LagrangeKernel.Install
+module Mix.Tasks.LagrangeKernel.Upgrade
 module Mix.Tasks.LagrangePlatform.Install
