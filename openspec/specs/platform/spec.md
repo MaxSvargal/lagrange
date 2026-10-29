@@ -1645,10 +1645,14 @@ A product SHALL name the framework checkout only where its `mix.exs` files
 resolve path dependencies. Those files SHALL resolve it in one private
 function, `LAGRANGE_PATH` else the default checkout. A product SHALL NOT
 evaluate a `lagrange.exs` file, import a package's `config/*.exs` file, or
-name a package's migrations directory. Package defaults SHALL live in the
+name a package's migrations directory. Code outside `mix.exs` and config
+that needs the checkout, in a project that reaches `lagrange_kernel`, SHALL
+call `Lagrange.Product.framework_root/0`. Package defaults SHALL live in the
 package. A test helper SHALL take the framework's migrations from
 `LagrangeTestKit.migration_paths/0`. `lagrange_kernel.upgrade` SHALL move a
-product from the old layout to this one. Of the keys the package imports
+product from the old layout to this one, rewriting each evaluation of
+`lagrange.exs` in any source file. It SHALL keep `lagrange.exs` while a
+source still names it, and report each such place. Of the keys the package imports
 gave the product, it SHALL write only the product-owned keys the product
 does not set itself, with the values the imports gave, into the product's
 config file, or into an environment's file when only some environments had
@@ -1666,6 +1670,10 @@ fixtures, its `AXONN_*` reads) SHALL stay in the package.
 #### Scenario: a reintroduced config import is caught {#platform/FR-079/S3}
 - **WHEN** a product's config imports a package's `config/*.exs` again
 - **THEN** `Lagrange.Product.Wiring.findings/1` names that file and line
+
+#### Scenario: a source the upgrade cannot rewrite keeps the file {#platform/FR-079/S4}
+- **WHEN** `lagrange_kernel.upgrade` runs on a product with a source that builds the path to `lagrange.exs` and reads it
+- **THEN** `lagrange.exs` stays, and `Lagrange.Product.Wiring.findings/1` names that source's file and line
 
 ### Requirement: `platform/FR-080` — a pin bump rewrites the product's old framework names
 
