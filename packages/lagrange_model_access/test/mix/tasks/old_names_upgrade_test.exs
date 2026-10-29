@@ -440,4 +440,32 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     assert Enum.any?(upgrade.("5416057e~1").notices, &(&1 =~ "sets lagrange_pin"))
     refute Enum.any?(upgrade.("5416057e").notices, &(&1 =~ "sets lagrange_pin"))
   end
+
+  @tag :tmp_dir
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/reads-an-umbrella-product-on-disk"
+  test "the upgrade reads every runtime.exs of a product on disk", %{tmp_dir: product} do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+
+    files = %{
+      "config/runtime.exs" => ~s|import Config\nSystem.get_env("AXONN_BASE_DOMAIN")\n|,
+      "apps/x/config/runtime.exs" =>
+        ~s|import Config\nSystem.get_env("AXONN_PLATFORM_UPSTREAM")\n|,
+      "ops/ansible/templates/product.env.j2" =>
+        "AXONN_BASE_DOMAIN={{ d }}\nAXONN_PLATFORM_UPSTREAM={{ u }}\nAXONN_TLS_ISSUER={{ t }}\n"
+    }
+
+    for {path, text} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(product, path)))
+      File.write!(Path.join(product, path), text)
+    end
+
+    igniter =
+      File.cd!(product, fn ->
+        Igniter.new()
+        |> Igniter.compose_task("lagrange_kernel.upgrade", ["5416057e~1", "HEAD"])
+      end)
+
+    assert content(igniter, "ops/ansible/templates/product.env.j2") ==
+             "AXONN_BASE_DOMAIN={{ d }}\nAXONN_PLATFORM_UPSTREAM={{ u }}\nLAGRANGE_TLS_ISSUER={{ t }}\n"
+  end
 end
