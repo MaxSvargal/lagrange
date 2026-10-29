@@ -15,9 +15,11 @@ product inherits the kernel suite's fixtures as well.
 - **Defaults at the read site, not in `application/0 env:`.** The keys are
   nested keyword lists. A product's `config` replaces an `.app` env key
   whole, so a per-subkey default only holds where the key is read. The
-  tenant (`member_resource`, `period_platform_tokens`), the engine
-  (`project`, `project_table`, `consumption_table`) and the asset
-  (`project_table`) take their defaults where they read the key.
+  engine (`project`, `project_table`, `consumption_table`) and the asset
+  (`project_table`) take their defaults where they read the key. The
+  tenant's `member_resource` and `period_platform_tokens` stay with the
+  product: a default would make Tenancy name Accounts or Metering
+  (`platform/FR-012`).
   `ash_domains` stays with the product, because Ash checks it against the
   compiling application. The engine's `consumption` also stays: it differs
   by environment.

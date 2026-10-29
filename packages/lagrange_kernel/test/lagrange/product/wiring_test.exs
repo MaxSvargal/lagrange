@@ -1,6 +1,6 @@
 defmodule Lagrange.Product.WiringTest do
   @moduledoc "A product knows the framework checkout only to resolve its dependencies (`platform/FR-079`)."
-  # Sync: node_cwd -- the upgrade reads the product from the working directory, which the test changes, and the config reads LAGRANGE_PATH from the OS environment
+  # Sync: node_cwd -- the upgrade reads the product from the working directory, which the test changes
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
 
@@ -99,12 +99,8 @@ defmodule Lagrange.Product.WiringTest do
   """
 
   setup %{tmp_dir: tmp} do
-    previous = System.get_env("LAGRANGE_PATH")
-    System.put_env("LAGRANGE_PATH", @checkout)
-
-    on_exit(fn ->
-      if previous, do: System.put_env("LAGRANGE_PATH", previous), else: System.delete_env("LAGRANGE_PATH")
-    end)
+    File.mkdir_p!(Path.join(tmp, "deps"))
+    File.ln_s!(@checkout, Path.join(tmp, "deps/lagrange"))
 
     write(tmp, %{
       "lagrange.exs" => @lagrange,

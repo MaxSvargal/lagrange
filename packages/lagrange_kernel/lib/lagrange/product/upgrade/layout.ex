@@ -17,12 +17,16 @@ if Code.ensure_loaded?(Igniter) do
     @sources ~w(mix.exs .gatehouse.exs config/*.exs test/**/*.exs apps/*/mix.exs apps/*/config/*.exs
                 apps/*/test/**/*.exs)
 
-    @doc "Applies the move to every source the upgrade includes."
+    @doc false
     @spec migrate(Igniter.t()) :: Igniter.t()
     def migrate(igniter) do
       igniter =
         Enum.reduce(@sources, igniter, fn glob, igniter ->
-          Enum.reduce(Path.wildcard(glob, match_dot: true), igniter, &Igniter.include_existing_file(&2, &1))
+          Enum.reduce(
+            Path.wildcard(glob, match_dot: true),
+            igniter,
+            &Igniter.include_existing_file(&2, &1)
+          )
         end)
 
       app = Mix.Project.config()[:app]
@@ -47,7 +51,9 @@ if Code.ensure_loaded?(Igniter) do
           igniter
 
         {:ok, updated} ->
-          Igniter.update_file(igniter, path, &Rewrite.Source.update(&1, :content, updated))
+          igniter
+          |> Igniter.update_file(path, &Rewrite.Source.update(&1, :content, updated))
+          |> Igniter.format([path])
 
         {:warning, message} ->
           Igniter.add_warning(igniter, "#{path}: #{message}")
@@ -79,7 +85,9 @@ if Code.ensure_loaded?(Igniter) do
             else: inline(~s|Path.expand("#{rel}deps/lagrange", __DIR__)|)
         end)
       )
-      |> then(&Regex.replace(@call, &1, fn _all, rel -> inline(inspect(rel <> "deps/lagrange")) end))
+      |> then(
+        &Regex.replace(@call, &1, fn _all, rel -> inline(inspect(rel <> "deps/lagrange")) end)
+      )
     end
 
     defp inline(default), do: ~s|(System.get_env("LAGRANGE_PATH") \|\| #{default})|
@@ -138,7 +146,10 @@ if Code.ensure_loaded?(Igniter) do
 
       if unused == [],
         do: content,
-        else: replace_statements(content, fn node, _text -> if(node in unused, do: :remove, else: :keep) end)
+        else:
+          replace_statements(content, fn node, _text ->
+            if(node in unused, do: :remove, else: :keep)
+          end)
     end
 
     defp inline_config(path, content, app) do
@@ -178,7 +189,8 @@ if Code.ensure_loaded?(Igniter) do
       imports =
         Enum.filter(statements, fn node ->
           contains?(node, :import_config) and
-            (references?(node, vars) or String.contains?(Sourceror.to_string(node), "packages/lagrange_"))
+            (references?(node, vars) or
+               String.contains?(Sourceror.to_string(node), "packages/lagrange_"))
         end)
 
       removed = unbind(statements, imports, vars)
@@ -213,7 +225,12 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp inlined(path, content, wiring, app) do
-      probe = Path.join(Path.dirname(path), ".lagrange_layout_#{System.unique_integer([:positive])}.exs")
+      probe =
+        Path.join(
+          Path.dirname(path),
+          ".lagrange_layout_#{System.unique_integer([:positive])}.exs"
+        )
+
       File.write!(probe, "import Config\n\n" <> Enum.map_join(wiring, "\n\n", &text(content, &1)))
 
       try do
@@ -261,8 +278,14 @@ if Code.ensure_loaded?(Igniter) do
       {chunks |> Enum.reverse() |> join(), files}
     end
 
-    defp expand_statement({:import, _, [{:__aliases__, _, [:Config]}]}, _source, _file, _env, _app),
-      do: {:drop, []}
+    defp expand_statement(
+           {:import, _, [{:__aliases__, _, [:Config]}]},
+           _source,
+           _file,
+           _env,
+           _app
+         ),
+         do: {:drop, []}
 
     defp expand_statement({:import_config, _, [arg]} = node, source, file, env, app) do
       case literal(arg) do
@@ -355,8 +378,8 @@ if Code.ensure_loaded?(Igniter) do
         for node <- statements(ast),
             decision = decide.(node, text(content, node)),
             decision != :keep do
-          range = Sourceror.get_range(node, include_comments: true)
-          {range.start[:line], range.end[:line], decision}
+          {first, last} = lines(node)
+          {first, last, decision}
         end
 
       edits
@@ -381,12 +404,28 @@ if Code.ensure_loaded?(Igniter) do
     defp drop_blank(_before, after_), do: after_
 
     defp text(content, node) do
-      range = Sourceror.get_range(node, include_comments: true)
+      {first, last} = lines(node)
 
       content
       |> String.split("\n")
-      |> Enum.slice((range.start[:line] - 1)..(range.end[:line] - 1)//1)
+      |> Enum.slice((first - 1)..(last - 1)//1)
       |> Enum.join("\n")
+    end
+
+    defp lines(node) do
+      range = Sourceror.get_range(node, include_comments: true)
+
+      {_node, first} =
+        Macro.prewalk(node, range.start[:line], fn
+          {_form, meta, _args} = node, first when is_list(meta) ->
+            comments = Keyword.get(meta, :leading_comments) || []
+            {node, Enum.reduce(comments, first, &min(&1.line, &2))}
+
+          node, first ->
+            {node, first}
+        end)
+
+      {first, range.end[:line]}
     end
 
     defp statements({:__block__, _, statements}) when is_list(statements), do: statements

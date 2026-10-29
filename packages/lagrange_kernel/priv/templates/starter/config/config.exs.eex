@@ -105,6 +105,7 @@ config :lagrange_engine, Lagrange.Engine.Workers.CompactRunHistoryWorker,
 config :lagrange_engine, Lagrange.Engine.Invariants, after_transition: false
 
 config :lagrange_kernel, Lagrange.Tenancy.Tenant,
+  member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
 config :lagrange_storage, Lagrange.Assets.Asset,

@@ -1,6 +1,7 @@
 alias Lagrange.Platform.Release.Template
 
-migrations = LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]
+migrations =
+  LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]
 
 {build_dir, build_args, build_env} = Template.build(migrations, Mix.Project.deps_path())
 

@@ -9,18 +9,11 @@ product built on it (`gatehouse`, `gatehouse_openspec`).
 A product pins this repository as one git dependency and takes each package
 it needs as a path dependency into that checkout.
 
-`lagrange.exs` at the product's root names the checkout, so a local clone
-can stand in for the pinned one:
+The root `mix.exs` adds the pin and resolves the checkout in one private
+function, so a local clone named by `LAGRANGE_PATH` can stand in for the
+pinned one:
 
 ```elixir
-System.get_env("LAGRANGE_PATH") || Path.join(__DIR__, "deps/lagrange")
-```
-
-The root `mix.exs` reads it and adds the pin:
-
-```elixir
-@lagrange "lagrange.exs" |> Path.expand(__DIR__) |> Code.eval_file() |> elem(0)
-
 defp deps do
   [
     {:lagrange,
@@ -35,14 +28,28 @@ defp deps do
   ]
 end
 
-defp lagrange(package), do: Path.join([@lagrange, "packages", package])
+defp lagrange(package),
+  do:
+    Path.join([
+      System.get_env("LAGRANGE_PATH") || Path.expand("deps/lagrange", __DIR__),
+      "packages",
+      package
+    ])
 ```
 
 `manager: :make` with `compile: false` keeps Mix from loading this
 repository's workspace `mix.exs`, whose deps a product never needs; `app:
 false` keeps it out of the product's applications. An app under the product
-evaluates the same `lagrange.exs` and takes its runtime packages the same
-way, e.g. `{:lagrange_engine, path: lagrange("lagrange_engine")}`.
+has the same `lagrange/1`, with `"../../deps/lagrange"`, and takes its
+runtime packages the same way, e.g.
+`{:lagrange_engine, path: lagrange("lagrange_engine")}`.
+
+That is the only place a product names the checkout (`platform/FR-079`).
+Each package carries its own defaults, so the product's config imports no
+package `config/*.exs`, and its test helper takes the framework's
+migrations from `LagrangeTestKit.migration_paths/0`.
+`Lagrange.Product.Wiring.findings/1` lists any place left. A product still
+on the old `lagrange.exs` layout moves with `mix lagrange.upgrade <ref>`.
 
 `mix lagrange_gen.install` (from `lagrange_gen`) then adds the gate aliases,
 the gatehouse deps, a default `.gatehouse.exs` and the git hooks. Bump the

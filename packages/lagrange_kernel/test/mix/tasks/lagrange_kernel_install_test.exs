@@ -44,11 +44,21 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
 
   @tag subject: "platform/FR-065/packages-takes-the-frameworks-packages-by-path"
   test "--packages takes the framework's packages by path" do
-    test_project()
-    |> Igniter.compose_task("lagrange_platform.install", ["--packages", "../packages"])
-    |> assert_has_patch("mix.exs", """
-    + |      {:lagrange_engine, path: "../packages/lagrange_engine", env: Mix.env()},
+    igniter =
+      Igniter.compose_task(test_project(), "lagrange_platform.install", [
+        "--packages",
+        "../packages"
+      ])
+
+    assert_has_patch(igniter, "mix.exs", """
+    + |      {:lagrange_engine, path: lagrange("lagrange_engine"), env: Mix.env()},
     """)
+
+    assert source(igniter, "mix.exs") =~
+             ~s|defp lagrange(package)|
+
+    assert source(igniter, "mix.exs") =~
+             ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("..", __DIR__)|
   end
 
   @existing """

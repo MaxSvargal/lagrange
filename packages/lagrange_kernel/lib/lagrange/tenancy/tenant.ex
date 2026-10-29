@@ -189,11 +189,7 @@ defmodule Lagrange.Tenancy.Tenant do
   relationships do
     has_many :memberships,
              Application.compile_env(:lagrange_kernel, [__MODULE__, :member_resource]) ||
-               Application.compile_env(
-                 :lagrange_platform,
-                 [__MODULE__, :member_resource],
-                 Lagrange.Accounts.Membership
-               ) do
+               Application.compile_env!(:lagrange_platform, [__MODULE__, :member_resource]) do
       destination_attribute(:tenant_id)
       public?(false)
     end
@@ -571,11 +567,7 @@ defmodule Lagrange.Tenancy.Tenant do
     calculate :period_platform_tokens,
               :integer,
               Application.compile_env(:lagrange_kernel, [__MODULE__, :period_platform_tokens]) ||
-                Application.compile_env(
-                  :lagrange_platform,
-                  [__MODULE__, :period_platform_tokens],
-                  Lagrange.Metering.Calculations.PeriodPlatformTokens
-                ) do
+                Application.compile_env!(:lagrange_platform, [__MODULE__, :period_platform_tokens]) do
       public?(true)
     end
   end

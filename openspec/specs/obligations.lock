@@ -1335,6 +1335,10 @@ platform/FR-078	47f80573b6ad
 	platform/FR-078/S3	0b9602697a87
 	platform/FR-078/S4	72dc77627535
 	platform/FR-078/S5	c248f848613d
+platform/FR-079	c21c0b3a08d1
+	platform/FR-079/S1	b2fe4084b588
+	platform/FR-079/S2	325fb1e990c0
+	platform/FR-079/S3	9b99e2ac0da7
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e

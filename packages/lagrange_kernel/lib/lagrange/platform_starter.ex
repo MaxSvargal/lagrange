@@ -33,6 +33,7 @@ defmodule Lagrange.Platform.Starter do
       deps: deps(packages),
       lagrange: lagrange(packages)
     ]
+
     root = templates()
 
     for template <- Path.wildcard(Path.join(root, "**/*.eex"), match_dot: true), into: %{} do
@@ -53,7 +54,8 @@ defmodule Lagrange.Platform.Starter do
 
   defp dep(package, nil, opts), do: ~s(      {:#{package}, "~> 0.1", #{opts}})
 
-  defp dep(package, _packages, opts), do: ~s[      {:#{package}, path: lagrange("#{package}"), #{opts}}]
+  defp dep(package, _packages, opts),
+    do: ~s[      {:#{package}, path: lagrange("#{package}"), #{opts}}]
 
   defp lagrange(nil), do: ""
 

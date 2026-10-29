@@ -35,3 +35,6 @@
   or a deleted test.
 - `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of
   `ExUnit.start/1`, naming the suite's tiers with `tiers:`.
+- The framework's migrations come from `LagrangeTestKit.migration_paths/0`,
+  never a package's directory by path: `migrations:
+  LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`).

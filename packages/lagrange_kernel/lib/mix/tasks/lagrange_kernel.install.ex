@@ -100,8 +100,9 @@ if Code.ensure_loaded?(Igniter) do
              |> Sourceror.parse_string!()
              |> Sourceror.Zipper.zip()
              |> Igniter.Code.Module.move_to_module_using(Mix.Project),
-           {:ok, function} <- Function.move_to_defp(template, :lagrange, 1) do
-        {:ok, Common.add_code(module, function.node)}
+           %Sourceror.Zipper{node: function} <-
+             Sourceror.Zipper.find(template, &match?({:defp, _, [{:lagrange, _, [_]} | _]}, &1)) do
+        {:ok, Common.add_code(module, function)}
       else
         _present_or_hex -> {:ok, zipper}
       end

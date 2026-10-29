@@ -47,7 +47,8 @@ defmodule Lagrange.Product.Wiring do
         for(
           {line, number} <- numbered(source),
           Regex.match?(@migrations, line),
-          do: {path, number, "names a package's migrations; use LagrangeTestKit.migration_paths/0"}
+          do:
+            {path, number, "names a package's migrations; use LagrangeTestKit.migration_paths/0"}
         ),
       else: []
   end

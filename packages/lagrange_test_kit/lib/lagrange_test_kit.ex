@@ -258,7 +258,9 @@ defmodule LagrangeTestKit do
           File.dir?(path),
           do: path
 
-    standalone = if Code.ensure_loaded?(@standalone), do: [@standalone.migrations_path()], else: []
+    standalone =
+      if Code.ensure_loaded?(@standalone), do: [@standalone.migrations_path()], else: []
+
     Enum.sort(apps) ++ standalone
   end
 

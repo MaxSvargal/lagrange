@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Lagrange.Engine`'s `resources:` defaults `project`, `project_table` and
+  `consumption_table` where they are read; a product sets only
+  `consumption` (`platform/FR-079`).
 - A product that registers no pipeline boots without config:
   `Lagrange.Engine.Roles.Model.Guard`'s `verify_at_boot?` defaults to
   whether any pipeline is registered, and `Lagrange.Engine.StageRunner`'s

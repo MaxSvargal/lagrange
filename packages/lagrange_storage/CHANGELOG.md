@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Assets.Asset`'s `project_table` defaults to `"hosting_projects"`
+  (`platform/FR-079`).
 - `mix lagrange_storage.upgrade <from> <to>` moves storage's config keys
   from `:lagrange_platform` to `:lagrange_storage` (`platform/FR-075`).
 - `mix igniter.install lagrange_storage` registers `Lagrange.Storage.Extension` in the product and writes its

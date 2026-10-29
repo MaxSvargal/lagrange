@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A product names the framework checkout only in `mix.exs`, through a
+  private `lagrange/1` that reads `LAGRANGE_PATH` first; the starter writes
+  it with `--packages`. `mix lagrange_kernel.upgrade` moves a product off
+  `lagrange.exs`: it rewrites the evaluations, inlines the package config
+  files it imported per environment, takes the test migrations from
+  `LagrangeTestKit.migration_paths/0` and deletes `lagrange.exs`.
+  `Lagrange.Product.Wiring.findings/1` lists what is left. The installers'
+  descriptions say what each does (`platform/FR-079`).
 - The starter product depends on `igniter` in dev and test, so the extension
   installers run in it; reads `DATABASE_URL` outside test; and its tests
   connect as `LAGRANGE_TEST_DB_USER`, `<app>_app` when unset. Its README

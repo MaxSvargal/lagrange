@@ -20,10 +20,11 @@ breaks when a path moves.
 
 ## What Changes
 
-- Package defaults move to the read sites: the tenant's member resource
-  and token calculation, the engine's project resource and tables, and the
-  asset's project table. The package config files and the starter template
-  stop writing them.
+- Package defaults move to the read sites: the engine's project resource
+  and tables, and the asset's project table. The package config files and
+  the starter template stop writing them. The tenant's member resource and
+  token calculation stay with the product, since Tenancy names no higher
+  context (`platform/FR-012`); the starter writes them.
 - `LagrangeTestKit.migration_paths/0` lists the migrations of each loaded
   Lagrange application, plus the kernel's standalone set when it is
   compiled. The starter's test helper calls it. Release migrations already

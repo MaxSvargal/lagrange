@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.install` names its removal date, 2026-12-31.
 - `mix lagrange.upgrade <ref>` moves a product's Lagrange pin in one
   command: the `ref:`, `mix deps.update lagrange`, each used package's
   `<package>.upgrade <old> <new>`, `mix precommit`, and a commit message in

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.migration_paths/0` lists the migrations of each loaded
+  Lagrange application, and the kernel's standalone host's when compiled,
+  for a test helper's `migrations:` (`platform/FR-079`).
 - `assert_isolated/2` lists a resource whose create input cannot be
   generated as skipped, with the reason, instead of crashing on it
   (`testing/FR-296`).

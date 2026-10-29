@@ -375,6 +375,7 @@ fun Lagrange.Product.Installer.install/2
 fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.Upgrade.run/5
+fun Lagrange.Product.Wiring.findings/1
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0
@@ -531,6 +532,8 @@ module Lagrange.Product.Info
 module Lagrange.Product.Installer
 module Lagrange.Product.Meter
 module Lagrange.Product.Upgrade
+module Lagrange.Product.Upgrade.Layout
+module Lagrange.Product.Wiring
 module Lagrange.Secrets
 module Lagrange.Slug
 module Lagrange.Tenancy
