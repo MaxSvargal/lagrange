@@ -1939,6 +1939,10 @@ testing/FR-307	b400e983473b
 testing/FR-309	c1ae941c4e95
 	testing/FR-309/S1	0a08027351a2
 	testing/FR-309/S2	fcf58ebd1065
+testing/FR-310	4151e6fc3252
+	testing/FR-310/S1	8ce390d83626
+	testing/FR-310/S2	d27c5916c2d4
+	testing/FR-310/S3	392ee4206d8d
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

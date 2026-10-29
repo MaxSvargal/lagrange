@@ -19,11 +19,12 @@
 ## 3. Migrate Lagrange's callers
 
 - [x] 3.1 `Generators.Engine.*` and `Generators.Projects.project/1` become `Generators.*` in 61 files (engine, admin_kit, model_access); `test/support/generators/{engine,projects}.ex` are deleted. Verify: the engine, admin_kit and model_access suites compile and pass.
-  - Suites 2026-10-29 on lane/kit-gen: kernel 746/746, engine 679/681, hosting 317/318 (46 excluded), admin_kit 162/162, model_access 663/663. The two engine failures (`AgentRunStrandedTest` 5 s Task.await timeout under five parallel suites, `DirectiveExactlyOnceTest` property) pass alone (17/17); both were already recorded as load flakes on main. Hosting's `HostPlaybookTest` reads `test/fixtures/lagrange_site.yml`, which main bba21b4e does not track: out of scope.
+  - Suites 2026-10-30 on lane/kit-gen after merging main c8d0cdf1, one at a time with `--max-cases 4`: kernel 753/753, engine 679/681, hosting 324/326 (46 excluded), admin_kit 162/162, model_access 667/667. The two engine failures (`LetTheKitDriveStages.LeftRunningTest`, `NextTestTest`: `StageRunner` at capacity from a neighbouring test) pass alone (4/4). Hosting's two `HostPlaybookTest` failures read `test/fixtures/lagrange_site.yml`, which main does not track: pre-existing, out of scope.
 
 ## 4. Docs
 
 - [x] 4.1 Engine `@surface` rows for `Generators.run/1` and `project/1`; `docs/agents/testing-fixtures.md` and the P8 row of `testing-practices.md`; usage-rules entries in the engine and hosting; CHANGELOG Unreleased in kernel, engine and hosting. Verify: `mix precommit` (package_surface) passes.
+  - Decided 2026-10-30: the generators are named as `Generators.<fun>/<arity>` in the engine and hosting usage rules (`new_exports`); `api.snapshot`, `surface.baseline` and the kit README table are regenerated. `Registry.derive_stack/0` moves from `dead` to `own-package`.
 
 ## 5. Prove it on axonn
 
