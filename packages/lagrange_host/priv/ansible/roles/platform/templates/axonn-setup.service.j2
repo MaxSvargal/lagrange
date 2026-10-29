@@ -11,6 +11,7 @@ RemainAfterExit=yes
 {% for line in axonn_platform_hardening %}
 {{ line }}
 {% endfor %}
+ExecStartPre={{ axonn_release_bin }} eval Lagrange.Platform.Application.doctor!()
 ExecStart={{ axonn_release_bin }} eval Axonn.Release.setup()
 
 [Install]

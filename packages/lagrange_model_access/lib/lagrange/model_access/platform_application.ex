@@ -59,34 +59,34 @@ defmodule Lagrange.Platform.Application do
 
   defp held_entry(entry, _held), do: entry
 
+  @type outcome :: :ok | {:warn, String.t()} | {:error, String.t()}
+  @type check :: (Declaration.t() | nil -> outcome | [outcome])
+  @type result :: %{check: String.t(), status: :ok | :warn | :fail | :skip, fix: String.t() | nil}
+
   @doc """
   The checks a product runs before its tree starts: the product declaration
   loaded and every boot check passed over it (`platform/FR-068`), the
-  identity and de-identification keys set (`platform/FR-070`), tracing
-  attached when configured, the delegated CLI launchable where agents run,
-  and a stop grace above the harness's own escalation. Raises on a
+  identity and de-identification keys set (`platform/FR-070`), the delegated
+  CLI launchable where agents run and a stop grace above the harness's own
+  escalation; then tracing attached when configured. Raises on a
   misconfigured node.
   """
   @spec boot!() :: :ok
   def boot! do
     :ok = check!(checks())
     :ok = Lagrange.Tracing.setup()
-    _ = Lagrange.Engine.Roles.Model.Guard.verify_at_boot!()
-    :ok = Lagrange.Engine.Runtime.verify_stop_grace!()
   end
 
   @doc """
   Loads the configured product declaration and runs each of `checks` over it
   (`nil` when it did not load); raises once listing every failure.
   """
-  @spec check!([(Declaration.t() | nil -> result | [result])]) :: :ok
-        when result: :ok | {:warn, String.t()} | {:error, String.t()}
+  @spec check!([check() | {atom(), check()}]) :: :ok
   def check!(checks) do
-    {declaration, loaded} = load_declaration()
-    results = Enum.flat_map(checks, &List.wrap(&1.(declaration)))
-    for {:warn, message} <- results, do: Logger.warning(message)
+    results = run(checks, [])
+    for %{status: :warn, fix: message} <- results, do: Logger.warning(message)
 
-    case loaded ++ for({:error, message} <- results, do: message) do
+    case for(%{status: :fail, fix: message} <- results, do: message) do
       [] ->
         :ok
 
@@ -96,37 +96,85 @@ defmodule Lagrange.Platform.Application do
     end
   end
 
+  @doc """
+  Every boot check's result, without starting the tree (`platform/FR-073`):
+  one entry per check and per problem it finds, the checks named in `skip`
+  marked `:skip`.
+  """
+  @spec diagnose([String.t()]) :: [result()]
+  def diagnose(skip \\ []), do: run(checks(), skip)
+
+  @doc "Prints the `diagnose/0` lines and halts non-zero when one fails: `bin/<release> eval` runs it."
+  @spec doctor!() :: :ok
+  def doctor! do
+    results = diagnose()
+    Enum.each(results, &IO.puts(line(&1)))
+    if Enum.any?(results, &(&1.status == :fail)), do: System.halt(1), else: :ok
+  end
+
+  @doc "A result as one `ok|warn|fail|skip CHECK DETAIL` line."
+  @spec line(result()) :: String.t()
+  def line(%{check: check, status: status, fix: fix}),
+    do: Enum.join(Enum.reject([status, check, fix && Enum.join(String.split(fix), " ")], &is_nil/1), " ")
+
+  defp run(checks, skip) do
+    {declaration, loaded} = load_declaration()
+    named = [{:product, fn _declaration -> Enum.map(loaded, &{:error, &1}) end} | Enum.map(checks, &named/1)]
+
+    for {name, check} <- named,
+        outcome <- if(to_string(name) in skip, do: [:skip], else: outcomes(check, declaration)),
+        do: result(to_string(name), outcome)
+  end
+
+  defp named({name, check}), do: {name, check}
+  defp named(check), do: {:check, check}
+
+  defp outcomes(check, declaration) do
+    case Enum.reject(List.wrap(check.(declaration)), &(&1 == :ok)) do
+      [] -> [:ok]
+      problems -> problems
+    end
+  rescue
+    error -> [{:error, error |> Exception.message() |> String.trim()}]
+  end
+
+  defp result(check, :ok), do: %{check: check, status: :ok, fix: nil}
+  defp result(check, :skip), do: %{check: check, status: :skip, fix: nil}
+  defp result(check, {:warn, message}), do: %{check: check, status: :warn, fix: message}
+  defp result(check, {:error, message}), do: %{check: check, status: :fail, fix: message}
+
   defp checks do
     [
-      read(&Lagrange.Accounts.IdentityUrl.base_url/0),
-      read(&Lagrange.Mailer.Identity.from/0),
-      read(&Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0),
-      fn _declaration ->
-        if Lagrange.Billing.Rates.both_keys_set?() do
-          Logger.warning(
-            "`config :lagrange_platform, Lagrange.Billing.Rates, rates:` is ignored: " <>
-              "`Lagrange.Billing, rates:` is set. Remove the old key."
-          )
-        end
-
-        :ok
+      identity_base_url: read(&Lagrange.Accounts.IdentityUrl.base_url/0),
+      identity_from: read(&Lagrange.Mailer.Identity.from/0),
+      deidentification_key: read(&Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0),
+      billing_rates: fn _declaration ->
+        if Lagrange.Billing.Rates.both_keys_set?(),
+          do:
+            {:warn,
+             "`config :lagrange_platform, Lagrange.Billing.Rates, rates:` is ignored: " <>
+               "`Lagrange.Billing, rates:` is set. Remove the old key."},
+          else: :ok
       end,
-      fn _declaration -> conflicts() end,
-      fn _declaration -> missing_capabilities() end,
-      fn _declaration -> stale_ash_domains() end,
-      fn _declaration -> invalid_config_keys() end,
-      &unrouted_sources/1
+      queues: fn _declaration -> conflicts() end,
+      capabilities: fn _declaration -> missing_capabilities() end,
+      ash_domains: fn _declaration -> stale_ash_domains() end,
+      config_keys: fn _declaration -> invalid_config_keys() end,
+      inbound_routes: &unrouted_sources/1,
+      delegated_cli: read(&Lagrange.Engine.Roles.Model.Guard.verify_at_boot!/0),
+      stop_grace: read(&Lagrange.Engine.Runtime.verify_stop_grace!/0)
     ] ++ extension_checks()
   end
 
   defp extension_checks do
     for {extension, _options} <- contributors(), {name, check} <- Extension.get(extension, :boot_checks) do
-      fn _declaration ->
-        case check.() do
-          :ok -> :ok
-          {level, message} -> {level, "#{inspect(extension)} #{name}: #{message}"}
-        end
-      end
+      {"#{inspect(extension)}.#{name}",
+       fn _declaration ->
+         case check.() do
+           :ok -> :ok
+           {level, message} -> {level, "#{inspect(extension)} #{name}: #{message}"}
+         end
+       end}
     end
   end
 
@@ -262,12 +310,8 @@ defmodule Lagrange.Platform.Application do
 
   defp read(reader) do
     fn _declaration ->
-      try do
-        _ = reader.()
-        :ok
-      rescue
-        error -> {:error, error |> Exception.message() |> String.trim()}
-      end
+      _ = reader.()
+      :ok
     end
   end
 

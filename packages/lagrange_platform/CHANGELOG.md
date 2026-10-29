@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `mix lagrange.doctor` (in `lagrange_model_access`, beside the boot) runs
+  every boot check without starting the tree and prints one `ok|warn|fail`
+  line each, or JSON with `--json`; `--env` and `--skip` choose the config
+  and the checks (`platform/FR-073`). `boot!/0` runs the delegated CLI and
+  stop-grace checks in the same list, so one raise reports them too.
+
 - A product declaration's `extensions` section registers each
   `Lagrange.Extension`, in start order; without it the default set runs, and
   an empty one runs the kernel only (`platform/FR-072`). A module that does

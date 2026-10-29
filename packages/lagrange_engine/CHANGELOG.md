@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The stop-grace boot message names the keys and no longer prints their
+  values.
+
 - `Lagrange.Engine.Kernel` holds the engine's queues and crontab;
   `Lagrange.Engine.Config.jobs/0` reads them from it for one pin
   (`platform/FR-072`).

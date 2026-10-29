@@ -185,7 +185,11 @@ fun Lagrange.Platform.Application.boot!/0
 fun Lagrange.Platform.Application.check!/1
 fun Lagrange.Platform.Application.children/2
 fun Lagrange.Platform.Application.children/3
+fun Lagrange.Platform.Application.diagnose/0
+fun Lagrange.Platform.Application.diagnose/1
+fun Lagrange.Platform.Application.doctor!/0
 fun Lagrange.Platform.Application.extensions/0
+fun Lagrange.Platform.Application.line/1
 fun Lagrange.Platform.Application.oban_config/1
 fun Lagrange.Platform.Application.oban_config/2
 fun Lagrange.Platform.Application.waiting/2
@@ -226,3 +230,4 @@ module Lagrange.Platform.Ports.Store
 module Lagrange.Platform.Ports.Tenants
 module Lagrange.Platform.Ports.Unhosted
 module Lagrange.Platform.Ports.Workspace
+module Mix.Tasks.Lagrange.Doctor

@@ -65,3 +65,18 @@ end
 
 - With a section and no `migration_apps`, the repo migrates the kernel's
   layers, each extension's `migrations_path/0`, then its own.
+
+## Ask before the deploy
+
+`mix lagrange.doctor` runs the same checks without starting the tree and
+prints one `ok|warn|fail|skip CHECK DETAIL` line each; a failing line names
+the key or command that fixes it, never a value (`platform/FR-073`).
+
+- `--json` prints the same results as a list of `check`, `status`, `fix`.
+- `--env prod` runs them under prod config; export the host's variables
+  first, or `config/runtime.exs` fails on the first missing one.
+- `--skip CHECK` leaves one out, printed as `skip`.
+- A release runs `bin/<release> eval 'Lagrange.Platform.Application.doctor!()'`;
+  the slot's setup unit runs it before migrations, so a failing check stops
+  the deploy before the switch.
+- Add a check as an extension's `boot_checks/0`; never a second list.

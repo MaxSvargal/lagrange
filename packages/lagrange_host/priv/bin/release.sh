@@ -81,6 +81,10 @@ systemctl_as_deploy() {
 	fi
 }
 
+unit_tail() {
+	"${AXONN_JOURNALCTL:-journalctl}" -u "$1" -n 20 --no-pager -o cat 2>/dev/null | sed 's/^/release:   /' >&2 || true
+}
+
 systemctl_query() {
 	"${AXONN_SYSTEMCTL:-/usr/bin/systemctl}" "$@"
 }
@@ -369,8 +373,10 @@ switch_to() {
 		fi
 		probe_sandbox "$idle" "$old" "$other" "$sha"
 		say "setup from slot $idle"
-		systemctl_as_deploy start "axonn-setup@$idle.service" ||
+		systemctl_as_deploy start "axonn-setup@$idle.service" || {
+			unit_tail "axonn-setup@$idle.service"
 			die "setup of $sha failed (journalctl -u axonn-setup@$idle.service); ${old:-nothing} is still serving"
+		}
 	fi
 
 	say "starting slot $idle on $sha"
