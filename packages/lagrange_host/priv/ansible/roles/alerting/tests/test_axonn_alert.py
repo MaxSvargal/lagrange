@@ -391,5 +391,20 @@ class RoleTemplates(unittest.TestCase):
         self.assertIn("AXONN_ALERT_TELEGRAM_CHAT_ID]", loaded)
 
 
+
+class DeployMarker(unittest.TestCase):
+    def test_any_products_marker_counts(self):
+        mod = load()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "shop"))
+            path = os.path.join(root, "shop", "active")
+            open(path, "w").close()
+            os.utime(path, (1000, 1000))
+            host = mod.Host(mod.Config({"AXONN_ALERT_DEPLOY_MARKER": os.path.join(root, "active")}))
+            self.assertEqual(host.marker_age(1060), 60)
+            os.remove(path)
+            self.assertIsNone(host.marker_age(1060))
+
+
 if __name__ == "__main__":
     unittest.main()

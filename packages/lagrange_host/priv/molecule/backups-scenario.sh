@@ -76,11 +76,14 @@ stop_garage() { kill "$(cat /tmp/garage.pid)"; while kill -0 "$(cat /tmp/garage.
 start_garage
 for _ in $(seq 1 60); do garage bucket create axonn-backups >/dev/null 2>&1 && break; sleep 0.5; done
 garage bucket create axonn-assets >/dev/null
+garage bucket create shop-assets >/dev/null
 garage key import --yes -n axonn-backup "$(s BACKUP_ACCESS_KEY_ID)" "$(s BACKUP_SECRET_ACCESS_KEY)" >/dev/null
 garage key import --yes -n axonn "$platform_key_id" "$platform_key_secret" >/dev/null
 garage bucket allow --read --write axonn-backups --key axonn-backup >/dev/null
 garage bucket allow --read axonn-assets --key axonn-backup >/dev/null
 garage bucket allow --read --write axonn-assets --key axonn >/dev/null
+garage bucket allow --read shop-assets --key axonn-backup >/dev/null
+garage bucket allow --read --write shop-assets --key axonn >/dev/null
 
 python3 - <<'PY'
 import json, os
@@ -96,6 +99,7 @@ json.dump({
     "axonn_total_mb": 4096,
     "lagrange_product": "axonn",
     "lagrange_host_products": [{"name": "axonn"}, {"name": "shop"}],
+    "axonn_backup_object_buckets": ["axonn-assets", "shop-assets", "gone-assets"],
 }, open("/tmp/vars.json", "w"))
 PY
 for var in PASSWORD PASSWORD2; do
@@ -233,8 +237,11 @@ export RCLONE_CONFIG_PLATFORM_TYPE=s3 RCLONE_CONFIG_PLATFORM_PROVIDER=Other \
 asset_marker="asset-bytes-marker-$(openssl rand -hex 8)"
 printf '%s\n' "$asset_marker" >/tmp/asset.bin
 rclone copyto --config /dev/null /tmp/asset.bin platform:axonn-assets/t1/asset.bin
+rclone copyto --config /dev/null /tmp/asset.bin platform:shop-assets/t1/shop.bin
 rc=0
-with_env /etc/axonn/backup-rclone.env axonn-objects-sync || rc=$?
+out=$(with_env /etc/axonn/backup-rclone.env axonn-objects-sync 2>&1) || rc=$?
+fact objects_sync_skipped "$(grep -c 'no bucket gone-assets, skipped' <<<"$out" || true)"
+fact objects_every_product "$(with_env /etc/axonn/backup-rclone.env rclone lsf -R --files-only crypt:objects-shop-assets)"
 rclone deletefile --config /dev/null platform:axonn-assets/t1/asset.bin
 with_env /etc/axonn/backup-rclone.env axonn-objects-sync || rc=$?
 fact objects_sync_exit "$rc"

@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-29
+status: in-progress
+level: platform
+depends_on: [split-host-roles-by-extension, host-several-products-on-one-host]
+blast_radius: coupled
+autonomy: unattended

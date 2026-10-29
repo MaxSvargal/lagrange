@@ -7,7 +7,6 @@ defmodule LagrangeHost.Molecule do
   """
 
   @image "axonn-molecule-host"
-  @container "axonn-lima"
   @user "lima"
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
@@ -39,27 +38,29 @@ defmodule LagrangeHost.Molecule do
 
   @doc """
   Runs `name` and returns `:ok` or `{:error, step, output}`. `opts`: `:runner` (default
-  `System.cmd/3`), `:state` (where the ssh key lives), `:port`.
+  `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks).
+  Each run has a container of its own and removes only that one (`deployment/FR-098/S4`).
   """
   @spec run(LagrangeHost.config(), Path.t(), String.t(), keyword()) ::
           :ok | {:error, String.t(), String.t()}
   def run(config, root, name, opts \\ []) do
     runner = Keyword.get(opts, :runner, &cmd/3)
     state = Keyword.get_lazy(opts, :state, &state_dir/0)
-    port = Keyword.get(opts, :port, 2222)
     key = Path.join(state, "rehearse_ed25519")
     {:ok, project} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
+    container = "lagrange-molecule-#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
 
     try do
       with :ok <- step(runner, "key", "ssh-keygen", keygen(key), key, state),
            :ok <- image(runner, key),
-           :ok <- step(runner, "container", "docker", container(port), [], []),
+           :ok <- step(runner, "container", "docker", container(container, opts[:port]), [], []),
+           {:ok, port} <- port(runner, container, opts[:port]),
            :ok <- wait(runner, key, port),
            :ok <- molecule(runner, config, root, project, name, key, port) do
         :ok
       end
     after
-      runner.("docker", ["rm", "-f", @container], stderr_to_stdout: true)
+      runner.("docker", ["rm", "-f", container], stderr_to_stdout: true)
     end
   end
 
@@ -108,12 +109,27 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  defp container(port) do
+  defp port(_runner, _container, port) when is_integer(port), do: {:ok, port}
+
+  defp port(runner, container, nil) do
+    case runner.("docker", ["port", container, "22/tcp"], stderr_to_stdout: true) do
+      {out, 0} ->
+        case Regex.run(~r/:(\d+)\s*$/m, out) do
+          [_, port] -> {:ok, String.to_integer(port)}
+          nil -> {:error, "port", out}
+        end
+
+      {out, _} ->
+        {:error, "port", out}
+    end
+  end
+
+  defp container(name, port) do
     [
       "run",
       "-d",
       "--name",
-      @container,
+      name,
       "--privileged",
       "--cgroupns=host",
       "--device",

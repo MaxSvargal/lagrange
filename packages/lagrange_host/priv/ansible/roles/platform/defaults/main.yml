@@ -44,12 +44,9 @@ axonn_platform_hardening:
   - "Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}"
   - "Environment=RELEASE_TMP={{ axonn_release_tmp }}"
 
-axonn_platform_capabilities:
-  - resource_limits
-  - filesystem_confinement
-  - privilege_separation
-  - network_restriction
-  - disk_quota
+axonn_platform_capabilities: []
+lagrange_release_env_required: []
+lagrange_slot_ready_ask: ""
 
 axonn_platform_units: ["{{ lagrange_product }}-ready.service"]
 

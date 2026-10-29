@@ -1,0 +1,21 @@
+- name: A host with PostgreSQL and nothing of the product's
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: PostgreSQL and its Python driver
+      ansible.builtin.apt:
+        name: [postgresql, python3-psycopg2, acl]
+        state: present
+        update_cache: true
+
+    - name: Password-less local logins
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          for hba in /etc/postgresql/*/main/pg_hba.conf; do
+            grep -qx 'local all all trust' "$hba" || sed -i '1i local all all trust' "$hba"
+          done
+          systemctl restart postgresql
+      changed_when: true

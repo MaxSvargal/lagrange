@@ -33,19 +33,21 @@
       set -o pipefail;
       {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} bucket info {{ item }}
       | awk -v k={{ axonn_backup_key_name }} '$3 == k { print $1 }'
-  loop: ["{{ axonn_backup_s3_bucket }}", "{{ axonn_backup_assets_bucket }}"]
+  loop: "{{ [axonn_backup_s3_bucket] + axonn_backup_object_buckets }}"
   register: axonn_backup_garage_perms
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Whether the grants differ from read and write on the backups and read on the assets
+- name: Whether the grants differ from read and write on the backups and read on each product's assets
   ansible.builtin.set_fact:
+    axonn_backup_present_object_buckets: "{{ axonn_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
     axonn_backup_grants_drift: >-
       {{ (axonn_backup_garage_perms.results[0].stdout | trim) != 'RW'
-         or (axonn_backup_garage_perms.results[1].stdout | trim) != 'R' }}
+         or (axonn_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0)
+             | map(attribute='stdout') | map('trim') | reject('equalto', 'R') | list | length) > 0 }}
 
-- name: Grant exactly read and write on the backups and read on the assets
+- name: Grant exactly read and write on the backups and read on each product's assets
   ansible.builtin.shell:
     executable: /bin/bash
     cmd: |
@@ -53,8 +55,10 @@
       garage() { {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} "$@"; }
       garage bucket allow --read --write {{ axonn_backup_s3_bucket }} --key {{ axonn_backup_key_name }}
       garage bucket deny --owner {{ axonn_backup_s3_bucket }} --key {{ axonn_backup_key_name }}
-      garage bucket allow --read {{ axonn_backup_assets_bucket }} --key {{ axonn_backup_key_name }}
-      garage bucket deny --write --owner {{ axonn_backup_assets_bucket }} --key {{ axonn_backup_key_name }}
+      {% for bucket in axonn_backup_present_object_buckets %}
+      garage bucket allow --read {{ bucket }} --key {{ axonn_backup_key_name }}
+      garage bucket deny --write --owner {{ bucket }} --key {{ axonn_backup_key_name }}
+      {% endfor %}
   when: axonn_backup_grants_drift | bool
   changed_when: true
 
