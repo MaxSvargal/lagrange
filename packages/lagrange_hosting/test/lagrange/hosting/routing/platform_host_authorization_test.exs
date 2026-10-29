@@ -49,12 +49,14 @@ defmodule Lagrange.Hosting.Routing.PlatformHostAuthorizationTest do
     ])
   end
 
+  @tag scenario: "routing/FR-034/S1"
   test "the platform host is authorized without a registration, in any spelling a resolver accepts" do
     for spelling <- [@platform_host, "AXONN.EXAMPLE", "axonn.example."] do
       assert :authorized = Routing.authorize_hostname(spelling), spelling
     end
   end
 
+  @tag scenario: "routing/FR-034/S2"
   test "no other hostname rides on the branch" do
     # A subdomain, a superdomain and a lookalike. Each of these would be
     # authorized by a `String.contains?` or an `ends_with?` written in place of
@@ -64,6 +66,7 @@ defmodule Lagrange.Hosting.Routing.PlatformHostAuthorizationTest do
     assert :unregistered = Routing.authorize_hostname("axonn-example.test")
   end
 
+  @tag scenario: "routing/FR-034/S3"
   test "an unconfigured platform host authorizes nothing" do
     for value <- [nil, "", :not_a_host] do
       put_platform_host(value)

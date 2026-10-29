@@ -25,6 +25,8 @@ defmodule Lagrange.Hosting.Promoted.AReservedOrTakenLabelIsWalkedPastTest do
   """
   use Lagrange.Platform.DataCase, async: true
 
+  @moduletag scenario: "routing/FR-043/S1"
+
   alias Lagrange.Hosting.Routing.Allocate
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
 

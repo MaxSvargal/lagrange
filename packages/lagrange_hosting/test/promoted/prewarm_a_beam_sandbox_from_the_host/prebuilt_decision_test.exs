@@ -25,7 +25,10 @@ defmodule Lagrange.Hosting.Promoted.PrewarmABeamSandboxFromTheHost.PrebuiltDecis
   alias Lagrange.Hosting.Workers.DeploymentWorker
 
   describe "a commit without a lock" do
-    @tag subject: "Lagrange.Hosting.Workers.DeploymentWorker/starts-from-prebuilt-set"
+    @tag subject: [
+           "Lagrange.Hosting.Workers.DeploymentWorker/starts-from-prebuilt-set",
+           "sandbox/FR-111/S3"
+         ]
     test "starts from the prebuilt set" do
       assert DeploymentWorker.starts_from_prebuilt?("missing")
     end
@@ -37,14 +40,18 @@ defmodule Lagrange.Hosting.Promoted.PrewarmABeamSandboxFromTheHost.PrebuiltDecis
   end
 
   describe "a lock that differs" do
-    @tag subject:
-           "Lagrange.Hosting.Workers.DeploymentWorker/differing-lock-starts-from-prebuilt-set"
+    @tag subject: [
+           "Lagrange.Hosting.Workers.DeploymentWorker/differing-lock-starts-from-prebuilt-set",
+           "sandbox/FR-111/S6"
+         ]
     test "starts from the prebuilt set too" do
       assert DeploymentWorker.starts_from_prebuilt?("differs")
     end
 
-    @tag subject:
-           "Lagrange.Hosting.Workers.DeploymentWorker/answer-nobody-recognises-builds-without"
+    @tag subject: [
+           "Lagrange.Hosting.Workers.DeploymentWorker/answer-nobody-recognises-builds-without",
+           "sandbox/FR-111/S4"
+         ]
     test "an answer nobody recognises builds without it too" do
       refute DeploymentWorker.starts_from_prebuilt?("cmp: mix.lock: Permission denied")
       refute DeploymentWorker.starts_from_prebuilt?("")

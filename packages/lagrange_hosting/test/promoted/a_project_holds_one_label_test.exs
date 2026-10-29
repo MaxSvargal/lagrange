@@ -21,6 +21,8 @@ defmodule Lagrange.Hosting.Promoted.AProjectHoldsOneLabelTest do
   """
   use Lagrange.Platform.DataCase, async: true
 
+  @moduletag scenario: "routing/FR-040/S1"
+
   alias Lagrange.Hosting.Routing.Allocate
 
   test "a second allocation returns the label the project already holds" do

@@ -32,6 +32,8 @@ defmodule Lagrange.Hosting.Promoted.TheLabelToHostnameMapIsInjectiveTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
+  @moduletag scenario: "routing/FR-042/S1"
+
   alias Lagrange.Hosting.Routing.Label
 
   # ⚠️ `@moduletag`, not `@tag`: the oracle runs this file under

@@ -32,8 +32,10 @@ defmodule Lagrange.Hosting.Publish.FromDevelopmentTest do
     {:ok, run: run, slot: Path.join(target, ".slots/a")}
   end
 
-  @tag subject:
-         "Lagrange.Hosting.Publish.Phases/matching-lock-seeds-dependencies-not-app-or-its-tests"
+  @tag subject: [
+         "Lagrange.Hosting.Publish.Phases/matching-lock-seeds-dependencies-not-app-or-its-tests",
+         "sandbox/FR-253/S1"
+       ]
   test "a matching lock seeds the dependencies, not the app or its tests",
        ctx do
     assert :ok = Phases.from_development(ctx.run)
@@ -53,7 +55,10 @@ defmodule Lagrange.Hosting.Publish.FromDevelopmentTest do
     assert File.read!(Path.join(ctx.slot, "deps/bandit/mix.exs")) == "candidate"
   end
 
-  @tag subject: "Lagrange.Hosting.Publish.Phases/differing-lock-copies-nothing"
+  @tag subject: [
+         "Lagrange.Hosting.Publish.Phases/differing-lock-copies-nothing",
+         "sandbox/FR-253/S2"
+       ]
   test "a differing lock copies nothing", ctx do
     write(ctx.slot, "mix.lock", ~s(%{"bandit" => {:hex, :bandit, "1.13.1"}}))
 

@@ -28,6 +28,8 @@ defmodule Lagrange.Hosting.Promoted.AllocationAlwaysYieldsALabelTest do
   use Lagrange.Platform.DataCase, async: true
   use ExUnitProperties
 
+  @moduletag scenario: "routing/FR-041/S1"
+
   alias Lagrange.Hosting.Routing.Allocate
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
   alias Lagrange.Hosting.Routing.Label

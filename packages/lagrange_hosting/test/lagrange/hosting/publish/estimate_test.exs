@@ -17,7 +17,10 @@ defmodule Lagrange.Hosting.Publish.EstimateTest do
     assert medians.smoking == 10_000
   end
 
-  @tag subject: "Lagrange.Hosting.Publish.Estimate/fewer-than-five-samples-keep-fixed-shares"
+  @tag subject: [
+         "Lagrange.Hosting.Publish.Estimate/fewer-than-five-samples-keep-fixed-shares",
+         "sandbox/FR-257/S2"
+       ]
   test "fewer than five samples keep the fixed shares" do
     assert Estimate.medians(for build <- [60, 70], do: walk(build)) == Estimate.fixed()
     assert Estimate.medians([]) == Estimate.fixed()

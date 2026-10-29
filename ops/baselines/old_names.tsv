@@ -1,5 +1,6 @@
 # Lines under packages/ and ops/ that may still say `axonn` (`testing/FR-309`): glob<TAB>regex<TAB>reason.
 # A row only falls: rename the name and delete the row. Window rows go on 2026-12-31.
+packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	AXONN_	asserts an upgraded product names no old variable
 {packages,ops}/**	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
 packages/*/priv/resource_snapshots/**	(?i)axonn	persisted: snapshots of migrations already run
 packages/*/priv/repo/migrations/**	(?i)axonn	persisted: migrations already run

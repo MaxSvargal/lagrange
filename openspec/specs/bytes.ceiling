@@ -5,6 +5,8 @@ openspec/specs/admin-console/spec.md 48381
 openspec/specs/assets/spec.md 28150
 openspec/specs/billing/spec.md 21371
 openspec/specs/deployment/spec.md 40527
+openspec/specs/hosting-routing/spec.md 8716
+openspec/specs/hosting/spec.md 10573
 openspec/specs/metering/spec.md 30097
 openspec/specs/model-access/spec.md 89076
 openspec/specs/observability/spec.md 10194
