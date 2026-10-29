@@ -12,7 +12,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `LagrangeTestKit.migration_paths/0` (`platform/FR-079`). The product's copy of the
     framework's `axonn` names takes their `lagrange` names (`platform/FR-080`).
     Its `services.env` keeps only the lines that override the framework's
-    (`deployment/FR-053`), and a product with a generated host playbook gates
+    (`deployment/FR-053`), a notice names any product file that shadows the
+    generated `lagrange_pin`, and a product with a generated host playbook gates
     it in `mix precommit`. An `extensions` section names the default
     extensions it omits in `leaves_out` (`platform/FR-072`).
     `mix lagrange.upgrade` runs it.
@@ -55,11 +56,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         [
           {"111f386b", &Upgrade.rename(&1, @outbox)},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
-          {"e0dcf24c", &Lagrange.Product.Upgrade.Layout.migrate/1},
-          {"cd5f4856", &Upgrade.rename_old_names(&1, checkout)},
-          {"cd5f4856", &Upgrade.drop_framework_pins(&1, checkout)},
+          {"cd5f4856", &Lagrange.Product.Upgrade.Layout.migrate/1},
+          {"FIXCOMMIT", &Upgrade.rename_old_names(&1, checkout, to)},
+          {"FIXCOMMIT", &Upgrade.drop_framework_pins(&1, checkout, from, to)},
+          {"FIXCOMMIT", &Upgrade.notice_pin_shadows/1},
           {"cd5f4856", &Upgrade.gate_host_playbook/1},
-          {"cd5f4856", &Upgrade.leave_out_defaults/1}
+          {"3d575dda", &Upgrade.leave_out_defaults/1}
         ],
         checkout
       )

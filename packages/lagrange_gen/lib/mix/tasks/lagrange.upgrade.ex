@@ -11,7 +11,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   (`deployment/FR-095`), then `mix precommit`, and writes the commit message to
   `tmp/lagrange_upgrade_message.txt`: the new ref, `git log --oneline` between
   the refs over the product's packages and the CHANGELOG lines they added.
-  It does not commit, and exits non-zero when a step fails.
+  It does not commit, and exits non-zero when a step fails. When `deps.update` or an
+  upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange` back at the old
+  ref, so running it again applies every step; `--from <ref>` names the ref the
+  product's sources were last upgraded from, for a product whose pin moved without
+  its upgraders.
 
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
@@ -38,12 +42,17 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @impl Mix.Task
   def run(argv) do
     {opts, ref} =
-      case OptionParser.parse(argv, strict: [dry_run: :boolean, json: :boolean]) do
-        {opts, [ref], []} -> {opts, ref}
-        _other -> Mix.raise("Usage: mix lagrange.upgrade <ref> [--dry-run] [--json]")
+      case OptionParser.parse(argv, strict: [dry_run: :boolean, json: :boolean, from: :string]) do
+        {opts, [ref], []} ->
+          {opts, ref}
+
+        _other ->
+          Mix.raise("Usage: mix lagrange.upgrade <ref> [--from <ref>] [--dry-run] [--json]")
       end
 
-    unless ref =~ ~r/^[\w.\/-]+$/, do: Mix.raise("Not a git ref: #{inspect(ref)}")
+    for given <- [ref | List.wrap(opts[:from])],
+        not (given =~ ~r/^[\w.\/-]+$/),
+        do: Mix.raise("Not a git ref: #{inspect(given)}")
 
     mix_exs = File.read!("mix.exs")
 
@@ -69,34 +78,67 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
             "Run `git -C #{checkout()} branch <name> #{ref}`, then run this task again."
         )
 
-    steps = if opts[:dry_run], do: plan(old, ref), else: upgrade(mix_exs, old, ref, opts[:json])
+    from = opts[:from] || old
+
+    if opts[:from] && !commit?(from),
+      do: Mix.raise("#{checkout()} has no ref #{from}, so --from cannot start there.")
+
+    steps =
+      if opts[:dry_run],
+        do: plan(old, from, ref),
+        else: upgrade(mix_exs, old, from, ref, opts[:json])
+
     report(steps, opts[:json])
     if Enum.any?(steps, &(&1.result == "failed")), do: exit({:shutdown, 1})
   end
 
-  defp upgrade(mix_exs, old, new, quiet?) do
+  defp upgrade(mix_exs, old, from, new, quiet?) do
+    lock = File.read("mix.lock")
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = %{step: "pin", from: old, to: new, result: "ok"}
-    deps = step("deps.update", ["deps.update", "lagrange"], quiet?, from_checkout(mix_exs))
+    env = from_checkout(mix_exs)
+    deps = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
 
     upgraders =
-      for package <- upgraders(new),
-          do: step("#{package}.upgrade", ["#{package}.upgrade", old, new, "--yes"], quiet?)
+      if deps.result == "ok",
+        do:
+          for(
+            package <- upgraders(new),
+            do: step("#{package}.upgrade", ["#{package}.upgrade", from, new, "--yes"], quiet?)
+          ),
+        else: []
 
+    if Enum.any?([deps | upgraders], &(&1.result == "failed")),
+      do: [pin, deps | upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
+      else: finish([pin, deps | upgraders], from, new, quiet?)
+  end
+
+  defp restore(mix_exs, lock, old, new, quiet?, env) do
+    File.write!("mix.exs", mix_exs)
+
+    case lock do
+      {:ok, text} -> File.write!("mix.lock", text)
+      {:error, _absent} -> File.rm("mix.lock")
+    end
+
+    Map.merge(step("restore", ["deps.get"], quiet?, env), %{from: new, to: old})
+  end
+
+  defp finish(steps, from, new, quiet?) do
     playbook =
       for task <- playbook(), do: step(task, [task], quiet?)
 
     precommit = step("precommit", ["precommit"], quiet?)
-    message = message(old, new)
+    message = message(from, new)
     File.mkdir_p!(Path.dirname(@message))
     File.write!(@message, message)
 
-    [pin, deps | upgraders] ++
+    steps ++
       playbook ++
       [precommit, %{step: "message", path: @message, result: "ok", message: message}]
   end
 
-  defp plan(old, new) do
+  defp plan(old, from, new) do
     [
       %{
         step: "pin",
@@ -108,7 +150,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     ] ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook(), do: %{step: task, result: "planned"}) ++
-      [%{step: "message", path: @message, result: "planned", message: message(old, new)}]
+      [%{step: "message", path: @message, result: "planned", message: message(from, new)}]
   end
 
   defp playbook do
@@ -160,8 +202,15 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       )
     end
 
-    %{message: message, path: path} = List.last(steps)
-    Mix.shell().info("\nCommit message (#{path}):\n\n" <> message)
+    case List.last(steps) do
+      %{message: message, path: path} ->
+        Mix.shell().info("\nCommit message (#{path}):\n\n" <> message)
+
+      %{step: "restore", to: old} ->
+        Mix.shell().info(
+          "\nmix.exs is back at #{old}; fix the failed step and run this task again."
+        )
+    end
   end
 
   defp upgraders(ref) do

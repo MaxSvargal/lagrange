@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The generated `lagrange_pin` reads a `services.env` line with trailing
+  blanks as the framework's readers do; `LagrangeHost.Playbook.pin_line/0`
+  is the one pattern (`deployment/FR-053`).
 - The generated `extensions.yml` sets `lagrange_pin` and one `lagrange_<pin>`
   per framework pin, from the framework's `services.env` with the product's
   merged over it; `host.converge` exports `LAGRANGE_SERVICES_FILE`

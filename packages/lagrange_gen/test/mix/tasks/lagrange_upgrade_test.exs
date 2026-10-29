@@ -22,8 +22,11 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
   defmodule Mix.Tasks.LagrangeFixture.Upgrade do
     use Mix.Task
 
-    def run(_argv) do
+    def run([from, to | _rest]) do
+      if File.exists?("fail_upgrade"), do: Mix.raise("upgrade failed")
+
       for path <- Path.wildcard("lib/**/*.ex"),
+          from != to,
           do: File.write!(path, String.replace(File.read!(path), "LagrangeFixture.Old", "LagrangeFixture.New"))
     end
   end
@@ -248,5 +251,56 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     end
 
     assert tree(product) == before
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/retries-after-a-failed-upgrader"
+  test "a failed upgrader puts the pin back, so the next run applies the steps", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    File.write!(Path.join(product, "fail_upgrade"), "")
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)) ==
+             {:shutdown, 1}
+
+    printed = output()
+    assert printed =~ "lagrange_fixture.upgrade: failed"
+    assert printed =~ "restore: ok"
+    assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{old}"|
+    assert File.read!(Path.join(product, "mix.lock")) =~ old
+
+    {head, 0} =
+      System.cmd("git", ["-C", Path.join(product, "deps/lagrange"), "rev-parse", "HEAD"])
+
+    assert String.trim(head) == old
+
+    File.rm!(Path.join(product, "fail_upgrade"))
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+
+    assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{new}"|
+    assert File.read!(Path.join(product, "lib/product.ex")) =~ "LagrangeFixture.New.hello()"
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/from-overrides-the-pinned-ref"
+  test "--from runs the upgraders for a product whose pin moved without them", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    mix_exs = Path.join(product, "mix.exs")
+    File.write!(mix_exs, String.replace(File.read!(mix_exs), old, new))
+
+    {_out, 0} =
+      System.cmd("mix", ["deps.update", "lagrange"],
+        cd: product,
+        env: Enum.map(@cleared, &{&1, nil}),
+        stderr_to_stdout: true
+      )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--from", old]) end)
+
+    assert File.read!(Path.join(product, "lib/product.ex")) =~ "LagrangeFixture.New.hello()"
+    assert File.read!(Path.join(product, "tmp/lagrange_upgrade_message.txt")) =~ "#{old}..#{new}"
   end
 end
