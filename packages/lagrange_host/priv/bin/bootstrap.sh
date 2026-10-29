@@ -143,9 +143,9 @@ fi
 # ---------------------------------------------------------------------------
 
 step "copying the playbook and the files its roles place"
-ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "mkdir -p ~/$REMOTE_DIR"
+ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "mkdir -p ~/$REMOTE_DIR/deps/lagrange"
 product_paths=()
-for path in "$(dirname -- "$PLAYBOOK")" "$ROLES" ops/host ops/caddy mise.toml docker/sandbox-prewarm; do
+for path in "$(dirname -- "$PLAYBOOK")" "$ROLES" ops/host ops/caddy mise.toml services.env docker/sandbox-prewarm; do
 	[ -e "$REPO_ROOT/$path" ] && product_paths+=("$path")
 done
 (cd -- "$REPO_ROOT" && rsync -az --relative --delete \
@@ -164,6 +164,11 @@ done
 (cd -- "$FRAMEWORK_ROOT" && rsync -az --relative --delete \
 	--exclude '.collections' --exclude 'node_modules' \
 	"${framework_paths[@]}" "$ADMIN_USER@$HOST:$REMOTE_DIR/")
+if [ -f "$FRAMEWORK_ROOT/services.env" ]; then
+	rsync -az "$FRAMEWORK_ROOT/services.env" "$ADMIN_USER@$HOST:$REMOTE_DIR/deps/lagrange/services.env"
+else
+	printf '  WARNING: no services.env in %s; the playbook reads its pins from LAGRANGE_SERVICES_FILE only\n' "$FRAMEWORK_ROOT" >&2
+fi
 printf '  ok    %s and the files the roles place\n' "${product_paths[*]}"
 
 PLAY_DIR="$REMOTE_DIR/$(dirname -- "$PLAYBOOK")"
@@ -173,7 +178,7 @@ step "installing the pinned Ansible"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd $PLAY_DIR && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
 
-PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELEASE ansible-playbook --limit $(printf '%q' "$LIMIT") --connection=local $(basename -- "$PLAYBOOK")"
+PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELEASE LAGRANGE_REPO_ROOT=\$HOME/$REMOTE_DIR ansible-playbook --limit $(printf '%q' "$LIMIT") --connection=local $(basename -- "$PLAYBOOK") -e lagrange_repo_root=\$HOME/$REMOTE_DIR"
 
 listed="$(ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "$PLAY --list-hosts" 2>&1)" || die "the playbook does not load: $listed"
 matched="$(sed -n 's/^ *hosts (\([0-9]*\)):.*/\1/p' <<<"$listed" | head -n 1)"
