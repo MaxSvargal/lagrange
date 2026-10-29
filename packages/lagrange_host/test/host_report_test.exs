@@ -133,6 +133,7 @@ defmodule LagrangeHost.HostReportTest do
                Enum.find(items, &(&1["item"] == "command"))
 
       assert command =~ "pg-upgrade.sh --push max@10.0.0.1 --playbook /opt/demo/deployed/current/"
+      assert command =~ ~r/--playbook \S+ --limit \S+/
       refute_received {:remote, _, _}
     end
 

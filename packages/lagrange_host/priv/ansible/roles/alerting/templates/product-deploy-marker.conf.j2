@@ -1,4 +1,7 @@
 d {{ lagrange_alert_deploy_dir }} 0755 root root -
 {% for name in lagrange_host_products | map(attribute='name') if (name ~ '-deploy') in lagrange_alert_deploy_accounts.ansible_facts.getent_passwd %}
-d {{ lagrange_alert_deploy_dir }}/{{ name }} 0755 {{ name }}-deploy {{ name }}-deploy -
+{% if name != lagrange_product %}
+d /run/{{ name }}-deploy 0755 root root -
+{% endif %}
+d /run/{{ name }}-deploy/{{ name }} 0755 {{ name }}-deploy {{ name }}-deploy -
 {% endfor %}

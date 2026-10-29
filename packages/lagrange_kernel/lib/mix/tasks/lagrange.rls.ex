@@ -8,8 +8,9 @@ defmodule Mix.Tasks.Lagrange.Rls do
 
       mix lagrange.rls --enable | --disable | --check
 
-  `--check` exits non-zero when a tenant table has no derived policy or a
-  derived policy names no tenant table (`testing/FR-304`). The release applies
+  `--check` exits non-zero when a tenant table has no derived policy, a
+  derived policy names no tenant table, or no migration created a tenant
+  table (`testing/FR-304`). The release applies
   `config :lagrange_kernel, :row_level_security` after its migrations; set it
   too, or the next release reverts what this task switched.
   """
@@ -49,12 +50,13 @@ defmodule Mix.Tasks.Lagrange.Rls do
         do: Mix.shell().info("#{table}: #{if on, do: "enforced", else: "off"}")
 
     case RowLevelSecurity.coverage(repo) do
-      %{missing: [], orphans: []} ->
+      %{missing: [], orphans: [], unmigrated: []} ->
         :ok
 
-      %{missing: missing, orphans: orphans} ->
+      %{missing: missing, orphans: orphans, unmigrated: unmigrated} ->
         Enum.each(missing, &Mix.shell().error("no policy on tenant table #{&1}"))
         Enum.each(orphans, &Mix.shell().error("policy #{&1}, which no tenant resource declares"))
+        Enum.each(unmigrated, &Mix.shell().error("no migration creates tenant table #{&1}"))
         exit({:shutdown, 1})
     end
   end

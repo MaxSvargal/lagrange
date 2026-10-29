@@ -12,7 +12,11 @@ defmodule Lagrange.Platform.RowLevelSecurity do
 
   alias Lagrange.Resource.RowLevelSecurity, as: Policy
 
-  @type coverage :: %{missing: [String.t()], orphans: [String.t()]}
+  @type coverage :: %{
+          missing: [String.t()],
+          orphans: [String.t()],
+          unmigrated: [String.t()]
+        }
 
   @doc "The table of every tenant resource that carries the derived policy, sorted."
   @spec tables() :: [String.t()]
@@ -70,8 +74,9 @@ defmodule Lagrange.Platform.RowLevelSecurity do
   end
 
   @doc """
-  The tenant tables with no derived policy in the database, and the derived
-  policies on tables no tenant resource declares.
+  The tenant tables with no derived policy in the database, the derived
+  policies on tables no tenant resource declares, and the tenant tables no
+  migration created.
   """
   @spec coverage(module()) :: coverage()
   def coverage(repo) do
@@ -82,15 +87,17 @@ defmodule Lagrange.Platform.RowLevelSecurity do
       )
 
     present = MapSet.new(rows, &hd/1)
-    declared = MapSet.new(tables(repo))
+    declared = MapSet.new(tables())
+    migrated = MapSet.new(tables(repo))
 
     %{
-      missing: declared |> MapSet.difference(present) |> Enum.sort(),
+      missing: migrated |> MapSet.difference(present) |> Enum.sort(),
       orphans:
         present
         |> MapSet.difference(declared)
         |> Enum.map(&"#{Policy.policy()} on #{&1}")
-        |> Enum.sort()
+        |> Enum.sort(),
+      unmigrated: declared |> MapSet.difference(migrated) |> Enum.sort()
     }
   end
 

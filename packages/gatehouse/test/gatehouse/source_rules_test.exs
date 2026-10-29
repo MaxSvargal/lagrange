@@ -27,6 +27,19 @@ defmodule Gatehouse.SourceRulesTest do
     end
   end
 
+  defmodule Listed do
+    @behaviour Gatehouse.SourceRules
+    import Gatehouse.SourceRules
+
+    def rules do
+      [
+        rule("listed", fn root ->
+          for file <- listed(root, "**/*.ex"), do: %{file: file, line: 1, message: "m"}
+        end)
+      ]
+    end
+  end
+
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
     File.mkdir_p!(Path.dirname(path))
@@ -61,6 +74,17 @@ defmodule Gatehouse.SourceRulesTest do
       assert files == ["packages/x/lib/a.ex"]
       assert registered == ["packages/x/lib/a.ex"]
       assert micros < 1_000_000
+    end
+
+    @tag subject: "Gatehouse.SourceRules.listed/2/outside-a-checkout"
+    test "listed/2 outside a checkout walks the tree with the same exclusions, not following a link" do
+      dir = outside_tmp("listed")
+      put(dir, "lib/a.ex", "")
+      put(dir, "lib/kit/b.ex", "")
+      File.ln_s!(Path.join(dir, "lib"), Path.join(dir, "link"))
+
+      assert [%{file: "lib/a.ex"}] =
+               SourceRules.findings([Listed], dir, "listed", exclude: ~r{/kit/})
     end
   end
 

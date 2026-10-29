@@ -114,6 +114,16 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     assert RowLevelSecurity.coverage(TestRepo).missing == []
   end
 
+  @tag subject: "testing/FR-304/S1/names-unmigrated-tables"
+  test "the coverage check names a declared tenant table no migration created" do
+    TestRepo.query!(~s{DROP TABLE "tenant_export_downloads"})
+
+    assert %{missing: [], unmigrated: ["tenant_export_downloads"]} =
+             RowLevelSecurity.coverage(TestRepo)
+
+    refute Map.has_key?(RowLevelSecurity.status(TestRepo), "tenant_export_downloads")
+  end
+
   describe "with row-level security on" do
     setup do
       {a, scope_a} = Generators.Tenancy.tenant_with_scope()
@@ -277,7 +287,8 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     test "passes on the migrated schema" do
       assert RowLevelSecurity.coverage(TestRepo) == %{
                missing: [],
-               orphans: @other_packages_policies
+               orphans: @other_packages_policies,
+               unmigrated: []
              }
     end
 
@@ -285,8 +296,11 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     test "a tenant table without its policy fails, naming the table" do
       TestRepo.query!(~s{DROP POLICY lagrange_tenant ON "tenant_export_runs"})
 
-      assert %{missing: ["tenant_export_runs"], orphans: @other_packages_policies} ==
-               RowLevelSecurity.coverage(TestRepo)
+      assert %{
+               missing: ["tenant_export_runs"],
+               orphans: @other_packages_policies,
+               unmigrated: []
+             } == RowLevelSecurity.coverage(TestRepo)
     end
 
     @tag subject: "testing/FR-304/S2"

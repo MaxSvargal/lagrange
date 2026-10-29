@@ -136,6 +136,29 @@ defmodule LagrangeHost.ReleaseProbeTest do
     end
   end
 
+  describe "the deploy marker" do
+    test "one that cannot be written at the products own path is named and the deploy goes on",
+         ctx do
+      serve_old(ctx)
+      probes(ctx, "a", [0])
+
+      assert {out, 0} =
+               System.cmd(@release, ["activate", @new, ctx.digest],
+                 env:
+                   List.keystore(
+                     env(ctx.dir, ctx.bin),
+                     "LAGRANGE_DEPLOY_MARKER",
+                     0,
+                     {"LAGRANGE_DEPLOY_MARKER", nil}
+                   ),
+                 stderr_to_stdout: true
+               )
+
+      assert out =~ "WARNING: cannot write the deploy marker /run/axonn-deploy/axonn/active"
+      assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
+    end
+  end
+
   describe "deployment/FR-098: a host without the probe unit" do
     @tag subject: "deployment/FR-098/S3"
     test "the deploy switches without probing a sandbox", ctx do

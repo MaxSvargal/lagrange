@@ -178,15 +178,24 @@ defmodule Gatehouse.SourceRules do
         []
 
       git_dir?(dir) ->
-        {out, 0} =
-          System.cmd("git", ~w(ls-files -z --cached --others --exclude-standard), cd: dir)
+        case git(dir, ~w(ls-files -z --cached --others --exclude-standard)) do
+          {out, 0} ->
+            out
+            |> String.split(<<0>>, trim: true)
+            |> Enum.filter(&File.regular?(Path.join(dir, &1)))
 
-        out |> String.split(<<0>>, trim: true) |> Enum.filter(&File.regular?(Path.join(dir, &1)))
+          _failed ->
+            find(dir)
+        end
 
       true ->
-        {out, _} = System.cmd("find", [".", "-type", "f"], cd: dir, stderr_to_stdout: true)
-        for "./" <> rel <- String.split(out, "\n", trim: true), do: rel
+        find(dir)
     end
+  end
+
+  defp find(dir) do
+    {out, _} = System.cmd("find", [".", "-type", "f"], cd: dir, stderr_to_stdout: true)
+    for "./" <> rel <- String.split(out, "\n", trim: true), do: rel
   end
 
   defp git_dir?(dir) do
@@ -199,17 +208,13 @@ defmodule Gatehouse.SourceRules do
   @doc """
   The files git lists under `root`, tracked or untracked but not ignored,
   matching `globs` (`Gatehouse.Glob`), relative and sorted: `files/2` for a
-  glob whose walk would enter ignored trees or follow their symlinks.
+  glob whose walk would enter ignored trees or follow their symlinks. Outside
+  a checkout it walks `root` without following a symlink.
   """
   def listed(root, globs) do
     regex = Gatehouse.Glob.to_regex(globs)
 
-    Gatehouse.SourceCache.once({:listed, root}, fn _ ->
-      {out, 0} =
-        System.cmd("git", ~w(ls-files -z --cached --others --exclude-standard), cd: root)
-
-      String.split(out, <<0>>, trim: true)
-    end)
+    Gatehouse.SourceCache.once({:listed, root}, fn {:listed, root} -> list_files(root) end)
     |> Enum.filter(&Regex.match?(regex, &1))
     |> Enum.reject(&excluded?/1)
     |> Enum.uniq()

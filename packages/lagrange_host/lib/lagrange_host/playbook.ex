@@ -186,16 +186,22 @@ defmodule LagrangeHost.Playbook do
             ansible.builtin.include_role:
               name: base
               tasks_from: old_names
+              apply:
+                tags: [always]
             tags: [always]
           - name: The memory and connection budgets fit
             ansible.builtin.include_role:
               name: databases
               tasks_from: preflight
+              apply:
+                tags: [always]
             tags: [always]
           - name: The PostgreSQL major version the clusters run
             ansible.builtin.include_role:
               name: databases
               tasks_from: detect_version
+              apply:
+                tags: [always]
             tags: [always]
         tasks:
       """ <>

@@ -99,7 +99,7 @@ defmodule LagrangeHost.HostScriptsRootTest do
       [_, playbook] = Regex.run(~r/^export LAGRANGE_PLAYBOOK=(\S+)$/m, scenario)
       [before, _] = String.split(scenario, "\n/opt/host/pg-upgrade.sh", parts: 2)
 
-      assert before =~ ~s|>"$LAGRANGE_PLAYBOOK"|, "#{playbook} is never written"
+      assert before =~ ~s|[ -f "$LAGRANGE_PLAYBOOK" ]|, "#{playbook} is never checked"
     end
   end
 end
