@@ -18,14 +18,16 @@ defmodule Gatehouse.PackageSurface do
   `product` rows of `<Module>.<name>/<arity>`, `option <name>`,
   `data <file> <form>` and `env <file> <count>` rows; `<package>/options.ceiling`
   holds `options <n>`. Both only shrink. A `product` row records the last run
-  that read the products; with none to read it is kept, unverified.
+  that read the products; with none to read, or while a checkout's
+  `mix.lock` lacks the `product_lock:` entry, it is kept, unverified.
 
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
   the package directories, `.` for a single project), `consumers:` (globs
   of the directories whose `lib`, `test` and `dev` call them), `products:`
-  (the same, for product checkouts), `callbacks:` (behaviours whose
-  callbacks a framework calls by name), `os_env_exempt:` (globs of the
-  files that may read the OS env).
+  (the same, for product checkouts), `product_lock:` (the `mix.lock`
+  entry a product checkout depends on the packages through), `callbacks:`
+  (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
+  (globs of the files that may read the OS env).
   """
 
   alias Gatehouse.{Bookkeeping, Config}
@@ -45,6 +47,7 @@ defmodule Gatehouse.PackageSurface do
     packages: ".",
     consumers: [],
     products: [],
+    product_lock: nil,
     callbacks: [],
     os_env_exempt: []
   ]
@@ -982,8 +985,9 @@ defmodule Gatehouse.PackageSurface do
   @doc """
   Each package under `root` with what calls it: `uses/2` of its consumers,
   plus `:own` (its own `lib` and its `test` and `dev`, parsed), `:products`
-  (`nil` with no product checkout), `:compiled` (`Callers.read/1` of every
-  compiled package) and `:callbacks`.
+  (`nil` with no product checkout, or while one lacks the `product_lock:`
+  entry, since a product row does not name its product), `:compiled`
+  (`Callers.read/1` of every compiled package) and `:callbacks`.
   """
   def contexts(root) do
     settings = settings(root)
@@ -1035,7 +1039,9 @@ defmodule Gatehouse.PackageSurface do
       |> Map.new()
       |> Callers.read()
 
-    product_uses = if products, do: products |> Enum.map(&by_root[&1]) |> union()
+    product_uses =
+      if products && Enum.all?(products, &depends?(&1, settings[:product_lock])),
+        do: products |> Enum.map(&by_root[&1]) |> union()
 
     for package <- packages, into: %{} do
       uses = package_uses(package, roots[package], globbed, parsed, by_root)
@@ -1050,6 +1056,25 @@ defmodule Gatehouse.PackageSurface do
          compiled: compiled,
          callbacks: settings[:callbacks]
        })}
+    end
+  end
+
+  defp depends?(_dir, nil), do: true
+
+  defp depends?(dir, entry) do
+    case nearest_lock(Path.expand(dir)) do
+      nil -> false
+      lock -> Map.has_key?(Mix.Dep.Lock.read(lock), entry)
+    end
+  end
+
+  defp nearest_lock(dir) do
+    lock = Path.join(dir, "mix.lock")
+
+    cond do
+      File.regular?(lock) -> lock
+      Path.dirname(dir) == dir -> nil
+      true -> nearest_lock(Path.dirname(dir))
     end
   end
 

@@ -157,6 +157,49 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     assert Enum.any?(drain([report]), &(&1 =~ "product rows unverified: 1"))
   end
 
+  test "a product row stays unverified while a product checkout lacks the product lock entry",
+       %{tmp_dir: tmp} do
+    project(tmp, products: ["tmp/canary/*"], product_lock: :framework)
+
+    package(
+      tmp,
+      "fr305e_pkg",
+      [{"lib/pkg.ex", "defmodule Fr305E.Pkg do\n  def only_product, do: :ok\nend\n"}],
+      baseline: "product Fr305E.Pkg.only_product/0\n"
+    )
+
+    lock = ~s(%{"framework": {:git, "https://example.test/framework.git", "abc", []}}\n)
+
+    for shop <- ~w(shop other) do
+      write(
+        tmp,
+        "tmp/canary/#{shop}/mix.exs",
+        "defmodule #{Macro.camelize(shop)}.MixProject do\nend\n"
+      )
+
+      write(
+        tmp,
+        "tmp/canary/#{shop}/lib/#{shop}.ex",
+        "defmodule #{Macro.camelize(shop)} do\nend\n"
+      )
+    end
+
+    write(tmp, "tmp/canary/shop/mix.lock", lock)
+
+    write(
+      tmp,
+      "tmp/canary/shop/lib/shop.ex",
+      "defmodule Shop do\n  def go, do: Fr305E.Pkg.only_product()\nend\n"
+    )
+
+    write(tmp, "tmp/canary/other/mix.lock", "%{}\n")
+    assert class(tmp, "fr305e_pkg", {Fr305E.Pkg, :only_product, 0}) == :product
+
+    write(tmp, "tmp/canary/other/mix.lock", lock)
+    File.rm!(Path.join(tmp, "tmp/canary/shop/lib/shop.ex"))
+    assert class(tmp, "fr305e_pkg", {Fr305E.Pkg, :only_product, 0}) == :dead
+  end
+
   defp drain(acc) do
     receive do
       {:mix_shell, :info, [message]} -> drain([message | acc])

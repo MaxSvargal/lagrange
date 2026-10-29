@@ -64,6 +64,7 @@
     packages: "packages/*",
     consumers: ["packages/*", "ops"],
     products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    product_lock: :lagrange,
     callbacks: [AshAuthentication.Secret],
     os_env_exempt: [
       "packages/gatehouse/lib/**/*.ex",

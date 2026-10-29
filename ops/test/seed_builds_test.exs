@@ -1,22 +1,43 @@
 defmodule Ops.SeedBuildsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   @moduletag :tmp_dir
+
+  defp package(root, package, deps) do
+    dir = Path.join(root, package)
+    File.mkdir_p!(dir)
+    module = "Seed#{System.unique_integer([:positive])}.MixProject"
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule #{module} do
+      use Mix.Project
+      def project, do: [app: :#{Path.basename(package)}, version: "0.1.0", deps: #{inspect(deps)}]
+    end
+    """)
+  end
 
   defp beam(root, package, dep) do
     ebin = Path.join([root, package, "_build/test/lib", dep, "ebin"])
     File.mkdir_p!(ebin)
-    File.write!(Path.join(ebin, "#{dep}.beam"), "built")
+    File.write!(Path.join(ebin, "#{dep}.beam"), "built in #{package}")
   end
 
-  defp seeded?(root, package, dep),
-    do: File.regular?(Path.join([root, package, "_build/test/lib", dep, "ebin/#{dep}.beam"]))
+  defp seeded(root, package, dep) do
+    case File.read(Path.join([root, package, "_build/test/lib", dep, "ebin/#{dep}.beam"])) do
+      {:ok, "built in " <> source} -> source
+      {:error, _} -> nil
+    end
+  end
 
   test "a package compiles a shared Hex dependency once, never one it configures or a path one",
        %{tmp_dir: root} do
+    package(root, "packages/a", [{:jason, "~> 1.0"}, {:lagrange_kernel, path: "../k"}])
+    package(root, "packages/b", [{:jason, "~> 1.0"}, {:lagrange_kernel, path: "../k"}])
+    package(root, "packages/c", [{:jason, "~> 1.0"}])
+    package(root, "packages/d", [])
     beam(root, "packages/a", "jason")
     beam(root, "packages/a", "lagrange_kernel")
-    File.mkdir_p!(Path.join(root, "packages/b"))
+
     File.mkdir_p!(Path.join(root, "packages/c/config"))
 
     File.write!(
@@ -24,11 +45,40 @@ defmodule Ops.SeedBuildsTest do
       "import Config\nconfig :jason, x: 1\n"
     )
 
-    assert :ok = Ops.Lanes.seed_builds(root, ["packages/a", "packages/b", "packages/c"])
+    dirs = ["packages/a", "packages/b", "packages/c", "packages/d"]
+    assert :ok = Ops.Lanes.seed_builds(root, dirs)
 
-    assert seeded?(root, "packages/b", "jason")
-    refute seeded?(root, "packages/c", "jason")
-    refute seeded?(root, "packages/b", "lagrange_kernel")
+    assert seeded(root, "packages/b", "jason") == "packages/a"
+    refute seeded(root, "packages/c", "jason")
+    refute seeded(root, "packages/b", "lagrange_kernel")
+    refute seeded(root, "packages/d", "jason")
+  end
+
+  test "a dependency is seeded only from a build that saw the same optional dependencies",
+       %{tmp_dir: root} do
+    File.write!(Path.join(root, "mix.lock"), """
+    %{
+      "crux": {:hex, :crux, "0.1.5", "h", [:mix], [{:picosat_elixir, "~> 0.2", [hex: :picosat_elixir, repo: "hexpm", optional: true]}], "hexpm", "h"},
+      "picosat_elixir": {:hex, :picosat_elixir, "0.2.3", "h", [:make, :mix], [], "hexpm", "h"}
+    }
+    """)
+
+    package(root, "packages/bare", [{:crux, "~> 0.1"}])
+    package(root, "packages/solver", [{:crux, "~> 0.1"}, {:picosat_elixir, "~> 0.2"}])
+    package(root, "packages/target", [{:crux, "~> 0.1"}, {:picosat_elixir, "~> 0.2"}])
+    package(root, "packages/plain", [{:crux, "~> 0.1"}])
+    beam(root, "packages/bare", "crux")
+
+    dirs = ["packages/bare", "packages/solver", "packages/target", "packages/plain"]
+    assert :ok = Ops.Lanes.seed_builds(root, dirs)
+
+    refute seeded(root, "packages/target", "crux")
+    assert seeded(root, "packages/plain", "crux") == "packages/bare"
+
+    beam(root, "packages/solver", "crux")
+    assert :ok = Ops.Lanes.seed_builds(root, dirs)
+
+    assert seeded(root, "packages/target", "crux") == "packages/solver"
   end
 
   @tag scenario: "testing/FR-909/S1"
@@ -36,8 +86,8 @@ defmodule Ops.SeedBuildsTest do
     base = Path.join(System.tmp_dir!(), "seed-worktree-#{System.unique_integer([:positive])}")
     on_exit(fn -> File.rm_rf(base) end)
     main = Path.join(base, "main")
-    File.mkdir_p!(Path.join(main, "packages/b"))
-    File.write!(Path.join(main, "packages/b/mix.exs"), "")
+    package(main, "packages/a", [{:jason, "~> 1.0"}])
+    package(main, "packages/b", [{:jason, "~> 1.0"}])
     git = &System.cmd("git", &1, cd: main, stderr_to_stdout: true)
     {_, 0} = git.(["init", "-q"])
     {_, 0} = git.(["add", "."])
@@ -48,6 +98,6 @@ defmodule Ops.SeedBuildsTest do
 
     assert :ok = Ops.Lanes.seed_builds(worktree, ["packages/b"])
 
-    assert seeded?(worktree, "packages/b", "jason")
+    assert seeded(worktree, "packages/b", "jason") == "packages/a"
   end
 end

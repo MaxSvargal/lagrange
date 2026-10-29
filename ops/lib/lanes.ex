@@ -33,31 +33,42 @@ defmodule Ops.Lanes do
   end
 
   @doc """
-  Seeds each of `dirs`' missing test build of a Hex dependency from a
-  sibling package's, else from the main checkout's when `root` is a linked
-  worktree, by copy-on-write clone where the disk has it, so the packages
-  and worktrees compile each shared dependency once. A dependency a package's
+  Seeds each of `dirs`' missing test build of a Hex dependency in its test
+  graph from a sibling package's, else from the main checkout's when `root`
+  is a linked worktree, by copy-on-write clone where the disk has it, so the
+  packages and worktrees compile each shared dependency once. A source counts
+  only when its graph holds the same optional dependencies of that
+  dependency, which its build compiled against. A dependency a package's
   `config/` configures, and a `lagrange_*` path dependency, is never seeded.
   """
   def seed_builds(root, dirs) do
-    libs = Map.new(dirs, &{&1, Path.join([root, &1, "_build/test/lib"])})
+    optional = optional_deps(root)
+    targets = Map.new(dirs, &{&1, graph(Path.join(root, &1), root)})
+
+    main = for {dir, checkout} <- main_dirs(root), do: {dir, graph(dir, checkout)}
 
     sources =
-      for lib <- Map.values(libs) ++ main_libs(root),
+      for {dir, graph} <-
+            Enum.map(targets, fn {dir, graph} -> {Path.join(root, dir), graph} end) ++ main,
+          lib = Path.join(dir, "_build/test/lib"),
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
           not String.starts_with?(dep, "lagrange"),
+          MapSet.member?(graph, dep),
           File.dir?(Path.join([lib, dep, "ebin"])),
+          key = {dep, held(optional, dep, graph)},
           reduce: %{} do
-        acc -> Map.put_new(acc, dep, Path.join(lib, dep))
+        acc -> Map.put_new(acc, key, Path.join(lib, dep))
       end
 
-    for {dir, lib} <- libs,
+    for {dir, graph} <- targets,
+        lib = Path.join([root, dir, "_build/test/lib"]),
         configured = configured(Path.join(root, dir)),
-        {dep, source} <- sources,
+        dep <- graph,
         dep not in configured,
+        source = sources[{dep, held(optional, dep, graph)}],
         target = Path.join(lib, dep),
-        not File.exists?(target) do
+        source != nil and not File.exists?(target) do
       File.mkdir_p!(lib)
       clone(source, target)
     end
@@ -65,14 +76,78 @@ defmodule Ops.Lanes do
     :ok
   end
 
-  defp main_libs(root) do
+  defp optional_deps(root), do: lock_deps(root, & &1[:optional])
+
+  defp lock_deps(root, keep?) do
+    for {app, entry} <- Mix.Dep.Lock.read(Path.join(root, "mix.lock")),
+        is_tuple(entry) and tuple_size(entry) > 5,
+        into: %{} do
+      {to_string(app), for({dep, _req, opts} <- elem(entry, 5), keep?.(opts), do: to_string(dep))}
+    end
+  end
+
+  defp held(optional, dep, graph), do: Enum.filter(Map.get(optional, dep, []), &(&1 in graph))
+
+  defp graph(dir, root) do
+    required = lock_deps(root, &(!&1[:optional]))
+    test? = &(&1[:only] == nil or :test in List.wrap(&1[:only]))
+    walk(Enum.map(project_deps(dir, test?), &{&1, dir}), required, MapSet.new())
+  end
+
+  defp walk([], _required, graph), do: graph
+
+  defp walk([{{name, opts}, base} | rest], required, graph) do
+    name = to_string(name)
+
+    cond do
+      MapSet.member?(graph, name) ->
+        walk(rest, required, graph)
+
+      path = opts[:path] ->
+        dir = Path.expand(path, base)
+        children = project_deps(dir, &(&1[:only] == nil and !&1[:optional]))
+        walk(Enum.map(children, &{&1, dir}) ++ rest, required, MapSet.put(graph, name))
+
+      true ->
+        children = for dep <- Map.get(required, name, []), do: {{dep, []}, base}
+        walk(children ++ rest, required, MapSet.put(graph, name))
+    end
+  end
+
+  defp project_deps(dir, keep?) do
+    if File.regular?(Path.join(dir, "mix.exs")) do
+      env = Mix.env()
+      Mix.env(:test)
+
+      try do
+        Mix.Project.in_project(String.to_atom(Path.basename(dir)), dir, fn _ ->
+          for dep <- Mix.Project.config()[:deps] || [],
+              {name, opts} = normalize(dep),
+              keep?.(opts),
+              do: {name, opts}
+        end)
+      after
+        Mix.env(env)
+      end
+    else
+      []
+    end
+  end
+
+  defp normalize({name, opts}) when is_list(opts), do: {name, opts}
+  defp normalize({name, _req}), do: {name, []}
+  defp normalize({name, _req, opts}), do: {name, opts}
+
+  defp main_dirs(root) do
     with {out, 0} <-
            System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"], cd: root),
          [top, common] <- String.split(out, "\n", trim: true),
          true <- physical(top) == physical(root),
          main = Path.dirname(Path.expand(common, root)),
          true <- physical(main) != physical(root) do
-      Path.wildcard(Path.join(main, "packages/*/_build/test/lib"))
+      for dir <- Path.wildcard(Path.join(main, "packages/*")),
+          File.dir?(Path.join(dir, "_build/test/lib")),
+          do: {dir, main}
     else
       _ -> []
     end
