@@ -98,6 +98,22 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     refute Enum.any?(RowLevelSecurity.status(TestRepo), fn {_table, on} -> on end)
   end
 
+  @tag subject: "platform/FR-078/S2/skips-tables-the-repo-lacks"
+  test "the switch skips a tenant table the repo's migrations did not create" do
+    TestRepo.query!(~s{ALTER TABLE "tenant_export_runs" RENAME TO "rls_unmigrated_probe"})
+
+    assert "tenant_export_runs" in RowLevelSecurity.tables()
+    refute "tenant_export_runs" in RowLevelSecurity.tables(TestRepo)
+
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: true)
+    assert :ok = RowLevelSecurity.apply(TestRepo)
+    assert Enum.all?(RowLevelSecurity.status(TestRepo), fn {_table, on} -> on end)
+
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: false)
+    assert :ok = RowLevelSecurity.apply(TestRepo)
+    assert RowLevelSecurity.coverage(TestRepo).missing == []
+  end
+
   describe "with row-level security on" do
     setup do
       {a, scope_a} = Generators.Tenancy.tenant_with_scope()

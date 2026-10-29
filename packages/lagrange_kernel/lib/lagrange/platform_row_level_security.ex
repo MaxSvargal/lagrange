@@ -25,6 +25,19 @@ defmodule Lagrange.Platform.RowLevelSecurity do
     |> Enum.sort()
   end
 
+  @doc false
+  @spec tables(module()) :: [String.t()]
+  def tables(repo) do
+    %{rows: rows} =
+      repo.query!(
+        "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace " <>
+          "AND relkind IN ('r', 'p') AND relname = ANY($1)",
+        [tables()]
+      )
+
+    rows |> List.flatten() |> Enum.sort()
+  end
+
   @doc "Enables or disables enforcement on every tenant table as the switch says."
   @spec apply(module()) :: :ok
   def apply(repo) do
@@ -32,15 +45,15 @@ defmodule Lagrange.Platform.RowLevelSecurity do
   end
 
   @doc "Enables and forces row-level security on every tenant table."
-  @spec enable(module(), [String.t()]) :: :ok
-  def enable(repo, tables \\ tables()) do
-    alter(repo, tables, "ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
+  @spec enable(module(), [String.t()] | nil) :: :ok
+  def enable(repo, tables \\ nil) do
+    alter(repo, tables || tables(repo), "ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
   end
 
   @doc "Disables row-level security on every tenant table; the policies stay."
-  @spec disable(module(), [String.t()]) :: :ok
-  def disable(repo, tables \\ tables()) do
-    alter(repo, tables, "NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY")
+  @spec disable(module(), [String.t()] | nil) :: :ok
+  def disable(repo, tables \\ nil) do
+    alter(repo, tables || tables(repo), "NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY")
   end
 
   @doc "Each tenant table and whether it enforces its policy."
@@ -69,7 +82,7 @@ defmodule Lagrange.Platform.RowLevelSecurity do
       )
 
     present = MapSet.new(rows, &hd/1)
-    declared = MapSet.new(tables())
+    declared = MapSet.new(tables(repo))
 
     %{
       missing: declared |> MapSet.difference(present) |> Enum.sort(),

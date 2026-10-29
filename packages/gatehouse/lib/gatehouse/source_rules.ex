@@ -114,6 +114,26 @@ defmodule Gatehouse.SourceRules do
     |> Enum.sort()
   end
 
+  @doc """
+  The files git lists under `root`, tracked or untracked but not ignored,
+  matching `globs` (`Gatehouse.Glob`), relative and sorted: `files/2` for a
+  glob whose walk would enter ignored trees or follow their symlinks.
+  """
+  def listed(root, globs) do
+    regex = Gatehouse.Glob.to_regex(globs)
+
+    Gatehouse.SourceCache.once({:listed, root}, fn _ ->
+      {out, 0} =
+        System.cmd("git", ~w(ls-files -z --cached --others --exclude-standard), cd: root)
+
+      String.split(out, <<0>>, trim: true)
+    end)
+    |> Enum.filter(&Regex.match?(regex, &1))
+    |> Enum.reject(&excluded?/1)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   @doc "`matcher`'s lines in the file at `rel`, cached by its content."
   def lines(root, rel, key, matcher) do
     path = Path.join(root, rel)

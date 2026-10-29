@@ -123,17 +123,22 @@ defmodule Gatehouse.Tests.Lanes do
 
   @doc """
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
-  adds the table's gate lanes to the same pool.
+  adds the table's gate lanes to the same pool; with `--dry-run` it prints
+  them and runs none.
   """
   def affected(args, opts \\ []) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
+    dry_run? = "--dry-run" in args
     opts = Keyword.merge([root: root, table: table], opts)
 
     case {Affected.select(root, args -- ["--gate"]), gate} do
       {:none, []} ->
         :ok
+
+      {:none, gate} when dry_run? ->
+        print(gate)
 
       {:none, gate} ->
         Mix.Task.run("compile")
