@@ -43,6 +43,12 @@ HTTP, mail, the payment provider, object storage and subprocesses run in a
 declared effect (`lagrange_resource:effects`), never in a change, validation
 or `after_action`. The `effects.check` gate reports one.
 
+## The framework checkout
+
+Only `mix.exs` names the checkout, through `lagrange/1`. Code that needs the
+checkout's files at run time or in a test calls
+`Lagrange.Product.framework_root/0`; never evaluate a `lagrange.exs` file.
+
 ## Sub-rules
 
 - `lagrange_platform:product`: declaring the product.

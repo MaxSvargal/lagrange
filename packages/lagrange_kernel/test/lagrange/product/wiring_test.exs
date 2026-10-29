@@ -4,6 +4,7 @@ defmodule Lagrange.Product.WiringTest do
   use ExUnit.Case, async: false
   @moduletag :tmp_dir
 
+  alias Lagrange.Product.Upgrade.Layout
   alias Lagrange.Product.Wiring
 
   @checkout Path.expand("../../../../..", __DIR__)
@@ -30,11 +31,16 @@ defmodule Lagrange.Product.WiringTest do
   defmodule ProductApp.MixProject do
     use Mix.Project
 
-    @lagrange "../../lagrange.exs" |> Path.expand(__DIR__) |> Code.eval_file() |> elem(0)
+    @lagrange elem(Code.eval_file("../../lagrange.exs", __DIR__), 0)
 
     def project, do: [app: :product_app, deps: deps()]
 
-    defp deps, do: [{:lagrange_engine, path: lagrange("lagrange_engine")}]
+    defp deps do
+      [
+        {:lagrange_kernel, path: lagrange("lagrange_kernel")},
+        {:lagrange_engine, path: lagrange("lagrange_engine")}
+      ]
+    end
 
     defp lagrange(package), do: Path.join([@lagrange, "packages", package])
   end
@@ -45,7 +51,7 @@ defmodule Lagrange.Product.WiringTest do
 
   config :product_app, ecto_repos: [ProductApp.Repo]
 
-  lagrange = "../lagrange.exs" |> Path.expand(__DIR__) |> Code.eval_file() |> elem(0)
+  lagrange = elem(Code.eval_file("../lagrange.exs", __DIR__), 0)
 
   # Absent only until the first `mix deps.get` fetches Lagrange.
   framework_configs =
@@ -90,11 +96,19 @@ defmodule Lagrange.Product.WiringTest do
   defmodule ProductApp.TemplateTest do
     use ExUnit.Case
 
-    @packages "../../../lagrange.exs"
-              |> Path.expand(__DIR__)
-              |> Code.eval_file()
-              |> elem(0)
-              |> Path.join("packages")
+    @root Path.expand("../../../..", __DIR__)
+    @packages @root |> Path.join("lagrange.exs") |> Code.eval_file() |> elem(0) |> Path.join("packages")
+
+    def copied, do: for(file <- ~w(.gatehouse.exs lagrange.exs), do: Path.join(@root, file))
+  end
+  """
+
+  @release """
+  defmodule ProductApp.Release do
+    @root Path.expand("../../../..", __DIR__)
+
+    def framework, do: Path.expand(elem(Code.eval_file("lagrange.exs", @root), 0))
+    def copied, do: [".gatehouse.exs", "lagrange.exs"]
   end
   """
 
@@ -112,7 +126,8 @@ defmodule Lagrange.Product.WiringTest do
       "config/prod.exs" => "import Config\n",
       "apps/product_app/mix.exs" => @app_mix,
       "apps/product_app/test/test_helper.exs" => @test_helper,
-      "apps/product_app/test/promoted/template_test.exs" => @promoted
+      "apps/product_app/test/promoted/template_test.exs" => @promoted,
+      "apps/product_app/lib/product_app/release.ex" => @release
     })
 
     %{product: tmp}
@@ -160,8 +175,13 @@ defmodule Lagrange.Product.WiringTest do
     refute gatehouse =~ "lagrange.exs"
     assert gatehouse =~ ~s|System.get_env("LAGRANGE_PATH") \|\| "deps/lagrange"|
 
-    assert File.read!(Path.join(product, "apps/product_app/test/promoted/template_test.exs")) =~
-             ~s|Path.expand("../../../deps/lagrange", __DIR__)|
+    promoted = File.read!(Path.join(product, "apps/product_app/test/promoted/template_test.exs"))
+    assert promoted =~ ~s|Lagrange.Product.framework_root() \|> Path.join("packages")|
+    assert promoted =~ "~w(.gatehouse.exs)"
+
+    release = File.read!(Path.join(product, "apps/product_app/lib/product_app/release.ex"))
+    assert release =~ "Path.expand(Lagrange.Product.framework_root())"
+    assert release =~ ~s|[".gatehouse.exs"]|
 
     after_ = File.cd!(product, fn -> configs() end)
 
@@ -191,6 +211,125 @@ defmodule Lagrange.Product.WiringTest do
     refute config =~ ~r/AXONN_|TestRepo|TestSupport|Fixture/
     assert length(String.split(config, "\n")) - length(String.split(@config, "\n")) < 30
     assert File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
+  end
+
+  @tag scenario: "platform/FR-079/S4"
+  test "the upgrade keeps lagrange.exs while a source it cannot rewrite still names it", %{
+    product: product
+  } do
+    locator = "apps/product_app/lib/product_app/locator.ex"
+
+    write(product, %{
+      locator => """
+      defmodule ProductApp.Locator do
+        def framework(root), do: root |> Path.join("lagrange.exs") |> File.read!()
+      end
+      """
+    })
+
+    File.cd!(product, fn ->
+      Igniter.new()
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+      |> Igniter.do_or_dry_run(yes: true)
+    end)
+
+    assert File.exists?(Path.join(product, "lagrange.exs"))
+
+    assert [
+             {"lagrange.exs", 1, _checkout},
+             {^locator, 2, "names lagrange.exs, which the upgrade removes"}
+           ] = Wiring.findings(product)
+  end
+
+  @forms [
+    {~S{"lagrange.exs" |> Code.eval_file() |> elem(0)}, ~S{"deps/lagrange"}},
+    {~S{Code.eval_file("lagrange.exs") |> elem(0)}, ~S{"deps/lagrange"}},
+    {~S{elem(Code.eval_file("lagrange.exs", __DIR__), 0)},
+     ~S{Path.expand("deps/lagrange", __DIR__)}},
+    {~S{elem(Code.eval_file("../../lagrange.exs", __DIR__), 0)},
+     ~S{Path.expand("../../deps/lagrange", __DIR__)}},
+    {~S{elem(Code.eval_file("lagrange.exs", @root), 0)}, ~S{Path.expand("deps/lagrange", @root)}},
+    {~S{elem(Code.eval_file("lagrange.exs", root()), 0)},
+     ~S{Path.expand("deps/lagrange", root())}},
+    {~S{"../lagrange.exs" |> Path.expand(__DIR__) |> Code.eval_file() |> elem(0)},
+     ~S{Path.expand("../deps/lagrange", __DIR__)}},
+    {~S{@root |> Path.join("lagrange.exs") |> Code.eval_file() |> elem(0)},
+     ~S{Path.expand("deps/lagrange", @root)}},
+    {~S{elem(Code.eval_file(Path.join(@root, "lagrange.exs")), 0)},
+     ~S{Path.expand("deps/lagrange", @root)}},
+    {~S{elem(Code.eval_file(path("lagrange.exs")), 0)}, nil}
+  ]
+
+  @tag scenario: "platform/FR-079/S2"
+  test "every call form of an evaluation is found and rewritten", %{product: product} do
+    File.cd!(product, fn ->
+      for {form, default} <- @forms do
+        source = """
+        defmodule ProductApp.Framework do
+          @root Path.expand("../..", __DIR__)
+          def framework, do: #{form}
+          def root, do: @root
+          def path(file), do: Path.join(@root, file)
+        end
+        """
+
+        lib = "apps/product_app/lib/product_app/framework.ex"
+        assert [{^lib, 3, "evaluates lagrange.exs"}] = Wiring.file_findings(lib, source), form
+
+        assert {:ok, rewritten, %{}} = Layout.transform(lib, source)
+        assert rewritten =~ "def framework, do: Lagrange.Product.framework_root()", form
+        assert Wiring.file_findings(lib, rewritten) == [], form
+
+        mix = "apps/product_app/mix.exs"
+        {:ok, inlined, %{}} = Layout.transform(mix, source)
+
+        if default do
+          assert inlined =~ ~s|System.get_env("LAGRANGE_PATH") \|\| #{default}|, form
+          assert Wiring.file_findings(mix, inlined) == [], form
+        else
+          assert inlined == source
+        end
+      end
+    end)
+  end
+
+  test "an app reaching the kernel through another package calls framework_root/0", %{
+    product: product
+  } do
+    write(product, %{
+      "apps/platform_user/mix.exs" => ~s|defp deps, do: [{:lagrange_platform, path: "x"}]\n|,
+      "apps/tools/mix.exs" => ~s|defp deps, do: [{:lagrange_host, path: "x"}]\n|
+    })
+
+    source = ~s|def framework, do: elem(Code.eval_file("lagrange.exs", __DIR__), 0)\n|
+
+    File.cd!(product, fn ->
+      assert {:ok, "def framework, do: Lagrange.Product.framework_root()\n", %{}} =
+               Layout.transform("apps/platform_user/test/framework_test.exs", source)
+
+      assert {:ok, tools, %{}} = Layout.transform("apps/tools/test/framework_test.exs", source)
+
+      assert tools =~
+               ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("deps/lagrange", __DIR__)|
+    end)
+  end
+
+  test "an attribute only the evaluation read goes with it", %{product: product} do
+    source = """
+    defmodule ProductApp.Framework do
+      @root Path.expand("../..", __DIR__)
+      @framework elem(Code.eval_file("lagrange.exs", @root), 0)
+      def framework, do: @framework
+    end
+    """
+
+    {:ok, rewritten, %{}} =
+      File.cd!(product, fn ->
+        Layout.transform("apps/product_app/lib/product_app/framework.ex", source)
+      end)
+
+    refute rewritten =~ "@root"
+    assert rewritten =~ "@framework Lagrange.Product.framework_root()"
   end
 
   @tag scenario: "platform/FR-079/S3"

@@ -376,6 +376,7 @@ fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.Upgrade.run/5
 fun Lagrange.Product.Wiring.findings/1
+fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0

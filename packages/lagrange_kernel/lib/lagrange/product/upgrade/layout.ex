@@ -2,17 +2,18 @@ if Code.ensure_loaded?(Igniter) do
   defmodule Lagrange.Product.Upgrade.Layout do
     @moduledoc """
     Moves a product off `lagrange.exs` (`platform/FR-079`). Each evaluation
-    of it becomes the inline expression, and `@lagrange` folds into
-    `lagrange/1`. A config file's package config imports go; of the keys
-    they gave the product, the product-owned ones it does not set itself are
-    written into it, or into the environment's file where only some
-    environments had them. A test helper's package migration list becomes
-    `LagrangeTestKit.migration_paths/0`, `.gatehouse.exs` stops listing
-    `lagrange.exs`, and the file goes.
+    of it in any source file becomes the inline expression in `mix.exs`, a
+    config file, a root `.exs` script or a project that does not reach
+    `lagrange_kernel`, and `Lagrange.Product.framework_root/0` elsewhere. A
+    list naming the file drops it, and `@lagrange` folds into `lagrange/1`.
+    A config file's package config imports go; of the keys they gave the
+    product, the product-owned ones it does not set itself are written into
+    it, or into the environment's file where only some environments had
+    them. A test helper's package migration list becomes
+    `LagrangeTestKit.migration_paths/0`, and the file goes unless a source
+    still names it, which the upgrade reports.
     """
 
-    @evaluation ~r/"((?:\.\.\/)*)lagrange\.exs"\s*(\|>\s*Path\.expand\(__DIR__\)\s*)?\|>\s*Code\.eval_file\(\)\s*\|>\s*elem\(0\)/
-    @call ~r/Code\.eval_file\(\s*"((?:\.\.\/)*)lagrange\.exs"\s*\)\s*\|>\s*elem\(0\)/
     @migrations ~r/lagrange_\w+\/(?:priv\/repo|dev\/standalone)|packages\[:lagrange_\w+\]|dev\/standalone\/migrations/
     @own_migrations ~s|LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]|
     @envs [:dev, :test, :prod]
@@ -48,8 +49,9 @@ if Code.ensure_loaded?(Igniter) do
       {:lagrange_storage, Lagrange.Storage.Filesystem,
        source: ~s|[root: Path.expand("../tmp/storage", __DIR__)]|}
     ]
-    @sources ~w(mix.exs .gatehouse.exs config/*.exs test/**/*.exs apps/*/mix.exs apps/*/config/*.exs
+    @sources ~w(mix.exs config/*.exs test/**/*.exs apps/*/mix.exs apps/*/config/*.exs
                 apps/*/test/**/*.exs)
+    @framework_root "Lagrange.Product.framework_root()"
 
     @doc false
     @spec migrate(Igniter.t()) :: Igniter.t()
@@ -64,14 +66,45 @@ if Code.ensure_loaded?(Igniter) do
         end)
 
       igniter =
+        for path <- Lagrange.Product.Wiring.sources("."),
+            File.read!(path) =~ "lagrange.exs",
+            reduce: igniter,
+            do: (igniter -> Igniter.include_existing_file(igniter, path))
+
+      igniter =
         for source <- Rewrite.sources(igniter.rewrite),
             path = Rewrite.Source.get(source, :path),
-            String.ends_with?(path, ".exs") or Path.basename(path) == "mix.exs",
+            Path.extname(path) in [".ex", ".exs"],
             reduce: igniter do
           igniter -> rewrite(igniter, path)
         end
 
-      if File.exists?("lagrange.exs"), do: Igniter.rm(igniter, "lagrange.exs"), else: igniter
+      remove_checkout(igniter)
+    end
+
+    defp remove_checkout(igniter) do
+      callers =
+        for source <- Rewrite.sources(igniter.rewrite),
+            path = Rewrite.Source.get(source, :path),
+            {path, line, message} <-
+              Lagrange.Product.Wiring.file_findings(path, Rewrite.Source.get(source, :content)),
+            String.contains?(message, "lagrange.exs"),
+            do: "#{path}:#{line} #{message}"
+
+      cond do
+        not File.exists?("lagrange.exs") ->
+          igniter
+
+        callers == [] ->
+          Igniter.rm(igniter, "lagrange.exs")
+
+        true ->
+          Igniter.add_warning(
+            igniter,
+            "lagrange.exs stays until these stop naming it; call Lagrange.Product.framework_root/0 instead:\n" <>
+              Enum.join(callers, "\n")
+          )
+      end
     end
 
     defp rewrite(igniter, path) do
@@ -115,30 +148,206 @@ if Code.ensure_loaded?(Igniter) do
             {:ok, String.t(), %{Path.t() => String.t()}} | {:warning, String.t()}
     def transform(path, content) do
       with {:ok, content, apart} <- inline_config(path, content) do
-        content =
+        updated =
           content
-          |> expressions()
+          |> references(path)
+          |> drop_orphaned_attributes(content)
           |> fold_attribute(path)
           |> test_helper(path)
-          |> gatehouse(path)
           |> drop_unused_bindings()
 
-        {:ok, content, apart}
+        {:ok, updated, apart}
       end
     end
 
-    defp expressions(content) do
-      content
-      |> then(
-        &Regex.replace(@evaluation, &1, fn _all, rel, expand ->
-          if expand == "",
-            do: inspect(rel <> "deps/lagrange") |> inline(),
-            else: inline(~s|Path.expand("#{rel}deps/lagrange", __DIR__)|)
+    defp references(content, path) do
+      with true <- String.contains?(content, "lagrange.exs"),
+           {:ok, ast} <- Sourceror.parse_string(content) do
+        {_ast, patches} =
+          Macro.prewalk(ast, [], fn node, patches ->
+            case reference(node, inline?(path)) do
+              {:replace, text} -> {nil, [patch(node, text) | patches]}
+              :keep -> {node, patches}
+            end
+          end)
+
+        Sourceror.patch_string(content, patches)
+      else
+        _none -> content
+      end
+    end
+
+    defp drop_orphaned_attributes(content, content), do: content
+
+    defp drop_orphaned_attributes(content, original) do
+      with {:ok, ast} <- Sourceror.parse_string(content),
+           {:ok, was} <- Sourceror.parse_string(original) do
+        orphans = MapSet.difference(attribute_reads(was), attribute_reads(ast))
+
+        {_ast, ranges} =
+          Macro.prewalk(ast, [], fn
+            {:@, _, [{name, _, [_value]}]} = node, ranges when is_atom(name) ->
+              if name in orphans,
+                do: {node, [Sourceror.get_range(node) | ranges]},
+                else: {node, ranges}
+
+            node, ranges ->
+              {node, ranges}
+          end)
+
+        lines = String.split(content, "\n")
+        cut = MapSet.new(for %{start: s, end: e} <- ranges, line <- s[:line]..e[:line], do: line)
+
+        lines
+        |> Enum.with_index(1)
+        |> Enum.reject(fn {_line, number} -> number in cut end)
+        |> Enum.map_join("\n", &elem(&1, 0))
+      else
+        _unparsed -> content
+      end
+    end
+
+    defp attribute_reads(ast) do
+      {_ast, reads} =
+        Macro.prewalk(ast, MapSet.new(), fn
+          {:@, _, [{name, _, context}]} = node, reads when is_atom(name) and is_atom(context) ->
+            {node, MapSet.put(reads, name)}
+
+          node, reads ->
+            {node, reads}
         end)
-      )
-      |> then(
-        &Regex.replace(@call, &1, fn _all, rel -> inline(inspect(rel <> "deps/lagrange")) end)
-      )
+
+      reads
+    end
+
+    defp patch(node, text), do: %{range: Sourceror.get_range(node), change: text}
+
+    defp reference(node, inline?) do
+      case Lagrange.Product.Wiring.evaluation(node) do
+        {:ok, file, base} when inline? ->
+          case default(file, base) do
+            {:ok, default} -> {:replace, inline(default)}
+            :error -> :keep
+          end
+
+        {:ok, _file, _base} ->
+          {:replace, @framework_root}
+
+        :error ->
+          unlisted(node)
+      end
+    end
+
+    defp unlisted({:__block__, meta, [items]}) when is_list(items) do
+      kept = Enum.reject(items, &checkout_name?/1)
+
+      if length(kept) < length(items),
+        do: {:replace, Sourceror.to_string({:__block__, meta, [kept]})},
+        else: :keep
+    end
+
+    defp unlisted({:sigil_w, meta, [{:<<>>, string_meta, [words]}, modifiers]})
+         when is_binary(words) do
+      kept = words |> String.split() |> Enum.reject(&checkout_word?/1)
+
+      if length(kept) < length(String.split(words)),
+        do:
+          {:replace,
+           Sourceror.to_string(
+             {:sigil_w, meta, [{:<<>>, string_meta, [Enum.join(kept, " ")]}, modifiers]}
+           )},
+        else: :keep
+    end
+
+    defp unlisted(_node), do: :keep
+
+    defp checkout_name?({:__block__, _, [text]}) when is_binary(text), do: checkout_word?(text)
+    defp checkout_name?(_item), do: false
+
+    defp checkout_word?(word),
+      do: word == "lagrange.exs" or String.ends_with?(word, "/lagrange.exs")
+
+    defp default({:__block__, _, [file]}, base) when is_binary(file), do: located(file, base)
+
+    defp default({:|>, _, [{:__block__, _, [file]}, {{:., _, [path, :expand]}, _, [base]}]}, nil)
+         when is_binary(file),
+         do: if(path?(path), do: located(file, base), else: :error)
+
+    defp default({{:., _, [path, :expand]}, _, [{:__block__, _, [file]}, base]}, nil)
+         when is_binary(file),
+         do: if(path?(path), do: located(file, base), else: :error)
+
+    defp default({{:., _, [path, :join]}, _, [base, {:__block__, _, [file]}]}, nil)
+         when is_binary(file),
+         do: if(path?(path), do: located(file, base), else: :error)
+
+    defp default({:|>, _, [base, {{:., _, [path, :join]}, _, [{:__block__, _, [file]}]}]}, nil)
+         when is_binary(file),
+         do: if(path?(path), do: located(file, base), else: :error)
+
+    defp default(_file, _base), do: :error
+
+    defp path?({:__aliases__, _, [:Path]}), do: true
+    defp path?(_module), do: false
+
+    defp located(file, base) do
+      with true <- checkout_word?(file) do
+        deps = String.replace_suffix(file, "lagrange.exs", "") <> "deps/lagrange"
+
+        {:ok,
+         if(base == nil,
+           do: inspect(deps),
+           else: ~s|Path.expand(#{inspect(deps)}, #{Sourceror.to_string(base)})|
+         )}
+      else
+        false -> :error
+      end
+    end
+
+    defp inline?(path) do
+      Path.basename(path) == "mix.exs" or "config" in Path.split(Path.dirname(path)) or
+        (Path.dirname(path) == "." and String.starts_with?(Path.basename(path), ".")) or
+        not kernel_project?(Path.dirname(path))
+    end
+
+    defp kernel_project?(dir) do
+      mix = Path.join(dir, "mix.exs")
+
+      cond do
+        File.regular?(mix) ->
+          mix |> File.read!() |> packages() |> Enum.any?(&(&1 in kernel_users()))
+
+        dir in [".", "/"] ->
+          false
+
+        true ->
+          kernel_project?(Path.dirname(dir))
+      end
+    end
+
+    defp packages(mix),
+      do: for([_all, name] <- Regex.scan(~r/\{:(lagrange_\w+)\b/, mix), do: name)
+
+    defp kernel_users do
+      graph =
+        for mix <-
+              Path.wildcard(
+                Path.join(
+                  Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange",
+                  "packages/*/mix.exs"
+                )
+              ),
+            into: %{},
+            do: {mix |> Path.dirname() |> Path.basename(), mix |> File.read!() |> packages()}
+
+      reach(graph, MapSet.new(["lagrange_kernel"]))
+    end
+
+    defp reach(graph, users) do
+      grown =
+        for {name, deps} <- graph, Enum.any?(deps, &(&1 in users)), into: users, do: name
+
+      if MapSet.equal?(grown, users), do: users, else: reach(graph, grown)
     end
 
     defp inline(default), do: ~s|(System.get_env("LAGRANGE_PATH") \|\| #{default})|
@@ -169,17 +378,8 @@ if Code.ensure_loaded?(Igniter) do
 
     defp migration_list(_node, _text), do: :keep
 
-    defp gatehouse(content, path) do
-      if Path.basename(path) == ".gatehouse.exs",
-        do:
-          content
-          |> String.replace(~r/"lagrange\.exs",\s*/, "")
-          |> String.replace(~r/,\s*"lagrange\.exs"/, ""),
-        else: content
-    end
-
     defp drop_unused_bindings(content) do
-      with true <- String.contains?(content, "LAGRANGE_PATH"),
+      with true <- String.contains?(content, ["LAGRANGE_PATH", @framework_root]),
            {:ok, ast} <- Sourceror.parse_string(content) do
         drop_unused_bindings(content, statements(ast))
       else
@@ -191,7 +391,7 @@ if Code.ensure_loaded?(Igniter) do
       unused =
         for {:=, _, [{name, _, nil}, value]} = node <- statements,
             is_atom(name),
-            String.contains?(Sourceror.to_string(value), "LAGRANGE_PATH"),
+            String.contains?(Sourceror.to_string(value), ["LAGRANGE_PATH", @framework_root]),
             not used?(name, List.delete(statements, node)),
             do: node
 

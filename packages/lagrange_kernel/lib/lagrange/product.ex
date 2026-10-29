@@ -12,6 +12,7 @@ defmodule Lagrange.Product do
   @platform_subjects [:member_joined, :payment_due]
   @platform_kinds []
   @units [:token, :request, :megabyte]
+  @checkout Path.expand("../../../..", __DIR__)
 
   @doc "The notification subjects the platform owns; a product may not declare them."
   @spec platform_subjects() :: [atom()]
@@ -24,4 +25,20 @@ defmodule Lagrange.Product do
   @doc "The units a meter may count in."
   @spec units() :: [atom()]
   def units, do: @units
+
+  @doc """
+  The framework checkout the product's Lagrange packages resolve from
+  (`platform/FR-079`): the one holding `lagrange_kernel` among the current
+  Mix project's dependencies, else the one this module was compiled from.
+  """
+  @spec framework_root() :: Path.t()
+  def framework_root do
+    with true <- Code.ensure_loaded?(Mix.Project),
+         true <- Mix.Project.get() != nil,
+         kernel when is_binary(kernel) <- Mix.Project.deps_paths()[:lagrange_kernel] do
+      Path.expand("../..", kernel)
+    else
+      _outside_a_product -> @checkout
+    end
+  end
 end

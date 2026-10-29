@@ -1,14 +1,13 @@
 defmodule Lagrange.Product.Wiring do
   @moduledoc """
   Each place a product knows the framework checkout beyond resolving its
-  dependencies (`platform/FR-079`): a `lagrange.exs`, an evaluation of one,
-  a config import from outside the product's `config/`, and a test helper
-  naming a package's migrations directory.
+  dependencies (`platform/FR-079`): a `lagrange.exs`, an evaluation of it or
+  another use of its path in any source file, a config import from outside
+  the product's `config/`, and a test helper naming a package's migrations
+  directory.
   """
 
-  @sources ~w(mix.exs .gatehouse.exs config/**/*.exs test/**/*.exs apps/*/mix.exs
-              apps/*/config/**/*.exs apps/*/test/**/*.exs)
-  @evaluation ~r/"[^"\n]*lagrange\.exs"[^\n]*Code\.eval_file|Code\.eval_file\(\s*"[^"\n]*lagrange\.exs"/
+  @skipped ~w(deps _build node_modules)
   @migrations ~r/lagrange_\w+\/(?:priv\/repo|dev\/standalone)|packages\[:lagrange_\w+\]|dev\/standalone\/migrations/
 
   @type finding :: {path :: String.t(), line :: pos_integer(), message :: String.t()}
@@ -16,13 +15,34 @@ defmodule Lagrange.Product.Wiring do
   @doc "The findings in the product at `root`, by path and line."
   @spec findings(Path.t()) :: [finding()]
   def findings(root) do
-    files =
-      for glob <- @sources,
-          path <- Path.wildcard(Path.join(root, glob), match_dot: true),
-          not String.contains?(path, ["/deps/", "/_build/"]),
-          do: {Path.relative_to(path, root), File.read!(path)}
+    checkout(root) ++
+      Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1))))
+  end
 
-    checkout(root) ++ Enum.flat_map(Enum.sort(files), &file_findings/1)
+  @doc false
+  @spec sources(Path.t()) :: [Path.t()]
+  def sources(root) do
+    root
+    |> File.ls!()
+    |> Enum.reject(&(&1 in @skipped or hidden_dir?(root, &1)))
+    |> Enum.flat_map(fn entry ->
+      if File.dir?(Path.join(root, entry)),
+        do: Path.wildcard(Path.join([root, entry, "**/*.{ex,exs}"])),
+        else: [Path.join(root, entry)]
+    end)
+    |> Enum.map(&Path.relative_to(&1, root))
+    |> Enum.filter(&(Path.extname(&1) in [".ex", ".exs"]))
+    |> Enum.reject(fn path -> Enum.any?(Path.split(path), &(&1 in @skipped)) end)
+    |> Enum.sort()
+  end
+
+  defp hidden_dir?(root, entry),
+    do: String.starts_with?(entry, ".") and File.dir?(Path.join(root, entry))
+
+  @doc false
+  @spec file_findings(Path.t(), String.t()) :: [finding()]
+  def file_findings(path, source) do
+    checkout_uses(path, source) ++ imports(path, source) ++ migrations(path, source)
   end
 
   defp checkout(root) do
@@ -31,15 +51,92 @@ defmodule Lagrange.Product.Wiring do
       else: []
   end
 
-  defp file_findings({path, source}) do
-    evaluations(path, source) ++ imports(path, source) ++ migrations(path, source)
+  defp checkout_uses(path, source) do
+    with true <- String.contains?(source, "lagrange.exs"),
+         {:ok, ast} <- parse(source) do
+      {_ast, found} =
+        Macro.prewalk(ast, [], fn node, acc ->
+          cond do
+            evaluation(node) != :error ->
+              {nil, [{path, line(node), "evaluates lagrange.exs"} | acc]}
+
+            names_checkout_here?(node) ->
+              {node, [{path, line(node), "names lagrange.exs, which the upgrade removes"} | acc]}
+
+            true ->
+              {node, acc}
+          end
+        end)
+
+      found |> Enum.reverse() |> Enum.uniq()
+    else
+      _none -> []
+    end
   end
 
-  defp evaluations(path, source) do
-    for {line, number} <- numbered(source),
-        Regex.match?(@evaluation, line),
-        do: {path, number, "evaluates lagrange.exs"}
+  @doc false
+  @spec parse(String.t()) :: {:ok, Macro.t()} | {:error, term()}
+  def parse(source) do
+    Code.string_to_quoted(source,
+      columns: true,
+      token_metadata: true,
+      literal_encoder: &{:ok, {:__block__, &2, [&1]}}
+    )
   end
+
+  @doc false
+  @spec evaluation(Macro.t()) :: {:ok, Macro.t(), Macro.t() | nil} | :error
+  def evaluation({:elem, _, [call, index]}),
+    do: if(zero?(index), do: eval_file(call), else: :error)
+
+  def evaluation({:|>, _, [call, {:elem, _, [index]}]}),
+    do: if(zero?(index), do: eval_file(call), else: :error)
+
+  def evaluation(_node), do: :error
+
+  defp zero?({:__block__, _, [0]}), do: true
+  defp zero?(index), do: index == 0
+
+  defp eval_file({{:., _, [{:__aliases__, _, [:Code]}, :eval_file]}, _, [path | base]})
+       when length(base) <= 1,
+       do: named(path, List.first(base))
+
+  defp eval_file({:|>, _, [path, {{:., _, [{:__aliases__, _, [:Code]}, :eval_file]}, _, base}]})
+       when length(base) <= 1,
+       do: named(path, List.first(base))
+
+  defp eval_file(_call), do: :error
+
+  defp named(path, base), do: if(names_checkout?(path), do: {:ok, path, base}, else: :error)
+
+  defp names_checkout?(ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, false, fn
+        text, false when is_binary(text) -> {text, checkout_path?(text)}
+        node, found -> {node, found}
+      end)
+
+    found
+  end
+
+  @doc false
+  @spec checkout_path?(String.t()) :: boolean()
+  def checkout_path?(text) do
+    text
+    |> String.split()
+    |> Enum.any?(&(&1 == "lagrange.exs" or String.ends_with?(&1, "/lagrange.exs")))
+  end
+
+  defp names_checkout_here?({:__block__, _, [text]}) when is_binary(text),
+    do: checkout_path?(text)
+
+  defp names_checkout_here?({:<<>>, _, parts}),
+    do: Enum.any?(parts, &(is_binary(&1) and checkout_path?(&1)))
+
+  defp names_checkout_here?(_node), do: false
+
+  defp line({_form, meta, _args}) when is_list(meta), do: meta[:line] || 1
+  defp line(_node), do: 1
 
   defp migrations(path, source) do
     if Path.basename(path) == "test_helper.exs",
