@@ -29,7 +29,10 @@ defmodule KitTest do
 end
 
 defmodule KitTest.Repo do
-  use Ecto.Repo, otp_app: :lagrange_test_kit, adapter: Ecto.Adapters.Postgres
+  use AshPostgres.Repo, otp_app: :lagrange_test_kit, warn_on_missing_ash_functions?: false
+
+  def installed_extensions, do: []
+  def min_pg_version, do: %Version{major: 16, minor: 0, patch: 0}
 end
 
 defmodule KitTest.Subscriber do
@@ -37,7 +40,7 @@ defmodule KitTest.Subscriber do
   use Ecto.Schema
 
   schema "kit_subscribers" do
-    field :email, :string
+    field(:email, :string)
   end
 end
 
@@ -58,8 +61,8 @@ defmodule KitTest.Notes do
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
-    resource KitTest.Note
-    resource KitTest.Label
+    resource(KitTest.Note)
+    resource(KitTest.Label)
   end
 end
 
@@ -68,20 +71,20 @@ defmodule KitTest.Label do
   use Ash.Resource, domain: KitTest.Notes, data_layer: Ash.DataLayer.Ets
 
   ets do
-    private? true
+    private?(true)
   end
 
   actions do
-    defaults [:read]
+    defaults([:read])
   end
 
   attributes do
-    uuid_primary_key :id
-    attribute :name, :string, allow_nil?: false, public?: true
+    uuid_primary_key(:id)
+    attribute(:name, :string, allow_nil?: false, public?: true)
   end
 
   identities do
-    identity :unique_name, [:name], pre_check_with: KitTest.Notes
+    identity(:unique_name, [:name], pre_check_with: KitTest.Notes)
   end
 end
 
@@ -90,27 +93,27 @@ defmodule KitTest.Note do
   use Ash.Resource, domain: KitTest.Notes, data_layer: Ash.DataLayer.Ets
 
   ets do
-    private? true
+    private?(true)
   end
 
   actions do
-    defaults [:read]
+    defaults([:read])
 
     create :create do
-      accept [:title, :pinned]
+      accept([:title, :pinned])
 
-      change fn changeset, _context ->
+      change(fn changeset, _context ->
         Process.put({KitTest.Note, :creates}, Process.get({KitTest.Note, :creates}, 0) + 1)
         changeset
-      end
+      end)
     end
   end
 
   attributes do
-    uuid_primary_key :id
-    attribute :title, :string, allow_nil?: false, public?: true
-    attribute :pinned, :boolean, allow_nil?: false, public?: true
-    attribute :body, :string, public?: true
+    uuid_primary_key(:id)
+    attribute(:title, :string, allow_nil?: false, public?: true)
+    attribute(:pinned, :boolean, allow_nil?: false, public?: true)
+    attribute(:body, :string, public?: true)
   end
 end
 
@@ -124,11 +127,11 @@ end
 defmodule KitTest.Router do
   use Phoenix.Router
 
-  get "/hello", KitTest.HelloController, :show
+  get("/hello", KitTest.HelloController, :show)
 end
 
 defmodule KitTest.Endpoint do
   use Phoenix.Endpoint, otp_app: :lagrange_test_kit
 
-  plug KitTest.Router
+  plug(KitTest.Router)
 end

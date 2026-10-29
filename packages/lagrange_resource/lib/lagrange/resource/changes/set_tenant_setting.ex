@@ -2,7 +2,7 @@ defmodule Lagrange.Resource.Changes.SetTenantSetting do
   @moduledoc """
   Records the action's tenant for its transaction's row-level security
   setting (`platform/FR-078`). Added to every tenant resource by
-  `Lagrange.Resource.Transformers.RowLevelSecurity`; atomic, so it adds no hook.
+  `Lagrange.Resource.Transformers.RowLevelSecurity`.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
@@ -16,10 +16,8 @@ defmodule Lagrange.Resource.Changes.SetTenantSetting do
   end
 
   @impl true
-  def atomic(changeset, _opts, _context) do
-    RowLevelSecurity.put(changeset.resource, tenant(changeset))
-    :ok
-  end
+  def atomic(changeset, _opts, _context),
+    do: RowLevelSecurity.put_atomic(changeset, tenant(changeset))
 
   defp tenant(changeset),
     do: changeset.to_tenant || changeset.tenant || changeset.context[:tenant_id]

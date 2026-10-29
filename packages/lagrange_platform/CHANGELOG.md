@@ -27,6 +27,23 @@
   (`platform/FR-071`). A product that keeps `hosting_reconcile` drains the
   jobs already enqueued there; elsewhere the next scheduled run goes on
   `maintenance`.
+- An organization's data exports to one archive (`tenancy/FR-031`): a JSONL
+  file per resource the purge removes, its stored objects and a manifest,
+  never an attribute marked sensitive, mailed as a link that expires in 24
+  hours; the archive is removed after 7 days. Owners request it through
+  `Lagrange.Tenancy.request_export/1`, one at a time and once per 24 hours.
+  Offboarding exports before the purge, which waits for it up to 6 hours
+  (`tenancy/FR-032`); `config :lagrange_platform, Lagrange.Tenancy.Export,
+  before_purge: false` turns that off.
+- Row-level security (`platform/FR-078`): every tenant table carries a
+  `lagrange_tenant` policy generated from its `tenant_content` key, and each
+  Ash action sets its tenant for its transaction, atomic updates and
+  destroys included. `mix lagrange.rls --enable | --disable | --check` and
+  `config :lagrange_platform, :row_level_security` switch enforcement, off
+  by default; `Repo.with_tenant/2` runs raw SQL for one tenant. The purge
+  and the export read across tenants through
+  `config :lagrange_resource, :system_repo`, a repo whose role bypasses
+  row-level security, falling back to the platform repo.
 
 ### Breaking
 

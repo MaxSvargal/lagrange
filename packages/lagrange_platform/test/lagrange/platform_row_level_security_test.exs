@@ -11,32 +11,34 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Platform.TestSupport.Notes
   alias Lagrange.Platform.TestRepo
+  alias Lagrange.Tenancy.ExportDownload
+  alias Lagrange.Tenancy.ExportRun
   alias LagrangeTestKit.RowLevelSecurity, as: Enforce
 
   @migrations Path.wildcard(Path.expand("../../../*/priv/repo/migrations/*.exs", __DIR__)) ++
                 Path.wildcard(Path.expand("../support/migrations/*.exs", __DIR__))
 
-  @other_packages_policies (for path <-
-                                   Path.wildcard(
-                                     Path.expand(
-                                       "../../../{lagrange_engine,lagrange_model_access,lagrange_observability}/priv/repo/migrations/*.exs",
-                                       __DIR__
-                                     )
-                                   ),
-                                 [_, table] <-
-                                   Regex.scan(
-                                     ~r/CREATE POLICY lagrange_tenant ON "([a-z_]+)"/,
-                                     File.read!(path)
-                                   ),
-                                 do: "lagrange_tenant on #{table}")
-                            |> Enum.uniq()
-                            |> Enum.sort()
+  @other_packages_policies for(
+                             path <-
+                               Path.wildcard(
+                                 Path.expand(
+                                   "../../../{lagrange_engine,lagrange_model_access,lagrange_observability}/priv/repo/migrations/*.exs",
+                                   __DIR__
+                                 )
+                               ),
+                             [_, table] <-
+                               Regex.scan(
+                                 ~r/CREATE POLICY lagrange_tenant ON "([a-z_]+)"/,
+                                 File.read!(path)
+                               ),
+                             do: "lagrange_tenant on #{table}"
+                           )
+                           |> Enum.uniq()
+                           |> Enum.sort()
 
   defp policies(repo) do
     %{rows: rows} =
-      repo.query!(
-        "SELECT tablename, qual FROM pg_policies WHERE policyname = 'lagrange_tenant'"
-      )
+      repo.query!("SELECT tablename, qual FROM pg_policies WHERE policyname = 'lagrange_tenant'")
 
     Map.new(rows, fn [table, qual] -> {table, qual} end)
   end
@@ -45,6 +47,8 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     %{rows: rows} = repo.query!("SELECT tenant_id::text FROM tenant_notes")
     rows |> List.flatten() |> Enum.sort()
   end
+
+  defp no_tenant, do: TestRepo.query!("SELECT set_config('lagrange.tenant', '', true)")
 
   defp count(table, column, tenant_id) do
     %{rows: [[count]]} =
@@ -127,6 +131,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
                  TestRepo.transaction(fn -> Notes.list_notes(scope: ctx.scope_a) end)
 
         assert {:ok, _} = Notes.create_note("a-again", scope: ctx.scope_a)
+
         assert {:ok, {:ok, [%{body: "b-only"}]}} =
                  TestRepo.transaction(fn -> Notes.list_notes(scope: ctx.scope_b) end)
 
@@ -162,7 +167,9 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
       {user, _password} = Generators.Accounts.confirmed_user()
       Generators.Accounts.membership(user, ctx.a)
       Generators.Accounts.membership(user, ctx.b)
-      assert {count("memberships", "tenant_id", ctx.a.id), count("memberships", "tenant_id", ctx.b.id)} == {1, 1}
+
+      assert {count("memberships", "tenant_id", ctx.a.id),
+              count("memberships", "tenant_id", ctx.b.id)} == {1, 1}
 
       Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
         assert {:ok, %{"memberships" => 0}} = Lagrange.Tenancy.Purge.run(ctx.a.id)
@@ -176,7 +183,76 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
         assert {:ok, %{"memberships" => 1}} = Lagrange.Tenancy.Purge.run(ctx.a.id)
       end)
 
-      assert {count("memberships", "tenant_id", ctx.a.id), count("memberships", "tenant_id", ctx.b.id)} == {0, 1}
+      assert {count("memberships", "tenant_id", ctx.a.id),
+              count("memberships", "tenant_id", ctx.b.id)} == {0, 1}
+    end
+
+    @tag subject: "platform/FR-078/S5"
+    test "the export reads its records on the system repo and writes them through the platform repo" do
+      LagrangeTestKit.Config.with_config(:lagrange_resource, system_repo: SystemRepo)
+
+      for resource <- [ExportRun, ExportDownload] do
+        assert {AshPostgres.DataLayer.Info.repo(resource, :read),
+                AshPostgres.DataLayer.Info.repo(resource, :mutate)} == {SystemRepo, TestRepo}
+      end
+    end
+
+    @tag subject: "platform/FR-078/S5"
+    test "the export's records are written for their own tenant, and read across tenants on the system role",
+         ctx do
+      run =
+        Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
+          no_tenant()
+
+          run =
+            Ash.create!(ExportRun, %{tenant_id: ctx.a.id}, action: :request, authorize?: false)
+
+          no_tenant()
+          run = Ash.update!(run, %{}, action: :start, authorize?: false)
+          no_tenant()
+
+          run =
+            Ash.update!(run, %{table: "memberships", count: 0},
+              action: :record_part,
+              authorize?: false
+            )
+
+          no_tenant()
+
+          Ash.create!(ExportDownload, %{export_id: run.id, tenant_id: ctx.a.id},
+            action: :record,
+            authorize?: false
+          )
+
+          no_tenant()
+          assert {:ok, []} = Ash.read(ExportRun, authorize?: false)
+          run
+        end)
+
+      RowLevelSecurity.disable(TestRepo)
+
+      assert {count("tenant_export_runs", "tenant_id", ctx.a.id),
+              count("tenant_export_downloads", "tenant_id", ctx.a.id)} == {1, 1}
+
+      Enforce.bypassing(TestRepo, RowLevelSecurity.tables(), fn ->
+        assert %{state: :running, done: ["memberships"]} =
+                 Ash.get!(ExportRun, run.id, authorize?: false)
+
+        assert [%{id: id}] =
+                 ExportRun
+                 |> Ash.Query.for_read(:in_flight, %{tenant_id: ctx.a.id})
+                 |> Ash.read!(authorize?: false)
+
+        assert id == run.id
+
+        assert {:error, %Ash.Error.Invalid{}} =
+                 Ash.create(ExportRun, %{tenant_id: ctx.a.id},
+                   action: :request,
+                   authorize?: false
+                 )
+
+        assert [%{export_id: ^id}] = Ash.read!(ExportDownload, authorize?: false)
+      end)
     end
   end
 
@@ -191,6 +267,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     @tag subject: "testing/FR-304/S1"
     test "a tenant table without its policy fails, naming the table" do
       TestRepo.query!(~s{DROP POLICY lagrange_tenant ON "assets"})
+
       assert %{missing: ["assets"], orphans: @other_packages_policies} ==
                RowLevelSecurity.coverage(TestRepo)
     end
@@ -229,9 +306,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
   describe "the transaction-local tenant" do
     setup do
       pid =
-        start_supervised!(
-          {TestRepo, name: nil, pool: DBConnection.ConnectionPool, pool_size: 1}
-        )
+        start_supervised!({TestRepo, name: nil, pool: DBConnection.ConnectionPool, pool_size: 1})
 
       TestRepo.put_dynamic_repo(pid)
       %{tenant: Ecto.UUID.generate()}

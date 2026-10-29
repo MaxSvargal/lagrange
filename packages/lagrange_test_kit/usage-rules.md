@@ -24,7 +24,9 @@
   every resource declaring `isolated?(true)` across two tenants: each read,
   update and destroy reaches a tenant A row for A and never for B. Pass
   `tenants:`, `scope:` (the action options for a tenant) and
-  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row.
+  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row. It
+  turns row-level security on for every tenant table of its repos, so call
+  it from a test that is not `async`.
 - Row-level security: `LagrangeTestKit.RowLevelSecurity.enforced/3` runs a
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role

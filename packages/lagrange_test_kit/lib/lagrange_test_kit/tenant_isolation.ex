@@ -1,12 +1,20 @@
 defmodule LagrangeTestKit.TenantIsolation do
   @moduledoc """
   Proves every resource of a product's domains that declares
-  `isolated?(true)` across two tenants (`testing/FR-296`). For each read,
-  update and destroy action, a row is seeded in tenant A through the
+  `isolated?(true)` across two tenants (`testing/FR-296`), with row-level
+  security on every tenant table for the run (`testing/FR-304`). For each
+  read, update and destroy action, a row is seeded in tenant A through the
   resource's own create action with generated input; the action must reach
-  that row run for tenant A, and must not run for tenant B. A leak fails
+  that row run for tenant A with the policies binding the run's role, and
+  must not reach it run for tenant B with the role exempt, so a leak in the
+  action itself is found as it would leak with the switch off. A leak fails
   naming the resource and the action. A resource or action the helper cannot
   seed or exercise for its own tenant is printed as skipped, by name.
+
+  The tenant tables are those carrying the `lagrange_tenant` policy in each
+  repo the domains' Postgres resources write through. With any, call it from
+  a test that is not `async`: the `ALTER TABLE`s roll back with the test and
+  lock the tables until then.
 
       test "every isolated resource keeps to its tenant" do
         LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
@@ -17,7 +25,10 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   import ExUnit.Assertions, only: [flunk: 1]
 
+  alias LagrangeTestKit.RowLevelSecurity
+
   @actions [:read, :update, :destroy]
+  @tenant_tables "SELECT DISTINCT tablename FROM pg_policies WHERE policyname = 'lagrange_tenant'"
 
   @doc """
   Runs the proof over `domains` and returns `%{checked: [{resource, action}],
@@ -33,13 +44,23 @@ defmodule LagrangeTestKit.TenantIsolation do
     scope = Keyword.get(opts, :scope, &[tenant: &1, context: %{tenant_id: &1}])
     tenants = %{id: a, own: scope.(a), other: scope.(b)}
 
-    results =
+    resources =
       for domain <- domains,
           resource <- Ash.Domain.Info.resources(domain),
           isolated?(resource),
-          result <- prove(resource, Keyword.get(opts, :skip, []), tenants),
           uniq: true,
-          do: result
+          do: resource
+
+    {skipped, proofs} =
+      resources
+      |> Enum.flat_map(&plan(&1, Keyword.get(opts, :skip, [])))
+      |> Enum.split_with(&match?({:skipped, _, _}, &1))
+
+    tables = tenant_tables(resources)
+    own = under(tables, &RowLevelSecurity.enforced/3, proofs, tenants.own, tenants)
+    other = under(tables, &RowLevelSecurity.bypassing/3, proofs, tenants.other, tenants)
+    enforced = Map.keys(tables)
+    results = skipped ++ Enum.map(proofs, &verdict(&1, own[&1], other[&1], enforced))
 
     skipped = for {:skipped, resource, reason} <- results, do: {resource, reason}
 
@@ -67,7 +88,7 @@ defmodule LagrangeTestKit.TenantIsolation do
   defp isolated?(resource),
     do: Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == true
 
-  defp prove(resource, skip, tenants) do
+  defp plan(resource, skip) do
     create = Ash.Resource.Info.primary_action(resource, :create) || first(resource, :create)
 
     cond do
@@ -80,29 +101,58 @@ defmodule LagrangeTestKit.TenantIsolation do
       true ->
         for action <- Ash.Resource.Info.actions(resource),
             action.type in @actions,
-            do: prove(resource, create, action, tenants)
+            do: plan(resource, create, action)
     end
   end
 
-  defp prove(resource, create, action, tenants) do
-    with {:ok, input} <- generate(resource, action),
-         {:ok, true} <- reaches(resource, create, action, input, tenants.own, tenants),
-         {:ok, reached?} <- reaches(resource, create, action, input, tenants.other, tenants) do
-      if reached?,
-        do: {:leak, resource, action.name, action.type},
-        else: {:checked, resource, action.name}
-    else
-      {:ok, false} ->
-        {:skipped, resource, "#{inspect(action.name)} does not reach its own tenant's row"}
-
-      {:error, reason} ->
-        {:skipped, resource, reason}
+  defp plan(resource, create, action) do
+    case generate(resource, action) do
+      {:ok, input} -> {:proof, resource, create, action, input}
+      {:error, reason} -> {:skipped, resource, reason}
     end
   end
 
-  defp reaches(resource, create, action, input, scope, tenants) do
+  defp under(tables, mode, proofs, scope, tenants) do
+    prove = fn -> Map.new(proofs, &{&1, reaches(&1, scope, tenants)}) end
+
+    Enum.reduce(tables, prove, fn {repo, names}, inner ->
+      fn -> mode.(repo, names, inner) end
+    end).()
+  end
+
+  defp verdict({:proof, resource, _create, action, _input}, own, other, enforced) do
+    case {own, other} do
+      {_own, {:ok, true}} -> {:leak, resource, action.name, action.type}
+      {{:ok, true}, {:ok, false}} -> {:checked, resource, action.name}
+      {{:error, reason}, _other} -> {:skipped, resource, reason}
+      {_own, {:error, reason}} -> {:skipped, resource, reason}
+      {{:ok, false}, _other} -> {:skipped, resource, unreached(resource, action, enforced)}
+    end
+  end
+
+  defp unreached(resource, action, enforced) do
+    with_policies = if repo(resource) in enforced, do: " with row-level security on", else: ""
+    "#{inspect(action.name)} does not reach its own tenant's row" <> with_policies
+  end
+
+  defp reaches({:proof, resource, create, action, input}, scope, tenants) do
     with {:ok, row} <- seed(resource, create, tenants) do
       {:ok, run(action, resource, row, input, scope)}
+    end
+  end
+
+  defp tenant_tables(resources) do
+    for repo <- resources |> Enum.map(&repo/1) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+        %{rows: rows} = repo.query!(@tenant_tables),
+        rows != [],
+        into: %{},
+        do: {repo, List.flatten(rows)}
+  end
+
+  defp repo(resource) do
+    case Spark.Dsl.Extension.get_opt(resource, [:postgres], :repo, nil) do
+      fun when is_function(fun, 2) -> fun.(resource, :mutate)
+      repo -> repo
     end
   end
 

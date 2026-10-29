@@ -6,3 +6,9 @@
   of a product's domains that declares `isolated?(true)` across two tenants,
   failing on any read, update or destroy that reaches another tenant's row
   and printing what it skipped (`testing/FR-296`).
+- `assert_isolated/2` runs with row-level security on every table carrying
+  the `lagrange_tenant` policy in its resources' repos (`testing/FR-304`):
+  each action must reach its own tenant's row with the policies binding the
+  role, and a leak, through Ash or raw SQL, is still named with the role
+  exempt. A suite with tenant tables calls it from a test that is not
+  `async`.

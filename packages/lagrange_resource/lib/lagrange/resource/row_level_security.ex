@@ -67,6 +67,21 @@ defmodule Lagrange.Resource.RowLevelSecurity do
     :ok
   end
 
+  @doc """
+  `put/2` for an atomic write. Outside a transaction it gives the write an
+  after-action hook, which makes Ash run it in a transaction that `begin/2`
+  opens with the tenant set.
+  """
+  @spec put_atomic(Ash.Changeset.t(), term()) :: {:ok, Ash.Changeset.t()}
+  def put_atomic(changeset, tenant) do
+    put(changeset.resource, tenant)
+    repo = AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate)
+
+    if tenant_id(tenant) && not repo.in_transaction?(),
+      do: {:ok, Ash.Changeset.after_action(changeset, fn _changeset, row -> {:ok, row} end)},
+      else: {:ok, changeset}
+  end
+
   @doc "Logs that a tenant table was read outside a transaction while the switch is on."
   @spec outside_transaction(module()) :: :ok
   def outside_transaction(resource) do
