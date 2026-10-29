@@ -41,6 +41,17 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
     assert worker(routing) == "Axonn.Routing.Workers.Verify"
   end
 
+  test "the expansion points the scrape pass index at the renamed worker, and reruns harmlessly" do
+    migrate!(21, @expansion, :up)
+    assert scrape_index() =~ "'Lagrange.Hosting.Workers.RequestActivityScrapeWorker'"
+
+    migrate!(22, @expansion, :up)
+    assert scrape_index() =~ "'Lagrange.Hosting.Workers.RequestActivityScrapeWorker'"
+
+    migrate!(21, @expansion, :down)
+    assert scrape_index() =~ "'Axonn.Hosting.Workers.RequestActivityScrapeWorker'"
+  end
+
   test "the contraction renames what an old node wrote after the expansion, and reruns as a no-op" do
     migrate!(11, @expansion, :up)
     renamed = insert_job("Lagrange.Hosting.Reconcile")
@@ -83,6 +94,15 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
   defp names(id) do
     %{rows: [names]} = TestRepo.query!("SELECT resource, effect FROM effect_runs WHERE id = $1", [id])
     names
+  end
+
+  defp scrape_index do
+    %{rows: [[definition]]} =
+      TestRepo.query!(
+        "SELECT indexdef FROM pg_indexes WHERE indexname = 'oban_jobs_request_activity_scrape_completed'"
+      )
+
+    definition
   end
 
   defp migrate!(version, migration, direction) do
