@@ -16,7 +16,7 @@
       {{ lagrange_oom_platform_units.stdout_lines | default([]) | map('split') | selectattr(2, 'defined') | list }}
     lagrange_inherited_score: >-
       {{ lagrange_oom_platform_units.stdout_lines | default([]) | map('split')
-         | selectattr(0, 'search', '@[ab]\\.service$') | selectattr(2, 'defined') | map(attribute=2) | first | default('0') }}
+         | selectattr(0, 'search', '@[ab][.]service$') | selectattr(2, 'defined') | map(attribute=2) | first | default('0') }}
 
 - name: Start a probe scope the way the launcher does and read its score and cgroup
   ansible.builtin.command:
