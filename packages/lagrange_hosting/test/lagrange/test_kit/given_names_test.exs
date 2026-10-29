@@ -2,14 +2,7 @@ defmodule Lagrange.Hosting.Test.GivenNamesTest do
   @moduledoc "`testing/FR-310`: the hosting package's `given:` names."
   use Lagrange.Platform.DataCase, async: true
 
-  import LagrangeTestKit.Config, only: [with_config: 2]
-
   alias Lagrange.TestKit.Context
-
-  setup do
-    with_config(:lagrange_hosting, sandbox_mechanisms: %{stub: __MODULE__})
-    :ok
-  end
 
   @tag scenario: "testing/FR-310/S2"
   test "the hosting project wins over the engine's" do
@@ -26,7 +19,7 @@ defmodule Lagrange.Hosting.Test.GivenNamesTest do
         Context.build(%{given: [deployment: unquote(state)]})
 
       assert environment.project_id == project.id
-      assert environment.target_stack == :stub
+      assert environment.target_stack == :elixir
       assert {deployment.environment_ref, deployment.state} == {environment.id, unquote(expected)}
     end
   end

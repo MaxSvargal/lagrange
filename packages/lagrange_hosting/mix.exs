@@ -34,6 +34,7 @@ defmodule LagrangeHosting.MixProject do
 
     [
       lagrange_given: [
+        sandbox: {[], {Lagrange.Hosting.Test.Mechanism, :given_sandbox}},
         project: {[:tenant, :scope], {generators, :given_project}},
         environment: {[:tenant, :scope, :project], {generators, :given_environment}},
         deployment: {[:tenant, :scope, :project, :environment], {generators, :given_deployment}}

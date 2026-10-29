@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-30
+level: platform
+status: in-progress
+depends_on: [ship-platform-generators]
+blast_radius: contained
+autonomy: unattended

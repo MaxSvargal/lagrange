@@ -25,46 +25,10 @@ defmodule Lagrange.Hosting.ServicePortTest do
   @moduletag shares: [:pg_cluster]
 
   alias Lagrange.Hosting.Provision
-
-  defmodule RecordingMechanism do
-    @moduledoc false
-    @behaviour ExSandbox.Mechanism
-
-    def start_link, do: Agent.start_link(fn -> nil end, name: __MODULE__)
-
-    @doc "The `ExSandbox.Sandbox` the platform actually handed the mechanism."
-    def last_sandbox, do: Agent.get(__MODULE__, & &1)
-
-    @impl true
-    def required_capabilities, do: []
-
-    @impl true
-    def provision(sandbox) do
-      Agent.update(__MODULE__, fn _ -> sandbox end)
-      {:ok, %{sandbox | mechanism_ref: "mech-" <> sandbox.id}}
-    end
-
-    @impl true
-    def start(sandbox), do: {:ok, sandbox}
-    @impl true
-    def stop(sandbox), do: {:ok, sandbox}
-    @impl true
-    def destroy(_sandbox), do: :ok
-    @impl true
-    def status(_sandbox), do: {:ok, :provisioned}
-    @impl true
-    def list_running, do: {:ok, []}
-    @impl true
-    def usage(_sandbox), do: {:ok, %{}}
-
-    @impl true
-    def execute(_sandbox, {_cmd, _args}, _opts \\ []),
-      do: {:error, {:could_not_run, :not_supported}}
-  end
+  alias Lagrange.Hosting.Test.Mechanism
 
   setup do
-    with_config(:lagrange_hosting, sandbox_mechanisms: %{recording: RecordingMechanism})
-    start_supervised!(%{id: RecordingMechanism, start: {RecordingMechanism, :start_link, []}})
+    Mechanism.install(:healthy, stack: :recording)
     :ok
   end
 
@@ -94,7 +58,7 @@ defmodule Lagrange.Hosting.ServicePortTest do
       assert {:ok, record} = Provision.run(environment())
 
       assert record.service_port == 4321
-      assert RecordingMechanism.last_sandbox().service_port == 4321
+      assert Mechanism.last(:provision).service_port == 4321
     end
 
     @tag subject: "Lagrange.Hosting.Provision/stack-entry-names-port-all"
@@ -107,7 +71,7 @@ defmodule Lagrange.Hosting.ServicePortTest do
       # which means outbound access -- a deployment that configured
       # nothing must keep the posture it had, not acquire one by omission.
       assert record.service_port == nil
-      assert RecordingMechanism.last_sandbox().service_port == nil
+      assert Mechanism.last(:provision).service_port == nil
     end
   end
 
@@ -128,7 +92,7 @@ defmodule Lagrange.Hosting.ServicePortTest do
              field "if present" fails here.
              """
 
-      assert RecordingMechanism.last_sandbox().service_port == 4321
+      assert Mechanism.last(:provision).service_port == 4321
     end
 
     @tag subject:

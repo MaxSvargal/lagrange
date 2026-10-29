@@ -35,7 +35,8 @@ if Mix.env() == :test do
 
     @doc """
     A sandbox environment. `target_stack` defaults to the registry's derived
-    stack and `template_name` to that stack's name. Takes `project:` or
+    stack, installing `Lagrange.Hosting.Test.Mechanism` when none is
+    registered, and `template_name` to that stack's name. Takes `project:` or
     `project_id:` (else builds a project) and `scope:`. `proven: true`
     records a passed proof, as a completed run's check does.
     """
@@ -189,9 +190,7 @@ if Mix.env() == :test do
           stack
 
         {:error, :no_registered_stack} ->
-          raise ArgumentError,
-                "no sandbox mechanism is registered: register one under " <>
-                  "`config :lagrange_hosting, :sandbox_mechanisms` or pass `target_stack:`"
+          Lagrange.Hosting.Test.Mechanism.install()
 
         {:error, {:ambiguous_stack, stacks}} ->
           raise ArgumentError,

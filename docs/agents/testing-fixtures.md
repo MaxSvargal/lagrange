@@ -66,6 +66,13 @@ and `:run`; hosting `:project`, `:environment` and `:deployment` (`:building`,
 and a product's `config :lagrange_kernel, Lagrange.TestKit.Context, names:`
 overrides both.
 
+A test that provisions a sandbox stands the mechanism in with
+`Lagrange.Hosting.Test.Mechanism` (`testing/FR-311`): `Mechanism.install(:healthy, stack: :recording)` or `given: [:sandbox]`
+(`sandbox: :failing`, `sandbox: :healing`). Its state belongs to the test
+process and its callers, so the test stays `async: true`. Assert on
+`Mechanism.last(:provision)` or `Mechanism.calls/1`, and fail one call with
+`Mechanism.fail_next/2`.
+
 ## Tenant isolation is generated
 
 Do not write a test that seeds a row for one tenant and reads, updates or

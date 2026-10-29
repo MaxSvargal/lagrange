@@ -591,6 +591,18 @@ fun Lagrange.Hosting.Test.Generators.environment/0
 fun Lagrange.Hosting.Test.Generators.environment/1
 fun Lagrange.Hosting.Test.Generators.project/0
 fun Lagrange.Hosting.Test.Generators.project/1
+fun Lagrange.Hosting.Test.Mechanism.calls/0
+fun Lagrange.Hosting.Test.Mechanism.calls/1
+fun Lagrange.Hosting.Test.Mechanism.fail_next/1
+fun Lagrange.Hosting.Test.Mechanism.fail_next/2
+fun Lagrange.Hosting.Test.Mechanism.heal/0
+fun Lagrange.Hosting.Test.Mechanism.install/0
+fun Lagrange.Hosting.Test.Mechanism.install/1
+fun Lagrange.Hosting.Test.Mechanism.install/2
+fun Lagrange.Hosting.Test.Mechanism.installed?/0
+fun Lagrange.Hosting.Test.Mechanism.last/1
+fun Lagrange.Hosting.Test.Mechanism.set_status/2
+fun Lagrange.Hosting.Test.Mechanism.status_of/1
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.await/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.waiting?/1
@@ -861,6 +873,7 @@ module Lagrange.Hosting.Telemetry
 module Lagrange.Hosting.Template
 module Lagrange.Hosting.TenantLifecycle
 module Lagrange.Hosting.Test.Generators
+module Lagrange.Hosting.Test.Mechanism
 module Lagrange.Hosting.Workers.ApplyEgressWorker
 module Lagrange.Hosting.Workers.AwaitCapacity
 module Lagrange.Hosting.Workers.CheckApplications

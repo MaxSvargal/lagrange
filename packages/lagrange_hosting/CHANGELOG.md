@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `Lagrange.Hosting.Test.Mechanism` ships in `lib/` (test env only): an
+  owner-scoped sandbox mechanism double, `:healthy`, `:failing` or
+  `:healing`, installed with `install/2` or `given: [:sandbox]`; an
+  environment generated with no registered stack installs it
+  (`testing/FR-311`).
 - `Lagrange.Hosting.Test.Generators` ships in `lib/` (test env only):
   `project/1`, `environment/1`, `artifact/1` and `deployment/1`, and the
   `given:` names `:project`, `:environment` and `:deployment` (`testing/FR-310`).
