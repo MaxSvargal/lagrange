@@ -14,7 +14,7 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: [axonn.slice, axonn-sandbox.slice]
+  loop: "{{ lagrange_product_slices + ['axonn-sandbox.slice'] }}"
 
 - name: Each sysctl value in the running kernel
   ansible.builtin.command: sysctl -n {{ item.key }}

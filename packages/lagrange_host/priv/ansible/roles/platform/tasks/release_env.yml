@@ -25,8 +25,8 @@
   ansible.builtin.template:
     src: "{{ axonn_release_env_template }}"
     dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
-    owner: "{{ axonn_accounts.serve.name }}"
-    group: "{{ axonn_accounts.serve.name }}"
+    owner: "{{ lagrange_product }}"
+    group: "{{ lagrange_product }}"
     mode: "0600"
   no_log: true
 
@@ -88,7 +88,7 @@
       cd "$(mktemp -d)" || exit 70
       {{ axonn_release_bin }} eval ":ok"
   become: true
-  become_user: "{{ axonn_accounts.serve.name }}"
+  become_user: "{{ lagrange_product }}"
   register: axonn_env_boot
   changed_when: false
   failed_when: false

@@ -1,10 +1,10 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
 axonn_service_accounts:
-  - {name: "{{ axonn_accounts.serve.name }}", home: "{{ axonn_accounts.serve.home }}", create_home: false, nologin_only: false}
+  - {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}", create_home: false, nologin_only: false}
   - {name: postgres, home: /var/lib/postgresql, create_home: false, nologin_only: false}
   - {name: caddy, home: /var/lib/caddy, create_home: false, nologin_only: false}
 
-axonn_ci_forbidden_groups: ["{{ axonn_accounts.serve.name }}", caddy, sudo, admin, postgres]
+axonn_ci_forbidden_groups: ["{{ lagrange_product }}", caddy, sudo, admin, postgres]
 
 axonn_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 

@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 axonn_backups_enabled: true
 
 axonn_backup_garage_local: true
@@ -25,6 +26,7 @@ axonn_backup_archive_queue_max: 4GiB
 axonn_backup_retention_days: 35
 axonn_backup_slice_memory_max: 1G
 axonn_backup_state_dir: /var/lib/axonn-backup
+axonn_backup_dump_dir: "{{ axonn_backup_state_dir }}/dumps"
 axonn_backup_platform_unit: "{{ lagrange_product }}.service"
 axonn_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 axonn_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
@@ -50,6 +52,7 @@ axonn_backup_units:
   - {name: platform-diff, signal: backup-platform, description: Differential backup of the platform cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=diff backup && pgbackrest --stanza=platform expire"}
   - {name: tenants-full, signal: backup-tenants, description: Full backup of the tenants cluster, user: postgres, calendar: "Sun *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=full backup && pgbackrest --stanza=tenants expire"}
   - {name: tenants-diff, signal: backup-tenants, description: Differential backup of the tenants cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=diff backup && pgbackrest --stanza=tenants expire"}
+  - {name: product-dumps, signal: product-dumps, description: Dump every product database, calendar: "*-*-* 02:15:00 UTC", exec: /usr/local/sbin/axonn-product-dumps}
   - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: /usr/local/sbin/axonn-restore-drill}
   - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: /usr/local/sbin/axonn-wal-archive-check}
 

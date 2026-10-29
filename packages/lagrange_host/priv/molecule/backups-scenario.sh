@@ -14,7 +14,7 @@ garage() { /usr/local/bin/garage -c /etc/garage.toml "$@"; }
 with_env() { (set -a && . "$1" && set +a && shift && "$@"); }
 today() { date -u +%F; }
 
-mkdir -p /stubs /var/lib/axonn-backup /etc/axonn/secrets /etc/stunnel /etc/pgbackrest /var/lib/axonn/tenants
+mkdir -p /stubs /var/lib/axonn-backup /etc/axonn/secrets /etc/stunnel /etc/pgbackrest /var/lib/axonn/tenants /var/lib/shop/tenants
 cat >/stubs/systemctl <<'STUB'
 #!/bin/sh
 echo "$*" >>/tmp/systemctl.calls
@@ -94,6 +94,8 @@ json.dump({
     "axonn_secrets_dir": "/etc/axonn/secrets",
     "axonn_backups_enabled": True,
     "axonn_total_mb": 4096,
+    "lagrange_product": "axonn",
+    "lagrange_host_products": [{"name": "axonn"}, {"name": "shop"}],
 }, open("/tmp/vars.json", "w"))
 PY
 for var in PASSWORD PASSWORD2; do
@@ -132,7 +134,7 @@ render() { python3 /tmp/render.py "/roles/$1" "$2" "${3:-}"; chmod "$4" "$2"; }
 render_script() { render "backups/templates/$1.j2" "/usr/local/sbin/$1" '{}' 0755; }
 
 for script in axonn-backup-signal axonn-wal-archive-check axonn-restore axonn-restore-drill \
-  axonn-objects-sync axonn-objects-prune axonn-files-snapshot axonn-files-prune; do
+  axonn-objects-sync axonn-objects-prune axonn-files-snapshot axonn-files-prune axonn-product-dumps; do
   render_script "$script"
 done
 install -d -o postgres -g postgres -m 0750 /var/spool/pgbackrest /var/log/pgbackrest
@@ -170,6 +172,10 @@ sql 5432 axonn "CREATE TABLE consumption_records (id bigserial PRIMARY KEY, amou
 sql 5432 axonn "CREATE TABLE notes (id bigserial PRIMARY KEY, body text)"
 sql 5432 axonn "INSERT INTO consumption_records (amount, inserted_at) SELECT g, now() - interval '1 hour' FROM generate_series(1, 200) g"
 sql 5432 axonn "INSERT INTO notes (body) SELECT 'note ' || g FROM generate_series(1, 100) g"
+for product in axonn shop; do
+  sql 5432 postgres "CREATE DATABASE ${product}_prod"
+  sql 5432 "${product}_prod" "CREATE TABLE notes (id bigserial PRIMARY KEY, body text); INSERT INTO notes (body) VALUES ('${product}-row')"
+done
 sql 5433 postgres "CREATE ROLE sandbox_a LOGIN"
 sql 5433 postgres "CREATE DATABASE sandbox_a OWNER sandbox_a"
 sql 5433 sandbox_a "CREATE TABLE items (id bigserial PRIMARY KEY, label text)"
@@ -179,6 +185,23 @@ for stanza in platform tenants; do
   runuser -u postgres -- pgbackrest --stanza=$stanza --type=full backup || rc=$?
 done
 fact full_backups "$rc"
+
+dumps=/var/lib/axonn-backup/dumps
+listing() { find "$dumps" -name '*.dump' -printf '%f ' | tr ' ' '\n' | sort | tr '\n' ' '; }
+rc=0
+axonn-product-dumps >/dev/null 2>&1 || rc=$?
+fact dumps_exit "$rc"
+fact dumps_files "$(listing)"
+fact dumps_restorable "$(runuser -u postgres -- pg_restore --list "$dumps/shop_prod.dump" | grep -c 'TABLE DATA public notes')"
+rm -f "$dumps"/*.dump
+sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS false"
+rc=0
+axonn-product-dumps >/dev/null 2>&1 || rc=$?
+fact dumps_broken_exit "$rc"
+fact dumps_broken_files "$(listing)"
+axonn-backup-signal fail-product-dumps
+fact dumps_signal "$(tail -n 1 /tmp/journal)"
+sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS true"
 
 sql 5433 sandbox_a "INSERT INTO items (label) VALUES ('keep-me-row-marker')"
 sleep 2

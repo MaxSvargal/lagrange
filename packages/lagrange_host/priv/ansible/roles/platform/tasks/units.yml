@@ -1,7 +1,7 @@
 - name: Release setup and platform units
   ansible.builtin.template:
     src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
+    dest: "/etc/systemd/system/{{ item if item == 'axonn-epmd.service' else item | regex_replace('^axonn', lagrange_product) }}"
     owner: root
     group: root
     mode: "0644"
@@ -22,15 +22,15 @@
 - name: The readiness poll
   ansible.builtin.template:
     src: axonn-wait-ready.j2
-    dest: /usr/local/sbin/axonn-wait-ready
+    dest: "/usr/local/sbin/{{ lagrange_product }}-wait-ready"
     owner: root
     group: root
     mode: "0755"
 
 - name: The readiness unit
-  ansible.builtin.copy:
-    src: axonn-ready.service
-    dest: /etc/systemd/system/axonn-ready.service
+  ansible.builtin.template:
+    src: axonn-ready.service.j2
+    dest: "/etc/systemd/system/{{ lagrange_product }}-ready.service"
     owner: root
     group: root
     mode: "0644"
@@ -66,7 +66,7 @@
   ansible.builtin.assert:
     that: "('CAP ' ~ item ~ '=true') in axonn_capabilities.stdout_lines"
     fail_msg: >-
-      axonn@.service: the release does not report {{ item }} available in its own unit
+      {{ lagrange_product }}@.service: the release does not report {{ item }} available in its own unit
       (the check said: {{ axonn_capabilities.stdout | default('nothing') }}); every sandbox provision is refused
     quiet: true
   loop: "{{ axonn_platform_capabilities }}"

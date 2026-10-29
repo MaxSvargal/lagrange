@@ -1,0 +1,33 @@
+- name: The products' site directory
+  ansible.builtin.file:
+    path: "{{ axonn_caddy_sites }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: lagrange_host_products | selectattr('caddy_site', 'defined') | list | length > 0
+
+- name: Each product's site file
+  ansible.builtin.copy:
+    src: "{{ item.caddy_site }}"
+    dest: "{{ axonn_caddy_sites }}/{{ item.name }}.caddy"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_products | selectattr('caddy_site', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: axonn_caddy_site_files
+
+- name: The Caddyfile, byte for byte from the repository, importing each product's site file
+  ansible.builtin.copy:
+    src: "{{ omit if axonn_caddy_site_files.results else axonn_caddy_src }}"
+    content: >-
+      {{ (lookup('ansible.builtin.file', axonn_caddy_src, rstrip=false)
+      ~ axonn_caddy_site_files.results | map(attribute='dest') | map('regex_replace', '^', 'import ') | map('regex_replace', '$', '\n') | join)
+      if axonn_caddy_site_files.results else omit }}
+    dest: "{{ axonn_caddy_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: axonn_caddyfile

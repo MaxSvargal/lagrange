@@ -14,5 +14,6 @@
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
     {"alerting", ~w(alerting)}
-  ]
+  ],
+  products: ~w(accounts storage platform escrow)
 }

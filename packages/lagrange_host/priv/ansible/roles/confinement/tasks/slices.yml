@@ -1,9 +1,9 @@
 - name: Slices that delegate controllers
   ansible.builtin.copy:
-    src: "{{ item }}"
+    src: "{{ item if item == 'axonn-sandbox.slice' else 'axonn.slice' }}"
     dest: "/etc/systemd/system/{{ item }}"
     owner: root
     group: root
     mode: "0644"
-  loop: [axonn.slice, axonn-sandbox.slice]
+  loop: "{{ lagrange_product_slices + ['axonn-sandbox.slice'] }}"
   notify: Reload systemd

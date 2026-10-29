@@ -35,6 +35,85 @@ defmodule LagrangeHost.HostProductsTest do
     File.write!(path, body)
   end
 
+  describe "deployment/FR-094/S1" do
+    @describetag scenario: "deployment/FR-094/S1"
+
+    @tag subject: "deployment/FR-094/S1"
+    test "the derived playbook runs the per-product roles once per listed product and the rest once",
+         %{tmp_dir: root} do
+      files = LagrangeHost.Playbook.derive(product(root, "{}\n"), root, [])
+      [play] = YamlElixir.read_from_string!(files["site.yml"])
+
+      runs =
+        for task <- play["tasks"] do
+          case task do
+            %{"ansible.builtin.include_role" => role, "loop" => loop} -> {role["name"], loop}
+            %{"ansible.builtin.import_role" => role} -> {role["name"], :once}
+          end
+        end
+
+      looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
+      assert looped == ~w(accounts storage platform escrow)
+      assert {"firewall", :once} in runs and {"backups", :once} in runs
+      assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
+
+      assert files["group_vars/all/extensions.yml"] =~
+               "lagrange_host_products: \"{{ lagrange_products | default([{'name': "
+    end
+  end
+
+  describe "deployment/FR-094/S1 one product" do
+    @describetag scenario: "deployment/FR-094/S1"
+
+    @roles LagrangeHost.package_roles()
+    @table ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
+
+    defp render(dir, src, roles) do
+      dest = Path.join(dir, Path.basename(src, ".j2"))
+      defaults = for role <- roles, do: "@" <> Path.join(@roles, "#{role}/defaults/main.yml")
+      accounts = ~s({"axonn_accounts": {"serve": {"name": "axonn"}}})
+      vars = defaults ++ [@table, accounts, "axonn_release_name=axonn", "axonn_uid=1001"]
+
+      {out, status} =
+        System.cmd(LagrangeHost.priv() <> "/bin/render.sh", [Path.join(@roles, src), dest | vars],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.read!(dest)
+    end
+
+    @tag subject: "deployment/FR-094/S1"
+    test "an inventory listing no products renders today's files", %{tmp_dir: dir} do
+      assert render(dir, "platform/templates/axonn-ready.service.j2", ~w(platform)) == """
+             # Managed by Ansible (role platform).
+             [Unit]
+             Description=Axonn platform: wait for a slot's on-demand-TLS ask endpoint
+             After=axonn@a.service axonn@b.service
+
+             [Service]
+             Type=oneshot
+             RemainAfterExit=yes
+             ExecStart=/usr/local/sbin/axonn-wait-ready
+
+             [Install]
+             WantedBy=multi-user.target
+             """
+
+      assert render(dir, "firewall/templates/nftables.conf.j2", ~w(firewall)) =~
+               ~s(\t\toif lo tcp dport { 4369, 4370, 4470 } meta skuid != "axonn" drop\n\t}\n}\n)
+
+      assert render(dir, "backups/templates/axonn-files-snapshot.j2", ~w(backups)) == """
+             #!/bin/sh
+             # Managed by Ansible (role backups).
+             set -eu
+             restic backup --one-file-system /var/lib/axonn/tenants
+             exec restic forget --keep-hourly 48 --keep-daily 35
+             """
+    end
+  end
+
   describe "deployment/FR-094/S2" do
     @describetag scenario: "deployment/FR-094/S2"
 

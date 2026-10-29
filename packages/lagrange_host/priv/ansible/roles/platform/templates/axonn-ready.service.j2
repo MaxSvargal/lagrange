@@ -1,12 +1,12 @@
 # Managed by Ansible (role platform).
 [Unit]
 Description=Axonn platform: wait for a slot's on-demand-TLS ask endpoint
-After=axonn@a.service axonn@b.service
+After={{ axonn_slots | map('regex_replace', '^', lagrange_product ~ '@') | map('regex_replace', '$', '.service') | join(' ') }}
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/sbin/axonn-wait-ready
+ExecStart=/usr/local/sbin/{{ lagrange_product }}-wait-ready
 
 [Install]
 WantedBy=multi-user.target

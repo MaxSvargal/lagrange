@@ -1,5 +1,5 @@
 - name: The serving account's uid
-  ansible.builtin.command: id -u axonn
+  ansible.builtin.command: id -u {{ lagrange_product }}
   register: axonn_serving_id
   changed_when: false
   failed_when: false
@@ -9,7 +9,7 @@
 - name: Read-back, the serving account exists
   ansible.builtin.assert:
     that: axonn_serving_id.rc == 0
-    fail_msg: the axonn account does not exist; run --tags service_accounts first
+    fail_msg: the {{ lagrange_product }} account does not exist; run --tags service_accounts first
     quiet: true
   tags: [always]
 
@@ -20,7 +20,7 @@
 
 - name: The current release environment file
   ansible.builtin.slurp:
-    src: /etc/axonn/axonn.env
+    src: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
   register: axonn_env_current
   failed_when: false
   check_mode: false

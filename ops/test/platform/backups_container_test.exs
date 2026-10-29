@@ -1,6 +1,6 @@
 defmodule Axonn.Platform.BackupsContainerTest do
   @moduledoc """
-  `deployment/FR-041`, `deployment/FR-042`: the backups role's scripts against
+  `deployment/FR-041`, `deployment/FR-042`, `deployment/FR-094`: the backups role's scripts against
   PostgreSQL 18, pgBackRest, rclone, restic and Garage in
   `packages/lagrange_host/priv/molecule/Dockerfile.backups`, run once by `packages/lagrange_host/priv/molecule/backups-scenario.sh`.
   """
@@ -129,6 +129,29 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert last["result"] == "ok"
     assert Map.keys(last["restore_seconds"]) |> Enum.sort() == ["platform", "tenants"]
     assert f["drill_left_running"] == "0", log
+  end
+
+  @tag subject: "LagrangeHost/backups-every-product"
+  test "deployment/FR-094/S3 -- a backup covers every product", %{facts: f, log: log} do
+    assert f["dumps_exit"] == "0", log
+    assert f["dumps_files"] == "axonn_prod.dump shop_prod.dump", log
+    assert f["dumps_restorable"] == "1", log
+    assert f["drill_exit"] == "0", log
+    restored = Jason.decode!(f["drill_last"])["databases"]["platform"]
+    assert "axonn_prod" in restored and "shop_prod" in restored, log
+  end
+
+  @tag subject: "LagrangeHost/backups-product-failure-isolated"
+  test "deployment/FR-094/S6 -- one product's failed backup does not skip the others", %{
+    facts: f,
+    log: log
+  } do
+    assert f["dumps_broken_exit"] == "1", log
+    assert f["dumps_broken_files"] == "axonn_prod.dump", log
+
+    assert f["dumps_signal"] =~
+             "signal=product-dumps state=fail detail=dump failed for shop",
+           log
   end
 
   @tag subject: "LagrangeHost/restore-drill-scratch-pushes-nothing"

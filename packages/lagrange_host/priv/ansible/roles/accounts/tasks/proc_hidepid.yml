@@ -54,7 +54,7 @@
 
 - name: The platform's main PID
   ansible.builtin.systemd_service:
-    name: axonn
+    name: "{{ lagrange_product }}"
   register: axonn_unit
   failed_when: false
   check_mode: false

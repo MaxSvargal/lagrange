@@ -1,0 +1,60 @@
+- name: Converge two products on one host
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files: [products.yml]
+  vars:
+    lagrange_product: axonn
+    axonn_release_name: axonn
+    axonn_caddy_src: "{{ playbook_dir }}/files/Caddyfile"
+  tasks:
+    - name: The firewall, once for the host
+      ansible.builtin.include_role:
+        name: firewall
+
+    - name: The Caddyfile and the products' site files
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: caddy_sites.yml
+
+    - name: Each product's release layout
+      ansible.builtin.include_role:
+        name: storage
+        tasks_from: release_layout.yml
+      vars:
+        lagrange_product: "{{ product.name }}"
+        axonn_release_name: "{{ product.name }}"
+      loop: "{{ lagrange_products }}"
+      loop_control:
+        loop_var: product
+
+    - name: Each product's environment and database
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: release_env.yml
+      vars:
+        lagrange_product: "{{ product.name }}"
+        axonn_release_name: "{{ product.name }}"
+        axonn_release_env_template: "{{ playbook_dir }}/files/env.j2"
+        axonn_db_socket: /var/run/postgresql
+        axonn_operator_secrets_fatal: []
+        axonn_operator_secrets_degraded: []
+        axonn_env_existing: {}
+      loop: "{{ lagrange_products }}"
+      loop_control:
+        loop_var: product
+
+    - name: The products no longer listed stop
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: removed.yml
+
+    - name: Each product's marker
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: marker.yml
+      vars:
+        lagrange_product: "{{ product.name }}"
+      loop: "{{ lagrange_products }}"
+      loop_control:
+        loop_var: product

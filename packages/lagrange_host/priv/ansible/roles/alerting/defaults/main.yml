@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 axonn_alert_script: /usr/local/sbin/axonn-alert
 axonn_alert_user: axonn-alert
 axonn_alert_env_file: /etc/axonn/alerting.env
@@ -16,24 +17,17 @@ axonn_alert_secret_names:
   - AXONN_ALERT_TELEGRAM_CHAT_ID
   - AXONN_HEALTHCHECKS_PING_KEY
 
-axonn_alert_watched_units:
-  - "{{ lagrange_product }}.service"
-  - "{{ lagrange_product }}-setup.service"
-  - "{{ lagrange_product }}-ready.service"
-  - caddy.service
-  - "postgresql@{{ axonn_alert_pg }}-platform.service"
-  - "postgresql@{{ axonn_alert_pg }}-tenants.service"
-  - pgbouncer.service
-  - garage.service
-  - systemd-oomd.service
+axonn_alert_watched_units: >-
+  {{ lagrange_host_products | map(attribute='name') | product(['.service', '-setup.service', '-ready.service']) | map('join') | list
+  + ['caddy.service', 'postgresql@' ~ axonn_alert_pg ~ '-platform.service', 'postgresql@' ~ axonn_alert_pg ~ '-tenants.service',
+  'pgbouncer.service', 'garage.service', 'systemd-oomd.service'] }}
 
-axonn_alert_watched_paths:
-  - /
-  - /var/lib/postgresql
-  - "{{ axonn_storage_dir | default('/var/lib/' ~ lagrange_product) }}"
-  - "{{ axonn_storage_dir | default('/var/lib/' ~ lagrange_product) }}/tenants"
-  - "{{ axonn_storage_dir | default('/var/lib/' ~ lagrange_product) }}/snapshots"
-  - "{{ axonn_garage_home | default('/var/lib/garage') }}"
+axonn_alert_watched_paths: >-
+  {{ ['/', '/var/lib/postgresql']
+  + (lagrange_host_products | map(attribute='name') | map('regex_replace', '^', '/var/lib/') | product(['', '/tenants', '/snapshots']) | map('join') | list
+  if lagrange_host_products | length > 1
+  else [axonn_storage_dir | default('/var/lib/' ~ lagrange_product)] | product(['', '/tenants', '/snapshots']) | map('join') | list)
+  + [axonn_garage_home | default('/var/lib/garage')] }}
 
 axonn_alert_scheduled_units:
   - {unit: lagrange-drift.service, signal: axonn-drift, period: 86400, grace: 10800}

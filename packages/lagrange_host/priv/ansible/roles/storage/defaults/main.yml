@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 axonn_storage_dir: "/var/lib/{{ lagrange_product }}"
 
 axonn_releases_dir: "/opt/{{ lagrange_product }}/releases"

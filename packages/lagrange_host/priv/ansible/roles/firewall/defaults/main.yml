@@ -1,3 +1,5 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 axonn_nft_conf: /etc/nftables.conf
 axonn_nft_source: "{{ role_path }}/templates/nftables.conf.j2"
 axonn_nft_deadman: axonn-nft-deadman

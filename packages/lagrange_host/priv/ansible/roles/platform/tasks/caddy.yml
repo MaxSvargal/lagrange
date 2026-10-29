@@ -59,20 +59,17 @@
     state: stopped
   when: axonn_caddy_installed is changed
 
-- name: The serving account reaches the admin socket through the caddy group
+- name: Each serving account reaches the admin socket through the caddy group
   ansible.builtin.user:
-    name: axonn
+    name: "{{ item.name }}"
     groups: caddy
     append: true
+  loop: "{{ lagrange_host_products }}"
+  loop_control:
+    label: "{{ item.name }}"
 
-- name: The Caddyfile, byte for byte from the repository
-  ansible.builtin.copy:
-    src: "{{ axonn_caddy_src }}"
-    dest: "{{ axonn_caddy_file }}"
-    owner: root
-    group: root
-    mode: "0644"
-  register: axonn_caddyfile
+- name: The Caddyfile and each product's site file
+  ansible.builtin.import_tasks: caddy_sites.yml
 
 - name: What varies per host
   ansible.builtin.template:
@@ -121,7 +118,7 @@
 - name: Whether Caddy and the readiness unit are running
   ansible.builtin.systemd_service:
     name: "{{ item }}"
-  loop: [caddy.service, axonn-ready.service]
+  loop: [caddy.service, "{{ lagrange_product }}-ready.service"]
   register: axonn_edge_state
   failed_when: false
   check_mode: false
@@ -139,7 +136,7 @@
     executable: /bin/bash
     cmd: |
       for slot in {{ axonn_slots | join(' ') }}; do
-        port="$(sed -n 's/^PORT=//p' /etc/axonn/slot-$slot.env)"
+        port="$(sed -n 's/^PORT=//p' /etc/{{ lagrange_product }}/slot-$slot.env)"
         [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/_axonn/serving")" = 200 ] && exit 0
       done
       exit 1
@@ -147,14 +144,14 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  when: axonn_caddyfile is changed or axonn_caddy_env_file is changed
+  when: axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
 
 - name: Caddy loads a changed configuration once a slot can pass its health check
   ansible.builtin.systemd_service:
     name: caddy.service
     state: reloaded
   when:
-    - axonn_caddyfile is changed or axonn_caddy_env_file is changed
+    - axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
     - axonn_edge_state.results[0].status.ActiveState | default('') == 'active'
     - axonn_edge_slot_serving.rc | default(1) == 0
 
@@ -162,7 +159,7 @@
   ansible.builtin.debug:
     msg: no slot answers /_axonn/serving yet; Caddy keeps its loaded configuration and the first slot deploy reloads it
   when:
-    - axonn_caddyfile is changed or axonn_caddy_env_file is changed
+    - axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
     - axonn_edge_slot_serving.rc | default(1) != 0
 
 - name: Runtime configuration is not persisted
@@ -187,9 +184,9 @@
     database: group
     key: caddy
 
-- name: Read-back, the caddy group grants the admin socket to axonn and nothing else
+- name: Read-back, the caddy group grants the admin socket to the serving accounts and nothing else
   ansible.builtin.assert:
-    that: (ansible_facts.getent_group.caddy[2] | split(',') | reject('equalto', '') | reject('equalto', 'axonn') | list | length) == 0
+    that: (ansible_facts.getent_group.caddy[2] | split(',') | reject('equalto', '') | reject('in', lagrange_host_products | map(attribute='name')) | list | length) == 0
     fail_msg: "the caddy group holds members this role did not grant: {{ ansible_facts.getent_group.caddy[2] }}"
     quiet: true
 
@@ -216,7 +213,7 @@
 
 - name: Whether the platform is ready now
   ansible.builtin.systemd_service:
-    name: axonn-ready.service
+    name: "{{ lagrange_product }}-ready.service"
   register: axonn_ready_now
   failed_when: false
   check_mode: false
