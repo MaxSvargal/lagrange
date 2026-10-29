@@ -28,12 +28,12 @@ defmodule LagrangeAdminWeb.AtlasLive.Shared do
     if pipeline in pipelines(), do: pipeline, else: pipeline(Map.delete(params, "pipeline"))
   end
 
-  def pipeline(_params), do: Atom.to_string(Pipelines.default())
+  def pipeline(_params), do: to_string(Pipelines.default())
 
   @doc "The query a path carries for `pipeline`: none for the default one."
   @spec pipeline_query(String.t()) :: keyword()
   def pipeline_query(pipeline) do
-    if pipeline == Atom.to_string(Pipelines.default()), do: [], else: [pipeline: pipeline]
+    if pipeline == to_string(Pipelines.default()), do: [], else: [pipeline: pipeline]
   end
 
   @doc """

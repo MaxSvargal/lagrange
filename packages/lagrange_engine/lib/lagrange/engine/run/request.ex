@@ -12,6 +12,9 @@ defmodule Lagrange.Engine.Run.Request do
     @moduledoc "A run the request could not start, with the engine's reason."
     use Splode.Error, fields: [:reason], class: :invalid
 
+    def message(%{reason: :no_pipeline_registered}),
+      do: "the run could not start: #{Lagrange.Engine.Pipelines.none_registered()}"
+
     def message(%{reason: reason}), do: "the run could not start: #{inspect(reason)}"
   end
 
@@ -33,6 +36,7 @@ defmodule Lagrange.Engine.Run.Request do
          {:ok, thread} <- Engine.get_thread(thread_id, scope: scope),
          :ok <- open?(thread),
          {:ok, conversation} <- Conversation.for_thread(thread.id, nil, scope: scope),
+         :ok <- registered(opts[:pipeline]),
          draft = draft(thread, instruction, opts, scope),
          {:ok, start} <- start(draft.route),
          {:ok, run} <- admit(draft, start, opts, scope),
@@ -56,6 +60,14 @@ defmodule Lagrange.Engine.Run.Request do
     do: Lagrange.Scope.for_tenant(tenant_id, actor: context.actor)
 
   defp scope(_changeset, _context), do: {:error, :tenant_not_determinable}
+
+  defp registered(pipeline) do
+    case Pipelines.fetch(pipeline) do
+      {:ok, _module} -> :ok
+      :error when is_nil(pipeline) -> {:error, :no_pipeline_registered}
+      :error -> {:error, {:unregistered_pipeline, pipeline}}
+    end
+  end
 
   defp open?(%{state: :active}), do: :ok
   defp open?(%{id: id, state: state}), do: {:error, {:thread_not_open, id, state}}

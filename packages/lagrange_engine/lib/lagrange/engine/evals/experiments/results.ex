@@ -103,7 +103,8 @@ defmodule Lagrange.Engine.Evals.Experiments.Results do
   end
 
   defp verifier_pass_rate(arm_id) do
-    judges = Pipelines.roles_with(Pipelines.configured(), :judges)
+    pipeline = Pipelines.configured()
+    judges = if pipeline, do: Pipelines.roles_with(pipeline, :judges), else: []
 
     {:ok, counts} =
       Artifact
