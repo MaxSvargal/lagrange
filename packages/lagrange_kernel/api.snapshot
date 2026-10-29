@@ -440,6 +440,13 @@ fun Lagrange.Tenancy.stranded_tenant_reports/1
 fun Lagrange.Tenancy.stranded_tenants/0
 fun Lagrange.Tenancy.stranded_tenants/1
 fun Lagrange.Tenancy.topic/1
+fun Lagrange.TestKit.Context.build/1
+fun Lagrange.TestKit.Context.build/2
+fun Lagrange.TestKit.Context.names/0
+fun Lagrange.TestKit.Context.scope_for/1
+fun Lagrange.TestKit.Context.scope_for/2
+fun Lagrange.TestKit.Context.tenant_opts/1
+fun Lagrange.TestKit.Context.tenant_opts/2
 fun Lagrange.Verification.Resolver.cname_chain/1
 fun Lagrange.Verification.Resolver.implementation/0
 fun Lagrange.Verification.Resolver.txt/1
@@ -566,6 +573,7 @@ module Lagrange.Tenancy.TenantName
 module Lagrange.Tenancy.Workers.PurgeTenant
 module Lagrange.Tenancy.Workers.TenancyReconciler
 module Lagrange.Tenancy.Workers.TenantWorker
+module Lagrange.TestKit.Context
 module Lagrange.Verification
 module Lagrange.Verification.Resolver
 module Lagrange.Webhooks
