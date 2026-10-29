@@ -113,7 +113,7 @@ needs what a first one already runs. A missing package is made, so it is
 no reason to copy code or narrow a change. The home is the first that fits:
 
 1. an existing package of the code's layer (`ops/layers.exs`);
-2. a new `packages/lagrange_<name>` copied from `packages/lagrange_media`, its
+2. a new `packages/lagrange_<name>` copied from `packages/lagrange_site`, its
    path listed under its layer in `ops/layers.exs`;
 3. a new package in a `library`, `tenant_runtime` or `platform_client`
    role, for code a tenant application installs.

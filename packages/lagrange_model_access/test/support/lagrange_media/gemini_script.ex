@@ -4,7 +4,7 @@ defmodule LagrangeMedia.Scripts.Gemini do
 
   @behaviour LagrangeMedia.ProviderCase
 
-  @fixtures Path.expand("../fixtures/gemini", __DIR__)
+  @fixtures Path.expand("../../fixtures/gemini", __DIR__)
 
   def provider, do: Gemini
   def at_once?, do: true

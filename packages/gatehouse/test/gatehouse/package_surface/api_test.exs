@@ -116,4 +116,21 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     write(root, "CHANGELOG.md", "## 0.2.0\n\n### Breaking\n\n- `retries` is now `attempts`.\n")
     assert Api.problems(root, previous) == []
   end
+
+  @tag subject: "platform/FR-061/a-row-another-package-now-holds-has-moved"
+  test "a row another package now holds has moved and needs no Breaking entry", %{tmp_dir: root} do
+    from = Path.join(root, "packages/from")
+    to = Path.join(root, "packages/to")
+    write(from, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
+    snapshot!(from)
+    previous = rows!(from)
+
+    File.rm!(Path.join(from, "lib/pkg/runner.ex"))
+    snapshot!(from)
+    assert [_module, _fun] = Api.problems(from, previous)
+
+    write(to, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
+    snapshot!(to)
+    assert Api.problems(from, previous) == []
+  end
 end

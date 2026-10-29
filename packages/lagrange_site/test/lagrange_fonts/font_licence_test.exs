@@ -39,7 +39,7 @@ defmodule LagrangeFonts.FontLicenceTest do
   alias LagrangeFonts.FontLicence
   alias LagrangeFonts.TestSupport.FontFiles
 
-  @fixtures Path.expand("fixtures/fonts", __DIR__)
+  @fixtures Path.expand("../fixtures/fonts", __DIR__)
 
   @lobster_copyright ~s(Copyright 2010 The Lobster Project Authors \(https://github.com/impallari/The-Lobster-Font\), with Reserved Font Name "Lobster".)
 

@@ -319,10 +319,8 @@
       "loads the migration templates a product copies, which nothing compiles",
     "packages/lagrange_browser/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",
-    "packages/lagrange_media/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_canvas/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",
-    "packages/lagrange_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_web_kit/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",

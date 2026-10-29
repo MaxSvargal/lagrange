@@ -21,7 +21,7 @@ defmodule LagrangeFonts.FontLicencePropertyTest do
   alias LagrangeFonts.FontLicence
   alias LagrangeFonts.TestSupport.FontFiles
 
-  @fixtures Path.expand("fixtures/fonts", __DIR__)
+  @fixtures Path.expand("../fixtures/fonts", __DIR__)
 
   @texts [
     nil,

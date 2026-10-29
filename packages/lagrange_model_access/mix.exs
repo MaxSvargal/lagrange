@@ -90,7 +90,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_platform, path: "../lagrange_platform", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
-      {:lagrange_media, path: "../lagrange_media"},
+      {:req, "~> 0.5"},
       {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},

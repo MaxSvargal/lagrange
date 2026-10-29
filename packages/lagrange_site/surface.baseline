@@ -9,3 +9,17 @@ own-package LagrangeSite.Fetch.post/3
 own-package LagrangeSite.Links.file_name/2
 own-package LagrangeSite.Nav.path_for/1
 own-package LagrangeSite.Html.attribute/3
+own-package LagrangeFonts.FontCatalog.families/0
+own-package LagrangeFonts.FontCatalog.hostable?/2
+own-package LagrangeFonts.FontCatalog.id/1
+own-package LagrangeFonts.FontFaces.read/2
+dead LagrangeFonts.FontHosting.max_faces/0
+dead LagrangeFonts.FontHosting.max_families/0
+dead LagrangeFonts.FontHosting.max_reference_bytes/0
+own-package LagrangeFonts.FontSlug.key/1
+test-only LagrangeFonts.Fonts.fallback_family/0
+own-package LagrangeFonts.Fonts.hosting_candidates/2
+own-package LagrangeFonts.Fonts.requested/1
+own-package LagrangeFonts.FontLicence.read/1
+own-package LagrangeFonts.FontSlug.file/1
+own-package LagrangeFonts.Fonts.open?/1

@@ -8,7 +8,8 @@ defmodule Gatehouse.PackageSurface.Api do
 
   The check fails when the snapshot differs from its source, and when it
   drops a row the snapshot at `HEAD` held unless the first `##` version of
-  the package's `CHANGELOG.md` names it under `### Breaking`.
+  the package's `CHANGELOG.md` names it under `### Breaking`. A row another
+  package under the same `packages/` directory now holds has moved, not dropped.
   """
 
   alias Gatehouse.Graph.References
@@ -77,9 +78,12 @@ defmodule Gatehouse.PackageSurface.Api do
             ) <> "; run `mix gatehouse.api --write #{Path.basename(package_root)}`"
         ]
 
+    moved = if previous -- committed == [], do: MapSet.new(), else: elsewhere(package_root)
+
     unnamed =
       for row <- previous -- committed,
           not named?(breaking, row),
+          row not in moved,
           do:
             "#{@snapshot} drops `#{row}`; name `#{short(row)}` under `### Breaking` in the first version of #{@changelog}"
 
@@ -90,6 +94,21 @@ defmodule Gatehouse.PackageSurface.Api do
     do: text |> String.split("\n", trim: true) |> Enum.reject(&String.starts_with?(&1, "#"))
 
   defp parse_rows({:error, _}), do: []
+
+  defp elsewhere(package_root) do
+    root = Path.expand(package_root)
+    packages = Path.dirname(root)
+
+    if Path.basename(packages) == "packages" do
+      for path <- Path.wildcard(Path.join([packages, "*", @snapshot])),
+          Path.dirname(path) != root,
+          row <- parse_rows(File.read(path)),
+          into: MapSet.new(),
+          do: row
+    else
+      MapSet.new()
+    end
+  end
 
   defp at_head(package_root, fallback) do
     case System.cmd("git", ["show", "HEAD:./" <> @snapshot],

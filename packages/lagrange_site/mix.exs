@@ -15,11 +15,12 @@ defmodule LagrangeSite.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "Fetches a site under a caller's destination policy: redirects, robots.txt, navigation and linked pages.",
+        "Fetches a site under a caller's destination policy (redirects, robots.txt, navigation, " <>
+          "linked pages), and reads its fonts and hosts the open faces with their licences.",
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md LICENSE)
+        files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",
@@ -52,6 +53,7 @@ defmodule LagrangeSite.MixProject do
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},
+      {:brotli, "~> 0.3.1"},
       {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
     ]

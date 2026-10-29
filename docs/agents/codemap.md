@@ -22,17 +22,16 @@ the table. (check: codemap)
 | `lagrange_browser` | `packages/lagrange_browser` | library | Sandboxed Chromium: page renders, template captures and the guarded egress proxy. |
 | `lagrange_canvas` | `packages/lagrange_canvas` | library | The design document fold: a person's canvas edits applied to HTML, and the vocabulary they may use. |
 | `lagrange_engine` | `packages/lagrange_engine` | framework | The Axonn engine: the pipeline DSL, the behaviours a product implements and the runtime that runs them. |
-| `lagrange_fonts` | `packages/lagrange_fonts` | library | Reads a page's fonts, maps them to hostable packages, and hosts open faces with their licences. |
+| `lagrange_fonts` | `packages/lagrange_fonts` | library | Deprecated: the fonts modules live in `lagrange_site`. |
 | `lagrange_gen` | `packages/lagrange_gen` | tenant_runtime | Generators for an Ash and Phoenix application: entities, fields, relations, pages and operations, each with its test. |
 | `lagrange_host` | `packages/lagrange_host` | library | Host provisioning and release tooling a product runs from its own data: product-neutral Ansible roles, release and bootstrap scripts, and the mix host tasks. |
 | `lagrange_hosting` | `packages/lagrange_hosting` | capability | Lagrange app hosting: environments, deployments, BEAM sandboxes, the publish pipeline, per-app stores and payments, the AI gateway and custom domains, registered by a product as an extension. |
-| `lagrange_media` | `packages/lagrange_media` | library | Media generation providers behind one asynchronous behaviour: estimate, submit, status, cancel, verified webhooks and streamed results. |
 | `lagrange_model_access` | `packages/lagrange_model_access` | framework | Axonn model access: the model CLI and its driver, tiers, pins, providers, tenant keys and consumption, behind the engine's harness and models ports. |
 | `lagrange_observability` | `packages/lagrange_observability` | framework | Axonn observability: telemetry derived from declarations, metrics, rollups, alert rules and objectives, the Ash tracer, the health sweep and funnel events. |
 | `lagrange_payments` | `packages/lagrange_payments` | library | Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank: a payment counts only once the payment fetched from its provider confirms it. |
 | `lagrange_platform` | `packages/lagrange_platform` | platform | The Axonn platform: accounts, tenancy, billing, metering, operators, passkeys, storage, assets, mail and webhooks. |
 | `lagrange_resource` | `packages/lagrange_resource` | library | The Ash resource kernel: tenant isolation, state guards, operator access and the tenant scope. |
-| `lagrange_site` | `packages/lagrange_site` | library | Fetches a site under a caller's destination policy: redirects, robots.txt, navigation and linked pages. |
+| `lagrange_site` | `packages/lagrange_site` | library | Fetches a site under a caller's destination policy (redirects, robots.txt, navigation, linked pages), and reads its fonts and hosts the open faces with their licences. |
 | `lagrange_test_kit` | `packages/lagrange_test_kit` | library | The test kit for an application on lagrange_app: data and conn cases, per-test config, environment, clock and port fakes, event waits, seeds and tiers. |
 | `lagrange_test_kit_web` | `packages/lagrange_test_kit_web` | framework | The web test kits of an Axonn product: journeys, derived surface suites and signed-out route examples, compiled under the test env only. |
 | `lagrange_web_kit` | `packages/lagrange_web_kit` | framework | The web framework an Axonn product mounts: the studio shell, sign-in, organizations and invitations, plugs and live hooks, the internal endpoint, streamed downloads, security headers and the passkey ceremony JS. |

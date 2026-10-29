@@ -8,15 +8,13 @@ lagrange_app	1
 lagrange_browser	1
 lagrange_canvas	1
 lagrange_engine	8
-lagrange_fonts	1
 lagrange_gen	1
-lagrange_media	1
 lagrange_model_access	8
 lagrange_observability	1
 lagrange_payments	1
 lagrange_platform	44
 lagrange_resource	13
-lagrange_site	1
+lagrange_site	2
 lagrange_test_kit	2
 lagrange_test_kit_web	4
 axonn_web	65

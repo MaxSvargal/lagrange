@@ -6,7 +6,10 @@
 
 ## 2. Merges
 
-- [ ] 2.1 Merge `lagrange_ai` and `lagrange_media` into `lagrange_model_access`, and `lagrange_fonts` into `lagrange_site`. Verify: each merged suite passes; `gatehouse.api` shows only moved rows.
+- [x] 2.1 Merge `lagrange_ai` and `lagrange_media` into `lagrange_model_access`, and `lagrange_fonts` into `lagrange_site`. Verify: each merged suite passes; `gatehouse.api` shows only moved rows.
+  - Decided 2026-10-29: `lagrange_media` merges into `lagrange_model_access` and its package is deleted: no product lists it. `lagrange_fonts` merges into `lagrange_site`; `lagrange_fonts` stays as a dependency-only package until 2026-12-31 because axonn lists it.
+  - Decided 2026-10-29: `lagrange_ai` and `lagrange_payments` stay separate packages. A generated application installs each one itself (`priv/items/{chat,assistant}`, `mix igniter.install lagrange_payments`). Merging them would make every generated application depend on model access or billing, and through those on the kernel, Ash and Postgres. `lagrange_billing` depends on `lagrange_payments` instead of absorbing it.
+  - Decided 2026-10-29: `gatehouse.api` treats a dropped row that another package's `api.snapshot` now holds as moved (design, "Enforcement").
 
 ## 3. Config and first run
 
