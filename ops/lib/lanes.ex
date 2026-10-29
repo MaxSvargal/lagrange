@@ -43,9 +43,18 @@ defmodule Ops.Lanes do
   """
   def seed_builds(root, dirs) do
     optional = optional_deps(root)
-    targets = Map.new(dirs, &{&1, graph(Path.join(root, &1), root)})
+    main_dirs = main_dirs(root)
 
-    main = for {dir, checkout} <- main_dirs(root), do: {dir, graph(dir, checkout)}
+    read =
+      [root | Enum.map(main_dirs, &elem(&1, 1))]
+      |> Enum.uniq()
+      |> Enum.flat_map(&Path.wildcard(Path.join(&1, "packages/*")))
+      |> Enum.concat(Enum.map(dirs, &Path.join(root, &1)))
+      |> project_reader()
+
+    targets = Map.new(dirs, &{&1, graph(Path.join(root, &1), root, read)})
+
+    main = for {dir, checkout} <- main_dirs, do: {dir, graph(dir, checkout, read)}
 
     sources =
       for {dir, graph} <-
@@ -88,55 +97,78 @@ defmodule Ops.Lanes do
 
   defp held(optional, dep, graph), do: Enum.filter(Map.get(optional, dep, []), &(&1 in graph))
 
-  defp graph(dir, root) do
+  defp graph(dir, root, read) do
     required = lock_deps(root, &(!&1[:optional]))
     test? = &(&1[:only] == nil or :test in List.wrap(&1[:only]))
-    walk(Enum.map(project_deps(dir, test?), &{&1, dir}), required, MapSet.new())
+    walk(Enum.map(project_deps(read, dir, test?), &{&1, dir}), required, read, MapSet.new())
   end
 
-  defp walk([], _required, graph), do: graph
+  defp walk([], _required, _read, graph), do: graph
 
-  defp walk([{{name, opts}, base} | rest], required, graph) do
+  defp walk([{{name, opts}, base} | rest], required, read, graph) do
     name = to_string(name)
 
     cond do
       MapSet.member?(graph, name) ->
-        walk(rest, required, graph)
+        walk(rest, required, read, graph)
 
       path = opts[:path] ->
         dir = Path.expand(path, base)
-        children = project_deps(dir, &(&1[:only] == nil and !&1[:optional]))
-        walk(Enum.map(children, &{&1, dir}) ++ rest, required, MapSet.put(graph, name))
+        children = project_deps(read, dir, &(&1[:only] == nil and !&1[:optional]))
+        walk(Enum.map(children, &{&1, dir}) ++ rest, required, read, MapSet.put(graph, name))
 
       true ->
         children = for dep <- Map.get(required, name, []), do: {{dep, []}, base}
-        walk(children ++ rest, required, MapSet.put(graph, name))
+        walk(children ++ rest, required, read, MapSet.put(graph, name))
     end
   end
 
-  defp project_deps(dir, keep?) do
-    if File.regular?(Path.join(dir, "mix.exs")) do
-      env = Mix.env()
-      Mix.env(:test)
+  defp project_deps(read, dir, keep?),
+    do: Enum.filter(read.(dir), fn {_, opts} -> keep?.(opts) end)
 
-      try do
+  defp project_reader(dirs) do
+    known = read_projects(dirs)
+
+    fn dir ->
+      dir = Path.expand(dir)
+      Map.get_lazy(known, dir, fn -> Map.fetch!(read_projects([dir]), dir) end)
+    end
+  end
+
+  @read_projects """
+  Mix.start()
+  Mix.env(:test)
+
+  normalize = fn
+    {name, opts} when is_list(opts) -> {name, opts}
+    {name, _req} -> {name, []}
+    {name, _req, opts} -> {name, opts}
+  end
+
+  for dir <- System.argv(), into: %{} do
+    deps =
+      if File.regular?(Path.join(dir, "mix.exs")) do
         Mix.Project.in_project(String.to_atom(Path.basename(dir)), dir, fn _ ->
           for dep <- Mix.Project.config()[:deps] || [],
-              {name, opts} = normalize(dep),
-              keep?.(opts),
-              do: {name, opts}
+              {name, opts} = normalize.(dep),
+              do: {name, Keyword.take(opts, [:only, :optional, :path])}
         end)
-      after
-        Mix.env(env)
+      else
+        []
       end
-    else
-      []
-    end
-  end
 
-  defp normalize({name, opts}) when is_list(opts), do: {name, opts}
-  defp normalize({name, _req}), do: {name, []}
-  defp normalize({name, _req, opts}), do: {name, opts}
+    {dir, deps}
+  end
+  |> :erlang.term_to_binary()
+  |> Base.encode64()
+  |> then(&IO.write("\n" <> &1))
+  """
+
+  defp read_projects(dirs) do
+    dirs = dirs |> Enum.map(&Path.expand/1) |> Enum.uniq()
+    {output, 0} = System.cmd("elixir", ["-e", @read_projects | dirs])
+    output |> String.split("\n") |> List.last() |> Base.decode64!() |> :erlang.binary_to_term()
+  end
 
   defp main_dirs(root) do
     with {out, 0} <-

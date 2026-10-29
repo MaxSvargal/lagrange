@@ -54,6 +54,28 @@ defmodule Ops.SeedBuildsTest do
     refute seeded(root, "packages/d", "jason")
   end
 
+  test "seeding leaves the node's cwd, Mix project and env to the steps running beside it",
+       %{tmp_dir: root} do
+    dirs = for n <- 1..6, do: "packages/p#{n}"
+    for dir <- dirs, do: package(root, dir, [{:jason, "~> 1.0"}, {:k, path: "../p1"}])
+    watcher = Task.async(fn -> observe(MapSet.new()) end)
+
+    assert :ok = Ops.Lanes.seed_builds(root, dirs)
+
+    send(watcher.pid, :stop)
+    assert [{File.cwd!(), Mix.Project.get(), Mix.env()}] == MapSet.to_list(Task.await(watcher))
+  end
+
+  defp observe(seen) do
+    seen = MapSet.put(seen, {File.cwd!(), Mix.Project.get(), Mix.env()})
+
+    receive do
+      :stop -> seen
+    after
+      0 -> observe(seen)
+    end
+  end
+
   test "a dependency is seeded only from a build that saw the same optional dependencies",
        %{tmp_dir: root} do
     File.write!(Path.join(root, "mix.lock"), """
