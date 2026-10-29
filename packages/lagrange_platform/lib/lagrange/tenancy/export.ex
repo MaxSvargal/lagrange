@@ -29,6 +29,14 @@ defmodule Lagrange.Tenancy.Export do
   @window_seconds 6 * 60 * 60
   @schema_version 1
 
+  @doc """
+  The repo of the export's records (`platform/FR-078`): reads, which name no
+  tenant, go through the system repo; writes through the platform repo.
+  """
+  @spec repo(module(), :read | :mutate) :: module()
+  def repo(_resource, :read), do: Lagrange.Resource.system_repo()
+  def repo(_resource, :mutate), do: Lagrange.Resource.repo()
+
   @doc "`config :lagrange_platform, Lagrange.Tenancy.Export`."
   @spec config() :: keyword()
   def config, do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])

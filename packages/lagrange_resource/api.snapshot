@@ -111,6 +111,7 @@ fun Lagrange.Resource.RowLevelSecurity.enabled?/0
 fun Lagrange.Resource.RowLevelSecurity.outside_transaction/1
 fun Lagrange.Resource.RowLevelSecurity.policy/0
 fun Lagrange.Resource.RowLevelSecurity.put/2
+fun Lagrange.Resource.RowLevelSecurity.put_atomic/2
 fun Lagrange.Resource.RowLevelSecurity.set/2
 fun Lagrange.Resource.RowLevelSecurity.setting/0
 fun Lagrange.Resource.RowLevelSecurity.statement/0

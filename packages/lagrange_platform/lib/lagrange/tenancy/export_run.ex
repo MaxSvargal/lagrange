@@ -10,13 +10,13 @@ defmodule Lagrange.Tenancy.ExportRun do
     otp_app: :lagrange_platform,
     domain: Lagrange.Tenancy,
     data_layer: AshPostgres.DataLayer,
-    fragments: [Lagrange.Resource.PlatformRepo],
     extensions: [Lagrange.Resource]
 
   @states [:pending, :running, :finished, :failed]
 
   postgres do
     table("tenant_export_runs")
+    repo(&Lagrange.Tenancy.Export.repo/2)
 
     custom_indexes do
       index([:tenant_id, :inserted_at], name: "tenant_export_runs_tenant_id_inserted_at_index")
@@ -87,6 +87,10 @@ defmodule Lagrange.Tenancy.ExportRun do
 
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
+  end
+
+  changes do
+    change(Lagrange.Tenancy.Changes.SetRowTenant, on: [:create, :update])
   end
 
   actions do

@@ -59,6 +59,7 @@ defmodule LagrangeTestKit.MixProject do
       {:jason, "~> 1.4"},
       {:mox, "~> 1.2"},
       {:picosat_elixir, "~> 0.2", only: :test},
+      {:ash_postgres, "~> 2.0", only: :test},
       gatehouse()
     ]
   end

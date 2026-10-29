@@ -7,11 +7,11 @@ defmodule Lagrange.Tenancy.ExportDownload do
     otp_app: :lagrange_platform,
     domain: Lagrange.Tenancy,
     data_layer: AshPostgres.DataLayer,
-    fragments: [Lagrange.Resource.PlatformRepo],
     extensions: [Lagrange.Resource]
 
   postgres do
     table("tenant_export_downloads")
+    repo(&Lagrange.Tenancy.Export.repo/2)
   end
 
   tenant_isolation do
@@ -41,6 +41,10 @@ defmodule Lagrange.Tenancy.ExportDownload do
     attribute(:ip, :string, public?: true)
 
     create_timestamp(:inserted_at)
+  end
+
+  changes do
+    change(Lagrange.Tenancy.Changes.SetRowTenant, on: [:create, :update])
   end
 
   actions do
