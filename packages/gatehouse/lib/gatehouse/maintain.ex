@@ -6,8 +6,8 @@ defmodule Gatehouse.Maintain do
   passes; a failing step is left out and named. It never pushes or merges,
   and the branch it started from ends where it was. A step that runs
   `mix deps.*` is left out while `deps` or `_build` is a symlink shared with
-  other checkouts, and a step rolled back after changing `mix.lock` restores
-  `deps` to the lock with `mix deps.get`.
+  other checkouts, and `mix deps.get` brings `deps` back to the lock whenever
+  rolling back a step or returning to the start branch changes `mix.lock`.
   """
   @moduledoc tier: :internal
 
@@ -22,7 +22,7 @@ defmodule Gatehouse.Maintain do
     {"registries", run: ["mix gatehouse.registries"], keep: :report},
     {"dead functions", keep: :deletions}
   ]
-  @tail 20
+  @tail 60
 
   @type summary :: %{
           branch: String.t(),
@@ -55,7 +55,7 @@ defmodule Gatehouse.Maintain do
         |> Map.update!(:failed, &Enum.reverse/1)
         |> Map.update!(:reports, &Enum.reverse/1)
 
-      {_, 0} = git(root, ["switch", "-q" | start])
+      matching_lock(root, fn -> {_, 0} = git(root, ["switch", "-q" | start]) end)
       write_summary(root, summary)
       {:ok, summary}
     end
@@ -261,10 +261,17 @@ defmodule Gatehouse.Maintain do
   defp changed?(root), do: git(root, ["status", "--porcelain"]) |> elem(0) != ""
 
   defp reset(root) do
-    {lock, 0} = git(root, ["status", "--porcelain", "--", "mix.lock"])
-    {_, 0} = git(root, ["reset", "-q", "--hard", "HEAD"])
-    {_, 0} = git(root, ["clean", "-fdq"])
-    if lock != "", do: shell("mix deps.get", root)
+    matching_lock(root, fn ->
+      {_, 0} = git(root, ["reset", "-q", "--hard", "HEAD"])
+      {_, 0} = git(root, ["clean", "-fdq"])
+    end)
+  end
+
+  defp matching_lock(root, fun) do
+    lock = Path.join(root, "mix.lock")
+    before = File.read(lock)
+    fun.()
+    if File.read(lock) != before, do: shell("mix deps.get", root)
     :ok
   end
 

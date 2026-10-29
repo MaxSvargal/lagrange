@@ -61,24 +61,26 @@ defmodule Gatehouse.MaintainTest do
     root: root,
     tmp_dir: tmp_dir
   } do
-    marker = Path.join(tmp_dir, "deps_get")
-
-    File.write!(Path.join(root, "mix.exs"), """
-    defmodule Shop.MixProject do
-      use Mix.Project
-      def project, do: [app: :shop, version: "0.1.0", deps: deps()]
-      defp deps, do: (File.write!(#{inspect(marker)}, Enum.join(System.argv(), " ")); [])
-    end
-    """)
-
-    File.write!(Path.join(root, "mix.lock"), "%{}\n")
-    git!(root, ["add", "-A"])
-    git!(root, ["commit", "-q", "-m", "Mix"])
-
+    marker = mix_project(root, tmp_dir)
     steps = [{"deps.update", run: ["echo bumped > mix.lock"]}]
 
     assert {:ok, %{failed: [%{step: "deps.update"}]}} =
              Maintain.run(root, date: @date, steps: steps, gate: "false")
+
+    assert File.read!(marker) == "deps.get"
+    assert File.read!(Path.join(root, "mix.lock")) == "%{}\n"
+  end
+
+  @tag subject: "testing/FR-302/S2"
+  test "returning to the start branch after a committed bump restores deps to its lock", %{
+    root: root,
+    tmp_dir: tmp_dir
+  } do
+    marker = mix_project(root, tmp_dir)
+    steps = [{"deps.update", run: ["echo bumped > mix.lock"]}]
+
+    assert {:ok, %{commits: [%{step: "deps.update"}]}} =
+             Maintain.run(root, date: @date, steps: steps, gate: "true")
 
     assert File.read!(marker) == "deps.get"
     assert File.read!(Path.join(root, "mix.lock")) == "%{}\n"
@@ -214,6 +216,23 @@ defmodule Gatehouse.MaintainTest do
       def older(cart), do: cart
     end
     """
+  end
+
+  defp mix_project(root, tmp_dir) do
+    marker = Path.join(tmp_dir, "deps_get")
+
+    File.write!(Path.join(root, "mix.exs"), """
+    defmodule Shop.MixProject do
+      use Mix.Project
+      def project, do: [app: :shop, version: "0.1.0", deps: deps()]
+      defp deps, do: (File.write!(#{inspect(marker)}, Enum.join(System.argv(), " ")); [])
+    end
+    """)
+
+    File.write!(Path.join(root, "mix.lock"), "%{}\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Mix"])
+    marker
   end
 
   defp git!(root, args) do
