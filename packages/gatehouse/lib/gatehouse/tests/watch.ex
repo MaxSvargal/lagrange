@@ -118,15 +118,20 @@ defmodule Gatehouse.Tests.Watch do
     end
   end
 
-  @doc "The links under `dir` whose target lies in the checkout at `root`."
+  @doc "The links under `dir` back to a directory of the checkout at `root` that holds them."
   def loops(dir, root) do
     {out, _} = System.cmd("find", [dir, "-type", "l"], stderr_to_stdout: true)
-    roots = Enum.uniq([root, physical(root)]) |> Enum.map(&(String.trim_trailing(&1, "/") <> "/"))
+    [logical, real] = Enum.map([root, physical(root)], &(String.trim_trailing(&1, "/") <> "/"))
 
     for link <- String.split(out, "\n", trim: true),
         {:ok, target} <- [File.read_link(link)],
         target = Path.expand(target, Path.dirname(link)) <> "/",
-        Enum.any?(roots, &String.starts_with?(target, &1)),
+        String.starts_with?(target, [logical, real]),
+        here = Path.dirname(link) <> "/",
+        Enum.any?(
+          [here, String.replace_prefix(here, logical, real)],
+          &String.starts_with?(&1, target)
+        ),
         do: link
   end
 end

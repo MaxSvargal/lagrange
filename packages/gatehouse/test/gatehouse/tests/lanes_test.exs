@@ -183,11 +183,15 @@ defmodule Gatehouse.Tests.LanesTest do
     test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
       File.mkdir_p!(Path.join(root, "tmp"))
       File.ln_s!(root, Path.join(root, "tmp/old"))
-      lanes = script(root, "link.sh", "ln -s \"$PWD\" tmp/loop\n")
+      File.mkdir_p!(Path.join(root, "priv"))
+      lanes = script(root, "link.sh", "ln -s \"$PWD\" tmp/loop\nln -s \"$PWD/priv\" tmp/leaf\n")
 
-      assert_raise Mix.Error, ~r{tmp/loop: links back into the checkout}, fn ->
-        Lanes.run(lanes, nil, root: root, compile: false)
-      end
+      error =
+        assert_raise Mix.Error, ~r{tmp/loop: links back into the checkout}, fn ->
+          Lanes.run(lanes, nil, root: root, compile: false)
+        end
+
+      refute error.message =~ "tmp/leaf"
 
       assert_received {:mix_shell, :info, ["  removed a link back into the checkout" <> _]}
       refute File.exists?(Path.join(root, "tmp/old"))
