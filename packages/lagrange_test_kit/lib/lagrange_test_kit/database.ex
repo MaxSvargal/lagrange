@@ -1,6 +1,6 @@
 defmodule LagrangeTestKit.Database do
   @moduledoc """
-  A suite's database (`testing/FR-019`, `testing/FR-020`, `testing/FR-063`).
+  A suite's database (`testing/FR-019`, `testing/FR-020`, `testing/FR-063`, `testing/FR-906`).
 
   With no server named, one tuned PostgreSQL per machine runs as the
   `axonn-test-pg` container: data on tmpfs, durability off, and it stops
@@ -9,7 +9,9 @@ defmodule LagrangeTestKit.Database do
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
   process is gone and templates unused for three days.
-  `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own. A
+  `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own, at a sixth
+  of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
+  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A
   `LAGRANGE_TEST_*` variable is read before its `AXONN_TEST_*` name, and
   role setup holds both role locks (`testing/FR-292`).
   """
@@ -24,6 +26,7 @@ defmodule LagrangeTestKit.Database do
   @role_locks ["axonn_test_roles", "lagrange_test_roles"]
   @template_idle_seconds 3 * 24 * 3600
   @idle_minutes 30
+  @gb 1024 * 1024 * 1024
   @settings [
     "fsync=off",
     "synchronous_commit=off",
@@ -349,6 +352,12 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp server_args(name, labels, port) do
+    own? = Enum.any?(labels, &(&1 == {@server_label, "own"}))
+    server_args(name, labels, port, sizes(own?, docker_memory()))
+  end
+
+  @doc false
+  def server_args(name, labels, port, %{tmpfs: tmpfs, shm: shm}) do
     label_args = Enum.flat_map(labels, fn {key, value} -> ["--label", "#{key}=#{value}"] end)
     settings = Enum.flat_map(@settings, &["-c", &1])
 
@@ -356,9 +365,9 @@ defmodule LagrangeTestKit.Database do
       label_args ++
       [
         "--tmpfs",
-        "/var/lib/postgresql:rw,size=#{tmpfs_bytes()}",
+        "/var/lib/postgresql:rw,size=#{tmpfs}",
         "--shm-size",
-        "256m",
+        "#{shm}",
         "-p",
         "127.0.0.1:#{port}:5432",
         "-e",
@@ -382,18 +391,19 @@ defmodule LagrangeTestKit.Database do
     """
   end
 
-  defp tmpfs_bytes do
-    cap = 8 * 1024 * 1024 * 1024
+  @doc false
+  def sizes(own?, docker_memory) do
+    {share, cap, shm} = if own?, do: {6, div(3 * @gb, 2), "128m"}, else: {2, 8 * @gb, "256m"}
+    tmpfs = if docker_memory, do: min(div(docker_memory, share), cap), else: div(cap, 4)
+    %{tmpfs: tmpfs, shm: shm}
+  end
 
-    case docker(["info", "--format", "{{.MemTotal}}"], &System.cmd/3) do
-      {:ok, out} ->
-        case Integer.parse(String.trim(out)) do
-          {total, ""} when total > 0 -> min(div(total, 2), cap)
-          _ -> div(cap, 4)
-        end
-
-      :error ->
-        div(cap, 4)
+  defp docker_memory do
+    with {:ok, out} <- docker(["info", "--format", "{{.MemTotal}}"], &System.cmd/3),
+         {total, ""} when total > 0 <- Integer.parse(String.trim(out)) do
+      total
+    else
+      _ -> nil
     end
   end
 
