@@ -147,7 +147,7 @@ defmodule Gatehouse.Gates do
     text =
       case :unicode.characters_to_binary(chars, encoding) do
         text when is_binary(text) -> text
-        _ -> IO.iodata_to_binary(chars)
+        _ -> chars |> IO.iodata_to_binary() |> String.replace_invalid()
       end
 
     {lines, [rest]} = (partial <> text) |> String.split("\n") |> Enum.split(-1)

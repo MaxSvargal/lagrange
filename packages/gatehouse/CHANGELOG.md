@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `mix gatehouse.deps_audit` audits only the git-tracked `mix.lock` and
+  `apps/**/mix.lock` (`Gatehouse.DepsAudit.lockfiles/1`), so a lockfile a
+  test left in the tree no longer fails the step. It runs both audits with
+  a unicode `standard_io`, so mix_audit's JSON parses under any locale; a
+  report that still does not parse is reported naming the command and the
+  parse error. A step that prints invalid UTF-8 beside another step no
+  longer ends the gate run.
 - `mix gatehouse.tier --ceiling <file>` counts the framework modules a
   product names that are neither public nor extension tier, reading each
   module's tier from the resolved dependencies that hold an `api.snapshot`,
