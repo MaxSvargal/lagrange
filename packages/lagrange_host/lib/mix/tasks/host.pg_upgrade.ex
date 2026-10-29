@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Host.PgUpgrade do
     to = if opts[:to], do: ["--to", Integer.to_string(opts[:to])], else: []
     apply = if opts[:apply], do: ["--apply"], else: []
     script = Path.join(LagrangeHost.priv(), "bin/pg-upgrade.sh")
-    args = ["--push", host.ssh, "--playbook", playbook] ++ to ++ apply
+    args = ["--push", host.ssh, "--playbook", playbook, "--limit", host.name] ++ to ++ apply
 
     if opts[:dry_run] do
       Report.dry_run("host.pg_upgrade", host.ssh, [{script, args}], opts)

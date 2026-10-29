@@ -1,3 +1,14 @@
+- name: What the build slice holds and whether it runs, read once
+  ansible.builtin.command:
+    argv: ['sh', '-c', "{{ lagrange_slice_read }}", 'sh', "/etc/systemd/system/{{ lagrange_product }}-build.slice", "{{ lagrange_product }}-build.slice"]
+  vars:
+    lagrange_slice_read: >-
+      [ -f "$1" ] && echo "$(stat -c %a:%U:%G "$1"):$(sha1sum "$1")";
+      echo "unit $(systemctl is-enabled "$2" 2>/dev/null):$(systemctl is-active "$2" 2>/dev/null)"
+  register: lagrange_build_slice_now
+  changed_when: false
+  check_mode: false
+
 - name: The CI build slice from the repository
   ansible.builtin.template:
     src: "{{ lagrange_build_slice_src }}"
@@ -6,6 +17,8 @@
     group: root
     mode: "0644"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', lagrange_build_slice_src) | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ lagrange_product ~ '-build.slice') not in lagrange_build_slice_now.stdout_lines | default([])
 
 - name: Apply the unit before enabling it
   ansible.builtin.meta: flush_handlers
@@ -15,3 +28,5 @@
     name: "{{ lagrange_product }}-build.slice"
     enabled: true
     state: started
+  when: >-
+    'unit enabled:active' not in lagrange_build_slice_now.stdout_lines

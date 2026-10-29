@@ -57,7 +57,7 @@ RELEASES="$ROOT/releases"
 DEPLOYED="$ROOT/deployed"
 CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
-MARKER="${LAGRANGE_DEPLOY_MARKER:-$(set -- /run/*-deploy/"$PRODUCT" && printf %s "$1")/active}"
+MARKER="${LAGRANGE_DEPLOY_MARKER:-/run/$PRODUCT-deploy/$PRODUCT/active}"
 KEEP="${LAGRANGE_KEEP_RELEASES:-5}"
 KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-5}"
 UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
@@ -219,6 +219,13 @@ ship_role_packages() {
 		mkdir -p "$rel/packages/$pkg"
 		cp -a "$packages/$pkg/priv" "$rel/packages/$pkg/priv"
 	done
+	if [ -f "$packages/../services.env" ]; then
+		mkdir -p "$rel/deps/lagrange"
+		cp -a "$packages/../services.env" "$rel/deps/lagrange/services.env"
+	else
+		say "WARNING: no services.env beside $packages; the release's playbook reads its pins from LAGRANGE_SERVICES_FILE only"
+	fi
+	[ ! -f services.env ] || cp -a services.env "$rel/services.env"
 }
 
 cmd_build() {
@@ -361,8 +368,11 @@ settle_draining() {
 }
 
 mark_deploy() {
-	: >"$MARKER" 2>/dev/null || true
-	trap 'rm -f -- "$MARKER"' EXIT
+	if : 2>/dev/null >"$MARKER"; then
+		trap 'rm -f -- "$MARKER"' EXIT
+	else
+		say "WARNING: cannot write the deploy marker $MARKER, so the host's alerts are not held during this deploy"
+	fi
 }
 
 probe_sandbox() {

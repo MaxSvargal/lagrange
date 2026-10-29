@@ -5,21 +5,28 @@
 # before the playbook may touch sshd_config (deployment/FR-013).
 #
 # Usage:
-#   packages/lagrange_host/priv/bin/bootstrap.sh [--root DIR] 130.17.18.224
+#   packages/lagrange_host/priv/bin/bootstrap.sh [--root DIR] [--limit NAME] 130.17.18.224
 #   ADMIN_USER=admin ADMIN_KEY=~/.ssh/id_ed25519.pub packages/lagrange_host/priv/bin/bootstrap.sh <host>
 #
 # DIR is the product checkout, whose ops/host.exs names `release` and `playbook`;
 # without --root it is $LAGRANGE_PRODUCT_ROOT, or the git checkout holding the
-# working directory.
+# working directory. The playbook runs on the host from its own directory, so its
+# ansible.cfg supplies the inventory, limited to NAME, the host's inventory name
+# (default `platform`), which must match exactly one host.
 set -euo pipefail
 # shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${LAGRANGE_REPO_ROOT:-}}"
-if [ "${1:-}" = --root ]; then
-	REPO_ROOT="${2:-}"
-	shift 2 || true
-fi
+LIMIT=platform
+while [ $# -gt 1 ]; do
+	case "$1" in
+	--root) REPO_ROOT="$2" ;;
+	--limit) LIMIT="$2" ;;
+	*) break ;;
+	esac
+	shift 2
+done
 HOST="${1:-}"
 REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 FRAMEWORK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)"
@@ -40,7 +47,7 @@ ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
 ROOT_LOGIN="${ROOT_LOGIN:-root}"
 
 if [ -z "$HOST" ] || [ -z "$RELEASE" ]; then
-	printf 'usage: %s [--root DIR] <host-or-ip>, DIR/ops/host.exs naming a release\n' "$0" >&2
+	printf 'usage: %s [--root DIR] [--limit NAME] <host-or-ip>, DIR/ops/host.exs naming a release\n' "$0" >&2
 	exit 2
 fi
 
@@ -136,9 +143,9 @@ fi
 # ---------------------------------------------------------------------------
 
 step "copying the playbook and the files its roles place"
-ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "mkdir -p ~/$REMOTE_DIR"
+ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "mkdir -p ~/$REMOTE_DIR/deps/lagrange"
 product_paths=()
-for path in "$(dirname -- "$PLAYBOOK")" "$ROLES" ops/host ops/caddy mise.toml docker/sandbox-prewarm; do
+for path in "$(dirname -- "$PLAYBOOK")" "$ROLES" ops/host ops/caddy mise.toml services.env docker/sandbox-prewarm; do
 	[ -e "$REPO_ROOT/$path" ] && product_paths+=("$path")
 done
 (cd -- "$REPO_ROOT" && rsync -az --relative --delete \
@@ -157,6 +164,11 @@ done
 (cd -- "$FRAMEWORK_ROOT" && rsync -az --relative --delete \
 	--exclude '.collections' --exclude 'node_modules' \
 	"${framework_paths[@]}" "$ADMIN_USER@$HOST:$REMOTE_DIR/")
+if [ -f "$FRAMEWORK_ROOT/services.env" ]; then
+	rsync -az "$FRAMEWORK_ROOT/services.env" "$ADMIN_USER@$HOST:$REMOTE_DIR/deps/lagrange/services.env"
+else
+	printf '  WARNING: no services.env in %s; the playbook reads its pins from LAGRANGE_SERVICES_FILE only\n' "$FRAMEWORK_ROOT" >&2
+fi
 printf '  ok    %s and the files the roles place\n' "${product_paths[*]}"
 
 PLAY_DIR="$REMOTE_DIR/$(dirname -- "$PLAYBOOK")"
@@ -166,7 +178,12 @@ step "installing the pinned Ansible"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
 	"sudo apt-get install -y pipx >/dev/null && sudo PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force ansible-core==$ANSIBLE_CORE >/dev/null && cd $PLAY_DIR && sudo ansible-galaxy collection install -r requirements.yml -p .collections >/dev/null"
 
-PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELEASE ansible-playbook -i localhost, --connection=local $(basename -- "$PLAYBOOK")"
+PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELEASE LAGRANGE_REPO_ROOT=\$HOME/$REMOTE_DIR ansible-playbook --limit $(printf '%q' "$LIMIT") --connection=local $(basename -- "$PLAYBOOK") -e lagrange_repo_root=\$HOME/$REMOTE_DIR"
+
+listed="$(ssh -o BatchMode=yes "$ADMIN_USER@$HOST" "$PLAY --list-hosts" 2>&1)" || die "the playbook does not load: $listed"
+matched="$(sed -n 's/^ *hosts (\([0-9]*\)):.*/\1/p' <<<"$listed" | head -n 1)"
+[ "${matched:-0}" = 1 ] ||
+	die "the playbook matches ${matched:-0} hosts under --limit $LIMIT, not one; pass --limit with this host's inventory name"
 
 step "running the playbook (apply)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \

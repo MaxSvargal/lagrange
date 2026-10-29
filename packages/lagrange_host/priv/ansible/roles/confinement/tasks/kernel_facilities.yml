@@ -9,52 +9,58 @@
 - name: Apply the sysctl and unit changes before reading them back
   ansible.builtin.meta: flush_handlers
 
+- name: Whether each slice is enabled and running, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_read, 'sh'] + lagrange_confinement_slices }}"
+  vars:
+    lagrange_units_read: for u; do echo "$u $(systemctl is-enabled "$u" 2>/dev/null):$(systemctl is-active "$u" 2>/dev/null)"; done
+  register: lagrange_slices_state
+  changed_when: false
+  check_mode: false
+
 - name: Enable and start the slices
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
+  loop: "{{ lagrange_confinement_slices }}"
+  vars:
+    lagrange_now: "{{ dict(lagrange_slices_state.stdout_lines | default([]) | map('split') | list) }}"
+  when: lagrange_now[item] | default('') not in ['enabled:active', 'static:active']
 
-- name: Each sysctl value in the running kernel
-  ansible.builtin.command: sysctl -n {{ item.key }}
-  loop: "{{ lagrange_sysctls | dict2items }}"
-  loop_control:
-    label: "{{ item.key }}"
-  register: lagrange_sysctl_values
+- name: Each sysctl value in the running kernel, and the sandbox slice's controllers, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_kernel_read, 'sh', lagrange_product ~ '-sandbox.slice'] + (lagrange_sysctls | list) }}"
+  vars:
+    lagrange_kernel_read: >-
+      s=$1; shift;
+      for k; do echo "$k=$(sysctl -n "$k" 2>/dev/null)"; done;
+      echo "controllers=$(cat "/sys/fs/cgroup$(systemctl show -P ControlGroup "$s")/cgroup.controllers" 2>/dev/null)"
+  register: lagrange_kernel_now
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the kernel holds each value
   ansible.builtin.assert:
-    that: item.stdout == item.item.value
+    that: lagrange_kernel_values[item.key] | default('') == item.value
     fail_msg: >-
-      {{ item.item.key }} is {{ item.stdout | default('UNREADABLE', true) }} in the running kernel,
-      not {{ item.item.value }}{% if item.item.key == 'kernel.apparmor_restrict_unprivileged_userns' %} --
+      {{ item.key }} is {{ lagrange_kernel_values[item.key] | default('UNREADABLE', true) }} in the running kernel,
+      not {{ item.value }}{% if item.key == 'kernel.apparmor_restrict_unprivileged_userns' %} --
       a 0 here lifts the userns restriction for EVERY binary on this host, which is the CI workaround and not the fix{% endif %}
     quiet: true
-  loop: "{{ lagrange_sysctl_values.results }}"
+  loop: "{{ lagrange_sysctls | dict2items }}"
   loop_control:
-    label: "{{ item.item.key }}"
-
-- name: The sandbox slice's control group
-  ansible.builtin.systemd_service:
-    name: "{{ lagrange_product }}-sandbox.slice"
-  register: lagrange_sandbox_slice
-  check_mode: false
-
-- name: The controllers delegated to the sandbox slice
-  ansible.builtin.command: cat /sys/fs/cgroup{{ lagrange_sandbox_slice.status.ControlGroup }}/cgroup.controllers
-  register: lagrange_slice_controllers
-  changed_when: false
-  failed_when: false
-  check_mode: false
+    label: "{{ item.key }}"
+  vars:
+    lagrange_kernel_values: "{{ dict(lagrange_kernel_now.stdout_lines | default([]) | map('split', '=') | list) }}"
 
 - name: Read-back, the sandbox slice has the memory controller
   ansible.builtin.assert:
-    that: "'memory' in lagrange_slice_controllers.stdout"
+    that: "'memory' in lagrange_kernel_values.controllers | default('')"
     fail_msg: >-
-      "{{ lagrange_product }}-sandbox.slice" has no memory controller (got: {{ lagrange_slice_controllers.stdout }});
+      "{{ lagrange_product }}-sandbox.slice" has no memory controller (got: {{ lagrange_kernel_values.controllers | default('') }});
       a per-sandbox limit cannot be enforced
     quiet: true
+  vars:
+    lagrange_kernel_values: "{{ dict(lagrange_kernel_now.stdout_lines | default([]) | map('split', '=') | list) }}"

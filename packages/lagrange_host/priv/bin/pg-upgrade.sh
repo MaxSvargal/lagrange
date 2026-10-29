@@ -25,7 +25,11 @@
 #
 # On the host, as root:
 #
-#     packages/lagrange_host/priv/bin/pg-upgrade.sh --playbook PATH [--to 18] [--apply]
+#     packages/lagrange_host/priv/bin/pg-upgrade.sh --playbook PATH [--limit HOST] [--to 18] [--apply]
+#
+# The converge runs the playbook from its own directory, so its ansible.cfg
+# names the inventory and the roles, on this host over a local connection,
+# limited to HOST (default: the platform group, which must hold one host).
 #
 # Pushed from the workstation without --playbook, it reads `release` and
 # `playbook` from the product's ops/host.exs under --root DIR (or
@@ -40,6 +44,7 @@ APPLY=0
 PUSH_TARGET=""
 ROOT="${LAGRANGE_PRODUCT_ROOT:-}"
 PLAYBOOK="${LAGRANGE_PLAYBOOK:-${AXONN_PLAYBOOK:-}}"
+LIMIT=""
 CLUSTERS=(tenants platform)
 BACKUP_DIR=/var/backups/lagrange/postgres
 
@@ -56,6 +61,11 @@ while [ $# -gt 0 ]; do
 		PLAYBOOK="${1:-}"
 		;;
 	--playbook=*) PLAYBOOK="${1#--playbook=}" ;;
+	--limit)
+		shift
+		LIMIT="${1:-}"
+		;;
+	--limit=*) LIMIT="${1#--limit=}" ;;
 	--root)
 		shift
 		ROOT="${1:-}"
@@ -101,6 +111,7 @@ if [ -n "$PUSH_TARGET" ]; then
 	remote="$(ssh "$PUSH_TARGET" mktemp -d)"
 	scp -q "$SCRIPT_DIR/pg-upgrade.sh" "$PUSH_TARGET:$remote/"
 	args=(--to "$TO" --playbook "$PLAYBOOK")
+	[ -z "$LIMIT" ] || args+=(--limit "$LIMIT")
 	[ "$APPLY" = 1 ] && args+=(--apply)
 	rc=0
 	ssh -o ServerAliveInterval=30 "$PUSH_TARGET" sudo -n bash "$remote/pg-upgrade.sh" "${args[@]}" || rc=$?
@@ -116,6 +127,15 @@ PRODUCT="${LAGRANGE_PRODUCT:-$(sed -n 's#^/opt/\([^/]*\)/.*#\1#p' <<<"$PLAYBOOK"
 STOPPED_UNITS=("$PRODUCT@a.service" "$PRODUCT@b.service" pgbouncer.service)
 RESTART_ORDER=(pgbouncer.service "$PRODUCT@a.service" "$PRODUCT@b.service" "$PRODUCT-ready.service" caddy.service)
 command -v pg_lsclusters >/dev/null 2>&1 || die "postgresql-common is not installed"
+LIMIT="${LIMIT:-platform}"
+RELEASE_DIR="$(sed -n 's#^\(/opt/[^/]*/deployed/[^/]*\)/.*#\1#p' <<<"$PLAYBOOK")"
+RELEASE_DIR="${RELEASE_DIR:-$(cd -- "$(dirname -- "$PLAYBOOK")/../.." && pwd)}"
+
+provision() {
+	(cd -- "$(dirname -- "$PLAYBOOK")" &&
+		LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_REPO_ROOT="$RELEASE_DIR" \
+			ansible-playbook --limit "$LIMIT" --connection=local "$(basename -- "$PLAYBOOK")" "$@")
+}
 
 clusters() { pg_lsclusters -h 2>/dev/null || true; }
 
@@ -247,6 +267,11 @@ if [ "${#PENDING[@]}" -eq 0 ] && [ "${#LEFTOVER[@]}" -eq 0 ]; then
 	exit 0
 fi
 
+listed="$(provision --list-hosts 2>&1)" || die "the playbook does not load: $listed"
+matched="$(sed -n 's/^ *hosts (\([0-9]*\)):.*/\1/p' <<<"$listed" | head -n 1)"
+[ "${matched:-0}" = 1 ] ||
+	die "the playbook matches ${matched:-0} hosts under --limit $LIMIT, not one; pass --limit with this host's inventory name"
+
 PACKAGES=()
 for p in "postgresql-$TO" "postgresql-client-$TO" "postgresql-$TO-pgvector"; do
 	pkg_installed "$p" || PACKAGES+=("$p")
@@ -371,8 +396,7 @@ for c in "${LEFTOVER[@]}"; do
 	say "dropped $c"
 done
 
-(cd -- "$(dirname -- "$PLAYBOOK")" && ansible-playbook -i localhost, --connection=local "$PLAYBOOK" \
-	-e "lagrange_pg_version=$TO" --tags databases,release_env,unit_hardening)
+provision -e "lagrange_pg_version=$TO" --tags databases,release_env,unit_hardening
 
 for c in $(outdated_extensions); do
 	update_extensions "$c"

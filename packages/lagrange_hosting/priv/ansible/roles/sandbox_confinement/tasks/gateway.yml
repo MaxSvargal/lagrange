@@ -1,3 +1,12 @@
+- name: What the gateway root, units and release hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + [lagrange_gateway_root, '/etc/systemd/system/' ~ lagrange_product ~ '-gateway.slice', '/etc/systemd/system/ex-sandbox-gateway.service', lagrange_gateway_root ~ '/current/bin/ex_sandbox_gateway'] }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_gateway_now
+  changed_when: false
+  check_mode: false
+
 - name: The gateway release root, written by the build account
   ansible.builtin.file:
     path: "{{ lagrange_gateway_root }}"
@@ -5,6 +14,8 @@
     owner: "{{ lagrange_accounts.build.name }}"
     group: "{{ lagrange_accounts.build.name }}"
     mode: "0755"
+  when: >-
+    ('755:' ~ lagrange_accounts.build.name ~ ':' ~ lagrange_accounts.build.name ~ ':dir  ' ~ lagrange_gateway_root) not in lagrange_gateway_now.stdout_lines | default([])
 
 - name: The gateway slice
   ansible.builtin.template:
@@ -14,6 +25,8 @@
     group: root
     mode: "0644"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-gateway.slice.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ lagrange_product ~ '-gateway.slice') not in lagrange_gateway_now.stdout_lines | default([])
 
 - name: The gateway unit
   ansible.builtin.template:
@@ -23,17 +36,14 @@
     group: root
     mode: "0644"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'ex-sandbox-gateway.service.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/ex-sandbox-gateway.service') not in lagrange_gateway_now.stdout_lines | default([])
 
 - name: Apply the units before enabling them
   ansible.builtin.meta: flush_handlers
-
-- name: Read whether a gateway release is installed
-  ansible.builtin.stat:
-    path: "{{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway"
-  register: lagrange_gateway_installed
 
 - name: Refuse a gateway unit systemd cannot load
   ansible.builtin.command: systemd-analyze verify /etc/systemd/system/ex-sandbox-gateway.service
   changed_when: false
   check_mode: false
-  when: lagrange_gateway_installed.stat.exists
+  when: lagrange_gateway_now.stdout_lines | select('search', '  ' ~ (lagrange_gateway_root ~ '/current/bin/ex_sandbox_gateway') | regex_escape ~ '$') | list | length > 0

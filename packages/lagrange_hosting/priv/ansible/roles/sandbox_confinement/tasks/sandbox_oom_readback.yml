@@ -1,31 +1,29 @@
-- name: The release slots
-  ansible.builtin.systemd_service:
-    name: "{{ lagrange_product }}@{{ item }}.service"
-  loop: [a, b]
-  register: lagrange_platform_slots
+- name: Each platform unit's main process and its score, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_scores, 'sh'] + lagrange_oom_platform_unit_names }}"
+  vars:
+    lagrange_units_scores: >-
+      for u; do p=$(systemctl show -P MainPID "$u" 2>/dev/null); p=${p:-0}; s=;
+      [ "$p" -gt 0 ] && s=$(cat "/proc/$p/oom_score_adj" 2>/dev/null); echo "$u $p $s"; done
+  register: lagrange_oom_platform_units
+  changed_when: false
   failed_when: false
   check_mode: false
 
-- name: A running slot's process id
+- name: The running platform units, and the score a scope forked from the platform's BEAM inherits
   ansible.builtin.set_fact:
-    lagrange_platform_pid: >-
-      {{ lagrange_platform_slots.results | map(attribute='status') | map(attribute='MainPID', default='0')
-         | map('int') | select('gt', 0) | first | default(0) }}
-
-- name: The score a scope forked from the platform's BEAM inherits
-  ansible.builtin.slurp:
-    src: "/proc/{{ lagrange_platform_pid }}/oom_score_adj"
-  register: lagrange_inherited_score
-  failed_when: false
-  check_mode: false
-  when: lagrange_platform_pid | int > 0
+    lagrange_platform_scores: >-
+      {{ lagrange_oom_platform_units.stdout_lines | default([]) | map('split') | selectattr(2, 'defined') | list }}
+    lagrange_inherited_score: >-
+      {{ lagrange_oom_platform_units.stdout_lines | default([]) | map('split')
+         | selectattr(0, 'search', '@[ab]\\.service$') | selectattr(2, 'defined') | map(attribute=2) | first | default('0') }}
 
 - name: Start a probe scope the way the launcher does and read its score and cgroup
   ansible.builtin.command:
     argv:
       - choom
       - -n
-      - "{{ (lagrange_inherited_score.content | default('MA==') | b64decode | trim) if lagrange_inherited_score is not skipped else '0' }}"
+      - "{{ lagrange_inherited_score }}"
       - --
       - runuser
       - -u
@@ -102,33 +100,14 @@
     quiet: true
   when: not ansible_check_mode
 
-- name: A platform unit
-  ansible.builtin.systemd_service:
-    name: "{{ item }}"
-  loop: ["{{ lagrange_product }}@a.service", "{{ lagrange_product }}@b.service", "postgresql@{{ lagrange_pg_version }}-platform.service"]
-  register: lagrange_oom_platform_units
-  failed_when: false
-  check_mode: false
-
-- name: That unit's score
-  ansible.builtin.slurp:
-    src: "/proc/{{ (item.status | default({})).MainPID }}/oom_score_adj"
-  loop: "{{ lagrange_oom_platform_units.results }}"
-  loop_control:
-    label: "{{ item.item }}"
-  register: lagrange_platform_scores
-  failed_when: false
-  check_mode: false
-  when: ((item.status | default({})).MainPID | default('0') | int) > 0
-
 - name: Read-back, the sandbox score is above every running platform unit's
   ansible.builtin.assert:
-    that: (lagrange_sandbox_probe.stdout_lines[0] | int) > (item.content | b64decode | trim | int)
+    that: (lagrange_sandbox_probe.stdout_lines[0] | int) > (item[2] | int)
     fail_msg: >-
       sandbox {{ lagrange_sandbox_probe_unit }} oom_score_adj={{ lagrange_sandbox_probe.stdout_lines[0] }}
-      is not above {{ item.item.item }}'s {{ item.content | b64decode | trim }}; it shares the platform's protection
+      is not above {{ item[0] }}'s {{ item[2] }}; it shares the platform's protection
     quiet: true
-  loop: "{{ lagrange_platform_scores.results | selectattr('content', 'defined') | list }}"
+  loop: "{{ lagrange_platform_scores }}"
   loop_control:
-    label: "{{ item.item.item }}"
+    label: "{{ item[0] }}"
   when: not ansible_check_mode

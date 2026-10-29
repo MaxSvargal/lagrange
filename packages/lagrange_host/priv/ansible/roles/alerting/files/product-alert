@@ -291,7 +291,7 @@ class Host:
     def marker_age(self, now):
         marker = self.config.get("LAGRANGE_ALERT_DEPLOY_MARKER", f"/run/{PRODUCT}-deploy/active")
         ages = []
-        for path in [marker] + glob.glob(os.path.join(os.path.dirname(marker), "*", "active")):
+        for path in [marker] + glob.glob(os.path.join(os.path.dirname(os.path.dirname(marker)), "*-deploy", "*", "active")):
             try:
                 ages.append(now - os.stat(path).st_mtime)
             except OSError:

@@ -1,0 +1,16 @@
+- name: Verify a gone mise pin installs the served version and holds it
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The installed mise and its selection
+      ansible.builtin.command: dpkg-query -W -f='${Version} ${db:Status-Want}' mise
+      register: lagrange_verify_mise
+      changed_when: false
+
+    - name: The repository's version is installed, newer than the pin, and held
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_mise.stdout.split()[0] is version('2000.1.1', '>')
+          - lagrange_verify_mise.stdout.split()[1] == 'hold'
+        fail_msg: "mise is {{ lagrange_verify_mise.stdout }}"

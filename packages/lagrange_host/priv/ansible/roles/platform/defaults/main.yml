@@ -49,6 +49,11 @@ lagrange_platform_capabilities: []
 lagrange_release_env_required: []
 lagrange_slot_ready_ask: ""
 
+lagrange_platform_unit_templates: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
+lagrange_hardening_dropins:
+  - {src: caddy-hardening.conf, unit: caddy}
+  - {src: pgbouncer-hardening.conf, unit: pgbouncer}
+  - {src: postgresql-hardening.conf, unit: "postgresql@"}
 lagrange_platform_units: ["{{ lagrange_product }}-ready.service"]
 
 lagrange_caddy_conflicting_packages: [nginx, nginx-core, nginx-full, apache2, lighttpd, openresty]

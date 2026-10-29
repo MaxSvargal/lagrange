@@ -8,6 +8,16 @@
     append: true
   tags: [alerting]
 
+- name: What the alert script, environment and units hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + ([lagrange_alert_script, lagrange_alert_env_file, '/etc/tmpfiles.d/' ~ lagrange_product ~ '-deploy.conf'] + (lagrange_alert_units | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_alert_scheduled_units | map(attribute='unit') | map('regex_replace', '^', '/etc/systemd/system/') | map('regex_replace', '$', '.d') | list) + (lagrange_alert_scheduled_units | map(attribute='unit') | map('regex_replace', '^', '/etc/systemd/system/') | map('regex_replace', '$', '.d/50-alert-ping.conf') | list)) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_alert_files_now
+  changed_when: false
+  check_mode: false
+  tags: [alerting]
+
 - name: The alert script
   ansible.builtin.copy:
     src: product-alert
@@ -16,22 +26,25 @@
     group: root
     mode: "0755"
   tags: [alerting]
+  when: >-
+    ('755:root:root:' ~ (lookup('ansible.builtin.file', 'product-alert', rstrip=false) | hash('sha1')) ~ '  ' ~ lagrange_alert_script) not in lagrange_alert_files_now.stdout_lines | default([])
 
-- name: The secrets the alerts use
-  ansible.builtin.slurp:
-    src: "{{ lagrange_secrets_dir }}/{{ item }}"
-  loop: "{{ lagrange_alert_secret_names }}"
+- name: The secrets the alerts use, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_secrets_read, 'sh', lagrange_secrets_dir] + lagrange_alert_secret_names }}"
+  vars:
+    lagrange_secrets_read: d=$1; shift; for n; do echo "$n $(base64 -w0 "$d/$n" 2>/dev/null)"; done
   register: lagrange_alert_secret_files
+  changed_when: false
   no_log: true
   check_mode: false
-  failed_when: false
   tags: [alerting]
 
 - name: The secrets as values
   ansible.builtin.set_fact:
     lagrange_alert_secret_values: >-
-      {{ dict(lagrange_alert_secret_names | zip(lagrange_alert_secret_files.results
-         | map(attribute='content', default='') | map('b64decode') | map('trim'))) }}
+      {{ dict(lagrange_alert_secret_names | zip(lagrange_alert_secret_files.stdout_lines
+         | map('regex_replace', '^\\S+ ?', '') | map('b64decode') | map('trim'))) }}
   no_log: true
   tags: [alerting]
 
@@ -49,9 +62,12 @@
     owner: root
     group: "{{ lagrange_alert_user }}"
     mode: "0640"
+  register: lagrange_alert_env
   no_log: true
   diff: false
   tags: [alerting]
+  when: >-
+    ('640:root:' ~ lagrange_alert_user ~ ':' ~ (lookup('ansible.builtin.template', 'alerting.env.j2') | hash('sha1')) ~ '  ' ~ lagrange_alert_env_file) not in lagrange_alert_files_now.stdout_lines | default([])
 
 - name: The check and heartbeat units
   ansible.builtin.template:
@@ -60,13 +76,11 @@
     owner: root
     group: root
     mode: "0644"
-  loop:
-    - "{{ lagrange_product }}-watch.service"
-    - "{{ lagrange_product }}-watch.timer"
-    - "{{ lagrange_product }}-heartbeat.service"
-    - "{{ lagrange_product }}-heartbeat.timer"
+  loop: "{{ lagrange_alert_units }}"
   notify: Reload systemd for alerting
   tags: [alerting]
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', (item | regex_replace('^' ~ lagrange_product, 'product')) ~ '.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ item) not in lagrange_alert_files_now.stdout_lines | default([])
 
 - name: The accounts that run each product's deploy
   ansible.builtin.getent:
@@ -83,6 +97,8 @@
     mode: "0644"
   register: lagrange_alert_tmpfiles
   tags: [alerting]
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-deploy-marker.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/tmpfiles.d/' ~ lagrange_product ~ '-deploy.conf') not in lagrange_alert_files_now.stdout_lines | default([])
 
 - name: Create the deploy marker directory now
   ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/{{ lagrange_product }}-deploy.conf
@@ -90,16 +106,47 @@
   changed_when: true
   tags: [alerting]
 
-- name: Ping drop-ins for the scheduled units
-  ansible.builtin.include_tasks:
-    file: scheduled.yml
-    apply:
-      tags: [alerting]
+- name: The ping drop-in directory for each scheduled unit
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item.unit }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
   loop: "{{ lagrange_alert_scheduled_units }}"
+  loop_control:
+    label: "{{ item.unit }}"
+  when: >-
+    ('755:root:root:dir  /etc/systemd/system/' ~ item.unit ~ '.d') not in lagrange_alert_files_now.stdout_lines | default([])
+  tags: [alerting]
+
+- name: The ping drop-in for each scheduled unit
+  ansible.builtin.template:
+    src: 50-alert-ping.conf.j2
+    dest: "/etc/systemd/system/{{ item.unit }}.d/50-alert-ping.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_alert_scheduled_units }}"
+  loop_control:
+    label: "{{ item.unit }}"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', '50-alert-ping.conf.j2') | hash('sha1')) ~ '  /etc/systemd/system/' ~ item.unit ~ '.d/50-alert-ping.conf') not in lagrange_alert_files_now.stdout_lines | default([])
+  notify: Reload systemd for alerting
   tags: [alerting]
 
 - name: Apply the units before enabling the timers
   ansible.builtin.meta: flush_handlers
+  tags: [alerting]
+
+- name: Whether each timer is enabled and running, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_read, 'sh'] + lagrange_alert_timers }}"
+  vars:
+    lagrange_units_read: for u; do echo "$u $(systemctl is-enabled "$u" 2>/dev/null):$(systemctl is-active "$u" 2>/dev/null)"; done
+  register: lagrange_alert_timers_state
+  changed_when: false
+  check_mode: false
   tags: [alerting]
 
 - name: The timers run on schedule
@@ -107,7 +154,8 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: ["{{ lagrange_product }}-watch.timer", "{{ lagrange_product }}-heartbeat.timer"]
+  loop: "{{ lagrange_alert_timers }}"
+  when: (item ~ ' enabled:active') not in lagrange_alert_timers_state.stdout_lines | default([])
   tags: [alerting]
 
 - name: Healthchecks.io checks
@@ -115,10 +163,11 @@
   when: "'healthchecks' in ansible_run_tags"
   tags: [healthchecks]
 
-- name: The environment file mode
+- name: The environment file mode, after a write
   ansible.builtin.stat:
     path: "{{ lagrange_alert_env_file }}"
   register: lagrange_alert_env_stat
+  when: lagrange_alert_env is changed
   tags: [alerting]
 
 - name: Read-back, the environment file is not world readable
