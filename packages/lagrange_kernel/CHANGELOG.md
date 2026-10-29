@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade` reads a product's `config/runtime.exs` and
+  `apps/*/config/runtime.exs` on disk again; the old-names step no longer
+  raises `{:badpattern, :missing_delimiter}` outside Igniter's test mode, and
+  runs on an upgrade from before `aedf3ef4`.
 - `mix lagrange_kernel.upgrade` runs the `leaves_out` step on an upgrade from
   before `3d575dda` and the layout step from before `cd5f4856`, their last fixes.
   It renames bare Jinja in `when:`, `that:`, `failed_when:`, `changed_when:`
