@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `bootstrap.sh` ships the framework's `services.env` at
+  `deps/lagrange/services.env` and the product's at `services.env`, and runs
+  the playbook with `lagrange_repo_root` and `LAGRANGE_REPO_ROOT` set to the
+  shipped directory, so the generated `lagrange_pin` resolves on a fresh host.
 - `bootstrap.sh` runs the playbook on the host from its directory with
   `--limit NAME --connection=local` (`--limit`, default `platform`), so the
   inventory applies, and stops before the apply unless the play matches exactly
