@@ -97,6 +97,26 @@ defmodule Gatehouse.RegistriesTest do
     assert unverified =~ "(unverified: ../product not checked out)"
   end
 
+  @tag subject: "Gatehouse.Registries.ConfigKeys/reads-through-named-functions"
+  test "a `{module, functions}` reader counts a call to each named function as a read",
+       %{tmp_dir: dir} do
+    put(dir, "config/config.exs", """
+    import Config
+    config :shop, region: "eu"
+    """)
+
+    put(dir, "packages/shop/lib/shop.ex", """
+    defmodule Shop do
+      def region, do: Shop.Config.moved(:shop, :region)
+    end
+    """)
+
+    assert failing(dir) == ["config: shop.region set at config/config.exs:2, never read"]
+
+    put(dir, ".gatehouse.exs", "[registries: [config: [readers: [{Shop.Config, [:moved]}]]]]")
+    assert failing(dir) == []
+  end
+
   @tag subject: "testing/FR-307/S3"
   test "runtime.exs reading a variable the template does not list fails naming it",
        %{tmp_dir: dir} do

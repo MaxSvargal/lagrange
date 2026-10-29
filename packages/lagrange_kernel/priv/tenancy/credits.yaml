@@ -1,0 +1,4 @@
+# `usd_per_credit` is what one credit is worth in US dollars.
+# A generated image's price is converted to credits at this rate
+# (`billing/FR-010`).
+usd_per_credit: 0.25

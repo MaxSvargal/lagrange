@@ -49,7 +49,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.ConsoleTest do
     @describetag signed_in: :operator
 
     setup do
-      with_config(:lagrange_platform, [{Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}])
+      with_config(:lagrange_billing, [{Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}])
     end
 
     @tag scenario: "admin-console/FR-015/S2"

@@ -4,10 +4,10 @@
 packages/lagrange_gen/test/lagrange_gen/accounts_test.exs
 packages/lagrange_gen/test/lagrange_gen/recipes_test.exs
 packages/lagrange_model_access/test/lagrange/model_access/credential_placement_test.exs
-packages/lagrange_platform/test/lagrange/accounts/placement_test.exs
-packages/lagrange_platform/test/lagrange/billing/one_key_rule_test.exs
-packages/lagrange_platform/test/lagrange/metering/no_gating_surface_test.exs
-packages/lagrange_platform/test/lagrange/metering/placement_test.exs
-packages/lagrange_platform/test/lagrange/promoted/isolation_test.exs
-packages/lagrange_platform/test/lagrange/resource/string_length_counting_test.exs
-packages/lagrange_platform/test/lagrange/tenancy/content_declared_test.exs
+packages/lagrange_kernel/test/lagrange/accounts/placement_test.exs
+packages/lagrange_billing/test/lagrange/billing/one_key_rule_test.exs
+packages/lagrange_kernel/test/lagrange/metering/no_gating_surface_test.exs
+packages/lagrange_kernel/test/lagrange/metering/placement_test.exs
+packages/lagrange_kernel/test/lagrange/promoted/isolation_test.exs
+packages/lagrange_kernel/test/lagrange/resource/string_length_counting_test.exs
+packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs

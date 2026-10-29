@@ -62,6 +62,43 @@ defmodule Lagrange.Config do
   end
 
   @doc """
+  `key` under `app`, a package split out of `lagrange_platform`, falling back
+  to `key` under `:lagrange_platform` for one pin. Two keyword lists merge,
+  `app`'s options winning.
+  """
+  @spec moved_env(atom(), term(), term()) :: term()
+  def moved_env(app, key, default \\ nil) do
+    case {fetch_env(app, key), fetch_env(:lagrange_platform, key)} do
+      {{:ok, new}, {:ok, old}} -> if Keyword.keyword?(new) and Keyword.keyword?(old), do: Keyword.merge(old, new), else: new
+      {{:ok, new}, :error} -> new
+      {:error, {:ok, old}} -> old
+      {:error, :error} -> default
+    end
+  end
+
+  @doc """
+  A boot check, named by `checks`' atom, per key set under `:lagrange_platform`,
+  warning that it moved to `app`.
+  """
+  @spec moved_key_checks(atom(), keyword(term())) :: [{atom(), (-> :ok | {:warn, String.t()})}]
+  def moved_key_checks(app, checks) do
+    for {name, key} <- checks do
+      {name,
+       fn ->
+         case fetch_env(:lagrange_platform, key) do
+           {:ok, _} ->
+             {:warn,
+              "`config :lagrange_platform, #{inspect(key)}` is read for one more pin: " <>
+                "move it to `config #{inspect(app)}, #{inspect(key)}`."}
+
+           :error ->
+             :ok
+         end
+       end}
+    end
+  end
+
+  @doc """
   The OTP application of the running product, `config :lagrange_platform, :product`;
   `nil` for a product module no application holds, such as a test's.
   """

@@ -5,7 +5,8 @@ defmodule Gatehouse.SourceRules.NewExports do
   callback, is `@doc false`, sits in a `tier: :internal` module or is named
   in the package's usage rules passes. A zero-arity one returning a bare
   module attribute that only tests call gets its own hint. Only lines added
-  since `HEAD` are judged, and untracked files whole.
+  since `HEAD` are judged, and untracked files whole; a renamed file is
+  judged against its `HEAD` path.
 
   Packages, consumers and `callbacks:` come from the `package_surface:`
   section of `.gatehouse.exs`.
@@ -35,8 +36,15 @@ defmodule Gatehouse.SourceRules.NewExports do
   defp added(root, packages) do
     with {:ok, diff} <-
            git(root, ["diff", "-U0", "--no-color", "--no-renames", "HEAD", "--", "*.ex"]),
-         {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard", "--", "*.ex"]) do
+         {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard", "--", "*.ex"]),
+         {:ok, moves} <- git(root, ["diff", "-M", "--name-status", "--no-color", "HEAD", "--", "*.ex"]) do
       untracked = for file <- String.split(new, "\n", trim: true), do: {file, :all}
+
+      renamed =
+        for line <- String.split(moves, "\n", trim: true),
+            ["R" <> _, from, to] <- [String.split(line, "\t")],
+            into: %{},
+            do: {to, from}
 
       for {file, lines} <- hunks(diff) ++ untracked,
           package = owner(root, packages, file),
@@ -45,7 +53,7 @@ defmodule Gatehouse.SourceRules.NewExports do
           {module, line, head, body} <- defs(PackageSurface.parse(Path.join(root, file)), []),
           lines == :all or line in lines,
           {name, min, max} <- [PackageSurface.signature(head)],
-          {module, name, max} not in before(root, file),
+          {module, name, max} not in before(root, Map.get(renamed, file, file)),
           do: %{
             package: package,
             file: file,

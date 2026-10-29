@@ -1,0 +1,115 @@
+# Changelog
+
+## Unreleased
+
+- The package is `lagrange_kernel`: billing moves to `lagrange_billing` and
+  storage and assets to `lagrange_storage`; `lagrange_platform` depends on all
+  three. `Lagrange.Platform.Application` moves here from
+  `lagrange_model_access`. The kernel's domains are under
+  `config :lagrange_kernel, ash_domains:`. `Lagrange.Platform.Supervisor` no
+  longer starts the workspace session registry; `Lagrange.Storage.Extension`
+  does. Without billing, `Lagrange.Tenancy.Tenant`'s `period_platform_tokens`
+  counts the calendar month.
+- `Lagrange.Tenancy.download_export/2` serves an export link's token: the
+  archive's short-lived URL, with the download recorded. A product's
+  `/exports/:token` route calls it; `Lagrange.Tenancy.Export` stays internal,
+  so a product's layers check rejected the call the usage rules named
+  (`tenancy/FR-031`).
+- The starter's test repo connects as `<app>_app` and reads
+  `LAGRANGE_TEST_DB_*`, the role `mix lagrange.db.roles` creates.
+- `mix lagrange.doctor` (in `lagrange_model_access`, beside the boot) runs
+  every boot check without starting the tree and prints one `ok|warn|fail`
+  line each, or JSON with `--json`; `--env` and `--skip` choose the config
+  and the checks (`platform/FR-073`). `boot!/0` runs the delegated CLI and
+  stop-grace checks in the same list, so one raise reports them too.
+
+- A product declaration's `extensions` section registers each
+  `Lagrange.Extension`, in start order; without it the default set runs, and
+  an empty one runs the kernel only (`platform/FR-072`). A module that does
+  not implement the contract, or one named twice, fails compilation.
+- `Lagrange.Platform.Kernel` holds the platform services' queues and crontab;
+  `Lagrange.Platform.Config.jobs/0` reads them from it for one pin.
+- `Lagrange.Storage.Extension` registers storage's Ash domains.
+- `Lagrange.Platform.Migrations.paths/1` derives the layers from the
+  registered extensions when `migration_apps` is unset and the product
+  declares an `extensions` section; tenant content adds each extension's
+  `tenant_content/0`.
+- `mix lagrange.gen.extension APP` scaffolds an extension package.
+- `Lagrange.Billing.Extension` registers billing: the `:billing_events`
+  queue, the renewal schedule and the rates check (`platform/FR-077`). A
+  product without an `extensions` section runs it; a section that leaves it
+  out starts neither, `seed_plans/1` returns
+  `{:error, {:extension_not_registered, Lagrange.Billing.Extension}}`, and the
+  boot logs each default extension the section leaves out. The kernel
+  provides `:metering`. The rates check is now named
+  `Lagrange.Billing.Extension.rates`.
+
+- `Lagrange.Platform.Application.boot!/0` loads the product declaration and
+  refuses to boot when `config :lagrange_platform, product:` is unset or not a
+  `Lagrange.Product` module, listing every failing boot check at once
+  (`platform/FR-068`).
+- `Lagrange.Platform.Application.children/3` starts
+  `Lagrange.Storage.Repository.Guard` first, under the id `:repository_guard`,
+  so a product that still lists the guard itself boots unchanged.
+- `Lagrange.Platform.Config.product_name/0` defaults to the declared identity
+  name instead of `"Lagrange"`; the MCP `serverInfo.name`, the admin root's
+  `data-app` and the identity mail's brand read it (`platform/FR-069`). The
+  sign-in banner shows `product_name:` when it is configured and no text
+  otherwise.
+- `boot!/0` also refuses to boot when `identity_base_url`, `identity_from` or
+  the `Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (at least 32
+  bytes) is unset, naming each key (`platform/FR-070`).
+- Exchange rates move to `config :lagrange_platform, Lagrange.Billing, rates:`.
+  The old `Lagrange.Billing.Rates, rates:` key is still read when the new one
+  is unset, for one pin; when both are set the new one wins and the boot logs
+  a warning naming the old key.
+- The platform's sweeps (both passkey challenge expiry workers, the
+  idempotency-key prune and the asset sweep) run on a new `maintenance: 1`
+  queue, and the platform no longer declares `hosting_reconcile`
+  (`platform/FR-071`). A product that keeps `hosting_reconcile` drains the
+  jobs already enqueued there; elsewhere the next scheduled run goes on
+  `maintenance`.
+- An organization's data exports to one archive (`tenancy/FR-031`): a JSONL
+  file per resource the purge removes, its stored objects and a manifest,
+  never an attribute marked sensitive, mailed as a link that expires in 24
+  hours; the archive is removed after 7 days. Owners request it through
+  `Lagrange.Tenancy.request_export/1`, one at a time and once per 24 hours.
+  Offboarding exports before the purge, which waits for it up to 6 hours
+  (`tenancy/FR-032`); `config :lagrange_platform, Lagrange.Tenancy.Export,
+  before_purge: false` turns that off.
+- Row-level security (`platform/FR-078`): every tenant table carries a
+  `lagrange_tenant` policy generated from its `tenant_content` key, and each
+  Ash action sets its tenant for its transaction, atomic updates and
+  destroys included. `mix lagrange.rls --enable | --disable | --check` and
+  `config :lagrange_platform, :row_level_security` switch enforcement, off
+  by default; `Repo.with_tenant/2` runs raw SQL for one tenant. The purge
+  and the export read across tenants through
+  `config :lagrange_resource, :system_repo`, a repo whose role bypasses
+  row-level security, falling back to the platform repo.
+- The tenant export pages each resource by its primary key, so a resource
+  with no `id`, such as `Lagrange.Engine.RunCursor`, exports instead of
+  failing the job (`tenancy/FR-031`).
+
+### Breaking
+
+- `Lagrange.Effects.Run` is `Lagrange.Outbox.Run`, with `prune_cutoff/0`; the
+  `effect_runs` table and the `effects` queue keep their names
+  (`platform/FR-021`).
+- The run retention age is read from
+  `config :lagrange_platform, Lagrange.Outbox, retention_days:`, no longer
+  under `Lagrange.Effects` (`platform/FR-026`).
+
+### Deprecated
+
+- `Lagrange.Effects` is `Lagrange.Outbox`, and `Lagrange.Effects.Outbox` is
+  `Lagrange.Outbox` too: list `Lagrange.Outbox` in
+  `config :lagrange_platform, ash_domains:` and set
+  `config :lagrange_resource, effects_outbox: Lagrange.Outbox`. Both old
+  modules delegate until the next version, which removes them.
+- `Lagrange.Effects.Workers.RunEffect` is `Lagrange.Outbox.Workers.RunEffect`.
+  The old worker runs the jobs stored under its name until the next version.
+  Copy `priv/templates/migrations/move_jobs_to_the_outbox_worker.exs` into
+  the product's migrations with this version, and
+  `move_the_old_slot_jobs_to_the_outbox_worker.exs` one release later,
+  renaming `MyApp.Repo` to the product's repo. Roll back to an older version
+  only after running the first one's `down`.

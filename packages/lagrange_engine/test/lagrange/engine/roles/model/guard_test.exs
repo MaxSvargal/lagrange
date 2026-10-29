@@ -14,7 +14,7 @@ defmodule Lagrange.Engine.Roles.Model.GuardTest do
     Lagrange.Engine.Binding.bind(:workspace, Unrooted)
 
     error = assert_raise RuntimeError, fn -> Guard.verify!() end
-    assert error.message =~ "config :lagrange_platform, Lagrange.Storage.Filesystem, root:"
+    assert error.message =~ "config :lagrange_storage, Lagrange.Storage.Filesystem, root:"
     refute error.message =~ "AXONN_"
   end
 end

@@ -12,6 +12,6 @@ page	207	# change: refine-the-platform-and-framework
 project plan	38	# change: move-run-facts-into-the-products
 publish	109	# change: refine-the-platform-and-framework
 packages/lagrange_resource/test	0	# change: make-the-framework-tests-open-source-ready
-packages/lagrange_platform/test	0	# change: make-the-framework-tests-open-source-ready
+packages/lagrange_billing/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_model_access/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_engine/test	1	# change: split-the-framework-into-its-own-repo

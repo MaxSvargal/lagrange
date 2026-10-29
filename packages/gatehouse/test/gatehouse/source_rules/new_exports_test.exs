@@ -88,6 +88,16 @@ defmodule Gatehouse.SourceRules.NewExportsTest do
     assert findings(dir) == []
   end
 
+  @tag subject: "Gatehouse.SourceRules.NewExports/a-moved-file-is-not-new"
+  test "a file moved into another package keeps its old functions unjudged", %{tmp_dir: dir} do
+    repo(dir)
+    put(dir, "packages/other/mix.exs", "defmodule Other.MixProject do\nend\n")
+    File.mkdir_p!(Path.join(dir, "packages/other/lib/pkg"))
+    git(dir, ["mv", "packages/pkg/lib/pkg/limits.ex", "packages/other/lib/pkg/limits.ex"])
+
+    assert findings(dir) == []
+  end
+
   test "a new uncalled function fails with the hide-it hint unless the usage rules name it",
        %{tmp_dir: dir} do
     repo(dir)

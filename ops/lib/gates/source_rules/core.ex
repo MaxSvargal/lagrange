@@ -7,12 +7,12 @@ defmodule Ops.Gates.SourceRules.Core do
   import Ops.Gates.SourceRules, only: [lib: 0, seam: 1]
 
   @engine "packages/lagrange_engine/lib/lagrange/engine/**/*.ex"
-  @session "packages/lagrange_platform/lib/lagrange/storage/workspace/session.ex"
+  @session "packages/lagrange_storage/lib/lagrange/storage/workspace/session.ex"
   @invoke "packages/lagrange_model_access/lib/lagrange/model_access/cli/invoke.ex"
-  @passkeys "packages/lagrange_platform/lib/lagrange/passkeys.ex"
+  @passkeys "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   @fetch "packages/lagrange_site/lib/lagrange_site/fetch.ex"
   @mcp "packages/lagrange_engine/lib/lagrange/engine/mcp.ex"
-  @tenancy "packages/lagrange_platform/lib/lagrange/tenancy"
+  @tenancy "packages/lagrange_kernel/lib/lagrange/tenancy"
 
   @product_words ~w(planner coder verifier briefer briefing_answers acceptance_answers
                     design_selection page_collection fullstack_handoff settled_briefing
@@ -42,7 +42,7 @@ defmodule Ops.Gates.SourceRules.Core do
         code(re(writer)),
         seam("repository_writers"),
         "writes a repository outside the workspace session; route it through #{@session} (`accounts/FR-030`)",
-        skip: ["packages/lagrange_platform/lib/lagrange/storage/repository.ex"]
+        skip: ["packages/lagrange_storage/lib/lagrange/storage/repository.ex"]
       ),
       only_in(
         "one_metering_seam",
@@ -115,7 +115,7 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       requires(
         "tracing_wired",
-        "packages/lagrange_model_access/lib/lagrange/model_access/platform_application.ex",
+        "packages/lagrange_kernel/lib/lagrange/platform_application.ex",
         ast(&match?({{:., _, [{:__aliases__, _, [:Lagrange, :Tracing]}, :setup]}, _, []}, &1)),
         "Lagrange.Platform.Application.boot!/0 no longer calls Lagrange.Tracing.setup/0"
       ),
@@ -127,7 +127,7 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       forbids(
         "no_platform_repo",
-        "packages/lagrange_platform/lib/**/*.ex",
+        "packages/lagrange_{kernel,billing,storage}/lib/**/*.ex",
         re(~r/\bAxonn\.Repo\b/),
         "the platform package names Axonn.Repo (`platform/FR-009`)"
       ),
@@ -249,8 +249,8 @@ defmodule Ops.Gates.SourceRules.Core do
       forbids(
         "billing_names_no_provider",
         [
-          "packages/lagrange_platform/lib/lagrange/billing/payments.ex",
-          "packages/lagrange_platform/lib/lagrange/billing/billing.ex"
+          "packages/lagrange_billing/lib/lagrange/billing/payments.ex",
+          "packages/lagrange_billing/lib/lagrange/billing/billing.ex"
         ],
         text(["YooKassa", "Providers.Stripe", "Providers.Fake"]),
         "names a payment provider; the release configures one (`billing/FR-001`)"

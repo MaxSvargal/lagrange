@@ -37,12 +37,12 @@ defmodule Ops.DiffScopeTest do
              "ash_codegen",
              [
                "packages/lagrange_engine/lib/lagrange/engine/run_event.ex",
-               "packages/lagrange_platform/priv/resource_snapshots/repo/x/1.json",
+               "packages/lagrange_kernel/priv/resource_snapshots/repo/x/1.json",
                "packages/lagrange_engine/priv/repo/migrations/1_a.exs",
                "packages/lagrange_gen/lib/b.ex"
              ],
              read
-           ) == {:run, ["packages/lagrange_engine", "packages/lagrange_platform"]}
+           ) == {:run, ["packages/lagrange_engine", "packages/lagrange_kernel"]}
 
     assert plan("ash_codegen", ["config/config.exs"], read) == {:run, []}
     assert plan("ash_codegen", ["packages/lagrange_resource/lib/a.ex"], read) == :skip

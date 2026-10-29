@@ -37,8 +37,9 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
 
   @tag scenario: "platform/FR-073/S2"
   test "a healthy product prints an ok line per check and exits zero" do
-    domains = Lagrange.Config.get_env(:lagrange_platform, :ash_domains, [])
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{ash_domains: domains ++ [Lagrange.ModelAccess]})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
+      ash_domains: Lagrange.Config.ash_domains(:lagrange_model_access)
+    })
 
     assert :ok = Doctor.run([])
 
