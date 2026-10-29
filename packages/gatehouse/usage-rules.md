@@ -17,6 +17,12 @@
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s.
+- `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
+  and dead-function updates as one commit per step on a new local branch
+  `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
+  `--json` prints the summary. Gatehouse ships no schedule: the product picks
+  when to run it (a local scheduled task, a cloud routine or a CI job) and
+  names its steps under `maintain: [steps:, gate:, fix:]`.
 - `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
   package's `mix.exs` description or a context's `@moduledoc`, not the row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix

@@ -141,6 +141,19 @@
       since: "hold-every-test-tree-to-one-hygiene-rule-set"
     ]
   ],
+  maintain: [
+    fix: ["mix gatehouse.api --write"],
+    steps: [
+      {"ceilings",
+       run: ["mix gatehouse.complexity --write", "mix gatehouse.surface --write"], keep: :lowering},
+      {"deps.update", run: ["mix deps.update --all"]},
+      {"codemap", run: ["mix gatehouse.codemap --write"]},
+      {"unused surface", run: ["mix gatehouse.surface --write"], keep: :report},
+      {"registries", run: ["mix gatehouse.registries"], keep: :report},
+      {"canary", run: ["mix lagrange.canary"], keep: :report},
+      {"dead functions", keep: :deletions}
+    ]
+  ],
   extensions: [Gatehouse.OpenSpec],
   openspec: [
     root: "openspec",

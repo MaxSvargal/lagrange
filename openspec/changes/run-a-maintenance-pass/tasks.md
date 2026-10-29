@@ -1,9 +1,13 @@
 ## 1. Maintain
 
-- [ ] 1.1 `mix lagrange.maintain`. Verify: tests keyed `testing/FR-302/S1`, `S2` on a temporary repo; oracle: the branch's commit list and the unchanged refs.
-- [ ] 1.2 `--json`, the existing-branch refusal and the dirty-tree refusal. Verify: tests keyed `testing/FR-302/S3`, `S4`; oracle: the parsed JSON and the unchanged refs.
-- [ ] 1.3 Report mode for `package_surface` and `registries`, and one gated deletion commit per dead function. Verify: test keyed `testing/FR-302/S5` on a temporary repo; oracle: the commit list and the summary.
-- [ ] 1.4 Usage rules name the task and say the product picks the schedule. Verify: `mix precommit` passes. {no-behavior: docs}
+- [x] 1.1 `mix lagrange.maintain`. Verify: tests keyed `testing/FR-302/S1`, `S2` on a temporary repo; oracle: the branch's commit list and the unchanged refs.
+  - Decided 2026-10-29: the task lives in gatehouse (`Gatehouse.Maintain`), so a product runs it through its own `.gatehouse.exs` `maintain:` steps, gate and fix; the ceilings step keeps only rows whose number went down; the summary is also written to `_build/maintenance/<date>.txt`, and the run switches back to the branch (or detached commit) it started from.
+- [x] 1.2 `--json`, the existing-branch refusal and the dirty-tree refusal. Verify: tests keyed `testing/FR-302/S3`, `S4`; oracle: the parsed JSON and the unchanged refs.
+  - Decided 2026-10-29: both refusals run before the branch is cut and name the cause (the porcelain paths, or the branch with "delete it or wait a day").
+- [x] 1.3 Report mode for `package_surface` and `registries`, and one gated deletion commit per dead function. Verify: test keyed `testing/FR-302/S5` on a temporary repo; oracle: the commit list and the summary.
+  - Decided 2026-10-29: report steps keep nothing and list the lines their commands would add; dead functions come from `package_surface`'s `dead` class (hidden modules skipped), each deleted with its `@doc`/`@spec`/`@impl` and its baseline row, then `fix:` (`mix gatehouse.api --write` here) and the gate.
+- [x] 1.4 Usage rules name the task and say the product picks the schedule. Verify: `mix precommit` passes. {no-behavior: docs}
+  - Decided 2026-10-29: the line is in `packages/gatehouse/usage-rules.md`; this repository's `.gatehouse.exs` adds a `mix lagrange.canary` report step.
 
 ## 2. Maintenance items
 

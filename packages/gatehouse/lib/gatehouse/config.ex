@@ -26,6 +26,7 @@ defmodule Gatehouse.Config do
     :source_rules,
     :brief,
     :codemap,
+    :maintain,
     :extensions
   ]
 

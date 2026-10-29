@@ -640,3 +640,4 @@ module Mix.Tasks.Gatehouse.Run
 module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table
 module Mix.Tasks.Gatehouse.Tier
+module Mix.Tasks.Lagrange.Maintain
