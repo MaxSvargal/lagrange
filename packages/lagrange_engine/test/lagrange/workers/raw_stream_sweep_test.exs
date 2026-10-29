@@ -29,7 +29,7 @@ defmodule Lagrange.Engine.Workers.RawStreamSweepTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "raw-stream-sweep")
+    project = Generators.project(owner_ref: tenant.id, name: "raw-stream-sweep")
 
     {:ok, tenant: tenant, scope: scope, project: project}
   end
@@ -136,7 +136,7 @@ defmodule Lagrange.Engine.Workers.RawStreamSweepTest do
   # the only way to test it without waiting a week.
   defp backdate!(run, seconds),
     do:
-      Lagrange.Engine.Test.Generators.Engine.created_at(
+      Lagrange.Engine.Test.Generators.created_at(
         run,
         DateTime.add(DateTime.utc_now(), -seconds, :second)
       )

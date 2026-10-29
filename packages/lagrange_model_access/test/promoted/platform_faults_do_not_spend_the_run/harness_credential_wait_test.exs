@@ -49,7 +49,7 @@ defmodule Lagrange.Promoted.PlatformFaultsDoNotSpendTheRun.HarnessCredentialWait
 
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "credential-wait")
+    project = Generators.project(owner_ref: tenant.id, name: "credential-wait")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "wait"}, scope: scope)
 
     run =

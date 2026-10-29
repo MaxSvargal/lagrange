@@ -15,7 +15,6 @@ dead Lagrange.Platform.Release.rollback/2
 dead Lagrange.Platform.Test.queues/0
 dead Lagrange.Platform.Test.surface/0
 dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
-dead Lagrange.Platform.TestSupport.Generators.Tenancy.new_scope/0
 option challenge_resource
 option passkey_resource
 option relying_party

@@ -37,6 +37,17 @@ and behaviours, and the engine that runs them.
 `Lagrange.Engine.Executors.Model.Info.role_options/2`. Never read Spark's
 DSL state directly.
 
+## Test fixtures
+
+Build engine rows in a test through `Lagrange.Engine.Test.Generators`
+(`Generators.project/1`, `Generators.thread/1`, `Generators.run/1`,
+`Generators.stage/1`, `Generators.finished_stage/1`,
+`Generators.invocation/1`, `Generators.created_at/2`,
+`Generators.run_tool_stage/3`), or name them:
+`@tag given: [:run]` brings a tenant, scope, project and thread with it.
+`project/1` builds the `:project` given name, so a host package's or the
+product's project resource wins. Never chain engine actions in a `setup`.
+
 ## Sub-rules
 
 - `lagrange_engine:pipelines`: sections, stages, artifacts, gates.

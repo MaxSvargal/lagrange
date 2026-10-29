@@ -10,7 +10,7 @@ defmodule Lagrange.Engine.RunRecordFactTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "facts")
+    project = Generators.project(owner_ref: tenant.id, name: "facts")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "f"}, scope: scope)
 
     run =

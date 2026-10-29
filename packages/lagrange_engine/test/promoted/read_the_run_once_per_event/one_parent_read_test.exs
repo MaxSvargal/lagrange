@@ -22,8 +22,8 @@ defmodule Lagrange.Promoted.ReadTheRunOncePerEvent.OneParentReadTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "one-parent-read")
-    run = Generators.Engine.run(scope: scope, project_id: project.id, tenant_id: tenant.id)
+    project = Generators.project(owner_ref: tenant.id, name: "one-parent-read")
+    run = Generators.run(scope: scope, project_id: project.id, tenant_id: tenant.id)
 
     other = Generators.Tenancy.active_tenant()
     other_scope = scope_for(other.id)

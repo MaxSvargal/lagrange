@@ -307,3 +307,4 @@ packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|A
 packages/lagrange_kernel/config/config.exs	System\.get_env\("AXONN_	window rename
 packages/lagrange_storage/config/storage.exs	System\.get_env\("AXONN_|"axonn-test-assets"	window rename
 packages/lagrange_kernel/test/support/test_repo.ex	AXONN_|axonn_app|axonn_test	window rename
+packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	AXONN_	asserts the upgrade leaves no old name

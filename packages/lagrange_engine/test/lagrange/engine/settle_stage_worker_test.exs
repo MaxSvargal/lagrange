@@ -95,7 +95,7 @@ defmodule Lagrange.Engine.SettleStageWorkerTest do
   defp running_run do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "settle-#{uid()}")
+    project = Generators.project(owner_ref: tenant.id, name: "settle-#{uid()}")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "t-#{uid()}"}, scope: scope)
 
     %{

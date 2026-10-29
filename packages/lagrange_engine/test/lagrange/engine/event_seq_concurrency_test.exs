@@ -76,7 +76,7 @@ defmodule Lagrange.Engine.EventSeqConcurrencyTest do
     tenant_id = Ash.UUID.generate()
     scope = tenant_opts(tenant_id)
 
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "seq-conc")
+    project = Generators.project(owner_ref: tenant_id, name: "seq-conc")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "seq"}, scope)
 
     run =

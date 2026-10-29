@@ -583,6 +583,14 @@ fun Lagrange.Hosting.Telemetry.preview_reachability_changed/4
 fun Lagrange.Hosting.Telemetry.preview_read/3
 fun Lagrange.Hosting.Telemetry.preview_status_checked/4
 fun Lagrange.Hosting.Telemetry.preview_status_checked/5
+fun Lagrange.Hosting.Test.Generators.artifact/0
+fun Lagrange.Hosting.Test.Generators.artifact/1
+fun Lagrange.Hosting.Test.Generators.deployment/0
+fun Lagrange.Hosting.Test.Generators.deployment/1
+fun Lagrange.Hosting.Test.Generators.environment/0
+fun Lagrange.Hosting.Test.Generators.environment/1
+fun Lagrange.Hosting.Test.Generators.project/0
+fun Lagrange.Hosting.Test.Generators.project/1
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.await/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.waiting?/1
@@ -852,6 +860,7 @@ module Lagrange.Hosting.StripeConnect
 module Lagrange.Hosting.Telemetry
 module Lagrange.Hosting.Template
 module Lagrange.Hosting.TenantLifecycle
+module Lagrange.Hosting.Test.Generators
 module Lagrange.Hosting.Workers.ApplyEgressWorker
 module Lagrange.Hosting.Workers.AwaitCapacity
 module Lagrange.Hosting.Workers.CheckApplications

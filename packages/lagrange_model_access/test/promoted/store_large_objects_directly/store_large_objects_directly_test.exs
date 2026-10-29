@@ -24,7 +24,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.DirectUploadTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{tenant: tenant} do
-    %{project: Generators.Projects.project(owner_ref: tenant.id, name: "direct-upload")}
+    %{project: Generators.project(owner_ref: tenant.id, name: "direct-upload")}
   end
 
   defp start(ctx, filename, size, opts \\ []) do
@@ -583,7 +583,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.ProviderUrlTest do
   @moduletag given: [:tenant, :scope]
 
   setup %{tenant: tenant, scope: scope} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "provider-url")
+    project = Generators.project(owner_ref: tenant.id, name: "provider-url")
 
     [a, b, c] =
       for name <- ~w(a b c) do

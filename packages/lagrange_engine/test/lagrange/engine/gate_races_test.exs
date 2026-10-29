@@ -20,7 +20,7 @@ defmodule Lagrange.Engine.GateRacesTest do
   def seed(Lagrange.Engine.Gate, state: :open) do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "gate-race")
+    project = Generators.project(owner_ref: tenant.id, name: "gate-race")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "race"}, scope: scope)
 
     run =

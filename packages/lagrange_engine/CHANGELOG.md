@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Test.Generators` and `Lagrange.Engine.Test.GeneratorRows`
+  ship in `lib/` (test env only), so a product builds projects, threads and
+  runs without copying them. `Generators.Engine.*` and
+  `Generators.Projects.project/1` are now `Generators.*`. The engine registers
+  the `given:` names `:project`, `:thread` and `:run` under its
+  `lagrange_given` app env (`testing/FR-310`).
 - `Lagrange.Engine`'s `resources:` defaults `project`, `project_table`,
   `consumption` (`Lagrange.Engine.HostConsumption`) and `consumption_table`
   where they are read. With no `queues:` and no Oban running,

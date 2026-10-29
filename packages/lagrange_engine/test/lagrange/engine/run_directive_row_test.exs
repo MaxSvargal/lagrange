@@ -28,7 +28,7 @@ defmodule Lagrange.Engine.RunDirectiveRowTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "directives")
+    project = Generators.project(owner_ref: tenant.id, name: "directives")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "directives"}, scope: scope)
 
     run =

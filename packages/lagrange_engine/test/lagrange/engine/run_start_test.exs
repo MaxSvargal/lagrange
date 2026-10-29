@@ -24,7 +24,7 @@ defmodule Lagrange.Engine.RunStartTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "run-start")
+    project = Generators.project(owner_ref: tenant.id, name: "run-start")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "start"}, scope: scope)
 
     {:ok, tenant: tenant, scope: scope, project: project, thread: thread}

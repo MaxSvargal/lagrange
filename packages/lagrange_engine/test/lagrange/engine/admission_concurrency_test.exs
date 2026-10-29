@@ -271,7 +271,7 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
     scope = scope_for(tenant.id)
 
     project =
-      Generators.Projects.project(owner_ref: tenant.id, name: "admission-#{tenant.id}")
+      Generators.project(owner_ref: tenant.id, name: "admission-#{tenant.id}")
 
     %{tenant: tenant, scope: scope, project: project}
   end

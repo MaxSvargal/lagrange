@@ -115,7 +115,7 @@ defmodule Lagrange.Engine.DirectiveExactlyOnceTest do
     tenant_id = LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo)
     scope = tenant_opts(tenant_id)
 
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-once")
+    project = Generators.project(owner_ref: tenant_id, name: "directive-once")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "directives"}, scope)
 
     run =

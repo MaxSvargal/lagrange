@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Lagrange.TestKit.Context.names/0` merges each installed package's
+  `lagrange_given` app env between the built-ins and the product's config,
+  a package over the packages it depends on (`testing/FR-310`).
 - A product names the framework checkout only in `mix.exs`, through a
   private `lagrange/1` that reads `LAGRANGE_PATH` first; the starter writes
   it with `--packages`. `mix lagrange_kernel.upgrade` moves a product off

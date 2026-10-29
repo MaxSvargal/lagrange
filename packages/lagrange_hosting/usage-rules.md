@@ -26,3 +26,10 @@
 - Leave the wire names alone: the `.axonn-app.env` file, `AXONN_*` variables,
   `axonn-slot=` markers and proxy tags are read by applications and hosts
   already running.
+- Build hosting rows in a test through `Lagrange.Hosting.Test.Generators`
+  (`Generators.project/1`, `Generators.environment/1`,
+  `Generators.artifact/1`, `Generators.deployment/1`), or name them:
+  `@tag given: [deployment: :live]` (or `:building`, `:failed`; none leaves it
+  `:admitted`) brings its tenant, scope, project and environment. An
+  environment takes the registered stack, so register a sandbox mechanism or
+  pass `target_stack:`.

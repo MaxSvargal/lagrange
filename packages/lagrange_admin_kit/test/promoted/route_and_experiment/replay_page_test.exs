@@ -66,7 +66,7 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ReplayPageTest do
 
     for n <- 1..count do
       project =
-        Lagrange.Engine.Test.Generators.Projects.project(
+        Lagrange.Engine.Test.Generators.project(
           owner_ref: tenant.id,
           name: "costed-#{route}-#{n}"
         )

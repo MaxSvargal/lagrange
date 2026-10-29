@@ -93,7 +93,7 @@ defmodule Lagrange.Engine.DirectiveWithdrawRaceTest do
     tenant_id = LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo)
     scope = tenant_opts(tenant_id)
 
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "directive-withdraw")
+    project = Generators.project(owner_ref: tenant_id, name: "directive-withdraw")
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "withdraw"}, scope)
 
     run =

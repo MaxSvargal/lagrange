@@ -50,7 +50,6 @@ dead Lagrange.Hosting.ReapStorage.settled_count/1
 dead Lagrange.Hosting.ReencryptCredentials.report/0
 dead Lagrange.Hosting.RefusalCollector.flush/0
 dead Lagrange.Hosting.RefusalCollector.start_link/1
-dead Lagrange.Hosting.Registry.derive_stack/0
 dead Lagrange.Hosting.Restore.restore/2
 dead Lagrange.Hosting.RestoreGaps.lines/1
 dead Lagrange.Hosting.RestoreGaps.run/1
@@ -85,6 +84,10 @@ dead Lagrange.Hosting.StripeConnect.deauthorize/1
 dead Lagrange.Hosting.StripeConnect.exchange/1
 dead Lagrange.Hosting.Telemetry.events/0
 dead Lagrange.Hosting.Telemetry.preview_reachability_changed/4
+dead Lagrange.Hosting.Test.Generators.artifact/1
+dead Lagrange.Hosting.Test.Generators.deployment/1
+dead Lagrange.Hosting.Test.Generators.environment/1
+dead Lagrange.Hosting.Test.Generators.project/1
 dead Lagrange.Hosting.Workers.ColdStartWorker.host_causes/0
 dead Lagrange.Hosting.Workers.ColdStartWorker.relaunch_report/1
 dead Lagrange.Hosting.Workers.DeploymentWorker.deploy/3
@@ -355,6 +358,7 @@ own-package Lagrange.Hosting.Reconcile.reconcile_sandboxes/1
 own-package Lagrange.Hosting.Reconcile.stop_unclaimed/1
 own-package Lagrange.Hosting.ReencryptCredentials.run/1
 own-package Lagrange.Hosting.ReencryptCredentials.targets/0
+own-package Lagrange.Hosting.Registry.derive_stack/0
 own-package Lagrange.Hosting.Registry.fetch!/1
 own-package Lagrange.Hosting.Registry.fetch/1
 own-package Lagrange.Hosting.Registry.mechanisms/0

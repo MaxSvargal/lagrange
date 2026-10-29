@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Lagrange.Hosting.Test.Generators` ships in `lib/` (test env only):
+  `project/1`, `environment/1`, `artifact/1` and `deployment/1`, and the
+  `given:` names `:project`, `:environment` and `:deployment` (`testing/FR-310`).
 - Hosting reads the kernel keys it uses, `token_signing_secret`, `product`
   and `Lagrange.Platform`'s `pubsub`, under `config :lagrange_kernel`; the
   `:lagrange_platform` ones are read until 2026-12-31 (`platform/FR-068`).

@@ -36,7 +36,7 @@ defmodule Lagrange.Engine.DeferredFanOutTest do
 
   setup do
     tenant_id = Ash.UUID.generate()
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "deferred-fan-out")
+    project = Generators.project(owner_ref: tenant_id, name: "deferred-fan-out")
     scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)
 

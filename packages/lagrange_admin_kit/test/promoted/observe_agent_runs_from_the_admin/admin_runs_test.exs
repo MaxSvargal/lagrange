@@ -30,7 +30,7 @@ defmodule Lagrange.Promoted.ObserveAgentRunsFromTheAdmin.ObserveRuns.AdminRunsTe
     test "a browser error recorded from a preview links to its variant's run page",
          %{conn: conn} do
       {_tenant, scope} = Generators.Tenancy.tenant_with_scope()
-      run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+      run = Lagrange.Engine.Test.Generators.run(scope: scope)
 
       report_error!(scope,
         source: :preview,

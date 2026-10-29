@@ -21,7 +21,7 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "continuations")
+    project = Generators.project(owner_ref: tenant.id, name: "continuations")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "continuations"}, scope: scope)
 
     run =

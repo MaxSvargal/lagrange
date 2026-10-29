@@ -9,7 +9,7 @@ defmodule Lagrange.Engine.NoPipelinesRunStartTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "no-pipelines")
+    project = Generators.project(owner_ref: tenant.id, name: "no-pipelines")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "start"}, scope: scope)
 
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{

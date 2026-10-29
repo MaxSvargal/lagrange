@@ -8,7 +8,8 @@ defmodule Lagrange.TestKit.Context do
   A name is an atom, or `{name, option}` for a builder that takes one:
   `given: [:tenant, scope: :normal_actor]`. A product adds names under
   `config :lagrange_kernel, Lagrange.TestKit.Context, names: [name: {deps, {module, function}}]`;
-  the function takes the context built so far and the option.
+  the function takes the context built so far and the option. A package
+  adds names the same way under its `lagrange_given` app env.
   """
 
   alias Lagrange.Platform.TestSupport.Generators
@@ -31,13 +32,36 @@ defmodule Lagrange.TestKit.Context do
     |> Enum.reduce(Map.merge(LagrangeTestKit.State.context(), context), &put(&1, &2, names, tags))
   end
 
-  @doc "Every name `given:` accepts."
+  @doc """
+  Every name `given:` accepts: the built-ins, then each installed package's
+  `lagrange_given` app env, a package over the packages it depends on, then
+  the product's config.
+  """
   @spec names() :: keyword()
   def names do
-    Keyword.merge(
-      @builtin,
+    [@builtin | package_names()]
+    |> Enum.concat([
       Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, []) |> Keyword.get(:names, [])
-    )
+    ])
+    |> Enum.reduce(&Keyword.merge(&2, &1))
+  end
+
+  defp package_names do
+    for {app, _description, _version} <- Application.loaded_applications(),
+        names = Application.get_env(app, :lagrange_given),
+        names != nil do
+      {app, names}
+    end
+    |> Enum.sort_by(fn {app, _names} -> {MapSet.size(closure(app)), app} end)
+    |> Enum.map(fn {_app, names} -> names end)
+  end
+
+  defp closure(app, seen \\ MapSet.new()) do
+    app
+    |> Application.spec(:applications)
+    |> List.wrap()
+    |> Enum.reject(&MapSet.member?(seen, &1))
+    |> Enum.reduce(MapSet.put(seen, app), &closure/2)
   end
 
   defp entry({name, option}, names) when is_atom(name), do: known!(name, option, names)

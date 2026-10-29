@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.InvariantsTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "invariants")
+    project = Generators.project(owner_ref: tenant.id, name: "invariants")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "invariants"}, scope: scope)
 
     run =

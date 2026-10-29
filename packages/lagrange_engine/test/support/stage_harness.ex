@@ -13,7 +13,7 @@ defmodule Lagrange.Engine.Test.StageHarness do
   @doc "A running `:reuse_probe` run; `mode: :replay` makes it a replay."
   def run!(scope, opts) do
     tenant_id = Lagrange.Scope.tenant_id(scope)
-    project = Generators.Projects.project(owner_ref: tenant_id)
+    project = Generators.project(owner_ref: tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "reuse"}, scope: scope)
 
     %{
