@@ -44,7 +44,7 @@
   ansible.builtin.set_fact:
     lagrange_alert_secret_values: >-
       {{ dict(lagrange_alert_secret_names | zip(lagrange_alert_secret_files.stdout_lines
-         | map('regex_replace', '^\\S+ ?', '') | map('b64decode') | map('trim'))) }}
+         | map('regex_replace', '^[^ ]+ ?', '') | map('b64decode') | map('trim'))) }}
   no_log: true
   tags: [alerting]
 
