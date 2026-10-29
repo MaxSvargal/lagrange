@@ -15,8 +15,7 @@ defmodule LagrangeSite.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "Fetches a site under a caller's destination policy (redirects, robots.txt, navigation, " <>
-          "linked pages), and reads its fonts and hosts the open faces with their licences.",
+        "Fetches a site under a caller's destination policy, and reads its fonts and hosts the open faces with their licences.",
       package: [
         licenses: ["MIT"],
         links: %{},

@@ -15,8 +15,7 @@ defmodule LagrangeTestKitWeb.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "The web test kits of a Lagrange product: journeys, derived surface suites and " <>
-          "signed-out route examples, compiled under the test env only.",
+        "The web test kits of a Lagrange product: journeys, derived surface suites and signed-out route examples.",
       package: [
         licenses: ["MIT"],
         links: %{},

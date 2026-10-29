@@ -15,8 +15,7 @@ defmodule LagrangeTestKit.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "The test kit for an application on lagrange_app: data and conn cases, per-test " <>
-          "config, environment, clock and port fakes, event waits, seeds and tiers.",
+        "The test kit for an application on lagrange_app: data and conn cases, per-test config, fakes, event waits, seeds and tiers.",
       package: [
         licenses: ["MIT"],
         links: %{},
