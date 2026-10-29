@@ -57,9 +57,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"111f386b", &Upgrade.rename(&1, @outbox)},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
           {"cd5f4856", &Lagrange.Product.Upgrade.Layout.migrate/1},
-          {"FIXCOMMIT", &Upgrade.rename_old_names(&1, checkout, to)},
-          {"FIXCOMMIT", &Upgrade.drop_framework_pins(&1, checkout, from, to)},
-          {"FIXCOMMIT", &Upgrade.notice_pin_shadows/1},
+          {"5416057e", &Upgrade.rename_old_names(&1, checkout, to)},
+          {"5416057e", &Upgrade.drop_framework_pins(&1, checkout, from, to)},
+          {"5416057e", &Upgrade.notice_pin_shadows/1},
           {"cd5f4856", &Upgrade.gate_host_playbook/1},
           {"3d575dda", &Upgrade.leave_out_defaults/1}
         ],

@@ -426,4 +426,18 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     assert content(upgrade.("3d575dda~1"), "lib/test/product.ex") =~ "leaves_out("
     assert_unchanged(upgrade.("3d575dda"), "lib/test/product.ex")
   end
+
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/runs-the-pin-steps-from-before-5416057e"
+  test "the services.env and pin-shadow steps run from before their fix and skip from past it" do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+    files = %{"ops/ansible/inventory/group_vars/all/services.yml" => "lagrange_pin: {}\n"}
+
+    upgrade = fn from ->
+      test_project(files: files)
+      |> Igniter.compose_task("lagrange_kernel.upgrade", [from, "HEAD"])
+    end
+
+    assert Enum.any?(upgrade.("5416057e~1").notices, &(&1 =~ "sets lagrange_pin"))
+    refute Enum.any?(upgrade.("5416057e").notices, &(&1 =~ "sets lagrange_pin"))
+  end
 end

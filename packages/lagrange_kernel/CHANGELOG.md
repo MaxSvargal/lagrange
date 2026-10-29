@@ -11,7 +11,8 @@
   `services.env` at the two refs, not the checkout's working tree, drops only
   the product's lines equal to the old framework pin, keeps and names those
   equal only to the new one, and names a product file that sets
-  `lagrange_pin` or `lagrange_services_file` (`deployment/FR-053`).
+  `lagrange_pin` or `lagrange_services_file` (`deployment/FR-053`); these
+  steps run on an upgrade from before `5416057e`.
 - `mix lagrange_kernel.upgrade` reads only `lib/` modules as products when it
   writes `leaves_out`, notices a product it cannot read or one that needs no
   `leaves_out`, and runs the `services.env` and playbook-gate steps only on an
