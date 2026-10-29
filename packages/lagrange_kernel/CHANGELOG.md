@@ -4,7 +4,7 @@
 
 - The starter product depends on `igniter` in dev and test, so the extension
   installers run in it; reads `DATABASE_URL` outside test; and its tests
-  connect as `axonn_app`, the role the test template creates. Its README
+  connect as `LAGRANGE_TEST_DB_USER`, `<app>_app` when unset. Its README
   names the gate step that installs, boots and runs it (`platform/FR-076`).
 - The starter product keeps its host data: `ops/host.exs`, an inventory
   with one placeholder `platform` host, the Ansible pin and collections, so

@@ -118,8 +118,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp packages(ref) do
+    umbrella = for {_app, path} <- Mix.Project.apps_paths() || %{}, do: Path.join(path, "mix.exs")
+
     named =
-      for path <- ["mix.exs" | Path.wildcard("apps/*/mix.exs")],
+      for path <- ["mix.exs" | umbrella],
           name <- names(File.read!(path)),
           do: name
 

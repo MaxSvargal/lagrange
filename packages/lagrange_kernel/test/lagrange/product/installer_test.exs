@@ -19,7 +19,7 @@ defmodule Lagrange.Product.InstallerTest do
     @behaviour Lagrange.Extension
 
     @impl Lagrange.Extension
-    def routes, do: quote(do: get("/routed", PageController, :index))
+    def routes, do: quote(do: get("/routed", RoutedController, :index))
   end
 
   @product """

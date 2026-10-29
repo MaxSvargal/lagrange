@@ -33,7 +33,8 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     assert_creates(igniter, "config/config.exs", file_contents("config/config.exs"))
     assert file_contents("config/config.exs") =~ "config :lagrange_platform, product: Test.Product"
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
-    assert file_contents("config/test.exs") =~ ~s(username: "axonn_app")
+    assert file_contents("config/test.exs") =~ ~s|System.get_env("LAGRANGE_TEST_DB_USER", "test_app")|
+    refute file_contents("config/test.exs") =~ "axonn_app"
   end
 
   @tag subject: "platform/FR-065/packages-takes-the-frameworks-packages-by-path"

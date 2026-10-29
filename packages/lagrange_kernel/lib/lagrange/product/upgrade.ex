@@ -68,9 +68,10 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp include_sources(igniter) do
-      igniter
-      |> Igniter.include_all_elixir_files()
-      |> Igniter.include_glob("apps/*/{lib,test,config}/**/*.{ex,exs}")
+      for app <- Map.values(Mix.Project.apps_paths() || %{}),
+          reduce: Igniter.include_all_elixir_files(igniter) do
+        igniter -> Igniter.include_glob(igniter, Path.join(app, "{lib,test,config}/**/*.{ex,exs}"))
+      end
     end
 
     defp update_sources(igniter, visit) do
