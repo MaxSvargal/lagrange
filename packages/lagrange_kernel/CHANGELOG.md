@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.install` makes the project a starter product by
+  editing it: missing deps, `mod` and `elixirc_paths` in `mix.exs`, missing
+  keys in existing config files, the Ash and Ecto formatter imports; other
+  files only when absent (`platform/FR-074`). `mix lagrange_platform.install`
+  runs it. `Lagrange.Product.Installer` is what each extension's
+  `<app>.install` task writes; `mix lagrange.gen.extension` scaffolds that
+  task and its test, and the package now depends on `lagrange_kernel` and
+  optional `igniter`. `Lagrange.Platform.Application.default_extensions/0`
+  names the default set.
 - The package is `lagrange_kernel`: billing moves to `lagrange_billing` and
   storage and assets to `lagrange_storage`; `lagrange_platform` depends on all
   three. `Lagrange.Platform.Application` moves here from

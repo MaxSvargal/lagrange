@@ -1,9 +1,9 @@
-defmodule Mix.Tasks.Lagrange.InstallTest do
+defmodule Mix.Tasks.LagrangeGen.InstallTest do
   use ExUnit.Case, async: true
 
   import Igniter.Test
 
-  defp install(igniter), do: Igniter.compose_task(igniter, "lagrange.install", [])
+  defp install(igniter), do: Igniter.compose_task(igniter, "lagrange_gen.install", [])
 
   test "a bare product gets the usage rules, the agent files and the setup steps" do
     test_project()
@@ -33,10 +33,10 @@ defmodule Mix.Tasks.Lagrange.InstallTest do
                ~s(preferred_envs: [precommit: :test, prepush: :test, "openspec.check": :test])
 
       assert mix =~
-               ~r/\{:gatehouse, "~> 0.1",\s+path: "[^"]*gatehouse",\s+only: \[:dev, :test\],\s+runtime: false\}/
+               ~r/\{:gatehouse, "~> 0.1",\s+path:\s+"[^"]*gatehouse",\s+only: \[:dev, :test\],\s+runtime: false\}/
 
       assert mix =~
-               ~r/\{:gatehouse_openspec, "~> 0.1",\s+path: "[^"]*gatehouse_openspec",\s+only: \[:dev, :test\],\s+runtime: false\}/
+               ~r/\{:gatehouse_openspec, "~> 0.1",\s+path:\s+"[^"]*gatehouse_openspec",\s+only: \[:dev, :test\],\s+runtime: false\}/
     end)
   end
 
@@ -105,5 +105,13 @@ defmodule Mix.Tasks.Lagrange.InstallTest do
       assert mix =~ ~s(usage_rules: [file: "CLAUDE.md"])
       refute mix =~ "package_skills"
     end)
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Install/runs-lagrange-gen-install"
+  test "the old name runs lagrange_gen.install and says so" do
+    test_project()
+    |> Igniter.compose_task("lagrange.install", [])
+    |> assert_creates("AGENTS.md", "# Agents\n")
+    |> assert_has_notice(&(&1 =~ "mix lagrange_gen.install"))
   end
 end

@@ -106,3 +106,4 @@ module Lagrange.Billing.Subscriptions
 module Lagrange.Billing.TenantLifecycle
 module Lagrange.Billing.Workers.RenewalSweep
 module Mix.Tasks.Lagrange.Billing.SeedPlans
+module Mix.Tasks.LagrangeBilling.Install

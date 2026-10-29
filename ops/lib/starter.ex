@@ -1,6 +1,6 @@
 defmodule Ops.Starter do
   @moduledoc """
-  The starter product of `lagrange_platform.install` (`platform/FR-065`),
+  The starter product of `lagrange_kernel.install` (`platform/FR-065`),
   generated into `tmp/starter` against `packages/*`: it compiles with
   warnings as errors, its tests pass, and it names no module tiered
   internal.

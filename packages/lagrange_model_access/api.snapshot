@@ -242,3 +242,4 @@ module LagrangeMedia.Cost
 module LagrangeMedia.Provider
 module LagrangeMedia.Providers.Fake
 module LagrangeMedia.Providers.Gemini
+module Mix.Tasks.LagrangeModelAccess.Install

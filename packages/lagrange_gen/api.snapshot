@@ -250,7 +250,6 @@ fun LagrangeGen.sample/1
 fun LagrangeGen.spell/2
 fun LagrangeGen.web/1
 fun LagrangeGen.web_dir/1
-fun Mix.Tasks.Lagrange.Install.usage_rules/1
 fun Mix.Tasks.LagrangeGen.Prewarm.Lock.lock/3
 fun Mix.Tasks.LagrangeGen.Upgrade.to_last_good_build/2
 fun Mix.Tasks.LagrangeGen.Upgrade.to_runtime_helpers/2
@@ -309,6 +308,7 @@ module Mix.Tasks.LagrangeGen.Gen.Page
 module Mix.Tasks.LagrangeGen.Gen.Plan
 module Mix.Tasks.LagrangeGen.Gen.Relation
 module Mix.Tasks.LagrangeGen.Gen.Subscriptions
+module Mix.Tasks.LagrangeGen.Install
 module Mix.Tasks.LagrangeGen.New
 module Mix.Tasks.LagrangeGen.Prewarm.Lock
 module Mix.Tasks.LagrangeGen.Upgrade

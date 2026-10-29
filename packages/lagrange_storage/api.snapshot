@@ -158,3 +158,4 @@ module Lagrange.Storage.Repository
 module Lagrange.Storage.Repository.Guard
 module Lagrange.Storage.TenantLifecycle
 module Lagrange.Storage.Workspace.Session
+module Mix.Tasks.LagrangeStorage.Install

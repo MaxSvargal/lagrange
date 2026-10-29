@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `mix igniter.install lagrange_hosting` registers `Lagrange.Hosting.Extension`
+  in the product; name the product's port in its `options:`
+  (`platform/FR-074`).
 ## 0.1.0
 
 - The package: hosting moves out of axonn as `Lagrange.Hosting.*`, registered

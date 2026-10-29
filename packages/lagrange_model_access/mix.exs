@@ -94,6 +94,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:req, "~> 0.5"},
       {:boundary, "~> 0.10", runtime: false},
+      {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

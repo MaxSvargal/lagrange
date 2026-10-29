@@ -47,6 +47,7 @@ defmodule LagrangeStorage.MixProject do
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
+      {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash_oban, "~> 0.8"},

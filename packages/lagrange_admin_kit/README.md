@@ -8,7 +8,9 @@ The platform's operator console, which a product mounts:
 - `LagrangeAdminWeb.ProductAdmin`: the declaration a product adds its own
   sidebar pages, run and tenant sections and prompt previews with.
 
-A product mounts the kit with one endpoint:
+`mix igniter.install lagrange_admin_kit` writes the endpoint, router,
+product admin and their config into a product. By hand, a product mounts the
+kit with one endpoint:
 
 ```elixir
 defmodule MyAdminWeb.Endpoint do

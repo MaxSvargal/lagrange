@@ -26,6 +26,10 @@ defmodule Lagrange.Platform.Application do
   @default [Lagrange.ModelAccess.Extension, Lagrange.Storage.Extension, Lagrange.Billing.Extension]
   @guard Lagrange.Storage.Repository.Guard
 
+  @doc "The extensions a product without an `extensions` section runs."
+  @spec default_extensions() :: [module()]
+  def default_extensions, do: @default
+
   @doc false
   @spec extensions() :: [{module(), keyword()}]
   def extensions do

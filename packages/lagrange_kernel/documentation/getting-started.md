@@ -40,7 +40,12 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 | `test/my_product/summarize_test.exs` | a run of `summarize` completes with the fake's answer |
 
 `my_product` is the application's name; the installer takes it from the
-project.
+project. In an existing project it edits `mix.exs` and the config instead
+of replacing them, and writes the other files only when absent.
+
+Add a package later with `mix igniter.install <package>`, e.g.
+`mix igniter.install lagrange_storage`: it registers the extension and
+writes its config keys.
 
 ## Next steps
 
