@@ -97,6 +97,23 @@ defmodule Gatehouse.CodemapTest do
     assert error.message =~ "Fix: run `mix gatehouse.codemap --write`"
   end
 
+  @tag subject: "Gatehouse.Codemap.rows/1/context-module-inside-its-directory"
+  test "a context module kept at <dir>/<dir>.ex fills the row, after <dir>.ex",
+       %{root: root} do
+    for {file, doc} <- [
+          {"apps/shop/lib/shop/catalog/catalog.ex", "Lists products. Then prices them."},
+          {"apps/shop/lib/shop/orders/orders.ex", "Not the context module."}
+        ] do
+      File.write!(Path.join(root, file), "defmodule X do\n  @moduledoc #{inspect(doc)}\nend\n")
+    end
+
+    contexts = Map.new(Codemap.rows(root).contexts, &{&1.name, &1})
+
+    assert %{path: "apps/shop/lib/shop/catalog", text: "Lists products."} = contexts["Catalog"]
+
+    assert contexts["Orders"].text =~ "Orders placed by a customer and priced"
+  end
+
   @tag subject: "Gatehouse.Codemap.check/3/no-region-names-markers"
   test "a doc with no region is told the markers", %{root: root, doc: doc} do
     File.write!(doc, "# Codemap\n")

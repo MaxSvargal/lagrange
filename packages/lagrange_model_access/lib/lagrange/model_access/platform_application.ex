@@ -224,8 +224,7 @@ defmodule Lagrange.Platform.Application do
   end
 
   defp stale_ash_domains do
-    product = product()
-    configured = if product, do: Lagrange.Config.ash_domains(Application.get_application(product))
+    configured = if product(), do: Lagrange.Config.ash_domains()
 
     for {extension, _options} <- contributors(),
         configured != nil,

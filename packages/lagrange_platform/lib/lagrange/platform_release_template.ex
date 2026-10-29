@@ -9,6 +9,7 @@ defmodule Lagrange.Platform.Release.Template do
   """
 
   @package Path.expand("../..", __DIR__)
+  @support Path.join(@package, "test/support/migrations")
 
   @spec files() :: [Path.t()]
   def files do
@@ -16,19 +17,40 @@ defmodule Lagrange.Platform.Release.Template do
       ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
          lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
       &Path.join(@package, &1)
-    )
+    ) ++ Path.wildcard(Path.join(@support, "*.exs"))
   end
 
   @doc """
   The directory, `mix` arguments and environment that create the roles,
-  migrate `migrations` and hand ownership to the app role, compiling this
-  package against the caller's `deps`.
+  migrate `migrations` and this package's test-support migrations, whose
+  tables its test config declares, and hand ownership to the app role,
+  compiling this package against the caller's `deps`. Raises when two
+  migration files share a version, naming both.
   """
   @spec build([Path.t()], Path.t()) :: {Path.t(), [String.t()], [{String.t(), String.t()}]}
   def build(migrations, deps) do
+    migrations = Enum.uniq(Enum.map(migrations, &Path.expand/1) ++ [@support])
+    unique_versions!(migrations)
     paths = Enum.flat_map(migrations, &["--migrations-path", &1])
 
     {@package, ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
      [{"MIX_DEPS_PATH", deps}]}
+  end
+
+  defp unique_versions!(dirs) do
+    files = Enum.flat_map(dirs, &Path.wildcard(Path.join(&1, "*.exs")))
+
+    for {version, [_, _ | _] = held} <- Enum.group_by(files, &version/1), version != nil do
+      raise ArgumentError,
+            "migration version #{version} is held by more than one file: " <>
+              Enum.join(held, " and ") <> ". Give one of them a new version."
+    end
+  end
+
+  defp version(file) do
+    case Regex.run(~r/^(\d+)_[_a-z0-9]+\.exs$/, Path.basename(file)) do
+      [_, version] -> version
+      nil -> nil
+    end
   end
 end

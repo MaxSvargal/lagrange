@@ -4,7 +4,8 @@ defmodule Gatehouse.Codemap do
   `<!-- codemap:end -->`, generated from declarations (`testing/FR-301`): a
   row per package with its path, its layer and its `mix.exs` description's
   first sentence, and a row per context the `brief:` settings declare with its
-  directory, its layer and its module's `@moduledoc` first sentence.
+  directory, its layer and its module's `@moduledoc` first sentence, read from
+  `<lib>/<dir>.ex`, or else `<lib>/<dir>/<dir>.ex`.
 
   `codemap:` in `.gatehouse.exs` names `doc:`, the codemap, and optionally
   `packages:`, a glob of package directories, and `layers:`, the layer file.
@@ -88,7 +89,14 @@ defmodule Gatehouse.Codemap do
           found,
           do: found
 
-    {dirs, first_file(root, Enum.map(trees, &Path.join(elem(&1, 1), dir <> ".ex")))}
+    libs = Enum.map(trees, &elem(&1, 1))
+    nested = Path.join(dir, Path.basename(dir) <> ".ex")
+
+    {dirs,
+     first_file(
+       root,
+       Enum.map(libs, &Path.join(&1, dir <> ".ex")) ++ Enum.map(libs, &Path.join(&1, nested))
+     )}
   end
 
   defp first_file(root, paths),
