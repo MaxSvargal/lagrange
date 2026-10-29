@@ -99,8 +99,15 @@ defmodule Lagrange.Hosting.Promoted.ProofAsksOnlyTheSandbox.ProofRedirectTest do
   defp accept(listen, routes) do
     case :gen_tcp.accept(listen) do
       {:ok, client} ->
-        pid = spawn(fn -> respond(client, routes) end)
+        pid =
+          spawn(fn ->
+            receive do
+              :owned -> respond(client, routes)
+            end
+          end)
+
         :ok = :gen_tcp.controlling_process(client, pid)
+        send(pid, :owned)
         accept(listen, routes)
 
       {:error, _closed} ->
