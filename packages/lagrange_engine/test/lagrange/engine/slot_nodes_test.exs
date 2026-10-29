@@ -10,10 +10,9 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
   @root Path.expand("../../../../..", __DIR__)
   @render Path.join(@root, "packages/lagrange_host/priv/bin/render.sh")
-  @template Path.join(
-              @root,
-              "packages/lagrange_host/priv/ansible/roles/platform/templates/slot.env.j2"
-            )
+  @role Path.join(@root, "packages/lagrange_host/priv/ansible/roles/platform")
+  @template Path.join(@role, "templates/slot.env.j2")
+  @defaults "@" <> Path.join(@role, "defaults/main.yml")
   @table "@" <> Path.expand("../../fixtures/slots.yml", __DIR__)
   @pubsub Lagrange.Platform.PubSub
 
@@ -60,7 +59,14 @@ defmodule Lagrange.Engine.SlotNodesTest do
     {out, status} =
       System.cmd(
         @render,
-        [@template, dest, @table, "lagrange_product=axonn", "axonn_slot=#{slot}" | extra],
+        [
+          @template,
+          dest,
+          @defaults,
+          @table,
+          "lagrange_product=axonn",
+          "axonn_slot=#{slot}" | extra
+        ],
         stderr_to_stdout: true
       )
 

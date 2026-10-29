@@ -76,6 +76,14 @@ Split work by concurrency, not by the task list.
 - Default to doing the work yourself. A lane costs about 200k tokens and an
   hour (MEASURED 2026-10-06); on a loaded machine parallel lanes add test
   load rather than overlap it.
+- An agent near its context limit is resumed with a message, so it compacts
+  and keeps what it learned. Spawn a replacement only when the resume fails or
+  the agent stops making progress. Working on at a near-full context costs the
+  most, because every tool call re-reads it. A fresh agent pays 30–60k tokens
+  to re-read briefs, docs and code, and needs a WIP record and a list of what
+  remains. After a resume, check the branch before acting on a completion
+  notice: it can be stale, and two writers on one branch is the failure to
+  avoid.
 
 ## Retired in this repo
 
