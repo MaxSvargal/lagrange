@@ -86,7 +86,7 @@ defmodule LagrangeKernel.MixProject do
   defp deps do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_host, path: "../lagrange_host", runtime: false},
       {:boundary, "~> 0.10", runtime: false},

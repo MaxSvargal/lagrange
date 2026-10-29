@@ -143,7 +143,9 @@ if Code.ensure_loaded?(Igniter) do
       paths =
         if igniter.assigns[:test_mode?],
           do: igniter.assigns[:test_files] |> Map.keys(),
-          else: Path.wildcard("{config,apps/*/config}/runtime.exs")
+          else:
+            Path.wildcard("config/runtime.exs") ++
+              Path.wildcard(Path.join(["apps", "*", "config/runtime.exs"]))
 
       for path <- paths, path =~ ~r{(^|/)config/runtime\.exs$}, reduce: {igniter, []} do
         {igniter, names} ->

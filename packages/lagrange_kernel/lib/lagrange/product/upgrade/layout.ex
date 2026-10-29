@@ -24,7 +24,7 @@ if Code.ensure_loaded?(Igniter) do
       {:logger, :level},
       {:bcrypt_elixir, :log_rounds},
       {:lagrange_kernel, Lagrange.Tenancy.Tenant},
-      {:lagrange_storage, Lagrange.Assets.Asset},
+      {:lagrange_storage, Module.concat(["Lagrange.Assets.Asset"])},
       {:lagrange_resource, :repo},
       {:lagrange_resource, :tenant_source},
       {:lagrange_resource, :effects_outbox},
@@ -38,11 +38,11 @@ if Code.ensure_loaded?(Igniter) do
       {:lagrange_kernel, Lagrange.Tenancy.Lifecycle},
       {:lagrange_kernel, Lagrange.Platform},
       {:lagrange_kernel, :spend_bound_consulters},
-      {:lagrange_engine, Lagrange.Engine,
+      {:lagrange_engine, Module.concat(["Lagrange.Engine"]),
        only: ~w(pipelines pubsub task_supervisor store workspace tenants meter harness models)a},
-      {:lagrange_engine, Lagrange.Engine.Tenants.ActiveCache},
-      {:lagrange_engine, Lagrange.Engine.Roles.Model},
-      {:lagrange_storage, Lagrange.Storage.Filesystem,
+      {:lagrange_engine, Module.concat(["Lagrange.Engine.Tenants.ActiveCache"])},
+      {:lagrange_engine, Module.concat(["Lagrange.Engine.Roles.Model"])},
+      {:lagrange_storage, Module.concat(["Lagrange.Storage.Filesystem"]),
        source: ~s|[root: Path.expand("../tmp/storage", __DIR__)]|}
     ]
     @sources ~w(mix.exs config/*.exs test/**/*.exs apps/*/mix.exs apps/*/config/*.exs
@@ -532,7 +532,7 @@ if Code.ensure_loaded?(Igniter) do
             do: {mix |> Path.dirname() |> Path.basename(), mix |> File.read!() |> deps(env)}
 
       named =
-        Enum.flat_map(["mix.exs" | Path.wildcard("apps/*/mix.exs")], fn mix ->
+        Enum.flat_map(["mix.exs" | Path.wildcard(Path.join(["apps", "*", "mix.exs"]))], fn mix ->
           if File.regular?(mix), do: deps(File.read!(mix), env), else: []
         end)
 

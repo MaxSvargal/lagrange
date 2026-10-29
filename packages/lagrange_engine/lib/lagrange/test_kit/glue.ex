@@ -3,8 +3,7 @@ if Mix.env() == :test do
     @moduledoc """
     What the app supplies to the engine's test kit (`engine/FR-445`): the
     database sandbox, a tenant with its scope, and a project. The app names
-    its implementation under `config :lagrange_engine, Lagrange.Engine.Test, glue:`
-    (`Lagrange.Engine.Test.PlatformGlue` unless set).
+    its implementation under `config :lagrange_engine, Lagrange.Engine.Test, glue:`.
     """
     @moduledoc tier: :extension
 
@@ -23,6 +22,10 @@ if Mix.env() == :test do
       do:
         :lagrange_engine
         |> Lagrange.Config.get_env(Lagrange.Engine.Test, [])
-        |> Keyword.get(:glue, Lagrange.Engine.Test.PlatformGlue)
+        |> Keyword.get(:glue) ||
+          raise(
+            ArgumentError,
+            "set config :lagrange_engine, Lagrange.Engine.Test, glue: <module>"
+          )
   end
 end

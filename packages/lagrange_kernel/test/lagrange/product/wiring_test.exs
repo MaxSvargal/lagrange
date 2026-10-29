@@ -268,7 +268,7 @@ defmodule Lagrange.Product.WiringTest do
     {~S{elem(Code.eval_file(path("lagrange.exs")), 0)}, nil}
   ]
 
-  @tag scenario: "platform/FR-079/S2"
+  @tag subject: "platform/FR-079/every-call-form-of-an-evaluation-is"
   test "every call form of an evaluation is found and rewritten", %{product: product} do
     File.cd!(product, fn ->
       for {form, default} <- @forms do
@@ -301,6 +301,7 @@ defmodule Lagrange.Product.WiringTest do
     end)
   end
 
+  @tag subject: "platform/FR-079/an-app-reaching-the-kernel-through-another"
   test "an app reaching the kernel through another package calls framework_root/0", %{
     product: product
   } do
@@ -322,6 +323,7 @@ defmodule Lagrange.Product.WiringTest do
     end)
   end
 
+  @tag subject: "platform/FR-079/an-attribute-only-the-evaluation-read-goes"
   test "an attribute only the evaluation read goes with it", %{product: product} do
     source = """
     defmodule ProductApp.Framework do

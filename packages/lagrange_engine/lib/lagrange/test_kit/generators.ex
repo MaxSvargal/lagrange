@@ -1,4 +1,5 @@
-if Mix.env() == :test do
+if Mix.env() == :test and Code.ensure_loaded?(Lagrange.Platform.TestSupport.Generators.Tenancy) and
+     Code.ensure_loaded?(Lagrange.TestKit.Context) do
   defmodule Lagrange.Engine.Test.Generators do
     @moduledoc """
     Engine fixtures a product's tests build: projects, threads, runs, stages
