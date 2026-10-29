@@ -30,6 +30,8 @@ defmodule LagrangeHostTest do
   end
 
   describe "deployment/FR-083/S3: a product's own role overrides the package's" do
+    @describetag scenario: "deployment/FR-083/S3"
+
     test "the product's roles come first on the roles path", %{tmp_dir: root} do
       config = product(root)
       put(root, "ops/host_roles/base/tasks/main.yml", "- ansible.builtin.meta: noop\n")
@@ -61,6 +63,8 @@ defmodule LagrangeHostTest do
   end
 
   describe "deployment/FR-083/S1: a second product deploys with data alone" do
+    @describetag scenario: "deployment/FR-083/S1"
+
     @tag timeout: 300_000
     test "the demo product is built, sealed and current from its own data", %{tmp_dir: work} do
       assert {:ok, report} =

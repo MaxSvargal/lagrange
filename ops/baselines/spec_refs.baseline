@@ -73,4 +73,5 @@ AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
 openspec/specs/sandbox/spec.md
+ops/host.exs
 ops/ported_references.exs

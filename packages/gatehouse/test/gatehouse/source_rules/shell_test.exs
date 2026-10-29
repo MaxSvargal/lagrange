@@ -124,7 +124,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       assert findings(dir, "stat_gnu_first") == ["ops/bsd.sh"]
     end
 
-    @tag subject: "Gatehouse.SourceRules.Shell/bash3-operator-scripts"
+    @tag subject: ["Gatehouse.SourceRules.Shell/bash3-operator-scripts", "deployment/FR-084/S1"]
     test "bash 4 constructs are named in operator scripts only", %{tmp_dir: dir} do
       put(dir, ".gatehouse.exs", @config)
       put(dir, "ops/host/a.sh", "declare -A PORT=([p]=1)\n")

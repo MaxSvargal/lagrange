@@ -562,6 +562,10 @@ deployment/FR-033	10ac2a42c144
 	deployment/FR-033/S2	7ca990d41ce9
 deployment/FR-034	f9d5489a8eba
 	deployment/FR-034/S1	14b9d4f8e9bb
+deployment/FR-053	ea12dafd50c7
+	deployment/FR-053/S1	26204fbe5271
+	deployment/FR-053/S2	b4b0f468e913
+	deployment/FR-053/S3	b83e7fe5770e
 deployment/FR-070	ce4e12106d51
 	deployment/FR-070/S1	d46a608f9822
 	deployment/FR-070/S2	d25e000ae661
@@ -576,6 +580,13 @@ deployment/FR-072	2f11cef86de5
 	deployment/FR-072/S1	c6906f652a29
 	deployment/FR-072/S2	62122f9227f1
 	deployment/FR-072/S3	ebf5dc5fa922
+deployment/FR-083	973700eb1a77
+	deployment/FR-083/S1	e8bb8618fc70
+	deployment/FR-083/S2	b9e12e3da49a
+	deployment/FR-083/S3	b995936d0403
+	deployment/FR-083/S4	ba3d047bd1a4
+deployment/FR-084	e14ee659830d
+	deployment/FR-084/S1	ca87450135dd
 deployment/FR-091	2451fbe495ba
 	deployment/FR-091/S1	bd9144698a49
 	deployment/FR-091/S2	7573dda58b12
@@ -594,12 +605,15 @@ deployment/FR-094	859c8b9ec6fa
 	deployment/FR-094/S5	824e9df1567a
 	deployment/FR-094/S6	e299e29a1edc
 	deployment/FR-094/S7	97b355234fe3
-deployment/FR-095	f3cfdd1eaf20
+deployment/FR-095	6f470f794a93
 	deployment/FR-095/S1	88ba8f4f5486
 	deployment/FR-095/S2	08195f3164f1
 	deployment/FR-095/S3	95545ce9a0a2
 	deployment/FR-095/S4	8815deb11d4f
 	deployment/FR-095/S5	94398ce15fae
+	deployment/FR-095/S6	f684caf61ce8
+	deployment/FR-095/S7	f210ff24ca6c
+	deployment/FR-095/S8	22180c885814
 deployment/FR-096	f7080363ff67
 	deployment/FR-096/S1	4c61ead88908
 	deployment/FR-096/S2	5be2aba3ca37
@@ -1304,7 +1318,7 @@ platform/FR-071	a1f270e466a7
 	platform/FR-071/S1	cb0e3e3d3f34
 	platform/FR-071/S2	f6620cc59e1f
 	platform/FR-071/S3	b2fdb5fed164
-platform/FR-072	156706aa9896
+platform/FR-072	6cdaaa4125bf
 	platform/FR-072/S1	6acb82e50358
 	platform/FR-072/S2	92e28001f870
 	platform/FR-072/S3	f98593053b93
@@ -1316,6 +1330,7 @@ platform/FR-072	156706aa9896
 	platform/FR-072/S9	3752f4d9ad05
 	platform/FR-072/S10	0ead36d7a568
 	platform/FR-072/S11	37c166abd8fc
+	platform/FR-072/S12	01c0bfe8777a
 platform/FR-073	a5b302a73352
 	platform/FR-073/S1	2e4f8b2dc0b8
 	platform/FR-073/S2	26808448c68e
@@ -1339,14 +1354,17 @@ platform/FR-078	47f80573b6ad
 	platform/FR-078/S3	0b9602697a87
 	platform/FR-078/S4	72dc77627535
 	platform/FR-078/S5	c248f848613d
-platform/FR-079	d95d2d8e15d6
+platform/FR-079	65a021694950
 	platform/FR-079/S1	b2fe4084b588
 	platform/FR-079/S2	3dae1eda3e98
 	platform/FR-079/S3	9b99e2ac0da7
 	platform/FR-079/S4	399f1f35249d
-platform/FR-080	ceca218297cd
+	platform/FR-079/S5	a56b0843d563
+	platform/FR-079/S6	302f8eab724e
+platform/FR-080	2338e7a8a607
 	platform/FR-080/S1	f65efa2ad4c0
 	platform/FR-080/S2	6651e725263c
+	platform/FR-080/S3	0218ce93354d
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e
