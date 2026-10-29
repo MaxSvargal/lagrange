@@ -1,0 +1,22 @@
+- name: Converge the toolchain against a mise pin the repository no longer serves
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    lagrange_product: demo
+    lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+    lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+    lagrange_mise_config: /etc/demo/mise.toml
+    lagrange_mise_data: /opt/demo/mise
+    lagrange_mise_apt: "2000.1.1"
+    lagrange_pin_file: mise.toml
+    lagrange_toolchain_tools: []
+    lagrange_toolchain_pins: {}
+  pre_tasks:
+    - name: The toolchain owner
+      ansible.builtin.user:
+        name: demo
+        home: /opt/demo
+        system: true
+  roles:
+    - role: toolchain

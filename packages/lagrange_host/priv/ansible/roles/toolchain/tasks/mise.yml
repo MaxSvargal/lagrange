@@ -1,0 +1,94 @@
+- name: Keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  when: lagrange_toolchain_now.stdout_lines | select('match', '^755:.*:dir  /etc/apt/keyrings$') | list | length == 0
+
+- name: The mise signing key
+  ansible.builtin.shell:
+    cmd: set -o pipefail && curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor > {{ lagrange_mise_keyring }} && chmod 0644 {{ lagrange_mise_keyring }}
+    creates: "{{ lagrange_mise_keyring }}"
+    executable: /bin/bash
+  when: lagrange_toolchain_now.stdout_lines | select('search', '  ' ~ (lagrange_mise_keyring | regex_escape) ~ '$') | list | length == 0
+
+- name: The mise apt source
+  ansible.builtin.copy:
+    dest: "{{ lagrange_mise_list }}"
+    content: "{{ lagrange_mise_source_line }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    lagrange_mise_source_line: "deb [signed-by={{ lagrange_mise_keyring }} arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}] https://mise.jdx.dev/deb stable main\n"
+  register: lagrange_mise_source
+  when: ('644:root:root:' ~ (lagrange_mise_source_line | hash('sha1')) ~ '  ' ~ lagrange_mise_list) not in lagrange_toolchain_now.stdout_lines
+
+- name: The apt index serves the current mise
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
+  check_mode: false
+  when: lagrange_mise_source is changed or lagrange_mise_before[0] | default('') != lagrange_mise_apt
+
+- name: The mise versions the repository serves
+  ansible.builtin.command: apt-cache madison mise
+  register: lagrange_mise_madison
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_mise_before[0] | default('') != lagrange_mise_apt
+
+- name: The version to install, the pin or else the repository's current one
+  ansible.builtin.set_fact:
+    lagrange_mise_served: "{{ lagrange_mise_madison.stdout_lines | default([]) | map('split', '|') | map(attribute=1) | map('trim') | list }}"
+  when: lagrange_mise_before[0] | default('') != lagrange_mise_apt
+
+- name: A pin the repository no longer serves only warns
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the mise apt repository no longer serves {{ lagrange_mise_apt }}
+      (it serves {{ lagrange_mise_served | join(', ') | default('nothing', true) }});
+      {{ 'installing ' ~ lagrange_mise_served | first if lagrange_mise_served else 'keeping ' ~ (lagrange_mise_before[0] | default('no mise', true)) }}.
+      Raise LAGRANGE_MISE_APT in services.env to the served version.
+  when:
+    - lagrange_mise_before[0] | default('') != lagrange_mise_apt
+    - lagrange_mise_apt not in lagrange_mise_served
+
+- name: Install mise
+  ansible.builtin.apt:
+    name: "mise={{ lagrange_mise_apt if lagrange_mise_apt in lagrange_mise_served else lagrange_mise_served | first }}"
+    state: present
+    allow_change_held_packages: true
+    allow_downgrade: true
+  register: lagrange_mise_install
+  when:
+    - lagrange_mise_before[0] | default('') != lagrange_mise_apt
+    - lagrange_mise_served | length > 0
+
+- name: Hold mise at the installed version
+  ansible.builtin.dpkg_selections:
+    name: mise
+    selection: hold
+  when: lagrange_mise_install is changed or lagrange_mise_before[1] | default('') != 'hold'
+
+- name: Read the installed mise version, and whether it is at least the pin
+  ansible.builtin.shell: >-
+    v=$(dpkg-query -W -f='${Version}' mise 2>/dev/null);
+    echo "$v"; [ -n "$v" ] && dpkg --compare-versions "$v" ge {{ lagrange_mise_apt | quote }} && echo at-least-pin; true
+  register: lagrange_mise_read
+  changed_when: false
+  check_mode: false
+  when: lagrange_mise_before[0] | default('') != lagrange_mise_apt
+
+- name: Read-back, mise is not older than the pin
+  ansible.builtin.assert:
+    that: >-
+      lagrange_mise_before[0] | default('') == lagrange_mise_apt
+      or 'at-least-pin' in lagrange_mise_read.stdout_lines | default([])
+    fail_msg: >-
+      mise is {{ lagrange_mise_read.stdout_lines | default([]) | first | default('absent', true) }},
+      older than the {{ lagrange_mise_apt }} services.env pins, and the repository serves
+      {{ lagrange_mise_served | default([]) | join(', ') | default('nothing', true) }}
+    quiet: true
+  when: not ansible_check_mode
