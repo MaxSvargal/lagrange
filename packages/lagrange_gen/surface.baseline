@@ -170,8 +170,6 @@ product LagrangeGen.Backend.edits/3
 product LagrangeGen.Backend.wire/2
 product LagrangeGen.Base.files/3
 product LagrangeGen.Build.operation/3
-product LagrangeGen.Extensions.installed/0
-product LagrangeGen.Extensions.snapshot/0
 product LagrangeGen.Extensions.snapshot_path/0
 product LagrangeGen.Forms.call/3
 product LagrangeGen.Forms.component/3

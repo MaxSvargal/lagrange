@@ -814,12 +814,10 @@ product Lagrange.Examples.Lint.findings/2
 product Lagrange.Examples.Lint.untested_count/1
 product Lagrange.Examples.RunsLint.findings/2
 product Lagrange.Examples.Sequence.check/5
-product Lagrange.Examples.Sequence.resource/2
 product Lagrange.Examples.Step.context/3
 product Lagrange.Examples.Step.fetch/2
 product Lagrange.Examples.Step.run/5
 product Lagrange.Examples.Tautology.findings/1
-product Lagrange.Examples.build_given/2
 product Lagrange.Ports.Conformance.bound/2
 product Lagrange.Ports.Conformance.missing/1
 product Lagrange.Ports.Conformance.ports/0

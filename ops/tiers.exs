@@ -12,6 +12,18 @@ defmodule Ops.Tiers do
         lane: {:live, ["packages/lagrange_model_access"]}
       ],
       [
+        tag: :integration_caddy,
+        needs: "a real Caddy admin socket",
+        turned_on: "probed",
+        runs_in: "a product's routing lane, where Caddy runs",
+        probe: fn _env ->
+          match?(
+            {:ok, %File.Stat{type: :other}},
+            File.stat(apply(Lagrange.Hosting.Routing.CaddyClient, :admin_socket, []))
+          )
+        end
+      ],
+      [
         tag: :ameriabank,
         needs: "AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env`",
         turned_on: "`mix test.live`",

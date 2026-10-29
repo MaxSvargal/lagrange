@@ -193,7 +193,6 @@ product Lagrange.Platform.Migrations.migrate/3
 product Lagrange.Platform.Migrations.paths/1
 product Lagrange.Platform.Migrations.splits/0
 product Lagrange.Platform.Release.Database.role/3
-product Lagrange.Platform.Release.Database.superuser_config/2
 product Lagrange.Platform.Release.Database.with_conn/2
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1

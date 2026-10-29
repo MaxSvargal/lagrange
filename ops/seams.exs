@@ -305,7 +305,13 @@
   ],
   "put_env" => %{
     "packages/lagrange_ai/test/test_helper.exs" =>
-      "points the node-wide Req options at the fake before any test starts"
+      "points the node-wide Req options at the fake before any test starts",
+    "packages/lagrange_hosting/test/test_helper.exs" =>
+      "points the sandbox database at the run's own server, known only once the kit started it"
+  },
+  "process_internals" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
+      "reads the interval the reconciler schedules on, which it emits nowhere"
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
@@ -330,6 +336,8 @@
       "loads the mutant `GATEHOUSE_MUTANT` names"
   },
   "polls" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/completion_build_wait_test.exs" =>
+      "times how long the probe keeps asking a server that reports it is building",
     "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
