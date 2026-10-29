@@ -80,9 +80,8 @@ type of the same name SHALL fail to compile.
 - **THEN** compilation fails naming the type and `M.plan/2`
 
 #### Scenario: a declaration through the old name {#engine/FR-399/S4}
-- **WHEN** a module uses `Lagrange.Engine.Pipeline.Dsl` and declares the same artifacts as through `Lagrange.Engine.Flow`
-- **THEN** it compiles with one deprecation warning naming `Lagrange.Engine.Flow`
-- **AND** `Lagrange.Engine.Pipeline.Info.artifacts/1` returns the same declarations for both
+- **WHEN** a module uses `Lagrange.Engine.Pipeline.Dsl`
+- **THEN** compilation fails naming the missing module `Lagrange.Engine.Pipeline.Dsl`
 
 ### Requirement: `engine/FR-401` — the engine records an artifact for each type a completed stage produces
 

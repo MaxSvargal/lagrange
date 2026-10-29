@@ -1541,7 +1541,6 @@ module Lagrange.Engine.Observation
 module Lagrange.Engine.Observer
 module Lagrange.Engine.Pause
 module Lagrange.Engine.Pipeline
-module Lagrange.Engine.Pipeline.Dsl
 module Lagrange.Engine.Pipeline.Info
 module Lagrange.Engine.Pipeline.Stage
 module Lagrange.Engine.Pipelines

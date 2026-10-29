@@ -7,9 +7,7 @@
   that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`
   module whose artifacts or start form lack a declared type or placeholder
   fails to compile.
-- `Lagrange.Engine.Flow` is the one DSL entry point. `use
-  Lagrange.Engine.Pipeline.Dsl` still compiles, through `Flow`, with a
-  deprecation warning; it is removed in the next release.
+- `Lagrange.Engine.Flow` is the one DSL entry point.
 - The stop-grace boot message names the keys and no longer prints their
   values.
 
@@ -24,6 +22,8 @@
 
 ### Breaking
 
+- `Lagrange.Engine.Pipeline.Dsl` is removed: `use Lagrange.Engine.Flow`
+  instead; the declaration inside is unchanged (`engine/FR-399`).
 - Span and event names are `lagrange.*`: `lagrange.flow.<flow>.run`,
   `lagrange.flow.<flow>.step.<step>`, `lagrange.model.delegated_cli` and
   `lagrange.wall` replace their `axonn.*` names in this release; a query or

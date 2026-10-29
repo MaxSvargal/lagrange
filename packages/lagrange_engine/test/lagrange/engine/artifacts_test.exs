@@ -39,7 +39,7 @@ defmodule Lagrange.Engine.ArtifactsTest do
   end
 
   describe "the declaration" do
-    @tag subject: "Lagrange.Engine.Pipeline.Dsl#durable_object"
+    @tag subject: "Lagrange.Engine.Flow#durable_object"
     test "a durable type stored as an object fails compile, naming the type" do
       assert_raise Spark.Error.DslError, ~r/:x/, fn ->
         compile("""

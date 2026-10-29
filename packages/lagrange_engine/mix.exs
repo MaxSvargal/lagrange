@@ -93,7 +93,6 @@ defmodule LagrangeEngine.MixProject do
       groups_for_modules: [
         Extension: &(&1[:tier] == :extension),
         Pipelines: [
-          Lagrange.Engine.Pipeline.Dsl,
           Lagrange.Engine.Pipeline.Info,
           Lagrange.Engine.Pipeline.Stage,
           Lagrange.Engine.Artifacts.StageFields,

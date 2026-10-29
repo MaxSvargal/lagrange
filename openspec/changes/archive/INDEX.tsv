@@ -30,6 +30,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	ratchet-requirement-ids-the-specs-lack	platform	testing	testing/FR-298				Lagrange's code cites requirement ids that no Lagrange spec holds.
 2026-10-29	read-config-not-os-env	platform	platform,testing	platform/FR-070,testing/FR-291				The framework's identity and metering modules already read config keys: `config :lagrange_platform, identity_base_url:` (`accounts/identity_url.ex:25-39`), `identity_from:` (`mailer/identity.ex:33-50`) and `Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (`metering/changes/deidentify_tenant_records.ex:122-140`).
 2026-10-29	register-billing-as-an-extension	platform	platform	platform/FR-077				Billing runs in every product.
+2026-10-29	remove-the-pipeline-dsl-alias	platform	engine		engine/FR-399			`merge-the-flow-dsls` made `Lagrange.Engine.Flow` the one DSL entry point and kept `Lagrange.Engine.Pipeline.Dsl` for one pin as a shim that warns at compile time, so the products' next pin bump compiles.
 2026-10-29	rename-effects-to-outbox	platform						`Lagrange.Effects` is a transactional outbox:
 2026-10-29	report-complexity-ceilings	platform	testing	testing/FR-299				Gatehouse ratchets layers, tiers, seams, the public surface, test lines, role options, spec and doc bytes.
 2026-10-29	split-the-platform-package	platform	testing		testing/FR-291			The package boundaries do not follow the kernel and extension split in `add-the-extension-contract`:
