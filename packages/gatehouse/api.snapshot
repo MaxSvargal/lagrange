@@ -24,6 +24,7 @@ callback Gatehouse.Tests.Lanes.Table.at_once/0
 callback Gatehouse.Tests.Lanes.Table.base_lanes/0
 callback Gatehouse.Tests.Lanes.Table.cases/0
 callback Gatehouse.Tests.Lanes.Table.compiled/1
+callback Gatehouse.Tests.Lanes.Table.db_connections/0
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
@@ -102,6 +103,15 @@ fun Gatehouse.Brief.settings/0
 fun Gatehouse.Brief.settings/1
 fun Gatehouse.Brief.to_json/1
 fun Gatehouse.Brief.to_text/2
+fun Gatehouse.Budget.available/0
+fun Gatehouse.Budget.cost/1
+fun Gatehouse.Budget.export_child_env/0
+fun Gatehouse.Budget.export_child_env/1
+fun Gatehouse.Budget.inputs/0
+fun Gatehouse.Budget.inputs/1
+fun Gatehouse.Budget.plan/1
+fun Gatehouse.Budget.plan/2
+fun Gatehouse.Budget.reserve/1
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.ChangedFiles.list/0
@@ -245,6 +255,17 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
+fun Gatehouse.Memory.accepted/0
+fun Gatehouse.Memory.accepted/1
+fun Gatehouse.Memory.baseline/0
+fun Gatehouse.Memory.baseline/1
+fun Gatehouse.Memory.last/0
+fun Gatehouse.Memory.last/1
+fun Gatehouse.Memory.merged/2
+fun Gatehouse.Memory.over/2
+fun Gatehouse.Memory.record/2
+fun Gatehouse.Memory.record_unit/3
+fun Gatehouse.Memory.render/1
 fun Gatehouse.Mutation.CLI.main/1
 fun Gatehouse.Mutation.CLI.main/2
 fun Gatehouse.Mutation.Mutant.mfa/1
@@ -448,10 +469,10 @@ fun Gatehouse.Tests.Lanes.print/1
 fun Gatehouse.Tests.Lanes.recorded/2
 fun Gatehouse.Tests.Lanes.run/2
 fun Gatehouse.Tests.Lanes.run/3
+fun Gatehouse.Tests.Lanes.side_by_side/3
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/2
 fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
-fun Gatehouse.Tests.Lanes.with_slot/2
 fun Gatehouse.Tests.Quarantine.changed_lines/2
 fun Gatehouse.Tests.Quarantine.check/1
 fun Gatehouse.Tests.Quarantine.check/2
@@ -539,6 +560,7 @@ module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryCoverage
 module Gatehouse.BoundaryOptOuts
 module Gatehouse.Brief
+module Gatehouse.Budget
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
@@ -564,6 +586,7 @@ module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Graph.Surface
 module Gatehouse.Graph.Tree
+module Gatehouse.Memory
 module Gatehouse.Mutation
 module Gatehouse.Mutation.CLI
 module Gatehouse.Mutation.Catch
@@ -633,6 +656,7 @@ module Mix.Tasks.Gatehouse.Fix
 module Mix.Tasks.Gatehouse.Githooks
 module Mix.Tasks.Gatehouse.Graph
 module Mix.Tasks.Gatehouse.Lanes
+module Mix.Tasks.Gatehouse.Memory
 module Mix.Tasks.Gatehouse.Mutate
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries

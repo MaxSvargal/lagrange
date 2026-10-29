@@ -10,16 +10,19 @@ defmodule Gatehouse.Tests.Repeat do
   settle a differing test).
   """
 
-  alias Gatehouse.Tests.{Affected, Closure, Store, SuiteChecks}
+  alias Gatehouse.Tests.{Affected, Closure, Lanes, Store, SuiteChecks}
 
   @batch 100
 
   @doc """
   Repeats the suite of each of `dirs` (relative to `root`) that a changed
   path since `base` falls under, every one when the diff cannot be read;
-  raises naming each test whose outcome follows the seed.
+  raises naming each test whose outcome follows the seed. Every compile and
+  seed holds a slot of the lanes' budget (`testing/FR-903`).
   """
   def packages(root, dirs, runs, opts \\ []) do
+    table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
+
     changed =
       case Gatehouse.ChangedFiles.list(Keyword.get(opts, :base, "origin/main")) do
         {:ok, paths} -> changed_dirs(dirs, paths)
@@ -34,7 +37,10 @@ defmodule Gatehouse.Tests.Repeat do
             SuiteChecks.seeded_runs(Path.join(root, dir), runs,
               side_by_side: true,
               ports: Keyword.get(opts, :ports, []),
-              env: Keyword.get(opts, :env, [])
+              env: Keyword.get(opts, :env, []),
+              max_cases: Lanes.max_cases(table),
+              slot: &Lanes.with_slot(table, &2, &1),
+              mix: Keyword.get(opts, :mix, "mix")
             )
 
           package_reports(dir, runs, results)
@@ -140,7 +146,8 @@ defmodule Gatehouse.Tests.Repeat do
     batches = tests |> Enum.zip(files) |> Enum.chunk_every(Keyword.get(opts, :batch, @batch))
     prepare = Keyword.get(opts, :prepare, fn _app, _dir, _files -> [] end)
     env = Keyword.get(opts, :env, []) ++ prepare.(app, dir, files)
-    cases = max(div(System.schedulers_online(), runs * 2), 1)
+    table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
+    SuiteChecks.compile!(dir, [{"MIX_ENV", "test"} | env], &Lanes.with_slot(table, &2, &1))
 
     batches
     |> Enum.with_index(1)
@@ -154,7 +161,8 @@ defmodule Gatehouse.Tests.Repeat do
                 env: env,
                 settle_env: Keyword.get(opts, :env, []),
                 ports: Keyword.get(opts, :ports, []),
-                max_cases: cases,
+                max_cases: Lanes.max_cases(table),
+                slot: &Lanes.with_slot(table, &2, &1),
                 first_partition: lane * runs + 1
               ),
             do: report
@@ -172,6 +180,8 @@ defmodule Gatehouse.Tests.Repeat do
       SuiteChecks.seeded_runs(dir, runs,
         files: files,
         side_by_side: true,
+        compile: false,
+        slot: opts[:slot],
         ports: opts[:ports],
         env: opts[:env],
         max_cases: opts[:max_cases],

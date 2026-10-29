@@ -174,3 +174,14 @@ pass with nothing written.
 - **WHEN** a pass runs against a proxy whose static configuration holds its own routes and a catch-all
 - **THEN** those routes are unchanged and in their order after the platform's routes
 - **AND** a per-hostname route an older release installed is gone after the pass
+
+### Requirement: `routing/FR-059` — a seen hostname untouched past a certificate's life is forgotten
+
+Each check of a seen hostname SHALL mark it touched in the current window.
+The pacing sweep SHALL remove a seen hostname untouched for longer than a
+certificate lives (100 days by default), so the table holds the hostnames in
+use, not every hostname ever issued.
+
+#### Scenario: an untouched seen hostname is swept {#routing/FR-059/S1}
+- **WHEN** one seen hostname was last touched 101 days ago and another now
+- **THEN** the sweep removes the first and keeps the second

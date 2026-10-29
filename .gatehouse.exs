@@ -47,10 +47,12 @@
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "ops/baselines/compile_connected.tsv" =>
-        "mix gatehouse.compile_connected --write --allow-raise"
+        "mix gatehouse.compile_connected --write --allow-raise",
+      "ops/baselines/memory.tsv" => "mix gatehouse.memory --write"
     }
   ],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
+  memory: [baseline: "ops/baselines/memory.tsv"],
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "packages/*",

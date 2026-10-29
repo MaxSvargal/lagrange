@@ -117,6 +117,16 @@ defmodule LagrangeGen.TestHygiene do
       hint: "and read the tmp_dir key of the test context; ExUnit makes one per test",
       anchor: "lifecycle-in-the-test",
       since: "consolidate-test-boilerplate"
+    },
+    %{
+      name: :link,
+      match: {:call, [{File, :ln_s}, {File, :ln_s!}]},
+      trees: :tests,
+      instead: "a tree under `System.tmp_dir!/0` that `on_exit` removes",
+      hint:
+        "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
+      anchor: "lifecycle-in-the-test",
+      since: "bound-the-gate-and-test-load"
     }
   ]
 

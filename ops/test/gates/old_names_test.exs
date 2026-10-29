@@ -45,7 +45,9 @@ defmodule Ops.Gates.OldNamesTest do
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"
-  test "an ignored directory linking back to the checkout is not walked", %{tmp_dir: dir} do
+  test "an ignored directory linking back to the checkout is not walked" do
+    dir = outside_tmp("old-names")
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
     SourceRules.load()
     put(dir, ".gitignore", "tmp/\n")
     put(dir, "packages/pkg/lib/pkg.ex", "AXONN_NEW_KNOB\n")
@@ -63,5 +65,13 @@ defmodule Ops.Gates.OldNamesTest do
 
     assert_receive {:DOWN, ^ref, :process, ^pid, reason}, 30_000
     assert {:findings, [%{file: "packages/pkg/lib/pkg.ex", line: 1}]} = reason
+  end
+
+  defp outside_tmp(prefix) do
+    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    {real, 0} = System.cmd("realpath", [dir])
+    String.trim(real)
   end
 end

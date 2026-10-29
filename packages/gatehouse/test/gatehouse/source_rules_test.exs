@@ -15,10 +15,53 @@ defmodule Gatehouse.SourceRulesTest do
     end
   end
 
+  defmodule Greedy do
+    @behaviour Gatehouse.SourceRules
+    import Gatehouse.SourceRules
+
+    def rules do
+      [
+        rule("greedy", fn _root -> Enum.to_list(1..20_000_000) && [] end),
+        rule("modest", fn _root -> [%{file: "y.ex", line: 2, message: "m"}] end)
+      ]
+    end
+  end
+
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, body)
+  end
+
+  defp outside_tmp(prefix) do
+    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    {real, 0} = System.cmd("realpath", [dir])
+    String.trim(real)
+  end
+
+  describe "the walk" do
+    @tag scenario: "verification/FR-901/S1"
+    test "a looping link back to the root does not stall either scan" do
+      dir = outside_tmp("walk")
+      put(dir, "packages/x/lib/a.ex", "defmodule A, do: nil")
+      put(dir, "packages/x/lib/.hidden/b.ex", "")
+      File.mkdir_p!(Path.join(dir, "packages/x/tmp"))
+      File.ln_s!(dir, Path.join(dir, "packages/x/tmp/loop"))
+
+      {micros, {files, registered}} =
+        :timer.tc(fn ->
+          {SourceRules.files(dir, "packages/**/*.ex"),
+           dir
+           |> Gatehouse.Registries.Source.files(["packages/**/*.ex"])
+           |> Enum.map(&elem(&1, 0))}
+        end)
+
+      assert files == ["packages/x/lib/a.ex"]
+      assert registered == ["packages/x/lib/a.ex"]
+      assert micros < 1_000_000
+    end
   end
 
   describe "the rule kinds" do
@@ -95,6 +138,16 @@ defmodule Gatehouse.SourceRulesTest do
   end
 
   describe "running rule modules" do
+    @tag scenario: "verification/FR-904/S1"
+    test "a rule over its heap cap is a finding naming it and the cap, and the others stand" do
+      found = SourceRules.findings([Greedy], System.tmp_dir!(), heap_cap: 50 * 1024 * 1024)
+
+      assert [
+               %{rule: "greedy", message: "killed over its heap cap of 50 MB"},
+               %{rule: "modest", file: "y.ex"}
+             ] = found
+    end
+
     @tag :tmp_dir
     test "each finding carries its rule, and excluded paths are not scanned", %{tmp_dir: dir} do
       put(dir, "lib/a.ex", "Process.sleep(1)")

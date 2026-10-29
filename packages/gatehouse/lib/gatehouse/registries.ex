@@ -29,18 +29,21 @@ defmodule Gatehouse.Registries do
 
   @optional_callbacks conflicts: 3, unverified: 1, checks: 0
 
-  @adapters [
-    Gatehouse.Registries.Queues,
-    Gatehouse.Registries.ConfigKeys,
-    Gatehouse.Registries.EnvVars,
-    Gatehouse.Registries.TestSubjects
-  ]
-  @settings [baseline: "registries.baseline", roots: "packages/*", adapters: @adapters]
-
   defp settings(root) do
+    defaults = [
+      baseline: "registries.baseline",
+      roots: "packages/*",
+      adapters: [
+        Gatehouse.Registries.Queues,
+        Gatehouse.Registries.ConfigKeys,
+        Gatehouse.Registries.EnvVars,
+        Gatehouse.Registries.TestSubjects
+      ]
+    ]
+
     section = Config.section(:registries, root)
-    {own, adapters} = Keyword.split(section, Keyword.keys(@settings))
-    {Keyword.merge(@settings, own), adapters}
+    {own, adapters} = Keyword.split(section, Keyword.keys(defaults))
+    {Keyword.merge(defaults, own), adapters}
   end
 
   @doc "The rows every adapter finds under `root`, and the dynamic reads it could not key."

@@ -576,7 +576,7 @@ defmodule Gatehouse.PackageSurface do
 
   defp globbed(consumer_roots) do
     Map.new(consumer_roots, fn root ->
-      {root, root |> Path.join("**/*.{ex,exs}") |> Path.wildcard() |> Enum.map(&Path.expand/1)}
+      {root, root |> Gatehouse.SourceRules.walk("**/*.{ex,exs}") |> Enum.map(&Path.expand/1)}
     end)
   end
 

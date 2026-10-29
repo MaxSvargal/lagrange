@@ -34,10 +34,12 @@ defmodule Lagrange.Hosting.Routing.Pacing do
 
   The window is a fixed bucket, keyed by its ordinal, and swept: a sweep
   removes closed windows' counters, or the table grows one row per window
-  forever. `{:seen, hostname}` entries are never swept, since forgetting one
-  would turn a live tenant's renewal back into first-time issuance a flood
-  can refuse. Nor are `{:confirming, hostname}` entries, which their own
-  probe removes.
+  forever. A `{:seen, hostname}` entry holds the window its hostname was last
+  checked in, and the sweep removes one untouched for longer than a
+  certificate lives (`routing/FR-059`, 100 days by default): a live tenant's
+  renewal checks it well inside that, and the recorded `IssuedHostname`
+  restores it at the next start. `{:confirming, hostname}` entries are left
+  to the probe that removes them.
   """
   use GenServer
 
@@ -48,6 +50,7 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   @table __MODULE__.Table
   @default_window_ms :timer.minutes(2)
   @default_burst 5
+  @default_seen_ms :timer.hours(24 * 100)
   @confirm_delay_ms 1_000
   @confirm_timeout_ms :timer.minutes(2)
   @proxy_tls {~c"127.0.0.1", 443}
@@ -112,7 +115,9 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     # Already issued: bypass entirely. This clause is the guard described in
     # the moduledoc, and removing it turns the limiter into an outage.
     case :ets.lookup(@table, {:seen, hostname}) do
-      [_] ->
+      [{key, touched}] ->
+        now = window(window_ms)
+        if touched < now, do: :ets.insert(@table, {key, now})
         :ok
 
       [] ->
@@ -236,12 +241,19 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   end
 
   @doc """
-  Removes closed windows' counters. Runs on a timer; public so a test can
-  assert it removes something.
+  Removes closed windows' counters and the seen hostnames untouched for longer
+  than `:pacing_seen_ms`. Runs on a timer; public so a test can assert it
+  removes something.
   """
   @spec sweep() :: non_neg_integer()
   def sweep do
-    if ready?(), do: delete_closed_windows(), else: 0
+    if ready?(), do: delete_closed_windows() + delete_untouched_seen(), else: 0
+  end
+
+  defp delete_untouched_seen do
+    window_ms = window_ms()
+    cutoff = window(window_ms) - div(config(:pacing_seen_ms, @default_seen_ms), window_ms)
+    :ets.select_delete(@table, [{{{:seen, :_}, :"$1"}, [{:<, :"$1", cutoff}], [true]}])
   end
 
   # ⚠️ Strictly less than the current window. Deleting the current one would
