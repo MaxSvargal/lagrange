@@ -15,14 +15,16 @@ if Code.ensure_loaded?(Igniter) do
     and Ecto rules; a stock `README.md` or `test/test_helper.exs` is
     replaced; every other file is written only when absent.
 
-    `--packages DIR` takes the framework's packages by path from `DIR`,
-    relative to the project, instead of from Hex.
+    `--packages DIR` takes the framework's packages by path from `DIR`, a
+    checkout's `packages` directory relative to the project, instead of
+    from Hex, through a private `lagrange/1` in `mix.exs` that reads
+    `LAGRANGE_PATH` first (`platform/FR-079`).
 
     ```bash
     #{@example}
     ```
     """
-    @shortdoc "Makes the project a starter Lagrange product"
+    @shortdoc "Writes a starter product, or adds the starter to an existing project"
 
     use Igniter.Mix.Task
 
@@ -74,6 +76,7 @@ if Code.ensure_loaded?(Igniter) do
         zipper -> {:ok, zipper}
       end)
       |> Igniter.update_elixir_file("mix.exs", &elixirc_paths/1)
+      |> Igniter.update_elixir_file("mix.exs", &lagrange_function(&1, template))
       |> add_deps(template)
     end
 
@@ -86,6 +89,21 @@ if Code.ensure_loaded?(Igniter) do
          |> Common.add_code(quote(do: defp(elixirc_paths(_env), do: ["lib"])))}
       else
         _present -> {:ok, zipper}
+      end
+    end
+
+    defp lagrange_function(zipper, template) do
+      with {:ok, module} <- Igniter.Code.Module.move_to_module_using(zipper, Mix.Project),
+           :error <- Function.move_to_defp(module, :lagrange, 1),
+           {:ok, template} <-
+             template
+             |> Sourceror.parse_string!()
+             |> Sourceror.Zipper.zip()
+             |> Igniter.Code.Module.move_to_module_using(Mix.Project),
+           {:ok, function} <- Function.move_to_defp(template, :lagrange, 1) do
+        {:ok, Common.add_code(module, function.node)}
+      else
+        _present_or_hex -> {:ok, zipper}
       end
     end
 

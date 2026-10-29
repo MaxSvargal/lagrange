@@ -18,12 +18,21 @@ defmodule Lagrange.Platform.Starter do
 
   @doc """
   Each file of a starter whose OTP application is `app`, by its path.
-  `packages:` is the directory holding the framework's packages, relative
-  to the product, for path dependencies; without it they come from Hex.
+  `packages:` is the `packages` directory of a framework checkout, relative
+  to the product, for path dependencies that `mix.exs` resolves through
+  `lagrange/1`, which reads `LAGRANGE_PATH` first (`platform/FR-079`);
+  without it they come from Hex.
   """
   @spec files(String.t(), keyword()) :: %{String.t() => String.t()}
   def files(app, opts \\ []) do
-    assigns = [app: app, module: Macro.camelize(app), deps: deps(opts[:packages])]
+    packages = opts[:packages]
+
+    assigns = [
+      app: app,
+      module: Macro.camelize(app),
+      deps: deps(packages),
+      lagrange: lagrange(packages)
+    ]
     root = templates()
 
     for template <- Path.wildcard(Path.join(root, "**/*.eex"), match_dot: true), into: %{} do
@@ -44,6 +53,23 @@ defmodule Lagrange.Platform.Starter do
 
   defp dep(package, nil, opts), do: ~s(      {:#{package}, "~> 0.1", #{opts}})
 
-  defp dep(package, packages, opts),
-    do: ~s(      {:#{package}, path: "#{Path.join(packages, to_string(package))}", #{opts}})
+  defp dep(package, _packages, opts), do: ~s[      {:#{package}, path: lagrange("#{package}"), #{opts}}]
+
+  defp lagrange(nil), do: ""
+
+  defp lagrange(packages) do
+    unless Path.basename(packages) == "packages",
+      do: raise(ArgumentError, "packages: names a checkout's packages directory, got #{packages}")
+
+    """
+
+      defp lagrange(package),
+        do:
+          Path.join([
+            System.get_env("LAGRANGE_PATH") || Path.expand(#{inspect(Path.dirname(packages))}, __DIR__),
+            "packages",
+            package
+          ])
+    """
+  end
 end

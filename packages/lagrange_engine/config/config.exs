@@ -7,9 +7,6 @@ config :lagrange_engine, ash_domains: [Lagrange.Engine]
 
 config :lagrange_engine, Lagrange.Engine,
   resources: [
-    project: Lagrange.Engine.HostProject,
-    project_table: "hosting_projects",
-    consumption_table: "consumption_records",
     consumption:
       if(config_env() == :prod,
         do: Lagrange.Engine.HostConsumption,

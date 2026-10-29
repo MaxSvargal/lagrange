@@ -11,6 +11,10 @@ defmodule Lagrange.Platform.Standalone do
   resources do
     resource Lagrange.Platform.Standalone.Project
   end
+
+  @doc "The directory of the standalone host's migrations (`platform/FR-079`)."
+  @spec migrations_path() :: Path.t()
+  def migrations_path, do: Path.expand("migrations", __DIR__)
 end
 
 defmodule Lagrange.Platform.Standalone.Project do

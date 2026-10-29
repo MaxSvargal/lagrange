@@ -74,11 +74,11 @@ defmodule Lagrange.Engine.Workspace do
 
   @doc "The project resource a thread and a project plan belong to."
   @spec project() :: module()
-  def project, do: Keyword.fetch!(@resources, :project)
+  def project, do: Keyword.get(@resources, :project, Lagrange.Engine.HostProject)
 
   @doc false
   @spec project_table() :: String.t()
-  def project_table, do: Keyword.fetch!(@resources, :project_table)
+  def project_table, do: Keyword.get(@resources, :project_table, "hosting_projects")
 
   def workspace_for(tenant_id, environment_id),
     do: call(:workspace_for, [tenant_id, environment_id])

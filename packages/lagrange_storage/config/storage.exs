@@ -3,8 +3,7 @@ import Config
 config :lagrange_storage, ash_domains: [Lagrange.Assets]
 
 config :lagrange_storage, Lagrange.Assets.Asset,
-  project_resource: Lagrange.Platform.Standalone.Project,
-  project_table: "hosting_projects"
+  project_resource: Lagrange.Platform.Standalone.Project
 
 if config_env() == :test do
   config :lagrange_storage, Lagrange.Storage.Filesystem,

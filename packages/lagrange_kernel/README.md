@@ -56,7 +56,6 @@ config :lagrange_resource,
   effects_outbox: Lagrange.Outbox
 
 config :lagrange_kernel, Lagrange.Tenancy.Tenant,
-  member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
 config :lagrange_storage, Lagrange.Assets.Asset, project_resource: MyApp.Projects.Project

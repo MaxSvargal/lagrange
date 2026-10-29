@@ -2,8 +2,8 @@ if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.LagrangePlatform.Install do
     use Boundary, classify_to: Lagrange.Platform.Release
 
-    @moduledoc "Runs `mix lagrange_kernel.install`, under the name `mix igniter.install lagrange_platform` finds."
-    @shortdoc "Makes the project a starter Lagrange product"
+    @moduledoc "Runs `mix lagrange_kernel.install` under the name `mix igniter.install lagrange_platform` looks up."
+    @shortdoc "Runs mix lagrange_kernel.install, for mix igniter.install lagrange_platform"
 
     use Igniter.Mix.Task
 
