@@ -230,7 +230,6 @@ defmodule Lagrange.Hosting.ApplicationEnv do
            Lagrange.Config.get_env(:lagrange_hosting, :blueprint_secret_defaults, %{}),
            name
          ) do
-      {:system, env} -> non_empty(Lagrange.Env.get(env))
       value when is_binary(value) -> non_empty(value)
       _none -> nil
     end

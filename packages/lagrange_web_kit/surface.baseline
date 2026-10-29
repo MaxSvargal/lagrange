@@ -5,6 +5,7 @@ dead LagrangeWeb.AuthController.failure/3
 dead LagrangeWeb.AuthController.front_door/2
 dead LagrangeWeb.AuthController.request_reset/2
 dead LagrangeWeb.AuthController.sign_out/2
+dead LagrangeWeb.BillingNotificationController.receive/2
 dead LagrangeWeb.ConfirmationController.show/2
 dead LagrangeWeb.ErrorHTML.render/2
 dead LagrangeWeb.IdentityAnnouncement.child_spec/1

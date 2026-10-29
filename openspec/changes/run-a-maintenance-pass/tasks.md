@@ -35,11 +35,14 @@
 - [ ] 2.14 Load flakes fixed at the root (sync on messages, not timeouts): LagrangeAsTest S1, EnqueueFailure, InjectedCredentialFunding, HaltedTurnTest, LeftRunning, NextTest, AgentRunStranded. Verify: each test under `--repeat-until-failure` with the package suite in parallel.
 - [x] 2.15 Molecule scenarios and HostWideNamesTest use a per-run container name and clean up only their own. Verify: two runs side by side.
   - Decided 2026-10-29: moved to the lagrange_host generic-deploy change.
-- [ ] 2.16 `services.env` pins the current mise. Verify: `mix precommit` passes. {no-behavior: config}
-- [ ] 2.17 `mix openspec.evidence` exists or no doc names it. Verify: `mix openspec.check`'s doc references.
+- [x] 2.16 `services.env` pins the current mise. Verify: `mix precommit` passes. {no-behavior: config}
+  - Decided 2026-10-29: re-pinned to 2026.10.22, upstream's latest release and the apt repository's current package; the `AXONN_` prefix stays, as the own-names change kept `services.env`'s names.
+- [x] 2.17 `mix openspec.evidence` exists or no doc names it. Verify: `mix openspec.check`'s doc references.
+  - Decided 2026-10-29: no doc names it. The task is axonn's own product tooling (`apps/axonn/dev/mix_tasks/`), so gatehouse_openspec's schema and apply skill no longer point at it; the archive step is `openspec archive` then `mix gatehouse.openspec.lock --write`.
 - [x] 2.18 lagrange_host `playbook.ex` reads its playbook without `Code.eval_file`. Verify: `mix gatehouse.surface` passes and the playbook test.
   - Decided 2026-10-29: moved to the lagrange_host generic-deploy change.
-- [ ] 2.19 lagrange_hosting reads its OS env in config/runtime only. Verify: `mix gatehouse.surface` passes.
+- [x] 2.19 lagrange_hosting reads its OS env in config/runtime only. Verify: `mix gatehouse.surface` passes.
+  - Decided 2026-10-29: the six serving-time reads now read `config :lagrange_hosting` only: `AiGateway` `:anthropic_key`/`:openai_key` (axonn's runtime config already maps them), `Routing.CaddyClient` `:admin_socket`/`:platform_upstreams`, `FullstackImage` `:rebuild`, `ReencryptCredentials` `:previous_key`, and `:blueprint_secret_defaults` takes resolved strings (no `{:system, var}`). The usage rules list the keys a product maps in `config/runtime.exs`; axonn adds the mappings when it adopts the pin. The surface gate reports no OS env read for hosting.
 - [x] 2.20 The objects sync and the deploy alert silence cover every product in the inventory. Verify: the molecule `products` scenario.
   - Decided 2026-10-29: moved to the lagrange_host generic-deploy change.
 - [x] 2.21 The gateway AppArmor unit in the molecule image. Verify: the molecule scenario, or an Operator bullet.

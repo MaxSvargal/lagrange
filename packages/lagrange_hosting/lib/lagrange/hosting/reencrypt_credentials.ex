@@ -61,7 +61,7 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
 
   @doc """
   Re-encrypts each target under the configured key. `opts`: `:previous_key`
-  (Base64, default `SANDBOX_CREDENTIAL_KEY_PREVIOUS`), `:repo`, `:targets`.
+  (Base64, default this module's configured `:previous_key`), `:repo`, `:targets`.
   """
   @spec run(keyword()) :: {:ok, [outcome()]} | {:error, String.t()}
   def run(opts \\ []) do
@@ -70,7 +70,7 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
 
     previous =
       Keyword.get_lazy(opts, :previous_key, fn ->
-        System.get_env("SANDBOX_CREDENTIAL_KEY_PREVIOUS")
+        Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:previous_key]
       end)
 
     with {:ok, old} <- decode_key(previous) do
@@ -97,12 +97,12 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
       end)
   end
 
-  defp decode_key(nil), do: {:error, "SANDBOX_CREDENTIAL_KEY_PREVIOUS is not set"}
+  defp decode_key(nil), do: {:error, "the previous key (`:previous_key`) is not configured"}
 
   defp decode_key(encoded) do
     case Base.decode64(encoded) do
       {:ok, key} when byte_size(key) == 32 -> {:ok, key}
-      _ -> {:error, "SANDBOX_CREDENTIAL_KEY_PREVIOUS is not 32 bytes of Base64"}
+      _ -> {:error, "the previous key (`:previous_key`) is not 32 bytes of Base64"}
     end
   end
 

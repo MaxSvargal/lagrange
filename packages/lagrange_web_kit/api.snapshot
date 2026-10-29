@@ -35,6 +35,7 @@ fun LagrangeWeb.AuthController.pending_link_key/0
 fun LagrangeWeb.AuthController.request_reset/2
 fun LagrangeWeb.AuthController.sign_out/2
 fun LagrangeWeb.AuthController.success/4
+fun LagrangeWeb.BillingNotificationController.receive/2
 fun LagrangeWeb.ConfirmationController.show/2
 fun LagrangeWeb.ErrorHTML.render/2
 fun LagrangeWeb.ErrorJSON.render/2
@@ -337,6 +338,7 @@ module LagrangeWeb.Auth.Throttle.Counter
 module LagrangeWeb.Auth.Throttle.Source
 module LagrangeWeb.AuthController
 module LagrangeWeb.AuthOverrides
+module LagrangeWeb.BillingNotificationController
 module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON

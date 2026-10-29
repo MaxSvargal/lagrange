@@ -111,8 +111,8 @@ defmodule Lagrange.Hosting.FullstackImage do
 
   The presence check is a `docker image inspect`, about 0.1s against a build
   that is minutes. ⚠️ Skipping is only safe because the tag carries the
-  digest of the inputs. `AXONN_SANDBOX_IMAGE_REBUILD=1` forces a build, for a
-  *context* change the digest cannot see.
+  digest of the inputs. `rebuild: true` in this module's configuration forces
+  a build, for a *context* change the digest cannot see.
 
   `run` defaults to `System.cmd/3`; tests pass a recorder so the decision is
   graded without a daemon. `before_build` runs once a build has been decided on,
@@ -156,7 +156,8 @@ defmodule Lagrange.Hosting.FullstackImage do
     end
   end
 
-  defp rebuild_forced?, do: Lagrange.Env.get("AXONN_SANDBOX_IMAGE_REBUILD") in ~w(1 true)
+  defp rebuild_forced?,
+    do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:rebuild] == true
 
   defp image_present?(run) do
     match?({_, 0}, run.("docker", ["image", "inspect", @image], stderr_to_stdout: true))

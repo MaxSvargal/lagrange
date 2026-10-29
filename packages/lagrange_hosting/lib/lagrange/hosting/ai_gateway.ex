@@ -65,7 +65,7 @@ defmodule Lagrange.Hosting.AiGateway do
   def chat(admitted, request, on_event \\ fn _event -> :ok end)
 
   def chat(%{remaining: remaining} = app, request, on_event) do
-    with {:ok, key} <- key(:anthropic_key, "AXONN_AI_ANTHROPIC_KEY") do
+    with {:ok, key} <- key(:anthropic_key) do
       model = model(request["model"], app)
 
       body =
@@ -123,7 +123,7 @@ defmodule Lagrange.Hosting.AiGateway do
   def embeddings(token, inputs) when is_list(inputs) do
     with {:ok, app} <- AiToken.resolve(token),
          :ok <- bounded(inputs),
-         {:ok, key} <- key(:openai_key, "AXONN_AI_OPENAI_KEY") do
+         {:ok, key} <- key(:openai_key) do
       body = %{
         "model" => @embedding_model,
         "input" => inputs,
@@ -241,8 +241,8 @@ defmodule Lagrange.Hosting.AiGateway do
     @default_model
   end
 
-  defp key(name, env) do
-    case Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[name] || System.get_env(env) do
+  defp key(name) do
+    case Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[name] do
       key when is_binary(key) and key != "" -> {:ok, key}
       _unset -> {:error, :not_configured}
     end
