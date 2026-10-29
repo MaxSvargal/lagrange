@@ -604,6 +604,12 @@ deployment/FR-096	f7080363ff67
 	deployment/FR-096/S1	4c61ead88908
 	deployment/FR-096/S2	5be2aba3ca37
 	deployment/FR-096/S3	64a69d516046
+deployment/FR-098	7e3a91ef4169
+	deployment/FR-098/S1	4fb76a062184
+	deployment/FR-098/S2	6d72cc46b21d
+	deployment/FR-098/S3	7000391e5773
+	deployment/FR-098/S4	2192ffb866f1
+	deployment/FR-098/S5	ded1266440f3
 engine/FR-391	1598605bebbb
 	engine/FR-391/S1	a68c5f45425a
 	engine/FR-391/S2	c74e726ee31c

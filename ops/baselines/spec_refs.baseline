@@ -35,6 +35,7 @@ ops/lib/{scenario_links,grader_refs,promoted_pointers}.ex
 config/runtime.exs
 config/test.exs
 ops/ansible/site.yml
+ops/host/deploy.sh
 
 # Drift: the requirement no longer holds and needs a change of its own.
 
