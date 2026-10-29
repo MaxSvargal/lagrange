@@ -8,7 +8,7 @@ defmodule Lagrange.Platform.TestSupport.AdminOperators do
   hand. A fixture that wrote one would keep passing after the real path
   broke.
 
-  The password flag (`config :lagrange_platform, :operator_password_auth?`) is global, so
+  The password flag (`config :lagrange_kernel, :operator_password_auth?`) is global, so
   every module that uses this is `async: false`.
 
   ## TOTP codes
@@ -34,7 +34,7 @@ defmodule Lagrange.Platform.TestSupport.AdminOperators do
 
   @doc "Sets the password flag for the rest of the test, restoring it after."
   def password_auth(on?) do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: on?)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: on?)
   end
 
   @doc "Runs an operator mix task in this process; returns `{info, error}` lines."

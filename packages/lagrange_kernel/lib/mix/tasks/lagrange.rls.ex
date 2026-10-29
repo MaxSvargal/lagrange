@@ -10,7 +10,7 @@ defmodule Mix.Tasks.Lagrange.Rls do
 
   `--check` exits non-zero when a tenant table has no derived policy or a
   derived policy names no tenant table (`testing/FR-304`). The release applies
-  `config :lagrange_platform, :row_level_security` after its migrations; set it
+  `config :lagrange_kernel, :row_level_security` after its migrations; set it
   too, or the next release reverts what this task switched.
   """
 

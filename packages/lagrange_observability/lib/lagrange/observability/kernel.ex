@@ -1,0 +1,8 @@
+defmodule Lagrange.Observability.Kernel do
+  @moduledoc "The observability processes every product runs and never registers (`platform/FR-072`)."
+  @behaviour Lagrange.Extension
+
+  @impl Lagrange.Extension
+  def children(_options),
+    do: [Supervisor.child_spec(Lagrange.Observability.Supervisor, id: :lagrange_observability)]
+end

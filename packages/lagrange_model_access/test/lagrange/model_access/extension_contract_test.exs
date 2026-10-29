@@ -46,6 +46,19 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     def ash_domains, do: [Lagrange.ModelAccess.ExtensionContractTest.Unlisted]
   end
 
+  defmodule Lifecycle do
+    @behaviour Lagrange.Extension
+
+    @impl Lagrange.Extension
+    def boot do
+      send(self(), {__MODULE__, :booted})
+      :ok
+    end
+
+    @impl Lagrange.Extension
+    def running, do: [:fixture_stage]
+  end
+
   defmodule Registers do
     use Lagrange.Product
 
@@ -120,7 +133,7 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     on_exit(fn -> Declaration.load!() end)
   end
 
-  defp registering(product), do: LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: product})
+  defp registering(product), do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
   defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
 
@@ -177,9 +190,9 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     default = children()
     assert Lagrange.ModelAccess.Supervisor in default
     assert Platform.extensions() == [
+             {Lagrange.Billing.Extension, []},
              {Lagrange.ModelAccess.Extension, []},
-             {Lagrange.Storage.Extension, []},
-             {Lagrange.Billing.Extension, []}
+             {Lagrange.Storage.Extension, []}
            ]
 
     assert Enum.sort(queues()) ==
@@ -191,6 +204,31 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     assert Lagrange.Platform.Supervisor in kernel
     assert Lagrange.Engine.Supervisor in kernel
     assert Platform.extensions() == []
+  end
+
+  @tag scenario: "platform/FR-072/S11"
+  test "the installed packages' application env names the default set and the unregistered layers" do
+    LagrangeTestKit.Config.with_config(:lagrange_storage, %{lagrange_extensions: []})
+    LagrangeTestKit.Config.with_config(:lagrange_billing, %{lagrange_extensions: [always: [Worker]]})
+
+    assert Platform.extensions() == [{Lagrange.ModelAccess.Extension, []}]
+    assert Agent in children()
+    assert Lagrange.Engine.Supervisor in children()
+  end
+
+  @tag subject: "Lagrange.Platform.Application/extension-boot-and-running"
+  test "an extension's boot runs after the checks pass, and its running stages hold the drain" do
+    registering(Empty)
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{lagrange_extensions: []})
+    LagrangeTestKit.Config.with_config(:lagrange_billing, %{lagrange_extensions: [always: [Lifecycle]]})
+
+    assert :ok = Platform.boot!()
+    assert_received {Lifecycle, :booted}
+
+    {Lagrange.Platform.Drain, stages: stages} =
+      Enum.find(Platform.children(TestRepo, [], oban: oban()), &match?({Lagrange.Platform.Drain, _}, &1))
+
+    assert :fixture_stage in stages.()
   end
 
   @tag scenario: "platform/FR-072/S8"

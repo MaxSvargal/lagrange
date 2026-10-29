@@ -61,11 +61,7 @@ defmodule Lagrange.Tracing do
   @spec active?() :: boolean()
   def active?, do: :persistent_term.get(@attached, false)
 
-  @doc """
-  Attaches tracing when the configuration asks for it; otherwise does nothing.
-
-  Called once from `Lagrange.Platform.Application.boot!/0`.
-  """
+  @doc false
   @spec setup() :: :ok
   def setup do
     if enabled?(), do: attach(), else: :ok

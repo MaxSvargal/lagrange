@@ -22,7 +22,7 @@ defmodule Lagrange.Accounts.AdminUserListTest do
   @load [:organization_names, :last_signed_in_at]
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: true)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: true)
     %{operator: operator!()}
   end
 

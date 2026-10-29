@@ -23,7 +23,7 @@ defmodule Lagrange.Operators.OperatorConcurrencyTest do
   @password "operator-horse-battery-staple"
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: true)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: true)
   end
 
   defp enrolled_operator do

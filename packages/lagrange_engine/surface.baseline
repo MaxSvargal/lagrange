@@ -886,6 +886,7 @@ env lib/lagrange/engine/executor/recording.ex 1
 env lib/lagrange/engine/executor/recording/fixtures.ex 2
 env lib/lagrange/engine/gates.ex 1
 env lib/lagrange/engine/invariants.ex 2
+env lib/lagrange/engine/kernel.ex 1
 env lib/lagrange/engine/mcp.ex 1
 env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1

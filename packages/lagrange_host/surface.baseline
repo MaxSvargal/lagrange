@@ -1,5 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange_host.ex Code.eval_file
+data lib/lagrange_host/playbook.ex Code.eval_file
 own-package LagrangeHost.Deploy.log_path/3
 own-package LagrangeHost.Deploy.tee/4
 own-package LagrangeHost.Inventory.resolve/3

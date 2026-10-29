@@ -3,7 +3,7 @@ import Config
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
-config :lagrange_platform, product: <%= @module %>.Product
+config :lagrange_kernel, product: <%= @module %>.Product
 
 config :<%= @app %>,
   ecto_repos: [<%= @module %>.Repo],
@@ -48,7 +48,7 @@ config :lagrange_resource,
     operator: Lagrange.Operators.Operator
   ]
 
-config :lagrange_platform, Lagrange.Platform,
+config :lagrange_kernel, Lagrange.Platform,
   pubsub: <%= @module %>.PubSub,
   task_supervisor: Lagrange.TaskSupervisor
 
@@ -78,7 +78,7 @@ config :lagrange_engine, :readers, %{
   run_kind: {Lagrange.Engine.Run.Kind, :expression, 2}
 }
 
-config :lagrange_platform, :spend_bound_consulters, %{
+config :lagrange_kernel, :spend_bound_consulters, %{
   run_budget: [Lagrange.Engine.Budget, Lagrange.Engine.Roles.Model],
   hard_limit: [Lagrange.Engine.Budget]
 }
@@ -109,7 +109,7 @@ config :lagrange_engine, Lagrange.Engine.Workers.CompactRunHistoryWorker,
 
 config :lagrange_engine, Lagrange.Engine.Invariants, after_transition: false
 
-config :lagrange_platform, Lagrange.Tenancy.Tenant,
+config :lagrange_kernel, Lagrange.Tenancy.Tenant,
   member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
@@ -117,7 +117,7 @@ config :lagrange_storage, Lagrange.Assets.Asset,
   project_resource: Lagrange.Platform.Standalone.Project,
   project_table: "hosting_projects"
 
-config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
   participants: [
     Lagrange.Billing.TenantLifecycle,
     Lagrange.Accounts.TenantLifecycle,

@@ -27,14 +27,14 @@ defmodule Lagrange.Passkeys do
   def relying_party(:studio),
     do:
       from_url(
-        Lagrange.Config.get_env(:lagrange_platform, :identity_base_url),
+        Lagrange.Config.get_env(:lagrange_kernel, :identity_base_url),
         Lagrange.Platform.Config.product_name()
       )
 
   def relying_party(:admin),
     do:
       from_url(
-        Lagrange.Config.get_env(:lagrange_platform, :admin_base_url),
+        Lagrange.Config.get_env(:lagrange_kernel, :admin_base_url),
         Lagrange.Platform.Config.product_name() <> " admin"
       )
 

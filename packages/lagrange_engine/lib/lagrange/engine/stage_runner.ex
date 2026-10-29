@@ -378,7 +378,7 @@ defmodule Lagrange.Engine.StageRunner do
     end
   end
 
-  @doc "The run ids whose stages run on this node now."
+  @doc false
   @spec running(module()) :: [Ecto.UUID.t()]
   def running(registry \\ @registry),
     do: Registry.select(registry, [{{:"$1", :_, :_}, [], [:"$1"]}])

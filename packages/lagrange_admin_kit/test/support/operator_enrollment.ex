@@ -2,7 +2,7 @@ defmodule LagrangeAdminWeb.OperatorEnrollment do
   @moduledoc """
   An enrolled operator, made the way a deployment makes one: the create
   command's link, spent by `:enroll`. Its TOTP secret is fixed here so a test
-  can compute codes. Needs `config :lagrange_platform, :operator_password_auth?` on.
+  can compute codes. Needs `config :lagrange_kernel, :operator_password_auth?` on.
   The `operator` context name (`testing/FR-024`) resolves here.
   """
   alias Lagrange.Operators.Commands

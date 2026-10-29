@@ -98,7 +98,7 @@ defmodule Lagrange.Observability.Effects.NotifyOperators do
   defp field(finding, key), do: to_string(finding[key] || "")
 
   defp admin_url do
-    base = Lagrange.Config.get_env(:lagrange_platform, :admin_base_url) || ""
+    base = Lagrange.Config.get_env(:lagrange_kernel, :admin_base_url) || ""
     String.trim_trailing(base, "/") <> "/observability"
   end
 

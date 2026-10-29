@@ -6,7 +6,7 @@ defmodule Lagrange.Outbox do
   the platform's `Lagrange.Resource.Effects.Outbox`.
   """
   use Lagrange.Domain,
-    ash: [otp_app: :lagrange_platform],
+    ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]
 
   @behaviour Lagrange.Resource.Effects.Outbox

@@ -18,7 +18,7 @@ defmodule Lagrange.Promoted.StandUpTheAdminApp.AdminSessionTest do
 
   alias Lagrange.Platform.TestSupport.Generators
 
-  defp password_auth(on?), do: with_config(:lagrange_platform, operator_password_auth?: on?)
+  defp password_auth(on?), do: with_config(:lagrange_kernel, operator_password_auth?: on?)
 
   defp sign_in_post(conn, email, offset \\ 0) do
     dispatch(conn, @endpoint, :post, "/auth/operator/password/sign_in", %{

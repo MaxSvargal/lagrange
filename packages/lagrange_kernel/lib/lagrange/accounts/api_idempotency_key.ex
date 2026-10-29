@@ -2,13 +2,13 @@ defmodule Lagrange.Accounts.ApiIdempotencyKey do
   @moduledoc """
   An `Idempotency-Key` an API token sent with a mutation, the fingerprint of
   the request it first came with, and the answer to replay (`api/FR-003`).
-  Kept `config :lagrange_platform, Lagrange.Accounts.ApiIdempotencyKey, lifetime_seconds:`,
+  Kept `config :lagrange_kernel, Lagrange.Accounts.ApiIdempotencyKey, lifetime_seconds:`,
   24 hours by default; `:prune` removes the rest on its schedule
   (`platform/FR-026`).
   """
   @moduledoc tier: :internal
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
@@ -21,7 +21,7 @@ defmodule Lagrange.Accounts.ApiIdempotencyKey do
   @spec expires_at() :: DateTime.t()
   def expires_at do
     lifetime =
-      Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:lifetime_seconds] || @lifetime_seconds
+      Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:lifetime_seconds] || @lifetime_seconds
 
     DateTime.add(DateTime.utc_now(), lifetime, :second)
   end

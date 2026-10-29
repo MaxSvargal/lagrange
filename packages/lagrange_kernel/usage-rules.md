@@ -25,7 +25,7 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 ## The host owns the processes and the repo
 
 - Name the host's PubSub, task supervisor and Oban under
-  `config :lagrange_platform, Lagrange.Platform`, and the repo under
+  `config :lagrange_kernel, Lagrange.Platform`, and the repo under
   `config :lagrange_resource, :repo`. Read them through
   `Lagrange.Platform.Config`; never name a product's repo in platform code.
 - Start `Lagrange.Platform.Supervisor` after the repo, PubSub and Oban.
@@ -34,7 +34,7 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 ## The platform names no product
 
 Platform code never names a product module. Products join through
-configuration and behaviours: `config :lagrange_platform, product:`, lifecycle
+configuration and behaviours: `config :lagrange_kernel, product:`, lifecycle
 participants, a payment provider, inbound sources, webhook catalogues.
 
 ## No external call inside a transaction

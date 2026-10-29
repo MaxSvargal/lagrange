@@ -21,20 +21,20 @@ defmodule Lagrange.Mailer.IdentityTest do
   describe "from/0" do
     @tag subject: "Lagrange.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
-      LagrangeTestKit.Config.with_config(:lagrange_platform, identity_from: {"Axonn", "noreply@example.test"})
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, identity_from: {"Axonn", "noreply@example.test"})
       assert Identity.from() == {"Axonn", "noreply@example.test"}
     end
 
     @tag subject: "Lagrange.Mailer.Identity/raises-nothing-configured"
     test "🔒 raises when nothing is configured" do
-      LagrangeTestKit.Config.without_config(:lagrange_platform, [:identity_from])
+      LagrangeTestKit.Config.without_config(:lagrange_kernel, [:identity_from])
       assert_raise RuntimeError, ~r/identity_from` is not set/, fn -> Identity.from() end
     end
 
     @tag subject: "Lagrange.Mailer.Identity/raises-rather-accepting-half-configured"
     test "🔒 raises rather than accepting a half-configured value" do
       for junk <- [nil, "", {"Axonn", ""}, {"Axonn", nil}, "Axonn <a@b.test>"] do
-        LagrangeTestKit.Config.with_config(:lagrange_platform, identity_from: junk)
+        LagrangeTestKit.Config.with_config(:lagrange_kernel, identity_from: junk)
         assert_raise RuntimeError, fn -> Identity.from() end
       end
     end

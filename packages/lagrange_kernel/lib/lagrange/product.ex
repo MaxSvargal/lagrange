@@ -4,7 +4,7 @@ defmodule Lagrange.Product do
   @moduledoc """
   The declaration a product makes of the facts the platform serves it by
   (`platform/FR-035`). A release names one product in
-  `config :lagrange_platform, product:`; `Lagrange.Product.Info` reads it at run time.
+  `config :lagrange_kernel, product:`; `Lagrange.Product.Info` reads it at run time.
   """
   @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [Lagrange.Product.Dsl]]

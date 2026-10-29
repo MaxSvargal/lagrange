@@ -6,7 +6,7 @@ defmodule Lagrange.Webhooks.InboundReceipt do
   """
   @moduledoc tier: :internal
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Webhooks,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

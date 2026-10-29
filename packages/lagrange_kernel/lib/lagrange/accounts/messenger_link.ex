@@ -9,7 +9,7 @@ defmodule Lagrange.Accounts.MessengerLink do
   `offer`'s `__metadata__.token`.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

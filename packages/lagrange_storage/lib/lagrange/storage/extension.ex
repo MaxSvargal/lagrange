@@ -3,7 +3,8 @@ defmodule Lagrange.Storage.Extension do
   @moduledoc """
   Storage and assets as a product registers them (`platform/FR-072`): the
   workspace session registry and supervisor, the assets domain and its
-  migrations, and a warning per config key still under `:lagrange_platform`.
+  migrations, the repository guard as a boot check (`platform/FR-068`), and a
+  warning per config key still under `:lagrange_platform`.
   """
   @behaviour Lagrange.Extension
 
@@ -24,11 +25,17 @@ defmodule Lagrange.Storage.Extension do
 
   @impl Lagrange.Extension
   def boot_checks do
-    Lagrange.Config.moved_key_checks(:lagrange_storage,
-      moved_filesystem: Lagrange.Storage.Filesystem,
-      moved_objects: Lagrange.Storage.Objects,
-      moved_guard: Lagrange.Storage.Repository.Guard,
-      moved_asset: Lagrange.Assets.Asset
-    )
+    [
+      repository_guard: fn ->
+        _ = Lagrange.Storage.Repository.Guard.verify_at_boot!()
+        :ok
+      end
+    ] ++
+      Lagrange.Config.moved_key_checks(:lagrange_storage,
+        moved_filesystem: Lagrange.Storage.Filesystem,
+        moved_objects: Lagrange.Storage.Objects,
+        moved_guard: Lagrange.Storage.Repository.Guard,
+        moved_asset: Lagrange.Assets.Asset
+      )
   end
 end

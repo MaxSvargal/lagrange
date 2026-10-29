@@ -40,7 +40,7 @@ defmodule Lagrange.Operators.Passkey.Validations.NotLastWayIn do
   end
 
   defp password_way_in?(operator_id) do
-    Lagrange.Config.get_env(:lagrange_platform, :operator_password_auth?, false) == true and
+    Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?, false) == true and
       Operator
       |> Ash.Query.filter(id == ^operator_id and not is_nil(hashed_password))
       |> Ash.exists?(authorize?: false)

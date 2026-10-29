@@ -7,47 +7,31 @@ defmodule Lagrange.Platform.Application do
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
-  @compile {:no_warn_undefined,
-            [
-              Lagrange.Engine.Flow.Resume,
-              Lagrange.Engine.Flow.Runner,
-              Lagrange.Engine.Roles.Model.Guard,
-              Lagrange.Engine.Runtime,
-              Lagrange.Engine.StageRunner,
-              Lagrange.Tracing
-            ]}
-
   alias Lagrange.Extension
   alias Lagrange.Product.{Declaration, Info}
 
   require Logger
 
-  @kernel [Lagrange.Platform.Kernel, Lagrange.Engine.Kernel]
-  @default [Lagrange.ModelAccess.Extension, Lagrange.Storage.Extension, Lagrange.Billing.Extension]
-  @guard Lagrange.Storage.Repository.Guard
-
-  @doc "The extensions a product without an `extensions` section runs."
+  @doc "The extensions a product without an `extensions` section runs: the installed packages' `default:` ones."
   @spec default_extensions() :: [module()]
-  def default_extensions, do: @default
+  def default_extensions, do: Lagrange.Platform.Config.installed_extensions(:default)
 
   @doc false
   @spec extensions() :: [{module(), keyword()}]
   def extensions do
     case product() && Info.extensions(product()) do
-      nil -> Enum.map(@default, &{&1, []})
+      nil -> Enum.map(default_extensions(), &{&1, []})
       registered -> Enum.map(registered, &{&1.module, &1.options})
     end
   end
 
   defp contributors do
-    kernel = for layer <- @kernel, Code.ensure_loaded?(layer), do: {layer, []}
-    kernel ++ extensions()
+    kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
+    Enum.map(kernel, &{&1, []}) ++ extensions()
   end
 
-  defp engine?, do: Code.ensure_loaded?(Lagrange.Engine.Kernel)
-
   defp product do
-    with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_platform, :product),
+    with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_kernel, :product),
          true <- is_atom(product) and Code.ensure_loaded?(product),
          true <- Spark.Dsl.is?(product, Lagrange.Product) do
       product
@@ -61,15 +45,18 @@ defmodule Lagrange.Platform.Application do
     Enum.uniq(declared ++ Enum.flat_map(contributors(), &Extension.get(elem(&1, 0), :provides)))
   end
 
-  defp gathered(callback) do
+  defp gathered(callback, oban \\ nil) do
     held = held()
 
     for {extension, options} <- contributors(),
-        entry <- Extension.get(extension, callback, if(callback == :children, do: [options], else: [])),
+        entry <- Extension.get(extension, callback, arguments(callback, options, oban)),
         entry = held_entry(entry, held),
         entry != nil,
         do: entry
   end
+
+  defp arguments(:children, options, oban), do: [Keyword.put(options, :oban, oban)]
+  defp arguments(_callback, _options, _oban), do: []
 
   defp held_entry({:capability, capability, entry}, held),
     do: if(capability in held, do: entry)
@@ -83,15 +70,15 @@ defmodule Lagrange.Platform.Application do
   @doc """
   The checks a product runs before its tree starts: the product declaration
   loaded and every boot check passed over it (`platform/FR-068`), the
-  identity and de-identification keys set (`platform/FR-070`), the delegated
-  CLI launchable where agents run and a stop grace above the harness's own
-  escalation; then tracing attached when configured. Raises on a
+  identity and de-identification keys set (`platform/FR-070`) and each
+  extension's boot checks; then each extension's `boot/0`. Raises on a
   misconfigured node.
   """
   @spec boot!() :: :ok
   def boot! do
+    _ = Lagrange.Platform.Config.adopt_platform_keys()
     :ok = check!(checks())
-    if engine?(), do: :ok = Lagrange.Tracing.setup(), else: :ok
+    Enum.each(contributors(), fn {extension, _options} -> :ok = Extension.get(extension, :boot) end)
   end
 
   @doc """
@@ -166,17 +153,22 @@ defmodule Lagrange.Platform.Application do
       capabilities: fn _declaration -> missing_capabilities() end,
       ash_domains: fn _declaration -> stale_ash_domains() end,
       config_keys: fn _declaration -> invalid_config_keys() end,
-      inbound_routes: &unrouted_sources/1
-    ] ++ engine_checks() ++ extension_checks()
+      inbound_routes: &unrouted_sources/1,
+      moved_keys: fn _declaration -> moved_keys() end
+    ] ++ extension_checks()
   end
 
-  defp engine_checks do
-    if engine?(),
-      do: [
-        delegated_cli: read(&Lagrange.Engine.Roles.Model.Guard.verify_at_boot!/0),
-        stop_grace: read(&Lagrange.Engine.Runtime.verify_stop_grace!/0)
-      ],
-      else: []
+  defp moved_keys do
+    case Lagrange.Platform.Config.platform_keys() do
+      [] ->
+        :ok
+
+      keys ->
+        {:warn,
+         "`config :lagrange_platform` keys " <>
+           Enum.map_join(keys, ", ", &inspect/1) <>
+           " are read for one more pin: move them to `config :lagrange_kernel`."}
+    end
   end
 
   defp extension_checks do
@@ -194,7 +186,7 @@ defmodule Lagrange.Platform.Application do
   defp left_out_defaults do
     registered = product() && Info.extensions(product())
 
-    for extension <- @default, registered != nil, not Enum.any?(registered, &(&1.module == extension)) do
+    for extension <- default_extensions(), registered != nil, not Enum.any?(registered, &(&1.module == extension)) do
       {:warn,
        "the product's `extensions` section leaves out #{inspect(extension)}, which a product " <>
          "without the section runs. Register it if the product needs it."}
@@ -338,11 +330,11 @@ defmodule Lagrange.Platform.Application do
   end
 
   defp load_declaration do
-    case Lagrange.Config.fetch_env(:lagrange_platform, :product) do
+    case Lagrange.Config.fetch_env(:lagrange_kernel, :product) do
       :error ->
         {nil,
          [
-           "`config :lagrange_platform, product:` is unset. Set it in `config/config.exs` " <>
+           "`config :lagrange_kernel, product:` is unset. Set it in `config/config.exs` " <>
              "to the module that uses `Lagrange.Product`."
          ]}
 
@@ -353,7 +345,7 @@ defmodule Lagrange.Platform.Application do
         else
           {nil,
            [
-             "`config :lagrange_platform, product:` names #{inspect(product)}, which is not a " <>
+             "`config :lagrange_kernel, product:` names #{inspect(product)}, which is not a " <>
                "product declaration: no module that uses `Lagrange.Product`. Set it in " <>
                "`config/config.exs`."
            ]}
@@ -395,8 +387,8 @@ defmodule Lagrange.Platform.Application do
   `config :<otp_app>, Oban`), and `:otp_app`, the app whose Oban config is
   read (default the repo's).
 
-  Raises when a registered flow's step names a queue `:oban` does not run
-  (`agents/FR-494`).
+  Raises when an extension's work names a queue `:oban` does not run, as a
+  flow step's does (`agents/FR-494`).
   """
   @spec children(module(), [module()], keyword()) :: [
           Supervisor.child_spec() | {module(), term()} | module()
@@ -409,11 +401,9 @@ defmodule Lagrange.Platform.Application do
         oban_config(repo, Lagrange.Config.get_env(otp_app, Oban, []))
       end)
 
-    if engine?() and is_list(oban[:queues]),
-      do: :ok = Lagrange.Engine.Flow.Runner.verify_queues!(oban[:queues])
+    extension_children = gathered(:children, oban)
 
-    guard() ++
-      [
+    [
       repo,
       {Phoenix.PubSub, name: Lagrange.Platform.Config.pubsub()},
       {Task.Supervisor, name: Lagrange.TaskSupervisor},
@@ -421,37 +411,18 @@ defmodule Lagrange.Platform.Application do
       Supervisor.child_spec({Task, fn -> Lagrange.Platform.Repo.PoolSize.check(repo) end},
         id: :repo_pool_check,
         restart: :temporary
-      ),
+      )
     ] ++
-      observability() ++
-      gathered(:children) ++
+      extension_children ++
       [
-        {Lagrange.Platform.Drain, stages: &stages/0},
-        Supervisor.child_spec({Task, &resume_interrupted_steps/0},
-          id: :resume_interrupted_steps,
-          restart: :temporary
-        ),
-        {AshAuthentication.Supervisor, [otp_app: :lagrange_platform]},
+        {Lagrange.Platform.Drain, stages: fn -> gathered(:running) end},
+        {AshAuthentication.Supervisor, [otp_app: :lagrange_kernel]},
         Supervisor.child_spec(
           {Task, fn -> if repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox, do: warn_waiting(repo, oban) end},
           id: :waiting_jobs_check,
           restart: :temporary
         )
       ]
-  end
-
-  defp guard do
-    if Enum.any?(contributors(), &(elem(&1, 0) == Lagrange.Storage.Extension)) and Code.ensure_loaded?(@guard),
-      do: [Supervisor.child_spec(@guard, id: :repository_guard)],
-      else: []
-  end
-
-  defp stages, do: if(engine?(), do: Lagrange.Engine.StageRunner.running(), else: [])
-
-  defp observability do
-    if Code.ensure_loaded?(Lagrange.Observability.Supervisor),
-      do: [Supervisor.child_spec(Lagrange.Observability.Supervisor, id: :lagrange_observability)],
-      else: []
   end
 
   @doc false
@@ -487,10 +458,5 @@ defmodule Lagrange.Platform.Application do
     :ok
   rescue
     error -> Logger.warning("the waiting-jobs check failed: #{Exception.message(error)}")
-  end
-
-  defp resume_interrupted_steps do
-    if engine?() and Lagrange.Config.get_env(:lagrange_model_access, :resume_interrupted_steps?, true),
-      do: Lagrange.Engine.Flow.Resume.interrupted()
   end
 end

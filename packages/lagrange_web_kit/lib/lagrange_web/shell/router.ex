@@ -6,7 +6,7 @@ defmodule LagrangeWeb.Shell.Router do
 
       use AshAuthentication.Phoenix.Router
       import LagrangeWeb.Shell.Router
-      shell_pipelines otp_app: :lagrange_platform
+      shell_pipelines otp_app: :lagrange_kernel
 
   Pipelines: `:browser` (`:browser_session` then `:browser_user`, split for a
   product plug between them), `:require_member` (a signed-in person),
@@ -67,11 +67,11 @@ defmodule LagrangeWeb.Shell.Router do
 
   @doc """
   Mounts the platform's routes and each registered extension's `routes/0`.
-  `product:` is the declaration to read, `config :lagrange_platform, product:`
+  `product:` is the declaration to read, `config :lagrange_kernel, product:`
   by default.
   """
   defmacro lagrange_routes(opts \\ []) do
-    product = Macro.expand(opts[:product], __CALLER__) || Lagrange.Config.get_env(:lagrange_platform, :product)
+    product = Macro.expand(opts[:product], __CALLER__) || Lagrange.Config.get_env(:lagrange_kernel, :product)
     extensions = registered(product)
 
     quote do
@@ -103,7 +103,7 @@ defmodule LagrangeWeb.Shell.Router do
         auth_routes AuthController, Lagrange.Accounts.User, path: "/auth"
 
         sign_out_route AuthController, "/sign-out",
-          otp_app: :lagrange_platform,
+          otp_app: :lagrange_kernel,
           layout: {LagrangeWeb.Layouts, :auth},
           on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
           overrides: [LagrangeWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
@@ -114,7 +114,7 @@ defmodule LagrangeWeb.Shell.Router do
         post "/reset", AuthController, :request_reset
 
         reset_route auth_routes_prefix: "/auth",
-                    otp_app: :lagrange_platform,
+                    otp_app: :lagrange_kernel,
                     layout: {LagrangeWeb.Layouts, :auth},
                     on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
                     overrides: [LagrangeWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]

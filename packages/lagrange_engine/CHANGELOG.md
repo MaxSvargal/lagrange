@@ -26,6 +26,20 @@
 
 ### Breaking
 
+- `Lagrange.Engine.Kernel` is declared `always:` in the engine's
+  `lagrange_extensions` app env and starts what the kernel started by name:
+  `boot/0` sets up tracing, `running/0` gives the drain its stages,
+  `children/1` checks the flow queues against `oban:` and resumes
+  interrupted steps. Its boot checks are `delegated_cli` and `stop_grace`
+  under the extension's name.
+
+- Internal, as only `Lagrange.Engine.Kernel` calls them now:
+  `Lagrange.Engine.Flow.Resume.interrupted/0` and `interrupted/1`,
+  `Lagrange.Engine.Flow.Runner.verify_queues!/1` and `verify_queues!/2`,
+  `Lagrange.Engine.Roles.Model.Guard.verify_at_boot!/0`,
+  `Lagrange.Engine.Runtime.verify_stop_grace!/0`,
+  `Lagrange.Engine.StageRunner.running/1` and `Lagrange.Tracing.setup/0`.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `Lagrange.Engine.Artifacts.record!/3`,
   `Lagrange.Engine.ClientError.ReportShape.window_seconds/0`,

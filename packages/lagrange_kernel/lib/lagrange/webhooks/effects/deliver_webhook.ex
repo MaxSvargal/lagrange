@@ -154,5 +154,5 @@ defmodule Lagrange.Webhooks.Effects.DeliverWebhook do
 
   defp disable_after, do: Keyword.get(config(), :disable_after, @disable_after)
 
-  defp config, do: Lagrange.Config.get_env(:lagrange_platform, Lagrange.Webhooks, [])
+  defp config, do: Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, [])
 end

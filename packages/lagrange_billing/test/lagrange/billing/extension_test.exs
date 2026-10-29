@@ -24,7 +24,7 @@ defmodule Lagrange.Billing.ExtensionTest do
   end
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: Unbilled})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: Unbilled})
     on_exit(fn -> Declaration.load!() end)
   end
 

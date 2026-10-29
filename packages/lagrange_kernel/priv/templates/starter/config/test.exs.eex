@@ -18,8 +18,8 @@ config :<%= @app %>, <%= @module %>.Repo,
 config :<%= @app %>, Oban, testing: :manual
 
 config :lagrange_storage, Lagrange.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
-config :lagrange_platform, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
-config :lagrange_platform, token_signing_secret: "test-only-token-signing-secret-000"
+config :lagrange_kernel, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
+config :lagrange_kernel, token_signing_secret: "test-only-token-signing-secret-000"
 
 config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
 

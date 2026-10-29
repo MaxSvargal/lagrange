@@ -23,7 +23,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     {:ok, _operator} = Lagrange.Operators.create_operator("ops@example.com", authorize?: false)
     test = self()
     Req.Test.set_req_test_to_shared()
-    with_config(:lagrange_platform, [{Telegram, @telegram}])
+    with_config(:lagrange_kernel, [{Telegram, @telegram}])
 
     Req.Test.stub(Telegram, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
@@ -34,7 +34,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     :ok
   end
 
-  defp chat, do: with_config(:lagrange_platform, [{Telegram, Keyword.put(@telegram, :operator_chat_id, @chat)}])
+  defp chat, do: with_config(:lagrange_kernel, [{Telegram, Keyword.put(@telegram, :operator_chat_id, @chat)}])
 
   defp fire(rule) do
     Alert
@@ -99,7 +99,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
 
     chat()
     with_config(:lagrange_observability, drift_path: path)
-    with_config(:lagrange_platform, admin_base_url: "https://admin.example.com")
+    with_config(:lagrange_kernel, admin_base_url: "https://admin.example.com")
     alert = fire("host.drift")
 
     assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})

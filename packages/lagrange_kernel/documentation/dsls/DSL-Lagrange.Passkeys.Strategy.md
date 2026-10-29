@@ -28,9 +28,7 @@ Sign in with a passkey through WebAuthn conditional mediation.
 |------|------|---------|------|
 | [`passkey_resource`](#authentication-strategies-passkey-passkey_resource){: #authentication-strategies-passkey-passkey_resource .spark-required} | `atom` |  | The passkey resource. |
 | [`challenge_resource`](#authentication-strategies-passkey-challenge_resource){: #authentication-strategies-passkey-challenge_resource .spark-required} | `atom` |  | The challenge resource. |
-| [`relying_party`](#authentication-strategies-passkey-relying_party){: #authentication-strategies-passkey-relying_party } | `:studio \| :admin` | `:studio` | Which app's base URL is the relying party. |
-| [`user_verification`](#authentication-strategies-passkey-user_verification){: #authentication-strategies-passkey-user_verification } | `:preferred \| :required` | `:preferred` | The WebAuthn user verification requirement. |
-| [`sign_in_action_name`](#authentication-strategies-passkey-sign_in_action_name){: #authentication-strategies-passkey-sign_in_action_name } | `atom` |  | The sign-in read. Defaults to `sign_in_with_<name>`. |
+| [`relying_party`](#authentication-strategies-passkey-relying_party){: #authentication-strategies-passkey-relying_party } | `:studio \| :admin` | `:studio` | Which app's base URL is the relying party; `:admin` requires user verification. |
 
 
 

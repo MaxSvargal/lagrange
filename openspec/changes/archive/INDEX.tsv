@@ -28,6 +28,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	host-several-products-on-one-host	platform	deployment	deployment/FR-094				One host runs one product.
 2026-10-29	install-extensions-with-igniter	platform	platform	platform/FR-074				Igniter is already the install path.
 2026-10-29	keep-products-on-the-public-tier	platform	testing	testing/FR-293				The framework marks 729 modules `@moduledoc false` or `tier: :internal` (`gatehouse/graph/references.ex:185-191`), 81 `tier: :extension` and 2 `tier: :public`.
+2026-10-29	keep-the-kernel-below-its-extensions	platform	platform		platform/FR-068,platform/FR-072			`lagrange_kernel` is the lowest product layer, yet `Lagrange.Platform.Application` and `Lagrange.Platform.Config` name engine, model access, storage, billing and observability modules.
 2026-10-29	merge-the-flow-dsls	platform	engine		engine/FR-399			`Lagrange.Engine.Pipeline.Dsl` (`pipeline/dsl.ex`) and `Lagrange.Engine.Flow` (`flow.ex`) load the same three Spark extensions; `Flow` adds only `Lagrange.Engine.Flow.Observability`, whose `observability` section is optional.
 2026-10-29	move-the-generic-source-rules-into-gatehouse	platform						`move-gate-machinery-into-gatehouse` (axonn, archived) and Lagrange 5873aba8 moved the planner, graph and gate glue into gatehouse.
 2026-10-29	own-names-by-their-reader	platform	deployment,observability,testing	deployment/FR-093,observability/FR-011,testing/FR-292				Lagrange still names what it owns after its first product.

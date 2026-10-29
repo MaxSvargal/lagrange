@@ -15,7 +15,7 @@ defmodule Lagrange.Accounts.InvitationResendEffectTest do
   @reason %{operator_reason: "the invitee lost the mail"}
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: true)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: true)
     tenant = Generators.Tenancy.active_tenant()
     email = "resent-#{System.unique_integer([:positive])}@example.test"
     %{operator: operator!(), invitation: Accounts.invite!(email, tenant.id, authorize?: false)}

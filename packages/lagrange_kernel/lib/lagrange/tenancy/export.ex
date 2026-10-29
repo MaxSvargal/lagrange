@@ -10,7 +10,7 @@ defmodule Lagrange.Tenancy.Export do
 
   Before a purge (`tenancy/FR-032`) the purge waits for the export, up to
   `:window_seconds` (6 hours by default), and then proceeds with the
-  failure recorded. `config :lagrange_platform, Lagrange.Tenancy.Export,
+  failure recorded. `config :lagrange_kernel, Lagrange.Tenancy.Export,
   before_purge: false` turns the pre-purge export off.
   """
   @moduledoc tier: :internal
@@ -38,9 +38,9 @@ defmodule Lagrange.Tenancy.Export do
   def repo(_resource, :read), do: Lagrange.Resource.system_repo()
   def repo(_resource, :mutate), do: Lagrange.Resource.repo()
 
-  @doc "`config :lagrange_platform, Lagrange.Tenancy.Export`."
+  @doc "`config :lagrange_kernel, Lagrange.Tenancy.Export`."
   @spec config() :: keyword()
-  def config, do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])
+  def config, do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])
 
   @doc """
   The exported resources, in the purge's order, as `{resource, key}`, and the
@@ -377,7 +377,7 @@ defmodule Lagrange.Tenancy.Export do
   end
 
   defp default_link_base,
-    do: to_string(Lagrange.Config.get_env(:lagrange_platform, :identity_base_url)) <> "/exports/"
+    do: to_string(Lagrange.Config.get_env(:lagrange_kernel, :identity_base_url)) <> "/exports/"
 
   defp write_rows(resource, key, tenant_id, path) do
     fields =

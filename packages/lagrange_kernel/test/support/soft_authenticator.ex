@@ -148,7 +148,7 @@ defmodule Lagrange.Test.SoftAuthenticator do
   end
 
   defp studio_origin do
-    uri = URI.parse(Lagrange.Config.fetch_env!(:lagrange_platform, :identity_base_url))
+    uri = URI.parse(Lagrange.Config.fetch_env!(:lagrange_kernel, :identity_base_url))
     %URI{scheme: uri.scheme, host: uri.host, port: uri.port} |> URI.to_string()
   end
 

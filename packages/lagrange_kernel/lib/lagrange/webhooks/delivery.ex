@@ -5,7 +5,7 @@ defmodule Lagrange.Webhooks.Delivery do
   replayable under its `webhook-id`.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Webhooks,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

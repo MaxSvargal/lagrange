@@ -9,7 +9,7 @@ defmodule Lagrange.ModelAccess.Media.Inbound do
         use Lagrange.ModelAccess.Media.Inbound, provider: LagrangeMedia.Providers.Acme
       end
 
-  Declare it with `config :lagrange_platform, Lagrange.Webhooks.Inbound, sources:
+  Declare it with `config :lagrange_kernel, Lagrange.Webhooks.Inbound, sources:
   %{"media_acme" => [module: MyApp.Media.Inbound.Acme, secret: ...]}`.
   """
   @moduledoc tier: :internal

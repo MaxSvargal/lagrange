@@ -10,9 +10,9 @@ defmodule LagrangeAdminWeb.ProductNameTest do
 
   @tag scenario: "platform/FR-069/S2"
   test "a configured product name wins in the page titles and the admin root" do
-    platform = Lagrange.Config.get_env(:lagrange_platform, Lagrange.Platform, [])
+    platform = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Platform, [])
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Platform => Keyword.put(platform, :product_name, "Axonn")
     })
 

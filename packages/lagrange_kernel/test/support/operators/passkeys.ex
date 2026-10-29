@@ -164,7 +164,7 @@ defmodule Lagrange.Platform.TestSupport.Passkeys do
 
   @doc "Puts `key` in the `:axonn` env for the rest of the test."
   def put_platform_env(key, value),
-    do: LagrangeTestKit.State.global_config(:lagrange_platform, [{key, value}])
+    do: LagrangeTestKit.State.global_config(:lagrange_kernel, [{key, value}])
 
   @doc "The base64url field of a JSON options map, as bytes."
   def bytes(b64) when is_binary(b64), do: Soft.unb64(b64)

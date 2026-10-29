@@ -115,9 +115,9 @@ defmodule Ops.Gates.SourceRules.Core do
       ),
       requires(
         "tracing_wired",
-        "packages/lagrange_kernel/lib/lagrange/platform_application.ex",
+        "packages/lagrange_engine/lib/lagrange/engine/kernel.ex",
         ast(&match?({{:., _, [{:__aliases__, _, [:Lagrange, :Tracing]}, :setup]}, _, []}, &1)),
-        "Lagrange.Platform.Application.boot!/0 no longer calls Lagrange.Tracing.setup/0"
+        "Lagrange.Engine.Kernel.boot/0 no longer calls Lagrange.Tracing.setup/0"
       ),
       requires(
         "agent_kit_generator",

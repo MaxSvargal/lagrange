@@ -12,6 +12,9 @@
 
 ### Breaking
 
+- `Lagrange.ModelAccess.Extension` is declared `default:` in the package's
+  `lagrange_extensions` app env; the kernel no longer names it.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `Lagrange.ModelAccess.Api.TenantKey.provider/0`,
   `Lagrange.ModelAccess.Api.Tools.builtin_names/0`,

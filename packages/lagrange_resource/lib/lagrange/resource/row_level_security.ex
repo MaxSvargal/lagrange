@@ -46,7 +46,7 @@ defmodule Lagrange.Resource.RowLevelSecurity do
   @doc "Whether the platform's row-level security switch is on."
   @spec enabled?() :: boolean()
   def enabled?,
-    do: Lagrange.Config.get_env(:lagrange_platform, :row_level_security, false) == true
+    do: Lagrange.Config.get_env(:lagrange_kernel, :row_level_security, false) == true
 
   @doc """
   Records `tenant` for `resource`'s next transaction and, inside an open

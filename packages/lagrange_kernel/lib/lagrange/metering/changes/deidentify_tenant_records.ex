@@ -119,7 +119,7 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
   @doc false
   @spec key() :: binary()
   def key do
-    case Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:key] do
+    case Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:key] do
       key when is_binary(key) and byte_size(key) >= 32 ->
         key
 
@@ -129,7 +129,7 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
 
         Set it in runtime.exs:
 
-            config :lagrange_platform, #{inspect(__MODULE__)},
+            config :lagrange_kernel, #{inspect(__MODULE__)},
               key: System.fetch_env!("METERING_DEIDENTIFICATION_KEY")
 
         Generate one with: Base.encode64(:crypto.strong_rand_bytes(32))
@@ -139,7 +139,7 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
         """
 
       _short ->
-        raise "metering de-identification key `config :lagrange_platform, #{inspect(__MODULE__)}, key:` " <>
+        raise "metering de-identification key `config :lagrange_kernel, #{inspect(__MODULE__)}, key:` " <>
                 "must be at least 32 bytes"
     end
   end

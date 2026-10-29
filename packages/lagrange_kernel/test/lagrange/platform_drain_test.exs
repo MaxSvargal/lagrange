@@ -86,7 +86,7 @@ defmodule Lagrange.Platform.DrainTest do
   test "the incoming release runs a one-at-a-time queue only after the outgoing one releases it" do
     :ets.new(__MODULE__, [:named_table, :public])
     :ets.insert(__MODULE__, [{:running, 0}, {:test, self()}])
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{Lagrange.Platform.Drain => [start_paused: true]})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{Lagrange.Platform.Drain => [start_paused: true]})
     queue = [repo: TestRepo, notifier: Oban.Notifiers.PG, peer: false, plugins: false, stage_interval: 50]
 
     start_supervised!(

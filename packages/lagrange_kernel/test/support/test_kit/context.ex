@@ -6,7 +6,7 @@ defmodule Lagrange.TestKit.Context do
 
   A name is an atom, or `{name, option}` for a builder that takes one:
   `given: [:tenant, scope: :normal_actor]`. A product adds names under
-  `config :lagrange_platform, Lagrange.TestKit.Context, names: [name: {deps, {module, function}}]`;
+  `config :lagrange_kernel, Lagrange.TestKit.Context, names: [name: {deps, {module, function}}]`;
   the function takes the context built so far and the option.
   """
 
@@ -35,7 +35,7 @@ defmodule Lagrange.TestKit.Context do
   def names do
     Keyword.merge(
       @builtin,
-      Lagrange.Config.get_env(:lagrange_platform, __MODULE__, []) |> Keyword.get(:names, [])
+      Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, []) |> Keyword.get(:names, [])
     )
   end
 

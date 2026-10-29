@@ -10,13 +10,13 @@ defmodule Lagrange.PasskeysTest do
   alias Lagrange.Test.SoftAuthenticator
 
   defp with_base_url(key, url, fun) do
-    previous = Lagrange.Config.get_env(:lagrange_platform, key)
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{key => url})
+    previous = Lagrange.Config.get_env(:lagrange_kernel, key)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{key => url})
 
     try do
       fun.()
     after
-      LagrangeTestKit.Config.with_config(:lagrange_platform, %{key => previous})
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, %{key => previous})
     end
   end
 

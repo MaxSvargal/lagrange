@@ -288,7 +288,7 @@ defmodule Lagrange.Billing do
   end
 
   defp registered do
-    product = Lagrange.Config.get_env(:lagrange_platform, :product)
+    product = Lagrange.Config.get_env(:lagrange_kernel, :product)
 
     with true <- is_atom(product) and product != nil and Code.ensure_loaded?(product),
          true <- Spark.Dsl.is?(product, Lagrange.Product),

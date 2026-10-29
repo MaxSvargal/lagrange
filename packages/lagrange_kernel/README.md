@@ -44,9 +44,9 @@ and on no umbrella app and not on `lagrange_engine`.
 
 ```elixir
 # config/config.exs
-config :lagrange_platform, product: MyApp.Product
+config :lagrange_kernel, product: MyApp.Product
 
-config :lagrange_platform, Lagrange.Platform,
+config :lagrange_kernel, Lagrange.Platform,
   pubsub: MyApp.PubSub,
   task_supervisor: MyApp.TaskSupervisor
 
@@ -55,13 +55,13 @@ config :lagrange_resource,
   tenant_source: Lagrange.Tenancy,
   effects_outbox: Lagrange.Outbox
 
-config :lagrange_platform, Lagrange.Tenancy.Tenant,
+config :lagrange_kernel, Lagrange.Tenancy.Tenant,
   member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
 config :lagrange_storage, Lagrange.Assets.Asset, project_resource: MyApp.Projects.Project
 
-config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
   participants: [
     Lagrange.Billing.TenantLifecycle,
     Lagrange.Accounts.TenantLifecycle,
@@ -83,7 +83,7 @@ boot too.
 
 Every name a person reads (page titles, passkey prompts, the TOTP issuer, mail
 and the MCP server) is the product's declared identity name; set
-`product_name:` under `config :lagrange_platform, Lagrange.Platform` to show a
+`product_name:` under `config :lagrange_kernel, Lagrange.Platform` to show a
 different one (`platform/FR-069`).
 
 `Lagrange.Tenancy.Tenant` and `Lagrange.Assets.Asset` read their keys at compile

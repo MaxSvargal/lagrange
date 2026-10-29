@@ -9,6 +9,9 @@
 
 ### Breaking
 
+- Operator sign-in and enrollment read `config :lagrange_kernel,
+  :operator_password_auth?` and the kernel's identity keys.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `LagrangeAdminWeb.AgentsLive.Provenance.inherited_from/2`,
   `LagrangeAdminWeb.AtlasLive.Shared.plans/0` and

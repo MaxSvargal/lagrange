@@ -66,7 +66,7 @@ defmodule Mix.Tasks.ExtensionInstallTest do
     product = compiled(igniter, Installed)
     assert Lagrange.Storage.Extension in Enum.map(Info.extensions(product), & &1.module)
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: product})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
     assert [] = for(%{status: :fail} = failed <- Lagrange.Platform.Application.diagnose(), do: failed)
   end
 
@@ -87,9 +87,9 @@ defmodule Mix.Tasks.ExtensionInstallTest do
 
     assert_has_patch(igniter, "lib/test/product.ex", """
     + |  extensions do
+    + |    extension(Lagrange.Billing.Extension)
     + |    extension(Lagrange.ModelAccess.Extension)
     + |    extension(Lagrange.Storage.Extension)
-    + |    extension(Lagrange.Billing.Extension)
     + |  end
     """)
 
