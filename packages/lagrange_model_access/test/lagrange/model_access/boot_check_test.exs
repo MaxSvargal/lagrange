@@ -35,6 +35,13 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     assert Declaration.identity() == Lagrange.Product.Info.identity(FixtureProduct)
   end
 
+  @tag subject: "Lagrange.Platform.Application/ash-domains-of-apps-built-on-the-product"
+  test "a product held by an app the extensions build on boots without an Ash-domain warning" do
+    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.boot!() end)
+
+    refute log =~ "declares the Ash domain Lagrange.ModelAccess"
+  end
+
   @tag scenario: "platform/FR-068/S3"
   test "every failing boot check is reported in one raise" do
     checks = [
