@@ -26,6 +26,13 @@ A product's production host, run from the product's own data:
   product's. `mix lagrange.host.playbook [--check]` (in `lagrange_kernel`)
   writes them or names the files that differ.
 - `mix host.converge [--check] [-- args]`: runs that command.
+- The `host.*` tasks report items, `ok|warn|fail ITEM DETAIL`, each failing
+  one followed by `next: COMMAND`, the command that moves it forward.
+  `--json` prints one `{status, item, detail, next}` object per line, with
+  the commands' own output on stderr (`LagrangeHost.Report`). `converge`,
+  `deploy`, `pg_upgrade` and `rollback` take `--dry-run`, which prints the
+  host and the commands and runs none; `converge --dry-run` then runs under
+  `--check --diff`, which skips `command` and `shell` tasks.
 
 The library reads no application environment.
 

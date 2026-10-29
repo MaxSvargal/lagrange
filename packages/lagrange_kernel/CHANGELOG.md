@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The `host.*` tasks of `lagrange_host` take `--json`, one
+  `{status, item, detail, next}` object per line, and `converge`, `deploy`,
+  `pg_upgrade` and `rollback` take `--dry-run`, which prints the host and the
+  commands and runs none. A failing item names its next command, and the
+  text output ends with `next: COMMAND` lines (`deployment/FR-096`).
+
 - `mix lagrange.host.playbook` writes the product's host `site.yml` and
   `group_vars/all/extensions.yml` from its registered extensions: the
   kernel's roles, each extension's in registration order, each library's,
@@ -112,6 +118,11 @@
   release and playbook from its `ops/host.exs`. `bootstrap.sh` syncs to
   `~/<release>-host`; `pg-upgrade.sh --push` no longer reads `AXONN_PLAYBOOK`
   from `ops/host/product.env`.
+- The `host.*` tasks print items: `host.probe`, `host.graders`,
+  `host.pg_upgrade`, `host.converge` and `host.rehearse` end with an
+  `ok|fail ITEM DETAIL` line instead of a sentence, and a failing task raises
+  `TASK: DETAIL; next: COMMAND`. A script that matched the old prose reads
+  the item line, or `--json`.
 
 - `Lagrange.Effects.Run` is `Lagrange.Outbox.Run`, with `prune_cutoff/0`; the
   `effect_runs` table and the `effects` queue keep their names

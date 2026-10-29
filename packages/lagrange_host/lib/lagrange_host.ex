@@ -54,7 +54,10 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :rollback | :status) :: [String.t()]
+  @spec host_command(config(), :deploy | :rollback | :status) :: [String.t()]
+  def host_command(config, :deploy),
+    do: ["sudo", "-n", "/opt/#{config.release}/build/ops/host/deploy.sh", "--host"]
+
   def host_command(config, :rollback),
     do: ["sudo", "-n", "/opt/#{config.release}/build/ops/host/deploy.sh", "--rollback"]
 

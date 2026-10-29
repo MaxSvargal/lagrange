@@ -5,17 +5,27 @@ defmodule Mix.Tasks.Host.Deploy do
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, keeps the full output in `~/.local/state/axonn/deploys/`, then runs `host.status`.
 
-      mix host.deploy [--host NAME] [--no-start]
+      mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
   The host half holds the deploy lock, so a second deploy is refused while one runs.
   The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a
   failing check stops the deploy before the switch and its lines print here.
+
+  `--dry-run` prints the push, the remote deploy and the status command, and runs none.
+  `--json` prints the status items as JSON lines; a failing one names its next command.
   """
   use Mix.Task
 
+  alias LagrangeHost.Report
+
   @impl Mix.Task
-  def run(argv) do
-    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string, no_start: :boolean])
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  def run(argv, deps) do
+    {opts, _, _} =
+      OptionParser.parse(argv, strict: [host: :string, no_start: :boolean] ++ Report.switches())
+
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
@@ -26,26 +36,41 @@ defmodule Mix.Tasks.Host.Deploy do
       end
 
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
-    log = LagrangeHost.Deploy.log_path(String.trim(sha))
-    args = ["--push", host.ssh] ++ if(opts[:no_start], do: ["--no-start"], else: [])
-    Mix.shell().info("host.deploy: output kept in #{log}")
+    sha = String.trim(sha)
+    no_start = if opts[:no_start], do: ["--no-start"], else: []
+    script = Path.join(root, "ops/host/deploy.sh")
+    args = ["--push", host.ssh] ++ no_start
 
-    deploy =
-      LagrangeHost.Deploy.tee(Path.join(root, "ops/host/deploy.sh"), args, log, cd: root)
-
-    status = status(config, root, opts[:host])
-
-    cond do
-      deploy != 0 -> Mix.raise("host.deploy: deploy.sh exited #{deploy}; output in #{log}")
-      status != 0 -> Mix.raise("host.deploy: deployed, but an item needs attention")
-      true -> :ok
+    if opts[:dry_run] do
+      Report.dry_run("host.deploy", host.ssh, [
+        {script, args},
+        LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :deploy) ++ [sha | no_start]),
+        LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :status))
+      ], opts)
+    else
+      deploy(config, root, opts, deps, sha, script, args)
     end
   end
 
-  defp status(config, root, name) do
-    case LagrangeHost.Remote.run(config, root, name, LagrangeHost.host_command(config, :status)) do
-      {:ok, status} -> status
-      {:error, message} -> Mix.raise("host.deploy: #{message}")
+  defp deploy(config, root, opts, deps, sha, script, args) do
+    log =
+      if deps[:state],
+        do: LagrangeHost.Deploy.log_path(sha, DateTime.utc_now(), deps[:state]),
+        else: LagrangeHost.Deploy.log_path(sha)
+
+    unless opts[:json], do: Mix.shell().info("host.deploy: output kept in #{log}")
+    device = if opts[:json], do: :stderr, else: :stdio
+
+    case LagrangeHost.Deploy.tee(script, args, log, cd: root, device: device) do
+      0 ->
+        Report.finish("host.deploy", Report.status(config, root, opts[:host], deps), opts)
+
+      status ->
+        Report.finish(
+          "host.deploy",
+          [Report.item("fail", "deploy", "deploy.sh exited #{status}; output in #{log}", "mix host.status")],
+          opts
+        )
     end
   end
 end

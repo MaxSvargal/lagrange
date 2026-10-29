@@ -6,15 +6,22 @@ defmodule Mix.Tasks.Host.Converge do
   ahead of the package's on the roles path. The pinned collections are installed
   once per `requirements.yml`.
 
-      mix host.converge [--check] [--host NAME] [-- ansible-playbook args]
+      mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
 
-  `--check` adds `--check --diff`. `--host` limits the run to one inventory host.
-  Every other argument, and every argument after `--`, goes to `ansible-playbook`.
+  `--check` adds `--check --diff`. `--dry-run` prints the command and the hosts, then
+  runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
+  limits the run to one inventory host. Every other argument, and every argument after
+  `--`, goes to `ansible-playbook`.
   """
   use Mix.Task
 
+  alias LagrangeHost.Report
+
   @impl Mix.Task
-  def run(argv) do
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  def run(argv, deps) do
     {own, extra} = Enum.split_while(argv, &(&1 != "--"))
     {opts, forwarded} = own_options(own, [], [])
 
@@ -22,24 +29,43 @@ defmodule Mix.Tasks.Host.Converge do
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
     LagrangeHost.Tools.ensure(config, root)
+    args = forwarded ++ Enum.drop(extra, 1)
+    check = opts[:check] || opts[:dry_run]
 
-    {exe, args, cmd_opts} =
-      LagrangeHost.converge(config, root,
-        check: opts[:check],
-        limit: limit,
-        args: forwarded ++ Enum.drop(extra, 1)
+    if opts[:dry_run] do
+      {exe, planned, _} = LagrangeHost.converge(config, root, limit: limit, args: args)
+
+      Report.dry_run(
+        "host.converge",
+        limit || "every host of #{config.inventory}",
+        [{exe, planned}],
+        opts,
+        ["runs under --check --diff, which skips command and shell tasks"]
       )
-
-    case System.cmd(exe, args, [into: IO.stream()] ++ cmd_opts) do
-      {_, 0} -> :ok
-      {_, status} -> Mix.raise("host.converge: ansible-playbook exited #{status}")
     end
+
+    {exe, cmd_args, cmd_opts} = LagrangeHost.converge(config, root, check: check, limit: limit, args: args)
+    runner = Keyword.get(deps, :runner, &System.cmd/3)
+
+    item =
+      case runner.(exe, cmd_args, [into: Report.stream(opts)] ++ cmd_opts) do
+        {_, 0} -> Report.item("ok", "converge", if(check, do: "checked", else: "converged"))
+        {_, status} -> Report.item("fail", "converge", "ansible-playbook exited #{status}", "mix host.converge --dry-run")
+      end
+
+    Report.finish("host.converge", [item], opts)
   end
 
   defp own_options([], opts, forwarded), do: {opts, Enum.reverse(forwarded)}
 
   defp own_options(["--check" | rest], opts, fwd),
     do: own_options(rest, [{:check, true} | opts], fwd)
+
+  defp own_options(["--dry-run" | rest], opts, fwd),
+    do: own_options(rest, [{:dry_run, true} | opts], fwd)
+
+  defp own_options(["--json" | rest], opts, fwd),
+    do: own_options(rest, [{:json, true} | opts], fwd)
 
   defp own_options(["--host", name | rest], opts, fwd),
     do: own_options(rest, [{:host, name} | opts], fwd)

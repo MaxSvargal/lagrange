@@ -1,0 +1,11 @@
+## 1. Flags
+
+- [x] 1.1 The item shape and its text and JSON renderers; `host.status` and `host.deploy` use it. Verify: test keyed `deployment/FR-096/S2`; oracle: the decoded JSON for a stubbed failing item.
+  - Decided 2026-10-29: `LagrangeHost.Report` holds the shape and its renderers; `--json` is one object per line (JSON Lines), and the commands' own output (deploy.sh, ansible) goes to stderr so stdout stays parseable. Every task takes `--json`, `host.logs`, `host.graders`, `host.probe` and `host.rehearse` included.
+- [x] 1.2 `--dry-run` on `converge`, `deploy`, `pg_upgrade` and `rollback`. Verify: test keyed `deployment/FR-096/S1`; oracle: the stubbed runner records no call.
+  - Decided 2026-10-29: `converge --dry-run` prints the host and the `ansible-playbook` command, then runs it under `--check --diff`, as the proposal says, with a note that check mode skips `command` and `shell` tasks. `deploy --dry-run` lists the push (`deploy.sh --push`), the remote deploy (`sudo -n /opt/<release>/build/ops/host/deploy.sh --host <sha>`) and the status command. The S1 test covers deploy, rollback and pg_upgrade; converge's dry run needs the pinned Ansible installed and is covered by its text only.
+  - Operator: `mix host.converge --dry-run` against the real inventory lists the playbook command and reports the check run.
+- [x] 1.3 `next` on every failing item. Verify: test keyed `deployment/FR-096/S3`; oracle: the last line of a failed deploy.
+  - Decided 2026-10-29: the next commands are `mix host.logs UNIT` for a failed unit, `mix host.logs axonn-SIGNAL.service` for a backup signal, `mix host.deploy` for the release, `mix host.converge --check` for drift, `mix host.probe` for the sandbox launch, freeing space for a volume, and `mix host.logs --since '1h ago'` for any other failing item. A task with a failing item raises `TASK: DETAIL; next: COMMAND` after printing the items.
+- [x] 1.4 README, usage rules and CHANGELOG Unreleased. Verify: `mix precommit` passes. {no-behavior: docs}
+  - Decided 2026-10-29: `lagrange_host` keeps no usage rules and no CHANGELOG of its own; the flags go in its README and in `lagrange_kernel`'s CHANGELOG, where the change-1 host entries are.
