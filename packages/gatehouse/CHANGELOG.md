@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix gatehouse.brief` runs, with the context's own tests, the live tests
+  `openspec/promoted.tsv` lists that name one of its modules
+  (`Gatehouse.Brief.promoted_tests/2`).
 - A keyword `gates:` names `:deprecations`, which runs `mix
   gatehouse.deprecations`: each `@deprecated`, `@doc deprecated:` or
   `@moduledoc deprecated:` past its `Removed after YYYY-MM-DD.` date is

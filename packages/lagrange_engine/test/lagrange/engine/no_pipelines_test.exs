@@ -48,6 +48,39 @@ defmodule Lagrange.Engine.NoPipelinesTest do
     assert [{:stage_ceiling_too_low, _role, 1_000, 60_000} | _] = ceiling_problems()
   end
 
+  @tag subject: "Lagrange.Engine.Roles.Model.Guard.verify_at_boot?/0/defaults-to-pipelines"
+  test "with no pipelines and no verify_at_boot? set, boot skips the backend check" do
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{
+      Lagrange.Engine.Roles.Model => []
+    })
+
+    assert Guard.verify_at_boot?()
+
+    unset_pipelines()
+
+    refute Guard.verify_at_boot?()
+    assert Guard.verify_at_boot!() == :skipped
+  end
+
+  @tag capture_log: true
+  @tag subject: "Lagrange.Engine.StageRunner.config/1/defaults"
+  test "with no StageRunner config the runner and the lease keeper read their defaults" do
+    unset_pipelines()
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{Lagrange.Engine.StageRunner => []})
+
+    assert StageRunner.config(:concurrency) == 4
+    assert StageRunner.config(:renew_ms) == 30_000
+    assert StageRunner.config(:await_ms) == 0
+
+    keeper =
+      start_supervised!(
+        {Lagrange.Engine.StageLeases, registry: StageRunner.registry(), name: nil},
+        restart: :temporary
+      )
+
+    assert Process.alive?(keeper)
+  end
+
   @tag subject: "Lagrange.Engine.Registry.build!/3/default-required-with-pipelines"
   test "a registry with pipelines still needs a default among them" do
     [pipeline | _] = Pipelines.declared()
