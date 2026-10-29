@@ -229,7 +229,7 @@ defmodule LagrangeCanvas.FoldTest do
     @tag subject: "LagrangeCanvas.Fold.fold/3/no-fold-marker-left-output"
     test "no fold marker is left in the output and the doctype is kept" do
       folded = Fold.fold(doc("<p>a</p>"), [edit(1, 0, "text", "b")], @v)
-      refute folded =~ Scanner.marker()
+      refute folded =~ "data-axonn-fold"
       assert folded =~ ~r/\A<!doctype html>/i
     end
   end

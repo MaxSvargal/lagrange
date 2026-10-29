@@ -145,19 +145,7 @@ defmodule Lagrange.Engine.Artifacts do
     end
   end
 
-  @doc """
-  Records one durable type `source` produced, inside the caller's
-  transaction; raises on any fault so the producing action fails with it.
-  """
-  @spec record!(Engine.Run.t(), source(), atom()) :: Artifact.t() | :none
-  def record!(run, source, type) do
-    case record_durable(run, source, type) do
-      {:ok, result} -> result
-      {:error, reason} -> raise ArgumentError, "artifact #{inspect(type)}: #{inspect(reason)}"
-    end
-  end
-
-  @doc "`record!/3` answering `{:error, reason}` instead of raising."
+  @doc "Records the artifact, answering `{:error, reason}` instead of raising."
   @spec record_durable(Engine.Run.t(), source(), atom()) ::
           {:ok, Artifact.t() | :none} | {:error, term()}
   def record_durable(run, source, type) do

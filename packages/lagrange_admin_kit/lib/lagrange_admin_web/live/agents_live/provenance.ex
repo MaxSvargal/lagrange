@@ -18,16 +18,6 @@ defmodule LagrangeAdminWeb.AgentsLive.Provenance do
   @spec describe(Source.t() | map() | nil) :: String.t()
   defdelegate describe(source), to: Explain
 
-  @doc "The subject a source's layer was set on, when it is not `subject`."
-  @spec inherited_from(Source.t() | map() | nil, String.t()) :: String.t() | nil
-  def inherited_from(%Source{subject: from}, subject), do: other(from, subject)
-  def inherited_from(%{"subject" => from}, subject), do: other(from, subject)
-  def inherited_from(_source, _subject), do: nil
-
-  defp other(nil, _subject), do: nil
-  defp other(subject, subject), do: nil
-  defp other(from, _subject), do: from
-
   @doc "A resolved field's value as the screens print it."
   @spec value(term()) :: String.t()
   defdelegate value(value), to: Explain

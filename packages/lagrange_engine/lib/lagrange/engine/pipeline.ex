@@ -163,10 +163,6 @@ defmodule Lagrange.Engine.Pipeline do
   @spec subjects(pipeline()) :: [String.t()]
   def subjects(pipeline), do: Pipelines.subjects(pipeline)
 
-  @doc "Whether a run of the pipeline belongs to a thread (`agents/FR-398`)."
-  @spec conversation?(pipeline()) :: boolean()
-  def conversation?(pipeline), do: Pipelines.conversation?(pipeline)
-
   @doc "The routes a pipeline owns."
   @spec route_names(pipeline()) :: [atom()]
   def route_names(pipeline), do: pipeline |> Pipelines.routes() |> Map.keys() |> Enum.sort()
@@ -190,16 +186,7 @@ defmodule Lagrange.Engine.Pipeline do
     end
   end
 
-  @doc """
-  What must run before `role`'s stage begins, in declared order.
-
-  The engine applies these without interpreting them — see
-  `Lagrange.Engine.Pipeline.Stage`'s `preflight` typedoc for the contract.
-  """
-  @spec preflight(atom() | Engine.Stage.t() | {atom(), atom() | nil}) :: [Stage.preflight()]
-  def preflight(role), do: preflight(owner(role), role)
-
-  @doc "What must run before `stage` of `pipeline` begins; see `preflight/1`."
+  @doc "What must run before `stage` of `pipeline` begins."
   @spec preflight(pipeline(), atom() | Engine.Stage.t() | {atom(), atom() | nil}) ::
           [Stage.preflight()]
   def preflight(pipeline, stage) do
@@ -260,19 +247,6 @@ defmodule Lagrange.Engine.Pipeline do
       %Stage{salvage: salvage} -> salvage
       nil -> nil
     end
-  end
-
-  @doc """
-  The roles whose stage declares `precondition`, in `FR-010`'s order.
-
-  ⚠️ This is a lookup, not a rule: the module that owns a precondition is the
-  module that checks it. The pipeline's shared preflight asks for its
-  `workspace_precondition` and decides what that means; the pipeline only
-  says which stages claim it.
-  """
-  @spec roles_requiring(atom()) :: [atom()]
-  def roles_requiring(precondition) do
-    precondition |> steps_requiring() |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
   end
 
   @doc "The `{role, pass}` steps whose row declares `precondition`, in order."

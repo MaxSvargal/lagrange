@@ -31,14 +31,6 @@ defmodule Gatehouse.Tests.Closure do
     ]
   end
 
-  @doc "Every module defined in the source tree, with the file defining it."
-  def index(root) do
-    root
-    |> build()
-    |> Map.fetch!(:defs)
-    |> Map.new(fn {module, [path | _]} -> {Module.concat(module), path} end)
-  end
-
   @doc "Each file's direct edges to other repository files."
   def references(root, opts \\ []), do: build(root, opts).edges
 
@@ -54,8 +46,6 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc "The test files whose key has no recorded pass in `store`."
   def unpassed(root, store, opts \\ []), do: root |> build(opts) |> unpassed_in(store)
-
-  def tests(%Graph{tests: tests}), do: tests
 
   def machine_global?(%Graph{root: root, settings: settings}, test) do
     Regex.match?(settings.serial, File.read!(Path.join(root, test)))

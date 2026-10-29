@@ -184,10 +184,6 @@ defmodule Lagrange.Engine.Roles.OutputContract do
   @spec names(t()) :: [String.t()]
   def names(%__MODULE__{keys: keys}), do: Enum.map(keys, & &1.name)
 
-  @doc "Each key's name and whether the reply must carry it."
-  @spec keys(t()) :: [%{name: String.t(), required: boolean()}]
-  def keys(%__MODULE__{keys: keys}), do: Enum.map(keys, &%{name: &1.name, required: &1.required})
-
   # `Reply.decode/1` yields an object or refuses, so there is no other shape
   # to hold to a contract here.
   defp check(keys, decoded) do

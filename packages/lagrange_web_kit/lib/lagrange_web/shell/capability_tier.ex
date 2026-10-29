@@ -37,7 +37,6 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
   alias LagrangeWeb.Shell.UI.Alert
 
   @editing_threshold_px 1024
-  @minimum_supported_px 375
 
   # FR-008a: viewing tier; FR-008b: editing tier. Both listed so the totality
   # test sees every capability placed.
@@ -84,10 +83,6 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
   """
   @spec editing_threshold_px() :: pos_integer()
   def editing_threshold_px, do: @editing_threshold_px
-
-  @doc "The narrowest viewport Studio supports, in CSS pixels (FR-008)."
-  @spec minimum_supported_px() :: pos_integer()
-  def minimum_supported_px, do: @minimum_supported_px
 
   @doc "Every capability the tier system governs, with the tier that admits it."
   @spec capabilities() :: [map()]

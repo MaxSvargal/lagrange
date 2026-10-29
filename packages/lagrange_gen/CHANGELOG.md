@@ -11,3 +11,9 @@
   the `test` environment, the `gatehouse` and `gatehouse_openspec`
   dependencies, a default `.gatehouse.exs` and `/openspec/schemas` in
   `.gitignore`. A second run changes nothing a product configured.
+
+### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `LagrangeGen.Base.root/0`, `LagrangeGen.Build.form_path/2` and
+  `LagrangeGen.router/1`.

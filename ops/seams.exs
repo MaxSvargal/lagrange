@@ -55,7 +55,6 @@
     "packages/lagrange_engine/lib/lagrange/engine/prompt.ex",
     "packages/lagrange_engine/lib/lagrange/engine/prompt/subject.ex",
     "packages/lagrange_engine/lib/lagrange/engine/restore.ex",
-    "packages/lagrange_engine/lib/lagrange/engine/routes/check.ex",
     "packages/lagrange_engine/lib/lagrange/engine/run_workspace.ex",
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],

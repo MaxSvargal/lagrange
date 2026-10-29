@@ -38,9 +38,6 @@ defmodule Lagrange.Engine.Executors.Model do
     _error -> "cli:unavailable"
   end
 
-  @spec deterministic?() :: false
-  def deterministic?, do: false
-
   @impl true
   def identity(_pipeline, _decl) do
     %{executor: :model, executor_id: executor_id(), version: version(), deterministic?: false}

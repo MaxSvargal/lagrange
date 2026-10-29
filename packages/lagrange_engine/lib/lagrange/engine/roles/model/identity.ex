@@ -76,15 +76,6 @@ defmodule Lagrange.Engine.Roles.Model.Identity do
   end
 
   @doc """
-  Accepts either shape, so the absorbers have one thing to read.
-
-  A `Context` is converted; an identity is returned unchanged.
-  """
-  @spec wrap(t() | Context.t()) :: t()
-  def wrap(%__MODULE__{} = identity), do: identity
-  def wrap(%Context{} = context), do: from_context(context)
-
-  @doc """
   Adds the producer's item id and label to a payload, or nothing at all.
 
   ⚠️ String keys, for `Lagrange.Engine.Roles.Model.ToolCalls.payload/2`'s reason:

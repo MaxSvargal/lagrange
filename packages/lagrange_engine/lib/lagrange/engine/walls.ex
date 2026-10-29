@@ -49,10 +49,6 @@ defmodule Lagrange.Engine.Walls do
   @spec codes() :: %{atom() => String.t()}
   def codes, do: @codes
 
-  @doc "Whether `code` is one of this table's codes."
-  @spec code?(atom()) :: boolean()
-  def code?(code), do: Map.has_key?(@codes, code)
-
   @typedoc "One wall to record."
   @type wall :: %{
           required(:run_id) => Ecto.UUID.t(),

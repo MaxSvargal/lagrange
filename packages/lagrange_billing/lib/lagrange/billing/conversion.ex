@@ -25,13 +25,6 @@ defmodule Lagrange.Billing.Conversion do
     |> Ash.read!(authorize?: false)
   end
 
-  @doc "Queues the conversion of every pending subscription: `{:ok, count}`."
-  @spec enqueue() :: {:ok, non_neg_integer()}
-  def enqueue do
-    jobs = Enum.map(pending(), &Billing.Workers.Convert.new(%{"subscription_id" => &1.id}))
-    {:ok, jobs |> Oban.insert_all() |> length()}
-  end
-
   @doc """
   What converting every pending subscription would store, read from Stripe
   without changing anything there or here: one line per row, then the count.

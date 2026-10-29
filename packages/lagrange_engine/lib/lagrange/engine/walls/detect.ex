@@ -21,12 +21,6 @@ defmodule Lagrange.Engine.Walls.Detect do
   @drought_threshold 25
   @writing_tools ~w(Write Edit MultiEdit NotebookEdit)
 
-  @doc "The thresholds, for tests and the admin's code table."
-  def thresholds, do: %{repeated_tool_call: @repeat_threshold, edit_drought: @drought_threshold}
-
-  @doc "The tools that end an `edit_drought`."
-  def writing_tools, do: @writing_tools
-
   defstruct role: nil,
             droughts?: false,
             last: nil,

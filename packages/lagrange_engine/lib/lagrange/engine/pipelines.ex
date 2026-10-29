@@ -205,25 +205,6 @@ defmodule Lagrange.Engine.Pipelines do
   @spec not_implemented() :: %{atom() => String.t()}
   def not_implemented, do: registry().not_implemented()
 
-  @doc "Every declared pass, as `Ash.Type.Enum` values."
-  @spec pass_values() :: keyword(keyword())
-  def pass_values, do: registry().pass_values()
-
-  @doc "Every declared gate kind, the pipelines' first, as `Ash.Type.Enum` values."
-  @spec gate_values() :: keyword(keyword())
-  def gate_values, do: registry().gate_values()
-
-  @doc """
-  Every artifact type a row may hold: declared by a pipeline or the engine,
-  or retired, as `Ash.Type.Enum` values.
-  """
-  @spec artifact_values() :: keyword(keyword())
-  def artifact_values, do: registry().artifact_values()
-
-  @doc "The causes only a pipeline ends a run with, as `Ash.Type.Enum` values."
-  @spec cause_values() :: keyword(keyword())
-  def cause_values, do: registry().cause_values()
-
   @doc "Every route a registered pipeline declares."
   @spec route_names() :: [atom()]
   def route_names, do: registry().route_names()
@@ -349,10 +330,6 @@ defmodule Lagrange.Engine.Pipelines do
   @doc "The route a run of `pipeline` takes when its caller names none: the first it declares."
   @spec default_route(pipeline() | nil) :: atom() | nil
   def default_route(pipeline \\ nil), do: table!(pipeline).default_route
-
-  @doc "The profile layers every registered pipeline adds."
-  @spec layers() :: [Lagrange.Engine.Pipeline.Dsl.Layer.t()]
-  def layers, do: :layers |> per_pipeline() |> Enum.uniq_by(& &1.name)
 
   @doc "Every profile layer with its scope, lowest first (`engine/FR-428`)."
   @spec layer_order() :: keyword(atom())

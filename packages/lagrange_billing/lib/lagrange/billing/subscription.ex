@@ -18,9 +18,6 @@ defmodule Lagrange.Billing.Subscription do
 
   @statuses [:trialing, :active, :past_due, :canceled, :incomplete]
 
-  @doc "The statuses a provider's subscription maps onto."
-  def statuses, do: @statuses
-
   postgres do
     table("billing_subscriptions")
 

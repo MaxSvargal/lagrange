@@ -45,14 +45,6 @@ defmodule Lagrange.Observability.Declarations do
     end
   end
 
-  @doc "Forgets the cache, so the next read sees changed config."
-  @spec reset() :: :ok
-  def reset do
-    :persistent_term.erase(@cache)
-    :persistent_term.erase({__MODULE__, :index})
-    :ok
-  end
-
   @doc "The declarations as strings, for reading a name back (`Lagrange.Observability.Names`)."
   @spec index() :: map()
   def index do
@@ -97,10 +89,6 @@ defmodule Lagrange.Observability.Declarations do
         )
     }
   end
-
-  @doc "The flow named `name`, or `nil`."
-  @spec flow(atom()) :: flow() | nil
-  def flow(name), do: Enum.find(all().flows, &(&1.name == name))
 
   defp build do
     resources = resources()

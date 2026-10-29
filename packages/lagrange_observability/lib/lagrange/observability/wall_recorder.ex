@@ -11,10 +11,6 @@ defmodule Lagrange.Observability.WallRecorder do
     invariant: :invariant_violated
   }
 
-  @doc "The wall code of each check."
-  @spec codes() :: %{atom() => atom()}
-  def codes, do: @codes
-
   @impl true
   def record(violation) do
     Lagrange.Verification.record_violation!(

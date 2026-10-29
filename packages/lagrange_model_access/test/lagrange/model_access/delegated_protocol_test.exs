@@ -308,10 +308,9 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolTest do
       # refused by the store anyway, so the marker is the event's whole content.
       assert deltas_of(@redacted_thinking_start) ==
                [
-                 {"redacted_thinking", Lagrange.ModelAccess.Cli.Events.redacted_thinking_marker()}
+                 {"redacted_thinking",
+                  "[reasoning withheld: the provider redacted this block]"}
                ]
-
-      assert Lagrange.ModelAccess.Cli.Events.redacted_thinking_marker() != ""
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Events/parented-stream-event-read-discarded"

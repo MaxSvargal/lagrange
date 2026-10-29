@@ -57,37 +57,6 @@ defmodule Lagrange.Accounts.Organization do
   end
 
   @doc """
-  Renames the scope's organization (`studio/FR-026`). Any member may.
-
-  Refuses with the name's refusal (`:name_required`, `:name_too_long`,
-  `:name_invalid_characters`), or `:name_taken` when its founder already has an
-  organization of that name.
-  """
-  @spec rename_organization(Scope.t(), String.t()) ::
-          {:ok, Ash.Resource.Record.t()} | {:error, atom()} | {:error, term()}
-  def rename_organization(%Scope{} = scope, name) when is_binary(name) do
-    with {:ok, name} <- Lagrange.Tenancy.TenantName.validate(name) do
-      scope.tenant
-      |> Lagrange.Tenancy.rename_tenant(name, scope: scope)
-      |> name_taken()
-    end
-  end
-
-  defp name_taken({:error, %Ash.Error.Invalid{errors: errors}} = error) do
-    if Enum.any?(errors, &unique_violation?/1),
-      do: {:error, :name_taken},
-      else: error
-  end
-
-  defp name_taken(result), do: result
-
-  defp unique_violation?(%Ash.Error.Changes.InvalidAttribute{private_vars: vars})
-       when is_list(vars),
-       do: vars[:constraint_type] == :unique
-
-  defp unique_violation?(_error), do: false
-
-  @doc """
   Invites an email address to the scope's organization, taken from the scope.
 
   Returns `{:error, :already_member}` when the address already holds a grant
@@ -108,47 +77,6 @@ defmodule Lagrange.Accounts.Organization do
          {:ok, outstanding} <- organization_invitations(scope),
          :ok <- refuse_if_invited(outstanding, email) do
       Accounts.invite(email, tenant_id, actor: scope.actor)
-    end
-  end
-
-  @doc """
-  Ends one member\'s access to the scope\'s organization.
-
-  Removal ends a grant; it deletes no person, account or work.
-
-  The membership is fetched through the roster, so a grant in another
-  organization refuses like one that never existed. Self-removal is allowed;
-  confirming it is the surface\'s job.
-  """
-  @spec remove_member(Scope.t(), String.t()) :: :ok | {:error, :not_found} | {:error, term()}
-  def remove_member(%Scope{} = scope, membership_id) when is_binary(membership_id) do
-    with {:ok, roster} <- organization_roster(scope),
-         {:ok, membership} <- fetch_membership(roster, membership_id) do
-      Accounts.withdraw_membership(membership, actor: scope.actor)
-    end
-  end
-
-  @doc """
-  What this member asked to be told about by email in the scope's
-  organization, as `%{subject => enabled}`.
-
-  `project_ref` selects the rows: a project id on the project surface, `nil`
-  on the organization one.
-
-  An unreadable list returns `%{}` rather than an error: every caller is a
-  render, and an absent preference already means off.
-  """
-  @spec notification_preferences(Scope.t(), String.t() | nil) :: %{atom() => boolean()}
-  def notification_preferences(%Scope{} = scope, project_ref)
-      when is_nil(project_ref) or is_binary(project_ref) do
-    case Accounts.notification_preferences_in(Scope.tenant_id(scope), actor: scope.actor) do
-      {:ok, preferences} ->
-        preferences
-        |> Enum.filter(&(&1.subject_ref == project_ref and &1.channel == :email))
-        |> Map.new(&{&1.subject, &1.enabled})
-
-      {:error, _unreadable} ->
-        %{}
     end
   end
 
@@ -208,11 +136,4 @@ defmodule Lagrange.Accounts.Organization do
 
   defp normalize_address(address),
     do: address |> to_string() |> String.trim() |> String.downcase()
-
-  defp fetch_membership(roster, membership_id) do
-    case Enum.find(roster, &(&1.id == membership_id)) do
-      nil -> {:error, :not_found}
-      membership -> {:ok, membership}
-    end
-  end
 end

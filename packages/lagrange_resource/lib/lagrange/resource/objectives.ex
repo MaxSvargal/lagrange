@@ -83,10 +83,6 @@ defmodule Lagrange.Resource.Objectives do
   @spec funnels(module()) :: [Funnel.t()]
   def funnels(resource), do: entities(resource, Funnel)
 
-  @doc "The declared run edits of `resource`."
-  @spec edits(module()) :: [EditOfRun.t()]
-  def edits(resource), do: entities(resource, EditOfRun)
-
   defp entities(resource, struct) do
     if Code.ensure_loaded?(resource) and function_exported?(resource, :spark_dsl_config, 0) and
          Lagrange.Resource in Spark.extensions(resource) do

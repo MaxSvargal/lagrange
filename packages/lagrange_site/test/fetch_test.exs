@@ -233,13 +233,13 @@ defmodule LagrangeSite.FetchTest do
   describe "the stylesheet cap (`design/FR-023`, D3)" do
     @tag subject: "LagrangeSite.Fetch.max_stylesheet_bytes/0/separate-from-response-cap-order"
     test "is separate from the response cap and an order of magnitude below it" do
-      assert Fetch.max_stylesheet_bytes() < Fetch.max_bytes(),
+      assert Fetch.max_stylesheet_bytes() < 5_000_000,
              "a stylesheet cap at or above the response cap bounds nothing that was not " <>
                "already bounded"
 
-      assert Fetch.max_stylesheet_bytes() * 5 < Fetch.max_bytes(),
+      assert Fetch.max_stylesheet_bytes() * 5 < 5_000_000,
              "D3 asks for an order of magnitude, not a shave -- #{Fetch.max_stylesheet_bytes()} " <>
-               "against #{Fetch.max_bytes()}"
+               "against 5_000_000"
     end
 
     @tag subject: "LagrangeSite.Fetch.max_stylesheet_bytes/0/one-byte-over-refused-one"

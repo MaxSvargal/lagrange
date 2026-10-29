@@ -98,10 +98,6 @@ defmodule Lagrange.Engine.Profiles.Profile do
   @spec fields() :: [atom()]
   def fields, do: @fields
 
-  @doc "The fields merged key by key."
-  @spec map_fields() :: [atom()]
-  def map_fields, do: @map_fields
-
   @doc """
   Reads a layer's settings into typed field values, or the list of problems,
   each `{field, message}`. A field not in `fields/0` is a problem; so is a
@@ -133,30 +129,6 @@ defmodule Lagrange.Engine.Profiles.Profile do
   end
 
   def cast(_settings), do: {:error, [{"settings", "must be a map"}]}
-
-  @doc """
-  The settings map of typed values, back to its JSON form: what is stored,
-  exported and digested.
-  """
-  @spec dump(%{atom() => term()}) :: %{String.t() => term()}
-  def dump(values) do
-    Map.new(values, fn {field, value} -> {Atom.to_string(field), dump_field(field, value)} end)
-  end
-
-  defp dump_field(:ladder, rungs) do
-    Enum.map(rungs, fn rung ->
-      %{"effort" => rung.effort}
-      |> then(&if rung[:tier], do: Map.put(&1, "tier", Atom.to_string(rung.tier)), else: &1)
-    end)
-  end
-
-  defp dump_field(field, value)
-       when field in [:tier, :fallback_tier, :web_fetch] and is_atom(value),
-       do: value && Atom.to_string(value)
-
-  defp dump_field(:tools, :default), do: "default"
-  defp dump_field(:run_budget_usd, %Decimal{} = usd), do: Decimal.to_string(usd, :normal)
-  defp dump_field(_field, value), do: value
 
   defp field(key) when is_atom(key), do: if(key in @fields, do: key)
   defp field(key) when is_binary(key), do: Enum.find(@fields, &(Atom.to_string(&1) == key))

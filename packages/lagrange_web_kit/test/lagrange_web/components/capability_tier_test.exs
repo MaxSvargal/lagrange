@@ -43,7 +43,6 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierTest do
 
     @tag subject: "LagrangeWeb.Shell.Live.CapabilityTier/375px-supported-admits-viewing"
     test "375px is supported and admits viewing" do
-      assert CapabilityTier.minimum_supported_px() == 375
       assert CapabilityTier.for_width(375) == :viewing
     end
 

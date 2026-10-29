@@ -19,10 +19,6 @@ defmodule Lagrange.Engine.ClientError.ReportShape do
   @spec bounds() :: %{atom() => pos_integer()}
   def bounds, do: @bounds
 
-  @doc "The length of one window, in seconds."
-  @spec window_seconds() :: pos_integer()
-  def window_seconds, do: @window_seconds
-
   @doc """
   `value` cut to at most `limit` bytes, on a character boundary, and whether
   it was cut. `nil` stays `nil`.

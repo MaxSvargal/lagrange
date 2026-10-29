@@ -38,8 +38,6 @@ fun LagrangeSite.Discovery.search/2
 fun LagrangeSite.Fetch.collector/1
 fun LagrangeSite.Fetch.get/1
 fun LagrangeSite.Fetch.get/2
-fun LagrangeSite.Fetch.max_bytes/0
-fun LagrangeSite.Fetch.max_hops/0
 fun LagrangeSite.Fetch.max_stylesheet_bytes/0
 fun LagrangeSite.Fetch.post/2
 fun LagrangeSite.Fetch.post/3

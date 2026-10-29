@@ -73,9 +73,6 @@ defmodule LagrangeGen.Base do
     """
   end
 
-  @doc "The template's directory."
-  def root, do: @root
-
   @doc """
   The tree for `app` on `render` (`"plain"` or `"live"`), as `path => contents`.
   `assigns` overrides the defaults: `port`, `operations?`, `routes`, `paths`,

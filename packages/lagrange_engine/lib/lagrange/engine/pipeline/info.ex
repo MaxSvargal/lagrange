@@ -79,10 +79,6 @@ defmodule Lagrange.Engine.Pipeline.Info do
     end
   end
 
-  @doc "The retired artifact types, which rows recorded before the removal still carry."
-  @spec retired_artifacts(module() | map()) :: [Dsl.Artifact.t()]
-  def retired_artifacts(dsl), do: dsl |> all_artifacts() |> Enum.filter(& &1.retired?)
-
   @doc "Every declared artifact type, retired ones included."
   @spec all_artifacts(module() | map()) :: [Dsl.Artifact.t()]
   def all_artifacts(dsl), do: Spark.Dsl.Extension.get_entities(dsl, [:artifacts])

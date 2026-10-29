@@ -491,7 +491,6 @@ fun Lagrange.Engine.Artifacts.preview/2
 fun Lagrange.Engine.Artifacts.produced/2
 fun Lagrange.Engine.Artifacts.put_object/2
 fun Lagrange.Engine.Artifacts.read/1
-fun Lagrange.Engine.Artifacts.record!/3
 fun Lagrange.Engine.Artifacts.record_content/3
 fun Lagrange.Engine.Artifacts.record_durable/3
 fun Lagrange.Engine.Artifacts.record_engine/2
@@ -542,7 +541,6 @@ fun Lagrange.Engine.Cancellation.cancel_child_runs/1
 fun Lagrange.Engine.Cancellation.cancel_flow_runs/1
 fun Lagrange.Engine.Cancellation.cancel_thread_runs/1
 fun Lagrange.Engine.Cancellation.cancel_thread_runs/2
-fun Lagrange.Engine.ClientError.sources/0
 fun Lagrange.Engine.Config.all/0
 fun Lagrange.Engine.Config.fetch!/1
 fun Lagrange.Engine.Config.get/1
@@ -599,7 +597,6 @@ fun Lagrange.Engine.Evals.Replays.describe/1
 fun Lagrange.Engine.Evals.Replays.estimate/2
 fun Lagrange.Engine.Evals.Replays.estimate/4
 fun Lagrange.Engine.Evals.Replays.outcome/1
-fun Lagrange.Engine.Evals.Replays.pair_figures/2
 fun Lagrange.Engine.Evals.Replays.prepare/3
 fun Lagrange.Engine.Evals.Replays.prepare/4
 fun Lagrange.Engine.Evals.Replays.route_lines/1
@@ -674,7 +671,6 @@ fun Lagrange.Engine.Gate.Ask.of/3
 fun Lagrange.Engine.Gate.Ask.of/4
 fun Lagrange.Engine.Gate.Ask.options/3
 fun Lagrange.Engine.Gate.Ask.resolve/2
-fun Lagrange.Engine.Gate.dispositions/0
 fun Lagrange.Engine.Gate.kinds/0
 fun Lagrange.Engine.GateAnswers.decide_allowed?/1
 fun Lagrange.Engine.GateAnswers.decide_calls/0
@@ -814,7 +810,6 @@ fun Lagrange.Engine.Pipeline.Info.capacity/1
 fun Lagrange.Engine.Pipeline.Info.conversation?/1
 fun Lagrange.Engine.Pipeline.Info.passes/1
 fun Lagrange.Engine.Pipeline.Info.pipeline_name/1
-fun Lagrange.Engine.Pipeline.Info.retired_artifacts/1
 fun Lagrange.Engine.Pipeline.Info.retired_stages/1
 fun Lagrange.Engine.Pipeline.Info.stage_entities/1
 fun Lagrange.Engine.Pipeline.Info.stages/1
@@ -827,7 +822,6 @@ fun Lagrange.Engine.Pipeline.asks/3
 fun Lagrange.Engine.Pipeline.capacity/1
 fun Lagrange.Engine.Pipeline.carried/0
 fun Lagrange.Engine.Pipeline.continuation_bound/0
-fun Lagrange.Engine.Pipeline.conversation?/1
 fun Lagrange.Engine.Pipeline.design_phase/0
 fun Lagrange.Engine.Pipeline.design_phase?/1
 fun Lagrange.Engine.Pipeline.effects/1
@@ -845,7 +839,6 @@ fun Lagrange.Engine.Pipeline.next_stage/2
 fun Lagrange.Engine.Pipeline.open_gate/3
 fun Lagrange.Engine.Pipeline.preconditions/1
 fun Lagrange.Engine.Pipeline.preconditions/2
-fun Lagrange.Engine.Pipeline.preflight/1
 fun Lagrange.Engine.Pipeline.preflight/2
 fun Lagrange.Engine.Pipeline.repair/5
 fun Lagrange.Engine.Pipeline.repairs_to/0
@@ -855,7 +848,6 @@ fun Lagrange.Engine.Pipeline.retired_stages/1
 fun Lagrange.Engine.Pipeline.role_after/1
 fun Lagrange.Engine.Pipeline.role_after/2
 fun Lagrange.Engine.Pipeline.role_names/1
-fun Lagrange.Engine.Pipeline.roles_requiring/1
 fun Lagrange.Engine.Pipeline.route_names/1
 fun Lagrange.Engine.Pipeline.salvage/1
 fun Lagrange.Engine.Pipeline.stage_at/2
@@ -869,11 +861,9 @@ fun Lagrange.Engine.Pipeline.step_after/2
 fun Lagrange.Engine.Pipeline.steps_requiring/1
 fun Lagrange.Engine.Pipeline.subjects/1
 fun Lagrange.Engine.Pipeline.verification_bound/0
-fun Lagrange.Engine.Pipelines.artifact_values/0
 fun Lagrange.Engine.Pipelines.call/4
 fun Lagrange.Engine.Pipelines.capability/3
 fun Lagrange.Engine.Pipelines.capacity/1
-fun Lagrange.Engine.Pipelines.cause_values/0
 fun Lagrange.Engine.Pipelines.check_stage_baseline/1
 fun Lagrange.Engine.Pipelines.configured/0
 fun Lagrange.Engine.Pipelines.conversation?/1
@@ -894,11 +884,9 @@ fun Lagrange.Engine.Pipelines.for_run/1
 fun Lagrange.Engine.Pipelines.gate_answer/1
 fun Lagrange.Engine.Pipelines.gate_declaration/2
 fun Lagrange.Engine.Pipelines.gate_expires?/1
-fun Lagrange.Engine.Pipelines.gate_values/0
 fun Lagrange.Engine.Pipelines.holds_tenant_slot?/1
 fun Lagrange.Engine.Pipelines.invariants/0
 fun Lagrange.Engine.Pipelines.layer_order/0
-fun Lagrange.Engine.Pipelines.layers/0
 fun Lagrange.Engine.Pipelines.lifecycle/0
 fun Lagrange.Engine.Pipelines.lifecycle/1
 fun Lagrange.Engine.Pipelines.map_gates/0
@@ -909,7 +897,6 @@ fun Lagrange.Engine.Pipelines.not_implemented/0
 fun Lagrange.Engine.Pipelines.observer/0
 fun Lagrange.Engine.Pipelines.observer/1
 fun Lagrange.Engine.Pipelines.owner/1
-fun Lagrange.Engine.Pipelines.pass_values/0
 fun Lagrange.Engine.Pipelines.profile_source/0
 fun Lagrange.Engine.Pipelines.profile_source/1
 fun Lagrange.Engine.Pipelines.prompt_source/0
@@ -1146,7 +1133,6 @@ fun Lagrange.Engine.Roles.Model.Identity.emit/4
 fun Lagrange.Engine.Roles.Model.Identity.from_context/1
 fun Lagrange.Engine.Roles.Model.Identity.new/2
 fun Lagrange.Engine.Roles.Model.Identity.new/3
-fun Lagrange.Engine.Roles.Model.Identity.wrap/1
 fun Lagrange.Engine.Roles.Model.Transcript.stream/3
 fun Lagrange.Engine.Roles.Model.Transcript.stream/4
 fun Lagrange.Engine.Roles.Model.Transcript.streaming/3
@@ -1156,13 +1142,11 @@ fun Lagrange.Engine.Roles.Model.complete/4
 fun Lagrange.Engine.Roles.Model.continues_plan?/1
 fun Lagrange.Engine.Roles.Model.delegated_attribution/2
 fun Lagrange.Engine.Roles.Model.interaction_ref/2
-fun Lagrange.Engine.Roles.Model.reply_contracts/0
 fun Lagrange.Engine.Roles.OutputContract.form/1
 fun Lagrange.Engine.Roles.OutputContract.form/2
 fun Lagrange.Engine.Roles.OutputContract.form/3
 fun Lagrange.Engine.Roles.OutputContract.form/4
 fun Lagrange.Engine.Roles.OutputContract.json_schema/1
-fun Lagrange.Engine.Roles.OutputContract.keys/1
 fun Lagrange.Engine.Roles.OutputContract.names/1
 fun Lagrange.Engine.Roles.OutputContract.new/1
 fun Lagrange.Engine.Roles.OutputContract.person_language/1
@@ -1183,7 +1167,6 @@ fun Lagrange.Engine.Routes.cast/1
 fun Lagrange.Engine.Routes.deciders/0
 fun Lagrange.Engine.Routes.declares?/2
 fun Lagrange.Engine.Routes.escalated?/1
-fun Lagrange.Engine.Routes.for_size/1
 fun Lagrange.Engine.Routes.for_starting_stage/1
 fun Lagrange.Engine.Routes.names/0
 fun Lagrange.Engine.Routes.not_run/2
@@ -1213,7 +1196,6 @@ fun Lagrange.Engine.RunFactsMove.unmoved/0
 fun Lagrange.Engine.RunFactsMove.unmoved/1
 fun Lagrange.Engine.RunStatus.derive/1
 fun Lagrange.Engine.RunStatus.equivalent_states/0
-fun Lagrange.Engine.RunWall.kinds/0
 fun Lagrange.Engine.RunWorkspace.attachment/1
 fun Lagrange.Engine.RunWorkspace.environment_id/1
 fun Lagrange.Engine.RunWorkspace.needed?/1
@@ -1331,10 +1313,7 @@ fun Lagrange.Engine.Waiting.stop/1
 fun Lagrange.Engine.Walls.Detect.failure_set/1
 fun Lagrange.Engine.Walls.Detect.new/1
 fun Lagrange.Engine.Walls.Detect.step/2
-fun Lagrange.Engine.Walls.Detect.thresholds/0
 fun Lagrange.Engine.Walls.Detect.walls/1
-fun Lagrange.Engine.Walls.Detect.writing_tools/0
-fun Lagrange.Engine.Walls.code?/1
 fun Lagrange.Engine.Walls.codes/0
 fun Lagrange.Engine.Walls.directive_mid_run/2
 fun Lagrange.Engine.Walls.record/1
@@ -1446,7 +1425,6 @@ fun Lagrange.TestKit.GeneratedApp.workspace!/2
 fun Lagrange.TestKit.GeneratedApp.workspace!/3
 fun Lagrange.TestKit.GeneratedApp.workspace!/4
 fun Lagrange.Tracing.Egress.allowed_attributes/0
-fun Lagrange.Tracing.Egress.allowed_events/0
 fun Lagrange.Tracing.Egress.last_export/0
 fun Lagrange.Tracing.Egress.scrub/1
 fun Lagrange.Tracing.RunIds.ids/1

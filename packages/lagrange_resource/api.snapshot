@@ -119,7 +119,6 @@ fun Lagrange.Resource.Feed.absorb/2
 fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
-fun Lagrange.Resource.Objectives.edits/1
 fun Lagrange.Resource.Objectives.funnel_store/0
 fun Lagrange.Resource.Objectives.funnels/1
 fun Lagrange.Resource.Objectives.slos/1
@@ -143,7 +142,6 @@ fun Lagrange.Resource.Span.outcome/1
 fun Lagrange.Resource.Span.report_tenant/1
 fun Lagrange.Resource.Span.span/3
 fun Lagrange.Resource.Span.span/4
-fun Lagrange.Resource.Verification.Info.ensures/1
 fun Lagrange.Resource.Verification.Info.outcomes/1
 fun Lagrange.Resource.Verification.Info.outcomes/2
 fun Lagrange.Resource.Verification.Info.state/2
