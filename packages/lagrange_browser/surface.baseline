@@ -24,4 +24,3 @@ own-package LagrangeBrowser.BrowserSandbox.host_root/0
 own-package LagrangeBrowser.BrowserSandbox.node/2
 own-package LagrangeBrowser.BrowserSandbox.open/2
 own-package LagrangeBrowser.BrowserSandbox.workspace/1
-own-package LagrangeBrowser.ImagePrune.superseded/2

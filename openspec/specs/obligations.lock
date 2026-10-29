@@ -1157,9 +1157,11 @@ platform/FR-032	d42b82f44d3b
 platform/FR-033	15469cce7a37
 	platform/FR-033/S1	9a3df02b3449
 	platform/FR-033/S2	970d5f544ca5
-platform/FR-034	8ec1e2654f59
+platform/FR-034	468804681bba
 	platform/FR-034/S1	312a756b7b9d
 	platform/FR-034/S2	35e5fd7fa490
+	platform/FR-034/S3	8d659e7168b2
+	platform/FR-034/S4	d401e10494df
 platform/FR-035	f7fbcc6e93fd
 	platform/FR-035/S1	5d283187a52b
 	platform/FR-035/S2	c51b5a7e32d4

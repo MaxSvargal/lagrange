@@ -1,0 +1,25 @@
+# lagrange_hosting
+
+Hosting generated applications, as an extension a product registers
+(`platform/FR-034`): environments, deployments and BEAM sandboxes, the
+publish pipeline, per-application data stores, secrets, settings and payment
+connections, the AI gateway, and custom domains with the edge proxy and its
+certificate gate.
+
+A product that generates applications registers it with its product port:
+
+```elixir
+extensions do
+  extension Lagrange.Hosting.Extension, options: [product: MyProduct.HostingPort]
+end
+```
+
+`MyProduct.HostingPort` implements `Lagrange.Hosting.Product`. Without it the
+boot stops naming the extension and the missing option. A product that does
+not register the extension starts none of hosting's children, queues,
+schedules or routes.
+
+The package ships two migration templates under `priv/templates/migrations`
+that rename stored `Axonn.Hosting.*` and `Axonn.Routing.*` job and outbox
+names: `move_hosting_names.exs` with the pin that adopts the package, and
+`move_the_old_node_hosting_names.exs` one release later.

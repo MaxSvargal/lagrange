@@ -21,7 +21,6 @@ own-package Lagrange.Accounts.Telemetry.organization_existing/2
 own-package Lagrange.Accounts.User.operator_email/1
 own-package Lagrange.Accounts.User.operator_email_domain/0
 dead Lagrange.Accounts.VerifyEmailDomain.verification_window_hours/0
-own-package Lagrange.AdvisoryLock.key/1
 test-only Lagrange.Assets.Asset.origins/0
 dead Lagrange.Assets.Asset.states/0
 own-package Lagrange.Assets.Materialization.materialize/3
@@ -101,7 +100,6 @@ own-package Lagrange.Storage.Filesystem.remove_tenant/1
 own-package Lagrange.Storage.Objects.configuration/0
 own-package Lagrange.Storage.Objects.delete_export/3
 own-package Lagrange.Storage.Objects.export_key/3
-own-package Lagrange.Storage.Objects.key/1
 own-package Lagrange.Storage.Objects.list_keys/2
 own-package Lagrange.Storage.Objects.presign_get/2
 own-package Lagrange.Storage.Objects.tenant_prefix/1
@@ -154,19 +152,13 @@ env lib/lagrange/tenancy/tenant.ex 2
 own-package Lagrange.Accounts.EmailDomainClaim.join_name/1
 own-package Lagrange.Accounts.IdentityMail.deliver_later/1
 own-package Lagrange.Accounts.Locale.current/1
-own-package Lagrange.Accounts.MailLayout.escape/1
 own-package Lagrange.Accounts.MailLayout.language/1
 own-package Lagrange.Accounts.MailLayout.put/5
 own-package Lagrange.Accounts.MailLayout.put_language/2
 own-package Lagrange.Accounts.MessengerLink.hash_token/1
 own-package Lagrange.Accounts.MessengerLink.topic/1
-own-package Lagrange.Accounts.Notification.Channel.deliver/3
-own-package Lagrange.Accounts.Notification.Mail.because/3
 own-package Lagrange.Accounts.Notification.Mail.frame/5
-own-package Lagrange.Accounts.Notification.Mail.from_address/0
-own-package Lagrange.Accounts.Notification.Mail.put_language/2
 own-package Lagrange.Accounts.Notification.Telegram.webhook_secret/0
-own-package Lagrange.Accounts.Notification.recipients/4
 own-package Lagrange.Accounts.Organization.organization_invitations/1
 own-package Lagrange.Accounts.Organization.organization_members/1
 own-package Lagrange.Accounts.Organization.organization_roster/1
@@ -174,7 +166,6 @@ own-package Lagrange.Accounts.PlatformRoles.role_names/0
 own-package Lagrange.Accounts.PlatformRoles.set/2
 own-package Lagrange.Accounts.crontab/0
 own-package Lagrange.AdvisoryLock.lock!/2
-own-package Lagrange.AdvisoryLock.with_lock/4
 own-package Lagrange.Assets.Asset.abandoned_cutoff/0
 own-package Lagrange.Assets.Materialization.directory/1
 own-package Lagrange.Assets.poster_key/1
@@ -183,7 +174,6 @@ own-package Lagrange.Assets.upload_refusal/1
 own-package Lagrange.Billing.CreditPack.price/2
 own-package Lagrange.Billing.Plan.overage_price/2
 own-package Lagrange.Billing.Plan.price/2
-own-package Lagrange.Billing.Providers.Stripe.Request.request/4
 own-package Lagrange.Billing.Subscriptions.cancel/1
 own-package Lagrange.Billing.Subscriptions.change_plan/4
 own-package Lagrange.Billing.Subscriptions.checkout/4
@@ -219,7 +209,6 @@ own-package Lagrange.Billing.payments?/0
 own-package Lagrange.Billing.seed_plans/1
 own-package Lagrange.Billing.sold_by_contact?/1
 own-package Lagrange.Billing.topic/1
-own-package Lagrange.Host.uid/0
 own-package Lagrange.Json.decode_object/1
 own-package Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
 own-package Lagrange.Mailer.UnisenderGo.Credential.key/0
@@ -257,7 +246,6 @@ own-package Lagrange.Platform.Repo.PoolSize.shortfall/2
 own-package Lagrange.Platform.Serving.stop/0
 own-package Lagrange.Platform.Starter.files/2
 own-package Lagrange.Platform.Starter.templates/0
-own-package Lagrange.Poll.until/2
 own-package Lagrange.Product.Declaration.channel_names/0
 own-package Lagrange.Product.Declaration.urgent_subjects/0
 own-package Lagrange.Storage.Author.origin_trailer/0
@@ -283,7 +271,6 @@ own-package Lagrange.Tenancy.Plans.tokens_per_credit/0
 own-package Lagrange.Tenancy.Workers.PurgeTenant.enqueue/1
 own-package Lagrange.Tenancy.Workers.TenantWorker.resumes?/1
 own-package Lagrange.Tenancy.crontab/0
-own-package Lagrange.Verification.Resolver.txt/1
 own-package Mix.Tasks.Lagrange.Headless.headless/1
 product Lagrange.Platform.Release.run_steps/1
 product Lagrange.Platform.Release.steps/0

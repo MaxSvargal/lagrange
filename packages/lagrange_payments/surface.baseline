@@ -4,8 +4,6 @@ dead LagrangePayments.Fake.deliver_to/1
 dead LagrangePayments.Key.looks_like/1
 dead LagrangePayments.Provider.mode/1
 dead LagrangePayments.Provider.notifies?/1
-dead LagrangePayments.Providers.Stripe.events/0
-dead LagrangePayments.webhook_path/0
 own-package LagrangePayments.Clock.movable?/0
 own-package LagrangePayments.Clock.now/0
 own-package LagrangePayments.Clock.offset/0
@@ -31,8 +29,6 @@ own-package LagrangePayments.Stripe.retrieve_refund/1
 own-package LagrangePayments.Stripe.retrieve_session/1
 own-package LagrangePayments.Stripe.to_stripe/2
 own-package LagrangePayments.Webhook.sign/3
-own-package LagrangePayments.secret_key_name/0
-own-package LagrangePayments.webhook_secret_name/0
 test-only LagrangePayments.BodyReader.read_body/3
 test-only LagrangePayments.Clock.reset/0
 test-only LagrangePayments.Clock.travel/1

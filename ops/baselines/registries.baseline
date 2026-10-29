@@ -4,4 +4,5 @@ config unused lagrange_test_kit.greeting
 config unused lagrange_test_kit.ports
 queues foreign trigger_convergence Lagrange.ModelAccess.MediaJob
 queues undeclared observability
+queues unused deployment
 queues unused tenant_work

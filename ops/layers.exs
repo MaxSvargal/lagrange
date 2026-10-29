@@ -50,7 +50,9 @@
       "packages/lagrange_test_kit_web/",
       "packages/lagrange_web_kit/"
     ],
-    capability: [],
+    capability: [
+      "packages/lagrange_hosting/"
+    ],
     product: %{}
   ]
 }
