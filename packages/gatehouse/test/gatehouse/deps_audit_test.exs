@@ -87,4 +87,42 @@ defmodule Gatehouse.DepsAuditTest do
     assert retired =~ "Found retired packages"
     assert ["advisory feed unavailable, advisories unchecked: " <> _] = report.reported
   end
+
+  @tag :tmp_dir
+  @tag subject: "Gatehouse.DepsAudit.lockfiles/1/tracked-only"
+  test "a lockfile a test left untracked or ignored under tmp/ is not audited", %{tmp_dir: root} do
+    git! = fn args -> {_, 0} = System.cmd("git", args, cd: root) end
+    vulnerable = ~s(%{"bandit": {:hex, :bandit, "1.5.7", "x", [:mix], [], "hexpm", "y"}}\n)
+
+    File.write!(Path.join(root, "mix.lock"), "%{}\n")
+    File.write!(Path.join(root, ".gitignore"), "/apps/a/tmp/ignored/\n")
+
+    for dir <- ["apps/a/tmp/ignored", "apps/a/tmp/untracked"] do
+      File.mkdir_p!(Path.join(root, dir))
+      File.write!(Path.join([root, dir, "mix.lock"]), vulnerable)
+    end
+
+    git!.(["init", "-q"])
+    git!.(["add", "mix.lock", ".gitignore"])
+
+    assert DepsAudit.lockfiles(root) == ["mix.lock"]
+
+    git!.(["add", "-f", "apps/a/tmp/untracked/mix.lock"])
+    assert DepsAudit.lockfiles(root) == ["apps/a/tmp/untracked/mix.lock", "mix.lock"]
+  end
+
+  @tag subject: "Gatehouse.DepsAudit.report/4/unparsed-report"
+  test "a report that does not parse is reported naming the command, with valid text" do
+    latin1 =
+      ~s({"pass":false,"vulnerabilities":[{"description":"a \\x{2014} b ) <> <<167>> <> ~s("}]})
+
+    report =
+      DepsAudit.report(@hex_clean, {"==> mix_audit\n" <> latin1 <> "\n", 1}, "", ["plug"])
+
+    assert report.failing == []
+    assert [unparsed] = report.reported
+    assert unparsed =~ "`mix deps.audit --format json` printed a report that does not parse"
+    assert unparsed =~ "advisories unchecked: {\"pass\":false"
+    assert String.valid?(unparsed)
+  end
 end

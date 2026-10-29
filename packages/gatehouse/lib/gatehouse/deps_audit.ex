@@ -1,9 +1,10 @@
 defmodule Gatehouse.DepsAudit do
   @moduledoc """
   Audits the locked dependencies (`testing/FR-297`): `mix hex.audit` for
-  retired packages and `mix deps.audit` for advisories. A finding fails
-  unless a row of `deps.accepted` names it; a row that matches nothing is
-  reported as stale, and an audit that cannot fetch its feed is reported.
+  retired packages and `mix deps.audit` for advisories in the git-tracked
+  lockfiles. A finding fails unless a row of `deps.accepted` names it; a row
+  that matches nothing is reported as stale, and an audit that cannot fetch
+  its feed, or prints a report that does not parse, is reported.
 
   A `deps.accepted` row is `<advisory id or CVE> <package> <reason>`, or
   `retired <package> <reason>`; `#` starts a comment.
@@ -12,6 +13,8 @@ defmodule Gatehouse.DepsAudit do
   @file_name "deps.accepted"
   @cve ~r/CVE-\d{4}-\d+/
   @hex_found ["Found retired packages", "Found packages with security advisories"]
+  @lockfiles ["mix.lock", ":(glob)apps/**/mix.lock"]
+  @audit_command ["deps.audit", "--format", "json"]
 
   @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
 
@@ -24,19 +27,60 @@ defmodule Gatehouse.DepsAudit do
 
     env = [
       {"HEX_IGNORE_ADVISORIES", ids(rows, &(&1 != "retired"))},
-      {"HEX_IGNORE_RETIREMENTS", ids(rows, &(&1 == "retired"))}
+      {"HEX_IGNORE_RETIREMENTS", ids(rows, &(&1 == "retired"))},
+      {"ELIXIR_ERL_OPTIONS", erl_options()}
     ]
 
     hex = System.cmd("mix", ["hex.audit"], cd: root, stderr_to_stdout: true, env: env)
-
-    audit =
-      System.cmd("mix", ["deps.audit", "--format", "json"], cd: root, stderr_to_stdout: true)
+    audit = advisory_audit(root, env)
 
     locked =
       root |> Path.join("mix.lock") |> Mix.Dep.Lock.read() |> Map.keys() |> Enum.map(&to_string/1)
 
     report(hex, audit, accepted, locked)
   end
+
+  @doc false
+  @spec lockfiles(Path.t()) :: [Path.t()]
+  def lockfiles(root) do
+    listed =
+      case System.cmd("git", ["ls-files", "-z", "--" | @lockfiles],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {out, 0} -> String.split(out, <<0>>, trim: true)
+        _ -> ["mix.lock"]
+      end
+
+    Enum.filter(listed, &File.regular?(Path.join(root, &1)))
+  end
+
+  defp advisory_audit(root, env) do
+    scope =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-deps-audit-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+    for lockfile <- lockfiles(root) do
+      File.mkdir_p!(Path.join(scope, Path.dirname(lockfile)))
+      File.cp!(Path.join(root, lockfile), Path.join(scope, lockfile))
+    end
+
+    try do
+      System.cmd("mix", @audit_command ++ ["--path", scope],
+        cd: root,
+        stderr_to_stdout: true,
+        env: env
+      )
+    after
+      File.rm_rf(scope)
+    end
+  end
+
+  defp erl_options,
+    do:
+      String.trim("#{System.get_env("ELIXIR_ERL_OPTIONS")} -kernel standard_io_encoding unicode")
 
   @doc """
   `mix hex.audit`'s and `mix deps.audit --format json`'s `{output, status}`
@@ -96,8 +140,14 @@ defmodule Gatehouse.DepsAudit do
 
     case JSON.decode(line) do
       {:ok, %{"vulnerabilities" => found}} -> {Enum.map(found, &advisory/1), []}
-      _ -> {nil, [unavailable(output)]}
+      _ when line == "" -> {nil, [unavailable(output)]}
+      error -> {nil, [unparsed(line, error)]}
     end
+  end
+
+  defp unparsed(line, error) do
+    "`mix #{Enum.join(@audit_command, " ")}` printed a report that does not parse " <>
+      "(#{inspect(error)}), advisories unchecked: #{excerpt(line)}"
   end
 
   defp advisory(%{"dependency" => dependency, "advisory" => advisory}) do
@@ -141,7 +191,7 @@ defmodule Gatehouse.DepsAudit do
 
   defp hex_failing({output, status}) do
     if status != 0 and Enum.any?(@hex_found, &(output =~ &1)),
-      do: ["mix hex.audit:\n" <> String.trim(output)],
+      do: ["mix hex.audit:\n" <> (output |> String.trim() |> String.replace_invalid())],
       else: []
   end
 
@@ -153,5 +203,11 @@ defmodule Gatehouse.DepsAudit do
       else: []
   end
 
-  defp last_line(output), do: output |> String.trim() |> String.split("\n") |> List.last()
+  defp last_line(output),
+    do: output |> String.trim() |> String.split("\n") |> List.last() |> excerpt()
+
+  defp excerpt(text) do
+    text = String.replace_invalid(text)
+    if String.length(text) > 200, do: String.slice(text, 0, 200) <> "...", else: text
+  end
 end

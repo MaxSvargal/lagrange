@@ -112,6 +112,18 @@ defmodule Gatehouse.GatesTest do
     assert Enum.map(results, & &1.status) == [:failed, :ok]
   end
 
+  @tag subject: "Gatehouse.Gates/invalid-utf8-output-prefixed"
+  test "a step side by side with another that prints invalid UTF-8 is prefixed, not the end of the run" do
+    garbled = pass("deps.audit", run: fn _ -> IO.puts("feed: " <> <<167>>) end, after: [])
+
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert Enum.map(Gates.run([garbled, pass("format")]), & &1.status) == [:ok, :ok]
+      end)
+
+    assert output =~ "[deps.audit] feed: �"
+  end
+
   @tag subject: "Gatehouse.Gates/scoped-step-diff-cannot-affect"
   test "a scoped step the diff cannot affect is unaffected, and runs with the planner's argv" do
     seen = self()
