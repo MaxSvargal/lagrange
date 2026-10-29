@@ -48,6 +48,13 @@ Build engine rows in a test through `Lagrange.Engine.Test.Generators`
 `project/1` builds the `:project` given name, so a host package's or the
 product's project resource wins. Never chain engine actions in a `setup`.
 
+A package test that needs a pipeline runs `Lagrange.Engine.Test.FixtureProduct`
+(pipeline `:fixture`; routes `:report`, `:signing` starting at the signer, and
+the parked `:imported`), not one of its own: name
+`Lagrange.Engine.Test.FixtureProduct.Pipelines` in
+`config :lagrange_engine, Lagrange.Engine, pipelines:` and `given: [:run]`
+takes its first route.
+
 ## Sub-rules
 
 - `lagrange_engine:pipelines`: sections, stages, artifacts, gates.

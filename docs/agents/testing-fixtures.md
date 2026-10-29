@@ -73,6 +73,12 @@ process and its callers, so the test stays `async: true`. Assert on
 `Mechanism.last(:provision)` or `Mechanism.calls/1`, and fail one call with
 `Mechanism.fail_next/2`.
 
+A package test that runs a pipeline runs the fixture product,
+`Lagrange.Engine.Test.FixtureProduct` (`testing/FR-312`): two roles, a gate,
+a check, an artifact type and the routes `:report`, `:signing` (starting at
+the signer) and `:imported` (parked). Hosting's test config registers it
+alone, so `given: [:run]` there takes `:report`.
+
 ## Tenant isolation is generated
 
 Do not write a test that seeds a row for one tenant and reads, updates or

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hosting's tests run the engine's fixture product: its test config names
+  `Lagrange.Engine.Test.FixtureProduct.Pipelines` and the platform's engine
+  ports, so `given: [:run]` works in a hosting test (`testing/FR-312`).
 - `Lagrange.Hosting.Test.Mechanism` ships in `lib/` (test env only): an
   owner-scoped sandbox mechanism double, `:healthy`, `:failing` or
   `:healing`, installed with `install/2` or `given: [:sandbox]`; an

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Test.FixtureProduct` ships in `lib/` (test env only), with
+  `Lagrange.Engine.Test.FixtureProduct.Pipelines`, a registry naming it alone.
+  Its routes add `:signing`, starting at the signer, and the parked
+  `:imported`. `Generators.run(route: pipeline)` takes the pipeline's first
+  unparked route (`testing/FR-312`).
 - `Lagrange.Engine.Test.Generators` and `Lagrange.Engine.Test.GeneratorRows`
   ship in `lib/` (test env only), so a product builds projects, threads and
   runs without copying them. `Generators.Engine.*` and

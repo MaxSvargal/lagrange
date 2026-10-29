@@ -64,7 +64,7 @@ if Mix.env() == :test do
     Takes `scope:` (else builds one), `thread:` (else builds one through
     `thread/1` with its own options), `instruction:`, `environment_id:`,
     `starting_stage:`, `route:`, a route name or a pipeline name whose first
-    route it takes (default the first route declared), and `stage:`, the
+    unparked route it takes (default the first route declared), and `stage:`, the
     stage it starts at (default the route's starting stage).
     """
     @spec run(keyword() | map()) :: Lagrange.Engine.Run.t()
@@ -109,7 +109,10 @@ if Mix.env() == :test do
       if route in Lagrange.Engine.Routes.names() do
         %{route: route}
       else
-        [first | _] = route |> Lagrange.Engine.Pipelines.routes() |> Map.keys() |> Enum.sort()
+        [first | _] =
+          for({name, start} <- Lagrange.Engine.Pipelines.routes(route), start, do: name)
+          |> Enum.sort()
+
         %{route: first, pipeline: route}
       end
     end
