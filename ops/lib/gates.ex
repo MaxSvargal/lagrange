@@ -54,7 +54,7 @@ defmodule Ops.Gates do
     [compile | rest] = checks()
 
     static =
-      [compile | rest] ++
+      [compile | Enum.map(rest, &fail_late_deprecations/1)] ++
         [
           step("openspec.check", "every OpenSpec and docs process check",
             run: task("openspec.check"),
@@ -363,6 +363,10 @@ defmodule Ops.Gates do
         | paths: ["packages/*/{lib,test}/**", "packages/*/complexity.ceiling"]
       },
       %{
+        Gatehouse.Steps.step(:deprecations)
+        | paths: ["packages/*/lib/**/*.ex", "packages/gatehouse/lib/gatehouse/deprecations.ex"]
+      },
+      %{
         Gatehouse.Steps.step(:registries)
         | paths: [
             "packages/*/{lib,dev,test,config,priv}/**",
@@ -397,6 +401,16 @@ defmodule Ops.Gates do
       )
     ]
   end
+
+  defp fail_late_deprecations(%{name: "deprecations"} = step),
+    do: %{
+      step
+      | checks: "deprecations more than 30 days past their removal date fail (`testing/FR-300`)",
+        command: "gatehouse.deprecations --fail-after 30",
+        run: task("gatehouse.deprecations", ["--fail-after", "30"])
+    }
+
+  defp fail_late_deprecations(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

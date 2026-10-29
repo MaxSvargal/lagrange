@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:deprecations`, which runs `mix
+  gatehouse.deprecations`: each `@deprecated`, `@doc deprecated:` or
+  `@moduledoc deprecated:` past its `Removed after YYYY-MM-DD.` date is
+  reported by its function, and one with no date is reported.
+  `--fail-after DAYS` fails on one more than that many days past
+  (`testing/FR-300`).
 - `mix gatehouse.deps_audit` audits only the git-tracked `mix.lock` and
   `apps/**/mix.lock` (`Gatehouse.DepsAudit.lockfiles/1`), so a lockfile a
   test left in the tree no longer fails the step. It runs both audits with
