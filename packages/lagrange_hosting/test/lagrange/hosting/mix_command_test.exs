@@ -117,7 +117,10 @@ defmodule Lagrange.Hosting.MixCommandTest do
     manifest
   end
 
-  @tag subject: "Lagrange.Hosting.MixCommand/fetching-dependencies-changed-nothing-keeps-their"
+  @tag subject: [
+         "Lagrange.Hosting.MixCommand/fetching-dependencies-changed-nothing-keeps-their",
+         "agents/FR-490/S1"
+       ]
   test "fetching dependencies that changed nothing keeps their builds", ctx do
     manifest = built(ctx)
 
@@ -125,7 +128,10 @@ defmodule Lagrange.Hosting.MixCommandTest do
     assert File.read!(manifest) == "built"
   end
 
-  @tag subject: "Lagrange.Hosting.MixCommand/fetching-dependencies-changed-vendored-code-rebuilds"
+  @tag subject: [
+         "Lagrange.Hosting.MixCommand/fetching-dependencies-changed-vendored-code-rebuilds",
+         "agents/FR-490/S2"
+       ]
   test "fetching dependencies that changed vendored code rebuilds", ctx do
     manifest = built(ctx)
 

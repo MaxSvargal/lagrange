@@ -15,6 +15,7 @@ dead Lagrange.Platform.Release.rollback/2
 dead Lagrange.Platform.Test.queues/0
 dead Lagrange.Platform.Test.surface/0
 dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
+dead Mix.Tasks.Lagrange.Host.Playbook.findings/1
 option challenge_resource
 option passkey_resource
 option relying_party
@@ -104,9 +105,12 @@ own-package Lagrange.Product.Declaration.meters/0
 own-package Lagrange.Product.Declaration.sources/0
 own-package Lagrange.Product.Declaration.subjects/0
 own-package Lagrange.Product.Info.kinds/1
+own-package Lagrange.Product.Info.left_out/1
 own-package Lagrange.Product.Info.meters/1
 own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
+own-package Lagrange.Product.Wiring.prose_findings/1
+own-package Lagrange.Product.framework_root/0
 own-package Lagrange.Product.platform_kinds/0
 own-package Lagrange.Product.platform_subjects/0
 own-package Lagrange.Product.units/0

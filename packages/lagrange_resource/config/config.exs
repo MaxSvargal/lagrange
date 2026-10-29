@@ -20,8 +20,8 @@ if config_env() == :test do
   config :lagrange_resource, Lagrange.Resource.TestRepo,
     url:
       System.get_env("DATABASE_URL") ||
-        "ecto://#{System.get_env("LAGRANGE_DB_SUPERUSER") || System.get_env("AXONN_DB_SUPERUSER", "postgres")}:" <>
-          "#{System.get_env("LAGRANGE_DB_SUPERPASS") || System.get_env("AXONN_DB_SUPERPASS", "postgres")}@" <>
+        "ecto://#{System.get_env("AXONN_DB_SUPERUSER", "postgres")}:" <>
+          "#{System.get_env("AXONN_DB_SUPERPASS", "postgres")}@" <>
           "#{System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost")}:" <>
           "#{System.get_env("LAGRANGE_TEST_DB_PORT") || System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5432")}/" <>
           "axonn_resource_test#{System.get_env("MIX_TEST_PARTITION")}",

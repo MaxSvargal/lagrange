@@ -287,6 +287,14 @@ The extensions the release runs, in start order. Without the section, the platfo
 
 
 
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`leaves_out`](#extensions-leaves_out){: #extensions-leaves_out } | `list(atom)` | `[]` | Default extensions the product leaves out on purpose; the boot does not warn about them. |
+
+
+
 ### extensions.extension
 ```elixir
 extension module

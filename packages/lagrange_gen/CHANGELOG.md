@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` runs `mix lagrange.host.playbook` before the gate
+  when the product's `site.yml` is generated (`deployment/FR-095`).
+- `mix lagrange_gen.prewarm.lock` runs `lagrange_hosting`'s `prewarm-build.sh`.
+
 - `mix lagrange.install` names its removal date, 2026-12-31.
 - `mix lagrange.upgrade <ref>` moves a product's Lagrange pin in one
   command: the `ref:`, `mix deps.update lagrange`, each used package's

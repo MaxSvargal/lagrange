@@ -25,7 +25,7 @@ defmodule Lagrange.Hosting.CompletionBuildWaitTest do
     end
   end
 
-  @tag subject: "Lagrange.Hosting.Probe/route-asked-again-server-building"
+  @tag subject: ["Lagrange.Hosting.Probe/route-asked-again-server-building", "agents/FR-491/S1"]
   test "a route is asked again while the server is building" do
     asked = building([true, true])
     started = System.monotonic_time(:millisecond)
@@ -37,7 +37,7 @@ defmodule Lagrange.Hosting.CompletionBuildWaitTest do
     assert asked.() == false
   end
 
-  @tag subject: "Lagrange.Hosting.Probe/wait-stops-build-ceiling"
+  @tag subject: ["Lagrange.Hosting.Probe/wait-stops-build-ceiling", "agents/FR-491/S2"]
   test "the wait stops at the build ceiling" do
     forever = fn -> true end
 

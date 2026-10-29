@@ -35,6 +35,20 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
     end
   end
 
+  defmodule Waived do
+    use Lagrange.Product
+
+    identity do
+      name("Waived")
+      currency(:usd)
+    end
+
+    extensions do
+      leaves_out([Lagrange.Billing.Extension])
+      extension(Lagrange.ModelAccess.Extension)
+    end
+  end
+
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
@@ -94,5 +108,16 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
     assert log =~ "leaves out Lagrange.Billing.Extension"
     assert log =~ "leaves out Lagrange.Storage.Extension"
     refute log =~ "leaves out Lagrange.ModelAccess.Extension"
+  end
+
+  @tag scenario: "platform/FR-072/S12"
+  test "a default extension the section leaves out on purpose is not warned about" do
+    registering(Waived)
+
+    log = capture_log(fn -> assert :ok = Platform.boot!() end)
+
+    refute log =~ "leaves out Lagrange.Billing.Extension"
+    assert log =~ "leaves out Lagrange.Storage.Extension"
+    refute Keyword.has_key?(oban()[:queues], :billing_events)
   end
 end

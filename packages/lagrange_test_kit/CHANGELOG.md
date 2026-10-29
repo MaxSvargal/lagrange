@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.ServicePin.read/2` merges the framework's `services.env`
+  with the product's; a product file is optional (`deployment/FR-053`).
+
 - `LagrangeTestKit.migration_paths/0` lists the migrations of each loaded
   Lagrange application, and the kernel's standalone host's when compiled,
   for a test helper's `migrations:` (`platform/FR-079`).

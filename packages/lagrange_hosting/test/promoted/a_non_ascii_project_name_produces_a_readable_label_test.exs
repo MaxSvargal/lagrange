@@ -25,6 +25,8 @@ defmodule Lagrange.Hosting.Promoted.ANonAsciiProjectNameProducesAReadableLabelTe
   """
   use ExUnit.Case, async: true
 
+  @moduletag scenario: "routing/FR-047/S1"
+
   alias Lagrange.Hosting.Routing.Label
 
   # One per script rather than one per language: the point is that the

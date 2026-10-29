@@ -31,6 +31,9 @@
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
   is. Call either from an `async: false` test; an `async: true` one is refused.
+- The PostgreSQL image a run starts: `LagrangeTestKit.Database.image/3` reads
+  `LAGRANGE_POSTGRES_IMAGE`, then the product's `services.env`, then the
+  framework's pin (`deployment/FR-053`).
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
 - `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of

@@ -101,7 +101,6 @@ own-package Gatehouse.Gates.tree_hash/1
 own-package Gatehouse.Githooks.dir/0
 own-package Gatehouse.Githooks.install/2
 own-package Gatehouse.Glob.match?/2
-own-package Gatehouse.Glob.to_regex/1
 own-package Gatehouse.Graph.Baseline.compare/2
 own-package Gatehouse.Graph.Baseline.lowered/2
 own-package Gatehouse.Graph.Baseline.read/1

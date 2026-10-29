@@ -31,6 +31,9 @@ defmodule Gatehouse.Tests.LanesTest do
 
     @impl true
     def named_lanes("first", _args), do: [hd(base_lanes())]
+
+    @impl true
+    def gate_lanes(_args), do: [{"gate", "", {:script, "./gate.sh"}, []}]
   end
 
   defmodule Budget do
@@ -78,6 +81,15 @@ defmodule Gatehouse.Tests.LanesTest do
   test "--dry-run prints each lane with its env and runs nothing", %{root: root} do
     assert :ok = Lanes.main(["--dry-run", "--set", "first"], root: root, table: Table)
     assert_received {:mix_shell, :info, ["one: mix test in one MIX_ENV=test"]}
+  end
+
+  test "--gate --dry-run prints the gate lanes and runs none", %{root: root} do
+    File.write!(Path.join(root, "gate.sh"), "#!/bin/sh\ntouch ran\n")
+    File.chmod!(Path.join(root, "gate.sh"), 0o755)
+
+    assert :ok = Lanes.affected(["--gate", "--dry-run"], root: root, table: Table)
+    assert_received {:mix_shell, :info, ["gate: ./gate.sh in  "]}
+    refute File.exists?(Path.join(root, "ran"))
   end
 
   test "runs two lanes side by side and retries a failure alone", %{root: root} do

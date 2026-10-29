@@ -92,7 +92,13 @@ defmodule Gatehouse.SourceCache do
       path = file(scan)
       tmp = "#{path}.#{System.unique_integer([:positive])}"
       File.mkdir_p!(store())
-      File.write!(tmp, :erlang.term_to_binary(:ets.match_object(table, {{scan, :_}, :_, :_})))
+
+      rows =
+        for {{_, file}, _, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
+            File.exists?(file),
+            do: row
+
+      File.write!(tmp, :erlang.term_to_binary(rows))
       File.rename!(tmp, path)
     end
 
@@ -125,7 +131,7 @@ defmodule Gatehouse.SourceCache do
       :ets.member(table, {:loaded, scan}) ->
         :ok
 
-      :ets.insert_new(table, {{:loading, scan}, nil, nil}) ->
+      :ets.insert_new(table, {{:loading, scan}, self(), nil}) ->
         try do
           :ets.insert(table, read(file(scan)))
         after
@@ -133,8 +139,16 @@ defmodule Gatehouse.SourceCache do
         end
 
       true ->
+        release_dead_loader(table, scan)
         Process.sleep(5)
         load(table, scan)
+    end
+  end
+
+  defp release_dead_loader(table, scan) do
+    with [{_, loader, _} = row] when is_pid(loader) <- :ets.lookup(table, {:loading, scan}),
+         false <- Process.alive?(loader) do
+      :ets.delete_object(table, row)
     end
   end
 
@@ -142,7 +156,7 @@ defmodule Gatehouse.SourceCache do
     with {:ok, binary} <- File.read(path),
          {:ok, rows} when is_list(rows) <- safe_decode(binary) do
       File.touch(path)
-      Enum.filter(rows, fn {{_, file}, _, _} -> File.exists?(file) end)
+      rows
     else
       _ -> []
     end

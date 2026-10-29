@@ -64,24 +64,21 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` or
-  `AXONN_POSTGRES_IMAGE` in `env`, else the same keys of the nearest
-  `services.env` above `dir`. Raises naming both when neither exists.
+  `AXONN_POSTGRES_IMAGE` in `env`, else the same keys of the service pin
+  (`LagrangeTestKit.ServicePin.read/1`). Raises naming both when neither exists.
   """
-  @spec image(map(), Path.t()) :: String.t()
-  def image(env \\ System.get_env(), dir \\ File.cwd!()) do
-    with nil <- renamed(env, "POSTGRES_IMAGE"),
-         path when is_binary(path) <- LagrangeTestKit.ServicePin.nearest(dir),
-         image when is_binary(image) <-
-           path
-           |> File.read!()
-           |> LagrangeTestKit.ServicePin.parse()
-           |> renamed("POSTGRES_IMAGE") do
-      image
-    else
+  @spec image(map(), Path.t(), Path.t() | nil) :: String.t()
+  def image(
+        env \\ System.get_env(),
+        dir \\ File.cwd!(),
+        framework \\ LagrangeTestKit.ServicePin.framework()
+      ) do
+    case renamed(env, "POSTGRES_IMAGE") ||
+           renamed(LagrangeTestKit.ServicePin.read(dir, framework), "POSTGRES_IMAGE") do
       image when is_binary(image) ->
         image
 
-      _ ->
+      nil ->
         raise "no test database image: set LAGRANGE_POSTGRES_IMAGE, or add " <>
                 "LAGRANGE_POSTGRES_IMAGE (or AXONN_POSTGRES_IMAGE) to a services.env " <>
                 "at or above #{Path.expand(dir)}"

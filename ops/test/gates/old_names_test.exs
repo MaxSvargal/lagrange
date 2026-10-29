@@ -6,6 +6,11 @@ defmodule Ops.Gates.OldNamesTest do
 
   @moduletag :tmp_dir
 
+  setup %{tmp_dir: dir} do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    :ok
+  end
+
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
     File.mkdir_p!(Path.dirname(path))
@@ -37,5 +42,26 @@ defmodule Ops.Gates.OldNamesTest do
     )
 
     assert [%{line: 2}] = SourceRules.findings(dir, "old_names")
+  end
+
+  @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"
+  test "an ignored directory linking back to the checkout is not walked", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, ".gitignore", "tmp/\n")
+    put(dir, "packages/pkg/lib/pkg.ex", "AXONN_NEW_KNOB\n")
+
+    for n <- 1..3 do
+      File.mkdir_p!(Path.join(dir, "packages/pkg/tmp/t#{n}"))
+      File.ln_s!(dir, Path.join(dir, "packages/pkg/tmp/t#{n}/checkout"))
+    end
+
+    previous = :erlang.system_flag(:max_heap_size, %{size: 25_000_000, kill: true})
+    on_exit(fn -> :erlang.system_flag(:max_heap_size, previous) end)
+
+    {pid, ref} =
+      spawn_monitor(fn -> exit({:findings, SourceRules.findings(dir, "old_names")}) end)
+
+    assert_receive {:DOWN, ^ref, :process, ^pid, reason}, 30_000
+    assert {:findings, [%{file: "packages/pkg/lib/pkg.ex", line: 1}]} = reason
   end
 end

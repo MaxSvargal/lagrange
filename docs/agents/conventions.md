@@ -154,6 +154,8 @@ package on `plug`.
   | `assets` | `Lagrange.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
   | `billing` | `Lagrange.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `LagrangePayments` (`own-subscriptions-through-payments`) |
   | `operators` | `Lagrange.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
+  | `hosting` | `Lagrange.Hosting` | Project, Environment, SandboxRecord, Deployment and the application records: the sandbox, build and publish lifecycle (`adopt-the-hosting-requirements`) |
+  | `hosting-routing` | `Lagrange.Hosting.Routing` | DomainRegistration, ProjectLabel, CrawlerFile, AuthorizationRecord: labels, the certificate gate and the proxy route set |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
   alone (`mix openspec.ash.sync` sees only `ash_domains`): `deployment`,

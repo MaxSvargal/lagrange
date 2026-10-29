@@ -40,6 +40,8 @@ defmodule Lagrange.Hosting.Promoted.ImageAutobuildTest do
   end
 
   describe "a node that can build" do
+    @describetag scenario: "sandbox/FR-109/S4"
+
     test "builds the absent image from the recipe and logs it" do
       log =
         capture_log(fn ->
@@ -104,6 +106,8 @@ defmodule Lagrange.Hosting.Promoted.ImageAutobuildTest do
   end
 
   describe "a node that cannot build" do
+    @describetag scenario: "sandbox/FR-109/S5"
+
     test "runs nothing without a Docker-backed stack" do
       assert Builder.run(
                run: recorder(1),

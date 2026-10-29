@@ -147,6 +147,14 @@ defmodule Lagrange.Product.Dsl do
     name: :extensions,
     describe:
       "The extensions the release runs, in start order. Without the section, the platform's default set; an empty one runs the kernel only.",
+    schema: [
+      leaves_out: [
+        type: {:list, :atom},
+        default: [],
+        doc:
+          "Default extensions the product leaves out on purpose; the boot does not warn about them."
+      ]
+    ],
     entities: [@extension]
   }
 

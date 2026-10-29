@@ -6,7 +6,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
   import Gatehouse.SourceRules
 
   @allowlist "ops/baselines/old_names.tsv"
-  @globs ["packages/**/*", "packages/**/.*", "ops/**/*"]
+  @globs ["packages/**", "ops/**"]
   @skip ~r{(^|/)(_build|deps|node_modules|tmp|cover)/|(^|/)CHANGELOG[^/]*$}
   @old ~r/axonn/i
   @message "names `axonn`: name it `lagrange`/`LAGRANGE_` (reading the old name until 2026-12-31), " <>
@@ -18,10 +18,10 @@ defmodule Ops.Gates.SourceRules.OldNames do
   defp check(root) do
     rows = rows(root)
 
-    for rel <- files(root, @globs),
+    for rel <- listed(root, @globs),
         rel != @allowlist,
         not Regex.match?(@skip, rel),
-        patterns = for({paths, pattern} <- rows, rel in paths, do: pattern),
+        patterns = for({paths, pattern} <- rows, Regex.match?(paths, rel), do: pattern),
         line <-
           lines(
             root,
@@ -38,7 +38,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
         for line <- String.split(text, "\n", trim: true),
             not String.starts_with?(line, "#"),
             [glob, pattern, _reason] <- [String.split(line, "\t", parts: 3)],
-            do: {MapSet.new(files(root, glob)), Regex.compile!(pattern)}
+            do: {Gatehouse.Glob.to_regex(glob), Regex.compile!(pattern)}
 
       {:error, _} ->
         []

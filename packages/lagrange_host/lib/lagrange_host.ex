@@ -130,7 +130,12 @@ defmodule LagrangeHost do
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
-      {"LAGRANGE_PRODUCT", config.release}
+      {"LAGRANGE_PRODUCT", config.release},
+      {"LAGRANGE_SERVICES_FILE",
+       Path.join(
+         System.get_env("LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
+         "services.env"
+       )}
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
