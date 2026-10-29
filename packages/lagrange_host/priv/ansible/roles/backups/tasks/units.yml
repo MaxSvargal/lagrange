@@ -22,7 +22,7 @@
     owner: root
     group: root
     mode: "0755"
-  loop: [axonn-backup-signal, axonn-wal-archive-check, axonn-restore, axonn-restore-drill, axonn-rehearsal-export]
+  loop: [axonn-backup-signal, axonn-wal-archive-check, axonn-restore, axonn-restore-drill, axonn-rehearsal-export, axonn-product-dumps]
 
 - name: The signal unit
   ansible.builtin.template:

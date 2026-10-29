@@ -1,0 +1,105 @@
+- name: Verify deployment/FR-094/S1, S4 and S7
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files: [products.yml]
+  tasks:
+    - name: The loaded ruleset's output chain
+      ansible.builtin.command: nft list chain inet filter output
+      register: axonn_verify_output_chain
+      changed_when: false
+
+    - name: The ruleset as written
+      ansible.builtin.slurp:
+        src: /etc/nftables.conf
+      register: axonn_verify_nft_conf
+
+    - name: The firewall keeps each product's dist ports to its own account
+      ansible.builtin.assert:
+        that:
+          - axonn_verify_output_chain.stdout is search('dport \\{ 9100, 9101 \\} meta skuid != \\S+ drop')
+          - axonn_verify_output_chain.stdout is search('dport (\\{ )?9200( \\})? meta skuid != \\S+ drop')
+          - axonn_verify_output_chain.stdout is search('dport 4369 meta skuid != \\{')
+          - (axonn_verify_nft_conf.content | b64decode) is search('dport \\{ 9100, 9101 \\} meta skuid != "axonn" drop')
+          - (axonn_verify_nft_conf.content | b64decode) is search('dport \\{ 9200 \\} meta skuid != "shop" drop')
+        fail_msg: "{{ axonn_verify_output_chain.stdout }}"
+
+    - name: The Caddyfile
+      ansible.builtin.slurp:
+        src: /etc/caddy/Caddyfile
+      register: axonn_verify_caddyfile
+
+    - name: The Caddyfile is the repository's, importing both site files
+      ansible.builtin.assert:
+        that: >-
+          (axonn_verify_caddyfile.content | b64decode) == lookup('ansible.builtin.file', 'files/Caddyfile', rstrip=false)
+          ~ 'import /etc/caddy/sites/axonn.caddy\nimport /etc/caddy/sites/shop.caddy\n'
+        fail_msg: "{{ axonn_verify_caddyfile.content | b64decode }}"
+
+    - name: Each product's database role against each database
+      ansible.builtin.command: psql -h /var/run/postgresql -U {{ item.0 }}_app -d {{ item.1 }}_prod -tAc 'SELECT 1'
+      loop: "{{ ['axonn', 'shop'] | product(['axonn', 'shop']) | list }}"
+      register: axonn_verify_connect
+      changed_when: false
+      failed_when: false
+
+    - name: A role connects to its own database only
+      ansible.builtin.assert:
+        that:
+          - (item.item.0 == item.item.1) == (item.rc == 0)
+          - item.rc == 0 or item.stderr is search('permission denied for database')
+        fail_msg: "{{ item.item }}: rc={{ item.rc }} {{ item.stderr }}"
+      loop: "{{ axonn_verify_connect.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Each product's account reads each product's env file and state directory
+      ansible.builtin.command: "runuser -u {{ item.0 }} -- {{ 'cat /etc/' ~ item.1 ~ '/' ~ item.1 ~ '.env' if item.2 == 'env' else 'ls /var/lib/' ~ item.1 }}"
+      loop: "{{ ['axonn', 'shop'] | product(['axonn', 'shop'], ['env', 'state']) | list }}"
+      register: axonn_verify_reads
+      changed_when: false
+      failed_when: false
+
+    - name: An account reads its own product's files only
+      ansible.builtin.assert:
+        that:
+          - (item.item.0 == item.item.1) == (item.rc == 0)
+          - item.rc == 0 or item.stderr is search('Permission denied')
+        fail_msg: "{{ item.item }}: rc={{ item.rc }} {{ item.stderr }}"
+      loop: "{{ axonn_verify_reads.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: The dropped product's unit
+      ansible.builtin.command: "systemctl {{ item }} ghost.service"
+      loop: [is-active, is-enabled]
+      register: axonn_verify_ghost
+      changed_when: false
+      failed_when: false
+
+    - name: The dropped product's unit is stopped and disabled
+      ansible.builtin.assert:
+        that: axonn_verify_ghost.results | map(attribute='stdout') | list == ['inactive', 'disabled']
+        fail_msg: "{{ axonn_verify_ghost.results | map(attribute='stdout') | list }}"
+
+    - name: The dropped product's data
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/var/lib/ghost/data, /etc/ghost/production-host]
+      register: axonn_verify_ghost_data
+
+    - name: The dropped product's data stays
+      ansible.builtin.assert:
+        that: axonn_verify_ghost_data.results | rejectattr('stat.exists') | list | length == 0
+
+    - name: What a converge says about the dropped product
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: removed.yml
+
+    - name: The converge names the paths it kept
+      ansible.builtin.assert:
+        that:
+          - lagrange_removed_report.results | length == 1
+          - "'database ghost_prod, /var/lib/ghost, /etc/ghost, /opt/ghost and the ghost backups (/var/lib/axonn-backup/dumps/ghost_prod.dump)' in lagrange_removed_report.results[0].msg"
+        fail_msg: "{{ lagrange_removed_report | to_json }}"

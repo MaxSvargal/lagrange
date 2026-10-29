@@ -1,0 +1,20 @@
+#!/bin/bash
+# Managed by Ansible (role backups). Dumps each product's database; one failed dump does not skip the others.
+set -uo pipefail
+dir="{{ axonn_backup_dump_dir }}"
+install -d -o postgres -g postgres -m 0700 "$dir"
+failed=""
+for product in {{ lagrange_host_products | map(attribute='name') | join(' ') }}; do
+  db="${product}_prod"
+  if runuser -u postgres -- pg_dump -Fc -h "{{ axonn_db_socket }}" -p "{{ (axonn_db_clusters | selectattr('role', 'equalto', 'platform') | first).port }}" -d "$db" -f "$dir/$db.dump.tmp"; then
+    mv "$dir/$db.dump.tmp" "$dir/$db.dump"
+    echo "dumped $db"
+  else
+    rm -f "$dir/$db.dump.tmp"
+    failed="$failed $product"
+  fi
+done
+if [ -n "$failed" ]; then
+  echo "dump failed for${failed}" | tee "{{ axonn_backup_state_dir }}/product-dumps.detail" >&2
+  exit 1
+fi

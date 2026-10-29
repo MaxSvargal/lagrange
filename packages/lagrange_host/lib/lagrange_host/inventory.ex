@@ -5,6 +5,9 @@ defmodule LagrangeHost.Inventory do
 
   Without a name, the single host of the `platform` group; several hosts are refused
   with their names listed. A host with no `ansible_host` is refused rather than guessed.
+
+  The products a host serves are `lagrange_products` of the inventory's `all` vars or of
+  a `group_vars/all` file beside it (`deployment/FR-094`).
   """
 
   @type host :: %{name: String.t(), ssh: String.t()}
@@ -69,5 +72,42 @@ defmodule LagrangeHost.Inventory do
       _ ->
         {:error, "#{path}: host #{name} has no ansible_host; add it to the inventory"}
     end
+  end
+
+  @doc false
+  @spec port_overlap(LagrangeHost.config(), Path.t()) :: :ok | {:error, String.t()}
+  def port_overlap(config, root) do
+    path = Path.expand(config.inventory, root)
+
+    claims =
+      for product <- products(path),
+          {_slot, slot} <- Map.get(product, "slots") || %{},
+          {kind, port} <- Map.take(slot, ["port_base", "dist_port"]),
+          do: {port, product["name"], kind}
+
+    claims
+    |> Enum.group_by(&elem(&1, 0))
+    |> Enum.sort()
+    |> Enum.find_value(:ok, fn {port, claims} ->
+      case claims |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
+        [_one] -> nil
+        names -> {:error, "#{Enum.join(names, " and ")} both claim port #{port}"}
+      end
+    end)
+  end
+
+  defp products(path) do
+    inventory =
+      case read(path) do
+        {:ok, inventory} -> [get_in(inventory, ["all", "vars"]) || %{}]
+        {:error, _} -> []
+      end
+
+    group_vars =
+      for file <- Path.wildcard(Path.join(Path.dirname(path), "group_vars/all/*.{yml,yaml}")),
+          {:ok, %{} = vars} <- [YamlElixir.read_from_file(file)],
+          do: vars
+
+    Enum.find_value(inventory ++ group_vars, [], &Map.get(&1, "lagrange_products"))
   end
 end

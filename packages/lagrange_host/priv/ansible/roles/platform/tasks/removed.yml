@@ -1,0 +1,42 @@
+- name: The products this host was converged for
+  ansible.builtin.find:
+    paths: /etc
+    patterns: production-host
+    recurse: true
+    depth: 2
+  register: lagrange_marked
+  check_mode: false
+
+- name: The products no longer listed
+  ansible.builtin.set_fact:
+    lagrange_removed_products: >-
+      {{ lagrange_marked.files | map(attribute='path') | map('dirname') | map('basename')
+      | reject('in', lagrange_host_products | map(attribute='name') | list + [lagrange_host_marker | dirname | basename])
+      | sort | list }}
+
+- name: Each removed product's units stop and stay disabled
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      units="$( (systemctl list-units --all --no-legend --plain {{ patterns }}; systemctl list-unit-files --no-legend --plain {{ patterns }}) | awk '{print $1}' | grep -v '@\.service$' | sort -u)"
+      for unit in $units; do
+        if systemctl is-active --quiet "$unit" || systemctl is-enabled --quiet "$unit"; then
+          systemctl disable --now "$unit"
+          echo "stopped $unit"
+        fi
+      done
+  vars:
+    patterns: "{{ lagrange_product_units | map('regex_replace', '^' ~ lagrange_product, item) | map('quote') | join(' ') }}"
+  loop: "{{ lagrange_removed_products }}"
+  register: lagrange_removed_units
+  changed_when: lagrange_removed_units.stdout | length > 0
+
+- name: What each removed product keeps
+  ansible.builtin.debug:
+    msg: >-
+      {{ item }} is no longer in lagrange_products: its units are stopped and disabled, and its data stays:
+      database {{ item }}_prod, /var/lib/{{ item }}, /etc/{{ item }}, /opt/{{ item }} and the {{ item }} backups
+      ({{ axonn_backup_state_dir | default('/var/lib/axonn-backup') }}/dumps/{{ item }}_prod.dump); drop them by hand once they are not needed
+  loop: "{{ lagrange_removed_products }}"
+  register: lagrange_removed_report

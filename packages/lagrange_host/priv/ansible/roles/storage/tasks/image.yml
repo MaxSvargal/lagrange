@@ -30,8 +30,8 @@
   ansible.builtin.file:
     path: "{{ axonn_img.root }}"
     state: directory
-    owner: "{{ axonn_accounts.serve.name }}"
-    group: "{{ axonn_accounts.serve.name }}"
+    owner: "{{ lagrange_product }}"
+    group: "{{ lagrange_product }}"
     mode: "{{ axonn_img.mode }}"
 
 - name: What backs the mount

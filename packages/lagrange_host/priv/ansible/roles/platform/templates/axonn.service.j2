@@ -1,8 +1,8 @@
 # Managed by Ansible (role platform).
 [Unit]
 Description=Axonn platform
-After=axonn-setup.service garage.service user@{{ axonn_uid }}.service axonn-epmd.service
-Requires=axonn-setup.service
+After={{ lagrange_product }}-setup.service garage.service user@{{ axonn_uid }}.service axonn-epmd.service
+Requires={{ lagrange_product }}-setup.service
 Wants=garage.service axonn-epmd.service
 Wants=user@{{ axonn_uid }}.service
 

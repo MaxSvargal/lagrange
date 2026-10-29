@@ -36,11 +36,9 @@
     purge: true
 
 - name: Whether the loaded ruleset is ours
-  ansible.builtin.shell:
-    cmd: set -o pipefail && nft list ruleset | grep -q axonn-managed-ruleset
-    executable: /bin/bash
+  ansible.builtin.command: nft list ruleset
   register: axonn_nft_loaded
-  changed_when: axonn_nft_loaded.rc != 0
+  changed_when: "'axonn-managed-ruleset' not in axonn_nft_loaded.stdout"
   failed_when: false
   check_mode: false
 

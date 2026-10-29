@@ -79,6 +79,13 @@ table inet filter {
 		# deployment/FR-021, FR-071: epmd and the release slots' distribution
 		# ports (one per slot) on loopback, for the release account
 		# only. A drop here fails the sender's connect with a permission error.
-		oif lo tcp dport { 4369{% for slot, row in axonn_slot_table | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ axonn_accounts.serve.name }}" drop
+{% if lagrange_host_products | length == 1 %}
+		oif lo tcp dport { 4369{% for slot, row in lagrange_host_products[0].slots | default(axonn_slot_table) | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ axonn_accounts.serve.name }}" drop
+{% else %}
+		oif lo tcp dport 4369 meta skuid != { {% for product in lagrange_host_products %}"{{ product.name }}"{{ ', ' if not loop.last }}{% endfor %} } drop
+{% for product in lagrange_host_products %}
+		oif lo tcp dport { {% for slot, row in product.slots | dictsort %}{{ row.dist_port }}{{ ', ' if not loop.last }}{% endfor %} } meta skuid != "{{ product.name }}" drop
+{% endfor %}
+{% endif %}
 	}
 }

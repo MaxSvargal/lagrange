@@ -277,7 +277,7 @@ def main():
         tear_down()
     if failure:
         fail(failure)
-    record = {"stamp": stamp, "restore_seconds": times, "restore_bytes": sizes, "result": "ok"}
+    record = {"stamp": stamp, "restore_seconds": times, "restore_bytes": sizes, "databases": {name: sorted(prod[name]["databases"]) for name in CLUSTERS}, "result": "ok"}
     with open(f"{DRILL}/last.json", "w") as handle:
         json.dump(record, handle)
     print(f"restore-drill {json.dumps(record)}")

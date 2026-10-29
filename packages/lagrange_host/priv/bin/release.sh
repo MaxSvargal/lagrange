@@ -50,6 +50,7 @@ RELEASE_NAME="${AXONN_RELEASE:-$(setting AXONN_RELEASE)}"
 	printf 'release: AXONN_RELEASE is in neither the environment nor %s\n' "$PRODUCT_ENV" >&2
 	exit 1
 }
+PRODUCT="${LAGRANGE_PRODUCT:-$RELEASE_NAME}"
 RELEASES="$ROOT/releases"
 DEPLOYED="$ROOT/deployed"
 CURRENT="$DEPLOYED/current"
@@ -57,10 +58,10 @@ PREVIOUS="$DEPLOYED/previous"
 MARKER="${AXONN_DEPLOY_MARKER:-/run/axonn-deploy/active}"
 KEEP="${AXONN_KEEP_RELEASES:-5}"
 KEEP_STAGED="${AXONN_KEEP_STAGED:-5}"
-UNITS=(axonn-setup.service axonn.service axonn-ready.service)
-LEGACY=axonn.service
+UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
+LEGACY="$PRODUCT.service"
 SLOTS=(a b)
-SLOT_ENV="${AXONN_SLOT_ENV:-/etc/axonn}"
+SLOT_ENV="${AXONN_SLOT_ENV:-/etc/$PRODUCT}"
 HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
 EDGE_ASK="${AXONN_EDGE_ASK:-http://127.0.0.1:4009}"
@@ -286,13 +287,13 @@ serving_slot() {
 	local cur slot
 	cur="$(link_target "$CURRENT")"
 	for slot in "${SLOTS[@]}"; do
-		if active "axonn@$slot.service" && [ "$(link_target "$DEPLOYED/slot-$slot")" = "$cur" ]; then
+		if active "$PRODUCT@$slot.service" && [ "$(link_target "$DEPLOYED/slot-$slot")" = "$cur" ]; then
 			echo "$slot"
 			return 0
 		fi
 	done
 	for slot in "${SLOTS[@]}"; do
-		if active "axonn@$slot.service"; then
+		if active "$PRODUCT@$slot.service"; then
 			echo "$slot"
 			return 0
 		fi
@@ -336,7 +337,7 @@ wait_healthy() {
 }
 
 settle_draining() {
-	local unit="axonn@$1.service" state
+	local unit="$PRODUCT@$1.service" state
 	state="$(systemctl_query is-active "$unit" || true)"
 	case "$state" in
 	inactive | failed | unknown | '') return 0 ;;
@@ -387,23 +388,23 @@ switch_to() {
 		fi
 		probe_sandbox "$idle" "$old" "$other" "$sha"
 		say "setup from slot $idle"
-		systemctl_as_deploy start "axonn-setup@$idle.service" || {
-			unit_tail "axonn-setup@$idle.service"
-			die "setup of $sha failed (journalctl -u axonn-setup@$idle.service); ${old:-nothing} is still serving"
+		systemctl_as_deploy start "$PRODUCT-setup@$idle.service" || {
+			unit_tail "$PRODUCT-setup@$idle.service"
+			die "setup of $sha failed (journalctl -u $PRODUCT-setup@$idle.service); ${old:-nothing} is still serving"
 		}
 	fi
 
 	say "starting slot $idle on $sha"
-	if ! systemctl_as_deploy start "axonn@$idle.service" || ! wait_healthy "$idle"; then
-		systemctl_as_deploy stop "axonn@$idle.service" || true
+	if ! systemctl_as_deploy start "$PRODUCT@$idle.service" || ! wait_healthy "$idle"; then
+		systemctl_as_deploy stop "$PRODUCT@$idle.service" || true
 		die "deploy of $sha failed: slot $idle did not answer within ${HEALTH_WINDOW}s; ${old:-nothing} is still serving"
 	fi
 	sleep "$EDGE_SETTLE"
 
 	if [ -n "$serving" ]; then
 		say "slot $idle answers; draining slot $serving"
-		systemctl_as_deploy stop --no-block "axonn@$serving.service"
-		systemctl_as_deploy disable "axonn@$serving.service"
+		systemctl_as_deploy stop --no-block "$PRODUCT@$serving.service"
+		systemctl_as_deploy disable "$PRODUCT@$serving.service"
 	elif [ -n "$legacy" ]; then
 		say "slot $idle answers; loading the edge's slot upstreams"
 		systemctl_as_deploy reload caddy.service
@@ -414,7 +415,7 @@ switch_to() {
 		systemctl_as_deploy stop --no-block "$LEGACY"
 		systemctl_as_deploy disable "$LEGACY"
 	fi
-	systemctl_as_deploy enable "axonn@$idle.service"
+	systemctl_as_deploy enable "$PRODUCT@$idle.service"
 
 	if [ "$old" != "$sha" ]; then
 		[ -z "$old" ] || repoint "$PREVIOUS" "$old"
@@ -428,8 +429,8 @@ activate_in_place() {
 	mark_deploy
 	old="$(link_target "$CURRENT")"
 	for slot in "${SLOTS[@]}"; do
-		systemctl_as_deploy stop "axonn@$slot.service"
-		systemctl_as_deploy disable "axonn@$slot.service"
+		systemctl_as_deploy stop "$PRODUCT@$slot.service"
+		systemctl_as_deploy disable "$PRODUCT@$slot.service"
 	done
 	systemctl_as_deploy enable "$LEGACY"
 	if [ "$old" = "$sha" ]; then

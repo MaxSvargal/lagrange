@@ -111,6 +111,28 @@ defmodule LagrangeHost.HostReportTest do
       assert command =~ "pg-upgrade.sh --push max@10.0.0.1 --playbook /opt/demo/deployed/current/"
       refute_received {:remote, _, _}
     end
+
+    @tag subject: "deployment/FR-096/S1"
+    test "a dry-run converge prints the playbook command, then runs it under --check --diff only",
+         %{tmp_dir: root} do
+      product(root)
+
+      File.cp!(
+        Path.join(LagrangeHost.priv(), "ansible/tools.pin"),
+        Path.join(root, "ops/ansible/tools.pin")
+      )
+
+      deps = [runner: recording("", 0)]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Converge, ["--dry-run"], deps) end)
+
+      assert out =~ "every host of ops/ansible/inventory/hosts.yml"
+      assert out =~ "ansible-playbook"
+      assert out =~ "runs under --check --diff, which skips command and shell tasks"
+      assert_received {:remote, "uvx", args}
+      assert Enum.take(args -- (args -- ["--check", "--diff"]), 2) == ["--check", "--diff"]
+      refute_received {:remote, _, _}
+    end
   end
 
   describe "deployment/FR-096/S2" do

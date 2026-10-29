@@ -1,4 +1,6 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
+lagrange_product_slices: "{{ lagrange_host_products | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
 axonn_subid_start: 200000
 axonn_subid_count: 65536
 axonn_sysctls:
