@@ -10,7 +10,8 @@ defmodule Mix.Tasks.Host.Converge do
 
   `--check` adds `--check --diff`. `--dry-run` prints the command and the hosts, then
   runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
-  limits the run to one inventory host. Every other argument, and every argument after
+  limits the run to one inventory host. An inventory whose `lagrange_products` claim one
+  port twice is refused before anything runs. Every other argument, and every argument after
   `--`, goes to `ansible-playbook`.
   """
   use Mix.Task
@@ -28,6 +29,10 @@ defmodule Mix.Tasks.Host.Converge do
     root = File.cwd!()
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
+
+    with {:error, message} <- LagrangeHost.Inventory.port_overlap(config, root),
+         do: Mix.raise("host.converge: #{message}; give each product its own ports")
+
     LagrangeHost.Tools.ensure(config, root)
     args = forwarded ++ Enum.drop(extra, 1)
     check = opts[:check] || opts[:dry_run]

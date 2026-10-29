@@ -1,0 +1,150 @@
+defmodule LagrangeHost.HostProductsTest do
+  @moduledoc "`deployment/FR-094`: one host serves several products."
+  # Sync: cwd -- host.converge reads the product from the working directory
+  use ExUnit.Case, async: false
+
+  @moduletag :tmp_dir
+
+  @lock Path.join(LagrangeHost.priv(), "bin/deploy-lock.sh")
+
+  @flock """
+  #!/bin/sh
+  exec python3 -c 'import fcntl, sys
+  try:
+      fcntl.flock(int(sys.argv[2]), fcntl.LOCK_EX | fcntl.LOCK_NB)
+  except BlockingIOError:
+      sys.exit(1)' "$@"
+  """
+
+  defp product(root, products) do
+    write(root, "ops/host.exs", inspect(%{release: "axonn"}))
+
+    write(
+      root,
+      "ops/ansible/inventory/hosts.yml",
+      "all:\n  hosts:\n    box:\n      ansible_host: 10.0.0.1\n"
+    )
+
+    write(root, "ops/ansible/inventory/group_vars/all/products.yml", products)
+    LagrangeHost.load(root)
+  end
+
+  defp write(root, path, body) do
+    path = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  describe "deployment/FR-094/S2" do
+    @describetag scenario: "deployment/FR-094/S2"
+
+    @tag subject: "deployment/FR-094/S2"
+    test "two products on one port base are refused before anything runs", %{tmp_dir: root} do
+      product(root, """
+      lagrange_products:
+        - name: axonn
+          slots: {a: {port_base: 4000, dist_port: 4370}, b: {port_base: 4100, dist_port: 4470}}
+        - name: reelsberry
+          slots: {a: {port_base: 4100, dist_port: 4570}}
+      """)
+
+      test = self()
+      runner = fn exe, args, _opts ->
+        send(test, {:ran, exe, args})
+        {"", 0}
+      end
+      Mix.Task.reenable("host.converge")
+
+      error =
+        assert_raise Mix.Error, fn ->
+          File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
+        end
+
+      assert error.message =~ "axonn and reelsberry both claim port 4100"
+      refute_received {:ran, _, _}
+    end
+
+    @tag subject: "deployment/FR-094/S2"
+    test "distinct ports, and an inventory listing no products, pass", %{tmp_dir: root} do
+      config =
+        product(root, """
+        lagrange_products:
+          - name: axonn
+            slots: {a: {port_base: 4000, dist_port: 4370}}
+          - name: reelsberry
+            slots: {a: {port_base: 4200, dist_port: 4570}}
+        """)
+
+      assert :ok = LagrangeHost.Inventory.port_overlap(config, root)
+
+      File.write!(Path.join(root, "ops/ansible/inventory/group_vars/all/products.yml"), "{}\n")
+      assert :ok = LagrangeHost.Inventory.port_overlap(config, root)
+    end
+  end
+
+  describe "deployment/FR-094/S5" do
+    @describetag scenario: "deployment/FR-094/S5"
+
+    defp lock_env(dir, product) do
+      [
+        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
+        {"LAGRANGE_PRODUCT", product},
+        {"AXONN_DEPLOY_LOCK", Path.join(dir, "run/#{product}/deploy.lock")},
+        {"AXONN_DEPLOY_LOG", Path.join(dir, "log/#{product}/deploys.log")},
+        {"AXONN_DEPLOY_OUTCOME", Path.join(dir, "run/#{product}/deploy.outcome")}
+      ]
+    end
+
+    defp script(sha, body),
+      do: "set -euo pipefail\n. #{@lock}\ndeploy_begin #{sha} || exit 1\n#{body}\n"
+
+    defp hold(dir, product, sha) do
+      env =
+        for {k, v} <- lock_env(dir, product), do: {String.to_charlist(k), String.to_charlist(v)}
+
+      Port.open({:spawn_executable, System.find_executable("bash")}, [
+        :binary,
+        :exit_status,
+        env: env,
+        args: ["-c", script(sha, "echo held; read -r _")]
+      ])
+    end
+
+    @tag subject: "deployment/FR-094/S5"
+    test "two products deploy at once, each under its own lock", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "bin"))
+      File.write!(Path.join(dir, "bin/flock"), @flock)
+      File.chmod!(Path.join(dir, "bin/flock"), 0o755)
+
+      paths =
+        for product <- ~w(axonn reelsberry) do
+          {out, 0} =
+            System.cmd("bash", ["-c", ". #{@lock}; echo $DEPLOY_LOCK"],
+              env: [{"LAGRANGE_PRODUCT", product}]
+            )
+
+          String.trim(out)
+        end
+
+      assert paths == ["/run/axonn/deploy.lock", "/run/reelsberry/deploy.lock"]
+
+      axonn = hold(dir, "axonn", "aaa111")
+      assert_receive {^axonn, {:data, "held\n"}}, 10_000
+      reelsberry = hold(dir, "reelsberry", "bbb222")
+      assert_receive {^reelsberry, {:data, "held\n"}}, 10_000
+
+      {out, 1} =
+        System.cmd("bash", ["-c", script("ccc333", "echo ran")],
+          env: lock_env(dir, "axonn"),
+          stderr_to_stdout: true
+        )
+
+      assert out =~ "another deploy is running: aaa111"
+
+      for port <- [axonn, reelsberry] do
+        Port.command(port, "go\n")
+        assert_receive {^port, {:exit_status, 0}}, 10_000
+      end
+    end
+  end
+end
