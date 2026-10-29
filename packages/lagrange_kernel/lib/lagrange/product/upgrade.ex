@@ -180,6 +180,73 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    @doc """
+    Names in each product's `extensions` section the default extensions it
+    does not register as its `leaves_out` (`platform/FR-072`), so the product
+    keeps running without them and the boot stops warning, and lists them in a
+    notice. A section that states `leaves_out` already stays as it is.
+    `defaults` is the installed default extensions unless given.
+    """
+    @spec leave_out_defaults(Igniter.t(), [module()] | nil) :: Igniter.t()
+    def leave_out_defaults(igniter, defaults \\ nil) do
+      defaults = defaults || installed_defaults()
+
+      {igniter, products} =
+        Igniter.Project.Module.find_all_matching_modules(igniter, fn _module, zipper ->
+          match?({:ok, _}, Igniter.Code.Module.move_to_use(zipper, Lagrange.Product))
+        end)
+
+      for product <- products, reduce: igniter do
+        igniter ->
+          with {:ok, igniter, _module, {registered, false}} <-
+                 Spark.Igniter.find(igniter, product, &extensions_section/2),
+               [_ | _] = omitted <- Enum.reject(defaults, &(inspect(&1) in registered)) do
+            igniter
+            |> Spark.Igniter.set_option(
+              product,
+              [:extensions, :leaves_out],
+              Sourceror.parse_string!(inspect(omitted))
+            )
+            |> Igniter.add_notice(
+              "#{inspect(product)} names in its `leaves_out` the default extensions it does " <>
+                "not register: #{Enum.map_join(omitted, ", ", &inspect/1)}. Register any it needs."
+            )
+          else
+            {:error, igniter} -> igniter
+            {:ok, igniter, _module, _stated} -> igniter
+            [] -> igniter
+          end
+      end
+    end
+
+    defp extensions_section(_module, zipper) do
+      with {:ok, zipper} <-
+             Igniter.Code.Function.move_to_function_call_in_current_scope(zipper, :extensions, 1),
+           {:ok, body} <- Igniter.Code.Common.move_to_do_block(zipper) do
+        stated? =
+          match?(
+            {:ok, _},
+            Igniter.Code.Function.move_to_function_call_in_current_scope(body, :leaves_out, 1)
+          )
+
+        {_body, registered} =
+          Macro.prewalk(Zipper.node(body), [], fn
+            {:extension, _, [{:__aliases__, _, parts} | _]} = node, acc ->
+              {node, [Enum.map_join(parts, ".", &Atom.to_string/1) | acc]}
+
+            node, acc ->
+              {node, acc}
+          end)
+
+        {:ok, {registered, stated?}}
+      end
+    end
+
+    defp installed_defaults do
+      for {app, _path} <- Mix.Project.deps_paths(), do: Application.load(app)
+      Lagrange.Platform.Config.installed_extensions(:default)
+    end
+
     defp pins(text), do: text |> String.split("\n") |> Enum.map(&pin/1) |> Enum.reject(&is_nil/1)
 
     defp pin(line) do

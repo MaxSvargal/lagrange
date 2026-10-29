@@ -377,6 +377,8 @@ fun Lagrange.Product.Installer.install/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/1
 fun Lagrange.Product.Upgrade.drop_framework_pins/2
 fun Lagrange.Product.Upgrade.gate_host_playbook/1
+fun Lagrange.Product.Upgrade.leave_out_defaults/1
+fun Lagrange.Product.Upgrade.leave_out_defaults/2
 fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.Upgrade.run/5
