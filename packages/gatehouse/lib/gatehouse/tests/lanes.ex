@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
+  alias Gatehouse.Tests.Watch
 
   @type lane ::
           {String.t(), Path.t(), [String.t()] | {:script, Path.t()}, [{String.t(), String.t()}]}
@@ -188,7 +189,8 @@ defmodule Gatehouse.Tests.Lanes do
   Runs `lanes` side by side, each its own `mix test`, a log per lane; a green
   lane prints its result line, a red one its log from the first failure. A
   `selection` reports its closure misses. Options: `root:`, `table:`,
-  `compile: false` to skip compiling the shared build first.
+  `compile: false` to skip compiling the shared build first, `rss_cap:` the
+  bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`.
   """
   def run(lanes, selection, opts \\ []) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -205,9 +207,18 @@ defmodule Gatehouse.Tests.Lanes do
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
 
     started = System.monotonic_time(:second)
+    peaks = self()
+    rss_cap = Keyword.get_lazy(opts, :rss_cap, &Watch.cap/0)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
     slots = lane_slots(table)
+    untracked = Watch.untracked(root)
+
+    for {_name, app_dir, _args, _env} <- lanes,
+        link <- Watch.loops(Path.join(Path.expand(app_dir, root), "tmp"), root) do
+      File.rm(link)
+      Mix.shell().info("  removed a link back into the checkout an earlier run left: #{link}")
+    end
 
     runs =
       for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
@@ -238,15 +249,15 @@ defmodule Gatehouse.Tests.Lanes do
 
             began = System.monotonic_time(:millisecond)
 
-            {_out, status} =
-              System.cmd(
-                "/bin/sh",
-                ["-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                cd: Path.expand(app_dir, root),
-                env: [{"TMPDIR", tmp <> "/"} | env]
+            {status, peak, watched} =
+              Watch.cmd(
+                ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                [cd: Path.expand(app_dir, root), env: [{"TMPDIR", tmp <> "/"} | env]],
+                rss_cap
               )
 
             send(slots, {:give, self()})
+            send(peaks, {:peak, name, peak, watched})
 
             if status == 0 and is_binary(lane_key) do
               Store.record_duration(
@@ -278,6 +289,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
     misses = if selection, do: Affected.misses(selection), else: []
+    left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
 
     Enum.each(
       misses,
@@ -285,9 +297,53 @@ defmodule Gatehouse.Tests.Lanes do
     )
 
     cond do
-      failed != [] -> Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
-      misses != [] -> Mix.raise("#{length(misses)} closure miss(es)")
-      true -> :ok
+      failed != [] ->
+        Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}" <> unclean(left))
+
+      misses != [] ->
+        Mix.raise("#{length(misses)} closure miss(es)" <> unclean(left))
+
+      left != [] ->
+        Mix.raise(String.trim_leading(unclean(left)))
+
+      true ->
+        :ok
+    end
+  end
+
+  defp unclean([]), do: ""
+
+  defp unclean(left),
+    do: "\nthe lanes left the machine or checkout unclean:\n  " <> Enum.join(left, "\n  ")
+
+  defp left_behind(root, lanes, before) do
+    files =
+      for path <- Enum.sort(MapSet.difference(Watch.untracked(root), before)),
+          do: "#{path}: a test wrote it into the checkout; build under System.tmp_dir!/0"
+
+    links =
+      for {_name, app_dir, _args, _env} <- lanes,
+          link <- Watch.loops(Path.join(Path.expand(app_dir, root), "tmp"), root),
+          do: "#{link}: links back into the checkout"
+
+    files ++ links
+  end
+
+  defp over_cap(root, cap) do
+    peaks = collect_peaks([])
+    top = peaks |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+    if top > 0, do: Gatehouse.Memory.record_unit(root, "lane", top)
+
+    for {name, peak, :killed} <- peaks,
+        do:
+          "#{name}: killed at #{div(peak, 1024 * 1024)} MB RSS, over its cap of #{div(cap, 1024 * 1024)} MB"
+  end
+
+  defp collect_peaks(acc) do
+    receive do
+      {:peak, name, peak, watched} -> collect_peaks([{name, peak, watched} | acc])
+    after
+      0 -> Enum.reverse(acc)
     end
   end
 
@@ -486,6 +542,7 @@ defmodule Gatehouse.Tests.Lanes do
           total: pinned(table, :cases, "GATEHOUSE_TEST_CASES")
         )
 
+      Gatehouse.Budget.export_child_env(plan.units)
       :persistent_term.put(key, plan)
       plan
     end

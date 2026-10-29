@@ -118,10 +118,10 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
     {:noreply, state}
   end
 
-  @doc "Revokes every grant older than a day, with its counters. Returns how many."
-  @spec sweep() :: non_neg_integer()
-  def sweep do
-    cutoff = System.monotonic_time(:millisecond) - @lifetime_ms
+  @doc false
+  @spec sweep(integer()) :: non_neg_integer()
+  def sweep(now \\ System.monotonic_time(:millisecond)) do
+    cutoff = now - @lifetime_ms
 
     expired =
       for {token, %{granted_at: at}} <- :ets.tab2list(@table),

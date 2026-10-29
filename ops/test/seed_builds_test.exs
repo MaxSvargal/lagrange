@@ -30,4 +30,24 @@ defmodule Ops.SeedBuildsTest do
     refute seeded?(root, "packages/c", "jason")
     refute seeded?(root, "packages/b", "lagrange_kernel")
   end
+
+  @tag scenario: "testing/FR-909/S1"
+  test "a linked worktree seeds a missing dependency build from the main checkout" do
+    base = Path.join(System.tmp_dir!(), "seed-worktree-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf(base) end)
+    main = Path.join(base, "main")
+    File.mkdir_p!(Path.join(main, "packages/b"))
+    File.write!(Path.join(main, "packages/b/mix.exs"), "")
+    git = &System.cmd("git", &1, cd: main, stderr_to_stdout: true)
+    {_, 0} = git.(["init", "-q"])
+    {_, 0} = git.(["add", "."])
+    {_, 0} = git.(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"])
+    {_, 0} = git.(["worktree", "add", "-q", Path.join(base, "wt")])
+    beam(main, "packages/a", "jason")
+    worktree = Path.join(base, "wt")
+
+    assert :ok = Ops.Lanes.seed_builds(worktree, ["packages/b"])
+
+    assert seeded?(worktree, "packages/b", "jason")
+  end
 end

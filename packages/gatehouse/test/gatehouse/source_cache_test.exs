@@ -24,7 +24,7 @@ defmodule Gatehouse.SourceCacheTest do
   defp hash(term),
     do: Base.encode16(:crypto.hash(:md5, :erlang.term_to_binary(term)), case: :lower)
 
-  @tag subject: "Gatehouse.SourceCache.save/0/drops-superseded-scans"
+  @tag scenario: "verification/FR-902/S1"
   test "saving a scan removes its files under an older module hash and old-format files",
        %{source: source} do
     name = {:superseded, System.unique_integer([:positive])}

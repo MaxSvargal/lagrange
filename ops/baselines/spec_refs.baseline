@@ -1,6 +1,7 @@
 # Backticked names in openspec/specs/** that name nothing on purpose, one per line.
 
 # Illustrative: fixtures and examples in scenarios.
+packages/x/tmp/loop
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config

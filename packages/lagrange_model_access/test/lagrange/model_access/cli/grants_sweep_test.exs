@@ -15,11 +15,11 @@ defmodule Lagrange.ModelAccess.Cli.GrantsSweepTest do
     young = Grants.grant({:variant, "v-young", "/w"})
     :ok = Grants.spend(old, "render")
 
-    {:ok, grant} = Grants.lookup(old)
-    day_ago = System.monotonic_time(:millisecond) - :timer.hours(25)
-    :ets.insert(Grants, {old, %{grant | granted_at: day_ago}})
+    {:ok, %{granted_at: at}} = Grants.lookup(old)
+    {:ok, grant} = Grants.lookup(young)
+    :ets.insert(Grants, {young, %{grant | granted_at: at + :timer.hours(2)}})
 
-    assert Grants.sweep() == 1
+    assert Grants.sweep(at + :timer.hours(25)) == 1
     assert Grants.lookup(old) == :error
     assert :ets.lookup(Grants, {old, "render"}) == []
     assert {:ok, %{variant_id: "v-young"}} = Grants.lookup(young)

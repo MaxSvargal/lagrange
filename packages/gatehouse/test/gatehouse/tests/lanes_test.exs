@@ -154,4 +154,44 @@ defmodule Gatehouse.Tests.LanesTest do
 
     assert_received {:mix_shell, :info, ["  one: Result: 1 passed"]}
   end
+
+  describe "the watch" do
+    defp script(root, name, body) do
+      File.write!(Path.join(root, name), "#!/bin/sh\n" <> body)
+      File.chmod!(Path.join(root, name), 0o755)
+      [{name, "", {:script, "./" <> name}, []}]
+    end
+
+    @tag scenario: "testing/FR-905/S1"
+    test "a lane that writes into the checkout fails naming the path", %{root: root} do
+      lanes = script(root, "stray.sh", "touch stray.txt\n")
+
+      assert_raise Mix.Error, ~r/stray\.txt: a test wrote it into the checkout/, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false)
+      end
+    end
+
+    @tag scenario: "testing/FR-905/S2"
+    test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
+      File.mkdir_p!(Path.join(root, "tmp"))
+      File.ln_s!(root, Path.join(root, "tmp/old"))
+      lanes = script(root, "link.sh", "ln -s \"$PWD\" tmp/loop\n")
+
+      assert_raise Mix.Error, ~r{tmp/loop: links back into the checkout}, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false)
+      end
+
+      assert_received {:mix_shell, :info, ["  removed a link back into the checkout" <> _]}
+      refute File.exists?(Path.join(root, "tmp/old"))
+    end
+
+    @tag scenario: "testing/FR-904/S1"
+    test "a lane over its RSS cap is killed and named with its peak and the cap", %{root: root} do
+      lanes = script(root, "big.sh", "exec perl -e '$x = \"a\" x 300_000_000; sleep 30'\n")
+
+      assert_raise Mix.Error, ~r/big\.sh: killed at \d+ MB RSS, over its cap of 100 MB/, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false, rss_cap: 100 * 1024 * 1024)
+      end
+    end
+  end
 end

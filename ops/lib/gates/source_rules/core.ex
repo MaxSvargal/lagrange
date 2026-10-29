@@ -29,7 +29,21 @@ defmodule Ops.Gates.SourceRules.Core do
 
   @impl true
   def rules do
-    call_sites() ++ seams() ++ engine() ++ tenancy() ++ billing()
+    call_sites() ++ seams() ++ engine() ++ tenancy() ++ billing() ++ walks()
+  end
+
+  defp walks do
+    [
+      only_in(
+        "no_root_walk",
+        ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"],
+        re(~r/Path\.wildcard\([^\n]*"\*\*|"\*\*[^"\n]*"\)\s*\|>\s*Path\.wildcard\(/),
+        seam("no_root_walk"),
+        "walks every directory under a root with Path.wildcard, following its symlinks; " <>
+          "list through Gatehouse.SourceRules.files/2 or listed/2 (`verification/FR-903`)",
+        exact: true
+      )
+    ]
   end
 
   defp call_sites do

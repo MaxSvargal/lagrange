@@ -16,6 +16,7 @@ defmodule Gatehouse.Config do
     :bookkeeping,
     :boundary,
     :compile_connected,
+    :memory,
     :skill_budget,
     :complexity,
     :registries,

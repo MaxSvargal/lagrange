@@ -172,22 +172,53 @@ defmodule Gatehouse.Gates do
   defp timed(step, argv) do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
     started = System.monotonic_time(:millisecond)
+    cap = Gatehouse.Capped.cap(:step)
 
-    {status, message} =
-      try do
-        case step.run.(argv) do
-          {:error, message} -> {:failed, message}
-          _ -> {:ok, nil}
-        end
-      rescue
-        error -> {:failed, Exception.message(error)}
-      catch
-        :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+    {status, message, peak} =
+      case Gatehouse.Capped.run(fn -> attempt(step, argv) end, cap, sample: true) do
+        {:ok, {status, message}, peak} ->
+          {status, message, peak}
+
+        {:killed, peak} ->
+          {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak}
+
+        {:exit, reason} ->
+          {:failed, "exited: #{inspect(reason)}", 0}
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     if message, do: Mix.shell().error(message)
-    %Result{step: step, status: status, seconds: seconds, message: message}
+    %Result{step: step, status: status, seconds: seconds, message: message, peak: peak}
+  end
+
+  defp attempt(step, argv) do
+    case step.run.(argv) do
+      {:error, message} -> {:failed, message}
+      _ -> {:ok, nil}
+    end
+  rescue
+    error -> {:failed, Exception.message(error)}
+  catch
+    :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+  end
+
+  @doc false
+  def held(results, accepted) do
+    Enum.map(results, fn result ->
+      case Gatehouse.Memory.over([result], accepted) do
+        [] ->
+          result
+
+        [line] ->
+          message = Enum.join(Enum.filter([result.message, line], & &1), "\n")
+
+          %{
+            result
+            | status: :failed,
+              message: message <> "; `mix gatehouse.memory --write` accepts it"
+          }
+      end
+    end)
   end
 
   @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
@@ -198,7 +229,7 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "The results as a table: step, result, seconds and, for a step that did not pass, its fix."
+  @doc "The results as a table: step, result, seconds, peak memory and, for a step that did not pass, its fix."
   @spec summary([Result.t()]) :: String.t()
   def summary(results) do
     width = results |> Enum.map(&String.length(&1.step.name)) |> Enum.max(fn -> 4 end)
@@ -211,8 +242,13 @@ defmodule Gatehouse.Gates do
         seconds =
           :erlang.float_to_binary(result.seconds / 1, decimals: 1) |> String.pad_leading(6)
 
+        peak =
+          if Gatehouse.Capped.mb(result.peak) > 0,
+            do: "#{Gatehouse.Capped.mb(result.peak)} MB",
+            else: ""
+
         fix = if result.status == :failed, do: "  " <> fix_text(result.step.fix), else: ""
-        String.trim_trailing("  #{name}  #{status}#{seconds}#{fix}")
+        String.trim_trailing("  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{fix}")
       end)
 
     "#{rows}\n"
@@ -297,6 +333,7 @@ defmodule Gatehouse.Gates do
   inside a test-closure snapshot when the project configures `tests:`.
   """
   def main(gate, config \\ Config.read()) do
+    Gatehouse.Budget.export_child_env()
     root = Config.root()
     changed = if gate == :precommit, do: :diff, else: nil
     planner = Gatehouse.Planner.function(config)
@@ -322,6 +359,8 @@ defmodule Gatehouse.Gates do
     if gate != :precommit and Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])),
       do: File.rm(ledger(gate, root))
 
+    Gatehouse.Memory.record(root, results)
+    results = held(results, Gatehouse.Memory.accepted(root))
     Gatehouse.Catches.record(root, Atom.to_string(gate), results)
     report(Atom.to_string(gate), results)
   end

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A CLI grant expires a day after it is granted; a sweep every ten minutes
+  revokes the expired ones (`model-access/FR-054`).
 - `mix igniter.install lagrange_model_access` registers `Lagrange.ModelAccess.Extension` in the product and writes its
   config keys the product does not set (`platform/FR-074`).
 - Host roles `agent_cli` and `media_programs` move here from axonn's

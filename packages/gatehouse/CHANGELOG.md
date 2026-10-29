@@ -14,6 +14,18 @@
   `old_name_problems/2` are removed; a source rule with an allowlist
   replaces them (`testing/FR-309`).
 
+- Every source rule and gate step runs under a heap cap
+  (`GATEHOUSE_HEAP_CAP`, MB; 1 GB a rule, 4 GB a step); one killed by it
+  fails naming itself and the cap (`verification/FR-904`).
+- The gate summary shows each step's peak memory; a `memory: [baseline:]`
+  section fails a step past double its baseline plus 100 MB, and `mix
+  gatehouse.memory --write` records the last run (`verification/FR-905`).
+- The lane runner kills a lane whose process tree passes
+  `GATEHOUSE_LANE_RSS_CAP` (MB, default 4096), and fails a run that leaves
+  new files or a link back into the checkout (`testing/FR-904`, `FR-905`).
+- The budget's CPU bound counts idle schedulers, not the load average; gate
+  and lane child VMs start with busy-wait off and a dependency compile
+  partition count from the budget (`testing/FR-901`, `FR-908`).
 - `mix gatehouse.brief` runs, with the context's own tests, the live tests
   `openspec/promoted.tsv` lists that name one of its modules
   (`Gatehouse.Brief.promoted_tests/2`).

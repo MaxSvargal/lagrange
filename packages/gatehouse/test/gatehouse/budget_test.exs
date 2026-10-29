@@ -27,6 +27,13 @@ defmodule Gatehouse.BudgetTest do
     assert plan.reason =~ "cpu-bound"
   end
 
+  @tag scenario: "testing/FR-901/S4"
+  test "a busy CPU bounds the lanes by its idle share, not by its schedulers" do
+    plan = Budget.plan(inputs(%{available: 64 * @gb, idle: 0.5}), cost: @gb, reserve: 2 * @gb)
+    assert %{units: 2, cases: 5} = plan
+    assert plan.reason =~ "7 of 14 schedulers idle, 10 cases"
+  end
+
   test "the Docker VM, the DB's connections and the lanes to run bound it too" do
     docker =
       Budget.plan(inputs(%{available: 64 * @gb, docker: %{memory: div(3 * @gb, 2), cpus: 4}}),

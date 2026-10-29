@@ -34,15 +34,16 @@ defmodule Ops.Lanes do
 
   @doc """
   Seeds each of `dirs`' missing test build of a Hex dependency from a
-  sibling package's, by copy-on-write clone where the disk has it, so the
-  packages compile each shared dependency once. A dependency a package's
+  sibling package's, else from the main checkout's when `root` is a linked
+  worktree, by copy-on-write clone where the disk has it, so the packages
+  and worktrees compile each shared dependency once. A dependency a package's
   `config/` configures, and a `lagrange_*` path dependency, is never seeded.
   """
   def seed_builds(root, dirs) do
     libs = Map.new(dirs, &{&1, Path.join([root, &1, "_build/test/lib"])})
 
     sources =
-      for {_dir, lib} <- libs,
+      for lib <- Map.values(libs) ++ main_libs(root),
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
           not String.starts_with?(dep, "lagrange"),
@@ -62,6 +63,26 @@ defmodule Ops.Lanes do
     end
 
     :ok
+  end
+
+  defp main_libs(root) do
+    with {out, 0} <-
+           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"], cd: root),
+         [top, common] <- String.split(out, "\n", trim: true),
+         true <- physical(top) == physical(root),
+         main = Path.dirname(Path.expand(common, root)),
+         true <- physical(main) != physical(root) do
+      Path.wildcard(Path.join(main, "packages/*/_build/test/lib"))
+    else
+      _ -> []
+    end
+  end
+
+  defp physical(dir) do
+    case System.cmd("pwd", ["-P"], cd: dir) do
+      {out, 0} -> String.trim(out)
+      _ -> dir
+    end
   end
 
   defp configured(dir) do

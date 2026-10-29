@@ -17,7 +17,7 @@ order; "Reach for" names the `LagrangeTestKit.surface/0` entry first.
 | P8 {#seed-state-directly} | Seed state directly; walk an action only when it is under test | `Seed.seed!/2`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
 | P9 {#hermetic} | Keep a test hermetic: no internet, no registry, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture` | real hosts, per-test `mix deps.get`, per-test captures | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
 | P10 {#lifecycle-in-the-test} | Tie lifecycle to the test | `start_supervised!/1`, `@tag :tmp_dir`; `on_exit` only for the rest | `spawn` plus `on_exit` teardown, `System.tmp_dir` with `File.rm_rf` | https://hexdocs.pm/ex_unit/ExUnit.Callbacks.html |
-| P11 {#process-internals} | Assert on output and messages, not process internals | public API, rendered HTML, telemetry; `trigger-liveview-redraws-and-seed-screens` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `send(pid, :tick)` | https://hexdocs.pm/elixir/GenServer.html |
+| P11 {#process-internals} | Assert on output and messages, not process internals | public API, rendered HTML, telemetry; `trigger-liveview-redraws-and-seed-screens` | `:sys.get_state`, `replace_state`, `:erlang.trace`, `send(pid, :tick)` | https://hexdocs.pm/elixir/GenServer.html |
 | P12 {#compiled-support} | Compile support code; load no script | `elixirc_paths(:test)` with `test/support`; `ship-the-test-kits-with-the-framework` | `Code.require_file` of support files | https://hexdocs.pm/mix/Mix.Tasks.Test.html |
 | P13 {#quarantine-with-an-owner} | Quarantine a flaky test with an owner and a date, under a ceiling | `@tag :quarantine` (`Tiers`); `mix test --repeat-until-failure N` | a silent `@tag :skip`, a retry loop | https://martinfowler.com/articles/nonDeterminism.html |
 | P14 | Bound property runs per tier, in one place | `ExUnitProperties` with the central `max_runs` | per-test `max_runs` overrides | https://hexdocs.pm/stream_data/ExUnitProperties.html |
@@ -40,11 +40,10 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `os_env` | `System.put_env`, `delete_env` | P5 |
 | `process_internals` | `:sys.get_state`, `:sys.replace_state`, `:erlang.trace`, `:dbg` | P11 |
 | `wall_clock` | `DateTime.utc_now`, `System.os_time` on the engine's run path | P2 |
-| `internet_host` | a host outside loopback and the reserved names | P9 |
+| `internet_host` | a host outside loopback and reserved names | P9 |
 | `support_require` | `Code.require_file` of support code | P12 |
 | `oban_testing_use` | `use Oban.Testing` | P6 |
-| `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` | P10 |
-| `link` | `File.ln_s`, `File.ln_s!` | P10 |
+| `tmp_dir`, `link` | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 
 A product's `platform_mechanics` rule counts test reaches past a
 package's kit to its queues, workers, processes (P7).
