@@ -57,5 +57,5 @@ defmodule Ops.Gates.SourceRules do
     Gatehouse.SourceRules.main(@rules, @root, opts())
   end
 
-  defp opts, do: [exclude: [Ops.TestKitPaths.pattern()]]
+  defp opts, do: [exclude: [Ops.TestKitPaths.pattern()], config_root: @root]
 end

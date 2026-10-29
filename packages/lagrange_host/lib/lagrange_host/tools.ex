@@ -38,7 +38,7 @@ defmodule LagrangeHost.Tools do
   defp install(config, root, dir, requirements, stamp, hash, opts) do
     install = Keyword.get(opts, :install, &galaxy(&1, dir))
     target = Path.dirname(stamp)
-    fresh = "#{target}.#{System.unique_integer([:positive])}"
+    fresh = "#{target}.#{System.pid()}-#{System.unique_integer([:positive])}"
 
     args = [
       "--from",
@@ -76,7 +76,7 @@ defmodule LagrangeHost.Tools do
 
       {:error, _} ->
         if File.read(stamp) != {:ok, hash} do
-          stale = "#{target}.stale.#{System.unique_integer([:positive])}"
+          stale = "#{target}.stale.#{System.pid()}-#{System.unique_integer([:positive])}"
           File.rename(target, stale)
           File.rename(fresh, target)
           File.rm_rf!(stale)

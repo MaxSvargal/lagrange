@@ -184,6 +184,19 @@ defmodule Gatehouse.SourceRulesTest do
                SourceRules.findings([Rules], dir, "no_sleep", exclude: ~r{/kit/})
 
       assert SourceRules.names([Rules]) == ["no_sleep", "reported"]
+
+      counts =
+        1..40
+        |> Enum.map(fn i ->
+          opts = if rem(i, 2) == 0, do: [exclude: ~r{/kit/}], else: []
+
+          Task.async(fn ->
+            {opts, length(SourceRules.findings([Rules], dir, "no_sleep", opts))}
+          end)
+        end)
+        |> Task.await_many()
+
+      for {opts, count} <- counts, do: assert(count == if(opts == [], do: 2, else: 1))
     end
 
     @tag :tmp_dir

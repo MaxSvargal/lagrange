@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.Watch do
   @mb 1024 * 1024
   @cap 4096 * @mb
   @sample_ms 1000
-  @allowed ~w(_build deps tmp node_modules cover)
+  @allowed ~w(_build deps tmp node_modules cover .collections)
 
   @doc "The lane RSS cap: `GATEHOUSE_LANE_RSS_CAP` (MB), else 4 GB."
   def cap do

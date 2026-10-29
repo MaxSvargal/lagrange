@@ -179,6 +179,17 @@ defmodule Gatehouse.Tests.LanesTest do
       end
     end
 
+    test "a collections cache a lane installs is build output, not a stray", %{root: root} do
+      lanes =
+        script(
+          root,
+          "collections.sh",
+          "mkdir -p .collections && touch .collections/a\n"
+        )
+
+      assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+    end
+
     @tag scenario: "testing/FR-905/S2"
     test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
       File.mkdir_p!(Path.join(root, "tmp"))

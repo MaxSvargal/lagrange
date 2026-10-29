@@ -15,19 +15,23 @@ defmodule Gatehouse.SourceRules do
 
   @doc """
   Every rule's findings of `modules` over `root`, each carrying its rule's
-  name. `exclude:` the path regexes no rule scans; `heap_cap:` the bytes
-  each rule may hold, else `Gatehouse.Capped.cap(:rule)`. A rule killed over
+  name. `exclude:` the path regexes no rule scans; `config_root:` the root
+  whose `.gatehouse.exs` the rules read, else `Gatehouse.Config.root/0`;
+  `heap_cap:` the bytes each rule may hold, else `Gatehouse.Capped.cap(:rule)`.
+  A rule killed over
   its cap is a finding naming it and the cap (`verification/FR-904`).
   """
   def findings(modules, root, opts \\ []) do
-    prepare(modules, opts)
+    scan = prepare(modules, opts)
 
     Gatehouse.SourceCache.memoized(fn memo ->
       modules
       |> Task.async_stream(
         fn module ->
+          Process.put(@scan, scan)
+
           for rule <- module.rules(),
-              finding <- capped(rule, root, memo, opts[:heap_cap]),
+              finding <- capped(rule, root, memo, scan, opts[:heap_cap]),
               do: Map.put(finding, :rule, rule.name)
         end,
         timeout: :infinity
@@ -36,9 +40,13 @@ defmodule Gatehouse.SourceRules do
     end)
   end
 
-  defp capped(rule, root, memo, cap) do
+  defp capped(rule, root, memo, scan, cap) do
     cap = cap || Gatehouse.Capped.cap(:rule)
-    check = fn -> Gatehouse.SourceCache.memoized(memo, fn -> rule.check.(root) end) end
+
+    check = fn ->
+      Process.put(@scan, scan)
+      Gatehouse.SourceCache.memoized(memo, fn -> rule.check.(root) end)
+    end
 
     case Gatehouse.Capped.run(check, cap) do
       {:ok, found, _peak} ->
@@ -100,7 +108,7 @@ defmodule Gatehouse.SourceRules do
   def names(modules), do: for(module <- modules, rule <- module.rules(), do: rule.name)
 
   @doc "The `source_rules:` section of `.gatehouse.exs`, which the shipped rule modules read."
-  def config, do: Gatehouse.Config.section(:source_rules)
+  def config, do: Gatehouse.Config.section(:source_rules, config_root())
 
   @doc """
   The files the seams file under `config`'s `seams:` permits the rule `name`,
@@ -113,15 +121,22 @@ defmodule Gatehouse.SourceRules do
         []
 
       path ->
-        {seams, _binding} = Code.eval_file(Path.expand(path, Gatehouse.Config.root()))
+        {seams, _binding} = Code.eval_file(Path.expand(path, config_root()))
         Map.get(seams, name, [])
     end
   end
 
   defp prepare(modules, opts) do
     digest = :erlang.md5(Enum.map(modules, & &1.module_info(:md5)))
-    scan = %{digest: digest, exclude: List.wrap(opts[:exclude])}
-    if :persistent_term.get(@scan, nil) != scan, do: :persistent_term.put(@scan, scan)
+
+    scan = %{
+      digest: digest,
+      exclude: List.wrap(opts[:exclude]),
+      root: opts[:config_root] || Gatehouse.Config.root()
+    }
+
+    Process.put(@scan, scan)
+    scan
   end
 
   @doc """
@@ -234,7 +249,9 @@ defmodule Gatehouse.SourceRules do
 
   defp excluded?(path), do: Enum.any?(scan().exclude, &Regex.match?(&1, path))
 
-  defp scan, do: :persistent_term.get(@scan, %{digest: <<>>, exclude: []})
+  defp scan, do: Process.get(@scan, %{digest: <<>>, exclude: []})
+
+  defp config_root, do: Map.get(scan(), :root) || Gatehouse.Config.root()
 
   @doc """
   A rule that only the `allowed` files match. `exact: true` also reports an

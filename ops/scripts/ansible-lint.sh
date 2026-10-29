@@ -12,9 +12,20 @@ fi
 # shellcheck source=../../packages/lagrange_host/priv/bin/pins.sh
 . ../bin/pins.sh || exit 2
 
-if [ ! -d .collections/ansible_collections ]; then
+hash="$(shasum -a 256 requirements.yml | cut -d' ' -f1)"
+if [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then
+  fresh=".collections.$$-$RANDOM"
+  trap 'rm -rf "$fresh"' EXIT
   uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
-    ansible-galaxy collection install -r requirements.yml -p .collections >&2 || exit 2
+    ansible-galaxy collection install -r requirements.yml -p "$fresh" --force >&2 || exit 2
+  printf %s "$hash" >"$fresh/.requirements.sha256"
+  if ! perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$fresh" .collections &&
+    [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then
+    stale=".collections.stale.$$-$RANDOM"
+    perl -e 'rename $ARGV[0], $ARGV[1]' .collections "$stale"
+    perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$fresh" .collections || exit 2
+    rm -rf "$stale"
+  fi
 fi
 
 roles_path=""
