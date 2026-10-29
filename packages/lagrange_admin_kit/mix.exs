@@ -16,8 +16,7 @@ defmodule LagrangeAdminKit.MixProject do
       deps_path: deps_path(),
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       description:
-        "The platform's operator console: sign-in, the tenant, run, agent and billing " <>
-          "pages, and the declaration a product adds its own pages with.",
+        "The operator console: sign-in, tenant, run, agent and billing pages, and the declaration a product adds pages with.",
       package: [
         licenses: ["MIT"],
         links: %{},

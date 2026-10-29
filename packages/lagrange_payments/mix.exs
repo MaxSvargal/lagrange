@@ -14,8 +14,7 @@ defmodule LagrangePayments.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank: a payment " <>
-          "counts only once the payment fetched from its provider confirms it.",
+        "Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment.",
       package: [
         licenses: ["MIT"],
         links: %{},

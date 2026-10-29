@@ -13,8 +13,7 @@ defmodule LagrangeGen.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Generators for an Ash and Phoenix application: entities, fields, relations, " <>
-          "pages and operations, each with its test.",
+        "Generators for an Ash and Phoenix application: entities, fields, relations, pages and operations, with tests.",
       package: [
         licenses: ["MIT"],
         links: %{},

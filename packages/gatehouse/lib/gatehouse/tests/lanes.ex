@@ -103,6 +103,21 @@ defmodule Gatehouse.Tests.Lanes do
   replace every lane's args.
   """
   def main(args, opts \\ []) do
+    if Enum.any?(args, &(&1 in ["--help", "-h"])), do: usage(), else: lanes_main(args, opts)
+  end
+
+  defp usage do
+    Mix.shell().info("""
+    mix test.lanes [--full | --set NAME] [--dry-run] [mix test arguments]
+      --full      record passes; a closure miss fails the run
+      --set NAME  run the table's named lanes
+      --dry-run   print the lanes and their env, run nothing
+      -h, --help  print this and exit
+    Other arguments replace every lane's `mix test` arguments.
+    """)
+  end
+
+  defp lanes_main(args, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     {dry_run?, args} = {"--dry-run" in args, args -- ["--dry-run"]}

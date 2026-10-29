@@ -12,8 +12,7 @@ defmodule LagrangePlatform.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Compatibility package: depends on lagrange_kernel, lagrange_billing and " <>
-          "lagrange_storage for products that still name lagrange_platform.",
+        "Compatibility package: depends on lagrange_kernel, lagrange_billing and lagrange_storage.",
       package: [
         licenses: ["MIT"],
         links: %{},
