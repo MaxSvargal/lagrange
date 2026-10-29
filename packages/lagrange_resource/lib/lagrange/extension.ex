@@ -2,9 +2,12 @@ defmodule Lagrange.Extension do
   @moduledoc """
   The contract a package contributes to a product through (`platform/FR-072`):
   its supervised children, job queues, scheduled jobs, routes, Ash domains,
-  migrations, tenant content, capabilities, boot checks and config keys.
-  Every callback is optional and defaults to empty. A product registers an
-  extension in its declaration's `extensions` section.
+  migrations, tenant content, capabilities, boot checks, config keys, boot
+  setup and the work a drain waits for. Every callback is optional and
+  defaults to empty. A product registers an extension in its declaration's
+  `extensions` section; a package lists its extensions under its app env
+  `lagrange_extensions`: `always:` ones run in every product unregistered,
+  `default:` ones run in a product without an `extensions` section.
 
   A child, queue or cron entry wrapped as `{:capability, name, entry}` starts
   only when the product holds `name`: the product declares it under
@@ -15,7 +18,10 @@ defmodule Lagrange.Extension do
   @type gated(entry) :: entry | {:capability, atom(), entry}
   @type check :: (-> :ok | {:warn, String.t()} | {:error, String.t()})
 
-  @doc "The supervised children, given the options the product registered the extension with."
+  @doc """
+  The supervised children, given `oban:`, the Oban config the product runs;
+  raises when that config cannot run the extension's work.
+  """
   @callback children(keyword()) :: [
               gated(Supervisor.child_spec() | {module(), term()} | module())
             ]
@@ -36,6 +42,10 @@ defmodule Lagrange.Extension do
   @callback boot_checks() :: [{atom(), check()}]
   @doc "`{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options` schema."
   @callback config_keys() :: [{atom(), atom(), keyword()}]
+  @doc "Runs once the boot checks pass, before the product's tree starts."
+  @callback boot() :: :ok
+  @doc "The ids of the runs whose stages execute on this node, which a drain waits for."
+  @callback running() :: [term()]
 
   @optional_callbacks children: 1,
                       queues: 0,
@@ -47,9 +57,11 @@ defmodule Lagrange.Extension do
                       provides: 0,
                       requires: 0,
                       boot_checks: 0,
-                      config_keys: 0
+                      config_keys: 0,
+                      boot: 0,
+                      running: 0
 
-  @empty %{routes: nil, migrations_path: nil}
+  @empty %{routes: nil, migrations_path: nil, boot: :ok}
 
   @doc "What `extension` returns from `callback`, or the callback's empty default when it does not define it."
   @spec get(module(), atom(), list()) :: term()

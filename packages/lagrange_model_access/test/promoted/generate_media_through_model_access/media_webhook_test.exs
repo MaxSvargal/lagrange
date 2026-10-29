@@ -26,7 +26,7 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaWebhookTest do
       Media => [routes: %{video: {Fake, []}}, objects: objects]
     })
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Inbound => [
         sources: %{
           "media_fake" => [module: Lagrange.ModelAccess.Media.Inbound.Fake, secret: @secret]

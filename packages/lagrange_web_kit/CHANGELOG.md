@@ -8,6 +8,10 @@
 
 ### Breaking
 
+- The shell's auth controller and router read `config :lagrange_kernel`;
+  `Lagrange.Platform`'s `pubsub:` and `product_name:` are read there first
+  and under `:lagrange_platform` for one more pin.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `LagrangeWeb.Interaction.Telemetry.decline_reasons/0`,
   `LagrangeWeb.Interaction.Telemetry.prefix/0`,

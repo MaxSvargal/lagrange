@@ -49,7 +49,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   end
 
   defp registering(product),
-    do: LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: product})
+    do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
   defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
 

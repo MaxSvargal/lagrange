@@ -188,7 +188,8 @@ defmodule Lagrange.Tenancy.Tenant do
   # configured, so Tenancy names no higher context (`platform/FR-012`).
   relationships do
     has_many :memberships,
-             Application.compile_env!(:lagrange_platform, [__MODULE__, :member_resource]) do
+             Application.compile_env(:lagrange_kernel, [__MODULE__, :member_resource]) ||
+               Application.compile_env!(:lagrange_platform, [__MODULE__, :member_resource]) do
       destination_attribute(:tenant_id)
       public?(false)
     end
@@ -565,7 +566,8 @@ defmodule Lagrange.Tenancy.Tenant do
     # Platform-funded tokens in each tenant's current period.
     calculate :period_platform_tokens,
               :integer,
-              Application.compile_env!(:lagrange_platform, [__MODULE__, :period_platform_tokens]) do
+              Application.compile_env(:lagrange_kernel, [__MODULE__, :period_platform_tokens]) ||
+               Application.compile_env!(:lagrange_platform, [__MODULE__, :period_platform_tokens]) do
       public?(true)
     end
   end

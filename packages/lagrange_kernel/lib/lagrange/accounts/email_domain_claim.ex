@@ -16,7 +16,7 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
   member has to publish it.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

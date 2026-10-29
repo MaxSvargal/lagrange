@@ -28,14 +28,14 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.InboundTest do
     def idempotency_key(payload), do: payload["id"]
 
     def handle(event) do
-      sources = Lagrange.Config.get_env(:lagrange_platform, Lagrange.Webhooks.Inbound)[:sources]
+      sources = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks.Inbound)[:sources]
       send(sources["grader"][:test], {:handled, event})
       :ok
     end
   end
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks.Inbound => [
         sources: %{"grader" => [module: GraderSource, secret: @secret, test: self()]}
       ]

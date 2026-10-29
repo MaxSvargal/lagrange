@@ -40,6 +40,7 @@ defmodule LagrangeHosting.MixProject do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_gen, path: "../lagrange_gen", only: :test, runtime: false},
       {:lagrange_observability, path: "../lagrange_observability", env: Mix.env()},
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},

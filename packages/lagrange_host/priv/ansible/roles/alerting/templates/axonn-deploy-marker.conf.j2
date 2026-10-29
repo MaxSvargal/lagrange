@@ -1,1 +1,4 @@
-d {{ axonn_alert_deploy_dir }} 0755 {{ axonn_alert_deploy_user }} {{ axonn_alert_deploy_user }} -
+d {{ axonn_alert_deploy_dir }} 0755 root root -
+{% for name in lagrange_host_products | map(attribute='name') if (name ~ '-deploy') in axonn_alert_deploy_accounts.ansible_facts.getent_passwd %}
+d {{ axonn_alert_deploy_dir }}/{{ name }} 0755 {{ name }}-deploy {{ name }}-deploy -
+{% endfor %}

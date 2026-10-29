@@ -66,7 +66,7 @@ end
 ```
 
 ```elixir
-config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
   participants: [
     Lagrange.Billing.TenantLifecycle,
     Lagrange.Accounts.TenantLifecycle,
@@ -99,7 +99,7 @@ transaction's `lagrange.tenant`, which the platform repo sets from the
 action's tenant, transaction-locally.
 
 ```elixir
-config :lagrange_platform, :row_level_security, true
+config :lagrange_kernel, :row_level_security, true
 
 MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
 ```
@@ -147,7 +147,7 @@ end
   sensitive and it stays out.
 - A table rebuilt from exported rows declares `export false` with an
   `export_reason`; without the reason it does not compile.
-- `config :lagrange_platform, Lagrange.Tenancy.Export, operators_address: "..."`
+- `config :lagrange_kernel, Lagrange.Tenancy.Export, operators_address: "..."`
   receives the link when an organization has no members left;
   `before_purge: false` turns the pre-purge export off.
 - Schedule `Lagrange.Tenancy.crontab/0`: it removes expired archives.

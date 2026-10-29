@@ -71,7 +71,7 @@ defmodule Lagrange.Tenancy.ExportTest do
     do: send(pid, {:telemetry, event, metadata})
 
   defp participants(extra) do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, [
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, [
       {Lagrange.Tenancy.Lifecycle,
        participants:
          [

@@ -7,9 +7,9 @@
   `memberships_in/2`, `organization_roster/2` and the rest.
 - A withdrawal is broadcast on `Lagrange.Accounts.topic/1` for the user. A
   session that keeps a membership in memory subscribes to it.
-- Identity mail needs `config :lagrange_platform, :identity_base_url` and
-  `config :lagrange_platform, :identity_from`; the token secret is
-  `config :lagrange_platform, :token_signing_secret`. Set all three in
+- Identity mail needs `config :lagrange_kernel, :identity_base_url` and
+  `config :lagrange_kernel, :identity_from`; the token secret is
+  `config :lagrange_kernel, :token_signing_secret`. Set all three in
   `config/runtime.exs` from the environment.
 
 ## Notifications go to the people who asked

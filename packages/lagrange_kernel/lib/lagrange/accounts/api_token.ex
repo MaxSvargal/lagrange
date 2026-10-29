@@ -7,7 +7,7 @@ defmodule Lagrange.Accounts.ApiToken do
   token by that hash alone, so it runs before any actor exists.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

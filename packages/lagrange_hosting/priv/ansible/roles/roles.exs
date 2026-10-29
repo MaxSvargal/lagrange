@@ -6,5 +6,15 @@
     {"builder_platform", ~w(platform builder_platform)},
     {"registry", ~w(registry)}
   ],
-  parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]}
+  parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},
+  vars: %{
+    "axonn_platform_capabilities" =>
+      ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
+    "lagrange_release_env_required" => [
+      "AXONN_SANDBOX_REAP_RECLAIM=true",
+      "AXONN_RUN_HISTORY_COMPACTION_ENABLED=true",
+      "AXONN_IDLE_STOP_ENABLED=true"
+    ],
+    "lagrange_slot_ready_ask" => "/internal/tls/authorize?domain=readiness.invalid"
+  }
 }

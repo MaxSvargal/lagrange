@@ -11,3 +11,4 @@ packages/lagrange_kernel/test/lagrange/metering/placement_test.exs
 packages/lagrange_kernel/test/lagrange/promoted/isolation_test.exs
 packages/lagrange_kernel/test/lagrange/resource/string_length_counting_test.exs
 packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs
+packages/lagrange_hosting/test/lagrange/hosting/routing/tenant_id_is_never_an_actor_source_test.exs

@@ -116,12 +116,12 @@ defmodule Lagrange.Operators.Commands do
 
   @doc """
   The admin origin's enrollment URL for `token`. The origin is
-  `config :lagrange_platform, :admin_base_url`, which `runtime.exs` sets from
+  `config :lagrange_kernel, :admin_base_url`, which `runtime.exs` sets from
   `AXONN_ADMIN_HOST`.
   """
   @spec enrollment_url(String.t()) :: String.t()
   def enrollment_url(token) do
-    Lagrange.Config.fetch_env!(:lagrange_platform, :admin_base_url)
+    Lagrange.Config.fetch_env!(:lagrange_kernel, :admin_base_url)
     |> URI.parse()
     |> URI.append_path("/enroll")
     |> URI.append_query(URI.encode_query(%{"token" => token}))

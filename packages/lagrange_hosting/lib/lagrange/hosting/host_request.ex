@@ -89,9 +89,13 @@ defmodule Lagrange.Hosting.HostRequest do
 
     name(
       Application.compile_env(
-        :lagrange_platform,
+        :lagrange_kernel,
         [Lagrange.Platform, :pubsub],
-        Lagrange.Platform.PubSub
+        Application.compile_env(
+          :lagrange_platform,
+          [Lagrange.Platform, :pubsub],
+          Lagrange.Platform.PubSub
+        )
       )
     )
 

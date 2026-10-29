@@ -4,7 +4,7 @@ defmodule Lagrange.Accounts.Invitation.Senders.SendInvitationEmail do
   language of the person who sent it.
 
   Builds the link with `Lagrange.Accounts.IdentityUrl`, not Phoenix's `url(~p"…")`:
-  `:lagrange_platform` has no endpoint and must not depend on a web app. `LagrangeWeb.InvitationController` serves
+  `:lagrange_kernel` has no endpoint and must not depend on a web app. `LagrangeWeb.InvitationController` serves
   `/invitations/:id`, where the invitee accepts.
 
   The invitation's id is the link's secret: a version-4 UUID, and the read

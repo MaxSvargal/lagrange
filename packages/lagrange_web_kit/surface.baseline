@@ -336,7 +336,7 @@ test-only LagrangeWeb.Shell.UI.ProgressCircle.progress_circle/1
 test-only LagrangeWeb.Shell.UI.SegmentedControl.segmented_control/1
 test-only LagrangeWebKit.Origin.same_origin?/2
 env lib/lagrange_web.ex 3
-env lib/lagrange_web/auth_overrides.ex 1
+env lib/lagrange_web/auth_overrides.ex 2
 env lib/lagrange_web/controllers/asset_controller.ex 1
 env lib/lagrange_web/gettext.ex 1
 env lib/lagrange_web/interaction/telemetry.ex 2

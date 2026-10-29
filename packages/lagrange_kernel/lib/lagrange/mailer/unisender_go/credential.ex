@@ -93,7 +93,7 @@ defmodule Lagrange.Mailer.UnisenderGo.Credential do
   end
 
   defp setting(name) do
-    :lagrange_platform
+    :lagrange_kernel
     |> Lagrange.Config.get_env(__MODULE__, [])
     |> Keyword.get(name)
   end

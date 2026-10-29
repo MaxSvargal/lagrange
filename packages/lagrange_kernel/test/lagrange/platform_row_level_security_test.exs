@@ -89,11 +89,11 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
 
   @tag subject: "platform/FR-078/S2/switch-toggles-enforcement"
   test "the switch on enforces every policy, and off again disables them" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, row_level_security: true)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: true)
     assert :ok = RowLevelSecurity.apply(TestRepo)
     assert Enum.all?(RowLevelSecurity.status(TestRepo), fn {_table, on} -> on end)
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, row_level_security: false)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: false)
     assert :ok = RowLevelSecurity.apply(TestRepo)
     refute Enum.any?(RowLevelSecurity.status(TestRepo), fn {_table, on} -> on end)
   end

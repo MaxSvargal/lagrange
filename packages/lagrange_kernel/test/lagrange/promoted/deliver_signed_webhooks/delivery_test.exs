@@ -30,7 +30,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
   end
 
   defp resolve_to(address) do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Http.Destination => [resolver: fn _host -> {:ok, [address]} end]
     })
   end
@@ -98,10 +98,10 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/the-configured-run-of-failures-disables"
   test "the configured run of failures disables the endpoint and tells the tenant", ctx do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks =>
         Keyword.put(
-          Lagrange.Config.get_env(:lagrange_platform, Lagrange.Webhooks, []),
+          Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []),
           :disable_after,
           3
         )
@@ -124,10 +124,10 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   @tag subject: "webhooks/FR-003/success-between-failures-restarts-the-count"
   test "a success between two failures keeps the endpoint enabled", ctx do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks =>
         Keyword.put(
-          Lagrange.Config.get_env(:lagrange_platform, Lagrange.Webhooks, []),
+          Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []),
           :disable_after,
           2
         )

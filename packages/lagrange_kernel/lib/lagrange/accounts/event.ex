@@ -16,7 +16,7 @@ defmodule Lagrange.Accounts.Event do
   bypass; members read one organization through `:for_tenant`.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

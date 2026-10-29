@@ -19,9 +19,9 @@ defmodule Lagrange.ModelAccess.ProductNameTest do
 
   @tag scenario: "platform/FR-069/S2"
   test "a configured product name wins on every surface", %{tmp_dir: tmp_dir} do
-    platform = Lagrange.Config.get_env(:lagrange_platform, Lagrange.Platform, [])
+    platform = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Platform, [])
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Platform => Keyword.put(platform, :product_name, "Axonn")
     })
 

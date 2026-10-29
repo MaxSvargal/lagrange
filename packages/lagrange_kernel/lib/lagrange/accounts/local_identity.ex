@@ -37,7 +37,7 @@ defmodule Lagrange.Accounts.LocalIdentity do
   """
   @spec email() :: String.t()
   def email do
-    case Lagrange.Config.get_env(:lagrange_platform, :local_identity_email) do
+    case Lagrange.Config.get_env(:lagrange_kernel, :local_identity_email) do
       value when is_binary(value) and value != "" -> value
       _absent -> @default_email
     end

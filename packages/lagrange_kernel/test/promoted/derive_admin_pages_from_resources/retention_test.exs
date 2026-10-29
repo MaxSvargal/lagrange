@@ -75,7 +75,7 @@ defmodule Lagrange.Promoted.DeriveAdminFromResources.RetentionTest do
 
     @tag subject: "Lagrange.Outbox.Run/effect-runs-retention-age-is"
     test "effect runs: the retention age is read from config" do
-      with_config(:lagrange_platform, [{Lagrange.Outbox, retention_days: 5}])
+      with_config(:lagrange_kernel, [{Lagrange.Outbox, retention_days: 5}])
 
       old = effect_run(:done, ago(6))
       young = effect_run(:done, ago(4))

@@ -19,6 +19,9 @@ defmodule LagrangeHost.ReleaseProbeTest do
     #!/bin/sh
     echo "$@" >>#{dir}/calls
     case "$1" in
+    cat)
+      [ -f #{dir}/no-probe-unit ] && exit 1
+      exit 0 ;;
     is-active)
       [ -f #{dir}/active-$3 ] && exit 0
       exit 3 ;;
@@ -133,6 +136,19 @@ defmodule LagrangeHost.ReleaseProbeTest do
     end
   end
 
+  describe "deployment/FR-098: a host without the probe unit" do
+    @tag subject: "deployment/FR-098/S3"
+    test "the deploy switches without probing a sandbox", ctx do
+      serve_old(ctx)
+      File.write!(Path.join(ctx.dir, "no-probe-unit"), "")
+
+      assert {_, 0} = activate(ctx)
+      refute calls(ctx) =~ "start axonn-probe@"
+      assert calls(ctx) =~ "start axonn@a.service"
+      assert outcome(ctx) == ""
+    end
+  end
+
   describe "platform/FR-073: the doctor runs before the slot switch" do
     @setup_unit Path.expand("../priv/ansible/roles/platform/templates/axonn-setup@.service.j2", __DIR__)
 
@@ -144,11 +160,11 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
       File.write!(
         Path.join(ctx.dir, "journal"),
-        "ok product\nfail identity_base_url `config :lagrange_platform, :identity_base_url` is not set.\n"
+        "ok product\nfail identity_base_url `config :lagrange_kernel, :identity_base_url` is not set.\n"
       )
 
       assert {out, 1} = activate(ctx)
-      assert out =~ "fail identity_base_url `config :lagrange_platform, :identity_base_url`"
+      assert out =~ "fail identity_base_url `config :lagrange_kernel, :identity_base_url`"
       assert out =~ "#{@old} is still serving"
       refute calls(ctx) =~ "start axonn@a.service"
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @old

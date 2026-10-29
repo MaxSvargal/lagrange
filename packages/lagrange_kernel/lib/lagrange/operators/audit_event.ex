@@ -7,7 +7,7 @@ defmodule Lagrange.Operators.AuditEvent do
   console or bulk action rewrites history.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Operators,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

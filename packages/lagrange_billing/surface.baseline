@@ -35,7 +35,6 @@ product Lagrange.Billing.Payments.provider/1
 product Lagrange.Billing.Payments.refund/4
 product Lagrange.Billing.PeriodStanding.of/2
 product Lagrange.Billing.Plan.price/2
-product Lagrange.Billing.Providers.Stripe.Request.version/0
 product Lagrange.Billing.Secret.new/1
 product Lagrange.Billing.Subscriptions.change_plan/4
 product Lagrange.Billing.Subscriptions.checkout/4

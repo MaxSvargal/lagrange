@@ -2,7 +2,7 @@ defmodule Lagrange.Outbox.Run do
   @moduledoc """
   One recorded run of a declared effect (`platform/FR-021`): unique per
   effect and key, written in the transaction of the action that recorded it.
-  Done runs are pruned after `config :lagrange_platform, Lagrange.Outbox, retention_days:`
+  Done runs are pruned after `config :lagrange_kernel, Lagrange.Outbox, retention_days:`
   days, 30 by default (`platform/FR-026`); discarded runs stay until an
   operator acts on them.
   """
@@ -20,7 +20,7 @@ defmodule Lagrange.Outbox.Run do
   @spec prune_cutoff() :: DateTime.t()
   def prune_cutoff do
     days =
-      Lagrange.Config.get_env(:lagrange_platform, Lagrange.Outbox, [])[:retention_days] ||
+      Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Outbox, [])[:retention_days] ||
         @retention_days
 
     DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)

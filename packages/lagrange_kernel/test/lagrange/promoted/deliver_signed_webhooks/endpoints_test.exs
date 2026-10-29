@@ -12,7 +12,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
   alias Lagrange.Platform.TestSupport.Generators
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Http.Destination => [
         resolver: fn
           "inside.example.test" -> {:ok, [{192, 168, 1, 20}]}

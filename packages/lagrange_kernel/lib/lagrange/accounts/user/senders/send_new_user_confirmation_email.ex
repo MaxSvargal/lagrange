@@ -19,7 +19,7 @@ defmodule Lagrange.Accounts.User.Senders.SendNewUserConfirmationEmail do
   # No `from/2`: the worker applies `Lagrange.Mailer.Identity.from/0` at delivery.
   @impl true
   def send(user, token, opts) do
-    # `IdentityUrl`, not `url(~p"...")`: `:lagrange_platform` has no Phoenix endpoint.
+    # `IdentityUrl`, not `url(~p"...")`: `:lagrange_kernel` has no Phoenix endpoint.
     url = IdentityUrl.absolute("/confirm_new_user/#{URI.encode(to_string(token))}")
     hand_to_registrant(user, url, opts)
     locale = Locale.current(user.locale)
@@ -42,7 +42,7 @@ defmodule Lagrange.Accounts.User.Senders.SendNewUserConfirmationEmail do
   # them the account.
   defp hand_to_registrant(user, url, opts) do
     if opts[:confirmation_type] != :identity_link and
-         Lagrange.Config.get_env(:lagrange_platform, :confirmation_link_on_screen, false) == true do
+         Lagrange.Config.get_env(:lagrange_kernel, :confirmation_link_on_screen, false) == true do
       ConfirmationLinkHandoff.hold(to_string(user.email), url)
     end
   end

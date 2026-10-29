@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Deploys a product that ships no ops/host/deploy.sh of its own (deployment/FR-098/S3).
+#
+#   --push USER@HOST   from the product checkout: refuse a tree with changes HEAD
+#                      does not hold, send HEAD into the host's /opt/<product>/build
+#                      checkout as the build account, fetch its dependencies, then
+#                      run this script's host half there
+#   --host SHA         on the host, as root: take the deploy lock, build SHA as the
+#                      build account, activate it as the cutover account
+#   --rollback         on the host, as root: under the same lock, switch to the
+#                      previous release
+#   --no-start         with --push or --host: activate without starting the release
+#
+# The product is LAGRANGE_PRODUCT (host.deploy sets it from ops/host.exs).
+set -euo pipefail
+
+PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
+export LAGRANGE_PRODUCT="$PRODUCT"
+BUILD_DIR="${AXONN_BUILD_DIR:-/opt/$PRODUCT/build}"
+AS="${LAGRANGE_AS_PATH:-/usr/local/bin/lagrange-as}"
+export AXONN_ACCOUNTS_ENV="${AXONN_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
+PUSH_TARGET=""
+HOST_SHA=""
+NO_START=""
+ROLLBACK=""
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--push)
+		shift
+		PUSH_TARGET="${1:-}"
+		;;
+	--host)
+		shift
+		HOST_SHA="${1:-}"
+		;;
+	--no-start) NO_START=--no-start ;;
+	--rollback) ROLLBACK=1 ;;
+	-h | --help)
+		sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		printf 'deploy.sh: unknown argument: %s\n' "$1" >&2
+		exit 2
+		;;
+	esac
+	shift
+done
+
+say() { printf 'deploy: %s\n' "$*"; }
+die() {
+	printf 'deploy: %s\n' "$*" >&2
+	exit 1
+}
+
+host_bin() {
+	local dir
+	for dir in "$BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin" "$BUILD_DIR/packages/lagrange_host/priv/bin"; do
+		[ -x "$dir/release.sh" ] && {
+			printf '%s\n' "$dir"
+			return 0
+		}
+	done
+	return 1
+}
+
+if [ -n "$PUSH_TARGET" ]; then
+	REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-$(git rev-parse --show-toplevel)}"
+	changed="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=all)"
+	[ -z "$changed" ] || die "the checkout has changes HEAD does not hold; commit or remove them first:
+$changed"
+	sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
+
+	# shellcheck disable=SC2029
+	git -C "$REPO_ROOT" bundle create - HEAD | ssh "$PUSH_TARGET" "set -e
+bundle=\$(mktemp)
+trap 'rm -f \"\$bundle\"' EXIT
+cat >\"\$bundle\"
+chmod 0644 \"\$bundle\"
+. $AXONN_ACCOUNTS_ENV
+sudo -n install -d -o \"\$AXONN_BUILD_USER\" -g \"\$AXONN_BUILD_USER\" $BUILD_DIR
+[ -d $BUILD_DIR/.git ] || sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR init -q
+sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
+sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
+sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
+cd $BUILD_DIR && sudo -n $AS \"\$AXONN_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
+for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
+	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT \"\$dir/deploy.sh\" --host $sha $NO_START
+done
+echo 'deploy: $BUILD_DIR holds no lagrange_host after mix deps.get' >&2
+exit 1"
+	exit 0
+fi
+
+[ "$(id -u)" -eq 0 ] || die "--host and --rollback run as root on the host"
+[ -x "$AS" ] || die "$AS is missing; converge the host with --tags toolchain"
+BIN="$(host_bin)" || die "$BUILD_DIR holds no lagrange_host; deploy with --push"
+# shellcheck source=packages/lagrange_host/priv/bin/deploy-lock.sh
+. "$BIN/deploy-lock.sh"
+# shellcheck source=packages/lagrange_host/priv/bin/accounts.sh
+. "$BIN/accounts.sh" || exit 1
+cd "$BUILD_DIR"
+
+if [ -n "$ROLLBACK" ]; then
+	previous="$(basename "$(readlink "/opt/$PRODUCT/deployed/previous" 2>/dev/null || echo none)")"
+	DEPLOY_OK_OUTCOME=rollback
+	deploy_begin "$previous" || exit 1
+	say "roll back to $previous as $AXONN_CUTOVER_USER"
+	"$AS" -n "$AXONN_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" rollback
+	exit 0
+fi
+
+[ -n "$HOST_SHA" ] || die "pass --push USER@HOST from a checkout"
+deploy_begin "$HOST_SHA" || exit 1
+[ "$(git -c safe.directory="$BUILD_DIR" rev-parse HEAD)" = "$HOST_SHA" ] || die "$BUILD_DIR is not at $HOST_SHA"
+
+say "build $HOST_SHA as $AXONN_BUILD_USER"
+slice=()
+[ ! -d "/sys/fs/cgroup/$PRODUCT.slice/$PRODUCT-build.slice" ] || slice=(systemd-run --scope --quiet --collect "--slice=$PRODUCT-build.slice" --)
+digest="$("${slice[@]}" "$AS" "$AXONN_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+
+say "activate $HOST_SHA as $AXONN_CUTOVER_USER"
+"$AS" -n "$AXONN_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
+	"$BIN/release.sh" activate ${NO_START:+"$NO_START"} "$HOST_SHA" "$digest"

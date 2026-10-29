@@ -13,7 +13,7 @@ defmodule Lagrange.Secrets do
         _opts,
         _context
       ) do
-    Lagrange.Config.fetch_env(:lagrange_platform, :token_signing_secret)
+    Lagrange.Config.fetch_env(:lagrange_kernel, :token_signing_secret)
   end
 
   # Derived from the same configured secret under its own salt, so a
@@ -24,7 +24,7 @@ defmodule Lagrange.Secrets do
         _opts,
         _context
       ) do
-    with {:ok, base} <- Lagrange.Config.fetch_env(:lagrange_platform, :token_signing_secret) do
+    with {:ok, base} <- Lagrange.Config.fetch_env(:lagrange_kernel, :token_signing_secret) do
       {:ok, base |> Plug.Crypto.KeyGenerator.generate("operator tokens") |> Base.encode64()}
     end
   end

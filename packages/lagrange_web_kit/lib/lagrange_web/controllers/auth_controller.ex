@@ -6,7 +6,7 @@ defmodule LagrangeWeb.AuthController do
   file also decides where it goes, and it decided wrong twice — see
   `apps/axonn_web/mix.exs` for the measurement. The contents below are the
   installer's, transplanted; only the module's location and the resource it
-  names (`Lagrange.Accounts.User`, owned by `:lagrange_platform`) are ours.
+  names (`Lagrange.Accounts.User`, owned by `:lagrange_kernel`) are ours.
   """
   use LagrangeWeb, :controller
   use AshAuthentication.Phoenix.Controller
@@ -351,7 +351,7 @@ defmodule LagrangeWeb.AuthController do
     Telemetry.session_ended(user && user.id)
 
     conn
-    # ⚠️ `:lagrange_platform`, the app whose `ash_domains` hold `Lagrange.Accounts`.
+    # ⚠️ `:lagrange_kernel`, the app whose `ash_domains` hold `Lagrange.Accounts`.
     #
     # `clear_session/2` resolves the resources whose tokens it must revoke from
     # `Application.get_env(otp_app, :ash_domains)`. Under any other app that list
@@ -360,7 +360,7 @@ defmodule LagrangeWeb.AuthController do
     # would stay valid in `Lagrange.Accounts.Token` for its full lifetime. Nothing
     # fails, because the browser has already forgotten the token -- the defect
     # is only visible to someone holding a copy of it.
-    |> clear_session(:lagrange_platform)
+    |> clear_session(:lagrange_kernel)
     |> put_flash(:info, "You are now signed out")
     |> redirect(to: return_to)
   end

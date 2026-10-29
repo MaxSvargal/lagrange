@@ -91,7 +91,7 @@ defmodule Lagrange.Platform.DrainTest do
     :ets.new(__MODULE__, [:named_table, :public])
     :ets.insert(__MODULE__, [{:running, 0}, {:test, self()}])
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Platform.Drain => [start_paused: true]
     })
 

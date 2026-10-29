@@ -7,7 +7,7 @@ defmodule Lagrange.Metering.PeriodSums do
   read each time. A consumption row is append-only and is committed within
   `recent_ms` of its `inserted_at`, so the kept sums never change.
 
-  `config :lagrange_platform, Lagrange.Metering.PeriodSums, recent_ms: 0`
+  `config :lagrange_kernel, Lagrange.Metering.PeriodSums, recent_ms: 0`
   recounts the whole period on every read. Without the table (a host that
   does not start `Lagrange.Platform.Supervisor`) every read recounts too.
   """
@@ -81,6 +81,6 @@ defmodule Lagrange.Metering.PeriodSums do
 
   defp recent_ms,
     do:
-      Application.get_env(:lagrange_platform, __MODULE__, [])
+      Application.get_env(:lagrange_kernel, __MODULE__, [])
       |> Keyword.get(:recent_ms, @recent_ms)
 end

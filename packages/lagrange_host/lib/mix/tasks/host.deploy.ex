@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Host.Deploy do
   @shortdoc "Deploys HEAD to the platform host and reads its status"
   @moduledoc """
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
-  there, keeps the full output in `~/.local/state/axonn/deploys/`, then runs `host.status`.
+  there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/axonn/deploys/`, then runs `host.status`.
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
@@ -38,21 +38,29 @@ defmodule Mix.Tasks.Host.Deploy do
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
     sha = String.trim(sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
-    script = Path.join(root, "ops/host/deploy.sh")
+    {script, env} = LagrangeHost.deploy_script(config, root)
     args = ["--push", host.ssh] ++ no_start
 
     if opts[:dry_run] do
-      Report.dry_run("host.deploy", host.ssh, [
-        {script, args},
-        LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :deploy) ++ [sha | no_start]),
-        LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :status))
-      ], opts)
+      Report.dry_run(
+        "host.deploy",
+        host.ssh,
+        [
+          {"env", Enum.map(env, fn {k, v} -> "#{k}=#{v}" end) ++ [script | args]},
+          LagrangeHost.Remote.ssh(
+            host.ssh,
+            LagrangeHost.host_command(config, :deploy, root) ++ [sha | no_start]
+          ),
+          LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :status))
+        ],
+        opts
+      )
     else
-      deploy(config, root, opts, deps, sha, script, args)
+      deploy(config, root, opts, deps, sha, {script, args, env})
     end
   end
 
-  defp deploy(config, root, opts, deps, sha, script, args) do
+  defp deploy(config, root, opts, deps, sha, {script, args, env}) do
     log =
       if deps[:state],
         do: LagrangeHost.Deploy.log_path(sha, DateTime.utc_now(), deps[:state]),
@@ -61,14 +69,21 @@ defmodule Mix.Tasks.Host.Deploy do
     unless opts[:json], do: Mix.shell().info("host.deploy: output kept in #{log}")
     device = if opts[:json], do: :stderr, else: :stdio
 
-    case LagrangeHost.Deploy.tee(script, args, log, cd: root, device: device) do
+    case LagrangeHost.Deploy.tee(script, args, log, cd: root, env: env, device: device) do
       0 ->
         Report.finish("host.deploy", Report.status(config, root, opts[:host], deps), opts)
 
       status ->
         Report.finish(
           "host.deploy",
-          [Report.item("fail", "deploy", "deploy.sh exited #{status}; output in #{log}", "mix host.status")],
+          [
+            Report.item(
+              "fail",
+              "deploy",
+              "deploy.sh exited #{status}; output in #{log}",
+              "mix host.status"
+            )
+          ],
           opts
         )
     end

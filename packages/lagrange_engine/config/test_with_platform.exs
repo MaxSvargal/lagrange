@@ -30,11 +30,11 @@ config :lagrange_engine, Lagrange.Engine,
   harness: Lagrange.Engine.Harness.Fake,
   models: Lagrange.Engine.Models.Fake
 
-config :lagrange_platform, Lagrange.Platform,
+config :lagrange_kernel, Lagrange.Platform,
   pubsub: Lagrange.Platform.PubSub,
   task_supervisor: Lagrange.Engine.TaskSupervisor
 
-config :lagrange_platform, :spend_bound_consulters, %{
+config :lagrange_kernel, :spend_bound_consulters, %{
   run_budget: [Lagrange.Engine.Budget, Lagrange.Engine.Roles.Model],
   hard_limit: [Lagrange.Engine.Budget]
 }

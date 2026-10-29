@@ -56,7 +56,7 @@ defmodule Lagrange.Metering.Bounds do
   def retention_ms, do: config(:retention_ms, :indefinite)
 
   defp config(key, default) do
-    :lagrange_platform
+    :lagrange_kernel
     |> Lagrange.Config.get_env(__MODULE__, [])
     |> Keyword.get(key, default)
   end

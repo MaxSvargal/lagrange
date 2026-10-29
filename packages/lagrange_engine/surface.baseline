@@ -814,12 +814,10 @@ product Lagrange.Examples.Lint.findings/2
 product Lagrange.Examples.Lint.untested_count/1
 product Lagrange.Examples.RunsLint.findings/2
 product Lagrange.Examples.Sequence.check/5
-product Lagrange.Examples.Sequence.resource/2
 product Lagrange.Examples.Step.context/3
 product Lagrange.Examples.Step.fetch/2
 product Lagrange.Examples.Step.run/5
 product Lagrange.Examples.Tautology.findings/1
-product Lagrange.Examples.build_given/2
 product Lagrange.Ports.Conformance.bound/2
 product Lagrange.Ports.Conformance.missing/1
 product Lagrange.Ports.Conformance.ports/0
@@ -886,6 +884,7 @@ env lib/lagrange/engine/executor/recording.ex 1
 env lib/lagrange/engine/executor/recording/fixtures.ex 2
 env lib/lagrange/engine/gates.ex 1
 env lib/lagrange/engine/invariants.ex 2
+env lib/lagrange/engine/kernel.ex 1
 env lib/lagrange/engine/mcp.ex 1
 env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1

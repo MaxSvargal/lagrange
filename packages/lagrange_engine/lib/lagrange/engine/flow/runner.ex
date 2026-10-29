@@ -39,11 +39,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   @retry_ms 30_000
   @admission_wait_seconds 5
 
-  @doc """
-  Raises unless every queue a step of `flows` names is among `queues`, the
-  keys of a product's Oban `queues:` (`agents/FR-494`). A product whose
-  configured registry is not loaded has no flows to check.
-  """
+  @doc false
   @spec verify_queues!(keyword(), [module()]) :: :ok
   def verify_queues!(queues, flows \\ registered_flows()) do
     missing =

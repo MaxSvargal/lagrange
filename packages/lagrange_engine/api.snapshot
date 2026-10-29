@@ -649,14 +649,10 @@ fun Lagrange.Engine.Flow.Info.native?/1
 fun Lagrange.Engine.Flow.Info.resolve/2
 fun Lagrange.Engine.Flow.Info.retired/1
 fun Lagrange.Engine.Flow.Info.steps/1
-fun Lagrange.Engine.Flow.Resume.interrupted/0
-fun Lagrange.Engine.Flow.Resume.interrupted/1
 fun Lagrange.Engine.Flow.Runner.enqueue/2
 fun Lagrange.Engine.Flow.Runner.enqueue/3
 fun Lagrange.Engine.Flow.Runner.perform/1
 fun Lagrange.Engine.Flow.Runner.start/3
-fun Lagrange.Engine.Flow.Runner.verify_queues!/1
-fun Lagrange.Engine.Flow.Runner.verify_queues!/2
 fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.StepRegister.check/3
 fun Lagrange.Engine.Flow.StepRegister.flows/1
@@ -1107,7 +1103,6 @@ fun Lagrange.Engine.Roles.Method.digests/1
 fun Lagrange.Engine.Roles.Method.passes/1
 fun Lagrange.Engine.Roles.Model.Guard.problems/0
 fun Lagrange.Engine.Roles.Model.Guard.verify!/0
-fun Lagrange.Engine.Roles.Model.Guard.verify_at_boot!/0
 fun Lagrange.Engine.Roles.Model.Guard.verify_at_boot?/0
 fun Lagrange.Engine.Roles.Model.Guard.version_problems/0
 fun Lagrange.Engine.Roles.Model.Harness.Wire.account/1
@@ -1218,7 +1213,6 @@ fun Lagrange.Engine.Runtime.stop/1
 fun Lagrange.Engine.Runtime.stop_grace_ms/0
 fun Lagrange.Engine.Runtime.stop_topic/1
 fun Lagrange.Engine.Runtime.unregister_invocation/1
-fun Lagrange.Engine.Runtime.verify_stop_grace!/0
 fun Lagrange.Engine.StageRunner.child_spec/1
 fun Lagrange.Engine.StageRunner.claim/1
 fun Lagrange.Engine.StageRunner.claim/2
@@ -1228,8 +1222,6 @@ fun Lagrange.Engine.StageRunner.leased_elsewhere?/1
 fun Lagrange.Engine.StageRunner.processes/0
 fun Lagrange.Engine.StageRunner.registry/0
 fun Lagrange.Engine.StageRunner.run/3
-fun Lagrange.Engine.StageRunner.running/0
-fun Lagrange.Engine.StageRunner.running/1
 fun Lagrange.Engine.StageRunner.running/2
 fun Lagrange.Engine.StageRunner.start/1
 fun Lagrange.Engine.StageRunner.start_stage/3
@@ -1442,7 +1434,6 @@ fun Lagrange.Tracing.insert_job/1
 fun Lagrange.Tracing.last_export/0
 fun Lagrange.Tracing.run_root/1
 fun Lagrange.Tracing.set_attributes/1
-fun Lagrange.Tracing.setup/0
 fun Lagrange.Tracing.start_child/2
 fun Lagrange.Tracing.with_span/3
 module Lagrange.Deliverables

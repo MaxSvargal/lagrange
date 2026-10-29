@@ -108,7 +108,7 @@ defmodule LagrangeAdminWeb.EnrollLiveTest do
   @tag subject: "LagrangeAdminWeb.EnrollLive/with-password-sign-in-off-enrolls-with"
   test "with password sign-in off, enrolls with a passkey and spends the link",
        %{conn: conn} = ctx do
-    with_config(:lagrange_platform, operator_password_auth?: false)
+    with_config(:lagrange_kernel, operator_password_auth?: false)
 
     {:ok, view, _html} = live(conn, ctx.path)
     refute has_element?(view, "#enroll-form")

@@ -29,7 +29,7 @@ defmodule Lagrange.Accounts.Invitation do
   `tenant_id` or clear `accepted_at`.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

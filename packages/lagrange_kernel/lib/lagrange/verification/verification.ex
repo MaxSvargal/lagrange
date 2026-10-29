@@ -4,7 +4,7 @@ defmodule Lagrange.Verification do
   Operators read them; no tenant does.
   """
   use Lagrange.Domain,
-    ash: [otp_app: :lagrange_platform],
+    ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]
 
   resources do

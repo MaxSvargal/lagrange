@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.TestSupport.TokenCounter do
   key other than `id` (`tenancy/FR-031`).
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Platform.TestSupport.Notes,
     fragments: [Lagrange.Resource.PlatformRepo],
     data_layer: AshPostgres.DataLayer,

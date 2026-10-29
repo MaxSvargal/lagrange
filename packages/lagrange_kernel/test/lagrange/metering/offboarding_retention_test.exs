@@ -195,18 +195,18 @@ defmodule Lagrange.Metering.OffboardingRetentionTest do
       #
       # ⚠️ Restored in `try/after`, not `on_exit`: the key is global app env,
       # and a deferred restore leaves sibling tests deriving under the wrong key.
-      original = Lagrange.Config.get_env(:lagrange_platform, DeidentifyTenantRecords)
+      original = Lagrange.Config.get_env(:lagrange_kernel, DeidentifyTenantRecords)
       under_first_key = DeidentifyTenantRecords.surrogate_for(ctx.ref)
 
       under_second_key =
         try do
-          LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+          LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
             DeidentifyTenantRecords => [key: "a-completely-different-key-of-sufficient-length!!"]
           })
 
           DeidentifyTenantRecords.surrogate_for(ctx.ref)
         after
-          LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+          LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
             DeidentifyTenantRecords => original
           })
         end
@@ -264,7 +264,7 @@ defmodule Lagrange.Metering.OffboardingRetentionTest do
       # stays true if the ordering, the transaction, or both are rearranged.
       consumption_record(ctx, amount: "1.00", quantity: 1)
 
-      original = Lagrange.Config.get_env(:lagrange_platform, DeidentifyTenantRecords)
+      original = Lagrange.Config.get_env(:lagrange_kernel, DeidentifyTenantRecords)
 
       {:ok, tenant} = Tenancy.offboard_tenant(ctx.tenant, actor: ctx.admin)
 
@@ -275,7 +275,7 @@ defmodule Lagrange.Metering.OffboardingRetentionTest do
       # Ash wraps a raise from a `before_action` hook in `Ash.Error.Unknown`;
       # what matters is that finalizing did not succeed.
       try do
-        LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+        LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
           DeidentifyTenantRecords => [key: nil]
         })
 
@@ -283,7 +283,7 @@ defmodule Lagrange.Metering.OffboardingRetentionTest do
           Tenancy.finalize_offboarding(tenant, actor: ctx.admin)
         end
       after
-        LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+        LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
           DeidentifyTenantRecords => original
         })
       end

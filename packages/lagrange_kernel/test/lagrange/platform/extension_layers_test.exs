@@ -74,15 +74,15 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
 
   @tag subject: "Lagrange.Platform.Migrations/registered-extensions-give-the-layers"
   test "a product with an extensions section migrates the kernel, each extension, then its own" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: Registers})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: Registers})
 
     assert Migrations.paths(Repo) == [own(), "/extensions/notes/migrations"]
   end
 
   @tag subject: "Lagrange.Tenancy.Content/registered-extension-tenant-content"
   test "a registered extension's tenant content is removed with the tenant" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: Registers})
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [:tenant_content_domains])
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: Registers})
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [:tenant_content_domains])
     Declaration.load!()
 
     notes = Ash.Domain.Info.resources(Lagrange.Platform.TestSupport.Notes)

@@ -16,7 +16,7 @@ defmodule Lagrange.Accounts.Membership do
   with no policy are refused except to the platform-operator bypass.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

@@ -4,61 +4,60 @@ defmodule Lagrange.Config do
   Compiled for `:test`, a value a test set with the test kit's `with_config/2` is
   read first, through `LagrangeTestKit.Config`, from the calling process or a
   process along its owner chain, then from the `async: false` test that set it; compiled for
-  any other environment, these are `Application.get_env/3`, `fetch_env/2` and
-  `fetch_env!/2`.
+  any other environment, the application environment alone. A `:lagrange_kernel` key
+  falls back to the same key under `:lagrange_platform` for one pin.
   """
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
-    @doc "The value of `key` under `app`, or `default`."
-    @spec get_env(atom(), term(), term()) :: term()
-    def get_env(app, key, default \\ nil) do
-      case override(app, key) do
-        {:ok, value} -> value
-        :unset -> default
-        :error -> Application.get_env(app, key, default)
-      end
-    end
-
-    @doc "`{:ok, value}` of `key` under `app`, or `:error`."
-    @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
-    def fetch_env(app, key) do
-      case override(app, key) do
-        {:ok, _} = found -> found
-        :unset -> :error
+    defp lookup(app, key) do
+      case LagrangeTestKit.Config.override(app, key) do
         :error -> Application.fetch_env(app, key)
+        :unset -> :error
+        found -> found
       end
     end
-
-    @doc "The value of `key` under `app`; raises when it is not set."
-    @spec fetch_env!(atom(), term()) :: term()
-    def fetch_env!(app, key) do
-      case override(app, key) do
-        {:ok, value} ->
-          value
-
-        :unset ->
-          raise ArgumentError, "#{inspect(key)} under #{inspect(app)} is unset for this test"
-
-        :error ->
-          Application.fetch_env!(app, key)
-      end
-    end
-
-    defp override(app, key), do: LagrangeTestKit.Config.override(app, key)
   else
-    @doc "The value of `key` under `app`, or `default`."
-    @spec get_env(atom(), term(), term()) :: term()
-    defdelegate get_env(app, key, default \\ nil), to: Application
+    defp lookup(app, key), do: Application.fetch_env(app, key)
+  end
 
-    @doc "`{:ok, value}` of `key` under `app`, or `:error`."
-    @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
-    defdelegate fetch_env(app, key), to: Application
+  @doc "The value of `key` under `app`, or `default`."
+  @spec get_env(atom(), term(), term()) :: term()
+  def get_env(app, key, default \\ nil) do
+    case fetch_env(app, key) do
+      {:ok, value} -> value
+      :error -> default
+    end
+  end
 
-    @doc "The value of `key` under `app`; raises when it is not set."
-    @spec fetch_env!(atom(), term()) :: term()
-    defdelegate fetch_env!(app, key), to: Application
+  @doc "`{:ok, value}` of `key` under `app`, or `:error`."
+  @spec fetch_env(atom(), term()) :: {:ok, term()} | :error
+  def fetch_env(app, key) do
+    found = lookup(app, key)
+    if app == :lagrange_kernel, do: platform_fallback(found, key), else: found
+  end
+
+  @doc "The value of `key` under `app`; raises when it is not set."
+  @spec fetch_env!(atom(), term()) :: term()
+  def fetch_env!(app, key) do
+    case fetch_env(app, key) do
+      {:ok, value} -> value
+      :error -> raise ArgumentError, "#{inspect(key)} under #{inspect(app)} is not set"
+    end
+  end
+
+  defp platform_fallback(found, key) do
+    case {found, lookup(:lagrange_platform, key)} do
+      {{:ok, new}, {:ok, old}} -> {:ok, merge(old, new)}
+      {{:ok, _new} = found, _old} -> found
+      {:error, {:ok, _old} = old} -> old
+      {:error, _old} -> :error
+    end
+  end
+
+  defp merge(old, new) do
+    if Keyword.keyword?(new) and Keyword.keyword?(old), do: Keyword.merge(old, new), else: new
   end
 
   @doc """
@@ -70,17 +69,10 @@ defmodule Lagrange.Config do
   @spec moved_env(atom(), term(), term()) :: term()
   def moved_env(app, key, default \\ nil) do
     case {fetch_env(app, key), fetch_env(:lagrange_platform, key)} do
-      {{:ok, new}, {:ok, old}} ->
-        if Keyword.keyword?(new) and Keyword.keyword?(old), do: Keyword.merge(old, new), else: new
-
-      {{:ok, new}, :error} ->
-        new
-
-      {:error, {:ok, old}} ->
-        old
-
-      {:error, :error} ->
-        default
+      {{:ok, new}, {:ok, old}} -> merge(old, new)
+      {{:ok, new}, :error} -> new
+      {:error, {:ok, old}} -> old
+      {:error, :error} -> default
     end
   end
 
@@ -108,23 +100,23 @@ defmodule Lagrange.Config do
   end
 
   @doc """
-  The OTP application of the running product, `config :lagrange_platform, :product`;
+  The OTP application of the running product, `config :lagrange_kernel, :product`;
   `nil` for a product module no application holds, such as a test's.
   """
   @spec product_app() :: atom() | nil
-  def product_app, do: :lagrange_platform |> fetch_env!(:product) |> Application.get_application()
+  def product_app, do: :lagrange_kernel |> fetch_env!(:product) |> Application.get_application()
 
   @doc """
   The name a person reads for the product (`platform/FR-069`): `product_name:`
-  under `config :lagrange_platform, Lagrange.Platform` when set, else the
+  under `config :lagrange_kernel, Lagrange.Platform` when set, else the
   configured product's declared identity name.
   """
   @spec product_name() :: String.t()
   def product_name do
-    :lagrange_platform
+    :lagrange_kernel
     |> get_env(Lagrange.Platform, [])
     |> Keyword.get_lazy(:product_name, fn ->
-      :lagrange_platform
+      :lagrange_kernel
       |> fetch_env!(:product)
       |> Spark.Dsl.Extension.get_opt([:identity], :name)
     end)

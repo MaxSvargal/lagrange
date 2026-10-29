@@ -9,7 +9,7 @@ defmodule Lagrange.Operators.Operator do
   lock the row for 15 minutes.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Operators,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
@@ -79,10 +79,8 @@ defmodule Lagrange.Operators.Operator do
 
       passkey :passkey do
         relying_party(:admin)
-        user_verification(:required)
         passkey_resource(Lagrange.Operators.Passkey)
         challenge_resource(Lagrange.Operators.PasskeyChallenge)
-        sign_in_action_name(:sign_in_with_passkey)
       end
     end
   end

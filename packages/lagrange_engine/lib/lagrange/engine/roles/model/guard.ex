@@ -43,17 +43,7 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
     :delegated_cli
   end
 
-  @doc """
-  `verify!/0` when this node is expected to launch agents, and nothing when it
-  is not. `Lagrange.Platform.Application.boot!/0` calls THIS one.
-
-  ⚠️ The gate is here rather than inside `verify!/0`, which answers only
-  whether this node can run the backend; a policy switch inside it would give
-  one name two meanings.
-
-  Returns `:skipped` when the check did not run, so a caller that wants to say
-  so can.
-  """
+  @doc false
   @spec verify_at_boot!() :: :delegated_cli | :skipped
   def verify_at_boot! do
     if verify_at_boot?() do

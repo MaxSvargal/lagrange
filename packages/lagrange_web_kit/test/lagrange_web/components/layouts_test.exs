@@ -23,14 +23,14 @@ defmodule LagrangeWeb.LayoutsTest do
 
   @tag scenario: "web-shell/FR-409/S1"
   test "the configured root_extras component renders first in the body" do
-    with_config(:lagrange_platform, %{Lagrange.Platform => [root_extras: {Extras, :counter}]})
+    with_config(:lagrange_kernel, %{Lagrange.Platform => [root_extras: {Extras, :counter}]})
 
     assert body() == ["product-extras", "page"]
   end
 
   @tag scenario: "web-shell/FR-409/S2"
   test "with no root_extras the body holds only the page" do
-    with_config(:lagrange_platform, %{Lagrange.Platform => []})
+    with_config(:lagrange_kernel, %{Lagrange.Platform => []})
 
     assert body() == ["page"]
   end

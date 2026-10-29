@@ -31,16 +31,15 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     """)
 
     assert_creates(igniter, "config/config.exs", file_contents("config/config.exs"))
-
-    assert file_contents("config/config.exs") =~
-             "config :lagrange_platform, product: Test.Product"
-
+    assert file_contents("config/config.exs") =~ "config :lagrange_kernel, product: Test.Product"
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
 
     assert file_contents("config/test.exs") =~
              ~s|System.get_env("LAGRANGE_TEST_DB_USER", "test_app")|
 
     refute file_contents("config/test.exs") =~ "axonn_app"
+    assert_creates(igniter, "config/prod.exs", file_contents("config/prod.exs"))
+    assert file_contents("config/prod.exs") =~ "config :swoosh, :api_client, Swoosh.ApiClient.Req"
   end
 
   @tag subject: "platform/FR-065/packages-takes-the-frameworks-packages-by-path"
@@ -80,7 +79,7 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
         files: %{
           "mix.exs" => @existing,
           "config/config.exs" =>
-            "import Config\n\nconfig :lagrange_platform, product: Mine.Product\n",
+            "import Config\n\nconfig :lagrange_kernel, product: Mine.Product\n",
           "lib/test/repo.ex" => "defmodule Test.Repo do\nend\n"
         }
       ]

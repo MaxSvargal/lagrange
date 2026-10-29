@@ -5,7 +5,7 @@ defmodule Lagrange.Webhooks do
   endpoint, and the receipt that makes an inbound event process once.
   """
   use Lagrange.Domain,
-    ash: [otp_app: :lagrange_platform],
+    ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]
 
   alias Lagrange.Webhooks.Delivery
@@ -33,7 +33,7 @@ defmodule Lagrange.Webhooks do
   @doc "Every event type an endpoint may subscribe to: the configured catalogues' union."
   @spec event_types() :: [String.t()]
   def event_types do
-    :lagrange_platform
+    :lagrange_kernel
     |> Lagrange.Config.get_env(__MODULE__, [])
     |> Keyword.get(:catalogues, [])
     |> Enum.flat_map(& &1.event_types())

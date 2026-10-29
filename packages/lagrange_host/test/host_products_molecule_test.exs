@@ -1,8 +1,7 @@
 defmodule LagrangeHost.HostProductsMoleculeTest do
   @moduledoc "`deployment/FR-094/S1`, `S4`, `S7`: two products converged on one host, twice."
 
-  # Sync: node_global -- one `axonn-lima` container serves every scenario
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integration_docker
   @moduletag :tmp_dir

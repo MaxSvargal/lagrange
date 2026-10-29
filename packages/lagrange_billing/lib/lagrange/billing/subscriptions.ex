@@ -475,7 +475,7 @@ defmodule Lagrange.Billing.Subscriptions do
   @doc "The address that starts the payment of `charge` on its provider's page."
   @spec pay_link(SubscriptionCharge.t()) :: String.t()
   def pay_link(%SubscriptionCharge{id: id}) do
-    case Lagrange.Config.get_env(:lagrange_platform, :identity_base_url) do
+    case Lagrange.Config.get_env(:lagrange_kernel, :identity_base_url) do
       url when is_binary(url) and url != "" ->
         String.trim_trailing(url, "/") <> "/billing/pay/" <> id
 
@@ -677,7 +677,7 @@ defmodule Lagrange.Billing.Subscriptions do
   end
 
   defp billing_page do
-    case Lagrange.Config.get_env(:lagrange_platform, :identity_base_url) do
+    case Lagrange.Config.get_env(:lagrange_kernel, :identity_base_url) do
       url when is_binary(url) and url != "" ->
         String.trim_trailing(url, "/") <> "/workspace/organization/settings?section=billing"
 

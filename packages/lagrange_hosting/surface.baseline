@@ -15,7 +15,6 @@ dead Lagrange.Hosting.ApplicationEnv.install_for_environment/2
 dead Lagrange.Hosting.ApplicationEnv.values/1
 dead Lagrange.Hosting.ApplicationSetting.history/1
 dead Lagrange.Hosting.Attachments.expire_release_retry/1
-dead Lagrange.Hosting.Beam.Admission.register/1
 dead Lagrange.Hosting.Beam.Placements.admit/2
 dead Lagrange.Hosting.Beam.Placements.discharge/1
 dead Lagrange.Hosting.BootRecovery.on_hello/1
@@ -24,10 +23,7 @@ dead Lagrange.Hosting.DataStore.extensions/0
 dead Lagrange.Hosting.DataStore.harden_platform_database/1
 dead Lagrange.Hosting.DataStore.missing_extensions/1
 dead Lagrange.Hosting.DataStore.platform_database_hardened?/1
-dead Lagrange.Hosting.DataStore.query/2
-dead Lagrange.Hosting.Declaration.drop/3
 dead Lagrange.Hosting.Declaration.file_name/0
-dead Lagrange.Hosting.Declaration.merge/2
 dead Lagrange.Hosting.Declaration.reconcile_workspace/3
 dead Lagrange.Hosting.Egress.enforced?/1
 dead Lagrange.Hosting.FullstackImage.bake_digest/0
@@ -46,7 +42,6 @@ dead Lagrange.Hosting.PaymentWebhook.remove_endpoints/3
 dead Lagrange.Hosting.PaymentWebhook.unset_secret/3
 dead Lagrange.Hosting.PaymentWebhook.webhook_secret_name/0
 dead Lagrange.Hosting.ProvenVersion.recorded/3
-dead Lagrange.Hosting.Publish.MigrationClassifier.classify/1
 dead Lagrange.Hosting.Publish.Steps.bind/2
 dead Lagrange.Hosting.Publish.Steps.interrupted/2
 dead Lagrange.Hosting.Publish.Steps.load/1
@@ -56,28 +51,18 @@ dead Lagrange.Hosting.ReencryptCredentials.report/0
 dead Lagrange.Hosting.RefusalCollector.flush/0
 dead Lagrange.Hosting.RefusalCollector.start_link/1
 dead Lagrange.Hosting.Registry.derive_stack/0
-dead Lagrange.Hosting.Registry.required_callbacks/0
 dead Lagrange.Hosting.Restore.restore/2
 dead Lagrange.Hosting.RestoreGaps.lines/1
 dead Lagrange.Hosting.RestoreGaps.run/1
 dead Lagrange.Hosting.Routing.Address.allocate/2
-dead Lagrange.Hosting.Routing.Allocate.postfix_attempts/0
 dead Lagrange.Hosting.Routing.AuthorizationLedger.reset/0
-dead Lagrange.Hosting.Routing.AuthorizationRecord.expired_count/1
 dead Lagrange.Hosting.Routing.AuthorizationRecord.prune_arguments/0
-dead Lagrange.Hosting.Routing.CaddyClient.admin_socket/1
-dead Lagrange.Hosting.Routing.CaddyClient.crawler_path/0
-dead Lagrange.Hosting.Routing.CaddyReconciler.reconcile/1
-dead Lagrange.Hosting.Routing.CaddyReconciler.start_link/1
 dead Lagrange.Hosting.Routing.CrawlerFile.max_length/0
 dead Lagrange.Hosting.Routing.Ensures.attached?/2
 dead Lagrange.Hosting.Routing.Ensures.released?/2
 dead Lagrange.Hosting.Routing.Ensures.verified?/2
-dead Lagrange.Hosting.Routing.Label.staging_qualifier/0
-dead Lagrange.Hosting.Routing.Pacing.reset/0
 dead Lagrange.Hosting.Routing.RouteSource.routes/0
 dead Lagrange.Hosting.Routing.RouteSource.routes_for/1
-dead Lagrange.Hosting.Routing.Telemetry.events/0
 dead Lagrange.Hosting.Routing.Telemetry.issuance_failed/2
 dead Lagrange.Hosting.Routing.Verification.attempt/1
 dead Lagrange.Hosting.Routing.Verification.events/0
@@ -86,19 +71,15 @@ dead Lagrange.Hosting.Routing.Verification.pending?/1
 dead Lagrange.Hosting.Routing.Verification.promote/1
 dead Lagrange.Hosting.Routing.Verification.proven?/1
 dead Lagrange.Hosting.Routing.Verify.deadline/1
-dead Lagrange.Hosting.Routing.authorize_hostname/1
 dead Lagrange.Hosting.Routing.detach_domain/2
 dead Lagrange.Hosting.Routing.frame_hostname/2
 dead Lagrange.Hosting.Routing.tenant_id_from_frame_hostname/2
 dead Lagrange.Hosting.Sandboxes.fail_next_releases/3
 dead Lagrange.Hosting.Sandboxes.running?/1
 dead Lagrange.Hosting.Schema.rollback/5
-dead Lagrange.Hosting.Script.tail/2
 dead Lagrange.Hosting.StatusWatcher.Cadence.transitional?/1
 dead Lagrange.Hosting.StatusWatcher.subscribe/2
 dead Lagrange.Hosting.StatusWatcher.unsubscribe/1
-dead Lagrange.Hosting.StoreSnapshots.list/1
-dead Lagrange.Hosting.StoreSnapshots.restore/2
 dead Lagrange.Hosting.StripeConnect.authorize_url/2
 dead Lagrange.Hosting.StripeConnect.deauthorize/1
 dead Lagrange.Hosting.StripeConnect.exchange/1
@@ -106,12 +87,8 @@ dead Lagrange.Hosting.Telemetry.events/0
 dead Lagrange.Hosting.Telemetry.preview_reachability_changed/4
 dead Lagrange.Hosting.Workers.ColdStartWorker.host_causes/0
 dead Lagrange.Hosting.Workers.ColdStartWorker.relaunch_report/1
-dead Lagrange.Hosting.Workers.DeploymentWorker.cutover/1
 dead Lagrange.Hosting.Workers.DeploymentWorker.deploy/3
 dead Lagrange.Hosting.Workers.DeploymentWorker.job/5
-dead Lagrange.Hosting.Workers.DeploymentWorker.migrate/1
-dead Lagrange.Hosting.Workers.DeploymentWorker.run_phase/3
-dead Lagrange.Hosting.Workers.DeploymentWorker.starts_from_prebuilt?/1
 dead Lagrange.Hosting.Workers.DeploymentWorker.switch_over/2
 dead Lagrange.Hosting.Workers.NotifyRunFailureWorker.notify/1
 dead Lagrange.Hosting.Workers.ReleaseSweep.due_holder_refs/0
@@ -538,17 +515,40 @@ own-package Lagrange.Hosting.sandbox_for_environment/2
 own-package Lagrange.Hosting.start_sandbox/2
 own-package Lagrange.Hosting.stop_sandbox/2
 own-package Lagrange.Hosting.topic/1
+test-only Lagrange.Hosting.Beam.Admission.register/1
+test-only Lagrange.Hosting.DataStore.query/2
+test-only Lagrange.Hosting.Declaration.drop/3
+test-only Lagrange.Hosting.Declaration.merge/2
 test-only Lagrange.Hosting.FullstackImage.bake_inputs/0
 test-only Lagrange.Hosting.FullstackImage.root/0
 test-only Lagrange.Hosting.MaterializedApp.log_path/0
 test-only Lagrange.Hosting.MixCommand.command/2
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
+test-only Lagrange.Hosting.Publish.MigrationClassifier.classify/1
+test-only Lagrange.Hosting.Registry.required_callbacks/0
+test-only Lagrange.Hosting.Routing.Allocate.postfix_attempts/0
+test-only Lagrange.Hosting.Routing.AuthorizationRecord.expired_count/1
+test-only Lagrange.Hosting.Routing.CaddyClient.admin_socket/1
 test-only Lagrange.Hosting.Routing.CaddyClient.admin_url/2
+test-only Lagrange.Hosting.Routing.CaddyClient.crawler_path/0
 test-only Lagrange.Hosting.Routing.CaddyMetrics.parse/2
+test-only Lagrange.Hosting.Routing.CaddyReconciler.reconcile/1
+test-only Lagrange.Hosting.Routing.CaddyReconciler.start_link/1
 test-only Lagrange.Hosting.Routing.Changes.NormalizeHostname.reserved_labels/0
 test-only Lagrange.Hosting.Routing.Label.development_hex_length/0
+test-only Lagrange.Hosting.Routing.Label.staging_qualifier/0
+test-only Lagrange.Hosting.Routing.Pacing.reset/0
 test-only Lagrange.Hosting.Routing.PostfixWords.count/0
+test-only Lagrange.Hosting.Routing.Telemetry.events/0
+test-only Lagrange.Hosting.Routing.authorize_hostname/1
 test-only Lagrange.Hosting.Schema.separate_versions/1
+test-only Lagrange.Hosting.Script.tail/2
+test-only Lagrange.Hosting.StoreSnapshots.list/1
+test-only Lagrange.Hosting.StoreSnapshots.restore/2
+test-only Lagrange.Hosting.Workers.DeploymentWorker.cutover/1
+test-only Lagrange.Hosting.Workers.DeploymentWorker.migrate/1
+test-only Lagrange.Hosting.Workers.DeploymentWorker.run_phase/3
+test-only Lagrange.Hosting.Workers.DeploymentWorker.starts_from_prebuilt?/1
 env lib/lagrange/hosting/ai_gateway.ex 2
 env lib/lagrange/hosting/ai_token.ex 2
 env lib/lagrange/hosting/application_env.ex 1
@@ -565,7 +565,7 @@ env lib/lagrange/hosting/extension.ex 2
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
 env lib/lagrange/hosting/host_preconditions.ex 1
-env lib/lagrange/hosting/host_request.ex 1
+env lib/lagrange/hosting/host_request.ex 2
 env lib/lagrange/hosting/lifecycle.ex 2
 env lib/lagrange/hosting/operation_record.ex 1
 env lib/lagrange/hosting/project.ex 1

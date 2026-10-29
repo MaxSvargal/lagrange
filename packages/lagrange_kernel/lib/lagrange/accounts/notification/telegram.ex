@@ -5,7 +5,7 @@ defmodule Lagrange.Accounts.Notification.Telegram do
   one URL button, through `Lagrange.Http`. A 403 is `{:gone, :blocked}`, a 429
   `{:retry_after, seconds}`.
 
-  Configured by `config :lagrange_platform, Lagrange.Accounts.Notification.Telegram,
+  Configured by `config :lagrange_kernel, Lagrange.Accounts.Notification.Telegram,
   bot_token:, bot_username:, webhook_secret:, operator_chat_id:`; a release without a bot token
   has no Telegram channel.
   """
@@ -101,5 +101,5 @@ defmodule Lagrange.Accounts.Notification.Telegram do
   defp retry_after(_body), do: 1
 
   defp config(key),
-    do: :lagrange_platform |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key)
+    do: :lagrange_kernel |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key)
 end

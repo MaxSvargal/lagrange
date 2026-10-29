@@ -23,7 +23,7 @@ defmodule Lagrange.Platform.TestSupport.PasskeyOperators do
 
   @doc "Sets the password flag for the rest of the test."
   def password_auth(on?) do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: on?)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: on?)
   end
 
   @doc "Creates an operator through the create command; returns `{operator, token}`."

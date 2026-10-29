@@ -23,6 +23,7 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 | `README.md` | how to run it and where to go next |
 | `config/config.exs` | the product, its domains and the engine's settings |
 | `config/dev.exs` | the dev database and the engine bound to the fakes |
+| `config/prod.exs` | the mailer's HTTP client, `Swoosh.ApiClient.Req` |
 | `config/test.exs` | the test database and the fakes |
 | `config/runtime.exs` | the real model, when `ANTHROPIC_API_KEY` is set |
 | `lib/my_product/product.ex` | the product declaration (`use Lagrange.Product`) |

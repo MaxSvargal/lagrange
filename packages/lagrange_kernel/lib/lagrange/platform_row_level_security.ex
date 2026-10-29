@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.RowLevelSecurity do
   Switches row-level security on the tenant tables and checks their policies
   (`platform/FR-078`, `testing/FR-304`).
 
-  The policies come with the migrations; `config :lagrange_platform,
+  The policies come with the migrations; `config :lagrange_kernel,
   :row_level_security` decides whether the tables enforce them, and `apply/1`,
   run after the release's migrations, makes the database match it.
   """

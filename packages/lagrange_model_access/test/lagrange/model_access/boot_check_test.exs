@@ -21,10 +21,10 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-068/S1"
   test "a release with no product configured does not boot" do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [:product])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [:product])
 
     error = assert_raise ArgumentError, &Platform.boot!/0
-    assert error.message =~ "config :lagrange_platform, product:"
+    assert error.message =~ "config :lagrange_kernel, product:"
     assert error.message =~ "config/config.exs"
   end
 
@@ -57,21 +57,21 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-068/S3/missing-product-beside-others"
   test "a missing product is reported beside every other failing check" do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [:product])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [:product])
 
     error =
       assert_raise ArgumentError, fn ->
         Platform.check!([fn nil -> {:error, "the other check failed"} end])
       end
 
-    assert error.message =~ "config :lagrange_platform, product:"
+    assert error.message =~ "config :lagrange_kernel, product:"
     assert error.message =~ "the other check failed"
   end
 
   @tag scenario: "platform/FR-068/S4"
   test "a product that is not a declaration does not boot" do
     for product <- [Lagrange.ModelAccess.BootCheckTest.Missing, Enum] do
-      LagrangeTestKit.Config.with_config(:lagrange_platform, product: product)
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, product: product)
 
       error = assert_raise ArgumentError, &Platform.boot!/0
       assert error.message =~ inspect(product)
@@ -80,24 +80,30 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
   end
 
   @tag scenario: "platform/FR-068/S5"
-  test "the platform's guard starts first, and beside a product's own guard" do
-    [guard | _] =
+  test "the guard runs as a boot check, and a product's own guard child still starts" do
+    children =
       Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
 
-    assert %{start: {Lagrange.Storage.Repository.Guard, :start_link, _}} = guard
+    refute Enum.any?(children, &match?(%{start: {Lagrange.Storage.Repository.Guard, _, _}}, &1))
 
     assert {:ok, pid} =
-             Supervisor.start_link([Lagrange.Storage.Repository.Guard, guard],
-               strategy: :one_for_one
-             )
+             Supervisor.start_link([Lagrange.Storage.Repository.Guard], strategy: :one_for_one)
 
     assert Supervisor.which_children(pid) == []
     Supervisor.stop(pid)
+
+    LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+      Lagrange.Storage.Repository.Guard => [verify_at_boot?: true]
+    })
+
+    LagrangeTestKit.Env.with_env(%{"PATH" => ""})
+
+    assert assert_raise(ArgumentError, &Platform.boot!/0).message =~ "cannot run git on this node"
   end
 
   @tag scenario: "platform/FR-070/S1"
   test "sign-in links carry the base URL a product maps from its own variable" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform,
+    LagrangeTestKit.Config.with_config(:lagrange_kernel,
       identity_base_url: "https://reelsberry.test/"
     )
 
@@ -107,23 +113,23 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-070/S2"
   test "an unset de-identification key is reported at boot by its config name" do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [DeidentifyTenantRecords])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [DeidentifyTenantRecords])
 
     error = assert_raise ArgumentError, &Platform.boot!/0
-    assert error.message =~ "config :lagrange_platform, #{inspect(DeidentifyTenantRecords)}"
+    assert error.message =~ "config :lagrange_kernel, #{inspect(DeidentifyTenantRecords)}"
     assert failures(error) == 1
   end
 
   @tag scenario: "platform/FR-070/S3"
   test "a missing identity sender and a short key stop the boot in one raise" do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [:identity_from])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [:identity_from])
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       DeidentifyTenantRecords => [key: String.duplicate("k", 16)]
     })
 
     error = assert_raise ArgumentError, &Platform.boot!/0
-    assert error.message =~ "config :lagrange_platform, :identity_from"
+    assert error.message =~ "config :lagrange_kernel, :identity_from"
     assert error.message =~ "#{inspect(DeidentifyTenantRecords)}, key:` must be at least 32 bytes"
     assert failures(error) == 2
   end

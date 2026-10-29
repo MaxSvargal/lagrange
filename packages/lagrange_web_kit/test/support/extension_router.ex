@@ -36,7 +36,7 @@ defmodule LagrangeWeb.Test.Router do
   import Phoenix.LiveView.Router
   import LagrangeWeb.Shell.Router
 
-  shell_pipelines(otp_app: :lagrange_platform)
+  shell_pipelines(otp_app: :lagrange_kernel)
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
 end
 
@@ -63,6 +63,6 @@ defmodule LagrangeWeb.Test.BillingRouter do
   import Phoenix.LiveView.Router
   import LagrangeWeb.Shell.Router
 
-  shell_pipelines(otp_app: :lagrange_platform)
+  shell_pipelines(otp_app: :lagrange_kernel)
   lagrange_routes(product: LagrangeWeb.Test.BillingProduct)
 end

@@ -37,7 +37,7 @@ defmodule Lagrange.Mailer.UnisenderGoTest do
 
   setup do
     LagrangeTestKit.State.global_config(:swoosh, api_client: Client)
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{Credential => [key: "property-key"]})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{Credential => [key: "property-key"]})
 
     on_exit(fn -> :persistent_term.erase({Client, :response}) end)
 
@@ -133,7 +133,7 @@ defmodule Lagrange.Mailer.UnisenderGoTest do
 
   @tag subject: "Lagrange.Mailer.UnisenderGo/unconfigured-node-refuses-response-having"
   property "🔒 an unconfigured node refuses at every response, having dialled nothing" do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [Credential])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [Credential])
 
     check all(response <- answer(), max_runs: 200) do
       # ⚠️ Nothing is put in `:persistent_term`, so the stub would raise if it

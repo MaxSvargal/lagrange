@@ -16,7 +16,7 @@ defmodule Lagrange.Engine.Flow.Resume do
   alias Lagrange.Engine.Flow.Runner
   alias Lagrange.Engine.Workers.StageWorker
 
-  @doc "Resumes the steps interrupted before `booted_at`, and answers how many."
+  @doc false
   @spec interrupted(DateTime.t()) :: non_neg_integer()
   def interrupted(booted_at \\ node_booted_at()) do
     booted_at

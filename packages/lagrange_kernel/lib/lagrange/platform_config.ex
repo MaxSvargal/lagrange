@@ -3,13 +3,47 @@ defmodule Lagrange.Platform.Config do
 
   @moduledoc """
   The platform's processes, repo and name as the host names them (`platform/FR-009`):
-  `config :lagrange_platform, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
+  `config :lagrange_kernel, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
   `oban:`, `product_name:` and `root_extras:`; the repo is `config :lagrange_resource, :repo`.
+  The installed packages list their extensions under `lagrange_extensions` (`platform/FR-072`).
   """
 
-  @app :lagrange_platform
+  @app :lagrange_kernel
 
-  @doc "Every key under `config :lagrange_platform, Lagrange.Platform`."
+  @moved [
+    :product,
+    :ash_domains,
+    :identity_base_url,
+    :identity_from,
+    :admin_base_url,
+    :token_signing_secret,
+    :confirmation_link_on_screen,
+    :local_identity_email,
+    :operator_password_auth?,
+    :spend_bound_consulters,
+    :tenant_content_domains,
+    :dev_compose,
+    :row_level_security,
+    Lagrange.Platform,
+    Lagrange.Platform.Drain,
+    Lagrange.Mailer,
+    Lagrange.Mailer.UnisenderGo.Credential,
+    Lagrange.Tenancy.Tenant,
+    Lagrange.Tenancy.Lifecycle,
+    Lagrange.Tenancy.Export,
+    Lagrange.Webhooks,
+    Lagrange.Webhooks.Inbound,
+    Lagrange.Metering.Bounds,
+    Lagrange.Metering.PeriodSums,
+    Lagrange.Metering.Changes.DeidentifyTenantRecords,
+    Lagrange.Outbox,
+    Lagrange.Accounts.ApiIdempotencyKey,
+    Lagrange.Accounts.Notification.Telegram,
+    Lagrange.Http.Destination,
+    Lagrange.Verification.Resolver
+  ]
+
+  @doc "Every key under `config :lagrange_kernel, Lagrange.Platform`."
   @spec all() :: keyword()
   def all, do: Lagrange.Config.get_env(@app, Lagrange.Platform, [])
 
@@ -44,11 +78,35 @@ defmodule Lagrange.Platform.Config do
   @doc "The Oban queues the platform's workers run on (`platform/FR-071`), and its contexts' crontab."
   @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
   def jobs do
-    layers = [Lagrange.Platform.Kernel, Lagrange.Billing.Extension]
+    layers = [Lagrange.Platform.Kernel | installed_extensions(:default)]
 
     [
       queues: Enum.flat_map(layers, &Lagrange.Extension.get(&1, :queues)),
       crontab: Enum.flat_map(layers, &Lagrange.Extension.get(&1, :crontab))
     ]
+  end
+
+  @doc false
+  @spec installed_extensions(:always | :default) :: [module()]
+  def installed_extensions(kind) do
+    for {app, _description, _version} <- Enum.sort(Application.loaded_applications()),
+        extension <- Keyword.get(Lagrange.Config.get_env(app, :lagrange_extensions, []), kind, []),
+        do: extension
+  end
+
+  @doc false
+  @doc deprecated: "Set the keys under `config :lagrange_kernel`. Removed after 2026-12-31."
+  @spec platform_keys() :: [atom()]
+  def platform_keys, do: Enum.filter(@moved, &match?({:ok, _}, Lagrange.Config.fetch_env(:lagrange_platform, &1)))
+
+  @doc false
+  @doc deprecated: "Set the keys under `config :lagrange_kernel`. Removed after 2026-12-31."
+  @spec adopt_platform_keys() :: :ok
+  def adopt_platform_keys do
+    for key <- platform_keys() do
+      Application.put_env(@app, key, Lagrange.Config.get_env(@app, key))
+    end
+
+    :ok
   end
 end

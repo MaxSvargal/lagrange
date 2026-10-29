@@ -2,8 +2,10 @@
 # Managed by Ansible (role backups). Drops history dated more than {{ axonn_backup_retention_days }} days back.
 set -euo pipefail
 cutoff=$(date -u -d "${AXONN_BACKUP_NOW:-now} - {{ axonn_backup_retention_days }} days" +%F)
-rclone lsf --dirs-only crypt:objects-history | tr -d / | while read -r day; do
-  if [[ "$day" < "$cutoff" ]]; then
-    rclone purge "crypt:objects-history/$day"
-  fi
+for history in{% for bucket in axonn_backup_object_buckets %} {{ 'objects' if loop.first else 'objects-' ~ bucket }}-history{% endfor %}; do
+  rclone lsf --dirs-only "crypt:$history" | tr -d / | while read -r day; do
+    if [[ "$day" < "$cutoff" ]]; then
+      rclone purge "crypt:$history/$day"
+    fi
+  done
 done

@@ -2,7 +2,7 @@ defmodule Lagrange.Tenancy.Lifecycle do
   @moduledoc """
   The steps of a tenant's lifecycle that other contexts join
   (`platform/FR-013`). Participants are listed, in order, under
-  `config :lagrange_platform, Lagrange.Tenancy.Lifecycle, participants: [...]` and
+  `config :lagrange_kernel, Lagrange.Tenancy.Lifecycle, participants: [...]` and
   implement the callbacks they need.
 
   `offboarding` and `offboarded` run inside the action's transaction and may
@@ -96,7 +96,7 @@ defmodule Lagrange.Tenancy.Lifecycle do
   @doc "The configured participants, in order."
   @spec participants() :: [module()]
   def participants,
-    do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:participants] || []
+    do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:participants] || []
 
   @doc """
   Runs `step` with `args` on every participant that implements it, in order,

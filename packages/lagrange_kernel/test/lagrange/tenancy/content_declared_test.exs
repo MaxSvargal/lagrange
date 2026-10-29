@@ -52,7 +52,7 @@ defmodule Lagrange.Tenancy.ContentDeclaredTest do
 
   defp resources do
     configured = Lagrange.Config.ash_domains(:lagrange_kernel)
-    extra = Application.get_env(:lagrange_platform, :tenant_content_domains, [])
+    extra = Application.get_env(:lagrange_kernel, :tenant_content_domains, [])
     Enum.flat_map(configured ++ extra, &Ash.Domain.Info.resources/1)
   end
 

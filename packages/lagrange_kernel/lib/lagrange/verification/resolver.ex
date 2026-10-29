@@ -6,7 +6,7 @@ defmodule Lagrange.Verification.Resolver do
   A behaviour, so verification runs with no network in tests. It answers
   questions and decides nothing: whether an answer proves control is the
   caller's, such as `Lagrange.Accounts.VerifyEmailDomain`.
-  Configured with `config :lagrange_platform, Lagrange.Verification.Resolver, implementation:`.
+  Configured with `config :lagrange_kernel, Lagrange.Verification.Resolver, implementation:`.
   """
   @moduledoc tier: :extension
 
@@ -36,7 +36,7 @@ defmodule Lagrange.Verification.Resolver do
   """
   @spec implementation() :: module()
   def implementation do
-    Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:implementation] ||
+    Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:implementation] ||
       @default_implementation
   end
 

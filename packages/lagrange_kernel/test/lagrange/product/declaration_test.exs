@@ -24,7 +24,7 @@ defmodule Lagrange.Product.DeclarationTest do
 
   @tag subject: "Lagrange.Product.Declaration/cached-declaration-configured-product-s"
   test "the cached declaration is the configured product's" do
-    product = Application.fetch_env!(:lagrange_platform, :product)
+    product = Application.fetch_env!(:lagrange_kernel, :product)
     declaration = Declaration.get()
 
     assert declaration.product == product

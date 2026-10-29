@@ -4,7 +4,7 @@ import_config "../../lagrange_kernel/config/config.exs"
 import_config "../../lagrange_billing/config/billing.exs"
 import_config "../../lagrange_storage/config/storage.exs"
 
-config :lagrange_platform,
+config :lagrange_kernel,
   ash_domains: [
     Lagrange.Accounts,
     Lagrange.Tenancy,
@@ -18,7 +18,7 @@ config :lagrange_platform,
   ]
 
 if config_env() == :test do
-  config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+  config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
     participants: [
       Lagrange.Billing.TenantLifecycle,
       Lagrange.Accounts.TenantLifecycle,

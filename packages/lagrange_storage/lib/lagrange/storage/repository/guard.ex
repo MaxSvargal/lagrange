@@ -17,18 +17,12 @@ defmodule Lagrange.Storage.Repository.Guard do
   would produce workspaces the *next* materialization cannot merge into. The
   degraded mode is the bug, deferred.
 
-  ## A child rather than a call before the children
+  ## A boot check, before any child
 
-  The model guard is called from the host's application start before the child list
-  is built. This is a child instead, and the difference is
-  worth one sentence: a child is a thing a test can start on its own, with the
-  arguments the tree gives it, without standing up a second application. It
-  returns `:ignore` when it is satisfied, so nothing is left running -- the
-  check is a question asked once, not a process.
-
-  Its position in the child list matters: it is FIRST, ahead of the repo.
-  A deployment missing git should be told that, not told it after a database
-  connection has been established and torn down again.
+  `Lagrange.Storage.Extension` runs it as a boot check, so a deployment
+  missing git is told that before a database connection opens
+  (`platform/FR-068`). As a child, for a product that still lists it, it
+  returns `:ignore` when satisfied.
 
   ## ⚠️ Off in `:test` unless the run asks, and that is a measured decision
 

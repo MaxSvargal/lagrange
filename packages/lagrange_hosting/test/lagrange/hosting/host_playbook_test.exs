@@ -98,6 +98,33 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     end
   end
 
+  describe "deployment/FR-098/S2" do
+    @describetag scenario: "deployment/FR-098/S2"
+
+    @tag subject: "deployment/FR-098/S2"
+    test "only a product with hosting turns on hosting's checks", %{tmp_dir: root} do
+      with_hosting = Playbook.derive(product(root, nil), root, @axonn)["group_vars/all/extensions.yml"]
+      without = Playbook.derive(product(root, nil), root, @without_hosting)["group_vars/all/extensions.yml"]
+
+      for name <- ~w(axonn_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
+        assert with_hosting =~ "\n#{name}: "
+        refute without =~ name
+      end
+
+      assert {:ok, vars} = YamlElixir.read_from_string(with_hosting)
+      assert "AXONN_IDLE_STOP_ENABLED=true" in vars["lagrange_release_env_required"]
+      assert vars["lagrange_slot_ready_ask"] == "/internal/tls/authorize?domain=readiness.invalid"
+    end
+
+    @tag subject: "deployment/FR-098/S2"
+    test "a manifest that is not literal data is refused", %{tmp_dir: root} do
+      put(root, "ops/ansible/roles/roles.exs", "%{roles: Enum.map([1], & &1)}")
+      config = product(root, nil)
+
+      assert_raise ArgumentError, ~r/not a literal/, fn -> Playbook.derive(config, root, @axonn) end
+    end
+  end
+
   describe "deployment/FR-095/S4" do
     @describetag scenario: "deployment/FR-095/S4"
 

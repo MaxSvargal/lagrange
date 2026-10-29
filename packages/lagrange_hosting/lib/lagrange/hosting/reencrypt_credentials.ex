@@ -29,7 +29,7 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
   @doc "Every table with an encrypted column, its primary key and those columns."
   @spec targets() :: [target()]
   def targets do
-    :lagrange_platform
+    :lagrange_kernel
     |> Lagrange.Config.get_env(:product)
     |> Application.get_application()
     |> Lagrange.Config.ash_domains()

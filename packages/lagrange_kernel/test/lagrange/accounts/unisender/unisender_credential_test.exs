@@ -42,7 +42,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderCredentialTest do
   describe "an unconfigured node" do
     @tag scenario: "accounts/FR-008/S1"
     test "refuses without opening a connection" do
-      LagrangeTestKit.Config.without_config(:lagrange_platform, [Credential])
+      LagrangeTestKit.Config.without_config(:lagrange_kernel, [Credential])
       refute Credential.configured?()
 
       Lagrange.Accounts.Unisender.Support.Stub.record_calls(self())
@@ -84,7 +84,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderCredentialTest do
     @tag scenario: "accounts/FR-008/S3"
     test "carries no credential once it is recorded" do
       key = "test-key-#{System.unique_integer([:positive])}"
-      LagrangeTestKit.Config.with_config(:lagrange_platform, %{Credential => [key: key]})
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, %{Credential => [key: key]})
 
       # The shape a transport failure actually has: the request that produced
       # it, headers and all.
