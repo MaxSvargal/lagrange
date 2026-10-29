@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade` reads only `lib/` modules as products when it
+  writes `leaves_out`, notices a product it cannot read or one that needs no
+  `leaves_out`, and runs the `services.env` and playbook-gate steps only on an
+  upgrade from before `cd5f4856`.
 - `mix lagrange_kernel.upgrade` also moves the framework's uppercase names
   in `ops/ansible` (`.yml`, `.yaml`, `.j2`, `.ini`) and `axonn-lima`, leaving
   the frozen and product names (`platform/FR-080`); writes each package's

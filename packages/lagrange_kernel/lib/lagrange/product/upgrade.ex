@@ -184,7 +184,8 @@ if Code.ensure_loaded?(Igniter) do
     Names in each product's `extensions` section the default extensions it
     does not register as its `leaves_out` (`platform/FR-072`), so the product
     keeps running without them and the boot stops warning, and lists them in a
-    notice. A section that states `leaves_out` already stays as it is.
+    notice. A section that states `leaves_out` already stays as it is. Only a
+    module a `lib/` source defines counts as a product.
     `defaults` is the installed default extensions unless given.
     """
     @spec leave_out_defaults(Igniter.t(), [module()] | nil) :: Igniter.t()
@@ -196,9 +197,11 @@ if Code.ensure_loaded?(Igniter) do
           match?({:ok, _}, Igniter.Code.Module.move_to_use(zipper, Lagrange.Product))
         end)
 
-      for product <- products, reduce: igniter do
+      for product <- products, lib_module?(igniter, product), reduce: igniter do
         igniter ->
-          with {:ok, igniter, _module, {registered, false}} <-
+          with {:found, {:ok, {igniter, _source, _zipper}}} <-
+                 {:found, Igniter.Project.Module.find_module(igniter, product)},
+               {:ok, igniter, _module, {registered, false}} <-
                  Spark.Igniter.find(igniter, product, &extensions_section/2),
                [_ | _] = omitted <- Enum.reject(defaults, &(inspect(&1) in registered)) do
             igniter
@@ -212,11 +215,36 @@ if Code.ensure_loaded?(Igniter) do
                 "not register: #{Enum.map_join(omitted, ", ", &inspect/1)}. Register any it needs."
             )
           else
-            {:error, igniter} -> igniter
-            {:ok, igniter, _module, _stated} -> igniter
-            [] -> igniter
+            {:found, {:error, igniter}} ->
+              Igniter.add_notice(
+                igniter,
+                "#{inspect(product)} could not be read, so its `leaves_out` stays as it is."
+              )
+
+            {:error, igniter} ->
+              igniter
+
+            {:ok, igniter, _module, _stated} ->
+              igniter
+
+            [] ->
+              Igniter.add_notice(
+                igniter,
+                "#{inspect(product)} registers every default extension, so it needs no `leaves_out`."
+              )
           end
       end
+    end
+
+    defp lib_module?(igniter, module) do
+      igniter.rewrite
+      |> Rewrite.sources()
+      |> Enum.filter(&(&1.path =~ ~r{(^|/)lib/.+\.ex$}))
+      |> Enum.filter(&(Rewrite.Source.get(&1, :content) =~ "Lagrange.Product"))
+      |> Enum.any?(fn source ->
+        zipper = source |> Rewrite.Source.get(:quoted) |> Zipper.zip()
+        match?({:ok, _}, Igniter.Code.Module.move_to_defmodule(zipper, module))
+      end)
     end
 
     defp extensions_section(_module, zipper) do

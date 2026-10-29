@@ -57,8 +57,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
           {"e0dcf24c", &Lagrange.Product.Upgrade.Layout.migrate/1},
           {"cd5f4856", &Upgrade.rename_old_names(&1, checkout)},
-          {"close-the-upgrade-gaps", &Upgrade.drop_framework_pins(&1, checkout)},
-          {"close-the-upgrade-gaps", &Upgrade.gate_host_playbook/1},
+          {"cd5f4856", &Upgrade.drop_framework_pins(&1, checkout)},
+          {"cd5f4856", &Upgrade.gate_host_playbook/1},
           {"cd5f4856", &Upgrade.leave_out_defaults/1}
         ],
         checkout
