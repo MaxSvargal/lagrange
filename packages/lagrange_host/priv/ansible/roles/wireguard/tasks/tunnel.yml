@@ -102,25 +102,26 @@
   loop: "{{ lagrange_wg_peers }}"
   when: not ansible_check_mode
 
-- name: Each peer answers across the tunnel
-  ansible.builtin.command: ping -c 1 -W 2 {{ hostvars[item].lagrange_wg_address }}
-  loop: "{{ lagrange_wg_peers }}"
+- name: Each peer answers across the tunnel, polled on the host with backoff
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_wg_poll, 'sh'] + (lagrange_wg_peers | map('extract', hostvars, 'lagrange_wg_address') | list) }}"
+  vars:
+    lagrange_wg_poll: >-
+      for a; do r=down; for d in 0.5 1 2 4 8 0; do
+      ping -c 1 -W 2 "$a" >/dev/null 2>&1 && { r=up; break; }; sleep $d; done;
+      echo "$a $r"; done
   register: lagrange_wg_ping
-  until: lagrange_wg_ping.rc == 0
-  retries: 10
-  delay: 3
   changed_when: false
   failed_when: false
   check_mode: false
+  when: lagrange_wg_peers | length > 0
 
 - name: Read-back, every peer answered
   ansible.builtin.assert:
-    that: item.rc == 0
+    that: (hostvars[item].lagrange_wg_address ~ ' up') in lagrange_wg_ping.stdout_lines
     fail_msg: >-
-      {{ item.item }} at {{ hostvars[item.item].lagrange_wg_address }} does not answer over {{ lagrange_wg_interface }};
+      {{ item }} at {{ hostvars[item].lagrange_wg_address }} does not answer over {{ lagrange_wg_interface }};
       check UDP {{ lagrange_wg_port }} reaches it and that its side of the link was applied
     quiet: true
-  loop: "{{ lagrange_wg_ping.results }}"
-  loop_control:
-    label: "{{ item.item }}"
+  loop: "{{ lagrange_wg_peers }}"
   when: not ansible_check_mode

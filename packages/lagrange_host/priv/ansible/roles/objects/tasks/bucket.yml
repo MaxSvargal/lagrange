@@ -1,14 +1,14 @@
-- name: Garage answers on its RPC port
-  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} status"
-  register: lagrange_garage_status
-  until: lagrange_garage_status.rc == 0
-  retries: 20
-  delay: 1
-  changed_when: false
-  check_mode: false
-
-- name: The node has no layout role yet
-  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} status"
+- name: Garage answers on its RPC port, polled on the host with backoff
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'for d in 0.2 0.4 0.8 1.6 3.2 6.4 8 0; do out=$("$@" 2>&1) && { echo "$out"; exit 0; }; sleep $d; done; echo "$out" >&2; exit 1'
+      - sh
+      - "{{ lagrange_garage_bin }}"
+      - -c
+      - "{{ lagrange_garage_conf }}"
+      - status
   register: lagrange_garage_layout_probe
   changed_when: "'NO ROLE ASSIGNED' in lagrange_garage_layout_probe.stdout"
   check_mode: false
