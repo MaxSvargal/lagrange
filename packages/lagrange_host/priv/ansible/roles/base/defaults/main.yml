@@ -1,4 +1,4 @@
-axonn_base_packages:
+lagrange_base_packages:
   - bubblewrap
   - passt
   - socat
@@ -23,7 +23,7 @@ axonn_base_packages:
   - systemd-oomd
   - python3-psycopg2
 
-axonn_masked_services:
+lagrange_masked_services:
   - fwupd.service
   - ModemManager.service
   - packagekit.service

@@ -8,9 +8,9 @@
   loop: [caddy, pgbouncer, "postgresql@"]
 
 - name: Hardening drop-ins for the edge, the pooler and the databases
-  ansible.builtin.copy:
-    src: "{{ item.src }}"
-    dest: "/etc/systemd/system/{{ item.unit }}.service.d/axonn-hardening.conf"
+  ansible.builtin.template:
+    src: "{{ role_path }}/files/{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.unit }}.service.d/{{ lagrange_product }}-hardening.conf"
     owner: root
     group: root
     mode: "0644"

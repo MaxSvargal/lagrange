@@ -1,65 +1,67 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
-axonn_backups_enabled: true
+lagrange_backups_enabled: true
 
-axonn_backup_garage_local: true
-axonn_backup_garage_bin: "{{ axonn_garage_bin | default('/usr/local/bin/garage') }}"
-axonn_backup_garage_conf: "{{ axonn_garage_conf | default('/etc/garage.toml') }}"
-axonn_backup_garage_stamp: "{{ axonn_garage_home | default('/var/lib/garage') }}/.provisioned"
-axonn_backup_assets_bucket: "{{ axonn_objects_bucket | default(lagrange_product ~ '-assets') }}"
-axonn_backup_object_buckets: "{{ [axonn_backup_assets_bucket] + (lagrange_host_products | map(attribute='name') | reject('equalto', lagrange_product) | map('regex_replace', '$', '-assets') | list) }}"
-axonn_backup_platform_key_name: "{{ axonn_objects_key_name | default(lagrange_product) }}"
+lagrange_backup_garage_local: true
+lagrange_backup_garage_bin: "{{ lagrange_garage_bin | default('/usr/local/bin/garage') }}"
+lagrange_backup_garage_conf: "{{ lagrange_garage_conf | default('/etc/garage.toml') }}"
+lagrange_backup_garage_stamp: "{{ lagrange_garage_home | default('/var/lib/garage') }}/.provisioned"
+lagrange_backup_assets_bucket: "{{ lagrange_objects_bucket | default(lagrange_product ~ '-assets') }}"
+lagrange_backup_object_buckets: "{{ [lagrange_backup_assets_bucket] + (lagrange_host_products | map(attribute='name') | reject('equalto', lagrange_product) | map('regex_replace', '$', '-assets') | list) }}"
+lagrange_backup_platform_key_name: "{{ lagrange_objects_key_name | default(lagrange_product) }}"
 
-axonn_backup_s3_endpoint: http://127.0.0.1:9000
-axonn_backup_s3_region: garage
-axonn_backup_s3_bucket: axonn-backups
-axonn_backup_s3_uri_style: path
-axonn_backup_key_name: axonn-backup
+lagrange_backup_s3_endpoint: http://127.0.0.1:9000
+lagrange_backup_s3_region: garage
+lagrange_backup_s3_bucket: "{{ lagrange_product }}-backups"
+lagrange_backup_s3_uri_style: path
+lagrange_backup_key_name: "{{ lagrange_product }}-backup"
 
-axonn_backup_tls_front: true
-axonn_backup_tls_port: 9443
-axonn_backup_tls_pem: /etc/stunnel/axonn-backup-tls.pem
-axonn_backup_garage_s3_hostport: 127.0.0.1:9000
-axonn_backup_pgbackrest_host: 127.0.0.1
-axonn_backup_spool: /var/spool/pgbackrest
-axonn_backup_log_dir: /var/log/pgbackrest
-axonn_backup_archive_queue_max: 4GiB
-axonn_backup_retention_days: 35
-axonn_backup_slice_memory_max: 1G
-axonn_backup_state_dir: /var/lib/axonn-backup
-axonn_backup_dump_dir: "{{ axonn_backup_state_dir }}/dumps"
-axonn_backup_platform_unit: "{{ lagrange_product }}.service"
-axonn_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
-axonn_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
-axonn_backup_rehearsal_port: 5690
-axonn_restore_max_connections: 20
-axonn_backup_rehearsal_database: "{{ lagrange_product }}_prod"
-axonn_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
-axonn_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
-axonn_rehearsal_recipient: ""
-axonn_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+lagrange_backup_tls_front: true
+lagrange_backup_tls_port: 9443
+lagrange_backup_tls_pem: /etc/stunnel/{{ lagrange_product }}-backup-tls.pem
+lagrange_backup_garage_s3_hostport: 127.0.0.1:9000
+lagrange_backup_pgbackrest_host: 127.0.0.1
+lagrange_backup_spool: /var/spool/pgbackrest
+lagrange_backup_log_dir: /var/log/pgbackrest
+lagrange_backup_archive_queue_max: 4GiB
+lagrange_backup_retention_days: 35
+lagrange_backup_slice_memory_max: 1G
+lagrange_backup_state_dir: /var/lib/{{ lagrange_product }}-backup
+lagrange_backup_dump_dir: "{{ lagrange_backup_state_dir }}/dumps"
+lagrange_backup_platform_unit: "{{ lagrange_product }}.service"
+lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
+lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
+lagrange_backup_rehearsal_port: 5690
+lagrange_restore_max_connections: 20
+lagrange_backup_rehearsal_database: "{{ lagrange_product }}_prod"
+lagrange_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
+lagrange_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
+lagrange_rehearsal_recipient: ""
+lagrange_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
-axonn_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
+lagrange_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
 
-axonn_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
-axonn_backup_tenant_root: "{{ axonn_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
+lagrange_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
+lagrange_backup_tenant_root: "{{ lagrange_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
 
-axonn_backup_units:
-  - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ axonn_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: /usr/local/sbin/axonn-files-snapshot}
-  - {name: files-prune, signal: files-snapshot, description: Prune and check the project files repository, env_file: "{{ axonn_backup_restic_env }}", calendar: "Sun *-*-* 04:30:00 UTC", exec: /usr/local/sbin/axonn-files-prune}
-  - {name: objects-sync, signal: objects-sync, description: Sync the assets bucket into the encrypted backup, env_file: "{{ axonn_backup_rclone_env }}", calendar: "*-*-* *:15:00 UTC", exec: /usr/local/sbin/axonn-objects-sync}
-  - {name: objects-prune, signal: objects-sync, description: Drop object history past retention, env_file: "{{ axonn_backup_rclone_env }}", calendar: "*-*-* 03:30:00 UTC", exec: /usr/local/sbin/axonn-objects-prune}
+lagrange_backup_units:
+  - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ lagrange_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}
+  - {name: files-prune, signal: files-snapshot, description: Prune and check the project files repository, env_file: "{{ lagrange_backup_restic_env }}", calendar: "Sun *-*-* 04:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-prune"}
+  - {name: objects-sync, signal: objects-sync, description: Sync the assets bucket into the encrypted backup, env_file: "{{ lagrange_backup_rclone_env }}", calendar: "*-*-* *:15:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-objects-sync"}
+  - {name: objects-prune, signal: objects-sync, description: Drop object history past retention, env_file: "{{ lagrange_backup_rclone_env }}", calendar: "*-*-* 03:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-objects-prune"}
   - {name: platform-full, signal: backup-platform, description: Full backup of the platform cluster, user: postgres, calendar: "Sun *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=full backup && pgbackrest --stanza=platform expire"}
   - {name: platform-diff, signal: backup-platform, description: Differential backup of the platform cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=diff backup && pgbackrest --stanza=platform expire"}
   - {name: tenants-full, signal: backup-tenants, description: Full backup of the tenants cluster, user: postgres, calendar: "Sun *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=full backup && pgbackrest --stanza=tenants expire"}
   - {name: tenants-diff, signal: backup-tenants, description: Differential backup of the tenants cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=diff backup && pgbackrest --stanza=tenants expire"}
-  - {name: product-dumps, signal: product-dumps, description: Dump every product database, calendar: "*-*-* 02:15:00 UTC", exec: /usr/local/sbin/axonn-product-dumps}
-  - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: /usr/local/sbin/axonn-restore-drill}
-  - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: /usr/local/sbin/axonn-wal-archive-check}
+  - {name: product-dumps, signal: product-dumps, description: Dump every product database, calendar: "*-*-* 02:15:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-product-dumps"}
+  - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-restore-drill"}
+  - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-wal-archive-check"}
 
-axonn_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/axonn-rehearsal-export'}] if axonn_rehearsal_recipient | length > 0 else [] }}"
+lagrange_backup_rehearsal_module: "{{ lagrange_product | capitalize }}.Release"
 
-axonn_backup_secrets:
+lagrange_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/' ~ lagrange_product ~ '-rehearsal-export'}] if lagrange_rehearsal_recipient | length > 0 else [] }}"
+
+lagrange_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
   - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}
   - {name: PGBACKREST_CIPHER_PASS, gen: "openssl rand -base64 48 | tr -d '\\n'"}

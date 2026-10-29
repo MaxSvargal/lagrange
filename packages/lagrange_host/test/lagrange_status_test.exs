@@ -45,8 +45,9 @@ defmodule LagrangeHost.LagrangeStatusTest do
     System.cmd("python3", ["-I", @script],
       env: [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
-        {"AXONN_ROOT", ctx.root},
-        {"AXONN_STATE", ctx.state}
+        {"LAGRANGE_ROOT", ctx.root},
+        {"LAGRANGE_STATE", ctx.state},
+        {"LAGRANGE_PRODUCT", "product"}
       ],
       stderr_to_stdout: true
     )
@@ -83,12 +84,12 @@ defmodule LagrangeHost.LagrangeStatusTest do
         ~s({"checked_at": "2020-01-01T00:00:00+00:00", "changed": 0, "failed": 0})
       )
 
-      stub(ctx.bin, "systemctl", "echo axonn-drift.service loaded failed failed Drift")
+      stub(ctx.bin, "systemctl", "echo lagrange-drift.service loaded failed failed Drift")
       stub(ctx.bin, "df", ~s(printf 'h\\nx 100 95 5 95%% /\\n'))
 
       assert {out, 1} = status(ctx)
       assert out =~ "fail drift summary is"
-      assert out =~ "fail units failed: axonn-drift.service"
+      assert out =~ "fail units failed: lagrange-drift.service"
       assert out =~ "fail volume:root 5% free"
     end
 
@@ -102,8 +103,23 @@ defmodule LagrangeHost.LagrangeStatusTest do
                ])
     end
 
-    test "S3: the reader names no file under /etc/axonn" do
-      refute File.read!(@script) =~ "/etc/axonn"
+    test "S3: the reader names no file under /etc" do
+      refute File.read!(@script) =~ "/etc/"
+    end
+  end
+
+  describe "deployment/FR-099: a host script reads an old framework variable for the window" do
+    test "S3: AXONN_ROOT is read and one line names LAGRANGE_ROOT", ctx do
+      env = [
+        {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+        {"AXONN_ROOT", ctx.root},
+        {"LAGRANGE_STATE", ctx.state},
+        {"LAGRANGE_PRODUCT", "product"}
+      ]
+
+      assert {out, 0} = System.cmd("python3", ["-I", @script], env: env, stderr_to_stdout: true)
+      assert out =~ "ok release serving=aaa111"
+      assert [_] = Regex.scan(~r/set LAGRANGE_ROOT/, out)
     end
   end
 end

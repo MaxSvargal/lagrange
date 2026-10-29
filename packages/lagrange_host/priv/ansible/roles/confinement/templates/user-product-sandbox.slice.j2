@@ -1,0 +1,9 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# Sized against this host's MemTotal ({{ lagrange_total_mb }}MB).
+[Unit]
+Description={{ lagrange_product }} tenant sandboxes
+[Slice]
+MemoryLow={{ lagrange_sandboxes_low_mb }}M
+MemoryHigh={{ lagrange_sandboxes_high_mb }}M
+MemoryMax={{ lagrange_sandboxes_max_mb }}M
+MemorySwapMax={{ lagrange_swap_max_mb }}M

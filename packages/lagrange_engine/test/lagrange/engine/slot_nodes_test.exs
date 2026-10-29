@@ -18,7 +18,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
   setup %{tmp_dir: dir} do
     unique = System.unique_integer([:positive])
-    names = %{"axonn_a" => "slot_a_#{unique}", "axonn_b" => "slot_b_#{unique}"}
+    names = %{"lagrange_a" => "slot_a_#{unique}", "lagrange_b" => "slot_b_#{unique}"}
     outgoing = boot("a", names, unique, render(dir, "a"))
     incoming = boot("b", names, unique, render(dir, "b"))
     assert :peer.call(incoming, Node, :list, []) == [:peer.call(outgoing, Node, :self, [])]
@@ -41,7 +41,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
   @tag subject: "LagrangeHost/slot-port-base-moves-own-ports"
   test "a slot's port base moves that slot's ports and no other file", %{tmp_dir: dir} do
     moved =
-      ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})
+      ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})
 
     base = Path.join(dir, "base")
     shifted = Path.join(dir, "shifted")
@@ -65,7 +65,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
           @defaults,
           @table,
           "lagrange_product=axonn",
-          "axonn_slot=#{slot}" | extra
+          "lagrange_slot=#{slot}" | extra
         ],
         stderr_to_stdout: true
       )

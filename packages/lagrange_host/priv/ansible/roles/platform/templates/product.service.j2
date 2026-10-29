@@ -1,0 +1,22 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description=Axonn platform
+After={{ lagrange_product }}-setup.service garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
+Requires={{ lagrange_product }}-setup.service
+Wants=garage.service {{ lagrange_product }}-epmd.service
+Wants=user@{{ lagrange_uid }}.service
+
+[Service]
+Type=exec
+{% for line in lagrange_platform_hardening %}
+{{ line }}
+{% endfor %}
+Environment=RELEASE_NODE={{ lagrange_product }}@127.0.0.1
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_release_bin }} start
+ExecStop=/bin/kill -TERM $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

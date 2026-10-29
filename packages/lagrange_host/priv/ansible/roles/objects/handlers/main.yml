@@ -2,4 +2,4 @@
   ansible.builtin.systemd_service:
     name: garage.service
     state: restarted
-  when: axonn_restart_services | bool
+  when: lagrange_restart_services | bool

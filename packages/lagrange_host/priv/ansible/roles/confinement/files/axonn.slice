@@ -1,9 +1,0 @@
-[Unit]
-Description=Axonn
-Before=slices.target
-
-[Slice]
-Delegate=cpu cpuset io memory pids
-
-[Install]
-WantedBy=slices.target

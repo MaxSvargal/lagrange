@@ -1,18 +1,18 @@
 # deployment/FR-091. Managed by ops/ansible (role confinement, gateway).
 [Unit]
-Description=ex_sandbox gateway for axonn's sandboxes
-Wants=user@{{ axonn_uid }}.service
-After=user@{{ axonn_uid }}.service network-online.target
-ConditionPathExists={{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway
+Description=ex_sandbox gateway for the product's sandboxes
+Wants=user@{{ lagrange_uid }}.service
+After=user@{{ lagrange_uid }}.service network-online.target
+ConditionPathExists={{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway
 
 [Service]
-User=axonn
-Group=axonn
-Slice=axonn-gateway.slice
+User={{ lagrange_product }}
+Group={{ lagrange_product }}
+Slice={{ lagrange_product }}-gateway.slice
 Environment=LANG=C.UTF-8
-Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}
-Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ axonn_uid }}/bus
-ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_gateway_root }}/current/bin/ex_sandbox_gateway start
+Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_uid }}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_uid }}/bus
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway start
 KillSignal=SIGTERM
 Restart=on-failure
 RestartSec=5

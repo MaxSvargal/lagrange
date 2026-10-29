@@ -1,18 +1,18 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_gateway_account: "{{ axonn_accounts.gateway.name }}"
-axonn_gateway_home: "{{ axonn_accounts.gateway.home }}"
-axonn_gateway_subid_start: 200000
-axonn_gateway_subid_count: 65536
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_gateway_account: "{{ lagrange_accounts.gateway.name }}"
+lagrange_gateway_home: "{{ lagrange_accounts.gateway.home }}"
+lagrange_gateway_subid_start: 200000
+lagrange_gateway_subid_count: 65536
 
-axonn_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
-axonn_gateway_launcher_src: "{{ axonn_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
-axonn_gateway_systemd_run: /usr/bin/systemd-run
-axonn_gateway_launch_key: "{{ hostvars[groups['platform'][0]].axonn_gateway_platform_key | default('') if groups['platform'] | default([]) | length > 0 else '' }}"
+lagrange_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
+lagrange_gateway_launcher_src: "{{ lagrange_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
+lagrange_gateway_systemd_run: /usr/bin/systemd-run
+lagrange_gateway_launch_key: "{{ hostvars[groups['platform'][0]].lagrange_gateway_platform_key | default('') if groups['platform'] | default([]) | length > 0 else '' }}"
 
-axonn_gateway_platform_account: "{{ lagrange_product }}"
-axonn_gateway_platform_ssh_dir: "/opt/{{ lagrange_product }}/.ssh"
+lagrange_gateway_platform_account: "{{ lagrange_product }}"
+lagrange_gateway_platform_ssh_dir: "/opt/{{ lagrange_product }}/.ssh"
 
-axonn_gateway_forbidden:
+lagrange_gateway_forbidden:
   - {path: "/opt/{{ lagrange_product }}/releases", what: a platform release}
   - {path: "/opt/{{ lagrange_product }}/deployed", what: a platform release}
   - {path: "/opt/{{ lagrange_product }}/current", what: a platform release}
@@ -23,7 +23,7 @@ axonn_gateway_forbidden:
   - {path: /var/lib/postgresql, what: a database cluster}
 
 
-axonn_gateway_prewarm: {}
+lagrange_gateway_prewarm: {}
 
-axonn_gateway_swapfile: /swapfile
-axonn_gateway_swap_size_mb: 4096
+lagrange_gateway_swapfile: /swapfile
+lagrange_gateway_swap_size_mb: 4096

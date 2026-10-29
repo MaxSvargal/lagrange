@@ -4,8 +4,8 @@
 # different OTP than CI grades against is a mismatch nobody sees until a
 # NIF or the distribution protocol refuses at runtime.
 [tools]
-{% for tool in axonn_toolchain_tools %}
-{{ tool }} = "{{ axonn_toolchain_pins[tool] }}"
+{% for tool in lagrange_toolchain_tools %}
+{{ tool }} = "{{ lagrange_toolchain_pins[tool] }}"
 {% endfor %}
 
 [env]

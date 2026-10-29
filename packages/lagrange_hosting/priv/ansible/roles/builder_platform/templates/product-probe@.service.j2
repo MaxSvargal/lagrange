@@ -1,0 +1,13 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description=Axonn platform: sandbox launch probe from slot %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+{% for line in lagrange_platform_hardening %}
+{{ line }}
+{% endfor %}
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_slot_bin }} eval Axonn.Release.probe_sandbox()
+ExecStopPost=+/usr/local/bin/{{ lagrange_product }}-sandbox-launch record %i

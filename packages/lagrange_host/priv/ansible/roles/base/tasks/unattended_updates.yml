@@ -12,14 +12,14 @@
     mode: "0644"
   loop:
     - {src: 20auto-upgrades, dest: /etc/apt/apt.conf.d/20auto-upgrades}
-    - {src: 52-axonn-unattended, dest: /etc/apt/apt.conf.d/52-axonn-unattended}
+    - {src: 52-product-unattended, dest: "/etc/apt/apt.conf.d/52-{{ lagrange_product }}-unattended"}
   loop_control:
     label: "{{ item.dest }}"
 
 - name: Set needrestart to list and restart nothing
   ansible.builtin.copy:
-    src: needrestart-50-axonn.conf
-    dest: /etc/needrestart/conf.d/50-axonn.conf
+    src: needrestart-50-product.conf
+    dest: /etc/needrestart/conf.d/50-{{ lagrange_product }}.conf
     owner: root
     group: root
     mode: "0644"

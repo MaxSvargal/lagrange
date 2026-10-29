@@ -67,13 +67,13 @@ defmodule LagrangeHost.HostProductsTest do
     @describetag scenario: "deployment/FR-094/S1"
 
     @roles LagrangeHost.package_roles()
-    @table ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
+    @table ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
 
     defp render(dir, src, roles) do
       dest = Path.join(dir, Path.basename(src, ".j2"))
       defaults = for role <- roles, do: "@" <> Path.join(@roles, "#{role}/defaults/main.yml")
-      accounts = ~s({"axonn_accounts": {"serve": {"name": "axonn"}}})
-      vars = defaults ++ [@table, accounts, "axonn_release_name=axonn", "axonn_uid=1001"]
+      accounts = ~s({"lagrange_accounts": {"serve": {"name": "axonn"}}})
+      vars = defaults ++ [@table, accounts, "lagrange_release_name=axonn", "lagrange_uid=1001"]
 
       {out, status} =
         System.cmd(LagrangeHost.priv() <> "/bin/render.sh", [Path.join(@roles, src), dest | vars],

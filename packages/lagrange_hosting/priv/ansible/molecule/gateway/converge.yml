@@ -3,20 +3,20 @@
   gather_facts: true
   become: true
   vars_files:
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/toolchain.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/toolchain.yml"
   vars:
-    axonn_repo_root: "{{ lookup('env', 'AXONN_REPO_ROOT') }}"
-    axonn_memtotal_mb: "{{ ansible_facts['memtotal_mb'] }}"
-    axonn_wireguard_enabled: true
-    axonn_restart_services: true
-    axonn_nft_source: "{{ playbook_dir }}/../../roles/gateway/files/nftables.conf"
-    axonn_sandboxes_high_mb: "{{ (axonn_total_mb | int) * 3 // 4 }}"
-    axonn_sandboxes_max_mb: "{{ (axonn_total_mb | int) * 7 // 8 }}"
-    axonn_wg_address: 10.77.0.2
-    axonn_gateway_launch_key: "{{ axonn_molecule_key.content | b64decode | trim }}"
+    lagrange_repo_root: "{{ lookup('env', 'LAGRANGE_REPO_ROOT') }}"
+    lagrange_memtotal_mb: "{{ ansible_facts['memtotal_mb'] }}"
+    lagrange_wireguard_enabled: true
+    lagrange_restart_services: true
+    lagrange_nft_source: "{{ playbook_dir }}/../../roles/gateway/files/nftables.conf"
+    lagrange_sandboxes_high_mb: "{{ (lagrange_total_mb | int) * 3 // 4 }}"
+    lagrange_sandboxes_max_mb: "{{ (lagrange_total_mb | int) * 7 // 8 }}"
+    lagrange_wg_address: 10.77.0.2
+    lagrange_gateway_launch_key: "{{ lagrange_molecule_key.content | b64decode | trim }}"
   pre_tasks:
     - name: A throwaway launch key for this run, generated on the VM
       ansible.builtin.command:
@@ -26,7 +26,7 @@
     - name: Its public half
       ansible.builtin.slurp:
         src: /root/molecule-launch-key.pub
-      register: axonn_molecule_key
+      register: lagrange_molecule_key
   roles:
     - base
     - firewall

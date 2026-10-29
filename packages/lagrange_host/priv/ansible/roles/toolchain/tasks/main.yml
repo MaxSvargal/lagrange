@@ -6,22 +6,22 @@
 
 - name: The mise signing key
   ansible.builtin.shell:
-    cmd: set -o pipefail && curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor > {{ axonn_mise_keyring }} && chmod 0644 {{ axonn_mise_keyring }}
-    creates: "{{ axonn_mise_keyring }}"
+    cmd: set -o pipefail && curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor > {{ lagrange_mise_keyring }} && chmod 0644 {{ lagrange_mise_keyring }}
+    creates: "{{ lagrange_mise_keyring }}"
     executable: /bin/bash
 
 - name: The mise apt source
   ansible.builtin.copy:
-    dest: "{{ axonn_mise_list }}"
-    content: "deb [signed-by={{ axonn_mise_keyring }} arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}] https://mise.jdx.dev/deb stable main\n"
+    dest: "{{ lagrange_mise_list }}"
+    content: "deb [signed-by={{ lagrange_mise_keyring }} arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}] https://mise.jdx.dev/deb stable main\n"
     owner: root
     group: root
     mode: "0644"
-  register: axonn_mise_source
+  register: lagrange_mise_source
 
 - name: Read the mise version before install
   ansible.builtin.command: dpkg-query -W -f='${Version}' mise
-  register: axonn_mise_before
+  register: lagrange_mise_before
   changed_when: false
   failed_when: false
   check_mode: false
@@ -30,11 +30,11 @@
   ansible.builtin.apt:
     update_cache: true
   check_mode: false
-  when: axonn_mise_source is changed or axonn_mise_before.stdout != axonn_mise_apt
+  when: lagrange_mise_source is changed or lagrange_mise_before.stdout != lagrange_mise_apt
 
 - name: Install mise
   ansible.builtin.apt:
-    name: "mise={{ axonn_mise_apt }}"
+    name: "mise={{ lagrange_mise_apt }}"
     state: present
     allow_change_held_packages: true
 
@@ -45,28 +45,28 @@
 
 - name: Read the installed mise version
   ansible.builtin.command: dpkg-query -W -f='${Version}' mise
-  register: axonn_mise_read
+  register: lagrange_mise_read
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, mise is at the pinned version
   ansible.builtin.assert:
-    that: axonn_mise_read.stdout == axonn_mise_apt
-    fail_msg: mise is {{ axonn_mise_read.stdout | default('absent', true) }}, services.env pins {{ axonn_mise_apt }}
+    that: lagrange_mise_read.stdout == lagrange_mise_apt
+    fail_msg: mise is {{ lagrange_mise_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_mise_apt }}
     quiet: true
   when: not ansible_check_mode
 
 - name: The toolchain pins come from the repository's mise.toml
   ansible.builtin.assert:
-    that: axonn_toolchain_pins[item] | length > 0
-    fail_msg: no {{ item }} pin in {{ axonn_pin_file }}
+    that: lagrange_toolchain_pins[item] | length > 0
+    fail_msg: no {{ item }} pin in {{ lagrange_pin_file }}
     quiet: true
-  loop: "{{ axonn_toolchain_tools }}"
+  loop: "{{ lagrange_toolchain_tools }}"
 
 - name: Config directory
   ansible.builtin.file:
-    path: "{{ axonn_mise_config | dirname }}"
+    path: "{{ lagrange_mise_config | dirname }}"
     state: directory
     owner: root
     group: root
@@ -75,7 +75,7 @@
 - name: The toolchain config mise reads
   ansible.builtin.template:
     src: mise.toml.j2
-    dest: "{{ axonn_mise_config }}"
+    dest: "{{ lagrange_mise_config }}"
     owner: root
     group: root
     mode: "0644"
@@ -84,31 +84,31 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ axonn_toolchain_owner }}"
-    group: "{{ axonn_toolchain_owner }}"
+    owner: "{{ lagrange_toolchain_owner }}"
+    group: "{{ lagrange_toolchain_owner }}"
     mode: "0755"
   loop:
-    - "{{ axonn_toolchain_root }}"
-    - "{{ axonn_mise_data }}"
+    - "{{ lagrange_toolchain_root }}"
+    - "{{ lagrange_mise_data }}"
 
 - name: The pinned toolchain is installed
   ansible.builtin.command:
-    cmd: mise install {{ item }}@{{ axonn_toolchain_pins[item] }}
-    creates: "{{ axonn_mise_data }}/installs/{{ item }}/{{ axonn_toolchain_pins[item] }}/bin"
+    cmd: mise install {{ item }}@{{ lagrange_toolchain_pins[item] }}
+    creates: "{{ lagrange_mise_data }}/installs/{{ item }}/{{ lagrange_toolchain_pins[item] }}/bin"
   environment:
-    MISE_DATA_DIR: "{{ axonn_mise_data }}"
-    MISE_GLOBAL_CONFIG_FILE: "{{ axonn_mise_config }}"
+    MISE_DATA_DIR: "{{ lagrange_mise_data }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ lagrange_mise_config }}"
     MISE_YES: "1"
-  loop: "{{ axonn_toolchain_tools }}"
+  loop: "{{ lagrange_toolchain_tools }}"
 
 - name: Files under the toolchain directories not owned by the toolchain owner
-  ansible.builtin.command: find {{ item }} ! -user {{ axonn_toolchain_owner }} -print -quit
+  ansible.builtin.command: find {{ item }} ! -user {{ lagrange_toolchain_owner }} -print -quit
   loop:
-    - "{{ axonn_mise_data }}"
-    - "{{ axonn_toolchain_root }}/.local"
-    - "{{ axonn_toolchain_root }}/.cache"
-  register: axonn_toolchain_strays
-  changed_when: axonn_toolchain_strays.stdout | length > 0
+    - "{{ lagrange_mise_data }}"
+    - "{{ lagrange_toolchain_root }}/.local"
+    - "{{ lagrange_toolchain_root }}/.cache"
+  register: lagrange_toolchain_strays
+  changed_when: lagrange_toolchain_strays.stdout | length > 0
   failed_when: false
   check_mode: false
 
@@ -116,33 +116,33 @@
   ansible.builtin.file:
     path: "{{ item.item }}"
     state: directory
-    owner: "{{ axonn_toolchain_owner }}"
-    group: "{{ axonn_toolchain_owner }}"
+    owner: "{{ lagrange_toolchain_owner }}"
+    group: "{{ lagrange_toolchain_owner }}"
     recurse: true
-  loop: "{{ axonn_toolchain_strays.results }}"
+  loop: "{{ lagrange_toolchain_strays.results }}"
   loop_control:
     label: "{{ item.item }}"
   when: item is changed
 
 - name: The OTP release the installed erl reports
   ansible.builtin.command: >-
-    {{ axonn_mise_data }}/installs/erlang/{{ axonn_toolchain_pins.erlang }}/bin/erl -noshell
+    {{ lagrange_mise_data }}/installs/erlang/{{ lagrange_toolchain_pins.erlang }}/bin/erl -noshell
     -eval 'io:put_chars(erlang:system_info(otp_release)), halt().'
-  register: axonn_toolchain_otp
+  register: lagrange_toolchain_otp
   changed_when: false
   failed_when: false
   check_mode: false
-  when: "'erlang' in axonn_toolchain_tools"
+  when: "'erlang' in lagrange_toolchain_tools"
 
 - name: Read-back, erl is the pinned OTP release
   ansible.builtin.assert:
-    that: axonn_toolchain_otp.stdout == axonn_toolchain_pins.erlang.split('.')[0]
+    that: lagrange_toolchain_otp.stdout == lagrange_toolchain_pins.erlang.split('.')[0]
     fail_msg: >-
-      erl reports OTP {{ axonn_toolchain_otp.stdout | default('none', true) }}{{ axonn_toolchain_otp.stderr | default('') }},
-      the platform pins {{ axonn_toolchain_pins.erlang }}
+      erl reports OTP {{ lagrange_toolchain_otp.stdout | default('none', true) }}{{ lagrange_toolchain_otp.stderr | default('') }},
+      the platform pins {{ lagrange_toolchain_pins.erlang }}
     quiet: true
   when:
-    - "'erlang' in axonn_toolchain_tools"
+    - "'erlang' in lagrange_toolchain_tools"
     - not ansible_check_mode
 
 - name: The helper that runs a command as an account under the pinned toolchain
@@ -151,20 +151,20 @@
 - name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
   ansible.builtin.command:
     argv:
-      - "{{ axonn_toolchain_as }}"
-      - "{{ axonn_toolchain_owner }}"
+      - "{{ lagrange_toolchain_as }}"
+      - "{{ lagrange_toolchain_owner }}"
       - sh
       - -c
       - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
-    chdir: "{{ axonn_toolchain_root }}"
-    creates: "{{ axonn_mise_data }}/installs/elixir/{{ axonn_toolchain_pins.elixir }}/.mix/archives"
-  when: "'elixir' in axonn_toolchain_tools"
+    chdir: "{{ lagrange_toolchain_root }}"
+    creates: "{{ lagrange_mise_data }}/installs/elixir/{{ lagrange_toolchain_pins.elixir }}/.mix/archives"
+  when: "'elixir' in lagrange_toolchain_tools"
 
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
-    src: axonn-mise.j2
-    dest: "{{ axonn_toolchain_wrapper }}"
+    src: product-mise.j2
+    dest: "{{ lagrange_toolchain_wrapper }}"
     owner: root
     group: root
     mode: "0755"
-  when: axonn_toolchain_wrapper | default('') | length > 0
+  when: lagrange_toolchain_wrapper | default('') | length > 0

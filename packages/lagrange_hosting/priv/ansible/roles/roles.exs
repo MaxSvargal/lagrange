@@ -8,7 +8,7 @@
   ],
   parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},
   vars: %{
-    "axonn_platform_capabilities" =>
+    "lagrange_platform_capabilities" =>
       ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
     "lagrange_release_env_required" => [
       "AXONN_SANDBOX_REAP_RECLAIM=true",

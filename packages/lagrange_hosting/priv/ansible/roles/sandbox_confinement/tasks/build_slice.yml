@@ -1,7 +1,7 @@
 - name: The CI build slice from the repository
-  ansible.builtin.copy:
-    src: "{{ axonn_build_slice_src }}"
-    dest: /etc/systemd/system/axonn-build.slice
+  ansible.builtin.template:
+    src: "{{ lagrange_build_slice_src }}"
+    dest: /etc/systemd/system/{{ lagrange_product }}-build.slice
     owner: root
     group: root
     mode: "0644"
@@ -12,6 +12,6 @@
 
 - name: The build slice is enabled and started
   ansible.builtin.systemd_service:
-    name: axonn-build.slice
+    name: "{{ lagrange_product }}-build.slice"
     enabled: true
     state: started

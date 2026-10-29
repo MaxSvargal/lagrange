@@ -1,7 +1,7 @@
 - name: The sandbox launch probe unit
   ansible.builtin.template:
-    src: axonn-probe@.service.j2
-    dest: /etc/systemd/system/axonn-probe@.service
+    src: product-probe@.service.j2
+    dest: /etc/systemd/system/{{ lagrange_product }}-probe@.service
     owner: root
     group: root
     mode: "0644"

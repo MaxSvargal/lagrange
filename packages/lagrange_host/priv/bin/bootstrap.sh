@@ -168,11 +168,11 @@ PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELE
 
 step "running the playbook (apply)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
-	"$PLAY -e axonn_admin_verified=true -e axonn_restart_services=false"
+	"$PLAY -e lagrange_admin_verified=true -e lagrange_restart_services=false"
 
 # A second run must report no change (FR-033/S2).
 step "re-running the playbook in check mode (FR-033/S2: twice is the same as once)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
-	"$PLAY -e axonn_admin_verified=true --check --diff"
+	"$PLAY -e lagrange_admin_verified=true --check --diff"
 
 printf '\nbootstrap: host converged and idempotency proven.\n'

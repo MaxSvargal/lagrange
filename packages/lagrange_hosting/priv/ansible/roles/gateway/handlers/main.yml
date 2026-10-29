@@ -11,8 +11,8 @@
     scope: user
     daemon_reload: true
   environment:
-    XDG_RUNTIME_DIR: "/run/user/{{ axonn_gateway_uid }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ lagrange_gateway_uid }}"
   become: true
-  become_user: "{{ axonn_gateway_account }}"
+  become_user: "{{ lagrange_gateway_account }}"
   failed_when: false
-  when: axonn_gateway_uid is defined
+  when: lagrange_gateway_uid is defined

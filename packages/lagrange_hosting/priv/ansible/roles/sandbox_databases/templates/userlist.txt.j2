@@ -1,3 +1,3 @@
 ; Managed by Ansible (role databases). Cleartext: pgbouncer presents these upstream.
-"{{ axonn_provisioner_role }}" "{{ axonn_pgb_passwords.results[0].content | default('') | b64decode | trim }}"
-"{{ axonn_pgb_lookup_role }}" "{{ axonn_pgb_passwords.results[1].content | default('') | b64decode | trim }}"
+"{{ lagrange_provisioner_role }}" "{{ lagrange_pgb_passwords.results[0].content | default('') | b64decode | trim }}"
+"{{ lagrange_pgb_lookup_role }}" "{{ lagrange_pgb_passwords.results[1].content | default('') | b64decode | trim }}"

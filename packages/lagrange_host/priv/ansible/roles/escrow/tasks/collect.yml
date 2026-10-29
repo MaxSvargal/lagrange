@@ -1,40 +1,40 @@
 - name: The secret files on the host
   ansible.builtin.find:
-    paths: "{{ axonn_escrow_secrets_dir }}"
+    paths: "{{ lagrange_escrow_secrets_dir }}"
     file_type: file
-  register: axonn_escrow_files
+  register: lagrange_escrow_files
   check_mode: false
 
 - name: Each secret file
   ansible.builtin.slurp:
     src: "{{ item.path }}"
-  loop: "{{ axonn_escrow_files.files }}"
+  loop: "{{ lagrange_escrow_files.files }}"
   loop_control:
     label: "{{ item.path | basename }}"
-  register: axonn_escrow_file_values
+  register: lagrange_escrow_file_values
   no_log: true
   check_mode: false
 
 - name: The release environment
   ansible.builtin.slurp:
-    src: "{{ axonn_escrow_env_file }}"
-  register: axonn_escrow_env
+    src: "{{ lagrange_escrow_env_file }}"
+  register: lagrange_escrow_env
   no_log: true
   check_mode: false
   failed_when: false
 
 - name: The secrets on the host, files by name and environment variables as ENV.NAME
   ansible.builtin.set_fact:
-    axonn_escrow_secrets: >-
-      {{ dict(axonn_escrow_file_values.results | map(attribute='item') | map(attribute='path') | map('basename')
-      | zip(axonn_escrow_file_values.results | map(attribute='content') | map('b64decode') | map('trim')))
-      | combine(dict(axonn_escrow_env_names | map('regex_replace', '^', 'ENV.')
-      | zip(axonn_escrow_env_names | map('extract', axonn_escrow_env_pairs)))) }}
+    lagrange_escrow_secrets: >-
+      {{ dict(lagrange_escrow_file_values.results | map(attribute='item') | map(attribute='path') | map('basename')
+      | zip(lagrange_escrow_file_values.results | map(attribute='content') | map('b64decode') | map('trim')))
+      | combine(dict(lagrange_escrow_env_names | map('regex_replace', '^', 'ENV.')
+      | zip(lagrange_escrow_env_names | map('extract', lagrange_escrow_env_pairs)))) }}
   vars:
-    axonn_escrow_env_pairs: >-
-      {{ dict((axonn_escrow_env.content | default('') | b64decode).splitlines()
+    lagrange_escrow_env_pairs: >-
+      {{ dict((lagrange_escrow_env.content | default('') | b64decode).splitlines()
       | select('match', '^[A-Za-z_][A-Za-z0-9_]*=.') | map('split', '=', 1)) }}
-    axonn_escrow_env_names: >-
-      {{ axonn_escrow_env_pairs.keys() | select('search', axonn_escrow_env_pattern)
-      | reject('in', axonn_escrow_env_derived) | list }}
+    lagrange_escrow_env_names: >-
+      {{ lagrange_escrow_env_pairs.keys() | select('search', lagrange_escrow_env_pattern)
+      | reject('in', lagrange_escrow_env_derived) | list }}
   no_log: true

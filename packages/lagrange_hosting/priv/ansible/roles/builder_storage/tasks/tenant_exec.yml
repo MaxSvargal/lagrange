@@ -1,27 +1,27 @@
 - name: The mount options the tenants mount carries now
-  ansible.builtin.command: findmnt -no OPTIONS --target {{ axonn_images[0].root }}
-  register: axonn_tenant_opts
-  changed_when: "'noexec' in axonn_tenant_opts.stdout.split(',')"
+  ansible.builtin.command: findmnt -no OPTIONS --target {{ lagrange_images[0].root }}
+  register: lagrange_tenant_opts
+  changed_when: "'noexec' in lagrange_tenant_opts.stdout.split(',')"
   check_mode: false
 
 - name: Remount exec, workspace NIFs and bundlers cannot run without it
   ansible.posix.mount:
-    path: "{{ axonn_images[0].root }}"
+    path: "{{ lagrange_images[0].root }}"
     state: remounted
-  when: axonn_tenant_opts is changed
+  when: lagrange_tenant_opts is changed
 
 - name: The release slots
   ansible.builtin.systemd_service:
-    name: "axonn@{{ item }}.service"
+    name: "{{ lagrange_product }}@{{ item }}.service"
   loop: [a, b]
-  register: axonn_slot_status
+  register: lagrange_slot_status
   failed_when: false
   check_mode: false
 
 - name: The running slots' process ids
   ansible.builtin.set_fact:
-    axonn_slot_pids: >-
-      {{ axonn_slot_status.results | map(attribute='status') | map(attribute='MainPID', default='0')
+    lagrange_slot_pids: >-
+      {{ lagrange_slot_status.results | map(attribute='status') | map(attribute='MainPID', default='0')
          | map('int') | select('gt', 0) | list }}
 
 - name: Does a running slot still see the mount as noexec
@@ -29,26 +29,26 @@
     executable: /bin/bash
     cmd: >-
       set -o pipefail;
-      grep ' {{ axonn_images[0].root }} ' /proc/{{ item }}/mountinfo
+      grep ' {{ lagrange_images[0].root }} ' /proc/{{ item }}/mountinfo
       | tail -n 1 | grep -q ' [^ ]*noexec'
-  loop: "{{ axonn_slot_pids }}"
-  register: axonn_slot_noexec
-  changed_when: axonn_slot_noexec.rc == 0
+  loop: "{{ lagrange_slot_pids }}"
+  register: lagrange_slot_noexec
+  changed_when: lagrange_slot_noexec.rc == 0
   failed_when: false
   check_mode: false
 
 - name: Remount exec inside that slot, its sandboxes inherit noexec
   ansible.builtin.command: >-
     nsenter -t {{ item.item }} -m
-    mount -o remount,exec {{ axonn_images[0].root }}
-  loop: "{{ axonn_slot_noexec.results | selectattr('changed') | list }}"
+    mount -o remount,exec {{ lagrange_images[0].root }}
+  loop: "{{ lagrange_slot_noexec.results | selectattr('changed') | list }}"
   loop_control:
     label: "{{ item.item }}"
   changed_when: true
 
 - name: The serving account's uid
-  ansible.builtin.command: id -u {{ axonn_accounts.serve.name }}
-  register: axonn_serving_uid
+  ansible.builtin.command: id -u {{ lagrange_accounts.serve.name }}
+  register: lagrange_serving_uid
   changed_when: false
   failed_when: false
   check_mode: false
@@ -57,7 +57,7 @@
   ansible.builtin.shell:
     executable: /bin/bash
     cmd: |
-      uid={{ axonn_serving_uid.stdout | trim }}
+      uid={{ lagrange_serving_uid.stdout | trim }}
       [ -n "$uid" ] || exit 0
       for scope in /sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/app.slice/sandbox-*.scope; do
         [ -r "$scope/cgroup.procs" ] || continue
@@ -68,13 +68,13 @@
           fi
         done
       done
-  register: axonn_noexec_scopes
-  changed_when: axonn_noexec_scopes.stdout | length > 0
+  register: lagrange_noexec_scopes
+  changed_when: lagrange_noexec_scopes.stdout | length > 0
   check_mode: false
 
 - name: Stop those scopes so they restart with exec
   ansible.builtin.command: >-
-    /usr/local/bin/axonn-as -n {{ axonn_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_serving_uid.stdout | trim }}
+    /usr/local/bin/axonn-as -n {{ lagrange_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_serving_uid.stdout | trim }}
     systemctl --user stop {{ item }}
-  loop: "{{ axonn_noexec_scopes.stdout_lines }}"
+  loop: "{{ lagrange_noexec_scopes.stdout_lines }}"
   changed_when: true

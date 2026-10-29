@@ -3,7 +3,7 @@ driver:
   options:
     managed: false
 platforms:
-  - name: axonn-lima
+  - name: lagrange-lima
 provisioner:
   name: ansible
   config_options:
@@ -13,7 +13,7 @@ provisioner:
     hosts:
       all:
         hosts:
-          axonn-lima:
+          lagrange-lima:
             ansible_connection: ssh
             ansible_host: 127.0.0.1
             ansible_port: "{{ lookup('env', 'LIMA_SSH_PORT') }}"

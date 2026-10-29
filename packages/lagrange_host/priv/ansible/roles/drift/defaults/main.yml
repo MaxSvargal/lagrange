@@ -1,14 +1,14 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_accounts:
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_accounts:
   serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
-axonn_drift_tree: "/opt/{{ lagrange_product }}/build"
-axonn_drift_playbook: ops/ansible/site.yml
-axonn_drift_summary: "/var/lib/{{ lagrange_product }}/drift.json"
-axonn_drift_script: /usr/local/sbin/axonn-drift-summarize
-axonn_drift_schedule: daily
-axonn_drift_delay: 1h
-axonn_drift_escrow_file: ops/secrets/platform.sops.yaml
-axonn_drift_ansible_core: "{{ lookup('ansible.builtin.ini', 'ANSIBLE_CORE type=properties file=' ~ axonn_repo_root ~ '/ops/ansible/tools.pin') }}"
-axonn_drift_collections: "/opt/{{ lagrange_product }}/ansible-collections"
+lagrange_drift_tree: "/opt/{{ lagrange_product }}/build"
+lagrange_drift_playbook: ops/ansible/site.yml
+lagrange_drift_summary: "/var/lib/{{ lagrange_product }}/drift.json"
+lagrange_drift_script: /usr/local/sbin/{{ lagrange_product }}-drift-summarize
+lagrange_drift_schedule: daily
+lagrange_drift_delay: 1h
+lagrange_drift_escrow_file: ops/secrets/platform.sops.yaml
+lagrange_drift_ansible_core: "{{ lookup('ansible.builtin.ini', 'ANSIBLE_CORE type=properties file=' ~ lagrange_repo_root ~ '/ops/ansible/tools.pin') }}"
+lagrange_drift_collections: "/opt/{{ lagrange_product }}/ansible-collections"

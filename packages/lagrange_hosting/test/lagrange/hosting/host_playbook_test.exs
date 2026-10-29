@@ -63,7 +63,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
                     registry browser runtime)
 
       today =
-        Path.expand("../../fixtures/axonn_site.yml", __DIR__)
+        Path.expand("../../fixtures/lagrange_site.yml", __DIR__)
         |> File.read!()
         |> roles()
         |> Enum.flat_map(fn {name, _tags} -> Map.get(@split, name, [name]) end)
@@ -113,7 +113,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
         ]
 
       for name <-
-            ~w(axonn_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
+            ~w(lagrange_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
         assert with_hosting =~ "\n#{name}: "
         refute without =~ name
       end

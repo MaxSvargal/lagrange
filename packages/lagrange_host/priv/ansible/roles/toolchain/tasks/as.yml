@@ -1,14 +1,14 @@
 - name: The helper that runs a command as an account under the pinned toolchain
   ansible.builtin.template:
     src: lagrange-as.j2
-    dest: "{{ axonn_toolchain_as }}"
+    dest: "{{ lagrange_toolchain_as }}"
     owner: root
     group: root
     mode: "0755"
 
 - name: The helper's old name, for one pin
   ansible.builtin.file:
-    src: "{{ axonn_toolchain_as }}"
+    src: "{{ lagrange_toolchain_as }}"
     dest: /usr/local/bin/axonn-as
     state: link
     force: true

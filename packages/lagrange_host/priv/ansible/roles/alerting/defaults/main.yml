@@ -1,37 +1,37 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
-axonn_alert_script: /usr/local/sbin/axonn-alert
-axonn_alert_user: axonn-alert
-axonn_alert_env_file: /etc/axonn/alerting.env
-axonn_alert_state_dir: /var/lib/axonn-alert
-axonn_alert_deploy_dir: /run/axonn-deploy
-axonn_alert_escrow: "{{ axonn_repo_root }}/ops/secrets/platform.sops.yaml"
-axonn_alert_telegram_api: https://api.telegram.org
-axonn_alert_ping_base: https://hc-ping.com
-axonn_alert_hc_api: https://healthchecks.io/api/v3
-axonn_alert_host: "{{ axonn_phx_host_default | default('') }}"
-axonn_alert_pg: "{{ axonn_pg_version | default(axonn_pg_version_default | default(18)) }}"
+lagrange_alert_script: /usr/local/sbin/{{ lagrange_product }}-alert
+lagrange_alert_user: "{{ lagrange_product }}-alert"
+lagrange_alert_env_file: /etc/{{ lagrange_product }}/alerting.env
+lagrange_alert_state_dir: /var/lib/{{ lagrange_product }}-alert
+lagrange_alert_deploy_dir: /run/{{ lagrange_product }}-deploy
+lagrange_alert_escrow: "{{ lagrange_repo_root }}/ops/secrets/platform.sops.yaml"
+lagrange_alert_telegram_api: https://api.telegram.org
+lagrange_alert_ping_base: https://hc-ping.com
+lagrange_alert_hc_api: https://healthchecks.io/api/v3
+lagrange_alert_host: "{{ lagrange_phx_host_default | default('') }}"
+lagrange_alert_pg: "{{ lagrange_pg_version | default(lagrange_pg_version_default | default(18)) }}"
 
-axonn_alert_secret_names:
+lagrange_alert_secret_names:
   - AXONN_ALERT_TELEGRAM_TOKEN
   - AXONN_ALERT_TELEGRAM_CHAT_ID
   - AXONN_HEALTHCHECKS_PING_KEY
 
-axonn_alert_watched_units: >-
+lagrange_alert_watched_units: >-
   {{ lagrange_host_products | map(attribute='name') | product(['.service', '-setup.service', '-ready.service']) | map('join') | list
-  + ['caddy.service', 'postgresql@' ~ axonn_alert_pg ~ '-platform.service', 'postgresql@' ~ axonn_alert_pg ~ '-tenants.service',
+  + ['caddy.service', 'postgresql@' ~ lagrange_alert_pg ~ '-platform.service', 'postgresql@' ~ lagrange_alert_pg ~ '-tenants.service',
   'pgbouncer.service', 'garage.service', 'systemd-oomd.service'] }}
 
-axonn_alert_watched_paths: >-
+lagrange_alert_watched_paths: >-
   {{ ['/', '/var/lib/postgresql']
   + (lagrange_host_products | map(attribute='name') | map('regex_replace', '^', '/var/lib/') | product(['', '/tenants', '/snapshots']) | map('join') | list
   if lagrange_host_products | length > 1
-  else [axonn_storage_dir | default('/var/lib/' ~ lagrange_product)] | product(['', '/tenants', '/snapshots']) | map('join') | list)
-  + [axonn_garage_home | default('/var/lib/garage')] }}
+  else [lagrange_storage_dir | default('/var/lib/' ~ lagrange_product)] | product(['', '/tenants', '/snapshots']) | map('join') | list)
+  + [lagrange_garage_home | default('/var/lib/garage')] }}
 
-axonn_alert_scheduled_units:
-  - {unit: lagrange-drift.service, signal: axonn-drift, period: 86400, grace: 10800}
+lagrange_alert_scheduled_units:
+  - {unit: lagrange-drift.service, signal: "{{ lagrange_product }}-drift", period: 86400, grace: 10800}
 
-axonn_alert_fixed_checks:
+lagrange_alert_fixed_checks:
   - {signal: host-minute, period: 60, grace: 300}
-  - {signal: axonn-heartbeat, period: 604800, grace: 86400}
+  - {signal: "{{ lagrange_product }}-heartbeat", period: 604800, grace: 86400}

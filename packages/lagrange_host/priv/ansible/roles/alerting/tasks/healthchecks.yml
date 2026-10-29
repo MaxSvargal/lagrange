@@ -1,7 +1,7 @@
 - name: The escrow, opened on the control node
   community.sops.load_vars:
-    file: "{{ axonn_alert_escrow }}"
-    name: axonn_alert_escrow_values
+    file: "{{ lagrange_alert_escrow }}"
+    name: lagrange_alert_escrow_values
     expressions: ignore
   delegate_to: localhost
   become: false
@@ -11,10 +11,10 @@
 
 - name: The Healthchecks.io checks, one upsert per signal
   ansible.builtin.uri:
-    url: "{{ axonn_alert_hc_api }}/checks/"
+    url: "{{ lagrange_alert_hc_api }}/checks/"
     method: POST
     headers:
-      X-Api-Key: "{{ axonn_alert_escrow_values.secrets.AXONN_HEALTHCHECKS_API_KEY }}"
+      X-Api-Key: "{{ lagrange_alert_escrow_values.secrets.AXONN_HEALTHCHECKS_API_KEY }}"
     body_format: json
     body:
       name: "{{ item.signal }}"
@@ -24,11 +24,11 @@
       channels: "{{ item.channels | default('*') }}"
       unique: [name]
     status_code: [200, 201]
-  loop: "{{ axonn_alert_fixed_checks + axonn_alert_scheduled_units }}"
+  loop: "{{ lagrange_alert_fixed_checks + lagrange_alert_scheduled_units }}"
   loop_control:
     label: "{{ item.signal }}"
-  register: axonn_alert_hc_upserts
-  changed_when: axonn_alert_hc_upserts.status == 201
+  register: lagrange_alert_hc_upserts
+  changed_when: lagrange_alert_hc_upserts.status == 201
   delegate_to: localhost
   become: false
   no_log: true

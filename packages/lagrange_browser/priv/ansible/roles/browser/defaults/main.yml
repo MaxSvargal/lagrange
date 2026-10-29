@@ -1,5 +1,5 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_browser_dir: "/opt/{{ lagrange_product }}/browser"
-axonn_browser_sources:
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_browser_dir: "/opt/{{ lagrange_product }}/browser"
+lagrange_browser_sources:
   - "{{ role_path }}/../../../template-recorder"
   - "/opt/{{ lagrange_product }}/build/deps/lagrange/packages/lagrange_browser/priv/template-recorder"

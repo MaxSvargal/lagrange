@@ -1,6 +1,6 @@
 - name: No other web server on the box
   ansible.builtin.apt:
-    name: "{{ axonn_caddy_conflicting_packages }}"
+    name: "{{ lagrange_caddy_conflicting_packages }}"
     state: absent
     purge: true
 
@@ -8,32 +8,32 @@
   ansible.builtin.shell:
     cmd: >-
       set -o pipefail;
-      curl -fsSL {{ axonn_caddy_key_url }} | gpg --dearmor -o {{ axonn_caddy_keyring }}
-      && chmod 0644 {{ axonn_caddy_keyring }}
-    creates: "{{ axonn_caddy_keyring }}"
+      curl -fsSL {{ lagrange_caddy_key_url }} | gpg --dearmor -o {{ lagrange_caddy_keyring }}
+      && chmod 0644 {{ lagrange_caddy_keyring }}
+    creates: "{{ lagrange_caddy_keyring }}"
     executable: /bin/bash
 
 - name: The Caddy apt repository
   ansible.builtin.copy:
     content: |
-      deb [signed-by={{ axonn_caddy_keyring }}] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main
-    dest: "{{ axonn_caddy_list }}"
+      deb [signed-by={{ lagrange_caddy_keyring }}] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main
+    dest: "{{ lagrange_caddy_list }}"
     owner: root
     group: root
     mode: "0644"
-  register: axonn_caddy_source
+  register: lagrange_caddy_source
 
 - name: Refresh the package index after the source changed
   ansible.builtin.apt:
     update_cache: true
-  when: axonn_caddy_source is changed
+  when: lagrange_caddy_source is changed
 
 - name: Caddy
   ansible.builtin.apt:
-    name: "caddy={{ axonn_caddy_apt }}"
+    name: "caddy={{ lagrange_caddy_apt }}"
     state: present
     allow_change_held_packages: true
-  register: axonn_caddy_installed
+  register: lagrange_caddy_installed
 
 - name: Hold Caddy at the pinned version
   ansible.builtin.dpkg_selections:
@@ -42,22 +42,22 @@
 
 - name: Read the installed Caddy version
   ansible.builtin.command: dpkg-query -W -f='${Version}' caddy
-  register: axonn_caddy_read
+  register: lagrange_caddy_read
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, Caddy is at the pinned version
   ansible.builtin.assert:
-    that: axonn_caddy_read.stdout == axonn_caddy_apt
-    fail_msg: caddy is {{ axonn_caddy_read.stdout | default('absent', true) }}, services.env pins {{ axonn_caddy_apt }}
+    that: lagrange_caddy_read.stdout == lagrange_caddy_apt
+    fail_msg: caddy is {{ lagrange_caddy_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_caddy_apt }}
     quiet: true
 
 - name: Stay stopped until the platform is ready
   ansible.builtin.systemd_service:
     name: caddy.service
     state: stopped
-  when: axonn_caddy_installed is changed
+  when: lagrange_caddy_installed is changed
 
 - name: Each serving account reaches the admin socket through the caddy group
   ansible.builtin.user:
@@ -74,11 +74,11 @@
 - name: What varies per host
   ansible.builtin.template:
     src: caddy.env.j2
-    dest: "{{ axonn_caddy_env }}"
+    dest: "{{ lagrange_caddy_env }}"
     owner: root
     group: caddy
     mode: "0640"
-  register: axonn_caddy_env_file
+  register: lagrange_caddy_env_file
 
 - name: Caddy drop-in directory
   ansible.builtin.file:
@@ -89,9 +89,9 @@
     mode: "0755"
 
 - name: Order Caddy after readiness and give it its admin socket directory
-  ansible.builtin.copy:
-    src: caddy-axonn.conf
-    dest: /etc/systemd/system/caddy.service.d/axonn.conf
+  ansible.builtin.template:
+    src: caddy-product.conf.j2
+    dest: /etc/systemd/system/caddy.service.d/{{ lagrange_product }}.conf
     owner: root
     group: root
     mode: "0644"
@@ -103,23 +103,23 @@
 - name: The Caddyfile validates against this host's environment
   ansible.builtin.shell:
     executable: /bin/bash
-    cmd: set -a; . {{ axonn_caddy_env }}; set +a; caddy validate --config {{ axonn_caddy_file }}
-  register: axonn_caddy_validate
+    cmd: set -a; . {{ lagrange_caddy_env }}; set +a; caddy validate --config {{ lagrange_caddy_file }}
+  register: lagrange_caddy_validate
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, caddy validate passes
   ansible.builtin.assert:
-    that: axonn_caddy_validate.rc == 0
-    fail_msg: "caddy validate FAILS against {{ axonn_caddy_file }}: {{ axonn_caddy_validate.stderr | default('') }}"
+    that: lagrange_caddy_validate.rc == 0
+    fail_msg: "caddy validate FAILS against {{ lagrange_caddy_file }}: {{ lagrange_caddy_validate.stderr | default('') }}"
     quiet: true
 
 - name: Whether Caddy and the readiness unit are running
   ansible.builtin.systemd_service:
     name: "{{ item }}"
   loop: [caddy.service, "{{ lagrange_product }}-ready.service"]
-  register: axonn_edge_state
+  register: lagrange_edge_state
   failed_when: false
   check_mode: false
 
@@ -128,54 +128,54 @@
     name: caddy.service
     state: stopped
   when:
-    - axonn_edge_state.results[0].status.ActiveState | default('') == 'active'
-    - axonn_edge_state.results[1].status.ActiveState | default('') != 'active'
+    - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
+    - lagrange_edge_state.results[1].status.ActiveState | default('') != 'active'
 
 - name: Whether a slot answers the edge's health check
   ansible.builtin.shell:
     executable: /bin/bash
     cmd: |
-      for slot in {{ axonn_slots | join(' ') }}; do
+      for slot in {{ lagrange_slots | join(' ') }}; do
         port="$(sed -n 's/^PORT=//p' /etc/{{ lagrange_product }}/slot-$slot.env)"
         [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/_axonn/serving")" = 200 ] && exit 0
       done
       exit 1
-  register: axonn_edge_slot_serving
+  register: lagrange_edge_slot_serving
   changed_when: false
   failed_when: false
   check_mode: false
-  when: axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
+  when: lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
 
 - name: Caddy loads a changed configuration once a slot can pass its health check
   ansible.builtin.systemd_service:
     name: caddy.service
     state: reloaded
   when:
-    - axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
-    - axonn_edge_state.results[0].status.ActiveState | default('') == 'active'
-    - axonn_edge_slot_serving.rc | default(1) == 0
+    - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
+    - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
+    - lagrange_edge_slot_serving.rc | default(1) == 0
 
 - name: A changed configuration waits for the first slot deploy
   ansible.builtin.debug:
     msg: no slot answers /_axonn/serving yet; Caddy keeps its loaded configuration and the first slot deploy reloads it
   when:
-    - axonn_caddyfile is changed or axonn_caddy_env_file is changed or axonn_caddy_site_files is changed
-    - axonn_edge_slot_serving.rc | default(1) != 0
+    - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
+    - lagrange_edge_slot_serving.rc | default(1) != 0
 
 - name: Runtime configuration is not persisted
   ansible.builtin.file:
-    path: "{{ axonn_caddy_autosave }}"
+    path: "{{ lagrange_caddy_autosave }}"
     state: absent
 
 - name: Listeners on Caddy's default TCP admin port
   ansible.builtin.command: ss -tlnH 'sport = :2019'
-  register: axonn_caddy_admin_port
+  register: lagrange_caddy_admin_port
   changed_when: false
   check_mode: false
 
 - name: Read-back, nothing listens on :2019
   ansible.builtin.assert:
-    that: axonn_caddy_admin_port.stdout | trim | length == 0
+    that: lagrange_caddy_admin_port.stdout | trim | length == 0
     fail_msg: something is listening on :2019, Caddy's default TCP admin port
     quiet: true
 
@@ -194,14 +194,14 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop: [/run/caddy-admin/admin.sock, /run/caddy-admin]
-  register: axonn_caddy_admin
+  register: lagrange_caddy_admin
 
 - name: Read-back, neither is reachable by others
   ansible.builtin.assert:
     that: item.stat.mode[-1] == '0'
     fail_msg: "{{ item.item }} is accessible to others (mode {{ item.stat.mode | default('unknown') }})"
     quiet: true
-  loop: "{{ axonn_caddy_admin.results }}"
+  loop: "{{ lagrange_caddy_admin.results }}"
   loop_control:
     label: "{{ item.item }}"
   when: item.stat.exists
@@ -214,7 +214,7 @@
 - name: Whether the platform is ready now
   ansible.builtin.systemd_service:
     name: "{{ lagrange_product }}-ready.service"
-  register: axonn_ready_now
+  register: lagrange_ready_now
   failed_when: false
   check_mode: false
 
@@ -222,4 +222,4 @@
   ansible.builtin.systemd_service:
     name: caddy.service
     state: started
-  when: axonn_ready_now.status.ActiveState | default('') == 'active'
+  when: lagrange_ready_now.status.ActiveState | default('') == 'active'

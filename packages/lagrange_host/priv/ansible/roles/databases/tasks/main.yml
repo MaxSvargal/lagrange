@@ -7,10 +7,10 @@
     file: cluster.yml
     apply:
       tags: [databases]
-  loop: "{{ axonn_db_clusters }}"
+  loop: "{{ lagrange_db_clusters }}"
   loop_control:
-    loop_var: axonn_dbc
-    label: "{{ axonn_dbc.name }}"
+    loop_var: lagrange_dbc
+    label: "{{ lagrange_dbc.name }}"
   tags: [databases]
 
 - name: The registered extensions' database parts

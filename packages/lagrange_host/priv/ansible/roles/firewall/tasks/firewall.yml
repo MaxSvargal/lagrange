@@ -5,13 +5,13 @@
 
 - name: The ruleset in the repository
   ansible.builtin.template:
-    src: "{{ axonn_nft_source }}"
-    dest: "{{ axonn_nft_conf }}"
+    src: "{{ lagrange_nft_source }}"
+    dest: "{{ lagrange_nft_conf }}"
     owner: root
     group: root
     mode: "0644"
     validate: nft -c -f %s
-  register: axonn_nft_written
+  register: lagrange_nft_written
 
 - name: Which services are enabled
   ansible.builtin.service_facts:
@@ -21,7 +21,7 @@
     name: ufw
     enabled: false
     state: stopped
-  register: axonn_ufw_disabled
+  register: lagrange_ufw_disabled
   when: ansible_facts.services['ufw.service'] is defined and ansible_facts.services['ufw.service'].status == 'enabled'
 
 - name: Enable nftables at boot
@@ -37,22 +37,22 @@
 
 - name: Whether the loaded ruleset is ours
   ansible.builtin.command: nft list ruleset
-  register: axonn_nft_loaded
-  changed_when: "'axonn-managed-ruleset' not in axonn_nft_loaded.stdout"
+  register: lagrange_nft_loaded
+  changed_when: "'{{ lagrange_product }}-managed-ruleset' not in lagrange_nft_loaded.stdout"
   failed_when: false
   check_mode: false
 
 - name: Load the ruleset behind a dead man switch
-  when: axonn_nft_written is changed or axonn_ufw_disabled is changed or axonn_nft_loaded is changed
+  when: lagrange_nft_written is changed or lagrange_ufw_disabled is changed or lagrange_nft_loaded is changed
   block:
     - name: Arm a flush that fires unless SSH answers
       ansible.builtin.command: >-
-        systemd-run --unit={{ axonn_nft_deadman }} --on-active=120 /usr/sbin/nft flush ruleset
+        systemd-run --unit={{ lagrange_nft_deadman }} --on-active=120 /usr/sbin/nft flush ruleset
       changed_when: true
       failed_when: false
 
     - name: Load the ruleset
-      ansible.builtin.command: nft -f {{ axonn_nft_conf }}
+      ansible.builtin.command: nft -f {{ lagrange_nft_conf }}
       changed_when: true
 
     - name: SSH answers after the load
@@ -63,19 +63,19 @@
 
     - name: Cancel the dead man switch
       ansible.builtin.systemd_service:
-        name: "{{ axonn_nft_deadman }}.timer"
+        name: "{{ lagrange_nft_deadman }}.timer"
         state: stopped
       failed_when: false
 
 - name: What is loaded now
   ansible.builtin.command: nft list ruleset
-  register: axonn_nft_ruleset
+  register: lagrange_nft_ruleset
   changed_when: false
   check_mode: false
 
 - name: Read-back, the loaded ruleset is ours
   ansible.builtin.assert:
-    that: "'axonn-managed-ruleset' in axonn_nft_ruleset.stdout"
+    that: "'{{ lagrange_product }}-managed-ruleset' in lagrange_nft_ruleset.stdout"
     fail_msg: >-
       the loaded ruleset is not ours - ufw's nft backend builds a drop-policy
       inet filter table too, so a drop policy alone proves nothing

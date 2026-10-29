@@ -3,7 +3,7 @@ defmodule LagrangeHost.SandboxLaunchTest do
 
   @moduletag :tmp_dir
 
-  @script Path.join(LagrangeHost.package_roles(), "platform/files/axonn-sandbox-launch")
+  @script Path.join(LagrangeHost.package_roles(), "platform/files/product-sandbox-launch")
   @status Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
 
   setup %{tmp_dir: dir} do
@@ -27,9 +27,10 @@ defmodule LagrangeHost.SandboxLaunchTest do
   defp env(ctx, extra \\ []) do
     [
       {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
-      {"AXONN_ROOT", ctx.root},
-      {"AXONN_PROBES_LOG", ctx.log},
-      {"AXONN_STATE", ctx.dir}
+      {"LAGRANGE_ROOT", ctx.root},
+      {"LAGRANGE_PROBES_LOG", ctx.log},
+      {"LAGRANGE_STATE", ctx.dir},
+      {"LAGRANGE_PRODUCT", "product"}
     ] ++ extra
   end
 
@@ -96,18 +97,18 @@ defmodule LagrangeHost.SandboxLaunchTest do
 
       stub(ctx.bin, "systemctl", """
       echo "$@" >>#{calls}
-      case "$1 $3" in "is-active axonn@a.service") exit 0 ;; "is-active axonn@b.service") exit 3 ;; esac
+      case "$1 $3" in "is-active product@a.service") exit 0 ;; "is-active product@b.service") exit 3 ;; esac
       """)
 
       assert {_, 0} = launch(ctx, ["probe"])
-      assert File.read!(calls) =~ "start axonn-probe@a.service"
-      refute File.read!(calls) =~ "axonn-probe@b"
+      assert File.read!(calls) =~ "start product-probe@a.service"
+      refute File.read!(calls) =~ "product-probe@b"
     end
   end
 
   describe "deployment/FR-080 and FR-087: status reports the launch state" do
     defp status(ctx, state) do
-      stub(ctx.bin, "axonn-sandbox-launch", "echo '#{state}'")
+      stub(ctx.bin, "product-sandbox-launch", "echo '#{state}'")
       stub(ctx.bin, "systemctl", "exit 0")
       stub(ctx.bin, "journalctl", "echo 'signal=x state=ok'")
       stub(ctx.bin, "df", ~s(printf 'h\\nx 100 40 60 40%% /\\n'))

@@ -1,35 +1,35 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
-axonn_release_root: "/opt/{{ lagrange_product }}/current"
-axonn_release_bin: "{{ axonn_release_root }}/bin/{{ axonn_release_name }}"
-axonn_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
-axonn_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ axonn_release_name }}"
-lagrange_slot_table: "{{ (lagrange_product_item | default({})).slots | default(axonn_slot_table) }}"
-axonn_slots: "{{ lagrange_slot_table | list }}"
-axonn_slot_stop_timeout: 720
-axonn_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
+lagrange_release_root: "/opt/{{ lagrange_product }}/current"
+lagrange_release_bin: "{{ lagrange_release_root }}/bin/{{ lagrange_release_name }}"
+lagrange_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
+lagrange_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ lagrange_release_name }}"
+lagrange_slot_table: "{{ (lagrange_product_item | default({})).slots | default(lagrange_default_slot_table) }}"
+lagrange_slots: "{{ lagrange_slot_table | list }}"
+lagrange_slot_stop_timeout: 720
+lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
 
-axonn_generated_env_secrets: []
-axonn_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
-axonn_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
+lagrange_generated_env_secrets: []
+lagrange_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
+lagrange_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
 
-axonn_platform_db_name: "{{ lagrange_product }}_prod"
-axonn_platform_db_user: "{{ lagrange_product }}_app"
-axonn_platform_db_migrator: "{{ axonn_platform_db_user }}_migrator"
-axonn_platform_db_system: "{{ axonn_platform_db_user }}_system"
-axonn_platform_migrator_env: "/etc/{{ lagrange_product }}/migrator.env"
-axonn_platform_migrator_on: "{{ axonn_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') | length > 0 }}"
-axonn_platform_statement_timeout: 60s
-axonn_platform_pg_port: 5432
+lagrange_platform_db_name: "{{ lagrange_product }}_prod"
+lagrange_platform_db_user: "{{ lagrange_product }}_app"
+lagrange_platform_db_migrator: "{{ lagrange_platform_db_user }}_migrator"
+lagrange_platform_db_system: "{{ lagrange_platform_db_user }}_system"
+lagrange_platform_migrator_env: "/etc/{{ lagrange_product }}/migrator.env"
+lagrange_platform_migrator_on: "{{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') | length > 0 }}"
+lagrange_platform_statement_timeout: 60s
+lagrange_platform_pg_port: 5432
 
-axonn_caddy_reconciler: ""
-axonn_admin_password_auth: ""
+lagrange_caddy_reconciler: ""
+lagrange_admin_password_auth: ""
 
-axonn_release_env_template: ""
-axonn_env_stamp_paths: []
-axonn_env_extra_secrets: []
+lagrange_release_env_template: ""
+lagrange_env_stamp_paths: []
+lagrange_env_extra_secrets: []
 
-axonn_platform_hardening:
+lagrange_platform_hardening:
   - "User={{ lagrange_product }}"
   - "Group={{ lagrange_product }}"
   - "Slice={{ lagrange_product }}.slice"
@@ -37,30 +37,30 @@ axonn_platform_hardening:
   - "EnvironmentFile=/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
   - ProtectSystem=full
   - ProtectHome=tmpfs
-  - "BindPaths=/run/user/{{ axonn_uid }}"
+  - "BindPaths=/run/user/{{ lagrange_uid }}"
   - PrivateTmp=true
-  - "ReadWritePaths=/var/lib/{{ lagrange_product }} /run/axonn-db /opt/{{ lagrange_product }}"
-  - "Environment=PATH={{ axonn_agent_cli_prefix }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-  - "Environment=XDG_RUNTIME_DIR=/run/user/{{ axonn_uid }}"
-  - "Environment=RELEASE_TMP={{ axonn_release_tmp }}"
+  - "ReadWritePaths=/var/lib/{{ lagrange_product }} /run/{{ lagrange_product }}-db /opt/{{ lagrange_product }}"
+  - "Environment=PATH={{ lagrange_agent_cli_prefix }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  - "Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_uid }}"
+  - "Environment=RELEASE_TMP={{ lagrange_release_tmp }}"
 
-axonn_platform_capabilities: []
+lagrange_platform_capabilities: []
 lagrange_release_env_required: []
 lagrange_slot_ready_ask: ""
 
-axonn_platform_units: ["{{ lagrange_product }}-ready.service"]
+lagrange_platform_units: ["{{ lagrange_product }}-ready.service"]
 
-axonn_caddy_conflicting_packages: [nginx, nginx-core, nginx-full, apache2, lighttpd, openresty]
-axonn_caddy_keyring: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-axonn_caddy_list: /etc/apt/sources.list.d/caddy-stable.list
-axonn_caddy_key_url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
-axonn_caddy_env: /etc/caddy/caddy.env
-axonn_caddy_file: /etc/caddy/Caddyfile
-axonn_caddy_src: "{{ axonn_repo_root }}/ops/caddy/Caddyfile"
-axonn_caddy_sites: /etc/caddy/sites
-axonn_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
+lagrange_caddy_conflicting_packages: [nginx, nginx-core, nginx-full, apache2, lighttpd, openresty]
+lagrange_caddy_keyring: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+lagrange_caddy_list: /etc/apt/sources.list.d/caddy-stable.list
+lagrange_caddy_key_url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+lagrange_caddy_env: /etc/caddy/caddy.env
+lagrange_caddy_file: /etc/caddy/Caddyfile
+lagrange_caddy_src: "{{ lagrange_repo_root }}/ops/caddy/Caddyfile"
+lagrange_caddy_sites: /etc/caddy/sites
+lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
-axonn_marker_dir: "/etc/{{ lagrange_product }}"
-axonn_marker: "/etc/{{ lagrange_product }}/production-host"
+lagrange_marker_dir: "/etc/{{ lagrange_product }}"
+lagrange_marker: "/etc/{{ lagrange_product }}/production-host"
 lagrange_host_marker: /etc/lagrange/production-host
 lagrange_product_units: ["{{ lagrange_product }}.service", "{{ lagrange_product }}@*.service", "{{ lagrange_product }}-setup.service", "{{ lagrange_product }}-setup@*.service", "{{ lagrange_product }}-ready.service"]

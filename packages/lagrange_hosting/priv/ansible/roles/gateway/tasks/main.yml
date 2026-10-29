@@ -18,8 +18,8 @@
   ansible.builtin.import_role:
     name: toolchain
   vars:
-    axonn_toolchain_tools: [erlang, elixir]
-    axonn_toolchain_owner: root
+    lagrange_toolchain_tools: [erlang, elixir]
+    lagrange_toolchain_owner: root
   tags: [gateway_toolchain]
 
 - name: Prebuilt sandbox dependency set

@@ -1,29 +1,29 @@
 - name: The gateway account, whose only login is the launcher
   ansible.builtin.user:
-    name: "{{ axonn_gateway_account }}"
+    name: "{{ lagrange_gateway_account }}"
     system: true
-    home: "{{ axonn_gateway_home }}"
+    home: "{{ lagrange_gateway_home }}"
     create_home: true
     shell: /bin/sh
 
 - name: The gateway account's entry
   ansible.builtin.getent:
     database: passwd
-    key: "{{ axonn_gateway_account }}"
+    key: "{{ lagrange_gateway_account }}"
 
 - name: The gateway account's uid
   ansible.builtin.set_fact:
-    axonn_gateway_uid: "{{ ansible_facts.getent_passwd[axonn_gateway_account][1] }}"
+    lagrange_gateway_uid: "{{ ansible_facts.getent_passwd[lagrange_gateway_account][1] }}"
 
 - name: The sandbox slice's control group, which the launcher samples
   ansible.builtin.set_fact:
-    axonn_gateway_slice_dir: "/sys/fs/cgroup/user.slice/user-{{ axonn_gateway_uid }}.slice/user@{{ axonn_gateway_uid }}.service/axonn.slice/axonn-sandbox.slice"
+    lagrange_gateway_slice_dir: "/sys/fs/cgroup/user.slice/user-{{ lagrange_gateway_uid }}.slice/user@{{ lagrange_gateway_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice"
 
 - name: The subordinate id range for the gateway account
   ansible.builtin.lineinfile:
     path: "{{ item }}"
-    regexp: "^{{ axonn_gateway_account }}:"
-    line: "{{ axonn_gateway_account }}:{{ axonn_gateway_subid_start }}:{{ axonn_gateway_subid_count }}"
+    regexp: "^{{ lagrange_gateway_account }}:"
+    line: "{{ lagrange_gateway_account }}:{{ lagrange_gateway_subid_start }}:{{ lagrange_gateway_subid_count }}"
     create: true
     owner: root
     group: root
@@ -32,54 +32,54 @@
 
 - name: The gateway account lingers, so its user manager runs without a login
   ansible.builtin.command:
-    cmd: loginctl enable-linger {{ axonn_gateway_account }}
-    creates: /var/lib/systemd/linger/{{ axonn_gateway_account }}
+    cmd: loginctl enable-linger {{ lagrange_gateway_account }}
+    creates: /var/lib/systemd/linger/{{ lagrange_gateway_account }}
 
 - name: The user manager runs
   ansible.builtin.systemd_service:
-    name: "user@{{ axonn_gateway_uid }}.service"
+    name: "user@{{ lagrange_gateway_uid }}.service"
     state: started
 
 - name: The runtime directory systemd-run --user needs
   ansible.builtin.stat:
-    path: "/run/user/{{ axonn_gateway_uid }}"
-  register: axonn_gateway_runtime
+    path: "/run/user/{{ lagrange_gateway_uid }}"
+  register: lagrange_gateway_runtime
 
 - name: Read-back, /run/user/uid is present
   ansible.builtin.assert:
-    that: axonn_gateway_runtime.stat.exists
-    fail_msg: /run/user/{{ axonn_gateway_uid }} is absent, so systemd-run --user has no bus
+    that: lagrange_gateway_runtime.stat.exists
+    fail_msg: /run/user/{{ lagrange_gateway_uid }} is absent, so systemd-run --user has no bus
     quiet: true
   when: not ansible_check_mode
 
 - name: Read-back, there is a launch key
   ansible.builtin.assert:
-    that: axonn_gateway_launch_key | length > 0
+    that: lagrange_gateway_launch_key | length > 0
     fail_msg: >-
-      no launch key: set axonn_gateway_launch_key to the platform's public key, or set
-      axonn_wireguard_enabled for the platform host so gateway.yml reads it from there
+      no launch key: set lagrange_gateway_launch_key to the platform's public key, or set
+      lagrange_wireguard_enabled for the platform host so gateway.yml reads it from there
     quiet: true
 
 - name: The launch key may run the launcher and nothing else
   ansible.posix.authorized_key:
-    user: "{{ axonn_gateway_account }}"
-    key: "{{ axonn_gateway_launch_key }}"
-    key_options: 'restrict,command="{{ axonn_gateway_launcher }} {{ axonn_gateway_slice_dir }} {{ axonn_gateway_systemd_run }}"'
+    user: "{{ lagrange_gateway_account }}"
+    key: "{{ lagrange_gateway_launch_key }}"
+    key_options: 'restrict,command="{{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }}"'
     exclusive: true
     manage_dir: true
 
 - name: The keys the gateway account accepts
   ansible.builtin.slurp:
-    src: "{{ axonn_gateway_home }}/.ssh/authorized_keys"
-  register: axonn_gateway_authorized
+    src: "{{ lagrange_gateway_home }}/.ssh/authorized_keys"
+  register: lagrange_gateway_authorized
   failed_when: false
   check_mode: false
 
 - name: Read-back, every accepted key is restricted to the launcher
   ansible.builtin.assert:
     that: >-
-      (axonn_gateway_authorized.content | default('') | b64decode).splitlines() | reject('match', '^\s*(#|$)')
-      | reject('match', '^restrict,command="' ~ axonn_gateway_launcher ~ ' ') | list | length == 0
-    fail_msg: "{{ axonn_gateway_home }}/.ssh/authorized_keys holds a key not restricted to {{ axonn_gateway_launcher }}"
+      (lagrange_gateway_authorized.content | default('') | b64decode).splitlines() | reject('match', '^\s*(#|$)')
+      | reject('match', '^restrict,command="' ~ lagrange_gateway_launcher ~ ' ') | list | length == 0
+    fail_msg: "{{ lagrange_gateway_home }}/.ssh/authorized_keys holds a key not restricted to {{ lagrange_gateway_launcher }}"
     quiet: true
   when: not ansible_check_mode

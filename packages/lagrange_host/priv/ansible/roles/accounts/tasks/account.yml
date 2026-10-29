@@ -1,79 +1,79 @@
 - name: Read the account before changing it
   ansible.builtin.getent:
     database: passwd
-    key: "{{ axonn_account.name }}"
+    key: "{{ lagrange_account.name }}"
     fail_key: false
 
 - name: The group
   ansible.builtin.group:
-    name: "{{ axonn_account.name }}"
+    name: "{{ lagrange_account.name }}"
     system: true
 
 - name: The account is a system account with no login
   ansible.builtin.user:
-    name: "{{ axonn_account.name }}"
-    group: "{{ axonn_account.name }}"
+    name: "{{ lagrange_account.name }}"
+    group: "{{ lagrange_account.name }}"
     system: true
-    home: "{{ axonn_account.home }}"
-    create_home: "{{ axonn_account.create_home }}"
+    home: "{{ lagrange_account.home }}"
+    create_home: "{{ lagrange_account.create_home }}"
     shell: >-
-      {{ (ansible_facts.getent_passwd[axonn_account.name][5]
-          if ansible_facts.getent_passwd[axonn_account.name] is not none
-             and not axonn_account.nologin_only
-             and ansible_facts.getent_passwd[axonn_account.name][5] in ['/usr/sbin/nologin', '/bin/false']
+      {{ (ansible_facts.getent_passwd[lagrange_account.name][5]
+          if ansible_facts.getent_passwd[lagrange_account.name] is not none
+             and not lagrange_account.nologin_only
+             and ansible_facts.getent_passwd[lagrange_account.name][5] in ['/usr/sbin/nologin', '/bin/false']
           else '/usr/sbin/nologin') }}
 
 - name: The home directory
   ansible.builtin.file:
-    path: "{{ axonn_account.home }}"
+    path: "{{ lagrange_account.home }}"
     state: directory
-    owner: "{{ axonn_account.name }}"
-    group: "{{ axonn_account.name }}"
-    mode: "{{ axonn_account.home_mode }}"
-  when: axonn_account.home_mode is defined
+    owner: "{{ lagrange_account.name }}"
+    group: "{{ lagrange_account.name }}"
+    mode: "{{ lagrange_account.home_mode }}"
+  when: lagrange_account.home_mode is defined
 
 - name: The account's password hash
   ansible.builtin.getent:
     database: shadow
-    key: "{{ axonn_account.name }}"
+    key: "{{ lagrange_account.name }}"
     fail_key: false
 
 - name: Lock a password hash
-  ansible.builtin.command: passwd -l {{ axonn_account.name }}
+  ansible.builtin.command: passwd -l {{ lagrange_account.name }}
   when:
-    - ansible_facts.getent_shadow[axonn_account.name] is not none
-    - ansible_facts.getent_shadow[axonn_account.name][0] not in ['', '!', '*', '!!', '!*']
+    - ansible_facts.getent_shadow[lagrange_account.name] is not none
+    - ansible_facts.getent_shadow[lagrange_account.name][0] not in ['', '!', '*', '!!', '!*']
   changed_when: true
 
 - name: No authorized_keys file
   ansible.builtin.file:
-    path: "{{ axonn_account.home }}/.ssh/authorized_keys"
+    path: "{{ lagrange_account.home }}/.ssh/authorized_keys"
     state: absent
 
 - name: The account's groups
-  ansible.builtin.command: id -nG {{ axonn_account.name }}
-  register: axonn_account_groups
+  ansible.builtin.command: id -nG {{ lagrange_account.name }}
+  register: lagrange_account_groups
   changed_when: >-
-    (axonn_account.nologin_only | ternary(axonn_ci_forbidden_groups, ['sudo']))
-    | intersect(axonn_account_groups.stdout.split()) | length > 0
+    (lagrange_account.nologin_only | ternary(lagrange_ci_forbidden_groups, ['sudo']))
+    | intersect(lagrange_account_groups.stdout.split()) | length > 0
   check_mode: false
   failed_when: false
 
 - name: Remove the account from groups it must not hold
-  ansible.builtin.command: gpasswd -d {{ axonn_account.name }} {{ item }}
-  loop: "{{ axonn_account.nologin_only | ternary(axonn_ci_forbidden_groups, ['sudo']) | intersect(axonn_account_groups.stdout.split()) }}"
-  when: axonn_account_groups is changed
+  ansible.builtin.command: gpasswd -d {{ lagrange_account.name }} {{ item }}
+  loop: "{{ lagrange_account.nologin_only | ternary(lagrange_ci_forbidden_groups, ['sudo']) | intersect(lagrange_account_groups.stdout.split()) }}"
+  when: lagrange_account_groups is changed
   changed_when: true
 
 - name: Read-back, no login shell and no password
   ansible.builtin.getent:
     database: passwd
-    key: "{{ axonn_account.name }}"
+    key: "{{ lagrange_account.name }}"
   when: not ansible_check_mode
 
 - name: Read-back, the shell is nologin
   ansible.builtin.assert:
-    that: ansible_facts.getent_passwd[axonn_account.name][5] in ['/usr/sbin/nologin', '/bin/false']
-    fail_msg: "{{ axonn_account.name }} has login shell {{ ansible_facts.getent_passwd[axonn_account.name][5] }}"
+    that: ansible_facts.getent_passwd[lagrange_account.name][5] in ['/usr/sbin/nologin', '/bin/false']
+    fail_msg: "{{ lagrange_account.name }} has login shell {{ ansible_facts.getent_passwd[lagrange_account.name][5] }}"
     quiet: true
   when: not ansible_check_mode

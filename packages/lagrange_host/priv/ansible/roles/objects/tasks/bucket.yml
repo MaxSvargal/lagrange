@@ -1,16 +1,16 @@
 - name: Garage answers on its RPC port
-  ansible.builtin.command: "{{ axonn_garage_bin }} -c {{ axonn_garage_conf }} status"
-  register: axonn_garage_status
-  until: axonn_garage_status.rc == 0
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} status"
+  register: lagrange_garage_status
+  until: lagrange_garage_status.rc == 0
   retries: 20
   delay: 1
   changed_when: false
   check_mode: false
 
 - name: The node has no layout role yet
-  ansible.builtin.command: "{{ axonn_garage_bin }} -c {{ axonn_garage_conf }} status"
-  register: axonn_garage_layout_probe
-  changed_when: "'NO ROLE ASSIGNED' in axonn_garage_layout_probe.stdout"
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} status"
+  register: lagrange_garage_layout_probe
+  changed_when: "'NO ROLE ASSIGNED' in lagrange_garage_layout_probe.stdout"
   check_mode: false
 
 - name: Assign this node a layout role
@@ -18,39 +18,39 @@
     executable: /bin/bash
     cmd: |
       set -o pipefail
-      garage() { {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} "$@"; }
+      garage() { {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} "$@"; }
       node="$(garage node id -q | cut -d@ -f1)"
       version="$(garage layout show | sed -n 's/.*[Cc]urrent cluster layout version: *\([0-9]*\).*/\1/p' | head -1)"
       garage layout assign -z local -c 20G "$node"
       garage layout apply --version "$(( ${version:-0} + 1 ))"
-  when: axonn_garage_layout_probe is changed
+  when: lagrange_garage_layout_probe is changed
   changed_when: true
 
 - name: Whether the key exists
-  ansible.builtin.command: "{{ axonn_garage_bin }} -c {{ axonn_garage_conf }} key info {{ axonn_objects_key_name }}"
-  register: axonn_garage_key
-  changed_when: axonn_garage_key.rc != 0
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} key info {{ lagrange_objects_key_name }}"
+  register: lagrange_garage_key
+  changed_when: lagrange_garage_key.rc != 0
   failed_when: false
   check_mode: false
 
 - name: Import the key the platform presents
   ansible.builtin.command: >-
-    {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} key import --yes
-    -n {{ axonn_objects_key_name }} {{ axonn_garage_secrets.key_id }} {{ axonn_garage_secrets.secret }}
-  when: axonn_garage_key is changed
+    {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} key import --yes
+    -n {{ lagrange_objects_key_name }} {{ lagrange_garage_secrets.key_id }} {{ lagrange_garage_secrets.secret }}
+  when: lagrange_garage_key is changed
   changed_when: true
   no_log: true
 
 - name: Whether the bucket exists
-  ansible.builtin.command: "{{ axonn_garage_bin }} -c {{ axonn_garage_conf }} bucket info {{ axonn_objects_bucket }}"
-  register: axonn_garage_bucket
-  changed_when: axonn_garage_bucket.rc != 0
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} bucket info {{ lagrange_objects_bucket }}"
+  register: lagrange_garage_bucket
+  changed_when: lagrange_garage_bucket.rc != 0
   failed_when: false
   check_mode: false
 
 - name: Create the bucket
-  ansible.builtin.command: "{{ axonn_garage_bin }} -c {{ axonn_garage_conf }} bucket create {{ axonn_objects_bucket }}"
-  when: axonn_garage_bucket is changed
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} bucket create {{ lagrange_objects_bucket }}"
+  when: lagrange_garage_bucket is changed
   changed_when: true
 
 - name: What the key holds on the bucket
@@ -58,10 +58,10 @@
     executable: /bin/bash
     cmd: >-
       set -o pipefail;
-      {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} bucket info {{ axonn_objects_bucket }}
-      | awk -v k={{ axonn_objects_key_name }} '$3 == k { print $1 }'
-  register: axonn_garage_perms
-  changed_when: axonn_garage_perms.stdout | trim != 'RW'
+      {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} bucket info {{ lagrange_objects_bucket }}
+      | awk -v k={{ lagrange_objects_key_name }} '$3 == k { print $1 }'
+  register: lagrange_garage_perms
+  changed_when: lagrange_garage_perms.stdout | trim != 'RW'
   failed_when: false
   check_mode: false
 
@@ -70,10 +70,10 @@
     executable: /bin/bash
     cmd: |
       set -e
-      garage() { {{ axonn_garage_bin }} -c {{ axonn_garage_conf }} "$@"; }
-      garage bucket allow --read --write {{ axonn_objects_bucket }} --key {{ axonn_objects_key_name }}
-      garage bucket deny --owner {{ axonn_objects_bucket }} --key {{ axonn_objects_key_name }}
-  when: axonn_garage_perms is changed
+      garage() { {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} "$@"; }
+      garage bucket allow --read --write {{ lagrange_objects_bucket }} --key {{ lagrange_objects_key_name }}
+      garage bucket deny --owner {{ lagrange_objects_bucket }} --key {{ lagrange_objects_key_name }}
+  when: lagrange_garage_perms is changed
   changed_when: true
 
 - name: The bucket rules
@@ -81,23 +81,23 @@
 
 - name: The S3 API answers on loopback
   ansible.builtin.uri:
-    url: "{{ axonn_objects_endpoint }}/"
+    url: "{{ lagrange_objects_endpoint }}/"
     timeout: 5
-  register: axonn_objects_s3
+  register: lagrange_objects_s3
   failed_when: false
   changed_when: false
   check_mode: false
 
 - name: Read-back, the S3 API answers
   ansible.builtin.assert:
-    that: axonn_objects_s3.status | default(-1) | int > 0
-    fail_msg: the S3 API does not answer on {{ axonn_objects_endpoint }}
+    that: lagrange_objects_s3.status | default(-1) | int > 0
+    fail_msg: the S3 API does not answer on {{ lagrange_objects_endpoint }}
     quiet: true
 
 - name: Stamp the host as provisioned
   ansible.builtin.copy:
-    content: "{{ axonn_objects_bucket }}\n"
-    dest: "{{ axonn_objects_stamp }}"
+    content: "{{ lagrange_objects_bucket }}\n"
+    dest: "{{ lagrange_objects_stamp }}"
     owner: root
     group: root
     mode: "0644"

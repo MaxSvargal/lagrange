@@ -1,27 +1,27 @@
 - name: Release setup and platform units
   ansible.builtin.template:
     src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item if item == 'axonn-epmd.service' else item | regex_replace('^axonn', lagrange_product) }}"
+    dest: "/etc/systemd/system/{{ item | regex_replace('^product', lagrange_product) }}"
     owner: root
     group: root
     mode: "0644"
-  loop: [axonn-setup.service, axonn.service, axonn@.service, axonn-setup@.service, axonn-epmd.service]
+  loop: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
   notify: Reload systemd
 
 - name: Each slot's ports
   ansible.builtin.template:
     src: slot.env.j2
-    dest: "/etc/{{ lagrange_product }}/slot-{{ axonn_slot }}.env"
+    dest: "/etc/{{ lagrange_product }}/slot-{{ lagrange_slot }}.env"
     owner: root
     group: root
     mode: "0644"
   vars:
-    axonn_slot: "{{ item }}"
-  loop: "{{ axonn_slots }}"
+    lagrange_slot: "{{ item }}"
+  loop: "{{ lagrange_slots }}"
 
 - name: The readiness poll
   ansible.builtin.template:
-    src: axonn-wait-ready.j2
+    src: product-wait-ready.j2
     dest: "/usr/local/sbin/{{ lagrange_product }}-wait-ready"
     owner: root
     group: root
@@ -29,7 +29,7 @@
 
 - name: The readiness unit
   ansible.builtin.template:
-    src: axonn-ready.service.j2
+    src: product-ready.service.j2
     dest: "/etc/systemd/system/{{ lagrange_product }}-ready.service"
     owner: root
     group: root
@@ -41,8 +41,8 @@
 
 - name: The installed release
   ansible.builtin.stat:
-    path: "{{ axonn_release_bin }}"
-  register: axonn_units_release
+    path: "{{ lagrange_release_bin }}"
+  register: lagrange_units_release
 
 - name: Ask the release which capabilities it has inside its own unit
   ansible.builtin.shell:
@@ -50,31 +50,31 @@
     cmd: >-
       set -o pipefail;
       systemd-run --pipe --wait --quiet --collect --slice={{ lagrange_product }}.slice
-      {% for prop in axonn_platform_hardening %}
+      {% for prop in lagrange_platform_hardening %}
       -p {{ (prop | regex_replace('^EnvironmentFile=', 'EnvironmentFile=-')) | quote }}
       {% endfor %}
       /usr/bin/unshare --user --map-auto --map-root-user --
-      {{ axonn_release_bin | quote }} eval
+      {{ lagrange_release_bin | quote }} eval
       'ExSandbox.Capability.check_all() |> Enum.each(fn c -> IO.puts("CAP #{c.name}=#{c.available?}") end)'
       2>&1 || true
-  register: axonn_capabilities
+  register: lagrange_capabilities
   changed_when: false
   check_mode: false
-  when: axonn_units_release.stat.exists and axonn_platform_capabilities | length > 0
+  when: lagrange_units_release.stat.exists and lagrange_platform_capabilities | length > 0
 
 - name: Read-back, each capability is available to the release in its own unit
   ansible.builtin.assert:
-    that: "('CAP ' ~ item ~ '=true') in axonn_capabilities.stdout_lines"
+    that: "('CAP ' ~ item ~ '=true') in lagrange_capabilities.stdout_lines"
     fail_msg: >-
-      {{ lagrange_product }}@.service: the release does not report {{ item }} available in its own unit
-      (the check said: {{ axonn_capabilities.stdout | default('nothing') }}); every sandbox provision is refused
+      "{{ lagrange_product }}@.service:" the release does not report {{ item }} available in its own unit
+      (the check said: {{ lagrange_capabilities.stdout | default('nothing') }}); every sandbox provision is refused
     quiet: true
-  loop: "{{ axonn_platform_capabilities }}"
-  when: axonn_units_release.stat.exists
+  loop: "{{ lagrange_platform_capabilities }}"
+  when: lagrange_units_release.stat.exists
 
 - name: The slots' port mapper, running and enabled at boot
   ansible.builtin.systemd_service:
-    name: axonn-epmd.service
+    name: "{{ lagrange_product }}-epmd.service"
     enabled: true
     state: started
 
@@ -82,10 +82,10 @@
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
-  loop: "{{ axonn_platform_units }}"
+  loop: "{{ lagrange_platform_units }}"
 
 - name: Read-back, a release is installed
   ansible.builtin.assert:
-    that: axonn_units_release.stat.exists
-    fail_msg: no release at {{ axonn_release_bin }}; the units are installed but cannot start
+    that: lagrange_units_release.stat.exists
+    fail_msg: no release at {{ lagrange_release_bin }}; the units are installed but cannot start
     quiet: true

@@ -1,13 +1,13 @@
 - name: The peers on the other side of the link that have a key
   ansible.builtin.set_fact:
-    axonn_wg_peers: >-
-      {{ groups[axonn_wg_peer_group] | default([]) | map('extract', hostvars)
-         | selectattr('axonn_wg_public_key', 'defined') | map(attribute='inventory_hostname') | list }}
+    lagrange_wg_peers: >-
+      {{ groups[lagrange_wg_peer_group] | default([]) | map('extract', hostvars)
+         | selectattr('lagrange_wg_public_key', 'defined') | map(attribute='inventory_hostname') | list }}
 
 - name: The tunnel's configuration, its private key read from its own file
   ansible.builtin.template:
     src: wg.conf.j2
-    dest: "{{ axonn_wg_dir }}/{{ axonn_wg_interface }}.conf"
+    dest: "{{ lagrange_wg_dir }}/{{ lagrange_wg_interface }}.conf"
     owner: root
     group: root
     mode: "0600"
@@ -15,7 +15,7 @@
 
 - name: The ruleset drop-in directory
   ansible.builtin.file:
-    path: "{{ axonn_wg_nft_dir }}"
+    path: "{{ lagrange_wg_nft_dir }}"
     state: directory
     owner: root
     group: root
@@ -24,15 +24,15 @@
 - name: The firewall opening for the tunnel
   ansible.builtin.template:
     src: wireguard.nft.j2
-    dest: "{{ axonn_wg_nft_dropin }}"
+    dest: "{{ lagrange_wg_nft_dropin }}"
     owner: root
     group: root
     mode: "0644"
-  register: axonn_wg_nft
+  register: lagrange_wg_nft
 
 - name: The tunnel comes up at boot
   ansible.builtin.systemd_service:
-    name: "wg-quick@{{ axonn_wg_interface }}.service"
+    name: "wg-quick@{{ lagrange_wg_interface }}.service"
     enabled: true
     state: started
 
@@ -41,43 +41,43 @@
 
 - name: The ruleset the kernel holds
   ansible.builtin.command: nft list ruleset
-  register: axonn_wg_ruleset
+  register: lagrange_wg_ruleset
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Load the host's ruleset, which includes the tunnel's opening
   ansible.builtin.command: nft -f /etc/nftables.conf
-  when: axonn_wg_nft is changed or 'axonn-wireguard' not in axonn_wg_ruleset.stdout
+  when: lagrange_wg_nft is changed or '{{ lagrange_product }}-wireguard' not in lagrange_wg_ruleset.stdout
   changed_when: true
 
 - name: The ruleset the kernel holds after loading
   ansible.builtin.command: nft list ruleset
-  register: axonn_wg_ruleset_loaded
+  register: lagrange_wg_ruleset_loaded
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the tunnel's opening is loaded
   ansible.builtin.assert:
-    that: "'axonn-wireguard' in axonn_wg_ruleset_loaded.stdout"
+    that: "'{{ lagrange_product }}-wireguard' in lagrange_wg_ruleset_loaded.stdout"
     fail_msg: >-
-      the loaded ruleset has no axonn-wireguard rule; /etc/nftables.conf must include
-      {{ axonn_wg_nft_dir }}/*.nft in its input chain (apply the firewall role first)
+      the loaded ruleset has no {{ lagrange_product }}-wireguard rule; /etc/nftables.conf must include
+      {{ lagrange_wg_nft_dir }}/*.nft in its input chain (apply the firewall role first)
     quiet: true
   when: not ansible_check_mode
 
 - name: The tunnel as the kernel holds it
-  ansible.builtin.command: wg show {{ axonn_wg_interface }} {{ item }}
+  ansible.builtin.command: wg show {{ lagrange_wg_interface }} {{ item }}
   loop: [listen-port, public-key, peers]
-  register: axonn_wg_show
+  register: lagrange_wg_show
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: The tunnel's address
-  ansible.builtin.command: ip -4 -o addr show dev {{ axonn_wg_interface }}
-  register: axonn_wg_ip
+  ansible.builtin.command: ip -4 -o addr show dev {{ lagrange_wg_interface }}
+  register: lagrange_wg_ip
   changed_when: false
   failed_when: false
   check_mode: false
@@ -85,28 +85,28 @@
 - name: Read-back, the tunnel listens with this host's key and address
   ansible.builtin.assert:
     that:
-      - axonn_wg_show.results[0].stdout == axonn_wg_port | string
-      - axonn_wg_show.results[1].stdout == axonn_wg_public_key
-      - (' ' ~ axonn_wg_address ~ '/') in axonn_wg_ip.stdout
+      - lagrange_wg_show.results[0].stdout == lagrange_wg_port | string
+      - lagrange_wg_show.results[1].stdout == lagrange_wg_public_key
+      - (' ' ~ lagrange_wg_address ~ '/') in lagrange_wg_ip.stdout
     fail_msg: >-
-      {{ axonn_wg_interface }} is not up as configured: listen-port {{ axonn_wg_show.results[0].stdout | default('none', true) }},
-      address {{ axonn_wg_ip.stdout | default('none', true) }}{{ axonn_wg_show.results[0].stderr | default('') }}
+      {{ lagrange_wg_interface }} is not up as configured: listen-port {{ lagrange_wg_show.results[0].stdout | default('none', true) }},
+      address {{ lagrange_wg_ip.stdout | default('none', true) }}{{ lagrange_wg_show.results[0].stderr | default('') }}
     quiet: true
   when: not ansible_check_mode
 
 - name: Read-back, the tunnel holds every peer
   ansible.builtin.assert:
-    that: hostvars[item].axonn_wg_public_key in axonn_wg_show.results[2].stdout_lines
-    fail_msg: "{{ axonn_wg_interface }} has no peer {{ item }}"
+    that: hostvars[item].lagrange_wg_public_key in lagrange_wg_show.results[2].stdout_lines
+    fail_msg: "{{ lagrange_wg_interface }} has no peer {{ item }}"
     quiet: true
-  loop: "{{ axonn_wg_peers }}"
+  loop: "{{ lagrange_wg_peers }}"
   when: not ansible_check_mode
 
 - name: Each peer answers across the tunnel
-  ansible.builtin.command: ping -c 1 -W 2 {{ hostvars[item].axonn_wg_address }}
-  loop: "{{ axonn_wg_peers }}"
-  register: axonn_wg_ping
-  until: axonn_wg_ping.rc == 0
+  ansible.builtin.command: ping -c 1 -W 2 {{ hostvars[item].lagrange_wg_address }}
+  loop: "{{ lagrange_wg_peers }}"
+  register: lagrange_wg_ping
+  until: lagrange_wg_ping.rc == 0
   retries: 10
   delay: 3
   changed_when: false
@@ -117,10 +117,10 @@
   ansible.builtin.assert:
     that: item.rc == 0
     fail_msg: >-
-      {{ item.item }} at {{ hostvars[item.item].axonn_wg_address }} does not answer over {{ axonn_wg_interface }};
-      check UDP {{ axonn_wg_port }} reaches it and that its side of the link was applied
+      {{ item.item }} at {{ hostvars[item.item].lagrange_wg_address }} does not answer over {{ lagrange_wg_interface }};
+      check UDP {{ lagrange_wg_port }} reaches it and that its side of the link was applied
     quiet: true
-  loop: "{{ axonn_wg_ping.results }}"
+  loop: "{{ lagrange_wg_ping.results }}"
   loop_control:
     label: "{{ item.item }}"
   when: not ansible_check_mode

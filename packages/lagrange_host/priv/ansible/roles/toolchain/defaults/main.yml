@@ -1,5 +1,5 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_toolchain_tools: [erlang, elixir, node]
-axonn_toolchain_owner: "{{ lagrange_product }}"
-axonn_toolchain_root: "/opt/{{ lagrange_product }}"
-axonn_toolchain_as: /usr/local/bin/lagrange-as
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_toolchain_tools: [erlang, elixir, node]
+lagrange_toolchain_owner: "{{ lagrange_product }}"
+lagrange_toolchain_root: "/opt/{{ lagrange_product }}"
+lagrange_toolchain_as: /usr/local/bin/lagrange-as

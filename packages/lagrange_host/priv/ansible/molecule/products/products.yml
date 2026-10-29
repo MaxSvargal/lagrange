@@ -1,7 +1,7 @@
 lagrange_products:
-  - name: axonn
+  - name: demo
     slots: {blue: {port_base: 4000, dist_port: 9100}, green: {port_base: 4100, dist_port: 9101}}
-    caddy_site: "{{ playbook_dir }}/files/axonn.caddy"
+    caddy_site: "{{ playbook_dir }}/files/demo.caddy"
   - name: shop
     slots: {blue: {port_base: 5000, dist_port: 9200}}
     caddy_site: "{{ playbook_dir }}/files/shop.caddy"

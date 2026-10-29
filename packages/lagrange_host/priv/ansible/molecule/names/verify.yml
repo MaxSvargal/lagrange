@@ -5,36 +5,36 @@
   tasks:
     - name: The enabled drift units
       ansible.builtin.command: systemctl list-unit-files --state=enabled --no-legend '*-drift.*'
-      register: axonn_verify_enabled
+      register: lagrange_verify_enabled
       changed_when: false
 
     - name: Only the lagrange-* timer is enabled
       ansible.builtin.assert:
         that:
-          - axonn_verify_enabled.stdout_lines | map('split') | map('first') | list == ['lagrange-drift.timer']
-        fail_msg: "enabled: {{ axonn_verify_enabled.stdout_lines }}"
+          - lagrange_verify_enabled.stdout_lines | map('split') | map('first') | list == ['lagrange-drift.timer']
+        fail_msg: "enabled: {{ lagrange_verify_enabled.stdout_lines }}"
 
     - name: The old unit files
       ansible.builtin.stat:
         path: "/etc/systemd/system/{{ item }}"
       loop: [axonn-drift.service, axonn-drift.timer]
-      register: axonn_verify_old_units
+      register: lagrange_verify_old_units
 
     - name: The old unit files are gone
       ansible.builtin.assert:
-        that: axonn_verify_old_units.results | selectattr('stat.exists') | list | length == 0
+        that: lagrange_verify_old_units.results | selectattr('stat.exists') | list | length == 0
 
     - name: The old script names
       ansible.builtin.stat:
         path: "/usr/local/bin/axonn-{{ item }}"
       loop: [as, status]
-      register: axonn_verify_links
+      register: lagrange_verify_links
 
     - name: Each old script name links to its new one
       ansible.builtin.assert:
         that:
           - item.stat.islnk
           - item.stat.lnk_source == '/usr/local/bin/lagrange-' ~ item.item
-      loop: "{{ axonn_verify_links.results }}"
+      loop: "{{ lagrange_verify_links.results }}"
       loop_control:
         label: "{{ item.item }}"

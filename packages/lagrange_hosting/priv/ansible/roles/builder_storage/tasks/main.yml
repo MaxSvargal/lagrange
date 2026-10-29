@@ -3,11 +3,11 @@
     name: storage
     tasks_from: image
     apply:
-      tags: "{{ axonn_img.tag }}"
-  loop: "{{ axonn_images }}"
+      tags: "{{ lagrange_img.tag }}"
+  loop: "{{ lagrange_images }}"
   loop_control:
-    loop_var: axonn_img
-    label: "{{ axonn_img.what }}"
+    loop_var: lagrange_img
+    label: "{{ lagrange_img.what }}"
   tags: [tenant_storage, sandbox_storage, snapshot_storage]
 
 - name: Tenant mount runs what a workspace built

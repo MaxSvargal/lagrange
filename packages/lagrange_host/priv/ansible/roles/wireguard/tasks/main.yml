@@ -1,5 +1,5 @@
 - name: The private link between the platform host and its gateways
-  when: axonn_wireguard_enabled | bool
+  when: lagrange_wireguard_enabled | bool
   block:
     - name: Keys
       ansible.builtin.import_tasks: keys.yml
@@ -11,5 +11,5 @@
 
     - name: The tenant pooler on the tunnel
       ansible.builtin.import_tasks: pooler.yml
-      when: axonn_wg_on_platform | bool
+      when: lagrange_wg_on_platform | bool
       tags: [wireguard_pooler]

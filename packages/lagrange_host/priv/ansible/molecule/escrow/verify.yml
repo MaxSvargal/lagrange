@@ -3,15 +3,15 @@
   gather_facts: false
   become: true
   vars:
-    axonn_repo_root: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
-    axonn_verify_escrow: "{{ axonn_repo_root }}/ops/secrets/platform.sops.yaml"
-    axonn_verify_secrets: /etc/axonn/secrets
-    axonn_verify_stash: /var/tmp/axonn-secrets-before
+    lagrange_repo_root: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
+    lagrange_verify_escrow: "{{ lagrange_repo_root }}/ops/secrets/platform.sops.yaml"
+    lagrange_verify_secrets: /etc/{{ lagrange_product }}/secrets
+    lagrange_verify_stash: /var/tmp/{{ lagrange_product }}-secrets-before
   tasks:
     - name: FR-016/S3, every value under secrets is ciphertext
       ansible.builtin.include_tasks: check_encrypted.yml
       vars:
-        axonn_check_file: "{{ axonn_verify_escrow }}"
+        lagrange_check_file: "{{ lagrange_verify_escrow }}"
 
     - name: A value written in plaintext by sops's unencrypted suffix
       ansible.builtin.command:
@@ -32,7 +32,7 @@
             RESTIC_PASSWORD_plain: written-in-the-clear
             OTHER: ciphertext
           digests: {}
-      register: axonn_verify_faulty
+      register: lagrange_verify_faulty
       delegate_to: localhost
       become: false
       changed_when: false
@@ -40,8 +40,8 @@
 
     - name: The faulty escrow file
       ansible.builtin.copy:
-        content: "{{ axonn_verify_faulty.stdout }}\n"
-        dest: "{{ axonn_repo_root }}/ops/secrets/faulty.sops.yaml"
+        content: "{{ lagrange_verify_faulty.stdout }}\n"
+        dest: "{{ lagrange_repo_root }}/ops/secrets/faulty.sops.yaml"
         mode: "0644"
       delegate_to: localhost
       become: false
@@ -52,7 +52,7 @@
         - name: The check on the faulty file
           ansible.builtin.include_tasks: check_encrypted.yml
           vars:
-            axonn_check_file: "{{ axonn_repo_root }}/ops/secrets/faulty.sops.yaml"
+            lagrange_check_file: "{{ lagrange_repo_root }}/ops/secrets/faulty.sops.yaml"
         - name: The check passed a plaintext value
           ansible.builtin.fail:
             msg: the check passed a plaintext value
@@ -66,8 +66,8 @@
             quiet: true
 
     - name: The escrow, decrypted with the throwaway key
-      ansible.builtin.command: sops --decrypt {{ axonn_verify_escrow }}
-      register: axonn_verify_plain
+      ansible.builtin.command: sops --decrypt {{ lagrange_verify_escrow }}
+      register: lagrange_verify_plain
       delegate_to: localhost
       become: false
       changed_when: false
@@ -75,7 +75,7 @@
 
     - name: The decrypted escrow as a document
       ansible.builtin.set_fact:
-        axonn_verify_doc: "{{ axonn_verify_plain.stdout | from_yaml }}"
+        lagrange_verify_doc: "{{ lagrange_verify_plain.stdout | from_yaml }}"
       no_log: true
 
     - name: Capture then decrypt round-trips every secret file
@@ -84,33 +84,33 @@
     - name: Every secret name is escrowed, the environment's by ENV.NAME, the derived ones not
       ansible.builtin.assert:
         that:
-          - axonn_verify_doc.secrets.keys() | reject('match', '^ENV[.]') | sort | list == axonn_verify_files.files | map(attribute='path') | map('basename') | sort | list
-          - axonn_verify_doc.secrets['ENV.OPERATOR_API_TOKEN'] == 'operator-token-for-the-escrow-scenario'
-          - "'ENV.AXONN_SANDBOX_DB_PASSWORD' not in axonn_verify_doc.secrets"
+          - lagrange_verify_doc.secrets.keys() | reject('match', '^ENV[.]') | sort | list == lagrange_verify_files.files | map(attribute='path') | map('basename') | sort | list
+          - lagrange_verify_doc.secrets['ENV.OPERATOR_API_TOKEN'] == 'operator-token-for-the-escrow-scenario'
+          - "'ENV.AXONN_SANDBOX_DB_PASSWORD' not in lagrange_verify_doc.secrets"
         quiet: true
 
     - name: The secret files kept to put back
       ansible.builtin.shell: |
-        rm -rf {{ axonn_verify_stash }}
-        cp -a {{ axonn_verify_secrets }} {{ axonn_verify_stash }}
+        rm -rf {{ lagrange_verify_stash }}
+        cp -a {{ lagrange_verify_secrets }} {{ lagrange_verify_stash }}
       changed_when: true
 
     - name: The files are removed, and the host restored from the full escrow
-      ansible.builtin.shell: find {{ axonn_verify_secrets }} -type f -delete
+      ansible.builtin.shell: find {{ lagrange_verify_secrets }} -type f -delete
       changed_when: true
 
     - name: FR-043/S2, a full escrow restores every secret
       ansible.builtin.include_role:
         name: accounts
       vars:
-        axonn_restore: true
+        lagrange_restore: true
 
     - name: Every file's content equals the escrow's and nothing was generated
       ansible.builtin.include_tasks: compare_secrets.yml
 
     - name: Every escrowed secret file is back
       ansible.builtin.assert:
-        that: axonn_verify_files.files | map(attribute='path') | map('basename') | sort | list == axonn_verify_doc.secrets.keys() | reject('match', '^ENV[.]') | sort | list
+        that: lagrange_verify_files.files | map(attribute='path') | map('basename') | sort | list == lagrange_verify_doc.secrets.keys() | reject('match', '^ENV[.]') | sort | list
         quiet: true
 
     - name: An escrow without SANDBOX_CREDENTIAL_KEY
@@ -125,9 +125,9 @@
           - --output-type
           - yaml
           - /dev/stdin
-        chdir: "{{ axonn_repo_root }}"
-        stdin: "{{ axonn_verify_doc | combine({'secrets': axonn_verify_doc.secrets | dict2items | rejectattr('key', 'equalto', 'SANDBOX_CREDENTIAL_KEY') | items2dict}) | to_nice_yaml }}"
-      register: axonn_verify_lacking
+        chdir: "{{ lagrange_repo_root }}"
+        stdin: "{{ lagrange_verify_doc | combine({'secrets': lagrange_verify_doc.secrets | dict2items | rejectattr('key', 'equalto', 'SANDBOX_CREDENTIAL_KEY') | items2dict}) | to_nice_yaml }}"
+      register: lagrange_verify_lacking
       delegate_to: localhost
       become: false
       changed_when: false
@@ -135,15 +135,15 @@
 
     - name: The lacking escrow file
       ansible.builtin.copy:
-        content: "{{ axonn_verify_lacking.stdout }}\n"
-        dest: "{{ axonn_repo_root }}/ops/secrets/lacking.sops.yaml"
+        content: "{{ lagrange_verify_lacking.stdout }}\n"
+        dest: "{{ lagrange_repo_root }}/ops/secrets/lacking.sops.yaml"
         mode: "0644"
       delegate_to: localhost
       become: false
       no_log: true
 
     - name: The files are removed again
-      ansible.builtin.shell: find {{ axonn_verify_secrets }} -type f -delete
+      ansible.builtin.shell: find {{ lagrange_verify_secrets }} -type f -delete
       changed_when: true
 
     - name: FR-043/S2, a restore without the encryption key refuses
@@ -152,8 +152,8 @@
           ansible.builtin.include_role:
             name: accounts
           vars:
-            axonn_restore: true
-            axonn_restore_escrow_file: ops/secrets/lacking.sops.yaml
+            lagrange_restore: true
+            lagrange_restore_escrow_file: ops/secrets/lacking.sops.yaml
         - name: The restore went ahead
           ansible.builtin.fail:
             msg: the restore went ahead without SANDBOX_CREDENTIAL_KEY
@@ -165,13 +165,13 @@
 
     - name: No secret file was written
       ansible.builtin.find:
-        paths: "{{ axonn_verify_secrets }}"
+        paths: "{{ lagrange_verify_secrets }}"
         file_type: file
-      register: axonn_verify_written
-      failed_when: axonn_verify_written.matched != 0
+      register: lagrange_verify_written
+      failed_when: lagrange_verify_written.matched != 0
 
     - name: The secrets back as they were
-      ansible.builtin.shell: cp -a {{ axonn_verify_stash }}/. {{ axonn_verify_secrets }}/
+      ansible.builtin.shell: cp -a {{ lagrange_verify_stash }}/. {{ lagrange_verify_secrets }}/
       changed_when: true
 
     - name: The drift check on a current escrow
@@ -181,26 +181,26 @@
 
     - name: The drift summary
       ansible.builtin.slurp:
-        src: /var/lib/axonn/drift.json
-      register: axonn_verify_drift_current
+        src: /var/lib/product/drift.json
+      register: lagrange_verify_drift_current
 
     - name: A current escrow reports nothing
       ansible.builtin.assert:
-        that: (axonn_verify_drift_current.content | b64decode | from_json).findings | length == 0
+        that: (lagrange_verify_drift_current.content | b64decode | from_json).findings | length == 0
         quiet: true
 
     - name: One secret changes after the capture
       ansible.builtin.copy:
         content: rotated-after-the-capture-0123456789
-        dest: "{{ axonn_verify_secrets }}/SECRET_KEY_BASE"
-        owner: axonn
-        group: axonn
+        dest: "{{ lagrange_verify_secrets }}/SECRET_KEY_BASE"
+        owner: "{{ lagrange_product }}"
+        group: "{{ lagrange_product }}"
         mode: "0600"
       no_log: true
 
     - name: The journal cursor before the drift check
       ansible.builtin.command: date -u '+%Y-%m-%d %H:%M:%S'
-      register: axonn_verify_drift_since
+      register: lagrange_verify_drift_since
       changed_when: false
 
     - name: FR-043/S3, the daily drift check runs
@@ -210,24 +210,24 @@
 
     - name: The drift summary and the journal
       ansible.builtin.shell: |
-        cat /var/lib/axonn/drift.json
-        journalctl -u lagrange-drift.service --since "{{ axonn_verify_drift_since.stdout }}" --no-pager -o cat
-      register: axonn_verify_drift
+        cat /var/lib/{{ lagrange_product }}/drift.json
+        journalctl -u lagrange-drift.service --since "{{ lagrange_verify_drift_since.stdout }}" --no-pager -o cat
+      register: lagrange_verify_drift
       changed_when: false
 
     - name: The summary names the stale secret
       ansible.builtin.assert:
-        that: "'the escrow is stale for: SECRET_KEY_BASE' in (axonn_verify_drift.stdout)"
+        that: "'the escrow is stale for: SECRET_KEY_BASE' in (lagrange_verify_drift.stdout)"
         quiet: true
 
     - name: No secret value appears in the summary or the journal
       ansible.builtin.assert:
         that:
-          - "'rotated-after-the-capture' not in axonn_verify_drift.stdout"
-          - "(axonn_verify_doc.secrets.values() | map('trim') | select('in', axonn_verify_drift.stdout) | list | length) == 0"
+          - "'rotated-after-the-capture' not in lagrange_verify_drift.stdout"
+          - "(lagrange_verify_doc.secrets.values() | map('trim') | select('in', lagrange_verify_drift.stdout) | list | length) == 0"
         quiet: true
       no_log: true
 
     - name: The secrets back as they were
-      ansible.builtin.shell: cp -a {{ axonn_verify_stash }}/. {{ axonn_verify_secrets }}/
+      ansible.builtin.shell: cp -a {{ lagrange_verify_stash }}/. {{ lagrange_verify_secrets }}/
       changed_when: true

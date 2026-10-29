@@ -1,29 +1,29 @@
 - name: Whether the backup key exists
-  ansible.builtin.command: "{{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} key info {{ axonn_backup_key_name }}"
-  register: axonn_backup_garage_key
-  changed_when: axonn_backup_garage_key.rc != 0
+  ansible.builtin.command: "{{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} key info {{ lagrange_backup_key_name }}"
+  register: lagrange_backup_garage_key
+  changed_when: lagrange_backup_garage_key.rc != 0
   failed_when: false
   check_mode: false
 
 - name: Import the backup key
   ansible.builtin.command: >-
-    {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} key import --yes
-    -n {{ axonn_backup_key_name }}
-    {{ axonn_backup_secret_values.BACKUP_ACCESS_KEY_ID }} {{ axonn_backup_secret_values.BACKUP_SECRET_ACCESS_KEY }}
-  when: axonn_backup_garage_key is changed
+    {{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} key import --yes
+    -n {{ lagrange_backup_key_name }}
+    {{ lagrange_backup_secret_values.BACKUP_ACCESS_KEY_ID }} {{ lagrange_backup_secret_values.BACKUP_SECRET_ACCESS_KEY }}
+  when: lagrange_backup_garage_key is changed
   changed_when: true
   no_log: true
 
 - name: Whether the backup bucket exists
-  ansible.builtin.command: "{{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} bucket info {{ axonn_backup_s3_bucket }}"
-  register: axonn_backup_garage_bucket
-  changed_when: axonn_backup_garage_bucket.rc != 0
+  ansible.builtin.command: "{{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} bucket info {{ lagrange_backup_s3_bucket }}"
+  register: lagrange_backup_garage_bucket
+  changed_when: lagrange_backup_garage_bucket.rc != 0
   failed_when: false
   check_mode: false
 
 - name: Create the backup bucket
-  ansible.builtin.command: "{{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} bucket create {{ axonn_backup_s3_bucket }}"
-  when: axonn_backup_garage_bucket is changed
+  ansible.builtin.command: "{{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} bucket create {{ lagrange_backup_s3_bucket }}"
+  when: lagrange_backup_garage_bucket is changed
   changed_when: true
 
 - name: What the backup key holds on each bucket
@@ -31,20 +31,20 @@
     executable: /bin/bash
     cmd: >-
       set -o pipefail;
-      {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} bucket info {{ item }}
-      | awk -v k={{ axonn_backup_key_name }} '$3 == k { print $1 }'
-  loop: "{{ [axonn_backup_s3_bucket] + axonn_backup_object_buckets }}"
-  register: axonn_backup_garage_perms
+      {{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} bucket info {{ item }}
+      | awk -v k={{ lagrange_backup_key_name }} '$3 == k { print $1 }'
+  loop: "{{ [lagrange_backup_s3_bucket] + lagrange_backup_object_buckets }}"
+  register: lagrange_backup_garage_perms
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Whether the grants differ from read and write on the backups and read on each product's assets
   ansible.builtin.set_fact:
-    axonn_backup_present_object_buckets: "{{ axonn_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
-    axonn_backup_grants_drift: >-
-      {{ (axonn_backup_garage_perms.results[0].stdout | trim) != 'RW'
-         or (axonn_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0)
+    lagrange_backup_present_object_buckets: "{{ lagrange_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    lagrange_backup_grants_drift: >-
+      {{ (lagrange_backup_garage_perms.results[0].stdout | trim) != 'RW'
+         or (lagrange_backup_garage_perms.results[1:] | selectattr('rc', 'equalto', 0)
              | map(attribute='stdout') | map('trim') | reject('equalto', 'R') | list | length) > 0 }}
 
 - name: Grant exactly read and write on the backups and read on each product's assets
@@ -52,14 +52,14 @@
     executable: /bin/bash
     cmd: |
       set -e
-      garage() { {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} "$@"; }
-      garage bucket allow --read --write {{ axonn_backup_s3_bucket }} --key {{ axonn_backup_key_name }}
-      garage bucket deny --owner {{ axonn_backup_s3_bucket }} --key {{ axonn_backup_key_name }}
-      {% for bucket in axonn_backup_present_object_buckets %}
-      garage bucket allow --read {{ bucket }} --key {{ axonn_backup_key_name }}
-      garage bucket deny --write --owner {{ bucket }} --key {{ axonn_backup_key_name }}
+      garage() { {{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} "$@"; }
+      garage bucket allow --read --write {{ lagrange_backup_s3_bucket }} --key {{ lagrange_backup_key_name }}
+      garage bucket deny --owner {{ lagrange_backup_s3_bucket }} --key {{ lagrange_backup_key_name }}
+      {% for bucket in lagrange_backup_present_object_buckets %}
+      garage bucket allow --read {{ bucket }} --key {{ lagrange_backup_key_name }}
+      garage bucket deny --write --owner {{ bucket }} --key {{ lagrange_backup_key_name }}
       {% endfor %}
-  when: axonn_backup_grants_drift | bool
+  when: lagrange_backup_grants_drift | bool
   changed_when: true
 
 - name: What the platform's objects key holds on the backup bucket
@@ -67,18 +67,18 @@
     executable: /bin/bash
     cmd: >-
       set -o pipefail;
-      {{ axonn_backup_garage_bin }} -c {{ axonn_backup_garage_conf }} bucket info {{ axonn_backup_s3_bucket }}
-      | awk -v k={{ axonn_backup_platform_key_name }} '$3 == k { print $1 }'
-  register: axonn_backup_platform_grant
+      {{ lagrange_backup_garage_bin }} -c {{ lagrange_backup_garage_conf }} bucket info {{ lagrange_backup_s3_bucket }}
+      | awk -v k={{ lagrange_backup_platform_key_name }} '$3 == k { print $1 }'
+  register: lagrange_backup_platform_grant
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the platform's key has no grant on the backup bucket
   ansible.builtin.assert:
-    that: axonn_backup_platform_grant.stdout | trim | length == 0
+    that: lagrange_backup_platform_grant.stdout | trim | length == 0
     fail_msg: >-
-      the platform's object-storage key holds '{{ axonn_backup_platform_grant.stdout | trim }}' on
-      {{ axonn_backup_s3_bucket }}; it must hold nothing
+      the platform's object-storage key holds '{{ lagrange_backup_platform_grant.stdout | trim }}' on
+      {{ lagrange_backup_s3_bucket }}; it must hold nothing
     quiet: true
   when: not ansible_check_mode

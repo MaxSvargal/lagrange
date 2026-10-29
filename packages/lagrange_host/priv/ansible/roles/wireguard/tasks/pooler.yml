@@ -8,12 +8,12 @@
 
 - name: The pooler starts after the tunnel, so it can bind the tunnel address
   ansible.builtin.copy:
-    dest: /etc/systemd/system/pgbouncer.service.d/20-axonn-wireguard.conf
+    dest: /etc/systemd/system/pgbouncer.service.d/20-{{ lagrange_product }}-wireguard.conf
     content: |
       # deployment/FR-032. Managed by ops/ansible (role wireguard, pooler).
       [Unit]
-      Wants=wg-quick@{{ axonn_wg_interface }}.service
-      After=wg-quick@{{ axonn_wg_interface }}.service
+      Wants=wg-quick@{{ lagrange_wg_interface }}.service
+      After=wg-quick@{{ lagrange_wg_interface }}.service
     owner: root
     group: root
     mode: "0644"
@@ -23,15 +23,15 @@
   ansible.builtin.meta: flush_handlers
 
 - name: Where the pooler listens
-  ansible.builtin.command: ss -Hltn sport = :{{ axonn_wg_pgbouncer_port }}
-  register: axonn_wg_pgb_listen
+  ansible.builtin.command: ss -Hltn sport = :{{ lagrange_wg_pgbouncer_port }}
+  register: lagrange_wg_pgb_listen
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: The addresses the pooler's configuration names
   ansible.builtin.command: grep -E '^listen_addr' /etc/pgbouncer/pgbouncer.ini
-  register: axonn_wg_pgb_ini
+  register: lagrange_wg_pgb_ini
   changed_when: false
   failed_when: false
   check_mode: false
@@ -41,23 +41,23 @@
     name: pgbouncer.service
     state: restarted
   when:
-    - axonn_wg_address in axonn_wg_pgb_ini.stdout
-    - (axonn_wg_address ~ ':' ~ axonn_wg_pgbouncer_port) not in axonn_wg_pgb_listen.stdout
+    - lagrange_wg_address in lagrange_wg_pgb_ini.stdout
+    - (lagrange_wg_address ~ ':' ~ lagrange_wg_pgbouncer_port) not in lagrange_wg_pgb_listen.stdout
 
 - name: Where the pooler listens after a restart
-  ansible.builtin.command: ss -Hltn sport = :{{ axonn_wg_pgbouncer_port }}
-  register: axonn_wg_pgb_listen_after
+  ansible.builtin.command: ss -Hltn sport = :{{ lagrange_wg_pgbouncer_port }}
+  register: lagrange_wg_pgb_listen_after
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the tenant pooler listens on the tunnel address
   ansible.builtin.assert:
-    that: (axonn_wg_address ~ ':' ~ axonn_wg_pgbouncer_port) in axonn_wg_pgb_listen_after.stdout
+    that: (lagrange_wg_address ~ ':' ~ lagrange_wg_pgbouncer_port) in lagrange_wg_pgb_listen_after.stdout
     fail_msg: >-
-      pgbouncer does not listen on {{ axonn_wg_address }}:{{ axonn_wg_pgbouncer_port }}
-      (listening: {{ axonn_wg_pgb_listen_after.stdout | default('nothing', true) }});
-      its listen_addr names the tunnel address only when axonn_wireguard_enabled is set for
+      pgbouncer does not listen on {{ lagrange_wg_address }}:{{ lagrange_wg_pgbouncer_port }}
+      (listening: {{ lagrange_wg_pgb_listen_after.stdout | default('nothing', true) }});
+      its listen_addr names the tunnel address only when lagrange_wireguard_enabled is set for
       this host, so run site.yml --tags databases with it set
     quiet: true
   when: not ansible_check_mode

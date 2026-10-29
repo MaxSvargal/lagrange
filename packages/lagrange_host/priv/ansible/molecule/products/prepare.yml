@@ -26,14 +26,14 @@
         system: true
         create_home: false
         shell: /usr/sbin/nologin
-      loop: [axonn, axonn-ci, axonn-deploy, shop, shop-ci, shop-deploy]
+      loop: [demo, demo-ci, demo-deploy, shop, shop-ci, shop-deploy]
 
     - name: The products' configuration directories and the Caddy directory
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
         mode: "0755"
-      loop: [/etc/axonn, /etc/shop, /etc/caddy, /etc/ghost, /var/lib/ghost]
+      loop: [/etc/demo, /etc/shop, /etc/caddy, /etc/ghost, /var/lib/ghost]
 
     - name: The dropped product's marker, data and unit
       ansible.builtin.copy:

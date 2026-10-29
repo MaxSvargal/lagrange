@@ -9,17 +9,17 @@
     cmd: |
       set -o pipefail
       secret=$(cat)
-      written=$(sed -n 's/^RCLONE_CONFIG_CRYPT_{{ item.var }}=//p' {{ axonn_backup_rclone_env }} 2>/dev/null)
+      written=$(sed -n 's/^RCLONE_CONFIG_CRYPT_{{ item.var }}=//p' {{ lagrange_backup_rclone_env }} 2>/dev/null)
       if [ -n "$written" ] && [ "$(rclone reveal "$written" 2>/dev/null)" = "$secret" ]; then
         printf '%s\n' "$written"
       else
         printf '%s' "$secret" | rclone obscure -
       fi
-    stdin: "{{ axonn_backup_secret_values[item.secret] }}"
+    stdin: "{{ lagrange_backup_secret_values[item.secret] }}"
   loop:
     - {secret: RCLONE_CRYPT_PASSWORD, var: PASSWORD}
     - {secret: RCLONE_CRYPT_SALT, var: PASSWORD2}
-  register: axonn_backup_obscured
+  register: lagrange_backup_obscured
   changed_when: false
   check_mode: false
   no_log: true
@@ -27,20 +27,20 @@
 - name: The rclone environment, readable by root only
   ansible.builtin.template:
     src: rclone.env.j2
-    dest: "{{ axonn_backup_rclone_env }}"
+    dest: "{{ lagrange_backup_rclone_env }}"
     owner: root
     group: root
     mode: "0600"
   vars:
-    axonn_backup_obscured_password: "{{ axonn_backup_obscured.results[0].stdout | default('') }}"
-    axonn_backup_obscured_salt: "{{ axonn_backup_obscured.results[1].stdout | default('') }}"
+    lagrange_backup_obscured_password: "{{ lagrange_backup_obscured.results[0].stdout | default('') }}"
+    lagrange_backup_obscured_salt: "{{ lagrange_backup_obscured.results[1].stdout | default('') }}"
   no_log: true
 
 - name: The sync and prune scripts
   ansible.builtin.template:
-    src: "{{ item }}.j2"
+    src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
     dest: "/usr/local/sbin/{{ item }}"
     owner: root
     group: root
     mode: "0755"
-  loop: [axonn-objects-sync, axonn-objects-prune]
+  loop: ["{{ lagrange_product }}-objects-sync", "{{ lagrange_product }}-objects-prune"]

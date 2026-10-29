@@ -1,14 +1,14 @@
 # deployment/FR-032. Managed by ops/ansible (role wireguard).
 [Interface]
-Address = {{ axonn_wg_address }}/{{ axonn_wg_prefix }}
-ListenPort = {{ axonn_wg_port }}
-PostUp = wg set %i private-key {{ axonn_wg_key }}
-{% for peer in axonn_wg_peers %}
+Address = {{ lagrange_wg_address }}/{{ lagrange_wg_prefix }}
+ListenPort = {{ lagrange_wg_port }}
+PostUp = wg set %i private-key {{ lagrange_wg_key }}
+{% for peer in lagrange_wg_peers %}
 
 [Peer]
 # {{ peer }}
-PublicKey = {{ hostvars[peer].axonn_wg_public_key }}
-AllowedIPs = {{ hostvars[peer].axonn_wg_address }}/32
-Endpoint = {{ hostvars[peer].axonn_wg_endpoint | default(hostvars[peer].ansible_host) }}:{{ axonn_wg_port }}
-PersistentKeepalive = {{ axonn_wg_keepalive }}
+PublicKey = {{ hostvars[peer].lagrange_wg_public_key }}
+AllowedIPs = {{ hostvars[peer].lagrange_wg_address }}/32
+Endpoint = {{ hostvars[peer].lagrange_wg_endpoint | default(hostvars[peer].ansible_host) }}:{{ lagrange_wg_port }}
+PersistentKeepalive = {{ lagrange_wg_keepalive }}
 {% endfor %}

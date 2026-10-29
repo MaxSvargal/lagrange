@@ -14,7 +14,7 @@ garage() { /usr/local/bin/garage -c /etc/garage.toml "$@"; }
 with_env() { (set -a && . "$1" && set +a && shift && "$@"); }
 today() { date -u +%F; }
 
-mkdir -p /stubs /var/lib/axonn-backup /etc/axonn/secrets /etc/stunnel /etc/pgbackrest /var/lib/axonn/tenants /var/lib/shop/tenants
+mkdir -p /stubs /var/lib/demo-backup /etc/demo/secrets /etc/stunnel /etc/pgbackrest /var/lib/demo/tenants /var/lib/shop/tenants
 cat >/stubs/systemctl <<'STUB'
 #!/bin/sh
 echo "$*" >>/tmp/systemctl.calls
@@ -40,13 +40,13 @@ STUB
 chmod +x /stubs/systemctl /stubs/logger
 export PATH="/stubs:$PATH"
 
-secret() { (umask 077 && eval "$2" >"/etc/axonn/secrets/$1"); }
+secret() { (umask 077 && eval "$2" >"/etc/demo/secrets/$1"); }
 secret BACKUP_ACCESS_KEY_ID "printf 'GK%s' \"\$(openssl rand -hex 12)\""
 secret BACKUP_SECRET_ACCESS_KEY "openssl rand -hex 32 | tr -d '\n'"
 for name in PGBACKREST_CIPHER_PASS RESTIC_PASSWORD RCLONE_CRYPT_PASSWORD RCLONE_CRYPT_SALT; do
   secret "$name" "openssl rand -base64 48 | tr -d '\n'"
 done
-s() { cat "/etc/axonn/secrets/$1"; }
+s() { cat "/etc/demo/secrets/$1"; }
 platform_key_id="GK$(openssl rand -hex 12)"
 platform_key_secret="$(openssl rand -hex 32)"
 
@@ -74,32 +74,32 @@ start_garage() {
 }
 stop_garage() { kill "$(cat /tmp/garage.pid)"; while kill -0 "$(cat /tmp/garage.pid)" 2>/dev/null; do sleep 0.2; done; }
 start_garage
-for _ in $(seq 1 60); do garage bucket create axonn-backups >/dev/null 2>&1 && break; sleep 0.5; done
-garage bucket create axonn-assets >/dev/null
+for _ in $(seq 1 60); do garage bucket create demo-backups >/dev/null 2>&1 && break; sleep 0.5; done
+garage bucket create demo-assets >/dev/null
 garage bucket create shop-assets >/dev/null
-garage key import --yes -n axonn-backup "$(s BACKUP_ACCESS_KEY_ID)" "$(s BACKUP_SECRET_ACCESS_KEY)" >/dev/null
-garage key import --yes -n axonn "$platform_key_id" "$platform_key_secret" >/dev/null
-garage bucket allow --read --write axonn-backups --key axonn-backup >/dev/null
-garage bucket allow --read axonn-assets --key axonn-backup >/dev/null
-garage bucket allow --read --write axonn-assets --key axonn >/dev/null
-garage bucket allow --read shop-assets --key axonn-backup >/dev/null
-garage bucket allow --read --write shop-assets --key axonn >/dev/null
+garage key import --yes -n demo-backup "$(s BACKUP_ACCESS_KEY_ID)" "$(s BACKUP_SECRET_ACCESS_KEY)" >/dev/null
+garage key import --yes -n demo "$platform_key_id" "$platform_key_secret" >/dev/null
+garage bucket allow --read --write demo-backups --key demo-backup >/dev/null
+garage bucket allow --read demo-assets --key demo-backup >/dev/null
+garage bucket allow --read --write demo-assets --key demo >/dev/null
+garage bucket allow --read shop-assets --key demo-backup >/dev/null
+garage bucket allow --read --write shop-assets --key demo >/dev/null
 
 python3 - <<'PY'
 import json, os
 names = ["BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY", "PGBACKREST_CIPHER_PASS", "RESTIC_PASSWORD", "RCLONE_CRYPT_PASSWORD", "RCLONE_CRYPT_SALT"]
-values = {n: open(f"/etc/axonn/secrets/{n}").read().strip() for n in names}
+values = {n: open(f"/etc/demo/secrets/{n}").read().strip() for n in names}
 json.dump({
-    "axonn_backup_secret_values": values,
-    "axonn_db_clusters": [{"name": "platform", "port": 5432, "role": "platform"}, {"name": "tenants", "port": 5433, "role": "tenant"}],
-    "axonn_pg_version": 18,
-    "axonn_db_socket": "/var/run/postgresql",
-    "axonn_secrets_dir": "/etc/axonn/secrets",
-    "axonn_backups_enabled": True,
-    "axonn_total_mb": 4096,
-    "lagrange_product": "axonn",
-    "lagrange_host_products": [{"name": "axonn"}, {"name": "shop"}],
-    "axonn_backup_object_buckets": ["axonn-assets", "shop-assets", "gone-assets"],
+    "lagrange_backup_secret_values": values,
+    "lagrange_db_clusters": [{"name": "platform", "port": 5432, "role": "platform"}, {"name": "tenants", "port": 5433, "role": "tenant"}],
+    "lagrange_pg_version": 18,
+    "lagrange_db_socket": "/var/run/postgresql",
+    "lagrange_secrets_dir": "/etc/demo/secrets",
+    "lagrange_backups_enabled": True,
+    "lagrange_total_mb": 4096,
+    "lagrange_product": "demo",
+    "lagrange_host_products": [{"name": "demo"}, {"name": "shop"}],
+    "lagrange_backup_object_buckets": ["demo-assets", "shop-assets", "gone-assets"],
 }, open("/tmp/vars.json", "w"))
 PY
 for var in PASSWORD PASSWORD2; do
@@ -112,8 +112,8 @@ cat >/tmp/render.py <<'PY'
 import json, sys
 import jinja2, yaml
 over = json.load(open("/tmp/vars.json"))
-over["axonn_backup_obscured_password"] = open("/tmp/obscured.PASSWORD").read().strip()
-over["axonn_backup_obscured_salt"] = open("/tmp/obscured.PASSWORD2").read().strip()
+over["lagrange_backup_obscured_password"] = open("/tmp/obscured.PASSWORD").read().strip()
+over["lagrange_backup_obscured_salt"] = open("/tmp/obscured.PASSWORD2").read().strip()
 env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True, trim_blocks=True)
 env.filters["bool"] = lambda v: v if isinstance(v, bool) else str(v).lower() in ("1", "true", "yes", "y", "on")
 defaults = yaml.safe_load(open("/roles/backups/defaults/main.yml"))
@@ -135,28 +135,28 @@ extra = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
 open(dest, "w").write(env.from_string(open(src).read()).render(dict(ctx, **extra)))
 PY
 render() { python3 /tmp/render.py "/roles/$1" "$2" "${3:-}"; chmod "$4" "$2"; }
-render_script() { render "backups/templates/$1.j2" "/usr/local/sbin/$1" '{}' 0755; }
+render_script() { render "backups/templates/product-${1#demo-}.j2" "/usr/local/sbin/$1" '{}' 0755; }
 
-for script in axonn-backup-signal axonn-wal-archive-check axonn-restore axonn-restore-drill \
-  axonn-objects-sync axonn-objects-prune axonn-files-snapshot axonn-files-prune axonn-product-dumps; do
+for script in demo-backup-signal demo-wal-archive-check demo-restore demo-restore-drill \
+  demo-objects-sync demo-objects-prune demo-files-snapshot demo-files-prune demo-product-dumps; do
   render_script "$script"
 done
 install -d -o postgres -g postgres -m 0750 /var/spool/pgbackrest /var/log/pgbackrest
 render backups/templates/pgbackrest.conf.j2 /etc/pgbackrest/pgbackrest.conf '{}' 0640
 chgrp postgres /etc/pgbackrest/pgbackrest.conf
-render backups/templates/rclone.env.j2 /etc/axonn/backup-rclone.env '{}' 0600
-render backups/templates/restic.env.j2 /etc/axonn/backup-restic.env '{}' 0600
-render backups/templates/axonn-backup-tls.conf.j2 /etc/stunnel/axonn-backup-tls.conf '{}' 0644
-openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=axonn-backup-tls \
-  -keyout /etc/stunnel/axonn-backup-tls.pem -out /etc/stunnel/axonn-backup-tls.pem 2>/dev/null
-stunnel /etc/stunnel/axonn-backup-tls.conf >/tmp/stunnel.log 2>&1 &
+render backups/templates/rclone.env.j2 /etc/demo/backup-rclone.env '{}' 0600
+render backups/templates/restic.env.j2 /etc/demo/backup-restic.env '{}' 0600
+render backups/templates/product-backup-tls.conf.j2 /etc/stunnel/demo-backup-tls.conf '{}' 0644
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=demo-backup-tls \
+  -keyout /etc/stunnel/demo-backup-tls.pem -out /etc/stunnel/demo-backup-tls.pem 2>/dev/null
+stunnel /etc/stunnel/demo-backup-tls.conf >/tmp/stunnel.log 2>&1 &
 
 for c in platform:5432 tenants:5433; do
   name=${c%%:*} port=${c##*:} role=tenant
   [ "$name" = platform ] && role=platform
   pg_createcluster --port "$port" 18 "$name" >/dev/null
-  render databases/templates/cluster.conf.j2 "/etc/postgresql/18/$name/conf.d/10-axonn.conf" \
-    "{\"axonn_dbc\": {\"name\": \"$name\", \"port\": $port, \"role\": \"$role\", \"shared_mb\": 128, \"cache_mb\": 256, \"work_mb\": 4, \"max_conn\": 50}}" 0644
+  render databases/templates/cluster.conf.j2 "/etc/postgresql/18/$name/conf.d/10-demo.conf" \
+    "{\"lagrange_dbc\": {\"name\": \"$name\", \"port\": $port, \"role\": \"$role\", \"shared_mb\": 128, \"cache_mb\": 256, \"work_mb\": 4, \"max_conn\": 50}}" 0644
   pg_ctlcluster 18 "$name" start
 done
 
@@ -171,12 +171,12 @@ for stanza in platform tenants; do
   [ "$rc" = 0 ] || echo "$out" >&2
 done
 
-sql 5432 postgres "CREATE DATABASE axonn"
-sql 5432 axonn "CREATE TABLE consumption_records (id bigserial PRIMARY KEY, amount int NOT NULL, inserted_at timestamptz NOT NULL DEFAULT now())"
-sql 5432 axonn "CREATE TABLE notes (id bigserial PRIMARY KEY, body text)"
-sql 5432 axonn "INSERT INTO consumption_records (amount, inserted_at) SELECT g, now() - interval '1 hour' FROM generate_series(1, 200) g"
-sql 5432 axonn "INSERT INTO notes (body) SELECT 'note ' || g FROM generate_series(1, 100) g"
-for product in axonn shop; do
+sql 5432 postgres "CREATE DATABASE demo"
+sql 5432 demo "CREATE TABLE consumption_records (id bigserial PRIMARY KEY, amount int NOT NULL, inserted_at timestamptz NOT NULL DEFAULT now())"
+sql 5432 demo "CREATE TABLE notes (id bigserial PRIMARY KEY, body text)"
+sql 5432 demo "INSERT INTO consumption_records (amount, inserted_at) SELECT g, now() - interval '1 hour' FROM generate_series(1, 200) g"
+sql 5432 demo "INSERT INTO notes (body) SELECT 'note ' || g FROM generate_series(1, 100) g"
+for product in demo shop; do
   sql 5432 postgres "CREATE DATABASE ${product}_prod"
   sql 5432 "${product}_prod" "CREATE TABLE notes (id bigserial PRIMARY KEY, body text); INSERT INTO notes (body) VALUES ('${product}-row')"
 done
@@ -190,20 +190,20 @@ for stanza in platform tenants; do
 done
 fact full_backups "$rc"
 
-dumps=/var/lib/axonn-backup/dumps
+dumps=/var/lib/demo-backup/dumps
 listing() { find "$dumps" -name '*.dump' -printf '%f ' | tr ' ' '\n' | sort | tr '\n' ' '; }
 rc=0
-axonn-product-dumps >/dev/null 2>&1 || rc=$?
+demo-product-dumps >/dev/null 2>&1 || rc=$?
 fact dumps_exit "$rc"
 fact dumps_files "$(listing)"
 fact dumps_restorable "$(runuser -u postgres -- pg_restore --list "$dumps/shop_prod.dump" | grep -c 'TABLE DATA public notes')"
 rm -f "$dumps"/*.dump
 sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS false"
 rc=0
-axonn-product-dumps >/dev/null 2>&1 || rc=$?
+demo-product-dumps >/dev/null 2>&1 || rc=$?
 fact dumps_broken_exit "$rc"
 fact dumps_broken_files "$(listing)"
-axonn-backup-signal fail-product-dumps
+demo-backup-signal fail-product-dumps
 fact dumps_signal "$(tail -n 1 /tmp/journal)"
 sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS true"
 
@@ -214,19 +214,19 @@ sleep 2
 sql 5433 sandbox_a "DELETE FROM items WHERE label = 'keep-me-row-marker'"
 runuser -u postgres -- pgbackrest --stanza=tenants check >/dev/null
 rc=0
-axonn-restore cluster tenants --time "$moment" --into /var/tmp/pitr --port 5498 || rc=$?
+demo-restore cluster tenants --time "$moment" --into /var/tmp/pitr --port 5498 || rc=$?
 fact pitr_exit "$rc"
 fact pitr_row "$(scratch_sql /var/tmp/pitr 5498 sandbox_a "SELECT count(*) FROM items WHERE label = 'keep-me-row-marker'")"
 fact pitr_archive_mode "$(scratch_sql /var/tmp/pitr 5498 postgres 'SHOW archive_mode')"
 scratch_stop /var/tmp/pitr
 
-echo axonn.service >/tmp/active-units
+echo demo.service >/tmp/active-units
 rc=0
-out=$(axonn-restore files --in-place 2>&1) || rc=$?
+out=$(demo-restore files --in-place 2>&1) || rc=$?
 fact refusal_files_exit "$rc"
 fact refusal_files "$out"
 rc=0
-out=$(axonn-restore cluster tenants --in-place 2>&1) || rc=$?
+out=$(demo-restore cluster tenants --in-place 2>&1) || rc=$?
 fact refusal_cluster_exit "$rc"
 fact refusal_cluster "$out"
 rm -f /tmp/active-units
@@ -236,24 +236,24 @@ export RCLONE_CONFIG_PLATFORM_TYPE=s3 RCLONE_CONFIG_PLATFORM_PROVIDER=Other \
   RCLONE_CONFIG_PLATFORM_ACCESS_KEY_ID="$platform_key_id" RCLONE_CONFIG_PLATFORM_SECRET_ACCESS_KEY="$platform_key_secret"
 asset_marker="asset-bytes-marker-$(openssl rand -hex 8)"
 printf '%s\n' "$asset_marker" >/tmp/asset.bin
-rclone copyto --config /dev/null /tmp/asset.bin platform:axonn-assets/t1/asset.bin
+rclone copyto --config /dev/null /tmp/asset.bin platform:demo-assets/t1/asset.bin
 rclone copyto --config /dev/null /tmp/asset.bin platform:shop-assets/t1/shop.bin
 rc=0
-out=$(with_env /etc/axonn/backup-rclone.env axonn-objects-sync 2>&1) || rc=$?
+out=$(with_env /etc/demo/backup-rclone.env demo-objects-sync 2>&1) || rc=$?
 fact objects_sync_skipped "$(grep -c 'no bucket gone-assets, skipped' <<<"$out" || true)"
-fact objects_every_product "$(with_env /etc/axonn/backup-rclone.env rclone lsf -R --files-only crypt:objects-shop-assets)"
-rclone deletefile --config /dev/null platform:axonn-assets/t1/asset.bin
-with_env /etc/axonn/backup-rclone.env axonn-objects-sync || rc=$?
+fact objects_every_product "$(with_env /etc/demo/backup-rclone.env rclone lsf -R --files-only crypt:objects-shop-assets)"
+rclone deletefile --config /dev/null platform:demo-assets/t1/asset.bin
+with_env /etc/demo/backup-rclone.env demo-objects-sync || rc=$?
 fact objects_sync_exit "$rc"
-AXONN_BACKUP_NOW="$(date -u -d '+30 days' +%F)" with_env /etc/axonn/backup-rclone.env axonn-objects-prune
+LAGRANGE_BACKUP_NOW="$(date -u -d '+30 days' +%F)" with_env /etc/demo/backup-rclone.env demo-objects-prune
 rc=0
-axonn-restore objects --at "$(today)" --to /var/tmp/objects || rc=$?
+demo-restore objects --at "$(today)" --to /var/tmp/objects || rc=$?
 fact objects_restore_exit "$rc"
 fact objects_recovered "$(cmp -s /tmp/asset.bin /var/tmp/objects/t1/asset.bin && echo 1 || echo 0)"
-AXONN_BACKUP_NOW="$(date -u -d '+36 days' +%F)" with_env /etc/axonn/backup-rclone.env axonn-objects-prune
-fact objects_history_after_retention "$(with_env /etc/axonn/backup-rclone.env rclone lsf -R --files-only crypt:objects-history | wc -l | tr -d ' ')"
+LAGRANGE_BACKUP_NOW="$(date -u -d '+36 days' +%F)" with_env /etc/demo/backup-rclone.env demo-objects-prune
+fact objects_history_after_retention "$(with_env /etc/demo/backup-rclone.env rclone lsf -R --files-only crypt:objects-history | wc -l | tr -d ' ')"
 
-workspace=/var/lib/axonn/tenants/t1/p1
+workspace=/var/lib/demo/tenants/t1/p1
 workspace_marker="workspace-file-marker-$(openssl rand -hex 8)"
 mkdir -p "$workspace"
 git -C "$workspace" init -q
@@ -261,13 +261,13 @@ printf '%s\n' "$workspace_marker" >"$workspace/README"
 git -C "$workspace" add README
 git -C "$workspace" -c user.email=t@t -c user.name=t commit -q -m one
 head=$(git -C "$workspace" rev-parse HEAD)
-with_env /etc/axonn/backup-restic.env restic init >/dev/null
+with_env /etc/demo/backup-restic.env restic init >/dev/null
 rc=0
-with_env /etc/axonn/backup-restic.env axonn-files-snapshot >/dev/null || rc=$?
+with_env /etc/demo/backup-restic.env demo-files-snapshot >/dev/null || rc=$?
 fact files_snapshot_exit "$rc"
 mv "$workspace" /tmp/p1-live
 rc=0
-axonn-restore files --to /var/tmp/files >/dev/null || rc=$?
+demo-restore files --to /var/tmp/files >/dev/null || rc=$?
 fact files_restore_exit "$rc"
 rc=0
 git -c safe.directory='*' -C "/var/tmp/files$workspace" fsck --full >/dev/null 2>&1 || rc=$?
@@ -276,50 +276,50 @@ fact files_head "$([ "$(git -c safe.directory='*' -C "/var/tmp/files$workspace" 
 mv /tmp/p1-live "$workspace"
 
 mkdir -p /tmp/raw
-with_env /etc/axonn/backup-rclone.env rclone copy garage:axonn-backups /tmp/raw
+with_env /etc/demo/backup-rclone.env rclone copy garage:demo-backups /tmp/raw
 fact raw_files "$(find /tmp/raw -type f | wc -l | tr -d ' ')"
 fact plaintext_hits "$(grep -r -l -a -e keep-me-row-marker -e "$asset_marker" -e "$workspace_marker" -e 'note 42' /tmp/raw | wc -l | tr -d ' ')"
 
 (
   while :; do
-    sql 5432 axonn "INSERT INTO consumption_records (amount) VALUES (1); INSERT INTO notes (body) VALUES ('load')" || true
+    sql 5432 demo "INSERT INTO consumption_records (amount) VALUES (1); INSERT INTO notes (body) VALUES ('load')" || true
     sql 5433 sandbox_a "INSERT INTO items (label) VALUES ('load')" || true
     sleep 0.1
   done
 ) &
 load=$!
 rc=0
-out=$(axonn-restore-drill 2>&1) || rc=$?
+out=$(demo-restore-drill 2>&1) || rc=$?
 kill "$load"
 wait "$load" 2>/dev/null || true
 fact drill_exit "$rc"
 fact drill_out "$out"
-fact drill_last "$(cat /var/lib/axonn/drill/last.json 2>/dev/null)"
-fact drill_left_running "$(pgrep -fc 'postgres -D /var/lib/axonn/drill' || true)"
+fact drill_last "$(cat /var/lib/demo/drill/last.json 2>/dev/null)"
+fact drill_left_running "$(pgrep -fc 'postgres -D /var/lib/demo/drill' || true)"
 timelines=0
 for stanza in platform tenants; do
-  n=$(with_env /etc/axonn/backup-rclone.env rclone lsf "garage:axonn-backups/pgbackrest/archive/$stanza/18-1/" | grep -vc '^00000001' || true)
+  n=$(with_env /etc/demo/backup-rclone.env rclone lsf "garage:demo-backups/pgbackrest/archive/$stanza/18-1/" | grep -vc '^00000001' || true)
   timelines=$((timelines + n))
 done
 fact archive_foreign_timelines "$timelines"
 
-export AXONN_DRILL_STATS_FLUSH_SECONDS=1
+export LAGRANGE_DRILL_STATS_FLUSH_SECONDS=1
 hook="DO \$\$ BEGIN IF to_regclass('public.consumption_records') IS NOT NULL THEN UPDATE consumption_records SET amount = amount + 1 WHERE id = 1; END IF; END \$\$"
 rc=0
-out=$(AXONN_DRILL_HOOK_SQL="$hook" axonn-restore-drill 2>&1) || rc=$?
+out=$(LAGRANGE_DRILL_HOOK_SQL="$hook" demo-restore-drill 2>&1) || rc=$?
 fact drill_modified_exit "$rc"
 fact drill_modified "$out"
-axonn-backup-signal fail-restore-drill
+demo-backup-signal fail-restore-drill
 fact drill_signal "$(tail -n 1 /tmp/journal)"
 
 hook="DO \$\$ BEGIN IF to_regclass('public.consumption_records') IS NOT NULL THEN DELETE FROM consumption_records WHERE id = 2; END IF; END \$\$"
 rc=0
-out=$(AXONN_DRILL_HOOK_SQL="$hook" axonn-restore-drill 2>&1) || rc=$?
+out=$(LAGRANGE_DRILL_HOOK_SQL="$hook" demo-restore-drill 2>&1) || rc=$?
 fact drill_deleted_exit "$rc"
 fact drill_deleted "$out"
 
 rc=0
-out=$(AXONN_DRILL_DIR=/drill-small axonn-restore-drill 2>&1) || rc=$?
+out=$(LAGRANGE_DRILL_DIR=/drill-small demo-restore-drill 2>&1) || rc=$?
 fact drill_small_exit "$rc"
 fact drill_small "$out"
 fact production_answers "$(sql 5432 postgres 'SELECT 1')$(sql 5433 postgres 'SELECT 1')"
@@ -332,13 +332,13 @@ sql 5433 sandbox_a "INSERT INTO items (label) VALUES ('after-hole')"
 runuser -u postgres -- pgbackrest --stanza=tenants check >/dev/null || rc=$?
 fact hole_setup "$rc"
 stop=$(runuser -u postgres -- pgbackrest --stanza=tenants info --output=json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["backup"][-1]["archive"]["stop"])')
-dir=garage:axonn-backups/pgbackrest/archive/tenants/18-1/0000000100000000
-segment=$(with_env /etc/axonn/backup-rclone.env rclone lsf "$dir/" | sort | awk -v s="$stop" 'length($0) > 24 && substr($0, 1, 24) > s { print; exit }')
+dir=garage:demo-backups/pgbackrest/archive/tenants/18-1/0000000100000000
+segment=$(with_env /etc/demo/backup-rclone.env rclone lsf "$dir/" | sort | awk -v s="$stop" 'length($0) > 24 && substr($0, 1, 24) > s { print; exit }')
 fact hole_segment "${segment:0:24}"
-with_env /etc/axonn/backup-rclone.env rclone deletefile "$dir/$segment"
+with_env /etc/demo/backup-rclone.env rclone deletefile "$dir/$segment"
 rm -rf /var/spool/pgbackrest/archive/tenants/in
 rc=0
-out=$(axonn-restore-drill 2>&1) || rc=$?
+out=$(demo-restore-drill 2>&1) || rc=$?
 fact drill_hole_exit "$rc"
 fact drill_hole "$out"
 

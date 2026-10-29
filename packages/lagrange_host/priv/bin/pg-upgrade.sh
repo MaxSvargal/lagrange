@@ -369,7 +369,7 @@ for c in "${LEFTOVER[@]}"; do
 done
 
 (cd -- "$(dirname -- "$PLAYBOOK")" && ansible-playbook -i localhost, --connection=local "$PLAYBOOK" \
-	-e "axonn_pg_version=$TO" --tags databases,release_env,unit_hardening)
+	-e "lagrange_pg_version=$TO" --tags databases,release_env,unit_hardening)
 
 for c in $(outdated_extensions); do
 	update_extensions "$c"
@@ -388,7 +388,7 @@ for name in "${CLUSTERS[@]}"; do
 		die "the server on :$port is not $TO"
 done
 
-probe="axonn_upgrade_probe_$$"
+probe="lagrange_upgrade_probe_$$"
 tenants_port="$(port_of tenants)"
 psql_on "$tenants_port" postgres "CREATE DATABASE $probe"
 template_vector="$(psql_on "$tenants_port" template1 "SELECT 1 FROM pg_extension WHERE extname = 'vector'")"

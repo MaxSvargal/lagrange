@@ -1,25 +1,25 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_accounts:
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_accounts:
   serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_product_slices: "{{ lagrange_host_products | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
-axonn_subid_start: 200000
-axonn_subid_count: 65536
-axonn_sysctls:
+lagrange_subid_start: 200000
+lagrange_subid_count: 65536
+lagrange_sysctls:
   kernel.apparmor_restrict_unprivileged_userns: "1"
   vm.swappiness: "10"
   vm.overcommit_memory: "0"
   fs.inotify.max_user_watches: "524288"
   net.core.somaxconn: "4096"
-axonn_sysctl_dropins: [99-axonn.conf, 60-axonn-memory.conf]
-axonn_user_manager_handler: Reload the axonn user manager
-axonn_swapfile: /swapfile
-axonn_swap_size_mb: 8192
-axonn_zswap_compressor: zstd
-axonn_zswap_max_pool_percent: 20
-axonn_sandbox_slice_memory_current: "/sys/fs/cgroup/user.slice/user-{{ axonn_uid }}.slice/user@{{ axonn_uid }}.service/axonn.slice/axonn-sandbox.slice/memory.current"
-axonn_pg_clusters:
-  - {name: platform, memory_high: "{{ axonn_platform_memory_high_mb }}", memory_max: "{{ axonn_platform_memory_max_mb }}"}
-  - {name: tenants, memory_high: "{{ axonn_tenants_memory_high_mb }}", memory_max: "{{ axonn_tenants_memory_max_mb }}"}
+lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf", "60-{{ lagrange_product }}-memory.conf"]
+lagrange_user_manager_handler: Reload the serve account's user manager
+lagrange_swapfile: /swapfile
+lagrange_swap_size_mb: 8192
+lagrange_zswap_compressor: zstd
+lagrange_zswap_max_pool_percent: 20
+lagrange_sandbox_slice_memory_current: "/sys/fs/cgroup/user.slice/user-{{ lagrange_uid }}.slice/user@{{ lagrange_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice/memory.current"
+lagrange_pg_clusters:
+  - {name: platform, memory_high: "{{ lagrange_platform_memory_high_mb }}", memory_max: "{{ lagrange_platform_memory_max_mb }}"}
+  - {name: tenants, memory_high: "{{ lagrange_tenants_memory_high_mb }}", memory_max: "{{ lagrange_tenants_memory_max_mb }}"}

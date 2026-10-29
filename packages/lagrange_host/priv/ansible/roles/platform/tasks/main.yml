@@ -1,6 +1,6 @@
 - name: The serving account's uid
   ansible.builtin.command: id -u {{ lagrange_product }}
-  register: axonn_serving_id
+  register: lagrange_serving_id
   changed_when: false
   failed_when: false
   check_mode: false
@@ -8,28 +8,28 @@
 
 - name: Read-back, the serving account exists
   ansible.builtin.assert:
-    that: axonn_serving_id.rc == 0
+    that: lagrange_serving_id.rc == 0
     fail_msg: the {{ lagrange_product }} account does not exist; run --tags service_accounts first
     quiet: true
   tags: [always]
 
 - name: The uid as a fact
   ansible.builtin.set_fact:
-    axonn_uid: "{{ axonn_serving_id.stdout | trim }}"
+    lagrange_uid: "{{ lagrange_serving_id.stdout | trim }}"
   tags: [always]
 
 - name: The current release environment file
   ansible.builtin.slurp:
     src: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
-  register: axonn_env_current
+  register: lagrange_env_current
   failed_when: false
   check_mode: false
   tags: [always]
 
 - name: The values already in it
   ansible.builtin.set_fact:
-    axonn_env_existing: >-
-      {{ dict((axonn_env_current.content | default('') | b64decode).splitlines()
+    lagrange_env_existing: >-
+      {{ dict((lagrange_env_current.content | default('') | b64decode).splitlines()
       | select('match', '^[A-Za-z_][A-Za-z0-9_]*=') | map('split', '=', 1)) }}
   tags: [always]
 

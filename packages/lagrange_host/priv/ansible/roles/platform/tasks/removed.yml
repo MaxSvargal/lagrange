@@ -37,6 +37,6 @@
     msg: >-
       {{ item }} is no longer in lagrange_products: its units are stopped and disabled, and its data stays:
       database {{ item }}_prod, /var/lib/{{ item }}, /etc/{{ item }}, /opt/{{ item }} and the {{ item }} backups
-      ({{ axonn_backup_state_dir | default('/var/lib/axonn-backup') }}/dumps/{{ item }}_prod.dump); drop them by hand once they are not needed
+      ({{ lagrange_backup_state_dir | default('/var/lib/' ~ lagrange_product ~ '-backup') }}/dumps/{{ item }}_prod.dump); drop them by hand once they are not needed
   loop: "{{ lagrange_removed_products }}"
   register: lagrange_removed_report

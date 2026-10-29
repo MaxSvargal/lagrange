@@ -1,24 +1,24 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_tenant_size_gb: 20
-axonn_sandbox_size_gb: 20
-axonn_snapshot_size_gb: 20
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_tenant_size_gb: 20
+lagrange_sandbox_size_gb: 20
+lagrange_snapshot_size_gb: 20
 
-axonn_images:
+lagrange_images:
   - tag: tenant_storage
     what: tenant
-    image: "{{ axonn_storage_dir }}/tenants.img"
-    root: "{{ axonn_storage_dir }}/tenants"
-    label: axonn-tenants
-    size_gb: "{{ axonn_tenant_size_gb }}"
+    image: "{{ lagrange_storage_dir }}/tenants.img"
+    root: "{{ lagrange_storage_dir }}/tenants"
+    label: "{{ lagrange_product }}-tenants"
+    size_gb: "{{ lagrange_tenant_size_gb }}"
     opts: loop,nodev,nosuid,defaults
     mode: "0751"
     loss: a tenant filling it fills that filesystem
   - tag: sandbox_storage
     what: sandbox
-    image: "{{ axonn_storage_dir }}/sandboxes.img"
-    root: "{{ axonn_storage_dir }}/sandboxes"
-    label: axonn-sandboxes
-    size_gb: "{{ axonn_sandbox_size_gb }}"
+    image: "{{ lagrange_storage_dir }}/sandboxes.img"
+    root: "{{ lagrange_storage_dir }}/sandboxes"
+    label: "{{ lagrange_product }}-sandboxes"
+    size_gb: "{{ lagrange_sandbox_size_gb }}"
     opts: loop,nodev,nosuid,defaults
     mode: "0751"
     quota: true
@@ -26,10 +26,10 @@ axonn_images:
     loss: a sandbox filling it fills that filesystem
   - tag: snapshot_storage
     what: snapshot
-    image: "{{ axonn_storage_dir }}/snapshots.img"
-    root: "{{ axonn_storage_dir }}/snapshots"
-    label: axonn-snaps
-    size_gb: "{{ axonn_snapshot_size_gb }}"
+    image: "{{ lagrange_storage_dir }}/snapshots.img"
+    root: "{{ lagrange_storage_dir }}/snapshots"
+    label: "{{ lagrange_product }}-snaps"
+    size_gb: "{{ lagrange_snapshot_size_gb }}"
     opts: loop,nodev,nosuid,noexec,defaults
     mode: "0700"
     pg_dump: true

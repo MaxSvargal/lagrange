@@ -1,10 +1,10 @@
 [Unit]
 Description=Compare the host with its Ansible roles and write the drift summary
-ConditionPathExists={{ axonn_drift_tree }}/{{ axonn_drift_playbook }}
+ConditionPathExists={{ lagrange_drift_tree }}/{{ lagrange_drift_playbook }}
 
 [Service]
 Type=oneshot
-Environment=AXONN_DRIFT_HOST={{ inventory_hostname }}
+Environment=LAGRANGE_DRIFT_HOST={{ inventory_hostname }}
 Environment=LAGRANGE_PRODUCT={{ lagrange_product }}
-Environment=ANSIBLE_COLLECTIONS_PATH={{ axonn_drift_collections }}
-ExecStart={{ axonn_drift_script }} {{ axonn_drift_tree }} {{ axonn_drift_playbook }} {{ axonn_drift_summary }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ lagrange_drift_collections }}
+ExecStart={{ lagrange_drift_script }} {{ lagrange_drift_tree }} {{ lagrange_drift_playbook }} {{ lagrange_drift_summary }}

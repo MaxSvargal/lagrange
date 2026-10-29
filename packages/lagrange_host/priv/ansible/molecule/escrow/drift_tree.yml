@@ -2,11 +2,11 @@
   ansible.builtin.include_role:
     name: drift
   vars:
-    axonn_drift_playbook: ops/ansible/drift-check.yml
+    lagrange_drift_playbook: ops/ansible/drift-check.yml
 
 - name: The tree the drift service checks
   ansible.builtin.file:
-    path: "/opt/axonn/build/{{ item }}"
+    path: "/opt/{{ lagrange_product }}/build/{{ item }}"
     state: directory
     mode: "0755"
   loop: [ops/ansible/roles, ops/secrets]
@@ -14,13 +14,13 @@
 - name: The escrow and the roles the check compares with
   ansible.builtin.copy:
     src: "{{ item.src }}"
-    dest: "/opt/axonn/build/{{ item.dest }}"
+    dest: "/opt/{{ lagrange_product }}/build/{{ item.dest }}"
     mode: preserve
   loop:
-    - {src: "{{ axonn_repo_root }}/ops/secrets/platform.sops.yaml", dest: ops/secrets/platform.sops.yaml}
+    - {src: "{{ lagrange_repo_root }}/ops/secrets/platform.sops.yaml", dest: ops/secrets/platform.sops.yaml}
     - {src: "{{ playbook_dir }}/../../roles/escrow", dest: ops/ansible/roles/}
     - {src: "{{ playbook_dir }}/../../roles/drift", dest: ops/ansible/roles/}
-    - {src: "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/tools.pin", dest: ops/ansible/tools.pin}
+    - {src: "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/tools.pin", dest: ops/ansible/tools.pin}
     - {src: "{{ playbook_dir }}/drift-check.yml", dest: ops/ansible/drift-check.yml}
     - {src: "{{ playbook_dir }}/drift-ansible.cfg", dest: ops/ansible/ansible.cfg}
     - {src: "{{ playbook_dir }}/drift-inventory.ini", dest: ops/ansible/inventory.ini}

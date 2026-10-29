@@ -4,7 +4,7 @@
   gather_facts: true
   vars:
     lagrange_product: reels
-    axonn_release_name: reels
+    lagrange_release_name: reels
   roles:
     - accounts
   tasks:
@@ -18,6 +18,6 @@
         name: platform
         tasks_from: release_env.yml
       vars:
-        axonn_release_env_template: "{{ playbook_dir }}/files/env.j2"
-        axonn_db_socket: /var/run/postgresql
-        axonn_env_existing: {}
+        lagrange_release_env_template: "{{ playbook_dir }}/files/env.j2"
+        lagrange_db_socket: /var/run/postgresql
+        lagrange_env_existing: {}

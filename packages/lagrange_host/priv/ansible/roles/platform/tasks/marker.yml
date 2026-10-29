@@ -1,6 +1,6 @@
 - name: The marker directory
   ansible.builtin.file:
-    path: "{{ axonn_marker_dir }}"
+    path: "{{ lagrange_marker_dir }}"
     state: directory
     owner: root
     group: root
@@ -9,7 +9,7 @@
 - name: The host has been converged
   ansible.builtin.copy:
     src: production-host
-    dest: "{{ axonn_marker }}"
+    dest: "{{ lagrange_marker }}"
     owner: root
     group: root
     mode: "0644"
