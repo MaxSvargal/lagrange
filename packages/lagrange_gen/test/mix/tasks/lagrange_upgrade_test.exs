@@ -177,6 +177,34 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
              JSON.decode!(output())
   end
 
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/fetches-from-the-checkout"
+  test "a ref only the framework checkout has is pinned without reaching the pin's URL", %{
+    product: product,
+    new: new,
+    tmp_dir: tmp
+  } do
+    unreachable = "https://lagrange.invalid/lagrange.git"
+
+    for file <- ["mix.exs", "mix.lock"] do
+      path = Path.join(product, file)
+
+      File.write!(
+        path,
+        String.replace(File.read!(path), Path.join(tmp, "framework"), unreachable)
+      )
+    end
+
+    checkout = Path.join(product, "deps/lagrange")
+    {_out, 0} = System.cmd("git", ["-C", checkout, "remote", "set-url", "origin", unreachable])
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+
+    printed = output()
+    assert printed =~ "deps.update: ok"
+    assert printed =~ "precommit: ok"
+    assert File.read!(Path.join(product, "mix.lock")) =~ new
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/refuses-an-unknown-ref"
   test "a ref the framework checkout lacks leaves the pin as it is", %{product: product} do
     before = tree(product)

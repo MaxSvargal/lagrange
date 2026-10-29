@@ -7,7 +7,8 @@
   `<package>.upgrade <old> <new>`, `mix precommit`, and a commit message in
   `tmp/lagrange_upgrade_message.txt` with the log and CHANGELOG lines between
   the refs. It never commits; `--dry-run` writes nothing and `--json`
-  prints the steps (`platform/FR-075`).
+  prints the steps (`platform/FR-075`). `mix deps.update lagrange` fetches
+  the ref from the framework checkout, so a ref not yet pushed works.
 - `mix lagrange_gen.install` (formerly `mix lagrange.install`, which still
   runs it) gives a product on Lagrange its agent setup: a
   `usage_rules` configuration that builds the `lagrange-framework` skill

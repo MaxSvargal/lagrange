@@ -4,7 +4,10 @@ defmodule Gatehouse.Maintain do
   on a new local branch `maintenance/<date>`, each step of `.gatehouse.exs`
   `maintain: [steps:]` runs and its changes become one commit once `gate:`
   passes; a failing step is left out and named. It never pushes or merges,
-  and the branch it started from ends where it was.
+  and the branch it started from ends where it was. A step that runs
+  `mix deps.*` is left out while `deps` or `_build` is a symlink shared with
+  other checkouts, and `mix deps.get` brings `deps` back to the lock whenever
+  rolling back a step or returning to the start branch changes `mix.lock`.
   """
   @moduledoc tier: :internal
 
@@ -13,13 +16,13 @@ defmodule Gatehouse.Maintain do
   @steps [
     {"ceilings",
      run: ["mix gatehouse.complexity --write", "mix gatehouse.surface --write"], keep: :lowering},
-    {"deps.update", run: ["mix deps.update --all"]},
+    {"deps.update", run: ["mix deps.update --all", "mix deps.unlock --unused"]},
     {"codemap", run: ["mix gatehouse.codemap --write"]},
     {"unused surface", run: ["mix gatehouse.surface --write"], keep: :report},
     {"registries", run: ["mix gatehouse.registries"], keep: :report},
     {"dead functions", keep: :deletions}
   ]
-  @tail 20
+  @tail 60
 
   @type summary :: %{
           branch: String.t(),
@@ -52,7 +55,7 @@ defmodule Gatehouse.Maintain do
         |> Map.update!(:failed, &Enum.reverse/1)
         |> Map.update!(:reports, &Enum.reverse/1)
 
-      {_, 0} = git(root, ["switch", "-q" | start])
+      matching_lock(root, fn -> {_, 0} = git(root, ["switch", "-q" | start]) end)
       write_summary(root, summary)
       {:ok, summary}
     end
@@ -97,7 +100,14 @@ defmodule Gatehouse.Maintain do
   end
 
   defp step({name, step}, summary, root, config) do
-    case Keyword.get(step, :keep, :all) do
+    case {shared(root, step), Keyword.get(step, :keep, :all)} do
+      {[_ | _] = links, _keep} -> left_out(name, shared_reason(links), summary, root)
+      {[], keep} -> step(name, step, keep, summary, root, config)
+    end
+  end
+
+  defp step(name, step, keep, summary, root, config) do
+    case keep do
       :report -> report(name, step, summary, root)
       :deletions -> deletions(name, summary, root, config)
       keep -> change(name, step, keep, summary, root, config)
@@ -235,11 +245,34 @@ defmodule Gatehouse.Maintain do
   defp lines(text), do: String.split(text, "\n", trim: true)
   defp unlines(lines), do: Enum.map_join(lines, &(&1 <> "\n"))
 
+  defp shared(root, step) do
+    if Enum.any?(Keyword.get(step, :run, []), &String.contains?(&1, "mix deps.")),
+      do: Enum.filter(["deps", "_build"], &symlink?(Path.join(root, &1))),
+      else: []
+  end
+
+  defp symlink?(path), do: match?({:ok, %File.Stat{type: :symlink}}, File.lstat(path))
+
+  defp shared_reason(links),
+    do:
+      "skipped: #{Enum.join(links, " and ")} is a symlink shared with other checkouts; " <>
+        "give this checkout its own copy to update dependencies"
+
   defp changed?(root), do: git(root, ["status", "--porcelain"]) |> elem(0) != ""
 
   defp reset(root) do
-    {_, 0} = git(root, ["reset", "-q", "--hard", "HEAD"])
-    {_, 0} = git(root, ["clean", "-fdq"])
+    matching_lock(root, fn ->
+      {_, 0} = git(root, ["reset", "-q", "--hard", "HEAD"])
+      {_, 0} = git(root, ["clean", "-fdq"])
+    end)
+  end
+
+  defp matching_lock(root, fun) do
+    lock = Path.join(root, "mix.lock")
+    before = File.read(lock)
+    fun.()
+    if File.read(lock) != before, do: shell("mix deps.get", root)
+    :ok
   end
 
   defp write_summary(root, summary) do
