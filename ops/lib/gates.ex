@@ -260,6 +260,7 @@ defmodule Ops.Gates do
         "the rules about source text (`testing/FR-026`)",
         paths: [
           "packages/*/{lib,test}/**",
+          "packages/*/{mix.exs,usage-rules.md}",
           "packages/*/test.ceiling",
           "ops/baselines/engine_product_words.tsv",
           "ops/lib/gates/source_rules**",

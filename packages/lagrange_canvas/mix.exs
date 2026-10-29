@@ -18,7 +18,7 @@ defmodule LagrangeCanvas.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md LICENSE)
+        files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",

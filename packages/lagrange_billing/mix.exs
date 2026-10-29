@@ -19,7 +19,7 @@ defmodule LagrangeBilling.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE)
+        files: ~w(lib priv mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
       ],
       docs: [
         main: "readme",
