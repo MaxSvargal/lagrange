@@ -460,8 +460,14 @@ defmodule Gatehouse.Tests.Closure do
 
   defp regular_files(full) do
     if String.contains?(full, "*"),
-      do: full |> Path.wildcard() |> Enum.filter(&File.regular?/1),
+      do: full |> wildcard() |> Enum.filter(&File.regular?/1),
       else: Enum.filter([full], &File.regular?/1)
+  end
+
+  defp wildcard(pattern) do
+    Path.wildcard(pattern)
+  rescue
+    ErlangError -> []
   end
 
   defp empty, do: %{defs: [], refs: [], impl_for: [], strings: [], embeds: []}

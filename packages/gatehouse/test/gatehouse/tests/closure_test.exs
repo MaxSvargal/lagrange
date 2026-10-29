@@ -73,6 +73,25 @@ defmodule Gatehouse.Tests.ClosureTest do
       refute "docs/readme.md" in closure(root, "test/shop/hosting/c_test.exs")
     end
 
+    test "a literal that is no valid glob is no edge", %{root: root} do
+      File.write!(
+        Path.join(root, "lib/shop/hosting/d.ex"),
+        ~s|defmodule Shop.Hosting.D do\n  def go, do: {"docs/{*.md", "docs/rules.ceiling"}\nend\n|
+      )
+
+      File.write!(Path.join(root, "docs/rules.ceiling"), "1\n")
+
+      File.write!(
+        Path.join(root, "test/shop/hosting/d_test.exs"),
+        ~s|defmodule Shop.Hosting.DTest do\n  use ExUnit.Case\n  test "d", do: Shop.Hosting.D.go()\nend\n|
+      )
+
+      closure = closure(root, "test/shop/hosting/d_test.exs")
+
+      assert "docs/rules.ceiling" in closure
+      refute "docs/readme.md" in closure
+    end
+
     test "reads the serial tag from the configuration", %{root: root} do
       graph = Closure.build(root, ports: Fixture.ports())
       refute Closure.machine_global?(graph, "test/shop/hosting/c_test.exs")
