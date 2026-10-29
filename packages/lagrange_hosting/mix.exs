@@ -26,7 +26,23 @@ defmodule LagrangeHosting.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto, :ssl, :inets]]
+  def application,
+    do: [extra_applications: [:logger, :crypto, :ssl, :inets], env: given(Mix.env())]
+
+  defp given(:test) do
+    generators = Lagrange.Hosting.Test.Generators
+
+    [
+      lagrange_given: [
+        sandbox: {[], {Lagrange.Hosting.Test.Mechanism, :given_sandbox}},
+        project: {[:tenant, :scope], {generators, :given_project}},
+        environment: {[:tenant, :scope, :project], {generators, :given_environment}},
+        deployment: {[:tenant, :scope, :project, :environment], {generators, :given_deployment}}
+      ]
+    ]
+  end
+
+  defp given(_env), do: []
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]

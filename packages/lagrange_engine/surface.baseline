@@ -25,6 +25,9 @@ dead Lagrange.Engine.StageLeases.start_link/1
 dead Lagrange.Engine.Start.check/3
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.TerminalCause.phrase/1
+dead Lagrange.Engine.Test.Generators.finished_stage/1
+dead Lagrange.Engine.Test.Generators.invocation/1
+dead Lagrange.Engine.Test.Generators.run_tool_stage/3
 dead Lagrange.Engine.Workspace.decide_host/2
 dead Lagrange.Engine.Workspace.destroy_sandbox/1
 dead Lagrange.Engine.Workspace.execute_in_sandbox/3
@@ -873,6 +876,7 @@ test-only Lagrange.Engine.StageRunner.running/2
 test-only Lagrange.Engine.StageRunner.start/1
 test-only Lagrange.Engine.StageRunner.start_stage/3
 test-only Lagrange.Engine.TenantAdmission.default_cap/0
+test-only Lagrange.Engine.Test.Generators.created_at/2
 test-only Lagrange.Examples.Formatter.skipped/1
 test-only Lagrange.Examples.Formatter.unbuildable/1
 test-only Lagrange.Examples.RunsLint.bare/1

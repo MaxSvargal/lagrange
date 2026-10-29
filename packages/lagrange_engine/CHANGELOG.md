@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Test.FixtureProduct` ships in `lib/` (test env only), with
+  `Lagrange.Engine.Test.FixtureProduct.Pipelines`, a registry naming it alone.
+  Its routes add `:signing`, starting at the signer, and the parked
+  `:imported`. `Generators.run(route: pipeline)` takes the pipeline's first
+  unparked route (`testing/FR-312`).
+- `Lagrange.Engine.Test.Generators` and `Lagrange.Engine.Test.GeneratorRows`
+  ship in `lib/` (test env only), so a product builds projects, threads and
+  runs without copying them. `Generators.Engine.*` and
+  `Generators.Projects.project/1` are now `Generators.*`. The engine registers
+  the `given:` names `:project`, `:thread` and `:run` under its
+  `lagrange_given` app env (`testing/FR-310`).
 - `Lagrange.Engine`'s `resources:` defaults `project`, `project_table`,
   `consumption` (`Lagrange.Engine.HostConsumption`) and `consumption_table`
   where they are read. With no `queues:` and no Oban running,

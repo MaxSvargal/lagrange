@@ -30,8 +30,22 @@ defmodule LagrangeEngine.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]]
+      env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]] ++ given(Mix.env())
     ]
+
+  defp given(:test) do
+    generators = Lagrange.Engine.Test.Generators
+
+    [
+      lagrange_given: [
+        project: {[:tenant, :scope], {generators, :given_project}},
+        thread: {[:tenant, :scope, :project], {generators, :given_thread}},
+        run: {[:tenant, :scope, :project, :thread], {generators, :given_run}}
+      ]
+    ]
+  end
+
+  defp given(_env), do: []
 
   defp elixirc_paths(:test), do: ["lib", "dev/fakes", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]

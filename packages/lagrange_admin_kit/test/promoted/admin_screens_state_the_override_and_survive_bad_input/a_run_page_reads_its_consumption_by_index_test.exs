@@ -72,7 +72,7 @@ defmodule Lagrange.Promoted.AdminScreensStateTheOverrideAndSurviveBadInput.ARunP
       scope: scope,
       tenant: tenant
     } do
-      run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+      run = Lagrange.Engine.Test.Generators.run(scope: scope)
 
       record!(tenant, run, "model-a", 1234)
       record!(tenant, run, "model-b", 77)

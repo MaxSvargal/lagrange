@@ -28,7 +28,7 @@ defmodule Lagrange.Engine.Changes.ReleasePostureTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "release-posture")
+    project = Generators.project(owner_ref: tenant.id, name: "release-posture")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "release"}, scope: scope)
 
     run =

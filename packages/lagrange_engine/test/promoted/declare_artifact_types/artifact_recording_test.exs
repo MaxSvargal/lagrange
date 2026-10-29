@@ -19,7 +19,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactRecordingTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "artifacts")
+    project = Generators.project(owner_ref: tenant.id, name: "artifacts")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "a"}, scope: scope)
 
     run =

@@ -19,7 +19,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.RunPageTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
   setup %{conn: conn, scope: scope} do
-    run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+    run = Lagrange.Engine.Test.Generators.run(scope: scope)
     operator = enrolled_operator()
     %{conn: sign_in(conn, operator), operator: operator, scope: scope, run: run}
   end
@@ -45,7 +45,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.RunPageTest do
         scope: ctx.scope
       )
 
-    other = Lagrange.Engine.Test.Generators.Engine.run(scope: ctx.scope)
+    other = Lagrange.Engine.Test.Generators.run(scope: ctx.scope)
 
     Lagrange.Engine.report_client_error!(
       %{

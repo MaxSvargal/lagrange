@@ -20,44 +20,10 @@ defmodule Lagrange.Hosting.SandboxImageTest do
   @moduletag shares: [:pg_cluster]
 
   alias Lagrange.Hosting.Provision
-
-  defmodule RecordingMechanism do
-    @moduledoc false
-    @behaviour ExSandbox.Mechanism
-
-    def start_link, do: Agent.start_link(fn -> nil end, name: __MODULE__)
-    def last_sandbox, do: Agent.get(__MODULE__, & &1)
-
-    @impl true
-    def required_capabilities, do: []
-
-    @impl true
-    def provision(sandbox) do
-      Agent.update(__MODULE__, fn _ -> sandbox end)
-      {:ok, %{sandbox | mechanism_ref: "mech-" <> sandbox.id}}
-    end
-
-    @impl true
-    def start(sandbox), do: {:ok, sandbox}
-    @impl true
-    def stop(sandbox), do: {:ok, sandbox}
-    @impl true
-    def destroy(_sandbox), do: :ok
-    @impl true
-    def status(_sandbox), do: {:ok, :provisioned}
-    @impl true
-    def list_running, do: {:ok, []}
-    @impl true
-    def usage(_sandbox), do: {:ok, %{}}
-
-    @impl true
-    def execute(_sandbox, {_cmd, _args}, _opts \\ []),
-      do: {:error, {:could_not_run, :not_supported}}
-  end
+  alias Lagrange.Hosting.Test.Mechanism
 
   setup do
-    with_config(:lagrange_hosting, sandbox_mechanisms: %{recording: RecordingMechanism})
-    start_supervised!(%{id: RecordingMechanism, start: {RecordingMechanism, :start_link, []}})
+    Mechanism.install(:healthy, stack: :recording)
     :ok
   end
 
@@ -137,7 +103,7 @@ defmodule Lagrange.Hosting.SandboxImageTest do
 
       assert record.template_ref == "registry.example/stack-image:under-test"
 
-      assert RecordingMechanism.last_sandbox().template_ref ==
+      assert Mechanism.last(:provision).template_ref ==
                "registry.example/stack-image:under-test"
     end
   end

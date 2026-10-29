@@ -33,7 +33,7 @@ defmodule Lagrange.Engine.AdmissionTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "admission-test")
+    project = Generators.project(owner_ref: tenant.id, name: "admission-test")
 
     %{project: project}
   end
@@ -480,7 +480,7 @@ defmodule Lagrange.Engine.AdmissionTest do
   defp other_tenant do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "admission-other")
+    project = Generators.project(owner_ref: tenant.id, name: "admission-other")
     %{tenant: tenant, scope: scope, project: project}
   end
 

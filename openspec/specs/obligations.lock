@@ -1939,6 +1939,19 @@ testing/FR-307	b400e983473b
 testing/FR-309	c1ae941c4e95
 	testing/FR-309/S1	0a08027351a2
 	testing/FR-309/S2	fcf58ebd1065
+testing/FR-310	4151e6fc3252
+	testing/FR-310/S1	8ce390d83626
+	testing/FR-310/S2	d27c5916c2d4
+	testing/FR-310/S3	392ee4206d8d
+testing/FR-311	75a5baecac92
+	testing/FR-311/S1	88d2902cc88d
+	testing/FR-311/S2	dd15915d444e
+	testing/FR-311/S3	9d384fdfe47d
+	testing/FR-311/S4	ef2896923de8
+testing/FR-312	715f83d24770
+	testing/FR-312/S1	16627477677f
+	testing/FR-312/S2	1608a2fb2299
+	testing/FR-312/S3	626a6192a97d
 verification/FR-001	80421b0b491d
 	verification/FR-001/S1	57d3ac6ea7b5
 	verification/FR-001/S2	6f14e231d5d5

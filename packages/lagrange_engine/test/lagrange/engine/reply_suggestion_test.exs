@@ -9,7 +9,7 @@ defmodule Lagrange.Engine.ReplySuggestionTest do
 
   setup do
     scope = scope!()
-    run = Generators.Engine.run(scope: scope)
+    run = Generators.run(scope: scope)
     {:ok, scope: scope, run: run}
   end
 

@@ -8,7 +8,7 @@ defmodule Lagrange.Engine.ArtifactRecordedTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "announced")
+    project = Generators.project(owner_ref: tenant.id, name: "announced")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "a"}, scope: scope)
 
     run =

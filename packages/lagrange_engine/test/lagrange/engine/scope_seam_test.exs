@@ -34,7 +34,7 @@ defmodule Lagrange.Engine.ScopeSeamTest do
     {:ok, scope_b} =
       Lagrange.Scope.for_tenant(tenant_b, actor: Generators.Accounts.normal_actor())
 
-    project_a = Generators.Projects.project(owner_ref: tenant_a.id, name: "seam-a")
+    project_a = Generators.project(owner_ref: tenant_a.id, name: "seam-a")
 
     {:ok,
      tenant_a: tenant_a,

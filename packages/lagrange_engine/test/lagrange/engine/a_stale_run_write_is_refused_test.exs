@@ -36,7 +36,7 @@ defmodule Lagrange.Engine.AStaleRunWriteIsRefusedTest do
   defp running_run do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "stale-run")
+    project = Generators.project(owner_ref: tenant.id, name: "stale-run")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "stale-run"}, scope: scope)
 
     run =

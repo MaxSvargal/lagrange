@@ -50,12 +50,34 @@ and `RunStates.run_in/2`; walk the actions only when one is the subject.
 ## Build fixtures through `Generators`
 
 Build a test's rows through the generators:
-`Lagrange.Platform.TestSupport.Generators.*` (`packages/lagrange_platform`)
-and `Lagrange.Engine.Test.Generators.*`
-(`packages/lagrange_engine/test/support/generators/`). Each goes through the
-resource's real create action, takes overrides, and draws unique identities.
-When none fits, add one to a generator module, not a `defp`. Call a create
-interface directly only as the subject.
+`Lagrange.Platform.TestSupport.Generators.*` (`packages/lagrange_kernel`),
+`Lagrange.Engine.Test.Generators` (projects, threads, runs, stages) and
+`Lagrange.Hosting.Test.Generators` (projects, environments, artifacts,
+deployments), shipped in the packages' `lib/lagrange/test_kit/`. Each goes
+through the resource's real create action, takes overrides, and draws unique
+identities. When none fits, add one to a generator module, not a `defp`.
+Call a create interface directly only as the subject.
+
+A test that only needs the rows names them: `@tag given: [:run]` or
+`given: [deployment: :live]`. Each package registers its names under its
+`lagrange_given` app env (`testing/FR-310`): the engine `:project`, `:thread`
+and `:run`; hosting `:project`, `:environment` and `:deployment` (`:building`,
+`:live`, `:failed`). A package's name overrides the packages it depends on,
+and a product's `config :lagrange_kernel, Lagrange.TestKit.Context, names:`
+overrides both.
+
+A test that provisions a sandbox stands the mechanism in with
+`Lagrange.Hosting.Test.Mechanism` (`testing/FR-311`): `Mechanism.install(:healthy, stack: :recording)` or `given: [:sandbox]`
+(`sandbox: :failing`, `sandbox: :healing`). Its state belongs to the test
+process and its callers, so the test stays `async: true`. Assert on
+`Mechanism.last(:provision)` or `Mechanism.calls/1`, and fail one call with
+`Mechanism.fail_next/2`.
+
+A package test that runs a pipeline runs the fixture product,
+`Lagrange.Engine.Test.FixtureProduct` (`testing/FR-312`): two roles, a gate,
+a check, an artifact type and the routes `:report`, `:signing` (starting at
+the signer) and `:imported` (parked). Hosting's test config registers it
+alone, so `given: [:run]` there takes `:report`.
 
 ## Tenant isolation is generated
 

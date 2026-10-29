@@ -16,7 +16,7 @@ defmodule Lagrange.Engine.GatesTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "gates-test")
+    project = Generators.project(owner_ref: tenant.id, name: "gates-test")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "gates"}, scope: scope)
 
     run =

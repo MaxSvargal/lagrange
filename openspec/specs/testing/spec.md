@@ -2440,3 +2440,66 @@ pattern and the reason the name stays.
 #### Scenario: an allowlisted name passes {#testing/FR-309/S2}
 - **WHEN** a row covers a line's path and pattern
 - **THEN** the step reports nothing for it
+
+### Requirement: `testing/FR-310` — a package brings its own `given:` names
+
+An installed package SHALL add `given:` names for the records it owns
+without the product configuring them. Where two packages name the same
+record, the package that depends on the other SHALL win, and the product's
+own names SHALL win over every package.
+
+#### Scenario: an engine run brings its context {#testing/FR-310/S1}
+- **WHEN** a test is tagged `given: [:run]`, or `given: [deployment: :live]` with hosting installed
+- **THEN** its context holds the record and each record it hangs off, all of the context's tenant, the deployment in the named state
+
+#### Scenario: the dependent package's project wins {#testing/FR-310/S2}
+- **WHEN** hosting and the engine both name `:project` and a test is tagged `given: [:project]`
+- **THEN** its project is a hosting project
+
+#### Scenario: the product's name wins {#testing/FR-310/S3}
+- **WHEN** the product's config names `:project`
+- **THEN** `given: [:project]` builds the product's project
+
+### Requirement: `testing/FR-311` — a test installs a sandbox mechanism double
+
+The hosting test kit SHALL ship one `ExSandbox.Mechanism` double that a test
+installs for itself and the processes it starts. The double SHALL record
+every callback it is asked, in call order, with the sandbox it was handed,
+and SHALL answer healthy, failing, or failing once per callback and sandbox,
+as the test chose.
+
+#### Scenario: a healthy double reports what it was asked {#testing/FR-311/S1}
+- **WHEN** a test installs the double and provisions, starts and destroys a sandbox through it
+- **THEN** the sandbox's status follows each step, and the double lists those calls in order with the sandbox each was handed
+
+#### Scenario: a failing double fails until healed {#testing/FR-311/S2}
+- **WHEN** the double is installed `:failing`, `:healing`, or told to fail the next call of a callback
+- **THEN** the calls fail as chosen and succeed after `heal/0`, after their first attempt, or after the one failure
+
+#### Scenario: the double belongs to the test that installed it {#testing/FR-311/S3}
+- **WHEN** a test installs the double
+- **THEN** a process the test started sees it and a process outside the test does not
+
+#### Scenario: an environment needs no registered stack {#testing/FR-311/S4}
+- **WHEN** a test tagged `given: [:sandbox]` runs, or a test builds an environment with no stack registered
+- **THEN** the double is installed and the environment's stack is the double's
+
+### Requirement: `testing/FR-312` — a package test runs the shipped fixture product
+
+The engine's test kit SHALL ship one neutral pipeline, and a registry naming
+it alone, that a package test runs when the package has no pipeline of its
+own. Its routes SHALL include one that starts at the first role, one that
+starts at a later role and one parked, and a run built from the pipeline's
+name SHALL start on its first unparked route.
+
+#### Scenario: the fixture's routes start where they say {#testing/FR-312/S1}
+- **WHEN** a test reads the fixture product's routes
+- **THEN** one starts at the first role, one at a later role, and one is parked with a reason and starts no stage
+
+#### Scenario: a run starts on an unparked route {#testing/FR-312/S2}
+- **WHEN** a test builds a run on a named route, or on the pipeline's name
+- **THEN** the run starts at that route's stage, or on the pipeline's first unparked route
+
+#### Scenario: a package with no pipeline runs the fixture {#testing/FR-312/S3}
+- **WHEN** a hosting test tagged `given: [:deployment, :run]` runs
+- **THEN** the run is on the fixture product's first route and shares the deployment's project

@@ -151,7 +151,7 @@ defmodule Lagrange.Engine.MessageTest do
   defp world do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "messages")
+    project = Generators.project(owner_ref: tenant.id, name: "messages")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "messages"}, scope: scope)
     %{tenant: tenant, scope: scope, thread: thread}
   end

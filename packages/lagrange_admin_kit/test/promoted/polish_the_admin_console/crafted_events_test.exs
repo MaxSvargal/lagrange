@@ -92,7 +92,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.CraftedEventsTest do
   @tag subject: "admin-console/FR-014/S1/a-thread-s-page-and-a-run"
   @tag given: [:tenant, scope: :platform_admin]
   test "a thread's page and a run's page", %{conn: conn, scope: scope} do
-    run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+    run = Lagrange.Engine.Test.Generators.run(scope: scope)
 
     survives(conn, "/threads/#{run.thread_id}", "#thread", [])
     survives(conn, "/runs/#{run.id}", "#run", ~w(more-events))

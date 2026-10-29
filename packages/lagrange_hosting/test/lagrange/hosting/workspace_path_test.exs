@@ -23,49 +23,15 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
   @moduletag shares: [:pg_cluster]
 
   alias Lagrange.Hosting.Provision
+  alias Lagrange.Hosting.Test.Mechanism
   alias Lagrange.Storage.Filesystem
-
-  defmodule RecordingMechanism do
-    @moduledoc false
-    @behaviour ExSandbox.Mechanism
-
-    def start_link, do: Agent.start_link(fn -> nil end, name: __MODULE__)
-    def last_sandbox, do: Agent.get(__MODULE__, & &1)
-
-    @impl true
-    def required_capabilities, do: []
-
-    @impl true
-    def provision(sandbox) do
-      Agent.update(__MODULE__, fn _ -> sandbox end)
-      {:ok, %{sandbox | mechanism_ref: "mech-" <> sandbox.id}}
-    end
-
-    @impl true
-    def start(sandbox), do: {:ok, sandbox}
-    @impl true
-    def stop(sandbox), do: {:ok, sandbox}
-    @impl true
-    def destroy(_sandbox), do: :ok
-    @impl true
-    def status(_sandbox), do: {:ok, :provisioned}
-    @impl true
-    def list_running, do: {:ok, []}
-    @impl true
-    def usage(_sandbox), do: {:ok, %{}}
-
-    @impl true
-    def execute(_sandbox, {_cmd, _args}, _opts \\ []),
-      do: {:error, {:could_not_run, :not_supported}}
-  end
 
   setup %{tmp_dir: tmp_dir} do
     root = Path.join(tmp_dir, "storage")
     storage = Lagrange.Config.get_env(:lagrange_storage, Filesystem, [])
 
-    with_config(:lagrange_hosting, sandbox_mechanisms: %{recording: RecordingMechanism})
+    Mechanism.install(:healthy, stack: :recording)
     with_config(:lagrange_storage, [{Filesystem, Keyword.put(storage, :root, root)}])
-    start_supervised!(%{id: RecordingMechanism, start: {RecordingMechanism, :start_link, []}})
 
     %{root: root}
   end
@@ -158,7 +124,7 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
       expected = Provision.workspace_path(environment)
 
       assert record.workspace_path == expected
-      assert RecordingMechanism.last_sandbox().workspace_path == expected
+      assert Mechanism.last(:provision).workspace_path == expected
     end
 
     @tag subject: "Lagrange.Hosting.Provision/sandbox-host-storage-root-still-provisions"
@@ -168,7 +134,7 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
       assert {:ok, record} = Provision.run(environment())
 
       assert record.workspace_path == nil
-      assert RecordingMechanism.last_sandbox().workspace_path == nil
+      assert Mechanism.last(:provision).workspace_path == nil
     end
   end
 end

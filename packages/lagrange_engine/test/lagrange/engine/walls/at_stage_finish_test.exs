@@ -13,7 +13,7 @@ defmodule Lagrange.Engine.Walls.AtStageFinishTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "walls")
+    project = Generators.project(owner_ref: tenant.id, name: "walls")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "walls"}, scope: scope)
 
     run =

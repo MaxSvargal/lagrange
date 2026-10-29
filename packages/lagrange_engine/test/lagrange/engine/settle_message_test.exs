@@ -148,7 +148,7 @@ defmodule Lagrange.Engine.SettleMessageTest do
   defp fixture do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "settle")
+    project = Generators.project(owner_ref: tenant.id, name: "settle")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "settle"}, scope: scope)
     ctx = %{tenant: tenant, scope: [scope: scope], thread: thread, project: project}
     Map.put(ctx, :run, admit!(ctx, []))

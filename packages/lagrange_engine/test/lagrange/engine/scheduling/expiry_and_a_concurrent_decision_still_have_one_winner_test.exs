@@ -97,7 +97,7 @@ defmodule Lagrange.Engine.Scheduling.ExpiryAndAConcurrentDecisionStillHaveOneWin
   defp open_expired_gate(label) do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: label)
+    project = Generators.project(owner_ref: tenant.id, name: label)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: label}, scope: scope)
 
     run =

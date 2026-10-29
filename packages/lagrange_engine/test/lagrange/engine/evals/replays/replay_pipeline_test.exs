@@ -13,7 +13,7 @@ defmodule Lagrange.Engine.Evals.Replays.ReplayPipelineTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "replay-pipeline")
+    project = Generators.project(owner_ref: tenant.id, name: "replay-pipeline")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "replay"}, scope: scope)
     {:ok, scope: scope, thread_id: thread.id}
   end

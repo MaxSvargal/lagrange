@@ -55,5 +55,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |
 | `LagrangeTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
 | `Lagrange.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/lagrange/engine/settle_test.exs` |
+| `Lagrange.Engine.Test.Generators.run/1` | seed-state-directly | `action_chains` | `test/lagrange/test_kit/given_names_test.exs` |
+| `Lagrange.Engine.Test.Generators.project/1` | seed-state-directly | `action_chains` | `test/lagrange/test_kit/given_names_test.exs` |
 | `Lagrange.Platform.Test.settle/1` | drain-once | `platform_mechanics` | `test/lagrange/test_kit/settle_test.exs` |
 <!-- surface:end -->

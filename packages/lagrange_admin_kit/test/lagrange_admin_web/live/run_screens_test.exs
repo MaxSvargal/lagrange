@@ -46,7 +46,7 @@ defmodule LagrangeAdminWeb.RunScreensTest do
 
   defp run_in(state, opts) do
     {tenant, scope} = Lagrange.Engine.Test.Generators.Tenancy.tenant_with_scope()
-    run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+    run = Lagrange.Engine.Test.Generators.run(scope: scope)
     thread = Ash.get!(Lagrange.Engine.Thread, run.thread_id, authorize?: false)
     thread = Ash.Seed.update!(thread, %{title: opts[:title]})
 

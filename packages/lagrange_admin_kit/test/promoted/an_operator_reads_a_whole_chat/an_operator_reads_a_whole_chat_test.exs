@@ -20,7 +20,7 @@ defmodule Lagrange.Promoted.AnOperatorReadsAWholeChat.AnOperatorReadsAWholeChatT
   @moduletag given: [:tenant, :operator, scope: :platform_admin]
   @moduletag signed_in: :operator
   setup %{scope: scope} do
-    run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+    run = Lagrange.Engine.Test.Generators.run(scope: scope)
 
     %{run: run}
   end
