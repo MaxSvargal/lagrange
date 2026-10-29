@@ -22,6 +22,22 @@ defmodule KitTest.Examples.DatabaseImageTest do
     assert Database.image(%{}, Path.join(dir, "deep/er")) == "pg:1@sha256:abc"
   end
 
+  @tag scenario: "deployment/FR-053/S2"
+  test "a product's services.env holds only overrides of the framework's pin", %{tmp_dir: dir} do
+    framework = Path.join(dir, "framework.env")
+    File.write!(framework, "LAGRANGE_POSTGRES_IMAGE=pg:1\nLAGRANGE_CADDY_IMAGE=caddy:2\n")
+    File.write!(Path.join(dir, "services.env"), "# overrides only\n")
+
+    assert Database.image(%{}, Path.join(dir, "deep/er"), framework) == "pg:1"
+
+    File.write!(Path.join(dir, "services.env"), "LAGRANGE_POSTGRES_IMAGE=pg:9\n")
+
+    assert LagrangeTestKit.ServicePin.read(dir, framework) == %{
+             "LAGRANGE_POSTGRES_IMAGE" => "pg:9",
+             "LAGRANGE_CADDY_IMAGE" => "caddy:2"
+           }
+  end
+
   test "the variable beats the file", %{tmp_dir: dir} do
     File.write!(Path.join(dir, "services.env"), "LAGRANGE_POSTGRES_IMAGE=pg:1\n")
 
@@ -38,7 +54,7 @@ defmodule KitTest.Examples.DatabaseImageTest do
 
   @tag subject: "LagrangeTestKit.Database.image/names-both-sources"
   test "with neither, it raises naming the variable and the file" do
-    error = assert_raise RuntimeError, fn -> Database.image(%{}, "/") end
+    error = assert_raise RuntimeError, fn -> Database.image(%{}, "/", nil) end
 
     assert error.message =~ "LAGRANGE_POSTGRES_IMAGE"
     assert error.message =~ "services.env"
@@ -47,6 +63,6 @@ defmodule KitTest.Examples.DatabaseImageTest do
   test "a services.env without the key raises too", %{tmp_dir: dir} do
     File.write!(Path.join(dir, "services.env"), "LAGRANGE_CADDY_IMAGE=caddy:2\n")
 
-    assert_raise RuntimeError, ~r/LAGRANGE_POSTGRES_IMAGE/, fn -> Database.image(%{}, dir) end
+    assert_raise RuntimeError, ~r/LAGRANGE_POSTGRES_IMAGE/, fn -> Database.image(%{}, dir, nil) end
   end
 end

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The generated `extensions.yml` sets `lagrange_pin` and one `lagrange_<pin>`
+  per framework pin, from the framework's `services.env` with the product's
+  merged over it; `host.converge` exports `LAGRANGE_SERVICES_FILE`
+  (`deployment/FR-053`).
+- `release.sh build` ships the `priv` of every package with Ansible roles at
+  `packages/<package>/priv` (`deployment/FR-083`).
+- `pg-upgrade.sh` refuses a playbook that is not installed before it changes
+  anything (`deployment/FR-095`).
+
 ### Breaking
 
 - The framework-owned `axonn` names are `lagrange` names (`deployment/FR-099`).
@@ -17,7 +26,7 @@
   | `AXONN_<pin>` in `services.env` | `LAGRANGE_<pin>` | framework |
   | `AXONN_RELEASE_COMMIT` | `LAGRANGE_RELEASE_COMMIT` (both exported) | framework |
   | `AXONN_ASK_*`, `AXONN_*_UPSTREAM`, `AXONN_TLS_ISSUER`, `AXONN_BASE_DOMAIN` in `caddy.env` | `LAGRANGE_*` (both written) | framework |
-  | `AXONN_TEST_*`, `AXONN_OBJECTS_*`, `AXONN_DB_SUPERUSER`/`SUPERPASS` in package test configs | `LAGRANGE_*`, read first | framework |
+  | `AXONN_TEST_*`, `AXONN_OBJECTS_*` in package test configs | `LAGRANGE_*`, read first | framework |
   | `/run/axonn-deploy`, `axonn.slice`, `axonn-build.slice`, `axonn-probe@`, the `axonn-deploy` log tag, `Axonn.Release.setup()` | from `lagrange_product`: `<product>-deploy`, `<product>.slice`, `<product>-probe@`, `<Product>.Release` (`lagrange_release_module`) | product |
   | `/var/backups/axonn/postgres`, `~/.local/state/axonn`, `axonn-molecule-host` | `/var/backups/lagrange/postgres`, `~/.local/state/lagrange`, `lagrange-molecule-host` | framework |
   | `__axonn_*` example hooks, `window.__axonn*` | `__lagrange_*`, `window.__lagrange*` | framework |

@@ -354,6 +354,58 @@ defmodule Lagrange.Product.WiringTest do
              Wiring.findings(product)
   end
 
+  @tag scenario: "platform/FR-079/S5"
+  test "an app reaching observability through model access keeps its domains in test", %{
+    product: product
+  } do
+    write(product, %{
+      "apps/observer/mix.exs" => ~s|defp deps, do: [{:lagrange_model_access, path: "x"}]\n|
+    })
+
+    File.cd!(product, fn ->
+      Igniter.new()
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+      |> Igniter.do_or_dry_run(yes: true)
+    end)
+
+    after_ = File.cd!(product, fn -> configs() end)
+
+    assert get_in(after_.test, [:lagrange_observability, :ash_domains]) == [
+             Lagrange.Observability
+           ]
+
+    assert get_in(after_.prod, [:lagrange_observability, :ash_domains]) == nil
+  end
+
+  @tag scenario: "platform/FR-079/S6"
+  test "prose naming lagrange.exs is listed by file and line and left as written", %{
+    product: product
+  } do
+    readme = "Point the framework checkout at it.\nThe checkout path lives in lagrange.exs.\n"
+    note = "defmodule ProductApp.Note do\n  # lagrange.exs used to name the checkout\nend\n"
+
+    write(product, %{
+      "README.md" => readme,
+      "openspec/config.yaml" => "context: |\n  read lagrange.exs first\n",
+      "apps/product_app/lib/product_app/note.ex" => note
+    })
+
+    File.cd!(product, fn ->
+      Igniter.new()
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+      |> Igniter.do_or_dry_run(yes: true)
+    end)
+
+    assert Wiring.findings(product) == []
+    assert File.read!(Path.join(product, "README.md")) == readme
+
+    assert [
+             {"README.md", 2, "mentions lagrange.exs in prose; reword it by hand"},
+             {"apps/product_app/lib/product_app/note.ex", 2, _},
+             {"openspec/config.yaml", 2, _}
+           ] = Enum.sort(Wiring.prose_findings(product))
+  end
+
   defp configs do
     for env <- [:dev, :test, :prod], into: %{} do
       {env, Config.Reader.read!("config/config.exs", env: env)}

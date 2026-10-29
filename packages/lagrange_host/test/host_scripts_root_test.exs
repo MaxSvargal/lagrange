@@ -74,4 +74,32 @@ defmodule LagrangeHost.HostScriptsRootTest do
       assert out =~ "none/ops/host.exs"
     end
   end
+
+  describe "deployment/FR-095/S8" do
+    @describetag scenario: "deployment/FR-095/S8"
+
+    test "pg-upgrade.sh refuses a playbook that is not installed before it touches a cluster",
+         %{tmp_dir: tmp} do
+      missing = Path.join(tmp, "opt/demo/deployed/current/ops/ansible/site.yml")
+
+      {out, status} =
+        System.cmd(@script, ["--apply"],
+          cd: tmp,
+          env: [{"LAGRANGE_PLAYBOOK", missing}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 1
+      assert out =~ "no playbook at #{missing}"
+      refute out =~ "must run as root"
+    end
+
+    test "the pg-upgrade scenario installs the playbook it names" do
+      scenario = File.read!(Path.join(LagrangeHost.priv(), "molecule/pg-upgrade-scenario.sh"))
+      [_, playbook] = Regex.run(~r/^export LAGRANGE_PLAYBOOK=(\S+)$/m, scenario)
+      [before, _] = String.split(scenario, "\n/opt/host/pg-upgrade.sh", parts: 2)
+
+      assert before =~ ~s|>"$LAGRANGE_PLAYBOOK"|, "#{playbook} is never written"
+    end
+  end
 end

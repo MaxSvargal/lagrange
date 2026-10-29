@@ -108,8 +108,9 @@ if [ -n "$PUSH_TARGET" ]; then
 	exit "$rc"
 fi
 
-[ "$(id -u)" -eq 0 ] || die "must run as root (use sudo)"
 [ -n "$PLAYBOOK" ] || die "no --playbook given"
+[ -f "$PLAYBOOK" ] || die "no playbook at $PLAYBOOK; pass --playbook PATH to the installed site.yml"
+[ "$(id -u)" -eq 0 ] || die "must run as root (use sudo)"
 PRODUCT="${LAGRANGE_PRODUCT:-$(sed -n 's#^/opt/\([^/]*\)/.*#\1#p' <<<"$PLAYBOOK")}"
 [ -n "$PRODUCT" ] || die "set LAGRANGE_PRODUCT: $PLAYBOOK is not under /opt/<product>/"
 STOPPED_UNITS=("$PRODUCT@a.service" "$PRODUCT@b.service" pgbouncer.service)

@@ -23,10 +23,6 @@ if Code.ensure_loaded?(Igniter) do
       {:swoosh, :api_client},
       {:logger, :level},
       {:bcrypt_elixir, :log_rounds},
-      {:lagrange_kernel, :ash_domains},
-      {:lagrange_billing, :ash_domains},
-      {:lagrange_storage, :ash_domains},
-      {:lagrange_engine, :ash_domains},
       {:lagrange_kernel, Lagrange.Tenancy.Tenant},
       {:lagrange_storage, Lagrange.Assets.Asset},
       {:lagrange_resource, :repo},
@@ -79,7 +75,21 @@ if Code.ensure_loaded?(Igniter) do
           igniter -> rewrite(igniter, path)
         end
 
-      remove_checkout(igniter)
+      igniter |> remove_checkout() |> prose()
+    end
+
+    defp prose(igniter) do
+      case Lagrange.Product.Wiring.prose_findings(".") do
+        [] ->
+          igniter
+
+        found ->
+          Igniter.add_notice(
+            igniter,
+            "These lines still mention lagrange.exs; reword them by hand:\n" <>
+              Enum.map_join(found, "\n", fn {path, line, _message} -> "#{path}:#{line}" end)
+          )
+      end
     end
 
     defp remove_checkout(igniter) do
@@ -492,9 +502,18 @@ if Code.ensure_loaded?(Igniter) do
       try do
         {:ok,
          for env <- @envs do
-           framework = Config.Reader.read!(probe, env: env)
+           packages = package_domains(env)
+           rows = @product_owned ++ for({app, _domains} <- packages, do: {app, :ash_domains})
+           domains = for {app, [_ | _] = list} <- packages, do: {app, [ash_domains: list]}
+           imported = Config.Reader.read!(probe, env: env)
+
+           framework =
+             if path == "config/config.exs",
+               do: Config.Reader.merge(domains, imported),
+               else: imported
+
            product = Config.Reader.read!(own_probe, env: env)
-           {env, Enum.flat_map(@product_owned, &missing(&1, framework, product))}
+           {env, Enum.flat_map(rows, &missing(&1, framework, product))}
          end}
       rescue
         error -> {:error, "could not read its framework config: " <> Exception.message(error)}
@@ -502,6 +521,53 @@ if Code.ensure_loaded?(Igniter) do
         File.rm(probe)
         File.rm(own_probe)
       end
+    end
+
+    defp package_domains(env) do
+      checkout = Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange"
+
+      graph =
+        for mix <- Path.wildcard(Path.join(checkout, "packages/*/mix.exs")),
+            into: %{},
+            do: {mix |> Path.dirname() |> Path.basename(), mix |> File.read!() |> deps(env)}
+
+      named =
+        Enum.flat_map(["mix.exs" | Path.wildcard("apps/*/mix.exs")], fn mix ->
+          if File.regular?(mix), do: deps(File.read!(mix), env), else: []
+        end)
+
+      for package <- Enum.sort(closure(named, graph, MapSet.new())),
+          do:
+            {String.to_atom(package),
+             own_domains(Path.join([checkout, "packages", package]), package, env)}
+    end
+
+    defp deps(mix, env) do
+      for [_dep, name, opts] <- Regex.scan(~r/\{:(lagrange_\w+)\b([^{}]*)\}/, mix),
+          not (opts =~ ~r/\boptional:\s*true/),
+          only <- [Regex.run(~r/\bonly:\s*(\[[^\]]*\]|:\w+)/, opts, capture: :all_but_first)],
+          only == nil or ":#{env}" in List.flatten(Regex.scan(~r/:\w+/, hd(only))),
+          do: name
+    end
+
+    defp closure([], _graph, seen), do: seen
+
+    defp closure([package | rest], graph, seen) do
+      cond do
+        MapSet.member?(seen, package) -> closure(rest, graph, seen)
+        Map.has_key?(graph, package) -> closure(graph[package] ++ rest, graph, MapSet.put(seen, package))
+        true -> closure(rest, graph, seen)
+      end
+    end
+
+    defp own_domains(dir, package, env) do
+      config = Path.join(dir, "config/config.exs")
+
+      if File.regular?(config) do
+        get_in(Config.Reader.read!(config, env: env), [String.to_atom(package), :ash_domains])
+      end
+    rescue
+      _unreadable -> nil
     end
 
     defp missing({app, key}, framework, product), do: missing({app, key, []}, framework, product)

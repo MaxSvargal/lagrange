@@ -5,26 +5,52 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
   @moduledoc """
   Writes the product's `site.yml` and `group_vars/all/extensions.yml` beside it from the
   extensions the product registers (`deployment/FR-095`): the kernel's roles, each registered
-  extension's, each library's, then the product's own from its `roles.exs`.
+  extension's, each library's, then the product's own from its `roles.exs`. The variables
+  file reads the framework's `services.env` with the product's overrides merged over it
+  (`deployment/FR-053`).
 
       mix lagrange.host.playbook [--check]
 
   `--check` writes nothing and exits non-zero naming each file that differs, with its diff.
+  As a gate step, `{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}` in the product's
+  `.gatehouse.exs` fails `mix precommit` on the same drift.
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(argv) do
     {opts, _args, _invalid} = OptionParser.parse(argv, strict: [check: :boolean])
-    Mix.Task.run("app.config")
-
-    root = File.cwd!()
-    config = LagrangeHost.load(root)
-    registered = Enum.map(Lagrange.Platform.Application.extensions(), &elem(&1, 0))
-    files = LagrangeHost.Playbook.derive(config, root, registered)
-    dir = LagrangeHost.Playbook.dir(config, root)
+    {dir, files} = derivation(File.cwd!())
 
     if opts[:check], do: check(dir, files), else: LagrangeHost.Playbook.write(dir, files)
+  end
+
+  @doc "Each derived file the committed playbook differs from, as gate findings."
+  @spec findings(Path.t()) :: [map()]
+  def findings(root) do
+    {dir, files} = derivation(Path.expand(root))
+
+    for {path, _diff} <- LagrangeHost.Playbook.drift(dir, files) do
+      %{
+        rule: "host playbook",
+        file: Path.relative_to(Path.join(dir, path), Path.expand(root)),
+        line: 1,
+        message: "differs from its derivation; run `mix lagrange.host.playbook`"
+      }
+    end
+  end
+
+  defp derivation(root) do
+    Mix.Task.run("app.config")
+    config = LagrangeHost.load(root)
+    registered = Enum.map(Lagrange.Platform.Application.extensions(), &elem(&1, 0))
+    services = Path.join(Lagrange.Product.framework_root(), "services.env")
+    pins = if File.regular?(services), do: LagrangeHost.Playbook.pins(File.read!(services)), else: []
+
+    files =
+      LagrangeHost.Playbook.derive(config, root, registered, LagrangeHost.Playbook.package_dirs(), pins)
+
+    {LagrangeHost.Playbook.dir(config, root), files}
   end
 
   defp check(dir, files) do

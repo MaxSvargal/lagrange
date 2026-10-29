@@ -8,6 +8,8 @@ defmodule Lagrange.Product.Wiring do
   """
 
   @skipped ~w(deps _build node_modules)
+  @code ~w(.ex .exs)
+  @prose ~w(.md .yml .yaml .txt)
   @migrations ~r/lagrange_\w+\/(?:priv\/repo|dev\/standalone)|packages\[:lagrange_\w+\]|dev\/standalone\/migrations/
 
   @type finding :: {path :: String.t(), line :: pos_integer(), message :: String.t()}
@@ -19,19 +21,42 @@ defmodule Lagrange.Product.Wiring do
       Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1))))
   end
 
+  @doc """
+  Each line of the product's prose that names `lagrange.exs`: a Markdown,
+  YAML or text file, or a comment in a source file. These do not block and
+  are never rewritten; whoever reads them rewords them.
+  """
+  @spec prose_findings(Path.t()) :: [finding()]
+  def prose_findings(root) do
+    for path <- sources(root, @prose ++ @code),
+        not String.starts_with?(path, "openspec/changes/"),
+        Path.basename(path) != "CHANGELOG.md",
+        {text, line} <- root |> Path.join(path) |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+        prose_mention?(path, text),
+        do: {path, line, "mentions lagrange.exs in prose; reword it by hand"}
+  end
+
+  defp prose_mention?(path, text) do
+    if Path.extname(path) in @code,
+      do: text =~ ~r/(?:^|\s)#(?!\{).*lagrange\.exs/,
+      else: String.contains?(text, "lagrange.exs")
+  end
+
   @doc false
-  @spec sources(Path.t()) :: [Path.t()]
-  def sources(root) do
+  @spec sources(Path.t(), [String.t()]) :: [Path.t()]
+  def sources(root, extensions \\ @code) do
+    glob = "**/*.{" <> Enum.map_join(extensions, ",", &String.trim_leading(&1, ".")) <> "}"
+
     root
     |> File.ls!()
     |> Enum.reject(&(&1 in @skipped or hidden_dir?(root, &1)))
     |> Enum.flat_map(fn entry ->
       if File.dir?(Path.join(root, entry)),
-        do: Path.wildcard(Path.join([root, entry, "**/*.{ex,exs}"])),
+        do: Path.wildcard(Path.join([root, entry, glob])),
         else: [Path.join(root, entry)]
     end)
     |> Enum.map(&Path.relative_to(&1, root))
-    |> Enum.filter(&(Path.extname(&1) in [".ex", ".exs"]))
+    |> Enum.filter(&(Path.extname(&1) in extensions))
     |> Enum.reject(fn path -> Enum.any?(Path.split(path), &(&1 in @skipped)) end)
     |> Enum.sort()
   end

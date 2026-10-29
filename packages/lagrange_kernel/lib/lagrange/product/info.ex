@@ -50,6 +50,10 @@ defmodule Lagrange.Product.Info do
   def capabilities(product),
     do: Enum.map(Extension.get_entities(product, [:capabilities]), & &1.name)
 
+  @doc "The default extensions the product's `extensions` section leaves out on purpose."
+  @spec left_out(module()) :: [module()]
+  def left_out(product), do: Extension.get_opt(product, [:extensions], :leaves_out, [])
+
   @doc "The registered extensions, or `nil` when the product declares no `extensions` section."
   @spec extensions(module()) :: [Lagrange.Product.Extension.t()] | nil
   def extensions(product) do
