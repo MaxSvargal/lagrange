@@ -1,4 +1,4 @@
-defmodule KitTest.Examples.RenamedVariablesTest do
+defmodule LagrangeTestKit.RenamedVariablesTest do
   @moduledoc "`testing/FR-292`: a renamed tooling variable's one-pin window."
 
   # Sync: node_global -- it holds the server-wide advisory lock every template build takes

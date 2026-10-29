@@ -14,6 +14,7 @@ defmodule Lagrange.Tenancy.Purge do
 
   alias Lagrange.Tenancy.Content
 
+  require Ash.Expr
   require Ash.Query
 
   @batch 500
@@ -66,46 +67,94 @@ defmodule Lagrange.Tenancy.Purge do
     {:ok, Map.merge(owned, unowned)}
   end
 
-  defp purge({resource, key, children}, tenant_id) do
+  @doc """
+  Deletes one step's rows of the organization, paging by the resource's
+  primary key, and returns the count removed per table.
+  """
+  @spec purge(Content.step(), Ecto.UUID.t()) :: [{String.t(), non_neg_integer()}]
+  def purge({resource, key, children}, tenant_id) do
+    primary_key = Ash.Resource.Info.primary_key(resource)
+    links = Enum.map(children, fn {child, attribute} -> {child, attribute, parent_key(child)} end)
+
     selected =
       resource
       |> Ash.Query.filter(^Ash.Expr.ref(key) == ^tenant_id)
-      |> Ash.Query.select([:id])
-      |> Ash.Query.sort(id: :asc)
+      |> Ash.Query.select(Enum.uniq(primary_key ++ Enum.map(links, &elem(&1, 2))))
+      |> Ash.Query.sort(Enum.map(primary_key, &{&1, :asc}))
       |> Ash.Query.limit(@batch)
 
-    counts = delete_batches(resource, children, selected, nil, %{})
-    Enum.to_list(counts)
+    resource |> delete_batches(primary_key, links, selected, nil, %{}) |> Enum.to_list()
   end
 
-  defp delete_batches(resource, children, selected, after_id, counts) do
-    query = if after_id, do: Ash.Query.filter(selected, id > ^after_id), else: selected
-    {:ok, ids_query} = Ash.Query.data_layer_query(query)
+  @doc "The filter of the rows after `row` in `primary_key` order."
+  @spec after_row([atom()], map()) :: term()
+  def after_row(primary_key, row) do
+    primary_key
+    |> Enum.with_index()
+    |> Enum.map(fn {name, index} ->
+      primary_key
+      |> Enum.take(index)
+      |> Enum.reduce(
+        Ash.Expr.expr(^Ash.Expr.ref(name) > ^Map.fetch!(row, name)),
+        &Ash.Expr.expr(^Ash.Expr.ref(&1) == ^Map.fetch!(row, &1) and ^&2)
+      )
+    end)
+    |> Enum.reduce(&Ash.Expr.expr(^&2 or ^&1))
+  end
 
-    case ids_query |> Lagrange.Resource.system_repo().all() |> Enum.map(& &1.id) do
+  defp parent_key(child) do
+    {:ok, name} = Lagrange.Resource.Info.tenant_content_removed_with(child)
+    Ash.Resource.Info.relationship(child, name).destination_attribute
+  end
+
+  defp delete_batches(resource, primary_key, links, selected, last, counts) do
+    query = if last, do: Ash.Query.filter(selected, ^after_row(primary_key, last)), else: selected
+    {:ok, rows_query} = Ash.Query.data_layer_query(query)
+
+    case Lagrange.Resource.system_repo().all(rows_query) do
       [] ->
         Map.put_new(counts, table(resource), 0)
 
-      ids ->
+      rows ->
         counts =
-          Enum.reduce(children, counts, fn {child, attribute}, counts ->
-            add(counts, table(child), delete_where(child, Ash.Expr.ref(attribute), ids))
+          Enum.reduce(links, counts, fn {child, attribute, parent_key}, counts ->
+            values = Enum.map(rows, &Map.fetch!(&1, parent_key))
+
+            add(
+              counts,
+              table(child),
+              delete_where(child, Ash.Expr.expr(^Ash.Expr.ref(attribute) in ^values))
+            )
           end)
 
-        count = delete_where(resource, Ash.Expr.ref(:id), ids)
+        count = delete_where(resource, matching(primary_key, rows))
 
         delete_batches(
           resource,
-          children,
+          primary_key,
+          links,
           selected,
-          List.last(ids),
+          List.last(rows),
           add(counts, table(resource), count)
         )
     end
   end
 
-  defp delete_where(resource, ref, ids) do
-    {:ok, delete} = resource |> Ash.Query.filter(^ref in ^ids) |> Ash.Query.data_layer_query()
+  defp matching([name], rows),
+    do: Ash.Expr.expr(^Ash.Expr.ref(name) in ^Enum.map(rows, &Map.fetch!(&1, name)))
+
+  defp matching(primary_key, rows) do
+    rows
+    |> Enum.map(fn row ->
+      primary_key
+      |> Enum.map(&Ash.Expr.expr(^Ash.Expr.ref(&1) == ^Map.fetch!(row, &1)))
+      |> Enum.reduce(&Ash.Expr.expr(^&2 and ^&1))
+    end)
+    |> Enum.reduce(&Ash.Expr.expr(^&2 or ^&1))
+  end
+
+  defp delete_where(resource, filter) do
+    {:ok, delete} = resource |> Ash.Query.filter(^filter) |> Ash.Query.data_layer_query()
     {count, _} = Lagrange.Resource.system_repo().delete_all(Ecto.Query.exclude(delete, :select))
     count
   end

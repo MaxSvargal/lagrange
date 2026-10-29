@@ -399,7 +399,7 @@ defmodule Lagrange.Tenancy.Export do
       |> Ash.Query.sort(Enum.map(primary_key, &{&1, :asc}))
       |> Ash.Query.limit(@batch)
 
-    query = if last, do: Ash.Query.filter(query, ^after_row(primary_key, last)), else: query
+    query = if last, do: Ash.Query.filter(query, ^Purge.after_row(primary_key, last)), else: query
     {:ok, ecto} = Ash.Query.data_layer_query(query)
 
     case Lagrange.Resource.system_repo().all(ecto) do
@@ -410,20 +410,6 @@ defmodule Lagrange.Tenancy.Export do
         IO.binwrite(file, Enum.map(batch, &[Jason.encode!(json(Map.take(&1, fields))), ?\n]))
         rows(resource, key, tenant_id, fields, file, List.last(batch), count + length(batch))
     end
-  end
-
-  defp after_row(primary_key, row) do
-    primary_key
-    |> Enum.with_index()
-    |> Enum.map(fn {name, index} ->
-      primary_key
-      |> Enum.take(index)
-      |> Enum.reduce(
-        Ash.Expr.expr(^Ash.Expr.ref(name) > ^Map.fetch!(row, name)),
-        &Ash.Expr.expr(^Ash.Expr.ref(&1) == ^Map.fetch!(row, &1) and ^&2)
-      )
-    end)
-    |> Enum.reduce(&Ash.Expr.expr(^&2 or ^&1))
   end
 
   defp json(%DateTime{} = value), do: value

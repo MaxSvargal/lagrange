@@ -1,4 +1,4 @@
-defmodule KitTest.Examples.TenantIsolationRowLevelSecurityTest do
+defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
   # Sync: shared_sandbox -- the helper alters every tenant table, locking it for every test until the sandbox rolls back.
   use KitTest.DataCase, async: false
 

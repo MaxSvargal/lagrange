@@ -90,7 +90,8 @@ defmodule LagrangeTestKit.State do
 
   defp global(_tags), do: :ok
 
-  defp async? do
+  @doc false
+  def async? do
     with {module, _test} <- Process.get(:"$process_label"),
          true <- function_exported?(module, :__ex_unit__, 1) do
       module.__ex_unit__(:config).async?
