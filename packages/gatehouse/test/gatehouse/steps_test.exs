@@ -84,6 +84,14 @@ defmodule Gatehouse.StepsTest do
     assert table =~ "| `matrix` |  | whole |  | isolation | edit x |"
   end
 
+  test "the tier step holds the product's ceiling file" do
+    assert [step] = Gates.steps(:precommit, gates: [precommit: [:tier]])
+    assert step.name == "tier"
+
+    assert step.command ==
+             "gatehouse.tier --ceiling openspec/internal-framework-references.ceiling"
+  end
+
   test "an unknown entry fails naming it" do
     assert_raise ArgumentError, ~r/:nope/, fn -> Steps.build([:nope]) end
   end

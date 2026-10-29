@@ -28,6 +28,8 @@
   requirements naming its modules, its test command and the `precommit`
   steps on its files (`Gatehouse.Brief`). `.gatehouse.exs` takes a
   `brief: [trees:, tests:, contexts:, namespace:]` section.
+- A keyword `gates:` names `:tier`, which runs `mix gatehouse.tier --ceiling
+  openspec/internal-framework-references.ceiling`.
 - A keyword `gates:` names `:registries`, which runs `mix
   gatehouse.registries`: Oban queues, config keys, env vars and test
   subjects declared against used, a worker on another extension's queue,

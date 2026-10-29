@@ -37,4 +37,5 @@
   internal framework modules under a committed count. Its parts are
   `Gatehouse.Tier.framework/1` (each framework module's tier),
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
-  and `Gatehouse.Tier.verdict/3`.
+  and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
+  on `openspec/internal-framework-references.ceiling`.

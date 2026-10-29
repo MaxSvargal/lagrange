@@ -44,6 +44,9 @@
   and the export read across tenants through
   `config :lagrange_resource, :system_repo`, a repo whose role bypasses
   row-level security, falling back to the platform repo.
+- The tenant export pages each resource by its primary key, so a resource
+  with no `id`, such as `Lagrange.Engine.RunCursor`, exports instead of
+  failing the job (`tenancy/FR-031`).
 
 ### Breaking
 
