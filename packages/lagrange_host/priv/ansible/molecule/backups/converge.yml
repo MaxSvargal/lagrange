@@ -4,7 +4,7 @@
   vars_files:
     - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/main.yml"
     - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
-    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/group_vars/all/extensions.yml"
     - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
     - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/product.yml"
   pre_tasks:

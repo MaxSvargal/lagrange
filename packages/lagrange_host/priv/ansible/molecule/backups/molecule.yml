@@ -8,7 +8,7 @@ provisioner:
   name: ansible
   config_options:
     defaults:
-      roles_path: ${MOLECULE_PROJECT_DIRECTORY}/roles
+      roles_path: ${LAGRANGE_ROLES_PATH}
       collections_path: ${MOLECULE_PROJECT_DIRECTORY}/.collections
     privilege_escalation:
       become: true

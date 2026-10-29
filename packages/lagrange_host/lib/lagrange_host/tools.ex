@@ -13,8 +13,13 @@ defmodule LagrangeHost.Tools do
   it defaults to the pinned `uvx` runner.
   """
   @spec ensure(LagrangeHost.config(), Path.t(), keyword()) :: :installed | :current | :none
-  def ensure(config, root, opts \\ []) do
-    dir = config.playbook |> Path.expand(root) |> Path.dirname()
+  def ensure(config, root, opts \\ []),
+    do: ensure_dir(config, root, config.playbook |> Path.expand(root) |> Path.dirname(), opts)
+
+  @doc false
+  @spec ensure_dir(LagrangeHost.config(), Path.t(), Path.t(), keyword()) ::
+          :installed | :current | :none
+  def ensure_dir(config, root, dir, opts \\ []) do
     requirements = Path.join(dir, "requirements.yml")
     stamp = Path.join([dir, ".collections", @stamp])
 
@@ -41,7 +46,8 @@ defmodule LagrangeHost.Tools do
       "-r",
       requirements,
       "-p",
-      Path.join(dir, ".collections")
+      Path.join(dir, ".collections"),
+      "--force"
     ]
 
     case install.(args) do

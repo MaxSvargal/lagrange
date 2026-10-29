@@ -56,6 +56,7 @@ defmodule LagrangeHost.Molecule do
            :ok <- step(runner, "container", "docker", container(container, opts[:port]), [], []),
            {:ok, port} <- port(runner, container, opts[:port]),
            :ok <- wait(runner, key, port),
+           :ok <- collections(runner, config, root, project),
            :ok <- molecule(runner, config, root, project, name, key, port) do
         :ok
       end
@@ -176,6 +177,18 @@ defmodule LagrangeHost.Molecule do
         Process.sleep(1000)
         wait(runner, key, port, tries - 1)
     end
+  end
+
+  defp collections(runner, config, root, project) do
+    install = fn args ->
+      {_, status} = runner.("uvx", args, cd: project, stderr_to_stdout: true)
+      status
+    end
+
+    LagrangeHost.Tools.ensure_dir(config, root, project, install: install)
+    :ok
+  rescue
+    e in RuntimeError -> {:error, "collections", Exception.message(e)}
   end
 
   defp molecule(runner, config, root, project, name, key, port) do
