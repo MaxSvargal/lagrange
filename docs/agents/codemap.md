@@ -57,4 +57,4 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `ops/` | `lagrange_ops`: the gates (`Ops.Gates`), diff planner (`Ops.DiffScope`), source rules, test lanes and tiers (`ops/tiers.exs`), graph sources, `mix ops.*` |
 | `ops/baselines/` | Measured rows the gates hold |
 | `ops/scripts/` | The merge driver `bookkeeping_merge.exs`, `shellcheck.sh`, `ansible-lint.sh` |
-| `ci/gate.gitlab-ci.yml` | The GitLab gate jobs a product's pipeline extends |
+| `ci/gate.gitlab-ci.yml` | GitLab gate jobs a product extends |
