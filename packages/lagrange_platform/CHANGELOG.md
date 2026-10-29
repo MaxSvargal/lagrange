@@ -22,6 +22,14 @@
   declares an `extensions` section; tenant content adds each extension's
   `tenant_content/0`.
 - `mix lagrange.gen.extension APP` scaffolds an extension package.
+- `Lagrange.Billing.Extension` registers billing: the `:billing_events`
+  queue, the renewal schedule and the rates check (`platform/FR-077`). A
+  product without an `extensions` section runs it; a section that leaves it
+  out starts neither, `seed_plans/1` returns
+  `{:error, {:extension_not_registered, Lagrange.Billing.Extension}}`, and the
+  boot logs each default extension the section leaves out. The kernel
+  provides `:metering`. The rates check is now named
+  `Lagrange.Billing.Extension.rates`.
 
 - `Lagrange.Platform.Application.boot!/0` loads the product declaration and
   refuses to boot when `config :lagrange_platform, product:` is unset or not a

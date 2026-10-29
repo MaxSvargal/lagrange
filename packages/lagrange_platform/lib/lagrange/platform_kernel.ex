@@ -18,7 +18,6 @@ defmodule Lagrange.Platform.Kernel do
       identity_mail: 2,
       effects: 5,
       metering_write: 10,
-      billing_events: 2,
       tenancy_reconcile: 1,
       tenant_purge: 1,
       content_backfill: 1,
@@ -28,9 +27,9 @@ defmodule Lagrange.Platform.Kernel do
 
   @impl Lagrange.Extension
   def crontab do
-    Lagrange.Tenancy.crontab() ++
-      Lagrange.Accounts.crontab() ++
-      Lagrange.Operators.crontab() ++ Lagrange.Billing.crontab()
+    Lagrange.Tenancy.crontab() ++ Lagrange.Accounts.crontab() ++ Lagrange.Operators.crontab()
   end
 
+  @impl Lagrange.Extension
+  def provides, do: [:metering]
 end
