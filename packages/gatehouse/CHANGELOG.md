@@ -40,6 +40,9 @@
   feed are reported.
 - A keyword `gates:` names `:complexity`, which reports each package's
   measures above its `complexity.ceiling`.
+- `package_surface:` takes `old_name:` (a regex) and `old_name_allowed:`
+  (prefixes that stay), and the check reports a package whose `lib` holds
+  more matches than its `old-names.ceiling` (`testing/FR-292`).
 - A keyword `gates:` names `:graph`, which runs `mix gatehouse.graph --check`
   after `compile`.
 - `mix gatehouse.githooks` points `core.hooksPath` at the hooks this

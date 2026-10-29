@@ -11,7 +11,7 @@ Type=exec
 {% for line in axonn_platform_hardening %}
 {{ line }}
 {% endfor %}
-Environment=RELEASE_NODE=axonn@127.0.0.1
+Environment=RELEASE_NODE={{ lagrange_product }}@127.0.0.1
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ axonn_release_bin }} start
 ExecStop=/bin/kill -TERM $MAINPID
 Restart=on-failure

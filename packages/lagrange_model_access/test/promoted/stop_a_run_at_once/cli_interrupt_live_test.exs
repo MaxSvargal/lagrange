@@ -13,7 +13,7 @@ defmodule Lagrange.Promoted.StopARunAtOnce.CliInterruptLiveTest do
   2. The session is then resumed with a new message asking for the codeword.
      The answer must carry it: the interrupted turn's conversation survived.
 
-  Tagged `:integration_cli`. It runs only with `AXONN_INTEGRATION_CLI=1`, which
+  Tagged `:integration_cli`. It runs only with `LAGRANGE_INTEGRATION_CLI=1`, which
   `contract.yaml` declares under `requires:`, so a host without the tier
   reports this scenario as ungradeable rather than passed. On that tier a
   missing credential FAILS: a grader that skips when it cannot reach the thing

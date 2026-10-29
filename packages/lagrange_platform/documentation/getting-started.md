@@ -1,6 +1,6 @@
 # Getting started
 
-A new product on Axonn starts from the starter: a product declaration, the
+A new product on Lagrange starts from the starter: a product declaration, the
 platform boot, a repo, one resource and one pipeline with one role, with
 tests that run the pipeline against the model-access fake.
 
@@ -18,7 +18,7 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 
 | File | What it is |
 | --- | --- |
-| `mix.exs` | the project, with the Axonn packages and the test kit |
+| `mix.exs` | the project, with the Lagrange packages and the test kit |
 | `.formatter.exs` | the formatter, with the Ash and Ecto rules |
 | `README.md` | how to run it and where to go next |
 | `config/config.exs` | the product, its domains and the engine's settings |

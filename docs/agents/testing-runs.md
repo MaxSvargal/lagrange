@@ -33,12 +33,12 @@ the hook. Nothing runs the suite at commit time or on a merge.
 durability off, idle-stopped after 30 minutes, run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
-`AXONN_TEST_DB_NAME` and drops it after; dead runs' databases and templates
-unused for three days are reaped.
+`LAGRANGE_TEST_DB_NAME` and drops it; stale databases and templates
+idle for three days are reaped.
 
 **A run gets its own server only when it reaches the cluster**:
-`:machine_global` files not excluded, or `AXONN_MACHINE_GLOBAL=1` or
-`AXONN_TEST_FRESH_SERVER=1` (`run_mode/3`).
+`:machine_global` files not excluded, or `LAGRANGE_MACHINE_GLOBAL=1` or
+`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`).
 
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
@@ -93,7 +93,7 @@ false` would run in no shard at all.
 * **The Axonn product's `Axonn.TestSupport.Watchdog`** is an ExUnit
   formatter in its `test_helper.exs` files: a run that stops making progress prints what last
   started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
-  `AXONN_INTEGRATION_CLI=1`; `AXONN_TEST_SILENCE_MS` overrides it for one
+  `LAGRANGE_INTEGRATION_CLI=1`; `AXONN_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 
 ## A browser step that failed

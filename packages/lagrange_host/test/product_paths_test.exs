@@ -1,0 +1,36 @@
+defmodule LagrangeHost.ProductPathsTest do
+  @moduledoc "`deployment/FR-093/S2`: the host tasks and scripts take their paths from the product."
+  use ExUnit.Case, async: true
+
+  @lock Path.join(LagrangeHost.priv(), "bin/deploy-lock.sh")
+
+  describe "deployment/FR-093/S2" do
+    @describetag scenario: "deployment/FR-093/S2"
+
+    @tag subject: "deployment/FR-093/S2"
+    test "a rollback for reelsberry runs reelsberry's deploy script" do
+      config = %{release: "reelsberry"}
+
+      assert LagrangeHost.host_command(config, :rollback) ==
+               ["sudo", "-n", "/opt/reelsberry/build/ops/host/deploy.sh", "--rollback"]
+
+      assert LagrangeHost.host_command(config, :status) == [
+               "sudo",
+               "/usr/local/bin/lagrange-status"
+             ]
+    end
+
+    @tag subject: "deployment/FR-093/S2"
+    test "the deploy lock and log are the product's" do
+      {out, 0} =
+        System.cmd(
+          "bash",
+          ["-c", ~s(. "$0"; echo "$DEPLOY_LOCK $DEPLOY_LOG $DEPLOY_OUTCOME"), @lock],
+          env: [{"LAGRANGE_PRODUCT", "reelsberry"}]
+        )
+
+      assert out ==
+               "/run/reelsberry/deploy.lock /var/log/reelsberry/deploys.log /run/reelsberry/deploy.outcome\n"
+    end
+  end
+end

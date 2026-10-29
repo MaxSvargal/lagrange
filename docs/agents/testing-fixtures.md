@@ -161,5 +161,5 @@ outside the transaction needs a sweep at suite start as well as an `on_exit`.
 * The owner stops what registered under it or carries it in `$callers`.
 * `mix test --only playwright` un-excludes `:integration_cli` too: an
   `include` overrides every `exclude`. `Lagrange.ModelAccess.Cli.Stream`
-  refuses the default command in `MIX_ENV=test` unless `AXONN_INTEGRATION_CLI=1`; to run the tier,
-  export `CLAUDE_CODE_OAUTH_TOKEN` and `AXONN_INTEGRATION_CLI=1`.
+  refuses the default command in `MIX_ENV=test` unless `LAGRANGE_INTEGRATION_CLI=1`; the tier
+  also needs `CLAUDE_CODE_OAUTH_TOKEN`.

@@ -4,7 +4,8 @@ defmodule Gatehouse.PackageSurface do
   held as data (`platform/FR-041`), `Application` env read outside the
   package's Config module, directly or through another package's Config
   wrapper (`platform/FR-042`, `testing/FR-291`), and OS env read outside the
-  `os_env_exempt:` paths (`testing/FR-291`).
+  `os_env_exempt:` paths (`testing/FR-291`), and names matching `old_name:`
+  outside its `old_name_allowed:` prefixes (`testing/FR-292`).
 
   Each public function gets one class from its callers (`testing/FR-305`):
   `callback`, `cross-package`, `product`, `own-package`, `test-only` or
@@ -24,8 +25,10 @@ defmodule Gatehouse.PackageSurface do
   the package directories, `.` for a single project), `consumers:` (globs
   of the directories whose `lib`, `test` and `dev` call them), `products:`
   (the same, for product checkouts), `callbacks:` (behaviours whose
-  callbacks a framework calls by name) and `os_env_exempt:` (globs of the
-  files that may read the OS env).
+  callbacks a framework calls by name), `os_env_exempt:` (globs of the
+  files that may read the OS env), `old_name:` (a regex source; `nil` turns
+  the count off) and `old_name_allowed:` (the prefixes of matches that
+  stay). Each package's `old-names.ceiling` holds its count; it only shrinks.
   """
 
   alias Gatehouse.{Bookkeeping, Config}
@@ -34,6 +37,7 @@ defmodule Gatehouse.PackageSurface do
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
+  @old_ceiling "old-names.ceiling"
   @evaluators [:eval_string, :eval_quoted, :eval_file]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :get_all_env, :compile_env, :compile_env!]
   @os_env_reads [:get_env, :fetch_env, :fetch_env!]
@@ -41,7 +45,15 @@ defmodule Gatehouse.PackageSurface do
   @data_types [:string, :map, :term]
   @dsl_structs [[:Spark, :Dsl, :Entity], [:Spark, :Dsl, :Section]]
 
-  @settings [packages: ".", consumers: [], products: [], callbacks: [], os_env_exempt: []]
+  @settings [
+    packages: ".",
+    consumers: [],
+    products: [],
+    callbacks: [],
+    os_env_exempt: [],
+    old_name: nil,
+    old_name_allowed: []
+  ]
   @classes %{
     dead: "dead",
     test_only: "test-only",
@@ -487,6 +499,68 @@ defmodule Gatehouse.PackageSurface do
   defp variable([name | _]) when is_binary(name), do: name
   defp variable([name | _]), do: Macro.to_string(name)
   defp variable([]), do: "*"
+
+  @doc false
+  @spec old_name_rule(Path.t()) :: {Regex.t(), [String.t()]} | nil
+  def old_name_rule(repo_root \\ File.cwd!()) do
+    settings = settings(repo_root)
+
+    if source = settings[:old_name],
+      do: {Regex.compile!(source), settings[:old_name_allowed]}
+  end
+
+  @doc false
+  @spec old_names(Path.t(), {Regex.t(), [String.t()]}) :: [
+          {String.t(), pos_integer(), String.t()}
+        ]
+  def old_names(package_root, {pattern, allowed}) do
+    for path <- lib_files(package_root),
+        {text, line} <- path |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+        [name] <- Regex.scan(pattern, text),
+        not String.starts_with?(name, allowed),
+        do: {relative(path, package_root), line, name}
+  end
+
+  @doc false
+  @spec old_name_problems(Path.t(), {Regex.t(), [String.t()]} | nil) :: [String.t()]
+  def old_name_problems(_package_root, nil), do: []
+
+  def old_name_problems(package_root, rule) do
+    found = old_names(package_root, rule)
+    ceiling = package_root |> Path.join(@old_ceiling) |> read_count()
+
+    if length(found) > ceiling do
+      names = found |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Enum.join(", ")
+      ["#{@old_ceiling}: #{length(found)} old names > #{ceiling} (#{names}) (testing/FR-292)"]
+    else
+      []
+    end
+  end
+
+  defp read_count(path) do
+    with {:ok, text} <- File.read(path),
+         [count | _] <-
+           text |> String.split("\n", trim: true) |> Enum.reject(&String.starts_with?(&1, "#")) do
+      count |> String.trim() |> String.to_integer()
+    else
+      _ -> 0
+    end
+  end
+
+  defp write_old_names(package, rule) do
+    path = Path.join(package, @old_ceiling)
+
+    case length(old_names(package, rule)) do
+      0 ->
+        File.rm(path)
+
+      count ->
+        File.write!(path, """
+        # Old names in this package's lib outside the allowed list (testing/FR-292). Lower it; never raise it.
+        #{count}
+        """)
+    end
+  end
 
   @doc "The files under `repo_root` its `os_env_exempt:` globs match."
   @spec os_env_exempt(Path.t()) :: [Path.t()]
@@ -957,12 +1031,13 @@ defmodule Gatehouse.PackageSurface do
   @doc "`mix gatehouse.surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
   def main(argv, root \\ File.cwd!()) do
     exempt = os_env_exempt(root)
+    rule = old_name_rule(root)
 
     results =
       root
       |> contexts()
       |> Task.async_stream(
-        fn {package, uses} -> run_package(package, uses, argv, root, exempt) end,
+        fn {package, uses} -> run_package(package, uses, argv, root, {exempt, rule}) end,
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)
@@ -1060,13 +1135,14 @@ defmodule Gatehouse.PackageSurface do
     if dirs != [], do: Enum.sort(dirs)
   end
 
-  defp run_package(package, uses, argv, root, exempt) do
+  defp run_package(package, uses, argv, root, {exempt, rule}) do
     uses = Map.put(uses, :classes, classes(package, uses))
 
     if "--write" in argv do
       {baseline, ceiling} = render(package, uses)
       File.write!(Path.join(package, @baseline), baseline)
       File.write!(Path.join(package, @ceiling), ceiling)
+      if rule, do: write_old_names(package, rule)
 
       Mix.shell().info(
         "package_surface: wrote #{relative(package, root)}/#{@baseline} and #{@ceiling}"
@@ -1075,6 +1151,7 @@ defmodule Gatehouse.PackageSurface do
       :ok
     else
       check_with(package, uses, exempt)
+      report_old_names(package, rule)
 
       case {stale(package, uses), unhidden(package, uses)} do
         {[], []} ->
@@ -1087,6 +1164,20 @@ defmodule Gatehouse.PackageSurface do
              Enum.map_join(stale ++ unhidden, "\n", &"  #{&1}") <>
              "\nFix: hide an own-package function; then `mix gatehouse.surface --write` drops the stale rows."}
       end
+    end
+  end
+
+  defp report_old_names(package, rule) do
+    case old_name_problems(package, rule) do
+      [] ->
+        :ok
+
+      problems ->
+        Mix.shell().info("""
+        reported: package_surface: #{relative(package, File.cwd!())}:
+        #{Enum.map_join(problems, "\n", &"  #{&1}")}
+        Fix: name it `lagrange`/`LAGRANGE_` (read the old name too for one pin), or lower the ceiling.
+        """)
     end
   end
 

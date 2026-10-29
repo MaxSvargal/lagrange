@@ -7,7 +7,8 @@ defmodule Lagrange.Tracing.Egress do
   what `scrub/1` returns. A span is rebuilt with:
 
     * only the attributes named in `allowed_attributes/0`, everything else
-      dropped by name;
+      dropped by name, each `lagrange.` one also under its `axonn.` name for
+      the pin that renames them (`observability/FR-011`);
     * only the events named in `allowed_events/0` (this platform's own wall
       event), each with only allowed attributes. Every other event is
       dropped: the packages record exceptions as events, and an exception's
@@ -81,14 +82,14 @@ defmodule Lagrange.Tracing.Egress do
              "error.type",
              # This platform's own, from `Lagrange.ModelAccess.Consumption.record_delegated/3` and the model
              # dispatch. Never `tenant_ref`, a prompt or a result.
-             "axonn.source_event_id",
-             "axonn.model_ref",
-             "axonn.backend_kind",
-             "axonn.funding_source",
-             "axonn.outcome",
-             "axonn.phase",
-             "axonn.harness.duration_ms",
-             "axonn.harness.duration_api_ms",
+             "lagrange.source_event_id",
+             "lagrange.model_ref",
+             "lagrange.backend_kind",
+             "lagrange.funding_source",
+             "lagrange.outcome",
+             "lagrange.phase",
+             "lagrange.harness.duration_ms",
+             "lagrange.harness.duration_api_ms",
              # The OpenTelemetry GenAI conventions, from `Lagrange.Engine.Manifest.record/2`
              # and `Lagrange.Engine.Account.record/2`: names, models and counts.
              "gen_ai.operation.name",
@@ -97,30 +98,30 @@ defmodule Lagrange.Tracing.Egress do
              "gen_ai.response.model",
              "gen_ai.usage.input_tokens",
              "gen_ai.usage.output_tokens",
-             "axonn.manifest_digest",
-             "axonn.prompt_version",
+             "lagrange.manifest_digest",
+             "lagrange.prompt_version",
              # The wall event's (`Lagrange.Engine.Walls.record/1`): a code and a kind.
-             "axonn.wall.code",
-             "axonn.wall.kind",
+             "lagrange.wall.code",
+             "lagrange.wall.kind",
              # A run's root, its stage jobs and its step spans
              # (`observability/FR-004`). Never the tenant id.
-             "axonn.run_id",
-             "axonn.flow",
-             "axonn.step",
-             "axonn.action",
-             "axonn.effect",
-             "axonn.tool",
-             "axonn.port",
-             "axonn.attempt",
-             "axonn.actor_kind",
-             "axonn.item",
+             "lagrange.run_id",
+             "lagrange.flow",
+             "lagrange.step",
+             "lagrange.action",
+             "lagrange.effect",
+             "lagrange.tool",
+             "lagrange.port",
+             "lagrange.attempt",
+             "lagrange.actor_kind",
+             "lagrange.item",
              # `Lagrange.Tracing.Sampler`'s weight on a head-sampled trace.
              "SampleRate"
            ])
 
   # The events a span may carry out: this platform's own, by name. Any other
   # event (an exception's message and stacktrace) is dropped.
-  @allowed_events MapSet.new(["axonn.wall"])
+  @allowed_events MapSet.new(["lagrange.wall"])
 
   @doc "The event names a span may carry out of this node."
   @spec allowed_events() :: MapSet.t(String.t())
@@ -191,12 +192,21 @@ defmodule Lagrange.Tracing.Egress do
   end
 
   defp allow({:attributes, count, length, _dropped, map}) do
-    map
-    |> Map.filter(fn {key, _} -> MapSet.member?(@allowed, to_string(key)) end)
-    |> :otel_attributes.new(count, length)
+    kept =
+      map
+      |> Map.filter(fn {key, _} -> MapSet.member?(@allowed, to_string(key)) end)
+      |> with_old_names()
+
+    :otel_attributes.new(kept, max(count, map_size(kept)), length)
   end
 
   defp allow(other), do: other
+
+  defp with_old_names(map) do
+    for {key, value} <- map, "lagrange." <> name <- [to_string(key)], into: map do
+      {"axonn." <> name, value}
+    end
+  end
 
   # Only this platform's own events, each with only its allowed attributes.
   # The `events` record is rebuilt as a tuple, as `:otel_events` keeps it.

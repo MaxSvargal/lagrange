@@ -15,7 +15,7 @@ defmodule LagrangeTestKit.IdleDb do
 
   @doc """
   Attaches to each repo's query event and prints the idle modules after the
-  suite. On a full run (`AXONN_TEST_FULL_RUN=1`) without partitions, it also
+  suite. On a full run (`LAGRANGE_TEST_FULL_RUN=1`) without partitions, it also
   writes them to `_build/test/idle_db.tsv` in the app dir, a module and its
   file per line, for `Ops.ProductTests.check/2`.
   """
@@ -90,7 +90,7 @@ defmodule LagrangeTestKit.IdleDb do
       for {module, file} <- idle, do: IO.puts("  #{module} #{file}")
     end
 
-    if System.get_env("AXONN_TEST_FULL_RUN") == "1" and
+    if LagrangeTestKit.Env.renamed(System.get_env(), "TEST_FULL_RUN") == "1" and
          is_nil(System.get_env("MIX_TEST_PARTITION")) do
       path = Path.join(app_dir, "_build/test/idle_db.tsv")
       File.mkdir_p!(Path.dirname(path))

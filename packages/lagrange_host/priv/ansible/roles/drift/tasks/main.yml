@@ -21,25 +21,7 @@
   tags: [drift]
 
 - name: The drift service and timer
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: [axonn-drift.service, axonn-drift.timer]
-  notify: Reload systemd
-  tags: [drift]
-
-- name: Apply the units before enabling the timer
-  ansible.builtin.meta: flush_handlers
-  tags: [drift]
-
-- name: The timer runs on schedule
-  ansible.builtin.systemd_service:
-    name: axonn-drift.timer
-    enabled: true
-    state: started
+  ansible.builtin.import_tasks: units.yml
   tags: [drift]
 
 - name: The installer for the pinned playbook runner
@@ -103,7 +85,7 @@
 - name: Read-back, the host can run the playbook it is graded by
   ansible.builtin.assert:
     that: ("[core " ~ axonn_drift_ansible_core ~ "]") in axonn_drift_runner_after.stdout | default('')
-    fail_msg: ansible-playbook is not ansible-core {{ axonn_drift_ansible_core }}; axonn-drift.service cannot compare the host with its roles
+    fail_msg: ansible-playbook is not ansible-core {{ axonn_drift_ansible_core }}; lagrange-drift.service cannot compare the host with its roles
     quiet: true
   when: not ansible_check_mode
   tags: [drift]

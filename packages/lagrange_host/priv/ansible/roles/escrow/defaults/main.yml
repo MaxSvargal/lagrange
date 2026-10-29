@@ -1,5 +1,6 @@
-axonn_escrow_secrets_dir: "{{ axonn_secrets_dir | default('/etc/axonn/secrets') }}"
-axonn_escrow_env_file: /etc/axonn/axonn.env
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_escrow_secrets_dir: "{{ axonn_secrets_dir | default('/etc/' ~ lagrange_product ~ '/secrets') }}"
+axonn_escrow_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 axonn_escrow_file: ops/secrets/platform.sops.yaml
 axonn_escrow_env_derived: []
 axonn_escrow_env_pattern: (KEY|TOKEN|SECRET|PASSWORD|COOKIE)

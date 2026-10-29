@@ -15,7 +15,12 @@ defmodule Mix.Tasks.Host.Status do
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
-    case LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", "/usr/local/bin/axonn-status"]) do
+    case LagrangeHost.Remote.run(
+           config,
+           root,
+           opts[:host],
+           LagrangeHost.host_command(config, :status)
+         ) do
       {:ok, 0} -> :ok
       {:ok, _} -> Mix.raise("host.status: an item needs attention")
       {:error, message} -> Mix.raise("host.status: #{message}")

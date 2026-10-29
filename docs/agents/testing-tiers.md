@@ -22,7 +22,7 @@ the Chromium revision its `browsers.json` pins, installed in the
 machine-wide registry. `mix assets.setup` installs both, and a browser
 probe (Axonn's `AxonnWeb.PlaywrightBrowsers`) names a mismatch (revisions
 wanted and present, registry path, install command) in the exclusion
-banner. With `AXONN_REQUIRE_BROWSER` set, the mismatch raises instead.
+banner. With `LAGRANGE_REQUIRE_BROWSER` set, the mismatch raises.
 
 A smoke journey (a product's `test/<app>_web/journeys/*_smoke_test.exs`)
 holds only the journey kit's verbs, no `def` (`verification/FR-061`), and
@@ -35,7 +35,7 @@ test of its context.
 
 A generated app's tests (`Lagrange.TestKit.GeneratedApp`) resolve their
 dependencies offline from the run's cache (`testing/FR-042`): one directory
-per lockfile hash under `$AXONN_GENERATED_DEPS` (default
+per lockfile hash under `$LAGRANGE_GENERATED_DEPS` (default
 `$TMPDIR/axonn-generated-deps`), copied into each app with `HEX_OFFLINE=1`.
 `mix prepush` fills it before the machine-global lanes start;
 `mix test.generated_deps` fills it by hand, with the network up. A lockfile

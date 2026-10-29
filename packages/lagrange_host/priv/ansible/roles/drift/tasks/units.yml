@@ -1,0 +1,32 @@
+- name: The old drift timer, stopped and disabled
+  ansible.builtin.systemd_service:
+    name: axonn-drift.timer
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: The old drift units removed
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop: [axonn-drift.service, axonn-drift.timer]
+  notify: Reload systemd
+
+- name: The drift service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [lagrange-drift.service, lagrange-drift.timer]
+  notify: Reload systemd
+
+- name: Apply the units before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: The timer runs on schedule
+  ansible.builtin.systemd_service:
+    name: lagrange-drift.timer
+    enabled: true
+    state: started

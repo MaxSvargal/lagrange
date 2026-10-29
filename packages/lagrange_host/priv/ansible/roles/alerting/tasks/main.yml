@@ -132,7 +132,7 @@
   tags: [alerting]
 
 - name: Read-back, a dry check exits clean
-  ansible.builtin.command: /usr/local/bin/axonn-as -n {{ axonn_alert_user }} {{ axonn_alert_script }} check --dry-run
+  ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ axonn_alert_user }} {{ axonn_alert_script }} check --dry-run
   changed_when: false
   check_mode: false
   tags: [alerting]

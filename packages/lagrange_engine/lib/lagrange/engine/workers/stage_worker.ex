@@ -95,12 +95,12 @@ defmodule Lagrange.Engine.Workers.StageWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"flow" => true} = args} = job) do
-    :ok = Lagrange.Tracing.set_attributes(%{"axonn.run_id": args["run_id"]})
+    :ok = Lagrange.Tracing.set_attributes(%{"lagrange.run_id": args["run_id"]})
     job |> Lagrange.Engine.Flow.Runner.perform() |> on_clock(job)
   end
 
   def perform(%Oban.Job{args: args} = job) do
-    :ok = Lagrange.Tracing.set_attributes(%{"axonn.run_id": args["run_id"]})
+    :ok = Lagrange.Tracing.set_attributes(%{"lagrange.run_id": args["run_id"]})
 
     # ⚠️ Split in two: above, no run or scope to record an ending on; below,
     # every exit of `advance/5` goes through `settle_ending/5`.

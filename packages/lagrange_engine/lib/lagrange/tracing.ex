@@ -247,7 +247,7 @@ defmodule Lagrange.Tracing do
         "messaging.destination.name": queue,
         "oban.job.worker": worker
       }
-      |> then(&if(run_id, do: Map.put(&1, :"axonn.run_id", run_id), else: &1))
+      |> then(&if(run_id, do: Map.put(&1, :"lagrange.run_id", run_id), else: &1))
 
     OpenTelemetry.Tracer.with_span "send #{queue}", %{
       attributes: attributes,
@@ -287,7 +287,7 @@ defmodule Lagrange.Tracing do
   end
 
   @doc """
-  Opens and ends the root span `axonn.flow.<flow>.run` of a just-admitted
+  Opens and ends the root span `lagrange.flow.<flow>.run` of a just-admitted
   run, with no parent: its trace id is the run id (`Lagrange.Tracing.RunIds`).
   A span in hand becomes a link. A no-op when off.
   """
@@ -302,8 +302,8 @@ defmodule Lagrange.Tracing do
 
       Lagrange.Tracing.RunIds.with_root(run_id, fn ->
         span =
-          OpenTelemetry.Tracer.start_span(%{}, "axonn.flow.#{flow}.run", %{
-            attributes: %{"axonn.run_id": run_id, "axonn.flow": to_string(flow)},
+          OpenTelemetry.Tracer.start_span(%{}, "lagrange.flow.#{flow}.run", %{
+            attributes: %{"lagrange.run_id": run_id, "lagrange.flow": to_string(flow)},
             links: links
           })
 

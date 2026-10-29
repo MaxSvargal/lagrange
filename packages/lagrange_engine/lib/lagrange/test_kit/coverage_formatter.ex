@@ -45,8 +45,8 @@ if Mix.env() == :test do
     def handle_cast(_event, pipelines), do: {:noreply, pipelines}
 
     defp configured do
-      "AXONN_ENGINE_TEST_COVERAGE"
-      |> System.get_env("")
+      (System.get_env("LAGRANGE_ENGINE_TEST_COVERAGE") ||
+         System.get_env("AXONN_ENGINE_TEST_COVERAGE", ""))
       |> String.split(",", trim: true)
       |> Enum.map(&Module.concat([&1]))
     end

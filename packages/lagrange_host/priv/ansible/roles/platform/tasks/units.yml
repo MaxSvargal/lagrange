@@ -11,7 +11,7 @@
 - name: Each slot's ports
   ansible.builtin.template:
     src: slot.env.j2
-    dest: "/etc/axonn/slot-{{ axonn_slot }}.env"
+    dest: "/etc/{{ lagrange_product }}/slot-{{ axonn_slot }}.env"
     owner: root
     group: root
     mode: "0644"

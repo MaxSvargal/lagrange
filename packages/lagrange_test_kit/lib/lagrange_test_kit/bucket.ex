@@ -19,8 +19,8 @@ defmodule LagrangeTestKit.Bucket do
   @doc """
   Sweeps dead runs' buckets and creates this run's. `config` is the object
   store's keyword config (`endpoint`, `region`, `access_key_id`,
-  `secret_access_key`); `AXONN_OBJECTS_ADMIN_ENDPOINT` and
-  `AXONN_OBJECTS_ADMIN_TOKEN` in `env` name the admin API.
+  `secret_access_key`); `LAGRANGE_OBJECTS_ADMIN_ENDPOINT` and
+  `LAGRANGE_OBJECTS_ADMIN_TOKEN` (or their `AXONN_` names) in `env` name the admin API.
   """
   @spec provision(keyword(), map()) :: {:ok, String.t()} | {:fallback, String.t()}
   def provision(config, env \\ System.get_env()) do
@@ -55,8 +55,8 @@ defmodule LagrangeTestKit.Bucket do
 
   defp admin(env) do
     %{
-      url: String.trim_trailing(env["AXONN_OBJECTS_ADMIN_ENDPOINT"] || @default_admin, "/"),
-      token: env["AXONN_OBJECTS_ADMIN_TOKEN"] || @default_token
+      url: String.trim_trailing(LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_ENDPOINT") || @default_admin, "/"),
+      token: LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_TOKEN") || @default_token
     }
   end
 

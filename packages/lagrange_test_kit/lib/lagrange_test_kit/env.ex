@@ -41,4 +41,12 @@ defmodule LagrangeTestKit.Env do
       :error -> System.get_env(name, default)
     end
   end
+
+  @doc false
+  @spec renamed(map(), String.t()) :: String.t() | nil
+  def renamed(env, name), do: env["LAGRANGE_" <> name] || env["AXONN_" <> name]
+
+  @doc false
+  @spec both(String.t(), String.t()) :: [{String.t(), String.t()}]
+  def both(name, value), do: [{"LAGRANGE_" <> name, value}, {"AXONN_" <> name, value}]
 end

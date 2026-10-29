@@ -133,7 +133,7 @@ defmodule Lagrange.Engine.Manifest do
          manifest = Map.put(current.manifest || %{}, entry["call"], entry),
          {:ok, _stage} <-
            Lagrange.Engine.record_manifest(current, manifest, digest(manifest), scope: scope) do
-      Lagrange.Tracing.set_attributes(%{"axonn.manifest_digest" => digest(manifest)})
+      Lagrange.Tracing.set_attributes(%{"lagrange.manifest_digest" => digest(manifest)})
     else
       {:error, reason} -> warn(stage, inspect(reason))
     end
@@ -144,7 +144,7 @@ defmodule Lagrange.Engine.Manifest do
   end
 
   # The OpenTelemetry GenAI attributes of the call's span
-  # (`axonn.model.delegated_cli`, the process this runs in), and the prompt
+  # (`lagrange.model.delegated_cli`, the process this runs in), and the prompt
   # version. `Lagrange.Tracing.Egress` allows each by name; no prompt, no tenant.
   defp trace(entry) do
     %{
@@ -152,7 +152,7 @@ defmodule Lagrange.Engine.Manifest do
       "gen_ai.agent.name" => entry["role"],
       "gen_ai.request.model" => entry["model"],
       "gen_ai.response.model" => entry["reported_model"],
-      "axonn.prompt_version" => entry["instruction_digest"]
+      "lagrange.prompt_version" => entry["instruction_digest"]
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
     |> Lagrange.Tracing.set_attributes()

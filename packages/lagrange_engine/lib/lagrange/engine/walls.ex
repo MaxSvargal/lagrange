@@ -81,9 +81,9 @@ defmodule Lagrange.Engine.Walls do
     }
 
     :ok =
-      Lagrange.Tracing.add_event("axonn.wall", %{
-        "axonn.wall.code" => to_string(code),
-        "axonn.wall.kind" => to_string(attrs.kind)
+      Lagrange.Tracing.add_event("lagrange.wall", %{
+        "lagrange.wall.code" => to_string(code),
+        "lagrange.wall.kind" => to_string(attrs.kind)
       })
 
     case Lagrange.Engine.record_wall(attrs, authorize?: false) do

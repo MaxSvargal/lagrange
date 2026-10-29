@@ -1,6 +1,6 @@
 # <%= @module %>
 
-A product on the Axonn framework: the product declaration, the platform
+A product on the Lagrange framework: the product declaration, the platform
 boot, a repo, one resource (`<%= @module %>.Notes.Note`) and one pipeline
 (`<%= @module %>.Summarize`) whose one role answers from the model-access fake
 in dev and test.
