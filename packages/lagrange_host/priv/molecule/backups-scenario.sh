@@ -94,6 +94,7 @@ json.dump({
     "axonn_secrets_dir": "/etc/axonn/secrets",
     "axonn_backups_enabled": True,
     "axonn_total_mb": 4096,
+    "lagrange_product": "axonn",
 }, open("/tmp/vars.json", "w"))
 PY
 for var in PASSWORD PASSWORD2; do
