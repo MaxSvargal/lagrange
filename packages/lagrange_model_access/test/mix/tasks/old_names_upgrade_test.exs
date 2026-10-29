@@ -440,4 +440,48 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     assert Enum.any?(upgrade.("5416057e~1").notices, &(&1 =~ "sets lagrange_pin"))
     refute Enum.any?(upgrade.("5416057e").notices, &(&1 =~ "sets lagrange_pin"))
   end
+
+  @tag :tmp_dir
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/reads-an-umbrella-product-on-disk"
+  test "the upgrade reads every runtime.exs of a product on disk", %{tmp_dir: product} do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+
+    files = %{
+      "config/runtime.exs" => ~s|import Config\nSystem.get_env("AXONN_BASE_DOMAIN")\n|,
+      "apps/x/config/runtime.exs" =>
+        ~s|import Config\nSystem.get_env("AXONN_PLATFORM_UPSTREAM")\n|,
+      "ops/ansible/templates/product.env.j2" =>
+        "AXONN_BASE_DOMAIN={{ d }}\nAXONN_PLATFORM_UPSTREAM={{ u }}\nAXONN_TLS_ISSUER={{ t }}\n"
+    }
+
+    for {path, text} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(product, path)))
+      File.write!(Path.join(product, path), text)
+    end
+
+    igniter =
+      File.cd!(product, fn ->
+        Igniter.new()
+        |> Igniter.compose_task("lagrange_kernel.upgrade", ["5416057e~1", "HEAD"])
+      end)
+
+    assert content(igniter, "ops/ansible/templates/product.env.j2") ==
+             "AXONN_BASE_DOMAIN={{ d }}\nAXONN_PLATFORM_UPSTREAM={{ u }}\nLAGRANGE_TLS_ISSUER={{ t }}\n"
+  end
+
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/renames-old-names-from-before-aedf3ef4"
+  test "the old-names step runs from before its last fix and skips from past it" do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+    files = %{"ops/ansible/templates/product.env.j2" => "AXONN_TLS_ISSUER={{ t }}\n"}
+
+    upgrade = fn from ->
+      test_project(files: files)
+      |> Igniter.compose_task("lagrange_kernel.upgrade", [from, "HEAD"])
+    end
+
+    assert content(upgrade.("aedf3ef4~1"), "ops/ansible/templates/product.env.j2") =~
+             "LAGRANGE_TLS_ISSUER"
+
+    assert_unchanged(upgrade.("aedf3ef4"), "ops/ansible/templates/product.env.j2")
+  end
 end
