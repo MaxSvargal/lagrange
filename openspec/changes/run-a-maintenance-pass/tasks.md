@@ -25,11 +25,13 @@
   - Decided 2026-10-29: already tested: `observability/FR-011/S2` asserts the exported span carries `axonn.run_id` beside `lagrange.run_id`; the old names stay while products pin the rename.
 - [x] 2.9 Billing mounts `/webhooks/stripe` through the extension routes. Verify: the billing routes test; oracle: the route list and a non-404 response.
   - Decided 2026-10-29: the platform's billing notification path is `/billing/webhooks/:source` (`/webhooks/stripe` is a generated app's payments path). `Lagrange.Billing.Extension.routes/0` mounts it on `LagrangeWeb.BillingNotificationController`, the controller moved into the web kit from axonn_web; axonn drops its own scope when it adopts `lagrange_routes/1` with billing registered.
-- [ ] 2.10 The split's 3.2 schema diff has a committed test. Verify: the test.
+- [x] 2.10 The split's 3.2 schema diff has a committed test. Verify: the test.
+  - Decided 2026-10-29: the split's pre-split dump cannot be a committed oracle (it existed only before the split and would break on every later migration), so the committed test takes the property it guarded: a database migrated from empty through every package layer holds each registered resource's table and columns (`packages/lagrange_model_access/test/lagrange/platform/first_run_schema_test.exs`; checked against a flipped oracle).
 - [ ] 2.11 Internal-only modules carry `@doc false`; product-called functions carry a `@doc` and a usage-rules line. Verify: `mix gatehouse.surface` passes. {no-behavior: docs}
 - [x] 2.12 lagrange_app KitStandaloneTest passes with the test kit's examples. Verify: the test.
   - Decided 2026-10-29: the two serial kit tests (`renamed_variables`, `tenant_isolation_row_level_security`) are not usage examples; they moved to `test/lagrange_test_kit/`, so every example stays `async: true`.
-- [ ] 2.13 lagrange_gen InstallTest's path regex matches long tree paths. Verify: the test from a long path.
+- [x] 2.13 lagrange_gen InstallTest's path regex matches long tree paths. Verify: the test from a long path.
+  - Decided 2026-10-29: already fixed on main by the generator rename (`path:\s+"` tolerates the wrapped `path:` line); the test passes here (7).
 - [ ] 2.14 Load flakes fixed at the root (sync on messages, not timeouts): LagrangeAsTest S1, EnqueueFailure, InjectedCredentialFunding, HaltedTurnTest, LeftRunning, NextTest, AgentRunStranded. Verify: each test under `--repeat-until-failure` with the package suite in parallel.
 - [x] 2.15 Molecule scenarios and HostWideNamesTest use a per-run container name and clean up only their own. Verify: two runs side by side.
   - Decided 2026-10-29: moved to the lagrange_host generic-deploy change.
