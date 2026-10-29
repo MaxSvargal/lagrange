@@ -869,3 +869,4 @@ module Lagrange.Hosting.Workers.RestartApplication
 module Lagrange.Hosting.Workers.RestartSandbox
 module Lagrange.Hosting.Workers.SampleGateways
 module Lagrange.Hosting.Workers.StartApplication
+module Mix.Tasks.LagrangeHosting.Install

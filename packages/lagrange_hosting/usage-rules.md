@@ -1,6 +1,8 @@
 # lagrange_hosting usage rules
 
-- Register hosting only in a product that generates applications:
+- Install hosting with `mix igniter.install lagrange_hosting`, then name the
+  port in its `options:`. Register hosting only in a product that generates
+  applications:
   `extension Lagrange.Hosting.Extension, options: [product: MyPort]`. A product
   that hosts nothing leaves it out and gets no hosting process, queue,
   schedule or route.

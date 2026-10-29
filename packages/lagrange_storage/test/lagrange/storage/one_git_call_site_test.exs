@@ -42,7 +42,7 @@ defmodule Lagrange.Storage.OneGitCallSiteTest do
 
   # Dev tooling that runs git on the developer's own checkout, never on a
   # tenant's workspace, which is what `Confinement` guards.
-  @tooling ~w(packages/lagrange_gen/ packages/gatehouse/ packages/gatehouse_openspec/ packages/lagrange_host/lib/mix/)
+  @tooling ~w(packages/lagrange_gen/ packages/gatehouse/ packages/gatehouse_openspec/ packages/lagrange_host/lib/mix/ packages/lagrange_kernel/lib/lagrange/product/upgrade.ex)
 
   defp source_files do
     Enum.flat_map(@scanned_apps, fn app ->

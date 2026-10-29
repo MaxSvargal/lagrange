@@ -44,9 +44,11 @@ false` keeps it out of the product's applications. An app under the product
 evaluates the same `lagrange.exs` and takes its runtime packages the same
 way, e.g. `{:lagrange_engine, path: lagrange("lagrange_engine")}`.
 
-`mix lagrange.install` (from `lagrange_gen`) then adds the gate aliases,
+`mix lagrange_gen.install` (from `lagrange_gen`) then adds the gate aliases,
 the gatehouse deps, a default `.gatehouse.exs` and the git hooks. Bump the
-pin by changing `ref:` and running `mix deps.update lagrange`.
+pin with `mix lagrange.upgrade <ref>`: it rewrites `ref:`, updates the
+dependency, runs the packages' upgraders and the precommit gate, and writes
+the commit message to `tmp/lagrange_upgrade_message.txt`.
 
 ## Working in this repository
 

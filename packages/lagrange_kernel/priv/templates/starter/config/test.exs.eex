@@ -7,7 +7,7 @@ config :<%= @app %>, start_platform?: false
 config :lagrange_model_access, resume_interrupted_steps?: false
 
 config :<%= @app %>, <%= @module %>.Repo,
-  username: "<%= @app %>_app",
+  username: System.get_env("LAGRANGE_TEST_DB_USER", "<%= @app %>_app"),
   password: System.get_env("LAGRANGE_TEST_DB_PASSWORD", "app"),
   hostname: System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
   port: String.to_integer(System.get_env("LAGRANGE_TEST_DB_PORT") || "5432"),

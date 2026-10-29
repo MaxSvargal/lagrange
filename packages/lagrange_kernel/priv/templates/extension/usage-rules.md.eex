@@ -1,7 +1,9 @@
 # <%= @app %> usage rules
 
-- Register the package in the product declaration:
-  `extensions do extension <%= @module %>.Extension end`. It contributes its
+- Install the package with `mix igniter.install <%= @app %>`: it registers
+  `extensions do extension <%= @module %>.Extension end` in the product
+  declaration and writes each config key with a default the product does not
+  set. It contributes its
   children, queues, crontab and Ash domains only through
   `<%= @module %>.Extension`.
 - Read app env only in the package's config module; map OS env to config in

@@ -1,9 +1,12 @@
 defmodule Ops.Starter do
   @moduledoc """
-  The starter product of `lagrange_platform.install` (`platform/FR-065`),
-  generated into `tmp/starter` against `packages/*`: it compiles with
-  warnings as errors, its tests pass, and it names no module tiered
-  internal.
+  The starter product of `lagrange_kernel.install` (`platform/FR-065`),
+  generated into `tmp/starter` against `packages/*`: it names no module
+  tiered internal, takes storage from its installer, compiles with warnings
+  as errors, its tests pass (`summarize` settles), its generated host
+  playbook passes Ansible's syntax check, the doctor passes, and its
+  release builds and boots against a throwaway PostgreSQL
+  (`platform/FR-076`).
   """
 
   alias Gatehouse.Graph.References
@@ -22,7 +25,8 @@ defmodule Ops.Starter do
     {"AXONN_TEST_DB_NAME", nil},
     {"LAGRANGE_TEST_DB_HOST", nil},
     {"LAGRANGE_TEST_DB_PORT", nil},
-    {"LAGRANGE_TEST_DB_NAME", nil}
+    {"LAGRANGE_TEST_DB_NAME", nil},
+    {"LAGRANGE_TEST_DB_USER", "axonn_app"}
   ]
 
   @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
@@ -35,17 +39,85 @@ defmodule Ops.Starter do
 
     public_only!(files, tiers(root))
 
-    for args <- [~w(compile --warnings-as-errors), ~w(test)] do
-      case System.cmd("mix", args, cd: dir, env: @env, stderr_to_stdout: true) do
-        {_, 0} ->
-          Mix.shell().info("starter product: mix #{Enum.join(args, " ")} passed")
+    for args <- [
+          ~w(lagrange_storage.install --yes),
+          ~w(compile --warnings-as-errors),
+          ~w(test),
+          ~w(lagrange.host.playbook),
+          ~w(host.converge --dry-run -- --syntax-check)
+        ],
+        do: mix!(dir, args, @env)
 
-        {output, _} ->
-          Mix.raise("starter product: mix #{Enum.join(args, " ")} failed\n" <> output)
-      end
+    seed_build(root, dir, "dev")
+    dev = List.keystore(@env, "MIX_ENV", 0, {"MIX_ENV", "dev"})
+
+    for args <- [~w(lagrange.doctor), ~w(release --overwrite --quiet)],
+        do: mix!(dir, args, dev)
+
+    boot!(root, dir)
+  end
+
+  defp mix!(dir, args, env) do
+    case System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true) do
+      {_, 0} -> Mix.shell().info("starter product: mix #{Enum.join(args, " ")} passed")
+      {output, _} -> Mix.raise("starter product: mix #{Enum.join(args, " ")} failed\n" <> output)
     end
+  end
 
-    :ok
+  @boot """
+  {:ok, _} = Application.ensure_all_started(:my_product)
+  true = is_pid(Process.whereis(MyProduct.Supervisor))
+  """
+
+  defp boot!(root, dir) do
+    {id, 0} =
+      System.cmd(
+        "docker",
+        ~w(run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres
+        -e POSTGRES_DB=my_product_dev) ++ [postgres_image(root)]
+      )
+
+    id = String.trim(id)
+
+    try do
+      {_, 0} =
+        System.cmd("docker", [
+          "exec",
+          id,
+          "sh",
+          "-c",
+          "until pg_isready -qh 127.0.0.1; do sleep 0.2; done"
+        ])
+
+      {port, 0} = System.cmd("docker", ["port", id, "5432/tcp"])
+      url = "ecto://postgres:postgres@#{String.trim(port)}/my_product_dev"
+      release = Path.join(dir, "_build/dev/rel/my_product/bin/my_product")
+      env = List.keystore(@env, "DATABASE_URL", 0, {"DATABASE_URL", url})
+
+      for {stage, code} <- [
+            {"migrate", "{:ok, _} = Lagrange.Platform.Release.migrate()"},
+            {"boot", @boot}
+          ] do
+        case System.cmd(release, ["eval", code], env: env, stderr_to_stdout: true) do
+          {_, 0} -> Mix.shell().info("starter product: release #{stage} passed")
+          {output, _} -> Mix.raise("starter product: release #{stage} failed\n" <> output)
+        end
+      end
+
+      :ok
+    after
+      System.cmd("docker", ["rm", "-f", id], stderr_to_stdout: true)
+    end
+  end
+
+  defp postgres_image(root) do
+    case Regex.run(
+           ~r/^(?:LAGRANGE|AXONN)_POSTGRES_IMAGE=(\S+)/m,
+           File.read!(Path.join(root, "services.env"))
+         ) do
+      [_, image] -> image
+      nil -> Mix.raise("starter product: services.env names no POSTGRES_IMAGE")
+    end
   end
 
   @doc "Writes the starter's files into `dir`, with the umbrella's deps, lock and built deps."
@@ -64,20 +136,19 @@ defmodule Ops.Starter do
       do: File.ln_s!(Path.join(root, "deps"), Path.join(dir, "deps"))
 
     File.cp!(Path.join(root, "mix.lock"), Path.join(dir, "mix.lock"))
-    seed_build(root, dir)
+    seed_build(root, dir, "test")
     files
   end
 
-  defp seed_build(root, dir) do
-    target = Path.join(dir, "_build/test/lib")
+  defp seed_build(root, dir, env) do
+    source = Path.join(root, "_build/#{env}/lib")
+    target = Path.join(dir, "_build/#{env}/lib")
     File.mkdir_p!(target)
 
-    for lib <- File.ls!(Path.join(root, "_build/test/lib")),
+    for lib <- if(File.dir?(source), do: File.ls!(source), else: []),
         File.dir?(Path.join(root, "deps/" <> lib)),
         not File.exists?(Path.join(target, lib)) do
-      File.cp_r!(Path.join(root, "_build/test/lib/" <> lib), Path.join(target, lib),
-        dereference_symlinks: true
-      )
+      File.cp_r!(Path.join(source, lib), Path.join(target, lib), dereference_symlinks: true)
     end
   end
 

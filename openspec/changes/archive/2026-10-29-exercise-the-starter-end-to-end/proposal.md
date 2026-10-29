@@ -20,8 +20,10 @@ Depends on: `install-extensions-with-igniter`, `diagnose-a-product`,
   with its installer, runs `mix lagrange.doctor`, builds the release,
   boots it and runs the `summarize` pipeline once against the model-access
   fake.
-- It writes the playbook with `mix lagrange.host.playbook` and runs `mix
-  host.rehearse` over it.
+- The starter keeps its host data: `ops/host.exs`, a placeholder inventory,
+  the Ansible pin and collections.
+- It writes the playbook with `mix lagrange.host.playbook` and
+  syntax-checks it with `mix host.converge --dry-run -- --syntax-check`.
 - The starter README links this step as the worked example.
 
 ## Non-Goals
@@ -39,7 +41,7 @@ None.
 ### Modified Capabilities
 
 - `platform`: adds `platform/FR-076`, the starter installs, boots, runs and
-  rehearses its deploy in the gate.
+  syntax-checks its host playbook in the gate.
 
 ## Impact
 

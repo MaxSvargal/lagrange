@@ -146,3 +146,4 @@ module LagrangeAdminWeb.StepUp
 module LagrangeAdminWeb.Swimlanes
 module LagrangeAdminWeb.Telemetry
 module LagrangeAdminWeb.TenantSection
+module Mix.Tasks.LagrangeAdminKit.Install

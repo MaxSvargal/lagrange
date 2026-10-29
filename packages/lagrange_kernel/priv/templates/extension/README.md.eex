@@ -1,6 +1,13 @@
 # <%= @app %>
 
-A Lagrange extension. Register it in the product declaration:
+A Lagrange extension. Install it into a product, which registers it in the
+product declaration and writes its config keys:
+
+```bash
+mix igniter.install <%= @app %>
+```
+
+The entry it writes:
 
 ```elixir
 extensions do

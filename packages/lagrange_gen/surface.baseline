@@ -160,7 +160,6 @@ own-package LagrangeGen.identifier!/1
 own-package LagrangeGen.names/1
 own-package LagrangeGen.page_base/2
 own-package LagrangeGen.sample/1
-own-package Mix.Tasks.Lagrange.Install.usage_rules/1
 own-package Mix.Tasks.LagrangeGen.Upgrade.to_last_good_build/2
 own-package Mix.Tasks.LagrangeGen.Upgrade.to_runtime_helpers/2
 own-package Mix.Tasks.LagrangeGen.Upgrade.to_test_kit/2

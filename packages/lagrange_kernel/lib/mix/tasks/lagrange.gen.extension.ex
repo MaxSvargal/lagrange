@@ -5,8 +5,9 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
   @moduledoc """
   Scaffolds the package `APP` at `DIR` (default `packages/APP`)
   (`platform/FR-072`): its `mix.exs`, `<Module>.Extension` implementing
-  `Lagrange.Extension`, `CHANGELOG.md`, `usage-rules.md` and a README naming
-  its spec namespace.
+  `Lagrange.Extension`, its `mix igniter.install APP` task and that task's
+  test (`platform/FR-074`), `CHANGELOG.md`, `usage-rules.md` and a README
+  naming its spec namespace.
 
       mix lagrange.gen.extension APP [--path DIR] [--capability NAME] [--packages DIR]
 
@@ -39,15 +40,23 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
     module = Macro.camelize(app)
     path = Macro.underscore(module)
     capability = opts[:capability] || app |> String.replace_prefix("lagrange_", "") |> String.replace("_", "-")
-    assigns = [app: app, module: module, capability: capability, deps: dep(opts[:packages])]
+    assigns = [app: app, module: module, capability: capability, deps: deps(opts[:packages])]
     root = Path.join(:code.priv_dir(:lagrange_kernel), "templates/extension")
 
     for template <- Path.wildcard(Path.join(root, "**/*.eex")), into: %{} do
-      file = template |> Path.relative_to(root) |> String.replace("__path__", path)
+      file = template |> Path.relative_to(root) |> String.replace("__path__", path) |> String.replace("__app__", app)
       {String.replace_suffix(file, ".eex", ""), EEx.eval_file(template, assigns: assigns)}
     end
   end
 
-  defp dep(nil), do: ~s({:lagrange_resource, "~> 0.1"})
-  defp dep(packages), do: ~s({:lagrange_resource, path: "#{Path.join(packages, "lagrange_resource")}"})
+  defp deps(packages) do
+    Enum.map_join(
+      [dep(:lagrange_resource, packages), dep(:lagrange_kernel, packages), ~s({:igniter, "~> 0.6", optional: true})],
+      ",\n",
+      &("      " <> &1)
+    )
+  end
+
+  defp dep(package, nil), do: ~s({:#{package}, "~> 0.1"})
+  defp dep(package, packages), do: ~s({:#{package}, path: "#{Path.join(packages, to_string(package))}"})
 end

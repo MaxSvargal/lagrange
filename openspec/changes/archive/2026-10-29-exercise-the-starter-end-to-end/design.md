@@ -7,7 +7,7 @@
 
 ## Reuse record
 
-- `Ops.Starter`, the installers, the doctor, `host.rehearse`.
+- `Ops.Starter`, the installers, the doctor, `lagrange.host.playbook`, `host.converge --dry-run`.
 
 ## Enforcement
 

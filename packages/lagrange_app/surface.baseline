@@ -29,7 +29,6 @@ product LagrangeApp.Probe.report/1
 product LagrangeApp.Wiring.check/2
 product LagrangeApp.Wiring.command/0
 test-only LagrangeApp.Config.get_env/3
-test-only LagrangeApp.Env.get/2
 test-only LagrangeApp.Port.impl/2
 test-only LagrangeApp.RemoteIp.client/2
 test-only LagrangeApp.Who.as/2

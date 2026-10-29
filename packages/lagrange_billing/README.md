@@ -5,6 +5,9 @@ Plans, subscriptions, credit packs and the payment provider boundary
 `Lagrange.Billing.Extension` contributes the billing domain, its migrations,
 the `:billing_events` queue and its boot checks.
 
+`mix igniter.install lagrange_billing` adds it to a product: the dependency, the
+`extensions` entry and its config keys with defaults.
+
 ```elixir
 # mix.exs
 {:lagrange_billing, path: "../../packages/lagrange_billing", env: Mix.env()}

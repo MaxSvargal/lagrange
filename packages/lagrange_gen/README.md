@@ -15,7 +15,7 @@ arguments changes nothing.
 | `mix lagrange_gen.gen.page /notes` | the page, its route, a test |
 | `mix lagrange_gen.gen.operation rename_task --entity Task --kind update --inputs title` | the operation, its form on a page, a test that submits it filled, blank and at another visitor's row |
 | `mix lagrange_gen.gen.acceptance adding_a_task` | a test under `test/acceptance/` written against what a visitor sees |
-| `mix lagrange.install` | the agent setup: `usage_rules` with the Lagrange, Ash and Phoenix skills and the `openspec-*` skills, `AGENTS.md`, `CLAUDE.md`, a `setup` alias that links the OpenSpec schemas and the git hooks, the `precommit`, `prepush` and `openspec.check` aliases those hooks run, the `gatehouse` and `gatehouse_openspec` dependencies and a default `.gatehouse.exs` |
+| `mix lagrange_gen.install` | the agent setup: `usage_rules` with the Lagrange, Ash and Phoenix skills and the `openspec-*` skills, `AGENTS.md`, `CLAUDE.md`, a `setup` alias that links the OpenSpec schemas and the git hooks, the `precommit`, `prepush` and `openspec.check` aliases those hooks run, the `gatehouse` and `gatehouse_openspec` dependencies and a default `.gatehouse.exs` |
 
 Every task accepts `--yes` to apply without asking.
 

@@ -7,6 +7,9 @@ contributes the workspace session registry, the assets domain, its migrations
 and its boot checks; `Lagrange.Platform.Application.children/3` starts
 `Lagrange.Storage.Repository.Guard` first when storage is registered.
 
+`mix igniter.install lagrange_storage` adds it to a product: the dependency, the
+`extensions` entry and its config keys with defaults.
+
 ```elixir
 # mix.exs
 {:lagrange_storage, path: "../../packages/lagrange_storage", env: Mix.env()}

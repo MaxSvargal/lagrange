@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix lagrange_storage.upgrade <from> <to>` moves storage's config keys
+  from `:lagrange_platform` to `:lagrange_storage` (`platform/FR-075`).
+- `mix igniter.install lagrange_storage` registers `Lagrange.Storage.Extension` in the product and writes its
+  config keys the product does not set (`platform/FR-074`).
 - Split from `lagrange_platform`. Config keys `Lagrange.Storage.Filesystem`,
   `Lagrange.Storage.Objects`, `Lagrange.Storage.Repository.Guard` and
   `Lagrange.Assets.Asset` move to `:lagrange_storage`; the old keys are read

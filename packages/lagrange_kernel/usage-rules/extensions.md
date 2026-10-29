@@ -30,6 +30,15 @@ defmodule MyExt.Extension do
 end
 ```
 
+`mix igniter.install APP` installs a package into a product
+(`platform/FR-074`): it registers the extension, writes each `config_keys/0`
+option with a default the product does not set into `config/runtime.exs`,
+and adds `lagrange_routes()` to a router with `shell_pipelines` when the
+extension has routes. A second run changes nothing. A package's
+`<app>.install` task calls `Lagrange.Product.Installer.install/2`; the
+scaffold writes one. A product without a section gets the default set
+written out with the new extension, so nothing else changes.
+
 The product registers it, in start order:
 
 ```elixir

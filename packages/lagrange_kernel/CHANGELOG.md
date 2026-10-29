@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- The starter product depends on `igniter` in dev and test, so the extension
+  installers run in it; reads `DATABASE_URL` outside test; and its tests
+  connect as `LAGRANGE_TEST_DB_USER`, `<app>_app` when unset. Its README
+  names the gate step that installs, boots and runs it (`platform/FR-076`).
+- The starter product keeps its host data: `ops/host.exs`, an inventory
+  with one placeholder `platform` host, the Ansible pin and collections, so
+  `mix lagrange.host.playbook` writes its playbook as generated
+  (`platform/FR-076`).
+- `mix lagrange_kernel.upgrade <from> <to>` renames `Lagrange.Effects` and
+  its modules to `Lagrange.Outbox` and drops
+  `config :lagrange_platform, :tenant_content_domains`, each only when the
+  refs cross the commit that changed it; `Lagrange.Product.Upgrade` runs a
+  package upgrader's steps that way (`platform/FR-075`).
+- `mix lagrange_kernel.install` makes the project a starter product by
+  editing it: missing deps, `mod` and `elixirc_paths` in `mix.exs`, missing
+  keys in existing config files, the Ash and Ecto formatter imports; other
+  files only when absent (`platform/FR-074`). `mix lagrange_platform.install`
+  runs it. `Lagrange.Product.Installer` is what each extension's
+  `<app>.install` task writes; `mix lagrange.gen.extension` scaffolds that
+  task and its test, and the package now depends on `lagrange_kernel` and
+  optional `igniter`. `Lagrange.Platform.Application.default_extensions/0`
+  names the default set.
 - `Lagrange.Platform.Repo.PoolSize.default/1` counts the queues Oban runs,
   the kernel's and extensions' gathered ones beside `config :<otp_app>, Oban`'s,
   so a product listing only its own queues no longer gets a pool short by

@@ -1573,3 +1573,51 @@ configuration value.
 #### Scenario: the results print as JSON {#platform/FR-073/S3}
 - **WHEN** the doctor runs with `--json`
 - **THEN** it prints a JSON list with each check's name, status and fix, and no configuration value
+
+### Requirement: `platform/FR-074` — an extension installs in one idempotent command
+
+Each extension package SHALL ship an Igniter task `<package>.install` that
+adds the extension to the product's `extensions` section and writes each of
+its configuration keys that the product does not set. Running it a second
+time SHALL change no file. It SHALL never overwrite a value the product
+already sets.
+
+#### Scenario: an extension is installed {#platform/FR-074/S1}
+- **WHEN** `mix igniter.install lagrange_storage` runs in a product without storage
+- **THEN** the product's `extensions` lists storage, its keys are in `config/runtime.exs`, and the doctor passes
+
+#### Scenario: a second install changes nothing {#platform/FR-074/S2}
+- **WHEN** the same installer runs again
+- **THEN** no file changes
+
+### Requirement: `platform/FR-075` — a pin bump runs in one command
+
+`mix lagrange.upgrade <ref>` SHALL move the product's Lagrange pin to
+`<ref>`, update its dependencies, run every upgrader that the product's
+packages ship for the change between the old and the new ref, run the
+product's precommit gate and write a commit message file holding the new
+ref and the changes between the refs to the packages the product uses. It
+SHALL NOT commit. With `--dry-run` it SHALL write no file.
+
+#### Scenario: a pin bump rewrites a renamed module {#platform/FR-075/S1}
+- **WHEN** the new ref renames a module the product calls and ships its upgrader
+- **THEN** the product's call names the new module, the gate result is printed and the message file lists the rename
+
+#### Scenario: a dry run writes nothing {#platform/FR-075/S2}
+- **WHEN** the task runs with `--dry-run`
+- **THEN** it prints the diff and the message, and no file changes
+
+### Requirement: `platform/FR-076` — the starter is exercised end to end
+
+The gate SHALL generate the starter product, install one extension with its
+installer, pass the doctor, boot the release, run one pipeline to a settled
+state, and syntax-check the host playbook it generates. A failure SHALL
+name the stage that failed.
+
+#### Scenario: the starter runs a pipeline after an install {#platform/FR-076/S1}
+- **WHEN** the starter is generated and storage is installed into it
+- **THEN** the doctor passes, the release boots and `summarize` settles
+
+#### Scenario: the starter's playbook passes the syntax check {#platform/FR-076/S2}
+- **WHEN** `mix lagrange.host.playbook` writes the starter's playbook
+- **THEN** `mix host.converge --dry-run -- --syntax-check` passes over it

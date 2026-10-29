@@ -1,0 +1,54 @@
+if Code.ensure_loaded?(Igniter.Mix.Task) do
+  defmodule Mix.Tasks.LagrangeKernel.Upgrade do
+    use Boundary, classify_to: Lagrange.Platform.Release
+    @example "mix lagrange_kernel.upgrade 46e28e52 e10b9f07"
+    @moduledoc """
+    Moves a product across the kernel's renames between two framework refs
+    (`platform/FR-075`): `Lagrange.Effects` and its modules become
+    `Lagrange.Outbox`, and `config :lagrange_platform, :tenant_content_domains`,
+    which the registered extensions now derive, goes.
+    `mix lagrange.upgrade` runs it.
+
+    ```bash
+    #{@example}
+    ```
+    """
+    @shortdoc "Upgrades a product across the kernel's renames"
+
+    use Igniter.Mix.Task
+
+    alias Lagrange.Product.Upgrade
+
+    @outbox [
+      {Lagrange.Effects.Outbox, Lagrange.Outbox},
+      {Lagrange.Effects.Workers.RunEffect, Lagrange.Outbox.Workers.RunEffect},
+      {Lagrange.Effects.Run, Lagrange.Outbox.Run},
+      {Lagrange.Effects.Attempt, Lagrange.Outbox.Attempt},
+      {Lagrange.Effects.Changes.EnqueueAttempt, Lagrange.Outbox.Changes.EnqueueAttempt},
+      {Lagrange.Effects, Lagrange.Outbox}
+    ]
+
+    @impl Igniter.Mix.Task
+    def info(_argv, _composing_task),
+      do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example, positional: [:from, :to]}
+
+    @impl Igniter.Mix.Task
+    def supports_umbrella?, do: true
+
+    @impl Igniter.Mix.Task
+    def igniter(igniter) do
+      %{from: from, to: to} = igniter.args.positional
+
+      Upgrade.run(
+        igniter,
+        from,
+        to,
+        [
+          {"111f386b", &Upgrade.rename(&1, @outbox)},
+          {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)}
+        ],
+        Lagrange.Env.get("LAGRANGE_PATH")
+      )
+    end
+  end
+end

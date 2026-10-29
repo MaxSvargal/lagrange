@@ -23,4 +23,27 @@ defmodule Mix.Tasks.Lagrange.Gen.ExtensionTest do
     assert module == LagrangeGenProbe.Extension
     assert Lagrange.Extension.extension?(module)
   end
+
+  @tag subject: "Mix.Tasks.Lagrange.Gen.Extension/scaffolds-an-install-task-whose-test-passes"
+  test "scaffolds an install task, and the package's own installer test passes", %{tmp_dir: dir} do
+    LagrangeTestKit.Shell.capture()
+
+    Mix.Tasks.Lagrange.Gen.Extension.run(["lagrange_gen_installed", "--path", dir, "--packages", ".."])
+
+    mix = File.read!(Path.join(dir, "mix.exs"))
+    assert mix =~ ~s({:lagrange_kernel, path: "../lagrange_kernel"})
+    assert mix =~ ~s({:igniter, "~> 0.6", optional: true})
+
+    for file <- ~w(lib/lagrange_gen_installed/extension.ex lib/mix/tasks/lagrange_gen_installed.install.ex),
+        do: Code.compile_file(Path.join(dir, file))
+
+    [{test, _binary}] = Code.compile_file(Path.join(dir, "test/mix/tasks/lagrange_gen_installed_install_test.exs"))
+    assert File.read!(Path.join(dir, "test/test_helper.exs")) =~ "ExUnit.start()"
+
+    ran =
+      for {name, 1} <- test.__info__(:functions), String.starts_with?(to_string(name), "test "),
+          do: apply(test, name, [%{}])
+
+    assert length(ran) == 1
+  end
 end

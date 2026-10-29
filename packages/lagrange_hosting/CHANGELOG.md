@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix igniter.install lagrange_hosting` registers `Lagrange.Hosting.Extension`
+  in the product; name the product's port in its `options:`
+  (`platform/FR-074`).
 - `lagrange_browser` is named with `env: Mix.env()` like its sibling path
   deps, so a product naming it the same way resolves without a conflict.
 - Host roles move here from `lagrange_host` and axonn (`deployment/FR-095`):
