@@ -1,7 +1,7 @@
 # Testing practices
 
-One line per practice. The `write-tests` skill applies this page in
-order; "Reach for" names the `LagrangeTestKit.surface/0` entry first.
+One line per practice. `write-tests` applies this page in order; "Reach
+for" names the `LagrangeTestKit.surface/0` entry first.
 
 ## Practices
 

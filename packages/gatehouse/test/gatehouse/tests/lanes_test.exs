@@ -124,6 +124,14 @@ defmodule Gatehouse.Tests.LanesTest do
     assert Lanes.OneSuite.base_lanes() == [{"test", "", [], []}]
   end
 
+  test "--help and -h print usage and run nothing" do
+    for flag <- ["--help", "-h"] do
+      assert :ok = Lanes.main([flag], table: Table)
+      assert_received {:mix_shell, :info, [usage]}
+      assert usage =~ "mix test.lanes"
+    end
+  end
+
   test "--dry-run prints each lane with its env and runs nothing", %{root: root} do
     assert :ok = Lanes.main(["--dry-run", "--set", "first"], root: root, table: Table)
     assert_received {:mix_shell, :info, ["one: mix test in one MIX_ENV=test"]}
