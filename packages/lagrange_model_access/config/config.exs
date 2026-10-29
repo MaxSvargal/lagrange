@@ -6,6 +6,8 @@ import_config "../../lagrange_platform/config/config.exs"
 config :lagrange_model_access, ash_domains: [Lagrange.ModelAccess]
 
 if config_env() == :test do
+  config :lagrange_observability, ash_domains: [Lagrange.Observability]
+
   config :ash_sandbox, AshSandbox.EncryptedSecret,
     key: "i6Sg1FnEGhBjbEhsbJeNTwnKJdFIab25N8B1g3bpYnI="
 

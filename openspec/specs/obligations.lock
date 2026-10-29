@@ -1273,6 +1273,21 @@ platform/FR-071	a1f270e466a7
 	platform/FR-071/S1	cb0e3e3d3f34
 	platform/FR-071/S2	f6620cc59e1f
 	platform/FR-071/S3	b2fdb5fed164
+platform/FR-072	85763c21c942
+	platform/FR-072/S1	6acb82e50358
+	platform/FR-072/S2	92e28001f870
+	platform/FR-072/S3	f98593053b93
+	platform/FR-072/S4	27b770a4d4aa
+	platform/FR-072/S5	fdb2a64f28a4
+	platform/FR-072/S6	a0a07b4f7928
+	platform/FR-072/S7	d59fc207d3a7
+	platform/FR-072/S8	673ad7b7aa15
+	platform/FR-072/S9	3752f4d9ad05
+	platform/FR-072/S10	0ead36d7a568
+platform/FR-073	a5b302a73352
+	platform/FR-073/S1	2e4f8b2dc0b8
+	platform/FR-073/S2	26808448c68e
+	platform/FR-073/S3	50af81376efc
 platform/FR-078	47f80573b6ad
 	platform/FR-078/S1	29049dadb0a1
 	platform/FR-078/S2	4132d9609d9e
@@ -2106,6 +2121,9 @@ web-shell/FR-408	ed56b55cba3c
 web-shell/FR-409	27454319d704
 	web-shell/FR-409/S1	909a02dcee4e
 	web-shell/FR-409/S2	a07ec3d51697
+web-shell/FR-410	4b246e231353
+	web-shell/FR-410/S1	424b3e714519
+	web-shell/FR-410/S2	5c21575dd59d
 webhooks/FR-001	077343a52305
 	webhooks/FR-001/S1	e842e7774f16
 	webhooks/FR-001/S2	25374243ad0c

@@ -11,4 +11,5 @@ Type=oneshot
 {% endfor %}
 EnvironmentFile=/etc/{{ lagrange_product }}/slot-%i.env
 EnvironmentFile=-{{ axonn_platform_migrator_env }}
+ExecStartPre={{ axonn_slot_bin }} eval Lagrange.Platform.Application.doctor!()
 ExecStart={{ axonn_slot_bin }} eval Axonn.Release.setup()

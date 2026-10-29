@@ -8,6 +8,8 @@ defmodule Mix.Tasks.Host.Deploy do
       mix host.deploy [--host NAME] [--no-start]
 
   The host half holds the deploy lock, so a second deploy is refused while one runs.
+  The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a
+  failing check stops the deploy before the switch and its lines print here.
   """
   use Mix.Task
 

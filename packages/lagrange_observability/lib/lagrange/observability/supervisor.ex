@@ -6,8 +6,13 @@ defmodule Lagrange.Observability.Supervisor do
   """
   use Supervisor
 
-  @doc false
-  def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
+  @doc "Starts the supervisor, or answers `:ignore` when the node already runs it."
+  def start_link(opts) do
+    case Supervisor.start_link(__MODULE__, opts, name: __MODULE__) do
+      {:error, {:already_started, _pid}} -> :ignore
+      started -> started
+    end
+  end
 
   @impl Supervisor
   def init(_opts) do

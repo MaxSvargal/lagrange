@@ -31,12 +31,16 @@ defmodule LagrangeHost.ReleaseProbeTest do
         tail -n +2 "$f" >"$f.next"
         mv "$f.next" "$f"
         exit "${code:-0}" ;;
+      axonn-setup@*)
+        [ -f #{dir}/setup-fails ] && exit 1 ;;
       esac ;;
     esac
     exit 0
     """)
 
     File.chmod!(Path.join(bin, "systemctl"), 0o755)
+    File.write!(Path.join(bin, "journalctl"), "#!/bin/sh\ncat #{dir}/journal 2>/dev/null\n")
+    File.chmod!(Path.join(bin, "journalctl"), 0o755)
     File.write!(Path.join(bin, "health"), "#!/bin/sh\nexit 0\n")
     File.chmod!(Path.join(bin, "health"), 0o755)
 
@@ -51,6 +55,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
       {"AXONN_RELEASE", "axonn"},
       {"AXONN_PRODUCT_ENV", Path.join(dir, "none.env")},
       {"AXONN_SYSTEMCTL", Path.join(bin, "systemctl")},
+      {"AXONN_JOURNALCTL", Path.join(bin, "journalctl")},
       {"AXONN_SLOT_HEALTH", Path.join(bin, "health")},
       {"AXONN_EDGE_SETTLE", "0"},
       {"AXONN_DEPLOY_MARKER", Path.join(dir, "marker")},
@@ -125,6 +130,35 @@ defmodule LagrangeHost.ReleaseProbeTest do
       assert calls(ctx) =~ "start axonn@a.service"
       assert outcome(ctx) == ""
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
+    end
+  end
+
+  describe "platform/FR-073: the doctor runs before the slot switch" do
+    @setup_unit Path.expand("../priv/ansible/roles/platform/templates/axonn-setup@.service.j2", __DIR__)
+
+    @tag subject: "platform/FR-073/doctor-stops-before-the-switch"
+    test "a release whose doctor fails a key stops before the switch, naming the key", ctx do
+      serve_old(ctx)
+      probes(ctx, "a", [0])
+      File.write!(Path.join(ctx.dir, "setup-fails"), "")
+
+      File.write!(
+        Path.join(ctx.dir, "journal"),
+        "ok product\nfail identity_base_url `config :lagrange_platform, :identity_base_url` is not set.\n"
+      )
+
+      assert {out, 1} = activate(ctx)
+      assert out =~ "fail identity_base_url `config :lagrange_platform, :identity_base_url`"
+      assert out =~ "#{@old} is still serving"
+      refute calls(ctx) =~ "start axonn@a.service"
+      assert File.read_link!(Path.join(ctx.deployed, "current")) == @old
+    end
+
+    @tag subject: "platform/FR-073/setup-unit-runs-the-doctor-first"
+    test "the slot's setup unit runs the doctor before the setup" do
+      [pre, start] = Regex.scan(~r/^Exec(?:StartPre|Start)=.*$/m, File.read!(@setup_unit)) |> List.flatten()
+      assert pre =~ ~r/^ExecStartPre=.* eval Lagrange.Platform.Application.doctor!\(\)$/
+      assert start =~ "Release.setup()"
     end
   end
 end

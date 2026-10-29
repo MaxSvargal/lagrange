@@ -4,6 +4,24 @@
 
 - The starter's test repo connects as `<app>_app` and reads
   `LAGRANGE_TEST_DB_*`, the role `mix lagrange.db.roles` creates.
+- `mix lagrange.doctor` (in `lagrange_model_access`, beside the boot) runs
+  every boot check without starting the tree and prints one `ok|warn|fail`
+  line each, or JSON with `--json`; `--env` and `--skip` choose the config
+  and the checks (`platform/FR-073`). `boot!/0` runs the delegated CLI and
+  stop-grace checks in the same list, so one raise reports them too.
+
+- A product declaration's `extensions` section registers each
+  `Lagrange.Extension`, in start order; without it the default set runs, and
+  an empty one runs the kernel only (`platform/FR-072`). A module that does
+  not implement the contract, or one named twice, fails compilation.
+- `Lagrange.Platform.Kernel` holds the platform services' queues and crontab;
+  `Lagrange.Platform.Config.jobs/0` reads them from it for one pin.
+- `Lagrange.Storage.Extension` registers storage's Ash domains.
+- `Lagrange.Platform.Migrations.paths/1` derives the layers from the
+  registered extensions when `migration_apps` is unset and the product
+  declares an `extensions` section; tenant content adds each extension's
+  `tenant_content/0`.
+- `mix lagrange.gen.extension APP` scaffolds an extension package.
 
 - `Lagrange.Platform.Application.boot!/0` loads the product declaration and
   refuses to boot when `config :lagrange_platform, product:` is unset or not a

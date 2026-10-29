@@ -1,0 +1,22 @@
+defmodule <%= @module %>.Extension do
+  @moduledoc "<%= @module %> as a product registers it (spec namespace `<%= @capability %>`)."
+  @behaviour Lagrange.Extension
+
+  @impl Lagrange.Extension
+  def children(_options), do: []
+
+  @impl Lagrange.Extension
+  def queues, do: []
+
+  @impl Lagrange.Extension
+  def crontab, do: []
+
+  @impl Lagrange.Extension
+  def ash_domains, do: []
+
+  @impl Lagrange.Extension
+  def provides, do: []
+
+  @impl Lagrange.Extension
+  def requires, do: []
+end

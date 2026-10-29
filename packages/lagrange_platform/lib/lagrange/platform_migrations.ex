@@ -5,14 +5,17 @@ defmodule Lagrange.Platform.Migrations do
   the parts of a split migration as applied where the database applied the
   migration before it was split (`platform/FR-047`, `platform/FR-048`).
 
-  The layers are the repo config's `migration_apps`, lowest first, and default
-  to the repo's `otp_app`.
+  The layers are the repo config's `migration_apps`, lowest first. Without
+  it, a product that declares an `extensions` section migrates the kernel's
+  layers, each registered extension's `migrations_path/0`, then the repo's
+  `otp_app` (`platform/FR-072`); any other, the repo's `otp_app`.
   """
   @moduledoc tier: :internal
 
   @splits_file Path.expand("../../priv/repo/splits.exs", __DIR__)
   @external_resource @splits_file
   @splits @splits_file |> Code.eval_file() |> elem(0)
+  @kernel [:lagrange_platform, :lagrange_engine, :lagrange_observability]
   @contraction ~r/^\s*@contraction\s+true\b/m
 
   @doc "Each split migration's version and the versions split from it."
@@ -23,8 +26,29 @@ defmodule Lagrange.Platform.Migrations do
   @spec paths(Ecto.Repo.t()) :: [Path.t()]
   def paths(repo) do
     config = repo.config()
-    apps = config[:migration_apps] || [Keyword.fetch!(config, :otp_app)]
-    for app <- apps, do: Application.app_dir(app, "priv/repo/migrations")
+    own = Application.app_dir(Keyword.fetch!(config, :otp_app), "priv/repo/migrations")
+
+    case {config[:migration_apps], registered()} do
+      {nil, nil} ->
+        [own]
+
+      {nil, extensions} ->
+        kernel = for app <- @kernel, :code.lib_dir(app) != {:error, :bad_name}, do: Application.app_dir(app, "priv/repo/migrations")
+        layers = Enum.map(extensions, &Lagrange.Extension.get(&1.module, :migrations_path))
+        Enum.uniq(kernel ++ Enum.reject(layers, &is_nil/1) ++ [own])
+
+      {apps, _extensions} ->
+        for app <- apps, do: Application.app_dir(app, "priv/repo/migrations")
+    end
+  end
+
+  defp registered do
+    with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_platform, :product),
+         true <- Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) do
+      Lagrange.Product.Info.extensions(product)
+    else
+      _ -> nil
+    end
   end
 
   @doc """

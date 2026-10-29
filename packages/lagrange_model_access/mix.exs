@@ -86,6 +86,7 @@ defmodule LagrangeModelAccess.MixProject do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_observability, path: "../lagrange_observability", only: :test, env: Mix.env()},
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_platform, path: "../lagrange_platform", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},

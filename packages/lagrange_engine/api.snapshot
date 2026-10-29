@@ -1530,6 +1530,7 @@ module Lagrange.Engine.HostProject
 module Lagrange.Engine.Invariant
 module Lagrange.Engine.Invariants
 module Lagrange.Engine.Invocations
+module Lagrange.Engine.Kernel
 module Lagrange.Engine.Lifecycle
 module Lagrange.Engine.Mcp
 module Lagrange.Engine.Mcp.Scope

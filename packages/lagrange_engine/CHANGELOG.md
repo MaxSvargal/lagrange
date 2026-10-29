@@ -10,6 +10,13 @@
 - `Lagrange.Engine.Flow` is the one DSL entry point. `use
   Lagrange.Engine.Pipeline.Dsl` still compiles, through `Flow`, with a
   deprecation warning; it is removed in the next release.
+- The stop-grace boot message names the keys and no longer prints their
+  values.
+
+- `Lagrange.Engine.Kernel` holds the engine's queues and crontab;
+  `Lagrange.Engine.Config.jobs/0` reads them from it for one pin
+  (`platform/FR-072`).
+
 - The examples formatter fails a run on a test key two modules hold under
   `LAGRANGE_PREPUSH` as well as `AXONN_PREPUSH`.
 - The coverage formatter reads `LAGRANGE_ENGINE_TEST_COVERAGE`, else

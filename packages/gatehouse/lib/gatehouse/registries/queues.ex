@@ -1,7 +1,7 @@
 defmodule Gatehouse.Registries.Queues do
   @moduledoc """
   Oban queues (`testing/FR-307`): declared by each package's `queues:`
-  lists and the repository's config, used by `use Oban.Worker, queue:` and
+  lists and `queues/0` functions and the repository's config, used by `use Oban.Worker, queue:` and
   AshOban's `queue/1`. A worker on a queue only other packages declare,
   none of them a `kernel:` package, conflicts.
 

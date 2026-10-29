@@ -47,4 +47,13 @@ defmodule Lagrange.Product.Info do
   @spec capabilities(module()) :: [atom()]
   def capabilities(product),
     do: Enum.map(Extension.get_entities(product, [:capabilities]), & &1.name)
+
+  @doc "The registered extensions, or `nil` when the product declares no `extensions` section."
+  @spec extensions(module()) :: [Lagrange.Product.Extension.t()] | nil
+  def extensions(product) do
+    case Extension.get_entities(product, [:extensions]) do
+      [] -> if Map.has_key?(product.spark_dsl_config(), [:extensions]), do: [], else: nil
+      extensions -> extensions
+    end
+  end
 end

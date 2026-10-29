@@ -167,9 +167,9 @@ defmodule Lagrange.Engine.Runtime do
       :ok
     else
       raise ArgumentError,
-            "config :lagrange_engine, Lagrange.Engine.Runtime, stop_grace_ms: #{stop_grace_ms()} must be " <>
-              "above interrupt_grace_ms + exit_grace_ms (#{escalation}), or a stopped turn is " <>
-              "killed before the harness can answer it"
+            "`config :lagrange_engine, Lagrange.Engine.Runtime, stop_grace_ms:` must be above " <>
+              "`interrupt_grace_ms + exit_grace_ms`, or a stopped turn is killed before the " <>
+              "harness can answer it"
     end
   end
 end

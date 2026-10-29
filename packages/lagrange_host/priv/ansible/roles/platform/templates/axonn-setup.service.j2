@@ -12,6 +12,7 @@ RemainAfterExit=yes
 {{ line }}
 {% endfor %}
 EnvironmentFile=-{{ axonn_platform_migrator_env }}
+ExecStartPre={{ axonn_release_bin }} eval Lagrange.Platform.Application.doctor!()
 ExecStart={{ axonn_release_bin }} eval Axonn.Release.setup()
 
 [Install]

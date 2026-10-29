@@ -1,0 +1,10 @@
+# <%= @app %> usage rules
+
+- Register the package in the product declaration:
+  `extensions do extension <%= @module %>.Extension end`. It contributes its
+  children, queues, crontab and Ash domains only through
+  `<%= @module %>.Extension`.
+- Read app env only in the package's config module; map OS env to config in
+  the product's `runtime.exs`.
+- Gate a child, queue or cron entry on a capability as
+  `{:capability, name, entry}`.

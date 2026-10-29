@@ -71,18 +71,7 @@ defmodule Lagrange.Engine.Config do
 
   @doc "The Oban queues the engine's workers run on, and the engine's crontab."
   @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
-  def jobs do
-    [
-      queues: [stages: 10, run_reconcile: 1, experiments: 1, trigger_convergence: 4],
-      crontab: [
-        {"* * * * *", Lagrange.Engine.Workers.RunReconcileWorker},
-        {"* * * * *", Lagrange.Engine.Workers.BudgetLiftWorker},
-        {"*/15 * * * *", Lagrange.Engine.Evals.Experiments.GuardrailWorker},
-        {"17 4 * * *", Lagrange.Engine.Workers.RawCaptureSweepWorker},
-        {"47 4 * * *", Lagrange.Engine.Workers.CompactRunHistoryWorker}
-      ]
-    ]
-  end
+  def jobs, do: [queues: Lagrange.Engine.Kernel.queues(), crontab: Lagrange.Engine.Kernel.crontab()]
 
   defp running_queues do
     Oban.config(oban()).queues

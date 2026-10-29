@@ -1461,3 +1461,82 @@ switch. The platform repo SHALL set the tenant only transaction-locally.
 #### Scenario: a system path reads across tenants {#platform/FR-078/S5}
 - **WHEN** RLS is enabled and the purge runs on the system repo
 - **THEN** it removes the offboarded tenant's rows and no other tenant's
+
+### Requirement: `platform/FR-072` — a package contributes to a product through one extension contract
+
+A package SHALL add supervised children, job queues, scheduled jobs,
+capabilities, migrations and boot checks to a product only through the
+extension contract, and a product SHALL run exactly the extensions its
+declaration registers, the platform's services by default. A child, queue
+or schedule whose extension requires a capability the product does not
+hold SHALL NOT start. Two extensions declaring the same queue with
+different limits, or claiming the same capability, SHALL stop the boot
+naming both. An extension that requires a capability no registered
+extension provides SHALL stop the boot naming the extension and the
+capability. Kernel services SHALL always run and SHALL NOT be registered.
+With no `extensions` section the registered set SHALL be billing, model
+access and storage; an empty section SHALL register none.
+
+#### Scenario: a registered extension starts {#platform/FR-072/S1}
+- **WHEN** a product registers an extension declaring a child and a queue
+- **THEN** the release starts both after the core children
+
+#### Scenario: an unheld capability starts nothing {#platform/FR-072/S2}
+- **WHEN** an extension's queue requires `:app_hosting` and the product does not hold it
+- **THEN** the queue does not start, and the product's other queues do
+
+#### Scenario: a module that is not an extension does not compile {#platform/FR-072/S3}
+- **WHEN** a product's `extensions` section names a module that does not implement the contract
+- **THEN** compilation fails naming the module and the declaring file
+
+#### Scenario: conflicting queues stop the boot {#platform/FR-072/S4}
+- **WHEN** two registered extensions declare `:maintenance` with limits 1 and 5
+- **THEN** the boot stops naming both extensions and the queue
+
+#### Scenario: a missing required capability stops the boot {#platform/FR-072/S5}
+- **WHEN** a product registers a fixture extension that requires `:fixture_capability` and no registered extension provides it
+- **THEN** the boot stops with one message naming the fixture extension and `:fixture_capability`
+
+#### Scenario: no section runs today's set, an empty section the kernel only {#platform/FR-072/S6}
+- **WHEN** one product declares no `extensions` section and another declares an empty one
+- **THEN** the first starts the billing, model access and storage children and queues, as `children/3` does today
+- **AND** the second starts only the kernel prefix, the engine and the kernel services
+
+#### Scenario: an extension named twice does not compile {#platform/FR-072/S7}
+- **WHEN** a product's `extensions` section names `Lagrange.Billing.Extension` twice
+- **THEN** compilation fails naming the module and the declaring file
+
+#### Scenario: an invalid extension config key stops the boot {#platform/FR-072/S8}
+- **WHEN** an extension's `config_keys/0` declares `rates` as a string and the product sets it to a list
+- **THEN** the boot stops naming the extension, the key and the expected type
+
+#### Scenario: a stale `ash_domains` list warns and boots {#platform/FR-072/S9}
+- **WHEN** a product's `ash_domains` app env omits a domain a registered extension declares
+- **THEN** the release boots
+- **AND** logs one warning naming the missing domain and the extension
+
+#### Scenario: an unregistered extension's queued jobs wait {#platform/FR-072/S10}
+- **WHEN** a product stops registering an extension while jobs sit `available` on its queue
+- **THEN** those jobs are neither run nor discarded
+- **AND** the boot logs one warning naming the queue and its job count
+
+### Requirement: `platform/FR-073` — the boot checks run on demand
+
+`mix lagrange.doctor` SHALL run every boot check the release runs at boot,
+without starting the product's supervision tree, and SHALL print one line
+per check with its status and, for a failing check, the key or command that
+fixes it. It SHALL exit non-zero when any check fails. With `--json` it
+SHALL print the same results as a JSON list. It SHALL never print a
+configuration value.
+
+#### Scenario: every failure is reported in one run {#platform/FR-073/S1}
+- **WHEN** a product has no `product:` key and an extension's required key is missing
+- **THEN** the doctor prints a failing line for each, naming the key, and exits non-zero
+
+#### Scenario: a healthy product passes {#platform/FR-073/S2}
+- **WHEN** every boot check passes
+- **THEN** the doctor prints an `ok` line per check and exits zero
+
+#### Scenario: the results print as JSON {#platform/FR-073/S3}
+- **WHEN** the doctor runs with `--json`
+- **THEN** it prints a JSON list with each check's name, status and fix, and no configuration value

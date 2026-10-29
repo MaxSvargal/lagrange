@@ -24,12 +24,15 @@ callback Lagrange.Webhooks.Inbound.idempotency_key/1
 callback Lagrange.Webhooks.Inbound.normalize/1
 callback Lagrange.Webhooks.Inbound.verify/3
 dsl Lagrange.Product.Dsl entity capabilities.capability
+dsl Lagrange.Product.Dsl entity extensions.extension
 dsl Lagrange.Product.Dsl entity guidance.kind
 dsl Lagrange.Product.Dsl entity inbound.source
 dsl Lagrange.Product.Dsl entity meters.meter
 dsl Lagrange.Product.Dsl entity notifications.channel
 dsl Lagrange.Product.Dsl entity notifications.subject
 dsl Lagrange.Product.Dsl option capabilities.capability.name
+dsl Lagrange.Product.Dsl option extensions.extension.module
+dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option guidance.kind.name
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
@@ -47,6 +50,7 @@ dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
 dsl Lagrange.Product.Dsl section capabilities
+dsl Lagrange.Product.Dsl section extensions
 dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
 dsl Lagrange.Product.Dsl section inbound
@@ -477,6 +481,7 @@ fun Lagrange.Product.Declaration.subject_names/0
 fun Lagrange.Product.Declaration.subjects/0
 fun Lagrange.Product.Declaration.urgent_subjects/0
 fun Lagrange.Product.Info.capabilities/1
+fun Lagrange.Product.Info.extensions/1
 fun Lagrange.Product.Info.identity/1
 fun Lagrange.Product.Info.kinds/1
 fun Lagrange.Product.Info.meters/1
@@ -755,6 +760,7 @@ module Lagrange.Passkeys.Strategy
 module Lagrange.Platform.Config
 module Lagrange.Platform.Drain
 module Lagrange.Platform.Drain.Signal
+module Lagrange.Platform.Kernel
 module Lagrange.Platform.Release
 module Lagrange.Platform.Release.Database
 module Lagrange.Platform.Release.Template
@@ -777,6 +783,7 @@ module Lagrange.Slug
 module Lagrange.Storage.Author
 module Lagrange.Storage.Confinement
 module Lagrange.Storage.Content
+module Lagrange.Storage.Extension
 module Lagrange.Storage.Filesystem
 module Lagrange.Storage.Objects
 module Lagrange.Storage.Objects.ProviderGet
@@ -808,6 +815,7 @@ module Mix.Tasks.Lagrange.Billing.SeedPlans
 module Mix.Tasks.Lagrange.Db.Own
 module Mix.Tasks.Lagrange.Db.Preflight
 module Mix.Tasks.Lagrange.Db.Roles
+module Mix.Tasks.Lagrange.Gen.Extension
 module Mix.Tasks.Lagrange.Headless
 module Mix.Tasks.Lagrange.Migrate
 module Mix.Tasks.Lagrange.Operators.Create

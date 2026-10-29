@@ -14,6 +14,11 @@ defmodule LagrangeWeb.Shell.Router do
   `:identity_throttle` (in front of the sign-in strategy routes) and
   `:passkey_offer`. `:load_from_session` comes from
   `AshAuthentication.Phoenix.Router`.
+
+  `lagrange_routes/1`, after `shell_pipelines/1`, mounts the platform's
+  routes (inbound webhooks, sign-in, organizations, invitations) and each
+  extension the product registers, at the paths its `routes/0` declares
+  (`web-shell/FR-410`).
   """
 
   defmacro shell_pipelines(opts) do
@@ -56,6 +61,81 @@ defmodule LagrangeWeb.Shell.Router do
 
       pipeline :passkey_offer do
         plug LagrangeWeb.Plugs.TakePasskeyOffer
+      end
+    end
+  end
+
+  @doc """
+  Mounts the platform's routes and each registered extension's `routes/0`.
+  `product:` is the declaration to read, `config :lagrange_platform, product:`
+  by default.
+  """
+  defmacro lagrange_routes(opts \\ []) do
+    product = Macro.expand(opts[:product], __CALLER__) || Lagrange.Config.get_env(:lagrange_platform, :product)
+    extensions = registered(product)
+
+    quote do
+      unquote_splicing(for module <- Enum.reject([product | extensions], &is_nil/1), do: quote(do: require(unquote(module))))
+      unquote(platform_routes())
+      unquote_splicing(Enum.flat_map(extensions, &List.wrap(Lagrange.Extension.get(&1, :routes))))
+    end
+  end
+
+  defp registered(nil), do: []
+
+  defp registered(product) do
+    Code.ensure_compiled!(product)
+    extensions = Enum.map(Lagrange.Product.Info.extensions(product) || [], & &1.module)
+    Enum.each(extensions, &Code.ensure_compiled!/1)
+    extensions
+  end
+
+  defp platform_routes do
+    quote do
+      scope "/webhooks", LagrangeWeb do
+        post "/:source", WebhookController, :receive
+      end
+
+      scope "/", LagrangeWeb do
+        pipe_through [:browser, :identity_throttle]
+
+        post "/auth/user/password/reset_request", AuthController, :request_reset
+        auth_routes AuthController, Lagrange.Accounts.User, path: "/auth"
+
+        sign_out_route AuthController, "/sign-out",
+          otp_app: :lagrange_platform,
+          layout: {LagrangeWeb.Layouts, :auth},
+          on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
+          overrides: [LagrangeWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+
+        get "/sign-in", AuthController, :front_door
+        get "/register", AuthController, :front_door
+        get "/reset", AuthController, :front_door
+        post "/reset", AuthController, :request_reset
+
+        reset_route auth_routes_prefix: "/auth",
+                    otp_app: :lagrange_platform,
+                    layout: {LagrangeWeb.Layouts, :auth},
+                    on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
+                    overrides: [LagrangeWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+
+        get "/confirm_new_user/:token", ConfirmationController, :show
+      end
+
+      scope "/", LagrangeWeb do
+        pipe_through [:browser, :require_member]
+
+        get "/organizations", OrganizationController, :index
+        post "/organizations", OrganizationController, :create
+        post "/organizations/:tenant_id", OrganizationController, :bind
+        post "/organizations/:tenant_id/join", OrganizationController, :join
+      end
+
+      scope "/", LagrangeWeb do
+        pipe_through :browser
+
+        get "/invitations/:id", InvitationController, :show
+        post "/invitations/:id/accept", InvitationController, :accept
       end
     end
   end

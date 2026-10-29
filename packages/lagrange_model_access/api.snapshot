@@ -185,6 +185,7 @@ fun Lagrange.Platform.Application.boot!/0
 fun Lagrange.Platform.Application.check!/1
 fun Lagrange.Platform.Application.children/2
 fun Lagrange.Platform.Application.children/3
+fun Lagrange.Platform.Application.doctor!/0
 fun Lagrange.Platform.Application.oban_config/1
 fun Lagrange.Platform.Application.oban_config/2
 module Lagrange.ModelAccess
@@ -206,6 +207,7 @@ module Lagrange.ModelAccess.CredentialProblem
 module Lagrange.ModelAccess.EngineHarness
 module Lagrange.ModelAccess.EngineHarness.Offline
 module Lagrange.ModelAccess.EngineModels
+module Lagrange.ModelAccess.Extension
 module Lagrange.ModelAccess.ImageModel
 module Lagrange.ModelAccess.Images
 module Lagrange.ModelAccess.Images.Gemini
@@ -222,3 +224,4 @@ module Lagrange.Platform.Ports.Store
 module Lagrange.Platform.Ports.Tenants
 module Lagrange.Platform.Ports.Unhosted
 module Lagrange.Platform.Ports.Workspace
+module Mix.Tasks.Lagrange.Doctor

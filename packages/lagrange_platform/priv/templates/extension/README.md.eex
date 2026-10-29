@@ -1,0 +1,11 @@
+# <%= @app %>
+
+A Lagrange extension. Register it in the product declaration:
+
+```elixir
+extensions do
+  extension <%= @module %>.Extension
+end
+```
+
+Spec namespace: `<%= @capability %>` (`openspec/specs/<%= @capability %>/spec.md`).

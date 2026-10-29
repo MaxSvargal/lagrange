@@ -3,7 +3,8 @@ defmodule Gatehouse.Registries.Source do
   The facts the registry adapters read from one source file, parsed without
   compiling it (`testing/FR-307`): the modules it defines, its remote calls
   and its `use`, `queue`, `describe` and `config` calls with their literal
-  arguments, aliases resolved, and each `queues:` keyword list.
+  arguments, aliases resolved, and each `queues:` keyword list or `queues/0`
+  function body.
   A non-literal argument reads as `:"$dynamic"`.
   """
 
@@ -70,6 +71,10 @@ defmodule Gatehouse.Registries.Source do
     ctx = at(ctx, meta)
     children(node, ctx, record(facts, {ctx.scope, nil, fun, literals(args, ctx), ctx.line}))
   end
+
+  defp walk({:def, meta, [{:queues, _, args}, [{:do, body}]]}, ctx, facts)
+       when args in [nil, []],
+       do: walk({:queues, body}, at(ctx, meta), facts)
 
   defp walk({:queues, value} = node, ctx, facts) do
     facts =

@@ -27,6 +27,10 @@ config :lagrange_engine, Lagrange.Engine.Roles.Model,
   to "turn models off"; bind a test double in tests instead.
 - Start `Lagrange.ModelAccess.Supervisor` after `Lagrange.Platform.Supervisor`
   and `Lagrange.Engine.Supervisor`.
+- Check a release before it starts with
+  `bin/<release> eval 'Lagrange.Platform.Application.doctor!()'`, or
+  `mix lagrange.doctor` in a checkout; both run every boot check
+  (`platform/FR-073`).
 
 ## Configuration
 

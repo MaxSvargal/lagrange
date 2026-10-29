@@ -46,6 +46,24 @@ defmodule Gatehouse.RegistriesTest do
     assert failing(dir) == []
   end
 
+  test "a queues/0 function declares its queues", %{tmp_dir: dir} do
+    put(dir, "packages/hosting/lib/hosting/kernel.ex", """
+    defmodule Hosting.Kernel do
+      def queues do
+        [hosting_reconcile: 2]
+      end
+    end
+    """)
+
+    put(dir, "packages/hosting/lib/hosting/reconcile.ex", """
+    defmodule Hosting.Reconcile do
+      use Oban.Worker, queue: :hosting_reconcile
+    end
+    """)
+
+    assert failing(dir) == []
+  end
+
   @tag subject: "testing/FR-307/S2"
   test "a key config sets and no code reads fails naming the key and its location",
        %{tmp_dir: dir} do
