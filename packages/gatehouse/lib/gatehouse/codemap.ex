@@ -156,12 +156,18 @@ defmodule Gatehouse.Codemap do
     [{"Package", rows.packages}, {"Context", rows.contexts}]
     |> Enum.reject(fn {_title, list} -> list == [] end)
     |> Enum.map_join("\n", fn {title, list} ->
-      "| #{title} | Path | Layer | What |\n|---|---|---|---|\n" <>
-        Enum.map_join(
-          list,
-          "",
-          &"| `#{&1.name}` | #{code(&1.path)} | #{&1.layer} | #{&1.text} |\n"
-        )
+      pathed? = not Enum.all?(list, &String.ends_with?(&1.path, "/" <> &1.name))
+
+      head =
+        if pathed?,
+          do: "| #{title} | Path | Layer | What |\n|---|---|---|---|\n",
+          else: "| #{title} | Layer | What |\n|---|---|---|\n"
+
+      head <>
+        Enum.map_join(list, "", fn row ->
+          path = if pathed?, do: " #{code(row.path)} |", else: ""
+          "| `#{row.name}` |#{path} #{row.layer} | #{row.text} |\n"
+        end)
     end)
   end
 

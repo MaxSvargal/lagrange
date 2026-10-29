@@ -14,7 +14,7 @@ defmodule LagrangeCanvas.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "The design document fold: a person's canvas edits applied to HTML, and the vocabulary they may use.",
+        "The design document fold: a person's canvas edits applied to HTML, and their vocabulary.",
       package: [
         licenses: ["MIT"],
         links: %{},

@@ -1,15 +1,12 @@
 # Skills: which one, when, and what we retired
 
-Read this when choosing a skill or deciding whether to spawn a sub-agent.
-Over a hundred installed skills are about seven method atoms, because three
-sources each assume they own the whole pipeline. This file names one skill
-per situation. The delivery flow is [`axonn`](../../.claude/skills/axonn/SKILL.md);
+Read this to choose a skill or decide on a sub-agent.
+This file names one skill per situation. The delivery flow is [`axonn`](../../.claude/skills/axonn/SKILL.md);
 the system is [`docs/METHODOLOGY.md`](../METHODOLOGY.md).
 
 ## The rule that decides every collision
 
-**A constraint in a prompt is a request; a constraint in the execution path
-is a control** (`METHODOLOGY.md`).
+**A constraint in a prompt is a request; one in the execution path is a control** (`METHODOLOGY.md`).
 
 A skill may fill a stage, and it never owns a stage boundary. When a skill
 and a gate say the same thing, the gate is the source. (unenforced)
@@ -74,16 +71,13 @@ Split work by concurrency, not by the task list.
   user asking for parallel work lifts it. A skill that fans out by design is
   not its own permission.
 - Default to doing the work yourself. A lane costs about 200k tokens and an
-  hour (MEASURED 2026-10-06); on a loaded machine parallel lanes add test
-  load rather than overlap it.
+  hour (MEASURED 2026-10-06); parallel lanes add test load.
 - An agent near its context limit is resumed with a message, so it compacts
   and keeps what it learned. Spawn a replacement only when the resume fails or
-  the agent stops making progress. Working on at a near-full context costs the
-  most, because every tool call re-reads it. A fresh agent pays 30–60k tokens
-  to re-read briefs, docs and code, and needs a WIP record and a list of what
-  remains. After a resume, check the branch before acting on a completion
-  notice: it can be stale, and two writers on one branch is the failure to
-  avoid.
+  the agent stops making progress: a fresh agent pays 30–60k tokens to re-read
+  briefs, docs and code. After a resume, check the branch before acting on a
+  completion notice: it can be stale, and two writers on one branch is the
+  failure to avoid.
 
 ## Retired in this repo
 
@@ -103,18 +97,14 @@ Split work by concurrency, not by the task list.
 - **Superseded**: `mattpocock:code-review` (by `mix openspec.ash.verify
   --strict` and the built-in `code-review`), `caveman-review`.
 
-Plugins are enabled all-or-nothing, so the ban is a path guard, not an
-uninstall.
-
-**Caveman is typed, off by default.** It trims the replies a person reads, a
-small share of a session's tokens beside the context re-read every turn. Turn
+**Caveman is typed, off by default.** It trims the replies a person reads. Turn
 it on for long runs and status updates; commit messages, OpenSpec artifacts,
 sub-agent briefs and files stay in full prose: agents and people read them in
 full.
 
 ## Corpus control
 
-Owner: **@MaxSvargal** · Last reviewed: **2026-09-11**
+Owner: **@MaxSvargal** · Reviewed: **2026-09-11**
 
 | Skill | Owns | Trigger |
 |:---|:---|:---|
@@ -125,7 +115,6 @@ Process is `docs/METHODOLOGY.md` and `.loop/`; artifacts are
 `docs/agents/conventions.md` and the templates. When two apply, the layer
 being changed wins.
 
-Each topic lives in one file; everywhere else links.
 `ai-delivery-management/references/evidence-base.md` carries delivery claims
 only, not loop-engineering claims.
 

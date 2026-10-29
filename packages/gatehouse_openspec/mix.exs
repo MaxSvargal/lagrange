@@ -14,9 +14,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       lockfile: lockfile(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
-        "OpenSpec process checks for gatehouse: change shape, validity, requirement ids, " <>
-          "status, scenario-to-test links, promoted pointers, grader references and the " <>
-          "mutation recorder that writes into a change's tasks.md.",
+        "OpenSpec process checks for gatehouse: change shape, ids, status, scenario-to-test links and the mutation recorder.",
       package: [
         licenses: ["MIT"],
         links: %{},

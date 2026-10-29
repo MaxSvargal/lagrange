@@ -14,9 +14,7 @@ defmodule LagrangeHosting.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Lagrange app hosting: environments, deployments, BEAM sandboxes, the publish " <>
-          "pipeline, per-app stores and payments, the AI gateway and custom domains, " <>
-          "registered by a product as an extension.",
+        "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",
       package: [
         licenses: ["MIT"],
         links: %{},
