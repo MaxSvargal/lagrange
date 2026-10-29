@@ -93,7 +93,8 @@ defmodule Lagrange.Platform.Ports.Workspace do
   def open_host_requests(project_id, opts), do: hosting().open_host_requests(project_id, opts)
 
   @impl true
-  def execute_in_sandbox(record, command, opts), do: hosting().execute_in_sandbox(record, command, opts)
+  def execute_in_sandbox(record, command, opts),
+    do: hosting().execute_in_sandbox(record, command, opts)
 
   @impl true
   def destroy_sandbox(ref), do: hosting().destroy_sandbox(ref)
@@ -105,13 +106,16 @@ defmodule Lagrange.Platform.Ports.Workspace do
   def attach_holder(holder, attrs, opts), do: hosting().attach_holder(holder, attrs, opts)
 
   @impl true
-  def record_holder_sandbox(holder, attrs, opts), do: hosting().record_holder_sandbox(holder, attrs, opts)
+  def record_holder_sandbox(holder, attrs, opts),
+    do: hosting().record_holder_sandbox(holder, attrs, opts)
 
   @impl true
-  def record_holder_start(holder, attrs, opts), do: hosting().record_holder_start(holder, attrs, opts)
+  def record_holder_start(holder, attrs, opts),
+    do: hosting().record_holder_start(holder, attrs, opts)
 
   @impl true
-  def record_holder_restore(holder, restore, opts), do: hosting().record_holder_restore(holder, restore, opts)
+  def record_holder_restore(holder, restore, opts),
+    do: hosting().record_holder_restore(holder, restore, opts)
 
   @impl true
   def detach_holder(holder, opts), do: hosting().detach_holder(holder, opts)
@@ -137,5 +141,6 @@ defmodule Lagrange.Platform.Ports.Workspace do
   @impl true
   def migration_version(path), do: hosting().migration_version(path)
 
-  defp hosting, do: Lagrange.Engine.Config.get(:hooks, [])[:hosting] || Lagrange.Platform.Ports.Unhosted
+  defp hosting,
+    do: Lagrange.Engine.Config.get(:hooks, [])[:hosting] || Lagrange.Platform.Ports.Unhosted
 end

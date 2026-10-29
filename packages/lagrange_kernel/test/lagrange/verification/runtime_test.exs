@@ -31,7 +31,9 @@ defmodule Lagrange.Verification.RuntimeTest do
     try do
       fun.()
     after
-      LagrangeTestKit.Config.with_config(:lagrange_resource, %{Lagrange.Verification.Runtime => old})
+      LagrangeTestKit.Config.with_config(:lagrange_resource, %{
+        Lagrange.Verification.Runtime => old
+      })
     end
   end
 

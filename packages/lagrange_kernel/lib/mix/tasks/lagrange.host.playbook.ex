@@ -36,8 +36,10 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
         for {path, diff} <- drifted,
             do: Mix.shell().error("#{Path.join(dir, path)} differs from its derivation\n#{diff}")
 
-        Mix.raise("lagrange.host.playbook: run `mix lagrange.host.playbook` to rewrite " <>
-                    Enum.map_join(drifted, ", ", &elem(&1, 0)))
+        Mix.raise(
+          "lagrange.host.playbook: run `mix lagrange.host.playbook` to rewrite " <>
+            Enum.map_join(drifted, ", ", &elem(&1, 0))
+        )
     end
   end
 end

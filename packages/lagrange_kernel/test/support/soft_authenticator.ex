@@ -1,5 +1,6 @@
 defmodule Lagrange.Test.SoftAuthenticator do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   A software WebAuthn authenticator for graders. It holds one ES256
   credential and answers registration and authentication ceremonies with

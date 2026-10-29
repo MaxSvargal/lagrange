@@ -99,7 +99,10 @@ defmodule Lagrange.Tracing do
     :ok = OpentelemetryOban.setup(job: [span_relationship: :child], plugin: :disabled)
 
     :ok =
-      :telemetry.attach(@oban_init, [:oban, :supervisor, :init], &__MODULE__.handle_oban_init/4,
+      :telemetry.attach(
+        @oban_init,
+        [:oban, :supervisor, :init],
+        &__MODULE__.handle_oban_init/4,
         nil
       )
 

@@ -248,7 +248,8 @@ defmodule Lagrange.Hosting.AiGateway do
     end
   end
 
-  defp req_options, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:req_options] || []
+  defp req_options,
+    do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:req_options] || []
 
   defp usage_of({:ok, reply}), do: reply.usage
   defp usage_of({:error, _reason, reply}), do: reply.usage

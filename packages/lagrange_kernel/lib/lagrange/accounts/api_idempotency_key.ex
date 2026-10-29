@@ -21,7 +21,8 @@ defmodule Lagrange.Accounts.ApiIdempotencyKey do
   @spec expires_at() :: DateTime.t()
   def expires_at do
     lifetime =
-      Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:lifetime_seconds] || @lifetime_seconds
+      Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:lifetime_seconds] ||
+        @lifetime_seconds
 
     DateTime.add(DateTime.utc_now(), lifetime, :second)
   end

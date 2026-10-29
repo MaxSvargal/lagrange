@@ -19,11 +19,15 @@ defmodule Lagrange.Engine.Run.Kind do
   @impl true
   def expression(_opts, _context) do
     fallback =
-      Enum.reduce(Pipelines.names(), Pipelines.default() && Pipelines.default_run_kind(nil), fn name, acc ->
-        stored = Enum.filter(Pipelines.stored_names(), &(Pipelines.name(&1) == name))
-        kind = Pipelines.default_run_kind(name)
-        Ash.Expr.expr(if pipeline in ^stored, do: ^kind, else: ^acc)
-      end)
+      Enum.reduce(
+        Pipelines.names(),
+        Pipelines.default() && Pipelines.default_run_kind(nil),
+        fn name, acc ->
+          stored = Enum.filter(Pipelines.stored_names(), &(Pipelines.name(&1) == name))
+          kind = Pipelines.default_run_kind(name)
+          Ash.Expr.expr(if pipeline in ^stored, do: ^kind, else: ^acc)
+        end
+      )
 
     declared()
     |> Enum.reverse()

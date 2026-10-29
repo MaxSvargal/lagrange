@@ -81,7 +81,8 @@ defmodule LagrangeGen.Forms do
     |> String.replace("__SLUG__", operation.slug)
   end
 
-  def module(web, operation), do: Module.concat([web, Forms, LagrangeGen.camelize(operation.slug)])
+  def module(web, operation),
+    do: Module.concat([web, Forms, LagrangeGen.camelize(operation.slug)])
 
   defp records_attr(%{kind: :create}), do: "  attr :records, :list, default: nil\n"
   defp records_attr(_operation), do: "  attr :records, :list, default: []\n"

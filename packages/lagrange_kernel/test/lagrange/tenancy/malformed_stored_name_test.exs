@@ -45,7 +45,8 @@ defmodule Lagrange.Tenancy.MalformedStoredNameTest do
   ]
 
   for {label, malformed_name} <- @malformed do
-    @tag subject: "Lagrange.Tenancy/active-tenant-stored-name-still/#{label} can still be suspended"
+    @tag subject:
+           "Lagrange.Tenancy/active-tenant-stored-name-still/#{label} can still be suspended"
     test "an active tenant whose stored name #{label} can still be suspended" do
       admin = Generators.Accounts.platform_admin()
       tenant = tenant_stored_with_name(unquote(malformed_name), :active)
@@ -71,7 +72,8 @@ defmodule Lagrange.Tenancy.MalformedStoredNameTest do
       assert elem(outcome, 1).state == :suspended
     end
 
-    @tag subject: "Lagrange.Tenancy/active-tenant-stored-name-still-offboarded/#{label} can still be offboarded"
+    @tag subject:
+           "Lagrange.Tenancy/active-tenant-stored-name-still-offboarded/#{label} can still be offboarded"
     test "an active tenant whose stored name #{label} can still be offboarded" do
       admin = Generators.Accounts.platform_admin()
       tenant = tenant_stored_with_name(unquote(malformed_name), :active)

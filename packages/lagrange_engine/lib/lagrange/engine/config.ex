@@ -19,8 +19,11 @@ defmodule Lagrange.Engine.Config do
   @spec fetch!(atom()) :: term()
   def fetch!(key) do
     case Keyword.fetch(all(), key) do
-      {:ok, value} -> value
-      :error -> raise ArgumentError, "config :lagrange_engine, Lagrange.Engine, #{key}: is not set"
+      {:ok, value} ->
+        value
+
+      :error ->
+        raise ArgumentError, "config :lagrange_engine, Lagrange.Engine, #{key}: is not set"
     end
   end
 
@@ -71,7 +74,8 @@ defmodule Lagrange.Engine.Config do
 
   @doc "The Oban queues the engine's workers run on, and the engine's crontab."
   @spec jobs() :: [queues: keyword(), crontab: [{String.t(), module()}]]
-  def jobs, do: [queues: Lagrange.Engine.Kernel.queues(), crontab: Lagrange.Engine.Kernel.crontab()]
+  def jobs,
+    do: [queues: Lagrange.Engine.Kernel.queues(), crontab: Lagrange.Engine.Kernel.crontab()]
 
   defp running_queues do
     Oban.config(oban()).queues

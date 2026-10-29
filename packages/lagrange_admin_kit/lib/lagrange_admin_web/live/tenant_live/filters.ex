@@ -15,6 +15,10 @@ defmodule LagrangeAdminWeb.TenantLive.Filters do
 
     @impl Backpex.Filters.Select
     def options(_assigns),
-      do: Enum.map(Lagrange.Tenancy.Plans.keys(), &{Lagrange.Tenancy.Plans.label(&1), to_string(&1)})
+      do:
+        Enum.map(
+          Lagrange.Tenancy.Plans.keys(),
+          &{Lagrange.Tenancy.Plans.label(&1), to_string(&1)}
+        )
   end
 end

@@ -19,7 +19,9 @@ defmodule Lagrange.Platform.Promoted.GrantAskedHostsAndHoldBackGuessing.ResetAns
       unknown = "nobody-#{System.unique_integer([:positive])}@example.test"
 
       assert PasswordReset.request(to_string(user.email)) == PasswordReset.request(unknown)
-      assert [_queued] = all_enqueued(worker: PasswordReset, args: %{"email" => to_string(user.email)})
+
+      assert [_queued] =
+               all_enqueued(worker: PasswordReset, args: %{"email" => to_string(user.email)})
     end
   end
 end

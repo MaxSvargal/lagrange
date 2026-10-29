@@ -17,7 +17,8 @@ if config_env() == :test do
 end
 
 if config_env() == :test and Mix.Project.config()[:app] == :lagrange_model_access do
-  config :lagrange_engine, Lagrange.Engine.Test, glue: Lagrange.ModelAccess.TestSupport.PlatformGlue
+  config :lagrange_engine, Lagrange.Engine.Test,
+    glue: Lagrange.ModelAccess.TestSupport.PlatformGlue
 end
 
 if config_env() == :test do

@@ -35,6 +35,8 @@ defmodule Lagrange.Engine.Prompt.ShippedTest do
 
     assert {%{"fragment.present" => %{"text" => "Said {{ what }}."}},
             %{{"fragment.present", "text"} => _}} =
-             Lagrange.Engine.Prompt.Shipped.load!(tmp, %{"fragment.present" => %{"text" => [:what]}})
+             Lagrange.Engine.Prompt.Shipped.load!(tmp, %{
+               "fragment.present" => %{"text" => [:what]}
+             })
   end
 end

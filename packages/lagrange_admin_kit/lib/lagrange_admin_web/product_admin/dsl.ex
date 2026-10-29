@@ -14,7 +14,10 @@ defmodule LagrangeAdminWeb.ProductAdmin.Dsl do
       label: [type: :string, required: true],
       icon: [type: :string, required: true, doc: "A heroicon name, as `hero-camera`."],
       group: [type: :atom, doc: "The sidebar group, one of `LagrangeAdminWeb.Pages.groups/0`."],
-      live_resource: [type: :module, doc: "An `LagrangeAdminWeb.LiveResource` mounted at the path."],
+      live_resource: [
+        type: :module,
+        doc: "An `LagrangeAdminWeb.LiveResource` mounted at the path."
+      ],
       only: [type: {:list, :atom}, default: [:index], doc: "The LiveResource's actions."],
       nav?: [type: :boolean, default: true, doc: "Whether the sidebar lists it."]
     ]

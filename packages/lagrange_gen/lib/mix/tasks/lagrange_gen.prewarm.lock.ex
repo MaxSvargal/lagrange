@@ -24,7 +24,11 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
   @impl Mix.Task
   def run(argv) do
     {opts, _} = OptionParser.parse!(argv, strict: [write: :boolean])
-    docker = System.find_executable("docker") || Mix.raise("docker is required to resolve the prebuilt lock")
+
+    docker =
+      System.find_executable("docker") ||
+        Mix.raise("docker is required to resolve the prebuilt lock")
+
     lock(root(File.cwd!()), docker, opts[:write] == true)
   end
 

@@ -49,7 +49,9 @@ defmodule Lagrange.Observability.Names do
 
   @doc "The event prefix of one declaration."
   @spec prefix(kind(), tuple() | atom()) :: [atom()]
-  def prefix(:action, {domain, resource, action}), do: [:lagrange, :action, domain, resource, action]
+  def prefix(:action, {domain, resource, action}),
+    do: [:lagrange, :action, domain, resource, action]
+
   def prefix(:run, flow), do: [:lagrange, :flow, flow, :run]
   def prefix(:step, {flow, step}), do: [:lagrange, :flow, flow, :step, step]
   def prefix(:check, {flow, check}), do: [:lagrange, :flow, flow, :check, check]
@@ -75,7 +77,8 @@ defmodule Lagrange.Observability.Names do
   :metric_namespace`, `"lagrange"` by default. Events stay under `:lagrange`.
   """
   @spec namespace() :: String.t()
-  def namespace, do: Lagrange.Config.get_env(:lagrange_observability, :metric_namespace, "lagrange")
+  def namespace,
+    do: Lagrange.Config.get_env(:lagrange_observability, :metric_namespace, "lagrange")
 
   @doc """
   The declaration `name` reads back to, or why it reads back to none. The

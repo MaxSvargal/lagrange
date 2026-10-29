@@ -25,8 +25,11 @@ defmodule Lagrange.Accounts do
   def socket_topic(user_id), do: "user_socket:" <> to_string(user_id)
 
   @doc "The organization and inviter an invitation names (`accounts/FR-023`)."
-  @spec invitation_summary(Lagrange.Accounts.Invitation.t()) :: Lagrange.Accounts.Invitation.Summary.t()
-  defdelegate invitation_summary(invitation), to: Lagrange.Accounts.Invitation.Summary, as: :describe
+  @spec invitation_summary(Lagrange.Accounts.Invitation.t()) ::
+          Lagrange.Accounts.Invitation.Summary.t()
+  defdelegate invitation_summary(invitation),
+    to: Lagrange.Accounts.Invitation.Summary,
+    as: :describe
 
   @doc "The kinds of guide `user` has switched off (`accounts/FR-037`)."
   @spec muted_guidance(Lagrange.Accounts.User.t()) :: MapSet.t(atom())

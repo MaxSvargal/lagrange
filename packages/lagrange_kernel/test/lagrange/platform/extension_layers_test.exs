@@ -6,7 +6,9 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
   alias Lagrange.Product.Declaration
 
   defmodule Repo do
-    def config, do: Lagrange.Config.get_env(:lagrange_platform, :layers_test_repo, otp_app: :lagrange_kernel)
+    def config,
+      do:
+        Lagrange.Config.get_env(:lagrange_platform, :layers_test_repo, otp_app: :lagrange_kernel)
   end
 
   defmodule Notes do
@@ -43,7 +45,10 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
     assert Migrations.paths(Repo) == [own()]
 
     LagrangeTestKit.Config.with_config(:lagrange_platform, %{
-      layers_test_repo: [otp_app: :lagrange_kernel, migration_apps: [:lagrange_resource, :lagrange_kernel]]
+      layers_test_repo: [
+        otp_app: :lagrange_kernel,
+        migration_apps: [:lagrange_resource, :lagrange_kernel]
+      ]
     })
 
     assert Migrations.paths(Repo) == [
@@ -55,10 +60,16 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
   @tag subject: "Lagrange.Platform.Migrations/lagrange-platform-stands-for-the-split-layers"
   test "a product naming :lagrange_platform, absent or present, migrates the split layers it holds" do
     LagrangeTestKit.Config.with_config(:lagrange_platform, %{
-      layers_test_repo: [otp_app: :lagrange_platform, migration_apps: [:lagrange_resource, :lagrange_platform]]
+      layers_test_repo: [
+        otp_app: :lagrange_platform,
+        migration_apps: [:lagrange_resource, :lagrange_platform]
+      ]
     })
 
-    assert Migrations.paths(Repo) == [Application.app_dir(:lagrange_resource, "priv/repo/migrations"), own()]
+    assert Migrations.paths(Repo) == [
+             Application.app_dir(:lagrange_resource, "priv/repo/migrations"),
+             own()
+           ]
   end
 
   @tag subject: "Lagrange.Platform.Migrations/registered-extensions-give-the-layers"
@@ -75,6 +86,9 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
     Declaration.load!()
 
     notes = Ash.Domain.Info.resources(Lagrange.Platform.TestSupport.Notes)
-    assert Enum.any?(Lagrange.Tenancy.Content.resources(), fn {resource, _key} -> resource in notes end)
+
+    assert Enum.any?(Lagrange.Tenancy.Content.resources(), fn {resource, _key} ->
+             resource in notes
+           end)
   end
 end

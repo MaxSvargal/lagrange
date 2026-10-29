@@ -105,7 +105,8 @@ defmodule Lagrange.Hosting.Lifecycle do
   end
 
   defp start_application(running, {:queue, priority}) do
-    with {:error, reason} <- Lagrange.Hosting.Workers.StartApplication.request(running.id, priority) do
+    with {:error, reason} <-
+           Lagrange.Hosting.Workers.StartApplication.request(running.id, priority) do
       Logger.warning(
         "sandbox #{running.id}: its application start was not queued: #{inspect(reason)}"
       )
@@ -312,7 +313,8 @@ defmodule Lagrange.Hosting.Lifecycle do
   @doc false
   @spec memory_floor(ExSandbox.Sandbox.t(), struct()) :: ExSandbox.Sandbox.t()
   def memory_floor(sandbox, record) do
-    with mb when is_integer(mb) <- Lagrange.Config.get_env(:lagrange_hosting, :sandbox_memory_low_mb),
+    with mb when is_integer(mb) <-
+           Lagrange.Config.get_env(:lagrange_hosting, :sandbox_memory_low_mb),
          {:ok, %{availability_mode: :always_running}} <-
            Ash.get(Lagrange.Hosting.Environment, record.environment_ref, authorize?: false) do
       %{sandbox | context: put_context(sandbox.context, :memory_low_mb, mb)}

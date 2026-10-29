@@ -755,11 +755,13 @@ defmodule Lagrange.Engine.Test.Flows.Versions.V1 do
       label: "Waiting for review",
       description: "Holds the run until a reviewer signals."
     )
+
     step(:enrich,
       run: B.Mark,
       label: "Enriching",
       description: "Adds detail to the draft without calling a model."
     )
+
     step(:publish,
       run: B.Mark,
       label: "Publishing the draft",
@@ -791,11 +793,13 @@ defmodule Lagrange.Engine.Test.Flows.Versions.Renamed do
       label: "Waiting for approval",
       description: "Holds the run until an approver signals."
     )
+
     step(:enrich,
       run: B.Mark,
       label: "Enriching",
       description: "Adds detail to the draft without calling a model."
     )
+
     step(:publish,
       run: B.Mark,
       label: "Publishing the draft",
@@ -827,11 +831,13 @@ defmodule Lagrange.Engine.Test.Flows.Versions.Retired do
       label: "Waiting for approval",
       description: "Holds the run until an approver signals."
     )
+
     step(:publish,
       run: B.Mark,
       label: "Publishing the draft",
       description: "Marks the draft published without calling a model."
     )
+
     retire(:enrich, resume_at: :publish)
   end
 end
@@ -859,6 +865,7 @@ defmodule Lagrange.Engine.Test.Flows.Versions.Dropped do
       label: "Waiting for approval",
       description: "Holds the run until an approver signals."
     )
+
     step(:publish,
       run: B.Mark,
       label: "Publishing the draft",

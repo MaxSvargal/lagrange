@@ -1,5 +1,6 @@
 defmodule Lagrange.Resource do
   use Boundary, check: [in: false, out: false]
+
   @tenant_isolation %Spark.Dsl.Section{
     name: :tenant_isolation,
     describe: """

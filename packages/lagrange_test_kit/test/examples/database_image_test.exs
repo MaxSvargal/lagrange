@@ -11,7 +11,9 @@ defmodule KitTest.Examples.DatabaseImageTest do
   end
 
   @tag subject: "LagrangeTestKit.Database.image/reads-the-pin"
-  test "the image is the nearest services.env's, found above the working directory", %{tmp_dir: dir} do
+  test "the image is the nearest services.env's, found above the working directory", %{
+    tmp_dir: dir
+  } do
     File.write!(Path.join(dir, "services.env"), "# pin\nAXONN_POSTGRES_IMAGE=pg:1@sha256:abc\n")
 
     assert Database.image(%{}, Path.join(dir, "deep/er")) == "pg:1@sha256:abc"

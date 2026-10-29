@@ -124,7 +124,13 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
     case idle_sandbox_ids() do
       [] ->
         Logger.debug("sandbox: idle sweep found nothing idle")
-        :telemetry.execute([:lagrange, :hosting, :idle_sweep, :swept], %{stopped: 0, idle: 0}, %{})
+
+        :telemetry.execute(
+          [:lagrange, :hosting, :idle_sweep, :swept],
+          %{stopped: 0, idle: 0},
+          %{}
+        )
+
         :ok
 
       ids ->

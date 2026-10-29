@@ -175,7 +175,8 @@ defmodule LagrangeWeb.Components.Studio.StateTest do
       @surface surface
       @values Map.keys(table)
 
-      @tag subject: "LagrangeWeb.Shell.State/renders-declared-values/#{surface}-#{map_size(table)}"
+      @tag subject:
+             "LagrangeWeb.Shell.State/renders-declared-values/#{surface}-#{map_size(table)}"
       test "#{surface} renders all #{map_size(table)} of its declared values" do
         rendered = Map.new(@values, fn value -> {value, draw(State.view(@surface, value))} end)
 

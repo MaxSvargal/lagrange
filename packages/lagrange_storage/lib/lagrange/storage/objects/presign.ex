@@ -26,7 +26,10 @@ defmodule Lagrange.Storage.Objects.Presign do
       query: query
     ]
     |> ReqS3.presign_url()
-    |> public_url(store.endpoint, Keyword.get(Lagrange.Storage.Objects.config(), :browser_endpoint))
+    |> public_url(
+      store.endpoint,
+      Keyword.get(Lagrange.Storage.Objects.config(), :browser_endpoint)
+    )
   end
 
   defp public_url(url, _endpoint, nil), do: url

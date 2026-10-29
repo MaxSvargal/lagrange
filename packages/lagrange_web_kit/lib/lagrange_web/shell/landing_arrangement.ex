@@ -15,7 +15,8 @@ defmodule LagrangeWeb.Shell.LandingArrangement do
 
   attr :logo, :map,
     default: %{},
-    doc: "The mark above the greeting as `%{light:, dark:, alt:, href:}`; `href` links it, empty draws none."
+    doc:
+      "The mark above the greeting as `%{light:, dark:, alt:, href:}`; `href` links it, empty draws none."
 
   attr :greeting, :any,
     default: nil,
@@ -75,7 +76,6 @@ defmodule LagrangeWeb.Shell.LandingArrangement do
           {render_slot(@panel)}
           {if @panel == [], do: render_slot(@composer)}
         </div>
-
       </div>
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Glyphfield">

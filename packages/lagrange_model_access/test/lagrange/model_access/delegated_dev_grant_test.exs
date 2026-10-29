@@ -80,7 +80,13 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/other-build-configures-one-either"
     test "🔒 and no OTHER build configures one either" do
       root = Path.expand("../../../../..", __DIR__)
-      configs = Enum.flat_map(~w(config packages/*/config), &Path.wildcard(Path.join([root, &1, "*.exs"])))
+
+      configs =
+        Enum.flat_map(
+          ~w(config packages/*/config),
+          &Path.wildcard(Path.join([root, &1, "*.exs"]))
+        )
+
       assert configs != [], "no config files found under #{root}"
 
       configured =
@@ -141,12 +147,15 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
       # subpaths) and `Env` (the dev credential). The facade that delegated to
       # both is gone.
       imports =
-        Enum.flat_map([Lagrange.ModelAccess.Cli.Launch, Lagrange.ModelAccess.Cli.Env], fn module ->
-          {:ok, {^module, [imports: imports]}} =
-            :beam_lib.chunks(:code.which(module), [:imports])
+        Enum.flat_map(
+          [Lagrange.ModelAccess.Cli.Launch, Lagrange.ModelAccess.Cli.Env],
+          fn module ->
+            {:ok, {^module, [imports: imports]}} =
+              :beam_lib.chunks(:code.which(module), [:imports])
 
-          imports
-        end)
+            imports
+          end
+        )
 
       assert Enum.filter(imports, fn {m, _f, _a} -> m == Mix end) == [], """
       This module calls into `Mix`. Whatever it is asking, the answer is a
@@ -223,7 +232,9 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
       # ⚠️ Non-vacuous only because the names this build would use, if it had
       # any, are exported below. Without that the assertion passes on an empty
       # env whichever way the gate is turned.
-      with_env(%{"ANTHROPIC_API_KEY" => "fake-key-not-a-real-key-#{System.unique_integer([:positive])}"})
+      with_env(%{
+        "ANTHROPIC_API_KEY" => "fake-key-not-a-real-key-#{System.unique_integer([:positive])}"
+      })
 
       assert Env.dev_credential_env() == [], """
       This build hands the delegated CLI a credential out of the env.

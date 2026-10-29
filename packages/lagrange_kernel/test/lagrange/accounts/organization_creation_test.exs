@@ -639,7 +639,9 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
       # self-serve product decision reaching into the control plane.
       for _index <- 1..(OrganizationCreation.organizations_per_account() + 2) do
         assert {:ok, _tenant} =
-                 Lagrange.Tenancy.provision_tenant(unique_name("operator"), %{}, authorize?: false)
+                 Lagrange.Tenancy.provision_tenant(unique_name("operator"), %{},
+                   authorize?: false
+                 )
       end
     end
 
@@ -831,7 +833,8 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
              "the reconciliation sweep discarded a provision that is still running"
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation/provision-returned-known-dead-immediately"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/provision-returned-known-dead-immediately"
     test "a provision that returned is known dead immediately, not after a second timeout" do
       {user, _password} = Generators.Accounts.user()
 
@@ -1034,7 +1037,8 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       # It could destroy another account's row and nothing anywhere
       # recorded who did it, because nothing was ever asked for.
-      assert {:error, _error} = Lagrange.Tenancy.discard_stranded_tenant(stranded, authorize?: false)
+      assert {:error, _error} =
+               Lagrange.Tenancy.discard_stranded_tenant(stranded, authorize?: false)
 
       refute is_nil(stored_tenant(stranded.id))
     end
@@ -1050,7 +1054,10 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       # mutant: drop the actor check from `IsStranded` -> red on this test.
       assert {:error, _error} =
-               Lagrange.Tenancy.discard_stranded_tenant(stranded, actor: stranger, authorize?: false)
+               Lagrange.Tenancy.discard_stranded_tenant(stranded,
+                 actor: stranger,
+                 authorize?: false
+               )
 
       refute is_nil(stored_tenant(stranded.id)),
              "another account's actor destroyed a stranded organization it did not create"
@@ -1067,7 +1074,8 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
       handler = "discard-attribution-#{System.unique_integer([:positive])}"
       test = self()
 
-      [event] = Enum.filter(Lagrange.Tenancy.Telemetry.events(), &(List.last(&1) == :transitioned))
+      [event] =
+        Enum.filter(Lagrange.Tenancy.Telemetry.events(), &(List.last(&1) == :transitioned))
 
       :ok =
         :telemetry.attach(
@@ -1081,7 +1089,8 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
 
       on_exit(fn -> :telemetry.detach(handler) end)
 
-      assert :ok = Lagrange.Tenancy.discard_stranded_tenant(stranded, actor: user, authorize?: false)
+      assert :ok =
+               Lagrange.Tenancy.discard_stranded_tenant(stranded, actor: user, authorize?: false)
 
       assert_receive {:lifecycle, %{event: :discarded, actor_id: actor_id}}
 
@@ -1275,7 +1284,9 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
       long = String.duplicate("a", 100_000)
 
       assert {:error, _error} =
-               Lagrange.Tenancy.provision_tenant(long, %{created_by_id: user.id}, authorize?: false)
+               Lagrange.Tenancy.provision_tenant(long, %{created_by_id: user.id},
+                 authorize?: false
+               )
     end
   end
 

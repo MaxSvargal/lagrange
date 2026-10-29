@@ -93,7 +93,8 @@ defmodule Lagrange.Promoted.ConfigureEachAgentInOnePlace.OperatorPermissionsTest
   end
 
   describe "a stale second factor" do
-    @tag subject: "LagrangeAdminWeb.OperatorLive.Permissions/asks-for-a-code-before-anything-changes"
+    @tag subject:
+           "LagrangeAdminWeb.OperatorLive.Permissions/asks-for-a-code-before-anything-changes"
     test "asks for a code before anything changes", ctx do
       {:ok, view, _html} = live(sign_in(ctx.conn, ctx.holder), "/operators/permissions")
 

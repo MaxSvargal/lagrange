@@ -260,7 +260,8 @@ defmodule Lagrange.ModelAccess.CredentialLeakTest do
     # through the attribution channel put it in a metering record AND on the
     # telemetry event AND, verbatim, into the handler's `Logger.warning`.
 
-    @tag subject: "Lagrange.ModelAccess.Consumption/unattributable-invocation-logs-attribution-without"
+    @tag subject:
+           "Lagrange.ModelAccess.Consumption/unattributable-invocation-logs-attribution-without"
     test "an UNATTRIBUTABLE invocation logs the attribution without a credential in it", %{
       secret: secret
     } do

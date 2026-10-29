@@ -4,7 +4,8 @@ config :ash, default_string_length_count: :codepoints
 
 if config_env() == :test do
   config :lagrange_test_kit, KitTest.Repo,
-    url: System.get_env("DATABASE_URL", "ecto://postgres:postgres@localhost:5432/lagrange_test_kit"),
+    url:
+      System.get_env("DATABASE_URL", "ecto://postgres:postgres@localhost:5432/lagrange_test_kit"),
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: 10
 

@@ -12,7 +12,9 @@ defmodule Lagrange.Hosting.Publish.Walker do
   @doc "The configured walker, or raises naming the missing key."
   @spec module!() :: module()
   def module! do
-    case :lagrange_hosting |> Lagrange.Config.get_env(Lagrange.Hosting.Publish, []) |> Keyword.get(:walker) do
+    case :lagrange_hosting
+         |> Lagrange.Config.get_env(Lagrange.Hosting.Publish, [])
+         |> Keyword.get(:walker) do
       module when is_atom(module) and not is_nil(module) ->
         module
 

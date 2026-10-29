@@ -87,7 +87,9 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.EmptyProviderTest do
 
       with_config(:lagrange_model_access, [{@credentials, Module.concat(@credentials, None)}])
 
-      assert Lagrange.ModelAccess.Cli.Invoke.credentials_from_env(["CLAUDE_CODE_OAUTH_TOKEN"]) == []
+      assert Lagrange.ModelAccess.Cli.Invoke.credentials_from_env(["CLAUDE_CODE_OAUTH_TOKEN"]) ==
+               []
+
       assert Lagrange.ModelAccess.Cli.Env.dev_credential_env(["CLAUDE_CODE_OAUTH_TOKEN"]) == []
     end
   end
@@ -142,7 +144,10 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
     @describetag subject: "testing/FR-049/S3"
     test "every combination of operator credential, organisation key and dev grant resolves as before" do
       model = Lagrange.Config.get_env(:lagrange_engine, @model, [])
-      with_config(:lagrange_engine, [{@model, Keyword.put(model, :dev_ambient_credentials?, true)}])
+
+      with_config(:lagrange_engine, [
+        {@model, Keyword.put(model, :dev_ambient_credentials?, true)}
+      ])
 
       names = [operator: [@operator], ambient: [@operator, @org_key], build: [@dev_grant]]
 

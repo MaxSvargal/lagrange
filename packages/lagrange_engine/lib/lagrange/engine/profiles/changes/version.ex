@@ -43,9 +43,10 @@ defmodule Lagrange.Engine.Profiles.Changes.Version do
   end
 
   defp author(changeset, actor) do
-    if not Lagrange.Resource.operator?(actor) or Ash.Changeset.get_attribute(changeset, :author_id),
-      do: changeset,
-      else: Ash.Changeset.force_change_attribute(changeset, :author_id, actor.id)
+    if not Lagrange.Resource.operator?(actor) or
+         Ash.Changeset.get_attribute(changeset, :author_id),
+       do: changeset,
+       else: Ash.Changeset.force_change_attribute(changeset, :author_id, actor.id)
   end
 
   defp reason(changeset) do

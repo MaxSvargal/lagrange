@@ -26,7 +26,10 @@ defmodule Gatehouse.GithooksTest do
     File.mkdir_p!(app)
 
     assert Githooks.install(app, hooks) == :ok
-    assert git!(root, ["config", "core.hooksPath"]) == "deps/lagrange/packages/gatehouse/priv/githooks"
+
+    assert git!(root, ["config", "core.hooksPath"]) ==
+             "deps/lagrange/packages/gatehouse/priv/githooks"
+
     assert Githooks.install(root, hooks) == :ok
   end
 

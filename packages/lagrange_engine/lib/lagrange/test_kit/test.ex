@@ -536,7 +536,8 @@ if Mix.env() == :test do
     end
 
     defp drain(run_id, with_scheduled, recursion?) do
-      queues = Enum.uniq(@queues ++ Enum.map(jobs_left(run_id), &String.to_existing_atom(&1.queue)))
+      queues =
+        Enum.uniq(@queues ++ Enum.map(jobs_left(run_id), &String.to_existing_atom(&1.queue)))
 
       Enum.reduce(queues, 0, fn queue, ran ->
         drained =

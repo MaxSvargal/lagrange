@@ -199,7 +199,8 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       """
     end
 
-    @tag subject: "Lagrange.ModelAccess.Cli.Launch/carries-session-transcript-continuation-something"
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Launch/carries-session-transcript-continuation-something"
     test "\u{1F512} carries a session transcript, so a continuation has something to resume",
          ctx do
       storage = storage_path(ctx)

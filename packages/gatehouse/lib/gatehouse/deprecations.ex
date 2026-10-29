@@ -15,12 +15,12 @@ defmodule Gatehouse.Deprecations do
   @defs [:def, :defmacro, :defdelegate, :defguard]
 
   @typep deprecation :: %{
-          file: String.t(),
-          line: pos_integer(),
-          subject: String.t(),
-          message: String.t(),
-          date: Date.t() | nil
-        }
+           file: String.t(),
+           line: pos_integer(),
+           subject: String.t(),
+           message: String.t(),
+           date: Date.t() | nil
+         }
 
   @impl true
   def blocking?, do: false

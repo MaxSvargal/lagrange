@@ -36,7 +36,10 @@ defmodule Lagrange.Storage.FilesystemTest do
 
   describe "run_path/1 with a configured root" do
     setup do
-      LagrangeTestKit.Config.with_config(:lagrange_storage, %{Filesystem => [root: "/srv/axonn/tenants"]})
+      LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+        Filesystem => [root: "/srv/axonn/tenants"]
+      })
+
       :ok
     end
 
@@ -117,7 +120,10 @@ defmodule Lagrange.Storage.FilesystemTest do
 
   describe "workspace_path/1" do
     setup do
-      LagrangeTestKit.Config.with_config(:lagrange_storage, %{Filesystem => [root: "/srv/axonn/tenants"]})
+      LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+        Filesystem => [root: "/srv/axonn/tenants"]
+      })
+
       :ok
     end
 
@@ -276,7 +282,9 @@ defmodule Lagrange.Storage.FilesystemTest do
       # The BEAM's working directory is the deployment unit holding the database,
       # billing and model credentials (013). Confining a CLI to a path derived
       # from it points the boundary at exactly what it exists to exclude.
-      LagrangeTestKit.Config.with_config(:lagrange_storage, %{Filesystem => [root: "tenant-storage"]})
+      LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+        Filesystem => [root: "tenant-storage"]
+      })
 
       assert {:error, {:storage_root_not_absolute, "tenant-storage"}} =
                Filesystem.run_path(attribution())

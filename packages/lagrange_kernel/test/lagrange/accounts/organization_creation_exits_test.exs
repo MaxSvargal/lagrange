@@ -164,10 +164,18 @@ defmodule Lagrange.Accounts.OrganizationCreationExitsTest do
     username = Lagrange.Platform.TestRepo.config()[:username]
 
     on_exit(fn ->
-      Ecto.Adapters.SQL.query!(Lagrange.Platform.TestRepo, "GRANT INSERT ON memberships TO #{username}", [])
+      Ecto.Adapters.SQL.query!(
+        Lagrange.Platform.TestRepo,
+        "GRANT INSERT ON memberships TO #{username}",
+        []
+      )
     end)
 
-    Ecto.Adapters.SQL.query!(Lagrange.Platform.TestRepo, "REVOKE INSERT ON memberships FROM #{username}", [])
+    Ecto.Adapters.SQL.query!(
+      Lagrange.Platform.TestRepo,
+      "REVOKE INSERT ON memberships FROM #{username}",
+      []
+    )
   end
 
   defp watch(events) do

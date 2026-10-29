@@ -54,7 +54,10 @@ defmodule Lagrange.Engine.Executor.Recording do
   end
 
   @doc "The newest recording under `key` in the scope's tenant, or `{:error, :not_found}`."
-  @spec fetch(Lagrange.Scope.t() | %{tenant_id: Ash.UUID.t()} | Ash.UUID.t(), String.t() | Key.t()) ::
+  @spec fetch(
+          Lagrange.Scope.t() | %{tenant_id: Ash.UUID.t()} | Ash.UUID.t(),
+          String.t() | Key.t()
+        ) ::
           {:ok, t()} | {:error, :not_found}
   def fetch(scope_or_tenant, key) do
     tenant_id = tenant_of(scope_or_tenant)
@@ -203,7 +206,8 @@ defmodule Lagrange.Engine.Executor.Recording do
   end
 
   @doc "Exports a finished `record` replay's recordings; see `Recording.Export`."
-  @spec export(Lagrange.Engine.Evals.Replay.t(), keyword()) :: {:ok, [String.t()]} | {:error, term()}
+  @spec export(Lagrange.Engine.Evals.Replay.t(), keyword()) ::
+          {:ok, [String.t()]} | {:error, term()}
   defdelegate export(replay, opts), to: Lagrange.Engine.Executor.Recording.Export
 
   @doc "Replays a set's exported fixtures offline; see `Recording.Fixtures`."

@@ -70,10 +70,17 @@ defmodule Lagrange.Config do
   @spec moved_env(atom(), term(), term()) :: term()
   def moved_env(app, key, default \\ nil) do
     case {fetch_env(app, key), fetch_env(:lagrange_platform, key)} do
-      {{:ok, new}, {:ok, old}} -> if Keyword.keyword?(new) and Keyword.keyword?(old), do: Keyword.merge(old, new), else: new
-      {{:ok, new}, :error} -> new
-      {:error, {:ok, old}} -> old
-      {:error, :error} -> default
+      {{:ok, new}, {:ok, old}} ->
+        if Keyword.keyword?(new) and Keyword.keyword?(old), do: Keyword.merge(old, new), else: new
+
+      {{:ok, new}, :error} ->
+        new
+
+      {:error, {:ok, old}} ->
+        old
+
+      {:error, :error} ->
+        default
     end
   end
 

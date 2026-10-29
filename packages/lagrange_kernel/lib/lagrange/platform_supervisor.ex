@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Supervisor do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The platform's processes (`platform/FR-010`): its task supervisor, the
   confirmation-link handoff table and metering's period sums table. The host starts it after its repo, PubSub and Oban.

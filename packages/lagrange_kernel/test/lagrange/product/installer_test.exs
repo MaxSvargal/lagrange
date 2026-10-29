@@ -42,7 +42,8 @@ defmodule Lagrange.Product.InstallerTest do
   end
   """
 
-  defp project(files \\ %{}), do: test_project(files: Map.put_new(files, "lib/test/product.ex", @product))
+  defp project(files \\ %{}),
+    do: test_project(files: Map.put_new(files, "lib/test/product.ex", @product))
 
   @tag subject: "Lagrange.Product.Installer.install/2/a-product-without-a-section-gets-one"
   test "a product without a section gets one holding the extension" do
@@ -55,16 +56,21 @@ defmodule Lagrange.Product.InstallerTest do
     """)
   end
 
-  @tag subject: "Lagrange.Product.Installer.install/2/writes-each-defaulted-key-the-product-does-not-set"
+  @tag subject:
+         "Lagrange.Product.Installer.install/2/writes-each-defaulted-key-the-product-does-not-set"
   test "writes each config key with a default into runtime.exs, and leaves one the product sets" do
     igniter = Installer.install(project(), Keyed)
 
-    runtime = igniter.rewrite |> Rewrite.source!("config/runtime.exs") |> Rewrite.Source.get(:content)
+    runtime =
+      igniter.rewrite |> Rewrite.source!("config/runtime.exs") |> Rewrite.Source.get(:content)
 
     assert runtime =~ "config :keyed_app, Lagrange.Product.InstallerTest.Keyed, rate: 3"
     refute runtime =~ "url"
 
-    project(%{"config/config.exs" => "import Config\nconfig :keyed_app, Lagrange.Product.InstallerTest.Keyed, rate: 7\n"})
+    project(%{
+      "config/config.exs" =>
+        "import Config\nconfig :keyed_app, Lagrange.Product.InstallerTest.Keyed, rate: 7\n"
+    })
     |> Installer.install(Keyed)
     |> assert_unchanged("config/runtime.exs")
   end

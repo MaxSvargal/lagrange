@@ -459,7 +459,8 @@ defmodule LagrangeGen.RecordPages do
           operation.kind == :create,
           key in operation.inputs,
           into: "" do
-        "      " <> LagrangeGen.Forms.call(web, operation, {:pinned, %{key => "@record.id"}}) <> "\n"
+        "      " <>
+          LagrangeGen.Forms.call(web, operation, {:pinned, %{key => "@record.id"}}) <> "\n"
       end
 
     related =

@@ -31,7 +31,8 @@ defmodule Lagrange.Accounts.DeclaredPreferencesTest do
   end
 
   defp store!(table, fields) do
-    {1, _} = Lagrange.Platform.TestRepo.insert_all(table, [Map.put(fields, :id, Ecto.UUID.bingenerate())])
+    {1, _} =
+      Lagrange.Platform.TestRepo.insert_all(table, [Map.put(fields, :id, Ecto.UUID.bingenerate())])
   end
 
   defp refused_field({:error, %Ash.Error.Invalid{errors: errors}}),

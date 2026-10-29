@@ -100,5 +100,6 @@ defmodule Lagrange.Accounts.Notification.Telegram do
 
   defp retry_after(_body), do: 1
 
-  defp config(key), do: :lagrange_platform |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key)
+  defp config(key),
+    do: :lagrange_platform |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key)
 end

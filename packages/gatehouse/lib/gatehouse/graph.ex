@@ -184,12 +184,13 @@ defmodule Gatehouse.Graph do
     rows = Map.new(rows, fn {from, to, count} -> {{from, to}, count} end)
     {over, under} = Baseline.compare(rows, between)
 
-    for({from, to, was, now} <- over,
-        do:
-          finding(
-            "baseline",
-            "#{label(from)} to #{label(to)} carries #{now}, the baseline #{was || 0}"
-          )
+    for(
+      {from, to, was, now} <- over,
+      do:
+        finding(
+          "baseline",
+          "#{label(from)} to #{label(to)} carries #{now}, the baseline #{was || 0}"
+        )
     ) ++
       for {from, to, _was, 0} <- under,
           do:
@@ -204,14 +205,15 @@ defmodule Gatehouse.Graph do
   defp ceiling(contexts, ceilings) do
     named = MapSet.new(contexts, fn {name, _entry} -> label(name) end)
 
-    for({name, entry} <- Enum.sort(contexts),
-        count = length(entry[:exports] || []),
-        count != ceilings[label(name)],
-        do:
-          finding(
-            "ceiling",
-            "#{label(name)}: #{count} exports, the ceiling #{ceilings[label(name)] || "none"}"
-          )
+    for(
+      {name, entry} <- Enum.sort(contexts),
+      count = length(entry[:exports] || []),
+      count != ceilings[label(name)],
+      do:
+        finding(
+          "ceiling",
+          "#{label(name)}: #{count} exports, the ceiling #{ceilings[label(name)] || "none"}"
+        )
     ) ++
       for {name, _count} <- Enum.sort(ceilings),
           not MapSet.member?(named, name),

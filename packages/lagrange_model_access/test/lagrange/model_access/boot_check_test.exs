@@ -74,19 +74,28 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-068/S5"
   test "the platform's guard starts first, and beside a product's own guard" do
-    [guard | _] = Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
+    [guard | _] =
+      Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
 
     assert %{start: {Lagrange.Storage.Repository.Guard, :start_link, _}} = guard
-    assert {:ok, pid} = Supervisor.start_link([Lagrange.Storage.Repository.Guard, guard], strategy: :one_for_one)
+
+    assert {:ok, pid} =
+             Supervisor.start_link([Lagrange.Storage.Repository.Guard, guard],
+               strategy: :one_for_one
+             )
+
     assert Supervisor.which_children(pid) == []
     Supervisor.stop(pid)
   end
 
   @tag scenario: "platform/FR-070/S1"
   test "sign-in links carry the base URL a product maps from its own variable" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, identity_base_url: "https://reelsberry.test/")
+    LagrangeTestKit.Config.with_config(:lagrange_platform,
+      identity_base_url: "https://reelsberry.test/"
+    )
 
-    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") == "https://reelsberry.test/sign-in/token"
+    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") ==
+             "https://reelsberry.test/sign-in/token"
   end
 
   @tag scenario: "platform/FR-070/S2"

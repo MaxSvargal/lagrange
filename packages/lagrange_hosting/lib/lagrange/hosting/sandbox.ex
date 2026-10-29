@@ -222,7 +222,9 @@ defmodule Lagrange.Hosting do
   # the ladder, and `Interface.execute_in_sandbox/3` for why a command's failure
   # never decides whether to repair.
   defdelegate repair_sandbox(sandbox_record, opts \\ []), to: Lagrange.Hosting.Interface
-  defdelegate execute_in_sandbox(sandbox_record, command, opts \\ []), to: Lagrange.Hosting.Interface
+
+  defdelegate execute_in_sandbox(sandbox_record, command, opts \\ []),
+    to: Lagrange.Hosting.Interface
 
   defdelegate reconcile_sandboxes(opts \\ []), to: Lagrange.Hosting.Interface
   # A mechanism's live state, surfaced as platform-facing
@@ -235,8 +237,15 @@ defmodule Lagrange.Hosting do
   # Both halves of the same read, for the one caller that has
   # to tell drift from a deliberate stop.
   defdelegate environment_sandbox_drift(environment_id), to: Lagrange.Hosting.Interface
-  defdelegate warm_preview(environment_id), to: Lagrange.Hosting.Workers.ColdStartWorker, as: :warm
-  defdelegate capacity_view(now \\ DateTime.utc_now()), to: Lagrange.Hosting.Beam.Capacity, as: :view
+
+  defdelegate warm_preview(environment_id),
+    to: Lagrange.Hosting.Workers.ColdStartWorker,
+    as: :warm
+
+  defdelegate capacity_view(now \\ DateTime.utc_now()),
+    to: Lagrange.Hosting.Beam.Capacity,
+    as: :view
+
   defdelegate capacity_percent(measure), to: Lagrange.Hosting.Beam.Capacity, as: :percent
   # Takes the state its caller already read -- see
   # `Interface.environment_sandbox_address/2` for why the address comes from the
@@ -333,7 +342,9 @@ defmodule Lagrange.Hosting do
 
   @doc "A site's status from its sandbox state, availability mode and records, newest first."
   @spec site_status(atom() | nil, atom(), [map()]) :: site_status()
-  defdelegate site_status(sandbox_state, mode, records), to: Lagrange.Hosting.SiteFacts, as: :status
+  defdelegate site_status(sandbox_state, mode, records),
+    to: Lagrange.Hosting.SiteFacts,
+    as: :status
 
   @doc "Each gateway's placed sandboxes for the operators (`axonn-admin/FR-061`)."
   @spec gateway_sandboxes(String.t()) :: [map()]
@@ -371,6 +382,11 @@ defmodule Lagrange.Hosting do
       when is_binary(tenant_id) and is_binary(deployment_id) do
     message = {:deployment_advanced, deployment_id, state, project_id}
     :ok = Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), topic(tenant_id), message)
-    Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), deployment_topic(tenant_id, deployment_id), message)
+
+    Phoenix.PubSub.broadcast(
+      Lagrange.Platform.Config.pubsub(),
+      deployment_topic(tenant_id, deployment_id),
+      message
+    )
   end
 end

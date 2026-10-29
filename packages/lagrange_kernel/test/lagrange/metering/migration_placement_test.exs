@@ -31,7 +31,19 @@ defmodule Lagrange.Metering.MigrationPlacementTest do
   """
   use ExUnit.Case, async: true
 
-  @tenant_migrations Path.join([__DIR__, "..", "..", "..", "..", "..", "apps", "axonn", "priv", "repo", "tenant_migrations"])
+  @tenant_migrations Path.join([
+                       __DIR__,
+                       "..",
+                       "..",
+                       "..",
+                       "..",
+                       "..",
+                       "apps",
+                       "axonn",
+                       "priv",
+                       "repo",
+                       "tenant_migrations"
+                     ])
                      |> Path.expand()
 
   describe "nothing is created in a tenant schema (`tenancy/FR-001`)" do

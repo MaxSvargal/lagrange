@@ -11,7 +11,9 @@ defmodule Lagrange.Engine.Test.ProductWords do
   def values(Lagrange.Engine.Role),
     do: Lagrange.Engine.Role.values() -- (only_fixtures(:roles) ++ only_fixtures(:retired_stages))
 
-  def values(Lagrange.Engine.GateKind), do: Lagrange.Engine.GateKind.values() -- only_fixtures(:gates)
+  def values(Lagrange.Engine.GateKind),
+    do: Lagrange.Engine.GateKind.values() -- only_fixtures(:gates)
+
   def values(vocabulary), do: vocabulary.values()
 
   defp only_fixtures(section) do

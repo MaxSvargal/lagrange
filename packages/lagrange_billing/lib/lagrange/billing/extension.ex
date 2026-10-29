@@ -36,15 +36,15 @@ defmodule Lagrange.Billing.Extension do
       moved_payments: Lagrange.Billing.Payments,
       moved_sales_contact_url: :sales_contact_url
     ) ++
-    [
-      rates: fn ->
-        if Lagrange.Billing.Rates.both_keys_set?(),
-          do:
-            {:warn,
-             "`config :lagrange_billing, Lagrange.Billing.Rates, rates:` is ignored: " <>
-               "`Lagrange.Billing, rates:` is set. Remove the old key."},
-          else: :ok
-      end
-    ]
+      [
+        rates: fn ->
+          if Lagrange.Billing.Rates.both_keys_set?(),
+            do:
+              {:warn,
+               "`config :lagrange_billing, Lagrange.Billing.Rates, rates:` is ignored: " <>
+                 "`Lagrange.Billing, rates:` is set. Remove the old key."},
+            else: :ok
+        end
+      ]
   end
 end

@@ -65,7 +65,8 @@ defmodule Lagrange.Promoted.LateMeteringWriteStaysDeidentified.LateWriteDeidenti
   end
 
   describe "metering/FR-031/S1" do
-    @tag subject: "Lagrange.Metering.Changes.DeidentifyTenantRecords/unit-queued-before-finalize-is"
+    @tag subject:
+           "Lagrange.Metering.Changes.DeidentifyTenantRecords/unit-queued-before-finalize-is"
     test "a unit queued before finalize is written under the surrogate", ctx do
       attrs = unit(ctx.tenant.id)
       attrs |> MeteringWriter.new_unit() |> Oban.insert!()
@@ -138,7 +139,8 @@ defmodule Lagrange.Promoted.LateMeteringWriteStaysDeidentified.LateWriteDeidenti
   end
 
   describe "metering/FR-031/S5" do
-    @tag subject: "Lagrange.Metering.Changes.DeidentifyTenantRecords/row-that-landed-during-finalize"
+    @tag subject:
+           "Lagrange.Metering.Changes.DeidentifyTenantRecords/row-that-landed-during-finalize"
     test "a row that landed during finalize is rewritten once it commits", ctx do
       attrs = unit(ctx.tenant.id)
       {:ok, tenant} = Tenancy.offboard_tenant(ctx.tenant, actor: ctx.admin)

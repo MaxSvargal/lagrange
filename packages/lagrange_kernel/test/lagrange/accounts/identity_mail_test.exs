@@ -56,7 +56,10 @@ defmodule Lagrange.Accounts.IdentityMailTest do
     assert :ok = perform(enqueued_job())
 
     assert_received {:unisender_request, _url, body}
-    assert body |> IO.iodata_to_binary() |> String.contains?(Lagrange.Mailer.Identity.from() |> elem(1))
+
+    assert body
+           |> IO.iodata_to_binary()
+           |> String.contains?(Lagrange.Mailer.Identity.from() |> elem(1))
   end
 
   @tag subject: "accounts/FR-009/is-ok"

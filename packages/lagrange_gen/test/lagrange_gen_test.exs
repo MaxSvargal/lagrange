@@ -65,7 +65,8 @@ defmodule LagrangeGenTest do
     )
   end
 
-  defp gen(igniter, task, argv), do: Igniter.compose_task(igniter, "lagrange_gen.gen." <> task, argv)
+  defp gen(igniter, task, argv),
+    do: Igniter.compose_task(igniter, "lagrange_gen.gen." <> task, argv)
 
   defp located(igniter, module) do
     {:ok, {_igniter, source, _zipper}} = Igniter.Project.Module.find_module(igniter, module)
@@ -91,7 +92,9 @@ defmodule LagrangeGenTest do
     assert LagrangeGen.identifier!("priority2") == "priority2"
 
     for name <- ["2fa", "Priority", "rename task", "end", ""] do
-      assert_raise Mix.Error, ~r/cannot be a name in code/, fn -> LagrangeGen.identifier!(name) end
+      assert_raise Mix.Error, ~r/cannot be a name in code/, fn ->
+        LagrangeGen.identifier!(name)
+      end
     end
   end
 

@@ -226,7 +226,10 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   end
 
   defp default_value(name) do
-    case Map.get(Lagrange.Config.get_env(:lagrange_hosting, :blueprint_secret_defaults, %{}), name) do
+    case Map.get(
+           Lagrange.Config.get_env(:lagrange_hosting, :blueprint_secret_defaults, %{}),
+           name
+         ) do
       {:system, env} -> non_empty(Lagrange.Env.get(env))
       value when is_binary(value) -> non_empty(value)
       _none -> nil

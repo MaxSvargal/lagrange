@@ -524,7 +524,8 @@ defmodule LagrangeWeb.Interaction do
 
     if missing != [] do
       raise CompileError,
-        description: "LagrangeWeb.Interaction entry #{inspect(key)} is missing #{inspect(missing)}"
+        description:
+          "LagrangeWeb.Interaction entry #{inspect(key)} is missing #{inspect(missing)}"
     end
 
     if entry.address not in @address_effects do

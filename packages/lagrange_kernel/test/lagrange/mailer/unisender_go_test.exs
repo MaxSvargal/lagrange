@@ -36,7 +36,6 @@ defmodule Lagrange.Mailer.UnisenderGoTest do
   end
 
   setup do
-
     LagrangeTestKit.State.global_config(:swoosh, api_client: Client)
     LagrangeTestKit.Config.with_config(:lagrange_platform, %{Credential => [key: "property-key"]})
 

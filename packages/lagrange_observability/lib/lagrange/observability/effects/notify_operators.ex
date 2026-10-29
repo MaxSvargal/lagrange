@@ -69,7 +69,9 @@ defmodule Lagrange.Observability.Effects.NotifyOperators do
           :ok
 
         {:error, error} ->
-          Logger.warning("alert post to the operator chat failed: #{Lagrange.Http.describe(error)}")
+          Logger.warning(
+            "alert post to the operator chat failed: #{Lagrange.Http.describe(error)}"
+          )
       end
     end
   end

@@ -156,7 +156,9 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # own. Two switches for one fact is how a deployment ends up scraping a proxy
   # it does not reconcile, or reconciling one it does not scrape.
   defp proxied? do
-    Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing.CaddyReconciler, [])[:enabled] == true
+    Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing.CaddyReconciler, [])[
+      :enabled
+    ] == true
   end
 
   defp scrape(job_id) do
@@ -343,7 +345,9 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
       "observed_at" => DateTime.to_iso8601(observed_at)
     }
 
-    Lagrange.Resource.repo().update_all(from(j in Oban.Job, where: j.id == ^job_id), set: [meta: meta])
+    Lagrange.Resource.repo().update_all(from(j in Oban.Job, where: j.id == ^job_id),
+      set: [meta: meta]
+    )
 
     :ok
   end

@@ -255,7 +255,8 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.EngineStreamTest do
     %{tenant_id: tenant_id}
   end
 
-  defp bound_store, do: Lagrange.Engine.Test.bind(Lagrange.Engine.Store, Lagrange.Platform.Ports.Store)
+  defp bound_store,
+    do: Lagrange.Engine.Test.bind(Lagrange.Engine.Store, Lagrange.Platform.Ports.Store)
 
   defp fixture(path) do
     File.open!(path, [:write, :binary], fn file ->

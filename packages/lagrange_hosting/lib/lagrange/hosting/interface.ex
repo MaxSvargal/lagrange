@@ -296,7 +296,8 @@ defmodule Lagrange.Hosting.Interface do
   `:unknown` would disclose uncertainty about something that was never there.
   """
   @spec environment_sandbox_build_reading(String.t(), ExSandbox.Mechanism.status() | :absent) ::
-          {Lagrange.Hosting.MaterializedApp.t(), Lagrange.Hosting.MaterializedApp.progress() | nil}
+          {Lagrange.Hosting.MaterializedApp.t(),
+           Lagrange.Hosting.MaterializedApp.progress() | nil}
           | nil
   def environment_sandbox_build_reading(environment_id, :running) do
     with {:ok, %{mechanism: stack} = record} when not is_nil(stack) <-

@@ -11,7 +11,11 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
 
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
-        Keyword.put(Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model), :verify_at_boot?, false)
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
     })
   end
 
@@ -45,7 +49,9 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
 
     printed = lines()
     assert Enum.all?(printed, &String.starts_with?(&1, "ok "))
-    for check <- ~w(product identity_base_url identity_from queues stop_grace), do: assert("ok #{check}" in printed)
+
+    for check <- ~w(product identity_base_url identity_from queues stop_grace),
+        do: assert("ok #{check}" in printed)
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Doctor/skip-leaves-a-check-out"
@@ -59,7 +65,10 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
   @tag scenario: "platform/FR-073/S3"
   test "--json prints each check's name, status and fix, and no configuration value" do
     LagrangeTestKit.Config.without_config(:lagrange_platform, [:identity_from])
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{DeidentifyTenantRecords => [key: @secret <> @secret]})
+
+    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      DeidentifyTenantRecords => [key: @secret <> @secret]
+    })
 
     assert catch_exit(Doctor.run(["--json"])) == {:shutdown, 1}
 
@@ -68,8 +77,13 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
     results = JSON.decode!(output)
 
     assert Enum.all?(results, &(Map.keys(&1) |> Enum.sort() == ["check", "fix", "status"]))
-    assert %{"status" => "fail", "fix" => fix} = Enum.find(results, &(&1["check"] == "identity_from"))
+
+    assert %{"status" => "fail", "fix" => fix} =
+             Enum.find(results, &(&1["check"] == "identity_from"))
+
     assert fix =~ ":identity_from"
-    assert %{"status" => "ok", "fix" => nil} = Enum.find(results, &(&1["check"] == "deidentification_key"))
+
+    assert %{"status" => "ok", "fix" => nil} =
+             Enum.find(results, &(&1["check"] == "deidentification_key"))
   end
 end

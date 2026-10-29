@@ -19,7 +19,8 @@ defmodule Lagrange.Promoted.GroupRoleOptionsByConcern.GroupedOptionsTest do
   end
 
   defp compile(options) do
-    name = "Lagrange.Promoted.GroupRoleOptionsByConcern.Probe#{System.unique_integer([:positive])}"
+    name =
+      "Lagrange.Promoted.GroupRoleOptionsByConcern.Probe#{System.unique_integer([:positive])}"
 
     Code.compile_string("""
     defmodule #{name} do

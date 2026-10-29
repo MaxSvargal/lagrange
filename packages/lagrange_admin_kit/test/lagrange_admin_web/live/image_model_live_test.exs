@@ -26,7 +26,9 @@ defmodule LagrangeAdminWeb.ImageModelLiveTest do
       authorize?: false
     )
 
-    operator = Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
+    operator =
+      Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
+
     %{conn: sign_in(conn, operator)}
   end
 

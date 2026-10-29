@@ -32,7 +32,9 @@ defmodule Ops.DiffScope do
     ~r{\A\.gatehouse\.exs\z},
     ~r{\Aconfig/[^/]+\.exs\z},
     ~r{\Aops/[^/]+\.exs\z},
-    ~r{\Aops/(?:lib|test)/.+\.(?:ex|exs)\z}
+    ~r{\Aops/(?:lib|test)/.+\.(?:ex|exs)\z},
+    ~r{\Apackages/[^/]+/(?:mix|\.formatter)\.exs\z},
+    ~r{\Apackages/[^/]+/(?:config|dev|lib|test)/.+\.(?:ex|exs)\z}
   ]
 
   @package_test ~r{\A(packages/[^/]+)/(?:test/|test\.ceiling\z)}

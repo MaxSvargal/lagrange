@@ -51,10 +51,26 @@ defmodule Ops.DiffScopeTest do
   @tag subject: "Ops.DiffScope/format-runs-on-changed-inputs"
   test "format runs on the changed files it reads, and only those" do
     read = fn _ -> {:ok, ""} end
-    paths = ["ops/lib/a.ex", "README.md", "ops/test/b_test.exs", "config/dev.exs"]
+
+    paths = [
+      "ops/lib/a.ex",
+      "README.md",
+      "ops/test/b_test.exs",
+      "config/dev.exs",
+      "packages/gatehouse/lib/c.ex",
+      "packages/gatehouse/priv/d.ex",
+      "packages/gatehouse/mix.exs"
+    ]
 
     assert plan("format", paths, read) ==
-             {:run, ["ops/lib/a.ex", "ops/test/b_test.exs", "config/dev.exs"]}
+             {:run,
+              [
+                "ops/lib/a.ex",
+                "ops/test/b_test.exs",
+                "config/dev.exs",
+                "packages/gatehouse/lib/c.ex",
+                "packages/gatehouse/mix.exs"
+              ]}
   end
 
   @tag subject: "Ops.DiffScope/shellcheck-runs-changed-scripts"

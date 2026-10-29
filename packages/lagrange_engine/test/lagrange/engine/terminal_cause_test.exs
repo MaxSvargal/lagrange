@@ -106,7 +106,8 @@ defmodule Lagrange.Engine.TerminalCauseTest do
     },
     %{
       gist: "a Studio view connects to a run already in progress",
-      elsewhere: "not a failure. Replay-then-live, asserted in `Lagrange.Engine.DurableEventsTest`."
+      elsewhere:
+        "not a failure. Replay-then-live, asserted in `Lagrange.Engine.DurableEventsTest`."
     },
     %{
       gist: "the thread is deleted before the run completes",

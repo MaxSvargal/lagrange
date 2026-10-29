@@ -208,7 +208,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolTest do
       assert {:ok, %{"type" => "result"}} =
                Lagrange.ModelAccess.Cli.Events.parse_event(@result_success)
 
-      assert {:ok, %{"type" => "system"}} = Lagrange.ModelAccess.Cli.Events.parse_event(@system_init)
+      assert {:ok, %{"type" => "system"}} =
+               Lagrange.ModelAccess.Cli.Events.parse_event(@system_init)
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Events/untrusted-output-raise"
@@ -220,7 +221,9 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolTest do
                Lagrange.ModelAccess.Cli.Events.parse_event("Loading CA store...")
 
       assert {:error, :unparseable} = Lagrange.ModelAccess.Cli.Events.parse_event("")
-      assert {:error, :unparseable} = Lagrange.ModelAccess.Cli.Events.parse_event(~s({"no":"type"}))
+
+      assert {:error, :unparseable} =
+               Lagrange.ModelAccess.Cli.Events.parse_event(~s({"no":"type"}))
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Events/user-event-parses-though-phase"
@@ -308,8 +311,7 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolTest do
       # refused by the store anyway, so the marker is the event's whole content.
       assert deltas_of(@redacted_thinking_start) ==
                [
-                 {"redacted_thinking",
-                  "[reasoning withheld: the provider redacted this block]"}
+                 {"redacted_thinking", "[reasoning withheld: the provider redacted this block]"}
                ]
     end
 

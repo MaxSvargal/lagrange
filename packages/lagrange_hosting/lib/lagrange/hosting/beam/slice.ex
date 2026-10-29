@@ -136,7 +136,12 @@ defmodule Lagrange.Hosting.Beam.Slice do
   end
 
   defp local_dir do
-    pattern = Keyword.get(Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []), :path, @default_path)
+    pattern =
+      Keyword.get(
+        Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []),
+        :path,
+        @default_path
+      )
 
     case Path.wildcard(pattern) do
       [dir | _] -> {:ok, dir}

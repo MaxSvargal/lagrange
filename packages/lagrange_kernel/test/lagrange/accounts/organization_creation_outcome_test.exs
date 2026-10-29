@@ -36,7 +36,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "an exit that returns" do
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/founded-organization-emits-one-created"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/founded-organization-emits-one-created"
     test "a founded organization emits one :created carrying the organization" do
       tenant = tenant()
 
@@ -48,7 +49,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.tenant_id == tenant.id
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/re-submission-emits-one-existing"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/re-submission-emits-one-existing"
     test "a re-submission emits one :existing rather than a second :created" do
       tenant = tenant()
 
@@ -58,13 +60,15 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert [{[:lagrange, :accounts, :organization, :existing], _metadata}] = emitted()
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/refusal-emits-one-refused-returns"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/refusal-emits-one-refused-returns"
     test "a refusal emits one :refused and returns an error `refusal/1` can read" do
       assert {:error, error} = settle(fn -> {:refused, :name_taken, "atlas"} end)
 
       assert OrganizationCreation.refusal(error) == :name_taken
 
-      assert [{[:lagrange, :accounts, :organization, :refused], %{reason: :name_taken}}] = emitted()
+      assert [{[:lagrange, :accounts, :organization, :refused], %{reason: :name_taken}}] =
+               emitted()
     end
 
     @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/failure-emits-one-failed-stage"
@@ -86,7 +90,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
              "a failure was readable as a refusal, which is the distinction FR-048 is about"
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/failure-wreckage-name-says-rather"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/failure-wreckage-name-says-rather"
     test "a failure with no wreckage to name says so rather than inventing a handle" do
       assert {:error, :nope} = settle(fn -> {:failed, :bound_check_failed, :nope, nil} end)
 
@@ -114,7 +119,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :raised
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/raise-re-raised-rather-converted"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/raise-re-raised-rather-converted"
     test "a raise is re-raised rather than converted into an error tuple" do
       # ⚠️ A wrapper that swallowed the exception would hand every caller an
       # `{:error, _}` indistinguishable from a refusal -- the `FR-048` defect,
@@ -129,7 +135,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert {:raised, %ArgumentError{message: "not an answer"}} = result
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/stacktrace-still-points-code-raised"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/stacktrace-still-points-code-raised"
     test "the stacktrace still points at the code that raised" do
       trace =
         try do
@@ -156,7 +163,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :exited
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/timeout-stage-because-something-may"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/timeout-stage-because-something-may"
     test "a timeout is a stage of its own, because something may still be running" do
       reason = {:timeout, {GenServer, :call, [:some_server, :provision, 5000]}}
 
@@ -183,7 +191,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
   end
 
   describe "an exit nobody wrote down" do
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/term-terminal-event-raises-loudly"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/term-terminal-event-raises-loudly"
     test "a term with no terminal event raises, loudly and exactly once" do
       # ⚠️ A new exit returning a term outside the vocabulary does not slip out
       # silently: classification raises, the wrapper emits one `:failed` naming
@@ -196,7 +205,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert metadata.stage == :raised
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/unclassified-success-mistaken-one"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/unclassified-success-mistaken-one"
     test "an unclassified success is not mistaken for one" do
       assert_raise ArgumentError, ~r/no terminal event/, fn ->
         settle(fn -> :ok end)
@@ -228,7 +238,8 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       assert :counters.get(counter, 1) == 1
     end
 
-    @tag subject: "Lagrange.Accounts.OrganizationCreation.Outcome/lookup-fails-replace-crash-describing"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation.Outcome/lookup-fails-replace-crash-describing"
     test "a lookup that fails does not replace the crash it was describing" do
       # ⚠️ A failing lookup during a crash must cost the event its handle, not
       # cost the caller its exception.

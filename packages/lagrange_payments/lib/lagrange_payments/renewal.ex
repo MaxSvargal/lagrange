@@ -78,7 +78,11 @@ defmodule LagrangePayments.Renewal do
       return_url: Map.get(charge, :return_url)
     }
 
-    case provider.charge(method, request, key(charge.subscription_id, charge.period_start, charge.attempt)) do
+    case provider.charge(
+           method,
+           request,
+           key(charge.subscription_id, charge.period_start, charge.attempt)
+         ) do
       {:ok, ref} ->
         with {:ok, charge} <- record.(charge, %{ref: ref}), do: confirm(provider, charge)
 
@@ -127,7 +131,8 @@ defmodule LagrangePayments.Renewal do
   @spec paid_in_full?(map(), charge()) :: boolean()
   def paid_in_full?(%{amount: amount, currency: currency}, charge)
       when is_integer(amount) and is_binary(currency),
-      do: amount == charge.amount and Money.normalize(currency) == Money.normalize(charge.currency)
+      do:
+        amount == charge.amount and Money.normalize(currency) == Money.normalize(charge.currency)
 
   def paid_in_full?(_payment, _charge), do: false
 
@@ -151,5 +156,6 @@ defmodule LagrangePayments.Renewal do
 
   @doc "When a subscription unpaid since its period ended at `period_end` lapses."
   @spec lapses_at(DateTime.t()) :: DateTime.t()
-  def lapses_at(%DateTime{} = period_end), do: DateTime.add(period_end, @grace_days * @day, :second)
+  def lapses_at(%DateTime{} = period_end),
+    do: DateTime.add(period_end, @grace_days * @day, :second)
 end

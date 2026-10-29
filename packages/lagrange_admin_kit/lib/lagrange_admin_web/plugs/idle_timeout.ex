@@ -29,7 +29,8 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeout do
   defp tick_ms, do: setting(:tick_ms, 60_000)
 
   defp setting(key, default),
-    do: :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key, default)
+    do:
+      :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(key, default)
 
   @doc "Now, as the session stores it."
   def now, do: System.os_time(:second)

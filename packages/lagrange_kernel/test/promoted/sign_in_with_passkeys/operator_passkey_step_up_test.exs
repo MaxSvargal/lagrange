@@ -1,6 +1,5 @@
 # A scenario test stops running the day its change is archived.
 
-
 defmodule Lagrange.Promoted.SignInWithPasskeys.OperatorPasskeyStepUpTest do
   @moduledoc """
   `operators/FR-008/S2` and `S3`: a passkey step-up through

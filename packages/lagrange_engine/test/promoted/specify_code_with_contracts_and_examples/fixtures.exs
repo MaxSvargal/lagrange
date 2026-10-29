@@ -259,6 +259,7 @@ defmodule Lagrange.Promoted.SpecifyCodeWithContractsAndExamples.Fixtures do
   @doc "Runs `fun` with `Lagrange.Verification` in `mode`, restoring the config after."
   def with_mode(mode, fun) do
     old = Lagrange.Config.get_env(:lagrange_resource, Lagrange.Verification.Runtime, [])
+
     LagrangeTestKit.Config.with_config(:lagrange_resource, %{
       Lagrange.Verification.Runtime => Keyword.put(old, :mode, mode)
     })
@@ -266,7 +267,9 @@ defmodule Lagrange.Promoted.SpecifyCodeWithContractsAndExamples.Fixtures do
     try do
       fun.()
     after
-      LagrangeTestKit.Config.with_config(:lagrange_resource, %{Lagrange.Verification.Runtime => old})
+      LagrangeTestKit.Config.with_config(:lagrange_resource, %{
+        Lagrange.Verification.Runtime => old
+      })
     end
   end
 end

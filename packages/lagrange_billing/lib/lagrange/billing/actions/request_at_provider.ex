@@ -63,7 +63,9 @@ defmodule Lagrange.Billing.Actions.RequestAtProvider do
   defp refusal({:requires_action, _url}),
     do: "the charge needs the customer's confirmation; ask them to change the plan in settings"
 
-  defp refusal(:pending), do: "the charge is waiting at the provider; the plan changes once it is paid"
+  defp refusal(:pending),
+    do: "the charge is waiting at the provider; the plan changes once it is paid"
+
   defp refusal(:mismatch), do: "the provider's payment does not match the charge"
   defp refusal(reason), do: reason
 

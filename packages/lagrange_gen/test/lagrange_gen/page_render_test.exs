@@ -37,7 +37,8 @@ defmodule LagrangeGen.PageRenderTest do
     )
   end
 
-  defp gen(igniter, task, argv), do: Igniter.compose_task(igniter, "lagrange_gen.gen." <> task, argv)
+  defp gen(igniter, task, argv),
+    do: Igniter.compose_task(igniter, "lagrange_gen.gen." <> task, argv)
 
   defp content(igniter, path) do
     igniter = Igniter.include_existing_file(igniter, path)

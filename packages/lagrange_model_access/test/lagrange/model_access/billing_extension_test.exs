@@ -38,13 +38,18 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
-        Keyword.put(Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model), :verify_at_boot?, false)
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
     })
 
     on_exit(fn -> Declaration.load!() end)
   end
 
-  defp registering(product), do: LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: product})
+  defp registering(product),
+    do: LagrangeTestKit.Config.with_config(:lagrange_platform, %{product: product})
 
   defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
 
@@ -79,7 +84,8 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
     assert Lagrange.Billing.Workers.RenewalSweep in crontab()
   end
 
-  @tag subject: "Lagrange.Platform.Application/boot-logs-default-extensions-declaration-leaves-out"
+  @tag subject:
+         "Lagrange.Platform.Application/boot-logs-default-extensions-declaration-leaves-out"
   test "the boot logs each default extension the declaration leaves out" do
     registering(Free)
 

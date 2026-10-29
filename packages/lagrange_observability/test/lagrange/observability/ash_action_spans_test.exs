@@ -61,7 +61,9 @@ defmodule Lagrange.AshActionSpansTest do
 
     on_exit(fn -> :telemetry.detach(handler) end)
 
-    Lagrange.Accounts.get_user_by_email("nobody-#{System.unique_integer([:positive])}@example.com")
+    Lagrange.Accounts.get_user_by_email(
+      "nobody-#{System.unique_integer([:positive])}@example.com"
+    )
 
     assert_receive {[:ash, :accounts, :read, :start], %{system_time: _}, metadata}
     assert metadata.resource == @probe_resource

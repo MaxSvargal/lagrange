@@ -32,8 +32,11 @@ defmodule Lagrange.Hosting.Sandboxes do
   @spec fail_next_releases(String.t(), pos_integer() | :infinity, term()) :: :ok
   def fail_next_releases(ref, count, reason) do
     case impl() do
-      nil -> raise ArgumentError, "failing a release needs a configured Lagrange.Hosting.Sandboxes"
-      impl -> impl.fail_next_releases(ref, count, reason)
+      nil ->
+        raise ArgumentError, "failing a release needs a configured Lagrange.Hosting.Sandboxes"
+
+      impl ->
+        impl.fail_next_releases(ref, count, reason)
     end
   end
 
@@ -44,5 +47,6 @@ defmodule Lagrange.Hosting.Sandboxes do
     end
   end
 
-  defp impl, do: :lagrange_hosting |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:impl)
+  defp impl,
+    do: :lagrange_hosting |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:impl)
 end

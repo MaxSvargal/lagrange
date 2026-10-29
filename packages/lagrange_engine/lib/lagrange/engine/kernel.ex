@@ -21,5 +21,4 @@ defmodule Lagrange.Engine.Kernel do
       {"47 4 * * *", Lagrange.Engine.Workers.CompactRunHistoryWorker}
     ]
   end
-
 end

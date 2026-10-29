@@ -135,7 +135,11 @@ defmodule Lagrange.Product.Dsl do
     args: [:module],
     schema: [
       module: [type: :atom, required: true],
-      options: [type: :keyword_list, default: [], doc: "What the extension's `children/1` receives."]
+      options: [
+        type: :keyword_list,
+        default: [],
+        doc: "What the extension's `children/1` receives."
+      ]
     ]
   }
 
@@ -147,7 +151,15 @@ defmodule Lagrange.Product.Dsl do
   }
 
   use Spark.Dsl.Extension,
-    sections: [@identity, @notifications, @guidance, @meters, @inbound, @capabilities, @extensions],
+    sections: [
+      @identity,
+      @notifications,
+      @guidance,
+      @meters,
+      @inbound,
+      @capabilities,
+      @extensions
+    ],
     transformers: [Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions]
 end

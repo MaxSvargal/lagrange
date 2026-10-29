@@ -78,6 +78,7 @@ defmodule Lagrange.Engine.Roles.PromptDeltaTest do
     resumed = context(%{"directives" => [old, new]}, digests)
 
     assert PromptSections.sent_message_ids(resumed, :execute) == ["m-new"]
+
     assert PromptSections.sent_message_ids(context(%{"directives" => [old, new]}, nil), :execute) ==
              ["m-old", "m-new"]
   end

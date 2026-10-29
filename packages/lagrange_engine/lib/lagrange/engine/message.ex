@@ -127,7 +127,15 @@ defmodule Lagrange.Engine.Message do
   # Ash sends it after the commit.
   pub_sub do
     module(Phoenix.PubSub)
-    name(Application.compile_env(:lagrange_engine, [Lagrange.Engine, :pubsub], Lagrange.Engine.PubSub))
+
+    name(
+      Application.compile_env(
+        :lagrange_engine,
+        [Lagrange.Engine, :pubsub],
+        Lagrange.Engine.PubSub
+      )
+    )
+
     prefix("studio")
     transform(&__MODULE__.announcement/1)
 

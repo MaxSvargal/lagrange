@@ -25,10 +25,16 @@ defmodule LagrangeAi.GatewayTest do
     test = self()
 
     assert {:ok, %{text: "Hello there.", tool_calls: []}} =
-             Gateway.chat(%{"messages" => [%{"role" => "user", "content" => "Hi"}]}, &send(test, {:text, &1}))
+             Gateway.chat(
+               %{"messages" => [%{"role" => "user", "content" => "Hi"}]},
+               &send(test, {:text, &1})
+             )
 
     assert_received {:text, "Hello there."}
-    assert {:ok, %{tool_calls: [%{name: "list_tasks", input: %{}, id: id}]}} = Gateway.chat(%{"messages" => []})
+
+    assert {:ok, %{tool_calls: [%{name: "list_tasks", input: %{}, id: id}]}} =
+             Gateway.chat(%{"messages" => []})
+
     assert is_binary(id)
     assert [%{"stream" => true}, %{"stream" => true}] = Fake.requests()
   end
@@ -51,7 +57,11 @@ defmodule LagrangeAi.GatewayTest do
 
   test "texts sharing words embed close together" do
     assert {:ok, [kiln, firing, glaze]} =
-             Gateway.embed(["the kiln fires stoneware", "stoneware fires in the kiln", "glaze orders ship"])
+             Gateway.embed([
+               "the kiln fires stoneware",
+               "stoneware fires in the kiln",
+               "glaze orders ship"
+             ])
 
     dot = fn a, b -> a |> Enum.zip(b) |> Enum.map(fn {x, y} -> x * y end) |> Enum.sum() end
     assert dot.(kiln, firing) > dot.(kiln, glaze)

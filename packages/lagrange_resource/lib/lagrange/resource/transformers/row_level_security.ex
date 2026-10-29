@@ -29,13 +29,19 @@ defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   defp add_policy(dsl, table, key) do
     name = RowLevelSecurity.statement()
 
-    if Enum.any?(Transformer.get_entities(dsl, [:postgres, :custom_statements]), &(&1.name == name)) do
+    if Enum.any?(
+         Transformer.get_entities(dsl, [:postgres, :custom_statements]),
+         &(&1.name == name)
+       ) do
       dsl
     else
       {up, down} = RowLevelSecurity.statements(table, key, key_type(dsl, key))
 
       {:ok, statement} =
-        Transformer.build_entity(AshPostgres.DataLayer, [:postgres, :custom_statements], :statement,
+        Transformer.build_entity(
+          AshPostgres.DataLayer,
+          [:postgres, :custom_statements],
+          :statement,
           name: name,
           up: up,
           down: down

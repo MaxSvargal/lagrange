@@ -128,7 +128,8 @@ defmodule Lagrange.Hosting.Destroy do
   defp release_compute(record) do
     case Lagrange.Hosting.Registry.fetch(record.mechanism) do
       {:ok, mechanism} ->
-        with :ok <- ExSandbox.destroy(mechanism, Lagrange.Hosting.SandboxRecord.to_sandbox(record)) do
+        with :ok <-
+               ExSandbox.destroy(mechanism, Lagrange.Hosting.SandboxRecord.to_sandbox(record)) do
           Lagrange.Hosting.Beam.Placements.release(mechanism, record.id, record.memory_limit_mb)
         end
 

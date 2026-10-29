@@ -40,8 +40,7 @@ defmodule Lagrange.Engine.Scheduling.ConvergenceIsEnqueuedOncePerActiveTenantTes
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.Engine.Test.Triggers
 
-  @tag subject:
-         "Lagrange.Engine.Run/one-matching-record-enqueued-exactly"
+  @tag subject: "Lagrange.Engine.Run/one-matching-record-enqueued-exactly"
   test "one matching record is enqueued exactly once, by its own tenant's pass" do
     t1 = Generators.Tenancy.active_tenant()
     t2 = Generators.Tenancy.active_tenant()

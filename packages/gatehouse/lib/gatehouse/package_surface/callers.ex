@@ -64,6 +64,7 @@ defmodule Gatehouse.PackageSurface.Callers do
     case :beam_lib.chunks(String.to_charlist(beam), [:debug_info]) do
       {:ok, {module, [debug_info: {:debug_info_v1, _backend, {:elixir_v1, map, _specs}}]}} ->
         defined = MapSet.new(map.definitions, &elem(&1, 0))
+
         rel =
           case Path.relative_to(map.file, Path.expand(package)) do
             "/" <> _ -> map.relative_file

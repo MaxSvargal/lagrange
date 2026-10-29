@@ -15,7 +15,8 @@
   - Decided 2026-10-29: the rerun is tested by setting the node's Mix env to `:dev` and naming `test`, so the child reuses the compiled test build.
 - [ ] 2.4 Complexity and options ceilings hold without raising: gatehouse moduledocs, model_access modules over 400, web_kit moduledocs, engine and resource options. Verify: `mix gatehouse.complexity` and `mix gatehouse.surface` pass. {no-behavior: refactor}
 - [ ] 2.5 The model_access boot check is silent for a product module whose app lacks the extension dependency. Verify: the boot-check test with `FixtureProduct`; oracle: the captured log.
-- [ ] 2.6 Precommit's format step covers `packages/**`, and gatehouse's files are formatted. Verify: `mix format --check-formatted` across the packages passes. {no-behavior: tooling}
+- [x] 2.6 Precommit's format step covers `packages/**`, and gatehouse's files are formatted. Verify: `mix format --check-formatted` across the packages passes. {no-behavior: tooling}
+  - Decided 2026-10-29: the root `.formatter.exs` names `packages/*` as subdirectories, so each package keeps its own formatter, and the diff planner hands the step a package's `mix.exs`, `.formatter.exs` and `{config,dev,lib,test}` sources. 338 files formatted; 29 owned by other lanes in flight (`packages/lagrange_host/**`, `packages/lagrange_hosting/test/**`, kernel `platform_application.ex`) are left to those lanes, whose diffs the step now checks.
 - [ ] 2.7 `/agents/live` renders with zero pipelines. Verify: the admin kit LiveView test; oracle: the rendered empty state.
 - [ ] 2.8 Tracing egress `with_old_names` is tested or removed. Verify: the tracing test or `git grep with_old_names` empty.
 - [ ] 2.9 Billing mounts `/webhooks/stripe` through the extension routes. Verify: the billing routes test; oracle: the route list and a non-404 response.

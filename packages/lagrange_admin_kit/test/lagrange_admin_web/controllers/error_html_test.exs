@@ -13,6 +13,7 @@ defmodule LagrangeAdminWeb.ErrorHTMLTest do
 
   @tag subject: "LagrangeAdminWeb.ErrorHTML/renders-500-html"
   test "renders 500.html" do
-    assert render_to_string(LagrangeAdminWeb.ErrorHTML, "500", "html", []) == "Internal Server Error"
+    assert render_to_string(LagrangeAdminWeb.ErrorHTML, "500", "html", []) ==
+             "Internal Server Error"
   end
 end

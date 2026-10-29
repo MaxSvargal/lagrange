@@ -83,7 +83,9 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
   end
 
   @tag subject: "LagrangeBrowser.BrowserSandbox.available?/0"
-  test "a root with no Playwright in it is not a browser (axonn-deployment/FR-027/S2)", %{root: root} do
+  test "a root with no Playwright in it is not a browser (axonn-deployment/FR-027/S2)", %{
+    root: root
+  } do
     host(root)
 
     refute BrowserSandbox.available?()

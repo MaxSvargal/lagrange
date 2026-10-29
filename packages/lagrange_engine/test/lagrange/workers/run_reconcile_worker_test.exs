@@ -26,7 +26,8 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorkerTest do
 
   @places [:active, :suspended, :offboarding, :provisioning, :missing]
 
-  @tag subject: "Lagrange.Engine.Workers.RunReconcileWorker/cancels-exactly-live-runs-tenants-active"
+  @tag subject:
+         "Lagrange.Engine.Workers.RunReconcileWorker/cancels-exactly-live-runs-tenants-active"
   property "cancels exactly the live runs of tenants that are not active" do
     check all(
             places <- list_of(member_of(@places), min_length: 1, max_length: 5),

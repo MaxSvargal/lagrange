@@ -1,12 +1,20 @@
 defmodule Lagrange.Platform.Starter do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The files of a starter product (`platform/FR-065`): the product
   declaration, the platform boot, a repo, the `Note` resource and the
   `summarize` pipeline, rendered from `priv/templates/starter`.
   """
 
-  @packages [:lagrange_kernel, :lagrange_billing, :lagrange_storage, :lagrange_engine, :lagrange_model_access, :lagrange_resource]
+  @packages [
+    :lagrange_kernel,
+    :lagrange_billing,
+    :lagrange_storage,
+    :lagrange_engine,
+    :lagrange_model_access,
+    :lagrange_resource
+  ]
 
   @doc """
   Each file of a starter whose OTP application is `app`, by its path.

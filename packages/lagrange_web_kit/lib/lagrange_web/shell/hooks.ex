@@ -23,7 +23,10 @@ defmodule LagrangeWeb.Shell.Hooks do
 
   @stages %{
     sandbox: if(@sandbox?, do: [{LagrangeWeb.Live.SandboxHook, :default}], else: []),
-    member: [{LagrangeWeb.LiveUserAuth, :current_user}, {LagrangeWeb.LiveUserAuth, :live_user_required}],
+    member: [
+      {LagrangeWeb.LiveUserAuth, :current_user},
+      {LagrangeWeb.LiveUserAuth, :live_user_required}
+    ],
     tenant: [
       {LagrangeWeb.Live.ScopeHook, :default},
       {LagrangeWeb.Live.MembershipHook, :default},

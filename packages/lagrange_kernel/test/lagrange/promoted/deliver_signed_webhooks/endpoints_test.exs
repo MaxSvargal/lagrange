@@ -67,7 +67,8 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
     assert [%{id: id}] = Ash.read!(Lagrange.Webhooks.Endpoint, scope: scope_a)
     assert id == endpoint_a.id
 
-    assert {:error, _not_found} = Ash.get(Lagrange.Webhooks.Endpoint, endpoint_b.id, scope: scope_a)
+    assert {:error, _not_found} =
+             Ash.get(Lagrange.Webhooks.Endpoint, endpoint_b.id, scope: scope_a)
 
     ids = Lagrange.Webhooks.Endpoint |> Ash.read!(actor: scope_a.actor) |> Enum.map(& &1.id)
     refute endpoint_b.id in ids, "a read with no tenant chosen showed another tenant's endpoint"
@@ -76,7 +77,8 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
 
   @tag subject: "webhooks/FR-002/the-catalogues-events-are-declared"
   test "a configured catalogue's events are declared and an undeclared type is refused by name" do
-    assert Lagrange.Webhooks.event_types() == Lagrange.Platform.TestSupport.EventCatalogue.event_types()
+    assert Lagrange.Webhooks.event_types() ==
+             Lagrange.Platform.TestSupport.EventCatalogue.event_types()
 
     assert {:error, error} =
              register(member_scope(), "https://c.example.test/hook", ["nope.happened"])

@@ -21,12 +21,25 @@ defmodule LagrangeAdminWeb.ProductNameTest do
 
   defp names do
     assigns = %{inner_content: "", conn: nil}
-    studio = assigns |> LagrangeWeb.Layouts.root() |> rendered_to_string() |> LazyHTML.from_document()
-    admin = assigns |> LagrangeAdminWeb.Layouts.root() |> rendered_to_string() |> LazyHTML.from_document()
+
+    studio =
+      assigns |> LagrangeWeb.Layouts.root() |> rendered_to_string() |> LazyHTML.from_document()
+
+    admin =
+      assigns
+      |> LagrangeAdminWeb.Layouts.root()
+      |> rendered_to_string()
+      |> LazyHTML.from_document()
 
     %{
       studio: studio |> LazyHTML.query("title") |> LazyHTML.text() |> String.trim(),
-      admin: admin |> LazyHTML.query("title") |> LazyHTML.text() |> String.split(~r/\s+/, parts: 3) |> Enum.take(2) |> Enum.join(" "),
+      admin:
+        admin
+        |> LazyHTML.query("title")
+        |> LazyHTML.text()
+        |> String.split(~r/\s+/, parts: 3)
+        |> Enum.take(2)
+        |> Enum.join(" "),
       app: admin |> LazyHTML.query("html") |> LazyHTML.attribute("data-app") |> List.first()
     }
   end

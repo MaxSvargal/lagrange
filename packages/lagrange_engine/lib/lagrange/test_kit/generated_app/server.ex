@@ -19,8 +19,11 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
     @doc false
     def await!(server, timeout) do
       case GenServer.call(server, :await, timeout) do
-        {:ok, app} -> app
-        {:error, output} -> raise "the generated app did not start:\n\n" <> GeneratedApp.tail(output)
+        {:ok, app} ->
+          app
+
+        {:error, output} ->
+          raise "the generated app did not start:\n\n" <> GeneratedApp.tail(output)
       end
     end
 
@@ -83,7 +86,9 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
     defp prepare(root, env) do
       if File.exists?(Path.join([root, "lib", GeneratedApp.app(), "repo.ex"])) do
         repo = Macro.camelize(GeneratedApp.app()) <> ".Repo"
-        migrate = ~s|mix run --no-deps-check -e 'Ecto.Migrator.run(#{repo}, :up, all: true, log: false)'|
+
+        migrate =
+          ~s|mix run --no-deps-check -e 'Ecto.Migrator.run(#{repo}, :up, all: true, log: false)'|
 
         with {_out, 0} <- GeneratedApp.codegen(root, env),
              {_out, 0} <- GeneratedApp.shell(root, env, migrate) do

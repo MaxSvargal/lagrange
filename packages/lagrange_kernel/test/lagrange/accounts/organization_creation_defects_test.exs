@@ -100,7 +100,8 @@ defmodule Lagrange.Accounts.OrganizationCreationDefectsTest do
     end
 
     @tag timeout: 300_000
-    @tag subject: "Lagrange.Accounts.OrganizationCreation/reclaiming-stranger-wreckage-take-account"
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/reclaiming-stranger-wreckage-take-account"
     test "reclaiming a stranger's wreckage does not take the account past the bound" do
       {owner, _password} = Generators.Accounts.user()
       {claimant, _password} = Generators.Accounts.user()

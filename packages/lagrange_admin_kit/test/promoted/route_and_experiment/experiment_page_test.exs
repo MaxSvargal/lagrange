@@ -20,7 +20,6 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
   alias Lagrange.Operators.AuditEvent
   alias Lagrange.Platform.TestSupport.Generators
 
-
   setup %{conn: conn} do
     writer = Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
     %{conn: conn, writer: writer}
@@ -57,7 +56,10 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
 
     for {state, n} <- Enum.with_index(states) do
       project =
-        Lagrange.Engine.Test.Generators.Projects.project(owner_ref: tenant.id, name: "experiment-#{n}-#{arm.key}")
+        Lagrange.Engine.Test.Generators.Projects.project(
+          owner_ref: tenant.id,
+          name: "experiment-#{n}-#{arm.key}"
+        )
 
       thread = Engine.open_thread!(tenant.id, project.id, %{title: "experiment"}, scope: scope)
 

@@ -17,7 +17,9 @@ defmodule Lagrange.Hosting.Publish.Prover do
   @doc "The configured prover module, or raises naming the missing key."
   @spec module!() :: module()
   def module! do
-    case :lagrange_hosting |> Lagrange.Config.get_env(Lagrange.Hosting.Publish, []) |> Keyword.get(:prover) do
+    case :lagrange_hosting
+         |> Lagrange.Config.get_env(Lagrange.Hosting.Publish, [])
+         |> Keyword.get(:prover) do
       module when is_atom(module) and not is_nil(module) ->
         module
 

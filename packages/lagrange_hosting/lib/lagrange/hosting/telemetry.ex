@@ -105,7 +105,11 @@ defmodule Lagrange.Hosting.Telemetry do
       reachability: reachability
     }
 
-    emit([:lagrange, :hosting, :preview, :reachability_changed], scope, Map.merge(metadata, extra))
+    emit(
+      [:lagrange, :hosting, :preview, :reachability_changed],
+      scope,
+      Map.merge(metadata, extra)
+    )
   end
 
   defp emit(event, scope, metadata) do

@@ -64,7 +64,8 @@ defmodule Lagrange.Accounts.Notification.Telegram.Updates do
            Lagrange.Accounts.messenger_link_by_token(:telegram, MessengerLink.hash_token(token),
              authorize?: false
            ),
-         {:ok, linked} <- Lagrange.Accounts.link_messenger(link, token, chat_id, authorize?: false) do
+         {:ok, linked} <-
+           Lagrange.Accounts.link_messenger(link, token, chat_id, authorize?: false) do
       reply(chat_id, confirmation(linked.__metadata__[:urgent_subjects] || []))
     else
       _expired_or_unknown ->
@@ -73,7 +74,8 @@ defmodule Lagrange.Accounts.Notification.Telegram.Updates do
   end
 
   defp stop(chat_id) do
-    with {:ok, links} <- Lagrange.Accounts.messenger_links_at(:telegram, chat_id, authorize?: false) do
+    with {:ok, links} <-
+           Lagrange.Accounts.messenger_links_at(:telegram, chat_id, authorize?: false) do
       Enum.each(links, &Lagrange.Accounts.disable_messenger_link(&1, :stopped, authorize?: false))
       reply(chat_id, "Telegram is unlinked. Your notifications go by email.")
     end

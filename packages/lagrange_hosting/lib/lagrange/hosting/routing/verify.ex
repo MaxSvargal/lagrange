@@ -100,7 +100,9 @@ defmodule Lagrange.Hosting.Routing.Verify do
   """
   @spec verification_window_hours() :: pos_integer()
   def verification_window_hours do
-    Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing, [])[:verification_window_hours] ||
+    Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing, [])[
+      :verification_window_hours
+    ] ||
       @default_verification_window_hours
   end
 

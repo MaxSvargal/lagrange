@@ -71,11 +71,18 @@ defmodule LagrangeWeb.Shell.Router do
   by default.
   """
   defmacro lagrange_routes(opts \\ []) do
-    product = Macro.expand(opts[:product], __CALLER__) || Lagrange.Config.get_env(:lagrange_platform, :product)
+    product =
+      Macro.expand(opts[:product], __CALLER__) ||
+        Lagrange.Config.get_env(:lagrange_platform, :product)
+
     extensions = registered(product)
 
     quote do
-      unquote_splicing(for module <- Enum.reject([product | extensions], &is_nil/1), do: quote(do: require(unquote(module))))
+      unquote_splicing(
+        for module <- Enum.reject([product | extensions], &is_nil/1),
+            do: quote(do: require(unquote(module)))
+      )
+
       unquote(platform_routes())
       unquote_splicing(Enum.flat_map(extensions, &List.wrap(Lagrange.Extension.get(&1, :routes))))
     end
@@ -117,7 +124,10 @@ defmodule LagrangeWeb.Shell.Router do
                     otp_app: :lagrange_platform,
                     layout: {LagrangeWeb.Layouts, :auth},
                     on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
-                    overrides: [LagrangeWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+                    overrides: [
+                      LagrangeWeb.AuthOverrides,
+                      AshAuthentication.Phoenix.Overrides.Default
+                    ]
 
         get "/confirm_new_user/:token", ConfirmationController, :show
       end

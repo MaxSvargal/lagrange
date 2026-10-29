@@ -64,7 +64,9 @@ defmodule Lagrange.Hosting.Extension do
       product_port: &product_port/0,
       prover: fn -> Hosting.Publish.Prover.verify_configured!() end,
       host_preconditions: fn ->
-        if env(:verify_host_preconditions, false), do: Hosting.HostPreconditions.verify!(), else: :ok
+        if env(:verify_host_preconditions, false),
+          do: Hosting.HostPreconditions.verify!(),
+          else: :ok
       end
     ]
   end

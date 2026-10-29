@@ -31,9 +31,15 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     """)
 
     assert_creates(igniter, "config/config.exs", file_contents("config/config.exs"))
-    assert file_contents("config/config.exs") =~ "config :lagrange_platform, product: Test.Product"
+
+    assert file_contents("config/config.exs") =~
+             "config :lagrange_platform, product: Test.Product"
+
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
-    assert file_contents("config/test.exs") =~ ~s|System.get_env("LAGRANGE_TEST_DB_USER", "test_app")|
+
+    assert file_contents("config/test.exs") =~
+             ~s|System.get_env("LAGRANGE_TEST_DB_USER", "test_app")|
+
     refute file_contents("config/test.exs") =~ "axonn_app"
   end
 
@@ -73,7 +79,8 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
       [
         files: %{
           "mix.exs" => @existing,
-          "config/config.exs" => "import Config\n\nconfig :lagrange_platform, product: Mine.Product\n",
+          "config/config.exs" =>
+            "import Config\n\nconfig :lagrange_platform, product: Mine.Product\n",
           "lib/test/repo.ex" => "defmodule Test.Repo do\nend\n"
         }
       ]
@@ -81,8 +88,12 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
       |> Igniter.compose_task("lagrange_kernel.install", [])
 
     assert Igniter.Project.Deps.get_dep(igniter, :jason) == {:ok, ~s({:jason, "~> 1.4"})}
-    assert Igniter.Project.Deps.get_dep(igniter, :lagrange_engine) == {:ok, ~s({:lagrange_engine, "~> 0.0.9"})}
-    assert {:ok, "{:lagrange_kernel" <> _} = Igniter.Project.Deps.get_dep(igniter, :lagrange_kernel)
+
+    assert Igniter.Project.Deps.get_dep(igniter, :lagrange_engine) ==
+             {:ok, ~s({:lagrange_engine, "~> 0.0.9"})}
+
+    assert {:ok, "{:lagrange_kernel" <> _} =
+             Igniter.Project.Deps.get_dep(igniter, :lagrange_kernel)
 
     mix = source(igniter, "mix.exs")
     assert mix =~ "mod: {Test.Boot, []}"

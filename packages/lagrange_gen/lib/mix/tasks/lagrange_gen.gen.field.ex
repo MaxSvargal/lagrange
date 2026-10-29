@@ -17,7 +17,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
-      %Igniter.Mix.Task.Info{group: :lagrange_gen, example: @example, positional: [:entity, :field]}
+      %Igniter.Mix.Task.Info{
+        group: :lagrange_gen,
+        example: @example,
+        positional: [:entity, :field]
+      }
     end
 
     @impl Igniter.Mix.Task

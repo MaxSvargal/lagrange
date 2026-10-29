@@ -112,7 +112,9 @@ defmodule LagrangeAdminWeb.HomeLive do
             rows={@recent}
             class="table table-sm"
           >
-            <:col :let={event} label="When">{LagrangeAdminWeb.Format.datetime(event.inserted_at)}</:col>
+            <:col :let={event} label="When">
+              {LagrangeAdminWeb.Format.datetime(event.inserted_at)}
+            </:col>
             <:col :let={event} label="Action">{event.action}</:col>
             <:col :let={event} label="From">{from(event)}</:col>
           </.table>

@@ -122,7 +122,9 @@ defmodule Lagrange.Engine.Profiles.Defaults do
 
     %{
       fast:
-        bound_to(Keyword.get(Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []), :fast_model)),
+        bound_to(
+          Keyword.get(Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []), :fast_model)
+        ),
       balanced: bound_to(Keyword.get(config, :model)),
       reasoning: bound_to(@reasoning_model)
     }
@@ -138,8 +140,14 @@ defmodule Lagrange.Engine.Profiles.Defaults do
   end
 
   defp bound_to(nil), do: nil
+
   defp bound_to(model),
-    do: %{model: to_string(model), provider: :anthropic, backend: :delegated_cli, version: :default}
+    do: %{
+      model: to_string(model),
+      provider: :anthropic,
+      backend: :delegated_cli,
+      version: :default
+    }
 
   defp ladder(role) do
     :lagrange_engine

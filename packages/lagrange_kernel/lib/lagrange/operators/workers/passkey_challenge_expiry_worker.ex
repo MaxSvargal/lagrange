@@ -6,7 +6,8 @@ defmodule Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker do
 
   @impl Oban.Worker
   def perform(_job) do
-    with {:error, errors} <- Lagrange.Passkeys.Challenges.expunge(Lagrange.Operators.PasskeyChallenge) do
+    with {:error, errors} <-
+           Lagrange.Passkeys.Challenges.expunge(Lagrange.Operators.PasskeyChallenge) do
       Logger.warning("operators: expired passkey challenges not removed: #{inspect(errors)}")
     end
 

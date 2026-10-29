@@ -71,7 +71,8 @@ defmodule Lagrange.Hosting.Routing.AuthorizationLedger do
   @doc "The window decisions are aggregated over, in milliseconds."
   @spec flush_window_ms() :: pos_integer()
   def flush_window_ms do
-    Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:flush_window_ms] || @default_flush_window_ms
+    Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:flush_window_ms] ||
+      @default_flush_window_ms
   end
 
   defp count(attrs) do

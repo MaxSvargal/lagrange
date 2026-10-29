@@ -109,7 +109,9 @@ defmodule Lagrange.Billing.Conversion do
         nil -> ""
       end
 
-    req_options = :lagrange_billing |> Lagrange.Config.moved_env(Billing, []) |> Keyword.get(:req_options, [])
+    req_options =
+      :lagrange_billing |> Lagrange.Config.moved_env(Billing, []) |> Keyword.get(:req_options, [])
+
     Request.request(method, path, secret, Keyword.put(opts, :req_options, req_options))
   end
 end

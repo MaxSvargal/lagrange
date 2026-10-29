@@ -14,7 +14,11 @@ defmodule Lagrange.Assets.Upload do
   @impl true
   def constraints do
     [
-      accept: [type: {:list, :string}, default: [], doc: "Media types, `video/*` naming a family."],
+      accept: [
+        type: {:list, :string},
+        default: [],
+        doc: "Media types, `video/*` naming a family."
+      ],
       max_bytes: [type: :pos_integer, doc: "The size ceiling of each file."],
       many?: [type: :boolean, default: false, doc: "Whether it takes several files."]
     ]

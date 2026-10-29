@@ -42,7 +42,9 @@ defmodule LagrangeGen.ScopedBuildTest do
 
     refute resource =~ "visitor_id"
 
-    assert files["lib/tasks_web/page_data.ex"] =~ "import LagrangeApp.Who, only: [as: 2, member: 1]"
+    assert files["lib/tasks_web/page_data.ex"] =~
+             "import LagrangeApp.Who, only: [as: 2, member: 1]"
+
     assert files["lib/tasks_web/page_data.ex"] =~ "deals: records(as(member(who),"
     assert files["lib/tasks_web/operations.ex"] =~ "do: act.(actor: user, tenant: organization)"
     assert files["lib/tasks_web/operations.ex"] =~ "Ash.destroy([action: :delete_deal] ++ scope)"

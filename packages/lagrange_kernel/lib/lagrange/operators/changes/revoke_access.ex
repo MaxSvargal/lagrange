@@ -45,7 +45,10 @@ defmodule Lagrange.Operators.Changes.RevokeAccess do
 
   # The operator's studio account loses its sessions and unspent handoffs too.
   defp end_studio_sessions(operator) do
-    case Lagrange.Accounts.operator_account(operator.id, authorize?: false, not_found_error?: false) do
+    case Lagrange.Accounts.operator_account(operator.id,
+           authorize?: false,
+           not_found_error?: false
+         ) do
       {:ok, nil} ->
         {:ok, operator}
 

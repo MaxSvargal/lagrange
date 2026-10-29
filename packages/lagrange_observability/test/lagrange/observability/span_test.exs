@@ -43,7 +43,9 @@ defmodule Lagrange.Observability.SpanTest do
       Lagrange.Observability.span(@prefix, %{step: :plan}, fn -> raise ArgumentError end)
     end
 
-    assert_received {[:lagrange, :test, :span, :stop], %{outcome: :error, error_kind: ArgumentError}}
+    assert_received {[:lagrange, :test, :span, :stop],
+                     %{outcome: :error, error_kind: ArgumentError}}
+
     assert_received {[:lagrange, :test, :span, :exception], %{error_kind: ArgumentError}}
   end
 end

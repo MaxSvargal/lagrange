@@ -36,7 +36,9 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
       for {:malformed, line} <- malformed,
           do: finding(ledger, line, "is not `change<TAB>test<TAB>live`")
 
-    roots = [root | Enum.map(Gatehouse.OpenSpec.settings(root)[:upstream], &Path.expand(&1, root))]
+    roots = [
+      root | Enum.map(Gatehouse.OpenSpec.settings(root)[:upstream], &Path.expand(&1, root))
+    ]
 
     dangling =
       for row <- rows,

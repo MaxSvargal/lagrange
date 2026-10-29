@@ -120,7 +120,13 @@ defmodule Lagrange.ModelAccess.Images do
          {:ok, %{result: reply}} <-
            Lagrange.ModelAccess.Media.request(
              :image,
-             %{model: model.model, prompt: prompt, size: size, aspect: aspect, source: source_bytes},
+             %{
+               model: model.model,
+               prompt: prompt,
+               size: size,
+               aspect: aspect,
+               source: source_bytes
+             },
              tenant_id: tenant_id,
              project_id: opts[:project_id],
              finish: false

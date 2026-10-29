@@ -1,6 +1,7 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.Lagrange.Install do
     use Boundary, classify_to: LagrangeGen
+
     @moduledoc "Deprecated: runs `mix lagrange_gen.install`, the name `mix igniter.install lagrange_gen` finds."
     @shortdoc "Deprecated: use mix lagrange_gen.install"
 

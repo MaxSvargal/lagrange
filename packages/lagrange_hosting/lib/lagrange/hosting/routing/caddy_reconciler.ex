@@ -98,7 +98,14 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
 
   @spec request() :: :ok
   def request,
-    do: request(Keyword.get(Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []), :server, __MODULE__))
+    do:
+      request(
+        Keyword.get(
+          Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []),
+          :server,
+          __MODULE__
+        )
+      )
 
   @impl true
   def init(opts) do

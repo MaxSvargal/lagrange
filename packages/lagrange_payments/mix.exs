@@ -52,7 +52,11 @@ defmodule LagrangePayments.MixProject do
         LagrangePayments.BodyReader,
         LagrangePayments.RemoteIp
       ],
-      Subscriptions: [LagrangePayments.Renewal, LagrangePayments.Period, LagrangePayments.Proration],
+      Subscriptions: [
+        LagrangePayments.Renewal,
+        LagrangePayments.Period,
+        LagrangePayments.Proration
+      ],
       Providers: [
         LagrangePayments.Provider,
         LagrangePayments.OrderNumbers,

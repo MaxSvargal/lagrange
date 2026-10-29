@@ -17,7 +17,9 @@ defmodule Mix.Tasks.Lagrange.Operators.Enable do
 
   @impl Mix.Task
   def run([email]),
-    do: Lagrange.Platform.Release.run_operator(fn -> Lagrange.Operators.Commands.enable(email) end) |> print()
+    do:
+      Lagrange.Platform.Release.run_operator(fn -> Lagrange.Operators.Commands.enable(email) end)
+      |> print()
 
   def run(_args) do
     Mix.shell().error("usage: mix lagrange.operators.enable <email>")

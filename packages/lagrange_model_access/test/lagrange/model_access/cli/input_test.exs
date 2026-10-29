@@ -17,6 +17,7 @@ defmodule Lagrange.ModelAccess.Cli.InputTest do
       spawn(fn ->
         {:ok, input} = Input.create(dir)
         send(parent, {:input, Input.open(input)})
+
         receive do
           :release -> :ok
         end

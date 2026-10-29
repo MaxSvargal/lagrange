@@ -20,7 +20,10 @@ defmodule Mix.Tasks.Lagrange.Accounts.GrantRole do
 
   @impl Mix.Task
   def run([email, role]) do
-    result = Lagrange.Platform.Release.run_operator(fn -> Lagrange.Accounts.PlatformRoles.set(email, role) end)
+    result =
+      Lagrange.Platform.Release.run_operator(fn ->
+        Lagrange.Accounts.PlatformRoles.set(email, role)
+      end)
 
     case Lagrange.Platform.Release.grant_role_message(email, role, result) do
       {:ok, line} ->

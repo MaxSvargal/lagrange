@@ -44,12 +44,16 @@ defmodule Lagrange.ModelAccess.Api.Tools do
       "description" => "Writes a file, creating its directories.",
       "input_schema" => %{
         "type" => "object",
-        "properties" => %{"file_path" => %{"type" => "string"}, "content" => %{"type" => "string"}},
+        "properties" => %{
+          "file_path" => %{"type" => "string"},
+          "content" => %{"type" => "string"}
+        },
         "required" => ["file_path", "content"]
       }
     },
     "Edit" => %{
-      "description" => "Replaces old_string with new_string in a file; old_string must be unique unless replace_all.",
+      "description" =>
+        "Replaces old_string with new_string in a file; old_string must be unique unless replace_all.",
       "input_schema" => %{
         "type" => "object",
         "properties" => %{
@@ -196,7 +200,11 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     with {:ok, _} <- write(path, content, place), do: {:ok, "wrote #{path}"}
   end
 
-  defp run("Edit", %{"file_path" => path, "old_string" => old, "new_string" => new} = input, place) do
+  defp run(
+         "Edit",
+         %{"file_path" => path, "old_string" => old, "new_string" => new} = input,
+         place
+       ) do
     with {:ok, body} <- Shell.run(["/bin/cat", "--", path], place),
          {:ok, edited} <- replace(body, old, new, input["replace_all"] == true),
          {:ok, _} <- write(path, edited, place) do
@@ -223,14 +231,18 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     flag = if input["output_mode"] == "files_with_matches", do: "-rlE", else: "-rnE"
 
     case Shell.run(["/usr/bin/grep", flag, "--", pattern, input["path"] || "."], place) do
-      {:error, output} -> if output =~ "(exit status 1)", do: {:ok, "no matches"}, else: {:error, output}
-      found -> found
+      {:error, output} ->
+        if output =~ "(exit status 1)", do: {:ok, "no matches"}, else: {:error, output}
+
+      found ->
+        found
     end
   end
 
   defp run("LS", %{"path" => path}, place), do: Shell.run(["/bin/ls", "-la", "--", path], place)
 
-  defp run(name, _input, _place), do: {:error, "there is no tool named #{name} or its input is incomplete"}
+  defp run(name, _input, _place),
+    do: {:error, "there is no tool named #{name} or its input is incomplete"}
 
   defp write(path, content, place) do
     Shell.run(

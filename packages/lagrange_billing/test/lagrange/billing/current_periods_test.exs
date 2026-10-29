@@ -24,7 +24,8 @@ defmodule Lagrange.Billing.CurrentPeriodsTest do
     %{tenant: tenant, plan: plan}
   end
 
-  defp bills(provider), do: with_config(:lagrange_billing, [{Billing.Payments, provider: provider}])
+  defp bills(provider),
+    do: with_config(:lagrange_billing, [{Billing.Payments, provider: provider}])
 
   defp subscribe(tenant, plan, period_end) do
     Ash.Seed.seed!(Billing.Subscription, %{

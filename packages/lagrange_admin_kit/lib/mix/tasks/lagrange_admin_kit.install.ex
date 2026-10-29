@@ -20,12 +20,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     alias Igniter.Project.Config
 
     @impl Igniter.Mix.Task
-    def info(_argv, _composing_task), do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
+    def info(_argv, _composing_task),
+      do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
 
     @impl Igniter.Mix.Task
     def igniter(igniter) do
       app = Igniter.Project.Application.app_name(igniter)
       prefix = Igniter.Project.Module.module_name_prefix(igniter)
+
       [router, admin, endpoint, pubsub, customer] =
         Enum.map(
           ~w(AdminWeb.Router AdminWeb.Admin AdminWeb.Endpoint .PubSub Web.Endpoint),

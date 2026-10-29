@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Drain do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   A release slot's hand-over (`deployment/FR-070`, `deployment/FR-071`).
 
@@ -96,7 +97,10 @@ defmodule Lagrange.Platform.Drain do
 
   defp hold(state) do
     _ = :net_kernel.monitor_nodes(true)
-    timer = Process.send_after(self(), :resume, state.health_interval_ms * 2 + state.job_window_ms)
+
+    timer =
+      Process.send_after(self(), :resume, state.health_interval_ms * 2 + state.job_window_ms)
+
     state = Map.put(state, :held, timer)
     if state.siblings.() == [], do: resume(state), else: state
   end
@@ -105,7 +109,9 @@ defmodule Lagrange.Platform.Drain do
   def handle_call(:begin, _from, state), do: {:reply, :ok, start_drain(state)}
 
   @impl true
-  def handle_info({:jobs_released, from}, state) when from != self(), do: {:noreply, resume(state)}
+  def handle_info({:jobs_released, from}, state) when from != self(),
+    do: {:noreply, resume(state)}
+
   def handle_info({:nodedown, _node}, state), do: {:noreply, resume(state)}
   def handle_info(:resume, state), do: {:noreply, resume(state)}
   def handle_info(_message, state), do: {:noreply, state}

@@ -89,7 +89,9 @@ defmodule Lagrange.Engine.Roles.Method do
   """
   @spec digests(Path.t()) :: %{atom() => String.t()}
   def digests(path) do
-    Map.new(passes(path), fn {pass, source} -> {pass, Lagrange.Engine.Digest.canonical(source)} end)
+    Map.new(passes(path), fn {pass, source} ->
+      {pass, Lagrange.Engine.Digest.canonical(source)}
+    end)
   end
 
   @doc """

@@ -121,7 +121,8 @@ defmodule Gatehouse.Steps do
   def step(:deprecations) do
     %Step{
       name: "deprecations",
-      checks: "deprecations past their removal date, or with none, are reported (`testing/FR-300`)",
+      checks:
+        "deprecations past their removal date, or with none, are reported (`testing/FR-300`)",
       command: "gatehouse.deprecations",
       run: task("gatehouse.deprecations"),
       fix: {:edit, "remove the deprecated function above, or give its message a removal date"}

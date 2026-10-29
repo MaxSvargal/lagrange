@@ -6,7 +6,12 @@ defmodule Lagrange.Accounts.User do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshAuthentication, Lagrange.Passkeys.Strategy, AshEvents.Events, Lagrange.Resource]
+    extensions: [
+      AshAuthentication,
+      Lagrange.Passkeys.Strategy,
+      AshEvents.Events,
+      Lagrange.Resource
+    ]
 
   postgres do
     table("users")

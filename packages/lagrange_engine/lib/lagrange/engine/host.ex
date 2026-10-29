@@ -4,8 +4,8 @@ defmodule Lagrange.Engine.Host do
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
-    resource Lagrange.Engine.HostProject
-    resource Lagrange.Engine.HostConsumption
+    resource(Lagrange.Engine.HostProject)
+    resource(Lagrange.Engine.HostConsumption)
   end
 end
 
@@ -23,8 +23,8 @@ defmodule Lagrange.Engine.HostProject do
     extensions: [Lagrange.Resource.OperatorAccess]
 
   postgres do
-    table Lagrange.Engine.Workspace.project_table()
-    migrate? false
+    table(Lagrange.Engine.Workspace.project_table())
+    migrate?(false)
   end
 
   policies do
@@ -34,13 +34,13 @@ defmodule Lagrange.Engine.HostProject do
   end
 
   attributes do
-    uuid_v7_primary_key :id
-    attribute :owner_ref, :string, public?: true, allow_nil?: false
-    attribute :name, :string, public?: true, allow_nil?: false
+    uuid_v7_primary_key(:id)
+    attribute(:owner_ref, :string, public?: true, allow_nil?: false)
+    attribute(:name, :string, public?: true, allow_nil?: false)
   end
 
   actions do
-    defaults [:read]
+    defaults([:read])
   end
 end
 
@@ -59,8 +59,8 @@ defmodule Lagrange.Engine.HostConsumption do
     extensions: [Lagrange.Resource.OperatorAccess]
 
   postgres do
-    table Lagrange.Engine.Meter.consumption_table()
-    migrate? false
+    table(Lagrange.Engine.Meter.consumption_table())
+    migrate?(false)
   end
 
   policies do
@@ -70,17 +70,17 @@ defmodule Lagrange.Engine.HostConsumption do
   end
 
   attributes do
-    uuid_v7_primary_key :id
-    attribute :tenant_ref, :string, public?: true
-    attribute :run_ref, :string, public?: true
-    attribute :model_ref, :string, public?: true
-    attribute :unit, :atom, public?: true
-    attribute :quantity, :decimal, public?: true
-    attribute :amount, :decimal, public?: true
-    attribute :occurred_at, :utc_datetime_usec, public?: true
+    uuid_v7_primary_key(:id)
+    attribute(:tenant_ref, :string, public?: true)
+    attribute(:run_ref, :string, public?: true)
+    attribute(:model_ref, :string, public?: true)
+    attribute(:unit, :atom, public?: true)
+    attribute(:quantity, :decimal, public?: true)
+    attribute(:amount, :decimal, public?: true)
+    attribute(:occurred_at, :utc_datetime_usec, public?: true)
   end
 
   actions do
-    defaults [:read]
+    defaults([:read])
   end
 end

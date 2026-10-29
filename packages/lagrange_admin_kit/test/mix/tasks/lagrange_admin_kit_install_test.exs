@@ -15,12 +15,18 @@ defmodule Mix.Tasks.LagrangeAdminKit.InstallTest do
       |> assert_creates("lib/test_admin_web/endpoint.ex")
       |> assert_has_notice(&(&1 =~ "TestAdminWeb.Endpoint"))
 
-    config = igniter.rewrite |> Rewrite.source!("config/config.exs") |> Rewrite.Source.get(:content)
+    config =
+      igniter.rewrite |> Rewrite.source!("config/config.exs") |> Rewrite.Source.get(:content)
+
     assert config =~ "config :lagrange_admin_kit, endpoint: TestAdminWeb.Endpoint"
     assert config =~ ~s(key: "_test_admin_key")
     assert config =~ "pubsub_server: Test.PubSub"
 
-    endpoint = igniter.rewrite |> Rewrite.source!("lib/test_admin_web/endpoint.ex") |> Rewrite.Source.get(:content)
+    endpoint =
+      igniter.rewrite
+      |> Rewrite.source!("lib/test_admin_web/endpoint.ex")
+      |> Rewrite.Source.get(:content)
+
     assert endpoint =~ "studio: {:test, TestWeb.Endpoint}"
 
     igniter

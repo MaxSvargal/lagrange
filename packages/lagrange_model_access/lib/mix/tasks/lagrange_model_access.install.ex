@@ -16,9 +16,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Igniter.Mix.Task
 
     @impl Igniter.Mix.Task
-    def info(_argv, _composing_task), do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
+    def info(_argv, _composing_task),
+      do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
 
     @impl Igniter.Mix.Task
-    def igniter(igniter), do: Lagrange.Product.Installer.install(igniter, Lagrange.ModelAccess.Extension)
+    def igniter(igniter),
+      do: Lagrange.Product.Installer.install(igniter, Lagrange.ModelAccess.Extension)
   end
 end
