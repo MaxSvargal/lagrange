@@ -9,7 +9,7 @@ defmodule Lagrange.Tracing.Egress do
     * only the attributes named in `allowed_attributes/0`, everything else
       dropped by name, each `lagrange.` one also under its `axonn.` name for
       the pin that renames them (`observability/FR-011`);
-    * only the events named in `allowed_events/0` (this platform's own wall
+    * only the allowed events (this platform's own wall
       event), each with only allowed attributes. Every other event is
       dropped: the packages record exceptions as events, and an exception's
       message and stacktrace are whatever the failing code put in them;
@@ -122,10 +122,6 @@ defmodule Lagrange.Tracing.Egress do
   # The events a span may carry out: this platform's own, by name. Any other
   # event (an exception's message and stacktrace) is dropped.
   @allowed_events MapSet.new(["lagrange.wall"])
-
-  @doc "The event names a span may carry out of this node."
-  @spec allowed_events() :: MapSet.t(String.t())
-  def allowed_events, do: @allowed_events
 
   @doc "The attribute names a span may carry out of this node."
   @spec allowed_attributes() :: MapSet.t(String.t())

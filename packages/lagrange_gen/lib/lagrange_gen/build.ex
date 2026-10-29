@@ -116,9 +116,6 @@ defmodule LagrangeGen.Build do
       else: LagrangeGen.PageData.source(names.web, names.domain, plan.entities, plan.operations)
   end
 
-  @doc "Where an operation's form component goes."
-  def form_path(app, slug), do: "lib/#{app}_web/forms/#{slug}.ex"
-
   @doc "Where an operation's test goes."
   def test_path(app, slug), do: "test/#{app}_web/operations/#{slug}_test.exs"
 

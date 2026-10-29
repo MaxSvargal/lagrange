@@ -74,8 +74,4 @@ defmodule Lagrange.Observability.FunnelEvent do
       accept([:funnel, :step, :actor_kind, :subject_id, :tenant_id])
     end
   end
-
-  @doc "The `Lagrange.Resource` funnel store callback."
-  @spec record(map()) :: {:ok, struct()} | {:error, term()}
-  def record(row), do: Lagrange.Observability.record_funnel_step(row, authorize?: false)
 end

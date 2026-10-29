@@ -37,10 +37,6 @@ defmodule Lagrange.Engine.Flow.Observability do
     entities: [@slo]
   }
 
-  @doc "The schema of `slo`, shared with the resource extension's section."
-  @spec slo_schema() :: keyword()
-  def slo_schema, do: @slo_schema
-
   @doc "The declared objectives."
   @spec slos(module() | map()) :: [Slo.t()]
   def slos(dsl), do: Spark.Dsl.Extension.get_entities(dsl, [:observability])

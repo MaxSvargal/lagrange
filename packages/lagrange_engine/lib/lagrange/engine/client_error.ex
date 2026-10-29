@@ -31,10 +31,6 @@ defmodule Lagrange.Engine.ClientError do
 
   @sources [:preview, :render, :studio]
 
-  @doc "Where a browser error can come from."
-  @spec sources() :: [atom()]
-  def sources, do: @sources
-
   postgres do
     table("client_errors")
 

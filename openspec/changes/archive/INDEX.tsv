@@ -12,6 +12,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	check-the-products-at-lagrange-head	platform	testing	testing/FR-295				Lagrange's gate never builds a product.
 2026-10-29	classify-callers-from-the-compiler	platform	testing	testing/FR-305,testing/FR-306				`Gatehouse.PackageSurface` reads source with `Code.string_to_quoted/2` and counts only other packages as callers.
 2026-10-29	declare-deliverables-with-spark	platform	agents	agents/FR-489				`Lagrange.Deliverables` (`agents/FR-489`, specified in axonn's `openspec/specs/agents-runs/spec.md` and graded by axonn's `apps/axonn/test/promoted/deliver_run_results/deliverables_test.exs`; Lagrange has no test of it) is the one product DSL written with hand-rolled macros (`deliverables.ex`, `import ...
+2026-10-29	delete-the-unused-public-surface	platform						The package surface baselines list 1,035 `unused` rows.
 2026-10-29	diagnose-a-product	platform	platform	platform/FR-073				A product learns that its configuration is wrong when the release boots on the host, or later, at the first mail or charge.
 2026-10-29	expire-deprecations-in-the-gate	platform	testing	testing/FR-300				`split-the-platform-package` keeps `lagrange_platform` for one pin and other changes rename tasks (`lagrange.install` to `lagrange_gen.install`).
 2026-10-29	export-a-tenants-data	platform	tenancy	tenancy/FR-031,tenancy/FR-032,tenancy/FR-033				An organization can be offboarded and purged, but its owner cannot take its data out first.
@@ -32,6 +33,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	ratchet-requirement-ids-the-specs-lack	platform	testing	testing/FR-298				Lagrange's code cites requirement ids that no Lagrange spec holds.
 2026-10-29	read-config-not-os-env	platform	platform,testing	platform/FR-070,testing/FR-291				The framework's identity and metering modules already read config keys: `config :lagrange_platform, identity_base_url:` (`accounts/identity_url.ex:25-39`), `identity_from:` (`mailer/identity.ex:33-50`) and `Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (`metering/changes/deidentify_tenant_records.ex:122-140`).
 2026-10-29	register-billing-as-an-extension	platform	platform	platform/FR-077				Billing runs in every product.
+2026-10-29	remove-the-pipeline-dsl-alias	platform	engine		engine/FR-399			`merge-the-flow-dsls` made `Lagrange.Engine.Flow` the one DSL entry point and kept `Lagrange.Engine.Pipeline.Dsl` for one pin as a shim that warns at compile time, so the products' next pin bump compiles.
 2026-10-29	rename-effects-to-outbox	platform						`Lagrange.Effects` is a transactional outbox:
 2026-10-29	report-complexity-ceilings	platform	testing	testing/FR-299				Gatehouse ratchets layers, tiers, seams, the public surface, test lines, role options, spec and doc bytes.
 2026-10-29	split-the-platform-package	platform	testing		testing/FR-291			The package boundaries do not follow the kernel and extension split in `add-the-extension-contract`:

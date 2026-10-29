@@ -50,10 +50,8 @@ fun LagrangeGen.Backend.spelled/2
 fun LagrangeGen.Backend.wire/2
 fun LagrangeGen.Base.files/2
 fun LagrangeGen.Base.files/3
-fun LagrangeGen.Base.root/0
 fun LagrangeGen.Base.visitor_plug/0
 fun LagrangeGen.Build.files/2
-fun LagrangeGen.Build.form_path/2
 fun LagrangeGen.Build.operation/3
 fun LagrangeGen.Build.test_path/2
 fun LagrangeGen.Entitlements.entitled/1
@@ -245,7 +243,6 @@ fun LagrangeGen.page_base/2
 fun LagrangeGen.prefix/1
 fun LagrangeGen.repo/1
 fun LagrangeGen.resource/2
-fun LagrangeGen.router/1
 fun LagrangeGen.sample/1
 fun LagrangeGen.spell/2
 fun LagrangeGen.web/1

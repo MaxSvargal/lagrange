@@ -83,6 +83,13 @@
   `mix gatehouse.graph --check` fails on all but `baseline` and `ceiling`,
   and `--write-baseline [--allow-raise]` re-measures the baseline.
 
+### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `Gatehouse.Config.keys/0`, `Gatehouse.Mutation.Operators.operators/0`,
+  `Gatehouse.Tests.Closure.index/1`, `Gatehouse.Tests.Closure.tests/1`,
+  `Gatehouse.config/0` and `Gatehouse.version/0`.
+
 ## 0.1.0
 
 - First release: gates, source rules, test selection and lanes, mutation

@@ -27,8 +27,6 @@ defmodule Lagrange.Engine.Routes do
 
   @origins [:live, :replay, :house, :flow]
 
-  @sizes %{tweak: :app_tweak, change: :app_change, feature: :app_feature}
-
   @doc "Every route name, across the registered pipelines."
   @spec names() :: [atom()]
   def names, do: Pipelines.route_names()
@@ -94,13 +92,6 @@ defmodule Lagrange.Engine.Routes do
     do: Enum.any?(List.wrap(escalations), &(is_map(&1) and &1["suppressed"] != true))
 
   def escalated?(_route_facts), do: false
-
-  @doc "The route a reader's size takes (`studio/FR-285`)."
-  @spec for_size(atom() | String.t()) :: atom() | nil
-  def for_size(size) when is_binary(size),
-    do: Enum.find_value(@sizes, fn {key, route} -> if Atom.to_string(key) == size, do: route end)
-
-  def for_size(size) when is_atom(size), do: Map.get(@sizes, size)
 
   @doc """
   The route a run started at `role` without one was on, for a run recorded

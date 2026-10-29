@@ -25,13 +25,9 @@ defmodule LagrangeWeb.Shell.Live.ErrorPane do
   # stored truncated and marked, while a page cannot fill this process.
   @keep %{message: 2_049, stack: 16_385, page_url: 2_049}
 
-  @doc "The bucket's size, per `bucket_window_ms/0`."
+  @doc "The bucket's size."
   @spec bucket() :: pos_integer()
   def bucket, do: @bucket
-
-  @doc "The bucket's window, in milliseconds."
-  @spec bucket_window_ms() :: pos_integer()
-  def bucket_window_ms, do: @bucket_window_ms
 
   @doc "Assigns `:client_errors`; `report` writes one entry under the socket's scope."
   @spec init(Phoenix.LiveView.Socket.t(), report: (map(), map() -> term())) ::

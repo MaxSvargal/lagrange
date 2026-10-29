@@ -11,9 +11,7 @@
   that names a flow twice, a deliverable twice, or a `Lagrange.Engine.Flow`
   module whose artifacts or start form lack a declared type or placeholder
   fails to compile.
-- `Lagrange.Engine.Flow` is the one DSL entry point. `use
-  Lagrange.Engine.Pipeline.Dsl` still compiles, through `Flow`, with a
-  deprecation warning; it is removed in the next release.
+- `Lagrange.Engine.Flow` is the one DSL entry point.
 - The stop-grace boot message names the keys and no longer prints their
   values.
 
@@ -28,6 +26,39 @@
 
 ### Breaking
 
+- Removed, as nothing in Lagrange or its products calls them:
+  `Lagrange.Engine.Artifacts.record!/3`,
+  `Lagrange.Engine.ClientError.ReportShape.window_seconds/0`,
+  `Lagrange.Engine.ClientError.sources/0`,
+  `Lagrange.Engine.Evals.Replays.pair_figures/2`,
+  `Lagrange.Engine.Executor.Recording.Secrets.redaction/0`,
+  `Lagrange.Engine.Executors.Model.deterministic?/0`,
+  `Lagrange.Engine.Flow.Observability.slo_schema/0`,
+  `Lagrange.Engine.Gate.dispositions/0`,
+  `Lagrange.Engine.Pipeline.Info.retired_artifacts/1`,
+  `Lagrange.Engine.Pipeline.conversation?/1`,
+  `Lagrange.Engine.Pipeline.preflight/1`,
+  `Lagrange.Engine.Pipeline.roles_requiring/1`,
+  `Lagrange.Engine.Pipelines.artifact_values/0`,
+  `Lagrange.Engine.Pipelines.cause_values/0`,
+  `Lagrange.Engine.Pipelines.gate_values/0`,
+  `Lagrange.Engine.Pipelines.layers/0`,
+  `Lagrange.Engine.Pipelines.pass_values/0`,
+  `Lagrange.Engine.Profiles.Profile.dump/1`,
+  `Lagrange.Engine.Profiles.Profile.map_fields/0`,
+  `Lagrange.Engine.Roles.Model.Identity.wrap/1`,
+  `Lagrange.Engine.Roles.Model.ToolCalls.kept_bytes/0`,
+  `Lagrange.Engine.Roles.Model.ToolCalls.offload_above/0`,
+  `Lagrange.Engine.Roles.Model.reply_contracts/0`,
+  `Lagrange.Engine.Roles.OutputContract.keys/1`,
+  `Lagrange.Engine.Routes.Check.check!/1`, `Lagrange.Engine.Routes.for_size/1`,
+  `Lagrange.Engine.RunWall.kinds/0`, `Lagrange.Engine.Start.estimate/3`,
+  `Lagrange.Engine.Start.start/3`, `Lagrange.Engine.Walls.Detect.thresholds/0`,
+  `Lagrange.Engine.Walls.Detect.writing_tools/0`,
+  `Lagrange.Engine.Walls.code?/1` and
+  `Lagrange.Tracing.Egress.allowed_events/0`.
+- `Lagrange.Engine.Pipeline.Dsl` is removed: `use Lagrange.Engine.Flow`
+  instead; the declaration inside is unchanged (`engine/FR-399`).
 - Span and event names are `lagrange.*`: `lagrange.flow.<flow>.run`,
   `lagrange.flow.<flow>.step.<step>`, `lagrange.model.delegated_cli` and
   `lagrange.wall` replace their `axonn.*` names in this release; a query or

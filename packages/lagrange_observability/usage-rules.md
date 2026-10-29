@@ -15,5 +15,4 @@ funnel events.
 - Declare an objective on the resource or flow; the alert rules come from
   `Lagrange.Observability.alert_rules/0`. Read them with `alerts/1`,
   `objectives/1` and `health/1`.
-- Record a funnel step with `Lagrange.Observability.FunnelEvent.record/1`.
 - The tables' migrations are the host's.

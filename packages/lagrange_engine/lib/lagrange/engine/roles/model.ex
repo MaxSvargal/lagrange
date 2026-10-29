@@ -113,14 +113,6 @@ defmodule Lagrange.Engine.Roles.Model do
 
   @reply_contracts [:prose, :structured]
 
-  @doc """
-  The closed set of reply contracts `complete/4`'s `:reply` accepts.
-
-  Exported so a test can assert totality over it rather than restating it.
-  """
-  @spec reply_contracts() :: [atom()]
-  def reply_contracts, do: @reply_contracts
-
   # ⚠️ Validated here: a typo'd contract must not reach `Prose.carried_blocks/1`
   # silently. The fallback stays `:prose`, so an unclassified call keeps speaking.
   defp reply_contract(declared) do

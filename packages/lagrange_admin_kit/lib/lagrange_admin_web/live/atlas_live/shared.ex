@@ -9,10 +9,6 @@ defmodule LagrangeAdminWeb.AtlasLive.Shared do
 
   @plans Enum.map(Lagrange.Tenancy.Plans.keys(), &Atom.to_string/1)
 
-  @doc "The plans the selector offers."
-  @spec plans() :: [String.t()]
-  def plans, do: @plans
-
   @doc "The plan `params` names, or Pro."
   @spec plan(map()) :: String.t()
   def plan(%{"plan" => plan}) when plan in @plans, do: plan

@@ -72,18 +72,10 @@ defmodule LagrangeSite.Fetch do
     hop(url, 0, Keyword.merge(opts, method: :post, json: body))
   end
 
-  @doc "The default hop budget, exported so a test asserts against it rather than restating it."
-  @spec max_hops() :: pos_integer()
-  def max_hops, do: @max_hops
-
-  @doc "The default body cap in bytes."
-  @spec max_bytes() :: pos_integer()
-  def max_bytes, do: @max_bytes
-
   @doc """
   The cap on one linked stylesheet, in bytes.
 
-  Lower than `max_bytes/0` and separate from it. A page capture passes it as
+  Lower than the 5 MB body cap and separate from it. A page capture passes it as
   `:max_bytes` for a stylesheet fetch, so the refusal that comes
   back is the ordinary `:response_too_large` naming this limit rather than a
   second vocabulary for the same fact.

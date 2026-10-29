@@ -1,21 +1,20 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/observability/alert.ex attribute rule
-dead Lagrange.Observability.Catalog.events/0
-dead Lagrange.Observability.Declarations.flow/1
-dead Lagrange.Observability.Declarations.reset/0
-dead Lagrange.Observability.FunnelEvent.record/1
 dead Lagrange.Observability.Health.events/0
 dead Lagrange.Observability.Metadata.keys/0
-dead Lagrange.Observability.QueueDepth.measure/0
 dead Lagrange.Observability.RollupReporter.start_link/1
-dead Lagrange.Observability.WallRecorder.codes/0
-dead Lagrange.Observability.check_names/1
 dead Lagrange.Observability.child_spec/1
-dead Lagrange.Observability.funnel_count/3
 own-package Lagrange.Observability.HostDrift.evaluate/1
-own-package Lagrange.Observability.alert_rules/0
 own-package Lagrange.Observability.engine/3
 own-package Lagrange.Observability.evaluate_objectives/1
+product Lagrange.Observability.Catalog.events/0
+product Lagrange.Observability.Health.sweep/1
+product Lagrange.Observability.Names.check/1
+product Lagrange.Observability.QueueDepth.measure/0
+product Lagrange.Observability.StepCost.step/1
+product Lagrange.Observability.alert_rules/0
+product Lagrange.Observability.check_names/1
+product Lagrange.Observability.funnel_count/3
 test-only Lagrange.Observability.Metadata.new/1
 test-only Lagrange.Observability.prune_rollups/1
 test-only Lagrange.Observability.span/3

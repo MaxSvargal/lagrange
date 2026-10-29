@@ -134,7 +134,6 @@
       Lagrange.Engine.Observer,
       Lagrange.Engine.Pause,
       Lagrange.Engine.Pipeline,
-      Lagrange.Engine.Pipeline.Dsl,
       Lagrange.Engine.Pipeline.Info,
       Lagrange.Engine.Pipeline.Stage,
       Lagrange.Engine.Pipelines,

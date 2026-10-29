@@ -93,10 +93,6 @@ defmodule Lagrange.ModelAccess.Api.Tools do
 
   @order ~w(Bash Read Write Edit Glob Grep LS)
 
-  @doc "The built-in names this loop can run."
-  @spec builtin_names() :: [String.t()]
-  def builtin_names, do: @order
-
   @doc """
   The tool definitions a launch offers, for the Messages API's `tools`.
 

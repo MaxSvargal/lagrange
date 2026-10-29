@@ -74,24 +74,6 @@ defmodule Lagrange.Engine.Evals.Replays do
   end
 
   @doc """
-  Each pair of `replay`, by item key, with `fields` of both runs' figures
-  (`outcome/1`): `%{item: key, a: %{...}, b: %{...}}`.
-  """
-  @spec pair_figures(Replay.t(), [atom()]) :: [map()]
-  def pair_figures(%Replay{id: id}, fields) do
-    id
-    |> Engine.replay_pairs!(authorize?: false)
-    |> Enum.sort_by(& &1.item_key)
-    |> Enum.map(fn pair ->
-      %{
-        item: pair.item_key,
-        a: pair.run_a_id |> outcome() |> Map.take(fields),
-        b: pair.run_b_id |> outcome() |> Map.take(fields)
-      }
-    end)
-  end
-
-  @doc """
   What a replay compares of a run: its state and terminal cause, whether it
   completed (`built?`), the keys of the artifacts it kept (its recordings
   aside) and each check's verdict, in order.

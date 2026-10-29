@@ -540,12 +540,6 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   defp block_output(_event), do: []
 
   @doc """
-  The fixed, non-empty text a `redacted_thinking` block contributes.
-  """
-  @spec redacted_thinking_marker() :: binary()
-  def redacted_thinking_marker, do: @redacted_thinking_marker
-
-  @doc """
   The closed set of content-block names `block_deltas/1` can yield.
 
   Exported so `RunEvent`'s emit validation uses this list instead of a copy.

@@ -34,10 +34,6 @@ defmodule LagrangeCanvas.Fold.Scanner do
   @typedoc "One counted start tag: its name, the byte offset just after the name, its key."
   @type start :: %{name: String.t(), offset: non_neg_integer(), key: String.t()}
 
-  @doc "The attribute each counted element is marked with."
-  @spec marker() :: String.t()
-  def marker, do: @marker
-
   @doc "`html` with every counted start tag marked."
   @spec mark(String.t()) :: String.t()
   def mark(html) when is_binary(html) do

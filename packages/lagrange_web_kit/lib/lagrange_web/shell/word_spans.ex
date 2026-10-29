@@ -47,14 +47,6 @@ defmodule LagrangeWeb.Shell.WordSpans do
   @spec wrap(MDEx.Document.t()) :: MDEx.Document.t()
   def wrap(%MDEx.Document{} = document), do: walk(document)
 
-  @doc "The class an arriving word carries, which is the stylesheet's hook."
-  @spec class() :: binary()
-  def class, do: @class
-
-  @doc "The role an arriving word plays, which is what a test anchors on."
-  @spec part() :: binary()
-  def part, do: @part
-
   defp walk(%{nodes: nodes} = node) when is_list(nodes) do
     %{node | nodes: Enum.flat_map(nodes, &split/1)}
   end

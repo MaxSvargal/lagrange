@@ -41,7 +41,4 @@ defmodule Lagrange.Tenancy.Plans do
   @doc "What one credit is worth in US dollars, from `priv/tenancy/credits.yaml`."
   @spec usd_per_credit() :: Decimal.t()
   def usd_per_credit, do: Decimal.new(@usd_per_credit)
-
-  @spec credits(non_neg_integer()) :: non_neg_integer()
-  def credits(tokens) when is_integer(tokens), do: div(tokens, @tokens_per_credit)
 end

@@ -75,7 +75,7 @@ defmodule Lagrange.Engine.Profiles.Layer do
       constraints(min: 1)
     end
 
-    # The fields this layer sets, in `Profile.dump/1`'s JSON form.
+    # The fields this layer sets, in their stored JSON form.
     attribute :settings, :map do
       allow_nil?(false)
       public?(true)

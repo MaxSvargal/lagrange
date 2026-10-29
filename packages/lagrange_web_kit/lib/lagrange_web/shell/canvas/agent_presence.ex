@@ -20,10 +20,6 @@ defmodule LagrangeWeb.Shell.Canvas.AgentPresence do
           drift: %{x: String.t(), y: String.t(), phase: String.t()}
         }
 
-  @doc "The designer slots `names` fill, then the coder's, as `{name, tone}`."
-  @spec slots([String.t()]) :: [{String.t(), String.t()}]
-  def slots(names), do: lanes(names) ++ [@coder]
-
   @doc "A designer's tone, by name among `names`; nil for a name no designer has."
   @spec tone(String.t() | nil, [String.t()]) :: String.t() | nil
   def tone(name, names),

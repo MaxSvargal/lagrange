@@ -107,7 +107,6 @@ fun LagrangeWeb.Shell.CapabilityTier.capability_tier/1
 fun LagrangeWeb.Shell.CapabilityTier.editing_threshold_px/0
 fun LagrangeWeb.Shell.CapabilityTier.events/0
 fun LagrangeWeb.Shell.CapabilityTier.for_width/1
-fun LagrangeWeb.Shell.CapabilityTier.minimum_supported_px/0
 fun LagrangeWeb.Shell.CapabilityTier.tier_statement/1
 fun LagrangeWeb.Shell.CapabilityTier.unavailable/1
 fun LagrangeWeb.Shell.CapabilityTier.viewport_reporter/1
@@ -121,11 +120,9 @@ fun LagrangeWeb.Shell.CoreComponents.icon/1
 fun LagrangeWeb.Shell.CoreComponents.show/1
 fun LagrangeWeb.Shell.CoreComponents.show/2
 fun LagrangeWeb.Shell.CoreComponents.translate_error/1
-fun LagrangeWeb.Shell.CoreComponents.translate_errors/2
 fun LagrangeWeb.Shell.Declarations.label/1
 fun LagrangeWeb.Shell.Declarations.labels/0
 fun LagrangeWeb.Shell.Declarations.refusal/1
-fun LagrangeWeb.Shell.Declarations.refusals/0
 fun LagrangeWeb.Shell.Draft.code/2
 fun LagrangeWeb.Shell.Draft.composer/1
 fun LagrangeWeb.Shell.Draft.composer/2
@@ -139,7 +136,6 @@ fun LagrangeWeb.Shell.Gate.registered/1
 fun LagrangeWeb.Shell.Guide.host/1
 fun LagrangeWeb.Shell.Guide.id/1
 fun LagrangeWeb.Shell.Guide.panel/1
-fun LagrangeWeb.Shell.Guide.title_id/1
 fun LagrangeWeb.Shell.Header.header/1
 fun LagrangeWeb.Shell.Hooks.hooks/1
 fun LagrangeWeb.Shell.Hooks.on_mount/4
@@ -155,7 +151,6 @@ fun LagrangeWeb.Shell.Live.ClientScope.boot_script/0
 fun LagrangeWeb.Shell.Live.ClientScope.project_id/1
 fun LagrangeWeb.Shell.Live.Drafts.clear/2
 fun LagrangeWeb.Shell.Live.ErrorPane.bucket/0
-fun LagrangeWeb.Shell.Live.ErrorPane.bucket_window_ms/0
 fun LagrangeWeb.Shell.Live.ErrorPane.flush/1
 fun LagrangeWeb.Shell.Live.ErrorPane.handle_event/3
 fun LagrangeWeb.Shell.Live.ErrorPane.handle_info/2
@@ -255,10 +250,8 @@ fun LagrangeWeb.Shell.Suggestions.label/1
 fun LagrangeWeb.Shell.Suggestions.suggestions/1
 fun LagrangeWeb.Shell.Tiers.at/2
 fun LagrangeWeb.Shell.Tiers.checked_widths/0
-fun LagrangeWeb.Shell.Tiers.declared/0
 fun LagrangeWeb.Shell.Tiers.min_width/1
 fun LagrangeWeb.Shell.Tiers.region_column/0
-fun LagrangeWeb.Shell.Tiers.tiers/0
 fun LagrangeWeb.Shell.Transcript.Presenter.changed_rows/1
 fun LagrangeWeb.Shell.Transcript.Presenter.ended?/1
 fun LagrangeWeb.Shell.Transcript.Presenter.ended?/2
@@ -276,7 +269,6 @@ fun LagrangeWeb.Shell.Transcript.Presenter.header/1
 fun LagrangeWeb.Shell.Transcript.Presenter.held/1
 fun LagrangeWeb.Shell.Transcript.Presenter.held_refolded/1
 fun LagrangeWeb.Shell.Transcript.Presenter.redrawn_turn/2
-fun LagrangeWeb.Shell.Transcript.Presenter.refolded/1
 fun LagrangeWeb.Shell.Transcript.Presenter.refolded_at/1
 fun LagrangeWeb.Shell.Transcript.Presenter.refolded_from/1
 fun LagrangeWeb.Shell.Transcript.Presenter.turn_count/1
@@ -285,8 +277,6 @@ fun LagrangeWeb.Shell.Transcript.Presenter.turn_rows/2
 fun LagrangeWeb.Shell.Transcript.Presenter.waiting_lines/1
 fun LagrangeWeb.Shell.Transcript.Presenter.waiting_lines/2
 fun LagrangeWeb.Shell.Type.at/1
-fun LagrangeWeb.Shell.Type.sizes/0
-fun LagrangeWeb.Shell.Type.steps/0
 fun LagrangeWeb.Shell.UI.component/0
 fun LagrangeWeb.Shell.Vocabulary.label/2
 fun LagrangeWeb.Shell.Vocabulary.phrase/1
@@ -314,7 +304,6 @@ fun LagrangeWeb.Shell.Wording.tool_subject/2
 fun LagrangeWeb.Shell.Wording.unbranded/1
 fun LagrangeWeb.Shell.WorkspaceViews.workspace_views/1
 fun LagrangeWeb.TenantSession.bind/2
-fun LagrangeWeb.TenantSession.key/0
 fun LagrangeWeb.Validator.fresh?/2
 fun LagrangeWeb.WebhookController.receive/2
 fun LagrangeWeb.channel/0

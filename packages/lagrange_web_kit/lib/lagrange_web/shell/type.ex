@@ -20,7 +20,7 @@ defmodule LagrangeWeb.Shell.Type do
 
   `:detail` and `:annotation` draw the same but have different jobs. A step
   pins size and weight, never colour, which the surface chooses.
-  `font-semibold` compiles to nothing. `mix design.lint` reads `steps/0`.
+  `font-semibold` compiles to nothing.
   """
 
   @typedoc "A rank in the Studio type hierarchy."
@@ -46,25 +46,6 @@ defmodule LagrangeWeb.Shell.Type do
     annotation: %{size: "text-xs", weight: nil, treatment: nil},
     code: %{size: "text-sm", weight: nil, treatment: "font-mono"}
   }
-
-  @sizes @table |> Map.values() |> Enum.map(& &1.size) |> Enum.uniq() |> Enum.sort()
-
-  @doc """
-  The type table, keyed by step. Values are the utilities themselves, not ramp
-  names.
-  """
-  @spec steps() :: %{
-          step() => %{
-            size: String.t(),
-            weight: String.t() | nil,
-            treatment: String.t() | nil
-          }
-        }
-  def steps, do: @table
-
-  @doc "The size utilities this table permits, ascending by ramp position."
-  @spec sizes() :: [String.t()]
-  def sizes, do: @sizes
 
   @doc """
   The utilities for a step, as one class string.

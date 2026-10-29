@@ -32,9 +32,9 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
 
   ## A large result is kept whole outside the row (`agents/FR-433`)
 
-  A result that encodes to more than `offload_above/0` bytes is written to the
+  A result that encodes to more than 8 KiB is written to the
   object store under `Lagrange.Engine.Store.transcript_key/3`; the row keeps its
-  first `kept_bytes/0` bytes, `result_bytes`, `result_ref` and
+  first 4 KiB, `result_bytes`, `result_ref` and
   `result_encoding`. A store that refuses leaves the result inline and logs.
 
   ## ⚠️ This accumulates no usage
@@ -61,14 +61,6 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
   @offload_above 8_192
   @kept_bytes 4_096
   @offload_timeout_ms 5_000
-
-  @doc "Encoded result bytes above which a result leaves the row."
-  @spec offload_above() :: pos_integer()
-  def offload_above, do: @offload_above
-
-  @doc "Bytes of an offloaded result the row keeps."
-  @spec kept_bytes() :: pos_integer()
-  def kept_bytes, do: @kept_bytes
 
   @doc """
   The `:tool_call` payload for one parsed tool event, under `name`.

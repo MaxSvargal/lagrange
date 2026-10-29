@@ -40,7 +40,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
 
   @typedoc """
   The feed folded into turns, held with what it takes to fold only what
-  arrives next. Read it with `folded/1`, `refolded/1` and `refolded_from/1`.
+  arrives next. Read it with `folded/1` and `refolded_from/1`.
   """
   @opaque fold :: map()
 
@@ -116,14 +116,6 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   @spec folded(fold()) :: [{String.t(), map()}]
   def folded(fold), do: fold |> held() |> Enum.map(&drawn/1)
 
-  @doc """
-  What the last step changed: the turns it took away and the turns it drew in
-  their place, both from `refolded_from/1` down. Every turn above is the one
-  the step before held.
-  """
-  @spec refolded(fold()) :: {[{String.t(), map()}], [{String.t(), map()}]}
-  def refolded(fold), do: {Enum.map(fold.dropped, &drawn/1), Enum.map(fold.refolded, &drawn/1)}
-
   @doc "The index of the first turn the last step refolded; `0` for a whole fold."
   @spec refolded_from(fold()) :: non_neg_integer()
   def refolded_from(fold), do: fold.from
@@ -132,7 +124,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   How many leading rows of the first refolded turn the last step kept as they
   were: `0` when it refolded that turn whole, more when it cut inside it.
   The first turn of both
-  halves of `refolded/1` holds those rows unchanged; what changed is below.
+  halves of a refold holds those rows unchanged; what changed is below.
   """
   @spec refolded_at(fold()) :: non_neg_integer()
   def refolded_at(fold), do: fold.at

@@ -96,6 +96,15 @@
 
 ### Breaking
 
+- Removed, as nothing in Lagrange or its products calls them:
+  `Lagrange.Accounts.ApiToken.vocabulary/0`,
+  `Lagrange.Accounts.Organization.notification_preferences/2`,
+  `Lagrange.Accounts.Organization.remove_member/2`,
+  `Lagrange.Accounts.Organization.rename_organization/2`,
+  `Lagrange.Accounts.VerifyEmailDomain.verification_window_hours/0`,
+  `Lagrange.Operators.Checks.ActorIsOperatorAccount.operator_id/1`,
+  `Lagrange.Tenancy.Plans.credits/1` and
+  `Lagrange.Tenancy.Stranded.provision_in_flight?/1`.
 - `Lagrange.Effects.Run` is `Lagrange.Outbox.Run`, with `prune_cutoff/0`; the
   `effect_runs` table and the `effects` queue keep their names
   (`platform/FR-021`).
