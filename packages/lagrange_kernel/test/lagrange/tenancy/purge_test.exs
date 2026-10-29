@@ -1,5 +1,5 @@
 defmodule Lagrange.Tenancy.PurgeTest do
-  @moduledoc "`Lagrange.Tenancy.Purge` pages a step by its resource's primary key (`tenancy/FR-015`)."
+  @moduledoc "`Lagrange.Tenancy.Purge` reads a step in batches by its resource's primary key (`tenancy/FR-015`)."
   use Lagrange.Platform.DataCase, async: true
 
   alias Lagrange.Platform.TestSupport.KeyedNote
