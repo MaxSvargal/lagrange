@@ -389,11 +389,11 @@ class DeployMarker(unittest.TestCase):
     def test_any_products_marker_counts(self):
         mod = load()
         with tempfile.TemporaryDirectory() as root:
-            os.makedirs(os.path.join(root, "shop"))
-            path = os.path.join(root, "shop", "active")
+            os.makedirs(os.path.join(root, "shop-deploy", "shop"))
+            path = os.path.join(root, "shop-deploy", "shop", "active")
             open(path, "w").close()
             os.utime(path, (1000, 1000))
-            host = mod.Host(mod.Config({"LAGRANGE_ALERT_DEPLOY_MARKER": os.path.join(root, "active")}))
+            host = mod.Host(mod.Config({"LAGRANGE_ALERT_DEPLOY_MARKER": os.path.join(root, "demo-deploy", "active")}))
             self.assertEqual(host.marker_age(1060), 60)
             os.remove(path)
             self.assertIsNone(host.marker_age(1060))

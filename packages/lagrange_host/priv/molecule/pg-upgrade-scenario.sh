@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs inside packages/lagrange_host/priv/molecule/Dockerfile.pg-upgrade: builds the host's two 17 clusters
-# with data, `vector` and `citext`, runs packages/lagrange_host/priv/bin/pg-upgrade.sh (mounted at
+# with data, `vector` and `citext`, installs the release mounted at /release as
+# /opt/demo/deployed/current, runs packages/lagrange_host/priv/bin/pg-upgrade.sh (mounted at
 # /ops) without and with --apply, then again, then once more on a database
-# with an outdated extension, and prints one `fact key=value` per finding.
+# with an outdated extension, and prints one `fact key=value` per finding. The
+# script's converge runs the release's playbook through the real ansible-playbook
+# in --check mode.
 set -euo pipefail
 
 sql() { runuser -u postgres -- psql -qtAX -h /var/run/postgresql -p "$1" -d "$2" -c "$3"; }
@@ -25,13 +28,18 @@ sql 5433 template1 "CREATE EXTENSION vector"
 sql 5433 postgres "CREATE DATABASE sandbox_a"
 sql 5433 sandbox_a "CREATE TABLE e (id int, v vector(3)); INSERT INTO e VALUES (1, '[1,2,3]')"
 
-mkdir -p /opt/host
+mkdir -p /opt/host /opt/demo/deployed
 cp /ops/pg-upgrade.sh /opt/host/
-printf '#!/bin/sh\necho "$*" >>/tmp/provision.calls\n' >/usr/local/bin/ansible-playbook
+cp -a /release /opt/demo/deployed/current
+cat >/usr/local/bin/ansible-playbook <<'WRAP'
+#!/bin/sh
+case " $* " in *" --list-hosts "*) exec /opt/ansible/bin/ansible-playbook "$@" ;; esac
+echo "$*" >>/tmp/provision.calls
+/opt/ansible/bin/ansible-playbook --check "$@" >>/tmp/provision.log 2>&1
+WRAP
 chmod +x /opt/host/pg-upgrade.sh /usr/local/bin/ansible-playbook
 export LAGRANGE_PLAYBOOK=/opt/demo/deployed/current/ops/ansible/site.yml
-mkdir -p "$(dirname -- "$LAGRANGE_PLAYBOOK")"
-printf -- '- hosts: localhost\n' >"$LAGRANGE_PLAYBOOK"
+[ -f "$LAGRANGE_PLAYBOOK" ] || { echo "no playbook at $LAGRANGE_PLAYBOOK in /release" >&2; exit 1; }
 
 rc=0
 /opt/host/pg-upgrade.sh || rc=$?
@@ -54,6 +62,8 @@ done
 fact apply_dumps "$(dumps | wc -l | tr -d ' ')"
 fact readable_dumps "$readable"
 fact provision "$(cat /tmp/provision.calls 2>/dev/null)"
+fact provision_hosts "$(grep -cE '^[^ ]+ +: ok=' /tmp/provision.log 2>/dev/null || true)"
+fact provision_pin_errors "$(grep -c 'services.env' /tmp/provision.log 2>/dev/null || true)"
 fact old_server_package "$(installed postgresql-17)"
 fact old_client_package "$(installed postgresql-client-17)"
 fact platform_citext_current "$(current 5432 demo_prod citext)"
@@ -73,3 +83,4 @@ fact converge_exit "$rc"
 fact converge_citext_current "$(current 5433 sandbox_c citext)"
 fact converge_dumps "$(dumps | wc -l | tr -d ' ')"
 fact converge_provision "$(wc -l </tmp/provision.calls | tr -d ' ')"
+sed 's/^/provision| /' /tmp/provision.log 2>/dev/null || true

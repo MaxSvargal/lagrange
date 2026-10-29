@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Gatehouse.SourceRules.listed/2` outside a git checkout walks the tree
+  without following links and with the scan exclusions, instead of raising.
+
 ### Breaking
 
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and

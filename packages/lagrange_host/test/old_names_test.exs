@@ -81,6 +81,46 @@ defmodule LagrangeHost.OldNamesTest do
       assert pre =~
                ~r/\A\s+- name: The inventory's old variable names\n.*\n\s+name: base\n\s+tasks_from: old_names/
     end
+
+    test "the generated playbook maps the old names on a run limited with --tags", %{
+      tmp_dir: root
+    } do
+      File.mkdir_p!(Path.join(root, "ops"))
+      File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "demo"}))
+      site = LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [])["site.yml"]
+      [_, pre] = String.split(site, "  pre_tasks:\n", parts: 2)
+      [old_names | _] = String.split(pre, ~r/(?=^    - name: )/m, trim: true)
+
+      File.write!(Path.join(root, "inventory.yml"), """
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
+            axonn_release_name: reelsberry
+      """)
+
+      File.write!(Path.join(root, "play.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        pre_tasks:
+      #{old_names}  tasks:
+          - ansible.builtin.debug:
+              msg: "product={{ lagrange_release_name }}"
+            tags: [x]
+      """)
+
+      {out, status} =
+        System.cmd(
+          "uvx",
+          ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i inventory.yml play.yml --tags x),
+          cd: root,
+          stderr_to_stdout: true,
+          env: [{"ANSIBLE_NOCOLOR", "1"}, {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}]
+        )
+
+      assert status == 0, out
+      assert out =~ "product=reelsberry"
+    end
   end
 
   describe "deployment/FR-099/S3" do

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `pg-upgrade.sh` converges on the host from the release's playbook directory
+  with `--limit <host> --connection=local`, so its inventory and group_vars
+  apply, and stops before touching a cluster unless the play matches exactly
+  one host; `mix host.pg_upgrade` passes `--limit` with the inventory host.
+- `release.sh build` ships the framework's `services.env` at
+  `deps/lagrange/services.env` and the product's at `services.env`, where the
+  generated group_vars read them.
+- The generated playbook's pre_tasks pass `apply: {tags: [always]}`, so the old
+  names, the preflight and the version detection run on a `--tags` run.
+- The deploy marker defaults to `/run/<product>-deploy/<product>/active`, which
+  the alerting role creates for every product; a marker that cannot be written
+  is named and the deploy goes on. `product-alert` reads
+  `/run/*-deploy/*/active`.
 - The generated `extensions.yml` sets `lagrange_pin` and one `lagrange_<pin>`
   per framework pin, from the framework's `services.env` with the product's
   merged over it; `host.converge` exports `LAGRANGE_SERVICES_FILE`

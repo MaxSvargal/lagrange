@@ -12,8 +12,7 @@ defmodule LagrangeHost.ReleaseBuildTest do
     File.chmod!(path, mode)
   end
 
-  @tag scenario: "deployment/FR-083/S4"
-  test "the release carries every package that ships Ansible roles", %{tmp_dir: dir} do
+  defp build(dir) do
     packages = Path.join(dir, "packages")
     File.mkdir_p!(Path.join(packages, "lagrange_host/priv"))
     File.cp_r!(@bin, Path.join(packages, "lagrange_host/priv/bin"))
@@ -25,11 +24,13 @@ defmodule LagrangeHost.ReleaseBuildTest do
     )
 
     put(Path.join(packages, "lagrange_kernel/priv/repo/seeds.exs"), "")
+    put(Path.join(dir, "services.env"), "LAGRANGE_POSTGRES=18\n")
 
     product = Path.join(dir, "product")
     for sub <- ~w(ops/ansible ops/host ops/caddy), do: File.mkdir_p!(Path.join(product, sub))
     put(Path.join(product, "mix.exs"), "")
     put(Path.join(product, "mise.toml"), "")
+    put(Path.join(product, "services.env"), "LAGRANGE_SHOP=1\n")
     put(Path.join(dir, "none.env"), "")
 
     stubs = Path.join(dir, "stubs")
@@ -48,7 +49,7 @@ defmodule LagrangeHost.ReleaseBuildTest do
       0o755
     )
 
-    {_, 0} =
+    {out, status} =
       System.cmd(
         "bash",
         [Path.join(packages, "lagrange_host/priv/bin/release.sh"), "build", @sha],
@@ -64,7 +65,13 @@ defmodule LagrangeHost.ReleaseBuildTest do
         ]
       )
 
-    shipped = Path.join([dir, "opt/releases", @sha, "packages"])
+    assert status == 0, out
+    Path.join([dir, "opt/releases", @sha])
+  end
+
+  @tag scenario: "deployment/FR-083/S4"
+  test "the release carries every package that ships Ansible roles", %{tmp_dir: dir} do
+    shipped = Path.join(build(dir), "packages")
 
     assert File.ls!(shipped) |> Enum.sort() == ["lagrange_browser", "lagrange_host"]
 
@@ -73,5 +80,16 @@ defmodule LagrangeHost.ReleaseBuildTest do
            )
 
     assert File.regular?(Path.join(shipped, "lagrange_host/priv/bin/release.sh"))
+  end
+
+  @tag scenario: "deployment/FR-083/S4"
+  test "the release carries the framework's and the product's services.env where its playbook reads them",
+       %{tmp_dir: dir} do
+    release = build(dir)
+
+    assert File.read!(Path.join(release, "deps/lagrange/services.env")) ==
+             "LAGRANGE_POSTGRES=18\n"
+
+    assert File.read!(Path.join(release, "services.env")) == "LAGRANGE_SHOP=1\n"
   end
 end
