@@ -12,6 +12,16 @@
     mode: "0600"
   no_log: true
 
+- name: What the snapshot and prune scripts hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + lagrange_scripts }}"
+  vars:
+    lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
+    lagrange_scripts: ["/usr/local/sbin/{{ lagrange_product }}-files-snapshot", "/usr/local/sbin/{{ lagrange_product }}-files-prune"]
+  register: lagrange_backup_scripts_now
+  changed_when: false
+  check_mode: false
+
 - name: The snapshot and prune scripts
   ansible.builtin.template:
     src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
@@ -20,6 +30,9 @@
     group: root
     mode: "0755"
   loop: ["{{ lagrange_product }}-files-snapshot", "{{ lagrange_product }}-files-prune"]
+  when: >-
+    ('755:root:root:' ~ (lookup('ansible.builtin.template', item | regex_replace('^' ~ lagrange_product, 'product') ~ '.j2') | hash('sha1'))
+    ~ '  /usr/local/sbin/' ~ item) not in lagrange_backup_scripts_now.stdout_lines | default([])
 
 - name: Whether the restic repository exists
   ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic cat config

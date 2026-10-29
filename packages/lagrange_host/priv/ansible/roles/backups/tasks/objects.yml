@@ -36,6 +36,16 @@
     lagrange_backup_obscured_salt: "{{ lagrange_backup_obscured.results[1].stdout | default('') }}"
   no_log: true
 
+- name: What the sync and prune scripts hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + lagrange_scripts }}"
+  vars:
+    lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
+    lagrange_scripts: ["/usr/local/sbin/{{ lagrange_product }}-objects-sync", "/usr/local/sbin/{{ lagrange_product }}-objects-prune"]
+  register: lagrange_backup_scripts_now
+  changed_when: false
+  check_mode: false
+
 - name: The sync and prune scripts
   ansible.builtin.template:
     src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
@@ -44,3 +54,6 @@
     group: root
     mode: "0755"
   loop: ["{{ lagrange_product }}-objects-sync", "{{ lagrange_product }}-objects-prune"]
+  when: >-
+    ('755:root:root:' ~ (lookup('ansible.builtin.template', item | regex_replace('^' ~ lagrange_product, 'product') ~ '.j2') | hash('sha1'))
+    ~ '  /usr/local/sbin/' ~ item) not in lagrange_backup_scripts_now.stdout_lines | default([])

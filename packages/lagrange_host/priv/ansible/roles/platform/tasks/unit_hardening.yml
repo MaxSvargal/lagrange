@@ -1,3 +1,12 @@
+- name: What the hardening drop-ins hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_hardening_dropins | map(attribute='unit') | map('regex_replace', '^', '/etc/systemd/system/') | map('regex_replace', '$', '.service.d') | list) + (lagrange_hardening_dropins | map(attribute='unit') | map('regex_replace', '^', '/etc/systemd/system/') | map('regex_replace', '$', '.service.d/' ~ lagrange_product ~ '-hardening.conf') | list)) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_hardening_now
+  changed_when: false
+  check_mode: false
+
 - name: Drop-in directories
   ansible.builtin.file:
     path: "/etc/systemd/system/{{ item }}.service.d"
@@ -5,7 +14,9 @@
     owner: root
     group: root
     mode: "0755"
-  loop: [caddy, pgbouncer, "postgresql@"]
+  loop: "{{ lagrange_hardening_dropins | map(attribute='unit') | list }}"
+  when: >-
+    ('755:root:root:dir  ' ~ '/etc/systemd/system/' ~ item ~ '.service.d') not in lagrange_hardening_now.stdout_lines | default([])
 
 - name: Hardening drop-ins for the edge, the pooler and the databases
   ansible.builtin.template:
@@ -14,13 +25,12 @@
     owner: root
     group: root
     mode: "0644"
-  loop:
-    - {src: caddy-hardening.conf, unit: caddy}
-    - {src: pgbouncer-hardening.conf, unit: pgbouncer}
-    - {src: postgresql-hardening.conf, unit: "postgresql@"}
+  loop: "{{ lagrange_hardening_dropins }}"
   loop_control:
     label: "{{ item.unit }}"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', role_path ~ '/files/' ~ item.src) | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ item.unit ~ '.service.d/' ~ lagrange_product ~ '-hardening.conf') not in lagrange_hardening_now.stdout_lines | default([])
 
 - name: Apply the drop-ins
   ansible.builtin.meta: flush_handlers

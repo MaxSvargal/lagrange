@@ -5,6 +5,8 @@ lagrange_accounts:
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_product_slices: "{{ lagrange_host_products | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
+lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
+lagrange_aa_profile_files: ["{{ lagrange_product }}-bwrap", "{{ lagrange_product }}-unshare"]
 lagrange_subid_start: 200000
 lagrange_subid_count: 65536
 lagrange_sysctls:
@@ -20,6 +22,21 @@ lagrange_swap_size_mb: 8192
 lagrange_zswap_compressor: zstd
 lagrange_zswap_max_pool_percent: 20
 lagrange_sandbox_slice_memory_current: "/sys/fs/cgroup/user.slice/user-{{ lagrange_uid }}.slice/user@{{ lagrange_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice/memory.current"
+lagrange_confinement_dropin_dirs:
+  - "{{ lagrange_product }}@.service.d"
+  - "{{ lagrange_product }}.slice.d"
+  - "{{ lagrange_product }}-workload.slice.d"
+  - "user@{{ lagrange_uid }}.service.d"
+  - postgresql@.service.d
+  - "postgresql@{{ lagrange_pg_version }}-platform.service.d"
+  - "postgresql@{{ lagrange_pg_version }}-tenants.service.d"
+  - system.slice.d
+lagrange_confinement_oom_dropins:
+  - {src: product@.service-10-oom.conf, dest: "{{ lagrange_product }}@.service.d/10-oom.conf"}
+  - {src: product-workload.slice-10-oom.conf, dest: "{{ lagrange_product }}-workload.slice.d/10-oom.conf"}
+  - {src: user-10-oom.conf, dest: "user@{{ lagrange_uid }}.service.d/10-oom.conf"}
+  - {src: user-20-oomd.conf, dest: "user@{{ lagrange_uid }}.service.d/20-oomd.conf"}
+  - {src: postgresql-10-oom.conf, dest: postgresql@.service.d/10-oom.conf}
 lagrange_pg_clusters:
   - {name: platform, memory_high: "{{ lagrange_platform_memory_high_mb }}", memory_max: "{{ lagrange_platform_memory_max_mb }}"}
   - {name: tenants, memory_high: "{{ lagrange_tenants_memory_high_mb }}", memory_max: "{{ lagrange_tenants_memory_max_mb }}"}

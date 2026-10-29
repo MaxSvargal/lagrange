@@ -61,6 +61,10 @@ lagrange_backup_rehearsal_module: "{{ lagrange_product | capitalize }}.Release"
 
 lagrange_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/' ~ lagrange_product ~ '-rehearsal-export'}] if lagrange_rehearsal_recipient | length > 0 else [] }}"
 
+lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_product }}-wal-archive-check", "{{ lagrange_product }}-restore", "{{ lagrange_product }}-restore-drill", "{{ lagrange_product }}-rehearsal-export", "{{ lagrange_product }}-product-dumps"]
+
+lagrange_backup_timers: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
+
 lagrange_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
   - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}

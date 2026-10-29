@@ -180,6 +180,7 @@ defmodule LagrangeHost.Playbook do
       - name: Provision the production host
         hosts: platform
         gather_facts: true
+        gather_subset: [min]
         ignore_errors: "{{ ansible_check_mode }}"
         pre_tasks:
           - name: The inventory's old variable names
@@ -188,6 +189,16 @@ defmodule LagrangeHost.Playbook do
               tasks_from: old_names
               apply:
                 tags: [always]
+            tags: [always]
+          - name: The host's memory, which the budgets size against
+            ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+            register: lagrange_meminfo
+            changed_when: false
+            check_mode: false
+            tags: [always]
+          - name: The host's memory as the budget input
+            ansible.builtin.set_fact:
+              lagrange_memtotal_mb: "{{ lagrange_meminfo.stdout | int }}"
             tags: [always]
           - name: The memory and connection budgets fit
             ansible.builtin.include_role:

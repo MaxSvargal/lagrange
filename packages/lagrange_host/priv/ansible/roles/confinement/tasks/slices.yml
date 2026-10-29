@@ -1,3 +1,12 @@
+- name: What the slice units hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (lagrange_confinement_slices | map('regex_replace', '^', '/etc/systemd/system/') | list) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_slices_now
+  changed_when: false
+  check_mode: false
+
 - name: Slices that delegate controllers
   ansible.builtin.template:
     src: "{{ 'product-sandbox.slice.j2' if item == lagrange_product ~ '-sandbox.slice' else 'product.slice.j2' }}"
@@ -5,5 +14,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
+  loop: "{{ lagrange_confinement_slices }}"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-sandbox.slice.j2' if item == lagrange_product ~ '-sandbox.slice' else 'product.slice.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ item) not in lagrange_slices_now.stdout_lines | default([])

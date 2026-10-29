@@ -1,9 +1,27 @@
+- name: What the drift units hold and whether the timers run, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_drift_read, 'sh'] + lagrange_drift_paths }}"
+  vars:
+    lagrange_drift_paths:
+      - /etc/systemd/system/axonn-drift.service
+      - /etc/systemd/system/axonn-drift.timer
+      - /etc/systemd/system/lagrange-drift.service
+      - /etc/systemd/system/lagrange-drift.timer
+    lagrange_drift_read: >-
+      for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done;
+      if systemctl is-enabled -q axonn-drift.timer 2>/dev/null || systemctl is-active -q axonn-drift.timer; then echo "unit axonn-drift.timer live"; fi;
+      echo "unit lagrange-drift.timer $(systemctl is-enabled lagrange-drift.timer 2>/dev/null):$(systemctl is-active lagrange-drift.timer 2>/dev/null)"
+  register: lagrange_drift_now
+  changed_when: false
+  check_mode: false
+
 - name: The old drift timer, stopped and disabled
   ansible.builtin.systemd_service:
     name: axonn-drift.timer
     enabled: false
     state: stopped
   failed_when: false
+  when: "'unit axonn-drift.timer live' in lagrange_drift_now.stdout_lines | default(['unit axonn-drift.timer live'])"
 
 - name: The old drift units removed
   ansible.builtin.file:
@@ -11,6 +29,7 @@
     state: absent
   loop: [axonn-drift.service, axonn-drift.timer]
   notify: Reload systemd
+  when: lagrange_drift_now.stdout_lines | default([]) | select('search', '  /etc/systemd/system/' ~ item ~ '$') | list | length > 0
 
 - name: The drift service and timer
   ansible.builtin.template:
@@ -21,6 +40,9 @@
     mode: "0644"
   loop: [lagrange-drift.service, lagrange-drift.timer]
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', item ~ '.j2') | hash('sha1')) ~ '  /etc/systemd/system/' ~ item)
+    not in lagrange_drift_now.stdout_lines | default([])
 
 - name: Apply the units before enabling the timer
   ansible.builtin.meta: flush_handlers
@@ -30,3 +52,4 @@
     name: lagrange-drift.timer
     enabled: true
     state: started
+  when: "'unit lagrange-drift.timer enabled:active' not in lagrange_drift_now.stdout_lines | default([])"

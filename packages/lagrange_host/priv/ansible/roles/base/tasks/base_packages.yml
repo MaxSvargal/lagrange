@@ -6,15 +6,16 @@
     cache_valid_time: 3600
 
 - name: The confinement tools are executables on PATH
-  ansible.builtin.command: "sh -c 'command -v {{ item }}'"
-  loop: [bwrap, pasta, socat]
+  ansible.builtin.command:
+    argv: [sh, -c, 'rc=0; for t; do command -v "$t" || rc=1; done; exit $rc', sh, bwrap, pasta, socat]
   changed_when: false
+  failed_when: false
   check_mode: false
   register: lagrange_base_tools
 
 - name: Read-back, every confinement tool resolved
   ansible.builtin.assert:
-    that: lagrange_base_tools.results | map(attribute='rc') | select('ne', 0) | list | length == 0
+    that: lagrange_base_tools.rc == 0
     fail_msg: bwrap, pasta and socat must be on PATH even though their packages report installed
     quiet: true
 

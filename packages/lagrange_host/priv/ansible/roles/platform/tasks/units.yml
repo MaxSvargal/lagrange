@@ -1,3 +1,12 @@
+- name: What the platform units hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_platform_unit_templates | map('regex_replace', '^product', '/etc/systemd/system/' ~ lagrange_product) | list) + (lagrange_slots | map('regex_replace', '^', '/etc/' ~ lagrange_product ~ '/slot-') | map('regex_replace', '$', '.env') | list) + ['/usr/local/sbin/' ~ lagrange_product ~ '-wait-ready', '/etc/systemd/system/' ~ lagrange_product ~ '-ready.service']) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_units_files_now
+  changed_when: false
+  check_mode: false
+
 - name: Release setup and platform units
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -5,8 +14,10 @@
     owner: root
     group: root
     mode: "0644"
-  loop: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
+  loop: "{{ lagrange_platform_unit_templates }}"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', item ~ '.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ (item | regex_replace('^product', lagrange_product))) not in lagrange_units_files_now.stdout_lines | default([])
 
 - name: Each slot's ports
   ansible.builtin.template:
@@ -18,6 +29,8 @@
   vars:
     lagrange_slot: "{{ item }}"
   loop: "{{ lagrange_slots }}"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'slot.env.j2') | hash('sha1')) ~ '  ' ~ '/etc/' ~ lagrange_product ~ '/slot-' ~ item ~ '.env') not in lagrange_units_files_now.stdout_lines | default([])
 
 - name: The readiness poll
   ansible.builtin.template:
@@ -26,6 +39,8 @@
     owner: root
     group: root
     mode: "0755"
+  when: >-
+    ('755:root:root:' ~ (lookup('ansible.builtin.template', 'product-wait-ready.j2') | hash('sha1')) ~ '  ' ~ '/usr/local/sbin/' ~ lagrange_product ~ '-wait-ready') not in lagrange_units_files_now.stdout_lines | default([])
 
 - name: The readiness unit
   ansible.builtin.template:
@@ -35,6 +50,8 @@
     group: root
     mode: "0644"
   notify: Reload systemd
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-ready.service.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ lagrange_product ~ '-ready.service') not in lagrange_units_files_now.stdout_lines | default([])
 
 - name: Apply the units before grading them
   ansible.builtin.meta: flush_handlers
@@ -72,17 +89,30 @@
   loop: "{{ lagrange_platform_capabilities }}"
   when: lagrange_units_release.stat.exists
 
+- name: Whether the port mapper and the platform units are enabled and running, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_read, 'sh', lagrange_product ~ '-epmd.service'] + lagrange_platform_units }}"
+  vars:
+    lagrange_units_read: for u; do echo "$u $(systemctl is-enabled "$u" 2>/dev/null):$(systemctl is-active "$u" 2>/dev/null)"; done
+  register: lagrange_platform_units_state
+  changed_when: false
+  check_mode: false
+
 - name: The slots' port mapper, running and enabled at boot
   ansible.builtin.systemd_service:
     name: "{{ lagrange_product }}-epmd.service"
     enabled: true
     state: started
+  when: >-
+    lagrange_platform_units_state.stdout_lines | default([]) is not contains(lagrange_product ~ '-epmd.service enabled:active')
 
 - name: Enabled at boot, not started
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
   loop: "{{ lagrange_platform_units }}"
+  when: >-
+    not (lagrange_platform_units_state.stdout_lines | default([]) | select('match', '^' ~ (item | regex_escape) ~ ' enabled:') | list)
 
 - name: Read-back, a release is installed
   ansible.builtin.assert:

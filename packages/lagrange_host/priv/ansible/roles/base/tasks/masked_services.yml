@@ -1,17 +1,28 @@
+- name: What each desktop daemon is now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_read, 'sh'] + lagrange_masked_services }}"
+  vars:
+    lagrange_units_read: for u; do echo "$u $(systemctl is-enabled "$u" 2>/dev/null):$(systemctl is-active "$u" 2>/dev/null)"; done
+  register: lagrange_masked_now
+  changed_when: false
+  check_mode: false
+
 - name: Desktop daemons a headless host does not run
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     state: stopped
     masked: true
   loop: "{{ lagrange_masked_services }}"
+  vars:
+    lagrange_now: "{{ dict(lagrange_masked_now.stdout_lines | default([]) | map('split') | list) }}"
+  when: lagrange_now[item] | default('') != 'masked:inactive'
   register: lagrange_masked_result
   failed_when: lagrange_masked_result.failed | default(false) and 'Could not find' not in (lagrange_masked_result.msg | default(''))
 
 - name: Read-back, each is masked
-  ansible.builtin.command: systemctl is-enabled {{ item }}  # noqa command-instead-of-module
-  loop: "{{ lagrange_masked_services }}"
+  ansible.builtin.command: systemctl is-enabled {{ lagrange_masked_services | join(' ') }}  # noqa command-instead-of-module
   register: lagrange_masked_state
   changed_when: false
-  failed_when: lagrange_masked_state.stdout | trim != 'masked'
+  failed_when: lagrange_masked_state.stdout_lines | reject('eq', 'masked') | list | length > 0 or lagrange_masked_state.stdout_lines | length != lagrange_masked_services | length
   check_mode: false
   when: not ansible_check_mode
