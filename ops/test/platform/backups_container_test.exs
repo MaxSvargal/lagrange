@@ -131,7 +131,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["drill_left_running"] == "0", log
   end
 
-  @tag subject: "LagrangeHost/backups-every-product"
+  @tag subject: ["LagrangeHost/backups-every-product", "deployment/FR-094/S3"]
   test "deployment/FR-094/S3 -- a backup covers every product", %{facts: f, log: log} do
     assert f["dumps_exit"] == "0", log
     assert f["dumps_files"] == "axonn_prod.dump shop_prod.dump", log
@@ -141,7 +141,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert "axonn_prod" in restored and "shop_prod" in restored, log
   end
 
-  @tag subject: "LagrangeHost/backups-product-failure-isolated"
+  @tag subject: ["LagrangeHost/backups-product-failure-isolated", "deployment/FR-094/S6"]
   test "deployment/FR-094/S6 -- one product's failed backup does not skip the others", %{
     facts: f,
     log: log
