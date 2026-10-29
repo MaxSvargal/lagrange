@@ -55,6 +55,13 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
+  @doc "The `max_connections` every test server starts with."
+  def max_connections do
+    Enum.find_value(@settings, fn setting ->
+      with "max_connections=" <> count <- setting, do: String.to_integer(count), else: (_ -> nil)
+    end)
+  end
+
   @doc "The line a run stops with when there is no server and no Docker."
   @spec unavailable() :: String.t()
   def unavailable do

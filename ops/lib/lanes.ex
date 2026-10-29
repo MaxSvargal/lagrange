@@ -49,13 +49,16 @@ defmodule Ops.Lanes do
   def named_lanes("live", _args), do: Enum.map(Ops.TierLanes.live(&suite_env/1), &elem(&1, 1))
 
   @impl true
-  def at_once, do: env_count("LAGRANGE_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
+  def at_once, do: env_count("LAGRANGE_TEST_LANES")
 
   @impl true
-  def partitions, do: env_count("LAGRANGE_TEST_PARTITIONS", 4)
+  def partitions, do: env_count("LAGRANGE_TEST_PARTITIONS")
 
   @impl true
-  def cases, do: env_count("LAGRANGE_TEST_CASES", div(System.schedulers_online() * 3, 2))
+  def cases, do: env_count("LAGRANGE_TEST_CASES")
+
+  @impl true
+  def db_connections, do: LagrangeTestKit.Database.max_connections()
 
   @impl true
   def suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
@@ -151,10 +154,10 @@ defmodule Ops.Lanes do
 
   defp lane_env, do: [{"MIX_ENV", "test"}]
 
-  defp env_count(name, default) do
+  defp env_count(name) do
     case Integer.parse(System.get_env(name, "")) do
       {count, ""} when count > 0 -> count
-      _unset -> default
+      _unset -> nil
     end
   end
 end

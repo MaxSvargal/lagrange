@@ -4,6 +4,10 @@
 
 ### Breaking
 
+- `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
+  compiles share one budget (`Gatehouse.Budget`) sized from the machine at
+  run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`
+  return a pin or `nil`.
 - `package_surface` no longer counts old names: the `old_name:` and
   `old_name_allowed:` settings, each package's `old-names.ceiling`, and
   `Gatehouse.PackageSurface.old_name_rule/1`, `old_names/2` and

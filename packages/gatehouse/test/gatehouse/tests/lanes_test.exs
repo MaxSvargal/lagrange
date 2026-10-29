@@ -68,6 +68,52 @@ defmodule Gatehouse.Tests.LanesTest do
     assert Lanes.max_cases(Tight) == 2
   end
 
+  @tag scenario: "testing/FR-902/S1"
+  test "a single lane runs under the budget's --max-cases too" do
+    lanes = Lanes.side_by_side_lanes(Table, [])
+    assert {"two", "two", ["--max-cases", cases], _} = List.keyfind(lanes, "two", 0)
+    assert cases == "#{Lanes.max_cases(Table)}"
+  end
+
+  @tag scenario: "testing/FR-901/S3"
+  test "the pool admits a second unit only once memory has room for it" do
+    {:ok, free} = Agent.start_link(fn -> 50 end)
+
+    pool =
+      Lanes.slot_pool(
+        units: 3,
+        free: fn -> Agent.get(free, & &1) end,
+        reserve: 0,
+        settle: 0,
+        recheck: 20
+      )
+
+    send(pool, {:take, self(), 100})
+    assert_receive :slot
+
+    waiter =
+      Task.async(fn ->
+        send(pool, {:take, self(), 100})
+        receive do: (:slot -> :admitted)
+      end)
+
+    refute Task.yield(waiter, 200)
+
+    Agent.update(free, fn _ -> 200 end)
+    assert Task.await(waiter) == :admitted
+  end
+
+  test "the pool never holds more than its units" do
+    pool = Lanes.slot_pool(units: 1, free: fn -> nil end)
+    send(pool, {:take, self(), 1})
+    assert_receive :slot
+    send(pool, {:take, spawn(fn -> receive do: (:never -> :ok) end), 1})
+    send(pool, {:take, self(), 1})
+    refute_receive :slot, 100
+    send(pool, {:give, self()})
+    refute_receive :slot, 100
+  end
+
   test "a run outside the lanes holds a shared slot and gives it back" do
     held = for _ <- 1..(Lanes.at_once(Table) * 3), do: Lanes.with_slot(Table, fn -> :ran end)
     assert Enum.uniq(held) == [:ran]
