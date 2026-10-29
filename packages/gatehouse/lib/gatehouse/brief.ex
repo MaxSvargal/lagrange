@@ -59,7 +59,7 @@ defmodule Gatehouse.Brief do
   end
 
   @doc """
-  The brief of `name` (`Webhooks` or `Axonn.Webhooks`), or `{:error, names}`
+  The brief of `name` (`Webhooks` or `MyApp.Webhooks`), or `{:error, names}`
   with the declared names. `opts` override the settings: `declaration:`,
   `modules:` (the compiled modules to read domains from; the trees' apps' by
   default), `specs:` (`[{capability, text}]`) and `planner:`

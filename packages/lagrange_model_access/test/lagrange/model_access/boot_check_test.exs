@@ -48,7 +48,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     assert error.message =~ "the second check failed"
   end
 
-  @tag scenario: "platform/FR-068/S3"
+  @tag scenario: "platform/FR-068/S3/missing-product-beside-others"
   test "a missing product is reported beside every other failing check" do
     LagrangeTestKit.Config.without_config(:lagrange_platform, [:product])
 

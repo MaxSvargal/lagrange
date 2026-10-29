@@ -21,6 +21,12 @@ defmodule Lagrange.Hosting.FullstackImage do
   `docker/sandbox-prewarm/` in. Anything a future `COPY` adds belongs on
   `@bake_inputs`.
 
+  ## Where the recipe lives
+
+  The recipe is the product's: its files are read under
+  `config :lagrange_hosting, Lagrange.Hosting.FullstackImage, root:`, by default
+  the project whose `deps/` this package is compiled into.
+
   ## Where the recipe is absent
 
   The digest is taken at compile time. The production release is compiled on the
@@ -32,7 +38,10 @@ defmodule Lagrange.Hosting.FullstackImage do
   nothing without it. Production registers `beam`, which reads neither.
   """
 
-  @root Path.expand("../../../../..", __DIR__)
+  @root Path.expand(
+          Application.compile_env(:lagrange_hosting, [__MODULE__, :root]) ||
+            Path.dirname(Mix.Project.deps_path())
+        )
   @dockerfile "docker/Dockerfile.sandbox-fullstack"
   @service_port 4000
   @repository "axonn-sandbox-fullstack"

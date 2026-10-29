@@ -1,7 +1,7 @@
 defmodule Lagrange.Outbox.RunUnderTheOldWorkerNameTest do
   @moduledoc """
   `platform/FR-021` -- a job an older node enqueues under
-  `Lagrange.Effects.Workers.RunEffect` during a rolling deploy still runs
+  `Lagrange.Effects.Workers.RunEffect` during a rolling upgrade still runs
   its effect to done.
   """
   use Lagrange.Platform.DataCase, async: true

@@ -72,6 +72,7 @@ defmodule Lagrange.DeliverablesTest do
     module
   end
 
+  @tag subject: "Lagrange.Deliverables.Dsl/deliverables-keep-declaration-order"
   test "deliverables/0 keeps its shape: each flow's types and patterns in declaration order" do
     assert Declared.deliverables() == %{
              ad: [
@@ -133,7 +134,7 @@ defmodule Lagrange.DeliverablesTest do
              Map.new(module.deliverables(), fn {name, delivers} -> {inspect(name), delivers} end)
   end
 
-  @tag subject: "Lagrange.Deliverables.Transformers.Check"
+  @tag subject: "Lagrange.Deliverables.Transformers.Check/unknown-placeholder-fails"
   test "an unknown placeholder fails compilation, naming it" do
     flow = inspect(flow!())
 
@@ -142,7 +143,7 @@ defmodule Lagrange.DeliverablesTest do
     end
   end
 
-  @tag subject: "Lagrange.Deliverables.Transformers.Check"
+  @tag subject: "Lagrange.Deliverables.Transformers.Check/unproduced-type-fails"
   test "a type the flow never produces fails compilation, naming it" do
     flow = inspect(flow!())
 
@@ -163,7 +164,7 @@ defmodule Lagrange.DeliverablesTest do
     end
   end
 
-  @tag subject: "Lagrange.Deliverables.Dsl"
+  @tag subject: "Lagrange.Deliverables.Dsl/flow-declared-twice-fails"
   test "a flow declared twice fails compilation" do
     assert_raise Spark.Error.DslError, ~r/ad/, fn ->
       declare("""

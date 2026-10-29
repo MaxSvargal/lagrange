@@ -10,7 +10,7 @@ defmodule Lagrange.Platform.Repo.PoolSizeTest do
     assert PoolSize.default(schedulers: 8, queues: queues, stages: 10) == 16 + 14 + 10
   end
 
-  @tag scenario: "deployment/FR-030/S1"
+  @tag scenario: "deployment/FR-030/S1/gathered-queues"
   test "the derived pool counts the gathered queues beside the product's own" do
     LagrangeTestKit.Config.with_config(:pool_size_test_app, [{Oban, queues: [mine: 3]}])
 
