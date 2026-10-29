@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` puts `mix.exs`, `mix.lock` and `deps/lagrange` back
+  at the old ref when `deps.update` or an upgrader fails, so a re-run applies
+  every step; `--from <ref>` runs the upgraders from a ref other than the pin's.
 - `mix lagrange.upgrade` runs `mix lagrange.host.playbook` before the gate
   when the product's `site.yml` is generated (`deployment/FR-095`).
 - `mix lagrange_gen.prewarm.lock` runs `lagrange_hosting`'s `prewarm-build.sh`.

@@ -79,4 +79,14 @@ defmodule LagrangeHost.PlaybookPinsTest do
     {out, 0} = converge(root)
     assert out =~ "postgres=18.6 caddy=2.11"
   end
+
+  @tag subject: "LagrangeHost.Playbook/reads-a-pin-with-trailing-blanks"
+  test "a product pin with trailing blanks overrides as the framework's readers read it", %{
+    tmp_dir: root
+  } do
+    File.write!(Path.join(root, "services.env"), "LAGRANGE_CADDY_VERSION=2.11 \t\n# held\n")
+
+    {out, 0} = converge(root)
+    assert out =~ "postgres=18.6 caddy=2.11\""
+  end
 end

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade` runs the `leaves_out` step on an upgrade from
+  before `3d575dda` and the layout step from before `cd5f4856`, their last fixes.
+  It renames bare Jinja in `when:`, `that:`, `failed_when:`, `changed_when:`
+  and `until:`, `register:` and `loop_var:` values and `.ini` host vars, and
+  keeps the `AXONN_` names the product's `runtime.exs` reads in its host env
+  files and Ansible sources (`platform/FR-080`). It reads the framework's
+  `services.env` at the two refs, not the checkout's working tree, drops only
+  the product's lines equal to the old framework pin, keeps and names those
+  equal only to the new one, and names a product file that sets
+  `lagrange_pin` or `lagrange_services_file` (`deployment/FR-053`); these
+  steps run on an upgrade from before `5416057e`.
 - `mix lagrange_kernel.upgrade` reads only `lib/` modules as products when it
   writes `leaves_out`, notices a product it cannot read or one that needs no
   `leaves_out`, and runs the `services.env` and playbook-gate steps only on an
