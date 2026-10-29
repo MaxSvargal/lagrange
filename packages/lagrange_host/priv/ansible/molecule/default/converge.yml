@@ -3,6 +3,7 @@
   gather_facts: true
   become: true
   vars:
+    lagrange_product: demo
     lagrange_restart_services: true
   roles:
     - role: "{{ lookup('env', 'LAGRANGE_ROLE') | default('base', true) }}"
