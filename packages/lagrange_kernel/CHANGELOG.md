@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A product names the framework checkout only in `mix.exs`, through a
+  private `lagrange/1` that reads `LAGRANGE_PATH` first; the starter writes
+  it with `--packages`. `mix lagrange_kernel.upgrade` moves a product off
+  `lagrange.exs`: it rewrites the evaluations, drops the package config
+  imports and writes the product-owned keys they gave that the product does
+  not set, into `config/config.exs` or the environment's file (the
+  packages' own suite wiring stays behind), takes the test migrations from
+  `LagrangeTestKit.migration_paths/0` and deletes `lagrange.exs`.
+  `Lagrange.Product.Wiring.findings/1` lists what is left. The installers'
+  descriptions say what each does (`platform/FR-079`).
+- `Lagrange.Platform.Repo`'s `init/2` is overridable; the kernel's
+  `Lagrange.Platform.TestRepo` takes its connection from `LAGRANGE_TEST_DB_*`
+  there, so a product's config need not name it (`platform/FR-079`).
+
 ### Breaking
 
 - `mix lagrange_kernel.upgrade` across the commit that retires the `axonn`

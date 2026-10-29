@@ -2,7 +2,8 @@ defmodule Ops.Starter do
   @moduledoc """
   The starter product of `lagrange_kernel.install` (`platform/FR-065`),
   generated into `tmp/starter` against `packages/*`: it names no module
-  tiered internal, takes storage from its installer, compiles with warnings
+  tiered internal, knows the framework checkout only in `mix.exs`
+  (`platform/FR-079`), takes storage from its installer, compiles with warnings
   as errors, its tests pass (`summarize` settles), its generated host
   playbook passes Ansible's syntax check, the doctor passes, and its
   release builds and boots against a throwaway PostgreSQL
@@ -38,6 +39,7 @@ defmodule Ops.Starter do
     files = generate(root, dir)
 
     public_only!(files, tiers(root))
+    knows_no_checkout!(dir)
 
     for args <- [
           ~w(lagrange_storage.install --yes),
@@ -149,6 +151,23 @@ defmodule Ops.Starter do
         File.dir?(Path.join(root, "deps/" <> lib)),
         not File.exists?(Path.join(target, lib)) do
       File.cp_r!(Path.join(source, lib), Path.join(target, lib), dereference_symlinks: true)
+    end
+  end
+
+  @doc "Raises naming each place the product at `dir` knows the framework checkout (`platform/FR-079`)."
+  @spec knows_no_checkout!(Path.t()) :: :ok
+  def knows_no_checkout!(dir) do
+    case apply(Lagrange.Product.Wiring, :findings, [dir]) do
+      [] ->
+        :ok
+
+      found ->
+        Mix.raise(
+          "starter product knows the framework checkout:\n" <>
+            Enum.map_join(found, "\n", fn {path, line, message} ->
+              "  #{path}:#{line}: #{message}"
+            end)
+        )
     end
   end
 

@@ -5,7 +5,7 @@
 `mix lagrange.upgrade` across the commit that retires the `axonn` names
 SHALL rewrite the product's framework-owned names to their `lagrange`
 names: the `services.env` keys, the `axonn_*` variables under
-`ops/ansible`, the host script variables in `ops/host/*.env`, the
+its Ansible tree, the host script variables in its host env files, the
 release-commit variable in `mix.exs` and the Caddyfile's framework
 variables. It SHALL leave the generated-app variables (`AXONN_DB_*`,
 `AXONN_AI_*`) and a product's own names unchanged, and change nothing on

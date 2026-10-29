@@ -55,13 +55,7 @@ config :lagrange_kernel, Lagrange.Platform,
 config :lagrange_engine, Lagrange.Engine,
   pipelines: <%= @module %>.Pipelines,
   pubsub: <%= @module %>.PubSub,
-  task_supervisor: Lagrange.TaskSupervisor,
-  resources: [
-    project: Lagrange.Engine.HostProject,
-    project_table: "hosting_projects",
-    consumption_table: "consumption_records",
-    consumption: Lagrange.Engine.Standalone.Consumption
-  ]
+  task_supervisor: Lagrange.TaskSupervisor
 
 config :lagrange_engine, :readers, %{
   subjects: {Lagrange.Engine.Pipelines, :subjects, 1},
@@ -114,8 +108,7 @@ config :lagrange_kernel, Lagrange.Tenancy.Tenant,
   period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
 
 config :lagrange_storage, Lagrange.Assets.Asset,
-  project_resource: Lagrange.Platform.Standalone.Project,
-  project_table: "hosting_projects"
+  project_resource: Lagrange.Platform.Standalone.Project
 
 config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
   participants: [

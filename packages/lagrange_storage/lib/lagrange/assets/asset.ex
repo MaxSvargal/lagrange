@@ -43,7 +43,7 @@ defmodule Lagrange.Assets.Asset do
             Application.compile_env(:lagrange_platform, __MODULE__, []),
             Application.compile_env(:lagrange_storage, __MODULE__, [])
           )
-  @project_table Keyword.fetch!(@config, :project_table)
+  @project_table Keyword.get(@config, :project_table, "hosting_projects")
   @project_resource Keyword.fetch!(@config, :project_resource)
 
   use Ash.Resource,

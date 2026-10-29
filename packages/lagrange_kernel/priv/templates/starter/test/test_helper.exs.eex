@@ -1,17 +1,7 @@
 alias Lagrange.Platform.Release.Template
 
-packages = Mix.Project.deps_paths()
-
 migrations =
-  [
-    Path.join(packages[:lagrange_kernel], "priv/repo/migrations"),
-    Path.join(packages[:lagrange_billing], "priv/repo/migrations"),
-    Path.join(packages[:lagrange_storage], "priv/repo/migrations"),
-    Path.join(packages[:lagrange_kernel], "dev/standalone/migrations"),
-    Path.join(packages[:lagrange_model_access], "priv/repo/migrations"),
-    Path.join(packages[:lagrange_engine], "priv/repo/migrations"),
-    Path.expand("../priv/repo/migrations", __DIR__)
-  ]
+  LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]
 
 {build_dir, build_args, build_env} = Template.build(migrations, Mix.Project.deps_path())
 

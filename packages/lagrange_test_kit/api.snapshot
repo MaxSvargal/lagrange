@@ -66,6 +66,7 @@ fun LagrangeTestKit.Shares.override/2
 fun LagrangeTestKit.Shares.start_link/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
+fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
 fun LagrangeTestKit.start/1

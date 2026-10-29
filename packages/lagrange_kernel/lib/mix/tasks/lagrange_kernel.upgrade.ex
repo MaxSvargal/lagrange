@@ -6,7 +6,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     Moves a product across the kernel's renames between two framework refs
     (`platform/FR-075`): `Lagrange.Effects` and its modules become
     `Lagrange.Outbox`, and `config :lagrange_platform, :tenant_content_domains`,
-    which the registered extensions now derive, goes; the product's copy of the
+    which the registered extensions now derive, goes. A product on
+    `lagrange.exs` moves to `lagrange/1` in `mix.exs`, with its package
+    config inlined and its test migrations from
+    `LagrangeTestKit.migration_paths/0` (`platform/FR-079`). The product's copy of the
     framework's `axonn` names takes their `lagrange` names (`platform/FR-080`).
     `mix lagrange.upgrade` runs it.
 
@@ -47,6 +50,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         [
           {"111f386b", &Upgrade.rename(&1, @outbox)},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
+          {"e0dcf24c", &Lagrange.Product.Upgrade.Layout.migrate/1},
           {"26055125", &Upgrade.rename_old_names/1}
         ],
         Lagrange.Env.get("LAGRANGE_PATH")

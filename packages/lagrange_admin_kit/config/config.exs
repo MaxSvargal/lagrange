@@ -52,9 +52,6 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
     tenants: Lagrange.Platform.Ports.Tenants,
     meter: Lagrange.Platform.Ports.Meter,
     resources: [
-      project: Lagrange.Engine.HostProject,
-      project_table: "hosting_projects",
-      consumption_table: "consumption_records",
       consumption: Lagrange.Metering.ConsumptionRecord
     ]
 

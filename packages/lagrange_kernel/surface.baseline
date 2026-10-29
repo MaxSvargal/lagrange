@@ -225,6 +225,7 @@ test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 test-only Lagrange.Metering.meters/0
 test-only Lagrange.Platform.Drain.start_link/1
 test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
+test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
 test-only Lagrange.Tenancy.stranded_tenants/1

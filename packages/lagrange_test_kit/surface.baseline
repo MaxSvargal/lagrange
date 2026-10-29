@@ -7,6 +7,7 @@ dead LagrangeTestKit.Ports.expect_port/3
 dead LagrangeTestKit.Ports.stub_port/2
 dead LagrangeTestKit.Seed.seed!/2
 dead LagrangeTestKit.Shares.capacities/1
+dead LagrangeTestKit.migration_paths/0
 dead LagrangeTestKit.surface/0
 own-package LagrangeTestKit.ConnCase.as_owner/2
 own-package LagrangeTestKit.DataCase.errors_on/1

@@ -14,8 +14,15 @@ defmodule LagrangeTestKit do
 
   @idle_db LagrangeTestKit.IdleDb
   @pool_waits LagrangeTestKit.PoolWaits
+  @standalone Lagrange.Platform.Standalone
   @compile {:no_warn_undefined,
-            [@idle_db, @pool_waits, Gatehouse.Tests.Recorder, Ecto.Adapters.SQL.Sandbox]}
+            [
+              @idle_db,
+              @pool_waits,
+              @standalone,
+              Gatehouse.Tests.Recorder,
+              Ecto.Adapters.SQL.Sandbox
+            ]}
 
   @surface [
     %{
@@ -237,6 +244,26 @@ defmodule LagrangeTestKit do
     :ok
   end
 
+  @doc """
+  The migrations of each loaded `lagrange_*` application, and the kernel's
+  standalone host's when it is compiled, for `start/1`'s `migrations:`
+  (`platform/FR-079`).
+  """
+  @spec migration_paths() :: [Path.t()]
+  def migration_paths do
+    apps =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          String.starts_with?(Atom.to_string(app), "lagrange_"),
+          path = Application.app_dir(app, "priv/repo/migrations"),
+          File.dir?(path),
+          do: path
+
+    standalone =
+      if Code.ensure_loaded?(@standalone), do: [@standalone.migrations_path()], else: []
+
+    Enum.sort(apps) ++ standalone
+  end
+
   @doc false
   @spec exclusions(keyword(), map()) :: [atom()]
   def exclusions(opts, env) do
@@ -295,7 +322,8 @@ defmodule LagrangeTestKit do
   end
 
   defp use_bucket({app, key}, env) do
-    config = Application.get_env(app, key, [])
+    config = LagrangeTestKit.Bucket.connection(Application.get_env(app, key, []), env)
+    Application.put_env(app, key, config)
 
     case LagrangeTestKit.Bucket.provision(config, env) do
       {:ok, name} ->

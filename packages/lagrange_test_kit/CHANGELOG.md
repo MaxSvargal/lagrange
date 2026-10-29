@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.migration_paths/0` lists the migrations of each loaded
+  Lagrange application, and the kernel's standalone host's when compiled,
+  for a test helper's `migrations:` (`platform/FR-079`).
+- `LagrangeTestKit.start/1`'s `objects:` fills the local test object store's
+  connection from `OBJECTS_*` (`LAGRANGE_` or `AXONN_`), else Garage's
+  development defaults, under what the config leaves out
+  (`LagrangeTestKit.Bucket.connection/2`, `platform/FR-079`).
+
 ### Breaking
 
 - `services.env` keys are `LAGRANGE_<pin>`; `AXONN_<pin>` is read until

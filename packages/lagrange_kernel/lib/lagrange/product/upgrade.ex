@@ -91,8 +91,9 @@ if Code.ensure_loaded?(Igniter) do
       if igniter.assigns[:test_mode?],
         do: igniter.assigns[:test_files] |> Map.keys() |> Enum.sort(),
         else:
-          Path.wildcard(
-            "{services.env,mix.exs,ops/host/*.env,ops/caddy/Caddyfile,ops/ansible/**/*.{yml,yaml}}"
+          Enum.flat_map(
+            ~w(services.env mix.exs ops/host/*.env ops/caddy/Caddyfile ops/ansible/**/*.{yml,yaml}),
+            &Path.wildcard/1
           )
     end
 
