@@ -3,8 +3,9 @@ defmodule Ops.Starter do
   The starter product of `lagrange_kernel.install` (`platform/FR-065`),
   generated into `tmp/starter` against `packages/*`: it names no module
   tiered internal, takes storage from its installer, compiles with warnings
-  as errors, its tests pass (`summarize` settles), the doctor passes, and
-  its release builds and boots against a throwaway PostgreSQL
+  as errors, its tests pass (`summarize` settles), its generated host
+  playbook passes Ansible's syntax check, the doctor passes, and its
+  release builds and boots against a throwaway PostgreSQL
   (`platform/FR-076`).
   """
 
@@ -37,7 +38,13 @@ defmodule Ops.Starter do
 
     public_only!(files, tiers(root))
 
-    for args <- [~w(lagrange_storage.install --yes), ~w(compile --warnings-as-errors), ~w(test)],
+    for args <- [
+          ~w(lagrange_storage.install --yes),
+          ~w(compile --warnings-as-errors),
+          ~w(test),
+          ~w(lagrange.host.playbook),
+          ~w(host.converge --dry-run -- --syntax-check)
+        ],
         do: mix!(dir, args, @env)
 
     seed_build(root, dir, "dev")

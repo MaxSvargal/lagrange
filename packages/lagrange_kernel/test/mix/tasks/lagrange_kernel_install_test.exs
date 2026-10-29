@@ -16,6 +16,8 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     lib/test/pipelines.ex
     priv/repo/migrations/20261025120000_create_notes.exs
     test/test/summarize_test.exs
+    ops/host.exs
+    ops/ansible/inventory/hosts.yml
   )
 
   @tag subject: "platform/FR-065/writes-the-declaration-boot-repo-note-and-the-summarize"

@@ -38,6 +38,10 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 | `test/support/data_case.ex` | the case for tests that touch the database |
 | `test/my_product/notes_test.exs` | a note is seen only in its own tenant |
 | `test/my_product/summarize_test.exs` | a run of `summarize` completes with the fake's answer |
+| `ops/host.exs` | the host data: the release `mix host.*` deploys |
+| `ops/ansible/inventory/hosts.yml` | one placeholder `platform` host; put your server's address there |
+| `ops/ansible/tools.pin` | the Ansible release the host tasks run under |
+| `ops/ansible/requirements.yml` | the Ansible collections the host roles use |
 
 `my_product` is the application's name; the installer takes it from the
 project. In an existing project it edits `mix.exs` and the config instead
@@ -46,6 +50,10 @@ of replacing them, and writes the other files only when absent.
 Add a package later with `mix igniter.install <package>`, e.g.
 `mix igniter.install lagrange_storage`: it registers the extension and
 writes its config keys.
+
+`mix lagrange.host.playbook` writes the host playbook, `ops/ansible/site.yml`,
+from the extensions the product registers; run it again after each install.
+`mix host.converge --dry-run -- --syntax-check` checks it without a host.
 
 ## Next steps
 
