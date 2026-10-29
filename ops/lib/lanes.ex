@@ -27,7 +27,56 @@ defmodule Ops.Lanes do
   def split(_name), do: :single
 
   @impl true
-  def prepare(lanes, _dir), do: lanes
+  def prepare(lanes, _dir) do
+    seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
+    lanes
+  end
+
+  @doc """
+  Seeds each of `dirs`' missing test build of a Hex dependency from a
+  sibling package's, by copy-on-write clone where the disk has it, so the
+  packages compile each shared dependency once. A dependency a package's
+  `config/` configures, and a `lagrange_*` path dependency, is never seeded.
+  """
+  def seed_builds(root, dirs) do
+    libs = Map.new(dirs, &{&1, Path.join([root, &1, "_build/test/lib"])})
+
+    sources =
+      for {_dir, lib} <- libs,
+          {:ok, deps} <- [File.ls(lib)],
+          dep <- deps,
+          not String.starts_with?(dep, "lagrange"),
+          File.dir?(Path.join([lib, dep, "ebin"])),
+          reduce: %{} do
+        acc -> Map.put_new(acc, dep, Path.join(lib, dep))
+      end
+
+    for {dir, lib} <- libs,
+        configured = configured(Path.join(root, dir)),
+        {dep, source} <- sources,
+        dep not in configured,
+        target = Path.join(lib, dep),
+        not File.exists?(target) do
+      File.mkdir_p!(lib)
+      clone(source, target)
+    end
+
+    :ok
+  end
+
+  defp configured(dir) do
+    for file <- Path.wildcard(Path.join(dir, "config/*.exs")),
+        [_, app] <- Regex.scan(~r/^\s*config\s+:(\w+)/m, File.read!(file)),
+        uniq: true,
+        do: app
+  end
+
+  defp clone(source, target) do
+    case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      _ -> File.cp_r!(source, target)
+    end
+  end
 
   @impl true
   def compiled(_own_build), do: []

@@ -361,6 +361,17 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  @doc "Runs `fun` on each of `items` side by side, each under a slot of `kind`; the results in order."
+  def side_by_side(items, kind, fun) do
+    items
+    |> Task.async_stream(&with_slot(nil, fn -> fun.(&1) end, kind),
+      timeout: :infinity,
+      max_concurrency: max(length(items), 1),
+      ordered: true
+    )
+    |> Enum.map(fn {:ok, result} -> result end)
+  end
+
   defp lane_slots(table) do
     case Process.whereis(:gatehouse_lane_slots) do
       nil ->
