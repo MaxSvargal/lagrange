@@ -2,6 +2,7 @@ defmodule Lagrange.Engine.Registry do
   @moduledoc """
   Builds a host's pipeline registry while the host compiles (`engine/FR-475`):
   `use Lagrange.Engine.Registry, default: ..., pipelines: [...], retired: [...]`
+  (`default:` left out only with no pipelines)
   reads every pipeline beside `Lagrange.Engine.Declaration`, raises on a registry
   error so the host's build stops, and defines one zero-arity function per
   table. `Lagrange.Engine.Pipelines` reads the configured one at run time.
@@ -36,7 +37,7 @@ defmodule Lagrange.Engine.Registry do
 
       for {key, value} <-
             Lagrange.Engine.Registry.build!(
-              Keyword.fetch!(opts, :default),
+              Keyword.get(opts, :default),
               @axonn_registry_pipelines,
               Keyword.get(opts, :retired, [])
             ) do
@@ -54,9 +55,9 @@ defmodule Lagrange.Engine.Registry do
   answers it. Raises `ArgumentError` or `Spark.Error.DslError` on a registry
   error.
   """
-  @spec build!(module(), [module()], keyword(atom())) :: keyword()
+  @spec build!(module() | nil, [module()], keyword(atom())) :: keyword()
   def build!(default, pipelines, retired) do
-    unless default in pipelines do
+    unless default in pipelines or {default, pipelines} == {nil, []} do
       raise ArgumentError,
             "config :lagrange_engine, :pipeline names #{inspect(default)}, which :pipelines does not list"
     end
@@ -124,7 +125,7 @@ defmodule Lagrange.Engine.Registry do
         retired_pipelines: retired,
         tables: tables,
         by_module: by_module,
-        default_name: Map.fetch!(by_module, default),
+        default_name: Map.get(by_module, default),
         names: names,
         layer_order: layer_order,
         role_owner: role_owner(names, tables),

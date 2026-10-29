@@ -40,9 +40,9 @@ defmodule Lagrange.Engine.Config do
   @spec port(atom()) :: module()
   def port(key), do: fetch!(key)
 
-  @doc "The host's pipeline registry (`engine/FR-475`)."
+  @doc "The host's pipeline registry (`engine/FR-475`); with none set, one of no pipelines."
   @spec pipelines() :: module()
-  def pipelines, do: fetch!(:pipelines)
+  def pipelines, do: get(:pipelines, Lagrange.Engine.Registry.Empty)
 
   @doc "The PubSub the engine broadcasts on."
   @spec pubsub() :: atom()
