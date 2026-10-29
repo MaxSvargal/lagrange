@@ -26,7 +26,7 @@ the table. (check: codemap)
 | `lagrange_fonts` | `packages/lagrange_fonts` | library | Deprecated: the fonts modules live in `lagrange_site`. |
 | `lagrange_gen` | `packages/lagrange_gen` | tenant_runtime | Generators for an Ash and Phoenix application: entities, fields, relations, pages and operations, each with its test. |
 | `lagrange_host` | `packages/lagrange_host` | library | Host provisioning and release tooling a product runs from its own data: product-neutral Ansible roles, release and bootstrap scripts, and the mix host tasks. |
-| `lagrange_hosting` | `packages/lagrange_hosting` | capability | Lagrange app hosting: environments, deployments, BEAM sandboxes, the publish pipeline, per-app stores and payments, the AI gateway and custom domains, registered by a product as an extension. |
+| `lagrange_hosting` | `packages/lagrange_hosting` | framework | Lagrange app hosting: environments, deployments, BEAM sandboxes, the publish pipeline, per-app stores and payments, the AI gateway and custom domains, registered by a product as an extension. |
 | `lagrange_kernel` | `packages/lagrange_kernel` | platform | The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, mail, webhooks and the product DSL. |
 | `lagrange_model_access` | `packages/lagrange_model_access` | framework | Axonn model access: the model CLI and its driver, tiers, pins, providers, tenant keys and consumption, behind the engine's harness and models ports. |
 | `lagrange_observability` | `packages/lagrange_observability` | framework | Axonn observability: telemetry derived from declarations, metrics, rollups, alert rules and objectives, the Ash tracer, the health sweep and funnel events. |

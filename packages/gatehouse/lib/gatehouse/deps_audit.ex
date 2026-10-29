@@ -13,7 +13,8 @@ defmodule Gatehouse.DepsAudit do
   @file_name "deps.accepted"
   @cve ~r/CVE-\d{4}-\d+/
   @hex_found ["Found retired packages", "Found packages with security advisories"]
-  @lockfiles ["mix.lock", ":(glob)apps/**/mix.lock"]
+  @lockfiles ":(glob)**/mix.lock"
+  @project_dirs ~w(apps packages)
   @audit_command ["deps.audit", "--format", "json"]
 
   @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
@@ -44,7 +45,7 @@ defmodule Gatehouse.DepsAudit do
   @spec lockfiles(Path.t()) :: [Path.t()]
   def lockfiles(root) do
     listed =
-      case System.cmd("git", ["ls-files", "-z", "--" | @lockfiles],
+      case System.cmd("git", ["ls-files", "-z", "--", @lockfiles],
              cd: root,
              stderr_to_stdout: true
            ) do
@@ -52,8 +53,11 @@ defmodule Gatehouse.DepsAudit do
         _ -> ["mix.lock"]
       end
 
-    Enum.filter(listed, &File.regular?(Path.join(root, &1)))
+    Enum.filter(listed, &(audited?(&1) and File.regular?(Path.join(root, &1))))
   end
+
+  defp audited?("mix.lock"), do: true
+  defp audited?(path), do: hd(Path.split(path)) in @project_dirs
 
   defp advisory_audit(root, env) do
     scope =

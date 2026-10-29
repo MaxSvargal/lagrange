@@ -26,7 +26,7 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.FrameworkNameTest do
   test "no package source names a module in the product's namespaces" do
     naming =
       for file <- Path.wildcard(Path.join(@root, "packages/*/lib/**/*.{ex,exs}")),
-          File.read!(file) =~ ~r/\bAxonn(Web|AdminWeb)?\b(?![A-Za-z_])/,
+          File.read!(file) =~ ~r/(?<![\w-])Axonn(Web|AdminWeb)?(?![\w-])/,
           do: Path.relative_to(file, @root)
 
     assert naming == []

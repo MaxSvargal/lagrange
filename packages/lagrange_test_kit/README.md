@@ -49,7 +49,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Ports.stub_port/2` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `LagrangeTestKit.Ports.expect_port/3` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `LagrangeTestKit.Seed.seed!/2` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |
-| `LagrangeTestKit.TenantIsolation.assert_isolated/2` | lowest-layer |  | `test/examples/tenant_isolation_test.exs` |
+| `LagrangeTestKit.TenantIsolation.assert_isolated/2` | lowest-layer | `hand_written_isolation_tests` | `test/examples/tenant_isolation_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
 | `LagrangeTestKit.ConnCase.as_owner/2` | lowest-layer | `basic_auth_header` | `test/examples/as_owner_test.exs` |
 | `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |

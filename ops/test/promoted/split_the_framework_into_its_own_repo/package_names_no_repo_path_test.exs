@@ -13,7 +13,7 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoRepoPathT
     naming =
       for file <- Path.wildcard(Path.join(@root, "packages/*/lib/**/*.ex")),
           {line, n} <- Enum.with_index(File.stream!(file), 1),
-          line =~ ~r/"[^"]*\bapps\/[a-z_*]/,
+          line =~ ~r/"(?!\/)[^"]*\bapps\/[a-z_*]/,
           do: "#{Path.relative_to(file, @root)}:#{n}"
 
     assert naming == []

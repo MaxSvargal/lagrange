@@ -134,7 +134,7 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
 
   defp boot_error, do: assert_raise(ArgumentError, &Platform.boot!/0).message
 
-  @tag scenario: "platform/FR-072/S1"
+  @tag scenario: "platform/FR-072/S1/starts-after-core-children"
   test "a registered extension's child and queue start after the core children" do
     registering(Registers)
 

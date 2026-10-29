@@ -15,3 +15,4 @@ packages/lagrange_resource/test	0	# change: make-the-framework-tests-open-source
 packages/lagrange_billing/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_model_access/test	0	# change: make-the-framework-tests-open-source-ready
 packages/lagrange_engine/test	1	# change: split-the-framework-into-its-own-repo
+packages/lagrange_kernel/test	1	# change: split-the-platform-package

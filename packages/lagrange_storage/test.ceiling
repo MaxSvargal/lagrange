@@ -1,0 +1,5 @@
+# The storage package's test tree (testing/FR-008, testing/FR-009). A count only
+# falls; an overflow is reported.
+lines 3810 # change: split-the-platform-package
+sync 0 # change: split-the-platform-package
+quarantine 0 # change: split-the-platform-package

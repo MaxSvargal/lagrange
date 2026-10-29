@@ -10,7 +10,7 @@ defmodule Gatehouse.Deprecations do
 
   alias Gatehouse.Finding
 
-  @paths ["lib/**/*.ex", "apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]
+  @paths ["lib/**/*.ex", "{apps,packages}/*/lib/**/*.ex"]
   @date ~r/Removed after (\d{4}-\d{2}-\d{2})/
   @defs [:def, :defmacro, :defdelegate, :defguard]
 
