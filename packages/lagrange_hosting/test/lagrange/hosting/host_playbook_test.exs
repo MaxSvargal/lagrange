@@ -63,7 +63,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
                     registry browser runtime)
 
       today =
-        Path.expand("../../fixtures/lagrange_site.yml", __DIR__)
+        Path.expand("../../fixtures/product_site.yml", __DIR__)
         |> File.read!()
         |> roles()
         |> Enum.flat_map(fn {name, _tags} -> Map.get(@split, name, [name]) end)
@@ -169,26 +169,24 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     @tag subject: "deployment/FR-095/S5"
     test "two derivations write the same bytes, and --check names a hand-edited site.yml",
          %{tmp_dir: root} do
-      config = product(root, nil)
-      dir = Playbook.dir(config, root)
-      registered = Enum.map(Lagrange.Platform.Application.extensions(), &elem(&1, 0))
+      dir = Playbook.dir(product(root, nil), root)
 
-      Playbook.write(dir, Playbook.derive(config, root, registered))
+      playbook = fn argv ->
+        Mix.Task.reenable("lagrange.host.playbook")
+        File.cd!(root, fn -> Mix.Tasks.Lagrange.Host.Playbook.run(argv) end)
+      end
+
+      playbook.([])
       first = File.read!(Path.join(dir, "site.yml"))
-      Playbook.write(dir, Playbook.derive(config, root, registered))
+      playbook.([])
       assert File.read!(Path.join(dir, "site.yml")) == first
 
       File.write!(Path.join(dir, "site.yml"), first <> "# by hand\n")
-      Mix.Task.reenable("lagrange.host.playbook")
 
       error =
-        File.cd!(root, fn ->
-          assert_raise Mix.Error, fn ->
-            ExUnit.CaptureIO.capture_io(:stderr, fn ->
-              Mix.Tasks.Lagrange.Host.Playbook.run(["--check"])
-            end)
-          end
-        end)
+        assert_raise Mix.Error, fn ->
+          ExUnit.CaptureIO.capture_io(:stderr, fn -> playbook.(["--check"]) end)
+        end
 
       assert error.message =~ "site.yml"
       refute error.message =~ "extensions.yml"
