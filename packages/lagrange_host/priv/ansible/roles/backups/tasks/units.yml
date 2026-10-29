@@ -1,13 +1,9 @@
 - name: What the backup scripts and units hold now, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + lagrange_backup_files }}"
+    argv: >-
+      {{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_backup_scripts | map('regex_replace', '^', '/usr/local/sbin/') | list) + ((lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | product(['service', 'timer']) | map('join', '.') | map('regex_replace', '^', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-') | list) + ['/etc/systemd/system/' ~ lagrange_product ~ '-backup.slice', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service']) }}
   vars:
     lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
-    lagrange_backup_files: >-
-      {{ (lagrange_backup_scripts | map('regex_replace', '^', '/usr/local/sbin/') | list)
-         + ((lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | product(['service', 'timer'])
-            | map('join', '.') | map('regex_replace', '^', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-') | list)
-         + ['/etc/systemd/system/' ~ lagrange_product ~ '-backup.slice', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service'] }}
   register: lagrange_backup_files_now
   changed_when: false
   check_mode: false

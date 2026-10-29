@@ -1,14 +1,8 @@
 - name: What mise, its source and the toolchain hold now, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_toolchain_read, 'sh'] + lagrange_toolchain_paths }}"
+    argv: >-
+      {{ ['sh', '-c', lagrange_toolchain_read, 'sh'] + (['/etc/apt/keyrings', lagrange_mise_keyring, lagrange_mise_list, lagrange_mise_config | dirname, lagrange_mise_config, lagrange_toolchain_root, lagrange_mise_data, lagrange_toolchain_wrapper | default('')] + (lagrange_toolchain_tools | map('extract', lagrange_toolchain_pins) | zip(lagrange_toolchain_tools) | map('reverse') | map('join', '/') | map('regex_replace', '^', lagrange_mise_data ~ '/installs/') | map('regex_replace', '$', '/bin') | list) + ([lagrange_mise_data ~ '/installs/elixir/' ~ lagrange_toolchain_pins.elixir ~ '/.mix/archives'] if 'elixir' in lagrange_toolchain_tools else [])) }}
   vars:
-    lagrange_toolchain_paths: >-
-      {{ ['/etc/apt/keyrings', lagrange_mise_keyring, lagrange_mise_list, lagrange_mise_config | dirname, lagrange_mise_config,
-          lagrange_toolchain_root, lagrange_mise_data, lagrange_toolchain_wrapper | default('')]
-         + (lagrange_toolchain_tools | map('extract', lagrange_toolchain_pins) | zip(lagrange_toolchain_tools)
-            | map('reverse') | map('join', '/') | map('regex_replace', '^', lagrange_mise_data ~ '/installs/')
-            | map('regex_replace', '$', '/bin') | list)
-         + ([lagrange_mise_data ~ '/installs/elixir/' ~ lagrange_toolchain_pins.elixir ~ '/.mix/archives'] if 'elixir' in lagrange_toolchain_tools else []) }}
     lagrange_toolchain_read: >-
       echo "mise $(dpkg-query -W -f='${Version} ${db:Status-Want}' mise 2>/dev/null)";
       for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f";
