@@ -27,10 +27,10 @@ defmodule LagrangeHost.Report do
   def item(status, item, detail, next),
     do: %{status: status, item: item, detail: detail, next: next}
 
-  defp parse(output) do
+  defp parse(output, product) do
     for line <- String.split(output, "\n"),
         [_, status, name, detail] <- [Regex.run(~r/\A(ok|warn|fail) (\S+) ?(.*)\z/, line)],
-        do: item(status, name, detail, next(status, name, detail))
+        do: item(status, name, detail, next(status, name, detail, product))
   end
 
   @doc """
@@ -43,7 +43,7 @@ defmodule LagrangeHost.Report do
 
     case LagrangeHost.Remote.read(config, root, name, argv, Keyword.put(opts, :into, "")) do
       {:ok, output, status} ->
-        items = parse(output)
+        items = parse(output, config.release)
 
         if status != 0 and not Enum.any?(items, &(&1.status == "fail")),
           do:
@@ -102,13 +102,19 @@ defmodule LagrangeHost.Report do
     end
   end
 
-  defp next("fail", "units", "failed: " <> units),
+  defp next("fail", "units", "failed: " <> units, _product),
     do: units |> String.split() |> Enum.map_join("; ", &"mix host.logs #{&1}")
 
-  defp next("fail", "release", _detail), do: "mix host.deploy"
-  defp next("fail", "backup:" <> signal, _detail), do: "mix host.logs axonn-#{signal}.service"
-  defp next("fail", "drift", _detail), do: "mix host.converge --check"
-  defp next("fail", "sandbox-launch", _detail), do: "mix host.probe"
-  defp next("fail", "volume:" <> name, _detail), do: "free space on #{name}, then mix host.status"
-  defp next(_status, _item, _detail), do: nil
+  defp next("fail", "release", _detail, _product), do: "mix host.deploy"
+
+  defp next("fail", "backup:" <> signal, _detail, product),
+    do: "mix host.logs #{product}-#{signal}.service"
+
+  defp next("fail", "drift", _detail, _product), do: "mix host.converge --check"
+  defp next("fail", "sandbox-launch", _detail, _product), do: "mix host.probe"
+
+  defp next("fail", "volume:" <> name, _detail, _product),
+    do: "free space on #{name}, then mix host.status"
+
+  defp next(_status, _item, _detail, _product), do: nil
 end

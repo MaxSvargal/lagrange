@@ -14,7 +14,7 @@ defmodule LagrangeObservability.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Axonn observability: telemetry derived from declarations, metrics, rollups, " <>
+        "Lagrange observability: telemetry derived from declarations, metrics, rollups, " <>
           "alert rules and objectives, the Ash tracer, the health sweep and funnel events.",
       package: [
         licenses: ["MIT"],

@@ -19,6 +19,7 @@ defmodule Ops.Gates.SourceRules do
     Gatehouse.SourceRules.Shell,
     Gatehouse.SourceRules.NewExports,
     Ops.Gates.SourceRules.HostPackage,
+    Ops.Gates.SourceRules.OldNames,
     Ops.Gates.SourceRules.UsageRules
   ]
 

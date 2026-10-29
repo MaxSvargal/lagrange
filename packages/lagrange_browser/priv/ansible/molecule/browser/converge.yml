@@ -12,8 +12,9 @@
     lagrange_mise_config: /etc/demo/mise.toml
     lagrange_mise_data: /opt/demo/mise
     lagrange_mise_apt: >-
-      {{ lookup('ansible.builtin.env', 'AXONN_MISE_APT', default='')
-         or lookup('ansible.builtin.ini', 'AXONN_MISE_APT', type='properties', file=playbook_dir ~ '/../../../../../../services.env') }}
+      {{ lookup('ansible.builtin.env', 'LAGRANGE_MISE_APT', default='')
+         or lookup('ansible.builtin.env', 'AXONN_MISE_APT', default='')
+         or lookup('ansible.builtin.ini', 'LAGRANGE_MISE_APT', type='properties', file=playbook_dir ~ '/../../../../../../services.env') }}
     lagrange_pin_file: mise.toml
     lagrange_toolchain_tools: [node]
     lagrange_node_version: "22.20.0"

@@ -29,7 +29,7 @@ mkdir -p /opt/host
 cp /ops/pg-upgrade.sh /opt/host/
 printf '#!/bin/sh\necho "$*" >>/tmp/provision.calls\n' >/usr/local/bin/ansible-playbook
 chmod +x /opt/host/pg-upgrade.sh /usr/local/bin/ansible-playbook
-export AXONN_PLAYBOOK=/opt/demo/deployed/current/ops/ansible/site.yml
+export LAGRANGE_PLAYBOOK=/opt/demo/deployed/current/ops/ansible/site.yml
 
 rc=0
 /opt/host/pg-upgrade.sh || rc=$?

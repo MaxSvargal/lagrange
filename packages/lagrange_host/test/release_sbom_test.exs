@@ -9,7 +9,7 @@ defmodule LagrangeHost.ReleaseSbomTest do
 
   defp run(cmd, args, dir) do
     env =
-      [{"AXONN_ROOT", dir}, {"AXONN_RELEASE", "demo"}, {"AXONN_PRODUCT_ENV", "none.env"}] ++
+      [{"LAGRANGE_ROOT", dir}, {"LAGRANGE_RELEASE", "demo"}, {"LAGRANGE_PRODUCT_ENV", "none.env"}] ++
         Enum.map(@mix_env, &{&1, nil})
 
     {out, status} = System.cmd(cmd, args, cd: dir, env: env, stderr_to_stdout: true)

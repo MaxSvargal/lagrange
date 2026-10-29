@@ -237,7 +237,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
     const register = workers.register.bind(workers);
     workers.register = (url, ...rest) => {
       try {
-        (window.__axonnWorkers ||= []).push(new URL(String(url), document.baseURI).href);
+        (window.__lagrangeWorkers ||= []).push(new URL(String(url), document.baseURI).href);
       } catch {}
       return register(url, ...rest);
     };
@@ -302,7 +302,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
   page.on("response", (response) => pending.push(record(response, responses, out, maxBody)));
   const isWorkerScript = (url) =>
     Promise.race([
-      page.evaluate((u) => window.__axonnWorkerUrls?.(u) ?? false, url).catch(() => false),
+      page.evaluate((u) => window.__lagrangeWorkerUrls?.(u) ?? false, url).catch(() => false),
       new Promise((resolve) => setTimeout(() => resolve(false), WORKER_CHECK_MS)),
     ]);
 
@@ -355,7 +355,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
   const dom = await page.content();
   const served = servedDocument(responses, main);
   const globals = await page.evaluate(libraryGlobals, LIBRARY_GLOBALS).catch(() => []);
-  const serviceWorkers = await page.evaluate(() => window.__axonnWorkers || []).catch(() => []);
+  const serviceWorkers = await page.evaluate(() => window.__lagrangeWorkers || []).catch(() => []);
   const stylesheets = await stylesheetsOf(page, responses, out);
 
   const screenshots = {};
@@ -556,7 +556,7 @@ async function settled(pending, ms) {
 
 // Runs in the page before its own scripts (`addInitScript`): what each
 // canvas is, draws and is drawn by, kept in a WeakMap so the DOM is not
-// touched, read with the non-enumerable `window.__axonnCanvases()`. A
+// touched, read with the non-enumerable `window.__lagrangeCanvases()`. A
 // canvas handed to a worker keeps that worker's URL and options, the
 // messages posted to it and the traffic on the channels handed to it, each
 // written down when posted (`encode`, given as source).
@@ -817,7 +817,7 @@ function canvasProbe(encode) {
     };
   }
 
-  Object.defineProperty(window, "__axonnWorkerUrls", {
+  Object.defineProperty(window, "__lagrangeWorkerUrls", {
     enumerable: false,
     value: (url) => workerUrls.has(String(url).split("#")[0]),
   });
@@ -843,7 +843,7 @@ function canvasProbe(encode) {
     return null;
   };
 
-  Object.defineProperty(window, "__axonnCanvases", {
+  Object.defineProperty(window, "__lagrangeCanvases", {
     enumerable: false,
     value: () =>
       [...document.querySelectorAll("canvas")].map((canvas, index) => {
@@ -868,11 +868,11 @@ function canvasProbe(encode) {
 
 // Runs in a worker ahead of its own script (prepended by `probeWorker`):
 // what each OffscreenCanvas is and is drawn by, and every URL the worker
-// loads, in order, read with the non-enumerable `self.__axonnWorker()`.
+// loads, in order, read with the non-enumerable `self.__lagrangeWorker()`.
 // `shift` is the number of lines the prefix adds, so a position in the
 // worker's own script is its line in the stored body.
 function workerProbe(shift) {
-  if (self.__axonnWorker) return;
+  if (self.__lagrangeWorker) return;
   const MAX_SITES = 6;
   const MAX_STACKS = 200;
   const MAX_LOADED = 200;
@@ -976,7 +976,7 @@ function workerProbe(shift) {
   wrap(self, "importScripts", (urls) => urls.forEach((url) => load(url)));
   wrap(self, "fetch", ([input]) => load(typeof input === "object" && input?.url ? input.url : input, fetched));
 
-  Object.defineProperty(self, "__axonnWorker", {
+  Object.defineProperty(self, "__lagrangeWorker", {
     enumerable: false,
     value: () => ({
       url: own,
@@ -996,7 +996,7 @@ const WORKER_PREFIX = (() => {
 // clock and laid in a strip. A failure records none.
 async function recordCanvases(page, out, left) {
   try {
-    const found = await page.evaluate(() => window.__axonnCanvases?.() ?? []);
+    const found = await page.evaluate(() => window.__lagrangeCanvases?.() ?? []);
     const wanted = found
       .filter(({ box }) => box[2] >= CANVAS_MIN && box[3] >= CANVAS_MIN)
       .slice(0, CANVAS_MAX);
@@ -1112,7 +1112,7 @@ async function probed(page, url) {
   const found = [];
   for (const worker of page.workers()) {
     if (worker.url().split("#")[0] !== url.split("#")[0]) continue;
-    const seen = await worker.evaluate(() => self.__axonnWorker?.() ?? null).catch(() => null);
+    const seen = await worker.evaluate(() => self.__lagrangeWorker?.() ?? null).catch(() => null);
     if (seen && (!seen.url || seen.url === url)) found.push(seen);
   }
   return found;

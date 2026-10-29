@@ -1,6 +1,6 @@
 # Managed by Ansible (role platform).
 [Unit]
-Description=Axonn platform: release setup from slot %i (migrations and hardening)
+Description={{ lagrange_product }} platform: release setup from slot %i (migrations and hardening)
 After=network-online.target postgresql.service pgbouncer.service
 Wants=network-online.target
 
@@ -12,4 +12,4 @@ Type=oneshot
 EnvironmentFile=/etc/{{ lagrange_product }}/slot-%i.env
 EnvironmentFile=-{{ lagrange_platform_migrator_env }}
 ExecStartPre={{ lagrange_slot_bin }} eval Lagrange.Platform.Application.doctor!()
-ExecStart={{ lagrange_slot_bin }} eval Axonn.Release.setup()
+ExecStart={{ lagrange_slot_bin }} eval {{ lagrange_release_module }}.setup()

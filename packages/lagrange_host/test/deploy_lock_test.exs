@@ -22,9 +22,9 @@ defmodule LagrangeHost.DeployLockTest do
 
     env = [
       {~c"PATH", String.to_charlist(bin <> ":" <> System.get_env("PATH"))},
-      {~c"AXONN_DEPLOY_LOCK", String.to_charlist(Path.join(dir, "run/deploy.lock"))},
-      {~c"AXONN_DEPLOY_LOG", String.to_charlist(Path.join(dir, "log/deploys.log"))},
-      {~c"AXONN_DEPLOY_OUTCOME", String.to_charlist(Path.join(dir, "run/deploy.outcome"))},
+      {~c"LAGRANGE_DEPLOY_LOCK", String.to_charlist(Path.join(dir, "run/deploy.lock"))},
+      {~c"LAGRANGE_DEPLOY_LOG", String.to_charlist(Path.join(dir, "log/deploys.log"))},
+      {~c"LAGRANGE_DEPLOY_OUTCOME", String.to_charlist(Path.join(dir, "run/deploy.outcome"))},
       {~c"SUDO_USER", ~c"max"}
     ]
 

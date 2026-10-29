@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Lagrange.Examples.Routes do
     use Boundary, top_level?: true, check: [in: false, out: false]
+
     @moduledoc """
     `use Lagrange.Examples.Routes, router: R, endpoint: E, case: C, role: role, requires: hooks, sign_in: path`
     derives, for every live route of `R`, a signed-out visit and a signed-in
@@ -11,7 +12,7 @@ if Mix.env() == :test do
     Path parameters are filled with fresh ids for a signed-out visit. A route
     with a path parameter has no signed-in mount, and no route has an
     other-tenant case: no live view declares a `@resource` to build a record
-    from. Each is listed by `__axonn_underivable__/0`, as is every path in
+    from. Each is listed by `__lagrange_underivable__/0`, as is every path in
     `fixtures:` (a screen whose table a test creates). A signed-in visit is
     admitted when it answers 200 or redirects anywhere but `sign_in`.
     """
@@ -76,7 +77,7 @@ if Mix.env() == :test do
         @endpoint unquote(endpoint)
 
         @doc false
-        def __axonn_underivable__, do: unquote(Macro.escape(underivable))
+        def __lagrange_underivable__, do: unquote(Macro.escape(underivable))
 
         unquote_splicing(List.flatten(tests))
       end

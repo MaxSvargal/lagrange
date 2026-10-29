@@ -28,21 +28,21 @@ defmodule Lagrange.Domain do
     quote do
       @before_compile {Lagrange.Domain, :__restore_ash__}
       use Ash.Domain, unquote(ash)
-      @axonn_domain_ash @opts
+      @lagrange_domain_ash @opts
 
       @before_compile {Lagrange.Domain, :__restore_boundary__}
       use Boundary, unquote(boundary)
-      @axonn_domain_boundary @opts
+      @lagrange_domain_boundary @opts
     end
   end
 
   @doc false
   defmacro __restore_ash__(_env) do
-    quote do: Module.put_attribute(__MODULE__, :opts, @axonn_domain_ash)
+    quote do: Module.put_attribute(__MODULE__, :opts, @lagrange_domain_ash)
   end
 
   @doc false
   defmacro __restore_boundary__(_env) do
-    quote do: Module.put_attribute(__MODULE__, :opts, @axonn_domain_boundary)
+    quote do: Module.put_attribute(__MODULE__, :opts, @lagrange_domain_boundary)
   end
 end

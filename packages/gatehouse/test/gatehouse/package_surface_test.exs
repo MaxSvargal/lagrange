@@ -267,30 +267,4 @@ defmodule Gatehouse.PackageSurfaceTest do
     exempt = [Path.join(root, "lib/mix/tasks/pkg.preflight.ex")]
     assert PackageSurface.os_env_reads(root, exempt) == []
   end
-
-  test "an old name past the package's ceiling is reported, a contract name is not", %{
-    tmp_dir: tmp
-  } do
-    root =
-      package(tmp, %{
-        "lib/pkg/names.ex" => """
-        defmodule Pkg.Names do
-          def db, do: "AXONN_DB_HOST"
-          def lock, do: "axonn_test_roles"
-        end
-        """
-      })
-
-    rule = {~r/AXONN_\w*|axonn[-_.]\w*/, ["AXONN_DB_"]}
-
-    assert PackageSurface.old_names(root, rule) == [{"lib/pkg/names.ex", 3, "axonn_test_roles"}]
-
-    assert PackageSurface.old_name_problems(root, rule) == [
-             "old-names.ceiling: 1 old names > 0 (axonn_test_roles) (testing/FR-292)"
-           ]
-
-    File.write!(Path.join(root, "old-names.ceiling"), "# one\n1\n")
-    assert PackageSurface.old_name_problems(root, rule) == []
-    assert PackageSurface.old_name_problems(root, nil) == []
-  end
 end

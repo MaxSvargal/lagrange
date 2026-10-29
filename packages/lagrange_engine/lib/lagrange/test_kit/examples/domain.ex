@@ -35,13 +35,13 @@ if Mix.env() == :test do
         unquote_splicing(modules)
 
         @doc false
-        def __axonn_unbuildable__, do: unquote(Macro.escape(unbuildable))
+        def __lagrange_unbuildable__, do: unquote(Macro.escape(unbuildable))
 
         @doc false
-        def __axonn_skipped__, do: unquote(Macro.escape(skipped))
+        def __lagrange_skipped__, do: unquote(Macro.escape(skipped))
 
         @doc false
-        def __axonn_suites__, do: unquote(Enum.map(suites, &elem(&1, 0)))
+        def __lagrange_suites__, do: unquote(Enum.map(suites, &elem(&1, 0)))
       end
     end
 
@@ -113,7 +113,7 @@ if Mix.env() == :test do
       clauses =
         for meta <- derived do
           quote do
-            def __axonn_example__(unquote(meta.name)),
+            def __lagrange_example__(unquote(meta.name)),
               do: Lagrange.Examples.Derive.values(__MODULE__, unquote(Macro.escape(meta)))
           end
         end
@@ -138,17 +138,17 @@ if Mix.env() == :test do
           end
 
           @doc false
-          def __axonn_domain_suite__, do: unquote(outer)
+          def __lagrange_domain_suite__, do: unquote(outer)
 
           @doc false
-          def __axonn_examples__,
+          def __lagrange_examples__,
             do: %{
               subject: unquote(Macro.escape(subject)),
               examples: unquote(Macro.escape(examples))
             }
 
           @doc false
-          def __axonn_example__(unquote(base.name)),
+          def __lagrange_example__(unquote(base.name)),
             do: Lagrange.Examples.Generated.values(unquote(resource), unquote(action))
 
           unquote_splicing(clauses)

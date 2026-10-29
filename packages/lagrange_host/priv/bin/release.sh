@@ -3,51 +3,53 @@
 # The pipeline's release stages: build once, deploy by switching release slots,
 # roll back by switching back (deployment/FR-020, FR-026, FR-070, FR-072).
 #
-#   build SHA            as axonn-ci, in a checkout of SHA: assemble the
+#   build SHA            as <product>-ci, in a checkout of SHA: assemble the
 #                        release, with its own ops/ansible, into releases/SHA
 #                        and print its digest; build the locked ex_sandbox's
 #                        gateway release when the gateway root has none
-#   activate SHA DIGEST  as axonn-deploy: seal releases/SHA into deployed/SHA,
+#   activate SHA DIGEST  as <product>-deploy: seal releases/SHA into deployed/SHA,
 #                        refuse a copy whose digest differs, probe a sandbox
 #                        launch, run setup from it in the idle slot, start the
 #                        idle slot and switch to it once it answers its health
 #                        check; the serving slot drains only after that
 #     --no-start         first install: seal, link slot a and current, start nothing
-#     --in-place         restart axonn.service on the new release instead of
+#     --in-place         restart <product>.service on the new release instead of
 #                        switching slots; on failure restore the previous release
-#   rollback             as axonn-deploy: the same switch toward previous
+#   rollback             as <product>-deploy: the same switch toward previous
 #   internal-port        print the serving slot's internal endpoint port
 #   prune                remove releases nothing points at, oldest first
 #   digest DIR           print the content digest of a release directory
 #   sbom DIR             write DIR/bom.json, the CycloneDX SBOM of the locked
 #                        dependencies, when the product depends on sbom
 #
-# The release name (AXONN_RELEASE) and the layout root (AXONN_ROOT) come from the
+# The release name (LAGRANGE_RELEASE) and the layout root (LAGRANGE_ROOT) come from the
 # environment or ops/host/product.env:
 #
-#   releases/<sha>/      staged by the build stage, owned by axonn-ci
-#   deployed/<sha>/      sealed copies, owned by axonn-deploy
-#   deployed/slot-a, -b  -> <sha>, what axonn@a and axonn@b run
+#   releases/<sha>/      staged by the build stage, owned by <product>-ci
+#   deployed/<sha>/      sealed copies, owned by <product>-deploy
+#   deployed/slot-a, -b  -> <sha>, what <product>@a and <product>@b run
 #   deployed/current     -> <sha>, the serving slot's release
 #   deployed/previous    -> <sha>, the rollback target
 #
 set -euo pipefail
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
-PRODUCT_ENV="${AXONN_PRODUCT_ENV:-ops/host/product.env}"
+PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-ops/host/product.env}"
 
 setting() {
-	[ -r "$PRODUCT_ENV" ] && sed -n "s/^$1=//p" "$PRODUCT_ENV" | tail -n 1
+	[ -r "$PRODUCT_ENV" ] && sed -nE "s/^(LAGRANGE|AXONN)_$1=//p" "$PRODUCT_ENV" | tail -n 1
 }
 
-ROOT="${AXONN_ROOT:-$(setting AXONN_ROOT)}"
+ROOT="${LAGRANGE_ROOT:-$(setting ROOT)}"
 [ -n "$ROOT" ] || {
-	printf 'release: AXONN_ROOT is in neither the environment nor %s\n' "$PRODUCT_ENV" >&2
+	printf 'release: LAGRANGE_ROOT is in neither the environment nor %s\n' "$PRODUCT_ENV" >&2
 	exit 1
 }
-ASSET_APPS="${AXONN_ASSET_APPS:-$(setting AXONN_ASSET_APPS)}"
-RELEASE_NAME="${AXONN_RELEASE:-$(setting AXONN_RELEASE)}"
+ASSET_APPS="${LAGRANGE_ASSET_APPS:-$(setting ASSET_APPS)}"
+RELEASE_NAME="${LAGRANGE_RELEASE:-$(setting RELEASE)}"
 [ -n "$RELEASE_NAME" ] || {
-	printf 'release: AXONN_RELEASE is in neither the environment nor %s\n' "$PRODUCT_ENV" >&2
+	printf 'release: LAGRANGE_RELEASE is in neither the environment nor %s\n' "$PRODUCT_ENV" >&2
 	exit 1
 }
 PRODUCT="${LAGRANGE_PRODUCT:-$RELEASE_NAME}"
@@ -55,16 +57,16 @@ RELEASES="$ROOT/releases"
 DEPLOYED="$ROOT/deployed"
 CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
-MARKER="${AXONN_DEPLOY_MARKER:-/run/axonn-deploy/$PRODUCT/active}"
-KEEP="${AXONN_KEEP_RELEASES:-5}"
-KEEP_STAGED="${AXONN_KEEP_STAGED:-5}"
+MARKER="${LAGRANGE_DEPLOY_MARKER:-$(set -- /run/*-deploy/"$PRODUCT" && printf %s "$1")/active}"
+KEEP="${LAGRANGE_KEEP_RELEASES:-5}"
+KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-5}"
 UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
 LEGACY="$PRODUCT.service"
 SLOTS=(a b)
-SLOT_ENV="${AXONN_SLOT_ENV:-/etc/$PRODUCT}"
-HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
-EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
-EDGE_ASK="${AXONN_EDGE_ASK:-$(setting AXONN_EDGE_ASK)}"
+SLOT_ENV="${LAGRANGE_SLOT_ENV:-/etc/$PRODUCT}"
+HEALTH_WINDOW="${LAGRANGE_HEALTH_WINDOW:-120}"
+EDGE_SETTLE="${LAGRANGE_EDGE_SETTLE:-2}"
+EDGE_ASK="${LAGRANGE_EDGE_ASK:-$(setting EDGE_ASK)}"
 
 # shellcheck source=packages/lagrange_host/priv/bin/gateway.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
@@ -72,24 +74,24 @@ EDGE_ASK="${AXONN_EDGE_ASK:-$(setting AXONN_EDGE_ASK)}"
 say() { printf 'release: %s\n' "$*" >&2; }
 die() {
 	printf 'release: %s\n' "$*" >&2
-	logger -t axonn-deploy -p user.err -- "$*" 2>/dev/null || true
+	logger -t "$PRODUCT-deploy" -p user.err -- "$*" 2>/dev/null || true
 	exit 1
 }
 
 systemctl_as_deploy() {
-	if [ -n "${AXONN_SYSTEMCTL:-}" ]; then
-		"$AXONN_SYSTEMCTL" "$@"
+	if [ -n "${LAGRANGE_SYSTEMCTL:-}" ]; then
+		"$LAGRANGE_SYSTEMCTL" "$@"
 	else
 		sudo -n /usr/bin/systemctl "$@"
 	fi
 }
 
 unit_tail() {
-	"${AXONN_JOURNALCTL:-journalctl}" -u "$1" -n 20 --no-pager -o cat 2>/dev/null | sed 's/^/release:   /' >&2 || true
+	"${LAGRANGE_JOURNALCTL:-journalctl}" -u "$1" -n 20 --no-pager -o cat 2>/dev/null | sed 's/^/release:   /' >&2 || true
 }
 
 systemctl_query() {
-	"${AXONN_SYSTEMCTL:-/usr/bin/systemctl}" "$@"
+	"${LAGRANGE_SYSTEMCTL:-/usr/bin/systemctl}" "$@"
 }
 
 if command -v sha256sum >/dev/null 2>&1; then
@@ -163,8 +165,8 @@ prune_moved_colocated() {
 }
 
 in_build_slice() {
-	[ -d "${AXONN_CGROUP_ROOT:-/sys/fs/cgroup}/axonn.slice/axonn-build.slice" ] || return 0
-	grep -q '/axonn-build\.slice/' "${AXONN_SELF_CGROUP:-/proc/self/cgroup}"
+	[ -d "${LAGRANGE_CGROUP_ROOT:-/sys/fs/cgroup}/$PRODUCT.slice/$PRODUCT-build.slice" ] || return 0
+	grep -qF "/$PRODUCT-build.slice/" "${LAGRANGE_SELF_CGROUP:-/proc/self/cgroup}"
 }
 
 build_gateway() {
@@ -211,7 +213,7 @@ write_sbom() {
 cmd_build() {
 	local sha="$1" staged tmp commit
 	valid_sha "$sha" || die "not a full commit id: $sha"
-	in_build_slice || die "this host has axonn-build.slice and the build runs outside it, beside the tenant sandboxes; build through ops/host/deploy.sh or the axonn-build runner"
+	in_build_slice || die "this host has $PRODUCT-build.slice and the build runs outside it, beside the tenant sandboxes; build through ops/host/deploy.sh or the $PRODUCT-build runner"
 	[ -f mix.exs ] || die "run build from the checkout's root"
 	commit="$(git rev-parse HEAD)"
 	[ "$commit" = "$sha" ] || die "the checkout is at $commit, not $sha; refusing to build another tree"
@@ -220,7 +222,7 @@ cmd_build() {
 	tmp="$RELEASES/.$sha.tmp"
 	rm -rf -- "$tmp"
 
-	export MIX_ENV=prod AXONN_RELEASE_COMMIT="$sha"
+	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha" AXONN_RELEASE_COMMIT="$sha"
 	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
 		say "$sha is already built at $staged"
 		build_gateway
@@ -306,8 +308,8 @@ slot_port() {
 
 slot_answers() {
 	local slot="$1" code ask
-	if [ -n "${AXONN_SLOT_HEALTH:-}" ]; then
-		"$AXONN_SLOT_HEALTH" "$slot"
+	if [ -n "${LAGRANGE_SLOT_HEALTH:-}" ]; then
+		"$LAGRANGE_SLOT_HEALTH" "$slot"
 		return
 	fi
 	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
@@ -355,16 +357,16 @@ mark_deploy() {
 
 probe_sandbox() {
 	local idle="$1" old="$2" other="$3" sha="$4"
-	systemctl_query cat "axonn-probe@.service" >/dev/null 2>&1 || return 0
+	systemctl_query cat "$PRODUCT-probe@.service" >/dev/null 2>&1 || return 0
 	say "probing a sandbox launch from slot $idle"
-	systemctl_as_deploy start "axonn-probe@$idle.service" && return 0
-	if [ -n "$old" ] && systemctl_as_deploy start "axonn-probe@$other.service"; then
+	systemctl_as_deploy start "$PRODUCT-probe@$idle.service" && return 0
+	if [ -n "$old" ] && systemctl_as_deploy start "$PRODUCT-probe@$other.service"; then
 		say "slot $idle failed the probe and $old passed; probing slot $idle again"
-		systemctl_as_deploy start "axonn-probe@$idle.service" && return 0
-		die "$sha cannot launch a sandbox and $old can; not switching (journalctl -u axonn-probe@$idle.service)"
+		systemctl_as_deploy start "$PRODUCT-probe@$idle.service" && return 0
+		die "$sha cannot launch a sandbox and $old can; not switching (journalctl -u $PRODUCT-probe@$idle.service)"
 	fi
-	printf 'degraded\n' >"${AXONN_DEPLOY_OUTCOME:-/run/$RELEASE_NAME/deploy.outcome}" 2>/dev/null || true
-	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u axonn-probe@$idle.service); switching anyway"
+	printf 'degraded\n' >"${LAGRANGE_DEPLOY_OUTCOME:-/run/$RELEASE_NAME/deploy.outcome}" 2>/dev/null || true
+	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u $PRODUCT-probe@$idle.service); switching anyway"
 }
 
 switch_to() {
@@ -413,7 +415,7 @@ switch_to() {
 		systemctl_as_deploy reload caddy.service
 		sleep "$EDGE_SETTLE"
 		[ -z "$EDGE_ASK" ] || edge_asks ||
-			say "WARNING: the edge's ask site ($EDGE_ASK) does not answer after the reload, so no new hostname gets a certificate; check AXONN_ASK_UPSTREAM in /etc/caddy/caddy.env and reload caddy"
+			say "WARNING: the edge's ask site ($EDGE_ASK) does not answer after the reload, so no new hostname gets a certificate; check LAGRANGE_ASK_UPSTREAM in /etc/caddy/caddy.env and reload caddy"
 		say "draining $LEGACY"
 		systemctl_as_deploy stop --no-block "$LEGACY"
 		systemctl_as_deploy disable "$LEGACY"

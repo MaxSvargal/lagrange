@@ -84,7 +84,7 @@
       so sandboxes run without the shared cap
     quiet: true
 
-- name: Read-back, the probe scope runs under {{ lagrange_product }}-sandbox.slice
+- name: Read-back, the probe scope runs under the sandbox slice
   ansible.builtin.assert:
     that: "'/{{ lagrange_product }}-sandbox.slice/' in (lagrange_sandbox_probe.stdout_lines[1] | default(''))"
     fail_msg: >-

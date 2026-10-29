@@ -77,13 +77,6 @@
       "packages/lagrange_model_access/lib/lagrange/model_access/credentials/env.ex",
       "packages/lagrange_kernel/lib/lagrange/platform_release_database.ex",
       "packages/lagrange_storage/lib/lagrange/storage/repository/availability.ex"
-    ],
-    old_name: "AXONN_\\w*|axonn[-_.]\\w*",
-    old_name_allowed: [
-      "AXONN_AI_",
-      "AXONN_DB_",
-      "AXONN_SECRET_KEY_BASE",
-      "AXONN_PREVIEW_FRAME_ANCESTORS"
     ]
   ],
   registries: [

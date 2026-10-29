@@ -124,7 +124,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
   } do
     for kind <- ["files", "cluster"] do
       assert f["refusal_#{kind}_exit"] == "1", log
-      assert f["refusal_#{kind}"] =~ "axonn.service is running", log
+      assert f["refusal_#{kind}"] =~ "demo.service is running", log
     end
   end
 
@@ -141,11 +141,11 @@ defmodule Axonn.Platform.BackupsContainerTest do
   @tag subject: ["LagrangeHost/backups-every-product", "deployment/FR-094/S3"]
   test "deployment/FR-094/S3 -- a backup covers every product", %{facts: f, log: log} do
     assert f["dumps_exit"] == "0", log
-    assert f["dumps_files"] == "axonn_prod.dump shop_prod.dump", log
+    assert f["dumps_files"] == "demo_prod.dump shop_prod.dump", log
     assert f["dumps_restorable"] == "1", log
     assert f["drill_exit"] == "0", log
     restored = Jason.decode!(f["drill_last"])["databases"]["platform"]
-    assert "axonn_prod" in restored and "shop_prod" in restored, log
+    assert "demo_prod" in restored and "shop_prod" in restored, log
   end
 
   @tag subject: ["LagrangeHost/backups-product-failure-isolated", "deployment/FR-094/S6"]
@@ -154,7 +154,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
     log: log
   } do
     assert f["dumps_broken_exit"] == "1", log
-    assert f["dumps_broken_files"] == "axonn_prod.dump", log
+    assert f["dumps_broken_files"] == "demo_prod.dump", log
 
     assert f["dumps_signal"] =~
              "signal=product-dumps state=fail detail=dump failed for shop",
@@ -176,11 +176,11 @@ defmodule Axonn.Platform.BackupsContainerTest do
       assert f["drill_#{kind}_exit"] == "1", log
 
       assert f["drill_#{kind}"] =~
-               ~r/platform\/axonn: ledger public\.consumption_records checksum [0-9a-f]{32} differs from production's [0-9a-f]{32}/,
+               ~r/platform\/demo: ledger public\.consumption_records checksum [0-9a-f]{32} differs from production's [0-9a-f]{32}/,
              log
     end
 
-    assert f["drill_signal"] =~ "signal=restore-drill state=fail detail=platform/axonn: ledger",
+    assert f["drill_signal"] =~ "signal=restore-drill state=fail detail=platform/demo: ledger",
            log
 
     assert f["drill_signal"] =~ "user.err", log

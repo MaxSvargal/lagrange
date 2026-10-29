@@ -19,9 +19,9 @@ defmodule Lagrange.Engine.Vocabulary do
 
       @type t :: atom()
 
-      @axonn_vocabulary read
+      @lagrange_vocabulary read
 
-      defp vocabulary, do: Lagrange.Engine.Pipelines.vocabulary(@axonn_vocabulary)
+      defp vocabulary, do: Lagrange.Engine.Pipelines.vocabulary(@lagrange_vocabulary)
 
       @impl Ash.Type.Enum
       def values, do: vocabulary().values

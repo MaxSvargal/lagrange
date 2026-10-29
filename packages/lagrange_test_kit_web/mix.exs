@@ -15,7 +15,7 @@ defmodule LagrangeTestKitWeb.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "The web test kits of an Axonn product: journeys, derived surface suites and " <>
+        "The web test kits of a Lagrange product: journeys, derived surface suites and " <>
           "signed-out route examples, compiled under the test env only.",
       package: [
         licenses: ["MIT"],
@@ -54,8 +54,10 @@ defmodule LagrangeTestKitWeb.MixProject do
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env(), only: :test, optional: true},
-      {:lagrange_billing, path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
-      {:lagrange_storage, path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_billing,
+       path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_storage,
+       path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_live_view, "~> 1.2"},
       {:lazy_html, ">= 0.1.0"},

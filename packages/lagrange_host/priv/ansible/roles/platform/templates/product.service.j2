@@ -1,6 +1,6 @@
 # Managed by Ansible (role platform).
 [Unit]
-Description=Axonn platform
+Description={{ lagrange_product }} platform
 After={{ lagrange_product }}-setup.service garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
 Requires={{ lagrange_product }}-setup.service
 Wants=garage.service {{ lagrange_product }}-epmd.service

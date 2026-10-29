@@ -16,7 +16,7 @@ defmodule LagrangeWebKit.MixProject do
       deps_path: deps_path(),
       gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
-        "The web framework an Axonn product mounts: the studio shell, sign-in, " <>
+        "The web framework a Lagrange product mounts: the studio shell, sign-in, " <>
           "organizations and invitations, plugs and live hooks, the internal endpoint, " <>
           "streamed downloads, security headers and the passkey ceremony JS.",
       package: [

@@ -54,15 +54,15 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
   defp env(dir, bin) do
     [
-      {"AXONN_ROOT", Path.join(dir, "opt")},
-      {"AXONN_RELEASE", "axonn"},
-      {"AXONN_PRODUCT_ENV", Path.join(dir, "none.env")},
-      {"AXONN_SYSTEMCTL", Path.join(bin, "systemctl")},
-      {"AXONN_JOURNALCTL", Path.join(bin, "journalctl")},
-      {"AXONN_SLOT_HEALTH", Path.join(bin, "health")},
-      {"AXONN_EDGE_SETTLE", "0"},
-      {"AXONN_DEPLOY_MARKER", Path.join(dir, "marker")},
-      {"AXONN_DEPLOY_OUTCOME", Path.join(dir, "outcome")}
+      {"LAGRANGE_ROOT", Path.join(dir, "opt")},
+      {"LAGRANGE_RELEASE", "axonn"},
+      {"LAGRANGE_PRODUCT_ENV", Path.join(dir, "none.env")},
+      {"LAGRANGE_SYSTEMCTL", Path.join(bin, "systemctl")},
+      {"LAGRANGE_JOURNALCTL", Path.join(bin, "journalctl")},
+      {"LAGRANGE_SLOT_HEALTH", Path.join(bin, "health")},
+      {"LAGRANGE_EDGE_SETTLE", "0"},
+      {"LAGRANGE_DEPLOY_MARKER", Path.join(dir, "marker")},
+      {"LAGRANGE_DEPLOY_OUTCOME", Path.join(dir, "outcome")}
     ]
   end
 
@@ -151,7 +151,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
   describe "platform/FR-073: the doctor runs before the slot switch" do
     @setup_unit Path.expand(
-                  "../priv/ansible/roles/platform/templates/axonn-setup@.service.j2",
+                  "../priv/ansible/roles/platform/templates/product-setup@.service.j2",
                   __DIR__
                 )
 
@@ -179,7 +179,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
         Regex.scan(~r/^Exec(?:StartPre|Start)=.*$/m, File.read!(@setup_unit)) |> List.flatten()
 
       assert pre =~ ~r/^ExecStartPre=.* eval Lagrange.Platform.Application.doctor!\(\)$/
-      assert start =~ "Release.setup()"
+      assert start =~ "{{ lagrange_release_module }}.setup()"
     end
   end
 end

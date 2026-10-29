@@ -1,6 +1,6 @@
 # Managed by Ansible (role platform).
 [Unit]
-Description=Axonn platform: release setup (migrations and hardening)
+Description={{ lagrange_product }} platform: release setup (migrations and hardening)
 After=network-online.target postgresql.service pgbouncer.service
 Wants=network-online.target
 Requires=postgresql.service
@@ -13,7 +13,7 @@ RemainAfterExit=yes
 {% endfor %}
 EnvironmentFile=-{{ lagrange_platform_migrator_env }}
 ExecStartPre={{ lagrange_release_bin }} eval Lagrange.Platform.Application.doctor!()
-ExecStart={{ lagrange_release_bin }} eval Axonn.Release.setup()
+ExecStart={{ lagrange_release_bin }} eval {{ lagrange_release_module }}.setup()
 
 [Install]
 WantedBy=multi-user.target

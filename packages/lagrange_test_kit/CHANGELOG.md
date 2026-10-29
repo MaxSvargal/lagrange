@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Breaking
+
+- `services.env` keys are `LAGRANGE_<pin>`; `AXONN_<pin>` is read until
+  2026-12-31 with one line naming the new key (`deployment/FR-099`).
+
 - `assert_isolated/2` lists a resource whose create input cannot be
   generated as skipped, with the reason, instead of crashing on it
   (`testing/FR-296`).

@@ -58,7 +58,7 @@ if Mix.env() == :test do
       apply_change(values, change, on, companion)
     end
 
-    defp base_values(companion, base), do: companion.__axonn_example__(base)
+    defp base_values(companion, base), do: companion.__lagrange_example__(base)
 
     defp apply_change(values, {:actor, :read}, _on, _companion), do: Map.put(values, :expect, [])
     defp apply_change(values, {:actor, _type}, _on, _companion), do: values

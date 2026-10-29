@@ -50,7 +50,7 @@ set -a
 set +a
 export DATABASE_URL="ecto://postgres@localhost/{{ lagrange_backup_rehearsal_database }}?socket_dir=$scratch&port=$port"
 export SANDBOX_CREDENTIAL_KEY="{{ lagrange_rehearsal_credential_key }}"
-export AXONN_REHEARSAL_RECIPIENT="{{ lagrange_rehearsal_recipient }}"
+export LAGRANGE_REHEARSAL_RECIPIENT="{{ lagrange_rehearsal_recipient }}" AXONN_REHEARSAL_RECIPIENT="{{ lagrange_rehearsal_recipient }}"
 export PATH="$pgbin:$PATH"
 
 {{ lagrange_backup_release_current }}/bin/{{ lagrange_product }} eval "{{ lagrange_backup_rehearsal_module }}.rehearsal_export(\"$work\")" >&2 \

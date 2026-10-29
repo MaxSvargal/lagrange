@@ -3,6 +3,8 @@
   become: true
   gather_facts: false
   vars_files: [products.yml]
+  vars:
+    lagrange_product: demo
   tasks:
     - name: The loaded ruleset's output chain
       ansible.builtin.command: nft list chain inet filter output

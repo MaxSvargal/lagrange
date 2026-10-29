@@ -13,7 +13,7 @@ defmodule LagrangeAi.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "A chat and an assistant for an Axonn application, answering through the " <>
+        "A chat and an assistant for a Lagrange application, answering through the " <>
           "platform's AI gateway on the owner's credits.",
       package: [
         licenses: ["MIT"],

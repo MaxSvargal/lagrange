@@ -29,16 +29,16 @@ defmodule Lagrange.Engine.Registry do
 
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
-      @axonn_registry_pipelines Keyword.fetch!(opts, :pipelines)
+      @lagrange_registry_pipelines Keyword.fetch!(opts, :pipelines)
 
-      for module <- [Lagrange.Engine.Declaration | @axonn_registry_pipelines] do
+      for module <- [Lagrange.Engine.Declaration | @lagrange_registry_pipelines] do
         Code.eval_quoted(quote(do: unquote(module).spark_dsl_config()), [], __ENV__)
       end
 
       for {key, value} <-
             Lagrange.Engine.Registry.build!(
               Keyword.get(opts, :default),
-              @axonn_registry_pipelines,
+              @lagrange_registry_pipelines,
               Keyword.get(opts, :retired, [])
             ) do
         @doc false

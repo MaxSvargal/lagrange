@@ -1,6 +1,6 @@
 # Managed by Ansible (role platform).
 [Unit]
-Description=Axonn platform, release slot %i
+Description={{ lagrange_product }} platform, release slot %i
 After=network-online.target postgresql.service pgbouncer.service garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
 Wants=network-online.target garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
 

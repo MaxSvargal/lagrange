@@ -144,6 +144,11 @@ defmodule LagrangeHost.Playbook do
         gather_facts: true
         ignore_errors: "{{ ansible_check_mode }}"
         pre_tasks:
+          - name: The inventory's old variable names
+            ansible.builtin.include_role:
+              name: base
+              tasks_from: old_names
+            tags: [always]
           - name: The memory and connection budgets fit
             ansible.builtin.include_role:
               name: databases

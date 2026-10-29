@@ -6,16 +6,16 @@ if Mix.env() == :test do
     @doc false
     @spec companion?(module()) :: boolean()
     def companion?(module) do
-      Code.ensure_loaded?(module) and function_exported?(module, :__axonn_examples__, 0)
+      Code.ensure_loaded?(module) and function_exported?(module, :__lagrange_examples__, 0)
     end
 
     @doc false
     @spec subject(module()) :: {module(), atom()} | module()
-    def subject(companion), do: companion.__axonn_examples__().subject
+    def subject(companion), do: companion.__lagrange_examples__().subject
 
     @doc false
     @spec examples(module()) :: [map()]
-    def examples(companion), do: companion.__axonn_examples__().examples
+    def examples(companion), do: companion.__lagrange_examples__().examples
 
     @doc "Example `name`: its description merged with its runtime field values."
     @spec example(module(), atom()) :: map()
@@ -24,7 +24,7 @@ if Mix.env() == :test do
         Enum.find(examples(companion), &(&1.name == name)) ||
           raise ArgumentError, "#{inspect(companion)} has no example #{inspect(name)}"
 
-      Map.put(meta, :values, companion.__axonn_example__(name))
+      Map.put(meta, :values, companion.__lagrange_example__(name))
     end
 
     @doc "The key of a declaration, or of one of its examples."

@@ -1,7 +1,7 @@
 # Managed by Ansible (role platform). deployment/FR-071: the port mapper both
 # release slots register with, outside either slot's cgroup.
 [Unit]
-Description=Erlang port mapper for the Axonn release slots, loopback only
+Description=Erlang port mapper for the {{ lagrange_product }} release slots, loopback only
 After=network-online.target
 
 [Service]

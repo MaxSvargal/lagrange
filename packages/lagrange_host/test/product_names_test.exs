@@ -89,4 +89,31 @@ defmodule LagrangeHost.ProductNamesTest do
       assert nodes(dir, vars) == ["reelsberry_a@127.0.0.1", "reelsberry_b@127.0.0.1"]
     end
   end
+
+  describe "deployment/FR-099/S2" do
+    @describetag scenario: "deployment/FR-099/S2"
+
+    @tag subject: "deployment/FR-099/S2"
+    test "a second product's units, paths and accounts name no other product", %{tmp_dir: dir} do
+      vars = [
+        "lagrange_release_name=reelsberry",
+        "lagrange_product=reelsberry",
+        "lagrange_mise_data=/opt/mise",
+        "lagrange_mise_config=/etc/mise.toml",
+        "lagrange_erlang_version=28.0",
+        @table
+      ]
+
+      rendered =
+        for src <-
+              ~w(platform/templates/product.service.j2 platform/templates/product@.service.j2
+                      platform/templates/product-setup@.service.j2 platform/templates/product-ready.service.j2
+                      platform/templates/product-epmd.service.j2 backups/templates/product-files-snapshot.j2) do
+          render(dir, Path.basename(src, ".j2"), Path.join(@roles, src), vars)
+        end
+
+      assert Enum.join(rendered) =~ "reelsberry"
+      refute Enum.join([names(dir, vars) | rendered]) =~ ~r/axonn/i
+    end
+  end
 end

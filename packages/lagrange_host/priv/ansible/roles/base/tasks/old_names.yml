@@ -1,0 +1,23 @@
+- name: The inventory variables still under their axonn names, read until 2026-12-31
+  ansible.builtin.set_fact:
+    lagrange_old_names: >-
+      {%- set found = [] -%}
+      {%- for old in query('ansible.builtin.varnames', '^axonn_') -%}
+      {%- set new = 'lagrange_default_slot_table' if old == 'axonn_slot_table' else old | regex_replace('^axonn_', 'lagrange_') -%}
+      {%- if new not in hostvars[inventory_hostname] -%}{%- set _ = found.append({'old': old, 'new': new}) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Each old name sets its new one
+  ansible.builtin.set_fact:
+    "{{ item.new }}": "{{ lookup('ansible.builtin.vars', item.old) }}"
+  loop: "{{ lagrange_old_names }}"
+  loop_control:
+    label: "{{ item.old }}"
+
+- name: The old names are named once
+  ansible.builtin.debug:
+    msg: >-
+      {{ lagrange_old_names | map(attribute='old') | join(', ') }} are read until 2026-12-31;
+      set {{ lagrange_old_names | map(attribute='new') | join(', ') }} instead, or run mix lagrange.upgrade
+  when: lagrange_old_names | length > 0

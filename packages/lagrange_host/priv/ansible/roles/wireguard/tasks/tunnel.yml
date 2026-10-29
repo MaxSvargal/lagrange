@@ -48,7 +48,7 @@
 
 - name: Load the host's ruleset, which includes the tunnel's opening
   ansible.builtin.command: nft -f /etc/nftables.conf
-  when: lagrange_wg_nft is changed or '{{ lagrange_product }}-wireguard' not in lagrange_wg_ruleset.stdout
+  when: lagrange_wg_nft is changed or (lagrange_product ~ '-wireguard') not in lagrange_wg_ruleset.stdout
   changed_when: true
 
 - name: The ruleset the kernel holds after loading

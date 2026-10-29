@@ -37,9 +37,9 @@ defmodule LagrangeHost.Rehearse do
 
     env =
       [
-        {"AXONN_ROOT", root},
-        {"AXONN_PRODUCT_ENV", Path.join(checkout, "ops/host/product.env")},
-        {"AXONN_SYSTEMCTL", stub}
+        {"LAGRANGE_ROOT", root},
+        {"LAGRANGE_PRODUCT_ENV", Path.join(checkout, "ops/host/product.env")},
+        {"LAGRANGE_SYSTEMCTL", stub}
       ] ++ Enum.map(@mix_env, &{&1, nil})
 
     with {:ok, _} <- snapshot(checkout),

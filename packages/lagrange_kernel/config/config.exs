@@ -85,15 +85,19 @@ if config_env() == :test do
 
   config :lagrange_kernel, Lagrange.Platform.TestRepo,
     username: "axonn_app",
-    password: System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
+    password:
+      System.get_env("LAGRANGE_TEST_DB_PASSWORD") ||
+        System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
     hostname:
-      System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
+      System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("AXONN_TEST_DB_HOST") ||
+        System.get_env("AXONN_DB_HOST", "localhost"),
     port:
       String.to_integer(
-        System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5432")
+        System.get_env("LAGRANGE_TEST_DB_PORT") || System.get_env("AXONN_TEST_DB_PORT") ||
+          System.get_env("AXONN_DB_PORT", "5432")
       ),
     database:
-      System.get_env("AXONN_TEST_DB_NAME") ||
+      System.get_env("LAGRANGE_TEST_DB_NAME") || System.get_env("AXONN_TEST_DB_NAME") ||
         "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: {Lagrange.TestKit.PoolSize, :size, []},

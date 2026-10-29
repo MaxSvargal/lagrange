@@ -12,8 +12,10 @@
 # without --root it is $LAGRANGE_PRODUCT_ROOT, or the git checkout holding the
 # working directory.
 set -euo pipefail
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
-REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${AXONN_REPO_ROOT:-}}"
+REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${LAGRANGE_REPO_ROOT:-}}"
 if [ "${1:-}" = --root ]; then
 	REPO_ROOT="${2:-}"
 	shift 2 || true
@@ -32,8 +34,8 @@ PLAYBOOK="${PLAYBOOK:-ops/ansible/site.yml}"
 ROLES="$(sed -n 's/.*roles: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
 ROLES="${ROLES:-ops/ansible/roles}"
 REMOTE_DIR="$RELEASE-host"
-PRODUCT_ENV="${AXONN_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
-ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^AXONN_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
+PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
+ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^LAGRANGE_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
 ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
 ROOT_LOGIN="${ROOT_LOGIN:-root}"
 

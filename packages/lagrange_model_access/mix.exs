@@ -14,7 +14,7 @@ defmodule LagrangeModelAccess.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Axonn model access: the model CLI and its driver, tiers, pins, providers, " <>
+        "Lagrange model access: the model CLI and its driver, tiers, pins, providers, " <>
           "tenant keys and consumption, behind the engine's harness and models ports.",
       package: [
         licenses: ["MIT"],
