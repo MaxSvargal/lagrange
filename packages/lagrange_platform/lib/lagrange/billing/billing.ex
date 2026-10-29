@@ -280,11 +280,14 @@ defmodule Lagrange.Billing do
   Writes every plan in `path` (default: `priv/billing/plans.yaml`), keyed on
   `key`. Running it twice leaves one row per plan, carrying the file's latest
   values; a plan the file gives no provider references keeps the stored
-  ones. Returns the keys written, in file order.
+  ones. Returns the keys written, in file order, or
+  `{:error, {:extension_not_registered, Lagrange.Billing.Extension}}` and
+  writes nothing when the product does not register billing.
   """
   @spec seed_plans(Path.t()) :: {:ok, [String.t()]} | {:error, term()}
   def seed_plans(path \\ Application.app_dir(:lagrange_platform, "priv/billing/plans.yaml")) do
-    with {:ok, %{"plans" => plans}} when is_list(plans) <- YamlElixir.read_from_file(path) do
+    with :ok <- registered(),
+         {:ok, %{"plans" => plans}} when is_list(plans) <- YamlElixir.read_from_file(path) do
       Ash.transact(Plan, fn ->
         Enum.reduce_while(plans, [], fn plan, keys ->
           case plan |> with_stored_refs() |> seed_plan(authorize?: false) do
@@ -300,6 +303,19 @@ defmodule Lagrange.Billing do
     else
       {:ok, _other} -> {:error, "#{path} has no `plans` list"}
       {:error, error} -> {:error, error}
+    end
+  end
+
+  defp registered do
+    product = Lagrange.Config.get_env(:lagrange_platform, :product)
+
+    with true <- is_atom(product) and product != nil and Code.ensure_loaded?(product),
+         true <- Spark.Dsl.is?(product, Lagrange.Product),
+         extensions when is_list(extensions) <- Lagrange.Product.Info.extensions(product),
+         false <- Enum.any?(extensions, &(&1.module == Lagrange.Billing.Extension)) do
+      {:error, {:extension_not_registered, Lagrange.Billing.Extension}}
+    else
+      _registered_or_default -> :ok
     end
   end
 

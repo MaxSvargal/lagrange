@@ -710,6 +710,7 @@ module Lagrange.Billing
 module Lagrange.Billing.Calculations.PeriodPlatformTokens
 module Lagrange.Billing.CreditGrant
 module Lagrange.Billing.CreditPack
+module Lagrange.Billing.Extension
 module Lagrange.Billing.OrderNumbers
 module Lagrange.Billing.Plan
 module Lagrange.Billing.ProviderEvent

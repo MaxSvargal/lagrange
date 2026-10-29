@@ -693,15 +693,19 @@ records SHALL be declared by that product.
 
 ### Requirement: `platform/FR-034` — hosting generated applications is a product capability
 
-Hosting a generated application SHALL be a capability of the product that
-generates applications, not a platform service. That capability covers:
+Hosting a generated application SHALL be an extension that the product
+which generates applications registers. It SHALL NOT be a platform service.
+A product that does not register it SHALL start none of its children,
+queues, schedules or routes. The extension covers:
 
 - environments, deployments and BEAM sandboxes;
 - the per-application data store and payment connection;
 - custom domains, the edge proxy and its certificate gate;
 - the AI gateway that generated applications call.
 
-No platform service and no framework module SHALL name a module of it.
+No platform service and no framework module SHALL name a module of it. The
+extension SHALL reach the product that generates applications only through
+its product port.
 
 The platform keeps what any product needs to sell to and serve its
 customers: accounts, tenancy, billing, metering, storage and assets,
@@ -723,6 +727,14 @@ without hosting.
 - **WHEN** a person verifies their organization's email domain by a DNS TXT record
 - **THEN** the record is resolved by a platform service
 - **AND** the verification succeeds and fails exactly as it did before, with the same message
+
+#### Scenario: a product without the extension hosts nothing {#platform/FR-034/S3}
+- **WHEN** a product that does not register the hosting extension boots
+- **THEN** no hosting child, queue, schedule or route starts, and its own flows run unchanged
+
+#### Scenario: hosting registered without a product port stops the boot {#platform/FR-034/S4}
+- **WHEN** a product registers the hosting extension and names no module implementing its product port
+- **THEN** the boot stops naming the hosting extension and the missing port option
 
 ### Requirement: `platform/FR-035` — a product declares the facts the platform serves it by
 
@@ -1432,6 +1444,27 @@ queue by its schedule where none does.
 - **WHEN** a passkey challenge expiry job sits `available` on `hosting_reconcile` in a product that runs no such queue
 - **THEN** the next scheduled expiry is inserted on `maintenance` and runs
 - **AND** the stranded job is not counted as a duplicate of it
+
+### Requirement: `platform/FR-077` — a product that does not register billing runs no billing work
+
+A product whose declaration does not register `Lagrange.Billing.Extension`
+SHALL start no billing queue, schedule or webhook route, SHALL refuse to
+seed plans with an error naming the extension, and SHALL answer a payment
+provider's webhook with a status the provider retries.
+
+#### Scenario: an opted-out product starts no billing work {#platform/FR-077/S1}
+- **WHEN** a product declares `extensions do extension Lagrange.ModelAccess.Extension end`
+- **THEN** no `billing_events` queue and no billing cron start
+- **AND** a product with no `extensions` section starts both, as today
+
+#### Scenario: seeding plans without billing is refused {#platform/FR-077/S2}
+- **WHEN** `mix lagrange.billing.seed_plans` runs in a product that does not register billing
+- **THEN** it exits non-zero naming `Lagrange.Billing.Extension`
+- **AND** no plan row is written
+
+#### Scenario: a Stripe event to an opted-out product is retried, not lost {#platform/FR-077/S3}
+- **WHEN** Stripe posts to `/webhooks/stripe` on a product that does not register billing
+- **THEN** the product answers 404 and stores nothing
 
 ### Requirement: `platform/FR-078` — tenant tables carry derived row-level security behind one switch
 

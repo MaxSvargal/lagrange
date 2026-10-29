@@ -13,7 +13,7 @@ defmodule Lagrange.Platform.Application do
   require Logger
 
   @kernel [Lagrange.Platform.Kernel, Lagrange.Engine.Kernel]
-  @default [Lagrange.ModelAccess.Extension, Lagrange.Storage.Extension]
+  @default [Lagrange.ModelAccess.Extension, Lagrange.Storage.Extension, Lagrange.Billing.Extension]
 
   @doc false
   @spec extensions() :: [{module(), keyword()}]
@@ -141,14 +141,7 @@ defmodule Lagrange.Platform.Application do
       identity_base_url: read(&Lagrange.Accounts.IdentityUrl.base_url/0),
       identity_from: read(&Lagrange.Mailer.Identity.from/0),
       deidentification_key: read(&Lagrange.Metering.Changes.DeidentifyTenantRecords.key/0),
-      billing_rates: fn _declaration ->
-        if Lagrange.Billing.Rates.both_keys_set?(),
-          do:
-            {:warn,
-             "`config :lagrange_platform, Lagrange.Billing.Rates, rates:` is ignored: " <>
-               "`Lagrange.Billing, rates:` is set. Remove the old key."},
-          else: :ok
-      end,
+      default_extensions: fn _declaration -> left_out_defaults() end,
       queues: fn _declaration -> conflicts() end,
       capabilities: fn _declaration -> missing_capabilities() end,
       ash_domains: fn _declaration -> stale_ash_domains() end,
@@ -168,6 +161,16 @@ defmodule Lagrange.Platform.Application do
            {level, message} -> {level, "#{inspect(extension)} #{name}: #{message}"}
          end
        end}
+    end
+  end
+
+  defp left_out_defaults do
+    registered = product() && Info.extensions(product())
+
+    for extension <- @default, registered != nil, not Enum.any?(registered, &(&1.module == extension)) do
+      {:warn,
+       "the product's `extensions` section leaves out #{inspect(extension)}, which a product " <>
+         "without the section runs. Register it if the product needs it."}
     end
   end
 

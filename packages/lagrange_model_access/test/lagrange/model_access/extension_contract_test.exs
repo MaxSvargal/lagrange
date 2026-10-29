@@ -176,10 +176,14 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   test "no section runs the default set, an empty section the kernel only" do
     default = children()
     assert Lagrange.ModelAccess.Supervisor in default
-    assert Platform.extensions() == [{Lagrange.ModelAccess.Extension, []}, {Lagrange.Storage.Extension, []}]
+    assert Platform.extensions() == [
+             {Lagrange.ModelAccess.Extension, []},
+             {Lagrange.Storage.Extension, []},
+             {Lagrange.Billing.Extension, []}
+           ]
 
-    assert queues() ==
-             Keyword.merge(Lagrange.Platform.Config.jobs()[:queues], Lagrange.Engine.Config.jobs()[:queues])
+    assert Enum.sort(queues()) ==
+             Enum.sort(Keyword.merge(Lagrange.Platform.Config.jobs()[:queues], Lagrange.Engine.Config.jobs()[:queues]))
 
     registering(Empty)
     kernel = children()

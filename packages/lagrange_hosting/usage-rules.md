@@ -1,0 +1,20 @@
+# lagrange_hosting usage rules
+
+- Register hosting only in a product that generates applications:
+  `extension Lagrange.Hosting.Extension, options: [product: MyPort]`. A product
+  that hosts nothing leaves it out and gets no hosting process, queue,
+  schedule or route.
+- `MyPort` implements every callback of `Lagrange.Hosting.Product`. Hosting
+  reaches the product only through it; never call a product module from code
+  that runs inside hosting.
+- Configure hosting under `config :lagrange_hosting`, never `config :axonn`.
+- Hosting resources are tenant-scoped through `Lagrange.Resource`. A
+  cross-tenant sweep reads with `authorize?: false` through
+  `Lagrange.Resource.PlatformRepo` and stays an idempotent system action.
+- Adopting the package renames stored worker and outbox names. Copy
+  `priv/templates/migrations/move_hosting_names.exs` into the product with the
+  pin that adopts it, keep a shim per renamed worker for one release, then
+  ship `move_the_old_node_hosting_names.exs` and delete the shims.
+- Leave the wire names alone: the `.axonn-app.env` file, `AXONN_*` variables,
+  `axonn-slot=` markers and proxy tags are read by applications and hosts
+  already running.

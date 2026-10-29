@@ -1,0 +1,269 @@
+defmodule Lagrange.Hosting.StoreSnapshots do
+  @moduledoc """
+  Capture, restore and retention of tenant stores, over the
+  `Lagrange.Hosting.StoreSnapshot` ledger.
+
+  The bytes are `Lagrange.Hosting.DataStore.capture/2` and `restore/3`; this
+  module is the order the ledger and the bytes are written in, which is the
+  whole of the safety argument:
+
+    * **capture** -- row opened `:capturing`, then the dump, then the row
+      completed. A crash anywhere leaves a row that is not restorable.
+    * **restore** -- row read and refused unless `:completed`, the file checked
+      against the recorded size and SHA-256, the CURRENT store captured
+      (`:pre_restore`), and only then the overwrite, in one transaction. A
+      restore to the wrong point is therefore itself undoable.
+    * **retention** -- files deleted, then rows marked `:reaped`.
+
+  ## Operating it
+
+  Restore is operator-triggered, from the release:
+
+      bin/axonn eval 'Lagrange.Hosting.StoreSnapshots.list("<environment id>") |> IO.inspect()'
+      bin/axonn eval 'Lagrange.Hosting.StoreSnapshots.restore("<snapshot id>") |> IO.inspect()'
+
+  `list/1` needs the repo; under `bin/axonn eval` start it first with
+  `Application.ensure_all_started(:lagrange_hosting)`, or use `bin/axonn rpc` against the
+  running node, which is the intended form.
+  """
+
+  require Logger
+
+  alias Lagrange.Hosting.Credentials
+  alias Lagrange.Hosting.DataStore
+  alias Lagrange.Hosting.StoreSnapshot
+
+  @typedoc "What `capture/2` is taking a snapshot of, and why."
+  @type subject :: %{
+          required(:environment_ref) => String.t(),
+          required(:sandbox_ref) => String.t(),
+          required(:credential) => Credentials.Credential.t(),
+          optional(:deployment_ref) => String.t() | nil,
+          optional(:reason) => :pre_migrate | :pre_restore | :manual
+        }
+
+  @doc """
+  Captures the store `subject.credential` names and records it.
+
+  `{:ok, row}` only when the row says `:completed`. On
+  `{:error, {:snapshot, snapshot_id, message}}` the row says `:failed` (or, if
+  even that write failed, still `:capturing`) and names why.
+  """
+  @spec capture(subject()) ::
+          {:ok, Ash.Resource.record()} | {:error, {:snapshot, String.t() | nil, String.t()}}
+  def capture(subject) do
+    credential = subject.credential
+
+    params = %{
+      environment_ref: subject.environment_ref,
+      sandbox_ref: subject.sandbox_ref,
+      store: credential.database,
+      deployment_ref: Map.get(subject, :deployment_ref),
+      reason: Map.get(subject, :reason, :manual)
+    }
+
+    case Ash.create(StoreSnapshot, params, action: :begin, authorize?: false) do
+      {:ok, row} ->
+        dump(row, credential)
+
+      {:error, error} ->
+        {:error, {:snapshot, nil, "could not open the snapshot ledger row: #{describe(error)}"}}
+    end
+  end
+
+  defp dump(row, credential) do
+    path = StoreSnapshot.file(row)
+
+    result =
+      try do
+        DataStore.capture(store(credential), path)
+      rescue
+        error -> {:error, Exception.message(error)}
+      end
+
+    case result do
+      {:ok, %{size_bytes: size, sha256: sha, tools: tools}} ->
+        row
+        |> Ash.Changeset.for_update(
+          :complete,
+          %{path: path, size_bytes: size, sha256: sha, tools: tools},
+          authorize?: false
+        )
+        |> Ash.update()
+        |> case do
+          {:ok, done} ->
+            Logger.info(
+              "snapshot #{done.id} of #{done.store} completed (#{size} bytes) at #{path}"
+            )
+
+            {:ok, done}
+
+          {:error, error} ->
+            # The file is whole but the ledger does not say so, so it is not
+            # restorable; remove it rather than leave bytes nothing records.
+            _ = File.rm(path)
+
+            failed(
+              row,
+              "the dump finished but its completion was not recorded: #{describe(error)}"
+            )
+        end
+
+      {:error, reason} ->
+        failed(row, describe(reason))
+    end
+  end
+
+  defp failed(row, message) do
+    _ =
+      row
+      |> Ash.Changeset.for_update(:fail, %{failure: message}, authorize?: false)
+      |> Ash.update()
+
+    Logger.error("snapshot #{row.id} of #{row.store} did not complete: #{message}")
+    {:error, {:snapshot, row.id, message}}
+  end
+
+  @doc """
+  Puts a store back to snapshot `snapshot_id`.
+
+  Restores into the store the snapshot was taken from, reached with its
+  sandbox's current credential, unless `into: sandbox_id` names another sandbox
+  of the same environment (a tier-3 publish replaces the sandbox), or
+  `credential:` hands over the store's credential directly.
+
+  Refused, with nothing written, unless the row is `:completed`, the file
+  matches what the row recorded, and a `:pre_restore` capture of the store as
+  it is now completed first.
+  """
+  @spec restore(String.t(), keyword()) ::
+          {:ok, %{restored: Ash.Resource.record(), previous: Ash.Resource.record()}}
+          | {:error, term()}
+  def restore(snapshot_id, opts \\ []) do
+    with {:ok, row} <- lookup(snapshot_id),
+         :ok <- restorable(row),
+         sandbox_ref = Keyword.get(opts, :into, row.sandbox_ref),
+         {:ok, credential} <- credential(sandbox_ref, opts),
+         {:ok, previous} <-
+           capture(%{
+             environment_ref: row.environment_ref,
+             sandbox_ref: sandbox_ref,
+             credential: credential,
+             reason: :pre_restore
+           }),
+         :ok <-
+           DataStore.restore(store(credential), StoreSnapshot.file(row), %{
+             size_bytes: row.size_bytes,
+             sha256: row.sha256
+           }) do
+      Logger.warning(
+        "store #{credential.database} restored to snapshot #{row.id}; " <>
+          "its state before the restore is snapshot #{previous.id}"
+      )
+
+      {:ok, %{restored: row, previous: previous}}
+    end
+  end
+
+  # `:credential` is for a store the platform holds no sandbox row for any
+  # more -- an operator restoring into a store they provisioned by hand -- and
+  # for the tests, which provision stores without sandboxes.
+  defp credential(sandbox_ref, opts) do
+    case Keyword.fetch(opts, :credential) do
+      {:ok, credential} -> {:ok, credential}
+      :error -> Credentials.fetch(sandbox_ref)
+    end
+  end
+
+  defp lookup(snapshot_id) do
+    case Ash.get(StoreSnapshot, snapshot_id, action: :lookup, authorize?: false) do
+      {:ok, row} -> {:ok, row}
+      {:error, _} -> {:error, {:not_restorable, snapshot_id, "no such snapshot"}}
+    end
+  end
+
+  defp restorable(%StoreSnapshot{state: :completed}), do: :ok
+
+  defp restorable(%StoreSnapshot{id: id, state: state, failure: failure}) do
+    {:error,
+     {:not_restorable, id,
+      "snapshot #{id} is #{state}, not completed: its capture never finished, so " <>
+        "restoring it could replace a live store with a truncated one" <>
+        if(failure, do: " (#{failure})", else: "")}}
+  end
+
+  @doc "An environment's snapshots, newest first."
+  @spec list(String.t()) :: {:ok, [Ash.Resource.record()]} | {:error, term()}
+  def list(environment_ref) do
+    StoreSnapshot
+    |> Ash.Query.for_read(:for_environment, %{environment_ref: environment_ref},
+      authorize?: false
+    )
+    |> Ash.read()
+  end
+
+  @doc """
+  Applies retention: reaps completed snapshots beyond `StoreSnapshot.depth/0`
+  per environment, and captures that will never complete. Returns how many
+  rows were reaped.
+  """
+  @spec reap() :: {:ok, %{reaped: non_neg_integer(), failed: non_neg_integer()}}
+  def reap do
+    depth = StoreSnapshot.depth()
+
+    beyond =
+      StoreSnapshot
+      |> Ash.Query.for_read(:beyond_depth, %{depth: depth}, authorize?: false)
+      |> Ash.read!()
+
+    stale =
+      StoreSnapshot
+      |> Ash.Query.for_read(:stale, %{stale_seconds: StoreSnapshot.stale_seconds()},
+        authorize?: false
+      )
+      |> Ash.read!()
+
+    results = Enum.map(beyond ++ stale, &reap_one/1)
+
+    {:ok,
+     %{
+       reaped: Enum.count(results, &(&1 == :ok)),
+       failed: Enum.count(results, &(&1 != :ok))
+     }}
+  end
+
+  # The file first, then the row: a `reaped` row names a file that is gone.
+  defp reap_one(row) do
+    path = StoreSnapshot.file(row)
+
+    with :ok <- remove(path),
+         :ok <- remove(path <> ".partial"),
+         {:ok, _} <-
+           row |> Ash.Changeset.for_update(:reap, %{}, authorize?: false) |> Ash.update() do
+      :ok
+    else
+      error ->
+        Logger.warning("snapshot #{row.id} could not be reaped: #{inspect(error)}")
+        error
+    end
+  end
+
+  defp remove(path) do
+    case File.rm(path) do
+      :ok -> :ok
+      {:error, :enoent} -> :ok
+      {:error, reason} -> {:error, {path, reason}}
+    end
+  end
+
+  defp store(credential),
+    do: %{role: credential.role, secret: credential.secret, database: credential.database}
+
+  defp describe({:tool_failed, message}), do: message
+  defp describe({:no_pg_tools, message}), do: message
+  defp describe({:unreachable, message}), do: "store unreachable: #{message}"
+  defp describe({kind, message}) when is_atom(kind) and is_binary(message), do: message
+  defp describe(message) when is_binary(message), do: message
+  defp describe(%{__exception__: true} = error), do: Exception.message(error)
+  defp describe(other), do: inspect(other)
+end

@@ -79,7 +79,6 @@ env lib/lagrange/model_access/cli/env.ex 1
 env lib/lagrange/model_access/cli/invoke.ex 2
 env lib/lagrange/model_access/cli/launch.ex 1
 own-package Lagrange.ModelAccess.Backend.available/1
-own-package Lagrange.ModelAccess.Backend.recorded_as/1
 own-package Lagrange.ModelAccess.Backend.unavailable/3
 own-package Lagrange.ModelAccess.Bounds.no_output_deadline_ms/0
 own-package Lagrange.ModelAccess.Bounds.stage_ceiling_ms/1
@@ -131,7 +130,4 @@ own-package Lagrange.ModelAccess.Media.request/3
 own-package Lagrange.ModelAccess.Media.sentence/1
 own-package Lagrange.ModelAccess.Media.usd/1
 own-package Lagrange.ModelAccess.Pins.configured/1
-product Lagrange.Platform.Application.boot!/0
 own-package Lagrange.Platform.Application.check!/1
-product Lagrange.Platform.Application.children/3
-product Lagrange.Platform.Application.oban_config/2

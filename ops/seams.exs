@@ -13,6 +13,13 @@
     "packages/lagrange_platform/lib/lagrange/passkeys.ex"
   ],
   "http_seam" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex" =>
+      "writes routes to the edge proxy's admin API over a unix socket, which " <>
+        "Finch dials and Lagrange.Http's options do not; it is this platform's " <>
+        "own proxy, not an outside service",
+    "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex" =>
+      "polls a generated app this platform is running on loopback; it is a " <>
+        "readiness gate, not a reference fetch, and no designer names its address",
     "packages/lagrange_platform/lib/lagrange/http.ex" =>
       "the service seam: one timeout, one body cap and one error shape for " <>
         "every port's Http adapter",
@@ -53,6 +60,18 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
+      "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
+        "takes an Ecto query); no Ash resource owns `oban_jobs`",
+    "packages/lagrange_hosting/lib/lagrange/hosting/workers/request_activity_scrape_worker.ex" =>
+      "reads and writes `Oban.Job.meta`, the previous pass's state",
+    "packages/lagrange_hosting/lib/lagrange/hosting/reencrypt_credentials.ex" =>
+      "rewrites the raw ciphertext of every `AshSandbox.EncryptedSecret` column " <>
+        "in one transaction per table; an Ash read decrypts under the current key " <>
+        "only, and an update would run each resource's actions over a key rotation",
+    "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
+      "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
+        "deliberately declares no read that could own the filter (see its moduledoc)",
     "packages/lagrange_platform/lib/lagrange/platform_migrations.ex" =>
       "reads the repo's migration config and inserts split parts' versions into " <>
         "`schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does",
@@ -136,6 +155,12 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
+      "`Enum.count/2` over rows the query already chose, counting which " <>
+        "`:mark_failed` updates succeeded; nothing is filtered out",
+    "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
+      "`Enum.count/2` over rows the query already chose, counting which " <>
+        "`:release` updates succeeded; nothing is filtered out",
     "packages/lagrange_app/lib/lagrange_app/probe.ex" =>
       "the probe seeds a generated app's resource it knows only at run time; " <>
         "`Enum.filter/2` keeps the visitor's own row without assuming the " <>
@@ -148,6 +173,7 @@
         "run's own stage list, which the code interface reads whole"
   },
   "req_through_http" => [
+    "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_platform/lib/lagrange/http.ex",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex",
     "packages/lagrange_platform/lib/lagrange/storage/objects.ex",
@@ -261,6 +287,9 @@
       "the rule itself, which names the walk it looks for"
   },
   "telemetry_declared" => [
+    Lagrange.Hosting.Telemetry,
+    Lagrange.Hosting.Routing.Telemetry,
+    Lagrange.Hosting.Routing.Verification,
     Lagrange.Accounts.Telemetry,
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
@@ -284,6 +313,8 @@
       "the generated-app gate graders write a sleeping test for the hygiene check to find"
   },
   "support_require" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
+      "loads the migration templates a product copies, which nothing compiles",
     "packages/lagrange_platform/test/lagrange/outbox/worker_name_migrations_test.exs" =>
       "loads the migration templates a product copies, which nothing compiles",
     "packages/lagrange_browser/test/test_helper.exs" =>

@@ -1,0 +1,523 @@
+defmodule Lagrange.Hosting.Beam.Placements do
+  @moduledoc """
+  Places BEAM sandboxes on gateways and records the starts that waited for
+  capacity (`sandbox/FR-279`).
+
+  A sandbox of a placed mechanism reserves the memory its environment uses
+  (`Lagrange.Hosting.Beam.Reservation`, never above its cap) on the available
+  gateway with the most free memory, and records one active placement, in one
+  transaction. A sandbox placed on a remote gateway carries the launch prefix
+  in `context.exec_via`. While no gateway is available at all, sandboxes launch
+  on the platform's own host as before placement existed.
+
+  A start that found no room stays `:starting`, queues
+  `Lagrange.Hosting.Workers.AwaitCapacity`, and writes a `:start` operation record
+  whose detail is `wait_detail/0`; the capacity view counts the days that hold
+  one. A released placement or an admitted gateway wakes the waits.
+
+  A browser run has no sandbox record and binds a directory on this host, so
+  `admit/2` places it on the local gateway only, waiting there for room
+  (`sandbox/FR-283`).
+  """
+
+  require Ash.Query
+  require Logger
+
+  alias Lagrange.Hosting.Beam.Gateway
+  alias Lagrange.Hosting.Beam.Placement
+  alias Lagrange.Hosting.Beam.Remote
+  alias Lagrange.Hosting.Beam.Reservation
+  alias Lagrange.Hosting.Beam.Slice
+  alias Lagrange.Hosting.OperationRecord
+  alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.Workers.AwaitCapacity
+
+  @wait_detail "waiting_for_capacity"
+  @cookie_ref "peer:stdio"
+  @default_mechanisms [ExSandbox.Mechanism.Beam]
+  @admission_wait_ms :timer.minutes(15)
+  @first_backoff_ms 500
+  @max_backoff_ms 10_000
+  @reservation_floor_mb 256
+  @reservation_headroom 0.25
+  @cold_start_allowance_mb 512
+  @pressure_limit 10.0
+  @mib 1024 * 1024
+
+  @doc "The operation-record detail of a start that waited for capacity."
+  @spec wait_detail() :: String.t()
+  def wait_detail, do: @wait_detail
+
+  @doc "Whether sandboxes of `mechanism` are placed on gateways."
+  @spec placed?(module()) :: boolean()
+  def placed?(mechanism), do: mechanism in mechanisms()
+
+  @doc """
+  Places `sandbox` and answers it with the launch prefix of its gateway, or
+  `{:error, :no_capacity}` when no available gateway has room for its cap.
+  A sandbox already placed keeps its placement.
+  """
+  @spec place(module(), ExSandbox.Sandbox.t()) ::
+          {:ok, ExSandbox.Sandbox.t()} | {:error, :no_capacity | term()}
+  def place(mechanism, %ExSandbox.Sandbox{} = sandbox) do
+    cond do
+      not placed?(mechanism) -> {:ok, sandbox}
+      gateway = placed_on(sandbox.id) -> {:ok, launch_via(sandbox, gateway)}
+      not any_available?() -> {:ok, sandbox}
+      true -> reserve(sandbox)
+    end
+  end
+
+  @doc """
+  Places `sandbox` on the local gateway, reserving its reservation (its cap
+  when it has no environment) or the gateway's whole total when that is
+  larger, and waits while the gateway has no room,
+  up to `:admission_wait_ms`. Answers the holder of the reservation, which
+  `discharge/1` or the caller's exit releases, or `nil` when nothing is placed.
+  """
+  @spec admit(module(), ExSandbox.Sandbox.t()) :: {:ok, pid() | nil} | {:error, term()}
+  def admit(mechanism, %ExSandbox.Sandbox{} = sandbox) do
+    case placed?(mechanism) && local_gateway() do
+      %Gateway{memory_total_mb: total} ->
+        memory_mb = min(reservation_mb(sandbox), total)
+        wait_ms = Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
+        deadline = System.monotonic_time(:millisecond) + wait_ms
+
+        with {:ok, _gateway} <- reserve_local(sandbox.id, memory_mb, deadline, @first_backoff_ms) do
+          hold(self(), sandbox.id)
+        end
+
+      _unplaced ->
+        {:ok, nil}
+    end
+  end
+
+  @doc "Releases the reservation `admit/2` answered."
+  @spec discharge(pid() | nil) :: :ok
+  def discharge(nil), do: :ok
+
+  def discharge(holder) do
+    ref = Process.monitor(holder)
+    send(holder, :discharge)
+
+    receive do
+      {:DOWN, ^ref, :process, _pid, _reason} -> :ok
+    end
+  end
+
+  @doc "Releases `sandbox_id`'s active placement and returns its cap to the gateway."
+  @spec release(module(), String.t(), non_neg_integer() | nil) :: :ok
+  def release(mechanism, sandbox_id, memory_mb) do
+    if placed?(mechanism), do: release_active(sandbox_id, memory_mb)
+    :ok
+  end
+
+  defp release_active(sandbox_id, memory_mb) do
+    Placement
+    |> Ash.Query.filter(sandbox_id == ^sandbox_id and active == true)
+    |> Ash.Query.load(:gateway)
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&release_placement(&1, &1.memory_mb || memory_mb(memory_mb)))
+  end
+
+  @doc """
+  Releases every active placement on `gateway_id`, returning each cap, and
+  answers the released sandboxes' ids.
+  """
+  @spec release_gateway(Ecto.UUID.t()) :: [String.t()]
+  def release_gateway(gateway_id) do
+    placements =
+      Placement
+      |> Ash.Query.filter(gateway_id == ^gateway_id and active == true)
+      |> Ash.Query.load(:gateway)
+      |> Ash.read!(authorize?: false)
+
+    caps = caps(Enum.map(placements, & &1.sandbox_id))
+
+    for placement <- placements do
+      release_placement(placement, placement.memory_mb || Map.get(caps, placement.sandbox_id, 0))
+      placement.sandbox_id
+    end
+  end
+
+  @doc """
+  Registers and admits the platform's own host as the gateway with no launch
+  target, then releases the placements no sandbox outlived: a restart of the
+  platform node ends every `:peer` sandbox, local or remote.
+  """
+  @spec register_local() :: :ok
+  def register_local do
+    with [mechanism | _] <- registered_mechanisms(),
+         {:ok, gateway} <- upsert_local(mechanism) do
+      admit_local(gateway)
+      release_all()
+    else
+      [] ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error("hosting: the local gateway was not registered: #{inspect(reason)}")
+    end
+
+    :ok
+  end
+
+  @doc "Whether an available gateway has room for a cap of `memory_mb`."
+  @spec room_for?(non_neg_integer() | nil) :: boolean()
+  def room_for?(memory_mb) do
+    Gateway
+    |> Ash.Query.for_read(:with_capacity_for, %{memory_mb: memory_mb(memory_mb)},
+      authorize?: false
+    )
+    |> Ash.exists?()
+  end
+
+  @doc "Queues the start of `sandbox_id` for when a gateway has room."
+  @spec await(String.t()) :: :ok | {:error, term()}
+  def await(sandbox_id) do
+    with {:ok, _job} <- AwaitCapacity.await(sandbox_id), do: :ok
+  end
+
+  defdelegate waiting?(sandbox_id), to: AwaitCapacity
+  defdelegate waiting_ids(), to: AwaitCapacity
+
+  @doc "Whether any start waited for capacity on `day` (UTC)."
+  @spec waited_on?(Date.t()) :: boolean()
+  def waited_on?(%Date{} = day) do
+    from = DateTime.new!(day, ~T[00:00:00], "Etc/UTC")
+    to = DateTime.add(from, 1, :day)
+
+    OperationRecord
+    |> Ash.Query.filter(
+      action == :start and failure_detail == ^@wait_detail and occurred_at >= ^from and
+        occurred_at < ^to
+    )
+    |> Ash.exists?(authorize?: false)
+  end
+
+  defp reserve(sandbox) do
+    case reserve(sandbox.id, reservation_mb(sandbox), :any) do
+      {:ok, gateway} -> {:ok, launch_via(sandbox, gateway)}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit}) do
+    cap = memory_mb(limit)
+
+    case environment_id(id) do
+      nil ->
+        cap
+
+      environment_id ->
+        Reservation.amount_mb(Reservation.p95_bytes(environment_id), cap, reservation_config())
+    end
+  end
+
+  defp environment_id(sandbox_id) do
+    with {:ok, %{environment_ref: ref}} when is_binary(ref) <-
+           Ash.get(SandboxRecord, sandbox_id, authorize?: false),
+         {:ok, uuid} <- Ecto.UUID.cast(ref) do
+      uuid
+    else
+      _ -> nil
+    end
+  end
+
+  defp reservation_config do
+    config = config()
+
+    %{
+      floor_mb: Keyword.get(config, :reservation_floor_mb, @reservation_floor_mb),
+      headroom: Keyword.get(config, :reservation_headroom, @reservation_headroom),
+      allowance_mb: Keyword.get(config, :cold_start_allowance_mb, @cold_start_allowance_mb)
+    }
+  end
+
+  @doc """
+  Raises `placement`'s reservation, and its gateway's, to `memory_mb` when that
+  is more than it reserves, without the capacity check; the sandbox is not
+  stopped (`sandbox/FR-288`). `placement` carries its `:gateway`.
+  """
+  @spec grow(Placement.t(), non_neg_integer()) :: :ok
+  def grow(%Placement{memory_mb: reserved, gateway: gateway} = placement, memory_mb)
+      when is_integer(reserved) and memory_mb > reserved do
+    Ash.transact([Placement, Gateway], fn ->
+      placement
+      |> Ash.Changeset.for_update(:resize, %{memory_mb: memory_mb}, authorize?: false)
+      |> Ash.update!()
+
+      gateway
+      |> Ash.Changeset.for_update(:grow, %{memory_mb: memory_mb - reserved}, authorize?: false)
+      |> Ash.update!()
+    end)
+
+    case Ash.get!(Gateway, gateway.id, authorize?: false) do
+      %Gateway{memory_reserved_mb: held, memory_total_mb: total} = grown when held > total ->
+        Logger.warning(
+          "hosting: gateway #{grown.node_name} reserves #{held}MB of #{total}MB and takes no new sandbox"
+        )
+
+      _within_total ->
+        :ok
+    end
+
+    :ok
+  end
+
+  def grow(_placement, _memory_mb), do: :ok
+
+  @doc "Sets `gateway`'s total to `memory_mb` through its registration."
+  @spec set_total(Gateway.t(), non_neg_integer()) :: :ok | {:error, term()}
+  def set_total(%Gateway{} = gateway, memory_mb) do
+    Gateway
+    |> Ash.Changeset.for_create(
+      :register,
+      %{
+        node_name: gateway.node_name,
+        launch_target: gateway.launch_target,
+        max_sandboxes: gateway.max_sandboxes,
+        memory_total_mb: memory_mb,
+        hardening_available: gateway.hardening_available
+      },
+      authorize?: false,
+      upsert?: true,
+      upsert_identity: :unique_node_name,
+      upsert_fields: [:memory_total_mb]
+    )
+    |> Ash.create()
+    |> case do
+      {:ok, _gateway} -> :ok
+      {:error, _} = error -> error
+    end
+  end
+
+  defp reserve_local(sandbox_id, memory_mb, deadline, backoff) do
+    case reserve(sandbox_id, memory_mb, :local) do
+      {:error, :no_capacity} ->
+        if System.monotonic_time(:millisecond) < deadline do
+          Process.sleep(backoff)
+          reserve_local(sandbox_id, memory_mb, deadline, min(backoff * 2, @max_backoff_ms))
+        else
+          {:error, :no_capacity}
+        end
+
+      result ->
+        result
+    end
+  end
+
+  defp reserve(sandbox_id, memory_mb, scope) do
+    case past_local_pressure(scope) do
+      :none ->
+        {:error, :no_capacity}
+
+      scope ->
+        Ash.transact([Gateway, Placement], fn ->
+          case candidate(memory_mb, scope) do
+            nil -> nil
+            gateway -> place_on(gateway, sandbox_id, memory_mb)
+          end
+        end)
+        |> case do
+          {:ok, nil} -> {:error, :no_capacity}
+          result -> result
+        end
+    end
+  end
+
+  defp past_local_pressure(scope) do
+    with limit when is_number(limit) <- Keyword.get(config(), :pressure_limit, @pressure_limit),
+         {:ok, share} when share > limit <- Slice.pressure() do
+      Logger.info(
+        "hosting: the local gateway takes no start, sandbox memory stalled #{share}% of the last 10 s (limit #{limit}%)"
+      )
+
+      if scope == :any, do: :remote, else: :none
+    else
+      _ -> scope
+    end
+  end
+
+  defp place_on(gateway, sandbox_id, memory_mb) do
+    gateway
+    |> Ash.Changeset.for_update(:reserve_memory, %{memory_mb: memory_mb}, authorize?: false)
+    |> Ash.update!()
+
+    Placement
+    |> Ash.Changeset.for_create(
+      :place,
+      %{
+        sandbox_id: sandbox_id,
+        gateway_id: gateway.id,
+        cookie_ref: @cookie_ref,
+        memory_mb: memory_mb
+      },
+      authorize?: false
+    )
+    |> Ash.create!()
+
+    gateway
+  end
+
+  # Released here, in its own process, so a caller killed mid-run (an Oban
+  # timeout) does not keep its reservation until the next boot.
+  defp hold(owner, sandbox_id) do
+    Task.Supervisor.start_child(Lagrange.TaskSupervisor, fn ->
+      ref = Process.monitor(owner)
+
+      receive do
+        :discharge -> :ok
+        {:DOWN, ^ref, :process, _pid, _reason} -> :ok
+      end
+
+      release_active(sandbox_id, 0)
+    end)
+  end
+
+  defp local_gateway do
+    Gateway
+    |> Ash.Query.filter(
+      is_nil(launch_target) and status == :available and hardening_available == true
+    )
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(authorize?: false)
+  end
+
+  defp candidate(memory_mb, scope) do
+    Gateway
+    |> Ash.Query.for_read(:with_capacity_for, %{memory_mb: memory_mb}, authorize?: false)
+    |> local_only(scope)
+    |> Ash.Query.lock("FOR UPDATE")
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  defp local_only(query, :any), do: query
+  defp local_only(query, :local), do: Ash.Query.filter(query, is_nil(launch_target))
+  defp local_only(query, :remote), do: Ash.Query.filter(query, not is_nil(launch_target))
+
+  defp placed_on(sandbox_id) do
+    Placement
+    |> Ash.Query.filter(sandbox_id == ^sandbox_id and active == true)
+    |> Ash.Query.load(:gateway)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(authorize?: false)
+    |> case do
+      nil -> nil
+      placement -> placement.gateway
+    end
+  end
+
+  defp any_available? do
+    Gateway
+    |> Ash.Query.filter(status == :available)
+    |> Ash.exists?(authorize?: false)
+  end
+
+  defp launch_via(sandbox, %Gateway{launch_target: nil}), do: sandbox
+
+  defp launch_via(%{context: context} = sandbox, %Gateway{launch_target: target}) do
+    context = if is_map(context) and not is_struct(context), do: context, else: %{}
+    %{sandbox | context: Map.put(context, :exec_via, Remote.exec_via(target))}
+  end
+
+  defp release_placement(placement, memory_mb) do
+    Ash.transact([Placement, Gateway], fn ->
+      placement
+      |> Ash.Changeset.for_update(:release, %{}, authorize?: false)
+      |> Ash.update!()
+
+      placement.gateway
+      |> Ash.Changeset.for_update(:release_memory, %{memory_mb: memory_mb}, authorize?: false)
+      |> Ash.update!()
+    end)
+
+    AwaitCapacity.wake()
+  end
+
+  defp release_all do
+    Gateway
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&release_gateway(&1.id))
+  end
+
+  defp caps([]), do: %{}
+
+  defp caps(sandbox_ids) do
+    Lagrange.Hosting.SandboxRecord
+    |> Ash.Query.filter(id in ^sandbox_ids)
+    |> Ash.Query.select([:id, :memory_limit_mb])
+    |> Ash.read!(authorize?: false)
+    |> Map.new(&{&1.id, memory_mb(&1.memory_limit_mb)})
+  end
+
+  defp memory_mb(nil), do: 0
+  defp memory_mb(mb) when is_integer(mb), do: mb
+
+  defp upsert_local(mechanism) do
+    {:ok, host} = :inet.gethostname()
+    config = config()
+
+    Gateway
+    |> Ash.Changeset.for_create(
+      :register,
+      %{
+        node_name: to_string(host),
+        launch_target: nil,
+        max_sandboxes: Keyword.get(config, :local_max_sandboxes, 64),
+        memory_total_mb: Keyword.get_lazy(config, :local_memory_mb, &local_memory_mb/0),
+        hardening_available: ExSandbox.Capability.satisfied?(mechanism.required_capabilities())
+      },
+      authorize?: false,
+      upsert?: true,
+      upsert_identity: :unique_node_name,
+      upsert_fields: [:memory_total_mb, :max_sandboxes, :hardening_available]
+    )
+    |> Ash.create()
+  end
+
+  defp admit_local(%Gateway{status: :available}), do: AwaitCapacity.wake()
+
+  defp admit_local(gateway) do
+    case gateway
+         |> Ash.Changeset.for_update(:mark_available, %{}, authorize?: false)
+         |> Ash.update() do
+      {:ok, _gateway} ->
+        AwaitCapacity.wake()
+
+      {:error, error} ->
+        Logger.warning("hosting: the local gateway was not admitted: #{inspect(error)}")
+    end
+  end
+
+  # The slice's own limit; MemTotal * 5/16, the share `ops/host` first capped it at, when unreadable.
+  defp local_memory_mb do
+    with {:ok, %{cap_bytes: cap}} when cap > 0 <-
+           Slice.read(%{launch_target: nil, memory_total_mb: 0}) do
+      div(cap, @mib)
+    else
+      _ -> memtotal_share_mb()
+    end
+  end
+
+  defp memtotal_share_mb do
+    with {:ok, meminfo} <- File.read("/proc/meminfo"),
+         [_, kb] <- Regex.run(~r/^MemTotal:\s+(\d+) kB/m, meminfo) do
+      div(String.to_integer(kb) * 5, 16 * 1024)
+    else
+      _ -> 4096
+    end
+  end
+
+  defp registered_mechanisms do
+    for stack <- Lagrange.Hosting.Registry.stacks(),
+        mechanism = Lagrange.Hosting.Registry.fetch!(stack),
+        placed?(mechanism),
+        do: mechanism
+  end
+
+  defp mechanisms, do: Keyword.get(config(), :mechanisms, @default_mechanisms)
+
+  defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
+end
