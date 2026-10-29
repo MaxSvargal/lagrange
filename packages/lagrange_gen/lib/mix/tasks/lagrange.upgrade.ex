@@ -14,7 +14,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
-  `git:` URL, so a ref that exists only in that checkout works.
+  `git:` URL, so a ref that exists only in that checkout works; a `LAGRANGE_PATH`
+  ref must be on one of its branches. The task runs from the pinned framework, so
+  a fix to it applies only after the pin has moved past that fix once.
   `--dry-run` writes nothing: it prints the pin's diff, the upgraders it would
   run and the message. `--json` prints the steps and their results as JSON.
 
@@ -56,6 +58,13 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         Mix.raise(
           "#{checkout()} has no ref #{ref}, and fetching its origin did not bring it. " <>
             "Fetch or commit #{ref} into that checkout, or set LAGRANGE_PATH to a checkout that has it."
+        )
+
+    unless fetchable?(ref),
+      do:
+        Mix.raise(
+          "#{ref} is on no branch of #{checkout()}, and Mix fetches only branches from it. " <>
+            "Run `git -C #{checkout()} branch <name> #{ref}`, then run this task again."
         )
 
     steps = if opts[:dry_run], do: plan(old, ref), else: upgrade(mix_exs, old, ref, opts[:json])
@@ -201,6 +210,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp checkout, do: LagrangeApp.Env.get("LAGRANGE_PATH") || "deps/lagrange"
+
+  defp fetchable?(ref) do
+    Path.expand(checkout()) == Path.expand("deps/lagrange") or
+      match?({:ok, <<_, _::binary>>}, git(["for-each-ref", "--contains", ref, "refs/heads"]))
+  end
 
   defp commit?(ref), do: match?({:ok, _}, git(["cat-file", "-e", "#{ref}^{commit}"]))
 
