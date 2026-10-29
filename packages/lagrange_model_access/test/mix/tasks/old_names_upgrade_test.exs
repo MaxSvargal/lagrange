@@ -155,4 +155,60 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
       |> assert_unchanged()
     end
   end
+
+  @tag subject:
+         "Mix.Tasks.LagrangeKernel.Upgrade/renames-ansible-templates-past-the-old-names-step"
+  test "a product already past the first old-names step gets its Ansible templates moved" do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+
+    igniter =
+      test_project(
+        files: %{
+          "ops/ansible/templates/product.env.j2" =>
+            "PORT={{ axonn_slot_table.a.port_base }}\n{% for name in axonn_secrets %}{% endfor %}\n"
+        }
+      )
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ~w(7d6c603b HEAD))
+
+    assert content(igniter, "ops/ansible/templates/product.env.j2") ==
+             "PORT={{ lagrange_default_slot_table.a.port_base }}\n" <>
+               "{% for name in lagrange_secrets %}{% endfor %}\n"
+  end
+
+  @product """
+  defmodule Test.Product do
+    use Lagrange.Product
+
+    extensions do
+      extension(Lagrange.Storage.Extension)
+    end
+  end
+  """
+
+  @tag subject: "Lagrange.Product.Upgrade.leave_out_defaults/2/names-the-omitted-defaults"
+  test "the default extensions a product's section omits go into its leaves_out" do
+    defaults = [Lagrange.Billing.Extension, Lagrange.Storage.Extension]
+
+    igniter =
+      test_project(files: %{"lib/test/product.ex" => @product})
+      |> Lagrange.Product.Upgrade.leave_out_defaults(defaults)
+
+    assert content(igniter, "lib/test/product.ex") =~
+             ~r/extensions do\n\s+extension\(Lagrange.Storage.Extension\)\n\s+leaves_out\(\[Lagrange.Billing.Extension\]\)\n\s+end/
+
+    assert Enum.any?(igniter.notices, &(&1 =~ "Lagrange.Billing.Extension"))
+
+    igniter
+    |> apply_igniter!()
+    |> Lagrange.Product.Upgrade.leave_out_defaults(defaults)
+    |> assert_unchanged()
+
+    test_project(
+      files: %{
+        "lib/test/product.ex" => String.replace(@product, ~r/\n  extensions do.*?end\n/s, "\n")
+      }
+    )
+    |> Lagrange.Product.Upgrade.leave_out_defaults(defaults)
+    |> assert_unchanged()
+  end
 end
