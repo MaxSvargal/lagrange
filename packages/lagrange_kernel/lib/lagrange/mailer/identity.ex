@@ -22,13 +22,13 @@ defmodule Lagrange.Mailer.Identity do
   """
   @spec from() :: t()
   def from do
-    case Lagrange.Config.get_env(:lagrange_platform, :identity_from) do
+    case Lagrange.Config.get_env(:lagrange_kernel, :identity_from) do
       {name, address} when is_binary(name) and is_binary(address) and address != "" ->
         {name, address}
 
       _missing ->
         raise """
-        `config :lagrange_platform, :identity_from` is not set.
+        `config :lagrange_kernel, :identity_from` is not set.
 
         Every identity email -- confirmation, password reset, invitation --
         leaves under one configured sending identity (`accounts/FR-006`), and
@@ -38,7 +38,7 @@ defmodule Lagrange.Mailer.Identity do
 
         Set it in `config/runtime.exs` from the environment, e.g.
 
-            config :lagrange_platform,
+            config :lagrange_kernel,
               identity_from:
                 Lagrange.Mailer.Identity.parse(
                   System.get_env("IDENTITY_FROM") ||

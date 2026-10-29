@@ -80,7 +80,7 @@ defmodule Lagrange.Hosting.AiToken do
   # PBKDF2 per request is the cost of every gateway call; the key is derived
   # once per secret.
   defp key do
-    secret = Lagrange.Config.fetch_env!(:lagrange_platform, :token_signing_secret)
+    secret = Lagrange.Config.fetch_env!(:lagrange_kernel, :token_signing_secret)
 
     case :persistent_term.get({__MODULE__, :key}, nil) do
       {^secret, key} ->

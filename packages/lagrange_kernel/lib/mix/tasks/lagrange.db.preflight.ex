@@ -27,7 +27,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   compose service and wait for it -- opt in, so the operator who wants that
   convenience has said so, and the one who does not gets a command to copy.
 
-  The compose file is `config :lagrange_platform, :dev_compose` (a path from the
+  The compose file is `config :lagrange_kernel, :dev_compose` (a path from the
   repository root). Unset, nothing is started and the task only reports.
 
   ## Scope
@@ -85,7 +85,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   end
 
   defp autostart(host, port, reason) do
-    compose = Lagrange.Config.get_env(:lagrange_platform, :dev_compose)
+    compose = Lagrange.Config.get_env(:lagrange_kernel, :dev_compose)
     root = compose && repo_root(compose)
 
     if is_nil(root) do
@@ -172,7 +172,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   defp describe(reason), do: :inet.format_error(reason)
 
   defp start_hint do
-    case Lagrange.Config.get_env(:lagrange_platform, :dev_compose) do
+    case Lagrange.Config.get_env(:lagrange_kernel, :dev_compose) do
       nil ->
         "Start the database this suite is configured for."
 

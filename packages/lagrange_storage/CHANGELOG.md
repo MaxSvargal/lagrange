@@ -14,6 +14,12 @@
 
 ### Breaking
 
+- `Lagrange.Storage.Repository.Guard` runs as the `repository_guard` boot
+  check of `Lagrange.Storage.Extension`, before any child, not as the first
+  child of `Platform.Application.children/3` (`platform/FR-068`).
+  `Lagrange.Storage.Extension` is declared `default:` in the package's
+  `lagrange_extensions` app env.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `Lagrange.Assets.Asset.states/0` and
   `Lagrange.Storage.Objects.Presign.max_seconds/0`.

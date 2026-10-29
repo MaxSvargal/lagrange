@@ -1,7 +1,7 @@
 defmodule Lagrange.Accounts.User do
   @moduledoc "A person who signs in, with their identity and preferences (`accounts`)."
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
@@ -151,10 +151,8 @@ defmodule Lagrange.Accounts.User do
 
       passkey :passkey do
         relying_party(:studio)
-        user_verification(:preferred)
         passkey_resource(Lagrange.Accounts.Passkey)
         challenge_resource(Lagrange.Accounts.PasskeyChallenge)
-        sign_in_action_name :sign_in_with_passkey
       end
     end
   end

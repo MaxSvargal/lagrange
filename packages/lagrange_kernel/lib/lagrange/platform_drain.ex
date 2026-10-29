@@ -18,7 +18,7 @@ defmodule Lagrange.Platform.Drain do
   ids whose stages run here (default none), `:health_interval_ms` (1 s),
   `:job_window_ms` (60 s), `:stage_window_ms` (10 min), `:signal`, whether to
   take `SIGTERM` from `:erl_signal_handler` (default `true`), `:start_paused`
-  (default the `config :lagrange_platform, Lagrange.Platform.Drain` value),
+  (default the `config :lagrange_kernel, Lagrange.Platform.Drain` value),
   `:siblings` (default `&Node.list/0`) and `:name`.
   """
 
@@ -80,7 +80,7 @@ defmodule Lagrange.Platform.Drain do
   end
 
   defp start_paused?,
-    do: Lagrange.Config.get_env(:lagrange_platform, __MODULE__, [])[:start_paused] == true
+    do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:start_paused] == true
 
   @impl true
   def init(opts) do

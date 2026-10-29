@@ -3,7 +3,6 @@ defmodule Lagrange.Passkeys.Strategy.Transformer do
   @moduledoc tier: :internal
 
   import AshAuthentication.Strategy.Custom.Helpers
-  import AshAuthentication.Utils
   import AshAuthentication.Validations, only: [persisted_option: 2]
   import AshAuthentication.Validations.Action
 
@@ -12,7 +11,11 @@ defmodule Lagrange.Passkeys.Strategy.Transformer do
   @doc false
   # sobelow_skip ["DOS.BinToAtom"]
   def transform(strategy, dsl_state) do
-    strategy = maybe_set_field_lazy(strategy, :sign_in_action_name, &:"sign_in_with_#{&1.name}")
+    strategy = %{
+      strategy
+      | sign_in_action_name: :"sign_in_with_#{strategy.name}",
+        user_verification: if(strategy.relying_party == :admin, do: :required, else: :preferred)
+    }
 
     with {:ok, _action} <- validate_action_exists(dsl_state, strategy.sign_in_action_name),
          {:ok, resource} <- persisted_option(dsl_state, :module) do

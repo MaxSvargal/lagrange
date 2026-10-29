@@ -267,7 +267,7 @@ defmodule Lagrange.Metering do
   """
   @spec spend_bounds() :: %{atom() => %{consulted_by: [module()]}}
   def spend_bounds do
-    consulters = Lagrange.Config.get_env(:lagrange_platform, :spend_bound_consulters, %{})
+    consulters = Lagrange.Config.get_env(:lagrange_kernel, :spend_bound_consulters, %{})
 
     for bound <- [:run_budget, :hard_limit],
         callers = Map.get(consulters, bound, []),

@@ -25,7 +25,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderOutcomesTest do
 
   setup do
     Lagrange.Accounts.Unisender.Support.Stub.bind()
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{Credential => [key: "stub-key"]})
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{Credential => [key: "stub-key"]})
     :ok
   end
 

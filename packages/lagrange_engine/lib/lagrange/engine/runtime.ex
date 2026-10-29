@@ -151,14 +151,7 @@ defmodule Lagrange.Engine.Runtime do
     :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:stop_grace_ms, 20_000)
   end
 
-  @doc """
-  Raises unless `stop_grace_ms/0` is above the driver's own escalation,
-  `interrupt_grace_ms + exit_grace_ms`. `Lagrange.Platform.Application.boot!/0` calls it.
-
-  ⚠️ A watcher that kills before the driver has closed and waited out its
-  child ends the turn with no `result`, so a stop that could have been metered
-  becomes an accounting gap.
-  """
+  @doc false
   @spec verify_stop_grace!() :: :ok
   def verify_stop_grace! do
     escalation = Lagrange.Engine.Harness.escalation_ms()

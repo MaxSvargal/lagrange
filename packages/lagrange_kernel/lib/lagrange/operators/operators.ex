@@ -7,7 +7,7 @@ defmodule Lagrange.Operators do
   reaches an operator.
   """
   use Lagrange.Domain,
-    ash: [otp_app: :lagrange_platform],
+    ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]
 
   require Ash.Query

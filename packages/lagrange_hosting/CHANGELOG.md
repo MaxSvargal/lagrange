@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hosting reads the kernel keys it uses, `token_signing_secret`, `product`
+  and `Lagrange.Platform`'s `pubsub`, under `config :lagrange_kernel`; the
+  `:lagrange_platform` ones are read until 2026-12-31 (`platform/FR-068`).
 - `mix igniter.install lagrange_hosting` registers `Lagrange.Hosting.Extension`
   in the product; name the product's port in its `options:`
   (`platform/FR-074`).

@@ -33,7 +33,7 @@ defmodule Lagrange.Accounts.User.Senders.SendPasswordResetEmail do
   """
   @spec build(struct(), String.t(), Locale.t()) :: Swoosh.Email.t()
   def build(user, token, locale \\ Locale.default()) do
-    # `IdentityUrl`, not `url(~p"...")`: `:lagrange_platform` has no Phoenix endpoint.
+    # `IdentityUrl`, not `url(~p"...")`: `:lagrange_kernel` has no Phoenix endpoint.
     url = IdentityUrl.absolute("/password-reset/#{URI.encode(to_string(token))}")
     copy = copy(locale)
 

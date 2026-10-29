@@ -1,7 +1,7 @@
 # Product declaration
 
 A release serves one product, a module that `use`s `Lagrange.Product` and is
-named by `config :lagrange_platform, product: MyApp.Product`.
+named by `config :lagrange_kernel, product: MyApp.Product`.
 
 ```elixir
 defmodule MyApp.Product do

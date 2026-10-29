@@ -27,7 +27,7 @@ defmodule LagrangeEngine.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger]]
+  def application, do: [extra_applications: [:logger], env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]]]
 
   defp elixirc_paths(:test), do: ["lib", "dev/fakes", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]

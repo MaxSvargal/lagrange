@@ -7,7 +7,7 @@ defmodule Lagrange.Tenancy.ExportRun do
   finished.
   """
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Tenancy,
     data_layer: AshPostgres.DataLayer,
     extensions: [Lagrange.Resource]

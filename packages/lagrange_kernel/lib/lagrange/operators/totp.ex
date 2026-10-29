@@ -8,7 +8,7 @@ defmodule Lagrange.Operators.Totp do
 
   The secret is stored encrypted with AES-256-GCM
   (`Plug.Crypto.MessageEncryptor`), under keys derived from
-  `config :lagrange_platform, :token_signing_secret` with the salt `"operator totp"`.
+  `config :lagrange_kernel, :token_signing_secret` with the salt `"operator totp"`.
   Rotating that secret makes every stored secret unreadable, and every
   operator re-enrolls through the release commands.
   """
@@ -74,7 +74,7 @@ defmodule Lagrange.Operators.Totp do
   end
 
   defp keys do
-    base = Lagrange.Config.fetch_env!(:lagrange_platform, :token_signing_secret)
+    base = Lagrange.Config.fetch_env!(:lagrange_kernel, :token_signing_secret)
 
     {Plug.Crypto.KeyGenerator.generate(base, "operator totp", length: 32),
      Plug.Crypto.KeyGenerator.generate(base, "operator totp signing", length: 32)}

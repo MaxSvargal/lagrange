@@ -61,7 +61,7 @@ defmodule Lagrange.Platform.Migrations do
   defp present?(app), do: :code.lib_dir(app) != {:error, :bad_name}
 
   defp registered do
-    with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_platform, :product),
+    with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_kernel, :product),
          true <- Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) do
       Lagrange.Product.Info.extensions(product)
     else

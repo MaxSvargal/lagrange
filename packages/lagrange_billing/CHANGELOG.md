@@ -13,6 +13,10 @@
 
 ### Breaking
 
+- `Lagrange.Billing.Extension` is declared `default:` in the package's
+  `lagrange_extensions` app env; the kernel no longer names it. The billing
+  domain and resources keep `otp_app: :lagrange_platform`.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `Lagrange.Billing.Conversion.enqueue/0`,
   `Lagrange.Billing.ProviderEvent.outcomes/0`,

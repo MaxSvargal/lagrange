@@ -130,6 +130,49 @@
 
 ### Breaking
 
+- The kernel's config keys live under `config :lagrange_kernel`, not
+  `config :lagrange_platform` (`platform/FR-068`): `product`, `ash_domains`,
+  `identity_base_url`, `identity_from`, `admin_base_url`,
+  `token_signing_secret`, `confirmation_link_on_screen`,
+  `local_identity_email`, `operator_password_auth?`,
+  `spend_bound_consulters`, `tenant_content_domains`, `dev_compose`,
+  `row_level_security`, and the module keys `Lagrange.Platform`,
+  `Lagrange.Platform.Drain`, `Lagrange.Mailer`,
+  `Lagrange.Mailer.UnisenderGo.Credential`, `Lagrange.Tenancy.Tenant`,
+  `Lagrange.Tenancy.Lifecycle`, `Lagrange.Tenancy.Export`,
+  `Lagrange.Webhooks`, `Lagrange.Webhooks.Inbound`,
+  `Lagrange.Metering.Bounds`, `Lagrange.Metering.PeriodSums`,
+  `Lagrange.Metering.Changes.DeidentifyTenantRecords`, `Lagrange.Outbox`,
+  `Lagrange.Accounts.ApiIdempotencyKey`,
+  `Lagrange.Accounts.Notification.Telegram`, `Lagrange.Http.Destination`
+  and `Lagrange.Verification.Resolver`. A template build no longer warns
+  that `:lagrange_platform` is not available. The kernel's resources and
+  domains, `Lagrange.Mailer` and `AshAuthentication.Supervisor` take
+  `otp_app: :lagrange_kernel`; a product passes
+  `shell_pipelines otp_app: :lagrange_kernel` once it moves its
+  `ash_domains`. The starter and `mix lagrange_kernel.install` write the new
+  keys.
+- The kernel names no extension package (`platform/FR-067`,
+  `platform/FR-072`). A package declares its extensions in its application
+  env, `lagrange_extensions: [always: [...], default: [...]]`:
+  `default_extensions/0` and `Lagrange.Platform.Config.jobs/0` list the
+  installed packages' `default:` ones, sorted by application, and every
+  `always:` one runs unregistered beside `Lagrange.Platform.Kernel`.
+- `Lagrange.Platform.Application.children/3` no longer starts
+  `Lagrange.Storage.Repository.Guard` first: storage runs it as a boot check
+  before any child (`platform/FR-068`). Tracing, the drain's running stages,
+  the flow-queue check and the interrupted-step resume come from
+  `Lagrange.Engine.Kernel`; the observability supervisor from
+  `Lagrange.Observability.Kernel`.
+- Boot checks the engine contributes are named
+  `Lagrange.Engine.Kernel.delegated_cli` and
+  `Lagrange.Engine.Kernel.stop_grace`, not `delegated_cli` and
+  `stop_grace`; pass those names to `mix lagrange.doctor --skip`.
+- The `passkey` strategy takes neither `sign_in_action_name`, always
+  `:sign_in_with_<name>`, nor `user_verification`, which `relying_party`
+  sets: `:required` for `:admin`, `:preferred` for `:studio`. An extension's
+  `children/1` receives its registered `options:` plus `oban:`.
+
 - Removed, as nothing in Lagrange or its products calls them:
   `Lagrange.Accounts.ApiToken.vocabulary/0`,
   `Lagrange.Accounts.Organization.notification_preferences/2`,
@@ -167,6 +210,12 @@
   under `Lagrange.Effects` (`platform/FR-026`).
 
 ### Deprecated
+
+- Kernel keys still under `config :lagrange_platform` are read for one more
+  pin, a `:lagrange_kernel` keyword list merging over the old one, and the
+  boot warns once naming every such key (`moved_keys`).
+  `Lagrange.Platform.Config.platform_keys/0` and `adopt_platform_keys/0`
+  go after 2026-12-31.
 
 - `Lagrange.Effects` is `Lagrange.Outbox`, and `Lagrange.Effects.Outbox` is
   `Lagrange.Outbox` too: list `Lagrange.Outbox` in

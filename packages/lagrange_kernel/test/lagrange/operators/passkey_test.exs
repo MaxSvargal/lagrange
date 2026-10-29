@@ -124,7 +124,7 @@ defmodule Lagrange.Operators.PasskeyTest do
 
   @tag subject: "Lagrange.Operators/last-passkey-operator-password-way"
   test "the last passkey of an operator with no password way in is not removed" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: false)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: false)
     operator = fresh(operator())
     {:ok, first} = add(operator)
 
@@ -139,7 +139,7 @@ defmodule Lagrange.Operators.PasskeyTest do
 
   @tag subject: "Lagrange.Operators/two-removals-once-leave-operator"
   test "two removals at once leave the operator one passkey" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: false)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: false)
     operator = fresh(operator())
     {:ok, first} = add(operator)
     {:ok, second} = add(operator)
@@ -158,12 +158,12 @@ defmodule Lagrange.Operators.PasskeyTest do
     operator = fresh(Ash.Seed.update!(operator(), %{hashed_password: Bcrypt.hash_pwd_salt("pw")}))
     {:ok, passkey} = add(operator)
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: false)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: false)
 
     assert {:error, %Ash.Error.Invalid{}} =
              Operators.remove_operator_passkey(passkey, actor: operator)
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, operator_password_auth?: true)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: true)
     assert :ok = Operators.remove_operator_passkey(passkey, actor: operator)
   end
 

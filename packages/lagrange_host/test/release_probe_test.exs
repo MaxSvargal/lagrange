@@ -160,11 +160,11 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
       File.write!(
         Path.join(ctx.dir, "journal"),
-        "ok product\nfail identity_base_url `config :lagrange_platform, :identity_base_url` is not set.\n"
+        "ok product\nfail identity_base_url `config :lagrange_kernel, :identity_base_url` is not set.\n"
       )
 
       assert {out, 1} = activate(ctx)
-      assert out =~ "fail identity_base_url `config :lagrange_platform, :identity_base_url`"
+      assert out =~ "fail identity_base_url `config :lagrange_kernel, :identity_base_url`"
       assert out =~ "#{@old} is still serving"
       refute calls(ctx) =~ "start axonn@a.service"
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @old

@@ -162,7 +162,14 @@ defmodule Ops.Gates.Runs do
   @doc "Every Ash domain the projects that own migrations name."
   def ash_domains, do: @codegen_projects |> Enum.flat_map(&domains_of(elem(&1, 1))) |> Enum.uniq()
 
-  defp domains_of(app), do: Application.get_env(app, :ash_domains, [])
+  defp domains_of(app) do
+    others =
+      for {_, other} <- @codegen_projects,
+          other != app,
+          do: Application.get_env(other, :ash_domains, [])
+
+    Application.get_env(app, :ash_domains, []) -- List.flatten(others)
+  end
 
   def ash_codegen(dirs) do
     dirs = if dirs == [], do: Enum.map(@codegen_projects, &elem(&1, 0)), else: dirs

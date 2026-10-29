@@ -21,7 +21,7 @@ defmodule LagrangeAdminWeb.EnrollLive do
     socket =
       socket
       |> assign(:page_title, "Set up your admin access")
-      |> assign(:password_auth?, Lagrange.Config.get_env(:lagrange_platform, :operator_password_auth?) == true)
+      |> assign(:password_auth?, Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?) == true)
       |> assign(:token, params["token"])
       |> assign(:secret, nil)
 

@@ -2,7 +2,7 @@ defmodule Lagrange.Accounts.Token do
   @moduledoc "The tokens AshAuthentication issues and revokes for a user (`accounts`)."
   @moduledoc tier: :internal
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

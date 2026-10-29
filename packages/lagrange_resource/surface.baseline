@@ -24,7 +24,7 @@ product Lagrange.Scope.Checks.owner_of/3
 product Lagrange.TestKit.PoolSize.reserve/0
 product Lagrange.TestKit.PoolSize.size/2
 product Mix.Tasks.Effects.Check.message/2
-env lib/lagrange/config.ex 3
+env lib/lagrange/config.ex 2
 env lib/lagrange/resource.ex 3
 env lib/lagrange/resource/effects.ex 1
 env lib/lagrange/resource/effects/check.ex 1

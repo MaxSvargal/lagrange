@@ -49,7 +49,7 @@ defmodule Lagrange.Metering.StatedBoundsTest do
     # constants; the other tests assert the config value only. A deployment
     # whose config omits this block gets the module fallbacks.
     setup do
-      LagrangeTestKit.Config.without_config(:lagrange_platform, [Bounds])
+      LagrangeTestKit.Config.without_config(:lagrange_kernel, [Bounds])
       :ok
     end
 
@@ -72,9 +72,9 @@ defmodule Lagrange.Metering.StatedBoundsTest do
       # ⚠️ Asserted because "operational configuration" is the spec's own words.
       # A hardcoded constant would satisfy "stated" and fail the requirement's
       # intent -- an operator could not change it without a release.
-      original = Lagrange.Config.get_env(:lagrange_platform, Bounds, [])
+      original = Lagrange.Config.get_env(:lagrange_kernel, Bounds, [])
 
-      LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
         Bounds => Keyword.put(original, :deduplication_window_ms, 1_234)
       })
 

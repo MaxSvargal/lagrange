@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-29
+status: in-progress
+level: platform
+depends_on: [split-the-platform-package, add-the-extension-contract, expire-deprecations-in-the-gate]
+blast_radius: coupled
+autonomy: unattended

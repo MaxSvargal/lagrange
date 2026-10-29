@@ -25,7 +25,7 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.Support do
   were after it.
   """
   def operator_auth(_context) do
-    LagrangeTestKit.State.global_config(:lagrange_platform, operator_password_auth?: true)
+    LagrangeTestKit.State.global_config(:lagrange_kernel, operator_password_auth?: true)
 
     :ok
   end

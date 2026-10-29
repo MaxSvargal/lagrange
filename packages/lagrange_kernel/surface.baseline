@@ -20,9 +20,7 @@ option challenge_resource
 option passkey_resource
 option relying_party
 option sender
-option sign_in_action_name
 option urgent?
-option user_verification
 option verifier
 own-package Lagrange.Accounts.Binding.member?/2
 own-package Lagrange.Accounts.Binding.verify/2
@@ -252,8 +250,8 @@ env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
 env lib/lagrange/operators/totp.ex 1
 env lib/lagrange/outbox/run.ex 1
 env lib/lagrange/passkeys.ex 2
-env lib/lagrange/platform_application.ex 5
-env lib/lagrange/platform_config.ex 2
+env lib/lagrange/platform_application.ex 4
+env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1
 env lib/lagrange/platform_migrations.ex 1
 env lib/lagrange/platform_repo_pool_size.ex 1
@@ -262,7 +260,7 @@ env lib/lagrange/secrets.ex 2
 env lib/lagrange/tenancy/content.ex 1
 env lib/lagrange/tenancy/export.ex 2
 env lib/lagrange/tenancy/lifecycle.ex 1
-env lib/lagrange/tenancy/tenant.ex 2
+env lib/lagrange/tenancy/tenant.ex 4
 env lib/lagrange/tenancy/workers/tenant_worker.ex 1
 env lib/lagrange/verification/resolver.ex 1
 env lib/lagrange/webhooks.ex 1

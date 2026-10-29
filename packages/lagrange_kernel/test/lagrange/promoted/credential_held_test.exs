@@ -52,7 +52,7 @@ defmodule Lagrange.Promoted.HoldMailWhileItsCredentialIsRefused.CredentialHeldTe
   defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(), -hours * @hour, :second)
 
   defp unconfigured do
-    LagrangeTestKit.Config.without_config(:lagrange_platform, [Credential])
+    LagrangeTestKit.Config.without_config(:lagrange_kernel, [Credential])
   end
 
   describe "accounts/FR-009/S4" do

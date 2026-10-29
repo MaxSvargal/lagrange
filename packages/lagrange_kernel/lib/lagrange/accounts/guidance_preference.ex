@@ -11,7 +11,7 @@ defmodule Lagrange.Accounts.GuidancePreference do
   """
   @moduledoc tier: :internal
   use Ash.Resource,
-    otp_app: :lagrange_platform,
+    otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],

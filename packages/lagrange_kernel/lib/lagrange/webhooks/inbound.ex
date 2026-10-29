@@ -3,7 +3,7 @@ defmodule Lagrange.Webhooks.Inbound do
   An inbound webhook source and the one way its events are received
   (`webhooks/FR-004`): verified, stored once per key, and handled by an
   effect after the commit. The product declares its sources and their
-  verifiers (`platform/FR-035`); `config :lagrange_platform, Lagrange.Webhooks.Inbound,
+  verifiers (`platform/FR-035`); `config :lagrange_kernel, Lagrange.Webhooks.Inbound,
   sources: %{key => [module:, secret:]}` adds secrets and further sources,
   and its keys win over the declaration's.
   """
@@ -92,7 +92,7 @@ defmodule Lagrange.Webhooks.Inbound do
 
   defp config(source) do
     configured =
-      :lagrange_platform
+      :lagrange_kernel
       |> Lagrange.Config.get_env(__MODULE__, [])
       |> Keyword.get(:sources, %{})
       |> Map.get(source)

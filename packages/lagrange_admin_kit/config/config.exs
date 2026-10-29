@@ -41,9 +41,9 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
     translator_function: {LagrangeAdminWeb.CoreComponents, :translate_backpex},
     error_translator_function: {LagrangeAdminWeb.CoreComponents, :translate_error}
 
-  config :lagrange_platform, :operator_password_auth?, true
+  config :lagrange_kernel, :operator_password_auth?, true
 
-  config :lagrange_platform, Lagrange.Platform, pubsub: LagrangeAdminKit.TestPubSub
+  config :lagrange_kernel, Lagrange.Platform, pubsub: LagrangeAdminKit.TestPubSub
 
   config :lagrange_engine, Lagrange.Engine,
     pubsub: Lagrange.Platform.PubSub,
@@ -58,6 +58,6 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
       consumption: Lagrange.Metering.ConsumptionRecord
     ]
 
-  config :lagrange_platform, Lagrange.TestKit.Context,
+  config :lagrange_kernel, Lagrange.TestKit.Context,
     names: [operator: {[], {LagrangeAdminWeb.OperatorEnrollment, :context_operator}}]
 end

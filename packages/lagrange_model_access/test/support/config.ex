@@ -14,7 +14,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Config do
       ["Lagrange", "ModelAccess" | _] -> :lagrange_model_access
       ["Lagrange", "Billing" | _] -> :lagrange_billing
       ["Lagrange", s | _] when s in ["Storage", "Assets"] -> :lagrange_storage
-      ["Lagrange" | _] -> :lagrange_platform
+      ["Lagrange" | _] -> :lagrange_kernel
       _ -> :axonn
     end
   end

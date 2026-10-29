@@ -14,9 +14,8 @@ kernel_domains = [
 ]
 
 config :lagrange_kernel, ash_domains: kernel_domains
-config :lagrange_platform, ash_domains: kernel_domains
 
-config :lagrange_platform, Lagrange.Tenancy.Tenant,
+config :lagrange_kernel, Lagrange.Tenancy.Tenant,
   member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Metering.Calculations.PeriodPlatformTokens
 
@@ -53,38 +52,38 @@ if config_env() == :test do
   config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
   config :lagrange_resource, test_isolation: Lagrange.Platform.TestSupport.Isolation
 
-  config :lagrange_platform, Lagrange.Tenancy.Lifecycle,
+  config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
     participants: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle]
 
-  config :lagrange_platform, Lagrange.Webhooks,
+  config :lagrange_kernel, Lagrange.Webhooks,
     catalogues: [Lagrange.Platform.TestSupport.EventCatalogue],
     disable_after: 15,
     req_options: [plug: {Req.Test, Lagrange.Webhooks.Delivery}, retry: false]
 
-  config :lagrange_platform, Lagrange.Metering.Bounds,
+  config :lagrange_kernel, Lagrange.Metering.Bounds,
     deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
     retention_ms: :indefinite
 
-  config :lagrange_platform, Lagrange.Metering.Changes.DeidentifyTenantRecords,
+  config :lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
     key: "dev-only-metering-deidentification-key-not-for-production"
 
-  config :lagrange_platform, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
+  config :lagrange_kernel, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
 
-  config :lagrange_platform, Lagrange.Mailer.UnisenderGo.Credential,
+  config :lagrange_kernel, Lagrange.Mailer.UnisenderGo.Credential,
     key: "test-only-not-a-credential",
     endpoint: "https://go2.unisender.test/ru/transactional/api/v1"
 
-  config :lagrange_platform, :confirmation_link_on_screen, true
+  config :lagrange_kernel, :confirmation_link_on_screen, true
 
-  config :lagrange_platform, product: Lagrange.Platform.Test.FixtureProduct
+  config :lagrange_kernel, product: Lagrange.Platform.Test.FixtureProduct
 
-  config :lagrange_platform, :tenant_content_domains, [Lagrange.Platform.TestSupport.Notes]
-  config :lagrange_platform, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
-  config :lagrange_platform, identity_base_url: "http://localhost:4200"
-  config :lagrange_platform, admin_base_url: "https://admin.axonn.test"
-  config :lagrange_platform, identity_from: {"Axonn (test)", "noreply@axonn.test"}
+  config :lagrange_kernel, :tenant_content_domains, [Lagrange.Platform.TestSupport.Notes]
+  config :lagrange_kernel, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
+  config :lagrange_kernel, identity_base_url: "http://localhost:4200"
+  config :lagrange_kernel, admin_base_url: "https://admin.axonn.test"
+  config :lagrange_kernel, identity_from: {"Axonn (test)", "noreply@axonn.test"}
 
-  config :lagrange_platform, Lagrange.Platform.TestRepo,
+  config :lagrange_kernel, Lagrange.Platform.TestRepo,
     username: "axonn_app",
     password: System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
     hostname:

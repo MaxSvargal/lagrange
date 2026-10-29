@@ -1,7 +1,7 @@
 defmodule Lagrange.Product.Declaration do
   @moduledoc """
   The release's product declaration, read once at boot from the module
-  `config :lagrange_platform, product:` names and held in `:persistent_term`
+  `config :lagrange_kernel, product:` names and held in `:persistent_term`
   (`platform/FR-035/S4`). Platform services read it here, never by naming
   the product.
   """
@@ -26,7 +26,7 @@ defmodule Lagrange.Product.Declaration do
   @doc "Reads the configured product's declaration and caches it."
   @spec load!() :: t()
   def load! do
-    product = Lagrange.Config.fetch_env!(:lagrange_platform, :product)
+    product = Lagrange.Config.fetch_env!(:lagrange_kernel, :product)
 
     declaration = %{
       product: product,

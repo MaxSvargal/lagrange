@@ -21,7 +21,7 @@ defmodule Lagrange.Db.PreflightTaskTest do
 
   @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/unset-compose-never-calls-docker"
   test "with :dev_compose unset, an unreachable database is only reported" do
-    without_config(:lagrange_platform, [:dev_compose])
+    without_config(:lagrange_kernel, [:dev_compose])
 
     error = assert_raise Mix.Error, fn -> Task.run([]) end
 
@@ -31,7 +31,7 @@ defmodule Lagrange.Db.PreflightTaskTest do
 
   @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/set-compose-names-it-in-the-fix"
   test "with :dev_compose set, the reported fix names that file" do
-    with_config(:lagrange_platform, dev_compose: "docker/not-here.yml")
+    with_config(:lagrange_kernel, dev_compose: "docker/not-here.yml")
     with_env(AXONN_DB_AUTOSTART: nil)
 
     error = assert_raise Mix.Error, fn -> Task.run([]) end

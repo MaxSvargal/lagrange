@@ -16,19 +16,10 @@ defmodule Lagrange.Passkeys.Strategy.Dsl do
         relying_party: [
           type: {:in, [:studio, :admin]},
           default: :studio,
-          doc: "Which app's base URL is the relying party."
-        ],
-        user_verification: [
-          type: {:in, [:preferred, :required]},
-          default: :preferred,
-          doc: "The WebAuthn user verification requirement."
+          doc: "Which app's base URL is the relying party; `:admin` requires user verification."
         ],
         passkey_resource: [type: :atom, required: true, doc: "The passkey resource."],
-        challenge_resource: [type: :atom, required: true, doc: "The challenge resource."],
-        sign_in_action_name: [
-          type: :atom,
-          doc: "The sign-in read. Defaults to `sign_in_with_<name>`."
-        ]
+        challenge_resource: [type: :atom, required: true, doc: "The challenge resource."]
       ]
     }
   end
