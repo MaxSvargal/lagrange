@@ -50,7 +50,8 @@ defmodule Lagrange.Engine.Atlas do
     * `context:` -- a `Profiles.Context` with the registry's layers
       (default: the shipped values for `plan`);
     * `pipeline:` -- the pipeline whose stages the graph draws (default
-      `Lagrange.Engine.Pipelines.default/0`, `agents/FR-396`);
+      `Lagrange.Engine.Pipelines.default/0`, `agents/FR-396`); with no
+      pipeline registered, the graph is empty;
     * `stages:` and `modules:` -- the stage list and role modules (default
       the pipeline's), also read from `config :lagrange_engine, Lagrange.Engine.Atlas`.
   """
@@ -60,11 +61,17 @@ defmodule Lagrange.Engine.Atlas do
     plan = Keyword.get(opts, :plan, :pro)
     context = Keyword.get(opts, :context) || %Context{plan: plan, tiers: Defaults.tiers()}
 
+    case pipeline_module(Keyword.get(opts, :pipeline)) do
+      nil -> %__MODULE__{plan: plan, queues: queues()}
+      pipeline -> build(opts, plan, context, pipeline)
+    end
+  end
+
+  defp build(opts, plan, context, pipeline) do
     stages =
       Keyword.get_lazy(opts, :stages, fn -> Pipeline.stages(Keyword.get(opts, :pipeline)) end)
 
     modules = modules(stages, Keyword.get(opts, :modules, %{}))
-    pipeline = pipeline_module(Keyword.get(opts, :pipeline))
     map = map_node()
     map_gates = Pipelines.map_gates(pipeline)
     declarations = Artifacts.declarations(pipeline, stages, &gate_node(&1, {map, map_gates}))

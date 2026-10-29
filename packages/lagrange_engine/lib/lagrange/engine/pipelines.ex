@@ -47,9 +47,15 @@ defmodule Lagrange.Engine.Pipelines do
   @spec declarations() :: [module()]
   def declarations, do: declared() ++ [@engine]
 
-  @doc "The default pipeline's name."
-  @spec default() :: atom()
+  @doc "The default pipeline's name, or `nil` with no pipeline registered."
+  @spec default() :: atom() | nil
   def default, do: registry().default_name()
+
+  @doc false
+  @spec none_registered() :: String.t()
+  def none_registered,
+    do:
+      "no pipeline is registered: set `config :lagrange_engine, Lagrange.Engine, pipelines:` to a registry"
 
   @doc "Every registered pipeline's name, in config order."
   @spec names() :: [atom()]
@@ -163,9 +169,9 @@ defmodule Lagrange.Engine.Pipelines do
   def route_owner(route),
     do: Enum.find(names(), &Map.has_key?(Map.fetch!(registry().tables(), &1).routes, route))
 
-  @doc "The default pipeline's stage rows, in run order."
+  @doc "The default pipeline's stage rows, in run order; none with no pipeline registered."
   @spec stages() :: [Lagrange.Engine.Pipeline.Stage.t()]
-  def stages, do: stages(default())
+  def stages, do: if(default(), do: stages(default()), else: [])
 
   @doc "A pipeline's stage rows, in run order."
   @spec stages(pipeline()) :: [Lagrange.Engine.Pipeline.Stage.t()]
@@ -358,11 +364,11 @@ defmodule Lagrange.Engine.Pipelines do
 
   @doc "The module implementing `Lagrange.Engine.Lifecycle` for `pipeline`, or `nil`."
   @spec lifecycle(pipeline() | nil) :: module() | nil
-  def lifecycle(pipeline \\ nil), do: table!(pipeline).lifecycle
+  def lifecycle(pipeline \\ nil), do: hook(pipeline, :lifecycle)
 
   @doc "The module implementing `Lagrange.Engine.Restorable` for `pipeline`, or `nil`."
   @spec restore(pipeline() | nil) :: module() | nil
-  def restore(pipeline \\ nil), do: table!(pipeline).restore
+  def restore(pipeline \\ nil), do: hook(pipeline, :restore)
 
   @doc "The rules `Lagrange.Engine.Invariants` runs, across every pipeline."
   @spec invariants() :: [module()]
@@ -378,7 +384,7 @@ defmodule Lagrange.Engine.Pipelines do
 
   @doc "The module implementing `Lagrange.Engine.PromptSource` for `pipeline`, or `nil`."
   @spec prompt_source(pipeline() | nil) :: module() | nil
-  def prompt_source(pipeline \\ nil), do: table!(pipeline).prompt
+  def prompt_source(pipeline \\ nil), do: hook(pipeline, :prompt)
 
   @doc """
   The values of the inputs `role` declares in the prompt source `source`,
@@ -401,11 +407,11 @@ defmodule Lagrange.Engine.Pipelines do
 
   @doc "The module implementing `Lagrange.Engine.ProfileSource` for `pipeline`, or `nil`."
   @spec profile_source(pipeline() | nil) :: module() | nil
-  def profile_source(pipeline \\ nil), do: table!(pipeline).profile
+  def profile_source(pipeline \\ nil), do: hook(pipeline, :profile)
 
   @doc "The module implementing `Lagrange.Engine.Observer` for `pipeline`, or `nil`."
   @spec observer(pipeline() | nil) :: module() | nil
-  def observer(pipeline \\ nil), do: table!(pipeline).observer
+  def observer(pipeline \\ nil), do: hook(pipeline, :observer)
 
   @doc """
   The `{pipeline, stage}` entries of `baseline` that no registered pipeline
@@ -441,6 +447,9 @@ defmodule Lagrange.Engine.Pipelines do
       do: apply(module, function, args),
       else: default
   end
+
+  defp hook(nil, key), do: if(default(), do: Map.fetch!(table!(nil), key))
+  defp hook(pipeline, key), do: Map.fetch!(table!(pipeline), key)
 
   defp per_pipeline(key) do
     tables = registry().tables()

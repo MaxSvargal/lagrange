@@ -3,7 +3,7 @@ defmodule Lagrange.Engine.Validations.RunHome do
   Where a run belongs (`agents/FR-398`): a run of a pipeline with a
   conversation needs a thread and a project; a run of one without is
   admitted only by an enabled operator, in their house tenant. Every refusal
-  names the pipeline.
+  names the pipeline; a run with none is left to `SettlePipeline`'s refusal.
 
   `house?: true` on `:admit_house`, `false` on `:admit`. `flow?: true` on
   `:admit_flow` (`agents/FR-464`): a flow has no conversation and runs in
@@ -19,7 +19,13 @@ defmodule Lagrange.Engine.Validations.RunHome do
 
   @impl true
   def validate(changeset, opts, context) do
-    pipeline = Pipelines.name(Ash.Changeset.get_attribute(changeset, :pipeline))
+    case Pipelines.name(Ash.Changeset.get_attribute(changeset, :pipeline)) do
+      nil -> :ok
+      pipeline -> home(changeset, pipeline, opts, context)
+    end
+  end
+
+  defp home(changeset, pipeline, opts, context) do
     conversation? = Pipelines.conversation?(pipeline)
 
     case {opts[:flow?] == true, opts[:house?], conversation?} do
