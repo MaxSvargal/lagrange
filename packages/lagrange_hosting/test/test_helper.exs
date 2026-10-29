@@ -54,6 +54,6 @@ LagrangeTestKit.start(
       Supervisor.start_link(Lagrange.Storage.Extension.children([]), strategy: :one_for_one)
   end,
   repos: [TestRepo],
-  tiers: [:integration_cli],
+  tiers: [:machine_global, :integration_caddy, :integration_cli],
   sandbox: :manual
 )

@@ -197,6 +197,17 @@ defmodule Gatehouse.Tests.LanesTest do
       refute File.exists?(Path.join(root, "tmp/old"))
     end
 
+    test "a lane's TMPDIR leaves room for a Unix socket a tool makes under it", %{root: root} do
+      out = Path.join(System.tmp_dir!(), "lane-tmpdir-#{System.unique_integer([:positive])}")
+      lanes = script(root, "tmpdir.sh", "printf %s \"$TMPDIR\" > \"#{out}\"\n")
+
+      assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+
+      socket = Path.join([File.read!(out), "pymp-abcdefgh", "listener-abcdefgh"])
+      File.rm!(out)
+      assert byte_size(socket) < 104
+    end
+
     @tag scenario: "testing/FR-904/S1"
     test "a lane over its RSS cap is killed and named with its peak and the cap", %{root: root} do
       lanes = script(root, "big.sh", "exec perl -e '$x = \"a\" x 300_000_000; sleep 30'\n")

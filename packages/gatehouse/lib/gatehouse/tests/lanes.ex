@@ -212,11 +212,7 @@ defmodule Gatehouse.Tests.Lanes do
     table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
 
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-lanes-#{System.system_time(:second)}-#{System.unique_integer([:positive])}"
-      )
+    dir = Path.join(System.tmp_dir!(), "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
 
     File.mkdir_p!(dir)
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
@@ -238,7 +234,7 @@ defmodule Gatehouse.Tests.Lanes do
     runs =
       for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
         log = Path.join(dir, "#{name}.log")
-        tmp = Path.join(dir, "t#{index}")
+        tmp = lane_tmp(dir, index)
         File.mkdir_p!(tmp)
 
         command =
@@ -297,7 +293,8 @@ defmodule Gatehouse.Tests.Lanes do
 
     statuses =
       Map.new(statuses, fn {name, status} ->
-        {name, retry_failures(Enum.find(lanes, &(elem(&1, 0) == name)), root, dir, status)}
+        index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+        {name, retry_failures(Enum.at(lanes, index), root, dir, lane_tmp(dir, index), status)}
       end)
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
@@ -362,7 +359,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, root, dir, status)
+  defp retry_failures({name, app_dir, args, env}, root, dir, tmp, status)
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
@@ -391,7 +388,7 @@ defmodule Gatehouse.Tests.Lanes do
           "/bin/sh",
           ["-c", ~S(exec "$@" >"$0" 2>&1), retry, "mix", "test" | tag_filters(args) ++ failed],
           cd: cd,
-          env: env
+          env: [{"TMPDIR", tmp <> "/"} | env]
         )
 
       if retry_status == 0 do
@@ -405,7 +402,9 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures(_lane, _root, _dir, status), do: status
+  defp retry_failures(_lane, _root, _dir, _tmp, status), do: status
+
+  defp lane_tmp(dir, index), do: Path.join(dir, "t#{index}")
 
   defp tag_filters(args) do
     args
