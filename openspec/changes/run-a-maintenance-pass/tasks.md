@@ -19,9 +19,12 @@
   - Decided 2026-10-29: the root is `Lagrange.Config.ash_domains/0`, which read only the product app's dependency closure; it now also reads every loaded app built on the product app, so a package's test with a fixture product held by a dependency sees its own domains (the boot check and `Tenancy.Content` both). A release is unchanged: nothing is built on its product app. Also gave the purge test's `KeyedNote` a kept `tenant_content` (the content-declared test).
 - [x] 2.6 Precommit's format step covers `packages/**`, and gatehouse's files are formatted. Verify: `mix format --check-formatted` across the packages passes. {no-behavior: tooling}
   - Decided 2026-10-29: the root `.formatter.exs` names `packages/*` as subdirectories, so each package keeps its own formatter, and the diff planner hands the step a package's `mix.exs`, `.formatter.exs` and `{config,dev,lib,test}` sources. 338 files formatted; 29 owned by other lanes in flight (`packages/lagrange_host/**`, `packages/lagrange_hosting/test/**`, kernel `platform_application.ex`) are left to those lanes, whose diffs the step now checks.
-- [ ] 2.7 `/agents/live` renders with zero pipelines. Verify: the admin kit LiveView test; oracle: the rendered empty state.
-- [ ] 2.8 Tracing egress `with_old_names` is tested or removed. Verify: the tracing test or `git grep with_old_names` empty.
-- [ ] 2.9 Billing mounts `/webhooks/stripe` through the extension routes. Verify: the billing routes test; oracle: the route list and a non-404 response.
+- [x] 2.7 `/agents/live` renders with zero pipelines. Verify: the admin kit LiveView test; oracle: the rendered empty state.
+  - Decided 2026-10-29: the page reads and renders with no pipeline registered (`#live-queues`, no `#live-error`); the kit test starts `AtlasLive.Feed` itself, as the product supervises it.
+- [x] 2.8 Tracing egress `with_old_names` is tested or removed. Verify: the tracing test or `git grep with_old_names` empty.
+  - Decided 2026-10-29: already tested: `observability/FR-011/S2` asserts the exported span carries `axonn.run_id` beside `lagrange.run_id`; the old names stay while products pin the rename.
+- [x] 2.9 Billing mounts `/webhooks/stripe` through the extension routes. Verify: the billing routes test; oracle: the route list and a non-404 response.
+  - Decided 2026-10-29: the platform's billing notification path is `/billing/webhooks/:source` (`/webhooks/stripe` is a generated app's payments path). `Lagrange.Billing.Extension.routes/0` mounts it on `LagrangeWeb.BillingNotificationController`, the controller moved into the web kit from axonn_web; axonn drops its own scope when it adopts `lagrange_routes/1` with billing registered.
 - [ ] 2.10 The split's 3.2 schema diff has a committed test. Verify: the test.
 - [ ] 2.11 Internal-only modules carry `@doc false`; product-called functions carry a `@doc` and a usage-rules line. Verify: `mix gatehouse.surface` passes. {no-behavior: docs}
 - [x] 2.12 lagrange_app KitStandaloneTest passes with the test kit's examples. Verify: the test.

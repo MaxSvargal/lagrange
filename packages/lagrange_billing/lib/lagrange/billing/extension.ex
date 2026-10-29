@@ -3,10 +3,10 @@ defmodule Lagrange.Billing.Extension do
 
   @moduledoc """
   Billing and payments as a product registers them (`platform/FR-077`): the
-  `billing_events` queue, the renewal schedule, the billing domain and its
-  migrations, the rates check and a warning per config key still under
-  `:lagrange_platform`. A product
-  without an `extensions` section runs it by default.
+  `billing_events` queue, the renewal schedule, the provider's notification
+  route, the billing domain and its migrations, the rates check and a warning
+  per config key still under `:lagrange_platform`. A product without an
+  `extensions` section runs it by default.
   """
   @behaviour Lagrange.Extension
 
@@ -21,6 +21,16 @@ defmodule Lagrange.Billing.Extension do
 
   @impl Lagrange.Extension
   def requires, do: [:metering]
+
+  @impl Lagrange.Extension
+  def routes do
+    quote do
+      scope "/billing/webhooks", LagrangeWeb do
+        post "/credit-packs", BillingNotificationController, :receive
+        post "/:source", BillingNotificationController, :receive
+      end
+    end
+  end
 
   @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.Billing]

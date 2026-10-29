@@ -3,8 +3,8 @@ defmodule LagrangeWeb.Shell.LagrangeRoutesTest do
 
   alias LagrangeWeb.Test.Router
 
-  defp plug(method, path) do
-    case Phoenix.Router.route_info(Router, method, path, "localhost") do
+  defp plug(method, path, router \\ Router) do
+    case Phoenix.Router.route_info(router, method, path, "localhost") do
       %{plug: plug, plug_opts: action} -> {plug, action}
       :error -> :error
     end
@@ -21,5 +21,16 @@ defmodule LagrangeWeb.Shell.LagrangeRoutesTest do
     assert {LagrangeWeb.WebhookController, :receive} = plug("POST", "/webhooks/telegram")
     assert {LagrangeWeb.OrganizationController, :index} = plug("GET", "/fixture")
     assert Enum.any?(Router.__routes__(), &String.starts_with?(&1.path, "/auth/user/password"))
+  end
+
+  @tag subject: "Lagrange.Billing.Extension.routes/0/mounts-the-provider-notification"
+  test "a product registering billing mounts the provider's notification route" do
+    router = LagrangeWeb.Test.BillingRouter
+
+    for path <- ["/billing/webhooks/stripe", "/billing/webhooks/credit-packs"] do
+      assert {LagrangeWeb.BillingNotificationController, :receive} = plug("POST", path, router)
+    end
+
+    assert :error = plug("POST", "/billing/webhooks/stripe")
   end
 end

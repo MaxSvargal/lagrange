@@ -4,8 +4,9 @@ Plans, subscriptions, credit packs and the payment provider boundary, as a
 `Lagrange.Extension` on `lagrange_kernel`.
 
 - Register `Lagrange.Billing.Extension` in the product declaration; it
-  contributes the billing domain, its migrations, the `:billing_events` queue
-  and its boot checks. Configure it under `config :lagrange_billing`, not
+  contributes the billing domain, its migrations, the `:billing_events` queue,
+  its boot checks and the provider's notification route at
+  `/billing/webhooks/:source`, which `lagrange_routes/1` mounts. Configure it under `config :lagrange_billing`, not
   `config :lagrange_platform`.
 - The provider is the product's `LagrangePayments.Provider` module, named in
   `config :lagrange_billing, Lagrange.Billing.Payments, provider:`. With no
