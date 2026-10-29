@@ -1,0 +1,34 @@
+defmodule Lagrange.Storage.Extension do
+  use Boundary, top_level?: true, check: [in: false, out: false]
+  @moduledoc """
+  Storage and assets as a product registers them (`platform/FR-072`): the
+  workspace session registry and supervisor, the assets domain and its
+  migrations, and a warning per config key still under `:lagrange_platform`.
+  """
+  @behaviour Lagrange.Extension
+
+  @impl Lagrange.Extension
+  def children(_options) do
+    [
+      {Registry, keys: :unique, name: Lagrange.Storage.Workspace.Session.Registry},
+      {DynamicSupervisor,
+       strategy: :one_for_one, name: Lagrange.Storage.Workspace.Session.Supervisor}
+    ]
+  end
+
+  @impl Lagrange.Extension
+  def ash_domains, do: [Lagrange.Assets]
+
+  @impl Lagrange.Extension
+  def migrations_path, do: Application.app_dir(:lagrange_storage, "priv/repo/migrations")
+
+  @impl Lagrange.Extension
+  def boot_checks do
+    Lagrange.Config.moved_key_checks(:lagrange_storage,
+      moved_filesystem: Lagrange.Storage.Filesystem,
+      moved_objects: Lagrange.Storage.Objects,
+      moved_guard: Lagrange.Storage.Repository.Guard,
+      moved_asset: Lagrange.Assets.Asset
+    )
+  end
+end

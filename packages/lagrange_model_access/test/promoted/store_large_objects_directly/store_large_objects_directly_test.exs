@@ -11,7 +11,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.DirectUploadTest do
   alias Lagrange.Engine.Test.Generators
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, [
+    LagrangeTestKit.Config.with_config(:lagrange_storage, [
       {Lagrange.Storage.Objects,
        Keyword.put(Lagrange.Storage.Objects.config(), :ceilings,
          asset: 5_000_000_000,
@@ -229,7 +229,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.EngineStreamTest do
   @moduletag slow: "streams 200 MiB through the object store"
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, [
+    LagrangeTestKit.Config.with_config(:lagrange_storage, [
       {Lagrange.Storage.Objects,
        Keyword.put(Lagrange.Storage.Objects.config(), :ceilings,
          asset: 5_000_000_000,
@@ -411,7 +411,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.ObjectsStreamTest do
   @heap_bound 3 * @part + 8 * 1024 * 1024
 
   setup do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, [
+    LagrangeTestKit.Config.with_config(:lagrange_storage, [
       {Lagrange.Storage.Objects,
        Keyword.put(Lagrange.Storage.Objects.config(), :ceilings,
          asset: 5_000_000_000,

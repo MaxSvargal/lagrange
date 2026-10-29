@@ -78,7 +78,9 @@ defmodule Ops.Gates.Runs do
 
     for package <- [
           "lagrange_engine",
-          "lagrange_platform",
+          "lagrange_kernel",
+          "lagrange_billing",
+          "lagrange_storage",
           "lagrange_model_access",
           "lagrange_resource"
         ] do
@@ -130,7 +132,9 @@ defmodule Ops.Gates.Runs do
   end
 
   @codegen_projects [
-    {"packages/lagrange_platform", :lagrange_platform},
+    {"packages/lagrange_kernel", :lagrange_kernel},
+    {"packages/lagrange_billing", :lagrange_billing},
+    {"packages/lagrange_storage", :lagrange_storage},
     {"packages/lagrange_model_access", :lagrange_model_access},
     {"packages/lagrange_engine", :lagrange_engine},
     {"packages/lagrange_observability", :lagrange_observability}

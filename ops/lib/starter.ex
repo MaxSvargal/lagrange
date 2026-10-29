@@ -25,7 +25,7 @@ defmodule Ops.Starter do
     {"LAGRANGE_TEST_DB_NAME", nil}
   ]
 
-  @packages ~w(lagrange_platform lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
+  @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
 
   @doc "Generates the starter into `dir` and raises naming whatever fails."
   @spec check(Path.t(), Path.t()) :: :ok

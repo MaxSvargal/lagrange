@@ -6,7 +6,7 @@ defmodule Ops.TestPutEnv do
   declaration that replaces it. A call on an application no project or
   dependency defines is a fake application's own environment and is not
   reported; neither is a file of a project that cannot read `Lagrange.Config`
-  (a package that depends on neither `lagrange_resource` nor `lagrange_platform`), nor an OS
+  (a package that depends on neither `lagrange_resource` nor `lagrange_kernel`), nor an OS
   env write in one of `@os_env_sites`. Reads source.
   The calls are the `put_env` and `os_env` rows of `LagrangeGen.TestHygiene`.
   """
@@ -21,6 +21,9 @@ defmodule Ops.TestPutEnv do
 
   @ours [
     :lagrange_engine,
+    :lagrange_kernel,
+    :lagrange_billing,
+    :lagrange_storage,
     :lagrange_platform,
     :lagrange_resource,
     :lagrange_model_access

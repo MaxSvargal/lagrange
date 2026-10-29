@@ -63,7 +63,7 @@ Do not write a test that seeds a row for one tenant and reads, updates or
 destroys it as another. `Lagrange.Resource.Test.Isolation`
 (`packages/lagrange_resource/test/support/`, `platform/FR-005`-`007`)
 derives those cases from each resource's tenant policy;
-`packages/lagrange_platform/test/platform/isolation/` runs them for every
+`packages/lagrange_billing/test/platform/isolation/` runs them for every
 platform domain, async. (unenforced)
 
 Exceptions live in `Lagrange.Platform.TestSupport.Isolation.exceptions/0`, each with a

@@ -9,7 +9,8 @@ defmodule Gatehouse.Registries.ConfigKeys do
 
   Settings: `files:` (default `config/*.exs` and each package's),
   `sources:` (default each package's `lib/`, `dev/` and `test/support/`),
-  `readers:` (modules taking `app, key`, or `{module, app}` and
+  `readers:` (modules taking `app, key`, `{module, functions}` whose
+  `functions` take `app, key`, or `{module, app}` and
   `{module, app, functions}` taking `key`; default `[Application]`), `external:` (keys dependencies read),
   `apps:` (default the package directory names) and `products:`.
   """
@@ -74,6 +75,7 @@ defmodule Gatehouse.Registries.ConfigKeys do
   end
 
   defp reader({module, app, funs}), do: {module, {[app], funs}}
+  defp reader({module, funs}) when is_list(funs), do: {module, {[], funs}}
   defp reader({module, app}), do: {module, {[app], @reads}}
   defp reader(module), do: {module, {[], @reads}}
 

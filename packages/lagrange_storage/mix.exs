@@ -1,0 +1,61 @@
+defmodule LagrangeStorage.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :lagrange_storage,
+      version: @version,
+      elixir: "~> 1.18",
+      start_permanent: false,
+      compilers: [:boundary | Mix.compilers()],
+      deps: deps(),
+      lockfile: lockfile(),
+      description:
+        "Lagrange storage: tenant workspaces, object storage and assets, " <>
+          "registered by a product as an extension.",
+      package: [
+        licenses: ["MIT"],
+        links: %{},
+        files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE)
+      ],
+      docs: [
+        main: "readme",
+        extras: ["README.md", "CHANGELOG.md"],
+        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        groups_for_modules: [
+          Extension: &(&1[:tier] == :extension),
+          Storage: ~r/^Lagrange\.Storage(\.|$)/,
+          Assets: ~r/^Lagrange\.Assets(\.|$)/
+        ]
+      ]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
+
+  defp deps do
+    [
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
+      {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
+      {:boundary, "~> 0.10", runtime: false},
+      {:ash, "~> 3.0"},
+      {:ash_postgres, "~> 2.0"},
+      {:ash_oban, "~> 0.8"},
+      {:oban, "~> 2.19"},
+      {:ecto_sql, "~> 3.13"},
+      {:jason, "~> 1.2"},
+      {:req, "~> 0.5"},
+      {:req_s3, "~> 0.2"},
+      {:multipart, "~> 0.4"}
+    ]
+  end
+end

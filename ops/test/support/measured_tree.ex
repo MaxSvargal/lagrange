@@ -7,7 +7,7 @@ defmodule Ops.TestSupport.MeasuredTree do
 
   @package_roots ~w(
     packages/lagrange_engine/lib/lagrange
-    packages/lagrange_platform/lib/lagrange
+    packages/lagrange_billing/lib/lagrange
     packages/lagrange_model_access/lib/lagrange
     packages/lagrange_observability/lib/lagrange
   )

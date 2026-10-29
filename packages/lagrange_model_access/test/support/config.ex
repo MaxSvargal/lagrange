@@ -12,6 +12,8 @@ defmodule Lagrange.ModelAccess.TestSupport.Config do
     case Module.split(key) do
       ["Lagrange", "Engine" | _] -> :lagrange_engine
       ["Lagrange", "ModelAccess" | _] -> :lagrange_model_access
+      ["Lagrange", "Billing" | _] -> :lagrange_billing
+      ["Lagrange", s | _] when s in ["Storage", "Assets"] -> :lagrange_storage
       ["Lagrange" | _] -> :lagrange_platform
       _ -> :axonn
     end

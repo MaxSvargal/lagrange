@@ -7,7 +7,13 @@ defmodule Lagrange.Promoted.RunTheEngineWithoutTheBuilder.PlatformApplicationTes
   """
   use ExUnit.Case, async: true
 
-  @packages [:lagrange_platform, :lagrange_model_access, :lagrange_engine]
+  @packages [
+    :lagrange_kernel,
+    :lagrange_billing,
+    :lagrange_storage,
+    :lagrange_model_access,
+    :lagrange_engine
+  ]
 
   @tag scenario: "platform/FR-052/S2"
   test "the default job config runs every package worker, with the product's merged in" do

@@ -75,8 +75,8 @@
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/env.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/credentials/env.ex",
-      "packages/lagrange_platform/lib/lagrange/platform_release_database.ex",
-      "packages/lagrange_platform/lib/lagrange/storage/repository/availability.ex"
+      "packages/lagrange_kernel/lib/lagrange/platform_release_database.ex",
+      "packages/lagrange_storage/lib/lagrange/storage/repository/availability.ex"
     ],
     old_name: "AXONN_\\w*|axonn[-_.]\\w*",
     old_name_allowed: [
@@ -88,10 +88,20 @@
   ],
   registries: [
     baseline: "ops/baselines/registries.baseline",
+    queues: [kernel: ["packages/lagrange_kernel"]],
     config: [
       readers: [
         Application,
-        Lagrange.Config,
+        {Lagrange.Config,
+         [
+           :get_env,
+           :fetch_env,
+           :fetch_env!,
+           :compile_env,
+           :compile_env!,
+           :get_all_env,
+           :moved_env
+         ]},
         LagrangeApp.Config,
         {LagrangePayments.Config, :lagrange_payments},
         {Lagrange.ModelAccess.Config, :lagrange_model_access, [:of]}
@@ -112,7 +122,7 @@
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
     seams: "ops/seams.exs",
-    http: {Lagrange.Http, "packages/lagrange_platform/lib/lagrange/http.ex"},
+    http: {Lagrange.Http, "packages/lagrange_kernel/lib/lagrange/http.ex"},
     owner: [
       module: Lagrange.Owner,
       file: "packages/lagrange_resource/lib/lagrange/owner.ex",

@@ -114,7 +114,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
 
   @doc "Lets an asset reach 5 GB, the ceiling a product ships."
   def asset_ceiling do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, [
+    LagrangeTestKit.Config.with_config(:lagrange_storage, [
       {Lagrange.Storage.Objects,
        Keyword.update(
          Lagrange.Storage.Objects.config(),

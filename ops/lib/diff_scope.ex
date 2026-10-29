@@ -41,7 +41,7 @@ defmodule Ops.DiffScope do
   @boundary_package ~r{\A(packages/[^/]+)/(?:lib/|mix\.exs\z)}
   @boundary_whole ~r{\A(?:ops/baselines/boundary_exemptions\.tsv|packages/gatehouse/lib/gatehouse/boundary_coverage\.ex)\z}
 
-  @codegen_source ~r{\A(packages/(?:lagrange_platform|lagrange_model_access|lagrange_engine|lagrange_observability))/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
+  @codegen_source ~r{\A(packages/(?:lagrange_kernel|lagrange_billing|lagrange_storage|lagrange_model_access|lagrange_engine|lagrange_observability))/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
 
   @gate_answer_test ~r{\Apackages/[^/]+/test/.+_test\.exs\z}
   @test_support ~r{\Apackages/[^/]+/test/support/.+\.ex\z}

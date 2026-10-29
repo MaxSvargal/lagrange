@@ -23,7 +23,6 @@
       "packages/lagrange_resource/",
       "packages/lagrange_site/",
       "packages/lagrange_fonts/",
-      "packages/lagrange_media/",
       "packages/lagrange_browser/",
       "packages/lagrange_canvas/",
       "packages/lagrange_payments/",
@@ -40,6 +39,9 @@
       "packages/lagrange_ai/"
     ],
     platform: [
+      "packages/lagrange_kernel/",
+      "packages/lagrange_billing/",
+      "packages/lagrange_storage/",
       "packages/lagrange_platform/"
     ],
     framework: [

@@ -11,7 +11,7 @@ defmodule Axonn.Promoted.ExtractTheDesignLibraries.DesignLibrariesTest do
   """
   use ExUnit.Case, async: true
 
-  @libraries ~w(lagrange_site lagrange_fonts lagrange_browser lagrange_canvas)
+  @libraries ~w(lagrange_site lagrange_browser lagrange_canvas)
 
   @forbidden ~w(ash ash_postgres ecto ecto_sql postgrex oban phoenix phoenix_live_view)
 

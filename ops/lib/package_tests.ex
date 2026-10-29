@@ -10,6 +10,9 @@ defmodule Ops.PackageTests do
   @packages [
     "packages/lagrange_resource",
     "packages/lagrange_engine",
+    "packages/lagrange_kernel",
+    "packages/lagrange_billing",
+    "packages/lagrange_storage",
     "packages/lagrange_platform",
     "packages/lagrange_model_access"
   ]

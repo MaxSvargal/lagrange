@@ -1,0 +1,153 @@
+defmodule Lagrange.Product.Dsl do
+  @moduledoc """
+  The sections of a product declaration (`platform/FR-035`): `identity`,
+  `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
+  (`platform/FR-037`) and `extensions` (`platform/FR-072`).
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Product.{Capability, Channel, Extension, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Transformers, Verifiers}
+
+  @identity %Spark.Dsl.Section{
+    name: :identity,
+    describe: "Who the product is to the people it serves.",
+    schema: [
+      name: [type: :string, required: true, doc: "The product's name, as a person reads it."],
+      theme: [type: :atom, doc: "The theme the product's pages render in."],
+      home: [
+        type: :string,
+        default: "/",
+        doc: "Where a person lands after picking, joining or creating an organization."
+      ],
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      payments: [
+        type: :module,
+        doc: "The payment provider module the billing extension charges through."
+      ]
+    ]
+  }
+
+  @subject %Spark.Dsl.Entity{
+    name: :subject,
+    describe: "A notification subject a person can turn on or off.",
+    target: Subject,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      sender: [type: :module, required: true, doc: "The module that sends its notification."],
+      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."],
+      urgent?: [
+        type: :boolean,
+        default: false,
+        doc: "Whether linking a messenger chat switches it on there (`accounts/FR-045`)."
+      ]
+    ]
+  }
+
+  @channel %Spark.Dsl.Entity{
+    name: :channel,
+    describe: "A channel notifications leave through.",
+    target: Channel,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      adapter: [
+        type: :module,
+        required: true,
+        doc: "The module that delivers, an `Lagrange.Accounts.Notification.Channel`."
+      ]
+    ]
+  }
+
+  @notifications %Spark.Dsl.Section{
+    name: :notifications,
+    describe: "The notification subjects, besides the platform's own, and the channels.",
+    entities: [@subject, @channel]
+  }
+
+  @kind %Spark.Dsl.Entity{
+    name: :kind,
+    describe: "A guidance kind.",
+    target: Kind,
+    args: [:name],
+    schema: [name: [type: :atom, required: true]]
+  }
+
+  @guidance %Spark.Dsl.Section{
+    name: :guidance,
+    describe: "The guidance kinds, in the order a person is asked.",
+    entities: [@kind]
+  }
+
+  @meter %Spark.Dsl.Entity{
+    name: :meter,
+    describe: "A quantity the product meters.",
+    target: Meter,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      unit: [type: :atom, required: true, doc: "One of `Lagrange.Product.units/0`."]
+    ]
+  }
+
+  @meters %Spark.Dsl.Section{
+    name: :meters,
+    describe: "The meters, in the order they are reported.",
+    entities: [@meter]
+  }
+
+  @source %Spark.Dsl.Entity{
+    name: :source,
+    describe: "An inbound webhook source.",
+    target: Source,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      verifier: [type: :module, required: true, doc: "An `Lagrange.Webhooks.Inbound` module."]
+    ]
+  }
+
+  @inbound %Spark.Dsl.Section{
+    name: :inbound,
+    describe: "The inbound webhook sources.",
+    entities: [@source]
+  }
+
+  @capability %Spark.Dsl.Entity{
+    name: :capability,
+    describe: "A capability the product owns, as `:app_hosting`.",
+    target: Capability,
+    args: [:name],
+    schema: [name: [type: :atom, required: true]]
+  }
+
+  @capabilities %Spark.Dsl.Section{
+    name: :capabilities,
+    describe: "The capabilities whose processes, queues and routes the release holds.",
+    entities: [@capability]
+  }
+
+  @extension %Spark.Dsl.Entity{
+    name: :extension,
+    describe: "A `Lagrange.Extension` the release runs.",
+    target: Extension,
+    args: [:module],
+    schema: [
+      module: [type: :atom, required: true],
+      options: [type: :keyword_list, default: [], doc: "What the extension's `children/1` receives."]
+    ]
+  }
+
+  @extensions %Spark.Dsl.Section{
+    name: :extensions,
+    describe:
+      "The extensions the release runs, in start order. Without the section, the platform's default set; an empty one runs the kernel only.",
+    entities: [@extension]
+  }
+
+  use Spark.Dsl.Extension,
+    sections: [@identity, @notifications, @guidance, @meters, @inbound, @capabilities, @extensions],
+    transformers: [Transformers.Check],
+    verifiers: [Verifiers.Modules, Verifiers.Extensions]
+end

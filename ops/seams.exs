@@ -4,13 +4,13 @@
 # why it may. A test-hygiene row is keyed by its rule's name.
 %{
   "repository_writers" => [
-    "packages/lagrange_platform/lib/lagrange/storage/workspace/session.ex"
+    "packages/lagrange_storage/lib/lagrange/storage/workspace/session.ex"
   ],
   "one_metering_seam" => [
     "packages/lagrange_model_access/lib/lagrange/model_access/cli/invoke.ex"
   ],
   "one_webauthn_seam" => [
-    "packages/lagrange_platform/lib/lagrange/passkeys.ex"
+    "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   ],
   "http_seam" => %{
     "packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex" =>
@@ -20,10 +20,10 @@
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex" =>
       "polls a generated app this platform is running on loopback; it is a " <>
         "readiness gate, not a reference fetch, and no designer names its address",
-    "packages/lagrange_platform/lib/lagrange/http.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/http.ex" =>
       "the service seam: one timeout, one body cap and one error shape for " <>
         "every port's Http adapter",
-    "packages/lagrange_platform/lib/lagrange/storage/objects.ex" =>
+    "packages/lagrange_storage/lib/lagrange/storage/objects.ex" =>
       "speaks S3 through ReqS3's signing steps; the store is this " <>
         "platform's own bucket, not a service a person names",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex" =>
@@ -72,13 +72,13 @@
     "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
       "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
         "deliberately declares no read that could own the filter (see its moduledoc)",
-    "packages/lagrange_platform/lib/lagrange/platform_migrations.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "reads the repo's migration config and inserts split parts' versions into " <>
         "`schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does",
-    "packages/lagrange_platform/lib/lagrange/metering/actions/run_spend.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
-    "packages/lagrange_platform/lib/lagrange/metering/metering.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/metering/metering.ex" =>
       "`platform_tokens_by_tenant/1` sums a page of tenants, each over its own " <>
         "period, grouped by tenant in one statement; an Ash aggregate cannot group",
     "packages/lagrange_engine/lib/lagrange/engine/evals/experiments/figures.ex" =>
@@ -91,7 +91,7 @@
     "packages/lagrange_engine/lib/lagrange/engine/validations/declared_by.ex" =>
       "reads one run's pipeline column inside a child row's validation; " <>
         "an Ash read there would run the run's policies under the child's actor",
-    "packages/lagrange_platform/lib/lagrange/tenancy/workers/backfill_content_key.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/tenancy/workers/backfill_content_key.ex" =>
       "fills tenant_id on run child tables in 5,000-row UPDATE ... FROM batches; " <>
         "no Ash action expresses a set-based update across a join",
     "packages/lagrange_engine/lib/lagrange/engine/atlas/live.ex" =>
@@ -113,15 +113,15 @@
         "aggregate groups by a column",
     "packages/lagrange_engine/lib/lagrange/engine/teardown.ex" =>
       "cancels `Oban.Job` rows by `args->>'run_id'`; no Ash resource owns `oban_jobs`",
-    "packages/lagrange_platform/lib/lagrange/tenancy/fair_engine.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex" =>
       "an `Oban.Engine` implementation; it is Oban's own job table",
     "packages/lagrange_engine/lib/lagrange/engine/workers/stage_worker.ex" =>
       "writes its wait counter into `Oban.Job.meta`",
-    "packages/lagrange_platform/lib/lagrange/tenancy/purge.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/tenancy/purge.ex" =>
       "counted batched DELETEs of a finalized organization's rows; each WHERE " <>
         "is compiled from an Ash filter via `Ash.Query.data_layer_query/1`, " <>
         "plus one migration ledger table no resource owns",
-    "packages/lagrange_platform/lib/lagrange/tenancy/changes/hold_provision_claim.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/tenancy/changes/hold_provision_claim.ex" =>
       "clears a claim column after the transaction without running the " <>
         "tenant's update validations; a failure is logged and swallowed",
     "packages/lagrange_engine/lib/lagrange/engine/changes/name_a_settled_call.ex" =>
@@ -132,7 +132,7 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_runner.ex" =>
       "`Repo.transaction` around a lease release and its settle job's insert, " <>
         "so neither lands without the other",
-    "packages/lagrange_platform/lib/lagrange/advisory_lock.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/advisory_lock.ex" =>
       "takes `pg_advisory_xact_lock` inside a transaction; the lock is a " <>
         "PostgreSQL primitive with no rows and no resource to own it",
     "packages/lagrange_engine/lib/lagrange/engine/workers/raw_capture_sweep_worker.ex" =>
@@ -147,10 +147,10 @@
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",
-    "packages/lagrange_platform/lib/lagrange/tenancy/workers/resume_suspended_jobs.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/tenancy/workers/resume_suspended_jobs.ex" =>
       "retries a tenant's `Oban.Job` rows a suspension cancelled, by `args->>'tenant_id'` " <>
         "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
-    "packages/lagrange_model_access/lib/lagrange/model_access/platform_application.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/platform_application.ex" =>
       "counts `available` `Oban.Job` rows per queue outside the running set at boot; " <>
         "no Ash resource owns `oban_jobs`"
   },
@@ -174,9 +174,9 @@
   },
   "req_through_http" => [
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
-    "packages/lagrange_platform/lib/lagrange/http.ex",
+    "packages/lagrange_kernel/lib/lagrange/http.ex",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex",
-    "packages/lagrange_platform/lib/lagrange/storage/objects.ex",
+    "packages/lagrange_storage/lib/lagrange/storage/objects.ex",
     "packages/lagrange_model_access/lib/lagrange/model_access/api/provider/anthropic.ex",
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex",
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
@@ -272,9 +272,9 @@
       "names a backend per compiled provider, a closed set",
     "packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex" =>
       "a generator: names the app's own modules, in a mix run",
-    "packages/lagrange_platform/lib/lagrange/accounts/organization_creation.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/accounts/organization_creation.ex" =>
       "names a refusal per tenant state, a closed enum",
-    "packages/lagrange_platform/lib/lagrange/passkeys/strategy/transformer.ex" =>
+    "packages/lagrange_kernel/lib/lagrange/passkeys/strategy/transformer.ex" =>
       "a Spark transformer: names an action per declared strategy, at compile time",
     "packages/lagrange_resource/lib/lagrange/resource/effects/check.ex" =>
       "a compile-time check: names modules the resource's source aliases",
@@ -315,14 +315,12 @@
   "support_require" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
       "loads the migration templates a product copies, which nothing compiles",
-    "packages/lagrange_platform/test/lagrange/outbox/worker_name_migrations_test.exs" =>
+    "packages/lagrange_kernel/test/lagrange/outbox/worker_name_migrations_test.exs" =>
       "loads the migration templates a product copies, which nothing compiles",
     "packages/lagrange_browser/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",
-    "packages/lagrange_media/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_canvas/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",
-    "packages/lagrange_fonts/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_site/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_web_kit/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names",

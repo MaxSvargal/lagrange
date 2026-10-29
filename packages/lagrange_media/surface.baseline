@@ -1,6 +1,0 @@
-# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-dead LagrangeMedia.Provider.modalities/0
-dead LagrangeMedia.Providers.Fake.charged/1
-dead LagrangeMedia.Providers.Fake.fail/3
-own-package LagrangeMedia.Cost.new/2
-test-only LagrangeMedia.Providers.Fake.time_out/1

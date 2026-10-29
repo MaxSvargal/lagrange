@@ -114,7 +114,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-070/S4"
   test "the Lagrange.Billing rates win over the old key, with one warning at boot" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    LagrangeTestKit.Config.with_config(:lagrange_billing, %{
       Lagrange.Billing => [rates: "USD:EUR=0.5"],
       Rates => [rates: "USD:EUR=0.9"]
     })
