@@ -12,7 +12,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   the refs over the product's packages and the CHANGELOG lines they added.
   It does not commit, and exits non-zero when a step fails.
 
-  The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`.
+  The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
+  `mix deps.update lagrange` fetches the ref from it rather than the pin's
+  `git:` URL, so a ref that exists only in that checkout works.
   `--dry-run` writes nothing: it prints the pin's diff, the upgraders it would
   run and the message. `--json` prints the steps and their results as JSON.
 
@@ -27,6 +29,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @message "tmp/lagrange_upgrade_message.txt"
   @child_env ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE LAGRANGE_PATH)
   @pin ~r/(\{:lagrange,[^}]*?\bref:\s*")([^"]+)(")/s
+  @url ~r/\{:lagrange,[^}]*?\b(git|github):\s*"([^"]+)"/s
 
   @impl Mix.Task
   def run(argv) do
@@ -47,7 +50,13 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       end
 
     unless commit?(ref), do: git(["fetch", "--quiet", "origin"])
-    unless commit?(ref), do: Mix.raise("The framework checkout has no ref #{ref}")
+
+    unless commit?(ref),
+      do:
+        Mix.raise(
+          "#{checkout()} has no ref #{ref}, and fetching its origin did not bring it. " <>
+            "Fetch or commit #{ref} into that checkout, or set LAGRANGE_PATH to a checkout that has it."
+        )
 
     steps = if opts[:dry_run], do: plan(old, ref), else: upgrade(mix_exs, old, ref, opts[:json])
     report(steps, opts[:json])
@@ -57,7 +66,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp upgrade(mix_exs, old, new, quiet?) do
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = %{step: "pin", from: old, to: new, result: "ok"}
-    deps = step("deps.update", ["deps.update", "lagrange"], quiet?)
+    deps = step("deps.update", ["deps.update", "lagrange"], quiet?, from_checkout(mix_exs))
 
     upgraders =
       for package <- upgraders(new),
@@ -86,11 +95,31 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       [%{step: "message", path: @message, result: "planned", message: message(old, new)}]
   end
 
-  defp step(name, args, quiet?) do
-    case Mix.shell().cmd(Enum.join(["mix" | args], " "), quiet: quiet? == true, env: child_env()) do
+  defp step(name, args, quiet?, env \\ []) do
+    command = Enum.join(["mix" | args], " ")
+
+    case Mix.shell().cmd(command, quiet: quiet? == true, env: child_env() ++ env) do
       0 -> %{step: name, result: "ok"}
       status -> %{step: name, result: "failed", exit: status}
     end
+  end
+
+  defp from_checkout(mix_exs) do
+    case Regex.run(@url, mix_exs) do
+      [_pin, "git", url] -> redirect(url)
+      [_pin, "github", repo] -> redirect("https://github.com/#{repo}.git")
+      nil -> []
+    end
+  end
+
+  defp redirect(url) do
+    [
+      {"GIT_CONFIG_COUNT", "2"},
+      {"GIT_CONFIG_KEY_0", "url.#{Path.expand(checkout())}.insteadOf"},
+      {"GIT_CONFIG_VALUE_0", url},
+      {"GIT_CONFIG_KEY_1", "uploadpack.allowAnySHA1InWant"},
+      {"GIT_CONFIG_VALUE_1", "true"}
+    ]
   end
 
   defp child_env, do: for(name <- @child_env, do: {name, LagrangeApp.Env.get(name)})
@@ -171,12 +200,12 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       "\n"
   end
 
+  defp checkout, do: LagrangeApp.Env.get("LAGRANGE_PATH") || "deps/lagrange"
+
   defp commit?(ref), do: match?({:ok, _}, git(["cat-file", "-e", "#{ref}^{commit}"]))
 
   defp git(args) do
-    case System.cmd("git", ["-C", LagrangeApp.Env.get("LAGRANGE_PATH") || "deps/lagrange" | args],
-           stderr_to_stdout: true
-         ) do
+    case System.cmd("git", ["-C", checkout() | args], stderr_to_stdout: true) do
       {out, 0} -> {:ok, out}
       {_out, _status} -> :error
     end

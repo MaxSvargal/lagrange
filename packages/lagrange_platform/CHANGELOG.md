@@ -3,7 +3,9 @@
 ## Unreleased
 
 - `lagrange_platform` is split into `lagrange_kernel`, `lagrange_billing` and
-  `lagrange_storage`, and depends on all three.
+  `lagrange_storage`, and depends on all three. Its config no longer lists
+  the billing and storage domains under `:lagrange_kernel`; each package
+  lists its own.
 
 ### Breaking
 

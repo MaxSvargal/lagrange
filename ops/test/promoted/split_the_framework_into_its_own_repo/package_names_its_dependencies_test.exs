@@ -4,7 +4,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
 
   `platform/FR-067/S1`, `S2` -- a package's lib names only modules its own
   package, a production dependency, or a guarded optional dependency
-  defines, and never a module defined under a package's test tree.
+  defines, and never a module defined under a package's test tree; an app's
+  configured `ash_domains` are its own package's.
   """
   use ExUnit.Case, async: true
 
@@ -60,6 +61,25 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
           not Map.has_key?(lib, name),
           uniq: true,
           do: "#{Path.relative_to(path, @root)}: #{inspect(name)}"
+
+    assert bad == [], Enum.join(bad, "\n")
+  end
+
+  @tag subject: "platform/FR-067/an-app-s-ash-domains-are-its-own"
+  test "a package config lists under each app's ash_domains only domains that package defines",
+       %{lib: lib} do
+    bad =
+      for glob <- ["config/*.exs", "packages/*/config/*.exs"],
+          path <- Path.wildcard(Path.join(@root, glob)),
+          env <- [:dev, :test, :prod],
+          {app, settings} <- Config.Reader.read!(path, env: env, target: :host),
+          Keyword.keyword?(settings),
+          domain <- Keyword.get(settings, :ash_domains, []),
+          owners = Map.get(lib, domain, []),
+          owners != [] and Atom.to_string(app) not in owners,
+          uniq: true,
+          do:
+            "#{Path.relative_to(path, @root)}: #{app} names #{inspect(domain)} (#{Enum.join(owners, ", ")})"
 
     assert bad == [], Enum.join(bad, "\n")
   end
