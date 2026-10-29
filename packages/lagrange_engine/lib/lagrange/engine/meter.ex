@@ -6,8 +6,8 @@ defmodule Lagrange.Engine.Meter do
 
   `config :lagrange_engine, Lagrange.Engine, meter:` names the implementation;
   `resources: [consumption: ..., consumption_table: ...]` names the
-  consumption resource the engine's figures read and its table
-  (`"consumption_records"` unless set), at compile time.
+  consumption resource the engine's figures read (`Lagrange.Engine.HostConsumption`
+  unless set) and its table (`"consumption_records"` unless set), at compile time.
   """
   @moduledoc tier: :extension
 
@@ -28,7 +28,7 @@ defmodule Lagrange.Engine.Meter do
 
   @doc "The consumption resource the figures read."
   @spec consumption() :: module()
-  def consumption, do: Keyword.fetch!(@resources, :consumption)
+  def consumption, do: Keyword.get(@resources, :consumption, Lagrange.Engine.HostConsumption)
 
   @doc false
   @spec consumption_table() :: String.t()

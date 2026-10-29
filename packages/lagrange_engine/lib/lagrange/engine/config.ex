@@ -61,7 +61,8 @@ defmodule Lagrange.Engine.Config do
 
   @doc """
   The Oban queues and their limits: `queues:` as a list, or as an `{m, f, a}`
-  the host answers; else the running instance's.
+  the host answers; else the running instance's, or with none running the
+  engine's own (`Lagrange.Engine.Kernel.queues/0`).
   """
   @spec queues() :: keyword()
   def queues do
@@ -80,6 +81,6 @@ defmodule Lagrange.Engine.Config do
   defp running_queues do
     Oban.config(oban()).queues
   rescue
-    RuntimeError -> []
+    RuntimeError -> Lagrange.Engine.Kernel.queues()
   end
 end

@@ -47,6 +47,8 @@ defmodule Lagrange.Platform.Repo do
         {:ok, Keyword.replace_lazy(config, :pool_size, &__pool_size__/1)}
       end
 
+      defoverridable init: 2
+
       if unquote(pool_size) do
         defp __pool_size__(:derived),
           do: unquote(pool_size).default(otp_app: unquote(otp_app))

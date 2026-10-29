@@ -3,8 +3,10 @@ if Code.ensure_loaded?(Igniter) do
     @moduledoc """
     Moves a product off `lagrange.exs` (`platform/FR-079`). Each evaluation
     of it becomes the inline expression, and `@lagrange` folds into
-    `lagrange/1`. The package config files a config file imports are
-    inlined per environment, a test helper's package migration list becomes
+    `lagrange/1`. A config file's package config imports go; of the keys
+    they gave the product, the product-owned ones it does not set itself are
+    written into it, or into the environment's file where only some
+    environments had them. A test helper's package migration list becomes
     `LagrangeTestKit.migration_paths/0`, `.gatehouse.exs` stops listing
     `lagrange.exs`, and the file goes.
     """
@@ -14,6 +16,38 @@ if Code.ensure_loaded?(Igniter) do
     @migrations ~r/lagrange_\w+\/(?:priv\/repo|dev\/standalone)|packages\[:lagrange_\w+\]|dev\/standalone\/migrations/
     @own_migrations ~s|LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]|
     @envs [:dev, :test, :prod]
+    @product_owned [
+      {:ash, :default_string_length_count},
+      {:ash_oban, :pro?},
+      {:swoosh, :api_client},
+      {:logger, :level},
+      {:bcrypt_elixir, :log_rounds},
+      {:lagrange_kernel, :ash_domains},
+      {:lagrange_billing, :ash_domains},
+      {:lagrange_storage, :ash_domains},
+      {:lagrange_engine, :ash_domains},
+      {:lagrange_kernel, Lagrange.Tenancy.Tenant},
+      {:lagrange_storage, Lagrange.Assets.Asset},
+      {:lagrange_resource, :repo},
+      {:lagrange_resource, :tenant_source},
+      {:lagrange_resource, :effects_outbox},
+      {:lagrange_resource, :operator_access},
+      {:lagrange_resource, Lagrange.Verification.Runtime},
+      {:lagrange_kernel, :identity_base_url},
+      {:lagrange_kernel, :identity_from},
+      {:lagrange_kernel, :token_signing_secret},
+      {:lagrange_kernel, Lagrange.Mailer},
+      {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords},
+      {:lagrange_kernel, Lagrange.Tenancy.Lifecycle},
+      {:lagrange_kernel, Lagrange.Platform},
+      {:lagrange_kernel, :spend_bound_consulters},
+      {:lagrange_engine, Lagrange.Engine,
+       only: ~w(pipelines pubsub task_supervisor store workspace tenants meter harness models)a},
+      {:lagrange_engine, Lagrange.Engine.Tenants.ActiveCache},
+      {:lagrange_engine, Lagrange.Engine.Roles.Model},
+      {:lagrange_storage, Lagrange.Storage.Filesystem,
+       source: ~s|[root: Path.expand("../tmp/storage", __DIR__)]|}
+    ]
     @sources ~w(mix.exs .gatehouse.exs config/*.exs test/**/*.exs apps/*/mix.exs apps/*/config/*.exs
                 apps/*/test/**/*.exs)
 
@@ -29,41 +63,58 @@ if Code.ensure_loaded?(Igniter) do
           )
         end)
 
-      app = Mix.Project.config()[:app]
-
       igniter =
         for source <- Rewrite.sources(igniter.rewrite),
             path = Rewrite.Source.get(source, :path),
             String.ends_with?(path, ".exs") or Path.basename(path) == "mix.exs",
             reduce: igniter do
-          igniter -> rewrite(igniter, path, app)
+          igniter -> rewrite(igniter, path)
         end
 
       if File.exists?("lagrange.exs"), do: Igniter.rm(igniter, "lagrange.exs"), else: igniter
     end
 
-    defp rewrite(igniter, path, app) do
+    defp rewrite(igniter, path) do
       source = Rewrite.source!(igniter.rewrite, path)
       content = Rewrite.Source.get(source, :content)
 
-      case transform(path, content, app) do
-        {:ok, ^content} ->
-          igniter
+      case transform(path, content) do
+        {:ok, ^content, apart} ->
+          append(igniter, apart)
 
-        {:ok, updated} ->
+        {:ok, updated, apart} ->
           igniter
           |> Igniter.update_file(path, &Rewrite.Source.update(&1, :content, updated))
           |> Igniter.format([path])
+          |> append(apart)
 
         {:warning, message} ->
           Igniter.add_warning(igniter, "#{path}: #{message}")
       end
     end
 
+    defp append(igniter, apart) do
+      Enum.reduce(apart, igniter, fn {path, text}, igniter ->
+        igniter
+        |> Igniter.include_existing_file(path)
+        |> Igniter.update_file(path, fn source ->
+          content = Rewrite.Source.get(source, :content)
+
+          Rewrite.Source.update(
+            source,
+            :content,
+            String.trim_trailing(content) <> "\n\n" <> text <> "\n"
+          )
+        end)
+        |> Igniter.format([path])
+      end)
+    end
+
     @doc false
-    @spec transform(Path.t(), String.t(), atom()) :: {:ok, String.t()} | {:warning, String.t()}
-    def transform(path, content, app) do
-      with {:ok, content} <- inline_config(path, content, app) do
+    @spec transform(Path.t(), String.t()) ::
+            {:ok, String.t(), %{Path.t() => String.t()}} | {:warning, String.t()}
+    def transform(path, content) do
+      with {:ok, content, apart} <- inline_config(path, content) do
         content =
           content
           |> expressions()
@@ -72,7 +123,7 @@ if Code.ensure_loaded?(Igniter) do
           |> gatehouse(path)
           |> drop_unused_bindings()
 
-        {:ok, content}
+        {:ok, content, apart}
       end
     end
 
@@ -152,31 +203,38 @@ if Code.ensure_loaded?(Igniter) do
           end)
     end
 
-    defp inline_config(path, content, app) do
+    defp inline_config(path, content) do
       with true <- config_file?(path),
            {:ok, ast} <- Sourceror.parse_string(content),
-           statements = statements(ast),
-           wiring = wiring(statements),
+           wiring = wiring(statements(ast)),
            true <- wiring != [] do
-        case inlined(path, content, wiring, app) do
-          {:ok, text} ->
+        own =
+          replace_statements(content, fn node, _text ->
+            if(node in wiring, do: :remove, else: :keep)
+          end)
+
+        case owned(path, content, own, wiring) do
+          {:ok, per_env} ->
+            {shared, apart} = place(per_env, path)
             [first | _rest] = wiring
 
-            {:ok,
-             replace_statements(content, fn node, _text ->
-               cond do
-                 node == first -> {:replace, text}
-                 node in wiring -> :remove
-                 true -> :keep
-               end
-             end)}
+            content =
+              replace_statements(content, fn node, _text ->
+                cond do
+                  node == first and shared != "" -> {:replace, shared}
+                  node in wiring -> :remove
+                  true -> :keep
+                end
+              end)
+
+            {:ok, content, apart}
 
           {:error, message} ->
             {:warning, message}
         end
       else
-        false -> {:ok, content}
-        {:error, _parse} -> {:ok, content}
+        false -> {:ok, content, %{}}
+        {:error, _parse} -> {:ok, content, %{}}
       end
     end
 
@@ -224,150 +282,103 @@ if Code.ensure_loaded?(Igniter) do
       end)
     end
 
-    defp inlined(path, content, wiring, app) do
-      probe =
-        Path.join(
-          Path.dirname(path),
-          ".lagrange_layout_#{System.unique_integer([:positive])}.exs"
-        )
-
+    defp owned(path, content, own, wiring) do
+      dir = Path.dirname(path)
+      probe = Path.join(dir, ".lagrange_layout_#{System.unique_integer([:positive])}.exs")
+      own_probe = Path.join(dir, ".lagrange_layout_own_#{System.unique_integer([:positive])}.exs")
       File.write!(probe, "import Config\n\n" <> Enum.map_join(wiring, "\n\n", &text(content, &1)))
+      File.write!(own_probe, own)
 
       try do
-        texts =
-          for env <- @envs do
-            {_config, imports} = Config.Reader.read_imports!(probe, env: env)
-            imports = imports |> Enum.reverse() |> List.delete(Path.expand(probe))
-            {env, expand_direct(imports, env, app)}
-          end
-
-        {:ok, branches(texts)}
+        {:ok,
+         for env <- @envs do
+           framework = Config.Reader.read!(probe, env: env)
+           product = Config.Reader.read!(own_probe, env: env)
+           {env, Enum.flat_map(@product_owned, &missing(&1, framework, product))}
+         end}
       rescue
-        error -> {:error, "could not inline its framework config: " <> Exception.message(error)}
+        error -> {:error, "could not read its framework config: " <> Exception.message(error)}
       after
         File.rm(probe)
+        File.rm(own_probe)
       end
     end
 
-    defp expand_direct(imports, env, app) do
-      {chunks, _covered} =
-        Enum.reduce(imports, {[], MapSet.new()}, fn file, {chunks, covered} ->
-          if MapSet.member?(covered, file) do
-            {chunks, covered}
-          else
-            {text, files} = expand(file, env, app)
-            {[text | chunks], MapSet.union(covered, MapSet.new([file | files]))}
+    defp missing({app, key}, framework, product), do: missing({app, key, []}, framework, product)
+
+    defp missing({app, key, opts}, framework, product) do
+      given = get_in(framework, [app, key])
+      set = get_in(product, [app, key])
+
+      value =
+        cond do
+          given == nil ->
+            nil
+
+          set == nil ->
+            given
+
+          Keyword.keyword?(given) and Keyword.keyword?(set) ->
+            Keyword.drop(given, Keyword.keys(set))
+
+          true ->
+            nil
+        end
+
+      value =
+        if is_list(opts[:only]) and is_list(value),
+          do: Keyword.take(value, opts[:only]),
+          else: value
+
+      cond do
+        value in [nil, []] -> []
+        source = opts[:source] -> [{app, key, {:source, source}}]
+        true -> [{app, key, value}]
+      end
+    end
+
+    defp place(per_env, path) do
+      everywhere =
+        per_env |> Enum.map(&MapSet.new(elem(&1, 1))) |> Enum.reduce(&MapSet.intersection/2)
+
+      shared = for entry <- elem(hd(per_env), 1), entry in everywhere, do: entry
+      dir = Path.dirname(path)
+
+      {guarded, apart} =
+        Enum.reduce(per_env, {[], %{}}, fn {env, entries}, {guarded, apart} ->
+          case entries -- shared do
+            [] ->
+              {guarded, apart}
+
+            entries ->
+              env_file = Path.join(dir, "#{env}.exs")
+
+              if File.exists?(env_file),
+                do: {guarded, Map.put(apart, env_file, render(entries))},
+                else:
+                  {guarded ++
+                     ["if config_env() == #{inspect(env)} do\n#{render(entries)}\nend"], apart}
           end
         end)
 
-      chunks |> Enum.reverse() |> Enum.reject(&(&1 == "")) |> Enum.join("\n\n")
+      {Enum.join(Enum.reject([render(shared) | guarded], &(&1 == "")), "\n\n"), apart}
     end
 
-    defp expand(file, env, app) do
-      source = File.read!(file)
-      expand_statements(statements(Sourceror.parse_string!(source)), source, file, env, app)
-    end
+    defp render(entries) do
+      Enum.map_join(entries, "\n", fn {app, key, value} ->
+        value =
+          case value do
+            {:source, source} -> Code.string_to_quoted!(source)
+            value -> Macro.escape(value)
+          end
 
-    defp expand_statements(statements, source, file, env, app) do
-      {chunks, files} =
-        Enum.reduce(statements, {[], []}, fn node, {chunks, files} ->
-          {chunk, more} = expand_statement(node, source, file, env, app)
-          {[chunk | chunks], files ++ more}
-        end)
+        args =
+          if Macro.classify_atom(key) == :alias,
+            do: [app, key, value],
+            else: [app, [{key, value}]]
 
-      {chunks |> Enum.reverse() |> join(), files}
-    end
-
-    defp expand_statement(
-           {:import, _, [{:__aliases__, _, [:Config]}]},
-           _source,
-           _file,
-           _env,
-           _app
-         ),
-         do: {:drop, []}
-
-    defp expand_statement({:import_config, _, [arg]} = node, source, file, env, app) do
-      case literal(arg) do
-        {:ok, relative} ->
-          nested = Path.expand(relative, Path.dirname(file))
-          {text, files} = expand(nested, env, app)
-          {{:text, text}, [nested | files]}
-
-        :error ->
-          {{:lines, text(source, node)}, []}
-      end
-    end
-
-    defp expand_statement({:if, _, [condition, [{_do, body}]]} = node, source, file, env, app) do
-      if contains?(node, :import_config) do
-        if holds?(condition, env, app) do
-          expand_statements(statements(body), source, file, env, app)
-          |> then(fn {text, files} -> {{:text, text}, files} end)
-        else
-          {:drop, []}
-        end
-      else
-        {{:lines, text(source, node)}, []}
-      end
-    end
-
-    defp expand_statement(node, source, _file, _env, _app), do: {{:lines, text(source, node)}, []}
-
-    defp join(chunks) do
-      chunks
-      |> Enum.chunk_by(&match?({:lines, _}, &1))
-      |> Enum.flat_map(fn
-        [{:lines, _} | _] = run -> [Enum.map_join(run, "\n", fn {:lines, text} -> text end)]
-        run -> for {:text, text} <- run, do: text
+        Sourceror.to_string({:config, [], args}, locals_without_parens: [config: :*])
       end)
-      |> Enum.reject(&(&1 in ["", :drop]))
-      |> Enum.join("\n\n")
-    end
-
-    defp holds?(condition, env, app) do
-      quoted =
-        condition
-        |> Sourceror.to_string()
-        |> Code.string_to_quoted!()
-        |> Macro.prewalk(fn
-          {:config_env, _, []} -> env
-          {{:., _, [{:__aliases__, _, [:Mix, :Project]}, :config]}, _, []} -> [app: app]
-          node -> node
-        end)
-
-      {value, _binding} = Code.eval_quoted(quoted)
-      value
-    end
-
-    defp literal({:__block__, _, [string]}) when is_binary(string), do: {:ok, string}
-    defp literal(string) when is_binary(string), do: {:ok, string}
-    defp literal(_node), do: :error
-
-    defp branches(texts) do
-      groups = texts |> Enum.group_by(&elem(&1, 1), &elem(&1, 0)) |> Enum.to_list()
-
-      case groups do
-        [{text, _envs}] ->
-          text
-
-        groups ->
-          [{default, _} | rest] = Enum.sort_by(groups, fn {_text, envs} -> -length(envs) end)
-
-          clauses =
-            for {text, envs} <- Enum.sort_by(rest, &elem(&1, 1)) do
-              head =
-                case envs do
-                  [env] -> inspect(env)
-                  envs -> "env when env in #{inspect(envs)}"
-                end
-
-              "#{head} ->\n#{text}\n"
-            end
-
-          "case config_env() do\n" <>
-            Enum.join(clauses, "\n") <> "\n_ ->\n" <> default <> "\nend"
-      end
     end
 
     defp replace_statements(content, decide) do

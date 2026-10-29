@@ -322,7 +322,8 @@ defmodule LagrangeTestKit do
   end
 
   defp use_bucket({app, key}, env) do
-    config = Application.get_env(app, key, [])
+    config = LagrangeTestKit.Bucket.connection(Application.get_env(app, key, []), env)
+    Application.put_env(app, key, config)
 
     case LagrangeTestKit.Bucket.provision(config, env) do
       {:ok, name} ->

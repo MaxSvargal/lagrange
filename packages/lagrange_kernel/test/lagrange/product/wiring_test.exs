@@ -132,7 +132,7 @@ defmodule Lagrange.Product.WiringTest do
   end
 
   @tag scenario: "platform/FR-079/S2"
-  test "the upgrade moves a Reelsberry-shaped product off lagrange.exs with the same config",
+  test "the upgrade moves a Reelsberry-shaped product off lagrange.exs, writing only product-owned keys",
        %{product: product} do
     before = File.cd!(product, fn -> configs() end)
     refute Wiring.findings(product) == []
@@ -165,12 +165,32 @@ defmodule Lagrange.Product.WiringTest do
 
     after_ = File.cd!(product, fn -> configs() end)
 
-    for env <- [:dev, :test, :prod] do
-      {root_before, rest_before} = pop_storage_root(before[env])
-      {root_after, rest_after} = pop_storage_root(after_[env])
-      assert rest_after == rest_before, "#{env} differs"
-      assert root_before == nil or root_after == Path.join(product, "tmp/test-tenant-storage")
+    for env <- [:dev, :test, :prod],
+        key <- [
+          [:ash, :default_string_length_count],
+          [:lagrange_kernel, :ash_domains],
+          [:lagrange_engine, :ash_domains],
+          [:lagrange_kernel, Lagrange.Tenancy.Tenant],
+          [:lagrange_storage, Lagrange.Assets.Asset],
+          [:lagrange_resource, :repo],
+          [:lagrange_resource, :tenant_source],
+          [:lagrange_kernel, Lagrange.Tenancy.Lifecycle],
+          [:lagrange_engine, Lagrange.Engine, :store]
+        ] do
+      assert get_in(after_[env], key) == get_in(before[env], key), "#{env} #{inspect(key)}"
     end
+
+    assert get_in(after_.test, [:lagrange_resource, :repo]) == ProductApp.Repo
+    assert get_in(after_.test, [:lagrange_kernel, Lagrange.Platform.TestRepo]) == nil
+    assert get_in(after_.test, [:lagrange_kernel, Lagrange.Webhooks]) == nil
+
+    assert get_in(after_.test, [:lagrange_storage, Lagrange.Storage.Filesystem, :root]) ==
+             Path.join(product, "tmp/storage")
+
+    config = File.read!(Path.join(product, "config/config.exs"))
+    refute config =~ ~r/AXONN_|TestRepo|TestSupport|Fixture/
+    assert length(String.split(config, "\n")) - length(String.split(@config, "\n")) < 30
+    assert File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
   end
 
   @tag scenario: "platform/FR-079/S3"
@@ -199,19 +219,6 @@ defmodule Lagrange.Product.WiringTest do
     for env <- [:dev, :test, :prod], into: %{} do
       {env, Config.Reader.read!("config/config.exs", env: env)}
     end
-  end
-
-  defp pop_storage_root(config) do
-    storage = Keyword.get(config, :lagrange_storage, [])
-    filesystem = Keyword.get(storage, Lagrange.Storage.Filesystem, [])
-    {root, filesystem} = Keyword.pop(filesystem, :root)
-
-    storage =
-      if filesystem == [],
-        do: Keyword.delete(storage, Lagrange.Storage.Filesystem),
-        else: Keyword.put(storage, Lagrange.Storage.Filesystem, filesystem)
-
-    {root, Keyword.put(config, :lagrange_storage, storage)}
   end
 
   defp write(root, files) do

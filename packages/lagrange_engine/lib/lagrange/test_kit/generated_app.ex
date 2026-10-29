@@ -51,7 +51,10 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
 
     @doc false
     def glue,
-      do: :lagrange_engine |> Lagrange.Config.fetch_env!(__MODULE__) |> Keyword.fetch!(:glue)
+      do:
+        :lagrange_engine
+        |> Lagrange.Config.get_env(__MODULE__, [])
+        |> Keyword.get(:glue, Lagrange.Engine.Test.PlatformGlue)
 
     def app, do: @app
 

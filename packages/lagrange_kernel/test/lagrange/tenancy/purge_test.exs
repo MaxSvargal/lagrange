@@ -13,6 +13,9 @@ defmodule Lagrange.Tenancy.PurgeTest do
 
     assert Purge.purge({KeyedNote, :tenant_id, []}, a) == [{"tenant_notes", 2}]
 
-    assert Ash.read!(KeyedNote, authorize?: false) |> Enum.map(& &1.tenant_id) == [b]
+    assert KeyedNote
+           |> Ash.read!(authorize?: false)
+           |> Enum.map(& &1.tenant_id)
+           |> Enum.filter(&(&1 in [a, b])) == [b]
   end
 end

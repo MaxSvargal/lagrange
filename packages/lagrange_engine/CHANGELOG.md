@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- `Lagrange.Engine`'s `resources:` defaults `project`, `project_table` and
-  `consumption_table` where they are read; a product sets only
-  `consumption` (`platform/FR-079`).
+- `Lagrange.Engine`'s `resources:` defaults `project`, `project_table`,
+  `consumption` (`Lagrange.Engine.HostConsumption`) and `consumption_table`
+  where they are read. With no `queues:` and no Oban running,
+  `Lagrange.Engine.Config.queues/0` answers `Lagrange.Engine.Kernel.queues/0`,
+  and the test kit's glue defaults to `Lagrange.Engine.Test.PlatformGlue`
+  (`platform/FR-079`).
 - A product that registers no pipeline boots without config:
   `Lagrange.Engine.Roles.Model.Guard`'s `verify_at_boot?` defaults to
   whether any pipeline is registered, and `Lagrange.Engine.StageRunner`'s

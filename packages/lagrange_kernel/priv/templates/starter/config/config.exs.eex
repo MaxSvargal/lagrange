@@ -55,8 +55,7 @@ config :lagrange_kernel, Lagrange.Platform,
 config :lagrange_engine, Lagrange.Engine,
   pipelines: <%= @module %>.Pipelines,
   pubsub: <%= @module %>.PubSub,
-  task_supervisor: Lagrange.TaskSupervisor,
-  resources: [consumption: Lagrange.Engine.Standalone.Consumption]
+  task_supervisor: Lagrange.TaskSupervisor
 
 config :lagrange_engine, :readers, %{
   subjects: {Lagrange.Engine.Pipelines, :subjects, 1},

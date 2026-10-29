@@ -1648,10 +1648,12 @@ evaluate a `lagrange.exs` file, import a package's `config/*.exs` file, or
 name a package's migrations directory. Package defaults SHALL live in the
 package. A test helper SHALL take the framework's migrations from
 `LagrangeTestKit.migration_paths/0`. `lagrange_kernel.upgrade` SHALL move a
-product from the old layout to this one. The product's resulting
-configuration in each environment SHALL equal what its package imports
-produced, except that paths in the inlined files now resolve against the
-product's config directory.
+product from the old layout to this one. Of the keys the package imports
+gave the product, it SHALL write only the product-owned keys the product
+does not set itself, with the values the imports gave, into the product's
+config file, or into an environment's file when only some environments had
+them. A package's own suite wiring (its test repo's connection, its
+fixtures, its `AXONN_*` reads) SHALL stay in the package.
 
 #### Scenario: a fresh starter knows no checkout {#platform/FR-079/S1}
 - **WHEN** the starter is generated with `--packages`
@@ -1659,7 +1661,7 @@ product's config directory.
 
 #### Scenario: the upgrade moves a product off the old layout {#platform/FR-079/S2}
 - **WHEN** `lagrange_kernel.upgrade` runs on a product shaped like Reelsberry: it has `lagrange.exs`, imports package config files per environment and lists package migration directories
-- **THEN** `lagrange.exs` is gone, no file evaluates it, the package config is inlined per environment with the same values, the test helper calls `LagrangeTestKit.migration_paths/0`, and the findings are empty
+- **THEN** `lagrange.exs` is gone, no file evaluates it, each environment keeps the product-owned values the imports gave, `config/config.exs` names no `AXONN_` variable and no package test repo or fixture, the test helper calls `LagrangeTestKit.migration_paths/0`, and the findings are empty
 
 #### Scenario: a reintroduced config import is caught {#platform/FR-079/S3}
 - **WHEN** a product's config imports a package's `config/*.exs` again

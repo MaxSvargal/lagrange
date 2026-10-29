@@ -34,6 +34,28 @@ defmodule LagrangeTestKit.Bucket do
     kind, reason -> {:fallback, "#{kind}: #{inspect(reason)}"}
   end
 
+  @doc """
+  `config` over the local test object store's connection: `OBJECTS_ENDPOINT`,
+  `OBJECTS_BUCKET`, `OBJECTS_REGION`, `OBJECTS_ACCESS_KEY_ID` and
+  `OBJECTS_SECRET_ACCESS_KEY` (`LAGRANGE_` or `AXONN_`) in `env`, else Garage's
+  development defaults.
+  """
+  @spec connection(keyword(), map()) :: keyword()
+  def connection(config, env \\ System.get_env()) do
+    [
+      endpoint: "http://127.0.0.1:9002",
+      bucket: "axonn-test-assets",
+      region: "garage",
+      access_key_id: "GKaxonndev",
+      secret_access_key: "axonndevsecretkey"
+    ]
+    |> Enum.map(fn {key, default} ->
+      {key,
+       LagrangeTestKit.Env.renamed(env, "OBJECTS_#{String.upcase(to_string(key))}") || default}
+    end)
+    |> Keyword.merge(config)
+  end
+
   @doc "Empties and removes `name`. Never raises."
   @spec remove(String.t(), keyword(), map()) :: :ok
   def remove(name, config, env \\ System.get_env()) do
