@@ -46,6 +46,12 @@ own-package Gatehouse.Brief.files/3
 own-package Gatehouse.Brief.gates/3
 own-package Gatehouse.Brief.owner/3
 own-package Gatehouse.Brief.requirements/2
+own-package Gatehouse.Budget.available/0
+own-package Gatehouse.Budget.cost/1
+own-package Gatehouse.Budget.export_child_env/1
+own-package Gatehouse.Budget.inputs/1
+own-package Gatehouse.Budget.plan/2
+own-package Gatehouse.Budget.reserve/1
 own-package Gatehouse.Catches.path/1
 own-package Gatehouse.Codemap.check/3
 own-package Gatehouse.Codemap.main/2
@@ -114,6 +120,14 @@ own-package Gatehouse.Graph.Surface.defined/1
 own-package Gatehouse.Graph.Surface.modules/1
 own-package Gatehouse.Graph.Surface.namespaces/1
 own-package Gatehouse.Graph.Surface.packages/1
+own-package Gatehouse.Memory.accepted/1
+own-package Gatehouse.Memory.baseline/1
+own-package Gatehouse.Memory.last/1
+own-package Gatehouse.Memory.merged/2
+own-package Gatehouse.Memory.over/2
+own-package Gatehouse.Memory.record/2
+own-package Gatehouse.Memory.record_unit/3
+own-package Gatehouse.Memory.render/1
 own-package Gatehouse.Mutation.CLI.main/2
 own-package Gatehouse.Mutation.Operators.variants/1
 own-package Gatehouse.Mutation.Report.build/3
@@ -305,6 +319,5 @@ test-only Gatehouse.PackageSurface.unused/2
 test-only Gatehouse.PackageSurface.unused_options/2
 test-only Gatehouse.SourceRules.AshWay.raw?/1
 test-only Gatehouse.SourceRules.AshWay.read_then_filter?/1
-test-only Gatehouse.Tests.Lanes.with_slot/2
 test-only Gatehouse.Tests.Quarantine.exclude/0
 env lib/gatehouse/source_cache.ex 1

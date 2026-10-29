@@ -135,7 +135,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
 
   @doc "A project of `tenant`."
   def project(tenant),
-    do: Generators.Projects.project(owner_ref: tenant.id, name: "media-#{unique()}")
+    do: Generators.project(owner_ref: tenant.id, name: "media-#{unique()}")
 
   @doc "Moves `tenant` onto `plan`."
   def plan!(tenant, plan),
@@ -144,7 +144,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
 
   @doc "A run of `tenant` admitted with `budget_usd` and started."
   def running(tenant, scope, budget_usd) do
-    thread = Generators.Engine.thread(scope: scope, project: project(tenant))
+    thread = Generators.thread(scope: scope, project: project(tenant))
 
     run =
       Lagrange.Engine.admit_run!(
@@ -164,7 +164,7 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
   end
 
   @doc "A stage opened on `run`."
-  def stage(run, scope), do: Generators.Engine.stage(run: run, scope: scope)
+  def stage(run, scope), do: Generators.stage(run: run, scope: scope)
 
   def reload(run), do: Ash.get!(Lagrange.Engine.Run, run.id, authorize?: false)
 

@@ -15,7 +15,7 @@ defmodule Lagrange.Engine.AttachmentsTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "attachments")
+    project = Generators.project(owner_ref: tenant.id, name: "attachments")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "attachments"}, scope: scope)
     %{tenant: tenant, scope: scope, thread: thread}
   end

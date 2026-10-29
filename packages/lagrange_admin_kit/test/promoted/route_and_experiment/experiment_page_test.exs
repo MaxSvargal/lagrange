@@ -56,7 +56,7 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
 
     for {state, n} <- Enum.with_index(states) do
       project =
-        Lagrange.Engine.Test.Generators.Projects.project(
+        Lagrange.Engine.Test.Generators.project(
           owner_ref: tenant.id,
           name: "experiment-#{n}-#{arm.key}"
         )

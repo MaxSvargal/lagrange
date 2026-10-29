@@ -37,21 +37,17 @@ defmodule Ops.Gates.Runs do
         dirs == [] or project in dirs,
         do: project
       )
-      |> Task.async_stream(
-        fn project ->
-          {output, status} =
-            System.cmd("mix", ["compile", "--force"],
-              cd: Path.join(root, project),
-              env: env,
-              stderr_to_stdout: true
-            )
+      |> tap(&Ops.Lanes.seed_builds(root, &1))
+      |> Gatehouse.Tests.Lanes.side_by_side("compile", fn project ->
+        {output, status} =
+          System.cmd("mix", ["compile", "--force"],
+            cd: Path.join(root, project),
+            env: env,
+            stderr_to_stdout: true
+          )
 
-          {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
-        end,
-        max_concurrency: max(div(System.schedulers_online(), 2), 1),
-        timeout: :infinity
-      )
-      |> Enum.map(fn {:ok, result} -> result end)
+        {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
+      end)
 
     for {project, status, []} <- results,
         status != 0,
@@ -201,25 +197,21 @@ defmodule Ops.Gates.Runs do
 
     failures =
       packages
-      |> Task.async_stream(
-        fn dir ->
-          {output, status} =
-            System.cmd(
-              "mix",
-              ["sobelow", "--skip", "--exit", "medium", "--root", dir, "--threshold", "medium"] ++
-                argv,
-              cd: @root,
-              stderr_to_stdout: true
-            )
+      |> Gatehouse.Tests.Lanes.side_by_side("sobelow", fn dir ->
+        {output, status} =
+          System.cmd(
+            "mix",
+            ["sobelow", "--skip", "--exit", "medium", "--root", dir, "--threshold", "medium"] ++
+              argv,
+            cd: @root,
+            stderr_to_stdout: true
+          )
 
-          {Path.relative_to(dir, @root), status, output}
-        end,
-        max_concurrency: max(div(System.schedulers_online(), 2), 1),
-        timeout: :infinity
-      )
+        {Path.relative_to(dir, @root), status, output}
+      end)
       |> Enum.flat_map(fn
-        {:ok, {_project, 0, _output}} -> []
-        {:ok, {project, _status, output}} -> ["#{project}:\n#{output}"]
+        {_project, 0, _output} -> []
+        {project, _status, output} -> ["#{project}:\n#{output}"]
       end)
 
     case failures do

@@ -286,6 +286,8 @@
   },
   "owner_lookup_confined" => %{
     "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
+    "packages/gatehouse/lib/gatehouse/capped.ex" =>
+      "a capped rule or step keeps its caller's `$callers` chain, as Task does, and reads no owner",
     "packages/gatehouse/lib/gatehouse/source_rules/owner_lookup.ex" =>
       "the rule itself, which names the walk it looks for"
   },
@@ -316,6 +318,52 @@
   "process_internals" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
+  },
+  "no_root_walk" => %{
+    "packages/gatehouse/lib/gatehouse/brief.ex" =>
+      "walks a context's own lib and test directories",
+    "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
+      "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
+      "walks a fixture root that is no git checkout, where nothing lists it",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_binaries.ex" =>
+      "walks one archived change's directory"
+  },
+  "link" => %{
+    "ops/test/gates/old_names_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/tests/lanes_test.exs" =>
+      "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
+      "tests the schema link, whose target is the package's schemas, never an ancestor",
+    "packages/lagrange_host/test/lagrange_status_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/release_probe_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/sandbox_launch_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/lagrange_model_access/test/lagrange/model_access/toolchain_real_path_test.exs" =>
+      "links a toolchain directory to a sibling, never an ancestor",
+    "packages/lagrange_storage/test/lagrange/storage/confinement_test.exs" =>
+      "links out of a storage root to test confinement; no link targets an ancestor"
+  },
+  "tmp_dir" => %{
+    "ops/test/gates/old_names_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "ops/test/seed_builds_test.exs" =>
+      "builds a main checkout and its linked worktree outside the repo, where git sees no enclosing checkout (`testing/FR-909`)",
+    "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>

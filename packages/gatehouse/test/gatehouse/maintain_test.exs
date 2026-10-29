@@ -88,11 +88,10 @@ defmodule Gatehouse.MaintainTest do
 
   @tag subject: "testing/FR-302/S1"
   test "a deps step is left out while deps is a shared symlink; later steps still run", %{
-    root: root,
-    tmp_dir: tmp_dir
+    root: root
   } do
-    File.mkdir_p!(Path.join(tmp_dir, "shared_deps"))
-    File.ln_s!(Path.join(tmp_dir, "shared_deps"), Path.join(root, "deps"))
+    shared = outside_tmp("maintain-shared-deps")
+    File.ln_s!(shared, Path.join(root, "deps"))
     File.write!(Path.join(root, ".gitignore"), "/_build/\n/deps\n")
     git!(root, ["commit", "-qam", "Ignore deps"])
 
@@ -105,7 +104,7 @@ defmodule Gatehouse.MaintainTest do
     assert [%{step: "deps.update", reason: reason}] = summary.failed
     assert reason =~ "deps is a symlink"
     assert [%{step: "touch"}] = summary.commits
-    assert File.ls!(Path.join(tmp_dir, "shared_deps")) == []
+    assert File.ls!(shared) == []
   end
 
   @tag subject: "testing/FR-302/S2"
@@ -247,4 +246,12 @@ defmodule Gatehouse.MaintainTest do
 
   defp branches(root),
     do: root |> git!(["branch", "--format=%(refname:short)"]) |> String.split("\n", trim: true)
+
+  defp outside_tmp(prefix) do
+    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    {real, 0} = System.cmd("realpath", [dir])
+    String.trim(real)
+  end
 end

@@ -14,8 +14,7 @@ defmodule LagrangeBilling.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Lagrange billing: plans, subscriptions, credit packs and the payment provider, " <>
-          "registered by a product as an extension.",
+        "Lagrange billing: plans, subscriptions, credit packs and the payment provider, registered as an extension.",
       package: [
         licenses: ["MIT"],
         links: %{},

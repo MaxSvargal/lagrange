@@ -224,7 +224,7 @@ defmodule Lagrange.Engine.AuthorizationOutcomesTest do
       scope = tenant_opts(tenant_id)
       other_scope = tenant_opts(other_tenant_id)
 
-      project = Generators.Projects.project(owner_ref: tenant_id, name: "outcomes")
+      project = Generators.project(owner_ref: tenant_id, name: "outcomes")
       thread = Engine.open_thread!(tenant_id, project.id, %{title: "outcomes"}, scope)
 
       run =

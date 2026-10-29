@@ -27,7 +27,77 @@ defmodule Ops.Lanes do
   def split(_name), do: :single
 
   @impl true
-  def prepare(lanes, _dir), do: lanes
+  def prepare(lanes, _dir) do
+    seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
+    lanes
+  end
+
+  @doc """
+  Seeds each of `dirs`' missing test build of a Hex dependency from a
+  sibling package's, else from the main checkout's when `root` is a linked
+  worktree, by copy-on-write clone where the disk has it, so the packages
+  and worktrees compile each shared dependency once. A dependency a package's
+  `config/` configures, and a `lagrange_*` path dependency, is never seeded.
+  """
+  def seed_builds(root, dirs) do
+    libs = Map.new(dirs, &{&1, Path.join([root, &1, "_build/test/lib"])})
+
+    sources =
+      for lib <- Map.values(libs) ++ main_libs(root),
+          {:ok, deps} <- [File.ls(lib)],
+          dep <- deps,
+          not String.starts_with?(dep, "lagrange"),
+          File.dir?(Path.join([lib, dep, "ebin"])),
+          reduce: %{} do
+        acc -> Map.put_new(acc, dep, Path.join(lib, dep))
+      end
+
+    for {dir, lib} <- libs,
+        configured = configured(Path.join(root, dir)),
+        {dep, source} <- sources,
+        dep not in configured,
+        target = Path.join(lib, dep),
+        not File.exists?(target) do
+      File.mkdir_p!(lib)
+      clone(source, target)
+    end
+
+    :ok
+  end
+
+  defp main_libs(root) do
+    with {out, 0} <-
+           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"], cd: root),
+         [top, common] <- String.split(out, "\n", trim: true),
+         true <- physical(top) == physical(root),
+         main = Path.dirname(Path.expand(common, root)),
+         true <- physical(main) != physical(root) do
+      Path.wildcard(Path.join(main, "packages/*/_build/test/lib"))
+    else
+      _ -> []
+    end
+  end
+
+  defp physical(dir) do
+    case System.cmd("pwd", ["-P"], cd: dir) do
+      {out, 0} -> String.trim(out)
+      _ -> dir
+    end
+  end
+
+  defp configured(dir) do
+    for file <- Path.wildcard(Path.join(dir, "config/*.exs")),
+        [_, app] <- Regex.scan(~r/^\s*config\s+:(\w+)/m, File.read!(file)),
+        uniq: true,
+        do: app
+  end
+
+  defp clone(source, target) do
+    case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      _ -> File.cp_r!(source, target)
+    end
+  end
 
   @impl true
   def compiled(_own_build), do: []
@@ -49,13 +119,16 @@ defmodule Ops.Lanes do
   def named_lanes("live", _args), do: Enum.map(Ops.TierLanes.live(&suite_env/1), &elem(&1, 1))
 
   @impl true
-  def at_once, do: env_count("LAGRANGE_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
+  def at_once, do: env_count("LAGRANGE_TEST_LANES")
 
   @impl true
-  def partitions, do: env_count("LAGRANGE_TEST_PARTITIONS", 4)
+  def partitions, do: env_count("LAGRANGE_TEST_PARTITIONS")
 
   @impl true
-  def cases, do: env_count("LAGRANGE_TEST_CASES", div(System.schedulers_online() * 3, 2))
+  def cases, do: env_count("LAGRANGE_TEST_CASES")
+
+  @impl true
+  def db_connections, do: LagrangeTestKit.Database.max_connections()
 
   @impl true
   def suite_env("packages/" <> _), do: [{"MIX_DEPS_PATH", deps()} | lane_env()]
@@ -151,10 +224,10 @@ defmodule Ops.Lanes do
 
   defp lane_env, do: [{"MIX_ENV", "test"}]
 
-  defp env_count(name, default) do
+  defp env_count(name) do
     case Integer.parse(System.get_env(name, "")) do
       {count, ""} when count > 0 -> count
-      _unset -> default
+      _unset -> nil
     end
   end
 end

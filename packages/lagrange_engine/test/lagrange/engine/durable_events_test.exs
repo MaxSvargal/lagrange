@@ -26,7 +26,7 @@ defmodule Lagrange.Engine.DurableEventsTest do
   setup do
     tenant_id = Ash.UUID.generate()
     other_tenant_id = Ash.UUID.generate()
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "events-test")
+    project = Generators.project(owner_ref: tenant_id, name: "events-test")
     scope = tenant_opts(tenant_id)
 
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)

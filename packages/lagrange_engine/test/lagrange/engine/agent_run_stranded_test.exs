@@ -33,7 +33,7 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "stranded-test")
+    project = Generators.project(owner_ref: tenant.id, name: "stranded-test")
 
     %{project: project}
   end
@@ -432,7 +432,7 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
     tenant = Generators.Tenancy.active_tenant()
     LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo, tenant.id)
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "stranded-test")
+    project = Generators.project(owner_ref: tenant.id, name: "stranded-test")
 
     %{tenant: tenant, scope: scope, project: project}
   end

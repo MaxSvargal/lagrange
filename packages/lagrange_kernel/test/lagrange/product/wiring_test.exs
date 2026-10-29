@@ -2,7 +2,6 @@ defmodule Lagrange.Product.WiringTest do
   @moduledoc "A product knows the framework checkout only to resolve its dependencies (`platform/FR-079`)."
   # Sync: node_cwd -- the upgrade reads the product from the working directory, which the test changes
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
 
   alias Lagrange.Product.Upgrade.Layout
   alias Lagrange.Product.Wiring
@@ -112,7 +111,8 @@ defmodule Lagrange.Product.WiringTest do
   end
   """
 
-  setup %{tmp_dir: tmp} do
+  setup do
+    tmp = outside_tmp("wiring")
     File.mkdir_p!(Path.join(tmp, "deps"))
     File.ln_s!(@checkout, Path.join(tmp, "deps/lagrange"))
 
@@ -130,7 +130,15 @@ defmodule Lagrange.Product.WiringTest do
       "apps/product_app/lib/product_app/release.ex" => @release
     })
 
-    %{product: tmp}
+    %{product: tmp, tmp_dir: tmp}
+  end
+
+  defp outside_tmp(prefix) do
+    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    {real, 0} = System.cmd("realpath", [dir])
+    String.trim(real)
   end
 
   @tag scenario: "platform/FR-079/S1"

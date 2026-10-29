@@ -21,6 +21,7 @@ fun LagrangeTestKit.Database.image/0
 fun LagrangeTestKit.Database.image/1
 fun LagrangeTestKit.Database.image/2
 fun LagrangeTestKit.Database.image/3
+fun LagrangeTestKit.Database.max_connections/0
 fun LagrangeTestKit.Database.mix_build/2
 fun LagrangeTestKit.Database.mix_build/3
 fun LagrangeTestKit.Database.open/2

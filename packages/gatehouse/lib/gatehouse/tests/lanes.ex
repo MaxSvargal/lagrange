@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
+  alias Gatehouse.Tests.Watch
 
   @type lane ::
           {String.t(), Path.t(), [String.t()] | {:script, Path.t()}, [{String.t(), String.t()}]}
@@ -52,14 +53,17 @@ defmodule Gatehouse.Tests.Lanes do
     @callback named_lanes(name :: String.t(), args :: [String.t()]) ::
                 [Gatehouse.Tests.Lanes.lane()]
 
-    @doc "How many lanes run at once."
-    @callback at_once() :: pos_integer()
+    @doc "How many lanes run at once, pinned; `nil` leaves it to `Gatehouse.Budget`."
+    @callback at_once() :: pos_integer() | nil
 
-    @doc "How many partitions a partitioned lane splits into."
-    @callback partitions() :: pos_integer()
+    @doc "How many partitions a partitioned lane splits into, pinned; `nil` for one a running lane."
+    @callback partitions() :: pos_integer() | nil
 
-    @doc "How many test cases run at once across every lane."
-    @callback cases() :: pos_integer()
+    @doc "How many test cases each lane runs at once, pinned; `nil` leaves it to `Gatehouse.Budget`."
+    @callback cases() :: pos_integer() | nil
+
+    @doc "The test database's `max_connections`, which bounds the cases of every lane together."
+    @callback db_connections() :: pos_integer() | nil
 
     @optional_callbacks prepare: 2,
                         compiled: 1,
@@ -70,7 +74,8 @@ defmodule Gatehouse.Tests.Lanes do
                         named_lanes: 2,
                         at_once: 0,
                         partitions: 0,
-                        cases: 0
+                        cases: 0,
+                        db_connections: 0
   end
 
   defmodule OneSuite do
@@ -84,6 +89,8 @@ defmodule Gatehouse.Tests.Lanes do
     def split(_name), do: :single
   end
 
+  @machine_global 2
+
   @doc "The lane table module of the project at `root`, `OneSuite` when it names none."
   def table(root \\ Gatehouse.Config.root()) do
     Code.ensure_loaded!(Settings.get(root).lanes || OneSuite)
@@ -96,6 +103,21 @@ defmodule Gatehouse.Tests.Lanes do
   replace every lane's args.
   """
   def main(args, opts \\ []) do
+    if Enum.any?(args, &(&1 in ["--help", "-h"])), do: usage(), else: lanes_main(args, opts)
+  end
+
+  defp usage do
+    Mix.shell().info("""
+    mix test.lanes [--full | --set NAME] [--dry-run] [mix test arguments]
+      --full      record passes; a closure miss fails the run
+      --set NAME  run the table's named lanes
+      --dry-run   print the lanes and their env, run nothing
+      -h, --help  print this and exit
+    Other arguments replace every lane's `mix test` arguments.
+    """)
+  end
+
+  defp lanes_main(args, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     {dry_run?, args} = {"--dry-run" in args, args -- ["--dry-run"]}
@@ -182,7 +204,8 @@ defmodule Gatehouse.Tests.Lanes do
   Runs `lanes` side by side, each its own `mix test`, a log per lane; a green
   lane prints its result line, a red one its log from the first failure. A
   `selection` reports its closure misses. Options: `root:`, `table:`,
-  `compile: false` to skip compiling the shared build first.
+  `compile: false` to skip compiling the shared build first, `rss_cap:` the
+  bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`.
   """
   def run(lanes, selection, opts \\ []) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -199,9 +222,18 @@ defmodule Gatehouse.Tests.Lanes do
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
 
     started = System.monotonic_time(:second)
+    peaks = self()
+    rss_cap = Keyword.get_lazy(opts, :rss_cap, &Watch.cap/0)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
-    slots = lane_slots(at_once(table))
+    slots = lane_slots(table)
+    untracked = Watch.untracked(root)
+
+    for {_name, app_dir, _args, _env} <- lanes,
+        link <- Watch.loops(Path.join(Path.expand(app_dir, root), "tmp"), root) do
+      File.rm(link)
+      Mix.shell().info("  removed a link back into the checkout an earlier run left: #{link}")
+    end
 
     runs =
       for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
@@ -211,8 +243,11 @@ defmodule Gatehouse.Tests.Lanes do
 
         command =
           case lane_args do
-            {:script, script} -> [script]
-            args -> ["mix", "test" | args ++ compiled(table, app_dir)]
+            {:script, script} ->
+              [script]
+
+            args ->
+              ["mix", "test" | with_max_cases(args, max_cases(table)) ++ compiled(table, app_dir)]
           end
 
         Mix.shell().info("  #{name}: #{Enum.join(command, " ")} in #{app_dir}, #{log}")
@@ -221,7 +256,7 @@ defmodule Gatehouse.Tests.Lanes do
 
         task =
           Task.async(fn ->
-            send(slots, {:take, self()})
+            send(slots, {:take, self(), Gatehouse.Budget.cost("lane")})
 
             receive do
               :slot -> :ok
@@ -229,15 +264,15 @@ defmodule Gatehouse.Tests.Lanes do
 
             began = System.monotonic_time(:millisecond)
 
-            {_out, status} =
-              System.cmd(
-                "/bin/sh",
-                ["-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                cd: Path.expand(app_dir, root),
-                env: [{"TMPDIR", tmp <> "/"} | env]
+            {status, peak, watched} =
+              Watch.cmd(
+                ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                [cd: Path.expand(app_dir, root), env: [{"TMPDIR", tmp <> "/"} | env]],
+                rss_cap
               )
 
             send(slots, {:give, self()})
+            send(peaks, {:peak, name, peak, watched})
 
             if status == 0 and is_binary(lane_key) do
               Store.record_duration(
@@ -269,6 +304,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
     misses = if selection, do: Affected.misses(selection), else: []
+    left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
 
     Enum.each(
       misses,
@@ -276,9 +312,53 @@ defmodule Gatehouse.Tests.Lanes do
     )
 
     cond do
-      failed != [] -> Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}")
-      misses != [] -> Mix.raise("#{length(misses)} closure miss(es)")
-      true -> :ok
+      failed != [] ->
+        Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}" <> unclean(left))
+
+      misses != [] ->
+        Mix.raise("#{length(misses)} closure miss(es)" <> unclean(left))
+
+      left != [] ->
+        Mix.raise(String.trim_leading(unclean(left)))
+
+      true ->
+        :ok
+    end
+  end
+
+  defp unclean([]), do: ""
+
+  defp unclean(left),
+    do: "\nthe lanes left the machine or checkout unclean:\n  " <> Enum.join(left, "\n  ")
+
+  defp left_behind(root, lanes, before) do
+    files =
+      for path <- Enum.sort(MapSet.difference(Watch.untracked(root), before)),
+          do: "#{path}: a test wrote it into the checkout; build under System.tmp_dir!/0"
+
+    links =
+      for {_name, app_dir, _args, _env} <- lanes,
+          link <- Watch.loops(Path.join(Path.expand(app_dir, root), "tmp"), root),
+          do: "#{link}: links back into the checkout"
+
+    files ++ links
+  end
+
+  defp over_cap(root, cap) do
+    peaks = collect_peaks([])
+    top = peaks |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+    if top > 0, do: Gatehouse.Memory.record_unit(root, "lane", top)
+
+    for {name, peak, :killed} <- peaks,
+        do:
+          "#{name}: killed at #{div(peak, 1024 * 1024)} MB RSS, over its cap of #{div(cap, 1024 * 1024)} MB"
+  end
+
+  defp collect_peaks(acc) do
+    receive do
+      {:peak, name, peak, watched} -> collect_peaks([{name, peak, watched} | acc])
+    after
+      0 -> Enum.reverse(acc)
     end
   end
 
@@ -336,10 +416,10 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
-  @doc "Runs `fun` holding one of the slots the lanes share, so a suite run beside them counts toward `at_once/1`."
-  def with_slot(table, fun) do
-    slots = lane_slots(at_once(table))
-    send(slots, {:take, self()})
+  @doc false
+  def with_slot(table, fun, kind \\ "lane") do
+    slots = lane_slots(table)
+    send(slots, {:take, self(), Gatehouse.Budget.cost(kind)})
 
     receive do
       :slot -> :ok
@@ -352,10 +432,23 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp lane_slots(at_once) do
+  @doc "Runs `fun` on each of `items` side by side, each under a slot of `kind`; the results in order."
+  def side_by_side(items, kind, fun) do
+    items
+    |> Task.async_stream(&with_slot(nil, fn -> fun.(&1) end, kind),
+      timeout: :infinity,
+      max_concurrency: max(length(items), 1),
+      ordered: true
+    )
+    |> Enum.map(fn {:ok, result} -> result end)
+  end
+
+  defp lane_slots(table) do
     case Process.whereis(:gatehouse_lane_slots) do
       nil ->
-        pid = spawn(fn -> lane_slots(at_once, :queue.new(), %{}) end)
+        plan = budget(table)
+        Mix.shell().info("budget: " <> plan.reason)
+        pid = slot_pool(units: plan.units)
 
         try do
           Process.register(pid, :gatehouse_lane_slots)
@@ -371,67 +464,129 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp lane_slots(free, waiting, held) do
+  @doc false
+  def slot_pool(opts) do
+    state = %{
+      units: Keyword.fetch!(opts, :units),
+      free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
+      reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
+      settle: Keyword.get(opts, :settle, 30_000),
+      recheck: Keyword.get(opts, :recheck, 2_000),
+      held: %{},
+      waiting: :queue.new(),
+      recent: []
+    }
+
+    spawn(fn -> pool_loop(state) end)
+  end
+
+  defp pool_loop(state) do
     receive do
-      {:take, lane} when free > 0 ->
-        send(lane, :slot)
-        lane_slots(free - 1, waiting, Map.put(held, lane, Process.monitor(lane)))
+      {:take, lane, cost} ->
+        state |> Map.update!(:waiting, &:queue.in({lane, cost}, &1)) |> admit() |> pool_loop()
 
       {:take, lane} ->
-        lane_slots(free, :queue.in(lane, waiting), held)
+        send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
+        pool_loop(state)
 
-      {:give, lane} when is_map_key(held, lane) ->
-        Process.demonitor(held[lane], [:flush])
-        hand_on(free, waiting, Map.delete(held, lane))
+      {:give, lane} when is_map_key(state.held, lane) ->
+        Process.demonitor(state.held[lane], [:flush])
+        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
 
-      {:DOWN, _ref, :process, lane, _reason} when is_map_key(held, lane) ->
-        hand_on(free, waiting, Map.delete(held, lane))
+      {:DOWN, _ref, :process, lane, _reason} when is_map_key(state.held, lane) ->
+        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
+
+      {:DOWN, _ref, :process, _lane, _reason} ->
+        pool_loop(state)
+
+      :recheck ->
+        state |> admit() |> pool_loop()
     end
   end
 
-  defp hand_on(free, waiting, held) do
-    case :queue.out(waiting) do
-      {{:value, lane}, waiting} ->
-        send(lane, :slot)
-        lane_slots(free, waiting, Map.put(held, lane, Process.monitor(lane)))
+  defp admit(state) do
+    now = System.monotonic_time(:millisecond)
 
-      {:empty, waiting} ->
-        lane_slots(free + 1, waiting, held)
+    state = %{
+      state
+      | recent: Enum.filter(state.recent, fn {at, _} -> now - at < state.settle end)
+    }
+
+    case :queue.out(state.waiting) do
+      {:empty, _} ->
+        state
+
+      {{:value, {lane, cost}}, waiting} ->
+        if room?(state, cost) do
+          send(lane, :slot)
+
+          admit(%{
+            state
+            | waiting: waiting,
+              held: Map.put(state.held, lane, Process.monitor(lane)),
+              recent: [{now, cost} | state.recent]
+          })
+        else
+          Process.send_after(self(), :recheck, state.recheck)
+          state
+        end
     end
   end
 
-  @doc "How many lanes run at once: the table's count, else `GATEHOUSE_TEST_LANES`, else half the schedulers."
-  def at_once(table) do
-    if table && function_exported?(table, :at_once, 0),
-      do: table.at_once(),
-      else: env_count("GATEHOUSE_TEST_LANES", max(div(System.schedulers_online(), 2), 2))
+  defp room?(%{held: held}, _cost) when map_size(held) == 0, do: true
+  defp room?(%{held: held, units: units}, _cost) when map_size(held) >= units, do: false
+
+  defp room?(state, cost) do
+    case state.free.() do
+      nil -> true
+      free -> free - state.reserve - Enum.sum(Enum.map(state.recent, &elem(&1, 1))) >= cost
+    end
   end
 
-  @doc "How many partitions a lane splits into: the table's count, else `GATEHOUSE_TEST_PARTITIONS`, else 4."
-  def partitions(table) do
-    if table && function_exported?(table, :partitions, 0),
-      do: table.partitions(),
-      else: env_count("GATEHOUSE_TEST_PARTITIONS", 4)
+  @doc false
+  def budget(table) do
+    key = {__MODULE__, :budget, table}
+
+    with nil <- :persistent_term.get(key, nil) do
+      inputs = Gatehouse.Budget.inputs(db_connections: pinned(table, :db_connections, nil))
+
+      plan =
+        Gatehouse.Budget.plan(inputs,
+          cost: Gatehouse.Budget.cost("lane"),
+          units: pinned(table, :at_once, "GATEHOUSE_TEST_LANES"),
+          total: pinned(table, :cases, "GATEHOUSE_TEST_CASES")
+        )
+
+      Gatehouse.Budget.export_child_env(plan.units)
+      :persistent_term.put(key, plan)
+      plan
+    end
   end
 
-  @doc """
-  The `--max-cases` of one lane: the table's case count, else
-  `GATEHOUSE_TEST_CASES`, else one and a half times the schedulers, shared
-  by the lanes that run at once.
-  """
-  def max_cases(table) do
-    cases =
-      if table && function_exported?(table, :cases, 0),
-        do: table.cases(),
-        else: env_count("GATEHOUSE_TEST_CASES", div(System.schedulers_online() * 3, 2))
+  defp pinned(table, callback, env) do
+    from_table = table && function_exported?(table, callback, 0) && apply(table, callback, [])
 
-    max(div(cases, at_once(table)), 2)
+    cond do
+      is_integer(from_table) -> from_table
+      env -> env_count(env)
+      true -> nil
+    end
   end
 
-  defp env_count(name, default) do
+  @doc "How many lanes run at once: the budget's units."
+  def at_once(table), do: budget(table).units
+
+  @doc "How many partitions a lane splits into: the table's count, else `GATEHOUSE_TEST_PARTITIONS`, else the lanes at once."
+  def partitions(table),
+    do: pinned(table, :partitions, "GATEHOUSE_TEST_PARTITIONS") || at_once(table)
+
+  @doc "The `--max-cases` of one lane: the budget's cases a lane."
+  def max_cases(table), do: budget(table).cases
+
+  defp env_count(name) do
     case Integer.parse(System.get_env(name, "")) do
       {count, ""} when count > 0 -> count
-      _unset -> default
+      _unset -> nil
     end
   end
 
@@ -453,8 +608,8 @@ defmodule Gatehouse.Tests.Lanes do
   The selected files of each base lane's directory, split across as many
   lanes as its partitions by recorded duration, each lane its own
   `MIX_TEST_PARTITION`, longest first. A lane with no file is dropped; the
-  serial lane takes only the machine-global files, by name, and leaves three
-  slots to the other lanes.
+  serial lane takes only the machine-global files, by name, in at most
+  #{@machine_global} partitions. Every lane gets the budget's `--max-cases`.
   """
   def affected_lanes(table, root, selection) do
     partitions = partitions(table)
@@ -487,8 +642,7 @@ defmodule Gatehouse.Tests.Lanes do
       {count, args, tier} =
         case table.split(name) do
           :serial ->
-            {min(serial_partitions(partitions), max(at_once(table) - 3, 1)), held,
-             :machine_global}
+            {min(serial_partitions(partitions), @machine_global), held, :machine_global}
 
           :partitioned ->
             {partitions, args ++ held, :plain}
@@ -511,10 +665,7 @@ defmodule Gatehouse.Tests.Lanes do
             "  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s"
           )
 
-          lane_args =
-            if count == 1,
-              do: args ++ files,
-              else: args ++ ["--max-cases", "#{max_cases(table)}" | files]
+          lane_args = with_max_cases(args, max_cases(table)) ++ files
 
           lane_env = if count == 1, do: env, else: [{"MIX_TEST_PARTITION", "#{index}"} | env]
 
@@ -550,7 +701,7 @@ defmodule Gatehouse.Tests.Lanes do
         case table.split(name) do
           :serial -> partitioned(lane, serial_partitions(partitions), max_cases(table))
           :partitioned -> partitioned(lane, partitions, max_cases(table))
-          :single -> [lane]
+          :single -> [single(lane, max_cases(table))]
         end
       end)
       |> Enum.sort_by(fn {name, _app_dir, _args, _env} -> not serial?(table, lanes, name) end)
@@ -567,14 +718,23 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
-  defp partitioned(lane, 1, _max_cases), do: [lane]
+  defp partitioned(lane, 1, max_cases), do: [single(lane, max_cases)]
 
   defp partitioned({name, app_dir, args, env}, count, max_cases) do
     for index <- 1..count do
       {"#{name}-#{index}of#{count}", app_dir,
-       args ++ ["--partitions", "#{count}", "--max-cases", "#{max_cases}"],
+       with_max_cases(args ++ ["--partitions", "#{count}"], max_cases),
        [{"MIX_TEST_PARTITION", "#{index}"} | env]}
     end
+  end
+
+  defp single({name, app_dir, args, env}, max_cases),
+    do: {name, app_dir, with_max_cases(args, max_cases), env}
+
+  defp with_max_cases({:script, _} = script, _cases), do: script
+
+  defp with_max_cases(args, cases) do
+    if "--max-cases" in args, do: args, else: args ++ ["--max-cases", "#{cases}"]
   end
 
   defp serial_partitions(1), do: 1

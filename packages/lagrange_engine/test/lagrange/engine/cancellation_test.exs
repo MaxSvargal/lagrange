@@ -17,7 +17,7 @@ defmodule Lagrange.Engine.CancellationTest do
   setup do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "cancel-test")
+    project = Generators.project(owner_ref: tenant.id, name: "cancel-test")
 
     {:ok, tenant: tenant, scope: scope, project: project}
   end

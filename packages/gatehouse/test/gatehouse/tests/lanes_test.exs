@@ -68,6 +68,52 @@ defmodule Gatehouse.Tests.LanesTest do
     assert Lanes.max_cases(Tight) == 2
   end
 
+  @tag scenario: "testing/FR-902/S1"
+  test "a single lane runs under the budget's --max-cases too" do
+    lanes = Lanes.side_by_side_lanes(Table, [])
+    assert {"two", "two", ["--max-cases", cases], _} = List.keyfind(lanes, "two", 0)
+    assert cases == "#{Lanes.max_cases(Table)}"
+  end
+
+  @tag scenario: "testing/FR-901/S3"
+  test "the pool admits a second unit only once memory has room for it" do
+    {:ok, free} = Agent.start_link(fn -> 50 end)
+
+    pool =
+      Lanes.slot_pool(
+        units: 3,
+        free: fn -> Agent.get(free, & &1) end,
+        reserve: 0,
+        settle: 0,
+        recheck: 20
+      )
+
+    send(pool, {:take, self(), 100})
+    assert_receive :slot
+
+    waiter =
+      Task.async(fn ->
+        send(pool, {:take, self(), 100})
+        receive do: (:slot -> :admitted)
+      end)
+
+    refute Task.yield(waiter, 200)
+
+    Agent.update(free, fn _ -> 200 end)
+    assert Task.await(waiter) == :admitted
+  end
+
+  test "the pool never holds more than its units" do
+    pool = Lanes.slot_pool(units: 1, free: fn -> nil end)
+    send(pool, {:take, self(), 1})
+    assert_receive :slot
+    send(pool, {:take, spawn(fn -> receive do: (:never -> :ok) end), 1})
+    send(pool, {:take, self(), 1})
+    refute_receive :slot, 100
+    send(pool, {:give, self()})
+    refute_receive :slot, 100
+  end
+
   test "a run outside the lanes holds a shared slot and gives it back" do
     held = for _ <- 1..(Lanes.at_once(Table) * 3), do: Lanes.with_slot(Table, fn -> :ran end)
     assert Enum.uniq(held) == [:ran]
@@ -76,6 +122,14 @@ defmodule Gatehouse.Tests.LanesTest do
   test "a project that names no lane table runs its one suite at its root", %{root: root} do
     assert Lanes.table(root) == Lanes.OneSuite
     assert Lanes.OneSuite.base_lanes() == [{"test", "", [], []}]
+  end
+
+  test "--help and -h print usage and run nothing" do
+    for flag <- ["--help", "-h"] do
+      assert :ok = Lanes.main([flag], table: Table)
+      assert_received {:mix_shell, :info, [usage]}
+      assert usage =~ "mix test.lanes"
+    end
   end
 
   test "--dry-run prints each lane with its env and runs nothing", %{root: root} do
@@ -107,5 +161,45 @@ defmodule Gatehouse.Tests.LanesTest do
                      ["  two: flaky, passed on retry: test/flaky_test.exs:" <> _]}
 
     assert_received {:mix_shell, :info, ["  one: Result: 1 passed"]}
+  end
+
+  describe "the watch" do
+    defp script(root, name, body) do
+      File.write!(Path.join(root, name), "#!/bin/sh\n" <> body)
+      File.chmod!(Path.join(root, name), 0o755)
+      [{name, "", {:script, "./" <> name}, []}]
+    end
+
+    @tag scenario: "testing/FR-905/S1"
+    test "a lane that writes into the checkout fails naming the path", %{root: root} do
+      lanes = script(root, "stray.sh", "touch stray.txt\n")
+
+      assert_raise Mix.Error, ~r/stray\.txt: a test wrote it into the checkout/, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false)
+      end
+    end
+
+    @tag scenario: "testing/FR-905/S2"
+    test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
+      File.mkdir_p!(Path.join(root, "tmp"))
+      File.ln_s!(root, Path.join(root, "tmp/old"))
+      lanes = script(root, "link.sh", "ln -s \"$PWD\" tmp/loop\n")
+
+      assert_raise Mix.Error, ~r{tmp/loop: links back into the checkout}, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false)
+      end
+
+      assert_received {:mix_shell, :info, ["  removed a link back into the checkout" <> _]}
+      refute File.exists?(Path.join(root, "tmp/old"))
+    end
+
+    @tag scenario: "testing/FR-904/S1"
+    test "a lane over its RSS cap is killed and named with its peak and the cap", %{root: root} do
+      lanes = script(root, "big.sh", "exec perl -e '$x = \"a\" x 300_000_000; sleep 30'\n")
+
+      assert_raise Mix.Error, ~r/big\.sh: killed at \d+ MB RSS, over its cap of 100 MB/, fn ->
+        Lanes.run(lanes, nil, root: root, compile: false, rss_cap: 100 * 1024 * 1024)
+      end
+    end
   end
 end

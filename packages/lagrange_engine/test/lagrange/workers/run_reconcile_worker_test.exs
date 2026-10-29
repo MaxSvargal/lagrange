@@ -54,7 +54,7 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorkerTest do
   defp run(place, started?) do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "reconcile-#{uid()}")
+    project = Generators.project(owner_ref: tenant.id, name: "reconcile-#{uid()}")
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "t-#{uid()}"}, scope: scope)
 
     run =

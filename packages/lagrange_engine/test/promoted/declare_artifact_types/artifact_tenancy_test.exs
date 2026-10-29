@@ -37,7 +37,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactTenancyTest do
         actor: Generators.Accounts.normal_actor()
       )
 
-    run_a = Generators.Engine.run(scope: scope_a)
+    run_a = Generators.run(scope: scope_a)
     %{run_a: run_a, scope_a: scope_a, scope_b: scope_b}
   end
 

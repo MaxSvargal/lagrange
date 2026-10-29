@@ -4,12 +4,28 @@
 
 ### Breaking
 
+- `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
+  compiles share one budget (`Gatehouse.Budget`) sized from the machine at
+  run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`
+  return a pin or `nil`.
 - `package_surface` no longer counts old names: the `old_name:` and
   `old_name_allowed:` settings, each package's `old-names.ceiling`, and
   `Gatehouse.PackageSurface.old_name_rule/1`, `old_names/2` and
   `old_name_problems/2` are removed; a source rule with an allowlist
   replaces them (`testing/FR-309`).
 
+- Every source rule and gate step runs under a heap cap
+  (`GATEHOUSE_HEAP_CAP`, MB; 1 GB a rule, 4 GB a step); one killed by it
+  fails naming itself and the cap (`verification/FR-904`).
+- The gate summary shows each step's peak memory; a `memory: [baseline:]`
+  section fails a step past double its baseline plus 100 MB, and `mix
+  gatehouse.memory --write` records the last run (`verification/FR-905`).
+- The lane runner kills a lane whose process tree passes
+  `GATEHOUSE_LANE_RSS_CAP` (MB, default 4096), and fails a run that leaves
+  new files or a link back into the checkout (`testing/FR-904`, `FR-905`).
+- The budget's CPU bound counts idle schedulers, not the load average; gate
+  and lane child VMs start with busy-wait off and a dependency compile
+  partition count from the budget (`testing/FR-901`, `FR-908`).
 - `mix gatehouse.brief` runs, with the context's own tests, the live tests
   `openspec/promoted.tsv` lists that name one of its modules
   (`Gatehouse.Brief.promoted_tests/2`).

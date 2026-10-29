@@ -1,13 +1,13 @@
 # Lagrange — project conventions
 
 The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
-Elixir and web conventions. `openspec/principles.md` states what binds.
-`config.yaml`'s `context:` and `rules:` reach every artifact prompt and this file does
-not: rely on `config.yaml` for what you cannot afford to miss.
+Elixir and web conventions. `openspec/principles.md` states what binds. Only
+`config.yaml`'s `context:` and `rules:` reach every artifact prompt; rely on them
+for what you cannot afford to miss.
 
 Axonn is a multi-tenant platform where agents generate designs and turn them
-into working full-stack applications, running untrusted generated code for
-many tenants. Further stacks arrive behind adapters (Principle VI).
+into working full-stack applications. Further stacks arrive behind adapters
+(Principle VI).
 
 ## Stack
 
@@ -22,16 +22,14 @@ many tenants. Further stacks arrive behind adapters (Principle VI).
 | Property testing | `stream_data` |
 | Feature testing | `phoenix_test`, `phoenix_test_playwright` driver |
 
-Pin exact versions in `mix.lock` and re-verify compatibility before bumping
-anything the project has flagged as fragile.
+Pin exact versions in `mix.lock`; re-verify before bumping anything flagged fragile.
 
 Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage, every
 compose and Dockerfile image) are pinned once, in `services.env`, which
 Ansible, compose, the Dockerfiles and the test kit read. A security fix
 ships within 7 days, other patches monthly in one batch. The weekly
-`services-outdated` GitLab job runs `mix services.outdated` and prints the
-lines to paste when a pin is behind; then run `service_pin_test.exs` and
-provision once to confirm the host.
+`services-outdated` job runs `mix services.outdated` and prints the lines to
+paste when a pin is behind; then run `service_pin_test.exs` and provision once.
 
 ## Where things live
 
@@ -60,15 +58,12 @@ docs/agents/conventions.md # this file
 
 ## Writing a change
 
-1. `openspec-explore`: free conversation, no artifacts, whenever anything is
-   unclear.
-2. `openspec-propose`: creates the change folder.
-3. Author `contract.yaml` first, then prose deltas for the residue only.
-4. `design.md` carries the Principle XI reuse record for any general
+1. `openspec-explore` whenever anything is unclear; `openspec-propose` creates the folder.
+2. Author `contract.yaml` first, then prose deltas for the residue only.
+3. `design.md` carries the Principle XI reuse record for any general
    capability; zero candidates named is a failing record.
 
-The clarification budget and the Non-Goals rule are in `config.yaml`'s
-`rules.proposal`, which binds even an agent that skips this file.
+The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.proposal`.
 
 ### Write the SHALL in the body, not only in the header
 
@@ -76,9 +71,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s
 appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
-⚠️ **Eleven archived requirements carry no RFC-2119 keyword** (seven in the `agents-*`
-siblings, four in `model-access`); they stand, so `openspec validate` gates on ERROR.
-A new delta that trips the warning is a defect.
+⚠️ **Eleven archived requirements carry no RFC-2119 keyword**; they stand, so
+`openspec validate` gates on ERROR. A new delta that trips the warning is a defect.
 
 ### A requirement's heading is `### Requirement: `
 
@@ -103,8 +97,7 @@ autonomy: unattended | attended | human-authored
 level: platform | product | structure | process   # a draft must declare it
 ```
 
-The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:` and is
-enforced by `pawl run`, not by this file.
+The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
 
 ### Package code is extracted, not invented
 
@@ -118,8 +111,7 @@ no reason to copy code or narrow a change. The home is the first that fits:
 3. a new package in a `library`, `tenant_runtime` or `platform_client`
    role, for code a tenant application installs.
 
-A product's web app is no shared home: web code two apps share goes to a
-package on `plug`.
+A product's web app is no shared home: web code two apps share goes to a package on `plug`.
 
 - A `level: platform` draft's proposal names two consumers, the first by a
   file that exists, with `Cost:` and `Escape hatch:` lines, or says
@@ -140,9 +132,9 @@ package on `plug`.
 ## Naming
 
 - Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
-- Capability directories are named for what they cover. The declarative ones
-  match a domain kebab-cased; the rest own no resource. Each package's
-  `config/config.exs` `ash_domains` is the authoritative list:
+- Capability directories are named for what they cover; the declarative ones
+  match a domain kebab-cased. Each package's `config/config.exs`
+  `ash_domains` is the authoritative list:
 
   | Capability | Domain | Notes |
   |---|---|---|
@@ -163,17 +155,14 @@ package on `plug`.
   (`Lagrange.Deliverables`).
 
   Read a requirement with `mix gatehouse.openspec.show <id|capability>`.
-
-  There is no `preview`, `storage` or `adapters` capability; seeding one
-  takes a change.
+  There is no `preview`, `storage` or `adapters` capability.
 - Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
   keeps its prefix wherever it lands. See [`domain.md`](domain.md).
 - Two ID namespaces exist, and picking the wrong one falsifies the record:
   - `NNN-FR-xxx` — a Spec Kit spec stated it; the OpenSpec spec carries it
     forward unchanged.
-  - `<capability>/FR-xxx` — no Spec Kit predecessor. Found while building, first
-    stated in the capability spec. Matches the scenario addressing form already
-    in use (`{#capability/requirement/S2}`).
+  - `<capability>/FR-xxx` — no Spec Kit predecessor; first stated in the
+    capability spec (the form `{#capability/requirement/S2}` uses).
 
   A `NNN-` number belongs only to a requirement that spec made.
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
@@ -215,11 +204,9 @@ package on `plug`.
 - No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
   policies and tenancy, and it decays silently when the resource changes.
   `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
-  action with `Ash.Query.data_layer_query/1`. The `ash-framework` skill's
-  preamble has the details.
-- Authorization is Ash policies only. No layer reimplements an authorization
-  decision.
-- Reusable changes, validations, preparations, checks live in named modules.
+  action with `Ash.Query.data_layer_query/1`.
+- Authorization is Ash policies only; no layer reimplements a decision.
+- Reusable changes, validations, preparations and checks live in named modules.
 - Every public action carries a `description` — it is introspectable, so it is how
   the DSL carries its own prose. `mix openspec.ash.sync` lists the public
   actions missing one (inside a pawl run the runner does it for you). Write
@@ -230,7 +217,7 @@ package on `plug`.
 - Touching a resource, action, policy, calculation, aggregate or migration:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
-  rules, kept out of `CLAUDE.md` because they cost ~16k tokens in every session.
+  rules, kept out of `CLAUDE.md` (~16k tokens a session).
 - HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
   (check: source_rules)
 - A side effect of a write (mail, a provider call, a storage delete, a job
@@ -255,8 +242,7 @@ package on `plug`.
 - Comments: the moduledoc states the job, the contract and the requirement
   id; history is in git. No restating the code, the spec or tasks.md, no
   decision records, no narration; a comment earns its place only for a
-  present trap the code cannot show. Budget: a
-  moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
+  present trap the code cannot show. Budget: a moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. A block that must stay long (a state table) carries
   `lint.comments:long`. (unenforced)
@@ -280,21 +266,13 @@ Components in an admin app built on `lagrange_admin_kit`:
 ## Gates
 
 The tiers and why each gate step sits where it does: [`gates.md`](gates.md).
-The steps themselves are the aliases in `mix.exs`.
-
-### Ceilings
 
 A `*.ceiling` or `ops/baselines/*.tsv` row is a measured number. A gate
-prints each overflow as a finding and exits 0; a reviewer reads the findings
-and decides (`testing/FR-059`). A row a measure falls under is lowered by
-its `--write` task, and a raise needs no trailer.
-
-- When a number falls, lower the row with the `--write` task its hint in
-  `.gatehouse.exs` names.
+prints each overflow as a finding and exits 0 (`testing/FR-059`). When a
+number falls, lower the row with the `--write` task its hint in
+`.gatehouse.exs` names; a raise needs no trailer.
 
 ## Testing
 
-Moved to [`testing-evidence.md`](testing-evidence.md): Principle IX,
-properties over examples, fault injection and its record grammar, the
-no-behavior marker, browser journeys, flake.
+Moved to [`testing-evidence.md`](testing-evidence.md).
 

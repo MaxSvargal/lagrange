@@ -234,7 +234,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
   starts every seed at once, each its own partition, so its own database, and
   its own `TMPDIR` and free endpoint ports, with an even share of the
   schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
-  (1 by default). It leaves out `:tmp_dir` tests: ExUnit puts
+  (1 by default). `:slot`, `(kind, fun -> result)`, holds a budget slot
+  around the compile and each seed; `compile: false` skips the compile a
+  caller already ran; `:mix` names the executable. It leaves out `:tmp_dir` tests: ExUnit puts
   their folder at one path under `dir`, which runs side by side would share. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes.
   """
@@ -254,11 +256,11 @@ defmodule Gatehouse.Tests.SuiteChecks do
     progress = Keyword.get(opts, :progress, fn _ -> :ok end)
     started = System.monotonic_time(:second)
 
+    slot = Keyword.get(opts, :slot, fn _kind, fun -> fun.() end)
+    mix = Keyword.get(opts, :mix, "mix")
+
     if opts[:side_by_side] do
-      case System.cmd("mix", ["compile"], cd: dir, env: env, stderr_to_stdout: true) do
-        {_out, 0} -> :ok
-        {out, status} -> Mix.raise("`mix compile` in #{dir} exited #{status}:\n#{out}")
-      end
+      if Keyword.get(opts, :compile, true), do: compile!(dir, env, slot, mix)
 
       cases = to_string(opts[:max_cases] || max(div(System.schedulers_online(), runs), 1))
       first = Keyword.get(opts, :first_partition, 1)
@@ -272,10 +274,12 @@ defmodule Gatehouse.Tests.SuiteChecks do
           File.mkdir_p!(tmp)
 
           result =
-            run_once(dir, seed, args, [
-              {"MIX_TEST_PARTITION", "#{index}"},
-              {"TMPDIR", tmp} | free_ports(Keyword.get(opts, :ports, [])) ++ env
-            ])
+            slot.("lane", fn ->
+              run_once(mix, dir, seed, args, [
+                {"MIX_TEST_PARTITION", "#{index}"},
+                {"TMPDIR", tmp} | free_ports(Keyword.get(opts, :ports, [])) ++ env
+              ])
+            end)
 
           File.rm_rf(tmp)
           progress.(seed_done(seed, result, started))
@@ -290,10 +294,20 @@ defmodule Gatehouse.Tests.SuiteChecks do
       end)
     else
       for seed <- seeds,
-          result = run_once(dir, seed, files, env),
+          result = run_once(mix, dir, seed, files, env),
           progress.(seed_done(seed, result, started)),
           {:ok, failed, _pool} <- [result],
           do: {seed, failed}
+    end
+  end
+
+  @doc false
+  def compile!(dir, env, slot \\ fn _kind, fun -> fun.() end, mix \\ "mix") do
+    case slot.("compile", fn ->
+           System.cmd(mix, ["compile"], cd: dir, env: env, stderr_to_stdout: true)
+         end) do
+      {_out, 0} -> :ok
+      {out, status} -> Mix.raise("`mix compile` in #{dir} exited #{status}:\n#{out}")
     end
   end
 
@@ -360,7 +374,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
       results
       |> differing()
       |> Enum.split_with(fn %{test: test, seed: seed, file: file} ->
-        case run_once(dir, seed, [file], env) do
+        case run_once("mix", dir, seed, [file], env) do
           {:ok, failures, _pool} -> not Enum.any?(failures, &(&1.test == test))
           {:error, _} -> false
         end
@@ -403,9 +417,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
     |> Enum.map_join("\n", &("    " <> String.trim(&1)))
   end
 
-  defp run_once(dir, seed, args, env) do
+  defp run_once(mix, dir, seed, args, env) do
     {out, _status} =
-      System.cmd("mix", ["test", "--seed", to_string(seed) | args],
+      System.cmd(mix, ["test", "--seed", to_string(seed) | args],
         cd: dir,
         env: env,
         stderr_to_stdout: true

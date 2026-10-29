@@ -71,7 +71,7 @@ defmodule Lagrange.Engine.ConvergeSlotsTest do
   defp tenant_with(counter, holds) do
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "converge-#{uid()}")
+    project = Generators.project(owner_ref: tenant.id, name: "converge-#{uid()}")
     {:ok, _admission} = Admission.open(tenant.id, authorize?: false)
 
     for holds? <- holds do

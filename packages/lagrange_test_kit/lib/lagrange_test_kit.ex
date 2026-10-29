@@ -12,13 +12,9 @@ defmodule LagrangeTestKit do
 
   alias LagrangeTestKit.{Database, Tiers}
 
-  @idle_db LagrangeTestKit.IdleDb
-  @pool_waits LagrangeTestKit.PoolWaits
   @standalone Lagrange.Platform.Standalone
   @compile {:no_warn_undefined,
             [
-              @idle_db,
-              @pool_waits,
               @standalone,
               Gatehouse.Tests.Recorder,
               Ecto.Adapters.SQL.Sandbox
@@ -235,8 +231,8 @@ defmodule LagrangeTestKit do
     if storage = opts[:storage], do: use_storage(storage)
     if objects = opts[:objects], do: use_bucket(objects, env)
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
-    if repos != [] and Code.ensure_loaded?(@idle_db), do: @idle_db.attach(repos)
-    if repos != [] and Code.ensure_loaded?(@pool_waits), do: @pool_waits.attach(repos)
+    if repos != [], do: LagrangeTestKit.IdleDb.attach(repos)
+    if repos != [], do: LagrangeTestKit.PoolWaits.attach(repos)
     record(env)
     if fun = opts[:after], do: fun.()
     if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))

@@ -23,7 +23,7 @@ defmodule Lagrange.Engine.LatestEventOfKindTest do
 
   setup do
     tenant_id = Ash.UUID.generate()
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "latest-of-kind")
+    project = Generators.project(owner_ref: tenant_id, name: "latest-of-kind")
     scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "t"}, scope)
 

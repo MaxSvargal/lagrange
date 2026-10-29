@@ -96,7 +96,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.ConsoleTest do
       tenant: tenant,
       scope: scope
     } do
-      run = Lagrange.Engine.Test.Generators.Engine.run(scope: scope)
+      run = Lagrange.Engine.Test.Generators.run(scope: scope)
       link = "a[data-link='tenant'][href='/tenants/#{tenant.id}']"
 
       for path <- ["/threads", "/threads/#{run.thread_id}", "/runs/#{run.id}"] do

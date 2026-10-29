@@ -4,11 +4,14 @@ defmodule Gatehouse.SourceCache do
   own hash and checked against the file's content hash. Each scan (module,
   name and module hash) is kept in its own file under `_build/gatehouse_cache/`,
   read the first time a run asks for it, so a run reads only the scans it
-  makes and a stale scan costs nothing; a file unread for a week is removed.
+  makes and a stale scan costs nothing. Saving a scan removes the files of the
+  same module and name under an older module hash (`verification/FR-902`); a
+  file unread for a week is removed.
   """
 
   @table __MODULE__
   @unread_s 7 * 24 * 3600
+  @name ~r/\A[^-]+-[0-9a-f]{32}-[0-9a-f]{32}\.etf(\.\d+)?\z/
   @memo {__MODULE__, :memo}
 
   @doc "`fun.(source)` for `path`, from the cache when `module`'s scan already read this content."
@@ -100,6 +103,7 @@ defmodule Gatehouse.SourceCache do
 
       File.write!(tmp, :erlang.term_to_binary(rows))
       File.rename!(tmp, path)
+      drop_superseded(path)
     end
 
     cutoff = System.os_time(:second) - @unread_s
@@ -121,9 +125,22 @@ defmodule Gatehouse.SourceCache do
   end
 
   defp file(scan) do
-    {module, _name, _md5} = scan
-    hash = Base.url_encode64(:crypto.hash(:md5, :erlang.term_to_binary(scan)), padding: false)
-    Path.join(store(), "#{inspect(module)}-#{hash}.etf")
+    {module, name, _md5} = scan
+    Path.join(store(), "#{inspect(module)}-#{hash({module, name})}-#{hash(scan)}.etf")
+  end
+
+  defp hash(term),
+    do: Base.encode16(:crypto.hash(:md5, :erlang.term_to_binary(term)), case: :lower)
+
+  defp drop_superseded(path) do
+    prefix = String.replace(Path.basename(path), ~r/-[0-9a-f]{32}\.etf\z/, "")
+
+    for {:ok, names} <- [File.ls(store())],
+        name <- names,
+        name != Path.basename(path),
+        (String.starts_with?(name, prefix <> "-") and String.ends_with?(name, ".etf")) or
+          not Regex.match?(@name, name),
+        do: File.rm(Path.join(store(), name))
   end
 
   defp load(table, scan) do

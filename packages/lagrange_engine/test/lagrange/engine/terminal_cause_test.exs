@@ -117,7 +117,7 @@ defmodule Lagrange.Engine.TerminalCauseTest do
 
   @moduletag given: [:tenant, :scope]
   setup %{tenant: tenant} do
-    project = Generators.Projects.project(owner_ref: tenant.id, name: "terminal-cause-test")
+    project = Generators.project(owner_ref: tenant.id, name: "terminal-cause-test")
 
     %{project: project}
   end

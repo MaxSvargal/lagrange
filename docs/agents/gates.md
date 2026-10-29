@@ -50,28 +50,13 @@ fails on a difference or a step with no fix.
 
 `mix prepush`:
 
+A step not listed is in an earlier table, run whole.
+
 | Step | Checks | Scope | Needs | Guards | Fix |
 |---|---|---|---|---|---|
-| `compile` | compiles with warnings as errors | whole |  |  | edit the file and line the compiler above |
 | `packages compile alone` | kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`) | whole |  |  | edit the package file and line the compiler above |
-| `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused` |
-| `format` | the formatter would change nothing | whole |  |  | run `mix format` |
-| `source_rules` | the rules about source text (`testing/FR-026`) | whole | `compile` | security | edit each file:line above, or permit it in its rule |
-| `shellcheck` | shell scripts pass shellcheck at warning severity | whole |  |  | edit each file:line shellcheck printed above |
-| `ansible_lint` | the Ansible tree passes ansible-lint, production profile | whole |  |  | edit each file:line above |
-| `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | whole |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
-| `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
-| `codemap` | the codemap's table matches the packages and contexts (`testing/FR-301`) | whole |  |  | run `mix gatehouse.codemap --write` |
-| `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | whole |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
-| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`) | whole |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
 | `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
-| `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | whole | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
-| `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | whole |  |  | edit the export, option or read above: use, hide or delete it |
-| `complexity` | each package's size, config reads and lone behaviours under their ceilings; overflow is reported | whole |  |  | edit the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows |
 | `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
-| `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | whole |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
-| `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | whole |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
-| `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | whole | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips |
 | `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |

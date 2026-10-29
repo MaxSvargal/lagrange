@@ -96,7 +96,7 @@ defmodule Lagrange.Engine.RawStreamDefaultTest do
     scope = scope_for(tenant.id)
 
     project =
-      Generators.Projects.project(
+      Generators.project(
         owner_ref: tenant.id,
         name: "raw-stream-#{System.unique_integer([:positive])}"
       )
@@ -128,7 +128,7 @@ defmodule Lagrange.Engine.RawStreamDefaultTest do
   # The sweep ages a run on its creation, so a test names the boundary by
   # moving the row rather than by waiting seven days.
   defp aged_days(run, days),
-    do: Generators.Engine.created_at(run, DateTime.add(DateTime.utc_now(), -days, :day))
+    do: Generators.created_at(run, DateTime.add(DateTime.utc_now(), -days, :day))
 
   defp uncaptured(run) do
     {1, _} =

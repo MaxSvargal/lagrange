@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Hosting's tests run the engine's fixture product: its test config names
+  `Lagrange.Engine.Test.FixtureProduct.Pipelines` and the platform's engine
+  ports, so `given: [:run]` works in a hosting test (`testing/FR-312`).
+- `Lagrange.Hosting.Test.Mechanism` ships in `lib/` (test env only): an
+  owner-scoped sandbox mechanism double, `:healthy`, `:failing` or
+  `:healing`, installed with `install/2` or `given: [:sandbox]`; an
+  environment generated with no registered stack installs it
+  (`testing/FR-311`).
+- `Lagrange.Hosting.Test.Generators` ships in `lib/` (test env only):
+  `project/1`, `environment/1`, `artifact/1` and `deployment/1`, and the
+  `given:` names `:project`, `:environment` and `:deployment` (`testing/FR-310`).
 - Hosting reads the kernel keys it uses, `token_signing_secret`, `product`
   and `Lagrange.Platform`'s `pubsub`, under `config :lagrange_kernel`; the
   `:lagrange_platform` ones are read until 2026-12-31 (`platform/FR-068`).

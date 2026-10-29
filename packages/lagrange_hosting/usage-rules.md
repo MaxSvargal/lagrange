@@ -26,3 +26,17 @@
 - Leave the wire names alone: the `.axonn-app.env` file, `AXONN_*` variables,
   `axonn-slot=` markers and proxy tags are read by applications and hosts
   already running.
+- Build hosting rows in a test through `Lagrange.Hosting.Test.Generators`
+  (`Generators.project/1`, `Generators.environment/1`,
+  `Generators.artifact/1`, `Generators.deployment/1`), or name them:
+  `@tag given: [deployment: :live]` (or `:building`, `:failed`; none leaves it
+  `:admitted`) brings its tenant, scope, project and environment. An
+  environment takes the registered stack; with none registered it installs
+  the fake mechanism under `:elixir`.
+- Stand in for a sandbox mechanism with `Lagrange.Hosting.Test.Mechanism`
+  (`Mechanism.install/2`, or `@tag given: [:sandbox]` / `[sandbox: :failing]`)
+  rather than a hand-written module: it is owner-scoped, so it runs
+  `async: true`. Read what it was handed with `Mechanism.calls/0`,
+  `Mechanism.calls/1` and `Mechanism.last/1`; drive failures with
+  `Mechanism.fail_next/2`, `Mechanism.heal/0` and `Mechanism.set_status/2`,
+  and read state with `Mechanism.status_of/1` and `Mechanism.installed?/0`.

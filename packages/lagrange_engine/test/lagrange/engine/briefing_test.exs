@@ -19,7 +19,7 @@ defmodule Lagrange.Engine.BriefingTest do
 
   setup do
     tenant_id = Ash.UUID.generate()
-    project = Generators.Projects.project(owner_ref: tenant_id, name: "briefing")
+    project = Generators.project(owner_ref: tenant_id, name: "briefing")
     scope = tenant_opts(tenant_id)
     thread = Engine.open_thread!(tenant_id, project.id, %{title: "briefing"}, scope)
 

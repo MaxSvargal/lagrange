@@ -14,9 +14,7 @@ defmodule LagrangeHosting.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Lagrange app hosting: environments, deployments, BEAM sandboxes, the publish " <>
-          "pipeline, per-app stores and payments, the AI gateway and custom domains, " <>
-          "registered by a product as an extension.",
+        "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",
       package: [
         licenses: ["MIT"],
         links: %{},
@@ -26,7 +24,23 @@ defmodule LagrangeHosting.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto, :ssl, :inets]]
+  def application,
+    do: [extra_applications: [:logger, :crypto, :ssl, :inets], env: given(Mix.env())]
+
+  defp given(:test) do
+    generators = Lagrange.Hosting.Test.Generators
+
+    [
+      lagrange_given: [
+        sandbox: {[], {Lagrange.Hosting.Test.Mechanism, :given_sandbox}},
+        project: {[:tenant, :scope], {generators, :given_project}},
+        environment: {[:tenant, :scope, :project], {generators, :given_environment}},
+        deployment: {[:tenant, :scope, :project, :environment], {generators, :given_deployment}}
+      ]
+    ]
+  end
+
+  defp given(_env), do: []
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]

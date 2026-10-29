@@ -15,7 +15,9 @@ defmodule Gatehouse.SourceRules do
 
   @doc """
   Every rule's findings of `modules` over `root`, each carrying its rule's
-  name. `exclude:` the path regexes no rule scans.
+  name. `exclude:` the path regexes no rule scans; `heap_cap:` the bytes
+  each rule may hold, else `Gatehouse.Capped.cap(:rule)`. A rule killed over
+  its cap is a finding naming it and the cap (`verification/FR-904`).
   """
   def findings(modules, root, opts \\ []) do
     prepare(modules, opts)
@@ -24,16 +26,39 @@ defmodule Gatehouse.SourceRules do
       modules
       |> Task.async_stream(
         fn module ->
-          Gatehouse.SourceCache.memoized(memo, fn ->
-            for rule <- module.rules(),
-                finding <- rule.check.(root),
-                do: Map.put(finding, :rule, rule.name)
-          end)
+          for rule <- module.rules(),
+              finding <- capped(rule, root, memo, opts[:heap_cap]),
+              do: Map.put(finding, :rule, rule.name)
         end,
         timeout: :infinity
       )
       |> Enum.flat_map(fn {:ok, found} -> found end)
     end)
+  end
+
+  defp capped(rule, root, memo, cap) do
+    cap = cap || Gatehouse.Capped.cap(:rule)
+    check = fn -> Gatehouse.SourceCache.memoized(memo, fn -> rule.check.(root) end) end
+
+    case Gatehouse.Capped.run(check, cap) do
+      {:ok, found, _peak} ->
+        found
+
+      {:killed, _peak} ->
+        [
+          %{
+            file: "",
+            line: nil,
+            message: "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB"
+          }
+        ]
+
+      {:exit, {error, stack}} when is_exception(error) ->
+        reraise error, stack
+
+      {:exit, reason} ->
+        exit(reason)
+    end
   end
 
   @doc "The findings of the rule named `name` among `modules` over `root`."
@@ -99,20 +124,77 @@ defmodule Gatehouse.SourceRules do
     if :persistent_term.get(@scan, nil) != scan, do: :persistent_term.put(@scan, scan)
   end
 
-  @doc "The paths matching `globs` under `root`, relative to it, a glob that leaves `root` with `..`, and sorted."
+  @doc """
+  The paths matching `globs` under `root`, relative to it, a glob that leaves
+  `root` with `..`, and sorted. A glob with `**` lists its literal base
+  through git, tracked and untracked but not ignored, or through `find`
+  outside a checkout; neither follows a symlink (`verification/FR-901`).
+  """
   def files(root, globs) do
     globs
     |> List.wrap()
     |> Enum.flat_map(
-      &Gatehouse.SourceCache.once({:wildcard, Path.join(root, &1)}, fn {_, glob} ->
-        Path.wildcard(glob)
-      end)
+      &Gatehouse.SourceCache.once({:wildcard, Path.join(root, &1)}, fn _ -> walk(root, &1) end)
     )
     |> Enum.map(&Path.relative_to(&1, root, force: true))
     |> Enum.reject(&excluded?/1)
     |> Enum.uniq()
     |> Enum.sort()
   end
+
+  @doc false
+  def walk(root, glob) do
+    if String.contains?(glob, "**") do
+      {base, rest} = split_base(glob)
+      dir = Path.expand(base, root)
+      regex = Gatehouse.Glob.to_regex(rest)
+
+      dots? = dotted?(rest)
+      listed = Gatehouse.SourceCache.once({:walk, dir}, fn {:walk, dir} -> list_dir(dir) end)
+
+      for {rel, dotted} <- listed,
+          dots? or not dotted,
+          Regex.match?(regex, rel),
+          do: Path.join(dir, rel)
+    else
+      Path.wildcard(Path.join(root, glob))
+    end
+  end
+
+  defp dotted?(path), do: path |> Path.split() |> Enum.any?(&String.starts_with?(&1, "."))
+
+  defp split_base(glob) do
+    {base, rest} =
+      glob |> Path.split() |> Enum.split_while(&(not String.contains?(&1, ["*", "?", "{", "["])))
+
+    {if(base == [], do: ".", else: Path.join(base)), Path.join(rest)}
+  end
+
+  defp list_dir(dir), do: for(rel <- list_files(dir), do: {rel, dotted?(rel)})
+
+  defp list_files(dir) do
+    cond do
+      not File.dir?(dir) ->
+        []
+
+      git_dir?(dir) ->
+        {out, 0} =
+          System.cmd("git", ~w(ls-files -z --cached --others --exclude-standard), cd: dir)
+
+        out |> String.split(<<0>>, trim: true) |> Enum.filter(&File.regular?(Path.join(dir, &1)))
+
+      true ->
+        {out, _} = System.cmd("find", [".", "-type", "f"], cd: dir, stderr_to_stdout: true)
+        for "./" <> rel <- String.split(out, "\n", trim: true), do: rel
+    end
+  end
+
+  defp git_dir?(dir) do
+    match?({"true\n", 0}, git(dir, ~w(rev-parse --is-inside-work-tree))) and
+      not match?({_, 0}, git(dir, ~w(check-ignore -q .)))
+  end
+
+  defp git(dir, args), do: System.cmd("git", args, cd: dir, stderr_to_stdout: true)
 
   @doc """
   The files git lists under `root`, tracked or untracked but not ignored,
