@@ -132,14 +132,17 @@ case Lagrange.Tenancy.request_export(scope.tenant.id, actor: user) do
   {:error, error} -> {:error, Exception.message(error)}
 end
 
-{:ok, url} = Lagrange.Tenancy.Export.download(token, user_id: user.id, ip: ip)
+{:ok, url} = Lagrange.Tenancy.download_export(token, user_id: user.id, ip: ip)
 ```
 
 - Put the button where the organization's members manage it; a second
   request while one runs, or within 24 hours, is refused with the export or
   the next allowed time.
 - Route `GET /exports/:token` to a controller that redirects to
-  `Export.download/2`'s URL; that records who downloaded it.
+  `Lagrange.Tenancy.download_export/2`'s URL; that records who downloaded
+  it. `{:error, :not_found}` and `{:error, :expired}` are its two refusals.
+  Call the export through `Lagrange.Tenancy` only: `Lagrange.Tenancy.Export`
+  is internal and names its configuration, below.
 - Attributes marked `sensitive?: true` are never exported. Mark a secret
   sensitive and it stays out.
 - A table rebuilt from exported rows declares `export false` with an

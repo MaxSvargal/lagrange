@@ -167,6 +167,9 @@ defmodule LagrangeTestKit.TenantIsolation do
            |> Ash.create(authorize?: false) do
       {:ok, row}
     else
+      {:error, reason} when is_binary(reason) ->
+        {:error, reason}
+
       {:error, error} ->
         {:error, "could not seed a row through #{inspect(create.name)}: #{message(error)}"}
     end

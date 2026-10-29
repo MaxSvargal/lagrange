@@ -144,6 +144,7 @@ own-package Lagrange.Tenancy.Workers.PurgeTenant.job/3
 own-package Lagrange.Tenancy.provision_claim_seconds/0
 own-package Lagrange.Tenancy.stranded_tenant_reports/1
 test-only Lagrange.Tenancy.stranded_tenants/1
+product Lagrange.Tenancy.download_export/2
 own-package Lagrange.Verification.Resolver.implementation/0
 own-package Lagrange.Webhooks.Inbound.source/1
 test-only Lagrange.Webhooks.Signature.verify/4

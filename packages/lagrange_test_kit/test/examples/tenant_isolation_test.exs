@@ -29,8 +29,12 @@ defmodule KitTest.Examples.TenantIsolationTest do
              {KitTest.Kept, :update}
            ]
 
-    assert [{KitTest.Unseedable, reason}] = skipped
-    assert reason =~ "could not seed a row through :create"
+    assert %{KitTest.Unseedable => unseedable, KitTest.Ungenerable => ungenerable} =
+             Map.new(skipped)
+
+    assert unseedable =~ "could not seed a row through :create"
+    assert ungenerable =~ "cannot generate input for :create"
     assert output =~ "tenant isolation: skipped KitTest.Unseedable: could not seed"
+    assert output =~ "tenant isolation: skipped KitTest.Ungenerable: cannot generate input"
   end
 end
