@@ -1,0 +1,169 @@
+defmodule LagrangeHost.HostReportTest do
+  @moduledoc "`deployment/FR-096`: host tasks preview and report as data."
+  # Sync: cwd -- the host tasks read the product from the working directory
+  use ExUnit.Case, async: false
+
+  import ExUnit.CaptureIO
+
+  @moduletag :tmp_dir
+
+  @inventory """
+  all:
+    hosts:
+      box:
+        ansible_host: 10.0.0.1
+        ansible_user: max
+    children:
+      platform:
+        hosts:
+          box:
+  """
+
+  defp product(root) do
+    write(root, "ops/host.exs", inspect(%{release: "demo"}))
+    write(root, "ops/ansible/inventory/hosts.yml", @inventory)
+
+    write(root, "ops/host/deploy.sh", """
+    #!/bin/sh
+    touch "$(dirname "$0")/deployed"
+    echo deployed
+    """)
+
+    File.chmod!(Path.join(root, "ops/host/deploy.sh"), 0o755)
+    git = &System.cmd("git", &1, cd: root, stderr_to_stdout: true)
+    {_, 0} = git.(["init", "-q"])
+
+    {_, 0} =
+      git.([
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "x"
+      ])
+
+    {sha, 0} = git.(["rev-parse", "HEAD"])
+    String.trim(sha)
+  end
+
+  defp write(root, path, body) do
+    path = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp recording(output, status) do
+    test = self()
+
+    fn exe, args, _opts ->
+      send(test, {:remote, exe, args})
+      {output, status}
+    end
+  end
+
+  defp task(root, module, argv, deps) do
+    Mix.Task.reenable(Mix.Task.task_name(module))
+    File.cd!(root, fn -> module.run(argv, deps) end)
+  end
+
+  describe "deployment/FR-096/S1" do
+    @describetag scenario: "deployment/FR-096/S1"
+
+    @tag subject: "deployment/FR-096/S1"
+    test "a dry-run deploy prints the push and the remote deploy and calls nothing",
+         %{tmp_dir: root} do
+      sha = product(root)
+      deps = [runner: recording("", 0), state: root]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, ["--dry-run"], deps) end)
+
+      assert out =~ "dry run, nothing runs"
+      assert out =~ "plan host max@10.0.0.1"
+      assert out =~ "ops/host/deploy.sh --push max@10.0.0.1"
+      assert out =~ "ssh max@10.0.0.1 'sudo -n /opt/demo/build/ops/host/deploy.sh --host #{sha}'"
+      refute File.exists?(Path.join(root, "ops/host/deployed"))
+      refute_received {:remote, _, _}
+    end
+
+    @tag subject: "deployment/FR-096/S1"
+    test "dry-run rollback and pg_upgrade print their commands and call nothing",
+         %{tmp_dir: root} do
+      product(root)
+      deps = [runner: recording("", 0)]
+
+      rollback = capture_io(fn -> task(root, Mix.Tasks.Host.Rollback, ["--dry-run"], deps) end)
+
+      assert rollback =~
+               "ssh max@10.0.0.1 'sudo -n /opt/demo/build/ops/host/deploy.sh --rollback'"
+
+      json =
+        capture_io(fn -> task(root, Mix.Tasks.Host.PgUpgrade, ["--dry-run", "--json"], deps) end)
+
+      items = json |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+
+      assert %{"status" => "plan", "item" => "command", "detail" => command} =
+               Enum.find(items, &(&1["item"] == "command"))
+
+      assert command =~ "pg-upgrade.sh --push max@10.0.0.1 --playbook /opt/demo/deployed/current/"
+      refute_received {:remote, _, _}
+    end
+  end
+
+  describe "deployment/FR-096/S2" do
+    @describetag scenario: "deployment/FR-096/S2"
+
+    @tag subject: "deployment/FR-096/S2"
+    test "status --json prints one object per item, the failed unit's naming its logs",
+         %{tmp_dir: root} do
+      product(root)
+      status = "ok release demo abc123\nfail units failed: x.service\nwarn drift 2 changed\n"
+      deps = [runner: recording(status, 1)]
+
+      out =
+        capture_io(fn ->
+          assert_raise Mix.Error, fn -> task(root, Mix.Tasks.Host.Status, ["--json"], deps) end
+        end)
+
+      items = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+      assert Enum.map(items, & &1["item"]) == ~w(release units drift)
+
+      assert %{
+               "status" => "fail",
+               "detail" => "failed: x.service",
+               "next" => "mix host.logs x.service"
+             } =
+               Enum.at(items, 1)
+
+      assert_received {:remote, "ssh", ["max@10.0.0.1", "sudo /usr/local/bin/lagrange-status"]}
+    end
+  end
+
+  describe "deployment/FR-096/S3" do
+    @describetag scenario: "deployment/FR-096/S3"
+
+    @tag subject: "deployment/FR-096/S3"
+    test "a deploy that succeeds into a failing status ends with that item's next command",
+         %{tmp_dir: root} do
+      product(root)
+      deps = [runner: recording("ok release demo abc\nfail backup:wal 3h old\n", 1), state: root]
+
+      {out, error} =
+        with_io(fn ->
+          assert_raise Mix.Error, fn -> task(root, Mix.Tasks.Host.Deploy, [], deps) end
+        end)
+        |> then(fn {error, out} -> {out, error} end)
+
+      assert File.exists?(Path.join(root, "ops/host/deployed"))
+      assert out =~ "deployed\n"
+
+      assert out |> String.split("\n", trim: true) |> List.last() ==
+               "next: mix host.logs axonn-wal.service"
+
+      assert error.message =~ "next: mix host.logs axonn-wal.service"
+    end
+  end
+end

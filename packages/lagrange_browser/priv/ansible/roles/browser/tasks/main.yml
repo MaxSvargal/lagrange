@@ -1,0 +1,71 @@
+- name: Where the browser's inputs live
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      for d in {{ axonn_browser_sources | map('quote') | join(' ') }}; do
+        if [ -f "$d/package.json" ]; then printf '%s' "$d"; exit 0; fi
+      done
+  register: axonn_browser_source
+  changed_when: false
+  check_mode: false
+
+- name: Read-back, the browser has a source
+  ansible.builtin.assert:
+    that: axonn_browser_source.stdout | length > 0
+    fail_msg: >-
+      no browser source (lagrange_browser/priv/template-recorder in {{ axonn_browser_sources | join(' or ') }})
+    quiet: true
+
+- name: The pinned node
+  ansible.builtin.stat:
+    path: "{{ axonn_mise_data }}/installs/node/{{ axonn_node_version }}/bin/node"
+  register: axonn_browser_node
+
+- name: Read-back, the pinned node is installed
+  ansible.builtin.assert:
+    that: axonn_browser_node.stat.exists
+    fail_msg: the pinned node is not installed under {{ axonn_mise_data }}; run --tags toolchain first
+    quiet: true
+
+- name: The inputs the browser is stamped with
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      src={{ axonn_browser_source.stdout | quote }}
+      { sha256sum -- "$src/package.json" | awk '{print $1}'
+        printf 'node %s\nlayout 2\n' {{ axonn_node_version | quote }}; }
+  register: axonn_browser_inputs
+  changed_when: false
+  check_mode: false
+
+- name: The installed browser's stamp
+  ansible.builtin.slurp:
+    src: "{{ axonn_browser_dir }}/.inputs"
+  register: axonn_browser_stamp
+  failed_when: false
+  check_mode: false
+
+- name: The installed playwright
+  ansible.builtin.stat:
+    path: "{{ axonn_browser_dir }}/node_modules/playwright"
+  register: axonn_browser_playwright
+
+- name: Does the browser match its inputs
+  ansible.builtin.command: "true"
+  register: axonn_browser_state
+  changed_when: >-
+    (axonn_browser_stamp.content | default('') | b64decode | trim) != (axonn_browser_inputs.stdout | trim)
+    or not axonn_browser_playwright.stat.exists
+  check_mode: false
+
+- name: Install the pinned browser, smoke it under a confinement, swap it in whole
+  ansible.builtin.script:
+    cmd: browser-build.sh
+  environment:
+    INPUTS_DIR: "{{ axonn_browser_source.stdout }}"
+    NODE: "{{ axonn_mise_data }}/installs/node/{{ axonn_node_version }}"
+    DEST: "{{ axonn_browser_dir }}"
+    INPUTS: "{{ axonn_browser_inputs.stdout }}"
+  when: axonn_browser_state is changed
+  changed_when: true

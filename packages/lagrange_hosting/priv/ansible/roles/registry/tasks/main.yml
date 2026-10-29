@@ -1,0 +1,46 @@
+- name: The registry directory, readable by Caddy
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: caddy
+    mode: "0750"
+  loop:
+    - "{{ axonn_registry_root | dirname }}"
+    - "{{ axonn_registry_root }}"
+
+- name: The read key
+  ansible.builtin.shell:
+    cmd: set -o pipefail && umask 077 && openssl rand -hex 32 | tr -d '\n' > {{ axonn_registry_read_key_file }}
+    creates: "{{ axonn_registry_read_key_file }}"
+    executable: /bin/bash
+  no_log: true
+
+- name: Read the read key
+  ansible.builtin.slurp:
+    src: "{{ axonn_registry_read_key_file }}"
+  register: axonn_registry_read_key_file_content
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: The read key is not empty
+  ansible.builtin.assert:
+    that: (axonn_registry_read_key_file_content.content | b64decode | trim | length) >= 32
+    fail_msg: "{{ axonn_registry_read_key_file }} holds fewer than 32 characters"
+    quiet: true
+  when: axonn_registry_read_key_file_content.content is defined
+  no_log: true
+
+- name: The /hex route Caddy imports
+  ansible.builtin.template:
+    src: registry.caddy.j2
+    dest: "{{ axonn_registry_snippet }}"
+    owner: root
+    group: caddy
+    mode: "0640"
+  vars:
+    axonn_registry_read_key: "{{ axonn_registry_read_key_file_content.content | default('') | b64decode | trim }}"
+  when: axonn_registry_read_key_file_content.content is defined
+  no_log: true
+  notify: Reload caddy

@@ -11,18 +11,32 @@ defmodule Mix.Tasks.Host.Probe do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string])
+    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string, json: :boolean])
     root = File.cwd!()
     config = LagrangeHost.load(root)
     tool = "/usr/local/bin/axonn-sandbox-launch"
 
-    probed = LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", tool, "probe"])
-    LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", tool, "state"])
+    into = [into: LagrangeHost.Report.stream(opts)]
+    probed = LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", tool, "probe"], into)
+    LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", tool, "state"], into)
 
-    case probed do
-      {:ok, 0} -> :ok
-      {:ok, _} -> Mix.raise("host.probe: the serving release does not launch a sandbox")
-      {:error, message} -> Mix.raise("host.probe: #{message}")
-    end
+    item =
+      case probed do
+        {:ok, 0} ->
+          LagrangeHost.Report.item("ok", "sandbox-launch", "the serving release launches a sandbox")
+
+        {:ok, _} ->
+          LagrangeHost.Report.item(
+            "fail",
+            "sandbox-launch",
+            "the serving release does not launch a sandbox",
+            "mix host.logs --since '1h ago'"
+          )
+
+        {:error, message} ->
+          Mix.raise("host.probe: #{message}")
+      end
+
+    LagrangeHost.Report.finish("host.probe", [item], opts)
   end
 end

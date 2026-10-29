@@ -1,0 +1,14 @@
+- name: Verify the pinned browser
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The installed playwright
+      ansible.builtin.stat:
+        path: /opt/demo/browser/node_modules/playwright
+      register: axonn_playwright
+
+    - name: Read-back, playwright is installed with its stamp
+      ansible.builtin.assert:
+        that: axonn_playwright.stat.exists
+        quiet: true

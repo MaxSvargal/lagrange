@@ -586,6 +586,16 @@ deployment/FR-093	53993ea629c5
 	deployment/FR-093/S1	b109a70ae255
 	deployment/FR-093/S2	fa9cad613fe7
 	deployment/FR-093/S3	1debb1af9c2c
+deployment/FR-095	f3cfdd1eaf20
+	deployment/FR-095/S1	88ba8f4f5486
+	deployment/FR-095/S2	08195f3164f1
+	deployment/FR-095/S3	95545ce9a0a2
+	deployment/FR-095/S4	8815deb11d4f
+	deployment/FR-095/S5	94398ce15fae
+deployment/FR-096	f7080363ff67
+	deployment/FR-096/S1	4c61ead88908
+	deployment/FR-096/S2	5be2aba3ca37
+	deployment/FR-096/S3	64a69d516046
 engine/FR-391	1598605bebbb
 	engine/FR-391/S1	a68c5f45425a
 	engine/FR-391/S2	c74e726ee31c

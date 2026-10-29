@@ -13,20 +13,13 @@
     label: "{{ axonn_dbc.name }}"
   tags: [databases]
 
-- name: The tenant provisioner role
-  ansible.builtin.import_tasks: provisioner.yml
-  when: axonn_tenant_pool_port | string | length > 0
-  tags: [databases]
-
-- name: The pgbouncer lookup role and function
-  ansible.builtin.import_tasks: pgbouncer_lookup.yml
-  when: axonn_tenant_pool_port | string | length > 0
-  tags: [databases]
-
-- name: The connection pooler
-  ansible.builtin.import_tasks: pgbouncer.yml
-  when: axonn_tenant_pool_port | string | length > 0
-  tags: [pgbouncer]
+- name: The registered extensions' database parts
+  ansible.builtin.include_role:
+    name: "{{ item }}"
+    apply:
+      tags: [databases]
+  loop: "{{ lagrange_role_parts.databases | default([]) }}"
+  tags: [always]
 
 - name: No CI role on the production clusters
   ansible.builtin.import_tasks: ci_role_absent.yml

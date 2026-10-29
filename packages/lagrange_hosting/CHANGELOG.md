@@ -4,6 +4,12 @@
 
 - `lagrange_browser` is named with `env: Mix.env()` like its sibling path
   deps, so a product naming it the same way resolves without a conflict.
+- Host roles move here from `lagrange_host` and axonn (`deployment/FR-095`):
+  `gateway`, `builder_storage`, `sandbox_prewarm`, `builder_platform`,
+  `registry`, and the sandbox parts of `confinement` (`sandbox_confinement`)
+  and `databases` (`sandbox_databases`). They run when the product registers
+  `Lagrange.Hosting.Extension`; the `gateway` Molecule scenario moves with
+  them.
 
 ## 0.1.0
 

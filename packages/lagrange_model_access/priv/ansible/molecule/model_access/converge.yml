@@ -1,0 +1,6 @@
+- name: Converge the model access roles on the Lima VM
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: media_programs

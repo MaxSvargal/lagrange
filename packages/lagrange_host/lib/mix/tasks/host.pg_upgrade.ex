@@ -6,14 +6,23 @@ defmodule Mix.Tasks.Host.PgUpgrade do
   playbook, `playbook` of `ops/host.exs` under the deployed release. Without `--apply` it
   only checks that the upgrade can go ahead.
 
-      mix host.pg_upgrade [--host NAME] [--to 18] [--apply]
+      mix host.pg_upgrade [--host NAME] [--to 18] [--apply] [--dry-run] [--json]
+
+  `--dry-run` prints the command and the host and runs nothing.
   """
   use Mix.Task
 
+  alias LagrangeHost.Report
+
   @impl Mix.Task
-  def run(argv) do
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  def run(argv, deps) do
     {opts, _, _} =
-      OptionParser.parse(argv, strict: [host: :string, to: :integer, apply: :boolean])
+      OptionParser.parse(argv,
+        strict: [host: :string, to: :integer, apply: :boolean] ++ Report.switches()
+      )
 
     root = File.cwd!()
     config = LagrangeHost.load(root)
@@ -30,9 +39,18 @@ defmodule Mix.Tasks.Host.PgUpgrade do
     script = Path.join(LagrangeHost.priv(), "bin/pg-upgrade.sh")
     args = ["--push", host.ssh, "--playbook", playbook] ++ to ++ apply
 
-    case System.cmd(script, args, into: IO.stream(), stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {_, status} -> Mix.raise("host.pg_upgrade: pg-upgrade.sh exited #{status}")
+    if opts[:dry_run] do
+      Report.dry_run("host.pg_upgrade", host.ssh, [{script, args}], opts)
+    else
+      runner = Keyword.get(deps, :runner, &System.cmd/3)
+
+      item =
+        case runner.(script, args, into: Report.stream(opts), stderr_to_stdout: true) do
+          {_, 0} -> Report.item("ok", "pg_upgrade", if(opts[:apply], do: "upgraded", else: "can go ahead"))
+          {_, status} -> Report.item("fail", "pg_upgrade", "pg-upgrade.sh exited #{status}", "mix host.pg_upgrade" <> Enum.map_join(to, &(" " <> &1)))
+        end
+
+      Report.finish("host.pg_upgrade", [item], opts)
     end
   end
 end

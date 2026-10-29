@@ -1,0 +1,108 @@
+defmodule LagrangeHost.Report do
+  @moduledoc """
+  A host task's result as items, `%{status, item, detail, next}`, printed as the
+  `ok|warn|fail ITEM DETAIL` lines or as one JSON object per line (`deployment/FR-096`).
+  A failing item carries `next`, the command that moves it forward.
+  """
+  @moduledoc tier: :internal
+
+  @type item :: %{
+          status: String.t(),
+          item: String.t(),
+          detail: String.t(),
+          next: String.t() | nil
+        }
+
+  @doc "The options every host task takes besides its own."
+  @spec switches() :: keyword()
+  def switches, do: [json: :boolean, dry_run: :boolean]
+
+  @doc "An item; a failing one without `next` gets the journal as its next step."
+  @spec item(String.t(), String.t(), String.t(), String.t() | nil) :: item()
+  def item(status, item, detail, next \\ nil)
+
+  def item("fail", item, detail, nil),
+    do: item("fail", item, detail, "mix host.logs --since '1h ago'")
+
+  def item(status, item, detail, next),
+    do: %{status: status, item: item, detail: detail, next: next}
+
+  defp parse(output) do
+    for line <- String.split(output, "\n"),
+        [_, status, name, detail] <- [Regex.run(~r/\A(ok|warn|fail) (\S+) ?(.*)\z/, line)],
+        do: item(status, name, detail, next(status, name, detail))
+  end
+
+  @doc """
+  The host's status items, read over ssh; a status command that fails without a failing
+  item adds one. `opts` go to `LagrangeHost.Remote.read/5`.
+  """
+  @spec status(LagrangeHost.config(), Path.t(), String.t() | nil, keyword()) :: [item()]
+  def status(config, root, name, opts) do
+    argv = LagrangeHost.host_command(config, :status)
+
+    case LagrangeHost.Remote.read(config, root, name, argv, Keyword.put(opts, :into, "")) do
+      {:ok, output, status} ->
+        items = parse(output)
+
+        if status != 0 and not Enum.any?(items, &(&1.status == "fail")),
+          do: items ++ [item("fail", "status", "the status command exited #{status}", "mix host.status")],
+          else: items
+
+      {:error, message} ->
+        Mix.raise(message)
+    end
+  end
+
+  @doc "Where a task's own command output goes: the terminal, or stderr under `--json`."
+  @spec stream(keyword()) :: Enumerable.t() | Collectable.t()
+  def stream(opts), do: if(opts[:json], do: IO.stream(:stderr, :line), else: IO.stream())
+
+  @doc "Prints `items` and raises naming the last failing item's next command, if any fails."
+  @spec finish(String.t(), [item()], keyword()) :: :ok
+  def finish(task, items, opts) do
+    IO.write(render(items, opts))
+
+    case Enum.filter(items, &(&1.status == "fail")) do
+      [] -> :ok
+      failed -> Mix.raise("#{task}: #{List.last(failed).detail}; next: #{List.last(failed).next}")
+    end
+  end
+
+  @doc """
+  Prints what `task` would run on `host`, one item per `{exe, args}` command and one per
+  note, and runs none of them.
+  """
+  @spec dry_run(String.t(), String.t(), [{String.t(), [String.t()]}], keyword(), [String.t()]) ::
+          :ok
+  def dry_run(task, host, commands, opts, notes \\ []) do
+    items =
+      [item("plan", "host", host)] ++
+        Enum.map(commands, fn {exe, args} ->
+          item("plan", "command", Enum.map_join([exe | args], " ", &LagrangeHost.Remote.shell_word/1))
+        end) ++ Enum.map(notes, &item("plan", "note", &1))
+
+    unless opts[:json], do: Mix.shell().info("#{task}: dry run, nothing runs")
+    IO.write(render(items, opts))
+  end
+
+  defp render(items, opts) do
+    if opts[:json] do
+      Enum.map_join(items, &(JSON.encode!(&1) <> "\n"))
+    else
+      lines = Enum.map_join(items, &"#{&1.status} #{&1.item} #{&1.detail}\n")
+      nexts = for %{status: "fail", next: next} <- items, do: "next: #{next}\n"
+      lines <> Enum.join(nexts)
+    end
+  end
+
+  defp next("fail", "units", "failed: " <> units),
+    do: units |> String.split() |> Enum.map_join("; ", &"mix host.logs #{&1}")
+
+  defp next("fail", "release", _detail), do: "mix host.deploy"
+  defp next("fail", "backup:" <> signal, _detail), do: "mix host.logs axonn-#{signal}.service"
+  defp next("fail", "drift", _detail), do: "mix host.converge --check"
+  defp next("fail", "sandbox-launch", _detail), do: "mix host.probe"
+  defp next("fail", "volume:" <> name, _detail), do: "free space on #{name}, then mix host.status"
+  defp next(_status, _item, _detail), do: nil
+end

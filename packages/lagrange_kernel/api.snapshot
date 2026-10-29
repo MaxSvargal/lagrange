@@ -552,6 +552,7 @@ module Mix.Tasks.Lagrange.Db.Roles
 module Mix.Tasks.Lagrange.Doctor
 module Mix.Tasks.Lagrange.Gen.Extension
 module Mix.Tasks.Lagrange.Headless
+module Mix.Tasks.Lagrange.Host.Playbook
 module Mix.Tasks.Lagrange.Migrate
 module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable

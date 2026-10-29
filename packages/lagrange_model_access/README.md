@@ -40,6 +40,10 @@ platform tool.
 - `Lagrange.ModelAccess.Supervisor` and `Lagrange.ModelAccess.Config`: the
   package's processes and its configuration reader.
 
+Its host roles, `agent_cli` (the pinned agent CLI under `/opt/<product>`)
+and `media_programs` (ffmpeg), run when the product registers
+`Lagrange.ModelAccess.Extension` (`deployment/FR-095`).
+
 It depends on `lagrange_engine`, `lagrange_platform` and `lagrange_resource`, and on
 no umbrella app.
 

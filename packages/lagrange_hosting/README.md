@@ -23,3 +23,8 @@ The package ships two migration templates under `priv/templates/migrations`
 that rename stored `Axonn.Hosting.*` and `Axonn.Routing.*` job and outbox
 names: `move_hosting_names.exs` with the pin that adopts the package, and
 `move_the_old_node_hosting_names.exs` one release later.
+
+Its host roles, in `priv/ansible/roles`, run when the product registers the
+extension: `builder_storage`, `sandbox_prewarm`, `builder_platform`,
+`registry` and `gateway`, and the sandbox parts of the kernel's
+`confinement` and `databases` (`deployment/FR-095`).
