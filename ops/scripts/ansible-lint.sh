@@ -23,6 +23,7 @@ for dir in "$PWD"/../../../*/priv/ansible/roles; do
 done
 
 export ANSIBLE_COLLECTIONS_PATH="$PWD/.collections"
+export ANSIBLE_DEPRECATION_WARNINGS=False
 export ANSIBLE_ROLES_PATH="$roles_path"
 config="$PWD/.ansible-lint"
 status=0
