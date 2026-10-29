@@ -21,6 +21,37 @@ defmodule Gatehouse.SourceRulesTest do
     File.write!(path, body)
   end
 
+  defp outside_tmp(prefix) do
+    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    {real, 0} = System.cmd("realpath", [dir])
+    String.trim(real)
+  end
+
+  describe "the walk" do
+    @tag subject: "Gatehouse.SourceRules.walk/2/never-follows-a-symlink"
+    test "a looping link back to the root does not stall either scan" do
+      dir = outside_tmp("walk")
+      put(dir, "packages/x/lib/a.ex", "defmodule A, do: nil")
+      put(dir, "packages/x/lib/.hidden/b.ex", "")
+      File.mkdir_p!(Path.join(dir, "packages/x/tmp"))
+      File.ln_s!(dir, Path.join(dir, "packages/x/tmp/loop"))
+
+      {micros, {files, registered}} =
+        :timer.tc(fn ->
+          {SourceRules.files(dir, "packages/**/*.ex"),
+           dir
+           |> Gatehouse.Registries.Source.files(["packages/**/*.ex"])
+           |> Enum.map(&elem(&1, 0))}
+        end)
+
+      assert files == ["packages/x/lib/a.ex"]
+      assert registered == ["packages/x/lib/a.ex"]
+      assert micros < 1_000_000
+    end
+  end
+
   describe "the rule kinds" do
     @tag subject: "Gatehouse.SourceRules/only-in-names-stray-when-exact"
     @tag :tmp_dir

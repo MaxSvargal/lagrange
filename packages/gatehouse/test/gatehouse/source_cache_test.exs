@@ -14,8 +14,39 @@ defmodule Gatehouse.SourceCacheTest do
 
   defp scan_file(name) do
     scan = {__MODULE__, name, __MODULE__.module_info(:md5)}
-    hash = Base.url_encode64(:crypto.hash(:md5, :erlang.term_to_binary(scan)), padding: false)
-    Path.join(SourceCache.store(), "#{inspect(__MODULE__)}-#{hash}.etf")
+
+    Path.join(
+      SourceCache.store(),
+      "#{inspect(__MODULE__)}-#{hash({__MODULE__, name})}-#{hash(scan)}.etf"
+    )
+  end
+
+  defp hash(term),
+    do: Base.encode16(:crypto.hash(:md5, :erlang.term_to_binary(term)), case: :lower)
+
+  @tag subject: "Gatehouse.SourceCache.save/0/drops-superseded-scans"
+  test "saving a scan removes its files under an older module hash and old-format files",
+       %{source: source} do
+    name = {:superseded, System.unique_integer([:positive])}
+    File.mkdir_p!(SourceCache.store())
+
+    stale =
+      String.replace(
+        scan_file(name),
+        ~r/-[0-9a-f]{32}\.etf\z/,
+        "-#{String.duplicate("0", 32)}.etf"
+      )
+
+    old_format = Path.join(SourceCache.store(), "#{inspect(__MODULE__)}-AbC_d-e.etf")
+    File.write!(stale, :erlang.term_to_binary([]))
+    File.write!(old_format, :erlang.term_to_binary([]))
+
+    assert SourceCache.fetch(__MODULE__, name, source, fn _ -> :fresh end) == :fresh
+    SourceCache.save()
+
+    assert File.exists?(scan_file(name))
+    refute File.exists?(stale)
+    refute File.exists?(old_format)
   end
 
   @tag subject: "Gatehouse.SourceCache.fetch/4/dead-loader-is-taken-over"

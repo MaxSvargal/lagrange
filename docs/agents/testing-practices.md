@@ -44,6 +44,7 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `support_require` | `Code.require_file` of support code | P12 |
 | `oban_testing_use` | `use Oban.Testing` | P6 |
 | `tmp_dir` | `System.tmp_dir!`, `System.tmp_dir` | P10 |
+| `link` | `File.ln_s`, `File.ln_s!` | P10 |
 
 A product's `platform_mechanics` rule counts test reaches past a
 package's kit to its queues, workers, processes (P7).

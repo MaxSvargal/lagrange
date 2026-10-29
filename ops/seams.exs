@@ -317,6 +317,38 @@
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },
+  "link" => %{
+    "ops/test/gates/old_names_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
+      "tests the schema link, whose target is the package's schemas, never an ancestor",
+    "packages/lagrange_host/test/lagrange_status_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/release_probe_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/sandbox_launch_test.exs" =>
+      "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/lagrange_model_access/test/lagrange/model_access/toolchain_real_path_test.exs" =>
+      "links a toolchain directory to a sibling, never an ancestor",
+    "packages/lagrange_storage/test/lagrange/storage/confinement_test.exs" =>
+      "links out of a storage root to test confinement; no link targets an ancestor"
+  },
+  "tmp_dir" => %{
+    "ops/test/gates/old_names_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
+  },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
       "the generated-app gate graders write a sleeping test for the hygiene check to find"

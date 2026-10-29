@@ -23,7 +23,7 @@ defmodule Gatehouse.Registries.Source do
   @spec files(Path.t(), [String.t()]) :: [{String.t(), facts()}]
   def files(root, globs) do
     for glob <- List.wrap(globs),
-        path <- root |> Path.join(glob) |> Path.wildcard(),
+        path <- Gatehouse.SourceRules.walk(root, glob),
         File.regular?(path),
         uniq: true,
         do: {Path.relative_to(path, root), SourceCache.fetch(__MODULE__, :facts, path, &facts/1)}

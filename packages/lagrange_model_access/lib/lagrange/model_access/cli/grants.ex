@@ -35,12 +35,18 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   the launch's resolved profile allows (`model-access/FR-027`). A tool off
   the list is not listed and cannot be called; each listed tool keeps its
   ceiling.
+
+  A grant carries the time it was made, and a sweep every ten minutes
+  revokes each grant older than a day with its counters (`model-access/FR-054`),
+  so a crash that skips the revoke leaves no grant behind for long.
   """
   use GenServer
 
   alias Lagrange.ModelAccess.Cli.Egress
 
   @table __MODULE__
+  @lifetime_ms :timer.hours(24)
+  @sweep_ms :timer.minutes(10)
 
   @ceilings %{
     variant: %{
@@ -101,7 +107,32 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   @impl GenServer
   def init(:ok) do
     :ets.new(@table, [:set, :public, :named_table, read_concurrency: true])
+    Process.send_after(self(), :sweep, @sweep_ms)
     {:ok, %{}}
+  end
+
+  @impl GenServer
+  def handle_info(:sweep, state) do
+    sweep()
+    Process.send_after(self(), :sweep, @sweep_ms)
+    {:noreply, state}
+  end
+
+  @doc "Revokes every grant older than a day, with its counters. Returns how many."
+  @spec sweep() :: non_neg_integer()
+  def sweep do
+    cutoff = System.monotonic_time(:millisecond) - @lifetime_ms
+
+    expired =
+      for {token, %{granted_at: at}} <- :ets.tab2list(@table),
+          is_binary(token),
+          at < cutoff,
+          do: token
+
+    Enum.each(expired, &revoke/1)
+    length(expired)
+  rescue
+    ArgumentError -> 0
   end
 
   @doc "The per-grant ceiling on each tool a `scope`'s grant holds."
@@ -150,7 +181,7 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
 
   defp insert(grant) do
     token = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-    :ets.insert(@table, {token, grant})
+    :ets.insert(@table, {token, Map.put(grant, :granted_at, System.monotonic_time(:millisecond))})
     token
   rescue
     ArgumentError -> nil
