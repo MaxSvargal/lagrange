@@ -181,8 +181,10 @@ defmodule LagrangeHost.Molecule do
 
   defp collections(runner, config, root, project) do
     install = fn args ->
-      {_, status} = runner.("uvx", args, cd: project, stderr_to_stdout: true)
-      status
+      case runner.("uvx", args, cd: project, stderr_to_stdout: true) do
+        {_, 0} -> 0
+        {out, status} -> raise "ansible-galaxy exited #{status}: #{out}"
+      end
     end
 
     LagrangeHost.Tools.ensure_dir(config, root, project, install: install)

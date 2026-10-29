@@ -2,7 +2,8 @@ defmodule LagrangeHost.Tools do
   @moduledoc """
   Installs the collections the product's playbook needs, once per `requirements.yml`
   (`deployment/FR-079`). A stamp in the collections directory holds the file's hash, and a
-  matching stamp skips the install.
+  matching stamp skips the install. Each install goes to its own directory and is renamed
+  into place, so concurrent runs never write into one tree.
   """
 
   @stamp ".requirements.sha256"
@@ -36,6 +37,8 @@ defmodule LagrangeHost.Tools do
 
   defp install(config, root, dir, requirements, stamp, hash, opts) do
     install = Keyword.get(opts, :install, &galaxy(&1, dir))
+    target = Path.dirname(stamp)
+    fresh = "#{target}.#{System.unique_integer([:positive])}"
 
     args = [
       "--from",
@@ -46,18 +49,38 @@ defmodule LagrangeHost.Tools do
       "-r",
       requirements,
       "-p",
-      Path.join(dir, ".collections"),
+      fresh,
       "--force"
     ]
 
-    case install.(args) do
-      0 ->
-        File.mkdir_p!(Path.dirname(stamp))
-        File.write!(stamp, hash)
-        :installed
+    try do
+      case install.(args) do
+        0 ->
+          File.mkdir_p!(fresh)
+          File.write!(Path.join(fresh, @stamp), hash)
+          swap(fresh, target, stamp, hash)
+          :installed
 
-      status ->
-        raise "ansible-galaxy exited #{status} installing #{requirements}"
+        status ->
+          raise "ansible-galaxy exited #{status} installing #{requirements}"
+      end
+    after
+      File.rm_rf!(fresh)
+    end
+  end
+
+  defp swap(fresh, target, stamp, hash) do
+    case File.rename(fresh, target) do
+      :ok ->
+        :ok
+
+      {:error, _} ->
+        if File.read(stamp) != {:ok, hash} do
+          stale = "#{target}.stale.#{System.unique_integer([:positive])}"
+          File.rename(target, stale)
+          File.rename(fresh, target)
+          File.rm_rf!(stale)
+        end
     end
   end
 

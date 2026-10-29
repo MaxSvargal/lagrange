@@ -217,7 +217,7 @@ ship_role_packages() {
 		[ -d "$roles" ] || continue
 		pkg="$(basename -- "$(dirname -- "$(dirname -- "$(dirname -- "$roles")")")")"
 		mkdir -p "$rel/packages/$pkg"
-		cp -a "$packages/$pkg/priv" "$rel/packages/$pkg/priv"
+		tar -C "$packages/$pkg" --exclude '.collections*' -cf - priv | tar -C "$rel/packages/$pkg" -xf -
 	done
 	if [ -f "$packages/../services.env" ]; then
 		mkdir -p "$rel/deps/lagrange"

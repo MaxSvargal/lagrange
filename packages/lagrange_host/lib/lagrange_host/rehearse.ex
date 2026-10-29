@@ -27,7 +27,7 @@ defmodule LagrangeHost.Rehearse do
     File.mkdir_p!(Path.join(root, "deployed"))
     File.cp_r!(source, checkout)
     File.mkdir_p!(Path.join(checkout, "packages/lagrange_host"))
-    File.cp_r!(@priv, Path.join(checkout, "packages/lagrange_host/priv"))
+    copy_priv(@priv, Path.join(checkout, "packages/lagrange_host/priv"))
     stub = Path.join(work, "systemctl")
     File.write!(stub, "#!/bin/sh\nexit 1\n")
     File.chmod!(stub, 0o755)
@@ -81,6 +81,19 @@ defmodule LagrangeHost.Rehearse do
     case System.cmd(exe_path, args, [stderr_to_stdout: true] ++ opts) do
       {out, 0} -> {:ok, String.trim(out)}
       {out, _} -> {:error, name, out}
+    end
+  end
+
+  defp copy_priv(source, target) do
+    File.mkdir_p!(target)
+
+    for entry <- File.ls!(source), not String.starts_with?(entry, ".collections") do
+      from = Path.join(source, entry)
+      to = Path.join(target, entry)
+
+      if File.dir?(from) and entry == "ansible",
+        do: copy_priv(from, to),
+        else: File.cp_r!(from, to)
     end
   end
 end

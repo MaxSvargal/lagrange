@@ -212,7 +212,7 @@ defmodule Gatehouse.Tests.Lanes do
     table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
 
-    dir = Path.join(System.tmp_dir!(), "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
+    dir = Path.join("/tmp", "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
 
     File.mkdir_p!(dir)
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes

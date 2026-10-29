@@ -119,8 +119,8 @@ defmodule LagrangeHost.HostLogsTest do
                ["--from", "molecule==25.6.0" | _]
              ] = uvx
 
-      assert Path.join(root, "ops/ansible/.collections") in galaxy
       assert "--force" in galaxy
+      assert File.regular?(Path.join(root, "ops/ansible/.collections/.requirements.sha256"))
     end
 
     test "an unknown scenario names the ones there are", %{tmp_dir: root} do

@@ -116,5 +116,29 @@ defmodule LagrangeHost.HostInventoryTest do
 
       assert :installed = LagrangeHost.Tools.ensure(config, root, install: fn _ -> 0 end)
     end
+
+    test "concurrent installs each write their own tree", %{tmp_dir: root} do
+      config = product(root, @one)
+      write(root, "ops/ansible/requirements.yml", "collections: []\n")
+
+      install = fn args ->
+        dir = Enum.at(args, Enum.find_index(args, &(&1 == "-p")) + 1)
+        File.mkdir!(dir)
+        Process.sleep(50)
+        File.write!(Path.join(dir, "a"), "")
+        0
+      end
+
+      results =
+        1..4
+        |> Enum.map(fn _ ->
+          Task.async(fn -> LagrangeHost.Tools.ensure(config, root, install: install) end)
+        end)
+        |> Task.await_many()
+
+      assert Enum.all?(results, &(&1 == :installed))
+      assert File.regular?(Path.join(root, "ops/ansible/.collections/a"))
+      assert :current = LagrangeHost.Tools.ensure(config, root, install: install)
+    end
   end
 end
