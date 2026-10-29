@@ -215,4 +215,23 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
 
     assert tree(product) == before
   end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/refuses-a-ref-on-no-branch"
+  test "a commit on no branch of LAGRANGE_PATH leaves the pin as it is and says to branch it", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    framework = Path.join(tmp, "framework")
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PATH" => framework})
+    {_out, 0} = System.cmd("git", ["-C", framework, "switch", "--quiet", "--detach"])
+    write(framework, %{"packages/lagrange_fixture/CHANGELOG.md" => "# Changelog\n"})
+    detached = record(framework, "Commit on no branch")
+    before = tree(product)
+
+    assert_raise Mix.Error, ~r/on no branch.*git -C #{framework} branch/s, fn ->
+      File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([detached]) end)
+    end
+
+    assert tree(product) == before
+  end
 end

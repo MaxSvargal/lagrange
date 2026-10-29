@@ -68,7 +68,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   (`platform/FR-075`). `--dry-run` first prints the diff, the upgraders and
   the message without writing. It fetches the ref from the framework
   checkout (`LAGRANGE_PATH`, else `deps/lagrange`), so an unpushed ref
-  there works.
+  there works; in `LAGRANGE_PATH` it must be on a branch.
 - Review the diff and commit with `git commit -F tmp/lagrange_upgrade_message.txt`;
   the task never commits.
 - A failing `precommit` line after the upgrade is what the upgraders could
