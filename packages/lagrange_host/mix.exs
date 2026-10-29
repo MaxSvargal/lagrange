@@ -15,8 +15,7 @@ defmodule LagrangeHost.MixProject do
       deps_path: deps_path(),
       test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
       description:
-        "Host provisioning and release tooling a product runs from its own data: " <>
-          "product-neutral Ansible roles, release and bootstrap scripts, and the mix host tasks.",
+        "Host provisioning and release tooling a product runs from its own data: Ansible roles, release scripts and mix host tasks.",
       package: [
         licenses: ["MIT"],
         links: %{},

@@ -13,8 +13,7 @@ defmodule LagrangeStorage.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Lagrange storage: tenant workspaces, object storage and assets, " <>
-          "registered by a product as an extension.",
+        "Lagrange storage: tenant workspaces, object storage and assets, registered as an extension.",
       package: [
         licenses: ["MIT"],
         links: %{},

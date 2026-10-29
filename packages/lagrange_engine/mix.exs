@@ -16,8 +16,7 @@ defmodule LagrangeEngine.MixProject do
       aliases: aliases(),
       lockfile: lockfile(),
       description:
-        "The Lagrange engine: the pipeline DSL, the behaviours a product implements " <>
-          "and the runtime that runs them.",
+        "The Lagrange engine: the pipeline DSL, the behaviours a product implements and the runtime.",
       package: [
         licenses: ["MIT"],
         links: %{},

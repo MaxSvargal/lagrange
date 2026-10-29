@@ -78,7 +78,7 @@ defmodule Gatehouse.CodemapTest do
 
     assert text =~ "| `Shop` | `apps/shop/lib/shop` | l3 | The shop. |\n"
     assert text =~ "| `Storefront` |  | l3 |  |\n"
-    assert text =~ "| `kit` | `packages/kit` | library | A kit for shops: carts and prices. |\n"
+    assert text =~ "| `kit` | library | A kit for shops: carts and prices. |\n"
     assert String.starts_with?(text, "# Codemap\n\nProse.\n\n<!-- codemap:start -->\n| Package |")
     assert String.ends_with?(text, "<!-- codemap:end -->\n\nMore prose.\n")
     assert Codemap.main([], root) == :ok

@@ -25,26 +25,43 @@ defmodule Gatehouse.Table do
   @doc "The gate table the docs hold between the markers."
   @spec table(%{atom() => [Step.t()]}, [Gatehouse.Gate.table()]) :: String.t()
   def table(lists, sections \\ @sections) do
-    Enum.map_join(sections, "\n", fn
-      {gate, :steps, title} ->
-        rows =
-          Enum.map_join(lists[gate], "\n", fn step ->
-            scoped =
-              if gate == :precommit and Gatehouse.Planner.scoped?(step), do: "diff", else: "whole"
+    sections
+    |> Enum.map_reduce(%{}, fn
+      {gate, :steps, title}, seen ->
+        {kept, shared} = Enum.split_with(lists[gate], &(seen[&1.name] != step_key(&1)))
+        seen = Enum.reduce(lists[gate], seen, &Map.put_new(&2, &1.name, step_key(&1)))
+        {steps_table(gate, title, kept, shared != []), seen}
 
-            needs = if step.needs == [], do: "", else: needs_text(step.needs)
-
-            "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{step.guards} | #{cell(fix_cell(gate, step.fix))} |"
-          end)
-
-        "#{title}:\n\n| Step | Checks | Scope | Needs | Guards | Fix |\n|---|---|---|---|---|---|\n#{rows}\n"
-
-      {gate, :checks, title} ->
-        "#{title}:\n\n| Check | Fix |\n|---|---|\n" <>
-          Enum.map_join(lists[gate], "\n", fn step ->
-            "| #{step.name} | #{cell(Gates.fix_text(step.fix))} |"
-          end) <> "\n"
+      section, seen ->
+        {checks_table(lists, section), seen}
     end)
+    |> elem(0)
+    |> Enum.join("\n")
+  end
+
+  defp step_key(step), do: {step.checks, step.needs, step.guards, step.fix}
+
+  defp steps_table(gate, title, steps, elided?) do
+    rows =
+      Enum.map_join(steps, "\n", fn step ->
+        scoped =
+          if gate == :precommit and Gatehouse.Planner.scoped?(step), do: "diff", else: "whole"
+
+        needs = if step.needs == [], do: "", else: needs_text(step.needs)
+
+        "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{step.guards} | #{cell(fix_cell(gate, step.fix))} |"
+      end)
+
+    note = if elided?, do: "A step not listed is in an earlier table, run whole.\n\n", else: ""
+
+    "#{title}:\n\n#{note}| Step | Checks | Scope | Needs | Guards | Fix |\n|---|---|---|---|---|---|\n#{rows}\n"
+  end
+
+  defp checks_table(lists, {gate, :checks, title}) do
+    "#{title}:\n\n| Check | Fix |\n|---|---|\n" <>
+      Enum.map_join(lists[gate], "\n", fn step ->
+        "| #{step.name} | #{cell(Gates.fix_text(step.fix))} |"
+      end) <> "\n"
   end
 
   defp fix_cell(:precommit, {:run, _} = fix), do: Gates.fix_text(fix) <> "; `mix fix` runs it"

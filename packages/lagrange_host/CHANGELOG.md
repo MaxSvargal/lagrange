@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The generated `lagrange_pin` reads a `services.env` line with trailing
+  blanks as the framework's readers do; `LagrangeHost.Playbook.pin_line/0`
+  is the one pattern (`deployment/FR-053`).
 - `pg-upgrade.sh` converges on the host from the release's playbook directory
   with `--limit <host> --connection=local`, so its inventory and group_vars
   apply, and stops before touching a cluster unless the play matches exactly
