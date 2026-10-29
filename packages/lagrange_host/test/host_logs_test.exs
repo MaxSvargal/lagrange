@@ -95,6 +95,34 @@ defmodule LagrangeHost.HostLogsTest do
       assert Enum.sort(removed) == Enum.sort([a, b])
     end
 
+    test "the collections beside the scenario are installed before molecule runs", %{
+      tmp_dir: root
+    } do
+      config = product(root)
+      File.write!(Path.join(root, "ops/ansible/requirements.yml"), "collections: []\n")
+      state = Path.join(root, "state")
+      File.mkdir_p!(state)
+      File.write!(Path.join(state, "rehearse_ed25519"), "k")
+      log = :ets.new(:log, [:public, :ordered_set])
+
+      runner = fn exe, args, _opts ->
+        :ets.insert(log, {System.unique_integer([:monotonic]), exe, args})
+        if match?(["port" | _], args), do: {"127.0.0.1:49200\n", 0}, else: {"", 0}
+      end
+
+      assert :ok = LagrangeHost.Molecule.run(config, root, "mine", runner: runner, state: state)
+
+      uvx = for {_, "uvx", args} <- :ets.tab2list(log), do: args
+
+      assert [
+               ["--from", "ansible-core==2.18.6", "ansible-galaxy" | galaxy],
+               ["--from", "molecule==25.6.0" | _]
+             ] = uvx
+
+      assert Path.join(root, "ops/ansible/.collections") in galaxy
+      assert "--force" in galaxy
+    end
+
     test "an unknown scenario names the ones there are", %{tmp_dir: root} do
       config = product(root)
 

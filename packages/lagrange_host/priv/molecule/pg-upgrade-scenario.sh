@@ -10,7 +10,7 @@ fact() { printf 'fact %s=%s\n' "$1" "$2"; }
 clusters() { pg_lsclusters -h | awk '{print $1 "/" $2 ":" $3 ":" $4}' | sort | paste -sd, -; }
 current() { sql "$1" "$2" "SELECT e.extversion = a.default_version FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname WHERE e.extname = '$3'"; }
 installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -c 'install ok installed' || true; }
-dumps() { find /var/backups/demo/postgres -name '*.sql.gz' 2>/dev/null | sort; }
+dumps() { find /var/backups/lagrange/postgres -name '*.sql.gz' 2>/dev/null | sort; }
 
 pg_dropcluster --stop 17 main 2>/dev/null || true
 pg_createcluster --port 5432 17 platform >/dev/null

@@ -13,7 +13,10 @@
   is a gate step through `findings/1`.
 - An `extensions` section's `leaves_out` names the default extensions the
   product omits on purpose; the boot warns only about the others
-  (`platform/FR-072`).
+  (`platform/FR-072`). `mix lagrange_kernel.upgrade` names in it the
+  default extensions a product's section omits, with a notice.
+- `mix lagrange_kernel.upgrade` moves the Ansible names for a product whose
+  pin already passed the first old-names step, so its `.j2` templates move too.
 
 - A product names the framework checkout only in `mix.exs`, through a
   private `lagrange/1` that reads `LAGRANGE_PATH` first; the starter writes

@@ -13,7 +13,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     framework's `axonn` names takes their `lagrange` names (`platform/FR-080`).
     Its `services.env` keeps only the lines that override the framework's
     (`deployment/FR-053`), and a product with a generated host playbook gates
-    it in `mix precommit`.
+    it in `mix precommit`. An `extensions` section names the default
+    extensions it omits in `leaves_out` (`platform/FR-072`).
     `mix lagrange.upgrade` runs it.
 
     ```bash
@@ -55,9 +56,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"111f386b", &Upgrade.rename(&1, @outbox)},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
           {"e0dcf24c", &Lagrange.Product.Upgrade.Layout.migrate/1},
-          {"26055125", &Upgrade.rename_old_names(&1, checkout)},
+          {"cd5f4856", &Upgrade.rename_old_names(&1, checkout)},
           {"close-the-upgrade-gaps", &Upgrade.drop_framework_pins(&1, checkout)},
-          {"close-the-upgrade-gaps", &Upgrade.gate_host_playbook/1}
+          {"close-the-upgrade-gaps", &Upgrade.gate_host_playbook/1},
+          {"cd5f4856", &Upgrade.leave_out_defaults/1}
         ],
         checkout
       )
