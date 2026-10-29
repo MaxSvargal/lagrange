@@ -468,4 +468,20 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     assert content(igniter, "ops/ansible/templates/product.env.j2") ==
              "AXONN_BASE_DOMAIN={{ d }}\nAXONN_PLATFORM_UPSTREAM={{ u }}\nLAGRANGE_TLS_ISSUER={{ t }}\n"
   end
+
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/renames-old-names-from-before-aedf3ef4"
+  test "the old-names step runs from before its last fix and skips from past it" do
+    LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))
+    files = %{"ops/ansible/templates/product.env.j2" => "AXONN_TLS_ISSUER={{ t }}\n"}
+
+    upgrade = fn from ->
+      test_project(files: files)
+      |> Igniter.compose_task("lagrange_kernel.upgrade", [from, "HEAD"])
+    end
+
+    assert content(upgrade.("aedf3ef4~1"), "ops/ansible/templates/product.env.j2") =~
+             "LAGRANGE_TLS_ISSUER"
+
+    assert_unchanged(upgrade.("aedf3ef4"), "ops/ansible/templates/product.env.j2")
+  end
 end
