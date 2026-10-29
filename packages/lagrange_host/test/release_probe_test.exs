@@ -19,6 +19,9 @@ defmodule LagrangeHost.ReleaseProbeTest do
     #!/bin/sh
     echo "$@" >>#{dir}/calls
     case "$1" in
+    cat)
+      [ -f #{dir}/no-probe-unit ] && exit 1
+      exit 0 ;;
     is-active)
       [ -f #{dir}/active-$3 ] && exit 0
       exit 3 ;;
@@ -130,6 +133,19 @@ defmodule LagrangeHost.ReleaseProbeTest do
       assert calls(ctx) =~ "start axonn@a.service"
       assert outcome(ctx) == ""
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
+    end
+  end
+
+  describe "deployment/FR-098: a host without the probe unit" do
+    @tag subject: "deployment/FR-098/S3"
+    test "the deploy switches without probing a sandbox", ctx do
+      serve_old(ctx)
+      File.write!(Path.join(ctx.dir, "no-probe-unit"), "")
+
+      assert {_, 0} = activate(ctx)
+      refute calls(ctx) =~ "start axonn-probe@"
+      assert calls(ctx) =~ "start axonn@a.service"
+      assert outcome(ctx) == ""
     end
   end
 

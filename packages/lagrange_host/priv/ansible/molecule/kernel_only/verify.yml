@@ -1,0 +1,49 @@
+- name: Verify deployment/FR-098/S1
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The product's accounts
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ item }}"
+      loop: [reels, reels-ci, reels-deploy]
+
+    - name: The account file the host scripts read
+      ansible.builtin.slurp:
+        src: /etc/reels/accounts.env
+      register: kernel_only_accounts_env
+
+    - name: It names the product's serve, build and cutover accounts
+      ansible.builtin.assert:
+        that:
+          - "'AXONN_SERVE_USER=reels\n' in kernel_only_accounts_env.content | b64decode"
+          - "'AXONN_BUILD_USER=reels-ci\n' in kernel_only_accounts_env.content | b64decode"
+          - "'AXONN_CUTOVER_USER=reels-deploy\n' in kernel_only_accounts_env.content | b64decode"
+        fail_msg: "{{ kernel_only_accounts_env.content | b64decode }}"
+
+    - name: What the cutover account may run as root
+      ansible.builtin.command: sudo -l -U reels-deploy
+      register: kernel_only_cutover
+      changed_when: false
+
+    - name: It runs the product's unit operations
+      ansible.builtin.assert:
+        that:
+          - kernel_only_cutover.stdout is search('/usr/bin/systemctl start reels@a.service')
+          - kernel_only_cutover.stdout is search('/usr/bin/systemctl reload caddy.service')
+        fail_msg: "{{ kernel_only_cutover.stdout }}"
+
+    - name: The release directories
+      ansible.builtin.stat:
+        path: /opt/reels/deployed
+      register: kernel_only_deployed
+
+    - name: The deployed directory belongs to the cutover account
+      ansible.builtin.assert:
+        that: kernel_only_deployed.stat.pw_name == 'reels-deploy'
+        fail_msg: "{{ kernel_only_deployed.stat | to_json }}"
+
+    - name: The product's database role reaches its database
+      ansible.builtin.command: psql -h /var/run/postgresql -U reels_app -d reels_prod -tAc 'SELECT 1'
+      changed_when: false

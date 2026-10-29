@@ -18,6 +18,8 @@ defmodule LagrangeHost do
   """
 
   @config_file "ops/host.exs"
+  @own_deploy "ops/host/deploy.sh"
+  @lagrange_deploy "deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh"
   @defaults %{
     release: nil,
     inventory: "ops/ansible/inventory/hosts.yml",
@@ -54,14 +56,36 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :deploy | :rollback | :status) :: [String.t()]
-  def host_command(config, :deploy),
-    do: ["sudo", "-n", "/opt/#{config.release}/build/ops/host/deploy.sh", "--host"]
+  @spec deploy_script(config(), Path.t()) :: {Path.t(), [{String.t(), String.t()}]}
+  def deploy_script(config, root) do
+    own = Path.join(root, @own_deploy)
 
-  def host_command(config, :rollback),
-    do: ["sudo", "-n", "/opt/#{config.release}/build/ops/host/deploy.sh", "--rollback"]
+    if File.regular?(own),
+      do: {own, []},
+      else: {Path.join(priv(), "bin/deploy.sh"), [{"LAGRANGE_PRODUCT", config.release}]}
+  end
 
+  @doc false
+  @spec host_command(config(), :status) :: [String.t()]
   def host_command(_config, :status), do: ["sudo", "/usr/local/bin/lagrange-status"]
+
+  @doc false
+  @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]
+  def host_command(config, action, root) when action in [:deploy, :rollback] do
+    flag = if action == :deploy, do: "--host", else: "--rollback"
+    build = "/opt/#{config.release}/build/"
+
+    if File.regular?(Path.join(root, @own_deploy)),
+      do: ["sudo", "-n", build <> @own_deploy, flag],
+      else: [
+        "sudo",
+        "-n",
+        "env",
+        "LAGRANGE_PRODUCT=#{config.release}",
+        build <> @lagrange_deploy,
+        flag
+      ]
+  end
 
   @doc "The package's roles directory."
   @spec package_roles() :: Path.t()

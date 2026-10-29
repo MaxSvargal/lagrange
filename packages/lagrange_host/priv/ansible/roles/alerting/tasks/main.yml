@@ -68,15 +68,13 @@
   notify: Reload systemd for alerting
   tags: [alerting]
 
-- name: Who runs the deploy
+- name: The accounts that run each product's deploy
   ansible.builtin.getent:
     database: passwd
-    key: "{{ axonn_alert_deploy_user }}"
-  failed_when: false
-  register: axonn_alert_deploy_account
+  register: axonn_alert_deploy_accounts
   tags: [alerting]
 
-- name: The deploy marker directory
+- name: The deploy marker directory, one per product
   ansible.builtin.template:
     src: axonn-deploy-marker.conf.j2
     dest: /etc/tmpfiles.d/axonn-deploy.conf
@@ -84,7 +82,6 @@
     group: root
     mode: "0644"
   register: axonn_alert_tmpfiles
-  when: axonn_alert_deploy_user in (axonn_alert_deploy_account.ansible_facts.getent_passwd | default({}))
   tags: [alerting]
 
 - name: Create the deploy marker directory now

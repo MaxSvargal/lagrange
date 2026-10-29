@@ -9,6 +9,34 @@
     label: "{{ axonn_account.name }}"
   tags: [service_accounts]
 
+- name: The product's config directory
+  ansible.builtin.file:
+    path: "/etc/{{ lagrange_product }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [accounts_env]
+
+- name: The account names the host scripts read
+  ansible.builtin.template:
+    src: accounts.env.j2
+    dest: "/etc/{{ lagrange_product }}/accounts.env"
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [accounts_env]
+
+- name: The cutover account runs the product's unit operations and nothing else
+  ansible.builtin.template:
+    src: cutover.sudoers.j2
+    dest: "/etc/sudoers.d/{{ lagrange_product }}-cutover"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  tags: [accounts_env]
+
 - name: Secrets restored from the escrow
   ansible.builtin.import_tasks: restore.yml
   when: axonn_restore | bool

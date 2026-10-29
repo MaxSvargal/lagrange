@@ -55,7 +55,7 @@ RELEASES="$ROOT/releases"
 DEPLOYED="$ROOT/deployed"
 CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
-MARKER="${AXONN_DEPLOY_MARKER:-/run/axonn-deploy/active}"
+MARKER="${AXONN_DEPLOY_MARKER:-/run/axonn-deploy/$PRODUCT/active}"
 KEEP="${AXONN_KEEP_RELEASES:-5}"
 KEEP_STAGED="${AXONN_KEEP_STAGED:-5}"
 UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
@@ -64,7 +64,7 @@ SLOTS=(a b)
 SLOT_ENV="${AXONN_SLOT_ENV:-/etc/$PRODUCT}"
 HEALTH_WINDOW="${AXONN_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${AXONN_EDGE_SETTLE:-2}"
-EDGE_ASK="${AXONN_EDGE_ASK:-http://127.0.0.1:4009}"
+EDGE_ASK="${AXONN_EDGE_ASK:-$(setting AXONN_EDGE_ASK)}"
 
 # shellcheck source=packages/lagrange_host/priv/bin/gateway.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
@@ -305,7 +305,7 @@ slot_port() {
 }
 
 slot_answers() {
-	local slot="$1" code
+	local slot="$1" code ask
 	if [ -n "${AXONN_SLOT_HEALTH:-}" ]; then
 		"$AXONN_SLOT_HEALTH" "$slot"
 		return
@@ -313,8 +313,10 @@ slot_answers() {
 	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
 		"http://127.0.0.1:$(slot_port "$slot" PORT)/_axonn/serving")" || return 1
 	[ "$code" = 200 ] || return 1
+	ask="$(slot_port "$slot" READY_ASK)"
+	[ -n "$ask" ] || return 0
 	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
-		"http://127.0.0.1:$(slot_port "$slot" INTERNAL_PORT)/internal/tls/authorize?domain=readiness.invalid")" || return 1
+		"http://127.0.0.1:$(slot_port "$slot" INTERNAL_PORT)$ask")" || return 1
 	case "$code" in [234]??) return 0 ;; esac
 	return 1
 }
@@ -353,6 +355,7 @@ mark_deploy() {
 
 probe_sandbox() {
 	local idle="$1" old="$2" other="$3" sha="$4"
+	systemctl_query cat "axonn-probe@.service" >/dev/null 2>&1 || return 0
 	say "probing a sandbox launch from slot $idle"
 	systemctl_as_deploy start "axonn-probe@$idle.service" && return 0
 	if [ -n "$old" ] && systemctl_as_deploy start "axonn-probe@$other.service"; then
@@ -409,7 +412,7 @@ switch_to() {
 		say "slot $idle answers; loading the edge's slot upstreams"
 		systemctl_as_deploy reload caddy.service
 		sleep "$EDGE_SETTLE"
-		edge_asks ||
+		[ -z "$EDGE_ASK" ] || edge_asks ||
 			say "WARNING: the edge's ask site ($EDGE_ASK) does not answer after the reload, so no new hostname gets a certificate; check AXONN_ASK_UPSTREAM in /etc/caddy/caddy.env and reload caddy"
 		say "draining $LEGACY"
 		systemctl_as_deploy stop --no-block "$LEGACY"

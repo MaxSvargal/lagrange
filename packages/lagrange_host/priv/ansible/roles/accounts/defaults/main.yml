@@ -1,8 +1,16 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_product_accounts: >-
+  {{ axonn_accounts
+     if axonn_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
+     else {'serve': {'name': lagrange_product, 'home': '/opt/' ~ lagrange_product},
+           'build': {'name': lagrange_product ~ '-ci', 'home': '/var/lib/' ~ lagrange_product ~ '-ci'},
+           'cutover': {'name': lagrange_product ~ '-deploy', 'home': '/var/lib/' ~ lagrange_product ~ '-deploy'}} }}
 axonn_service_accounts:
-  - {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}", create_home: false, nologin_only: false}
+  - {name: "{{ lagrange_product_accounts.serve.name }}", home: "{{ lagrange_product_accounts.serve.home }}", create_home: false, nologin_only: false}
   - {name: postgres, home: /var/lib/postgresql, create_home: false, nologin_only: false}
   - {name: caddy, home: /var/lib/caddy, create_home: false, nologin_only: false}
+  - {name: "{{ lagrange_product_accounts.build.name }}", home: "{{ lagrange_product_accounts.build.home }}", create_home: true, nologin_only: true, home_mode: "0750"}
+  - {name: "{{ lagrange_product_accounts.cutover.name }}", home: "{{ lagrange_product_accounts.cutover.home }}", create_home: true, nologin_only: true, home_mode: "0750"}
 
 axonn_ci_forbidden_groups: ["{{ lagrange_product }}", caddy, sudo, admin, postgres]
 

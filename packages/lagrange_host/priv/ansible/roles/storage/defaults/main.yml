@@ -1,4 +1,10 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+lagrange_product_accounts: >-
+  {{ axonn_accounts
+     if axonn_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
+     else {'serve': {'name': lagrange_product, 'home': '/opt/' ~ lagrange_product},
+           'build': {'name': lagrange_product ~ '-ci', 'home': '/var/lib/' ~ lagrange_product ~ '-ci'},
+           'cutover': {'name': lagrange_product ~ '-deploy', 'home': '/var/lib/' ~ lagrange_product ~ '-deploy'}} }}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 axonn_storage_dir: "/var/lib/{{ lagrange_product }}"
 
@@ -7,6 +13,6 @@ axonn_deployed_dir: "/opt/{{ lagrange_product }}/deployed"
 axonn_serving_link: "/opt/{{ lagrange_product }}/current"
 axonn_release_tmp_dir: "/var/lib/{{ lagrange_product }}/release-tmp"
 axonn_release_dirs:
-  - {path: "{{ axonn_releases_dir }}", owner: "{{ lagrange_product }}-ci", group: "{{ lagrange_product }}-ci", mode: "0755"}
-  - {path: "{{ axonn_deployed_dir }}", owner: "{{ lagrange_product }}-deploy", group: "{{ lagrange_product }}-deploy", mode: "0755"}
+  - {path: "{{ axonn_releases_dir }}", owner: "{{ lagrange_product_accounts.build.name }}", group: "{{ lagrange_product_accounts.build.name }}", mode: "0755"}
+  - {path: "{{ axonn_deployed_dir }}", owner: "{{ lagrange_product_accounts.cutover.name }}", group: "{{ lagrange_product_accounts.cutover.name }}", mode: "0755"}
   - {path: "{{ axonn_release_tmp_dir }}", owner: "{{ lagrange_product }}", group: "{{ lagrange_product }}", mode: "0700"}

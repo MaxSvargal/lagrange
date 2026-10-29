@@ -288,10 +288,14 @@ class Host:
         return out.splitlines() if code == 0 else []
 
     def marker_age(self, now):
-        try:
-            return now - os.stat(self.config.get("AXONN_ALERT_DEPLOY_MARKER", "/run/axonn-deploy/active")).st_mtime
-        except OSError:
-            return None
+        marker = self.config.get("AXONN_ALERT_DEPLOY_MARKER", "/run/axonn-deploy/active")
+        ages = []
+        for path in [marker] + glob.glob(os.path.join(os.path.dirname(marker), "*", "active")):
+            try:
+                ages.append(now - os.stat(path).st_mtime)
+            except OSError:
+                pass
+        return min(ages) if ages else None
 
 
 def space_level(fs, prior):

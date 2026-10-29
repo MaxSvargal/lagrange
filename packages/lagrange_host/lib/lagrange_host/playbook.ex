@@ -5,8 +5,9 @@ defmodule LagrangeHost.Playbook do
   Each roles directory keeps a `roles.exs`: `roles`, the `{name, tags}` it runs in order;
   `extension`, the extension module that must be registered for them to run (none for a
   library); `parts`, the roles a kernel role includes from inside itself; `products`, the
-  roles that run once per product of `lagrange_products` (`deployment/FR-094`). The kernel's
-  roles come first, then each registered extension's in registration order, then each
+  roles that run once per product of `lagrange_products` (`deployment/FR-094`); `vars`, the
+  values the package's extension sets for the kernel's roles, which turn on the checks that
+  serve it (`deployment/FR-098`). The manifest is read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
   library's, then the product's own.
   """
 
@@ -50,10 +51,25 @@ defmodule LagrangeHost.Playbook do
     path = Path.join(dir, @manifest)
 
     if File.regular?(path) do
-      {data, _binding} = Code.eval_file(path)
-      Map.merge(%{dir: dir, extension: nil, roles: [], parts: %{}, products: []}, Map.new(data))
+      data = path |> File.read!() |> Code.string_to_quoted!(file: path) |> literal(path)
+
+      Map.merge(
+        %{dir: dir, extension: nil, roles: [], parts: %{}, products: [], vars: %{}},
+        Map.new(data)
+      )
     end
   end
+
+  defp literal({:%{}, _, pairs}, path), do: Map.new(pairs, fn {k, v} -> {literal(k, path), literal(v, path)} end)
+  defp literal({:__aliases__, _, parts}, _path), do: Enum.join(parts, ".")
+  defp literal({:sigil_w, _, [{:<<>>, _, [text]}, []]}, _path), do: String.split(text)
+  defp literal({:{}, _, items}, path), do: items |> Enum.map(&literal(&1, path)) |> List.to_tuple()
+  defp literal({a, b}, path), do: {literal(a, path), literal(b, path)}
+  defp literal(list, path) when is_list(list), do: Enum.map(list, &literal(&1, path))
+  defp literal(value, _path) when is_atom(value) or is_binary(value) or is_number(value), do: value
+
+  defp literal(other, path),
+    do: raise(ArgumentError, "#{path} holds #{Macro.to_string(other)}, which is not a literal")
 
   defp order(kernel, packages, registered, product) do
     {extensions, libraries} = Enum.split_with(packages, & &1.extension)
@@ -61,7 +77,7 @@ defmodule LagrangeHost.Playbook do
     extensions =
       for module <- registered,
           source <- extensions,
-          source.extension == module,
+          source.extension == inspect(module),
           do: source
 
     [kernel] ++ extensions ++ libraries ++ List.wrap(product)
@@ -70,7 +86,7 @@ defmodule LagrangeHost.Playbook do
   defp files(sources) do
     %{
       "site.yml" => site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
-      "group_vars/all/extensions.yml" => parts(sources)
+      "group_vars/all/extensions.yml" => parts(sources) <> vars(sources)
     }
   end
 
@@ -189,5 +205,12 @@ defmodule LagrangeHost.Playbook do
       end
 
     @header <> body <> @products
+  end
+
+  defp vars(sources) do
+    sources
+    |> Enum.flat_map(&Enum.to_list(&1.vars))
+    |> Enum.sort()
+    |> Enum.map_join(fn {name, value} -> "#{name}: #{JSON.encode!(value)}\n" end)
   end
 end

@@ -70,6 +70,30 @@ defmodule LagrangeHost.HostReportTest do
     File.cd!(root, fn -> module.run(argv, deps) end)
   end
 
+  describe "deployment/FR-098/S3" do
+    @describetag scenario: "deployment/FR-098/S3"
+
+    @tag subject: "deployment/FR-098/S3"
+    test "a product without a deploy script deploys with Lagrange's", %{tmp_dir: root} do
+      sha = product(root)
+      File.rm!(Path.join(root, "ops/host/deploy.sh"))
+      deps = [runner: recording("", 0), state: root]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, ["--dry-run"], deps) end)
+      script = Path.join(LagrangeHost.priv(), "bin/deploy.sh")
+
+      assert out =~ "env LAGRANGE_PRODUCT=demo #{script} --push max@10.0.0.1"
+
+      assert out =~
+               "ssh max@10.0.0.1 'sudo -n env LAGRANGE_PRODUCT=demo " <>
+                 "/opt/demo/build/deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh --host #{sha}'"
+
+      rollback = capture_io(fn -> task(root, Mix.Tasks.Host.Rollback, ["--dry-run"], deps) end)
+      assert rollback =~ "env LAGRANGE_PRODUCT=demo /opt/demo/build/deps/lagrange"
+      refute_received {:remote, _, _}
+    end
+  end
+
   describe "deployment/FR-096/S1" do
     @describetag scenario: "deployment/FR-096/S1"
 

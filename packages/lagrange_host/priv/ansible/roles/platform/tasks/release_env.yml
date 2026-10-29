@@ -65,13 +65,24 @@
       {{ axonn_env_unsourceable.stdout_lines | join(' ') }}
     quiet: true
 
-- name: The maintenance sweeps production runs (deployment/FR-074)
+- name: The lines the registered extensions need in the file (deployment/FR-074, deployment/FR-098)
   ansible.builtin.command:
-    cmd: grep -cxE 'AXONN_(SANDBOX_REAP_RECLAIM|RUN_HISTORY_COMPACTION_ENABLED)=true' /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
-  register: axonn_env_maintenance
+    argv: [grep, -cxF, "{{ item }}", "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"]
+  loop: "{{ lagrange_release_env_required }}"
+  register: axonn_env_required
   changed_when: false
-  failed_when: axonn_env_maintenance.stdout | trim != '2'
+  failed_when: false
   check_mode: false
+
+- name: Read-back, the file sets each of them
+  ansible.builtin.assert:
+    that: item.stdout | trim == '1'
+    fail_msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not set {{ item.item }}, which a registered extension needs"
+    quiet: true
+  loop: "{{ axonn_env_required.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode
 
 - name: The installed release
   ansible.builtin.stat:
@@ -137,17 +148,3 @@
       axonn_epmd.stdout_lines | reject('search', '(127\\.0\\.0\\.1|\\[::1\\]):4369') | list | length == 0
     fail_msg: "an epmd listens on 4369 off loopback; trace its start in the journal, then kill it: {{ axonn_epmd.stdout }}"
     quiet: true
-
-- name: Read the idle-stop switch from the file
-  ansible.builtin.command: grep -c '^AXONN_IDLE_STOP_ENABLED=true$' /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
-  register: axonn_idle_stop_line
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: Read-back, the idle sweep is switched on
-  ansible.builtin.assert:
-    that: axonn_idle_stop_line.stdout | trim == '1'
-    fail_msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not set AXONN_IDLE_STOP_ENABLED=true; idle sandboxes would never stop"
-    quiet: true
-  when: not ansible_check_mode

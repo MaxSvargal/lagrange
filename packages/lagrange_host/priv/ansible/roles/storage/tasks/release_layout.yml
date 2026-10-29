@@ -2,7 +2,7 @@
   ansible.builtin.getent:
     database: passwd
     key: "{{ item }}"
-  loop: ["{{ lagrange_product }}-ci", "{{ lagrange_product }}-deploy"]
+  loop: ["{{ lagrange_product_accounts.build.name }}", "{{ lagrange_product_accounts.cutover.name }}"]
   register: axonn_pipeline_accounts
   failed_when: false
   check_mode: false
@@ -10,7 +10,7 @@
 - name: Read-back, the pipeline accounts exist
   ansible.builtin.assert:
     that: axonn_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length == 0
-    fail_msg: the pipeline accounts do not exist; run --tags ci_accounts first
+    fail_msg: the pipeline accounts do not exist; run --tags accounts first
     quiet: true
   when: not ansible_check_mode
 
@@ -63,9 +63,9 @@
       old="$(readlink -f {{ axonn_serving_link }})"
       copy="{{ axonn_deployed_dir }}/$(basename -- "$old")"
       [ -d "$copy" ] || cp -a -- "$old" "$copy"
-      chown -R {{ lagrange_product }}-deploy:{{ lagrange_product }}-deploy "$copy"
+      chown -R {{ lagrange_product_accounts.cutover.name }}:{{ lagrange_product_accounts.cutover.name }} "$copy"
       ln -sfn "$(basename -- "$copy")" "{{ axonn_deployed_dir }}/current"
-      chown -h {{ lagrange_product }}-deploy:{{ lagrange_product }}-deploy "{{ axonn_deployed_dir }}/current"
+      chown -h {{ lagrange_product_accounts.cutover.name }}:{{ lagrange_product_accounts.cutover.name }} "{{ axonn_deployed_dir }}/current"
     executable: /bin/bash
   when:
     - not axonn_link_migrated

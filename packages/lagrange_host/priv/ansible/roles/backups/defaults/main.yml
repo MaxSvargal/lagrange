@@ -7,6 +7,7 @@ axonn_backup_garage_bin: "{{ axonn_garage_bin | default('/usr/local/bin/garage')
 axonn_backup_garage_conf: "{{ axonn_garage_conf | default('/etc/garage.toml') }}"
 axonn_backup_garage_stamp: "{{ axonn_garage_home | default('/var/lib/garage') }}/.provisioned"
 axonn_backup_assets_bucket: "{{ axonn_objects_bucket | default(lagrange_product ~ '-assets') }}"
+axonn_backup_object_buckets: "{{ [axonn_backup_assets_bucket] + (lagrange_host_products | map(attribute='name') | reject('equalto', lagrange_product) | map('regex_replace', '$', '-assets') | list) }}"
 axonn_backup_platform_key_name: "{{ axonn_objects_key_name | default(lagrange_product) }}"
 
 axonn_backup_s3_endpoint: http://127.0.0.1:9000

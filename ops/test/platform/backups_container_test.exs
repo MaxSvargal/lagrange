@@ -1,6 +1,6 @@
 defmodule Axonn.Platform.BackupsContainerTest do
   @moduledoc """
-  `deployment/FR-041`, `deployment/FR-042`, `deployment/FR-094`: the backups role's scripts against
+  `deployment/FR-041`, `deployment/FR-042`, `deployment/FR-094`, `deployment/FR-098`: the backups role's scripts against
   PostgreSQL 18, pgBackRest, rclone, restic and Garage in
   `packages/lagrange_host/priv/molecule/Dockerfile.backups`, run once by `packages/lagrange_host/priv/molecule/backups-scenario.sh`.
   """
@@ -97,6 +97,13 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["objects_restore_exit"] == "0", log
     assert f["objects_recovered"] == "1", log
     assert f["objects_history_after_retention"] == "0", log
+  end
+
+  @tag subject: "deployment/FR-098/S5"
+  test "deployment/FR-098/S5 -- every product's objects are synced", %{facts: f, log: log} do
+    assert f["objects_sync_exit"] == "0", log
+    assert f["objects_every_product"] == "t1/shop.bin", log
+    assert f["objects_sync_skipped"] == "1", log
   end
 
   @tag subject: "LagrangeHost/backups-workspace-snapshot"
