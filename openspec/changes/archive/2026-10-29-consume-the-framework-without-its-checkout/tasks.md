@@ -13,7 +13,7 @@
 - [x] 2.2 `Lagrange.Product.Wiring.findings/1`, and `Ops.Starter.check/2` fails on a finding. Verify: test keyed `platform/FR-079/S3`.
 - [x] 2.3 `lagrange_kernel.upgrade` migrates the old layout: rewrites the evaluations, folds `@lagrange`, inlines the package config per environment, replaces the test helper's migrations, drops `lagrange.exs` from `.gatehouse.exs` and deletes it. Verify: test keyed `platform/FR-079/S2`; oracle: each environment's `Config.Reader.read!/2` before and after.
   - Decided 2026-10-29: the step formats each file it rewrites (`Igniter.format/2`), and a statement's range starts at the earliest leading comment inside it, so a comment above a removed `x = ...` goes with it.
-  - Decided 2026-10-29: until the change is recorded the step is keyed `UNRECORDED`, which git cannot place, so it runs; the recording that follows keys it to the commit that holds it.
+  - Decided 2026-10-29: the step is keyed to e0dcf24c, the change's recording, so a product whose `from` predates it takes the step.
 
 ## 3. Installers and docs
 

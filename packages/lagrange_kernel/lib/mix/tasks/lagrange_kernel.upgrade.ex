@@ -49,7 +49,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         [
           {"111f386b", &Upgrade.rename(&1, @outbox)},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
-          {"UNRECORDED", &Lagrange.Product.Upgrade.Layout.migrate/1}
+          {"e0dcf24c", &Lagrange.Product.Upgrade.Layout.migrate/1}
         ],
         Lagrange.Env.get("LAGRANGE_PATH")
       )
