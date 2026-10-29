@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `bootstrap.sh` runs the playbook on the host from its directory with
+  `--limit NAME --connection=local` (`--limit`, default `platform`), so the
+  inventory applies, and stops before the apply unless the play matches exactly
+  one host.
 - The generated `lagrange_pin` reads a `services.env` line with trailing
   blanks as the framework's readers do; `LagrangeHost.Playbook.pin_line/0`
   is the one pattern (`deployment/FR-053`).
