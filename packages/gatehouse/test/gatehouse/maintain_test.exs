@@ -56,6 +56,56 @@ defmodule Gatehouse.MaintainTest do
              "left out deps.update"
   end
 
+  @tag subject: "testing/FR-302/S1"
+  test "a rolled-back step that changed mix.lock restores deps to the lock", %{
+    root: root,
+    tmp_dir: tmp_dir
+  } do
+    marker = Path.join(tmp_dir, "deps_get")
+
+    File.write!(Path.join(root, "mix.exs"), """
+    defmodule Shop.MixProject do
+      use Mix.Project
+      def project, do: [app: :shop, version: "0.1.0", deps: deps()]
+      defp deps, do: (File.write!(#{inspect(marker)}, Enum.join(System.argv(), " ")); [])
+    end
+    """)
+
+    File.write!(Path.join(root, "mix.lock"), "%{}\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Mix"])
+
+    steps = [{"deps.update", run: ["echo bumped > mix.lock"]}]
+
+    assert {:ok, %{failed: [%{step: "deps.update"}]}} =
+             Maintain.run(root, date: @date, steps: steps, gate: "false")
+
+    assert File.read!(marker) == "deps.get"
+    assert File.read!(Path.join(root, "mix.lock")) == "%{}\n"
+  end
+
+  @tag subject: "testing/FR-302/S1"
+  test "a deps step is left out while deps is a shared symlink; later steps still run", %{
+    root: root,
+    tmp_dir: tmp_dir
+  } do
+    File.mkdir_p!(Path.join(tmp_dir, "shared_deps"))
+    File.ln_s!(Path.join(tmp_dir, "shared_deps"), Path.join(root, "deps"))
+    File.write!(Path.join(root, ".gitignore"), "/_build/\n/deps\n")
+    git!(root, ["commit", "-qam", "Ignore deps"])
+
+    steps = [
+      {"deps.update", run: ["mix deps.update --all"]},
+      {"touch", run: ["echo 1 > new.txt"]}
+    ]
+
+    assert {:ok, summary} = Maintain.run(root, date: @date, steps: steps, gate: "true")
+    assert [%{step: "deps.update", reason: reason}] = summary.failed
+    assert reason =~ "deps is a symlink"
+    assert [%{step: "touch"}] = summary.commits
+    assert File.ls!(Path.join(tmp_dir, "shared_deps")) == []
+  end
+
   @tag subject: "testing/FR-302/S2"
   test "nothing is published: only the new branch moves", %{root: root, remote: remote} do
     before = {refs(root, ["main"]), git!(root, ["ls-remote", remote])}
