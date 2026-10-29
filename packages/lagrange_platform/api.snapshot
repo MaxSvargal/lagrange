@@ -651,6 +651,8 @@ fun Lagrange.Tenancy.Workers.PurgeTenant.job/2
 fun Lagrange.Tenancy.Workers.PurgeTenant.job/3
 fun Lagrange.Tenancy.Workers.TenantWorker.resumes?/1
 fun Lagrange.Tenancy.crontab/0
+fun Lagrange.Tenancy.download_export/1
+fun Lagrange.Tenancy.download_export/2
 fun Lagrange.Tenancy.provision_claim_seconds/0
 fun Lagrange.Tenancy.provisioning_grace_seconds/0
 fun Lagrange.Tenancy.stranded_sweep_minutes/0

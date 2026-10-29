@@ -15,6 +15,7 @@ defmodule KitTest.Isolated do
   resources do
     resource(KitTest.Kept)
     resource(KitTest.Unseedable)
+    resource(KitTest.Ungenerable)
   end
 end
 
@@ -116,6 +117,44 @@ defmodule KitTest.Unseedable do
       primary?(true)
       accept([:title])
       validate(fn _changeset, _context -> {:error, field: :title, message: "is never valid"} end)
+    end
+  end
+
+  policies do
+    policy always() do
+      authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
+  end
+end
+
+defmodule KitTest.NoGenerator do
+  @moduledoc false
+  use Ash.Type
+
+  @impl true
+  def storage_type(_constraints), do: :string
+
+  @impl true
+  def cast_input(value, _constraints), do: {:ok, value}
+
+  @impl true
+  def cast_stored(value, _constraints), do: {:ok, value}
+
+  @impl true
+  def dump_to_native(value, _constraints), do: {:ok, value}
+end
+
+defmodule KitTest.Ungenerable do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Isolated
+
+  actions do
+    defaults([:read])
+
+    create :create do
+      primary?(true)
+      accept([:title])
+      argument(:blob, KitTest.NoGenerator, allow_nil?: false)
     end
   end
 
