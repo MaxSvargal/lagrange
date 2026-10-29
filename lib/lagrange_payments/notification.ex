@@ -129,7 +129,8 @@ defmodule LagrangePayments.Notification do
         also =
           if matches?(payment, order),
             do: "also paid order #{order.id}",
-            else: "took #{inspect(payment.amount)} #{payment.currency} for order #{order.id}, not its total"
+            else:
+              "took #{inspect(payment.amount)} #{payment.currency} for order #{order.id}, not its total"
 
         Logger.error(
           "#{provider.name()} payment #{payment.ref} #{also}, which is paid through " <>

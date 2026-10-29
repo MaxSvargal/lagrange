@@ -80,7 +80,12 @@ defmodule LagrangePayments.Providers.YooKassa do
 
     with {:ok, req} <- request(),
          {:ok, payment} <-
-           Http.request(:yookassa, req, method: :post, url: "/v3/payments", json: body, headers: key(key)) do
+           Http.request(:yookassa, req,
+             method: :post,
+             url: "/v3/payments",
+             json: body,
+             headers: key(key)
+           ) do
       case payment do
         %{"id" => ref, "confirmation" => %{"confirmation_url" => url}} ->
           {:ok, %{ref: ref, redirect: url}}
@@ -114,7 +119,8 @@ defmodule LagrangePayments.Providers.YooKassa do
   @impl true
   def payment(ref) do
     with {:ok, req} <- request(),
-         {:ok, payment} <- Http.request(:yookassa, req, method: :get, url: "/v3/payments/" <> segment(ref)) do
+         {:ok, payment} <-
+           Http.request(:yookassa, req, method: :get, url: "/v3/payments/" <> segment(ref)) do
       currency = get_in(payment, ["amount", "currency"])
 
       {:ok,
@@ -128,8 +134,9 @@ defmodule LagrangePayments.Providers.YooKassa do
     end
   end
 
-  defp saved(fetched, %{"payment_method" => %{"saved" => true, "id" => method}}) when is_binary(method),
-    do: Map.put(fetched, :method, method)
+  defp saved(fetched, %{"payment_method" => %{"saved" => true, "id" => method}})
+       when is_binary(method),
+       do: Map.put(fetched, :method, method)
 
   defp saved(fetched, _payment), do: fetched
 
@@ -156,7 +163,13 @@ defmodule LagrangePayments.Providers.YooKassa do
       end
 
     with {:ok, req} <- request(),
-         {:ok, payment} <- Http.request(:yookassa, req, method: :post, url: "/v3/payments", json: body, headers: key(key)) do
+         {:ok, payment} <-
+           Http.request(:yookassa, req,
+             method: :post,
+             url: "/v3/payments",
+             json: body,
+             headers: key(key)
+           ) do
       case payment do
         %{"status" => "canceled"} = payment ->
           {:declined, get_in(payment, ["cancellation_details", "reason"]) || "declined"}
@@ -179,7 +192,12 @@ defmodule LagrangePayments.Providers.YooKassa do
 
     with {:ok, req} <- request(),
          {:ok, %{"id" => id}} <-
-           Http.request(:yookassa, req, method: :post, url: "/v3/refunds", json: body, headers: key(key)) do
+           Http.request(:yookassa, req,
+             method: :post,
+             url: "/v3/refunds",
+             json: body,
+             headers: key(key)
+           ) do
       {:ok, id}
     end
   end
@@ -187,7 +205,8 @@ defmodule LagrangePayments.Providers.YooKassa do
   @impl true
   def refund_status(refund_ref) do
     with {:ok, req} <- request(),
-         {:ok, refund} <- Http.request(:yookassa, req, method: :get, url: "/v3/refunds/" <> segment(refund_ref)) do
+         {:ok, refund} <-
+           Http.request(:yookassa, req, method: :get, url: "/v3/refunds/" <> segment(refund_ref)) do
       {:ok,
        case refund["status"] do
          "succeeded" -> :succeeded
@@ -239,7 +258,13 @@ defmodule LagrangePayments.Providers.YooKassa do
       id: to_string(Map.get(charge, :reference)),
       currency: charge.currency,
       email: Map.get(charge, :email),
-      lines: [%{name: Map.get(charge, :description) || "Subscription", unit_cents: charge.amount, quantity: 1}]
+      lines: [
+        %{
+          name: Map.get(charge, :description) || "Subscription",
+          unit_cents: charge.amount,
+          quantity: 1
+        }
+      ]
     }
   end
 

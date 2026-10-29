@@ -151,22 +151,33 @@ defmodule LagrangePayments.Providers.StripeTest do
       plug = fn conn -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(body) end
       Application.put_env(:lagrange_payments, :req_options, plug: plug)
 
-      assert Stripe.charge("cus_x/pm_x", charge, "held-#{status}") == {:requires_action, "pi_held", url}
+      assert Stripe.charge("cus_x/pm_x", charge, "held-#{status}") ==
+               {:requires_action, "pi_held", url}
     end
   end
 
   test "ISK and UGX go to Stripe as hundredths and come back as whole units" do
-    order = %{@order | currency: "ISK", total_cents: 3600, lines: [%{name: "Mug", unit_cents: 1800, quantity: 2}]}
+    order = %{
+      @order
+      | currency: "ISK",
+        total_cents: 3600,
+        lines: [%{name: "Mug", unit_cents: 1800, quantity: 2}]
+    }
+
     {:ok, %{ref: ref}} = Stripe.start(order, "https://shop.test/r", "isk", save_method: true)
 
     assert [%{"amount_total" => 360_000}] = Fake.sessions()
     Fake.pay(ref)
-    assert {:ok, %{status: :succeeded, amount: 3600, currency: "ISK", method: method}} = Stripe.payment(ref)
+
+    assert {:ok, %{status: :succeeded, amount: 3600, currency: "ISK", method: method}} =
+             Stripe.payment(ref)
 
     assert {:ok, _refund} = Stripe.refund(ref, %{amount: 500, currency: "ISK"}, "refund-isk-0")
     assert [%{"amount" => 50_000}] = Fake.refunds()
 
-    assert {:ok, intent} = Stripe.charge(method, %{amount: 900, currency: "UGX", description: "Pro"}, "ugx-1")
+    assert {:ok, intent} =
+             Stripe.charge(method, %{amount: 900, currency: "UGX", description: "Pro"}, "ugx-1")
+
     assert %{"amount" => 90_000} = List.last(Fake.intents())
     assert {:ok, %{amount: 900, currency: "UGX"}} = Stripe.payment(intent)
 

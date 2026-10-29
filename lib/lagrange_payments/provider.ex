@@ -63,7 +63,9 @@ defmodule LagrangePayments.Provider do
               {:ok, :pending | :succeeded | :canceled} | {:error, term()}
   @callback secrets() :: [String.t()]
   @callback hosts() :: [String.t()]
-  @callback start(order(), return_url :: String.t(), key :: String.t(), [{:save_method, boolean()}]) ::
+  @callback start(order(), return_url :: String.t(), key :: String.t(), [
+              {:save_method, boolean()}
+            ]) ::
               {:ok, %{ref: String.t(), redirect: String.t()}} | {:error, term()}
   @callback charge(method :: String.t(), charge(), key :: String.t()) ::
               {:ok, String.t()}
