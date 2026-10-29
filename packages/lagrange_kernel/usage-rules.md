@@ -49,6 +49,13 @@ Only `mix.exs` names the checkout, through `lagrange/1`. Code that needs the
 checkout's files at run time or in a test calls
 `Lagrange.Product.framework_root/0`; never evaluate a `lagrange.exs` file.
 
+## The host playbook
+
+A generated `ops/**/site.yml` is derived by `mix lagrange.host.playbook`.
+List `{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}` in the
+`.gatehouse.exs` precommit gates; its `Mix.Tasks.Lagrange.Host.Playbook.findings/1` reports a committed
+playbook that drifted from the extensions.
+
 ## Sub-rules
 
 - `lagrange_platform:product`: declaring the product.

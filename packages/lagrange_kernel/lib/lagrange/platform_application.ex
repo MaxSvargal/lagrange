@@ -197,13 +197,16 @@ defmodule Lagrange.Platform.Application do
 
   defp left_out_defaults do
     registered = product() && Info.extensions(product())
+    acknowledged = if registered, do: Info.left_out(product()), else: []
 
     for extension <- default_extensions(),
         registered != nil,
+        extension not in acknowledged,
         not Enum.any?(registered, &(&1.module == extension)) do
       {:warn,
        "the product's `extensions` section leaves out #{inspect(extension)}, which a product " <>
-         "without the section runs. Register it if the product needs it."}
+         "without the section runs. Register it if the product needs it, or name it in the " <>
+         "section's `leaves_out` if it does not."}
     end
   end
 

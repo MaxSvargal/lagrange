@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade` also moves the framework's uppercase names
+  in `ops/ansible` (`.yml`, `.yaml`, `.j2`, `.ini`) and `axonn-lima`, leaving
+  the frozen and product names (`platform/FR-080`); writes each package's
+  `ash_domains` per environment from the packages the product reaches; lists
+  prose naming `lagrange.exs` through `Lagrange.Product.Wiring.prose_findings/1`
+  (`platform/FR-079`); drops the `services.env` lines equal to the framework's
+  and names the overrides (`deployment/FR-053`); and gates a generated host
+  playbook in `mix precommit` (`deployment/FR-095`). `mix lagrange.host.playbook`
+  is a gate step through `findings/1`.
+- An `extensions` section's `leaves_out` names the default extensions the
+  product omits on purpose; the boot warns only about the others
+  (`platform/FR-072`).
+
 - A product names the framework checkout only in `mix.exs`, through a
   private `lagrange/1` that reads `LAGRANGE_PATH` first; the starter writes
   it with `--packages`. `mix lagrange_kernel.upgrade` moves a product off

@@ -3,7 +3,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
   @example "mix lagrange_gen.prewarm.lock [--write]"
   @moduledoc """
   Resolves the prebuilt dependency lock the way the host does
-  (`design/FR-179`): `prewarm-build.sh` runs in the pinned
+  (`design/FR-179`): `lagrange_hosting`'s `prewarm-build.sh` runs in the pinned
   `elixir` image with `bubblewrap` installed, over
   `docker/sandbox-prewarm`. Without `--write` it exits 1 on a lock the build
   would rewrite, printing the lines it would change. With `--write` it copies
@@ -18,7 +18,10 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
   use Mix.Task
 
   @inputs "docker/sandbox-prewarm"
-  @script "ops/ansible/roles/runtime/files/prewarm-build.sh"
+  @script Path.expand(
+            "../../../../lagrange_hosting/priv/ansible/roles/sandbox_prewarm/files/prewarm-build.sh",
+            __DIR__
+          )
   @install "apt-get update -qq >/dev/null && apt-get install -y -qq bubblewrap >/dev/null 2>&1 && bash /prewarm-build.sh"
 
   @impl Mix.Task
@@ -72,7 +75,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
       "-v",
       "#{Path.join(root, @inputs)}:/inputs:ro",
       "-v",
-      "#{Path.join(root, @script)}:/prewarm-build.sh:ro",
+      "#{@script}:/prewarm-build.sh:ro",
       "-v",
       "#{resolved}:/resolved.lock",
       "-e",

@@ -86,4 +86,16 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
     assert "elixir:1.20.4-otp-29" in args
     assert "INPUTS_DIR=/inputs" in args
   end
+
+  test "the build runs the hosting package's prewarm script", %{tmp_dir: dir, docker: docker} do
+    resolves(dir, @committed, 0)
+    Lock.lock(dir, docker, false)
+
+    args = dir |> Path.join("args") |> File.read!() |> String.split("\n")
+    [mount] = Enum.filter(args, &String.ends_with?(&1, ":/prewarm-build.sh:ro"))
+    script = String.trim_trailing(mount, ":/prewarm-build.sh:ro")
+
+    assert script =~ "lagrange_hosting/priv/ansible/roles/sandbox_prewarm/files/prewarm-build.sh"
+    assert File.regular?(script)
+  end
 end

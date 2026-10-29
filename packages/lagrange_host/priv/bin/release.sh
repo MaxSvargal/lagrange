@@ -210,6 +210,17 @@ write_sbom() {
 		say "the SBOM could not be written; $rel has no bom.json"
 }
 
+ship_role_packages() {
+	local rel="$1" packages roles pkg
+	packages="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
+	for roles in "$packages"/*/priv/ansible/roles; do
+		[ -d "$roles" ] || continue
+		pkg="$(basename -- "$(dirname -- "$(dirname -- "$(dirname -- "$roles")")")")"
+		mkdir -p "$rel/packages/$pkg"
+		cp -a "$packages/$pkg/priv" "$rel/packages/$pkg/priv"
+	done
+}
+
 cmd_build() {
 	local sha="$1" staged tmp commit
 	valid_sha "$sha" || die "not a full commit id: $sha"
@@ -242,8 +253,7 @@ cmd_build() {
 	write_sbom "$tmp"
 	mkdir -p "$tmp/ops"
 	cp -a ops/ansible ops/host ops/caddy "$tmp/ops/"
-	mkdir -p "$tmp/packages/lagrange_host"
-	cp -a "$(dirname -- "${BASH_SOURCE[0]}")/.." "$tmp/packages/lagrange_host/priv"
+	ship_role_packages "$tmp"
 	cp -a mise.toml "$tmp/"
 	[ "$(cat "$tmp/COMMIT")" = "$sha" ] || die "the release names $(cat "$tmp/COMMIT"), not $sha"
 

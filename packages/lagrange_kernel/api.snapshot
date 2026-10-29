@@ -33,6 +33,7 @@ dsl Lagrange.Product.Dsl entity notifications.subject
 dsl Lagrange.Product.Dsl option capabilities.capability.name
 dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
+dsl Lagrange.Product.Dsl option extensions.leaves_out
 dsl Lagrange.Product.Dsl option guidance.kind.name
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
@@ -367,15 +368,20 @@ fun Lagrange.Product.Declaration.urgent_subjects/0
 fun Lagrange.Product.Info.extensions/1
 fun Lagrange.Product.Info.identity/1
 fun Lagrange.Product.Info.kinds/1
+fun Lagrange.Product.Info.left_out/1
 fun Lagrange.Product.Info.meters/1
 fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
+fun Lagrange.Product.Upgrade.drop_framework_pins/1
+fun Lagrange.Product.Upgrade.drop_framework_pins/2
+fun Lagrange.Product.Upgrade.gate_host_playbook/1
 fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.Upgrade.run/5
 fun Lagrange.Product.Wiring.findings/1
+fun Lagrange.Product.Wiring.prose_findings/1
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
@@ -437,6 +443,7 @@ fun Lagrange.Webhooks.publish/3
 fun Lagrange.Webhooks.replay_delivery/1
 fun Lagrange.Webhooks.replay_delivery/2
 fun Mix.Tasks.Lagrange.Headless.headless/1
+fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Binding

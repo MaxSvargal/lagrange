@@ -1,6 +1,6 @@
 # Lines under packages/ and ops/ that may still say `axonn` (`testing/FR-309`): glob<TAB>regex<TAB>reason.
 # A row only falls: rename the name and delete the row. Window rows go on 2026-12-31.
-packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	AXONN_	asserts an upgraded product names no old variable
+packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	asserts an upgraded product names no old variable
 {packages,ops}/**	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
 packages/*/priv/resource_snapshots/**	(?i)axonn	persisted: snapshots of migrations already run
 packages/*/priv/repo/migrations/**	(?i)axonn	persisted: migrations already run
@@ -10,7 +10,7 @@ packages/*/LICENSE	(?i)axonn	copyright
 {packages,ops}/**	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|lagrange_\w*.*axonn_|axonn_\w*.*lagrange_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	window: the old name read beside the new one until 2026-12-31
 ops/baselines/**	(?i)axonn	generated baselines mirror the tree and fall with it
 {packages,ops}/**	organization: "axonn"	cross-boundary: the Hex organization the packages are published under
-packages/lagrange_host/priv/ansible/roles/*/templates/{caddy,accounts}.env.j2	AXONN_	window: dual-written for old readers until 2026-12-31
+packages/lagrange_host/priv/ansible/roles/*/templates/{caddy,accounts}.env.j2	axonn|AXONN	window: dual-written for old readers until 2026-12-31
 ops/canary.exs	git@github\.com:GravitinoUp/axonn\.io\-elixir\.git|axonn	cross-boundary: the product repository and the OpenSpec schema name products' changes use
 ops/lib/gates/source_rules/core.ex	Axonn\.Repo|r/Axonn|bAxonn|axonn|Axonn	gate pattern: names the old name to refuse or classify it
 ops/lib/gates/source_rules/host_package.ex	baxonn_|axonn	gate pattern: names the old name to refuse or classify it
@@ -100,7 +100,7 @@ packages/lagrange_engine/test/fixtures/prompts/moved/fragment.language.en.txt	Ax
 packages/lagrange_engine/test/lagrange/engine/admission_concurrency_test.exs	Axonn\.Engine\.SkeletonTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/admission_test.exs	Axonn\.Hosting\.Beam\.Gateway\.Changes\.ReserveMemory	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/port/fake_obligations_test.exs	Axonn\.Engine\.Port\.BindingTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/roles/model/guard_test.exs	AXONN_	test fixture: a neutral name when the file is next touched
+packages/lagrange_engine/test/lagrange/engine/roles/model/guard_test.exs	axonn|AXONN	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/roles/role_using_test.exs	Axonn\.Build\.Roles\.Verifier	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/scheduling/a_gate_that_cannot_expire_is_discarded_not_retried_forever_test.exs	Axonn\.Workers\.GateExpiryWorker\.expire/1|Axonn\.Workers\.GateExpiryWorker	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/scope_seam_test.exs	Lagrange\.Engine/scope\-built\-axonn\-scope\-carries|Axonn\.Engine\.SkeletonTest	test fixture: a neutral name when the file is next touched
@@ -130,8 +130,8 @@ packages/lagrange_host/priv/ansible/roles/alerting/defaults/main.yml	AXONN_ALERT
 packages/lagrange_host/priv/ansible/roles/alerting/tasks/healthchecks.yml	lagrange_alert_escrow_values\.secrets\.AXONN_HEALTHCHECKS_API_KEY	persisted: escrow secret keys already stored
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names until 2026-12-31
 packages/lagrange_host/priv/ansible/roles/drift/tasks/units.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes
-packages/lagrange_host/priv/ansible/roles/platform/files/lagrange-status	AXONN_	window: the rename reads the old names until 2026-12-31
-packages/lagrange_host/priv/ansible/roles/platform/files/product-sandbox-launch	AXONN_	window: the rename reads the old names until 2026-12-31
+packages/lagrange_host/priv/ansible/roles/platform/files/lagrange-status	axonn|AXONN	window: the rename reads the old names until 2026-12-31
+packages/lagrange_host/priv/ansible/roles/platform/files/product-sandbox-launch	axonn|AXONN	window: the rename reads the old names until 2026-12-31
 packages/lagrange_host/priv/ansible/roles/platform/tasks/status.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes
 packages/lagrange_host/priv/ansible/roles/toolchain/tasks/as.yml	/usr/local/bin/axonn\-as	window: the old-name links and units a converge removes
 packages/lagrange_host/test/fixtures/demo/mix.exs	AXONN_RELEASE_COMMIT	test fixture: a neutral name when the file is next touched
@@ -145,8 +145,8 @@ packages/lagrange_host/test/old_names_test.exs	r/axonn_release_name|axonn_releas
 packages/lagrange_host/test/product_names_test.exs	/etc/axonn/axonn\.env|/opt/axonn/deployed|/opt/axonn/current|axonn_a@127\.0\.0\.1|axonn_b@127\.0\.0\.1|/var/lib/axonn|axonn\.service|axonn\.slice|axonn_prod|/opt/axonn|axonn_app|r/axonn/i|axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/release_probe_test.exs	active\-axonn@b\.service|axonn@a\.service|axonn\-probe@|axonn\-setup@|axonn\-setup|axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_hosting/README.md	Axonn\.Hosting|Axonn\.Routing	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex	AXONN_	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	AXONN_	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/beam/remote.ex	axonn\-gateway\-ssh	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/beam/slice.ex	\.service/axonn\.slice/axonn\-sandbox\.slice	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
@@ -165,7 +165,7 @@ packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_reconciler.ex	AXONN
 packages/lagrange_hosting/lib/lagrange/hosting/routing/derive.ex	AXONN_BASE_DOMAIN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex	axonn\-admin/FR\-061	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/schema.ex	AXONN_SANDBOX_PREWARM	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/script.ex	AXONN_	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/script.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	axonn\-admin/FR\-061	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex	bin/axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/stripe_connect.ex	axonn_project	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
@@ -302,9 +302,9 @@ packages/lagrange_web_kit/test/lagrange_web/shell/live/panes_callback_test.exs	A
 packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	AxonnWeb\.Browser\.SelectorDisciplineTest|AxonnWeb\.Browser\.StateCompletenessTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/origin_test.exs	https://admin\.axonn\.test:8443|https://admin\.axonn\.test:443|https://admin\.axonn\.test|HTTPS://Admin\.Axonn\.Test|http://admin\.axonn\.test|https://axonn\.test:443|http://axonn\.test:443|https://axonn\.test|admin\.axonn\.test|axonn\.test	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/security_headers_test.exs	https://admin\.axonn\.test:443|https://admin\.axonn\.test|wss://admin\.axonn\.test	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN_	window rename
+packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window rename
 packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	axonn	window rename
-packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|AXONN_	test fixture
-packages/lagrange_kernel/config/config.exs	System\.get_env\("AXONN_	window rename
+packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|axonn|AXONN	test fixture
+packages/lagrange_kernel/config/config.exs	System\.get_env\("axonn|AXONN	window rename
 packages/lagrange_storage/config/storage.exs	System\.get_env\("AXONN_|"axonn-test-assets"	window rename
 packages/lagrange_kernel/test/support/test_repo.ex	AXONN_|axonn_app|axonn_test	window rename

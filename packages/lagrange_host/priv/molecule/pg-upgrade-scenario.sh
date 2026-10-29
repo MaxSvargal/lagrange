@@ -30,6 +30,8 @@ cp /ops/pg-upgrade.sh /opt/host/
 printf '#!/bin/sh\necho "$*" >>/tmp/provision.calls\n' >/usr/local/bin/ansible-playbook
 chmod +x /opt/host/pg-upgrade.sh /usr/local/bin/ansible-playbook
 export LAGRANGE_PLAYBOOK=/opt/demo/deployed/current/ops/ansible/site.yml
+mkdir -p "$(dirname -- "$LAGRANGE_PLAYBOOK")"
+printf -- '- hosts: localhost\n' >"$LAGRANGE_PLAYBOOK"
 
 rc=0
 /opt/host/pg-upgrade.sh || rc=$?

@@ -24,7 +24,6 @@ Axonn.Workers
 AxonnWeb.Components.Studio.PageCollection
 AxonnWeb.Live.Studio.PageCollectionPane
 Ops.TestClosure.Recorder
-openspec/specs/hosting/
 ops/baselines/engine_product_words.tsv
 ops/ci/successors.yml
 ops/lib/mutation/record.ex
@@ -73,4 +72,5 @@ AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
 openspec/specs/sandbox/spec.md
+ops/host.exs
 ops/ported_references.exs

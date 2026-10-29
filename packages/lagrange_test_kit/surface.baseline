@@ -14,7 +14,7 @@ own-package LagrangeTestKit.DataCase.errors_on/1
 own-package LagrangeTestKit.DataCase.refute_tenant_schemas!/1
 own-package LagrangeTestKit.DataCase.setup_sandbox/2
 own-package LagrangeTestKit.DataCase.sweep!/1
-own-package LagrangeTestKit.Database.image/2
+own-package LagrangeTestKit.Database.image/3
 own-package LagrangeTestKit.Database.reap/1
 own-package LagrangeTestKit.Database.server_state/1
 own-package LagrangeTestKit.Database.unavailable/0
