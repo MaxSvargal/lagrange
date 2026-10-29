@@ -154,9 +154,7 @@ defmodule Lagrange.Engine.Thread do
         allow_nil?(false)
       end
 
-      filter(
-        expr(project_id == ^arg(:project_id) and state == :active and is_nil(archived_at))
-      )
+      filter(expr(project_id == ^arg(:project_id) and state == :active and is_nil(archived_at)))
       prepare(build(sort: [inserted_at: :asc]))
     end
 
@@ -171,15 +169,15 @@ defmodule Lagrange.Engine.Thread do
         allow_nil?(false)
       end
 
-      filter(
-        expr(project_id in ^arg(:project_ids) and state == :active and is_nil(archived_at))
-      )
+      filter(expr(project_id in ^arg(:project_ids) and state == :active and is_nil(archived_at)))
 
       prepare(build(sort: [inserted_at: :asc]))
     end
 
     read :archived_for_projects do
-      description("The archived, undeleted conversations of several projects, newest archive first.")
+      description(
+        "The archived, undeleted conversations of several projects, newest archive first."
+      )
 
       argument :project_ids, {:array, :uuid} do
         allow_nil?(false)

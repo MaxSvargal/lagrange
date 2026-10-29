@@ -43,7 +43,9 @@ defmodule Lagrange.Promoted.PlatformFaultsDoNotSpendTheRun.HarnessCredentialWait
 
     previous = Lagrange.Config.get_env(:lagrange_engine, Model, [])
 
-    with_config(:lagrange_engine, [{Model, Keyword.put(previous, :delegated_driver, SwitchedDriver)}])
+    with_config(:lagrange_engine, [
+      {Model, Keyword.put(previous, :delegated_driver, SwitchedDriver)}
+    ])
 
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)

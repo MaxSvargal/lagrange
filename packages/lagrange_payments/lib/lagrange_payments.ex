@@ -1,5 +1,6 @@
 defmodule LagrangePayments do
   use Boundary, check: [in: false, out: false]
+
   @moduledoc """
   The names an installed application and the platform share
   (`sandbox/FR-245`): the environment variables holding the Stripe secret key

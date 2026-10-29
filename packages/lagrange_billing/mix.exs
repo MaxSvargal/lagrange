@@ -33,7 +33,11 @@ defmodule LagrangeBilling.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger], env: [lagrange_extensions: [default: [Lagrange.Billing.Extension]]]]
+  def application,
+    do: [
+      extra_applications: [:logger],
+      env: [lagrange_extensions: [default: [Lagrange.Billing.Extension]]]
+    ]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

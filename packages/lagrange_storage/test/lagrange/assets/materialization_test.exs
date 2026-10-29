@@ -49,7 +49,10 @@ defmodule Lagrange.Assets.MaterializationTest do
     scope = scope_for(tenant.id)
 
     project =
-      Lagrange.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "materialization")
+      Lagrange.Platform.TestSupport.Projects.project(
+        owner_ref: tenant.id,
+        name: "materialization"
+      )
 
     %{
       root: root,

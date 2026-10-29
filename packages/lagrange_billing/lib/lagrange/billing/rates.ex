@@ -19,7 +19,8 @@ defmodule Lagrange.Billing.Rates do
   @spec both_keys_set?() :: boolean()
   def both_keys_set?, do: configured(Lagrange.Billing) != nil and configured(__MODULE__) != nil
 
-  defp configured(key), do: :lagrange_billing |> Lagrange.Config.moved_env(key, []) |> Keyword.get(:rates)
+  defp configured(key),
+    do: :lagrange_billing |> Lagrange.Config.moved_env(key, []) |> Keyword.get(:rates)
 
   @doc false
   @spec parse(String.t() | nil) :: %{{String.t(), String.t()} => Decimal.t()}

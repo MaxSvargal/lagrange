@@ -38,7 +38,8 @@ defmodule Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.DerivedT
   end
 
   defp unique(stem),
-    do: "Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.Fx.#{stem}#{System.unique_integer([:positive])}"
+    do:
+      "Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.Fx.#{stem}#{System.unique_integer([:positive])}"
 
   @tag subject: "Lagrange.Hosting.Routing.DomainRegistration/active-derived-leaves-optional-nil"
   test "an optional attribute a named state leaves unset is nil, whatever the seed" do

@@ -143,7 +143,8 @@ defmodule LagrangeWeb.AssetController do
   end
 
   defp linked(id, scope) do
-    with {mod, fun} <- Keyword.get(Lagrange.Config.get_env(:lagrange_web_kit, __MODULE__, []), :linked),
+    with {mod, fun} <-
+           Keyword.get(Lagrange.Config.get_env(:lagrange_web_kit, __MODULE__, []), :linked),
          {:ok, %{state: :stored} = asset} <- apply(mod, fun, [id, [scope: scope]]) do
       {:ok, asset}
     else

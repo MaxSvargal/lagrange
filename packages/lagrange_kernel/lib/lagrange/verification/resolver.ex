@@ -36,7 +36,8 @@ defmodule Lagrange.Verification.Resolver do
   """
   @spec implementation() :: module()
   def implementation do
-    Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:implementation] || @default_implementation
+    Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:implementation] ||
+      @default_implementation
   end
 
   @doc "See `c:cname_chain/1`."

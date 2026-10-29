@@ -74,7 +74,8 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     if @test_build? and
          Lagrange.ModelAccess.Cli.Provenance.command() ==
            Lagrange.ModelAccess.Cli.Provenance.default_command() and
-         (Lagrange.Env.get("LAGRANGE_INTEGRATION_CLI") || Lagrange.Env.get("AXONN_INTEGRATION_CLI")) !=
+         (Lagrange.Env.get("LAGRANGE_INTEGRATION_CLI") ||
+            Lagrange.Env.get("AXONN_INTEGRATION_CLI")) !=
            "1" do
       raise """
       Refusing to launch the agent CLI: MIX_ENV=test and LAGRANGE_INTEGRATION_CLI \
@@ -161,7 +162,10 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   defp ensure_confinable(storage_path, workspace_path, egress) do
     case ExSandbox.Hardening.Confinement.confine(
            {Lagrange.ModelAccess.Cli.Provenance.command(), []},
-           Lagrange.ModelAccess.Cli.Launch.confinement_opts(storage_path, List.wrap(workspace_path)) ++
+           Lagrange.ModelAccess.Cli.Launch.confinement_opts(
+             storage_path,
+             List.wrap(workspace_path)
+           ) ++
              Lagrange.ModelAccess.Cli.Launch.egress_opts(egress)
          ) do
       {:ok, _spec} ->
@@ -183,7 +187,9 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
       )
 
     {:ok,
-     Lagrange.ModelAccess.Cli.Launch.port_options(Lagrange.ModelAccess.Cli.Provenance.command(), args,
+     Lagrange.ModelAccess.Cli.Launch.port_options(
+       Lagrange.ModelAccess.Cli.Provenance.command(),
+       args,
        storage_path: storage_path,
        workspace_path: workspace_path,
        egress: Keyword.get(opts, :egress),

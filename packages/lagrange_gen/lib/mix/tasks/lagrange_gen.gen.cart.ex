@@ -32,7 +32,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       igniter
       |> Igniter.compose_task("lagrange_gen.gen.backend", [])
-      |> LagrangeGen.create_module(resource, resource(app, resource, domain, LagrangeGen.repo(igniter)))
+      |> LagrangeGen.create_module(
+        resource,
+        resource(app, resource, domain, LagrangeGen.repo(igniter))
+      )
       |> Ash.Domain.Igniter.add_resource_reference(domain, resource)
       |> interface(domain, resource, :add_product, "define :add_product, action: :add")
       |> interface(domain, resource, :list_products, "define :list_products, action: :listed")

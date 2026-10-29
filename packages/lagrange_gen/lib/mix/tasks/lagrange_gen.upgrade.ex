@@ -118,7 +118,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       edit_source(igniter, path, fn content ->
         if LagrangeGen.Accounts.generated_client_address?(content, web, to_string(app)),
-          do: LagrangeGen.Accounts.spell(LagrangeGen.Accounts.Sources.client_address(), to_string(app)),
+          do:
+            LagrangeGen.Accounts.spell(
+              LagrangeGen.Accounts.Sources.client_address(),
+              to_string(app)
+            ),
           else: content
       end)
     end

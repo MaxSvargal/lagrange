@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Migrations do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Migrates a release's repo over each layer's `priv/repo/migrations`, marking
   the parts of a split migration as applied where the database applied the
@@ -62,7 +63,8 @@ defmodule Lagrange.Platform.Migrations do
 
   defp registered do
     with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_kernel, :product),
-         true <- Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) do
+         true <-
+           Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) do
       Lagrange.Product.Info.extensions(product)
     else
       _ -> nil

@@ -24,12 +24,13 @@ defmodule Lagrange.Engine.Restore do
          {:ok, root} when is_binary(root) <- workspace(run),
          _captured <- Workspace.checkpoint(root, Workspace.platform_author()),
          {:ok, head} <- Workspace.head(root),
-         {:ok, run} <- Engine.record_run_attachment(
-               run,
-               :start,
-               %{start_commit_sha: head, migrations_before: applied(run)},
-               authorize?: false
-             ) do
+         {:ok, run} <-
+           Engine.record_run_attachment(
+             run,
+             :start,
+             %{start_commit_sha: head, migrations_before: applied(run)},
+             authorize?: false
+           ) do
       {:ok, run}
     else
       start when is_binary(start) ->

@@ -36,7 +36,8 @@ defmodule Lagrange.Accounts.InvitationEffectAtomicityTest do
   test "an invitation whose effect the outbox refuses is not created", ctx do
     email = "unrecorded-#{System.unique_integer([:positive])}@example.test"
 
-    assert {:error, _error} = Lagrange.Accounts.invite(email, ctx.tenant.id, %{}, actor: ctx.inviter)
+    assert {:error, _error} =
+             Lagrange.Accounts.invite(email, ctx.tenant.id, %{}, actor: ctx.inviter)
 
     assert [] =
              Invitation

@@ -567,7 +567,7 @@ defmodule Lagrange.Tenancy.Tenant do
     calculate :period_platform_tokens,
               :integer,
               Application.compile_env(:lagrange_kernel, [__MODULE__, :period_platform_tokens]) ||
-               Application.compile_env!(:lagrange_platform, [__MODULE__, :period_platform_tokens]) do
+                Application.compile_env!(:lagrange_platform, [__MODULE__, :period_platform_tokens]) do
       public?(true)
     end
   end

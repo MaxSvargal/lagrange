@@ -10,6 +10,12 @@
   reaches the product only through it; never call a product module from code
   that runs inside hosting.
 - Configure hosting under `config :lagrange_hosting`, never `config :axonn`.
+  Hosting reads no OS environment while serving (`platform/FR-070`): map
+  each deployment variable in the product's `config/runtime.exs`: `AiGateway`
+  `:anthropic_key` and `:openai_key`, `Routing.CaddyClient` `:admin_socket`
+  and `:platform_upstreams`, `FullstackImage` `:rebuild`,
+  `ReencryptCredentials` `:previous_key`, and `:blueprint_secret_defaults`
+  as resolved strings.
 - Hosting resources are tenant-scoped through `Lagrange.Resource`. A
   cross-tenant sweep reads with `authorize?: false` through
   `Lagrange.Resource.PlatformRepo` and stays an idempotent system action.

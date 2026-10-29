@@ -66,7 +66,9 @@ defmodule Lagrange.Tracing.FrameworkNamesTest do
 
       assert span(exported, :name) == "lagrange.flow.build.run"
 
-      assert {:"service.name", "axonn"} in :otel_attributes.map(:otel_resource.attributes(resource))
+      assert {:"service.name", "axonn"} in :otel_attributes.map(
+               :otel_resource.attributes(resource)
+             )
     end
   end
 

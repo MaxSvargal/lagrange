@@ -112,7 +112,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp upgraders(ref) do
     for package <- packages(ref),
-        {:ok, source} <- [git(["show", "#{ref}:packages/#{package}/lib/mix/tasks/#{package}.upgrade.ex"])],
+        {:ok, source} <- [
+          git(["show", "#{ref}:packages/#{package}/lib/mix/tasks/#{package}.upgrade.ex"])
+        ],
         not String.contains?(source, "Igniter.Upgrades"),
         do: package
   end

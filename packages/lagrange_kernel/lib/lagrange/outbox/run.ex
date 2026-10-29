@@ -19,7 +19,10 @@ defmodule Lagrange.Outbox.Run do
   @doc "The completion time before which a done run is pruned."
   @spec prune_cutoff() :: DateTime.t()
   def prune_cutoff do
-    days = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Outbox, [])[:retention_days] || @retention_days
+    days =
+      Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Outbox, [])[:retention_days] ||
+        @retention_days
+
     DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
   end
 

@@ -89,6 +89,7 @@ defmodule Lagrange.Hosting.Beam.Admission do
   end
 
   defp conformance do
-    Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []) |> Keyword.get(:conformance, __MODULE__)
+    Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
+    |> Keyword.get(:conformance, __MODULE__)
   end
 end

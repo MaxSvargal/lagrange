@@ -25,4 +25,15 @@ defmodule LagrangeAdminWeb.NoPipelinesTest do
     assert has_element?(view, "#atlas-map")
     refute has_element?(view, "#atlas-nodes [data-node]")
   end
+
+  @tag subject: "LagrangeAdminWeb.AtlasLive.Server/no-pipeline-registered-renders-live-work"
+  test "the live work page reads and renders this node with no pipeline registered", %{conn: conn} do
+    start_supervised!({LagrangeAdminWeb.AtlasLive.Feed, ttl_ms: 0})
+
+    {:ok, view, _html} = live(conn, "/agents/live")
+    render_async(view)
+
+    assert has_element?(view, "#live-queues")
+    refute has_element?(view, "#live-error")
+  end
 end

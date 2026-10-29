@@ -15,7 +15,10 @@ defmodule Lagrange.Engine.Kernel do
 
     [
       Lagrange.Engine.Supervisor,
-      Supervisor.child_spec({Task, &resume_interrupted_steps/0}, id: :resume_interrupted_steps, restart: :temporary)
+      Supervisor.child_spec({Task, &resume_interrupted_steps/0},
+        id: :resume_interrupted_steps,
+        restart: :temporary
+      )
     ]
   end
 

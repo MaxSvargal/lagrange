@@ -37,7 +37,8 @@ defmodule Lagrange.Engine.Flow.StepRegisterTest do
 
   @tag subject: "Lagrange.Engine.Flow.StepRegister#declared-rename-passes"
   test "a declared rename passes, and the register holds both names" do
-    flow = compile(S2, "step :approve, run: Lagrange.Engine.Test.Flows.Bodies.Mark, was: [:review]")
+    flow =
+      compile(S2, "step :approve, run: Lagrange.Engine.Test.Flows.Bodies.Mark, was: [:review]")
 
     assert {joined, []} = StepRegister.check(rows(flow, ~w(draft review)), [flow], [])
     assert joined == Enum.sort(rows(flow, ~w(approve draft review)))

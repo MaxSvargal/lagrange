@@ -78,7 +78,8 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       assert MaterializedApp.classify(@boot <> @failure <> @recompile) == :ok
     end
 
-    @tag subject: "Lagrange.Hosting.MaterializedApp/failure-after-successful-recompile-failing-again"
+    @tag subject:
+           "Lagrange.Hosting.MaterializedApp/failure-after-successful-recompile-failing-again"
     test "a failure after a successful recompile is failing again" do
       assert MaterializedApp.classify(@boot <> @recompile <> @failure) == :failing
     end

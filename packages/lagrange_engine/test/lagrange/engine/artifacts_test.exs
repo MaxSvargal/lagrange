@@ -69,7 +69,10 @@ defmodule Lagrange.Engine.ArtifactsTest do
 
       :telemetry.attach_many(
         handler,
-        [[:lagrange, :engine, :artifact, :recorded], [:lagrange, :engine, :artifact, :record_failed]],
+        [
+          [:lagrange, :engine, :artifact, :recorded],
+          [:lagrange, :engine, :artifact, :record_failed]
+        ],
         fn event, _measurements, metadata, _config ->
           if metadata.stage_id == stage_id, do: send(parent, {event, metadata.type})
         end,

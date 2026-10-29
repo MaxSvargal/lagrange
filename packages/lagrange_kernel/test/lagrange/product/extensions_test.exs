@@ -29,7 +29,9 @@ defmodule Lagrange.Product.ExtensionsTest do
   end
 
   defp compile_error(source) do
-    ExUnit.CaptureIO.capture_io(:stderr, fn -> Code.compile_string(source, "fixture_product.ex") end)
+    ExUnit.CaptureIO.capture_io(:stderr, fn ->
+      Code.compile_string(source, "fixture_product.ex")
+    end)
   end
 
   defp product(name, extensions) do
@@ -59,7 +61,10 @@ defmodule Lagrange.Product.ExtensionsTest do
 
   @tag scenario: "platform/FR-072/S7"
   test "an extension named twice does not compile" do
-    message = compile_error(product("Twice", List.duplicate("Lagrange.Product.ExtensionsTest.Registered", 2)))
+    message =
+      compile_error(
+        product("Twice", List.duplicate("Lagrange.Product.ExtensionsTest.Registered", 2))
+      )
 
     assert message =~ "extension Lagrange.Product.ExtensionsTest.Registered is registered twice"
     assert message =~ "fixture_product.ex"

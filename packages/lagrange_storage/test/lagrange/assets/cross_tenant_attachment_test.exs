@@ -117,7 +117,10 @@ defmodule Lagrange.Assets.CrossTenantAttachmentTest do
     scope = scope_for(tenant.id)
 
     project =
-      Lagrange.Platform.TestSupport.Projects.project(owner_ref: tenant.id, name: "assets-#{label}")
+      Lagrange.Platform.TestSupport.Projects.project(
+        owner_ref: tenant.id,
+        name: "assets-#{label}"
+      )
 
     asset =
       Assets.reserve_asset!(

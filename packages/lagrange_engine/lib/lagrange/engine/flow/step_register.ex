@@ -22,7 +22,9 @@ defmodule Lagrange.Engine.Flow.StepRegister do
   """
   @spec check([row()], [module()], [module()]) :: {[row()], [String.t()]}
   def check(register, flows, retired_flows) do
-    current = for flow <- flows, step <- Info.all_steps(flow), do: {name(flow), to_string(step.name)}
+    current =
+      for flow <- flows, step <- Info.all_steps(flow), do: {name(flow), to_string(step.name)}
+
     by_name = Map.new(flows, &{name(&1), &1})
     retired = MapSet.new(retired_flows, &name/1)
 

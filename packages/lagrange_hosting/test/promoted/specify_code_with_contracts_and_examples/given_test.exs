@@ -34,7 +34,8 @@ defmodule Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.GivenTes
   end
 
   defp unique(stem),
-    do: "Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.Fx.#{stem}#{System.unique_integer([:positive])}"
+    do:
+      "Lagrange.Hosting.Promoted.SpecifyCodeWithContractsAndExamples.Fx.#{stem}#{System.unique_integer([:positive])}"
 
   @tag subject: "Lagrange.Hosting.Routing.DomainRegistration/given-builds-parents-in-tenant"
   test "a given registration is built with its environment and project in the example's tenant" do

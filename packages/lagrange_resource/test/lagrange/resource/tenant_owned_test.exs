@@ -24,7 +24,11 @@ defmodule Lagrange.Resource.TenantOwnedTest do
       domain: Lagrange.Resource.TenantOwnedTest.Domain,
       data_layer: Ash.DataLayer.Ets,
       authorizers: [Ash.Policy.Authorizer],
-      extensions: [Lagrange.Resource, Lagrange.Resource.TenantOwned, Lagrange.Resource.OperatorAccess]
+      extensions: [
+        Lagrange.Resource,
+        Lagrange.Resource.TenantOwned,
+        Lagrange.Resource.OperatorAccess
+      ]
 
     ets do
       private?(true)

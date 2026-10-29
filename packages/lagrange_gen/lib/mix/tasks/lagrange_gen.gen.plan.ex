@@ -41,7 +41,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     defp backend(igniter, %{entities: []}), do: igniter
 
     defp backend(igniter, _plan) do
-      {exists?, igniter} = Igniter.Project.Module.module_exists(igniter, LagrangeGen.repo(igniter))
+      {exists?, igniter} =
+        Igniter.Project.Module.module_exists(igniter, LagrangeGen.repo(igniter))
 
       if exists?,
         do: igniter,

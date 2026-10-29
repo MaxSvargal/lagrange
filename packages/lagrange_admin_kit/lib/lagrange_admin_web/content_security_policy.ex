@@ -32,5 +32,8 @@ defmodule LagrangeAdminWeb.ContentSecurityPolicy do
   # `/phoenix/live_reload/frame` on the admin origin, so code reloading adds
   # `'self'`.
   defp live_reload?(endpoint),
-    do: endpoint.otp_app() |> Lagrange.Config.get_env(endpoint, []) |> Keyword.get(:code_reloader, false)
+    do:
+      endpoint.otp_app()
+      |> Lagrange.Config.get_env(endpoint, [])
+      |> Keyword.get(:code_reloader, false)
 end

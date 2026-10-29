@@ -72,13 +72,17 @@ defmodule LagrangePayments.Providers.FakeTest do
 
   describe "recurring (design/FR-340)" do
     setup do
-      {:ok, %{ref: ref}} = Fake.start(@order, "https://shop.test/back", "first", save_method: true)
+      {:ok, %{ref: ref}} =
+        Fake.start(@order, "https://shop.test/back", "first", save_method: true)
+
       Fake.pay(ref)
       {:ok, %{method: "fake_pm_" <> _ = method}} = Fake.payment(ref)
       %{method: method}
     end
 
-    test "a saved method is charged once per key, and a key is forgotten after a day", %{method: method} do
+    test "a saved method is charged once per key, and a key is forgotten after a day", %{
+      method: method
+    } do
       charge = %{amount: 900, currency: "usd", description: "Pro", reference: "c-1"}
       assert {:ok, ref} = Fake.charge(method, charge, "sub-1")
       assert {:ok, ^ref} = Fake.charge(method, charge, "sub-1")
@@ -98,7 +102,9 @@ defmodule LagrangePayments.Providers.FakeTest do
     end
 
     test "an unknown method is declined and never charged" do
-      assert {:declined, _reason} = Fake.charge("fake_pm_none", %{amount: 900, currency: "usd"}, "k")
+      assert {:declined, _reason} =
+               Fake.charge("fake_pm_none", %{amount: 900, currency: "usd"}, "k")
+
       assert Fake.charges() == []
     end
 

@@ -88,7 +88,8 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
 
     # ⚠️ Copied first: a server started on an empty `_build` compiles every
     # dependency cold and holds the build lock generation then waits on.
-    @tag subject: "Lagrange.Hosting.Schema/every-start-copies-prebuilt-dependencies-before-fetches"
+    @tag subject:
+           "Lagrange.Hosting.Schema/every-start-copies-prebuilt-dependencies-before-fetches"
     test "every start copies the prebuilt dependencies before it fetches" do
       copy = Schema.prewarm_command()
 

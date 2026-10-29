@@ -33,7 +33,11 @@ defmodule Lagrange.Assets.Tag do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource, Lagrange.Resource.TenantOwned, Lagrange.Resource.OperatorAccess]
+    extensions: [
+      Lagrange.Resource,
+      Lagrange.Resource.TenantOwned,
+      Lagrange.Resource.OperatorAccess
+    ]
 
   postgres do
     table("asset_tags_vocabulary")

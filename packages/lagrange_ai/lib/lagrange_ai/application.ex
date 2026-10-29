@@ -5,6 +5,9 @@ defmodule LagrangeAi.Application do
 
   @impl true
   def start(_type, _args) do
-    Supervisor.start_link([LagrangeAi.Limiter, LagrangeAi.Fake], strategy: :one_for_one, name: LagrangeAi.Supervisor)
+    Supervisor.start_link([LagrangeAi.Limiter, LagrangeAi.Fake],
+      strategy: :one_for_one,
+      name: LagrangeAi.Supervisor
+    )
   end
 end

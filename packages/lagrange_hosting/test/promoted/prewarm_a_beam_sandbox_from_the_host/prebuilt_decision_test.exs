@@ -37,7 +37,8 @@ defmodule Lagrange.Hosting.Promoted.PrewarmABeamSandboxFromTheHost.PrebuiltDecis
   end
 
   describe "a lock that differs" do
-    @tag subject: "Lagrange.Hosting.Workers.DeploymentWorker/differing-lock-starts-from-prebuilt-set"
+    @tag subject:
+           "Lagrange.Hosting.Workers.DeploymentWorker/differing-lock-starts-from-prebuilt-set"
     test "starts from the prebuilt set too" do
       assert DeploymentWorker.starts_from_prebuilt?("differs")
     end

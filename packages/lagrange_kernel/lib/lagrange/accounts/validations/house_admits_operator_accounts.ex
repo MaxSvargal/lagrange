@@ -37,7 +37,10 @@ defmodule Lagrange.Accounts.Validations.HouseAdmitsOperatorAccounts do
   def atomic(changeset, opts, context), do: validate(changeset, opts, context)
 
   defp house?(tenant_id) do
-    case Lagrange.Tenancy.get_tenant(tenant_id, authorize?: false, query: [select: [:id, :house?]]) do
+    case Lagrange.Tenancy.get_tenant(tenant_id,
+           authorize?: false,
+           query: [select: [:id, :house?]]
+         ) do
       {:ok, %{house?: true}} -> true
       _other -> false
     end

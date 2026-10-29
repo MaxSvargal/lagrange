@@ -57,8 +57,11 @@ defmodule Mix.Tasks.Host.Rehearse do
 
     try do
       case LagrangeHost.Rehearse.run(LagrangeHost.Rehearse.fixture(name), work) do
-        {:ok, report} -> Report.item("ok", "release", "#{report.release} #{report.sha} is current")
-        {:error, step, output} -> failed(name, step, output, opts)
+        {:ok, report} ->
+          Report.item("ok", "release", "#{report.release} #{report.sha} is current")
+
+        {:error, step, output} ->
+          failed(name, step, output, opts)
       end
     after
       File.rm_rf(work)

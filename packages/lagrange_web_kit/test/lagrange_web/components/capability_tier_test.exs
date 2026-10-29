@@ -121,7 +121,8 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierTest do
       end
     end
 
-    @tag subject: "LagrangeWeb.Shell.Live.CapabilityTier/unknown-capability-raises-rather-reporting"
+    @tag subject:
+           "LagrangeWeb.Shell.Live.CapabilityTier/unknown-capability-raises-rather-reporting"
     test "an unknown capability raises rather than reporting unavailable" do
       # Returning `false` would render a statement about a capability that does
       # not exist; returning `true` would gate nothing. Neither is visible.
@@ -130,7 +131,8 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierTest do
       end
     end
 
-    @tag subject: "LagrangeWeb.Shell.Live.CapabilityTier/unavailable-1-exactly-complement-available"
+    @tag subject:
+           "LagrangeWeb.Shell.Live.CapabilityTier/unavailable-1-exactly-complement-available"
     test "unavailable/1 is exactly the complement of available?/2" do
       for tier <- [:viewing, :editing] do
         expected =

@@ -31,7 +31,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       igniter
       |> Igniter.compose_task("lagrange_gen.gen.backend", [])
-      |> LagrangeGen.create_module(resource, resource(app, resource, domain, LagrangeGen.repo(igniter)))
+      |> LagrangeGen.create_module(
+        resource,
+        resource(app, resource, domain, LagrangeGen.repo(igniter))
+      )
       |> Ash.Domain.Igniter.add_resource_reference(domain, resource)
       |> Ash.Domain.Igniter.add_new_code_interface(
         domain,

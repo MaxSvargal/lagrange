@@ -60,7 +60,8 @@ defmodule Lagrange.ModelAccess.HarnessFailureTest do
   describe "🔒 a killed child reports the signal (D4)" do
     @tag subject: "Lagrange.ModelAccess.Cli.Events/137-sigkill-name-says-arithmetic"
     test "137 is SIGKILL by name, and says the arithmetic rather than assuming it" do
-      assert {:killed_by_signal, detail} = Lagrange.ModelAccess.Cli.Events.harness_failure(137, "")
+      assert {:killed_by_signal, detail} =
+               Lagrange.ModelAccess.Cli.Events.harness_failure(137, "")
 
       assert detail.signal == 9
       assert detail.signal_name == "SIGKILL"
@@ -113,7 +114,10 @@ defmodule Lagrange.ModelAccess.HarnessFailureTest do
     @tag subject: "Lagrange.ModelAccess.Cli.Events/denial-path-attached-still-denial"
     test "a denial with no path attached is still a denial" do
       assert {:confinement_denied, %{denied_path: nil}} =
-               Lagrange.ModelAccess.Cli.Events.harness_failure(1, "EPERM: operation not permitted")
+               Lagrange.ModelAccess.Cli.Events.harness_failure(
+                 1,
+                 "EPERM: operation not permitted"
+               )
     end
   end
 
@@ -127,7 +131,9 @@ defmodule Lagrange.ModelAccess.HarnessFailureTest do
       # named everything would leave no member meaning "the harness produced no
       # terminal line and we cannot say why" -- which is a real state, and the
       # honest report of it.
-      assert :unnamed = Lagrange.ModelAccess.Cli.Events.harness_failure(2, "usage: claude [options]")
+      assert :unnamed =
+               Lagrange.ModelAccess.Cli.Events.harness_failure(2, "usage: claude [options]")
+
       assert :unnamed = Lagrange.ModelAccess.Cli.Events.harness_failure(nil, nil)
     end
 

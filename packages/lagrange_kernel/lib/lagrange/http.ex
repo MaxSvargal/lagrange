@@ -1,5 +1,6 @@
 defmodule Lagrange.Http do
   use Boundary, check: [in: false, out: false]
+
   @moduledoc """
   The one way the platform calls an outside service (`agents/FR-318`): the
   body is capped, the wait is capped, nothing is retried, and a failure names

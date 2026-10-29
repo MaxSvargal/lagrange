@@ -27,7 +27,6 @@ defmodule Lagrange.Hosting.Promoted.ANonAsciiProjectNameProducesAReadableLabelTe
 
   alias Lagrange.Hosting.Routing.Label
 
-
   # One per script rather than one per language: the point is that the
   # transliteration table is consulted at all, and a single script would pass
   # against an implementation that special-cased it.

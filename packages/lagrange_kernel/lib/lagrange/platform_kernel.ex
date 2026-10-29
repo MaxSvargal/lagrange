@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Kernel do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The platform services every product runs and never registers
   (`platform/FR-072`): their supervisor, the queues their workers run on

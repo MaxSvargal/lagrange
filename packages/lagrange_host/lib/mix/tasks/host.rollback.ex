@@ -27,21 +27,39 @@ defmodule Mix.Tasks.Host.Rollback do
     if opts[:dry_run] do
       target = target(config, root, host)
 
-      Report.dry_run("host.rollback", target, [
-        LagrangeHost.Remote.ssh(target, LagrangeHost.host_command(config, :rollback, root)),
-        LagrangeHost.Remote.ssh(target, LagrangeHost.host_command(config, :status))
-      ], opts)
+      Report.dry_run(
+        "host.rollback",
+        target,
+        [
+          LagrangeHost.Remote.ssh(target, LagrangeHost.host_command(config, :rollback, root)),
+          LagrangeHost.Remote.ssh(target, LagrangeHost.host_command(config, :status))
+        ],
+        opts
+      )
     else
       remote = Keyword.put(deps, :into, Report.stream(opts))
 
-      case LagrangeHost.Remote.run(config, root, host, LagrangeHost.host_command(config, :rollback, root), remote) do
+      case LagrangeHost.Remote.run(
+             config,
+             root,
+             host,
+             LagrangeHost.host_command(config, :rollback, root),
+             remote
+           ) do
         {:ok, 0} ->
           Report.finish("host.rollback", Report.status(config, root, host, deps), opts)
 
         {:ok, status} ->
           Report.finish(
             "host.rollback",
-            [Report.item("fail", "rollback", "deploy.sh --rollback exited #{status}", "mix host.status")],
+            [
+              Report.item(
+                "fail",
+                "rollback",
+                "deploy.sh --rollback exited #{status}",
+                "mix host.status"
+              )
+            ],
             opts
           )
 

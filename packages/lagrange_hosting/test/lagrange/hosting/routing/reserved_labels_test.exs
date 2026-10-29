@@ -31,7 +31,8 @@ defmodule Lagrange.Hosting.Routing.ReservedLabelsTest do
     end
   end
 
-  @tag subject: "Lagrange.Hosting.Routing.Derive/every-reserved-word-allocator-skips-validator-refuses"
+  @tag subject:
+         "Lagrange.Hosting.Routing.Derive/every-reserved-word-allocator-skips-validator-refuses"
   test "every reserved word the allocator skips is one the validator refuses" do
     for word <- NormalizeHostname.reserved_labels() do
       assert NormalizeHostname.reserved_label?(word),
@@ -47,7 +48,8 @@ defmodule Lagrange.Hosting.Routing.ReservedLabelsTest do
     assert NormalizeHostname.validate("sunny-harbor." <> @base, :derived) == :ok
   end
 
-  @tag subject: "Lagrange.Hosting.Routing.Derive/design-frame-namespace-reserved-allocation-but-writer"
+  @tag subject:
+         "Lagrange.Hosting.Routing.Derive/design-frame-namespace-reserved-allocation-but-writer"
   test "the design-frame namespace is reserved from allocation but not from the writer" do
     # ⚠️ Asymmetric on purpose: `Lagrange.Hosting.Routing.Derive.frame_hostname/2` writes
     # `frames-<32 hex>` through this validation, so banning the prefix here
@@ -60,7 +62,8 @@ defmodule Lagrange.Hosting.Routing.ReservedLabelsTest do
            ) == :ok
   end
 
-  @tag subject: "Lagrange.Hosting.Routing.Derive/reserved-set-covers-labels-platform-itself-answers"
+  @tag subject:
+         "Lagrange.Hosting.Routing.Derive/reserved-set-covers-labels-platform-itself-answers"
   test "the reserved set covers the labels the platform itself answers on" do
     # Not the whole list -- it may grow -- but the ones whose absence would hand
     # a tenant a hostname the platform serves today or is one deployment from

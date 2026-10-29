@@ -117,7 +117,8 @@ defmodule Lagrange.Promoted.CheckGateAnswersAndRegisterTheStack.RuntimeAnswerTes
   @moduletag given: [:tenant, scope: :platform_admin]
 
   describe "testing/FR-034/S3" do
-    @tag subject: "Lagrange.Engine.GateAnswers/gate-answers-an-undeclared-action-in-a-variable-fails"
+    @tag subject:
+           "Lagrange.Engine.GateAnswers/gate-answers-an-undeclared-action-in-a-variable-fails"
     test "an undeclared action in a variable fails before the engine decides", %{scope: scope} do
       parked = Lagrange.Engine.Test.run(EchoPipeline, "say it", scope: scope)
       action = String.to_existing_atom("build")

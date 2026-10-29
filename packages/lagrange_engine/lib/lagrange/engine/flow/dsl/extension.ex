@@ -29,7 +29,8 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     was: [
       type: {:list, :atom},
       default: [],
-      doc: "The names the step had before; runs recorded under them resume here (`agents/FR-543`)."
+      doc:
+        "The names the step had before; runs recorded under them resume here (`agents/FR-543`)."
     ]
   ]
 
@@ -177,7 +178,8 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
 
   @retire %Spark.Dsl.Entity{
     name: :retire,
-    describe: "A step the flow no longer has; runs recorded at it resume at `resume_at` (`agents/FR-543`).",
+    describe:
+      "A step the flow no longer has; runs recorded at it resume at `resume_at` (`agents/FR-543`).",
     target: Dsl.Retire,
     args: [:name],
     schema: [

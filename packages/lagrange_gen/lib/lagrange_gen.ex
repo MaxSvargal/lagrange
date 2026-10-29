@@ -252,7 +252,8 @@ defmodule LagrangeGen do
         web_dir(igniter) <> "/router.ex",
         present,
         "    pipe_through :browser\n",
-        "    pipe_through :browser\n\n" <> Enum.map_join(List.wrap(routes), &("    " <> &1 <> "\n"))
+        "    pipe_through :browser\n\n" <>
+          Enum.map_join(List.wrap(routes), &("    " <> &1 <> "\n"))
       )
     end
 
@@ -267,7 +268,11 @@ defmodule LagrangeGen do
           igniter
           |> Igniter.include_existing_file(path)
           |> Igniter.update_file(path, fn source ->
-            Rewrite.Source.update(source, :content, &(String.trim_trailing(&1) <> "\n" <> addition))
+            Rewrite.Source.update(
+              source,
+              :content,
+              &(String.trim_trailing(&1) <> "\n" <> addition)
+            )
           end)
 
         true ->

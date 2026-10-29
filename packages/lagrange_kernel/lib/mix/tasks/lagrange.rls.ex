@@ -22,7 +22,8 @@ defmodule Mix.Tasks.Lagrange.Rls do
 
   @impl Mix.Task
   def run(args) do
-    {opts, _rest} = OptionParser.parse!(args, strict: [enable: :boolean, disable: :boolean, check: :boolean])
+    {opts, _rest} =
+      OptionParser.parse!(args, strict: [enable: :boolean, disable: :boolean, check: :boolean])
 
     {:ok, _, _} =
       Ecto.Migrator.with_repo(Lagrange.Platform.Release.repo(), fn repo ->
@@ -38,7 +39,9 @@ defmodule Mix.Tasks.Lagrange.Rls do
   end
 
   defp report(:ok, word, repo) do
-    Mix.shell().info("row-level security #{word} on #{map_size(RowLevelSecurity.status(repo))} tenant tables")
+    Mix.shell().info(
+      "row-level security #{word} on #{map_size(RowLevelSecurity.status(repo))} tenant tables"
+    )
   end
 
   defp check(repo) do

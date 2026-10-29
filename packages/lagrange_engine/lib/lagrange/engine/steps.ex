@@ -9,9 +9,15 @@ defmodule Lagrange.Engine.Steps do
   alias Lagrange.Engine.Flow.Info
   alias Lagrange.Engine.Pipelines
 
-  @type state :: :pending | :running | :waiting | :asking | :approved | :stale | :skipped | :failed
+  @type state ::
+          :pending | :running | :waiting | :asking | :approved | :stale | :skipped | :failed
   @type answer :: %{action: String.t(), inputs: map(), actor: term(), at: DateTime.t()}
-  @type entry :: %{step: atom(), item: non_neg_integer() | nil, state: state(), history: [answer()]}
+  @type entry :: %{
+          step: atom(),
+          item: non_neg_integer() | nil,
+          state: state(),
+          history: [answer()]
+        }
 
   @doc """
   One entry per step in declaration order, a map's child once per item it
@@ -33,7 +39,9 @@ defmodule Lagrange.Engine.Steps do
 
     Enum.flat_map(Info.all_steps(module), fn step ->
       if Info.map_of(module, step.name) do
-        for {{role, item}, own} <- Enum.sort(rows), role == step.name, is_integer(item),
+        for {{role, item}, own} <- Enum.sort(rows),
+            role == step.name,
+            is_integer(item),
             do: entry(module, run, step, item, own, gates)
       else
         [entry(module, run, step, nil, Map.get(rows, {step.name, nil}, []), gates)]
@@ -154,7 +162,9 @@ defmodule Lagrange.Engine.Steps do
   defp earlier?(one, other), do: DateTime.compare(one, other) != :gt
 
   defp latest([]), do: nil
-  defp latest(rows), do: Enum.max_by(rows, &{&1.attempt, DateTime.to_unix(&1.inserted_at, :microsecond)})
+
+  defp latest(rows),
+    do: Enum.max_by(rows, &{&1.attempt, DateTime.to_unix(&1.inserted_at, :microsecond)})
 
   defp failed_at?(run, step), do: run.state == :failed and run.failed_stage == step.name
 end

@@ -49,7 +49,11 @@ defmodule LagrangeAi.Chat do
           end)
 
         round(
-          messages ++ [%{"role" => "assistant", "content" => asked}, %{"role" => "user", "content" => results}],
+          messages ++
+            [
+              %{"role" => "assistant", "content" => asked},
+              %{"role" => "user", "content" => results}
+            ],
           proposals ++ proposed,
           round + 1,
           opts

@@ -65,7 +65,10 @@ defmodule LagrangeHost.Molecule do
   end
 
   defp homes(config, root),
-    do: [LagrangeHost.Playbook.dir(config, root) | Enum.map(LagrangeHost.Playbook.package_dirs(), &Path.dirname/1)]
+    do: [
+      LagrangeHost.Playbook.dir(config, root)
+      | Enum.map(LagrangeHost.Playbook.package_dirs(), &Path.dirname/1)
+    ]
 
   defp scenario_or_raise({:ok, _} = ok, _config, _root, _name), do: ok
 

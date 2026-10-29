@@ -14,6 +14,7 @@ defmodule Lagrange.Promoted.BillTenantsForPlansAndTokens.Billing.PlanOverrideTes
 
   setup do
     Support.use_payments()
+
     %{
       tenant: Generators.Tenancy.active_tenant(),
       plan: Support.plan!(),

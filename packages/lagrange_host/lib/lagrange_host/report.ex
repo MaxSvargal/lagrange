@@ -46,7 +46,9 @@ defmodule LagrangeHost.Report do
         items = parse(output)
 
         if status != 0 and not Enum.any?(items, &(&1.status == "fail")),
-          do: items ++ [item("fail", "status", "the status command exited #{status}", "mix host.status")],
+          do:
+            items ++
+              [item("fail", "status", "the status command exited #{status}", "mix host.status")],
           else: items
 
       {:error, message} ->
@@ -79,7 +81,11 @@ defmodule LagrangeHost.Report do
     items =
       [item("plan", "host", host)] ++
         Enum.map(commands, fn {exe, args} ->
-          item("plan", "command", Enum.map_join([exe | args], " ", &LagrangeHost.Remote.shell_word/1))
+          item(
+            "plan",
+            "command",
+            Enum.map_join([exe | args], " ", &LagrangeHost.Remote.shell_word/1)
+          )
         end) ++ Enum.map(notes, &item("plan", "note", &1))
 
     unless opts[:json], do: Mix.shell().info("#{task}: dry run, nothing runs")

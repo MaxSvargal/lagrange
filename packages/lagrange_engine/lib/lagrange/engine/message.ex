@@ -120,14 +120,19 @@ defmodule Lagrange.Engine.Message do
     end
   end
 
-  # Studios showing the conversation hear a sentence was sent, moved or read, so a
-  # worker's delivery reaches a watching transcript. The topic
-  # `"studio:<tenant_id>:conversation:<thread_id>"` is spelled here, since
-  # calling the studio's topic builder would be a domain-graph edge.
-  # Ash sends it after the commit.
+  # Topic `"studio:<tenant_id>:conversation:<thread_id>"`, spelled here: the
+  # studio's topic builder would be a domain-graph edge.
   pub_sub do
     module(Phoenix.PubSub)
-    name(Application.compile_env(:lagrange_engine, [Lagrange.Engine, :pubsub], Lagrange.Engine.PubSub))
+
+    name(
+      Application.compile_env(
+        :lagrange_engine,
+        [Lagrange.Engine, :pubsub],
+        Lagrange.Engine.PubSub
+      )
+    )
+
     prefix("studio")
     transform(&__MODULE__.announcement/1)
 

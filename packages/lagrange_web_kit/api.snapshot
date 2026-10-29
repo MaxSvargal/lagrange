@@ -337,6 +337,7 @@ module LagrangeWeb.Auth.Throttle.Counter
 module LagrangeWeb.Auth.Throttle.Source
 module LagrangeWeb.AuthController
 module LagrangeWeb.AuthOverrides
+module LagrangeWeb.BillingNotificationController
 module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON

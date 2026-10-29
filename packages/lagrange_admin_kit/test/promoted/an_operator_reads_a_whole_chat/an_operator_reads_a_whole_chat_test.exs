@@ -15,7 +15,6 @@ defmodule Lagrange.Promoted.AnOperatorReadsAWholeChat.AnOperatorReadsAWholeChatT
 
   import Phoenix.LiveViewTest
 
-
   alias Lagrange.Platform.TestSupport.Generators
 
   @moduletag given: [:tenant, :operator, scope: :platform_admin]

@@ -190,8 +190,15 @@ defmodule Lagrange.ModelAccess.Media do
   @spec price(String.t(), Cost.t() | nil) :: non_neg_integer()
   def price(provider_id, %Cost{unit: unit, count: count}) do
     case rate(provider_id, unit) do
-      nil -> 0
-      rate -> rate |> Decimal.mult(count) |> Decimal.mult(@micro) |> Decimal.round(0, :up) |> Decimal.to_integer()
+      nil ->
+        0
+
+      rate ->
+        rate
+        |> Decimal.mult(count)
+        |> Decimal.mult(@micro)
+        |> Decimal.round(0, :up)
+        |> Decimal.to_integer()
     end
   end
 
@@ -391,7 +398,8 @@ defmodule Lagrange.ModelAccess.Media do
 
   defp meter(job, cost, %Cost{} = reported) do
     if rate(job.provider, reported.unit) == nil,
-      do: Logger.warning("media: no rate for #{reported.unit} at #{job.provider}; metered at zero")
+      do:
+        Logger.warning("media: no rate for #{reported.unit} at #{job.provider}; metered at zero")
 
     Lagrange.ModelAccess.Consumption.record_media(job, usd(cost), reported)
   end

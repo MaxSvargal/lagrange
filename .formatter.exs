@@ -1,3 +1,10 @@
 [
-  inputs: ["mix.exs", ".gatehouse.exs", "config/*.exs", "ops/*.exs", "ops/{lib,test}/**/*.{ex,exs}"]
+  inputs: [
+    "mix.exs",
+    ".gatehouse.exs",
+    "config/*.exs",
+    "ops/*.exs",
+    "ops/{lib,test}/**/*.{ex,exs}"
+  ],
+  subdirectories: ["packages/*"]
 ]

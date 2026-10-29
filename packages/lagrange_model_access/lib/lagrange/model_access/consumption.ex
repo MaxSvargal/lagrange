@@ -196,7 +196,11 @@ defmodule Lagrange.ModelAccess.Consumption do
       {:ok, attribution} ->
         case {terminal_state(attribution[:run_ref]), outcome} do
           {{:terminated, state}, :completed} ->
-            enqueue_terminal_run_gap(%{result: Enum.find(raws, &(&1["type"] == "result"))}, attribution, state)
+            enqueue_terminal_run_gap(
+              %{result: Enum.find(raws, &(&1["type"] == "result"))},
+              attribution,
+              state
+            )
 
           _meterable ->
             enqueue_api(raws, init, attribution, outcome)
@@ -238,7 +242,13 @@ defmodule Lagrange.ModelAccess.Consumption do
     |> Enum.each(fn {raw, n} -> enqueue_api_call(base, session_id, n, raw, outcome) end)
   end
 
-  defp enqueue_api_call(base, session_id, n, %{"type" => "assistant", "message" => message}, _outcome) do
+  defp enqueue_api_call(
+         base,
+         session_id,
+         n,
+         %{"type" => "assistant", "message" => message},
+         _outcome
+       ) do
     usage = message["usage"] || %{}
     identity = "#{session_id}:#{message["id"] || n}"
     base = Map.merge(base, %{model_ref: message["model"], measurement: :platform_observed})

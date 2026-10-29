@@ -60,7 +60,12 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
 
   @tag scenario: "verification/FR-072/S2"
   test "a deleted rationale sentence leaves the lock passing", %{tmp_dir: root} do
-    edit(root, " The reason is the bank's retry\npolicy, which repeats a request it timed out on.", "")
+    edit(
+      root,
+      " The reason is the bank's retry\npolicy, which repeats a request it timed out on.",
+      ""
+    )
+
     assert ObligationLock.findings(root) == []
   end
 
@@ -90,7 +95,10 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
     edit(root, "MUST list every attribute", "MUST list some attributes")
     assert ObligationLock.findings(root) == []
 
-    File.write!(Path.join(root, @lock), File.read!(Path.join(root, @lock)) <> "billing/FR-009\tabc\n")
+    File.write!(
+      Path.join(root, @lock),
+      File.read!(Path.join(root, @lock)) <> "billing/FR-009\tabc\n"
+    )
 
     assert messages(ObligationLock.findings(root)) == [
              "#{@lock}: obligation lock: billing/FR-009: a row names no living requirement"
@@ -100,7 +108,7 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
   defp word, do: StreamData.string(?a..?z, min_length: 1, max_length: 8)
 
   defp sentence(normative?) do
-    gen all words <- StreamData.list_of(word(), min_length: 2, max_length: 8) do
+    gen all(words <- StreamData.list_of(word(), min_length: 2, max_length: 8)) do
       [first | rest] = words
       verb = if normative?, do: ["SHALL"], else: []
       Enum.join([String.capitalize(first) | verb ++ rest], " ") <> "."
@@ -108,12 +116,14 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
   end
 
   defp body do
-    gen all sentences <-
-              StreamData.list_of(
-                StreamData.one_of([sentence(true), sentence(false)]),
-                min_length: 1,
-                max_length: 8
-              ) do
+    gen all(
+          sentences <-
+            StreamData.list_of(
+              StreamData.one_of([sentence(true), sentence(false)]),
+              min_length: 1,
+              max_length: 8
+            )
+        ) do
       sentences
     end
   end
@@ -135,10 +145,12 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
 
   @tag scenario: "verification/FR-072/S5"
   property "non-normative sentences inserted, removed or rewrapped leave the row unchanged" do
-    check all sentences <- body(),
-              extra <- StreamData.list_of(sentence(false), max_length: 4),
-              at <- StreamData.integer(0..length(sentences)),
-              width <- StreamData.integer(1..12) do
+    check all(
+            sentences <- body(),
+            extra <- StreamData.list_of(sentence(false), max_length: 4),
+            at <- StreamData.integer(0..length(sentences)),
+            width <- StreamData.integer(1..12)
+          ) do
       base = row(requirement(wrap(sentences, 80)))
       normative = Enum.filter(sentences, &(&1 =~ "SHALL"))
 
@@ -150,10 +162,12 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
   end
 
   property "a one-character edit in a normative sentence or a scenario clause changes the row" do
-    check all sentences <- body(),
-              normative = Enum.filter(sentences, &(&1 =~ "SHALL")),
-              normative != [],
-              pick <- StreamData.integer(0..(length(normative) - 1)) do
+    check all(
+            sentences <- body(),
+            normative = Enum.filter(sentences, &(&1 =~ "SHALL")),
+            normative != [],
+            pick <- StreamData.integer(0..(length(normative) - 1))
+          ) do
       base = row(requirement(sentences))
       target = Enum.at(normative, pick)
       edited = String.replace(target, "SHALL", "SHALL x", global: false)

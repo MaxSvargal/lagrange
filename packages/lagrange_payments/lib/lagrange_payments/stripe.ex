@@ -109,7 +109,10 @@ defmodule LagrangePayments.Stripe do
           {:ok, map()} | {:error, :not_set_up | term()}
   def retrieve_session(id) when is_binary(id) do
     with {:ok, base} <- request() do
-      Http.request(:stripe, base, method: :get, url: "/v1/checkout/sessions/" <> URI.encode(id, &URI.char_unreserved?/1))
+      Http.request(:stripe, base,
+        method: :get,
+        url: "/v1/checkout/sessions/" <> URI.encode(id, &URI.char_unreserved?/1)
+      )
     end
   end
 
@@ -126,7 +129,10 @@ defmodule LagrangePayments.Stripe do
            Http.request(:stripe, base,
              method: :post,
              url: "/v1/refunds",
-             form: [{"payment_intent", intent}, {"amount", stripe_amount(amount, session["currency"] || "")}],
+             form: [
+               {"payment_intent", intent},
+               {"amount", stripe_amount(amount, session["currency"] || "")}
+             ],
              headers: [{"idempotency-key", key}]
            ) do
       {:ok, id}
@@ -140,7 +146,10 @@ defmodule LagrangePayments.Stripe do
   @spec retrieve_refund(String.t()) :: {:ok, map()} | {:error, term()}
   def retrieve_refund(id) when is_binary(id) do
     with {:ok, base} <- request() do
-      Http.request(:stripe, base, method: :get, url: "/v1/refunds/" <> URI.encode(id, &URI.char_unreserved?/1))
+      Http.request(:stripe, base,
+        method: :get,
+        url: "/v1/refunds/" <> URI.encode(id, &URI.char_unreserved?/1)
+      )
     end
   end
 
@@ -149,7 +158,14 @@ defmodule LagrangePayments.Stripe do
   `customer`, off-session and once per `key`: a PaymentIntent confirmed at
   once, its `metadata[reference]` set to `reference`.
   """
-  @spec charge_intent(String.t(), String.t(), pos_integer(), String.t(), String.t() | nil, String.t()) ::
+  @spec charge_intent(
+          String.t(),
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t()
+        ) ::
           {:ok, map()} | {:error, term()}
   def charge_intent(customer, method, amount, currency, reference, key)
       when is_integer(amount) and amount > 0 do
@@ -175,7 +191,10 @@ defmodule LagrangePayments.Stripe do
   @spec retrieve_intent(String.t()) :: {:ok, map()} | {:error, term()}
   def retrieve_intent(id) when is_binary(id) do
     with {:ok, base} <- request() do
-      Http.request(:stripe, base, method: :get, url: "/v1/payment_intents/" <> URI.encode(id, &URI.char_unreserved?/1))
+      Http.request(:stripe, base,
+        method: :get,
+        url: "/v1/payment_intents/" <> URI.encode(id, &URI.char_unreserved?/1)
+      )
     end
   end
 
@@ -204,7 +223,10 @@ defmodule LagrangePayments.Stripe do
   defp stripe_amount(amount, currency), do: amount |> to_stripe(currency) |> Integer.to_string()
 
   defp save_method(true),
-    do: [{"customer_creation", "always"}, {"payment_intent_data[setup_future_usage]", "off_session"}]
+    do: [
+      {"customer_creation", "always"},
+      {"payment_intent_data[setup_future_usage]", "off_session"}
+    ]
 
   defp save_method(_no), do: []
 

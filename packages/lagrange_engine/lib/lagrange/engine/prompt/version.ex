@@ -119,7 +119,8 @@ defmodule Lagrange.Engine.Prompt.Version do
       change(Lagrange.Engine.Prompt.Changes.Validate)
 
       change(
-        {Lagrange.Engine.Profiles.Changes.Version, key: [:subject], content: [:identity, :methods]}
+        {Lagrange.Engine.Profiles.Changes.Version,
+         key: [:subject], content: [:identity, :methods]}
       )
 
       change(Lagrange.Resource.Changes.Audit)

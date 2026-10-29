@@ -98,7 +98,9 @@ defmodule LagrangeHost.HostLogsTest do
     test "an unknown scenario names the ones there are", %{tmp_dir: root} do
       config = product(root)
 
-      assert_raise ArgumentError, ~r/mine/, fn -> LagrangeHost.Molecule.run(config, root, "nope") end
+      assert_raise ArgumentError, ~r/mine/, fn ->
+        LagrangeHost.Molecule.run(config, root, "nope")
+      end
     end
   end
 end

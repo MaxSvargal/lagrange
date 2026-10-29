@@ -41,7 +41,8 @@ defmodule Lagrange.Accounts.SignInLockReachTest do
     end)
   end
 
-  @tag subject: "Lagrange.Accounts.User.Preparations.RefuseLocked/read-signs-resolves-session-refuses"
+  @tag subject:
+         "Lagrange.Accounts.User.Preparations.RefuseLocked/read-signs-resolves-session-refuses"
   test "every read that signs in or resolves a session refuses a locked account" do
     reads = sign_in_reads()
 
@@ -62,7 +63,8 @@ defmodule Lagrange.Accounts.SignInLockReachTest do
     assert missing == [], "sign-in reads without #{inspect(RefuseLocked)}: #{inspect(missing)}"
   end
 
-  @tag subject: "Lagrange.Accounts.User.Preparations.RefuseLocked/update-mints-session-token-refuses"
+  @tag subject:
+         "Lagrange.Accounts.User.Preparations.RefuseLocked/update-mints-session-token-refuses"
   test "every update that mints a session token refuses a locked account" do
     updates = token_minting_updates()
 

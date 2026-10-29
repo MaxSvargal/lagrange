@@ -37,7 +37,8 @@ defmodule Gatehouse.SourceRules.NewExports do
     with {:ok, diff} <-
            git(root, ["diff", "-U0", "--no-color", "--no-renames", "HEAD", "--", "*.ex"]),
          {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard", "--", "*.ex"]),
-         {:ok, moves} <- git(root, ["diff", "-M", "--name-status", "--no-color", "HEAD", "--", "*.ex"]) do
+         {:ok, moves} <-
+           git(root, ["diff", "-M", "--name-status", "--no-color", "HEAD", "--", "*.ex"]) do
       untracked = for file <- String.split(new, "\n", trim: true), do: {file, :all}
 
       renamed =

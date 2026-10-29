@@ -49,7 +49,6 @@ defmodule Lagrange.Promoted.ConfigureAgentsFromTheAdmin.TierBindingTest do
     end
   end
 
-
   describe "a retired model falls back" do
     @tag subject: "model-access/FR-028/S2"
     test "a fast binding to a model the release dropped resolves to the shipped one", %{

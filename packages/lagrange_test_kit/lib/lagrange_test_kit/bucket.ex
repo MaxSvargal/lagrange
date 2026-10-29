@@ -55,7 +55,11 @@ defmodule LagrangeTestKit.Bucket do
 
   defp admin(env) do
     %{
-      url: String.trim_trailing(LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_ENDPOINT") || @default_admin, "/"),
+      url:
+        String.trim_trailing(
+          LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_ENDPOINT") || @default_admin,
+          "/"
+        ),
       token: LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_TOKEN") || @default_token
     }
   end

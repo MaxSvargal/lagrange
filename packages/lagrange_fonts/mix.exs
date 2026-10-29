@@ -12,7 +12,8 @@ defmodule LagrangeFonts.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
-      description: "Deprecated: the fonts modules live in `lagrange_site`. Removed after 2026-12-31.",
+      description:
+        "Deprecated: the fonts modules live in `lagrange_site`. Removed after 2026-12-31.",
       package: [licenses: ["MIT"], links: %{}, files: ~w(mix.exs README.md CHANGELOG.md LICENSE)]
     ]
   end

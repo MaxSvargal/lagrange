@@ -43,7 +43,12 @@ defmodule Mix.Tasks.Host.Graders do
           LagrangeHost.Report.item("ok", "graders", "every grader passed")
 
         {_, status} ->
-          LagrangeHost.Report.item("fail", "graders", "graders.sh exited #{status}", "mix host.status")
+          LagrangeHost.Report.item(
+            "fail",
+            "graders",
+            "graders.sh exited #{status}",
+            "mix host.status"
+          )
       end
 
     LagrangeHost.Report.finish("host.graders", [item], opts)

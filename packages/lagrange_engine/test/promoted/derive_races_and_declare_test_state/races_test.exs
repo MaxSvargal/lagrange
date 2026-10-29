@@ -61,7 +61,9 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Seeds do
         author_id: Ash.UUID.generate()
       })
 
-    Ash.get!(Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment, experiment.id,
+    Ash.get!(
+      Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment,
+      experiment.id,
       authorize?: false
     )
   end

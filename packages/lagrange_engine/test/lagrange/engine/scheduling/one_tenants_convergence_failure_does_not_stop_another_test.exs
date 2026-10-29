@@ -22,8 +22,7 @@ defmodule Lagrange.Engine.Scheduling.OneTenantsConvergenceFailureDoesNotStopAnot
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.Engine.Test.Triggers
 
-  @tag subject:
-         "Lagrange.Engine.Run/job-cannot-converge-one-tenant"
+  @tag subject: "Lagrange.Engine.Run/job-cannot-converge-one-tenant"
   test "a job that cannot converge for one tenant does not block the others, or a second record" do
     Generators.Tenancy.active_tenant()
     Generators.Tenancy.active_tenant()

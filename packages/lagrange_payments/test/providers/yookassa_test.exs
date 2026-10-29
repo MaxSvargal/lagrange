@@ -29,7 +29,11 @@ defmodule LagrangePayments.Providers.YooKassaTest do
     end)
 
     Application.put_env(:lagrange_payments, :yookassa_req_options, plug: {Req.Test, __MODULE__})
-    Application.put_env(:lagrange_payments, :yookassa, shop_id: 524_301, secret_key: "test_secret")
+
+    Application.put_env(:lagrange_payments, :yookassa,
+      shop_id: 524_301,
+      secret_key: "test_secret"
+    )
 
     on_exit(fn ->
       Application.delete_env(:lagrange_payments, :yookassa_req_options)
@@ -52,7 +56,10 @@ defmodule LagrangePayments.Providers.YooKassaTest do
     Req.Test.json(conn, %{
       "id" => "pay-4",
       "status" => "pending",
-      "confirmation" => %{"type" => "redirect", "confirmation_url" => "https://yoomoney.ru/3ds/pay-4"}
+      "confirmation" => %{
+        "type" => "redirect",
+        "confirmation_url" => "https://yoomoney.ru/3ds/pay-4"
+      }
     })
   end
 
@@ -185,8 +192,11 @@ defmodule LagrangePayments.Providers.YooKassaTest do
 
   describe "recurring (design/FR-340)" do
     test "a first payment asks YooKassa to save the method, and a saved one is read back" do
-      assert {:ok, _started} = YooKassa.start(@order, "https://shop.test/back", "k", save_method: true)
-      assert_received {:yookassa, "POST", "/v3/payments", %{"save_payment_method" => true}, "k", _auth}
+      assert {:ok, _started} =
+               YooKassa.start(@order, "https://shop.test/back", "k", save_method: true)
+
+      assert_received {:yookassa, "POST", "/v3/payments", %{"save_payment_method" => true}, "k",
+                       _auth}
 
       Application.put_env(:lagrange_payments, :yookassa_answer, %{
         "status" => "succeeded",
@@ -220,8 +230,19 @@ defmodule LagrangePayments.Providers.YooKassaTest do
 
     @tag :capture_log
     test "with a VAT code a charge carries a one-line receipt to the subscriber" do
-      Application.put_env(:lagrange_payments, :yookassa, shop_id: "524301", secret_key: "test_secret", vat_code: "4")
-      charge = %{amount: 99_000, currency: "RUB", description: "Pro plan", reference: "charge-1", email: "payer@example.com"}
+      Application.put_env(:lagrange_payments, :yookassa,
+        shop_id: "524301",
+        secret_key: "test_secret",
+        vat_code: "4"
+      )
+
+      charge = %{
+        amount: 99_000,
+        currency: "RUB",
+        description: "Pro plan",
+        reference: "charge-1",
+        email: "payer@example.com"
+      }
 
       assert YooKassa.charge("pm-1", charge, "sub-1-2") == {:ok, "pay-2"}
       assert_received {:yookassa, "POST", "/v3/payments", body, "sub-1-2", _auth}

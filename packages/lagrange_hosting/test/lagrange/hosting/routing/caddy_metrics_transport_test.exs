@@ -102,7 +102,8 @@ defmodule Lagrange.Hosting.Routing.CaddyMetricsTransportTest do
       assert {:error, _} = :inet.gethostbyname(~c"caddy-admin")
     end
 
-    @tag subject: "Lagrange.Hosting.Routing.CaddyClient/absent-socket-unreachable-proxy-empty-answer"
+    @tag subject:
+           "Lagrange.Hosting.Routing.CaddyClient/absent-socket-unreachable-proxy-empty-answer"
     test "an absent socket is an unreachable proxy, not an empty answer" do
       # The failure the scrape must be able to distinguish. A `{:ok, ""}` here
       # would parse as `:unparseable` anyway, but the distinction belongs at

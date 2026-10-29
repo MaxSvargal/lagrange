@@ -40,7 +40,6 @@ defmodule Lagrange.Hosting.Promoted.ImageAutobuildTest do
   end
 
   describe "a node that can build" do
-
     test "builds the absent image from the recipe and logs it" do
       log =
         capture_log(fn ->
@@ -105,7 +104,6 @@ defmodule Lagrange.Hosting.Promoted.ImageAutobuildTest do
   end
 
   describe "a node that cannot build" do
-
     test "runs nothing without a Docker-backed stack" do
       assert Builder.run(
                run: recorder(1),

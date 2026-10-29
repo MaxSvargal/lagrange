@@ -94,7 +94,9 @@ defmodule LagrangeGen.Build do
     for entity <- entities,
         source = LagrangeGen.ViewTest.source(names, app, entity),
         into: %{},
-        do: {LagrangeGen.ViewTest.path(app, entity["table"] || Naming.table(entity["name"])), source}
+        do:
+          {LagrangeGen.ViewTest.path(app, entity["table"] || Naming.table(entity["name"])),
+           source}
   end
 
   defp operations_source(names, plan, operations) do

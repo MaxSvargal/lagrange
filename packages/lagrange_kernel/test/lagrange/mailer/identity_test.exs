@@ -21,7 +21,10 @@ defmodule Lagrange.Mailer.IdentityTest do
   describe "from/0" do
     @tag subject: "Lagrange.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
-      LagrangeTestKit.Config.with_config(:lagrange_kernel, identity_from: {"Axonn", "noreply@example.test"})
+      LagrangeTestKit.Config.with_config(:lagrange_kernel,
+        identity_from: {"Axonn", "noreply@example.test"}
+      )
+
       assert Identity.from() == {"Axonn", "noreply@example.test"}
     end
 

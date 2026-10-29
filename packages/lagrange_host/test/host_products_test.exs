@@ -55,6 +55,7 @@ defmodule LagrangeHost.HostProductsTest do
       looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
       assert looped == ~w(accounts storage platform escrow)
       assert {"firewall", :once} in runs and {"backups", :once} in runs
+
       assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
 
       assert files["group_vars/all/extensions.yml"] =~
@@ -128,10 +129,12 @@ defmodule LagrangeHost.HostProductsTest do
       """)
 
       test = self()
+
       runner = fn exe, args, _opts ->
         send(test, {:ran, exe, args})
         {"", 0}
       end
+
       Mix.Task.reenable("host.converge")
 
       error =

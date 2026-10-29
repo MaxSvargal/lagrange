@@ -61,7 +61,9 @@ defmodule Lagrange.Engine.Invariants do
   end
 
   defp after_transition? do
-    :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:after_transition, true)
+    :lagrange_engine
+    |> Lagrange.Config.get_env(__MODULE__, [])
+    |> Keyword.get(:after_transition, true)
   end
 
   defp start_check(run_id) do

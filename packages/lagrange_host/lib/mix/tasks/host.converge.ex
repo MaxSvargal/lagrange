@@ -49,13 +49,23 @@ defmodule Mix.Tasks.Host.Converge do
       )
     end
 
-    {exe, cmd_args, cmd_opts} = LagrangeHost.converge(config, root, check: check, limit: limit, args: args)
+    {exe, cmd_args, cmd_opts} =
+      LagrangeHost.converge(config, root, check: check, limit: limit, args: args)
+
     runner = Keyword.get(deps, :runner, &System.cmd/3)
 
     item =
       case runner.(exe, cmd_args, [into: Report.stream(opts)] ++ cmd_opts) do
-        {_, 0} -> Report.item("ok", "converge", if(check, do: "checked", else: "converged"))
-        {_, status} -> Report.item("fail", "converge", "ansible-playbook exited #{status}", "mix host.converge --dry-run")
+        {_, 0} ->
+          Report.item("ok", "converge", if(check, do: "checked", else: "converged"))
+
+        {_, status} ->
+          Report.item(
+            "fail",
+            "converge",
+            "ansible-playbook exited #{status}",
+            "mix host.converge --dry-run"
+          )
       end
 
     Report.finish("host.converge", [item], opts)

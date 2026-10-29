@@ -21,7 +21,9 @@ defmodule LagrangeHost.Playbook do
   The files `mix lagrange.host.playbook` writes for the product at `root`, given the extension
   modules it registers and the package roles directories, the kernel's first.
   """
-  @spec derive(LagrangeHost.config(), Path.t(), [module()], [Path.t()]) :: %{String.t() => String.t()}
+  @spec derive(LagrangeHost.config(), Path.t(), [module()], [Path.t()]) :: %{
+          String.t() => String.t()
+        }
   def derive(config, root, registered, dirs \\ package_dirs()) do
     [kernel | packages] = Enum.map(dirs, &source/1)
     files(order(kernel, packages, registered, source(Path.expand(config.roles, root))))
@@ -60,13 +62,20 @@ defmodule LagrangeHost.Playbook do
     end
   end
 
-  defp literal({:%{}, _, pairs}, path), do: Map.new(pairs, fn {k, v} -> {literal(k, path), literal(v, path)} end)
+  defp literal({:%{}, _, pairs}, path),
+    do: Map.new(pairs, fn {k, v} -> {literal(k, path), literal(v, path)} end)
+
   defp literal({:__aliases__, _, parts}, _path), do: Enum.join(parts, ".")
   defp literal({:sigil_w, _, [{:<<>>, _, [text]}, []]}, _path), do: String.split(text)
-  defp literal({:{}, _, items}, path), do: items |> Enum.map(&literal(&1, path)) |> List.to_tuple()
+
+  defp literal({:{}, _, items}, path),
+    do: items |> Enum.map(&literal(&1, path)) |> List.to_tuple()
+
   defp literal({a, b}, path), do: {literal(a, path), literal(b, path)}
   defp literal(list, path) when is_list(list), do: Enum.map(list, &literal(&1, path))
-  defp literal(value, _path) when is_atom(value) or is_binary(value) or is_number(value), do: value
+
+  defp literal(value, _path) when is_atom(value) or is_binary(value) or is_number(value),
+    do: value
 
   defp literal(other, path),
     do: raise(ArgumentError, "#{path} holds #{Macro.to_string(other)}, which is not a literal")
@@ -85,7 +94,8 @@ defmodule LagrangeHost.Playbook do
 
   defp files(sources) do
     %{
-      "site.yml" => site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
+      "site.yml" =>
+        site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
       "group_vars/all/extensions.yml" => parts(sources) <> vars(sources)
     }
   end
@@ -155,7 +165,12 @@ defmodule LagrangeHost.Playbook do
               tasks_from: removed
             tags: [always]
       """ <>
-      each_product("The host carries the verification marker", "platform", ~w(verification_marker), "marker")
+      each_product(
+        "The host carries the verification marker",
+        "platform",
+        ~w(verification_marker),
+        "marker"
+      )
   end
 
   defp role_task({name, tags}, false) do
@@ -167,7 +182,8 @@ defmodule LagrangeHost.Playbook do
     """
   end
 
-  defp role_task({name, tags}, true), do: each_product("Role #{name}, once per product", name, tags, nil)
+  defp role_task({name, tags}, true),
+    do: each_product("Role #{name}, once per product", name, tags, nil)
 
   defp each_product(title, name, tags, tasks_from) do
     """

@@ -97,7 +97,8 @@ defmodule Lagrange.Platform.Config do
   @doc false
   @doc deprecated: "Set the keys under `config :lagrange_kernel`. Removed after 2026-12-31."
   @spec platform_keys() :: [atom()]
-  def platform_keys, do: Enum.filter(@moved, &match?({:ok, _}, Lagrange.Config.fetch_env(:lagrange_platform, &1)))
+  def platform_keys,
+    do: Enum.filter(@moved, &match?({:ok, _}, Lagrange.Config.fetch_env(:lagrange_platform, &1)))
 
   @doc false
   @doc deprecated: "Set the keys under `config :lagrange_kernel`. Removed after 2026-12-31."

@@ -257,7 +257,10 @@ defmodule Lagrange.Engine.GatesTest do
       # ⚠️ The specific error: a generic one would pass "it was refused" and
       # collapse the causes `FR-081` keeps apart.
       assert {:error, {:gate_not_open, gate_id, :expired}} =
-               Gates.decide(gate.id, :approve, %{"choice" => "a"}, scope: ctx.scope, answered: true)
+               Gates.decide(gate.id, :approve, %{"choice" => "a"},
+                 scope: ctx.scope,
+                 answered: true
+               )
 
       assert gate_id == gate.id
       assert reload(ctx).state == :expired, "a refused decision revived a terminated run"
@@ -274,7 +277,10 @@ defmodule Lagrange.Engine.GatesTest do
       {:ok, _failed} = Engine.fail_run(reload(ctx), :execution_failed, %{}, scope: ctx.scope)
 
       assert {:error, _reason} =
-               Gates.decide(gate.id, :approve, %{"choice" => "a"}, scope: ctx.scope, answered: true)
+               Gates.decide(gate.id, :approve, %{"choice" => "a"},
+                 scope: ctx.scope,
+                 answered: true
+               )
 
       assert Engine.get_gate!(gate.id, scope: ctx.scope).state == :open
       assert stage_jobs_for(ctx.run) == []

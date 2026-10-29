@@ -60,7 +60,6 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
   end
 
   describe "routing/FR-049/S1" do
-
     test "after a pass the edge routes exactly the source's hostnames, a stale one removed",
          ctx do
       seed(ctx, [@platform_route, @catch_all])
@@ -109,7 +108,6 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
   end
 
   describe "routing/FR-049/S2" do
-
     test "no hostname routed before and after a pass is unrouted at any write in between", ctx do
       seed(ctx, [@platform_route, @catch_all])
 
@@ -147,7 +145,6 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
   end
 
   describe "routing/FR-049/S3" do
-
     test "the Caddyfile's routes stay, unchanged and in order, after the platform's", ctx do
       seed(ctx, [@platform_route, @catch_all])
       Source.put([route("a.example.com", "10.0.0.1:4000")])

@@ -113,8 +113,8 @@ Implement tasks from an OpenSpec change.
      no real module or function. Key the test or fix the key.
    - `obligation lock`: a requirement differs from its row in
      `openspec/specs/obligations.lock`. Rows come from archiving: after
-     `openspec archive` and `mix openspec.evidence`, run
-     `mix gatehouse.openspec.lock --write` and commit the lock with the archive.
+     `openspec archive`, run `mix gatehouse.openspec.lock --write` and commit
+     the lock with the archive.
 
 7. **On completion or pause, show status**
 

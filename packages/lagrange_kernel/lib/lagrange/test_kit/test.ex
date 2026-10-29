@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Lagrange.Platform.Test do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true, check: [in: false, out: false]
+
     @moduledoc """
     The platform's test kit (`testing/FR-076`): settles the background jobs a
     test's work left on the platform package's queues in one call.
@@ -24,8 +25,9 @@ if Mix.env() == :test do
     @doc """
     Runs the jobs available on the platform's queues, and the jobs they
     enqueue on any of them, until a pass runs nothing. A job scheduled later
-    stays put. Past `deadline_ms:` (5 000 by default) it raises naming each
-    queue with jobs left and their workers.
+    stays put, and so does a committed job another test's transaction holds.
+    Past `deadline_ms:` (5 000 by default) it raises naming each queue with
+    jobs left and their workers.
     """
     @spec settle(keyword()) :: :ok
     def settle(opts \\ []) do
@@ -75,7 +77,8 @@ if Mix.env() == :test do
         Oban.config(),
         from(j in Oban.Job,
           where: j.state == "available" and j.queue in ^names,
-          select: {j.queue, j.worker}
+          select: {j.queue, j.worker},
+          lock: "FOR UPDATE SKIP LOCKED"
         )
       )
     end

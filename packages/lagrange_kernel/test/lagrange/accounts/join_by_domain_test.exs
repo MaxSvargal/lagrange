@@ -149,7 +149,9 @@ defmodule Lagrange.Accounts.JoinByDomainTest do
       person = colleague(domain)
       assert offered_ids(person) == [tenant.id]
 
-      Lagrange.Tenancy.suspend_tenant!(tenant, "test", actor: Generators.Accounts.platform_admin())
+      Lagrange.Tenancy.suspend_tenant!(tenant, "test",
+        actor: Generators.Accounts.platform_admin()
+      )
 
       assert_refused(person, tenant)
     end
@@ -192,7 +194,11 @@ defmodule Lagrange.Accounts.JoinByDomainTest do
       # organization again.
       import Ecto.Query, only: [from: 2]
       {:ok, person_id} = Ecto.UUID.dump(person.id)
-      {1, _} = Lagrange.Platform.TestRepo.delete_all(from(m in "memberships", where: m.user_id == ^person_id))
+
+      {1, _} =
+        Lagrange.Platform.TestRepo.delete_all(
+          from(m in "memberships", where: m.user_id == ^person_id)
+        )
 
       assert offered_ids(person) == [tenant.id]
     end

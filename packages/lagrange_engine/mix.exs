@@ -27,7 +27,11 @@ defmodule LagrangeEngine.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger], env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]]]
+  def application,
+    do: [
+      extra_applications: [:logger],
+      env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]]
+    ]
 
   defp elixirc_paths(:test), do: ["lib", "dev/fakes", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
@@ -53,8 +57,10 @@ defmodule LagrangeEngine.MixProject do
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env(), only: :test, optional: true},
-      {:lagrange_billing, path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
-      {:lagrange_storage, path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_billing,
+       path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_storage,
+       path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
       {:spark, "~> 2.2"},
       {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},

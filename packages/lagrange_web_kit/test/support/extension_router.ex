@@ -36,6 +36,33 @@ defmodule LagrangeWeb.Test.Router do
   import Phoenix.LiveView.Router
   import LagrangeWeb.Shell.Router
 
-  shell_pipelines otp_app: :lagrange_kernel
-  lagrange_routes product: LagrangeWeb.Test.RoutedProduct
+  shell_pipelines(otp_app: :lagrange_kernel)
+  lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
+end
+
+defmodule LagrangeWeb.Test.BillingProduct do
+  @moduledoc "A product registering `Lagrange.Billing.Extension`, for its routes."
+  use Lagrange.Product
+
+  identity do
+    name("Billed")
+    currency(:usd)
+  end
+
+  extensions do
+    extension(Lagrange.Billing.Extension)
+  end
+end
+
+defmodule LagrangeWeb.Test.BillingRouter do
+  @moduledoc "A product router mounting `LagrangeWeb.Test.BillingProduct`'s routes."
+  use Phoenix.Router
+  use AshAuthentication.Phoenix.Router
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+  import LagrangeWeb.Shell.Router
+
+  shell_pipelines(otp_app: :lagrange_kernel)
+  lagrange_routes(product: LagrangeWeb.Test.BillingProduct)
 end

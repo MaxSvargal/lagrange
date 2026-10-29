@@ -21,7 +21,10 @@ defmodule LagrangeAdminWeb.EnrollLive do
     socket =
       socket
       |> assign(:page_title, "Set up your admin access")
-      |> assign(:password_auth?, Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?) == true)
+      |> assign(
+        :password_auth?,
+        Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?) == true
+      )
       |> assign(:token, params["token"])
       |> assign(:secret, nil)
 
@@ -81,7 +84,12 @@ defmodule LagrangeAdminWeb.EnrollLive do
       when is_map(credential) do
     %{operator: operator, token: token} = socket.assigns
 
-    case Lagrange.Operators.enroll_operator_with_passkey(operator, token, challenge_id, credential) do
+    case Lagrange.Operators.enroll_operator_with_passkey(
+           operator,
+           token,
+           challenge_id,
+           credential
+         ) do
       {:ok, _enrolled} ->
         {:noreply,
          socket

@@ -106,7 +106,9 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
 
     with role when not is_nil(role) <- Subjects.role(subject),
          {:ok, rows} <-
-           Lagrange.Engine.stage_performance(DateTime.add(to, -30, :day), to, nil, actor: operator),
+           Lagrange.Engine.stage_performance(DateTime.add(to, -30, :day), to, nil,
+             actor: operator
+           ),
          %{} = row <- Enum.find(rows, &(&1.role == role)) do
       row
     else

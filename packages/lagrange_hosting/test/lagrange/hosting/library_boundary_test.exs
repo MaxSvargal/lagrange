@@ -478,7 +478,9 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
   test "the file list this test walks is not empty" do
     # Without this the whole module passes vacuously if the paths move.
     files = source_files()
-    assert length(files) > 20, "expected to scan the package's sources; found #{length(files)} files"
+
+    assert length(files) > 20,
+           "expected to scan the package's sources; found #{length(files)} files"
   end
 
   @tag subject: "Lagrange.Hosting/stripping-documentation-leaves-code-still"

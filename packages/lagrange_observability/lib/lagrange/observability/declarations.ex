@@ -84,7 +84,8 @@ defmodule Lagrange.Observability.Declarations do
       queues: set.(all.queues),
       hand_written:
         MapSet.new(
-          Lagrange.Observability.Catalog.hand_written() ++ Lagrange.Observability.Catalog.external(),
+          Lagrange.Observability.Catalog.hand_written() ++
+            Lagrange.Observability.Catalog.external(),
           fn event -> Enum.map(event, s) end
         )
     }

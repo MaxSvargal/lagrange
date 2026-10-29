@@ -21,12 +21,14 @@ defmodule Lagrange.Product.Info do
   @doc "The product's own notification subjects, in declaration order."
   @spec subjects(module()) :: [Subject.t()]
   def subjects(product),
-    do: for(%Subject{} = subject <- Extension.get_entities(product, [:notifications]), do: subject)
+    do:
+      for(%Subject{} = subject <- Extension.get_entities(product, [:notifications]), do: subject)
 
   @doc false
   @spec channels(module()) :: [Channel.t()]
   def channels(product),
-    do: for(%Channel{} = channel <- Extension.get_entities(product, [:notifications]), do: channel)
+    do:
+      for(%Channel{} = channel <- Extension.get_entities(product, [:notifications]), do: channel)
 
   @doc "Every subject a person can be notified of: the product's, then the platform's."
   @spec subject_names(module()) :: [atom()]

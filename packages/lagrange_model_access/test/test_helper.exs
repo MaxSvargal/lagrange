@@ -38,6 +38,7 @@ LagrangeTestKit.start(
 
     {:ok, _} =
       Supervisor.start_link(Lagrange.Storage.Extension.children([]), strategy: :one_for_one)
+
     {:ok, _} = Lagrange.ModelAccess.Supervisor.start_link()
   end,
   repos: [TestRepo],

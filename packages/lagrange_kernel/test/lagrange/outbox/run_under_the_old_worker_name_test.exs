@@ -16,6 +16,7 @@ defmodule Lagrange.Outbox.RunUnderTheOldWorkerNameTest do
   @tag subject: "platform/FR-021/a-job-under-the-old-worker"
   test "a job stored under the old worker name runs the effect and its run reaches done" do
     parent = self()
+
     Effects.bind(:send_invitation, fn _payload, _context ->
       send(parent, :ran)
       :ok

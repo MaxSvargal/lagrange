@@ -29,6 +29,8 @@ defmodule Lagrange.Engine.Test.DataCase do
   def bind_ports(_tags) do
     :ok = Lagrange.Engine.Test.bind_fakes()
     :ok = Lagrange.Engine.Test.bind(Lagrange.Engine.Tenants, Lagrange.Engine.Test.PlatformTenants)
-    :ok = Lagrange.Engine.Test.bind(Lagrange.Engine.Workspace, Lagrange.Engine.Test.PlatformWorkspace)
+
+    :ok =
+      Lagrange.Engine.Test.bind(Lagrange.Engine.Workspace, Lagrange.Engine.Test.PlatformWorkspace)
   end
 end

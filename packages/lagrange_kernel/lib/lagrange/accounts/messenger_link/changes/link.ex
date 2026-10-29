@@ -52,7 +52,10 @@ defmodule Lagrange.Accounts.MessengerLink.Changes.Link do
         end
 
       %Ash.BulkResult{status: :success, records: records} =
-        Ash.bulk_create(inputs, Lagrange.Accounts.NotificationPreference, :switch_on_unless_answered,
+        Ash.bulk_create(
+          inputs,
+          Lagrange.Accounts.NotificationPreference,
+          :switch_on_unless_answered,
           authorize?: false,
           return_records?: true,
           return_errors?: true,

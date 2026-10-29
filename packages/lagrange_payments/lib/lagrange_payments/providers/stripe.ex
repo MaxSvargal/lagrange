@@ -102,10 +102,15 @@ defmodule LagrangePayments.Providers.Stripe do
     end
   end
 
-  defp saved(payment, %{"payment_status" => "paid", "customer" => customer, "payment_intent" => intent})
+  defp saved(payment, %{
+         "payment_status" => "paid",
+         "customer" => customer,
+         "payment_intent" => intent
+       })
        when is_binary(customer) and is_binary(intent) do
     case Stripe.retrieve_intent(intent) do
-      {:ok, %{"payment_method" => method, "setup_future_usage" => "off_session"}} when is_binary(method) ->
+      {:ok, %{"payment_method" => method, "setup_future_usage" => "off_session"}}
+      when is_binary(method) ->
         {:ok, Map.put(payment, :method, customer <> "/" <> method)}
 
       {:ok, _not_saved} ->
@@ -128,7 +133,14 @@ defmodule LagrangePayments.Providers.Stripe do
   def charge(method, %{amount: amount, currency: currency} = charge, key) do
     with [customer, card] <- String.split(method, "/", parts: 2),
          {:ok, intent} <-
-           Stripe.charge_intent(customer, card, amount, currency, Map.get(charge, :reference), key) do
+           Stripe.charge_intent(
+             customer,
+             card,
+             amount,
+             currency,
+             Map.get(charge, :reference),
+             key
+           ) do
       case intent do
         %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, action_url(intent)}
         %{"status" => "requires_payment_method"} -> {:declined, declined(intent)}
@@ -139,7 +151,8 @@ defmodule LagrangePayments.Providers.Stripe do
         {:declined, "unknown payment method"}
 
       {:error, {:stripe, 402, %{"error" => %{"code" => "authentication_required"} = error}}} ->
-        {:requires_action, get_in(error, ["payment_intent", "id"]), action_url(error["payment_intent"])}
+        {:requires_action, get_in(error, ["payment_intent", "id"]),
+         action_url(error["payment_intent"])}
 
       {:error, {:stripe, 400, %{"error" => %{"code" => "resource_missing"}}}} ->
         {:declined, "resource_missing"}
@@ -152,7 +165,9 @@ defmodule LagrangePayments.Providers.Stripe do
     end
   end
 
-  defp action_url(%{"next_action" => %{"redirect_to_url" => %{"url" => url}}}) when is_binary(url), do: url
+  defp action_url(%{"next_action" => %{"redirect_to_url" => %{"url" => url}}})
+       when is_binary(url), do: url
+
   defp action_url(_intent), do: nil
 
   defp declined(intent),

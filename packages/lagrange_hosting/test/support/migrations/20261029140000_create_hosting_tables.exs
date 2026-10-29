@@ -317,7 +317,9 @@ defmodule Lagrange.Hosting.TestSupport.Migrations.CreateHostingTables do
           type: :uuid,
           prefix: "public",
           on_delete: :restrict
-        ), null: false)
+        ),
+        null: false
+      )
     end
 
     create index(:hosting_beam_placements, [:gateway_id],

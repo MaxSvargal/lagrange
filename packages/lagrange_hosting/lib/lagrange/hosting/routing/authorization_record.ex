@@ -38,7 +38,9 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
   @doc "The configured retention window, in days."
   @spec retention_days() :: pos_integer()
   def retention_days,
-    do: Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing, [])[:retention_days] || @retention_days
+    do:
+      Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing, [])[:retention_days] ||
+        @retention_days
 
   @doc "The time before which a record is expired: `days`, else the configured window, ago."
   @spec prune_cutoff(pos_integer() | nil) :: DateTime.t()
@@ -97,7 +99,10 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
         queue(:hosting_reconcile)
         max_attempts(3)
         actor_persister(:none)
-        worker_module_name(Lagrange.Hosting.Routing.AuthorizationRecord.AshOban.ActionWorker.Prune)
+
+        worker_module_name(
+          Lagrange.Hosting.Routing.AuthorizationRecord.AshOban.ActionWorker.Prune
+        )
       end
     end
   end

@@ -8,6 +8,8 @@ defmodule Lagrange.Hosting.FullstackImageTest do
 
     assert FullstackImage.root() == root
     assert Enum.all?(FullstackImage.bake_inputs(), &String.starts_with?(&1, root <> "/docker/"))
-    assert FullstackImage.dockerfile?() == File.regular?(Path.join(root, FullstackImage.dockerfile()))
+
+    assert FullstackImage.dockerfile?() ==
+             File.regular?(Path.join(root, FullstackImage.dockerfile()))
   end
 end

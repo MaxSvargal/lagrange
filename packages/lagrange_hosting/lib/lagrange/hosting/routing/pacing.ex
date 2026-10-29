@@ -223,7 +223,9 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   @impl true
   def handle_info({:issued, hostname}, state) do
     issued(hostname)
+
     :telemetry.execute([:lagrange, :routing, :issuance, :seen], %{count: 1}, %{hostname: hostname})
+
     {:noreply, state}
   end
 

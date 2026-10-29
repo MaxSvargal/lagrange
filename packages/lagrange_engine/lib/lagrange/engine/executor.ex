@@ -198,7 +198,8 @@ defmodule Lagrange.Engine.Executor do
   defp missing(request, detail) do
     with {:ok, run} <- Ash.get(Lagrange.Engine.Run, request.run_id, authorize?: false),
          stage =
-           request.stage_id && Ash.get!(Lagrange.Engine.Stage, request.stage_id, authorize?: false),
+           request.stage_id &&
+             Ash.get!(Lagrange.Engine.Stage, request.stage_id, authorize?: false),
          {:ok, _failed} <-
            Lagrange.Engine.fail_run(
              run,

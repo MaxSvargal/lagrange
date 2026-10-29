@@ -226,7 +226,8 @@ defmodule LagrangeBrowser.Render.ResourcesTest do
       assert map_size(map) == 3
     end
 
-    @tag subject: "LagrangeBrowser.Render.Resources.prefetch/3/fetches-stylesheets-fonts-one-level"
+    @tag subject:
+           "LagrangeBrowser.Render.Resources.prefetch/3/fetches-stylesheets-fonts-one-level"
     test "fetches a stylesheet's fonts one level down and writes the map", %{tmp_dir: dir} do
       sheet = "https://fonts.googleapis.com/css2?family=Inter"
       font = "https://fonts.gstatic.com/s/inter/v1/a.woff2"

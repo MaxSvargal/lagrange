@@ -26,7 +26,11 @@ defmodule Lagrange.Billing.Providers.Stripe.Request do
       :headers,
       &(&1 ++ List.wrap(opts[:idempotency_key] && {"idempotency-key", opts[:idempotency_key]}))
     )
-    |> Keyword.merge(method: method, base_url: Keyword.get(opts, :base_url, base[:base_url]), url: path)
+    |> Keyword.merge(
+      method: method,
+      base_url: Keyword.get(opts, :base_url, base[:base_url]),
+      url: path
+    )
     |> Keyword.merge(for {k, v} <- Keyword.take(opts, [:form, :params]), v != nil, do: {k, v})
     |> Keyword.merge(Keyword.get(opts, :req_options, []))
     |> then(&Lagrange.Http.request(__MODULE__, &1))

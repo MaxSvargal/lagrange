@@ -31,7 +31,12 @@ if Mix.env() == :test do
             )
 
           outcome =
-            Lagrange.Engine.Test.Race.check(parked, unquote(first), unquote(second), unquote(opts))
+            Lagrange.Engine.Test.Race.check(
+              parked,
+              unquote(first),
+              unquote(second),
+              unquote(opts)
+            )
 
           if Keyword.get(unquote(opts), :one_winner, true) do
             assert length(outcome.changed) == 1 and length(outcome.refused) == 1 and

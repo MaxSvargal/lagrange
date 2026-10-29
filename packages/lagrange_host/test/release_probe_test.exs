@@ -150,7 +150,10 @@ defmodule LagrangeHost.ReleaseProbeTest do
   end
 
   describe "platform/FR-073: the doctor runs before the slot switch" do
-    @setup_unit Path.expand("../priv/ansible/roles/platform/templates/axonn-setup@.service.j2", __DIR__)
+    @setup_unit Path.expand(
+                  "../priv/ansible/roles/platform/templates/axonn-setup@.service.j2",
+                  __DIR__
+                )
 
     @tag subject: "platform/FR-073/doctor-stops-before-the-switch"
     test "a release whose doctor fails a key stops before the switch, naming the key", ctx do
@@ -172,7 +175,9 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
     @tag subject: "platform/FR-073/setup-unit-runs-the-doctor-first"
     test "the slot's setup unit runs the doctor before the setup" do
-      [pre, start] = Regex.scan(~r/^Exec(?:StartPre|Start)=.*$/m, File.read!(@setup_unit)) |> List.flatten()
+      [pre, start] =
+        Regex.scan(~r/^Exec(?:StartPre|Start)=.*$/m, File.read!(@setup_unit)) |> List.flatten()
+
       assert pre =~ ~r/^ExecStartPre=.* eval Lagrange.Platform.Application.doctor!\(\)$/
       assert start =~ "Release.setup()"
     end

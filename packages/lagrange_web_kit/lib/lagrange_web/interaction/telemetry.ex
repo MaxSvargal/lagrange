@@ -65,7 +65,11 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   volume. See the moduledoc.
   """
   def sample_rate do
-    Lagrange.Config.get_env(:lagrange_web_kit, :interaction_telemetry_sample_rate, @default_sample_rate)
+    Lagrange.Config.get_env(
+      :lagrange_web_kit,
+      :interaction_telemetry_sample_rate,
+      @default_sample_rate
+    )
   end
 
   @doc """

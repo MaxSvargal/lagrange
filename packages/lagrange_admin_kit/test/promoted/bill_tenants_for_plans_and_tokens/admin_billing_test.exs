@@ -15,7 +15,10 @@ defmodule Lagrange.Promoted.BillTenantsForPlansAndTokens.Billing.AdminBillingTes
   @moduletag given: [:operator]
   @moduletag signed_in: :operator
   setup do
-    with_config(:lagrange_billing, [{Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}])
+    with_config(:lagrange_billing, [
+      {Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}
+    ])
+
     :ok
   end
 

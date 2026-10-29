@@ -29,7 +29,8 @@ defmodule Lagrange.ModelAccess.Media.Inbound do
 
       @impl true
       def verify(raw_body, headers, secret),
-        do: Lagrange.ModelAccess.Media.Inbound.verify(unquote(provider), raw_body, headers, secret)
+        do:
+          Lagrange.ModelAccess.Media.Inbound.verify(unquote(provider), raw_body, headers, secret)
 
       @impl true
       def normalize(payload),
@@ -88,7 +89,10 @@ defmodule Lagrange.ModelAccess.Media.Inbound do
   end
 
   def handle(provider, %{error: reason}) do
-    Logger.warning("media: ignored an unreadable webhook from #{provider.id()}: #{inspect(reason)}")
+    Logger.warning(
+      "media: ignored an unreadable webhook from #{provider.id()}: #{inspect(reason)}"
+    )
+
     :ok
   end
 

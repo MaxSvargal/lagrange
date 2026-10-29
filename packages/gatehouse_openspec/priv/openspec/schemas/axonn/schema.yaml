@@ -159,8 +159,8 @@ artifacts:
       - Step-by-step implementation details
       - Detailed execution plans (those belong in design.md or tasks.md)
       - Dated incident narrative ("MEASURED 2026-09-07: …"). Put the evidence
-        in design.md; a requirement states the rule. What slips into a delta
-        is cut to a pointer by `mix openspec.evidence` after archive.
+        in design.md; a requirement states the rule, and a delta that carries
+        evidence points at the design instead.
 
       Say it once: a requirement's body states each obligation in one SHALL
       sentence, and its scenarios carry the cases. Do not restate the body in

@@ -29,7 +29,8 @@ defmodule Lagrange.Hosting.Routing.CaddyMetricsTest do
   """
 
   describe "reading counts" do
-    @tag subject: "Lagrange.Hosting.Routing.CaddyMetrics/entry-per-hostname-summed-across-every-other"
+    @tag subject:
+           "Lagrange.Hosting.Routing.CaddyMetrics/entry-per-hostname-summed-across-every-other"
     test "one entry per hostname, summed across every other label" do
       # `code`, `method` and `handler` split one hostname into many series. The
       # question asked of the result is only "is this larger than last time", so
@@ -61,7 +62,8 @@ defmodule Lagrange.Hosting.Routing.CaddyMetricsTest do
       assert {:ok, %{"a.example.com" => 12.0}} = CaddyMetrics.parse(text)
     end
 
-    @tag subject: "Lagrange.Hosting.Routing.CaddyMetrics/label-value-containing-escaped-quote-does-break"
+    @tag subject:
+           "Lagrange.Hosting.Routing.CaddyMetrics/label-value-containing-escaped-quote-does-break"
     test "a label value containing an escaped quote does not break the host" do
       text =
         ~s|caddy_http_requests_total{handler="a\\"b",host="a.example.com",code="200"} 5\n|
@@ -69,7 +71,8 @@ defmodule Lagrange.Hosting.Routing.CaddyMetricsTest do
       assert {:ok, %{"a.example.com" => 5}} = CaddyMetrics.parse(text)
     end
 
-    @tag subject: "Lagrange.Hosting.Routing.CaddyMetrics/metric-name-host-label-configurable-without-release"
+    @tag subject:
+           "Lagrange.Hosting.Routing.CaddyMetrics/metric-name-host-label-configurable-without-release"
     test "the metric name and host label are configurable without a release" do
       text = ~s|other_metric{vhost="a.example.com"} 2\n|
 
@@ -123,7 +126,8 @@ defmodule Lagrange.Hosting.Routing.CaddyMetricsTest do
       assert {:error, :host_label_absent} = CaddyMetrics.parse(text)
     end
 
-    @tag subject: "Lagrange.Hosting.Routing.CaddyMetrics/our-metric-value-number-halts-whole-parse"
+    @tag subject:
+           "Lagrange.Hosting.Routing.CaddyMetrics/our-metric-value-number-halts-whole-parse"
     test "our metric with a value that is not a number halts the whole parse" do
       # Skipping the line would under-count the host, and under-counting is the
       # direction that stops a sandbox. The shape is not what this understands,

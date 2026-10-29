@@ -91,7 +91,8 @@ defmodule Lagrange.Engine.Waiting do
     opts = [
       json_schema: @schema,
       tools: [],
-      model: :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.fetch!(:model),
+      model:
+        :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.fetch!(:model),
       effort: nil,
       fallback_model: nil,
       max_turns: 3,

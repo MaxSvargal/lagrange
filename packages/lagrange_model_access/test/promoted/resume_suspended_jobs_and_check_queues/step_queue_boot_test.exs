@@ -48,7 +48,9 @@ defmodule Lagrange.Promoted.ResumeSuspendedJobsAndCheckQueues.StepQueueBootTest 
   test "a product whose flow step names a queue its Oban lacks does not boot" do
     error =
       assert_raise ArgumentError, fn ->
-        Lagrange.Platform.Application.children(Lagrange.Platform.TestRepo, [], oban: [queues: [stages: 1]])
+        Lagrange.Platform.Application.children(Lagrange.Platform.TestRepo, [],
+          oban: [queues: [stages: 1]]
+        )
       end
 
     assert error.message =~ inspect(Nowhere)
@@ -68,7 +70,9 @@ defmodule Lagrange.Promoted.ResumeSuspendedJobsAndCheckQueues.StepQueueBootTest 
     Lagrange.Engine.Config.put(:pipelines, Lagrange.ModelAccess.NoSuchRegistry)
 
     assert is_list(
-             Lagrange.Platform.Application.children(Lagrange.Platform.TestRepo, [], oban: [queues: [stages: 1]])
+             Lagrange.Platform.Application.children(Lagrange.Platform.TestRepo, [],
+               oban: [queues: [stages: 1]]
+             )
            )
   end
 end

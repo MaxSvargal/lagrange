@@ -11,7 +11,8 @@ defmodule LagrangeAdminWeb.SessionController do
 
   def new(conn, _params) do
     render(conn, :new,
-      password_auth?: Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?, false) == true
+      password_auth?:
+        Lagrange.Config.get_env(:lagrange_kernel, :operator_password_auth?, false) == true
     )
   end
 

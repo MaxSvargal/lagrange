@@ -13,7 +13,9 @@ defmodule LagrangeAdminWeb.ModelTierLiveTest do
   alias Lagrange.ModelAccess
 
   setup %{conn: conn} do
-    operator = Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
+    operator =
+      Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
+
     %{conn: conn, operator: operator}
   end
 

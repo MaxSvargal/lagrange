@@ -27,7 +27,10 @@ defmodule LagrangeWeb.Live.ScopeHook do
     case binding(socket, session) do
       {:ok, scope} ->
         if Phoenix.LiveView.connected?(socket) do
-          Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), Tenancy.topic(Scope.tenant_id(scope)))
+          Phoenix.PubSub.subscribe(
+            Lagrange.Platform.Config.pubsub(),
+            Tenancy.topic(Scope.tenant_id(scope))
+          )
         end
 
         socket =

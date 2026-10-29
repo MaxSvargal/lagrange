@@ -39,9 +39,14 @@ defmodule Lagrange.Engine.Flow.VersionResumeTest do
 
   @tag subject: "Lagrange.Engine.Flow.Conformance.assert_renamed/resumes-without-rerun"
   test "a renamed step resumes, and the step before it is not run again", %{scope: scope} do
-    done = Conformance.assert_renamed(Versions.V1, Versions.Renamed, scope: scope, signal: {:reviewed, %{}})
+    done =
+      Conformance.assert_renamed(Versions.V1, Versions.Renamed,
+        scope: scope,
+        signal: {:reviewed, %{}}
+      )
 
     assert hits() == [:outline, :enrich, :publish]
+
     assert Enum.frequencies_by(done.stages, & &1.role) ==
              %{outline: 1, review: 1, enrich: 1, publish: 1}
   end

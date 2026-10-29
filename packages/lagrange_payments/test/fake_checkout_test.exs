@@ -19,6 +19,7 @@ defmodule LagrangePayments.Fake.CheckoutTest do
 
   setup do
     Fake.reset()
+
     LagrangeTestKit.State.global_config(:lagrange_payments,
       req_options: [plug: Fake],
       secret_key: "sk_test_checkout",

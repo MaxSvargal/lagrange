@@ -43,6 +43,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-10-29	remove-the-pipeline-dsl-alias	platform	engine		engine/FR-399			`merge-the-flow-dsls` made `Lagrange.Engine.Flow` the one DSL entry point and kept `Lagrange.Engine.Pipeline.Dsl` for one pin as a shim that warns at compile time, so the products' next pin bump compiles.
 2026-10-29	rename-effects-to-outbox	platform						`Lagrange.Effects` is a transactional outbox:
 2026-10-29	report-complexity-ceilings	platform	testing	testing/FR-299				Gatehouse ratchets layers, tiers, seams, the public surface, test lines, role options, spec and doc bytes.
+2026-10-29	run-a-maintenance-pass	platform	testing	testing/FR-302				Ratchets only fall when someone runs `--write`, unused surface is found only when someone asks, in-range bumps wait for an advisory, and maps drift.
 2026-10-29	split-host-roles-by-extension	platform	deployment	deployment/FR-095				All 15 host roles live in `lagrange_host/priv/ansible/roles`, whatever they serve:
 2026-10-29	split-the-platform-package	platform	testing		testing/FR-291			The package boundaries do not follow the kernel and extension split in `add-the-extension-contract`:
 2026-10-29	take-the-sandbox-gateway-lifecycle	platform	deployment	deployment/FR-091	deployment/FR-015			The product repository's change `let-sandboxes-outlive-a-deploy` moved the sandbox gateway into a unit of its own and is its record: proposal, design, tasks and evidence.

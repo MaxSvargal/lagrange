@@ -37,7 +37,11 @@ defmodule Mix.Tasks.ExtensionInstallTest do
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
-        Keyword.put(Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model), :verify_at_boot?, false)
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
     })
 
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
@@ -50,8 +54,14 @@ defmodule Mix.Tasks.ExtensionInstallTest do
   end
 
   defp compiled(igniter, name) do
-    source = igniter.rewrite |> Rewrite.source!("lib/test/product.ex") |> Rewrite.Source.get(:content)
-    [{product, _binary}] = Code.compile_string(String.replace(source, "Test.Product", "#{inspect(__MODULE__)}.#{name}"))
+    source =
+      igniter.rewrite |> Rewrite.source!("lib/test/product.ex") |> Rewrite.Source.get(:content)
+
+    [{product, _binary}] =
+      Code.compile_string(
+        String.replace(source, "Test.Product", "#{inspect(__MODULE__)}.#{name}")
+      )
+
     product
   end
 
@@ -67,12 +77,18 @@ defmodule Mix.Tasks.ExtensionInstallTest do
     assert Lagrange.Storage.Extension in Enum.map(Info.extensions(product), & &1.module)
 
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
-    assert [] = for(%{status: :fail} = failed <- Lagrange.Platform.Application.diagnose(), do: failed)
+
+    assert [] =
+             for(
+               %{status: :fail} = failed <- Lagrange.Platform.Application.diagnose(),
+               do: failed
+             )
   end
 
   @tag scenario: "platform/FR-074/S2"
   test "a second install changes nothing" do
-    for task <- ~w(lagrange_storage.install lagrange_billing.install lagrange_model_access.install) do
+    for task <-
+          ~w(lagrange_storage.install lagrange_billing.install lagrange_model_access.install) do
       @without_storage
       |> install(task)
       |> apply_igniter!()
@@ -81,7 +97,8 @@ defmodule Mix.Tasks.ExtensionInstallTest do
     end
   end
 
-  @tag subject: "Mix.Tasks.LagrangeStorage.Install/a-product-without-a-section-keeps-the-default-set"
+  @tag subject:
+         "Mix.Tasks.LagrangeStorage.Install/a-product-without-a-section-keeps-the-default-set"
   test "a product without a section gets the default set written out, storage among it" do
     igniter = install(@no_section)
 

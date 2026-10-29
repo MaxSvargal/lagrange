@@ -325,7 +325,8 @@ defmodule Lagrange.Tenancy.Workers.TenancyReconcilerTest do
     Repo.all(
       from(job in Oban.Job,
         where:
-          job.worker == "Lagrange.Tenancy.Workers.StrandedTenantDiscard" and job.state == "available"
+          job.worker == "Lagrange.Tenancy.Workers.StrandedTenantDiscard" and
+            job.state == "available"
       )
     )
   end

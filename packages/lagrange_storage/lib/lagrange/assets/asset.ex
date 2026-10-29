@@ -51,7 +51,12 @@ defmodule Lagrange.Assets.Asset do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource, Lagrange.Resource.TenantOwned, Lagrange.Resource.OperatorAccess, AshOban]
+    extensions: [
+      Lagrange.Resource,
+      Lagrange.Resource.TenantOwned,
+      Lagrange.Resource.OperatorAccess,
+      AshOban
+    ]
 
   # Exported so a test can assert totality over them rather than restating the
   # list.
@@ -113,9 +118,7 @@ defmodule Lagrange.Assets.Asset do
     policy action_type(:create) do
       authorize_if(
         {Lagrange.Scope.Checks.OwnsParent,
-         parent: @project_resource,
-         attribute: :project_id,
-         owner: :owner_ref}
+         parent: @project_resource, attribute: :project_id, owner: :owner_ref}
       )
     end
   end

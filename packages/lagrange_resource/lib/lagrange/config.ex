@@ -123,20 +123,23 @@ defmodule Lagrange.Config do
   end
 
   @doc """
-  The Ash domains the running product holds: `ash_domains(product_app())`, or
-  every loaded application's when no application holds the product.
+  The Ash domains the running product holds: those of every loaded application
+  built on `product_app()`, itself included, or of every loaded application
+  when no application holds the product.
   """
   @spec ash_domains() :: [module()]
   def ash_domains do
-    case product_app() do
-      nil ->
-        Application.loaded_applications()
-        |> Enum.flat_map(&ash_domains(elem(&1, 0)))
-        |> Enum.uniq()
+    loaded = Enum.map(Application.loaded_applications(), &elem(&1, 0))
 
-      app ->
-        ash_domains(app)
-    end
+    apps =
+      case product_app() do
+        nil -> loaded
+        app -> [app | Enum.filter(loaded, &(app in with_dependencies(&1, [])))]
+      end
+
+    apps
+    |> Enum.flat_map(&ash_domains/1)
+    |> Enum.uniq()
   end
 
   @doc "The Ash domains `app` and every application it depends on name in their `ash_domains`."

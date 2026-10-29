@@ -13,7 +13,11 @@ defmodule LagrangeAdminWeb.OperatorAuthTest do
     with_config(:lagrange_admin_kit, [{LagrangeAdminWeb.OperatorAuth, tick_ms: 60_000}])
     {:ok, view, _html} = live(conn, "/")
 
-    Phoenix.PubSub.broadcast(LagrangeAdminKit.TestPubSub, Lagrange.Operators.socket_topic(operator.id), :disconnect)
+    Phoenix.PubSub.broadcast(
+      LagrangeAdminKit.TestPubSub,
+      Lagrange.Operators.socket_topic(operator.id),
+      :disconnect
+    )
 
     assert_redirect(view, "/sign-in")
   end

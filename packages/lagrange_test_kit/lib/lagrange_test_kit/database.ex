@@ -614,7 +614,9 @@ defmodule LagrangeTestKit.Database do
   """
   def dead_run_databases(names, alive?) do
     for name <- names,
-        [_, pid] <- [Regex.run(~r/\A(?:#{Enum.join(@run_prefixes, "|")})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)],
+        [_, pid] <- [
+          Regex.run(~r/\A(?:#{Enum.join(@run_prefixes, "|")})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
+        ],
         not alive?.(String.to_integer(pid)),
         do: name
   end

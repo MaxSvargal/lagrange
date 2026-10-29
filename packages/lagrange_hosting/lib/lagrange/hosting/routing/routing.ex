@@ -84,6 +84,9 @@ defmodule Lagrange.Hosting.Routing do
   defdelegate lookup_hostname(hostname), to: Lagrange.Hosting.Routing.Manage
   defdelegate frame_hostname(tenant_id, opts \\ []), to: Lagrange.Hosting.Routing.Derive
 
-  defdelegate tenant_id_from_frame_hostname(hostname, opts \\ []), to: Lagrange.Hosting.Routing.Derive
-  defdelegate release_environment_domains(environment_id, opts \\ []), to: Lagrange.Hosting.Routing.Release
+  defdelegate tenant_id_from_frame_hostname(hostname, opts \\ []),
+    to: Lagrange.Hosting.Routing.Derive
+
+  defdelegate release_environment_domains(environment_id, opts \\ []),
+    to: Lagrange.Hosting.Routing.Release
 end

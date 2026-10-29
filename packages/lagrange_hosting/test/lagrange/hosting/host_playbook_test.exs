@@ -86,7 +86,8 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
       assert "confinement" in derived
 
-      for role <- ~w(sandbox_confinement sandbox_databases gateway builder_storage builder_platform),
+      for role <-
+            ~w(sandbox_confinement sandbox_databases gateway builder_storage builder_platform),
           do: refute(role in derived)
 
       assert files["group_vars/all/extensions.yml"] =~ "lagrange_role_parts: {}\n"
@@ -103,10 +104,16 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
     @tag subject: "deployment/FR-098/S2"
     test "only a product with hosting turns on hosting's checks", %{tmp_dir: root} do
-      with_hosting = Playbook.derive(product(root, nil), root, @axonn)["group_vars/all/extensions.yml"]
-      without = Playbook.derive(product(root, nil), root, @without_hosting)["group_vars/all/extensions.yml"]
+      with_hosting =
+        Playbook.derive(product(root, nil), root, @axonn)["group_vars/all/extensions.yml"]
 
-      for name <- ~w(axonn_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
+      without =
+        Playbook.derive(product(root, nil), root, @without_hosting)[
+          "group_vars/all/extensions.yml"
+        ]
+
+      for name <-
+            ~w(axonn_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
         assert with_hosting =~ "\n#{name}: "
         refute without =~ name
       end
@@ -121,7 +128,9 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       put(root, "ops/ansible/roles/roles.exs", "%{roles: Enum.map([1], & &1)}")
       config = product(root, nil)
 
-      assert_raise ArgumentError, ~r/not a literal/, fn -> Playbook.derive(config, root, @axonn) end
+      assert_raise ArgumentError, ~r/not a literal/, fn ->
+        Playbook.derive(config, root, @axonn)
+      end
     end
   end
 

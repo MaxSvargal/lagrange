@@ -51,7 +51,11 @@ defmodule Lagrange.Hosting.ExtensionTest do
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
-        Keyword.put(Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model), :verify_at_boot?, false)
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
     })
 
     LagrangeTestKit.Config.with_config(:lagrange_hosting, %{
@@ -62,7 +66,8 @@ defmodule Lagrange.Hosting.ExtensionTest do
     on_exit(fn -> Declaration.load!() end)
   end
 
-  defp registering(product), do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
+  defp registering(product),
+    do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
   defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
 
@@ -92,7 +97,12 @@ defmodule Lagrange.Hosting.ExtensionTest do
     refute Enum.any?(children(), &hosting?/1)
     refute Enum.any?(crontab(), &hosting?/1)
     refute Enum.any?(Keyword.keys(Extension.queues()), &Keyword.has_key?(oban()[:queues], &1))
-    refute :app_hosting in Enum.flat_map(Platform.extensions(), &Lagrange.Extension.get(elem(&1, 0), :provides))
+
+    refute :app_hosting in Enum.flat_map(
+             Platform.extensions(),
+             &Lagrange.Extension.get(elem(&1, 0), :provides)
+           )
+
     assert Lagrange.ModelAccess.Supervisor in children()
   end
 

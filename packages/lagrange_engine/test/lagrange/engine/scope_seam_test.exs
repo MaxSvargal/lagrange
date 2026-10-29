@@ -21,6 +21,7 @@ defmodule Lagrange.Engine.ScopeSeamTest do
   tenant scoping deleted.
   """
   use Lagrange.Engine.Test.DataCase, async: true
+
   # guards: unstated -- a scope built by Lagrange.Scope carries the tenant the agents policies read
 
   alias Lagrange.Engine
@@ -30,7 +31,8 @@ defmodule Lagrange.Engine.ScopeSeamTest do
   setup %{scope: scope_a, tenant: tenant_a} do
     tenant_b = Generators.Tenancy.active_tenant()
 
-    {:ok, scope_b} = Lagrange.Scope.for_tenant(tenant_b, actor: Generators.Accounts.normal_actor())
+    {:ok, scope_b} =
+      Lagrange.Scope.for_tenant(tenant_b, actor: Generators.Accounts.normal_actor())
 
     project_a = Generators.Projects.project(owner_ref: tenant_a.id, name: "seam-a")
 

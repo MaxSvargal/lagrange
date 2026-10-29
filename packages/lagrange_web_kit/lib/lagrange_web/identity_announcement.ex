@@ -63,7 +63,13 @@ defmodule LagrangeWeb.IdentityAnnouncement do
   @spec announce(String.t()) :: :ok
   def announce(address) when is_binary(address) do
     dispatch(address)
-    Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), @admissions, {:admitted, node(), address})
+
+    Phoenix.PubSub.broadcast(
+      Lagrange.Platform.Config.pubsub(),
+      @admissions,
+      {:admitted, node(), address}
+    )
+
     :ok
   end
 

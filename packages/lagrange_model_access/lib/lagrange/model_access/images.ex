@@ -117,34 +117,41 @@ defmodule Lagrange.ModelAccess.Images do
          {:ok, source_bytes, derived_from_id} <- source(source, opts),
          {size, size_note} = size(Keyword.get(opts, :size), settings, model),
          {aspect, aspect_note} = aspect(Keyword.get(opts, :aspect), settings),
+         request = %{
+           model: model.model,
+           prompt: prompt,
+           size: size,
+           aspect: aspect,
+           source: source_bytes
+         },
          {:ok, %{result: reply}} <-
-           Lagrange.ModelAccess.Media.request(
-             :image,
-             %{model: model.model, prompt: prompt, size: size, aspect: aspect, source: source_bytes},
+           Lagrange.ModelAccess.Media.request(:image, request,
              tenant_id: tenant_id,
              project_id: opts[:project_id],
              finish: false
            ) do
       :ok = Lagrange.ModelAccess.Consumption.record_image(attribution(opts), reply, model)
-
-      case store(prompt, reply, model, derived_from_id, opts) do
-        {:ok, asset} ->
-          {:ok,
-           %{
-             asset: asset,
-             bytes: reply.bytes,
-             media_type: asset.media_type,
-             model: model.model,
-             size: size,
-             aspect: aspect,
-             notes: Enum.reject([size_note, aspect_note], &is_nil/1)
-           }}
-
-        {:error, reason} ->
-          Logger.warning("image generation: the image was not kept: #{inspect(reason)}")
-          {:error, {:unusable, unkept(reason)}}
-      end
+      notes = Enum.reject([size_note, aspect_note], &is_nil/1)
+      kept(store(prompt, reply, model, derived_from_id, opts), reply, request, notes)
     end
+  end
+
+  defp kept({:ok, asset}, reply, request, notes) do
+    {:ok,
+     %{
+       asset: asset,
+       bytes: reply.bytes,
+       media_type: asset.media_type,
+       model: request.model,
+       size: request.size,
+       aspect: request.aspect,
+       notes: notes
+     }}
+  end
+
+  defp kept({:error, reason}, _reply, _request, _notes) do
+    Logger.warning("image generation: the image was not kept: #{inspect(reason)}")
+    {:error, {:unusable, unkept(reason)}}
   end
 
   defp configured, do: if(configured?(), do: :ok, else: {:error, :not_configured})

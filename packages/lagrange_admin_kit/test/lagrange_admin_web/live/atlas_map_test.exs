@@ -61,7 +61,10 @@ defmodule LagrangeAdminWeb.AtlasLive.MapTest do
     index = File.read!(Path.join(dir, "index.js"))
 
     [_all, file] =
-      Regex.run(~r/from "\.\/([^"]+)";\s*\w+\["LagrangeAdminWeb\.AtlasLive\.Map\.Mermaid"\]/, index)
+      Regex.run(
+        ~r/from "\.\/([^"]+)";\s*\w+\["LagrangeAdminWeb\.AtlasLive\.Map\.Mermaid"\]/,
+        index
+      )
 
     Path.join(dir, file)
   end

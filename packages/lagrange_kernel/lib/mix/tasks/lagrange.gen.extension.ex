@@ -30,7 +30,9 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
             do: Mix.Generator.create_file(Path.join(root, path), contents)
 
       _invalid ->
-        Mix.raise("Usage: mix lagrange.gen.extension APP [--path DIR] [--capability NAME] [--packages DIR]")
+        Mix.raise(
+          "Usage: mix lagrange.gen.extension APP [--path DIR] [--capability NAME] [--packages DIR]"
+        )
     end
   end
 
@@ -39,24 +41,39 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
   def files(app, opts \\ []) do
     module = Macro.camelize(app)
     path = Macro.underscore(module)
-    capability = opts[:capability] || app |> String.replace_prefix("lagrange_", "") |> String.replace("_", "-")
+
+    capability =
+      opts[:capability] ||
+        app |> String.replace_prefix("lagrange_", "") |> String.replace("_", "-")
+
     assigns = [app: app, module: module, capability: capability, deps: deps(opts[:packages])]
     root = Path.join(:code.priv_dir(:lagrange_kernel), "templates/extension")
 
     for template <- Path.wildcard(Path.join(root, "**/*.eex")), into: %{} do
-      file = template |> Path.relative_to(root) |> String.replace("__path__", path) |> String.replace("__app__", app)
+      file =
+        template
+        |> Path.relative_to(root)
+        |> String.replace("__path__", path)
+        |> String.replace("__app__", app)
+
       {String.replace_suffix(file, ".eex", ""), EEx.eval_file(template, assigns: assigns)}
     end
   end
 
   defp deps(packages) do
     Enum.map_join(
-      [dep(:lagrange_resource, packages), dep(:lagrange_kernel, packages), ~s({:igniter, "~> 0.6", optional: true})],
+      [
+        dep(:lagrange_resource, packages),
+        dep(:lagrange_kernel, packages),
+        ~s({:igniter, "~> 0.6", optional: true})
+      ],
       ",\n",
       &("      " <> &1)
     )
   end
 
   defp dep(package, nil), do: ~s({:#{package}, "~> 0.1"})
-  defp dep(package, packages), do: ~s({:#{package}, path: "#{Path.join(packages, to_string(package))}"})
+
+  defp dep(package, packages),
+    do: ~s({:#{package}, path: "#{Path.join(packages, to_string(package))}"})
 end

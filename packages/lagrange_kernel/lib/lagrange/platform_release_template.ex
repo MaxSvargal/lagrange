@@ -33,7 +33,8 @@ defmodule Lagrange.Platform.Release.Template do
     unique_versions!(migrations)
     paths = Enum.flat_map(migrations, &["--migrations-path", &1])
 
-    {@package, ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
+    {@package,
+     ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
      [{"MIX_DEPS_PATH", deps}]}
   end
 

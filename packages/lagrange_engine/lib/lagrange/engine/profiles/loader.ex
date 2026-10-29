@@ -188,6 +188,7 @@ defmodule Lagrange.Engine.Profiles.Loader do
             backend: Map.get(tier, :backend) || :delegated_cli,
             version: tier.version
           }
+
           {Map.put(bindings, tier.name, binding), stale}
 
         {:error, reason} ->

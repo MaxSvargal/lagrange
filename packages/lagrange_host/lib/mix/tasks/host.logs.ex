@@ -14,7 +14,9 @@ defmodule Mix.Tasks.Host.Logs do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, args, _} = OptionParser.parse(argv, strict: [since: :string, host: :string, json: :boolean])
+    {opts, args, _} =
+      OptionParser.parse(argv, strict: [since: :string, host: :string, json: :boolean])
+
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
@@ -31,9 +33,15 @@ defmodule Mix.Tasks.Host.Logs do
       end
 
     item =
-      case System.cmd(exe, ssh_args, into: LagrangeHost.Report.stream(opts), stderr_to_stdout: true) do
-        {_, 0} -> LagrangeHost.Report.item("ok", "logs", "read")
-        {_, status} -> LagrangeHost.Report.item("fail", "logs", "ssh exited #{status}", "ssh #{host.ssh} true")
+      case System.cmd(exe, ssh_args,
+             into: LagrangeHost.Report.stream(opts),
+             stderr_to_stdout: true
+           ) do
+        {_, 0} ->
+          LagrangeHost.Report.item("ok", "logs", "read")
+
+        {_, status} ->
+          LagrangeHost.Report.item("fail", "logs", "ssh exited #{status}", "ssh #{host.ssh} true")
       end
 
     LagrangeHost.Report.finish("host.logs", [item], opts)

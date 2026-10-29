@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Release do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   The release helpers every product's release module composes
   (`platform/FR-050`), reachable from an extracted release with no Mix.
@@ -206,7 +207,9 @@ defmodule Lagrange.Platform.Release do
   @spec grant_role(String.t(), String.t()) :: :ok | no_return()
   def grant_role(email, role) do
     with_repo([:ash, :ecto_sql], fn ->
-      email |> grant_role_message(role, Lagrange.Accounts.PlatformRoles.set(email, role)) |> print()
+      email
+      |> grant_role_message(role, Lagrange.Accounts.PlatformRoles.set(email, role))
+      |> print()
     end)
   end
 
@@ -235,7 +238,8 @@ defmodule Lagrange.Platform.Release do
   is none. Idempotent; `create_operator/1` also calls it.
   """
   @spec ensure_house_tenant() :: :ok | no_return()
-  def ensure_house_tenant, do: operator_command(&Lagrange.Operators.Commands.ensure_house_tenant/0)
+  def ensure_house_tenant,
+    do: operator_command(&Lagrange.Operators.Commands.ensure_house_tenant/0)
 
   @doc """
   Creates an operator by email and prints its single-use enrollment link.

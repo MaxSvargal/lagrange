@@ -46,8 +46,20 @@ defmodule Mix.Tasks.Host.PgUpgrade do
 
       item =
         case runner.(script, args, into: Report.stream(opts), stderr_to_stdout: true) do
-          {_, 0} -> Report.item("ok", "pg_upgrade", if(opts[:apply], do: "upgraded", else: "can go ahead"))
-          {_, status} -> Report.item("fail", "pg_upgrade", "pg-upgrade.sh exited #{status}", "mix host.pg_upgrade" <> Enum.map_join(to, &(" " <> &1)))
+          {_, 0} ->
+            Report.item(
+              "ok",
+              "pg_upgrade",
+              if(opts[:apply], do: "upgraded", else: "can go ahead")
+            )
+
+          {_, status} ->
+            Report.item(
+              "fail",
+              "pg_upgrade",
+              "pg-upgrade.sh exited #{status}",
+              "mix host.pg_upgrade" <> Enum.map_join(to, &(" " <> &1))
+            )
         end
 
       Report.finish("host.pg_upgrade", [item], opts)

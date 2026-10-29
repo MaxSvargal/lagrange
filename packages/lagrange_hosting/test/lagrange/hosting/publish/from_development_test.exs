@@ -32,7 +32,8 @@ defmodule Lagrange.Hosting.Publish.FromDevelopmentTest do
     {:ok, run: run, slot: Path.join(target, ".slots/a")}
   end
 
-  @tag subject: "Lagrange.Hosting.Publish.Phases/matching-lock-seeds-dependencies-not-app-or-its-tests"
+  @tag subject:
+         "Lagrange.Hosting.Publish.Phases/matching-lock-seeds-dependencies-not-app-or-its-tests"
   test "a matching lock seeds the dependencies, not the app or its tests",
        ctx do
     assert :ok = Phases.from_development(ctx.run)

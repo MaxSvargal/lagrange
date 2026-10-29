@@ -28,7 +28,6 @@ defmodule Lagrange.Hosting.Promoted.AReservedOrTakenLabelIsWalkedPastTest do
   alias Lagrange.Hosting.Routing.Allocate
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
 
-
   test "a project named after a reserved word gets an address that is not that word" do
     project = %{id: Ash.UUID.generate(), name: "API", tenant_id: Ash.UUID.generate()}
 

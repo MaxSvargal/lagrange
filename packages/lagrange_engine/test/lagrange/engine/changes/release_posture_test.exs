@@ -151,7 +151,10 @@ defmodule Lagrange.Engine.Changes.ReleasePostureTest do
     @tag subject: "Lagrange.Engine.Changes.Announce/two-announcing-changes-attach-through"
     test "the two announcing changes attach through Lagrange.Engine.Changes.Announce" do
       # `announce/2` was defined verbatim in both of these until 7.1.
-      for module <- [Lagrange.Engine.Changes.EmitTerminalEvent, Lagrange.Engine.Changes.SuspendRun] do
+      for module <- [
+            Lagrange.Engine.Changes.EmitTerminalEvent,
+            Lagrange.Engine.Changes.SuspendRun
+          ] do
         assert calls?(module, Announce, :after_commit),
                "#{inspect(module)} no longer announces through Announce.after_commit/3"
       end

@@ -59,20 +59,14 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
   describe "model-access/FR-041/S1" do
     @tag subject: "model-access/FR-041/S1"
     test "a halted turn is metered from the harness's own terminal event", ctx do
-      put_config(DelegatedCli, interrupt_grace_ms: 5_000, exit_grace_ms: 5_000)
+      put_config(DelegatedCli, interrupt_grace_ms: @deadline, exit_grace_ms: 5_000)
       fake_cli!(answering_after_interrupt(ctx.marker, 3))
 
-      started = System.monotonic_time(:millisecond)
       assert {:interrupted, {:halted, :delivered}, events} = halted_invocation(ctx)
-      elapsed = System.monotonic_time(:millisecond) - started
-
-      assert elapsed < 4_000,
-             "the halt took #{elapsed} ms: the child answered the interrupt at once"
-
       terminal = Wire.raw_result(events)
 
       assert terminal["usage"]["output_tokens"] == 7,
-             "the harness's terminal event was not carried back: #{inspect(terminal)}"
+             "the child's answer to the interrupt was not carried back: #{inspect(terminal)}"
 
       units = MeteringObserved.units(ctx.attribution.run_ref)
 

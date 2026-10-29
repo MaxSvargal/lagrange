@@ -6,8 +6,9 @@ defmodule LagrangeTestKit.RowLevelSecurity do
   The run's role owns the tables and is no superuser, so `FORCE` binds it to
   the policies as it binds the product's app role; without `FORCE` it is
   exempt, as the system role is. Call it inside the test's sandbox
-  transaction, from a test that is not `async`: the `ALTER TABLE`s roll back
-  with the test and lock the tables until then.
+  transaction, from a test that is not `async` (an `async: true` test is
+  refused): the `ALTER TABLE`s roll back with the test and lock the tables
+  until then.
   """
 
   @doc "Runs `fun` with the policies on `tables` enforced on the run's role."
@@ -21,6 +22,11 @@ defmodule LagrangeTestKit.RowLevelSecurity do
     do: with_clause(repo, tables, "ENABLE ROW LEVEL SECURITY, NO FORCE ROW LEVEL SECURITY", fun)
 
   defp with_clause(repo, tables, clause, fun) do
+    if LagrangeTestKit.State.async?() do
+      raise ArgumentError,
+            "row-level security alters every tenant table for the test; it needs async: false"
+    end
+
     %{rows: [[exempt]]} =
       repo.query!("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
 

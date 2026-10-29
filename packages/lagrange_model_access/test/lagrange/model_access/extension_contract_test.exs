@@ -127,13 +127,18 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
-        Keyword.put(Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model), :verify_at_boot?, false)
+        Keyword.put(
+          Lagrange.Engine.Config.of(Lagrange.Engine.Roles.Model),
+          :verify_at_boot?,
+          false
+        )
     })
 
     on_exit(fn -> Declaration.load!() end)
   end
 
-  defp registering(product), do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
+  defp registering(product),
+    do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
   defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
 
@@ -153,7 +158,10 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
 
     modules = children()
     assert Enum.find_index(modules, &(&1 == Agent)) > Enum.find_index(modules, &(&1 == Oban))
-    assert Enum.find_index(modules, &(&1 == Agent)) > Enum.find_index(modules, &(&1 == Lagrange.Engine.Supervisor))
+
+    assert Enum.find_index(modules, &(&1 == Agent)) >
+             Enum.find_index(modules, &(&1 == Lagrange.Engine.Supervisor))
+
     assert queues()[:fixture_work] == 3
     assert Platform.extensions() == [{Worker, [port: 7]}]
   end
@@ -182,13 +190,16 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     registering(Requiring)
 
     message = boot_error()
-    assert message =~ "Lagrange.ModelAccess.ExtensionContractTest.Needs requires the capability :fixture_capability"
+
+    assert message =~
+             "Lagrange.ModelAccess.ExtensionContractTest.Needs requires the capability :fixture_capability"
   end
 
   @tag scenario: "platform/FR-072/S6"
   test "no section runs the default set, an empty section the kernel only" do
     default = children()
     assert Lagrange.ModelAccess.Supervisor in default
+
     assert Platform.extensions() == [
              {Lagrange.Billing.Extension, []},
              {Lagrange.ModelAccess.Extension, []},
@@ -196,7 +207,12 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
            ]
 
     assert Enum.sort(queues()) ==
-             Enum.sort(Keyword.merge(Lagrange.Platform.Config.jobs()[:queues], Lagrange.Engine.Config.jobs()[:queues]))
+             Enum.sort(
+               Keyword.merge(
+                 Lagrange.Platform.Config.jobs()[:queues],
+                 Lagrange.Engine.Config.jobs()[:queues]
+               )
+             )
 
     registering(Empty)
     kernel = children()
@@ -209,7 +225,10 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   @tag scenario: "platform/FR-072/S11"
   test "the installed packages' application env names the default set and the unregistered layers" do
     LagrangeTestKit.Config.with_config(:lagrange_storage, %{lagrange_extensions: []})
-    LagrangeTestKit.Config.with_config(:lagrange_billing, %{lagrange_extensions: [always: [Worker]]})
+
+    LagrangeTestKit.Config.with_config(:lagrange_billing, %{
+      lagrange_extensions: [always: [Worker]]
+    })
 
     assert Platform.extensions() == [{Lagrange.ModelAccess.Extension, []}]
     assert Agent in children()
@@ -220,13 +239,19 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   test "an extension's boot runs after the checks pass, and its running stages hold the drain" do
     registering(Empty)
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{lagrange_extensions: []})
-    LagrangeTestKit.Config.with_config(:lagrange_billing, %{lagrange_extensions: [always: [Lifecycle]]})
+
+    LagrangeTestKit.Config.with_config(:lagrange_billing, %{
+      lagrange_extensions: [always: [Lifecycle]]
+    })
 
     assert :ok = Platform.boot!()
     assert_received {Lifecycle, :booted}
 
     {Lagrange.Platform.Drain, stages: stages} =
-      Enum.find(Platform.children(TestRepo, [], oban: oban()), &match?({Lagrange.Platform.Drain, _}, &1))
+      Enum.find(
+        Platform.children(TestRepo, [], oban: oban()),
+        &match?({Lagrange.Platform.Drain, _}, &1)
+      )
 
     assert :fixture_stage in stages.()
   end
@@ -234,11 +259,17 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   @tag scenario: "platform/FR-072/S8"
   test "a config key of the wrong type stops the boot naming the extension, key and type" do
     registering(Configured)
-    LagrangeTestKit.Config.with_config(:lagrange_model_access, %{Rates => [rates: ["secret-rate"]]})
+
+    LagrangeTestKit.Config.with_config(:lagrange_model_access, %{
+      Rates => [rates: ["secret-rate"]]
+    })
 
     message = boot_error()
     assert message =~ "Lagrange.ModelAccess.ExtensionContractTest.Rates"
-    assert message =~ "`config :lagrange_model_access, Lagrange.ModelAccess.ExtensionContractTest.Rates, rates:`"
+
+    assert message =~
+             "`config :lagrange_model_access, Lagrange.ModelAccess.ExtensionContractTest.Rates, rates:`"
+
     assert message =~ "must be a string"
     refute message =~ "secret-rate"
   end
@@ -266,7 +297,10 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     log = capture_log(fn -> Platform.warn_waiting(TestRepo, oban()) end)
     assert [_one] = Regex.scan(~r/the queue gone_work holds 2 available jobs/, log)
 
-    assert TestRepo.aggregate(from(job in Oban.Job, where: job.queue == "gone_work" and job.state == "available"), :count) ==
+    assert TestRepo.aggregate(
+             from(job in Oban.Job, where: job.queue == "gone_work" and job.state == "available"),
+             :count
+           ) ==
              2
   end
 
@@ -284,7 +318,12 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   defp define_router(name, paths) do
     module = Module.concat([__MODULE__, name, Router])
     routes = Macro.escape(Enum.map(paths, &%{path: &1}))
-    Module.create(module, quote(do: def(__routes__, do: unquote(routes))), Macro.Env.location(__ENV__))
+
+    Module.create(
+      module,
+      quote(do: def(__routes__, do: unquote(routes))),
+      Macro.Env.location(__ENV__)
+    )
 
     on_exit(fn ->
       :code.purge(module)

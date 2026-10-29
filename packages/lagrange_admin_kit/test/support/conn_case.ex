@@ -27,7 +27,11 @@ defmodule LagrangeAdminKit.ConnCase do
 
   @doc false
   def context(tags),
-    do: signed_in(Lagrange.TestKit.Context.build(tags, %{conn: Phoenix.ConnTest.build_conn()}), tags)
+    do:
+      signed_in(
+        Lagrange.TestKit.Context.build(tags, %{conn: Phoenix.ConnTest.build_conn()}),
+        tags
+      )
 
   defp signed_in(context, %{signed_in: :operator}) do
     context = Lagrange.TestKit.Context.build(%{given: [:operator]}, context)

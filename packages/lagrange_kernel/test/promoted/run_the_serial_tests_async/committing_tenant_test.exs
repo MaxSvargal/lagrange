@@ -11,15 +11,20 @@ defmodule Lagrange.Promoted.RunTheSerialTestsAsync.CommittingTenantTest.Sandboxe
     tenant = Ecto.UUID.generate()
 
     for i <- 1..20 do
-      Repo.query!("INSERT INTO tenant_notes (id, tenant_id, body, inserted_at) VALUES ($1, $2, $3, now())", [
-        Ecto.UUID.dump!(Ecto.UUID.generate()),
-        Ecto.UUID.dump!(tenant),
-        "sandboxed #{i}"
-      ])
+      Repo.query!(
+        "INSERT INTO tenant_notes (id, tenant_id, body, inserted_at) VALUES ($1, $2, $3, now())",
+        [
+          Ecto.UUID.dump!(Ecto.UUID.generate()),
+          Ecto.UUID.dump!(tenant),
+          "sandboxed #{i}"
+        ]
+      )
     end
 
     assert %{rows: [[20]]} =
-             Repo.query!("SELECT count(*) FROM tenant_notes WHERE tenant_id = $1", [Ecto.UUID.dump!(tenant)])
+             Repo.query!("SELECT count(*) FROM tenant_notes WHERE tenant_id = $1", [
+               Ecto.UUID.dump!(tenant)
+             ])
   end
 end
 
@@ -38,15 +43,22 @@ defmodule Lagrange.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
   @moduletag :committing
 
   defp insert!(tenant, body) do
-    Repo.query!("INSERT INTO tenant_notes (id, tenant_id, body, inserted_at) VALUES ($1, $2, $3, now())", [
-      Ecto.UUID.dump!(Ecto.UUID.generate()),
-      Ecto.UUID.dump!(tenant),
-      body
-    ])
+    Repo.query!(
+      "INSERT INTO tenant_notes (id, tenant_id, body, inserted_at) VALUES ($1, $2, $3, now())",
+      [
+        Ecto.UUID.dump!(Ecto.UUID.generate()),
+        Ecto.UUID.dump!(tenant),
+        body
+      ]
+    )
   end
 
   defp count(tenant) do
-    %{rows: [[n]]} = Repo.query!("SELECT count(*) FROM tenant_notes WHERE tenant_id = $1", [Ecto.UUID.dump!(tenant)])
+    %{rows: [[n]]} =
+      Repo.query!("SELECT count(*) FROM tenant_notes WHERE tenant_id = $1", [
+        Ecto.UUID.dump!(tenant)
+      ])
+
     n
   end
 
@@ -70,9 +82,11 @@ defmodule Lagrange.Promoted.RunTheSerialTestsAsync.CommittingTenantTest do
 
   @tag subject: "testing/FR-083/delete-removes-only-own-tenants"
   property "deleting a tenant removes its rows and keeps every other tenant's" do
-    check all own <- integer(0..8),
-              others <- list_of(integer(0..5), min_length: 1, max_length: 4),
-              max_runs: 25 do
+    check all(
+            own <- integer(0..8),
+            others <- list_of(integer(0..5), min_length: 1, max_length: 4),
+            max_runs: 25
+          ) do
       tenant = Ecto.UUID.generate()
       other_tenants = Enum.map(others, &{Ecto.UUID.generate(), &1})
 

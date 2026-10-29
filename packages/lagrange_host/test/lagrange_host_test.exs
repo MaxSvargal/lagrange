@@ -63,7 +63,8 @@ defmodule LagrangeHostTest do
   describe "deployment/FR-083/S1: a second product deploys with data alone" do
     @tag timeout: 300_000
     test "the demo product is built, sealed and current from its own data", %{tmp_dir: work} do
-      assert {:ok, report} = LagrangeHost.Rehearse.run(LagrangeHost.Rehearse.fixture("demo"), work)
+      assert {:ok, report} =
+               LagrangeHost.Rehearse.run(LagrangeHost.Rehearse.fixture("demo"), work)
 
       assert report.release == "demo"
       assert report.current == report.sha

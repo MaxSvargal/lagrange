@@ -314,7 +314,9 @@ defmodule Lagrange.Engine.Artifacts do
     ref = make_ref()
 
     with :ok <-
-           Lagrange.Engine.Store.put_stream(key, measured(source, ref), media_type, kind: :artifact),
+           Lagrange.Engine.Store.put_stream(key, measured(source, ref), media_type,
+             kind: :artifact
+           ),
          {:ok, byte_size, digest} <- measurement(ref) do
       {:ok,
        %{

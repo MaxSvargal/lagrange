@@ -73,8 +73,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   platform, marked `X-Axonn-Upstream-Failed` (`routing/FR-058`). A response
   the sandbox sent is never an error, so it never reaches that route.
 
-  The platform's upstreams are `platform_upstreams:`, else the config's,
-  else `AXONN_PLATFORM_UPSTREAM`; with none, no error route is written.
+  The platform's upstreams are `platform_upstreams:`, else the config's;
+  with none, no error route is written.
   """
   @spec place(map(), [map()], keyword()) :: map()
   def place(config, routes, opts \\ []) do
@@ -136,8 +136,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   defp platform_upstreams(opts) do
     Keyword.get(opts, :platform_upstreams) ||
-      Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:platform_upstreams] ||
-      String.split(Lagrange.Env.get("AXONN_PLATFORM_UPSTREAM") || "")
+      Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:platform_upstreams] || []
   end
 
   @doc """
@@ -349,7 +348,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   defp socket_path(opts) do
     Keyword.get(opts, :admin_socket) ||
-      Lagrange.Env.get("AXONN_CADDY_ADMIN_SOCKET") ||
       Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:admin_socket] ||
       "/run/caddy-admin/admin.sock"
   end

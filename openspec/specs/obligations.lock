@@ -1831,6 +1831,12 @@ testing/FR-300	e40d14d12a13
 testing/FR-301	67118dc348aa
 	testing/FR-301/S1	e82dcbe4953f
 	testing/FR-301/S2	54f17a8948c3
+testing/FR-302	986595453817
+	testing/FR-302/S1	2af5e6d06d64
+	testing/FR-302/S2	798b0ef3bc8e
+	testing/FR-302/S3	d435bf03686b
+	testing/FR-302/S4	3f7831da0501
+	testing/FR-302/S5	43ebd3365cad
 testing/FR-303	954b039d360e
 	testing/FR-303/S1	1e956200ef6f
 	testing/FR-303/S2	d16b7e493e83

@@ -35,12 +35,16 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   @spec waiting?(String.t()) :: boolean()
   def waiting?(sandbox_id) do
     sandbox_id = to_string(sandbox_id)
-    Lagrange.Resource.repo().exists?(from(job in waits(), where: job.args["sandbox_id"] == ^sandbox_id))
+
+    Lagrange.Resource.repo().exists?(
+      from(job in waits(), where: job.args["sandbox_id"] == ^sandbox_id)
+    )
   end
 
   @doc "The sandboxes whose start is waiting for capacity."
   @spec waiting_ids() :: [String.t()]
-  def waiting_ids, do: Lagrange.Resource.repo().all(from(job in waits(), select: job.args["sandbox_id"]))
+  def waiting_ids,
+    do: Lagrange.Resource.repo().all(from(job in waits(), select: job.args["sandbox_id"]))
 
   @doc "Moves every snoozed wait forward to now, after room appeared."
   @spec wake() :: :ok

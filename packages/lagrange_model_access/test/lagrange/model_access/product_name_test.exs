@@ -31,15 +31,24 @@ defmodule Lagrange.ModelAccess.ProductNameTest do
   defp surfaces(workspace) do
     {:ok, %{name: studio}} = Lagrange.Passkeys.relying_party(:studio)
     {:ok, %{name: admin}} = Lagrange.Passkeys.relying_party(:admin)
-    %URI{query: query} = URI.parse(Lagrange.Operators.Totp.otpauth_uri("op@example.com", "secret"))
 
-    [studio, String.trim_trailing(admin, " admin"), URI.decode_query(query)["issuer"], mcp_server_name(workspace)]
+    %URI{query: query} =
+      URI.parse(Lagrange.Operators.Totp.otpauth_uri("op@example.com", "secret"))
+
+    [
+      studio,
+      String.trim_trailing(admin, " admin"),
+      URI.decode_query(query)["issuer"],
+      mcp_server_name(workspace)
+    ]
   end
 
   defp mcp_server_name(workspace) do
     token = Grants.grant({:variant, Ash.UUID.generate(), workspace})
 
-    body = JSON.encode!(%{"jsonrpc" => "2.0", "id" => 1, "method" => "initialize", "params" => %{}})
+    body =
+      JSON.encode!(%{"jsonrpc" => "2.0", "id" => 1, "method" => "initialize", "params" => %{}})
+
     {200, reply} = Lagrange.Engine.Mcp.handle("POST", token, body)
     JSON.decode!(reply)["result"]["serverInfo"]["name"]
   end

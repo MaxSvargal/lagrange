@@ -93,7 +93,10 @@ defmodule Lagrange.Observability.Metrics do
 
   defp for_entry(%{kind: :health, prefix: prefix}, _thresholds),
     do: [
-      last_value(Names.name([:lagrange, :health], :stuck_runs), event_name: prefix, measurement: :stuck_runs),
+      last_value(Names.name([:lagrange, :health], :stuck_runs),
+        event_name: prefix,
+        measurement: :stuck_runs
+      ),
       last_value(Names.name([:lagrange, :health], :failed_compensations),
         event_name: prefix,
         measurement: :failed_compensations

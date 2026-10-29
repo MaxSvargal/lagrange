@@ -69,7 +69,8 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, _scope} = Scope.for_tenant(tenant)
 
-      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :built], _, %{tenant_id: tenant_id}}
+      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :built], _,
+                      %{tenant_id: tenant_id}}
 
       assert tenant_id == tenant.id
     end

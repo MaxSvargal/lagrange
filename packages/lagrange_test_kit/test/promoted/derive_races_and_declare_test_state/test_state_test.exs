@@ -36,7 +36,9 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.TestStateTagsTest do
 
     {pid, ref} =
       spawn_monitor(fn ->
-        context = LagrangeTestKit.State.setup(Map.merge(%{module: __MODULE__, test: :child}, tags))
+        context =
+          LagrangeTestKit.State.setup(Map.merge(%{module: __MODULE__, test: :child}, tags))
+
         body.(Map.new(context))
         send(parent, {:context, self(), Map.new(context)})
 

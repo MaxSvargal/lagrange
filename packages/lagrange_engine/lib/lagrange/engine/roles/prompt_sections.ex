@@ -287,7 +287,9 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     end
   end
 
-  defp build_facts(%Lagrange.Engine.Run{} = run), do: Lagrange.Engine.run_facts(run, authorize?: false)
+  defp build_facts(%Lagrange.Engine.Run{} = run),
+    do: Lagrange.Engine.run_facts(run, authorize?: false)
+
   defp build_facts(run), do: run
 
   @doc false

@@ -1,0 +1,42 @@
+defmodule Mix.Tasks.Lagrange.DoctorTest do
+  @moduledoc "`mix lagrange.doctor --env` runs the checks under the named Mix env (`platform/FR-073`)."
+  # Sync: node_global -- it sets the node's Mix env to reach the rerun path.
+  use ExUnit.Case, async: false
+
+  import ExUnit.CaptureIO
+
+  alias Mix.Tasks.Lagrange.Doctor
+
+  @tag subject: "Mix.Tasks.Lagrange.Doctor/env-reruns-under-named-env"
+  test "--env names another env: the checks rerun under it with the other options kept" do
+    previous = Mix.env()
+    Mix.env(:dev)
+    on_exit(fn -> Mix.env(previous) end)
+
+    output =
+      capture_io(fn ->
+        try do
+          Doctor.run(["--env", "test", "--skip", "queues"])
+        catch
+          :exit, {:shutdown, _status} -> :failed
+        end
+      end)
+
+    lines = String.split(output, "\n", trim: true)
+    assert "skip queues" in lines, output
+    assert Enum.any?(lines, &String.starts_with?(&1, "ok identity_from")), output
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Doctor/env-names-own-env-runs-in-place"
+  test "--env names the running env: the checks run in place" do
+    LagrangeTestKit.Shell.capture()
+
+    try do
+      Doctor.run(["--env", to_string(Mix.env()), "--skip", "queues"])
+    catch
+      :exit, {:shutdown, 1} -> :failed
+    end
+
+    assert_received {:mix_shell, :info, ["skip queues"]}
+  end
+end

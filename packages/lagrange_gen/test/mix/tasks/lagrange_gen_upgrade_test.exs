@@ -154,7 +154,10 @@ defmodule Mix.Tasks.LagrangeGen.UpgradeTest do
     address = changed["lib/test_web/client_address.ex"]
 
     assert address =~ "defmodule TestWeb.ClientAddress do"
-    assert address =~ "Application.get_env(:test, :trusted_proxies, LagrangeApp.RemoteIp.private())"
+
+    assert address =~
+             "Application.get_env(:test, :trusted_proxies, LagrangeApp.RemoteIp.private())"
+
     assert address =~ "LagrangeApp.RemoteIp.client(conn, trusted)"
     refute address =~ "Bitwise"
   end

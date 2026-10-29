@@ -3,12 +3,16 @@ defmodule Lagrange.Platform.TestSupport.Migrations.AddTenantNotesPolicy do
   use Ecto.Migration
 
   def up do
-    {create, _drop} = Lagrange.Resource.RowLevelSecurity.statements("tenant_notes", :tenant_id, :uuid)
+    {create, _drop} =
+      Lagrange.Resource.RowLevelSecurity.statements("tenant_notes", :tenant_id, :uuid)
+
     execute(create)
   end
 
   def down do
-    {_create, drop} = Lagrange.Resource.RowLevelSecurity.statements("tenant_notes", :tenant_id, :uuid)
+    {_create, drop} =
+      Lagrange.Resource.RowLevelSecurity.statements("tenant_notes", :tenant_id, :uuid)
+
     execute(drop)
   end
 end

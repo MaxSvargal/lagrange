@@ -18,6 +18,7 @@ defmodule Lagrange.Domain do
 
   defmacro __using__(opts) do
     ash = Keyword.get(opts, :ash, [])
+
     boundary =
       Keyword.get_lazy(opts, :boundary, fn ->
         raise ArgumentError,

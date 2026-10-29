@@ -62,7 +62,6 @@ product Lagrange.Billing.format_price/2
 product Lagrange.Billing.get_charge/2
 product Lagrange.Billing.included_tokens/2
 product Lagrange.Billing.next_plan/1
-product Lagrange.Billing.notification/1
 product Lagrange.Billing.offered_credit_packs/0
 product Lagrange.Billing.open_credit_purchases/1
 product Lagrange.Billing.open_renewal/1
@@ -72,7 +71,6 @@ product Lagrange.Billing.payments/1
 product Lagrange.Billing.payments?/0
 product Lagrange.Billing.payments_provider/0
 product Lagrange.Billing.payments_providers/0
-product Lagrange.Billing.payments_source?/1
 product Lagrange.Billing.period_standing!/1
 product Lagrange.Billing.prepaid?/1
 product Lagrange.Billing.sales_contact/0

@@ -192,7 +192,16 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   test "identity code does not mint its own randomness" do
     identity_files =
       Path.wildcard(
-        Path.join([@root, "packages", "lagrange_kernel", "lib", "lagrange", "accounts", "**", "*.ex"])
+        Path.join([
+          @root,
+          "packages",
+          "lagrange_kernel",
+          "lib",
+          "lagrange",
+          "accounts",
+          "**",
+          "*.ex"
+        ])
       ) ++
         Path.wildcard(
           Path.join([@root, "packages", "lagrange_kernel", "lib", "lagrange", "accounts.ex"])

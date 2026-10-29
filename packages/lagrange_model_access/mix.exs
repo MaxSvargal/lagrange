@@ -25,7 +25,11 @@ defmodule LagrangeModelAccess.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger], env: [lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]]]
+  def application,
+    do: [
+      extra_applications: [:logger],
+      env: [lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]]
+    ]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]

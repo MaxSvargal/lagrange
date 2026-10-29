@@ -351,7 +351,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     |> Ash.read!(authorize?: false)
   end
 
-  defp settled!(ctx, %Step{ask: kind} = step, stage) when not is_nil(kind), do: ask!(ctx, step, stage)
+  defp settled!(ctx, %Step{ask: kind} = step, stage) when not is_nil(kind),
+    do: ask!(ctx, step, stage)
+
   defp settled!(ctx, step, _stage), do: advance(ctx, successor(ctx, step))
 
   defp ask!(_ctx, step, stage) do
@@ -575,7 +577,10 @@ defmodule Lagrange.Engine.Flow.Runner do
           due = earliest(DateTime.add(now, step.every, :millisecond), stage.deadline_at)
 
           transact(fn ->
-            Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due}, scope: ctx.scope)
+            Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due},
+              scope: ctx.scope
+            )
+
             enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
           end)
         end

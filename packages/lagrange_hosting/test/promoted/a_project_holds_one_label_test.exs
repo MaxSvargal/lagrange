@@ -23,7 +23,6 @@ defmodule Lagrange.Hosting.Promoted.AProjectHoldsOneLabelTest do
 
   alias Lagrange.Hosting.Routing.Allocate
 
-
   test "a second allocation returns the label the project already holds" do
     project = %{id: Ash.UUID.generate(), name: "Sunny Harbor", tenant_id: Ash.UUID.generate()}
 

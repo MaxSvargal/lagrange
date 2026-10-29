@@ -35,6 +35,13 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     assert Declaration.identity() == Lagrange.Product.Info.identity(FixtureProduct)
   end
 
+  @tag subject: "Lagrange.Platform.Application/ash-domains-of-apps-built-on-the-product"
+  test "a product held by an app the extensions build on boots without an Ash-domain warning" do
+    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.boot!() end)
+
+    refute log =~ "declares the Ash domain Lagrange.ModelAccess"
+  end
+
   @tag scenario: "platform/FR-068/S3"
   test "every failing boot check is reported in one raise" do
     checks = [
@@ -74,14 +81,21 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-068/S5"
   test "the guard runs as a boot check, and a product's own guard child still starts" do
-    children = Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
+    children =
+      Platform.children(TestRepo, [], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
 
     refute Enum.any?(children, &match?(%{start: {Lagrange.Storage.Repository.Guard, _, _}}, &1))
-    assert {:ok, pid} = Supervisor.start_link([Lagrange.Storage.Repository.Guard], strategy: :one_for_one)
+
+    assert {:ok, pid} =
+             Supervisor.start_link([Lagrange.Storage.Repository.Guard], strategy: :one_for_one)
+
     assert Supervisor.which_children(pid) == []
     Supervisor.stop(pid)
 
-    LagrangeTestKit.Config.with_config(:lagrange_storage, %{Lagrange.Storage.Repository.Guard => [verify_at_boot?: true]})
+    LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+      Lagrange.Storage.Repository.Guard => [verify_at_boot?: true]
+    })
+
     LagrangeTestKit.Env.with_env(%{"PATH" => ""})
 
     assert assert_raise(ArgumentError, &Platform.boot!/0).message =~ "cannot run git on this node"
@@ -89,9 +103,12 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
   @tag scenario: "platform/FR-070/S1"
   test "sign-in links carry the base URL a product maps from its own variable" do
-    LagrangeTestKit.Config.with_config(:lagrange_kernel, identity_base_url: "https://reelsberry.test/")
+    LagrangeTestKit.Config.with_config(:lagrange_kernel,
+      identity_base_url: "https://reelsberry.test/"
+    )
 
-    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") == "https://reelsberry.test/sign-in/token"
+    assert Lagrange.Accounts.IdentityUrl.absolute("/sign-in/token") ==
+             "https://reelsberry.test/sign-in/token"
   end
 
   @tag scenario: "platform/FR-070/S2"

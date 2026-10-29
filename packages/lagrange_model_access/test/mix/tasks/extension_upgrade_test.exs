@@ -34,12 +34,17 @@ defmodule Mix.Tasks.ExtensionUpgradeTest do
 
   defp project do
     test_project(
-      files: %{"lib/test/sender.ex" => @caller, "config/config.exs" => @config, "config/runtime.exs" => @runtime}
+      files: %{
+        "lib/test/sender.ex" => @caller,
+        "config/config.exs" => @config,
+        "config/runtime.exs" => @runtime
+      }
     )
   end
 
   defp upgrade(igniter, from \\ "old", to \\ "new") do
-    Enum.reduce(~w(lagrange_kernel lagrange_storage lagrange_billing), igniter, fn package, igniter ->
+    Enum.reduce(~w(lagrange_kernel lagrange_storage lagrange_billing), igniter, fn package,
+                                                                                   igniter ->
       Igniter.compose_task(igniter, "#{package}.upgrade", [from, to])
     end)
   end
@@ -64,8 +69,12 @@ defmodule Mix.Tasks.ExtensionUpgradeTest do
   @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/moves-the-split-keys-and-drops-the-derived-one"
   test "moves storage's and billing's keys to their packages and drops tenant_content_domains" do
     igniter = upgrade(project())
-    config = igniter.rewrite |> Rewrite.source!("config/config.exs") |> Rewrite.Source.get(:content)
-    runtime = igniter.rewrite |> Rewrite.source!("config/runtime.exs") |> Rewrite.Source.get(:content)
+
+    config =
+      igniter.rewrite |> Rewrite.source!("config/config.exs") |> Rewrite.Source.get(:content)
+
+    runtime =
+      igniter.rewrite |> Rewrite.source!("config/runtime.exs") |> Rewrite.Source.get(:content)
 
     assert config =~ "config :lagrange_platform, Lagrange.Outbox, retention_days: 7"
     refute config =~ "tenant_content_domains"

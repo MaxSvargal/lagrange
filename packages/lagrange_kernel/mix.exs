@@ -76,7 +76,11 @@ defmodule LagrangeKernel.MixProject do
   end
 
   defp aliases do
-    [cheat_sheets: ["spark.cheat_sheets --extensions Lagrange.Passkeys.Strategy,Lagrange.Product.Dsl"]]
+    [
+      cheat_sheets: [
+        "spark.cheat_sheets --extensions Lagrange.Passkeys.Strategy,Lagrange.Product.Dsl"
+      ]
+    ]
   end
 
   defp deps do

@@ -117,9 +117,14 @@ defmodule LagrangeGen.Resources do
   @doc "The resource of `entity`; a person's scope gives it one action per operation of `operations`."
   def resource(app, entity, operations \\ []) do
     case Plan.scope(entity) do
-      "organization" -> LagrangeGen.Resources.Scoped.resource(app, entity, operations, :organization)
-      "account" -> LagrangeGen.Resources.Scoped.resource(app, entity, operations, :account)
-      _visitor -> visitor_resource(app, entity)
+      "organization" ->
+        LagrangeGen.Resources.Scoped.resource(app, entity, operations, :organization)
+
+      "account" ->
+        LagrangeGen.Resources.Scoped.resource(app, entity, operations, :account)
+
+      _visitor ->
+        visitor_resource(app, entity)
     end
   end
 
@@ -323,7 +328,9 @@ defmodule LagrangeGen.Resources do
 
   defp constraints(_field), do: ""
 
-  defp atom(value) when is_binary(value), do: LagrangeGen.Source.raw(LagrangeGen.atom_source(value))
+  defp atom(value) when is_binary(value),
+    do: LagrangeGen.Source.raw(LagrangeGen.atom_source(value))
+
   defp atom(value), do: value
 
   defp default(nil), do: ""

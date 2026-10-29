@@ -32,7 +32,6 @@ defmodule Lagrange.Hosting.Promoted.AllocationAlwaysYieldsALabelTest do
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
   alias Lagrange.Hosting.Routing.Label
 
-
   @base "axonn.io"
 
   property "every project name yields a claimable label" do

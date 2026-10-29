@@ -180,7 +180,10 @@ defmodule LagrangeWeb.Shell.Layout do
           >
             {render_slot(@card)}
           </div>
-          <.inspector_dock :if={@arrangement == :project or @inspector != []} filled={@inspector != []}>
+          <.inspector_dock
+            :if={@arrangement == :project or @inspector != []}
+            filled={@inspector != []}
+          >
             {render_slot(@inspector)}
           </.inspector_dock>
         </div>

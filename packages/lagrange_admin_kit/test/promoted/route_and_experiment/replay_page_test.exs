@@ -20,7 +20,6 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ReplayPageTest do
   alias Lagrange.Operators.AuditEvent
   alias Lagrange.Platform.TestSupport.Generators
 
-
   setup %{conn: conn} do
     writer = Lagrange.Operators.grant_agent_configuration!(enrolled_operator(), authorize?: false)
     %{conn: conn, writer: writer}
@@ -66,7 +65,12 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ReplayPageTest do
     {tenant, scope} = Generators.Tenancy.tenant_with_scope()
 
     for n <- 1..count do
-      project = Lagrange.Engine.Test.Generators.Projects.project(owner_ref: tenant.id, name: "costed-#{route}-#{n}")
+      project =
+        Lagrange.Engine.Test.Generators.Projects.project(
+          owner_ref: tenant.id,
+          name: "costed-#{route}-#{n}"
+        )
+
       thread = Engine.open_thread!(tenant.id, project.id, %{title: "costed"}, scope: scope)
 
       run =

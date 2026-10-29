@@ -45,7 +45,8 @@ defmodule Lagrange.Hosting.Routing.CaddyReconcilerConfirmTest do
     assert CaddyReconciler.confirm(router(:failing)) == {:unconfirmed, :admin_api_down}
   end
 
-  @tag subject: "Lagrange.Hosting.Routing.CaddyReconciler/router-never-answers-unconfirmed-within-bound-exit"
+  @tag subject:
+         "Lagrange.Hosting.Routing.CaddyReconciler/router-never-answers-unconfirmed-within-bound-exit"
   test "a router that never answers is unconfirmed within the bound, not an exit" do
     name = router(:silent)
 

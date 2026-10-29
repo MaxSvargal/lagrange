@@ -40,7 +40,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}
       end
       """)
-      |> LagrangeGen.create_once(LagrangeGen.Extensions.snapshot_path(), LagrangeGen.Extensions.snapshot())
+      |> LagrangeGen.create_once(
+        LagrangeGen.Extensions.snapshot_path(),
+        LagrangeGen.Extensions.snapshot()
+      )
       |> LagrangeGen.create_module(LagrangeGen.domain(igniter), """
       defmodule #{domain} do
         @moduledoc "What this application stores."

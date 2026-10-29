@@ -156,7 +156,8 @@ if Mix.env() == :test do
       end
     end
 
-    defp isolated?(resource), do: Lagrange.Resource.Info.tenant_isolation_isolated?(resource) == true
+    defp isolated?(resource),
+      do: Lagrange.Resource.Info.tenant_isolation_isolated?(resource) == true
 
     defp missing_on(%{type: type}, examples) when type in [:update, :destroy] do
       for %{on: nil, name: name} <- examples do

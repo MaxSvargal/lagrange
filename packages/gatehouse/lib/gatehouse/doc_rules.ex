@@ -5,18 +5,16 @@ defmodule Gatehouse.DocRules do
   `known:` or a tracked file (`verification/FR-048`). The `(unenforced)`
   count against its ceiling, the rule count against its record and a doc
   over its byte row are reported, never failed (`testing/FR-059`); a byte
-  row naming no doc fails (`testing/FR-303`).
+  row naming no doc fails (`testing/FR-303`). A rule paragraph is a
+  paragraph or list item outside code fences, tables and generated regions
+  whose text says must, never, always, do not or SHALL.
 
   The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
   `count:`, `bytes:` and `unenforced:` (the files holding the rule count,
-  the byte ceilings and the `(unenforced)` ceiling; each optional) and
-  `known:` (refs that count as checks beside the gate steps) and `forbidden:`
-  (`{glob, pattern, why}` tuples: a line of a file under `glob` matching the
-  regex `pattern` fails the check, naming the file and line).
-
-  A rule paragraph is a paragraph or list item outside code fences, tables
-  and generated regions whose text says must, never, always, do not or
-  SHALL.
+  the byte ceilings and the `(unenforced)` ceiling; each optional),
+  `known:` (refs that count as checks beside the gate steps) and
+  `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
+  regex `pattern` fails, naming the file and line).
   """
 
   alias Gatehouse.Config

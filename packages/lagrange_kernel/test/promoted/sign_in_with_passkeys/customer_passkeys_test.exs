@@ -1,6 +1,5 @@
 # A scenario test stops running the day its change is archived.
 
-
 defmodule Lagrange.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
   @moduledoc """
   `accounts/FR-029/S1` to `S4`: a person's own passkeys through

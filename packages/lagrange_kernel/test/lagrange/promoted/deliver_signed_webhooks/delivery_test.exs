@@ -100,7 +100,11 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
   test "the configured run of failures disables the endpoint and tells the tenant", ctx do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks =>
-        Keyword.put(Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []), :disable_after, 3)
+        Keyword.put(
+          Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []),
+          :disable_after,
+          3
+        )
     })
 
     endpoint = register(ctx, "down.example.test", ["run.completed"])
@@ -122,7 +126,11 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
   test "a success between two failures keeps the endpoint enabled", ctx do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks =>
-        Keyword.put(Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []), :disable_after, 2)
+        Keyword.put(
+          Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Webhooks, []),
+          :disable_after,
+          2
+        )
     })
 
     endpoint = register(ctx, "flappy.example.test", ["run.completed"])

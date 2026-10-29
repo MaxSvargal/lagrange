@@ -34,7 +34,9 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     :ok
   end
 
-  defp chat, do: with_config(:lagrange_kernel, [{Telegram, Keyword.put(@telegram, :operator_chat_id, @chat)}])
+  defp chat,
+    do:
+      with_config(:lagrange_kernel, [{Telegram, Keyword.put(@telegram, :operator_chat_id, @chat)}])
 
   defp fire(rule) do
     Alert

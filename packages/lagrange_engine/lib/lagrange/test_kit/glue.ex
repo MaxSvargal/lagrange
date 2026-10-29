@@ -19,6 +19,9 @@ if Mix.env() == :test do
     @doc false
     @spec impl() :: module()
     def impl,
-      do: :lagrange_engine |> Lagrange.Config.fetch_env!(Lagrange.Engine.Test) |> Keyword.fetch!(:glue)
+      do:
+        :lagrange_engine
+        |> Lagrange.Config.fetch_env!(Lagrange.Engine.Test)
+        |> Keyword.fetch!(:glue)
   end
 end

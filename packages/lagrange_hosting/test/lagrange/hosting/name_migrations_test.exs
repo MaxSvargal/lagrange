@@ -12,7 +12,8 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
   @expansion MyApp.Repo.Migrations.MoveHostingNames
   @contraction MyApp.Repo.Migrations.MoveTheOldNodeHostingNames
 
-  unless Code.ensure_loaded?(@expansion), do: Code.require_file("move_hosting_names.exs", @templates)
+  unless Code.ensure_loaded?(@expansion),
+    do: Code.require_file("move_hosting_names.exs", @templates)
 
   unless Code.ensure_loaded?(@contraction),
     do: Code.require_file("move_the_old_node_hosting_names.exs", @templates)
@@ -21,7 +22,12 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
     job = insert_job("Axonn.Hosting.Workers.ColdStartWorker")
     routing = insert_job("Axonn.Routing.Workers.Verify")
     other = insert_job("Lagrange.Engine.Workers.RunReconcileWorker")
-    run = insert_run("Axonn.Hosting.ApplicationSecret", "Axonn.Hosting.ApplicationSecret.Effects.RefreshWorkspaces")
+
+    run =
+      insert_run(
+        "Axonn.Hosting.ApplicationSecret",
+        "Axonn.Hosting.ApplicationSecret.Effects.RefreshWorkspaces"
+      )
 
     migrate!(1, @expansion, :up)
 
@@ -30,7 +36,10 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
     assert worker(other) == "Lagrange.Engine.Workers.RunReconcileWorker"
 
     assert names(run) ==
-             ["Lagrange.Hosting.ApplicationSecret", "Lagrange.Hosting.ApplicationSecret.Effects.RefreshWorkspaces"]
+             [
+               "Lagrange.Hosting.ApplicationSecret",
+               "Lagrange.Hosting.ApplicationSecret.Effects.RefreshWorkspaces"
+             ]
 
     migrate!(2, @expansion, :up)
     assert worker(job) == "Lagrange.Hosting.Workers.ColdStartWorker"
@@ -63,7 +72,11 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
 
     assert worker(stray) == "Lagrange.Hosting.Workers.ReleaseSweep"
     assert worker(renamed) == "Lagrange.Hosting.Reconcile"
-    assert names(run) == ["Lagrange.Hosting.Routing.DomainRegistration", "Lagrange.Hosting.Routing.Effects.Attach"]
+
+    assert names(run) == [
+             "Lagrange.Hosting.Routing.DomainRegistration",
+             "Lagrange.Hosting.Routing.Effects.Attach"
+           ]
   end
 
   defp insert_job(worker) do
@@ -92,7 +105,9 @@ defmodule Lagrange.Hosting.NameMigrationsTest do
   end
 
   defp names(id) do
-    %{rows: [names]} = TestRepo.query!("SELECT resource, effect FROM effect_runs WHERE id = $1", [id])
+    %{rows: [names]} =
+      TestRepo.query!("SELECT resource, effect FROM effect_runs WHERE id = $1", [id])
+
     names
   end
 

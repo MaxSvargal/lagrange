@@ -1,5 +1,6 @@
 defmodule Lagrange.Storage.Extension do
   use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Storage and assets as a product registers them (`platform/FR-072`): the
   workspace session registry and supervisor, the assets domain and its

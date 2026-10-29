@@ -42,12 +42,17 @@ if Code.ensure_loaded?(Igniter) do
           )
 
         {igniter, product} ->
-          Igniter.Project.Module.find_and_update_module!(igniter, product, &add_entry(&1, extension))
+          Igniter.Project.Module.find_and_update_module!(
+            igniter,
+            product,
+            &add_entry(&1, extension)
+          )
       end
     end
 
     defp add_entry(zipper, extension) do
-      with {:ok, section} <- Function.move_to_function_call_in_current_scope(zipper, :extensions, 1),
+      with {:ok, section} <-
+             Function.move_to_function_call_in_current_scope(zipper, :extensions, 1),
            {:ok, body} <- Common.move_to_do_block(section) do
         case Function.move_to_function_call_in_current_scope(
                body,
@@ -65,7 +70,13 @@ if Code.ensure_loaded?(Igniter) do
 
     defp section(extension) do
       entries =
-        for module <- Enum.uniq(Enum.filter(Lagrange.Platform.Application.default_extensions(), &Code.ensure_loaded?/1) ++ [extension]),
+        for module <-
+              Enum.uniq(
+                Enum.filter(
+                  Lagrange.Platform.Application.default_extensions(),
+                  &Code.ensure_loaded?/1
+                ) ++ [extension]
+              ),
             do: "  extension(#{inspect(module)})\n"
 
       "extensions do\n#{entries}end\n"
@@ -77,7 +88,8 @@ if Code.ensure_loaded?(Igniter) do
           Keyword.has_key?(spec, :default),
           not Enum.any?(@config_files, &Config.configures_key?(igniter, &1, app, [key, option])),
           reduce: igniter do
-        igniter -> Config.configure_new(igniter, "runtime.exs", app, [key, option], spec[:default])
+        igniter ->
+          Config.configure_new(igniter, "runtime.exs", app, [key, option], spec[:default])
       end
     end
 
@@ -93,10 +105,16 @@ if Code.ensure_loaded?(Igniter) do
     defp mount(router, igniter) do
       Igniter.Project.Module.find_and_update_module!(igniter, router, fn zipper ->
         cond do
-          match?({:ok, _}, Function.move_to_function_call_in_current_scope(zipper, :lagrange_routes, [0, 1])) ->
+          match?(
+            {:ok, _},
+            Function.move_to_function_call_in_current_scope(zipper, :lagrange_routes, [0, 1])
+          ) ->
             {:ok, zipper}
 
-          match?({:ok, _}, Function.move_to_function_call_in_current_scope(zipper, :shell_pipelines, 1)) ->
+          match?(
+            {:ok, _},
+            Function.move_to_function_call_in_current_scope(zipper, :shell_pipelines, 1)
+          ) ->
             {:ok, Common.add_code(zipper, "lagrange_routes()")}
 
           true ->

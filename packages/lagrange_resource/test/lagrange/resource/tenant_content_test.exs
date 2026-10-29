@@ -40,7 +40,9 @@ defmodule Lagrange.Resource.TenantContentTest do
     assert Exception.message(error) =~ inspect(module)
 
     assert {_module, {:ok, _}} =
-             compile(~s{key(:tenant_id)\nexport(false)\nexport_reason("rebuilt from exported rows")})
+             compile(
+               ~s{key(:tenant_id)\nexport(false)\nexport_reason("rebuilt from exported rows")}
+             )
   end
 
   defp compile(declaration, opts \\ []) do

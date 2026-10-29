@@ -383,7 +383,8 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
 
     defp gen(args),
       do:
-        "mix do deps.loadpaths --no-deps-check + deps.compile lagrange_gen + lagrange_gen.gen." <> args
+        "mix do deps.loadpaths --no-deps-check + deps.compile lagrange_gen + lagrange_gen.gen." <>
+          args
 
     @doc "Runs `mix ash.codegen` in `dir` under one unit of the `:ash_codegen` share, when declared."
     def codegen(dir, env), do: shared(:ash_codegen, fn -> shell(dir, env, @codegen) end)

@@ -224,7 +224,7 @@ defmodule LagrangeTestKit do
     )
 
     Mix.shell(LagrangeTestKit.Shell)
-    if closer, do: ExUnit.after_suite(closer)
+    if closer, do: ExUnit.after_suite(after_last_run(closer))
     if storage = opts[:storage], do: use_storage(storage)
     if objects = opts[:objects], do: use_bucket(objects, env)
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
@@ -348,6 +348,16 @@ defmodule LagrangeTestKit do
           Logger.configure(level: :none)
           Database.close(run)
         end
+    end
+  end
+
+  defp after_last_run(closer) do
+    repeats = ExUnit.configuration()[:repeat_until_failure] || 0
+    runs = :counters.new(1, [])
+
+    fn result ->
+      :counters.add(runs, 1, 1)
+      if result.failures > 0 or :counters.get(runs, 1) > repeats, do: closer.(result)
     end
   end
 

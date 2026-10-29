@@ -60,7 +60,8 @@ defmodule LagrangeWeb.Shell.Live.PanesCallbackTest do
             use LagrangeWeb.Shell.Live
 
             @impl LagrangeWeb.Shell.Live
-            def panes, do: [asks: %{review: LagrangeWeb.Shell.Live.PanesCallbackTest.NotAComponent}]
+            def panes,
+              do: [asks: %{review: LagrangeWeb.Shell.Live.PanesCallbackTest.NotAComponent}]
           end
         end
       )

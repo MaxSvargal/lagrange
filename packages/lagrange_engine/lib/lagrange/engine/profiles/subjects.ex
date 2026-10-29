@@ -73,7 +73,9 @@ defmodule Lagrange.Engine.Profiles.Subjects do
   @spec prompt_subjects() :: [subject()]
   def prompt_subjects do
     configured =
-      :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:prompt_subjects, [])
+      :lagrange_engine
+      |> Lagrange.Config.get_env(__MODULE__, [])
+      |> Keyword.get(:prompt_subjects, [])
 
     Enum.uniq(configured ++ Prompt.Subject.prompt_only())
   end

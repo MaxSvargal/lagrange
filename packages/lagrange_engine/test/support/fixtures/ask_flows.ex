@@ -194,8 +194,23 @@ defmodule Lagrange.Engine.Test.AskFlows.Chain do
 
   flow do
     step(:chain_a, run: B.Write, ask: :step_review, label: "A", description: "Writes a.")
-    step(:chain_b, run: B.Priced, ask: :step_review, inputs: [:chain_a], label: "B", description: "Reads a.")
-    step(:chain_c, run: B.Priced, ask: :step_review, inputs: [:chain_b], label: "C", description: "Reads b.")
+
+    step(:chain_b,
+      run: B.Priced,
+      ask: :step_review,
+      inputs: [:chain_a],
+      label: "B",
+      description: "Reads a."
+    )
+
+    step(:chain_c,
+      run: B.Priced,
+      ask: :step_review,
+      inputs: [:chain_b],
+      label: "C",
+      description: "Reads b."
+    )
+
     step(:chain_d, run: B.Priced, inputs: [:chain_a], label: "D", description: "Reads a only.")
   end
 end
@@ -220,7 +235,11 @@ defmodule Lagrange.Engine.Test.AskFlows.Variants do
       description: "Draws three covers to pick from."
     )
 
-    step(:use_cover, run: B.Collect, label: "Using the cover", description: "Reads the chosen cover.")
+    step(:use_cover,
+      run: B.Collect,
+      label: "Using the cover",
+      description: "Reads the chosen cover."
+    )
   end
 end
 

@@ -63,7 +63,9 @@ defmodule Lagrange.Engine.Bench.FlowOverhead do
   end
 
   defp measure_waits(scope) do
-    reports = for _ <- 1..@waiting, do: Test.run(Lagrange.Engine.Test.Flows.Waits, %{}, scope: scope)
+    reports =
+      for _ <- 1..@waiting, do: Test.run(Lagrange.Engine.Test.Flows.Waits, %{}, scope: scope)
+
     Enum.all?(reports, &(&1.run.state == :waiting)) || raise "a measured wait did not park"
 
     table = :ets.new(:flow_overhead, [:public, :set])

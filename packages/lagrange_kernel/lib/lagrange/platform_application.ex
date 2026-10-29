@@ -78,7 +78,10 @@ defmodule Lagrange.Platform.Application do
   def boot! do
     _ = Lagrange.Platform.Config.adopt_platform_keys()
     :ok = check!(checks())
-    Enum.each(contributors(), fn {extension, _options} -> :ok = Extension.get(extension, :boot) end)
+
+    Enum.each(contributors(), fn {extension, _options} ->
+      :ok = Extension.get(extension, :boot)
+    end)
   end
 
   @doc """
@@ -115,11 +118,19 @@ defmodule Lagrange.Platform.Application do
   @doc false
   @spec line(result()) :: String.t()
   def line(%{check: check, status: status, fix: fix}),
-    do: Enum.join(Enum.reject([status, check, fix && Enum.join(String.split(fix), " ")], &is_nil/1), " ")
+    do:
+      Enum.join(
+        Enum.reject([status, check, fix && Enum.join(String.split(fix), " ")], &is_nil/1),
+        " "
+      )
 
   defp run(checks, skip) do
     {declaration, loaded} = load_declaration()
-    named = [{:product, fn _declaration -> Enum.map(loaded, &{:error, &1}) end} | Enum.map(checks, &named/1)]
+
+    named = [
+      {:product, fn _declaration -> Enum.map(loaded, &{:error, &1}) end}
+      | Enum.map(checks, &named/1)
+    ]
 
     for {name, check} <- named,
         outcome <- if(to_string(name) in skip, do: [:skip], else: outcomes(check, declaration)),
@@ -172,7 +183,8 @@ defmodule Lagrange.Platform.Application do
   end
 
   defp extension_checks do
-    for {extension, _options} <- contributors(), {name, check} <- Extension.get(extension, :boot_checks) do
+    for {extension, _options} <- contributors(),
+        {name, check} <- Extension.get(extension, :boot_checks) do
       {"#{inspect(extension)}.#{name}",
        fn _declaration ->
          case check.() do
@@ -186,7 +198,9 @@ defmodule Lagrange.Platform.Application do
   defp left_out_defaults do
     registered = product() && Info.extensions(product())
 
-    for extension <- default_extensions(), registered != nil, not Enum.any?(registered, &(&1.module == extension)) do
+    for extension <- default_extensions(),
+        registered != nil,
+        not Enum.any?(registered, &(&1.module == extension)) do
       {:warn,
        "the product's `extensions` section leaves out #{inspect(extension)}, which a product " <>
          "without the section runs. Register it if the product needs it."}
@@ -210,7 +224,9 @@ defmodule Lagrange.Platform.Application do
           entries |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> length() > 1 do
         {:error,
          "the queue #{inspect(queue)} is declared with different limits: " <>
-           Enum.map_join(entries, ", ", fn {_queue, limit, ext} -> "#{limit} by #{inspect(ext)}" end) <>
+           Enum.map_join(entries, ", ", fn {_queue, limit, ext} ->
+             "#{limit} by #{inspect(ext)}"
+           end) <>
            ". Give it one limit, or override it in `config :<otp_app>, Oban, queues:`."}
       end
 
@@ -261,8 +277,7 @@ defmodule Lagrange.Platform.Application do
         {option, spec} <- schema,
         message = invalid_key(Lagrange.Config.get_env(app, key, []), option, spec),
         message != nil do
-      {:error,
-       "#{inspect(extension)}: `config :#{app}, #{inspect(key)}, #{option}:` #{message}."}
+      {:error, "#{inspect(extension)}: `config :#{app}, #{inspect(key)}, #{option}:` #{message}."}
     end
   end
 
@@ -310,7 +325,11 @@ defmodule Lagrange.Platform.Application do
   end
 
   defp routers do
-    listed = for {app, _description, _version} <- Application.loaded_applications(), module <- Application.spec(app, :modules) || [], do: module
+    listed =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          module <- Application.spec(app, :modules) || [],
+          do: module
+
     loaded = for {module, _file} <- :code.all_loaded(), do: module
 
     for module <- Enum.uniq(listed ++ loaded),
@@ -320,7 +339,8 @@ defmodule Lagrange.Platform.Application do
         do: module
   end
 
-  defp webhook_route?(router), do: Enum.any?(router.__routes__(), &(&1.path == "/webhooks/:source"))
+  defp webhook_route?(router),
+    do: Enum.any?(router.__routes__(), &(&1.path == "/webhooks/:source"))
 
   defp read(reader) do
     fn _declaration ->
@@ -364,6 +384,7 @@ defmodule Lagrange.Platform.Application do
   def oban_config(repo, overrides \\ []) do
     {queues, overrides} = Keyword.pop(overrides, :queues, [])
     {crontab, overrides} = Keyword.pop(overrides, :crontab, [])
+
     Keyword.merge(
       [
         repo: repo,
@@ -418,7 +439,10 @@ defmodule Lagrange.Platform.Application do
         {Lagrange.Platform.Drain, stages: fn -> gathered(:running) end},
         {AshAuthentication.Supervisor, [otp_app: :lagrange_kernel]},
         Supervisor.child_spec(
-          {Task, fn -> if repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox, do: warn_waiting(repo, oban) end},
+          {Task,
+           fn ->
+             if repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox, do: warn_waiting(repo, oban)
+           end},
           id: :waiting_jobs_check,
           restart: :temporary
         )
@@ -447,7 +471,8 @@ defmodule Lagrange.Platform.Application do
   @spec warn_waiting(module(), keyword()) :: :ok
   def warn_waiting(repo, oban) do
     if is_list(oban[:queues]) do
-      for {queue, count} <- waiting(repo, Keyword.keys(oban[:queues]), prefix: oban[:prefix] || "public") do
+      for {queue, count} <-
+            waiting(repo, Keyword.keys(oban[:queues]), prefix: oban[:prefix] || "public") do
         Logger.warning(
           "the queue #{queue} holds #{count} available jobs and no registered extension runs it: " <>
             "they wait until its extension is registered again."

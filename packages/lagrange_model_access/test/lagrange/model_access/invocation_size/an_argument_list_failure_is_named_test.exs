@@ -21,7 +21,8 @@ defmodule Lagrange.ModelAccess.InvocationSize.AnArgumentListFailureIsNamedTest d
     # MEASURED 2026-09-03, Studio session 01a0676d-6c8f-75fb-8b66-1e3272e5ec62:
     # the `:designer` variant carried `exit_status: 7` and was reported as
     # `:no_terminal_event` with `bytes: 0, tail: ""`.
-    assert {:invocation_too_large, detail} = Lagrange.ModelAccess.Cli.Events.harness_failure(7, "")
+    assert {:invocation_too_large, detail} =
+             Lagrange.ModelAccess.Cli.Events.harness_failure(7, "")
 
     # ⚠️ The remedy has to point at the invocation rather than at the agent. The
     # whole value of this name over the residue is that the residue sends the
@@ -31,7 +32,8 @@ defmodule Lagrange.ModelAccess.InvocationSize.AnArgumentListFailureIsNamedTest d
     assert detail.remedy =~ "never started"
 
     # A nil tail is the same failure: nothing was written either way.
-    assert {:invocation_too_large, _detail} = Lagrange.ModelAccess.Cli.Events.harness_failure(7, nil)
+    assert {:invocation_too_large, _detail} =
+             Lagrange.ModelAccess.Cli.Events.harness_failure(7, nil)
   end
 
   @tag subject: "Lagrange.ModelAccess.Cli.Events/child-exited-7-after-writing"

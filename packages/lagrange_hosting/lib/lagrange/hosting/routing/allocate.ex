@@ -124,7 +124,10 @@ defmodule Lagrange.Hosting.Routing.Allocate do
   defp walk([candidate | rest], project_id, tenant_id, opts) do
     params = %{project_id: project_id, label: candidate, tenant_id: tenant_id}
 
-    case Lagrange.Hosting.Routing.claim_project_label(params, Keyword.put(opts, :authorize?, false)) do
+    case Lagrange.Hosting.Routing.claim_project_label(
+           params,
+           Keyword.put(opts, :authorize?, false)
+         ) do
       {:ok, %{label: label}} ->
         {:ok, label}
 

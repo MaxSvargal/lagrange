@@ -91,9 +91,12 @@ defmodule Lagrange.Engine.Test.Generators.Engine do
     {:ok, _} =
       Lagrange.Platform.TestRepo.transaction(fn ->
         %{rows: [[row]]} =
-          Lagrange.Platform.TestRepo.query!("SELECT to_jsonb(r) FROM engine_runs r WHERE id = $1", [
-            old
-          ])
+          Lagrange.Platform.TestRepo.query!(
+            "SELECT to_jsonb(r) FROM engine_runs r WHERE id = $1",
+            [
+              old
+            ]
+          )
 
         Lagrange.Platform.TestRepo.query!(
           "UPDATE engine_runs SET state = 'completed' WHERE id = $1",

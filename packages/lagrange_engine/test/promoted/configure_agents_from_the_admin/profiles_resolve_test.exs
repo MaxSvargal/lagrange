@@ -77,7 +77,12 @@ defmodule Lagrange.Promoted.ConfigureAgentsFromTheAdmin.ProfilesResolveTest do
   describe "no registry, the shipped pipeline" do
     @tag subject: "Lagrange.Engine.Profiles.Defaults/unreadable-registry-resolves-to-shipped"
     test "an unreadable registry resolves to the shipped defaults and says so" do
-      for subject <- ["briefer.brief.execute", "coder.execute", "verifier.plan", "verifier.execute"],
+      for subject <- [
+            "briefer.brief.execute",
+            "coder.execute",
+            "verifier.plan",
+            "verifier.execute"
+          ],
           attempt <- 1..3 do
         resolved = Profiles.resolve(subject, Context.unavailable(attempt: attempt))
         shipped = Defaults.for(subject)

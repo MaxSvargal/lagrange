@@ -40,7 +40,9 @@ defmodule LagrangeAdminWeb.AtlasLive.Feed do
   def init(opts) do
     ttl =
       Keyword.get_lazy(opts, :ttl_ms, fn ->
-        :lagrange_admin_kit |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.get(:ttl_ms, 4_000)
+        :lagrange_admin_kit
+        |> Lagrange.Config.get_env(__MODULE__, [])
+        |> Keyword.get(:ttl_ms, 4_000)
       end)
 
     {:ok,
@@ -72,7 +74,11 @@ defmodule LagrangeAdminWeb.AtlasLive.Feed do
   def handle_call({:publish, _snapshot}, _from, %{ttl: 0} = state), do: {:reply, :ok, state}
 
   def handle_call({:publish, snapshot}, {pid, _tag}, state) do
-    Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), state.topic, {__MODULE__, snapshot})
+    Phoenix.PubSub.broadcast(
+      Lagrange.Platform.Config.pubsub(),
+      state.topic,
+      {__MODULE__, snapshot}
+    )
 
     {:reply, :ok,
      %{release(state, pid) | snapshot: snapshot, read_at: System.monotonic_time(:millisecond)}}

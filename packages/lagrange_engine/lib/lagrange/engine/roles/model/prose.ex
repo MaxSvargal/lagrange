@@ -247,7 +247,11 @@ defmodule Lagrange.Engine.Roles.Model.Prose do
   def flush_text(key, %Identity{} = identity, phase, state) when key in @text_keys do
     case :ets.lookup(state, state_key(key)) do
       [{_key, pending, _last_flush}] when is_binary(pending) and pending != "" ->
-        :ets.insert(state, {state_key(key), "", Lagrange.Engine.Clock.monotonic_time(:millisecond)})
+        :ets.insert(
+          state,
+          {state_key(key), "", Lagrange.Engine.Clock.monotonic_time(:millisecond)}
+        )
+
         emit_text(identity, pending, phase)
 
       _empty_or_absent ->

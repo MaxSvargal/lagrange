@@ -23,7 +23,11 @@ defmodule Mix.Tasks.Host.Probe do
     item =
       case probed do
         {:ok, 0} ->
-          LagrangeHost.Report.item("ok", "sandbox-launch", "the serving release launches a sandbox")
+          LagrangeHost.Report.item(
+            "ok",
+            "sandbox-launch",
+            "the serving release launches a sandbox"
+          )
 
         {:ok, _} ->
           LagrangeHost.Report.item(

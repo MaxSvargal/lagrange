@@ -420,7 +420,8 @@ defmodule Lagrange.Engine do
     do: run |> content(:design_request, opts) |> nil_if_empty()
 
   @doc "A stage's `output`, `plan`, `self_check_detail` or `size`, from its artifacts (`engine/FR-436`)."
-  @spec stage_product(Lagrange.Engine.Stage.t(), Lagrange.Engine.StageProducts.field()) :: map() | nil
+  @spec stage_product(Lagrange.Engine.Stage.t(), Lagrange.Engine.StageProducts.field()) ::
+          map() | nil
   defdelegate stage_product(stage, field), to: Lagrange.Engine.StageProducts, as: :get
 
   @doc "The stages with their products read in one query (`engine/FR-436`)."

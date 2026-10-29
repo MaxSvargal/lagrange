@@ -22,7 +22,10 @@ defmodule Lagrange.Engine.Workers.BudgetLiftWorker do
           Lagrange.Engine.Meter.paid_plan?(Map.get(tenant, :plan_override) || tenant.plan) ->
             :upgrade
 
-          match?({:ok, %{grant_credits: credits}} when credits > 0, Meter.period_standing(tenant_id)) ->
+          match?(
+            {:ok, %{grant_credits: credits}} when credits > 0,
+            Meter.period_standing(tenant_id)
+          ) ->
             :purchase
 
           true ->

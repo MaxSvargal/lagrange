@@ -3,7 +3,8 @@ defmodule Lagrange.Hosting.TestPort do
   @behaviour Lagrange.Hosting.Product
 
   @impl true
-  def workspace(tenant_id, environment_id), do: Lagrange.Storage.Filesystem.workspace_for(tenant_id, environment_id)
+  def workspace(tenant_id, environment_id),
+    do: Lagrange.Storage.Filesystem.workspace_for(tenant_id, environment_id)
 
   @impl true
   def preview(_project, _opts), do: :absent

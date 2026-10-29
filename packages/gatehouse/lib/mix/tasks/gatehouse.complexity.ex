@@ -15,7 +15,8 @@ defmodule Mix.Tasks.Gatehouse.Complexity do
   @impl Mix.Task
   def run(argv) do
     root = Gatehouse.Config.root()
-    for path <- (if "--write" in argv, do: Complexity.write(root), else: []),
+
+    for path <- if("--write" in argv, do: Complexity.write(root), else: []),
         do: Mix.shell().info("complexity: wrote #{path}")
 
     case Gatehouse.Gates.run_check(Complexity, root) do

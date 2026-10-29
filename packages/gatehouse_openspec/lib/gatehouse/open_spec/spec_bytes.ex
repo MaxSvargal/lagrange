@@ -26,8 +26,11 @@ defmodule Gatehouse.OpenSpec.SpecBytes do
         sizes = sizes(root)
         {stale, _text} = Gatehouse.Bookkeeping.stale(:bytes, text, Map.keys(sizes))
 
-        for({path, size} <- sizes, message = message(size, ceilings[path], file),
-            do: %Finding{rule: "spec bytes", file: path, message: message}) ++
+        for(
+          {path, size} <- sizes,
+          message = message(size, ceilings[path], file),
+          do: %Finding{rule: "spec bytes", file: path, message: message}
+        ) ++
           for row <- stale,
               do: %Finding{
                 rule: "spec bytes",

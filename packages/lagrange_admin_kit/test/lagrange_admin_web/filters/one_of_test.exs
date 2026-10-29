@@ -102,7 +102,8 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
   end
 
   @tag criterion: "admin-console/FR-057/S2"
-  @tag subject: "LagrangeAdminWeb.WebhookDeliveryLive/the-webhook-deliveries-status-filter-lists-the"
+  @tag subject:
+         "LagrangeAdminWeb.WebhookDeliveryLive/the-webhook-deliveries-status-filter-lists-the"
   test "the webhook-deliveries status filter lists the constraint's values in declared order",
        ctx do
     {:ok, _view, html} = live(ctx.conn, "/webhooks/deliveries")

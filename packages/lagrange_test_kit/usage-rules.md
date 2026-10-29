@@ -26,11 +26,11 @@
   `tenants:`, `scope:` (the action options for a tenant) and
   `skip: [{Resource, "reason"}]` when the defaults cannot seed a row. It
   turns row-level security on for every tenant table of its repos, so call
-  it from a test that is not `async`.
+  it from an `async: false` test; an `async: true` one is refused.
 - Row-level security: `LagrangeTestKit.RowLevelSecurity.enforced/3` runs a
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
-  is. Call either from a test that is not `async`.
+  is. Call either from an `async: false` test; an `async: true` one is refused.
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
 - `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of

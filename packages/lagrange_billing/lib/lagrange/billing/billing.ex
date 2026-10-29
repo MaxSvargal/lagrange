@@ -152,7 +152,11 @@ defmodule Lagrange.Billing do
     as: :buy
 
   defdelegate confirm_credit_purchase(purchase), to: Lagrange.Billing.CreditPacks, as: :confirm
-  defdelegate open_credit_purchases(tenant_id), to: Lagrange.Billing.CreditPacks, as: :open_purchases
+
+  defdelegate open_credit_purchases(tenant_id),
+    to: Lagrange.Billing.CreditPacks,
+    as: :open_purchases
+
   defdelegate credit_balance(tenant_id), to: Lagrange.Billing.CreditPacks, as: :balance
 
   @doc "`tenant_id`'s unexpired, unrefunded credit grants, soonest-expiring first."
@@ -216,7 +220,8 @@ defmodule Lagrange.Billing do
   defdelegate calendar_month, to: Lagrange.Metering
 
   @doc "The tenant's subscription charge `id`, or `{:error, _}` when it has none by that id."
-  @spec get_charge(Ash.UUID.t(), Ash.UUID.t()) :: {:ok, Lagrange.Billing.SubscriptionCharge.t()} | {:error, term()}
+  @spec get_charge(Ash.UUID.t(), Ash.UUID.t()) ::
+          {:ok, Lagrange.Billing.SubscriptionCharge.t()} | {:error, term()}
   def get_charge(tenant_id, id),
     do: Ash.get(Lagrange.Billing.SubscriptionCharge, id, tenant: tenant_id, authorize?: false)
 

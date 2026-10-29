@@ -1,6 +1,7 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.LagrangePlatform.Install do
     use Boundary, classify_to: Lagrange.Platform.Release
+
     @moduledoc "Runs `mix lagrange_kernel.install`, under the name `mix igniter.install lagrange_platform` finds."
     @shortdoc "Makes the project a starter Lagrange product"
 
@@ -8,10 +9,15 @@ if Code.ensure_loaded?(Igniter) do
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
-      %Igniter.Mix.Task.Info{group: :lagrange, composes: ["lagrange_kernel.install"], schema: [packages: :string]}
+      %Igniter.Mix.Task.Info{
+        group: :lagrange,
+        composes: ["lagrange_kernel.install"],
+        schema: [packages: :string]
+      }
     end
 
     @impl Igniter.Mix.Task
-    def igniter(igniter), do: Igniter.compose_task(igniter, "lagrange_kernel.install", igniter.args.argv)
+    def igniter(igniter),
+      do: Igniter.compose_task(igniter, "lagrange_kernel.install", igniter.args.argv)
   end
 end

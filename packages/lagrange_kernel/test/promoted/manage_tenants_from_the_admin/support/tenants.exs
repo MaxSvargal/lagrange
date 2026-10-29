@@ -58,7 +58,9 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.Support do
 
   @doc "An operator that confirmed a code just now (`operators/FR-008`)."
   def stepped_up!(operator \\ operator!()) do
-    assert {:ok, operator} = Lagrange.Operators.confirm_second_factor(operator, code(operator.email))
+    assert {:ok, operator} =
+             Lagrange.Operators.confirm_second_factor(operator, code(operator.email))
+
     operator
   end
 
