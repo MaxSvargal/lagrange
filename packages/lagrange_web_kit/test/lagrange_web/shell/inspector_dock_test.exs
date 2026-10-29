@@ -58,6 +58,15 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     assert attribute(doc, "#studio-inspector-expand", "phx-click") =~ ~s(["open"])
   end
 
+  @tag subject: "LagrangeWeb.Shell.Layout/inspector-empty"
+  test "an empty dock draws no resize handle, with no panel to resize" do
+    doc = render_layout(false)
+
+    assert doc
+           |> LazyHTML.query("#studio-inspector-resize, #studio-inspector-sheet-resize")
+           |> Enum.to_list() == []
+  end
+
   @tag subject: "LagrangeWeb.Shell.Layout/inspector-sheet"
   test "below the column tier the dock is a sheet with a grip that collapses it (studio/FR-537/S1, BUG-047)" do
     doc = render_layout(true)

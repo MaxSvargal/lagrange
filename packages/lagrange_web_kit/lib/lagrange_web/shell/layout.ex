@@ -264,7 +264,8 @@ defmodule LagrangeWeb.Shell.Layout do
 
   # `studio/FR-530/S2`, `studio/FR-531/S1`: the editor floats over the card on
   # the right and slides in; a resize released below half its minimum collapses
-  # it to the toolbar, which brings it back. Empty, it is out of view; a canvas
+  # it to the toolbar, which brings it back. Empty, it is out of view and draws
+  # no resize handle, there being no panel to resize; a canvas
   # selection marks it `data-pending` so it slides in before the server
   # answers. Geometry and motion: `app.css`.
   defp inspector_dock(assigns) do
@@ -279,6 +280,7 @@ defmodule LagrangeWeb.Shell.Layout do
       class="ax-inspector-dock"
     >
       <ResizeHandle.resize_handle
+        :if={@filled}
         id="studio-inspector-resize"
         data-part="inspector-resize"
         target="studio-panel"
@@ -301,6 +303,7 @@ defmodule LagrangeWeb.Shell.Layout do
       <%!-- `studio/FR-537/S1`: below the column tier the dock is a bottom
             sheet; its top edge resizes it and a swipe down collapses it. --%>
       <ResizeHandle.resize_handle
+        :if={@filled}
         id="studio-inspector-sheet-resize"
         data-part="sheet-resize"
         target="studio-inspector-dock"
