@@ -105,6 +105,23 @@ defmodule Lagrange.Hosting.ExtensionTest do
     assert Lagrange.Hosting.Product.impl() == Lagrange.Hosting.TestPort
   end
 
+  defp ash_domains_check, do: Enum.find(Platform.diagnose(), &(&1.check == "ash_domains"))
+
+  test "a product whose config lists the extension's domains boots without an ash_domains warning" do
+    registering(Builder)
+
+    assert %{status: :ok} = ash_domains_check()
+  end
+
+  test "a product whose config leaves out an extension domain is warned at boot" do
+    registering(Builder)
+    LagrangeTestKit.Config.with_config(:lagrange_hosting, %{ash_domains: [Lagrange.Hosting]})
+
+    assert %{status: :warn, fix: fix} = ash_domains_check()
+    assert fix =~ "the Ash domain Lagrange.Hosting.Routing, which no `ash_domains` app env lists"
+    refute fix =~ "domain Lagrange.Hosting,"
+  end
+
   @tag scenario: "platform/FR-034/S4"
   test "registering the extension without a product port stops the boot" do
     registering(Portless)
