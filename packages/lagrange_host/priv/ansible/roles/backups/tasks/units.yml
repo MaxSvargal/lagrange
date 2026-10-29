@@ -1,3 +1,17 @@
+- name: What the backup scripts and units hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + lagrange_backup_files }}"
+  vars:
+    lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
+    lagrange_backup_files: >-
+      {{ (lagrange_backup_scripts | map('regex_replace', '^', '/usr/local/sbin/') | list)
+         + ((lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | product(['service', 'timer'])
+            | map('join', '.') | map('regex_replace', '^', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-') | list)
+         + ['/etc/systemd/system/' ~ lagrange_product ~ '-backup.slice', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service'] }}
+  register: lagrange_backup_files_now
+  changed_when: false
+  check_mode: false
+
 - name: The backup slice
   ansible.builtin.template:
     src: product-backup.slice.j2
@@ -5,6 +19,9 @@
     owner: root
     group: root
     mode: "0644"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-backup.slice.j2') | hash('sha1'))
+    ~ '  /etc/systemd/system/' ~ lagrange_product ~ '-backup.slice') not in lagrange_backup_files_now.stdout_lines | default([])
   notify: Reload systemd
 
 - name: The state directory for the checks
@@ -22,7 +39,10 @@
     owner: root
     group: root
     mode: "0755"
-  loop: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_product }}-wal-archive-check", "{{ lagrange_product }}-restore", "{{ lagrange_product }}-restore-drill", "{{ lagrange_product }}-rehearsal-export", "{{ lagrange_product }}-product-dumps"]
+  loop: "{{ lagrange_backup_scripts }}"
+  when: >-
+    ('755:root:root:' ~ (lookup('ansible.builtin.template', item | regex_replace('^' ~ lagrange_product, 'product') ~ '.j2') | hash('sha1'))
+    ~ '  /usr/local/sbin/' ~ item) not in lagrange_backup_files_now.stdout_lines | default([])
 
 - name: The signal unit
   ansible.builtin.template:
@@ -31,6 +51,9 @@
     owner: root
     group: root
     mode: "0644"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-backup-signal@.service.j2') | hash('sha1'))
+    ~ '  /etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service') not in lagrange_backup_files_now.stdout_lines | default([])
   notify: Reload systemd
 
 - name: One service and timer per backup unit
@@ -43,10 +66,22 @@
   loop: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | product(['service', 'timer']) | list }}"
   loop_control:
     label: "{{ item.0.name }}.{{ item.1 }}"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-backup-unit.' ~ item.1 ~ '.j2') | hash('sha1'))
+    ~ '  /etc/systemd/system/' ~ lagrange_product ~ '-backup-' ~ item.0.name ~ '.' ~ item.1) not in lagrange_backup_files_now.stdout_lines | default([])
   notify: Reload systemd
 
 - name: Apply the units before enabling them
   ansible.builtin.meta: flush_handlers
+
+- name: Whether each timer is enabled and running, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_units_read, 'sh'] + lagrange_backup_timers }}"
+  vars:
+    lagrange_units_read: for u; do echo "$u $(systemctl is-enabled -q "$u" 2>/dev/null && echo enabled):$(systemctl is-active "$u" 2>/dev/null)"; done
+  register: lagrange_backup_timers_now
+  changed_when: false
+  check_mode: false
 
 - name: The timers are enabled and running
   ansible.builtin.systemd_service:
@@ -56,3 +91,6 @@
   loop: "{{ lagrange_backup_units + lagrange_backup_rehearsal_units }}"
   loop_control:
     label: "{{ item.name }}"
+  vars:
+    lagrange_now: "{{ dict(lagrange_backup_timers_now.stdout_lines | default([]) | map('split') | list) }}"
+  when: lagrange_now[lagrange_product ~ '-backup-' ~ item.name ~ '.timer'] | default('') != 'enabled:active'

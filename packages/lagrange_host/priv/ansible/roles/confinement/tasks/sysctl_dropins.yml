@@ -1,9 +1,22 @@
+- name: What the sysctl drop-ins hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (lagrange_sysctl_dropins | map('regex_replace', '^', '/etc/sysctl.d/') | list) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_sysctl_dropins_now
+  changed_when: false
+  check_mode: false
+
 - name: The sysctl drop-ins
   ansible.builtin.copy:
-    src: "{{ item | regex_replace('^(\\d+-)' ~ lagrange_product, '\\1product') }}"
+    src: "{{ lagrange_dropin_src }}"
     dest: "/etc/sysctl.d/{{ item }}"
     owner: root
     group: root
     mode: "0644"
   loop: "{{ lagrange_sysctl_dropins }}"
+  vars:
+    lagrange_dropin_src: "{{ item | regex_replace('^(\\d+-)' ~ lagrange_product, '\\1product') }}"
   notify: Load sysctl
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.file', lagrange_dropin_src, rstrip=false) | hash('sha1')) ~ '  ' ~ '/etc/sysctl.d/' ~ item) not in lagrange_sysctl_dropins_now.stdout_lines | default([])

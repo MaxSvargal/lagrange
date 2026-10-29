@@ -3,6 +3,8 @@ lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_produ
 lagrange_alert_script: /usr/local/sbin/{{ lagrange_product }}-alert
 lagrange_alert_user: "{{ lagrange_product }}-alert"
 lagrange_alert_env_file: /etc/{{ lagrange_product }}/alerting.env
+lagrange_alert_timers: ["{{ lagrange_product }}-watch.timer", "{{ lagrange_product }}-heartbeat.timer"]
+lagrange_alert_units: "{{ lagrange_alert_timers + [lagrange_product ~ '-watch.service', lagrange_product ~ '-heartbeat.service'] }}"
 lagrange_alert_state_dir: /var/lib/{{ lagrange_product }}-alert
 lagrange_alert_deploy_dir: /run/{{ lagrange_product }}-deploy
 lagrange_alert_escrow: "{{ lagrange_repo_root }}/ops/secrets/platform.sops.yaml"
