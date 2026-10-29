@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `assert_isolated/2` lists a resource whose create input cannot be
+  generated as skipped, with the reason, instead of crashing on it
+  (`testing/FR-296`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves every resource
   of a product's domains that declares `isolated?(true)` across two tenants,
   failing on any read, update or destroy that reaches another tenant's row

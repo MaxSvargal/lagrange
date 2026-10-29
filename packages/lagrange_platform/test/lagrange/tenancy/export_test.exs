@@ -310,7 +310,7 @@ defmodule Lagrange.Tenancy.ExportTest do
       assert address == to_string(user.email)
       [_, token] = Regex.run(~r{http://localhost:4200/exports/(\S+)}, email.text_body)
 
-      assert {:ok, url} = Export.download(token, user_id: user.id, ip: "203.0.113.7")
+      assert {:ok, url} = Tenancy.download_export(token, user_id: user.id, ip: "203.0.113.7")
 
       assert %{status: 200, body: <<"PK", _::binary>>} =
                Req.get!(url, retry: false, decode_body: false)
@@ -321,14 +321,14 @@ defmodule Lagrange.Tenancy.ExportTest do
                |> Ash.read!(authorize?: false)
 
       assert user_id == user.id
-      assert {:error, :not_found} = Export.download("not-a-token")
+      assert {:error, :not_found} = Tenancy.download_export("not-a-token")
 
       TestRepo.query!(
         "UPDATE tenant_export_runs SET link_expires_at = now() - interval '1 second' WHERE id = $1",
         [Ecto.UUID.dump!(run.id)]
       )
 
-      assert {:error, :expired} = Export.download(token)
+      assert {:error, :expired} = Tenancy.download_export(token)
     end
 
     @tag subject: "Lagrange.Tenancy.Export/removes-archive-past-7-days"

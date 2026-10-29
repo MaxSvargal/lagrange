@@ -184,6 +184,16 @@ defmodule Lagrange.Tenancy do
   # a tenant's data.
   defp operator_read(opts), do: Keyword.put(opts, :authorize?, false)
 
+  @doc """
+  The archive's short-lived URL for an export link's `token`
+  (`tenancy/FR-031`), recording the download (`:user_id`, `:ip`). A token
+  that names no archive is `:not_found`; one whose link expired or whose
+  archive was removed is `:expired`.
+  """
+  @spec download_export(String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, :not_found | :expired | term()}
+  defdelegate download_export(token, opts \\ []), to: Lagrange.Tenancy.Export, as: :download
+
   @doc "The Oban crontab of this context's sweeps."
   @spec crontab() :: [{String.t(), module()}]
   def crontab,

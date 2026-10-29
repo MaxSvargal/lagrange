@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `Lagrange.Tenancy.download_export/2` serves an export link's token: the
+  archive's short-lived URL, with the download recorded. A product's
+  `/exports/:token` route calls it; `Lagrange.Tenancy.Export` stays internal,
+  so a product's layers check rejected the call the usage rules named
+  (`tenancy/FR-031`).
 - The starter's test repo connects as `<app>_app` and reads
   `LAGRANGE_TEST_DB_*`, the role `mix lagrange.db.roles` creates.
 - `mix lagrange.doctor` (in `lagrange_model_access`, beside the boot) runs
