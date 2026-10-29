@@ -1,8 +1,7 @@
 defmodule LagrangeHost.HostWideNamesTest do
   @moduledoc "`deployment/FR-093/S3`: the host-wide rename converges to one set of units, twice."
 
-  # Sync: node_global -- one `axonn-lima` container serves every scenario
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :integration_docker
   @moduletag :tmp_dir

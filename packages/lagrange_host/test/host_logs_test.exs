@@ -41,14 +41,19 @@ defmodule LagrangeHost.HostLogsTest do
       File.write!(Path.join(state, "rehearse_ed25519.pub"), "ssh-ed25519 AAA\n")
       log = :ets.new(:log, [:public, :bag])
 
-      runner = fn exe, args, _opts ->
-        :ets.insert(log, {exe, args})
-        if match?(["image", "inspect" | _], args), do: {"", 1}, else: {"", 0}
+      runner = fn exe, args, opts ->
+        :ets.insert(log, {exe, args, opts[:env]})
+
+        case args do
+          ["image", "inspect" | _] -> {"", 1}
+          ["port" | _] -> {"127.0.0.1:49153\n[::1]:49153\n", 0}
+          _ -> {"", 0}
+        end
       end
 
       assert :ok = LagrangeHost.Molecule.run(config, root, "mine", runner: runner, state: state)
 
-      calls = :ets.tab2list(log)
+      calls = :ets.tab2list(log) |> Enum.map(fn {exe, args, _env} -> {exe, args} end)
       assert Enum.any?(calls, &match?({"docker", ["build" | _]}, &1))
 
       assert Enum.any?(
@@ -59,7 +64,35 @@ defmodule LagrangeHost.HostLogsTest do
                )
              )
 
-      assert Enum.any?(calls, &match?({"docker", ["rm", "-f", "axonn-lima"]}, &1))
+      [name] = for {"docker", ["run", "-d", "--name", name | _]} <- calls, do: name
+      assert {"docker", ["rm", "-f", name]} in calls
+      assert {"docker", ["port", name, "22/tcp"]} in calls
+      assert Enum.any?(calls, &match?({"ssh", ["-i", _, "-p", "49153" | _]}, &1))
+    end
+
+    @tag subject: "deployment/FR-098/S4"
+    test "deployment/FR-098/S4 -- two runs use their own container and port", %{tmp_dir: root} do
+      config = product(root)
+      state = Path.join(root, "state")
+      File.mkdir_p!(state)
+      File.write!(Path.join(state, "rehearse_ed25519"), "k")
+      log = :ets.new(:log, [:public, :bag])
+
+      runner = fn exe, args, _opts ->
+        :ets.insert(log, {exe, args})
+        if match?(["port" | _], args), do: {"127.0.0.1:49200\n", 0}, else: {"", 0}
+      end
+
+      assert :ok = LagrangeHost.Molecule.run(config, root, "mine", runner: runner, state: state)
+      assert :ok = LagrangeHost.Molecule.run(config, root, "mine", runner: runner, state: state)
+
+      calls = :ets.tab2list(log)
+      runs = for {"docker", ["run", "-d", "--name", name | rest]} <- calls, do: {name, rest}
+      assert [{a, rest}, {b, _}] = runs
+      assert a != b
+      assert "127.0.0.1::22" in rest
+      removed = for {"docker", ["rm", "-f", name]} <- calls, do: name
+      assert Enum.sort(removed) == Enum.sort([a, b])
     end
 
     test "an unknown scenario names the ones there are", %{tmp_dir: root} do
