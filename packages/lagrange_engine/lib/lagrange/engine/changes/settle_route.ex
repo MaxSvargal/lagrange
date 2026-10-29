@@ -12,6 +12,8 @@ defmodule Lagrange.Engine.Changes.SettleRoute do
   alias Lagrange.Engine.Routes
 
   @impl true
+  def change(%{valid?: false} = changeset, _opts, _context), do: changeset
+
   def change(changeset, _opts, _context) do
     get = &Ash.Changeset.get_attribute(changeset, &1)
 
