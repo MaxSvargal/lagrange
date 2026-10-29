@@ -1,0 +1,10 @@
+axonn_provisioner_role: axonn_provisioner
+axonn_provisioner_secret: ""
+axonn_pgb_lookup_role: axonn_pgbouncer_lookup
+axonn_pgb_lookup_secret: "{{ axonn_secrets_dir }}/pgbouncer_lookup.password"
+
+axonn_pgb_socket_dir: /run/axonn-db
+axonn_pgb_port: 6432
+axonn_pgb_ini: /etc/pgbouncer/pgbouncer.ini
+axonn_pgb_userlist: /etc/pgbouncer/userlist.txt
+axonn_pgb_tmpfiles: /etc/tmpfiles.d/axonn-db.conf

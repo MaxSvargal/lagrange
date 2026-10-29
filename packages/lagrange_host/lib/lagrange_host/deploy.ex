@@ -11,7 +11,10 @@ defmodule LagrangeHost.Deploy do
     Path.join([state, "deploys", "#{stamp}-#{sha}.log"])
   end
 
-  @doc "Runs `exe` with `args`, copying its output to `log` and to the terminal; returns its exit status."
+  @doc """
+  Runs `exe` with `args`, copying its output to `log` and to the terminal (`:device`,
+  `:stdio` by default); returns its exit status.
+  """
   @spec tee(String.t(), [String.t()], Path.t(), keyword()) :: non_neg_integer()
   def tee(exe, args, log, opts \\ []) do
     File.mkdir_p!(Path.dirname(log))
@@ -23,15 +26,16 @@ defmodule LagrangeHost.Deploy do
         [:binary, :exit_status, :stderr_to_stdout, args: args] ++ Keyword.take(opts, [:cd, :env])
       )
 
-    File.open!(log, [:write], fn file -> pump(port, file) end)
+    device = Keyword.get(opts, :device, :stdio)
+    File.open!(log, [:write], fn file -> pump(port, file, device) end)
   end
 
-  defp pump(port, file) do
+  defp pump(port, file, device) do
     receive do
       {^port, {:data, data}} ->
-        IO.write(data)
+        IO.write(device, data)
         IO.binwrite(file, data)
-        pump(port, file)
+        pump(port, file, device)
 
       {^port, {:exit_status, status}} ->
         status

@@ -191,14 +191,6 @@ defmodule Lagrange.ModelAccess.Backend do
   @spec recorded_as(row()) :: atom()
   def recorded_as(row), do: row!(row).recorded_as
 
-  @doc "The provider `row` reaches."
-  @spec provider(row()) :: atom()
-  def provider(row), do: row!(row).provider
-
-  @doc "Every backend a consumption record may name: one per row, deduplicated."
-  @spec recorded_backends() :: [atom()]
-  def recorded_backends, do: @row_names |> Enum.map(&recorded_as/1) |> Enum.uniq()
-
   @doc """
   What `row` promises for `guarantee`.
 

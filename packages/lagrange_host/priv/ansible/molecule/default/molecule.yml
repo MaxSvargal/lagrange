@@ -8,7 +8,7 @@ provisioner:
   name: ansible
   config_options:
     defaults:
-      roles_path: ../../roles
+      roles_path: ${LAGRANGE_ROLES_PATH}
   inventory:
     hosts:
       all:

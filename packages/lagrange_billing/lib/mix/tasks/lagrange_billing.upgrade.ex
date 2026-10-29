@@ -17,7 +17,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     alias Lagrange.Product.Upgrade
 
-    @keys [Lagrange.Billing, Lagrange.Billing.Rates, Lagrange.Billing.Payments, :sales_contact_url]
+    @keys [
+      Lagrange.Billing,
+      Lagrange.Billing.Rates,
+      Lagrange.Billing.Payments,
+      :sales_contact_url
+    ]
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -29,7 +34,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @impl Igniter.Mix.Task
     def igniter(igniter) do
       %{from: from, to: to} = igniter.args.positional
-      Upgrade.run(igniter, from, to, [{"5313d8e7", &Upgrade.move_config(&1, @keys, :lagrange_billing)}])
+
+      Upgrade.run(
+        igniter,
+        from,
+        to,
+        [{"5313d8e7", &Upgrade.move_config(&1, @keys, :lagrange_billing)}],
+        Lagrange.Env.get("LAGRANGE_PATH")
+      )
     end
   end
 end

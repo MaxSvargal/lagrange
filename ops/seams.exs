@@ -55,7 +55,6 @@
     "packages/lagrange_engine/lib/lagrange/engine/prompt.ex",
     "packages/lagrange_engine/lib/lagrange/engine/prompt/subject.ex",
     "packages/lagrange_engine/lib/lagrange/engine/restore.ex",
-    "packages/lagrange_engine/lib/lagrange/engine/routes/check.ex",
     "packages/lagrange_engine/lib/lagrange/engine/run_workspace.ex",
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
@@ -266,6 +265,8 @@
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
       "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.install.ex" =>
+      "an installer: names the config keys of the product's config files, in a mix run",
     "packages/lagrange_model_access/lib/lagrange/model_access/backend.ex" =>
       "names a backend per compiled provider, a closed set",
     "packages/lagrange_model_access/lib/lagrange/model_access/media.ex" =>

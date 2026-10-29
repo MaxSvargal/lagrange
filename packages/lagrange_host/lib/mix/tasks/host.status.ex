@@ -3,27 +3,24 @@ defmodule Mix.Tasks.Host.Status do
   @shortdoc "Reads the host's health in one call"
   @moduledoc """
   Prints the platform host's release, failed units, backup signals, drift summary and
-  volumes, one `ok|warn|fail ITEM DETAIL` line each, and fails when any item does.
+  volumes, one `ok|warn|fail ITEM DETAIL` line each, then the next command of each
+  failing item, and fails when any item does.
 
-      mix host.status [--host NAME]
+      mix host.status [--host NAME] [--json]
+
+  `--json` prints one `{status, item, detail, next}` object per line instead.
   """
   use Mix.Task
 
   @impl Mix.Task
-  def run(argv) do
-    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string])
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  def run(argv, deps) do
+    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string] ++ LagrangeHost.Report.switches())
     root = File.cwd!()
     config = LagrangeHost.load(root)
-
-    case LagrangeHost.Remote.run(
-           config,
-           root,
-           opts[:host],
-           LagrangeHost.host_command(config, :status)
-         ) do
-      {:ok, 0} -> :ok
-      {:ok, _} -> Mix.raise("host.status: an item needs attention")
-      {:error, message} -> Mix.raise("host.status: #{message}")
-    end
+    items = LagrangeHost.Report.status(config, root, opts[:host], deps)
+    LagrangeHost.Report.finish("host.status", items, opts)
   end
 end

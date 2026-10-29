@@ -143,10 +143,6 @@ defmodule LagrangeWeb.Shell.Tiers do
     }
   }
 
-  @doc "Every tier, keyed by name."
-  @spec tiers() :: %{tier() => %{min_width: pos_integer(), prefix: String.t()}}
-  def tiers, do: @tiers
-
   @doc "The width in CSS pixels at or above which a tier applies."
   @spec min_width(tier()) :: pos_integer()
   def min_width(tier) when is_map_key(@tiers, tier), do: @tiers[tier].min_width
@@ -212,10 +208,4 @@ defmodule LagrangeWeb.Shell.Tiers do
   """
   @spec checked_widths() :: [pos_integer()]
   def checked_widths, do: [@phone_width, min_width(:columns), min_width(:inspector)]
-
-  @doc "Every finished class this module can produce, for the vocabulary guard."
-  @spec declared() :: [String.t()]
-  def declared do
-    @utilities |> Map.values() |> Enum.flat_map(&Map.values/1) |> Enum.sort()
-  end
 end

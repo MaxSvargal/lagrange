@@ -58,7 +58,6 @@ fun LagrangeAdminWeb.CoreComponents.tone_text/1
 fun LagrangeAdminWeb.CoreComponents.tone_text/2
 fun LagrangeAdminWeb.CoreComponents.translate_backpex/1
 fun LagrangeAdminWeb.CoreComponents.translate_error/1
-fun LagrangeAdminWeb.CoreComponents.translate_errors/2
 fun LagrangeAdminWeb.CustomerOrigins.adaptation_url/1
 fun LagrangeAdminWeb.CustomerOrigins.document_url/2
 fun LagrangeAdminWeb.CustomerOrigins.gallery/0

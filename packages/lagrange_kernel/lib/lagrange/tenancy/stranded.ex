@@ -107,18 +107,6 @@ defmodule Lagrange.Tenancy.Stranded do
   defp message(:memberless, _tenant), do: "has members, so it is not stranded"
 
   @doc """
-  Something is provisioning this row, or might still be.
-
-  The complement of `abandoned_provision?/1` for a `:provisioning` row;
-  `false` otherwise.
-  """
-  @spec provision_in_flight?(Tenant.t() | map()) :: boolean()
-  def provision_in_flight?(%{state: :provisioning} = tenant),
-    do: not abandoned_provision?(tenant)
-
-  def provision_in_flight?(_tenant), do: false
-
-  @doc """
   A claim was written and has run out without being released.
 
   Not part of any decision: such a row is treated as abandoned. Surfaced so a

@@ -2,14 +2,37 @@
 
 A product's production host, run from the product's own data:
 
-- `priv/ansible/roles`: the neutral Ansible roles (base, firewall, accounts,
-  databases, backups, gateway and the rest). A role names no product.
-- `priv/ansible/molecule`: the Molecule scenarios for those roles.
-- `priv/bin`: `release.sh`, `bootstrap.sh` and `pg-upgrade.sh`.
+- `priv/ansible/roles`: the kernel's Ansible roles (base, firewall, accounts,
+  the product database, confinement's bwrap facilities, backups and the
+  rest). A role names no product. An extension package ships its own roles
+  in its `priv/ansible/roles` (hosting's sandbox and gateway roles, model
+  access's agent CLI and ffmpeg, the browser's playwright).
+- `priv/ansible/roles/roles.exs`: the roles a roles directory runs, in order,
+  with their tags. An extension package's names its extension module, and
+  may name `parts` a kernel role includes from inside itself; a product's
+  `ops/ansible/roles/roles.exs` lists its own roles.
+- `priv/ansible/molecule`: the Molecule scenarios for those roles; each
+  package keeping roles keeps its own.
+- `priv/bin`: `release.sh`, `bootstrap.sh` and `pg-upgrade.sh`. The last two
+  take the product root as `--root DIR` or `LAGRANGE_PRODUCT_ROOT` and read
+  the release and playbook from its `ops/host.exs`.
 - `LagrangeHost`: reads the product's `ops/host.exs` and builds the
-  `ansible-playbook` command, the product's roles first and the package's
-  second, so a product role shadows a package role of the same name.
+  `ansible-playbook` command. Its roles path is the product's roles, then
+  this package's, then every package's on the code path, so a product role
+  shadows a package role of the same name.
+- `LagrangeHost.Playbook`: derives the product's `site.yml` and
+  `group_vars/all/extensions.yml`: the kernel's roles, then each registered
+  extension's in registration order, then each library's, then the
+  product's. `mix lagrange.host.playbook [--check]` (in `lagrange_kernel`)
+  writes them or names the files that differ.
 - `mix host.converge [--check] [-- args]`: runs that command.
+- The `host.*` tasks report items, `ok|warn|fail ITEM DETAIL`, each failing
+  one followed by `next: COMMAND`, the command that moves it forward.
+  `--json` prints one `{status, item, detail, next}` object per line, with
+  the commands' own output on stderr (`LagrangeHost.Report`). `converge`,
+  `deploy`, `pg_upgrade` and `rollback` take `--dry-run`, which prints the
+  host and the commands and runs none; `converge --dry-run` then runs under
+  `--check --diff`, which skips `command` and `shell` tasks.
 
 The library reads no application environment.
 

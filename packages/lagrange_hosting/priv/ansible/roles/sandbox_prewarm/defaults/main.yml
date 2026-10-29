@@ -1,0 +1,5 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_prewarm_dir: "/opt/{{ lagrange_product }}/prewarm"
+axonn_prewarm_sources:
+  - "{{ axonn_repo_root }}/docker/sandbox-prewarm"
+  - "/opt/{{ lagrange_product }}/build/docker/sandbox-prewarm"

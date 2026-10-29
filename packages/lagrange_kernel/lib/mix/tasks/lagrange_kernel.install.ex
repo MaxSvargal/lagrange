@@ -50,8 +50,16 @@ if Code.ensure_loaded?(Igniter) do
       igniter
       |> mix_project(app, edited["mix.exs"])
       |> formatter(edited[".formatter.exs"])
-      |> stock("README.md", edited["README.md"], &String.contains?(&1, "**TODO: Add description**"))
-      |> stock("test/test_helper.exs", edited["test/test_helper.exs"], &(String.trim(&1) == "ExUnit.start()"))
+      |> stock(
+        "README.md",
+        edited["README.md"],
+        &String.contains?(&1, "**TODO: Add description**")
+      )
+      |> stock(
+        "test/test_helper.exs",
+        edited["test/test_helper.exs"],
+        &(String.trim(&1) == "ExUnit.start()")
+      )
       |> then(&Enum.reduce(files, &1, fn {path, contents}, acc -> write(acc, path, contents) end))
     end
 
@@ -83,7 +91,9 @@ if Code.ensure_loaded?(Igniter) do
 
     defp add_deps(igniter, template) do
       missing =
-        for entry <- deps_list(Sourceror.Zipper.zip(Sourceror.parse_string!(template))).node |> elements(),
+        for entry <-
+              deps_list(Sourceror.Zipper.zip(Sourceror.parse_string!(template))).node
+              |> elements(),
             Igniter.Project.Deps.get_dep(igniter, dep_name(entry)) == {:ok, nil},
             do: entry
 
@@ -104,7 +114,8 @@ if Code.ensure_loaded?(Igniter) do
     defp elements({:__block__, _, [list]}) when is_list(list), do: list
     defp elements(list) when is_list(list), do: list
 
-    defp dep_name(entry), do: entry |> Sourceror.to_string() |> Code.eval_string() |> elem(0) |> elem(0)
+    defp dep_name({:__block__, _, [{{:__block__, _, [name]}, _requirement}]}), do: name
+    defp dep_name({:{}, _, [{:__block__, _, [name]} | _]}), do: name
 
     defp append_deps(zipper, entries) do
       case deps_list(zipper) do
@@ -114,7 +125,9 @@ if Code.ensure_loaded?(Igniter) do
              Enum.map_join(entries, " and ", &Sourceror.to_string/1) <> " to it by hand."}
 
         list ->
-          Enum.reduce(entries, {:ok, list}, fn entry, {:ok, list} -> Igniter.Code.List.append_to_list(list, entry) end)
+          Enum.reduce(entries, {:ok, list}, fn entry, {:ok, list} ->
+            Igniter.Code.List.append_to_list(list, entry)
+          end)
       end
     end
 
@@ -138,12 +151,18 @@ if Code.ensure_loaded?(Igniter) do
         else: Igniter.create_new_file(igniter, path, contents)
     end
 
-    defp write(igniter, path, contents), do: Igniter.create_new_file(igniter, path, contents, on_exists: :skip)
+    defp write(igniter, path, contents),
+      do: Igniter.create_new_file(igniter, path, contents, on_exists: :skip)
 
     defp configure(igniter, name, contents) do
       path = "config/" <> name
       {:__block__, _, nodes} = Sourceror.parse_string!(contents)
-      set = igniter |> top_level(path) |> Enum.flat_map(&(config_entries(&1, true) || [])) |> MapSet.new(&Tuple.delete_at(&1, 2))
+
+      set =
+        igniter
+        |> top_level(path)
+        |> Enum.flat_map(&(config_entries(&1, true) || []))
+        |> MapSet.new(&Tuple.delete_at(&1, 2))
 
       Enum.reduce(nodes, igniter, fn node, igniter ->
         case config_entries(node, false) do
@@ -151,8 +170,13 @@ if Code.ensure_loaded?(Igniter) do
             append_absent(igniter, path, node)
 
           entries ->
-            for {app, key, value} <- entries, not MapSet.member?(set, {app, key}), reduce: igniter do
-              igniter -> Igniter.Project.Config.configure(igniter, name, app, key, {:code, value}, updater: &{:ok, &1})
+            for {app, key, value} <- entries,
+                not MapSet.member?(set, {app, key}),
+                reduce: igniter do
+              igniter ->
+                Igniter.Project.Config.configure(igniter, name, app, key, {:code, value},
+                  updater: &{:ok, &1}
+                )
             end
         end
       end)
@@ -171,21 +195,32 @@ if Code.ensure_loaded?(Igniter) do
     defp config_entries({:import, _, [{:__aliases__, _, [:Config]}]}, _nested?), do: []
 
     defp config_entries({:config, _, [app, key, value]}, nested?) do
-      case pairs(value) do
-        nil -> [{term(app), [term(key)], value}]
-        pairs -> flatten(term(app), [term(key)], pairs, nested?)
+      with {:ok, app} <- literal(app), {:ok, key} <- literal(key) do
+        case pairs(value) do
+          nil -> [{app, [key], value}]
+          pairs -> flatten(app, [key], pairs, nested?)
+        end
+      else
+        :error -> nil
       end
     end
 
     defp config_entries({:config, _, [app, value]}, nested?) do
-      if pairs = pairs(value), do: flatten(term(app), [], pairs, nested?)
+      with {:ok, app} <- literal(app),
+           pairs when pairs != nil <- pairs(value),
+           do: flatten(app, [], pairs, nested?),
+           else: (_ -> nil)
     end
 
     defp config_entries(_node, _nested?), do: nil
 
     defp flatten(app, path, pairs, nested?) do
       Enum.flat_map(pairs, fn {key, value} ->
-        inner = if nested? && pairs(value), do: flatten(app, path ++ [key], pairs(value), true), else: []
+        inner =
+          if nested? && pairs(value),
+            do: flatten(app, path ++ [key], pairs(value), true),
+            else: []
+
         [{app, path ++ [key], value} | inner]
       end)
     end
@@ -197,7 +232,12 @@ if Code.ensure_loaded?(Igniter) do
 
     defp pairs(_node), do: nil
 
-    defp term(node), do: node |> Code.eval_quoted() |> elem(0)
+    defp literal({:__block__, _, [atom]}) when is_atom(atom), do: {:ok, atom}
+
+    defp literal({:__aliases__, _, parts}),
+      do: if(Enum.all?(parts, &is_atom/1), do: {:ok, Module.concat(parts)}, else: :error)
+
+    defp literal(_node), do: :error
 
     defp append_absent(igniter, path, node) do
       code = Sourceror.to_string(node)

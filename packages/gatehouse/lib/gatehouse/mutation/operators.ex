@@ -19,10 +19,6 @@ defmodule Gatehouse.Mutation.Operators do
   @arithmetic %{+: :-, -: :+, *: :/, /: :*}
   @booleans %{and: :or, or: :and, &&: :||, ||: :&&}
 
-  @operators ~w(comparison arithmetic boolean guard default_return pipe_stage tag_swap literal branch)a
-
-  def operators, do: @operators
-
   @doc """
   `[%{operator, line, from, to, clause}]` for one `def`/`defp` clause node,
   in walk order: guard first, then the body.

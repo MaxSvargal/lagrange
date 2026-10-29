@@ -4,5 +4,17 @@
 
 - `mix igniter.install lagrange_model_access` registers `Lagrange.ModelAccess.Extension` in the product and writes its
   config keys the product does not set (`platform/FR-074`).
+- Host roles `agent_cli` and `media_programs` move here from axonn's
+  `buildtools`, with the `model_access` Molecule scenario
+  (`deployment/FR-095`).
 - `LagrangeMedia.*` moved in from `lagrange_media`, which is gone: model access
   was its only dependent. Module names are unchanged.
+
+### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `Lagrange.ModelAccess.Api.TenantKey.provider/0`,
+  `Lagrange.ModelAccess.Api.Tools.builtin_names/0`,
+  `Lagrange.ModelAccess.Backend.provider/1`,
+  `Lagrange.ModelAccess.Backend.recorded_backends/0` and
+  `Lagrange.ModelAccess.Cli.Events.redacted_thinking_marker/0`.

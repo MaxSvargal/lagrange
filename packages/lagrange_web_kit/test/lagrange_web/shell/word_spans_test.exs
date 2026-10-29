@@ -127,12 +127,12 @@ defmodule LagrangeWeb.Shell.WordSpansTest do
   # runs, in every context the generator can put it in.
   defp strip(html) do
     html
-    |> String.replace(~s(<span class="#{WordSpans.class()}" data-part="#{WordSpans.part()}">), "")
+    |> String.replace(~s(<span class="ax-word" data-part="prose-word">), "")
     |> String.replace("</span>", "")
   end
 
   defp spanned(html) do
-    ~r|<span class="#{WordSpans.class()}" data-part="#{WordSpans.part()}">(.*?)</span>|
+    ~r|<span class="ax-word" data-part="prose-word">(.*?)</span>|
     |> Regex.scan(html)
     |> Enum.map(fn [_whole, word] -> word end)
   end

@@ -282,23 +282,4 @@ defmodule LagrangeWeb.Shell.UI.DropdownMenu do
     </div>
     """
   end
-
-  @doc """
-  A keyboard shortcut hint displayed in an item.
-  """
-  attr :class, :string, default: nil
-  attr :rest, :global
-  slot :inner_block, required: true
-
-  def dropdown_menu_shortcut(assigns) do
-    ~H"""
-    <span
-      data-part="shortcut"
-      class={classes(["ml-auto text-xs tracking-widest opacity-60", @class])}
-      {@rest}
-    >
-      {render_slot(@inner_block)}
-    </span>
-    """
-  end
 end

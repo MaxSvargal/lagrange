@@ -1,7 +1,7 @@
 defmodule Lagrange.Resource.Verification.Info do
   @moduledoc "Reads a resource's `verification` section (`verification/FR-002`)."
 
-  alias Lagrange.Resource.Verification.{Ensures, Outcomes, State, Transition, Untested}
+  alias Lagrange.Resource.Verification.{Outcomes, State, Transition, Untested}
 
   @doc "Every `outcomes` entry."
   @spec outcomes(module() | map()) :: [%Outcomes{}]
@@ -12,10 +12,6 @@ defmodule Lagrange.Resource.Verification.Info do
   def outcomes(resource, action) do
     Enum.find_value(outcomes(resource), &(&1.action == action && &1.outcomes))
   end
-
-  @doc "Every `ensures` entry."
-  @spec ensures(module() | map()) :: [%Ensures{}]
-  def ensures(resource), do: entities(resource, Ensures)
 
   @doc "Every `untested` entry."
   @spec untested(module() | map()) :: [%Untested{}]

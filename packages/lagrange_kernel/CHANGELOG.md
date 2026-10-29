@@ -20,6 +20,22 @@
   task and its test, and the package now depends on `lagrange_kernel` and
   optional `igniter`. `Lagrange.Platform.Application.default_extensions/0`
   names the default set.
+- `Lagrange.Platform.Repo.PoolSize.default/1` counts the queues Oban runs,
+  the kernel's and extensions' gathered ones beside `config :<otp_app>, Oban`'s,
+  so a product listing only its own queues no longer gets a pool short by
+  every gathered slot.
+- The `host.*` tasks of `lagrange_host` take `--json`, one
+  `{status, item, detail, next}` object per line, and `converge`, `deploy`,
+  `pg_upgrade` and `rollback` take `--dry-run`, which prints the host and the
+  commands and runs none. A failing item names its next command, and the
+  text output ends with `next: COMMAND` lines (`deployment/FR-096`).
+
+- `mix lagrange.host.playbook` writes the product's host `site.yml` and
+  `group_vars/all/extensions.yml` from its registered extensions: the
+  kernel's roles, each extension's in registration order, each library's,
+  then the product's `ops/ansible/roles/roles.exs`. `--check` names the
+  files that differ (`deployment/FR-095`).
+
 - The package is `lagrange_kernel`: billing moves to `lagrange_billing` and
   storage and assets to `lagrange_storage`; `lagrange_platform` depends on all
   three. `Lagrange.Platform.Application` moves here from
@@ -109,6 +125,35 @@
   failing the job (`tenancy/FR-031`).
 
 ### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `Lagrange.Accounts.ApiToken.vocabulary/0`,
+  `Lagrange.Accounts.Organization.notification_preferences/2`,
+  `Lagrange.Accounts.Organization.remove_member/2`,
+  `Lagrange.Accounts.Organization.rename_organization/2`,
+  `Lagrange.Accounts.VerifyEmailDomain.verification_window_hours/0`,
+  `Lagrange.Operators.Checks.ActorIsOperatorAccount.operator_id/1`,
+  `Lagrange.Tenancy.Plans.credits/1` and
+  `Lagrange.Tenancy.Stranded.provision_in_flight?/1`.
+- Host roles split by extension (`deployment/FR-095`): `lagrange_host` keeps
+  the kernel's; hosting's, model access's and the browser's ship in their
+  packages. A product drops its copies of `builder_platform`,
+  `builder_storage`, `registry`, `buildtools` and the prewarm and browser
+  parts of `runtime`, lists its own roles in `ops/ansible/roles/roles.exs`,
+  and generates `site.yml` with `mix lagrange.host.playbook`. A roles path
+  set by hand must name every package's `priv/ansible/roles`;
+  `host.converge` and `bootstrap.sh` do. The budget asserts run from
+  `databases`' `preflight` tasks, not from `site.yml`.
+- `bootstrap.sh` and `pg-upgrade.sh` take the product root as `--root DIR` or
+  `LAGRANGE_PRODUCT_ROOT` (else the git root, else the cwd) and read the
+  release and playbook from its `ops/host.exs`. `bootstrap.sh` syncs to
+  `~/<release>-host`; `pg-upgrade.sh --push` no longer reads `AXONN_PLAYBOOK`
+  from `ops/host/product.env`.
+- The `host.*` tasks print items: `host.probe`, `host.graders`,
+  `host.pg_upgrade`, `host.converge` and `host.rehearse` end with an
+  `ok|fail ITEM DETAIL` line instead of a sentence, and a failing task raises
+  `TASK: DETAIL; next: COMMAND`. A script that matched the old prose reads
+  the item line, or `--json`.
 
 - `Lagrange.Effects.Run` is `Lagrange.Outbox.Run`, with `prune_cutoff/0`; the
   `effect_runs` table and the `effects` queue keep their names

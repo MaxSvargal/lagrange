@@ -61,7 +61,7 @@ defmodule Gatehouse.Registries.ConfigKeys do
 
     products =
       for dir <- setting(context, :products, []),
-          glob <- ["lib", "apps/*/lib"],
+          glob <- ["lib", "{apps,packages}/*/lib"],
           do: "#{dir}/#{glob}/**/*.ex"
 
     Registries.group(

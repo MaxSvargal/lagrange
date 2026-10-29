@@ -124,21 +124,6 @@ defmodule Lagrange.Billing do
         {:billing_changed, tenant_id}
       )
 
-  @doc """
-  An operator's move of `subscription` to `plan`, audited with `reason`:
-  charged and applied at once.
-  """
-  def request_plan_change(subscription, plan, reason, opts),
-    do: request_subscription_plan_change(subscription.id, plan.id, reason, opts)
-
-  @doc "An operator's cancellation of `subscription` at its period end, audited with `reason`."
-  def request_cancel(subscription, reason, opts),
-    do: request_subscription_cancel(subscription.id, reason, opts)
-
-  @doc "An operator's credit of `amount` in the minor unit to `subscription`'s customer."
-  def request_credit(subscription, amount, reason, opts),
-    do: request_subscription_credit(subscription.id, amount, reason, opts)
-
   @doc "The platform's own subscriptions (`billing/FR-003`): `Lagrange.Billing.Subscriptions`."
   defdelegate checkout(tenant, plan, return_url, opts), to: Lagrange.Billing.Subscriptions
   defdelegate confirm_checkouts(tenant_id), to: Lagrange.Billing.Subscriptions

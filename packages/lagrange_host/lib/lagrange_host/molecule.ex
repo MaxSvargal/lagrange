@@ -1,8 +1,9 @@
 defmodule LagrangeHost.Molecule do
   @moduledoc """
   Runs a Molecule scenario against a systemd container, as `host.rehearse SCENARIO`
-  (`deployment/FR-079`). The scenario is the product's `ops/ansible/molecule/NAME` or the
-  package's; the image is built from the package's `Dockerfile.molecule` when missing.
+  (`deployment/FR-079`). The scenario is the product's `ops/ansible/molecule/NAME`, this
+  package's, or that of another package keeping roles (`deployment/FR-095`); the image is
+  built from the package's `Dockerfile.molecule` when missing.
   """
 
   @image "axonn-molecule-host"
@@ -11,14 +12,12 @@ defmodule LagrangeHost.Molecule do
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
-  @doc "The directory holding scenario `name`: the product's first, then the package's."
+  @doc "The directory holding scenario `name`: the product's first, then this package's, then the others'."
   @spec scenario(LagrangeHost.config(), Path.t(), String.t()) ::
           {:ok, Path.t()} | :error
   def scenario(config, root, name) do
-    own = config.playbook |> Path.expand(root) |> Path.dirname()
-    package = Path.join(LagrangeHost.priv(), "ansible")
-
-    [own, package]
+    config
+    |> homes(root)
     |> Enum.find(&File.dir?(Path.join([&1, "molecule", name])))
     |> case do
       nil -> :error
@@ -26,12 +25,11 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  @doc "The scenarios the product and the package keep, by name."
+  @doc "The scenarios the product and the packages keep, by name."
   @spec scenarios(LagrangeHost.config(), Path.t()) :: [String.t()]
   def scenarios(config, root) do
-    own = config.playbook |> Path.expand(root) |> Path.dirname()
-
-    [own, Path.join(LagrangeHost.priv(), "ansible")]
+    config
+    |> homes(root)
     |> Enum.flat_map(&Path.wildcard(Path.join([&1, "molecule", "*"])))
     |> Enum.filter(&File.dir?/1)
     |> Enum.map(&Path.basename/1)
@@ -64,6 +62,9 @@ defmodule LagrangeHost.Molecule do
       runner.("docker", ["rm", "-f", @container], stderr_to_stdout: true)
     end
   end
+
+  defp homes(config, root),
+    do: [LagrangeHost.Playbook.dir(config, root) | Enum.map(LagrangeHost.Playbook.package_dirs(), &Path.dirname/1)]
 
   defp scenario_or_raise({:ok, _} = ok, _config, _root, _name), do: ok
 
@@ -171,7 +172,11 @@ defmodule LagrangeHost.Molecule do
     env = [
       {"LIMA_SSH_PORT", to_string(port)},
       {"LIMA_SSH_USER", @user},
-      {"LIMA_SSH_KEY", key}
+      {"LIMA_SSH_KEY", key},
+      {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(config, root)},
+      {"AXONN_HOST_ANSIBLE", LagrangeHost.Playbook.dir(config, root)},
+      {"AXONN_REPO_ROOT", root},
+      {"LAGRANGE_PRODUCT", config.release}
     ]
 
     case runner.("uvx", args, cd: project, env: env, stderr_to_stdout: true) do

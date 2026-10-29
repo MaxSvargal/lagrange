@@ -10,3 +10,12 @@
   `Lagrange.Billing.Rates`, `Lagrange.Billing.Payments` and
   `:sales_contact_url` move to `:lagrange_billing`; the old keys are read for
   one more pin and warn at boot.
+
+### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `Lagrange.Billing.Conversion.enqueue/0`,
+  `Lagrange.Billing.ProviderEvent.outcomes/0`,
+  `Lagrange.Billing.Subscription.statuses/0`,
+  `Lagrange.Billing.request_cancel/3`, `Lagrange.Billing.request_credit/4` and
+  `Lagrange.Billing.request_plan_change/4`.

@@ -1,11 +1,9 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
-fun Lagrange.Observability.FunnelEvent.record/1
 fun Lagrange.Observability.HostDrift.evaluate/0
 fun Lagrange.Observability.HostDrift.evaluate/1
 fun Lagrange.Observability.HostDrift.read/0
 fun Lagrange.Observability.HostDrift.read/1
 fun Lagrange.Observability.Supervisor.start_link/1
-fun Lagrange.Observability.WallRecorder.codes/0
 fun Lagrange.Observability.alert_rules/0
 fun Lagrange.Observability.alerts/0
 fun Lagrange.Observability.alerts/1

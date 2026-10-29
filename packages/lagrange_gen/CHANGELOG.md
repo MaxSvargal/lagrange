@@ -23,3 +23,6 @@
 
 - `Mix.Tasks.Lagrange.Install.usage_rules/1` is private to
   `Mix.Tasks.LagrangeGen.Install`.
+- Removed, as nothing in Lagrange or its products calls them:
+  `LagrangeGen.Base.root/0`, `LagrangeGen.Build.form_path/2` and
+  `LagrangeGen.router/1`.

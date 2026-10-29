@@ -96,15 +96,17 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
   the backend to run?" is something a node knows and an environment name only
   correlates with.
 
-  Defaults to TRUE, so a deployment that says nothing refuses to boot without a
-  usable backend. Only `config/test.exs` turns it off, and only when the run has
-  not asked for the CLI tier. `:integration_cli` tests still need the binary.
+  Defaults to whether any pipeline is registered, so a deployment with
+  pipelines that says nothing refuses to boot without a usable backend, and
+  one with none boots. Only `config/test.exs` turns it off, and only when the
+  run has not asked for the CLI tier. `:integration_cli` tests still need the
+  binary.
   """
   @spec verify_at_boot?() :: boolean()
   def verify_at_boot? do
     :lagrange_engine
     |> Lagrange.Config.get_env(Model, [])
-    |> Keyword.get(:verify_at_boot?, true)
+    |> Keyword.get_lazy(:verify_at_boot?, fn -> Lagrange.Engine.Pipelines.names() != [] end)
   end
 
   defp raise_on_problems, do: raise_on(problems())

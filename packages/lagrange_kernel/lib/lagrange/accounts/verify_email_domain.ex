@@ -15,8 +15,6 @@ defmodule Lagrange.Accounts.VerifyEmailDomain do
   """
   alias Lagrange.Accounts.EmailDomainClaim
 
-  @default_verification_window_hours 72
-
   @type txt_fun :: (String.t() -> {:ok, [String.t()]} | {:error, term()})
   @type refusal ::
           {:txt_mismatch, published: non_neg_integer()} | {:txt_lookup_failed, term()}
@@ -42,16 +40,5 @@ defmodule Lagrange.Accounts.VerifyEmailDomain do
       {:error, reason} ->
         {:error, {:txt_lookup_failed, reason}}
     end
-  end
-
-  @doc """
-  How long a claim may stay unproven before the expiry sweep removes it.
-  `config :lagrange_platform, Lagrange.Accounts, join_verification_window_hours: n`.
-  """
-  @spec verification_window_hours() :: pos_integer()
-  def verification_window_hours do
-    :lagrange_platform
-    |> Lagrange.Config.get_env(Lagrange.Accounts, [])
-    |> Keyword.get(:join_verification_window_hours, @default_verification_window_hours)
   end
 end

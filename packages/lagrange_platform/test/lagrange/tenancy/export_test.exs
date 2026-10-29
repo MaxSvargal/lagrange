@@ -163,7 +163,7 @@ defmodule Lagrange.Tenancy.ExportTest do
                reload(run)
     end
 
-    @tag subject: "tenancy/FR-031/S1"
+    @tag subject: "tenancy/FR-031/S1/rows-keyed-by-parent"
     test "carries every row of a resource keyed by its parent rather than an id, past one batch",
          %{tenant: tenant, user: user, tmp_dir: tmp_dir} do
       TestRepo.query!(
@@ -191,7 +191,7 @@ defmodule Lagrange.Tenancy.ExportTest do
       assert Jason.decode!(files["manifest.json"])["resources"]["test_token_counters"] == 501
     end
 
-    @tag subject: "tenancy/FR-031/S1"
+    @tag subject: "tenancy/FR-031/S1/no-other-organization"
     test "holds none of another organization's rows", %{tenant: tenant, tmp_dir: tmp_dir} do
       run = queue(tenant)
       assert :ok = Export.run(run.id)
@@ -297,7 +297,7 @@ defmodule Lagrange.Tenancy.ExportTest do
       assert {:ok, _again} = Tenancy.request_export(tenant.id, authorize?: false)
     end
 
-    @tag subject: "tenancy/FR-031/S5"
+    @tag subject: "tenancy/FR-031/S5/download-once-audited"
     test "mails the members a link that downloads the archive once audited, and refuses it once expired",
          %{tenant: tenant, user: user} do
       assert {:ok, run} = Tenancy.request_export(tenant.id, authorize?: false)
@@ -430,7 +430,7 @@ defmodule Lagrange.Tenancy.ExportTest do
       assert count("api_tokens", "tenant_id", tenant.id) == 0
     end
 
-    @tag subject: "tenancy/FR-032/S2"
+    @tag subject: "tenancy/FR-032/S2/running-past-window"
     test "an export still running past the window is failed and the purge runs", %{
       tenant: tenant,
       run: run

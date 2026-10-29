@@ -1,0 +1,22 @@
+# lagrange_web_kit usage rules
+
+The web framework a Lagrange product mounts: `use LagrangeWeb, :live_view`
+and its siblings, the studio shell, sign-in, passkeys, organizations and
+invitations, and the endpoint's security headers.
+
+- Define live views, components and controllers with `use LagrangeWeb, ...`.
+  Translate the product's words with the backend
+  `config :lagrange_web_kit, gettext:` names; `LagrangeWeb.Gettext` holds only
+  the kit's own words.
+- Pass the product's panes to `LagrangeWeb.Shell`; the shell names no
+  product module, and product code never patches it.
+- Name the router in `config :lagrange_web_kit, router:` so the kit's `~p`
+  paths verify; `LagrangeWebKit.Routes.verify!/1` checks them.
+- Set `LagrangeWebKit.SecurityHeaders` and a `LagrangeWebKit.CSP` policy on
+  every endpoint, and check the live socket's origin with
+  `LagrangeWebKit.Origin`.
+- Mount `LagrangeWebKit.LiveAuth` so a revoked session ends its live view.
+- Stream a download through `LagrangeWebKit.Download`; pass the object read
+  as a function, never load a whole body into memory.
+- Declare each studio interaction in `LagrangeWeb.Interaction` with its
+  responsiveness tier.

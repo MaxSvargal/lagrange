@@ -55,21 +55,21 @@ defmodule Lagrange.Engine.Pipeline.ExecutorsDeclaredTest do
     """)
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#tool_behaviour"
+  @tag subject: "Lagrange.Engine.Flow#tool_behaviour"
   test "a module exporting run/2 without the tool behaviour refuses the build" do
     assert_raise Spark.Error.DslError, ~r/does not implement Lagrange.Engine.Tool/, fn ->
       compile(Probes.RunsWithoutBehaviour, false)
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#mcp_definition"
+  @tag subject: "Lagrange.Engine.Flow#mcp_definition"
   test "an mcp tool without definition/1 refuses the build" do
     assert_raise Spark.Error.DslError, ~r/needs definition\/1 and call\/3/, fn ->
       compile(Probes.NoMcpHalf, true)
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#tool_without_mcp"
+  @tag subject: "Lagrange.Engine.Flow#tool_without_mcp"
   test "a tool with the behaviour and no mcp half builds when it is not mcp" do
     assert [{_module, _binary}] = compile(Probes.NoMcpHalf, false)
   end

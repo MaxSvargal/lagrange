@@ -10,7 +10,6 @@ and behaviours, and the engine that runs them.
   between stages), a durable process of steps (`step`, `map`, `wait`,
   `branch` and child `flow`s, each step a module implementing
   `Lagrange.Engine.Flow.Step`), and the optional `observability` section.
-  `Lagrange.Engine.Pipeline.Dsl` is its deprecated former name.
 - Register the module in `config :lagrange_engine, :pipelines`; the engine runs only
   registered declarations.
 

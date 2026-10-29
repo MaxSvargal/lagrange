@@ -30,8 +30,6 @@ defmodule LagrangeWeb.Shell.Rhythm do
   `--spacing-ax-25` (1px) and `--spacing-ax-50` (2px) are hairlines: legal in
   the ramp, illegal as a gap.
 
-  `contexts/0` is what the guard reads, so the table is written once.
-
   ⚠️ This is the stated rule the component files are tested against, written
   independently of them; never derive it from what they currently do.
   """
@@ -49,23 +47,6 @@ defmodule LagrangeWeb.Shell.Rhythm do
 
   # The ramp steps that may carry a gap. `25` and `50` are hairlines and `600`
   # upward is page furniture, neither of which is rhythm.
-  @gap_steps @table |> Map.values() |> Enum.map(& &1.gap) |> Enum.uniq() |> Enum.sort()
-
-  @doc """
-  The rhythm table, keyed by context.
-
-  Values are bare ramp steps (`"400"`), not utilities, so a caller that needs
-  `gap-ax-400`, `p-ax-400` or `var(--ax-space-400)` builds the one it wants
-  without this module having to know which.
-  """
-  @spec contexts() :: %{
-          context() => %{gap: String.t(), inset_inline: String.t(), inset_block: String.t()}
-        }
-  def contexts, do: @table
-
-  @doc "The ramp steps this rule permits as a gap, ascending."
-  @spec gap_steps() :: [String.t()]
-  def gap_steps, do: @gap_steps
 
   @doc """
   The Tailwind gap utility for a context.

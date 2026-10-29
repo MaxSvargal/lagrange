@@ -12,10 +12,6 @@ defmodule LagrangeWeb.Shell.Guide do
   @spec id(atom()) :: String.t()
   def id(kind), do: "studio-guide-#{kind}"
 
-  @doc "The id of the title of the panel of `kind`."
-  @spec title_id(atom()) :: String.t()
-  def title_id(kind), do: id(kind) <> "-title"
-
   attr :guide, :map,
     required: true,
     doc: "The open guide: `kind`, `opened_by`, `key` and `ticked?`."

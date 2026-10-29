@@ -45,9 +45,7 @@ fun Lagrange.ModelAccess.Backend.invocation_availability/1
 fun Lagrange.ModelAccess.Backend.kind/0
 fun Lagrange.ModelAccess.Backend.kinds/0
 fun Lagrange.ModelAccess.Backend.loop/1
-fun Lagrange.ModelAccess.Backend.provider/1
 fun Lagrange.ModelAccess.Backend.recorded_as/1
-fun Lagrange.ModelAccess.Backend.recorded_backends/0
 fun Lagrange.ModelAccess.Backend.refusal/2
 fun Lagrange.ModelAccess.Backend.refusal/3
 fun Lagrange.ModelAccess.Backend.refusal?/1
@@ -108,7 +106,6 @@ fun Lagrange.ModelAccess.Cli.Events.no_output_deadline/2
 fun Lagrange.ModelAccess.Cli.Events.no_output_deadline/3
 fun Lagrange.ModelAccess.Cli.Events.no_output_deadline_ms/0
 fun Lagrange.ModelAccess.Cli.Events.parse_event/1
-fun Lagrange.ModelAccess.Cli.Events.redacted_thinking_marker/0
 fun Lagrange.ModelAccess.Cli.Events.result_event?/1
 fun Lagrange.ModelAccess.Cli.Events.spawning_tools/0
 fun Lagrange.ModelAccess.Cli.Events.split_lines/1

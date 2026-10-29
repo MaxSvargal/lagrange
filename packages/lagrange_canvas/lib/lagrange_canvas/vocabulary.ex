@@ -76,14 +76,6 @@ defmodule LagrangeCanvas.Vocabulary do
   @spec content() :: [String.t()]
   def content, do: @content
 
-  @doc "Every property a person's edit may name."
-  @spec properties() :: [String.t()]
-  def properties,
-    do:
-      Map.keys(@writes) ++
-        @content ++
-        @structure ++ ["order", "insert", "token", "reverse", "move", "content" | @lists]
-
   @doc "Whether a style value may be written: empty, or admitted by `theme.js`."
   @spec admissible?(String.t()) :: boolean()
   def admissible?(value) when is_binary(value),

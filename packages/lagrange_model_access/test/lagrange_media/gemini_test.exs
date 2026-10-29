@@ -5,6 +5,7 @@ defmodule LagrangeMedia.GeminiTest do
 
   use LagrangeMedia.ProviderCase, script: LagrangeMedia.Scripts.Gemini
 
+  @tag subject: "LagrangeMedia.Providers.Gemini.submit/2/recorded-reply-reads-as-image"
   test "the recorded reply reads as the image, its usage and its cost" do
     opts = LagrangeMedia.Scripts.Gemini.opts(:complete)
 
@@ -15,6 +16,7 @@ defmodule LagrangeMedia.GeminiTest do
     assert result.cost == LagrangeMedia.Cost.new(:image_output_tokens, 1120)
   end
 
+  @tag subject: "LagrangeMedia.Providers.Gemini.submit/2/blocked-prompt-declined"
   test "a blocked prompt is declined, naming the reason" do
     assert {:error, {:declined, "SAFETY"}} =
              Gemini.submit(
@@ -23,6 +25,7 @@ defmodule LagrangeMedia.GeminiTest do
              )
   end
 
+  @tag subject: "LagrangeMedia.Providers.Gemini.submit/2/no-credential-sends-nothing"
   test "no credential is :not_configured, and nothing is sent" do
     Req.Test.stub(Gemini, fn _conn -> flunk("sent without a credential") end)
 
@@ -30,6 +33,7 @@ defmodule LagrangeMedia.GeminiTest do
              Gemini.submit(LagrangeMedia.Scripts.Gemini.request(), api_key: nil)
   end
 
+  @tag subject: "LagrangeMedia.Providers.Gemini.submit/2/unreachable-provider"
   test "an unreachable provider is :unreachable" do
     Req.Test.stub(Gemini, &Req.Test.transport_error(&1, :econnrefused))
 

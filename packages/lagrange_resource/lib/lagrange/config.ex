@@ -66,6 +66,7 @@ defmodule Lagrange.Config do
   to `key` under `:lagrange_platform` for one pin. Two keyword lists merge,
   `app`'s options winning.
   """
+  @doc deprecated: "Read `config app, key` directly. Removed after 2026-12-31."
   @spec moved_env(atom(), term(), term()) :: term()
   def moved_env(app, key, default \\ nil) do
     case {fetch_env(app, key), fetch_env(:lagrange_platform, key)} do
@@ -80,6 +81,7 @@ defmodule Lagrange.Config do
   A boot check, named by `checks`' atom, per key set under `:lagrange_platform`,
   warning that it moved to `app`.
   """
+  @doc deprecated: "Drop the boot check. Removed after 2026-12-31."
   @spec moved_key_checks(atom(), keyword(term())) :: [{atom(), (-> :ok | {:warn, String.t()})}]
   def moved_key_checks(app, checks) do
     for {name, key} <- checks do

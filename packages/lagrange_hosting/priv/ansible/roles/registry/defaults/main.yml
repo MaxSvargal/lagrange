@@ -1,0 +1,4 @@
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
+axonn_registry_root: "/var/lib/{{ lagrange_product }}-registry/public"
+axonn_registry_read_key_file: "{{ axonn_secrets_dir }}/REGISTRY_READ_KEY"
+axonn_registry_snippet: /etc/caddy/registry.caddy

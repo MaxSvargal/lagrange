@@ -131,7 +131,4 @@
 
 - name: Apply the unit changes before the probe
   ansible.builtin.meta: flush_handlers
-
-- name: Probe the sandbox score and placement
-  ansible.builtin.import_tasks: sandbox_oom_readback.yml
   when: axonn_user_runtime.stat.exists

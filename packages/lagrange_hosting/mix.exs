@@ -49,7 +49,7 @@ defmodule LagrangeHosting.MixProject do
       {:lagrange_model_access, path: "../lagrange_model_access", env: Mix.env()},
       {:lagrange_payments, path: "../lagrange_payments"},
       {:lagrange_app, path: "../lagrange_app"},
-      {:lagrange_browser, path: "../lagrange_browser"},
+      {:lagrange_browser, path: "../lagrange_browser", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},

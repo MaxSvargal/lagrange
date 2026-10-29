@@ -7,8 +7,9 @@ defmodule Lagrange.Platform.Repo.PoolSize do
   require Logger
 
   @doc """
-  Two connections per scheduler for requests, plus one per job slot of
-  `config :<otp_app>, Oban` and one per `concurrency` slot of every
+  Two connections per scheduler for requests, plus one per job slot of the
+  queues Oban runs, `Lagrange.Platform.Application.oban_config/2` over
+  `config :<otp_app>, Oban`, and one per `concurrency` slot of every
   `otp_app` and `:lagrange_engine` config entry marked `holds_connections?:
   true`. Each option overrides what the node's config says.
   """
@@ -30,8 +31,13 @@ defmodule Lagrange.Platform.Repo.PoolSize do
     2 * schedulers + Enum.sum(Enum.map(queues, &slots/1)) + stages
   end
 
-  defp queues(nil), do: []
-  defp queues(otp_app), do: Lagrange.Config.get_env(otp_app, Oban, [])[:queues] || []
+  defp queues(otp_app) do
+    config = if otp_app, do: Lagrange.Config.get_env(otp_app, Oban, []), else: []
+
+    if is_list(Keyword.get(config, :queues, [])),
+      do: Lagrange.Platform.Application.oban_config(nil, config)[:queues],
+      else: []
+  end
 
   defp holder_slots(config) when is_list(config) do
     if Keyword.keyword?(config) and config[:holds_connections?],

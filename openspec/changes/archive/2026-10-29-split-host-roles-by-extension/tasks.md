@@ -1,0 +1,17 @@
+## 1. Roles
+
+- [x] 1.1 Move confinement's sandbox part (`build_slice.yml`, `gateway.yml`, `sandbox_oom_readback.yml`, the sandbox slice), gateway and the sandbox database tasks into `lagrange_hosting`, keep confinement's generic part in `lagrange_host`, and the browser and media/agent-CLI tasks into their packages. Verify: the molecule default and gateway scenarios converge unchanged.
+  - Decided 2026-10-29: kernel `confinement` and `databases` include extension parts through `lagrange_role_parts` (generated `group_vars/all/extensions.yml`), so hosting's `sandbox_confinement` and `sandbox_databases` run inside the kernel role at its place and under its tags.
+  - Decided 2026-10-29: the budget asserts move from `site.yml` into `databases/tasks/preflight.yml`, each guarded by `is defined`; the pgbouncer reserved-connections assert moves into `sandbox_databases/tasks/preflight.yml` through the same parts loop.
+  - Decided 2026-10-29: role defaults derive paths from `lagrange_product` (`LAGRANGE_PRODUCT` or `axonn_release_name`); host-wide unit names (`axonn@`, `axonn-probe@`) and `Axonn.Release.probe_sandbox()` stay as they are, matching the kernel's setup units.
+  - Decided 2026-10-29: molecule runs `default`, `model_access` and `browser` to green in the container (browser with `AXONN_MISE_APT=2026.10.22`, since mise's apt repo keeps only its latest build). `gateway` converges through the moved gateway tasks and stops at the kernel `confinement` AppArmor unit, which the molecule image does not carry (the same tasks on main). Operator: converge the gateway host's `confinement` and `gateway` tags.
+  - Operator: converge axonn with the derived playbook in `--check --diff` before replacing its `site.yml`.
+- [x] 1.2 `mix lagrange.host.playbook`. Verify: tests keyed `deployment/FR-095/S1`, `S2`, `S4`, `S5`; oracle: axonn's role list and file bytes.
+  - Decided 2026-10-29: the generator lives in `lagrange_kernel` (it reads the registered extensions), with a `runtime: false` dependency on `lagrange_host`; the FR-095 tests live in `lagrange_hosting`, whose code path holds all four roles packages.
+  - Decided 2026-10-29: S1's oracle is set equality with axonn's `site.yml` after splitting `buildtools` and `runtime` into their parts, with the kernel's roles in today's order. Prewarm and browser now run after `platform`, agent CLI and ffmpeg after `alerting`; each depends only on roles that ran before it.
+  - Operator: on axonn's host, a first converge with the derived order changes nothing a second converge would undo.
+- [x] 1.3 `bootstrap.sh` and `pg-upgrade.sh` read the product root and playbook from `ops/host.exs`. Verify: test keyed `deployment/FR-095/S3`.
+  - Decided 2026-10-29: the root is `--root DIR`, then `LAGRANGE_PRODUCT_ROOT`, then the git root, then the cwd; `bootstrap.sh` syncs to `~/<release>-host` and puts every package's roles on `ANSIBLE_ROLES_PATH`; `pg-upgrade.sh --push` resolves the playbook before any remote call.
+- [x] 1.4 One molecule scenario per extension package. Verify: `mix host.graders` lists one per package.
+  - Decided 2026-10-29: `host.graders` runs on a host, so the check is `LagrangeHost.Molecule.scenarios/2` (what `host.rehearse` runs) listing `default`, `gateway`, `model_access` and `browser`, each from its own package.
+  - Decided 2026-10-29: `agent_cli` stays out of the `model_access` scenario: it needs the pinned toolchain and npm's registry. Operator: converge `--tags agent_cli` on the host.

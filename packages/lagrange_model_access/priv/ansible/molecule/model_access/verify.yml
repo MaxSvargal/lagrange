@@ -1,0 +1,23 @@
+- name: Verify the model access roles
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    axonn_ffmpeg_series: "6.1"
+  tasks:
+    - name: The installed ffmpeg series
+      ansible.builtin.shell:
+        cmd: set -o pipefail && /usr/bin/ffmpeg -version | head -1 | cut -d' ' -f3
+        executable: /bin/bash
+      register: axonn_ffmpeg
+      changed_when: false
+
+    - name: Read-back, ffmpeg is in the pinned series and ffprobe runs
+      ansible.builtin.assert:
+        that:
+          - axonn_ffmpeg.stdout is match(axonn_ffmpeg_series ~ '([.-]|$)')
+        quiet: true
+
+    - name: Read-back, ffprobe answers
+      ansible.builtin.command: /usr/bin/ffprobe -version
+      changed_when: false

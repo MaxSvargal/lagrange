@@ -4,16 +4,17 @@ defmodule Mix.Tasks.Host.Logs do
   @moduledoc """
   Prints the platform host's journal.
 
-      mix host.logs [UNIT] [--since WHEN] [--host NAME]
+      mix host.logs [UNIT] [--since WHEN] [--host NAME] [--json]
 
   `UNIT` limits the output to one systemd unit, `--since` to what the journal accepts
-  (`1h ago`, `2026-10-27 08:00`).
+  (`1h ago`, `2026-10-27 08:00`). `--json` prints the journal on stderr and the result as
+  one `{status, item, detail, next}` object.
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(argv) do
-    {opts, args, _} = OptionParser.parse(argv, strict: [since: :string, host: :string])
+    {opts, args, _} = OptionParser.parse(argv, strict: [since: :string, host: :string, json: :boolean])
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
@@ -29,9 +30,12 @@ defmodule Mix.Tasks.Host.Logs do
         {:error, message} -> Mix.raise("host.logs: #{message}")
       end
 
-    case System.cmd(exe, ssh_args, into: IO.stream(), stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {_, status} -> Mix.raise("host.logs: ssh exited #{status}")
-    end
+    item =
+      case System.cmd(exe, ssh_args, into: LagrangeHost.Report.stream(opts), stderr_to_stdout: true) do
+        {_, 0} -> LagrangeHost.Report.item("ok", "logs", "read")
+        {_, status} -> LagrangeHost.Report.item("fail", "logs", "ssh exited #{status}", "ssh #{host.ssh} true")
+      end
+
+    LagrangeHost.Report.finish("host.logs", [item], opts)
   end
 end

@@ -20,10 +20,6 @@ defmodule Lagrange.ModelAccess.Api.TenantKey do
 
   @type held :: %{id: String.t(), tenant_ref: String.t(), secret: String.t()}
 
-  @doc "The provider a registered key funds runs on."
-  @spec provider() :: String.t()
-  def provider, do: @provider
-
   @doc """
   The tenant's active key for a launch with `opts`, or `:none`.
 

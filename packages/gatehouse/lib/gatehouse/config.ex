@@ -29,9 +29,6 @@ defmodule Gatehouse.Config do
     :extensions
   ]
 
-  @doc "The keys `.gatehouse.exs` may hold, before extensions."
-  def keys, do: @keys
-
   @doc """
   The project root: the `:gatehouse, :root` application env, else the
   nearest directory at or above the working directory holding

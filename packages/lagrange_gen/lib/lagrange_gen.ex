@@ -200,10 +200,6 @@ defmodule LagrangeGen do
     @spec web_dir(Igniter.t()) :: String.t()
     def web_dir(igniter), do: "lib/#{app(igniter)}_web"
 
-    @doc "The router module, `MyAppWeb.Router`."
-    @spec router(Igniter.t()) :: module()
-    def router(igniter), do: Module.concat(web(igniter), Router)
-
     @doc "`web/1`, `domain/1` and `repo/1` in one map."
     @spec names(Igniter.t()) :: %{web: module(), domain: module(), repo: module()}
     def names(igniter), do: %{web: web(igniter), domain: domain(igniter), repo: repo(igniter)}

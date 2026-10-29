@@ -10,13 +10,26 @@ if Code.ensure_loaded?(Igniter) do
 
     alias Sourceror.Zipper
 
-    @doc "Applies each `{commit, step}` whose commit `to` holds and `from` does not."
-    @spec run(Igniter.t(), String.t(), String.t(), [{String.t(), (Igniter.t() -> Igniter.t())}]) ::
+    @doc """
+    Applies each `{commit, step}` whose commit `to` holds and `from` does not,
+    as the framework `checkout` (default `deps/lagrange`) places them.
+    """
+    @spec run(
+            Igniter.t(),
+            String.t(),
+            String.t(),
+            [{String.t(), (Igniter.t() -> Igniter.t())}],
+            Path.t() | nil
+          ) ::
             Igniter.t()
-    def run(igniter, from, to, steps) do
+    def run(igniter, from, to, steps, checkout \\ nil) do
       igniter = include_sources(igniter)
+      checkout = checkout || "deps/lagrange"
 
-      for {commit, step} <- steps, ancestor?(commit, from) != true, ancestor?(commit, to) != false, reduce: igniter do
+      for {commit, step} <- steps,
+          ancestor?(checkout, commit, from) != true,
+          ancestor?(checkout, commit, to) != false,
+          reduce: igniter do
         igniter -> step.(igniter)
       end
     end
@@ -24,7 +37,10 @@ if Code.ensure_loaded?(Igniter) do
     @doc false
     @spec rename(Igniter.t(), [{module(), module()}]) :: Igniter.t()
     def rename(igniter, pairs),
-      do: Enum.reduce(pairs, igniter, fn {old, new}, acc -> Igniter.Refactors.Rename.rename_module(acc, old, new) end)
+      do:
+        Enum.reduce(pairs, igniter, fn {old, new}, acc ->
+          Igniter.Refactors.Rename.rename_module(acc, old, new)
+        end)
 
     @doc """
     Moves each of `keys` from `:lagrange_platform` to `app` wherever the two
@@ -41,15 +57,15 @@ if Code.ensure_loaded?(Igniter) do
     @spec remove_config(Igniter.t(), atom()) :: Igniter.t()
     def remove_config(igniter, key), do: update_sources(igniter, &drop_key(&1, key))
 
-    defp ancestor?(commit, ref) do
-      case System.cmd("git", ["-C", repo(), "merge-base", "--is-ancestor", commit, ref], stderr_to_stdout: true) do
+    defp ancestor?(checkout, commit, ref) do
+      case System.cmd("git", ["-C", checkout, "merge-base", "--is-ancestor", commit, ref],
+             stderr_to_stdout: true
+           ) do
         {_out, 0} -> true
         {_out, 1} -> false
         _unknown -> nil
       end
     end
-
-    defp repo, do: Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange"
 
     defp include_sources(igniter) do
       igniter
@@ -71,7 +87,9 @@ if Code.ensure_loaded?(Igniter) do
     defp move({:__block__, meta, [{left, right}]}, names, app),
       do: {:__block__, meta, [List.to_tuple(moved([left, right], names, app))]}
 
-    defp move({form, meta, args}, names, app) when is_list(args), do: {form, meta, moved(args, names, app)}
+    defp move({form, meta, args}, names, app) when is_list(args),
+      do: {form, meta, moved(args, names, app)}
+
     defp move(node, _names, _app), do: node
 
     defp moved([{:__block__, meta, [:lagrange_platform]}, key | rest], names, app) do
@@ -83,17 +101,31 @@ if Code.ensure_loaded?(Igniter) do
     defp moved([node | rest], names, app), do: [node | moved(rest, names, app)]
     defp moved([], _names, _app), do: []
 
-    defp moved_key?([_ | _] = pairs, names), do: Enum.all?(pairs, &match?({_key, _value}, &1)) and Enum.all?(pairs, &moved_key?(elem(&1, 0), names))
+    defp moved_key?([_ | _] = pairs, names),
+      do:
+        Enum.all?(pairs, &match?({_key, _value}, &1)) and
+          Enum.all?(pairs, &moved_key?(elem(&1, 0), names))
+
     defp moved_key?(key, names), do: MapSet.member?(names, name(key))
 
     defp name({:__aliases__, _meta, parts}), do: Enum.map_join(parts, ".", &Atom.to_string/1)
     defp name({:__block__, _meta, [key]}) when is_atom(key), do: inspect(key)
     defp name(_node), do: nil
 
-    defp drop_key(%Zipper{node: {:config, _, [{:__block__, _, [:lagrange_platform]}, {:__block__, _, [key]}, _]}} = zipper, key),
-      do: Zipper.remove(zipper)
+    defp drop_key(
+           %Zipper{
+             node:
+               {:config, _, [{:__block__, _, [:lagrange_platform]}, {:__block__, _, [key]}, _]}
+           } = zipper,
+           key
+         ),
+         do: Zipper.remove(zipper)
 
-    defp drop_key(%Zipper{node: {:config, meta, [{:__block__, _, [:lagrange_platform]} = app, pairs]}} = zipper, key) do
+    defp drop_key(
+           %Zipper{node: {:config, meta, [{:__block__, _, [:lagrange_platform]} = app, pairs]}} =
+             zipper,
+           key
+         ) do
       case pairs do
         [_ | _] ->
           case Enum.reject(pairs, &match?({{:__block__, _, [^key]}, _}, &1)) do

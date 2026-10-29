@@ -128,27 +128,6 @@ defmodule LagrangeWeb.Shell.UI.Form do
   end
 
   @doc """
-  Form description component that provides additional context for a form field.
-
-  ## Examples:
-
-      <.form_description>
-        We'll only use your email for account-related purposes.
-      </.form_description>
-  """
-  attr :class, :string, default: nil
-  slot :inner_block, required: true
-  attr :rest, :global
-
-  def form_description(assigns) do
-    ~H"""
-    <p class={classes(["text-muted-foreground text-sm", @class])} {@rest}>
-      {render_slot(@inner_block)}
-    </p>
-    """
-  end
-
-  @doc """
   Form message component that displays validation errors for a form field.
 
   ## Examples:

@@ -70,10 +70,6 @@ defmodule LagrangeBrowser.Render.Resources do
           notes: [String.t()]
         }
 
-  @doc "The cap on resources fetched for one document, both levels together."
-  @spec max_resources() :: pos_integer()
-  def max_resources, do: @max_resources
-
   @doc """
   Prefetches the document's resources into `dir`. Never fails: whatever could
   not be fetched is a note.

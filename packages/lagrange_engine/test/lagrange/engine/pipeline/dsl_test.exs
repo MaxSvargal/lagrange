@@ -62,7 +62,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
            ]
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#role_module"
+  @tag subject: "Lagrange.Engine.Flow#role_module"
   test "a role with neither a module nor a reason refuses the build" do
     assert_raise Spark.Error.DslError, ~r/not_implemented/, fn ->
       compile("""
@@ -100,7 +100,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     assert message =~ "under `roles`"
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#successor"
+  @tag subject: "Lagrange.Engine.Flow#successor"
   test "a successor naming a pass no stage declares refuses the build" do
     assert_raise Spark.Error.DslError, ~r/ghost_pass/, fn ->
       compile("""
@@ -111,7 +111,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#precondition_declared"
+  @tag subject: "Lagrange.Engine.Flow#precondition_declared"
   test "a stage naming an undeclared precondition refuses the build" do
     assert_raise Spark.Error.DslError, ~r/unheard_of/, fn ->
       compile("""
@@ -127,7 +127,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     def judge(_artifact, _context), do: {:passed, %{}}
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#check_behaviour"
+  @tag subject: "Lagrange.Engine.Flow#check_behaviour"
   test "a check exporting judge/2 without the behaviour refuses the build" do
     assert_raise Spark.Error.DslError, ~r/JudgeWithoutBehaviour/, fn ->
       compile("""
@@ -144,7 +144,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#restorable"
+  @tag subject: "Lagrange.Engine.Flow#restorable"
   test "a restore module that is not `Lagrange.Engine.Restorable` refuses the build" do
     assert_raise Spark.Error.DslError, ~r/Restorable/, fn ->
       compile("""
@@ -155,7 +155,7 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#invariant"
+  @tag subject: "Lagrange.Engine.Flow#invariant"
   test "an invariant that is not `Lagrange.Engine.Invariant` refuses the build" do
     assert_raise Spark.Error.DslError, ~r/does not implement Lagrange.Engine.Invariant/, fn ->
       compile("""
@@ -182,12 +182,12 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     """)
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#artifact_not_resource"
+  @tag subject: "Lagrange.Engine.Flow#artifact_not_resource"
   test "an artifact recorded in a module that is not an Ash resource refuses the build" do
     assert_raise Spark.Error.DslError, ~r/is not an Ash resource/, fn -> stored_record(Enum) end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#artifact_resource"
+  @tag subject: "Lagrange.Engine.Flow#artifact_resource"
   test "an artifact recorded in an Ash resource builds" do
     assert is_atom(stored_record(Lagrange.Engine.Run))
   end
@@ -239,26 +239,26 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
     """)
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#judges_declared"
+  @tag subject: "Lagrange.Engine.Flow#judges_declared"
   test "a check judging a type nobody declares refuses the build" do
     assert_raise Spark.Error.DslError, ~r/judges :ghost, which is neither :run/, fn ->
       judging(:ghost, :preconditions)
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#after_produces"
+  @tag subject: "Lagrange.Engine.Flow#after_produces"
   test "an after check judging a type its own stage does not produce refuses the build" do
     assert_raise Spark.Error.DslError, ~r/after check :looks judges :plan, which the stage/, fn ->
       judging(:plan, :after)
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#precondition_earlier"
+  @tag subject: "Lagrange.Engine.Flow#precondition_earlier"
   test "a precondition judging a type an earlier stage produces builds" do
     assert is_atom(judging(:plan, :preconditions))
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#precondition_none_earlier"
+  @tag subject: "Lagrange.Engine.Flow#precondition_none_earlier"
   test "a precondition judging a type no earlier stage produces refuses the build" do
     assert_raise Spark.Error.DslError,
                  ~r/preconditions check :looks judges :plan, which no earlier/,
@@ -286,14 +286,14 @@ defmodule Lagrange.Engine.Pipeline.DslTest do
                  end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#cause_undeclared"
+  @tag subject: "Lagrange.Engine.Flow#cause_undeclared"
   test "a check refusing with a cause nobody declares refuses the build" do
     assert_raise Spark.Error.DslError, ~r/which is not a terminal cause/, fn ->
       refusing(:nobody_declares_this)
     end
   end
 
-  @tag subject: "Lagrange.Engine.Pipeline.Dsl#cause_declared"
+  @tag subject: "Lagrange.Engine.Flow#cause_declared"
   test "a check may refuse with the engine's causes, its own or a registered pipeline's" do
     assert is_atom(refusing(:unexpected_fault))
     assert is_atom(refusing(:probe_unsigned))

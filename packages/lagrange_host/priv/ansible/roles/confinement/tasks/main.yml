@@ -21,14 +21,14 @@
   ansible.builtin.import_tasks: rootless_sandbox.yml
   tags: [rootless_sandbox]
 
-- name: Build slice
-  ansible.builtin.import_tasks: build_slice.yml
-  tags: [build_slice]
-
 - name: Swap and the memory budget
   ansible.builtin.import_tasks: swap_and_oom.yml
   tags: [swap_and_oom]
 
-- name: The ex_sandbox gateway
-  ansible.builtin.import_tasks: gateway.yml
-  tags: [gateway]
+- name: The registered extensions' confinement parts
+  ansible.builtin.include_role:
+    name: "{{ item }}"
+    apply:
+      tags: [confinement]
+  loop: "{{ lagrange_role_parts.confinement | default([]) }}"
+  tags: [always]

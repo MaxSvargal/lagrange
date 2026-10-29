@@ -37,10 +37,6 @@ defmodule Lagrange.Engine.Gate do
   @spec kinds() :: [atom()]
   def kinds, do: Lagrange.Engine.GateKind.values()
 
-  @doc "The closed set of rejection dispositions."
-  @spec dispositions() :: [atom()]
-  def dispositions, do: @dispositions
-
   postgres do
     table("engine_gates")
 

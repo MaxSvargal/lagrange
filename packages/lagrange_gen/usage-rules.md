@@ -15,7 +15,7 @@
 
 Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice to a line.
 
-- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area.
+- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every isolated resource keeps to its tenant.
 - **a-clock-you-move**: code reads `LagrangeApp.Clock.now/0`; a test moves it with `freeze/1` and `advance/1`, never a sleep.
 - **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `stub_port/2` and `expect_port/3` for a collaborator behind a port.

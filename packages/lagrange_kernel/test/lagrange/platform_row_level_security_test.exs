@@ -87,7 +87,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     assert Enum.all?(status, fn {_table, on} -> on == false end)
   end
 
-  @tag subject: "platform/FR-078/S2"
+  @tag subject: "platform/FR-078/S2/switch-toggles-enforcement"
   test "the switch on enforces every policy, and off again disables them" do
     LagrangeTestKit.Config.with_config(:lagrange_platform, row_level_security: true)
     assert :ok = RowLevelSecurity.apply(TestRepo)
@@ -124,7 +124,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
       end)
     end
 
-    @tag subject: "platform/FR-078/S3"
+    @tag subject: "platform/FR-078/S3/ash-read-and-write"
     test "an Ash read and write in A's scope reach only A's rows, and B's row stays", ctx do
       Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
         assert {:ok, {:ok, [%{body: "a-only"}]}} =
@@ -150,7 +150,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
       assert note_tenants(TestRepo) == Enum.sort([ctx.a.id, ctx.a.id, ctx.b.id])
     end
 
-    @tag subject: "platform/FR-078/S3"
+    @tag subject: "platform/FR-078/S3/no-tenant-admits-nothing"
     test "with no tenant set, a tenant table admits no row", ctx do
       TestRepo.query!("SELECT set_config('lagrange.tenant', '', true)")
 
@@ -187,7 +187,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
               count("memberships", "tenant_id", ctx.b.id)} == {0, 1}
     end
 
-    @tag subject: "platform/FR-078/S5"
+    @tag subject: "platform/FR-078/S5/export-reads-on-system-repo"
     test "the export reads its records on the system repo and writes them through the platform repo" do
       LagrangeTestKit.Config.with_config(:lagrange_resource, system_repo: SystemRepo)
 
@@ -197,7 +197,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
       end
     end
 
-    @tag subject: "platform/FR-078/S5"
+    @tag subject: "platform/FR-078/S5/export-writes-per-tenant"
     test "the export's records are written for their own tenant, and read across tenants on the system role",
          ctx do
       run =
@@ -257,6 +257,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
   end
 
   describe "the policy coverage check" do
+    @tag subject: "Lagrange.Platform.RowLevelSecurity.coverage/1/passes-on-migrated-schema"
     test "passes on the migrated schema" do
       assert RowLevelSecurity.coverage(TestRepo) == %{
                missing: [],
@@ -322,7 +323,7 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
       assert %{rows: [[nil, ^backend]]} = TestRepo.query!(setting)
     end
 
-    @tag subject: "platform/FR-078/S4"
+    @tag subject: "platform/FR-078/S4/rolled-back-transaction"
     test "a rolled-back transaction leaves no tenant either", %{tenant: tenant} do
       setting = "SELECT NULLIF(current_setting('lagrange.tenant', true), '')"
 

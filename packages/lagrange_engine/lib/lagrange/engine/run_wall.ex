@@ -29,10 +29,6 @@ defmodule Lagrange.Engine.RunWall do
 
   @kinds [:progress, :invariant, :verification]
 
-  @doc "The kinds a wall can be."
-  @spec kinds() :: [atom()]
-  def kinds, do: @kinds
-
   postgres do
     table("engine_run_walls")
 

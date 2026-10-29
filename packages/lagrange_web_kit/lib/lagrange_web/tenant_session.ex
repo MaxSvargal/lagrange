@@ -23,10 +23,6 @@ defmodule LagrangeWeb.TenantSession do
   # written under `:tenant_id` is invisible to them.
   @key "tenant_id"
 
-  @doc "The session key a binding is written under."
-  @spec key() :: String.t()
-  def key, do: @key
-
   @doc """
   Binds this session to `tenant_id`.
 

@@ -1,0 +1,18 @@
+%{
+  roles: [
+    {"accounts", ~w(accounts)},
+    {"base", ~w(base)},
+    {"toolchain", ~w(buildtools toolchain)},
+    {"access", ~w(access)},
+    {"firewall", ~w(firewall)},
+    {"confinement", ~w(confinement)},
+    {"storage", ~w(storage)},
+    {"databases", ~w(databases)},
+    {"objects", ~w(objects)},
+    {"backups", ~w(backups)},
+    {"platform", ~w(platform)},
+    {"escrow", ~w(never escrow)},
+    {"drift", ~w(drift)},
+    {"alerting", ~w(alerting)}
+  ]
+}

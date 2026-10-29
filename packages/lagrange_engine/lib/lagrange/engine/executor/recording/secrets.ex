@@ -20,10 +20,6 @@ defmodule Lagrange.Engine.Executor.Recording.Secrets do
     ~r/(?i)bearer\s+[A-Za-z0-9_\-\.=]{20,}/
   ]
 
-  @doc "The marker a redacted value is replaced by."
-  @spec redaction() :: String.t()
-  def redaction, do: @redaction
-
   @doc "`lines` with every deny-listed value replaced by the marker."
   @spec redact([String.t()]) :: [String.t()]
   def redact(lines) when is_list(lines), do: Enum.map(lines, &redact_line(&1, values()))

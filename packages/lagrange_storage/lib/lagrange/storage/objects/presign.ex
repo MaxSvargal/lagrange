@@ -10,10 +10,6 @@ defmodule Lagrange.Storage.Objects.Presign do
 
   @max_seconds 900
 
-  @doc "The longest a presigned URL is valid, in seconds."
-  @spec max_seconds() :: pos_integer()
-  def max_seconds, do: @max_seconds
-
   @doc "A URL signing `method` on `key` with `query` for `store`, a `Objects.configuration/0`."
   @spec url(map(), atom(), String.t(), [{String.t(), String.t()}], keyword()) :: String.t()
   def url(store, method, key, query, opts) do

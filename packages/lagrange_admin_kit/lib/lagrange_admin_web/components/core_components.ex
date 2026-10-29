@@ -506,13 +506,6 @@ defmodule LagrangeAdminWeb.CoreComponents do
     end)
   end
 
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
-  end
-
   @doc "Backpex's strings, interpolated as `translate_error/1` does (no gettext yet)."
   def translate_backpex({msg, opts}), do: translate_error({msg, opts})
 end

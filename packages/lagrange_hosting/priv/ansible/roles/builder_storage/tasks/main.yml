@@ -1,0 +1,15 @@
+- name: Loopback filesystems
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image
+    apply:
+      tags: "{{ axonn_img.tag }}"
+  loop: "{{ axonn_images }}"
+  loop_control:
+    loop_var: axonn_img
+    label: "{{ axonn_img.what }}"
+  tags: [tenant_storage, sandbox_storage, snapshot_storage]
+
+- name: Tenant mount runs what a workspace built
+  ansible.builtin.import_tasks: tenant_exec.yml
+  tags: [tenant_storage]

@@ -1,0 +1,157 @@
+defmodule Lagrange.Hosting.HostPlaybookTest do
+  @moduledoc "`deployment/FR-095`: a product's host playbook is derived from its extensions."
+  # Sync: cwd -- the `--check` run reads the product from the working directory
+  use ExUnit.Case, async: false
+
+  alias LagrangeHost.Playbook
+
+  @moduletag :tmp_dir
+
+  @axonn [
+    Lagrange.ModelAccess.Extension,
+    Lagrange.Storage.Extension,
+    Lagrange.Billing.Extension,
+    Lagrange.Hosting.Extension
+  ]
+  @without_hosting [
+    Lagrange.ModelAccess.Extension,
+    Lagrange.Storage.Extension,
+    Lagrange.Billing.Extension
+  ]
+  @kernel ~w(accounts base toolchain access firewall confinement storage databases objects
+             backups platform escrow drift alerting)
+  @split %{
+    "buildtools" => ~w(toolchain agent_cli media_programs),
+    "runtime" => ~w(runtime sandbox_prewarm browser)
+  }
+
+  defp product(root, own) do
+    put(root, "ops/host.exs", inspect(%{release: "demo"}))
+    if own, do: put(root, "ops/ansible/roles/roles.exs", inspect(%{roles: own}))
+    LagrangeHost.load(root)
+  end
+
+  defp put(root, path, body) do
+    path = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp roles(site_yml) do
+    [play | _] = YamlElixir.read_from_string!(site_yml)
+    for entry <- play["roles"], do: {entry["role"], entry["tags"] || []}
+  end
+
+  defp names(files), do: files["site.yml"] |> roles() |> Enum.map(&elem(&1, 0))
+
+  describe "deployment/FR-095/S1" do
+    @describetag scenario: "deployment/FR-095/S1"
+
+    @tag subject: "deployment/FR-095/S1"
+    test "axonn's derived roles are today's site.yml roles, the kernel's in today's order",
+         %{tmp_dir: root} do
+      files = Playbook.derive(product(root, [{"runtime", ~w(runtime)}]), root, @axonn)
+      derived = names(files)
+
+      assert derived ==
+               @kernel ++
+                 ~w(agent_cli media_programs builder_storage sandbox_prewarm builder_platform
+                    registry browser runtime)
+
+      today =
+        Path.expand("../../fixtures/axonn_site.yml", __DIR__)
+        |> File.read!()
+        |> roles()
+        |> Enum.flat_map(fn {name, _tags} -> Map.get(@split, name, [name]) end)
+
+      assert Enum.sort(derived) == Enum.sort(today)
+      assert Enum.filter(today, &(&1 in @kernel)) == @kernel
+
+      assert files["group_vars/all/extensions.yml"] =~
+               "confinement: [sandbox_confinement]\n  databases: [sandbox_databases]\n"
+    end
+  end
+
+  describe "deployment/FR-095/S2" do
+    @describetag scenario: "deployment/FR-095/S2"
+
+    @tag subject: "deployment/FR-095/S2"
+    test "without hosting no sandbox role runs, and confinement does", %{tmp_dir: root} do
+      files = Playbook.derive(product(root, nil), root, @without_hosting)
+      derived = names(files)
+
+      assert "confinement" in derived
+
+      for role <- ~w(sandbox_confinement sandbox_databases gateway builder_storage builder_platform),
+          do: refute(role in derived)
+
+      assert files["group_vars/all/extensions.yml"] =~ "lagrange_role_parts: {}\n"
+
+      confinement = Path.join(LagrangeHost.package_roles(), "confinement/tasks")
+      refute File.exists?(Path.join(confinement, "build_slice.yml"))
+      refute File.exists?(Path.join(confinement, "gateway.yml"))
+      assert File.exists?(Path.join(confinement, "rootless_sandbox.yml"))
+    end
+  end
+
+  describe "deployment/FR-095/S4" do
+    @describetag scenario: "deployment/FR-095/S4"
+
+    @tag subject: "deployment/FR-095/S4"
+    test "the browser library's role runs after every extension role", %{tmp_dir: root} do
+      derived = names(Playbook.derive(product(root, nil), root, @without_hosting))
+
+      assert List.last(derived) == "browser"
+      assert Enum.find_index(derived, &(&1 == "media_programs")) < length(derived) - 1
+    end
+  end
+
+  test "each package keeping roles keeps a molecule scenario of its own", %{tmp_dir: root} do
+    config = product(root, nil)
+    scenarios = LagrangeHost.Molecule.scenarios(config, root)
+
+    for name <- ~w(default gateway model_access browser), do: assert(name in scenarios)
+
+    for {name, package} <- [
+          {"default", "lagrange_host"},
+          {"gateway", "lagrange_hosting"},
+          {"model_access", "lagrange_model_access"},
+          {"browser", "lagrange_browser"}
+        ] do
+      {:ok, dir} = LagrangeHost.Molecule.scenario(config, root, name)
+      assert Path.basename(Path.expand("../..", dir)) == package
+    end
+  end
+
+  describe "deployment/FR-095/S5" do
+    @describetag scenario: "deployment/FR-095/S5"
+
+    @tag subject: "deployment/FR-095/S5"
+    test "two derivations write the same bytes, and --check names a hand-edited site.yml",
+         %{tmp_dir: root} do
+      config = product(root, nil)
+      dir = Playbook.dir(config, root)
+      registered = Enum.map(Lagrange.Platform.Application.extensions(), &elem(&1, 0))
+
+      Playbook.write(dir, Playbook.derive(config, root, registered))
+      first = File.read!(Path.join(dir, "site.yml"))
+      Playbook.write(dir, Playbook.derive(config, root, registered))
+      assert File.read!(Path.join(dir, "site.yml")) == first
+
+      File.write!(Path.join(dir, "site.yml"), first <> "# by hand\n")
+      Mix.Task.reenable("lagrange.host.playbook")
+
+      error =
+        File.cd!(root, fn ->
+          assert_raise Mix.Error, fn ->
+            ExUnit.CaptureIO.capture_io(:stderr, fn ->
+              Mix.Tasks.Lagrange.Host.Playbook.run(["--check"])
+            end)
+          end
+        end)
+
+      assert error.message =~ "site.yml"
+      refute error.message =~ "extensions.yml"
+    end
+  end
+end

@@ -45,10 +45,6 @@ defmodule LagrangeWeb.Shell.Declarations do
         do: label
   end
 
-  @doc "The engine's refusal templates, each with the bindings it fills."
-  @spec refusals() :: [{String.t(), [atom()]}]
-  def refusals, do: @refusals
-
   @doc "`label` in the current locale; a label with no translation as declared."
   @spec label(String.t() | nil) :: String.t() | nil
   def label(label) when is_binary(label),

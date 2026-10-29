@@ -160,6 +160,36 @@ defmodule Gatehouse.BriefTest do
     assert Brief.to_text(brief, settings) =~ "Tests: none under apps/shop/test/shop"
   end
 
+  @tag subject: "Gatehouse.Brief.promoted_tests/2/rows-naming-the-context"
+  test "the tests carrying the context's promoted scenarios join its test command",
+       %{settings: settings} do
+    root = settings[:root]
+    carried = "apps/shop/test/promoted/price_orders/priced_test.exs"
+    other = "apps/shop/test/promoted/list_prices/listed_test.exs"
+
+    for {path, body} <- [
+          {carried, "Shop.Orders.Pricing.price(1)"},
+          {other, "Shop.Catalog.Price.list()"},
+          {"openspec/promoted.tsv",
+           "# change\ttest\tlive\n" <>
+             "2026-01-01-price-orders\tcontract/priced_test.exs\t#{carried}\n" <>
+             "2026-01-01-list-prices\tcontract/listed_test.exs\t#{other}\n" <>
+             "2026-01-01-gone\tcontract/gone_test.exs\tapps/shop/test/gone_test.exs\n"}
+        ] do
+      File.mkdir_p!(Path.dirname(Path.join(root, path)))
+      File.write!(Path.join(root, path), body)
+    end
+
+    assert Brief.promoted_tests(settings, "Orders") == [carried]
+    assert Brief.promoted_tests(settings, "Shop") == []
+
+    {:ok, brief} = Brief.brief("Orders", settings)
+
+    assert brief.test_command ==
+             "(cd apps/shop && mix test test/shop/orders test/shop/orders_test.exs " <>
+               "test/promoted/price_orders/priced_test.exs)"
+  end
+
   @tag subject: "Gatehouse.Brief.callees/2/follow-layer-rank"
   test "callees follow layer and rank; a context with no layer may call every other" do
     declaration = %{

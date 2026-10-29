@@ -6,6 +6,30 @@
   sign-in, organization and invitation routes and each registered
   extension's `routes/0` with one call (`web-shell/FR-410`).
 
+### Breaking
+
+- Removed, as nothing in Lagrange or its products calls them:
+  `LagrangeWeb.Interaction.Telemetry.decline_reasons/0`,
+  `LagrangeWeb.Interaction.Telemetry.prefix/0`,
+  `LagrangeWeb.Shell.Canvas.AgentPresence.slots/1`,
+  `LagrangeWeb.Shell.CapabilityTier.minimum_supported_px/0`,
+  `LagrangeWeb.Shell.CoreComponents.translate_errors/2`,
+  `LagrangeWeb.Shell.Declarations.refusals/0`,
+  `LagrangeWeb.Shell.Guide.title_id/1`,
+  `LagrangeWeb.Shell.Live.ErrorPane.bucket_window_ms/0`,
+  `LagrangeWeb.Shell.Rhythm.contexts/0`, `LagrangeWeb.Shell.Rhythm.gap_steps/0`,
+  `LagrangeWeb.Shell.Tiers.declared/0`, `LagrangeWeb.Shell.Tiers.tiers/0`,
+  `LagrangeWeb.Shell.Transcript.Presenter.refolded/1`,
+  `LagrangeWeb.Shell.Type.sizes/0`, `LagrangeWeb.Shell.Type.steps/0`,
+  `LagrangeWeb.Shell.UI.Avatar.avatar/1`,
+  `LagrangeWeb.Shell.UI.Avatar.avatar_fallback/1`,
+  `LagrangeWeb.Shell.UI.Avatar.avatar_image/1`,
+  `LagrangeWeb.Shell.UI.Card.card_footer/1`,
+  `LagrangeWeb.Shell.UI.DropdownMenu.dropdown_menu_shortcut/1`,
+  `LagrangeWeb.Shell.UI.Form.form_description/1`,
+  `LagrangeWeb.Shell.WordSpans.class/0`, `LagrangeWeb.Shell.WordSpans.part/0`
+  and `LagrangeWeb.TenantSession.key/0`.
+
 ## 0.1.0
 
 ### Breaking

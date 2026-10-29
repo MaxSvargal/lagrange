@@ -43,11 +43,6 @@ defmodule Lagrange.Operators.Checks.ActorIsOperatorAccount do
 
   def holds?(_actor, _tenant_id), do: false
 
-  @doc "The operator id of a studio account actor, or nil."
-  @spec operator_id(term()) :: Ash.UUID.t() | nil
-  def operator_id(%Lagrange.Accounts.User{operator_id: operator_id}), do: operator_id
-  def operator_id(_actor), do: nil
-
   defp tenant_of(context) do
     subject =
       Map.get(context, :changeset) || Map.get(context, :query) ||

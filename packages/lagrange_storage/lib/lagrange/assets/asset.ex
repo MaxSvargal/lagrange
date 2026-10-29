@@ -64,12 +64,6 @@ defmodule Lagrange.Assets.Asset do
   def abandoned_cutoff, do: DateTime.add(DateTime.utc_now(), -@abandoned_after_days, :day)
 
   @doc """
-  The closed set of asset states.
-  """
-  @spec states() :: [atom()]
-  def states, do: @states
-
-  @doc """
   The closed set of provenances. Written by the creating action, never by a
   caller.
   """

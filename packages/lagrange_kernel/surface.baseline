@@ -1,58 +1,75 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+data lib/lagrange/platform_migrations.ex Code.eval_file
+dead Lagrange.Effects.Outbox.enqueue/2
+dead Lagrange.Metering.child_spec/1
+dead Lagrange.Operators.OwnActs.passkey_regressed/1
+dead Lagrange.Passkeys.Strategy.transform/2
+dead Lagrange.Platform.Application.doctor!/0
+dead Lagrange.Platform.Drain.child_spec/1
+dead Lagrange.Platform.Release.create_operator/1
+dead Lagrange.Platform.Release.disable_operator/1
+dead Lagrange.Platform.Release.enable_operator/1
+dead Lagrange.Platform.Release.ensure_house_tenant/0
+dead Lagrange.Platform.Release.grant_role/2
+dead Lagrange.Platform.Release.rollback/2
+dead Lagrange.Platform.Test.queues/0
+dead Lagrange.Platform.Test.surface/0
+dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
+dead Lagrange.Platform.TestSupport.Generators.Tenancy.new_scope/0
 option challenge_resource
 option passkey_resource
 option relying_party
+option sender
 option sign_in_action_name
+option urgent?
 option user_verification
-dead Lagrange.Accounts.ApiToken.vocabulary/0
+option verifier
 own-package Lagrange.Accounts.Binding.member?/2
 own-package Lagrange.Accounts.Binding.verify/2
 own-package Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
-test-only Lagrange.Accounts.GuidancePreference.kinds/0
 own-package Lagrange.Accounts.IdentityMail.args/1
-test-only Lagrange.Accounts.IdentityMail.deliver_now/1
+own-package Lagrange.Accounts.IdentityMail.deliver_later/1
 own-package Lagrange.Accounts.Invitation.default_expiry/0
+own-package Lagrange.Accounts.Locale.current/1
+own-package Lagrange.Accounts.MailLayout.language/1
+own-package Lagrange.Accounts.MailLayout.put/5
+own-package Lagrange.Accounts.MailLayout.put_language/2
+own-package Lagrange.Accounts.Notification.Mail.frame/5
+own-package Lagrange.Accounts.Organization.organization_invitations/1
+own-package Lagrange.Accounts.Organization.organization_roster/1
+own-package Lagrange.Accounts.PlatformRoles.role_names/0
 own-package Lagrange.Accounts.Telemetry.organization_created/2
 own-package Lagrange.Accounts.Telemetry.organization_creation_failed/3
 own-package Lagrange.Accounts.Telemetry.organization_creation_refused/2
 own-package Lagrange.Accounts.Telemetry.organization_existing/2
 own-package Lagrange.Accounts.User.operator_email/1
 own-package Lagrange.Accounts.User.operator_email_domain/0
-dead Lagrange.Accounts.VerifyEmailDomain.verification_window_hours/0
+own-package Lagrange.Accounts.crontab/0
 own-package Lagrange.ChallengeToken.matches?/2
 own-package Lagrange.ChallengeToken.mint/0
-dead Lagrange.Effects.Outbox.enqueue/2
-own-package Lagrange.Outbox.enqueue/2
-own-package Lagrange.Outbox.Run.prune_cutoff/0
 own-package Lagrange.Http.Destination.describe/1
 own-package Lagrange.Http.Destination.refused_class/1
-test-only Lagrange.Http.Destination.refused_classes/0
-own-package Lagrange.Http.Destination.resolve/2
-test-only Lagrange.Mailer.Identity.parse/1
 own-package Lagrange.Mailer.UnisenderGo.Credential.key_variable/0
 own-package Lagrange.Mailer.UnisenderGo.message/1
-test-only Lagrange.Metering.Bounds.all/0
 own-package Lagrange.Metering.Bounds.deduplication_window_ms/0
-test-only Lagrange.Metering.Bounds.retention_ms/0
 own-package Lagrange.Metering.Changes.DeidentifyTenantRecords.deidentify/1
 own-package Lagrange.Metering.Changes.DeidentifyTenantRecords.offboard/1
 own-package Lagrange.Metering.Changes.DeidentifyTenantRecords.surrogate_for/1
-test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 own-package Lagrange.Metering.Workers.MeteringWriter.new_unit/1
 own-package Lagrange.Metering.late_rereport?/1
-test-only Lagrange.Metering.meters/0
-dead Lagrange.Operators.Checks.ActorIsOperatorAccount.operator_id/1
 own-package Lagrange.Operators.Commands.enrollment_url/1
-dead Lagrange.Operators.OwnActs.passkey_regressed/1
+own-package Lagrange.Operators.Commands.ensure_house_tenant/0
 own-package Lagrange.Operators.Totp.decrypt/1
 own-package Lagrange.Operators.Totp.encrypt/1
+own-package Lagrange.Operators.crontab/0
+own-package Lagrange.Outbox.Run.prune_cutoff/0
+own-package Lagrange.Outbox.enqueue/2
 own-package Lagrange.Passkeys.Challenges.expunge/1
 own-package Lagrange.Passkeys.Challenges.lifetime_seconds/0
 own-package Lagrange.Passkeys.Challenges.spend/4
 own-package Lagrange.Passkeys.Changes.Register.attributes/5
 own-package Lagrange.Passkeys.Changes.Register.default_name/1
 own-package Lagrange.Passkeys.Strategy.owner_field/1
-dead Lagrange.Passkeys.Strategy.transform/2
 own-package Lagrange.Passkeys.Strategy.user_verification/1
 own-package Lagrange.Passkeys.claimed/1
 own-package Lagrange.Passkeys.encode/1
@@ -62,21 +79,35 @@ own-package Lagrange.Passkeys.user_handle/1
 own-package Lagrange.Passkeys.verify_assertion/3
 own-package Lagrange.Passkeys.verify_registration/3
 own-package Lagrange.Platform.Config.all/0
+own-package Lagrange.Platform.Config.all_env/1
 own-package Lagrange.Platform.Config.oban/0
 own-package Lagrange.Platform.Config.repo/0
+own-package Lagrange.Platform.Drain.Signal.install/0
+own-package Lagrange.Platform.Drain.begin/0
+own-package Lagrange.Platform.Release.Database.own/2
+own-package Lagrange.Platform.Release.Database.revoke_public/1
+own-package Lagrange.Platform.Release.Database.roles/2
+own-package Lagrange.Platform.Release.Database.verify/1
+own-package Lagrange.Platform.Release.grant_role_message/3
+own-package Lagrange.Platform.Release.own/0
+own-package Lagrange.Platform.Release.repo/0
+own-package Lagrange.Platform.Release.verify/0
+own-package Lagrange.Platform.Release.with_repo/2
+own-package Lagrange.Platform.Repo.PoolSize.shortfall/2
 own-package Lagrange.Platform.RowLevelSecurity.apply/1
 own-package Lagrange.Platform.RowLevelSecurity.coverage/1
 own-package Lagrange.Platform.RowLevelSecurity.disable/2
 own-package Lagrange.Platform.RowLevelSecurity.enable/2
 own-package Lagrange.Platform.RowLevelSecurity.status/1
 own-package Lagrange.Platform.RowLevelSecurity.tables/0
+own-package Lagrange.Platform.Starter.files/2
+own-package Lagrange.Platform.Starter.templates/0
 own-package Lagrange.Product.Declaration.kinds/0
 own-package Lagrange.Product.Declaration.meters/0
 own-package Lagrange.Product.Declaration.sources/0
 own-package Lagrange.Product.Declaration.subjects/0
 own-package Lagrange.Product.Info.kinds/1
 own-package Lagrange.Product.Info.meters/1
-product Lagrange.Product.Info.sources/1
 own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
 own-package Lagrange.Product.platform_kinds/0
@@ -92,86 +123,151 @@ own-package Lagrange.Tenancy.Lifecycle.first/2
 own-package Lagrange.Tenancy.Lifecycle.participants/0
 own-package Lagrange.Tenancy.Lifecycle.plan/1
 own-package Lagrange.Tenancy.Lifecycle.run/3
-dead Lagrange.Tenancy.Plans.credits/1
 own-package Lagrange.Tenancy.Stranded.abandoned_provision?/1
 own-package Lagrange.Tenancy.Stranded.claim_expired_unreleased?/1
 own-package Lagrange.Tenancy.Stranded.claim_live?/1
-test-only Lagrange.Tenancy.Stranded.conditions/0
 own-package Lagrange.Tenancy.Stranded.has_members?/1
 own-package Lagrange.Tenancy.Stranded.obstruction/1
 own-package Lagrange.Tenancy.Stranded.past_grace?/1
-dead Lagrange.Tenancy.Stranded.provision_in_flight?/1
 own-package Lagrange.Tenancy.Stranded.stranded?/1
-test-only Lagrange.Tenancy.Telemetry.events/0
 own-package Lagrange.Tenancy.TenantName.max_length/0
 own-package Lagrange.Tenancy.TenantName.message/1
 own-package Lagrange.Tenancy.TenantName.validate/1
-own-package Lagrange.Tenancy.Workers.PurgeTenant.job/3
-own-package Lagrange.Tenancy.provision_claim_seconds/0
-own-package Lagrange.Tenancy.stranded_tenant_reports/1
-test-only Lagrange.Tenancy.stranded_tenants/1
-own-package Lagrange.Verification.Resolver.implementation/0
-own-package Lagrange.Webhooks.Inbound.source/1
-test-only Lagrange.Webhooks.Signature.verify/4
-own-package Lagrange.Webhooks.event_types/0
-test-only Lagrange.Webhooks.replay_delivery/2
-env lib/lagrange/tenancy/tenant.ex 2
-own-package Lagrange.Accounts.EmailDomainClaim.join_name/1
-own-package Lagrange.Accounts.IdentityMail.deliver_later/1
-own-package Lagrange.Accounts.Locale.current/1
-own-package Lagrange.Accounts.MailLayout.language/1
-own-package Lagrange.Accounts.MailLayout.put/5
-own-package Lagrange.Accounts.MailLayout.put_language/2
-own-package Lagrange.Accounts.MessengerLink.hash_token/1
-own-package Lagrange.Accounts.MessengerLink.topic/1
-own-package Lagrange.Accounts.Notification.Mail.frame/5
-own-package Lagrange.Accounts.Notification.Telegram.webhook_secret/0
-own-package Lagrange.Accounts.Organization.organization_invitations/1
-own-package Lagrange.Accounts.Organization.organization_members/1
-own-package Lagrange.Accounts.Organization.organization_roster/1
-own-package Lagrange.Accounts.PlatformRoles.role_names/0
-own-package Lagrange.Accounts.PlatformRoles.set/2
-own-package Lagrange.Accounts.crontab/0
-own-package Lagrange.AdvisoryLock.lock!/2
-own-package Lagrange.Json.decode_object/1
-own-package Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
-own-package Lagrange.Mailer.UnisenderGo.Credential.key/0
-own-package Lagrange.Mailer.UnisenderGo.Credential.redact/1
-own-package Lagrange.Metering.Bounds.api_requests_per_minute/0
-own-package Lagrange.Operators.Checks.ActorIsOperatorAccount.holds?/2
-own-package Lagrange.Operators.Commands.ensure_house_tenant/0
-own-package Lagrange.Operators.Totp.step/1
-own-package Lagrange.Operators.crontab/0
-own-package Lagrange.Operators.enrollment_token/1
-own-package Lagrange.Operators.studio_account/1
-own-package Lagrange.Passkeys.Challenges.issue/3
-own-package Lagrange.Platform.Config.all_env/1
-own-package Lagrange.Platform.Drain.Signal.install/0
-own-package Lagrange.Platform.Drain.begin/0
-own-package Lagrange.Platform.Release.Database.own/2
-own-package Lagrange.Platform.Release.Database.revoke_public/1
-own-package Lagrange.Platform.Release.Database.roles/2
-own-package Lagrange.Platform.Release.Database.superuser_config/2
-own-package Lagrange.Platform.Release.Database.verify/1
-own-package Lagrange.Platform.Release.Database.with_conn/2
-own-package Lagrange.Platform.Release.grant_role_message/3
-own-package Lagrange.Platform.Release.migrate/1
-own-package Lagrange.Platform.Release.migrated/1
-own-package Lagrange.Platform.Release.operator_command/1
-own-package Lagrange.Platform.Release.own/0
-own-package Lagrange.Platform.Release.repo/0
-own-package Lagrange.Platform.Release.roles/0
-own-package Lagrange.Platform.Release.verify/0
-own-package Lagrange.Platform.Release.with_repo/2
-own-package Lagrange.Platform.Repo.PoolSize.shortfall/2
-own-package Lagrange.Platform.Serving.stop/0
-own-package Lagrange.Platform.Starter.files/2
-own-package Lagrange.Platform.Starter.templates/0
-own-package Lagrange.Product.Declaration.channel_names/0
-own-package Lagrange.Product.Declaration.urgent_subjects/0
 own-package Lagrange.Tenancy.Workers.PurgeTenant.enqueue/1
+own-package Lagrange.Tenancy.Workers.PurgeTenant.job/3
 own-package Lagrange.Tenancy.Workers.TenantWorker.resumes?/1
 own-package Lagrange.Tenancy.crontab/0
-own-package Mix.Tasks.Lagrange.Headless.headless/1
+own-package Lagrange.Tenancy.provision_claim_seconds/0
+own-package Lagrange.Tenancy.stranded_tenant_reports/1
+own-package Lagrange.Verification.Resolver.implementation/0
+own-package Lagrange.Webhooks.Inbound.source/1
+own-package Lagrange.Webhooks.event_types/0
+product Lagrange.Accounts.EmailDomainClaim.join_label/0
+product Lagrange.Accounts.EmailDomainClaim.join_name/1
+product Lagrange.Accounts.Invitation.Senders.SendInvitationEmail.deliver/1
+product Lagrange.Accounts.LocalIdentity.email/0
+product Lagrange.Accounts.LocalIdentity.establish!/1
+product Lagrange.Accounts.LocalIdentity.establish/1
+product Lagrange.Accounts.MessengerLink.hash_token/1
+product Lagrange.Accounts.MessengerLink.topic/1
+product Lagrange.Accounts.Notification.Senders.SendMemberJoinedEmail.deliver/2
+product Lagrange.Accounts.Notification.Telegram.deep_link/1
+product Lagrange.Accounts.Notification.Telegram.set_webhook/1
+product Lagrange.Accounts.Notification.Telegram.webhook_secret/0
+product Lagrange.Accounts.Organization.invite_member/2
+product Lagrange.Accounts.Organization.organization_members/1
+product Lagrange.Accounts.Organization.set_notification_preference/4
+product Lagrange.Accounts.PlatformRoles.set/2
+product Lagrange.Accounts.Telemetry.events/0
+product Lagrange.Accounts.issue_api_token!/3
+product Lagrange.Accounts.issue_api_token/3
+product Lagrange.Accounts.muted_guidance/1
+product Lagrange.AdvisoryLock.lock!/2
+product Lagrange.Http.Destination.resolve/2
+product Lagrange.Json.decode_object/1
+product Lagrange.Mailer.UnisenderGo.Credential.configured?/0
+product Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
+product Lagrange.Mailer.UnisenderGo.Credential.key/0
+product Lagrange.Mailer.UnisenderGo.Credential.redact/1
+product Lagrange.Metering.Bounds.api_requests_per_minute/0
+product Lagrange.Metering.Denomination.default/0
+product Lagrange.Metering.Denomination.supported/0
+product Lagrange.Metering.Denomination.supported?/1
+product Lagrange.Metering.deidentified_ref/1
+product Lagrange.Metering.run_spend!/1
+product Lagrange.Metering.spend_bounds/0
+product Lagrange.Operators.Checks.ActorIsOperatorAccount.holds?/2
+product Lagrange.Operators.Commands.backfill_studio_accounts/0
+product Lagrange.Operators.Commands.grant_agent_configuration/1
+product Lagrange.Operators.Commands.revoke_agent_configuration/1
+product Lagrange.Operators.SecondFactor.accept/2
+product Lagrange.Operators.Totp.step/1
+product Lagrange.Operators.Totp.verify/4
+product Lagrange.Operators.consume_studio_handoff/1
+product Lagrange.Operators.enrollment_token/1
+product Lagrange.Operators.scope/1
+product Lagrange.Operators.studio_account/1
+product Lagrange.Operators.studio_handoff/2
+product Lagrange.Passkeys.Challenges.issue/3
+product Lagrange.Platform.Migrations.migrate/3
+product Lagrange.Platform.Migrations.paths/1
+product Lagrange.Platform.Migrations.splits/0
+product Lagrange.Platform.Release.Database.role/3
+product Lagrange.Platform.Release.Database.superuser_config/2
+product Lagrange.Platform.Release.Database.with_conn/2
+product Lagrange.Platform.Release.commit/1
+product Lagrange.Platform.Release.fmt/1
+product Lagrange.Platform.Release.migrate/1
+product Lagrange.Platform.Release.migrated/1
+product Lagrange.Platform.Release.operator_command/1
+product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1
 product Lagrange.Platform.Release.steps/0
+product Lagrange.Platform.Repo.PoolSize.default/1
+product Lagrange.Platform.Serving.stop/0
+product Lagrange.Product.Declaration.capabilities/0
+product Lagrange.Product.Declaration.channel_names/0
+product Lagrange.Product.Declaration.urgent_subjects/0
+product Lagrange.Product.Info.sources/1
+product Lagrange.Tenancy.Content.kept/0
+product Lagrange.Tenancy.Purge.kept/0
+product Lagrange.Tenancy.Purge.run/1
+product Lagrange.Tenancy.Purge.steps/0
+product Lagrange.Tenancy.Purge.unowned/0
+product Lagrange.Tenancy.Workers.BackfillContentKey.fill/2
+product Lagrange.Tenancy.Workers.BackfillContentKey.tables/0
+product Lagrange.Webhooks.publish/3
+product Mix.Tasks.Lagrange.Headless.headless/1
+test-only Lagrange.Accounts.GuidancePreference.kinds/0
+test-only Lagrange.Accounts.IdentityMail.deliver_now/1
+test-only Lagrange.Http.Destination.refused_classes/0
+test-only Lagrange.Mailer.Identity.parse/1
+test-only Lagrange.Metering.Bounds.all/0
+test-only Lagrange.Metering.Bounds.retention_ms/0
+test-only Lagrange.Metering.Workers.MeteringWriter.events/0
+test-only Lagrange.Metering.meters/0
+test-only Lagrange.Platform.Drain.start_link/1
+test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
+test-only Lagrange.Tenancy.Stranded.conditions/0
+test-only Lagrange.Tenancy.Telemetry.events/0
+test-only Lagrange.Tenancy.stranded_tenants/1
+test-only Lagrange.Webhooks.Signature.verify/4
+test-only Lagrange.Webhooks.replay_delivery/2
+env lib/lagrange/accounts/api_idempotency_key.ex 1
+env lib/lagrange/accounts/identity_url.ex 1
+env lib/lagrange/accounts/local_identity.ex 1
+env lib/lagrange/accounts/notification/telegram.ex 1
+env lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex 1
+env lib/lagrange/http/destination.ex 1
+env lib/lagrange/mailer/capture_adapter.ex 2
+env lib/lagrange/mailer/identity.ex 1
+env lib/lagrange/mailer/unisender_go/credential.ex 1
+env lib/lagrange/metering/bounds.ex 1
+env lib/lagrange/metering/changes/deidentify_tenant_records.ex 1
+env lib/lagrange/metering/metering.ex 1
+env lib/lagrange/metering/period_sums.ex 1
+env lib/lagrange/operators/audit.ex 1
+env lib/lagrange/operators/checks/password_auth_enabled.ex 1
+env lib/lagrange/operators/commands.ex 1
+env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
+env lib/lagrange/operators/totp.ex 1
+env lib/lagrange/outbox/run.ex 1
+env lib/lagrange/passkeys.ex 2
+env lib/lagrange/platform_application.ex 5
+env lib/lagrange/platform_config.ex 2
+env lib/lagrange/platform_drain.ex 1
+env lib/lagrange/platform_migrations.ex 1
+env lib/lagrange/platform_repo_pool_size.ex 1
+env lib/lagrange/product/declaration.ex 1
+env lib/lagrange/secrets.ex 2
+env lib/lagrange/tenancy/content.ex 1
+env lib/lagrange/tenancy/export.ex 2
+env lib/lagrange/tenancy/lifecycle.ex 1
+env lib/lagrange/tenancy/tenant.ex 2
+env lib/lagrange/tenancy/workers/tenant_worker.ex 1
+env lib/lagrange/verification/resolver.ex 1
+env lib/lagrange/webhooks.ex 1
+env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
+env lib/lagrange/webhooks/inbound.ex 1
+env lib/mix/tasks/lagrange.db.preflight.ex 2
+env lib/mix/tasks/lagrange.headless.ex 1

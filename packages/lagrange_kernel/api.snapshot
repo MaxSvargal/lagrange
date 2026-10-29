@@ -56,7 +56,6 @@ dsl Lagrange.Product.Dsl section identity
 dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section notifications
-fun Lagrange.Accounts.ApiToken.vocabulary/0
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
@@ -108,12 +107,9 @@ fun Lagrange.Accounts.Notification.Telegram.webhook_secret/0
 fun Lagrange.Accounts.Notification.recipients/3
 fun Lagrange.Accounts.Notification.recipients/4
 fun Lagrange.Accounts.Organization.invite_member/2
-fun Lagrange.Accounts.Organization.notification_preferences/2
 fun Lagrange.Accounts.Organization.organization_invitations/1
 fun Lagrange.Accounts.Organization.organization_members/1
 fun Lagrange.Accounts.Organization.organization_roster/1
-fun Lagrange.Accounts.Organization.remove_member/2
-fun Lagrange.Accounts.Organization.rename_organization/2
 fun Lagrange.Accounts.Organization.set_notification_preference/4
 fun Lagrange.Accounts.OrganizationCreation.create/2
 fun Lagrange.Accounts.OrganizationCreation.name_max_length/0
@@ -138,7 +134,6 @@ fun Lagrange.Accounts.Telemetry.session_refused/2
 fun Lagrange.Accounts.Telemetry.session_started/2
 fun Lagrange.Accounts.User.operator_email/1
 fun Lagrange.Accounts.User.operator_email_domain/0
-fun Lagrange.Accounts.VerifyEmailDomain.verification_window_hours/0
 fun Lagrange.Accounts.VerifyEmailDomain.verify/1
 fun Lagrange.Accounts.VerifyEmailDomain.verify/2
 fun Lagrange.Accounts.crontab/0
@@ -212,7 +207,6 @@ fun Lagrange.Metering.standing_totals/4
 fun Lagrange.Operators.Audit.actions/0
 fun Lagrange.Operators.Audit.record_read/3
 fun Lagrange.Operators.Checks.ActorIsOperatorAccount.holds?/2
-fun Lagrange.Operators.Checks.ActorIsOperatorAccount.operator_id/1
 fun Lagrange.Operators.Commands.backfill_studio_accounts/0
 fun Lagrange.Operators.Commands.create/1
 fun Lagrange.Operators.Commands.disable/1
@@ -380,6 +374,7 @@ fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
 fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.run/4
+fun Lagrange.Product.Upgrade.run/5
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0
@@ -397,7 +392,6 @@ fun Lagrange.Tenancy.Lifecycle.plan/1
 fun Lagrange.Tenancy.Lifecycle.run/2
 fun Lagrange.Tenancy.Lifecycle.run/3
 fun Lagrange.Tenancy.Plans.cast/1
-fun Lagrange.Tenancy.Plans.credits/1
 fun Lagrange.Tenancy.Plans.keys/0
 fun Lagrange.Tenancy.Plans.label/1
 fun Lagrange.Tenancy.Plans.paid?/1
@@ -410,7 +404,6 @@ fun Lagrange.Tenancy.Stranded.conditions/0
 fun Lagrange.Tenancy.Stranded.has_members?/1
 fun Lagrange.Tenancy.Stranded.obstruction/1
 fun Lagrange.Tenancy.Stranded.past_grace?/1
-fun Lagrange.Tenancy.Stranded.provision_in_flight?/1
 fun Lagrange.Tenancy.Stranded.stranded?/1
 fun Lagrange.Tenancy.TenantName.max_length/0
 fun Lagrange.Tenancy.TenantName.message/1
@@ -566,6 +559,7 @@ module Mix.Tasks.Lagrange.Db.Roles
 module Mix.Tasks.Lagrange.Doctor
 module Mix.Tasks.Lagrange.Gen.Extension
 module Mix.Tasks.Lagrange.Headless
+module Mix.Tasks.Lagrange.Host.Playbook
 module Mix.Tasks.Lagrange.Migrate
 module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable

@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Host.Rehearse do
   Builds and seals a fixture product's release with the package's scripts and
   syntax-checks its playbook against the package's roles.
 
-      mix host.rehearse demo
+      mix host.rehearse demo [--json]
 
   The argument names a fixture under the package's `test/fixtures`, or a directory.
 
@@ -14,44 +14,59 @@ defmodule Mix.Tasks.Host.Rehearse do
   An argument naming a Molecule scenario of the product's `ops/ansible/molecule` or the
   package's runs that scenario against a systemd container, built from the package's
   `Dockerfile.molecule` when the image is missing.
+
+  `--json` prints the result as one `{status, item, detail, next}` object, and the
+  scripts' output on stderr.
   """
   use Mix.Task
 
+  alias LagrangeHost.Report
+
   @impl Mix.Task
-  def run([name]) do
+  def run(argv) do
+    case OptionParser.parse(argv, strict: [json: :boolean]) do
+      {opts, [name], []} -> rehearse(name, opts)
+      _ -> Mix.raise("usage: mix host.rehearse FIXTURE|SCENARIO [--json]")
+    end
+  end
+
+  defp rehearse(name, opts) do
     root = File.cwd!()
 
     config =
       if File.regular?(Path.join(root, "ops/host.exs")), do: LagrangeHost.load(root)
 
-    case config && LagrangeHost.Molecule.scenario(config, root, name) do
-      {:ok, _} -> scenario(config, root, name)
-      _ -> fixture(name)
-    end
+    item =
+      case config && LagrangeHost.Molecule.scenario(config, root, name) do
+        {:ok, _} -> scenario(config, root, name, opts)
+        _ -> fixture(name, opts)
+      end
+
+    Report.finish("host.rehearse", [item], opts)
   end
 
-  def run(_), do: Mix.raise("usage: mix host.rehearse FIXTURE|SCENARIO")
-
-  defp scenario(config, root, name) do
+  defp scenario(config, root, name, opts) do
     case LagrangeHost.Molecule.run(config, root, name) do
-      :ok -> Mix.shell().info("host.rehearse: scenario #{name} passed")
-      {:error, step, output} -> Mix.raise("host.rehearse: #{step} failed\n#{output}")
+      :ok -> Report.item("ok", "scenario:#{name}", "passed")
+      {:error, step, output} -> failed(name, step, output, opts)
     end
   end
 
-  defp fixture(name) do
+  defp fixture(name, opts) do
     work = Path.join(System.tmp_dir!(), "host-rehearse-#{System.unique_integer([:positive])}")
 
     try do
       case LagrangeHost.Rehearse.run(LagrangeHost.Rehearse.fixture(name), work) do
-        {:ok, report} ->
-          Mix.shell().info("host.rehearse: #{report.release} #{report.sha} is current")
-
-        {:error, step, output} ->
-          Mix.raise("host.rehearse: #{step} failed\n#{output}")
+        {:ok, report} -> Report.item("ok", "release", "#{report.release} #{report.sha} is current")
+        {:error, step, output} -> failed(name, step, output, opts)
       end
     after
       File.rm_rf(work)
     end
+  end
+
+  defp failed(name, step, output, opts) do
+    IO.write(if(opts[:json], do: :stderr, else: :stdio), output)
+    Report.item("fail", "rehearse:#{name}", "#{step} failed", "mix host.rehearse #{name}")
   end
 end

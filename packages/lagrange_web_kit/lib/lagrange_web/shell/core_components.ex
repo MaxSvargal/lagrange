@@ -3,7 +3,7 @@ defmodule LagrangeWeb.Shell.CoreComponents do
   Provides core UI components.
 
   These are the application-level components every surface shares: `flash/1`
-  and `icon/1`, plus `translate_error/1` and `translate_errors/2`. Buttons and
+  and `icon/1`, plus `translate_error/1`. Buttons and
   fields come from `LagrangeWeb.Shell.UI` (`Button`, `Input`, `Form`) and
   nowhere else. The generator's `header/1`, `table/1` and `list/1` had no caller
   and were removed; `LagrangeWeb.Shell.UI.Table`
@@ -279,12 +279,5 @@ defmodule LagrangeWeb.Shell.CoreComponents do
     else
       Gettext.dgettext(LagrangeWeb.Gettext, "errors", msg, opts)
     end
-  end
-
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 end

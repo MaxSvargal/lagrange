@@ -135,7 +135,7 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.TenantIsolation, :assert_isolated, 2},
       practice: "lowest-layer",
-      replaces: [],
+      replaces: [:hand_written_isolation_tests],
       example: "test/examples/tenant_isolation_test.exs"
     },
     %{

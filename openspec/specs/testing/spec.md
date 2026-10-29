@@ -2358,3 +2358,37 @@ pin. The advisory lock that serializes test-role setup SHALL be
 
 - **WHEN** a suite on the old pin and a suite on the renaming pin set up test roles on one Postgres at the same time
 - **THEN** their role setup runs one after the other
+
+### Requirement: `testing/FR-294` — every package ships its usage rules
+
+The gate SHALL fail on a framework package that has a `lib/` directory and
+no `usage-rules.md`, naming the package. It SHALL also fail on a package
+that defines a Spark DSL extension and has no `spark.cheat_sheets` alias,
+naming the package and the extension.
+
+#### Scenario: a package without usage rules fails {#testing/FR-294/S1}
+
+- **WHEN** a package has a `lib/` and no `usage-rules.md`
+- **THEN** the gate fails naming that package
+
+#### Scenario: a DSL without a cheat sheet fails {#testing/FR-294/S2}
+
+- **WHEN** a package defines a Spark extension and its `mix.exs` has no `spark.cheat_sheets` alias
+- **THEN** the gate fails naming the package and the extension
+
+### Requirement: `testing/FR-300` — deprecations expire
+
+Every `@deprecated` attribute SHALL name a replacement and a removal date.
+The gate SHALL report each deprecation past its date and one without a
+date, and the prepush gate SHALL fail on a deprecation more than 30 days
+past its date.
+
+#### Scenario: an expired deprecation is reported {#testing/FR-300/S1}
+
+- **WHEN** a function's `@deprecated` date has passed
+- **THEN** the step reports the function and its date
+
+#### Scenario: a dateless deprecation is reported {#testing/FR-300/S2}
+
+- **WHEN** a `@deprecated` has no removal date
+- **THEN** the step reports it

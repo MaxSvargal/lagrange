@@ -887,3 +887,64 @@ change to its derived names.
 - **WHEN** a host with today's `axonn-*` host-wide units and scripts converges, and then converges again
 - **THEN** after the first run only the `lagrange-*` units are enabled and each old script name links to its new one
 - **AND** the second run reports no change
+
+### Requirement: `deployment/FR-095` — a product's host playbook is derived from its extensions
+
+The host playbook SHALL apply the kernel's roles, then the roles of each
+extension the product registers in registration order, then the roles of
+each library the product depends on, then the product's own roles. A role
+whose extension the product does not register SHALL NOT run. Deriving the
+playbook again from the same declaration SHALL produce the same files. The
+host scripts SHALL find the product and its playbook from the product's
+host configuration, whatever the working directory.
+
+#### Scenario: axonn's playbook is unchanged {#deployment/FR-095/S1}
+
+- **WHEN** the playbook is derived for axonn's declaration
+- **THEN** its role list equals today's `ops/ansible/site.yml` order
+
+#### Scenario: a product without hosting gets no sandbox roles {#deployment/FR-095/S2}
+
+- **WHEN** the playbook is derived for a product that does not register hosting
+- **THEN** it contains no sandbox slice, gateway or sandbox database role
+- **AND** it contains confinement's generic part, which bwrap users need
+
+#### Scenario: a script runs from any directory {#deployment/FR-095/S3}
+
+- **WHEN** `pg-upgrade.sh` runs from a directory other than the product root
+- **THEN** it reads the product's playbook from the product's host configuration
+
+#### Scenario: a library's roles follow the dependency {#deployment/FR-095/S4}
+
+- **WHEN** the playbook is derived for a product that depends on `lagrange_browser` and registers no extension that ships browser roles
+- **THEN** the browser role runs after the extension roles
+
+#### Scenario: a committed playbook that drifted is reported {#deployment/FR-095/S5}
+
+- **WHEN** the playbook is derived twice from one declaration, and then once with `--check` after the committed `site.yml` was edited by hand
+- **THEN** the two runs write identical files
+- **AND** the check run exits non-zero naming `site.yml`
+
+### Requirement: `deployment/FR-096` — host tasks preview and report as data
+
+Every host task that changes a host SHALL accept `--dry-run`, which SHALL
+print the commands it would run and the host, and SHALL run none of them.
+Every host task SHALL accept `--json`, which SHALL print its items as JSON
+objects with a status, an item, a detail and, for a failing item, the next
+command to run. Every failing item SHALL name its next command in the text
+output too.
+
+#### Scenario: a dry-run deploy touches nothing {#deployment/FR-096/S1}
+
+- **WHEN** `mix host.deploy --dry-run` runs
+- **THEN** it prints the push and the remote deploy command and makes no remote call
+
+#### Scenario: status prints as JSON {#deployment/FR-096/S2}
+
+- **WHEN** `mix host.status --json` runs and one unit has failed
+- **THEN** it prints one object per item, and the failed unit's object names the command to read its logs
+
+#### Scenario: a failure names the next command {#deployment/FR-096/S3}
+
+- **WHEN** a deploy succeeds and the status finds a failing item
+- **THEN** the output ends with the command that moves that item forward

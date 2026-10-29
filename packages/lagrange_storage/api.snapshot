@@ -1,7 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 fun Lagrange.Assets.Asset.abandoned_cutoff/0
 fun Lagrange.Assets.Asset.origins/0
-fun Lagrange.Assets.Asset.states/0
 fun Lagrange.Assets.Materialization.directory/1
 fun Lagrange.Assets.Materialization.linked/2
 fun Lagrange.Assets.Materialization.materialize/3

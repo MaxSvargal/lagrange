@@ -1,0 +1,21 @@
+# lagrange_app usage rules
+
+What an application written by `lagrange_gen` runs on: its Repo's
+PostgreSQL extensions, its configuration, clock and port seams, and the
+probe and wiring checks the platform runs inside it.
+
+- The application depends on it in every environment, by its copy under
+  `vendor/lagrange_app` until the SDK is published.
+- Read configuration through `LagrangeApp.Config.get_env/3`, OS variables
+  through `LagrangeApp.Env.get/2`, the time through `LagrangeApp.Clock.now/0`
+  and a port's implementation through `LagrangeApp.Port.impl/2`. Never call
+  `Application.get_env`, `System.get_env` or `DateTime.utc_now` directly in
+  application code: the test kit fakes these seams.
+- The Repo installs its extensions through
+  `LagrangeApp.Extensions.Migration`; do not hand-write `CREATE EXTENSION`.
+- `LagrangeApp.Traits` and its modules (author, member, attach, stage
+  history) are what the generated traits share at run time. Use them rather
+  than restating that logic in a resource.
+- `LagrangeApp.Probe.command/0` and `LagrangeApp.Wiring.command/0` are run by
+  the platform. An application does not call them from its own code.
+- `LazyHTML` and `Phoenix.ConnTest` are optional: list them for tests only.

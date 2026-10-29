@@ -31,9 +31,7 @@ dead Lagrange.Hosting.Declaration.merge/2
 dead Lagrange.Hosting.Declaration.reconcile_workspace/3
 dead Lagrange.Hosting.Egress.enforced?/1
 dead Lagrange.Hosting.FullstackImage.bake_digest/0
-dead Lagrange.Hosting.FullstackImage.bake_inputs/0
 dead Lagrange.Hosting.FullstackImage.build_image!/1
-dead Lagrange.Hosting.FullstackImage.root/0
 dead Lagrange.Hosting.GatewayBackend.check_application/1
 dead Lagrange.Hosting.GatewayBackend.sandbox_report/1
 dead Lagrange.Hosting.Hosts.blocked/1
@@ -540,6 +538,8 @@ own-package Lagrange.Hosting.sandbox_for_environment/2
 own-package Lagrange.Hosting.start_sandbox/2
 own-package Lagrange.Hosting.stop_sandbox/2
 own-package Lagrange.Hosting.topic/1
+test-only Lagrange.Hosting.FullstackImage.bake_inputs/0
+test-only Lagrange.Hosting.FullstackImage.root/0
 test-only Lagrange.Hosting.MaterializedApp.log_path/0
 test-only Lagrange.Hosting.MixCommand.command/2
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
@@ -562,6 +562,7 @@ env lib/lagrange/hosting/data_store/dump.ex 2
 env lib/lagrange/hosting/data_store/pg_tools.ex 1
 env lib/lagrange/hosting/environment.ex 1
 env lib/lagrange/hosting/extension.ex 2
+env lib/lagrange/hosting/fullstack_image.ex 1
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
 env lib/lagrange/hosting/host_preconditions.ex 1
 env lib/lagrange/hosting/host_request.ex 1

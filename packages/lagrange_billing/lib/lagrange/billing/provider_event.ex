@@ -16,9 +16,6 @@ defmodule Lagrange.Billing.ProviderEvent do
 
   @outcomes [:received, :processed, :ignored, :failed]
 
-  @doc "What processing can make of an event."
-  def outcomes, do: @outcomes
-
   postgres do
     table("billing_provider_events")
 

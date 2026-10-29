@@ -18,10 +18,6 @@ defmodule Lagrange.Accounts.ApiToken do
 
   @vocabulary ~w(runs:read runs:write gates:write threads:read threads:write projects:read projects:write artifacts:read)
 
-  @doc "The grants a token may carry."
-  @spec vocabulary() :: [String.t()]
-  def vocabulary, do: @vocabulary
-
   postgres do
     table("api_tokens")
 

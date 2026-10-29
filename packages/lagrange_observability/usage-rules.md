@@ -1,0 +1,18 @@
+# lagrange_observability usage rules
+
+Telemetry derived from declarations: the event catalog, the metric list,
+rollups, alert rules and objectives, the Ash tracer, the health sweep and
+funnel events.
+
+- Start `Lagrange.Observability.Supervisor` in the host's tree and name the
+  engine's observed side under
+  `config :lagrange_observability, Lagrange.Observability, engine:`.
+- Wrap work in a span with `Lagrange.Observability.span/3`; never emit a
+  `:telemetry` event whose name no declaration owns.
+  `Lagrange.Observability.check_names/1` reports one.
+- Hand `Lagrange.Observability.metrics/0` to the reporter; never build
+  `Telemetry.Metrics` by hand for a declared event.
+- Declare an objective on the resource or flow; the alert rules come from
+  `Lagrange.Observability.alert_rules/0`. Read them with `alerts/1`,
+  `objectives/1` and `health/1`.
+- The tables' migrations are the host's.

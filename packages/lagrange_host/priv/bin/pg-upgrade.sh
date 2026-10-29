@@ -26,6 +26,10 @@
 # On the host, as root:
 #
 #     packages/lagrange_host/priv/bin/pg-upgrade.sh --playbook PATH [--to 18] [--apply]
+#
+# Pushed from the workstation without --playbook, it reads `release` and
+# `playbook` from the product's ops/host.exs under --root DIR (or
+# $LAGRANGE_PRODUCT_ROOT, or the git checkout holding the working directory).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +38,7 @@ readonly SCRIPT_DIR
 TO=18
 APPLY=0
 PUSH_TARGET=""
+ROOT="${LAGRANGE_PRODUCT_ROOT:-}"
 PLAYBOOK="${AXONN_PLAYBOOK:-}"
 CLUSTERS=(tenants platform)
 BACKUP_DIR=/var/backups/axonn/postgres
@@ -53,6 +58,11 @@ while [ $# -gt 0 ]; do
 		PLAYBOOK="${1:-}"
 		;;
 	--playbook=*) PLAYBOOK="${1#--playbook=}" ;;
+	--root)
+		shift
+		ROOT="${1:-}"
+		;;
+	--root=*) ROOT="${1#--root=}" ;;
 	--push)
 		shift
 		PUSH_TARGET="${1:-}"
@@ -81,9 +91,17 @@ case "$TO" in
 esac
 
 if [ -n "$PUSH_TARGET" ]; then
+	if [ -z "$PLAYBOOK" ]; then
+		ROOT="${ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+		host_exs="$ROOT/ops/host.exs"
+		[ -f "$host_exs" ] || die "no $host_exs; pass --root DIR or --playbook PATH"
+		release="$(sed -n 's/.*release: *"\([^"]*\)".*/\1/p' "$host_exs" | head -n 1)"
+		[ -n "$release" ] || die "$host_exs names no release"
+		playbook="$(sed -n 's/.*playbook: *"\([^"]*\)".*/\1/p' "$host_exs" | head -n 1)"
+		PLAYBOOK="/opt/$release/deployed/current/${playbook:-ops/ansible/site.yml}"
+	fi
 	remote="$(ssh "$PUSH_TARGET" mktemp -d)"
 	scp -q "$SCRIPT_DIR/pg-upgrade.sh" "$PUSH_TARGET:$remote/"
-	PLAYBOOK="${PLAYBOOK:-$(sed -n 's/^AXONN_PLAYBOOK=//p' "${AXONN_PRODUCT_ENV:-ops/host/product.env}" | tail -n 1)}"
 	args=(--to "$TO" --playbook "$PLAYBOOK")
 	[ "$APPLY" = 1 ] && args+=(--apply)
 	rc=0
@@ -350,8 +368,8 @@ for c in "${LEFTOVER[@]}"; do
 	say "dropped $c"
 done
 
-ansible-playbook -i localhost, --connection=local "$PLAYBOOK" \
-	-e "axonn_pg_version=$TO" --tags databases,release_env,unit_hardening
+(cd -- "$(dirname -- "$PLAYBOOK")" && ansible-playbook -i localhost, --connection=local "$PLAYBOOK" \
+	-e "axonn_pg_version=$TO" --tags databases,release_env,unit_hardening)
 
 for c in $(outdated_extensions); do
 	update_extensions "$c"

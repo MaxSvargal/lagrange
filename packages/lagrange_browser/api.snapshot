@@ -32,7 +32,6 @@ fun LagrangeBrowser.Render.Browser.check/2
 fun LagrangeBrowser.Render.Browser.crops/3
 fun LagrangeBrowser.Render.Browser.warm/0
 fun LagrangeBrowser.Render.Resources.extract/1
-fun LagrangeBrowser.Render.Resources.max_resources/0
 fun LagrangeBrowser.Render.Resources.module_specifiers/1
 fun LagrangeBrowser.Render.Resources.modules/1
 fun LagrangeBrowser.Render.Resources.prefetch/2

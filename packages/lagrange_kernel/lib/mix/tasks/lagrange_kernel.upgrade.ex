@@ -39,10 +39,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     def igniter(igniter) do
       %{from: from, to: to} = igniter.args.positional
 
-      Upgrade.run(igniter, from, to, [
-        {"111f386b", &Upgrade.rename(&1, @outbox)},
-        {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)}
-      ])
+      Upgrade.run(
+        igniter,
+        from,
+        to,
+        [
+          {"111f386b", &Upgrade.rename(&1, @outbox)},
+          {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)}
+        ],
+        Lagrange.Env.get("LAGRANGE_PATH")
+      )
     end
   end
 end

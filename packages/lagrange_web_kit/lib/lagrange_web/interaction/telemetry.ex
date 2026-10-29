@@ -53,12 +53,6 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   @doc "The permitted `outcome` values."
   def outcomes, do: @outcomes
 
-  @doc "The permitted `reason` values for a decline."
-  def decline_reasons, do: @decline_reasons
-
-  @doc "The event prefix every interaction event shares."
-  def prefix, do: @prefix
-
   @doc """
   Every event this module emits, so handlers can attach without duplicating
   the list.
@@ -93,8 +87,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   end
 
   @doc """
-  Emits `[:lagrange, :web, :interaction, :declined]` for `key`, with one of
-  `decline_reasons/0`.
+  Emits `[:lagrange, :web, :interaction, :declined]` for `key`, with its reason.
   """
   def declined(key, reason, context \\ nil) when reason in @decline_reasons do
     emit(:declined, key, %{}, %{reason: reason}, context)

@@ -111,19 +111,4 @@ defmodule LagrangeWeb.Shell.UI.Card do
     </div>
     """
   end
-
-  @doc """
-  Renders a footer section for the card, typically containing actions.
-  """
-  attr :class, :string, default: nil
-  slot :inner_block, required: true
-  attr :rest, :global
-
-  def card_footer(assigns) do
-    ~H"""
-    <div class={classes(["flex items-center justify-between p-6 pt-0 ", @class])} {@rest}>
-      {render_slot(@inner_block)}
-    </div>
-    """
-  end
 end
