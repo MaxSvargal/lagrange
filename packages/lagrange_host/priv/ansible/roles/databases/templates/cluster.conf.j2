@@ -1,23 +1,23 @@
-# Managed by Ansible (role databases), sized against MemTotal {{ axonn_total_mb }}MB.
+# Managed by Ansible (role databases), sized against MemTotal {{ lagrange_total_mb }}MB.
 listen_addresses = 'localhost'
-port = {{ axonn_dbc.port }}
-shared_buffers = {{ axonn_dbc.shared_mb }}MB
-effective_cache_size = {{ axonn_dbc.cache_mb }}MB
-work_mem = {{ axonn_dbc.work_mb }}MB
+port = {{ lagrange_dbc.port }}
+shared_buffers = {{ lagrange_dbc.shared_mb }}MB
+effective_cache_size = {{ lagrange_dbc.cache_mb }}MB
+work_mem = {{ lagrange_dbc.work_mb }}MB
 maintenance_work_mem = 128MB
-max_connections = {{ axonn_dbc.max_conn }}
-cluster_name = '{{ axonn_pg_version }}/{{ axonn_dbc.name }}'
+max_connections = {{ lagrange_dbc.max_conn }}
+cluster_name = '{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}'
 log_min_duration_statement = 1000
 client_connection_check_interval = '10s'
 log_line_prefix = '%m [%p] %q%u@%d '
 logging_collector = off
-{% if axonn_backups_enabled | default(false) | bool %}
+{% if lagrange_backups_enabled | default(false) | bool %}
 wal_level = replica
 archive_mode = on
-archive_command = 'pgbackrest --stanza={{ axonn_dbc.name }} archive-push %p'
+archive_command = 'pgbackrest --stanza={{ lagrange_dbc.name }} archive-push %p'
 archive_timeout = 60s
 {% endif %}
-{% if axonn_dbc.role == 'platform' %}
+{% if lagrange_dbc.role == 'platform' %}
 shared_preload_libraries = 'pg_stat_statements,auto_explain'
 track_io_timing = on
 pg_stat_statements.track = top

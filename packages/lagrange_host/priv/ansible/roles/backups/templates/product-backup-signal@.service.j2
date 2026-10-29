@@ -1,0 +1,7 @@
+# Managed by Ansible (role backups).
+[Unit]
+Description=Backup signal %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/{{ lagrange_product }}-backup-signal %i

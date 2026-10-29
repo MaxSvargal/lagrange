@@ -3,8 +3,9 @@ defmodule Lagrange.Platform.TestRepo do
 
   @moduledoc """
   The repo the package's tests run on, over the shared test database
-  (`platform/FR-008`). Its connection comes from `AXONN_TEST_DB_*` (or
-  `AXONN_DB_*`) under any setting the config leaves out.
+  (`platform/FR-008`). Its connection comes from `LAGRANGE_TEST_DB_*`
+  (`AXONN_TEST_DB_*` until 2026-12-31, or `AXONN_DB_*`) under any setting the
+  config leaves out.
   """
   use Lagrange.Platform.Repo, otp_app: :lagrange_kernel
 
@@ -14,15 +15,11 @@ defmodule Lagrange.Platform.TestRepo do
   defp connection do
     [
       username: "axonn_app",
-      password: System.get_env("AXONN_TEST_DB_PASSWORD", "app"),
-      hostname:
-        System.get_env("AXONN_TEST_DB_HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
-      port:
-        String.to_integer(
-          System.get_env("AXONN_TEST_DB_PORT") || System.get_env("AXONN_DB_PORT", "5432")
-        ),
+      password: test_db("PASSWORD") || "app",
+      hostname: test_db("HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
+      port: String.to_integer(test_db("PORT") || System.get_env("AXONN_DB_PORT", "5432")),
       database:
-        System.get_env("AXONN_TEST_DB_NAME") ||
+        test_db("NAME") ||
           "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
       pool: Ecto.Adapters.SQL.Sandbox,
       pool_size: {Lagrange.TestKit.PoolSize, :size, []},
@@ -31,4 +28,7 @@ defmodule Lagrange.Platform.TestRepo do
       queue_interval: 10_000
     ]
   end
+
+  defp test_db(name),
+    do: System.get_env("LAGRANGE_TEST_DB_" <> name) || System.get_env("AXONN_TEST_DB_" <> name)
 end

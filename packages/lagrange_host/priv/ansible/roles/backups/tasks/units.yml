@@ -1,7 +1,7 @@
 - name: The backup slice
   ansible.builtin.template:
-    src: axonn-backup.slice.j2
-    dest: /etc/systemd/system/axonn-backup.slice
+    src: product-backup.slice.j2
+    dest: /etc/systemd/system/{{ lagrange_product }}-backup.slice
     owner: root
     group: root
     mode: "0644"
@@ -9,7 +9,7 @@
 
 - name: The state directory for the checks
   ansible.builtin.file:
-    path: "{{ axonn_backup_state_dir }}"
+    path: "{{ lagrange_backup_state_dir }}"
     state: directory
     owner: root
     group: root
@@ -17,17 +17,17 @@
 
 - name: The signal and check scripts
   ansible.builtin.template:
-    src: "{{ item }}.j2"
+    src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
     dest: "/usr/local/sbin/{{ item }}"
     owner: root
     group: root
     mode: "0755"
-  loop: [axonn-backup-signal, axonn-wal-archive-check, axonn-restore, axonn-restore-drill, axonn-rehearsal-export, axonn-product-dumps]
+  loop: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_product }}-wal-archive-check", "{{ lagrange_product }}-restore", "{{ lagrange_product }}-restore-drill", "{{ lagrange_product }}-rehearsal-export", "{{ lagrange_product }}-product-dumps"]
 
 - name: The signal unit
   ansible.builtin.template:
-    src: axonn-backup-signal@.service.j2
-    dest: /etc/systemd/system/axonn-backup-signal@.service
+    src: product-backup-signal@.service.j2
+    dest: /etc/systemd/system/{{ lagrange_product }}-backup-signal@.service
     owner: root
     group: root
     mode: "0644"
@@ -35,12 +35,12 @@
 
 - name: One service and timer per backup unit
   ansible.builtin.template:
-    src: "axonn-backup-unit.{{ item.1 }}.j2"
-    dest: "/etc/systemd/system/axonn-backup-{{ item.0.name }}.{{ item.1 }}"
+    src: "product-backup-unit.{{ item.1 }}.j2"
+    dest: "/etc/systemd/system/{{ lagrange_product }}-backup-{{ item.0.name }}.{{ item.1 }}"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ (axonn_backup_units + axonn_backup_rehearsal_units) | product(['service', 'timer']) | list }}"
+  loop: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | product(['service', 'timer']) | list }}"
   loop_control:
     label: "{{ item.0.name }}.{{ item.1 }}"
   notify: Reload systemd
@@ -50,9 +50,9 @@
 
 - name: The timers are enabled and running
   ansible.builtin.systemd_service:
-    name: "axonn-backup-{{ item.name }}.timer"
+    name: "{{ lagrange_product }}-backup-{{ item.name }}.timer"
     enabled: true
     state: started
-  loop: "{{ axonn_backup_units + axonn_backup_rehearsal_units }}"
+  loop: "{{ lagrange_backup_units + lagrange_backup_rehearsal_units }}"
   loop_control:
     label: "{{ item.name }}"

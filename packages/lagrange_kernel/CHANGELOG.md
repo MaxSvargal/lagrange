@@ -13,8 +13,19 @@
   `Lagrange.Product.Wiring.findings/1` lists what is left. The installers'
   descriptions say what each does (`platform/FR-079`).
 - `Lagrange.Platform.Repo`'s `init/2` is overridable; the kernel's
-  `Lagrange.Platform.TestRepo` takes its connection from `AXONN_TEST_DB_*`
+  `Lagrange.Platform.TestRepo` takes its connection from `LAGRANGE_TEST_DB_*`
   there, so a product's config need not name it (`platform/FR-079`).
+
+### Breaking
+
+- `mix lagrange_kernel.upgrade` across the commit that retires the `axonn`
+  names rewrites the product's `services.env` keys, `ops/ansible` variables,
+  `ops/host/*.env` host script variables, `AXONN_RELEASE_COMMIT` in `mix.exs`
+  and the Caddyfile's framework variables to their `lagrange` names, and
+  leaves `AXONN_DB_*` and `AXONN_AI_*` (`platform/FR-080`); the package's
+  test config reads `LAGRANGE_TEST_DB_*` first. The rename table is in
+  `lagrange_host`'s changelog.
+
 - The starter product depends on `igniter` in dev and test, so the extension
   installers run in it; reads `DATABASE_URL` outside test; and its tests
   connect as `LAGRANGE_TEST_DB_USER`, `<app>_app` when unset. Its README

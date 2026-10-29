@@ -4,65 +4,65 @@
   become: false
   gather_facts: false
   vars:
-    axonn_scenario_repo: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
-    axonn_scenario_key: "{{ lookup('env', 'SOPS_AGE_KEY_FILE') }}"
+    lagrange_scenario_repo: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
+    lagrange_scenario_key: "{{ lookup('env', 'SOPS_AGE_KEY_FILE') }}"
   tasks:
     - name: The scenario names the key it decrypts with
       ansible.builtin.assert:
-        that: axonn_scenario_key | length > 0
+        that: lagrange_scenario_key | length > 0
         fail_msg: set SOPS_AGE_KEY_FILE to a path for the scenario's throwaway age key
         quiet: true
 
     - name: The throwaway age key, generated once
       ansible.builtin.command:
-        cmd: age-keygen -o {{ axonn_scenario_key }}
-        creates: "{{ axonn_scenario_key }}"
+        cmd: age-keygen -o {{ lagrange_scenario_key }}
+        creates: "{{ lagrange_scenario_key }}"
 
     - name: Its public half
-      ansible.builtin.command: age-keygen -y {{ axonn_scenario_key }}
-      register: axonn_scenario_recipient
+      ansible.builtin.command: age-keygen -y {{ lagrange_scenario_key }}
+      register: lagrange_scenario_recipient
       changed_when: false
 
     - name: A clean repository
       ansible.builtin.file:
-        path: "{{ axonn_scenario_repo }}"
+        path: "{{ lagrange_scenario_repo }}"
         state: "{{ item }}"
       loop: [absent, directory]
 
     - name: The secrets and playbook directories
       ansible.builtin.file:
-        path: "{{ axonn_scenario_repo }}/ops/{{ item }}"
+        path: "{{ lagrange_scenario_repo }}/ops/{{ item }}"
         state: directory
         mode: "0755"
       loop: [secrets, ansible]
 
     - name: The creation rule names the throwaway recipient
       ansible.builtin.copy:
-        dest: "{{ axonn_scenario_repo }}/.sops.yaml"
+        dest: "{{ lagrange_scenario_repo }}/.sops.yaml"
         mode: "0644"
         content: |
           creation_rules:
             - path_regex: ops/secrets/.*\.sops\.yaml$
               unencrypted_regex: ^digests$
-              age: {{ axonn_scenario_recipient.stdout }}
+              age: {{ lagrange_scenario_recipient.stdout }}
 
 - name: Converge the accounts, capture the escrow and install the drift check
   hosts: all
   gather_facts: true
   vars_files:
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/main.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
-    - "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/inventory/group_vars/all/product.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/main.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/accounts.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/services.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/budget.yml"
+    - "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/inventory/group_vars/all/product.yml"
   pre_tasks:
     - name: The repository root the escrow is written into
       ansible.builtin.set_fact:
-        axonn_repo_root: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
+        lagrange_repo_root: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/escrow-repo"
     - name: The pinned runner version and collections the drift role reads
       ansible.builtin.copy:
-        src: "{{ lookup('env', 'AXONN_HOST_ANSIBLE') }}/{{ item }}"
-        dest: "{{ axonn_repo_root }}/ops/ansible/{{ item }}"
+        src: "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/{{ item }}"
+        dest: "{{ lagrange_repo_root }}/ops/ansible/{{ item }}"
         mode: "0644"
       loop: [tools.pin, requirements.yml]
       delegate_to: localhost
@@ -73,12 +73,12 @@
   tasks:
     - name: The operator's environment secrets
       ansible.builtin.copy:
-        dest: /etc/axonn/axonn.env
-        owner: axonn
-        group: axonn
+        dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
+        owner: "{{ lagrange_product }}"
+        group: "{{ lagrange_product }}"
         mode: "0600"
         content: |
-          PHX_HOST=axonn.example
+          PHX_HOST={{ lagrange_product }}.example
           OPERATOR_API_TOKEN=operator-token-for-the-escrow-scenario
           AXONN_SANDBOX_DB_PASSWORD=derived-and-not-escrowed
       no_log: true

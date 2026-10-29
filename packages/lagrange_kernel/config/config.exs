@@ -81,5 +81,5 @@ if config_env() == :test do
   config :lagrange_kernel, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
   config :lagrange_kernel, identity_base_url: "http://localhost:4200"
   config :lagrange_kernel, admin_base_url: "https://admin.axonn.test"
-  config :lagrange_kernel, identity_from: {"Axonn (test)", "noreply@axonn.test"}
+  config :lagrange_kernel, identity_from: {"Lagrange (test)", "noreply@lagrange.test"}
 end

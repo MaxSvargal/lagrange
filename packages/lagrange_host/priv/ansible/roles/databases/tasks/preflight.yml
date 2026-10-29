@@ -1,36 +1,36 @@
 - name: The memory floors fit in half of MemTotal
   ansible.builtin.assert:
     that:
-      - (2 * ((axonn_platform_min_mb | int) + (axonn_platform_db_min_mb | int))) <= (axonn_total_mb | int)
+      - (2 * ((lagrange_platform_min_mb | int) + (lagrange_platform_db_min_mb | int))) <= (lagrange_total_mb | int)
     fail_msg: >-
-      memory budget does not fit: floors platform_min={{ axonn_platform_min_mb }}
-      + platform_db_min={{ axonn_platform_db_min_mb }} exceed half of MemTotal {{ axonn_total_mb }}MB
+      memory budget does not fit: floors platform_min={{ lagrange_platform_min_mb }}
+      + platform_db_min={{ lagrange_platform_db_min_mb }} exceed half of MemTotal {{ lagrange_total_mb }}MB
     quiet: true
-  when: axonn_total_mb is defined
+  when: lagrange_total_mb is defined
   ignore_errors: false
   tags: [always]
 
 - name: The platform cluster's connections fit its memory ceiling
   ansible.builtin.assert:
     that:
-      - (axonn_platform_shared_mb | int) + (axonn_platform_max_connections | int) * (axonn_platform_work_mb | int) <= (axonn_platform_memory_high_mb | int)
+      - (lagrange_platform_shared_mb | int) + (lagrange_platform_max_connections | int) * (lagrange_platform_work_mb | int) <= (lagrange_platform_memory_high_mb | int)
     fail_msg: >-
-      cluster platform: max_connections {{ axonn_platform_max_connections }} x work_mem {{ axonn_platform_work_mb }}MB
-      + shared_buffers {{ axonn_platform_shared_mb }}MB exceeds the ceiling {{ axonn_platform_memory_high_mb }}MB
+      cluster platform: max_connections {{ lagrange_platform_max_connections }} x work_mem {{ lagrange_platform_work_mb }}MB
+      + shared_buffers {{ lagrange_platform_shared_mb }}MB exceeds the ceiling {{ lagrange_platform_memory_high_mb }}MB
     quiet: true
-  when: axonn_platform_memory_high_mb is defined
+  when: lagrange_platform_memory_high_mb is defined
   ignore_errors: false
   tags: [always]
 
 - name: The tenants cluster's connections fit its memory ceiling
   ansible.builtin.assert:
     that:
-      - (axonn_tenant_shared_mb | int) + (axonn_tenant_max_connections | int) * (axonn_tenant_work_mb | int) <= (axonn_tenants_memory_high_mb | int)
+      - (lagrange_tenant_shared_mb | int) + (lagrange_tenant_max_connections | int) * (lagrange_tenant_work_mb | int) <= (lagrange_tenants_memory_high_mb | int)
     fail_msg: >-
-      cluster tenants: max_connections {{ axonn_tenant_max_connections }} x work_mem {{ axonn_tenant_work_mb }}MB
-      + shared_buffers {{ axonn_tenant_shared_mb }}MB exceeds the ceiling {{ axonn_tenants_memory_high_mb }}MB
+      cluster tenants: max_connections {{ lagrange_tenant_max_connections }} x work_mem {{ lagrange_tenant_work_mb }}MB
+      + shared_buffers {{ lagrange_tenant_shared_mb }}MB exceeds the ceiling {{ lagrange_tenants_memory_high_mb }}MB
     quiet: true
-  when: axonn_tenants_memory_high_mb is defined
+  when: lagrange_tenants_memory_high_mb is defined
   ignore_errors: false
   tags: [always]
 

@@ -13,12 +13,14 @@
 #
 # The product is LAGRANGE_PRODUCT (host.deploy sets it from ops/host.exs).
 set -euo pipefail
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
-BUILD_DIR="${AXONN_BUILD_DIR:-/opt/$PRODUCT/build}"
+BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
 AS="${LAGRANGE_AS_PATH:-/usr/local/bin/lagrange-as}"
-export AXONN_ACCOUNTS_ENV="${AXONN_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
+export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 PUSH_TARGET=""
 HOST_SHA=""
 NO_START=""
@@ -79,13 +81,13 @@ bundle=\$(mktemp)
 trap 'rm -f \"\$bundle\"' EXIT
 cat >\"\$bundle\"
 chmod 0644 \"\$bundle\"
-. $AXONN_ACCOUNTS_ENV
-sudo -n install -d -o \"\$AXONN_BUILD_USER\" -g \"\$AXONN_BUILD_USER\" $BUILD_DIR
-[ -d $BUILD_DIR/.git ] || sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR init -q
-sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
-sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
-sudo -n $AS -n \"\$AXONN_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
-cd $BUILD_DIR && sudo -n $AS \"\$AXONN_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
+. $LAGRANGE_ACCOUNTS_ENV
+sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $BUILD_DIR
+[ -d $BUILD_DIR/.git ] || sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR init -q
+sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
+sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
+sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
+cd $BUILD_DIR && sudo -n $AS \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
 for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
 	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT \"\$dir/deploy.sh\" --host $sha $NO_START
 done
@@ -107,8 +109,8 @@ if [ -n "$ROLLBACK" ]; then
 	previous="$(basename "$(readlink "/opt/$PRODUCT/deployed/previous" 2>/dev/null || echo none)")"
 	DEPLOY_OK_OUTCOME=rollback
 	deploy_begin "$previous" || exit 1
-	say "roll back to $previous as $AXONN_CUTOVER_USER"
-	"$AS" -n "$AXONN_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" rollback
+	say "roll back to $previous as $LAGRANGE_CUTOVER_USER"
+	"$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" rollback
 	exit 0
 fi
 
@@ -116,11 +118,11 @@ fi
 deploy_begin "$HOST_SHA" || exit 1
 [ "$(git -c safe.directory="$BUILD_DIR" rev-parse HEAD)" = "$HOST_SHA" ] || die "$BUILD_DIR is not at $HOST_SHA"
 
-say "build $HOST_SHA as $AXONN_BUILD_USER"
+say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
 slice=()
 [ ! -d "/sys/fs/cgroup/$PRODUCT.slice/$PRODUCT-build.slice" ] || slice=(systemd-run --scope --quiet --collect "--slice=$PRODUCT-build.slice" --)
-digest="$("${slice[@]}" "$AS" "$AXONN_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+digest="$("${slice[@]}" "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
 
-say "activate $HOST_SHA as $AXONN_CUTOVER_USER"
-"$AS" -n "$AXONN_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
+say "activate $HOST_SHA as $LAGRANGE_CUTOVER_USER"
+"$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
 	"$BIN/release.sh" activate ${NO_START:+"$NO_START"} "$HOST_SHA" "$digest"

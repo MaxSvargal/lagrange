@@ -8,8 +8,12 @@ defmodule LagrangeHost.AccountsShTest do
   defp source(file) do
     System.cmd(
       "bash",
-      ["-c", ". \"$0\" && printf '%s %s' \"$AXONN_BUILD_USER\" \"$AXONN_BUILD_HOME\"", @script],
-      env: [{"AXONN_ACCOUNTS_ENV", file}],
+      [
+        "-c",
+        ". \"$0\" && printf '%s %s' \"$LAGRANGE_BUILD_USER\" \"$LAGRANGE_BUILD_HOME\"",
+        @script
+      ],
+      env: [{"LAGRANGE_ACCOUNTS_ENV", file}],
       stderr_to_stdout: true
     )
   end
@@ -17,7 +21,7 @@ defmodule LagrangeHost.AccountsShTest do
   describe "deployment/FR-075/S1: a script reads the account names from the rendered file" do
     test "a renamed build account reaches the script", %{tmp_dir: dir} do
       file = Path.join(dir, "accounts.env")
-      File.write!(file, "AXONN_BUILD_USER=renamed-ci\nAXONN_BUILD_HOME=/srv/renamed-ci\n")
+      File.write!(file, "LAGRANGE_BUILD_USER=renamed-ci\nLAGRANGE_BUILD_HOME=/srv/renamed-ci\n")
 
       assert {"renamed-ci /srv/renamed-ci", 0} = source(file)
     end

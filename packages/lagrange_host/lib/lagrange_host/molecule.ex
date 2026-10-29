@@ -6,7 +6,7 @@ defmodule LagrangeHost.Molecule do
   built from the package's `Dockerfile.molecule` when missing.
   """
 
-  @image "axonn-molecule-host"
+  @image "lagrange-molecule-host"
   @user "lima"
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
@@ -77,7 +77,7 @@ defmodule LagrangeHost.Molecule do
           "no Molecule scenario #{name}; there are #{Enum.join(scenarios(config, root), ", ")}"
   end
 
-  defp state_dir, do: Path.join(System.user_home!(), ".local/state/axonn/rehearse")
+  defp state_dir, do: Path.join(System.user_home!(), ".local/state/lagrange/rehearse")
 
   defp keygen(key), do: ["-q", "-t", "ed25519", "-N", "", "-f", key]
 
@@ -193,8 +193,8 @@ defmodule LagrangeHost.Molecule do
       {"LIMA_SSH_USER", @user},
       {"LIMA_SSH_KEY", key},
       {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(config, root)},
-      {"AXONN_HOST_ANSIBLE", LagrangeHost.Playbook.dir(config, root)},
-      {"AXONN_REPO_ROOT", root},
+      {"LAGRANGE_HOST_ANSIBLE", LagrangeHost.Playbook.dir(config, root)},
+      {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release}
     ]
 

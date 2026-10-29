@@ -3,9 +3,9 @@
   become: true
   gather_facts: false
   vars:
-    lagrange_product: axonn
-    axonn_mise_data: /opt/mise
-    axonn_mise_config: /etc/mise.toml
+    lagrange_product: demo
+    lagrange_mise_data: /opt/mise
+    lagrange_mise_config: /etc/mise.toml
   tasks:
     - name: The account helper
       ansible.builtin.include_role:

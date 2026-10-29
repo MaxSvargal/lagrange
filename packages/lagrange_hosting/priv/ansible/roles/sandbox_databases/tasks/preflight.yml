@@ -1,11 +1,11 @@
 - name: The pooler leaves the tenants cluster its reserved connections
   ansible.builtin.assert:
     that:
-      - (axonn_pgb_max_db_connections | int) <= (axonn_tenant_max_connections | int) - (axonn_tenant_reserved_connections | int)
+      - (lagrange_pgb_max_db_connections | int) <= (lagrange_tenant_max_connections | int) - (lagrange_tenant_reserved_connections | int)
     fail_msg: >-
-      pgbouncer max_db_connections {{ axonn_pgb_max_db_connections }} exceeds the tenants cluster's
-      max_connections {{ axonn_tenant_max_connections }} less {{ axonn_tenant_reserved_connections }} reserved
+      pgbouncer max_db_connections {{ lagrange_pgb_max_db_connections }} exceeds the tenants cluster's
+      max_connections {{ lagrange_tenant_max_connections }} less {{ lagrange_tenant_reserved_connections }} reserved
     quiet: true
-  when: axonn_tenant_pool_port | string | length > 0
+  when: lagrange_tenant_pool_port | string | length > 0
   ignore_errors: false
   tags: [always]

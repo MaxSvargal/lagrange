@@ -42,6 +42,61 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.Refactors.Rename.rename_module(acc, old, new)
         end)
 
+    @host_variables ~w(ROOT RELEASE PRODUCT_ENV ASSET_APPS DEPLOY_MARKER KEEP_RELEASES KEEP_STAGED
+                       SLOT_ENV HEALTH_WINDOW EDGE_SETTLE EDGE_ASK SYSTEMCTL JOURNALCTL SLOT_HEALTH
+                       CGROUP_ROOT SELF_CGROUP DEPLOY_LOCK DEPLOY_LOG DEPLOY_OUTCOME ACCOUNTS_ENV
+                       BUILD_DIR GATEWAY_ROOT PLAYBOOK PIN_FILE REPO_ROOT HOST_ANSIBLE ADMIN_USER
+                       READY_PORTS READY_TRIES)
+    @frozen "(?!DB_|AI_|SECRET_KEY_BASE|PREVIEW_FRAME_ANCESTORS)"
+    @old_names [
+      {~r{^services\.env$}, [{~r/^AXONN_#{@frozen}/m, "LAGRANGE_"}]},
+      {~r{^ops/host/[^/]+\.env$},
+       [{~r/^((?:export\s+)?)AXONN_(#{Enum.join(@host_variables, "|")})=/m, "\\1LAGRANGE_\\2="}]},
+      {~r{^mix\.exs$}, [{~r/\bAXONN_RELEASE_COMMIT\b/, "LAGRANGE_RELEASE_COMMIT"}]},
+      {~r{^ops/caddy/Caddyfile$},
+       [{~r/\bAXONN_(ASK_\w+|\w+_UPSTREAM|TLS_ISSUER|BASE_DOMAIN)\b/, "LAGRANGE_\\1"}]},
+      {~r{^ops/ansible/.+\.ya?ml$},
+       [
+         {~r/\baxonn_slot_table\b/, "lagrange_default_slot_table"},
+         {~r/^(\s*(?:-\s+)?)axonn_(\w+):/m, "\\1lagrange_\\2:"},
+         {~r/\{\{[^}]*\}\}/, &__MODULE__.lagrange_variables/1}
+       ]}
+    ]
+
+    @doc false
+    @spec rename_old_names(Igniter.t()) :: Igniter.t()
+    def rename_old_names(igniter) do
+      for path <- candidates(igniter),
+          {pattern, rewrites} <- @old_names,
+          Regex.match?(pattern, path),
+          reduce: igniter do
+        igniter ->
+          Igniter.update_file(igniter, path, fn source ->
+            Rewrite.Source.update(source, :content, &rewrite(&1, rewrites))
+          end)
+      end
+    end
+
+    @doc false
+    def lagrange_variables(expression),
+      do: Regex.replace(~r/\baxonn_(\w+)/, expression, "lagrange_\\1")
+
+    defp rewrite(content, rewrites) do
+      Enum.reduce(rewrites, content, fn {pattern, replacement}, content ->
+        Regex.replace(pattern, content, replacement)
+      end)
+    end
+
+    defp candidates(igniter) do
+      if igniter.assigns[:test_mode?],
+        do: igniter.assigns[:test_files] |> Map.keys() |> Enum.sort(),
+        else:
+          Enum.flat_map(
+            ~w(services.env mix.exs ops/host/*.env ops/caddy/Caddyfile ops/ansible/**/*.{yml,yaml}),
+            &Path.wildcard/1
+          )
+    end
+
     @doc """
     Moves each of `keys` from `:lagrange_platform` to `app` wherever the two
     stand side by side: `config`, `Application.*_env` and tuples naming the

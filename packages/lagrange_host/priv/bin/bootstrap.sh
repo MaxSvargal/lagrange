@@ -12,8 +12,10 @@
 # without --root it is $LAGRANGE_PRODUCT_ROOT, or the git checkout holding the
 # working directory.
 set -euo pipefail
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
-REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${AXONN_REPO_ROOT:-}}"
+REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${LAGRANGE_REPO_ROOT:-}}"
 if [ "${1:-}" = --root ]; then
 	REPO_ROOT="${2:-}"
 	shift 2 || true
@@ -32,8 +34,8 @@ PLAYBOOK="${PLAYBOOK:-ops/ansible/site.yml}"
 ROLES="$(sed -n 's/.*roles: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
 ROLES="${ROLES:-ops/ansible/roles}"
 REMOTE_DIR="$RELEASE-host"
-PRODUCT_ENV="${AXONN_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
-ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^AXONN_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
+PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
+ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^LAGRANGE_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
 ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
 ROOT_LOGIN="${ROOT_LOGIN:-root}"
 
@@ -168,11 +170,11 @@ PLAY="cd $PLAY_DIR && sudo ANSIBLE_ROLES_PATH=$roles_path LAGRANGE_PRODUCT=$RELE
 
 step "running the playbook (apply)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
-	"$PLAY -e axonn_admin_verified=true -e axonn_restart_services=false"
+	"$PLAY -e lagrange_admin_verified=true -e lagrange_restart_services=false"
 
 # A second run must report no change (FR-033/S2).
 step "re-running the playbook in check mode (FR-033/S2: twice is the same as once)"
 ssh -o BatchMode=yes -t "$ADMIN_USER@$HOST" \
-	"$PLAY -e axonn_admin_verified=true --check --diff"
+	"$PLAY -e lagrange_admin_verified=true --check --diff"
 
 printf '\nbootstrap: host converged and idempotency proven.\n'

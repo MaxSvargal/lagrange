@@ -6,9 +6,9 @@
     - name: The installed playwright
       ansible.builtin.stat:
         path: /opt/demo/browser/node_modules/playwright
-      register: axonn_playwright
+      register: lagrange_playwright
 
     - name: Read-back, playwright is installed with its stamp
       ansible.builtin.assert:
-        that: axonn_playwright.stat.exists
+        that: lagrange_playwright.stat.exists
         quiet: true

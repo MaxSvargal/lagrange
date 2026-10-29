@@ -1,15 +1,15 @@
 # deployment/FR-032. Managed by ops/ansible (role wireguard).
-{% if axonn_wg_peers | length > 0 %}
+{% if lagrange_wg_peers | length > 0 %}
 {% set endpoints = [] %}
 {% set addresses = [] %}
-{% for peer in axonn_wg_peers %}
-{%   set _ = endpoints.append(hostvars[peer].axonn_wg_endpoint | default(hostvars[peer].ansible_host)) %}
-{%   set _ = addresses.append(hostvars[peer].axonn_wg_address) %}
+{% for peer in lagrange_wg_peers %}
+{%   set _ = endpoints.append(hostvars[peer].lagrange_wg_endpoint | default(hostvars[peer].ansible_host)) %}
+{%   set _ = addresses.append(hostvars[peer].lagrange_wg_address) %}
 {% endfor %}
-ip saddr { {{ endpoints | join(', ') }} } udp dport {{ axonn_wg_port }} accept comment "axonn-wireguard"
-{% if axonn_wg_open_tcp_ports | length > 0 %}
-iifname "{{ axonn_wg_interface }}" ip saddr { {{ addresses | join(', ') }} } tcp dport { {{ axonn_wg_open_tcp_ports | join(', ') }} } accept comment "axonn-wireguard-peers"
+ip saddr { {{ endpoints | join(', ') }} } udp dport {{ lagrange_wg_port }} accept comment "{{ lagrange_product }}-wireguard"
+{% if lagrange_wg_open_tcp_ports | length > 0 %}
+iifname "{{ lagrange_wg_interface }}" ip saddr { {{ addresses | join(', ') }} } tcp dport { {{ lagrange_wg_open_tcp_ports | join(', ') }} } accept comment "{{ lagrange_product }}-wireguard-peers"
 {% endif %}
 {% else %}
-counter comment "axonn-wireguard no peers"
+counter comment "{{ lagrange_product }}-wireguard no peers"
 {% endif %}

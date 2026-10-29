@@ -1,0 +1,20 @@
+# Managed by Ansible (role platform).
+[Unit]
+Description={{ lagrange_product }} platform, release slot %i
+After=network-online.target postgresql.service pgbouncer.service garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
+Wants=network-online.target garage.service user@{{ lagrange_uid }}.service {{ lagrange_product }}-epmd.service
+
+[Service]
+Type=exec
+{% for line in lagrange_platform_hardening %}
+{{ line }}
+{% endfor %}
+EnvironmentFile=/etc/{{ lagrange_product }}/slot-%i.env
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_slot_bin }} start
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec={{ lagrange_slot_stop_timeout }}
+
+[Install]
+WantedBy=multi-user.target

@@ -32,7 +32,7 @@ defmodule LagrangeHost.HostScriptsRootTest do
         env: [
           {"PATH", bin <> ":" <> System.get_env("PATH")},
           {"STUB_LOG", log},
-          {"AXONN_PLAYBOOK", nil} | env
+          {"LAGRANGE_PLAYBOOK", nil} | env
         ],
         stderr_to_stdout: true
       )

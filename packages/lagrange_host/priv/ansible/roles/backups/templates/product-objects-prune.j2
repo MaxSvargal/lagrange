@@ -1,0 +1,11 @@
+#!/bin/bash
+# Managed by Ansible (role backups). Drops history dated more than {{ lagrange_backup_retention_days }} days back.
+set -euo pipefail
+cutoff=$(date -u -d "${LAGRANGE_BACKUP_NOW:-now} - {{ lagrange_backup_retention_days }} days" +%F)
+for history in{% for bucket in lagrange_backup_object_buckets %} {{ 'objects' if loop.first else 'objects-' ~ bucket }}-history{% endfor %}; do
+  rclone lsf --dirs-only "crypt:$history" | tr -d / | while read -r day; do
+    if [[ "$day" < "$cutoff" ]]; then
+      rclone purge "crypt:$history/$day"
+    fi
+  done
+done

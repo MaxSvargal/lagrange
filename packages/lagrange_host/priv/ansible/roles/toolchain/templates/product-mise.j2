@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role toolchain).
+#
+# Run a command under the pinned toolchain as the calling account:  {{ lagrange_product }}-mise mix release
+exec {{ lagrange_toolchain_as }} -s "$@"

@@ -1,7 +1,7 @@
 - name: The values under secrets that are not ciphertext
   ansible.builtin.set_fact:
-    axonn_plain_keys: >-
-      {{ (lookup('file', axonn_check_file) | from_yaml).secrets | dict2items
+    lagrange_plain_keys: >-
+      {{ (lookup('file', lagrange_check_file) | from_yaml).secrets | dict2items
       | rejectattr('value', 'match', '^ENC\[') | map(attribute='key') | list }}
   delegate_to: localhost
   become: false
@@ -9,6 +9,6 @@
 
 - name: Every value under secrets is ciphertext
   ansible.builtin.assert:
-    that: axonn_plain_keys | length == 0
-    fail_msg: "{{ axonn_check_file | basename }} holds plaintext under secrets: {{ axonn_plain_keys | join(', ') }}"
+    that: lagrange_plain_keys | length == 0
+    fail_msg: "{{ lagrange_check_file | basename }} holds plaintext under secrets: {{ lagrange_plain_keys | join(', ') }}"
     quiet: true

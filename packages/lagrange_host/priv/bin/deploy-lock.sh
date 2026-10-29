@@ -1,10 +1,12 @@
 # shellcheck shell=bash
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 # Sourced by a deploy's host half (deployment/FR-081): one deploy at a time per host,
 # and one line per deploy in deploys.log: SHA OPERATOR START END OUTCOME.
 # The product comes from LAGRANGE_PRODUCT, its `ops/host.exs` release (deployment/FR-093).
-DEPLOY_LOCK="${AXONN_DEPLOY_LOCK:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.lock}"
-DEPLOY_LOG="${AXONN_DEPLOY_LOG:-/var/log/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploys.log}"
-DEPLOY_OUTCOME="${AXONN_DEPLOY_OUTCOME:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.outcome}"
+DEPLOY_LOCK="${LAGRANGE_DEPLOY_LOCK:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.lock}"
+DEPLOY_LOG="${LAGRANGE_DEPLOY_LOG:-/var/log/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploys.log}"
+DEPLOY_OUTCOME="${LAGRANGE_DEPLOY_OUTCOME:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.outcome}"
 
 _deploy_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -23,7 +25,7 @@ deploy_begin() {
 	fi
 	printf '%s %s\n' "$_deploy_sha" "$_deploy_start" >"$DEPLOY_LOCK"
 	install -m 0600 /dev/null "$DEPLOY_OUTCOME"
-	[ -z "${AXONN_CUTOVER_USER:-}" ] || chown "$AXONN_CUTOVER_USER" "$DEPLOY_OUTCOME" 2>/dev/null || true
+	[ -z "${LAGRANGE_CUTOVER_USER:-}" ] || chown "$LAGRANGE_CUTOVER_USER" "$DEPLOY_OUTCOME" 2>/dev/null || true
 	trap deploy_end EXIT
 }
 

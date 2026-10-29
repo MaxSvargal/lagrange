@@ -123,7 +123,7 @@ defmodule Lagrange.Verification.GeneratedBaseTest do
   end
 
   defp tests(suite),
-    do: for(module <- suite.__axonn_suites__(), test <- module.__ex_unit__().tests, do: test)
+    do: for(module <- suite.__lagrange_suites__(), test <- module.__ex_unit__().tests, do: test)
 
   defp keys(suite), do: Enum.map(tests(suite), & &1.tags[:subject])
 
@@ -169,17 +169,17 @@ defmodule Lagrange.Verification.GeneratedBaseTest do
        %{note: note, suite: suite} do
     key = Info.key({note, :seal})
 
-    assert {^key, reason} = List.keyfind(suite.__axonn_unbuildable__(), key, 0)
+    assert {^key, reason} = List.keyfind(suite.__lagrange_unbuildable__(), key, 0)
     assert reason =~ ":token"
     refute Enum.any?(keys(suite), &String.starts_with?(&1, key))
 
-    assert Formatter.unbuildable(suite.__axonn_unbuildable__()) =~ "#{key}: argument :token"
+    assert Formatter.unbuildable(suite.__lagrange_unbuildable__()) =~ "#{key}: argument :token"
 
     purge = Info.key({note, :purge})
-    assert {^purge, refused} = List.keyfind(suite.__axonn_skipped__(), purge, 0)
+    assert {^purge, refused} = List.keyfind(suite.__lagrange_skipped__(), purge, 0)
     assert refused =~ "a member is refused"
     refute Enum.any?(keys(suite), &String.starts_with?(&1, purge))
-    assert Formatter.skipped(suite.__axonn_skipped__()) =~ "#{purge}: a member is refused"
+    assert Formatter.skipped(suite.__lagrange_skipped__()) =~ "#{purge}: a member is refused"
 
     assert Domain.run(companion(suite, note, :write), :another_tenant, %{}) == :ok
   end

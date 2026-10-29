@@ -179,7 +179,7 @@ if Mix.env() == :test do
       clauses =
         for {name, ast} <- values do
           quote do
-            def __axonn_example__(unquote(name)), do: unquote(ast)
+            def __lagrange_example__(unquote(name)), do: unquote(ast)
           end
         end
 
@@ -188,14 +188,14 @@ if Mix.env() == :test do
       derived_clauses =
         for meta <- derived do
           quote do
-            def __axonn_example__(unquote(meta.name)),
+            def __lagrange_example__(unquote(meta.name)),
               do: Lagrange.Examples.Derive.values(__MODULE__, unquote(Macro.escape(meta)))
           end
         end
 
       quote do
         @doc false
-        def __axonn_examples__,
+        def __lagrange_examples__,
           do: %{
             subject: unquote(Macro.escape(subject)),
             examples: unquote(Macro.escape(examples))
@@ -206,7 +206,7 @@ if Mix.env() == :test do
         unquote_splicing(clauses)
         unquote_splicing(derived_clauses)
 
-        def __axonn_example__(name),
+        def __lagrange_example__(name),
           do: raise(ArgumentError, "#{inspect(__MODULE__)} has no example #{inspect(name)}")
       end
     end

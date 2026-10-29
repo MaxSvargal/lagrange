@@ -2,7 +2,7 @@
   hosts: all
   gather_facts: false
   vars:
-    axonn_repo_root: "{{ playbook_dir }}/../.."
+    lagrange_repo_root: "{{ playbook_dir }}/../.."
   tasks:
     - name: The escrow is current
       ansible.builtin.include_role:

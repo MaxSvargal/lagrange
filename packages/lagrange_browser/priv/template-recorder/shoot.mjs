@@ -101,7 +101,7 @@ export async function installClock(page) {
 }
 
 // Runs in the page after the clock: the ids of the repeating timers still
-// set, read with the non-enumerable `window.__axonnIntervals()`.
+// set, read with the non-enumerable `window.__lagrangeIntervals()`.
 function keepIntervals() {
   const ids = new Set();
   const set = window.setInterval;
@@ -115,7 +115,7 @@ function keepIntervals() {
     ids.delete(id);
     return clear.call(this, id);
   };
-  Object.defineProperty(window, "__axonnIntervals", { value: () => [...ids] });
+  Object.defineProperty(window, "__lagrangeIntervals", { value: () => [...ids] });
 }
 
 // Repeating timers cleared (a slider's autoplay), for a page recorded as it
@@ -126,7 +126,7 @@ function keepIntervals() {
 export async function stopAutoplay(page, { all = false } = {}) {
   await page
     .evaluate((all) => {
-      const ids = !all && window.__axonnIntervals ? window.__axonnIntervals() : null;
+      const ids = !all && window.__lagrangeIntervals ? window.__lagrangeIntervals() : null;
       if (ids) {
         for (const id of ids) window.clearInterval(id);
         return;
@@ -160,7 +160,7 @@ export async function shootWidth(page, width, { log = () => {} } = {}) {
     // a time: unrolled, the screens below the first stay invisible. It is
     // put back and stepped instead.
     if (unrolled && (await belowFirstScreenHidden(page))) {
-      await undo(page, ["__axonnUnclipped"]);
+      await undo(page, ["__lagrangeUnclipped"]);
       await finishAnimations(page);
     }
 
@@ -310,7 +310,7 @@ export async function resetCarousels(page) {
 async function resetSliders(page) {
   await page
     .evaluate(() => {
-      const changed = (window.__axonnSliders = window.__axonnSliders || []);
+      const changed = (window.__lagrangeSliders = window.__lagrangeSliders || []);
       const keep = (el) => {
         if (!changed.some(([seen]) => seen === el)) changed.push([el, el.getAttribute("style")]);
       };
@@ -376,7 +376,7 @@ async function unclipScroller(page) {
         if (el.clientHeight < window.innerHeight / 2 || !scrolls(el)) continue;
         if (!scroller || el.scrollHeight > scroller.scrollHeight) scroller = el;
       }
-      const changed = (window.__axonnUnclipped = window.__axonnUnclipped || []);
+      const changed = (window.__lagrangeUnclipped = window.__lagrangeUnclipped || []);
       const loosen = (el) => {
         if (changed.some(([seen]) => seen === el)) return;
         changed.push([el, el.getAttribute("style")]);
@@ -424,7 +424,7 @@ async function unrollTransform(page) {
         if (!wrapper || tall > Math.max(wrapper.scrollHeight, wrapper.getBoundingClientRect().height)) wrapper = el;
       }
       if (!wrapper) return false;
-      const changed = (window.__axonnUnclipped = window.__axonnUnclipped || []);
+      const changed = (window.__lagrangeUnclipped = window.__lagrangeUnclipped || []);
       const loosen = (el) => {
         if (changed.some(([seen]) => seen === el)) return;
         changed.push([el, el.getAttribute("style")]);
@@ -486,7 +486,7 @@ async function undo(page, keys) {
 
 // Every change undone and the hold style removed.
 async function restore(page) {
-  await undo(page, ["__axonnHidden", "__axonnUnclipped", "__axonnSliders"]);
+  await undo(page, ["__lagrangeHidden", "__lagrangeUnclipped", "__lagrangeSliders"]);
   await page
     .evaluate(() => document.querySelectorAll("style[data-axonn-hold]").forEach((el) => el.remove()))
     .catch(() => null);
@@ -627,7 +627,7 @@ function stack(pngs) {
 async function hideFixed(page) {
   await page
     .evaluate(() => {
-      const hidden = (window.__axonnHidden = window.__axonnHidden || []);
+      const hidden = (window.__lagrangeHidden = window.__lagrangeHidden || []);
       for (const el of document.querySelectorAll("body *")) {
         // A screen-sized fixed element is a panel, not a bar.
         if (!/fixed|sticky/.test(getComputedStyle(el).position)) continue;

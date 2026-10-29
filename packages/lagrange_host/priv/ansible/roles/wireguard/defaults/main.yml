@@ -1,12 +1,12 @@
-axonn_wg_interface: wg0
-axonn_wg_port: 51820
-axonn_wg_prefix: 24
-axonn_wg_dir: /etc/wireguard
-axonn_wg_key: "{{ axonn_wg_dir }}/{{ axonn_wg_interface }}.key"
-axonn_wg_keepalive: 25
-axonn_wg_nft_dir: /etc/nftables.d
-axonn_wg_nft_dropin: "{{ axonn_wg_nft_dir }}/50-axonn-wireguard.nft"
-axonn_wg_on_platform: "{{ 'platform' in group_names }}"
-axonn_wg_peer_group: "{{ 'gateway' if axonn_wg_on_platform | bool else 'platform' }}"
-axonn_wg_open_tcp_ports: "{{ [axonn_wg_pgbouncer_port] if axonn_wg_on_platform | bool else [] }}"
-axonn_wg_pgbouncer_port: 6432
+lagrange_wg_interface: wg0
+lagrange_wg_port: 51820
+lagrange_wg_prefix: 24
+lagrange_wg_dir: /etc/wireguard
+lagrange_wg_key: "{{ lagrange_wg_dir }}/{{ lagrange_wg_interface }}.key"
+lagrange_wg_keepalive: 25
+lagrange_wg_nft_dir: /etc/nftables.d
+lagrange_wg_nft_dropin: "{{ lagrange_wg_nft_dir }}/50-{{ lagrange_product }}-wireguard.nft"
+lagrange_wg_on_platform: "{{ 'platform' in group_names }}"
+lagrange_wg_peer_group: "{{ 'gateway' if lagrange_wg_on_platform | bool else 'platform' }}"
+lagrange_wg_open_tcp_ports: "{{ [lagrange_wg_pgbouncer_port] if lagrange_wg_on_platform | bool else [] }}"
+lagrange_wg_pgbouncer_port: 6432

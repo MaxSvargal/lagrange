@@ -17,9 +17,9 @@
     - name: It names the product's serve, build and cutover accounts
       ansible.builtin.assert:
         that:
-          - "'AXONN_SERVE_USER=reels\n' in kernel_only_accounts_env.content | b64decode"
-          - "'AXONN_BUILD_USER=reels-ci\n' in kernel_only_accounts_env.content | b64decode"
-          - "'AXONN_CUTOVER_USER=reels-deploy\n' in kernel_only_accounts_env.content | b64decode"
+          - "'LAGRANGE_SERVE_USER=reels\n' in kernel_only_accounts_env.content | b64decode"
+          - "'LAGRANGE_BUILD_USER=reels-ci\n' in kernel_only_accounts_env.content | b64decode"
+          - "'LAGRANGE_CUTOVER_USER=reels-deploy\n' in kernel_only_accounts_env.content | b64decode"
         fail_msg: "{{ kernel_only_accounts_env.content | b64decode }}"
 
     - name: What the cutover account may run as root

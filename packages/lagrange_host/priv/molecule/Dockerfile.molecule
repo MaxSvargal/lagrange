@@ -1,5 +1,5 @@
 # A systemd Ubuntu 24.04 host with sshd that stands in for the Lima VM of ops/ansible/molecule.
-# docker build -f packages/lagrange_host/priv/molecule/Dockerfile.molecule --build-arg PUBKEY="$(cat key.pub)" -t axonn-molecule-host docker
+# docker build -f packages/lagrange_host/priv/molecule/Dockerfile.molecule --build-arg PUBKEY="$(cat key.pub)" -t lagrange-molecule-host docker
 # mix host.rehearse SCENARIO runs it as a container of its own, on a port Docker picks.
 FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
 ARG PUBKEY

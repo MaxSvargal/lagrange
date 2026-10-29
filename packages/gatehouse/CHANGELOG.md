@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Breaking
+
+- `package_surface` no longer counts old names: the `old_name:` and
+  `old_name_allowed:` settings, each package's `old-names.ceiling`, and
+  `Gatehouse.PackageSurface.old_name_rule/1`, `old_names/2` and
+  `old_name_problems/2` are removed; a source rule with an allowlist
+  replaces them (`testing/FR-309`).
+
 - `mix gatehouse.brief` runs, with the context's own tests, the live tests
   `openspec/promoted.tsv` lists that name one of its modules
   (`Gatehouse.Brief.promoted_tests/2`).

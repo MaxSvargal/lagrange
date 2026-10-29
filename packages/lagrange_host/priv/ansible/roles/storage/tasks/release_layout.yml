@@ -3,20 +3,20 @@
     database: passwd
     key: "{{ item }}"
   loop: ["{{ lagrange_product_accounts.build.name }}", "{{ lagrange_product_accounts.cutover.name }}"]
-  register: axonn_pipeline_accounts
+  register: lagrange_pipeline_accounts
   failed_when: false
   check_mode: false
 
 - name: Read-back, the pipeline accounts exist
   ansible.builtin.assert:
-    that: axonn_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length == 0
+    that: lagrange_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length == 0
     fail_msg: the pipeline accounts do not exist; run --tags accounts first
     quiet: true
   when: not ansible_check_mode
 
 - name: The state directory, which another product's account cannot read
   ansible.builtin.file:
-    path: "{{ axonn_storage_dir }}"
+    path: "{{ lagrange_storage_dir }}"
     state: directory
     owner: "{{ lagrange_product }}"
     group: "{{ lagrange_product }}"
@@ -30,53 +30,53 @@
     owner: "{{ item.owner }}"
     group: "{{ item.group }}"
     mode: "{{ item.mode }}"
-  loop: "{{ axonn_release_dirs }}"
+  loop: "{{ lagrange_release_dirs }}"
   loop_control:
     label: "{{ item.path }}"
-  when: not (ansible_check_mode and (axonn_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length > 0))
+  when: not (ansible_check_mode and (lagrange_pipeline_accounts.results | rejectattr('ansible_facts', 'defined') | list | length > 0))
 
 - name: Where the serving link points
   ansible.builtin.stat:
-    path: "{{ axonn_serving_link }}"
-  register: axonn_serving_stat
+    path: "{{ lagrange_serving_link }}"
+  register: lagrange_serving_stat
 
 - name: Whether the link already goes through the deployed directory
   ansible.builtin.set_fact:
-    axonn_link_migrated: "{{ (axonn_serving_stat.stat.islnk | default(false)) and axonn_serving_stat.stat.lnk_source == axonn_deployed_dir ~ '/current' }}"
+    lagrange_link_migrated: "{{ (lagrange_serving_stat.stat.islnk | default(false)) and lagrange_serving_stat.stat.lnk_source == lagrange_deployed_dir ~ '/current' }}"
 
 - name: The release the host serves now
   ansible.builtin.stat:
-    path: "{{ axonn_serving_link }}/bin/{{ axonn_release_name }}"
-  register: axonn_serving_bin
-  when: not axonn_link_migrated
+    path: "{{ lagrange_serving_link }}/bin/{{ lagrange_release_name }}"
+  register: lagrange_serving_bin
+  when: not lagrange_link_migrated
 
 - name: The deployed directory's current link
   ansible.builtin.stat:
-    path: "{{ axonn_deployed_dir }}/current"
-  register: axonn_deployed_current
-  when: not axonn_link_migrated
+    path: "{{ lagrange_deployed_dir }}/current"
+  register: lagrange_deployed_current
+  when: not lagrange_link_migrated
 
 - name: Copy the serving release under the deploy account
   ansible.builtin.shell:
     cmd: |
       set -e
-      old="$(readlink -f {{ axonn_serving_link }})"
-      copy="{{ axonn_deployed_dir }}/$(basename -- "$old")"
+      old="$(readlink -f {{ lagrange_serving_link }})"
+      copy="{{ lagrange_deployed_dir }}/$(basename -- "$old")"
       [ -d "$copy" ] || cp -a -- "$old" "$copy"
       chown -R {{ lagrange_product_accounts.cutover.name }}:{{ lagrange_product_accounts.cutover.name }} "$copy"
-      ln -sfn "$(basename -- "$copy")" "{{ axonn_deployed_dir }}/current"
-      chown -h {{ lagrange_product_accounts.cutover.name }}:{{ lagrange_product_accounts.cutover.name }} "{{ axonn_deployed_dir }}/current"
+      ln -sfn "$(basename -- "$copy")" "{{ lagrange_deployed_dir }}/current"
+      chown -h {{ lagrange_product_accounts.cutover.name }}:{{ lagrange_product_accounts.cutover.name }} "{{ lagrange_deployed_dir }}/current"
     executable: /bin/bash
   when:
-    - not axonn_link_migrated
-    - axonn_serving_bin.stat.exists | default(false)
-    - not (axonn_deployed_current.stat.exists | default(true))
+    - not lagrange_link_migrated
+    - lagrange_serving_bin.stat.exists | default(false)
+    - not (lagrange_deployed_current.stat.exists | default(true))
   changed_when: true
 
 - name: The serving link goes through the deployed directory
   ansible.builtin.shell:
     cmd: >-
-      ln -sfn {{ axonn_deployed_dir }}/current {{ axonn_serving_link }}.new
-      && mv -Tf {{ axonn_serving_link }}.new {{ axonn_serving_link }}
-  when: not axonn_link_migrated
+      ln -sfn {{ lagrange_deployed_dir }}/current {{ lagrange_serving_link }}.new
+      && mv -Tf {{ lagrange_serving_link }}.new {{ lagrange_serving_link }}
+  when: not lagrange_link_migrated
   changed_when: true

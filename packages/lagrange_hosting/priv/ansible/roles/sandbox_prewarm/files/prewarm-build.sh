@@ -55,7 +55,7 @@ fi
 
 find "$stage" -mindepth 1 -maxdepth 1 ! -name mix.lock ! -name deps ! -name _build ! -name bin \
 	-exec rm -rf -- {} +
-rm -rf -- "$stage/_build/dev/lib/axonn_sandbox_prewarm" "$stage/_build/test/lib/axonn_sandbox_prewarm"
+rm -rf -- "$stage/_build/dev/lib/lagrange_sandbox_prewarm" "$stage/_build/test/lib/lagrange_sandbox_prewarm"
 printf '%s\n' "$INPUTS" >"$stage/.inputs"
 
 chown -R root:root -- "$stage"

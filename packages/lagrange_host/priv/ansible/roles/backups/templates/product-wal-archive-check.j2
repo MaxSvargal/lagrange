@@ -1,0 +1,26 @@
+#!/bin/sh
+# Managed by Ansible (role backups). Checks pg_stat_archiver and the repository
+# for each cluster; a recovery from failure starts a differential backup. Exits
+# non-zero, naming the failing clusters in the signal's detail, while any
+# cluster's archive fails or the repository is unreachable (a full queue drops
+# WAL and reports success to PostgreSQL).
+set -u
+rc=0
+failing=""
+{% for cluster in lagrange_db_clusters %}
+state="{{ lagrange_backup_state_dir }}/wal-archive-{{ cluster.name }}"
+bad=$(runuser -u postgres -- psql -h {{ lagrange_db_socket }} -p {{ cluster.port }} -U postgres -Atc \
+  "select coalesce(last_failed_time > coalesce(last_archived_time, '-infinity'), false) from pg_stat_archiver" 2>/dev/null)
+if [ "$bad" != f ] || ! runuser -u postgres -- pgbackrest --stanza={{ cluster.name }} repo-ls >/dev/null 2>&1; then
+  touch "$state"
+  failing="$failing {{ cluster.name }}"
+  rc=1
+elif [ -e "$state" ]; then
+  rm -f "$state"
+  systemctl start --no-block {{ lagrange_product }}-backup-{{ cluster.name }}-diff.service
+fi
+{% endfor %}
+if [ "$rc" != 0 ]; then
+  echo "cluster archive failing:$failing" > "{{ lagrange_backup_state_dir }}/wal-archive.detail"
+fi
+exit "$rc"

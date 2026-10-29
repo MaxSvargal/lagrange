@@ -4,7 +4,7 @@ defmodule LagrangeHost.Deploy do
   terminal (`deployment/FR-081`), as `host.deploy` does for the push deploy.
   """
 
-  @doc "`~/.local/state/axonn/deploys/<UTC>-<sha>.log`, or the same under `state`."
+  @doc "`~/.local/state/lagrange/deploys/<UTC>-<sha>.log`, or the same under `state`."
   @spec log_path(String.t(), DateTime.t(), Path.t()) :: Path.t()
   def log_path(sha, now \\ DateTime.utc_now(), state \\ default_state()) do
     stamp = Calendar.strftime(now, "%Y%m%dT%H%M%SZ")
@@ -42,5 +42,5 @@ defmodule LagrangeHost.Deploy do
     end
   end
 
-  defp default_state, do: Path.join(System.user_home!(), ".local/state/axonn")
+  defp default_state, do: Path.join(System.user_home!(), ".local/state/lagrange")
 end

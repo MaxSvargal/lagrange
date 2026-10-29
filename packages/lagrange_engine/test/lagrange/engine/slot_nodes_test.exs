@@ -18,7 +18,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
   setup %{tmp_dir: dir} do
     unique = System.unique_integer([:positive])
-    names = %{"axonn_a" => "slot_a_#{unique}", "axonn_b" => "slot_b_#{unique}"}
+    names = %{"demo_a" => "slot_a_#{unique}", "demo_b" => "slot_b_#{unique}"}
     outgoing = boot("a", names, unique, render(dir, "a"))
     incoming = boot("b", names, unique, render(dir, "b"))
     assert :peer.call(incoming, Node, :list, []) == [:peer.call(outgoing, Node, :self, [])]
@@ -41,7 +41,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
   @tag subject: "LagrangeHost/slot-port-base-moves-own-ports"
   test "a slot's port base moves that slot's ports and no other file", %{tmp_dir: dir} do
     moved =
-      ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})
+      ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})
 
     base = Path.join(dir, "base")
     shifted = Path.join(dir, "shifted")
@@ -49,7 +49,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
     assert render(shifted, "b", [moved]) =~ "PORT=4200\nINTERNAL_PORT=4201\n"
     assert render(base, "b") =~ "PORT=4100\nINTERNAL_PORT=4101\n"
     assert render(shifted, "a", [moved]) == render(base, "a")
-    assert render(base, "a") =~ "axonn_b@127.0.0.1"
+    assert render(base, "a") =~ "demo_b@127.0.0.1"
   end
 
   defp render(dir, slot, extra \\ []) do
@@ -64,8 +64,8 @@ defmodule Lagrange.Engine.SlotNodesTest do
           dest,
           @defaults,
           @table,
-          "lagrange_product=axonn",
-          "axonn_slot=#{slot}" | extra
+          "lagrange_product=demo",
+          "lagrange_slot=#{slot}" | extra
         ],
         stderr_to_stdout: true
       )
@@ -82,7 +82,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
     {:ok, peer, _node} =
       :peer.start(%{
-        name: String.to_atom(names["axonn_#{slot}"]),
+        name: String.to_atom(names["demo_#{slot}"]),
         longnames: true,
         host: ~c"127.0.0.1",
         connection: :standard_io,

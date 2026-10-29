@@ -1,54 +1,54 @@
 - name: The installed agent CLI version
   ansible.builtin.shell:
-    cmd: "set -o pipefail && {{ axonn_agent_cli_prefix }}/bin/claude --version 2>/dev/null | head -1 | cut -d' ' -f1"
+    cmd: "set -o pipefail && {{ lagrange_agent_cli_prefix }}/bin/claude --version 2>/dev/null | head -1 | cut -d' ' -f1"
     executable: /bin/bash
-  register: axonn_agent_cli_installed
-  changed_when: axonn_agent_cli_installed.stdout != axonn_agent_cli_version
+  register: lagrange_agent_cli_installed
+  changed_when: lagrange_agent_cli_installed.stdout != lagrange_agent_cli_version
   failed_when: false
   check_mode: false
 
 - name: The agent CLI prefix
   ansible.builtin.file:
-    path: "{{ axonn_agent_cli_prefix }}"
+    path: "{{ lagrange_agent_cli_prefix }}"
     state: directory
-    owner: "{{ axonn_accounts.serve.name }}"
-    group: "{{ axonn_accounts.serve.name }}"
+    owner: "{{ lagrange_accounts.serve.name }}"
+    group: "{{ lagrange_accounts.serve.name }}"
     mode: "0755"
 
 - name: The agent CLI matches its pin
   ansible.builtin.command:
     argv:
       - setpriv
-      - "--reuid={{ axonn_accounts.serve.name }}"
-      - "--regid={{ axonn_accounts.serve.name }}"
+      - "--reuid={{ lagrange_accounts.serve.name }}"
+      - "--regid={{ lagrange_accounts.serve.name }}"
       - --init-groups
       - env
       - "HOME=/opt/{{ lagrange_product }}"
-      - "{{ axonn_toolchain_wrapper }}"
+      - "{{ lagrange_toolchain_wrapper }}"
       - npm
       - install
       - -g
       - --prefix
-      - "{{ axonn_agent_cli_prefix }}"
-      - "@anthropic-ai/claude-code@{{ axonn_agent_cli_version }}"
-  when: axonn_agent_cli_installed is changed
+      - "{{ lagrange_agent_cli_prefix }}"
+      - "@anthropic-ai/claude-code@{{ lagrange_agent_cli_version }}"
+  when: lagrange_agent_cli_installed is changed
   changed_when: true
 
 - name: A stable path to the CLI for an operator at a prompt
   ansible.builtin.file:
-    src: "{{ axonn_agent_cli_prefix }}/bin/claude"
+    src: "{{ lagrange_agent_cli_prefix }}/bin/claude"
     dest: /usr/local/bin/claude
     state: link
     force: true
 
 - name: Read-back, the installed CLI reports the pinned version
-  ansible.builtin.command: "{{ axonn_agent_cli_prefix }}/bin/claude --version"
-  register: axonn_agent_cli_readback
+  ansible.builtin.command: "{{ lagrange_agent_cli_prefix }}/bin/claude --version"
+  register: lagrange_agent_cli_readback
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the version is the pin
   ansible.builtin.assert:
-    that: axonn_agent_cli_readback.stdout.split(' ') | first == axonn_agent_cli_version
+    that: lagrange_agent_cli_readback.stdout.split(' ') | first == lagrange_agent_cli_version
     quiet: true

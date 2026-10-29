@@ -4,13 +4,13 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  register: axonn_gateway_tools
+  register: lagrange_gateway_tools
 
 - name: Read-back, every confinement tool resolved
   ansible.builtin.assert:
-    that: axonn_gateway_tools.results | selectattr('rc', 'ne', 0) | list | length == 0
+    that: lagrange_gateway_tools.results | selectattr('rc', 'ne', 0) | list | length == 0
     fail_msg: >-
-      not on PATH: {{ axonn_gateway_tools.results | selectattr('rc', 'ne', 0) | map(attribute='item') | join(', ') }}
+      not on PATH: {{ lagrange_gateway_tools.results | selectattr('rc', 'ne', 0) | map(attribute='item') | join(', ') }}
     quiet: true
 
 - name: The kernel and memory sysctls the platform host runs with
@@ -38,24 +38,24 @@
 
 - name: Runtime directory of the gateway user manager
   ansible.builtin.stat:
-    path: "/run/user/{{ axonn_gateway_uid | default('none') }}"
-  register: axonn_gateway_runtime
+    path: "/run/user/{{ lagrange_gateway_uid | default('none') }}"
+  register: lagrange_gateway_runtime
 
 - name: Refuse a sandbox slice the gateway user manager cannot load
   ansible.builtin.import_role:
     name: confinement
     tasks_from: check_user_slice
   vars:
-    axonn_slice_account: "{{ axonn_gateway_account }}"
-    axonn_slice_uid: "{{ axonn_gateway_uid | default('none') }}"
-    axonn_slice_runtime: "{{ axonn_gateway_runtime }}"
+    lagrange_slice_account: "{{ lagrange_gateway_account }}"
+    lagrange_slice_uid: "{{ lagrange_gateway_uid | default('none') }}"
+    lagrange_slice_runtime: "{{ lagrange_gateway_runtime }}"
 
 - name: The cap on all sandboxes together, a unit of the gateway account's user manager
   ansible.builtin.import_role:
     name: confinement
     tasks_from: user_slice
   vars:
-    axonn_user_manager_handler: Reload the gateway user manager
+    lagrange_user_manager_handler: Reload the gateway user manager
 
 - name: Apply the sysctl and unit changes before reading them back
   ansible.builtin.meta: flush_handlers
@@ -65,7 +65,7 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: [axonn.slice, axonn-sandbox.slice]
+  loop: ["{{ lagrange_product }}.slice", "{{ lagrange_product }}-sandbox.slice"]
 
 - name: Enable systemd-oomd for memory pressure
   ansible.builtin.systemd_service:
@@ -75,37 +75,37 @@
 
 - name: The host-wide userns restriction
   ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
-  register: axonn_gateway_userns_restrict
+  register: lagrange_gateway_userns_restrict
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the host-wide restriction is intact
   ansible.builtin.assert:
-    that: axonn_gateway_userns_restrict.stdout == '1'
+    that: lagrange_gateway_userns_restrict.stdout == '1'
     fail_msg: >-
-      apparmor_restrict_unprivileged_userns={{ axonn_gateway_userns_restrict.stdout | default('missing', true) }}
+      apparmor_restrict_unprivileged_userns={{ lagrange_gateway_userns_restrict.stdout | default('missing', true) }}
       - must be 1; the bwrap and unshare profiles are the exemption, not the sysctl
     quiet: true
 
 - name: A user scope with a memory limit, as the gateway account
   ansible.builtin.shell:
     cmd: >-
-      /usr/local/bin/lagrange-as -n {{ axonn_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ axonn_gateway_uid }}
+      /usr/local/bin/lagrange-as -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
       systemd-run --user --scope --quiet -p MemoryMax=64M --
       sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
     executable: /bin/bash
-  register: axonn_gateway_scope_memory
+  register: lagrange_gateway_scope_memory
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the scope reports the limit from inside itself
   ansible.builtin.assert:
-    that: axonn_gateway_scope_memory.stdout == '67108864'
+    that: lagrange_gateway_scope_memory.stdout == '67108864'
     fail_msg: >-
-      a --user scope did not apply MemoryMax for {{ axonn_gateway_account }} (read back:
-      {{ axonn_gateway_scope_memory.stdout }}{{ axonn_gateway_scope_memory.stderr }}); a per-sandbox
+      a --user scope did not apply MemoryMax for {{ lagrange_gateway_account }} (read back:
+      {{ lagrange_gateway_scope_memory.stdout }}{{ lagrange_gateway_scope_memory.stderr }}); a per-sandbox
       memory bound would be accepted and not enforced
     quiet: true
   when: not ansible_check_mode
@@ -115,5 +115,5 @@
     name: confinement
     tasks_from: swap
   vars:
-    axonn_swapfile: "{{ axonn_gateway_swapfile }}"
-    axonn_swap_size_mb: "{{ axonn_gateway_swap_size_mb }}"
+    lagrange_swapfile: "{{ lagrange_gateway_swapfile }}"
+    lagrange_swap_size_mb: "{{ lagrange_gateway_swap_size_mb }}"

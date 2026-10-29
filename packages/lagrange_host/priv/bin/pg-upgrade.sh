@@ -7,7 +7,7 @@
 # major, it:
 #
 #   1. stops both release slots and pgbouncer.service,
-#   2. dumps the cluster to /var/backups/axonn/postgres,
+#   2. dumps the cluster to /var/backups/lagrange/postgres,
 #   3. runs `pg_upgradecluster --link` (same name, same port), and drops the
 #      old cluster, which `--link` leaves unstartable,
 #
@@ -39,11 +39,9 @@ TO=18
 APPLY=0
 PUSH_TARGET=""
 ROOT="${LAGRANGE_PRODUCT_ROOT:-}"
-PLAYBOOK="${AXONN_PLAYBOOK:-}"
+PLAYBOOK="${LAGRANGE_PLAYBOOK:-${AXONN_PLAYBOOK:-}}"
 CLUSTERS=(tenants platform)
-BACKUP_DIR=/var/backups/axonn/postgres
-STOPPED_UNITS=(axonn@a.service axonn@b.service pgbouncer.service)
-RESTART_ORDER=(pgbouncer.service axonn@a.service axonn@b.service axonn-ready.service caddy.service)
+BACKUP_DIR=/var/backups/lagrange/postgres
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -112,6 +110,10 @@ fi
 
 [ "$(id -u)" -eq 0 ] || die "must run as root (use sudo)"
 [ -n "$PLAYBOOK" ] || die "no --playbook given"
+PRODUCT="${LAGRANGE_PRODUCT:-$(sed -n 's#^/opt/\([^/]*\)/.*#\1#p' <<<"$PLAYBOOK")}"
+[ -n "$PRODUCT" ] || die "set LAGRANGE_PRODUCT: $PLAYBOOK is not under /opt/<product>/"
+STOPPED_UNITS=("$PRODUCT@a.service" "$PRODUCT@b.service" pgbouncer.service)
+RESTART_ORDER=(pgbouncer.service "$PRODUCT@a.service" "$PRODUCT@b.service" "$PRODUCT-ready.service" caddy.service)
 command -v pg_lsclusters >/dev/null 2>&1 || die "postgresql-common is not installed"
 
 clusters() { pg_lsclusters -h 2>/dev/null || true; }
@@ -369,7 +371,7 @@ for c in "${LEFTOVER[@]}"; do
 done
 
 (cd -- "$(dirname -- "$PLAYBOOK")" && ansible-playbook -i localhost, --connection=local "$PLAYBOOK" \
-	-e "axonn_pg_version=$TO" --tags databases,release_env,unit_hardening)
+	-e "lagrange_pg_version=$TO" --tags databases,release_env,unit_hardening)
 
 for c in $(outdated_extensions); do
 	update_extensions "$c"
@@ -388,7 +390,7 @@ for name in "${CLUSTERS[@]}"; do
 		die "the server on :$port is not $TO"
 done
 
-probe="axonn_upgrade_probe_$$"
+probe="lagrange_upgrade_probe_$$"
 tenants_port="$(port_of tenants)"
 psql_on "$tenants_port" postgres "CREATE DATABASE $probe"
 template_vector="$(psql_on "$tenants_port" template1 "SELECT 1 FROM pg_extension WHERE extname = 'vector'")"

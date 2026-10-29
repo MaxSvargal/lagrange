@@ -10,11 +10,11 @@
     owner: postgres
     group: postgres
     mode: "0750"
-  loop: ["{{ axonn_backup_spool }}", "{{ axonn_backup_log_dir }}"]
+  loop: ["{{ lagrange_backup_spool }}", "{{ lagrange_backup_log_dir }}"]
 
 - name: The TLS front for the local Garage
   ansible.builtin.include_tasks: tls_front.yml
-  when: axonn_backup_tls_front | bool
+  when: lagrange_backup_tls_front | bool
 
 - name: The configuration directory
   ansible.builtin.file:
@@ -35,22 +35,22 @@
 
 - name: Each stanza exists, created where it does not
   ansible.builtin.command: pgbackrest --stanza={{ item.name }} --log-level-console=info stanza-create
-  loop: "{{ axonn_db_clusters }}"
+  loop: "{{ lagrange_db_clusters }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
   become_user: postgres
-  register: axonn_backup_stanza_create
-  changed_when: "'already exists' not in axonn_backup_stanza_create.stdout"
+  register: lagrange_backup_stanza_create
+  changed_when: "'already exists' not in lagrange_backup_stanza_create.stdout"
 
 - name: Archiving and the repository answer for each stanza
   ansible.builtin.command: pgbackrest --stanza={{ item.name }} --archive-timeout=60 check
-  loop: "{{ axonn_db_clusters }}"
+  loop: "{{ lagrange_db_clusters }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
   become_user: postgres
-  register: axonn_backup_check
+  register: lagrange_backup_check
   changed_when: false
   failed_when: false
   check_mode: false
@@ -61,7 +61,7 @@
     that: item.rc == 0
     fail_msg: "pgbackrest check failed for stanza {{ item.item.name }}: {{ (item.stderr | default('') ~ item.stdout | default('')) | trim | truncate(400) }}"
     quiet: true
-  loop: "{{ axonn_backup_check.results | default([]) }}"
+  loop: "{{ lagrange_backup_check.results | default([]) }}"
   loop_control:
     label: "{{ item.item.name }}"
   when: not ansible_check_mode

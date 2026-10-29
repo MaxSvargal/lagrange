@@ -1,6 +1,6 @@
 - name: The backup secrets
   ansible.builtin.import_tasks: secrets.yml
-  when: axonn_backups_enabled | bool
+  when: lagrange_backups_enabled | bool
   tags: [backups, backup_bucket]
 
 - name: The backup bucket and key on the local Garage
@@ -9,8 +9,8 @@
     apply:
       tags: [backups, backup_bucket]
   when:
-    - axonn_backups_enabled | bool
-    - axonn_backup_garage_local | bool
+    - lagrange_backups_enabled | bool
+    - lagrange_backup_garage_local | bool
   tags: [backups, backup_bucket]
 
 - name: The pgBackRest stanzas, archiving and the repository check
@@ -18,7 +18,7 @@
     file: pgbackrest.yml
     apply:
       tags: [backups, backup_pgbackrest]
-  when: axonn_backups_enabled | bool
+  when: lagrange_backups_enabled | bool
   tags: [backups, backup_pgbackrest]
 
 - name: The encrypted objects sync
@@ -26,7 +26,7 @@
     file: objects.yml
     apply:
       tags: [backups, backup_objects]
-  when: axonn_backups_enabled | bool
+  when: lagrange_backups_enabled | bool
   tags: [backups, backup_objects]
 
 - name: The project files snapshots
@@ -34,7 +34,7 @@
     file: files.yml
     apply:
       tags: [backups, backup_files]
-  when: axonn_backups_enabled | bool
+  when: lagrange_backups_enabled | bool
   tags: [backups, backup_files]
 
 - name: The backup slice, timers and signals
@@ -42,5 +42,5 @@
     file: units.yml
     apply:
       tags: [backups, backup_units]
-  when: axonn_backups_enabled | bool
+  when: lagrange_backups_enabled | bool
   tags: [backups, backup_units]

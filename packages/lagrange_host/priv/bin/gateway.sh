@@ -1,7 +1,9 @@
 # shellcheck shell=bash
+# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 # Sourced: GATEWAY_ROOT and gateway_id CHECKOUT, the name of the locked ex_sandbox's gateway release (deployment/FR-091).
 # shellcheck disable=SC2034
-GATEWAY_ROOT="${AXONN_GATEWAY_ROOT:-/opt/${LAGRANGE_PRODUCT:-${RELEASE_NAME:?gateway: set LAGRANGE_PRODUCT}}/gateway}"
+GATEWAY_ROOT="${LAGRANGE_GATEWAY_ROOT:-/opt/${LAGRANGE_PRODUCT:-${RELEASE_NAME:?gateway: set LAGRANGE_PRODUCT}}/gateway}"
 
 gateway_id() {
 	local version ref

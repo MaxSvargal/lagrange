@@ -1,7 +1,7 @@
 - name: The journal is persistent and capped
   ansible.builtin.copy:
-    src: journald-10-axonn.conf
-    dest: /etc/systemd/journald.conf.d/10-axonn.conf
+    src: journald-10-product.conf
+    dest: /etc/systemd/journald.conf.d/10-{{ lagrange_product }}.conf
     owner: root
     group: root
     mode: "0644"
@@ -20,10 +20,10 @@
 - name: Read-back, the journal is on disk
   ansible.builtin.stat:
     path: /var/log/journal
-  register: axonn_journal_dir
+  register: lagrange_journal_dir
 
 - name: Read-back, /var/log/journal exists
   ansible.builtin.assert:
-    that: axonn_journal_dir.stat.isdir
+    that: lagrange_journal_dir.stat.isdir
     fail_msg: journal is not persistent (still in /run)
     quiet: true

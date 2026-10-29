@@ -1,10 +1,10 @@
-axonn_provisioner_role: axonn_provisioner
-axonn_provisioner_secret: ""
-axonn_pgb_lookup_role: axonn_pgbouncer_lookup
-axonn_pgb_lookup_secret: "{{ axonn_secrets_dir }}/pgbouncer_lookup.password"
+lagrange_provisioner_role: lagrange_provisioner
+lagrange_provisioner_secret: ""
+lagrange_pgb_lookup_role: lagrange_pgbouncer_lookup
+lagrange_pgb_lookup_secret: "{{ lagrange_secrets_dir }}/pgbouncer_lookup.password"
 
-axonn_pgb_socket_dir: /run/axonn-db
-axonn_pgb_port: 6432
-axonn_pgb_ini: /etc/pgbouncer/pgbouncer.ini
-axonn_pgb_userlist: /etc/pgbouncer/userlist.txt
-axonn_pgb_tmpfiles: /etc/tmpfiles.d/axonn-db.conf
+lagrange_pgb_socket_dir: /run/{{ lagrange_product }}-db
+lagrange_pgb_port: 6432
+lagrange_pgb_ini: /etc/pgbouncer/pgbouncer.ini
+lagrange_pgb_userlist: /etc/pgbouncer/userlist.txt
+lagrange_pgb_tmpfiles: /etc/tmpfiles.d/{{ lagrange_product }}-db.conf

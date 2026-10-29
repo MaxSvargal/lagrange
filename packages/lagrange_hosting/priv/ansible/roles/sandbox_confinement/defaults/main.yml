@@ -1,5 +1,5 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or axonn_release_name }}"
-axonn_build_slice_src: "{{ role_path }}/files/axonn-build.slice"
-axonn_sandbox_probe_unit: sandbox-provision-probe.scope
-axonn_sandbox_oom_score_adj: 500
-axonn_gateway_root: "/opt/{{ lagrange_product }}/gateway"
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_build_slice_src: "{{ role_path }}/templates/product-build.slice.j2"
+lagrange_sandbox_probe_unit: sandbox-provision-probe.scope
+lagrange_sandbox_oom_score_adj: 500
+lagrange_gateway_root: "/opt/{{ lagrange_product }}/gateway"

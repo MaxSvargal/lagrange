@@ -1,19 +1,19 @@
 - name: The provisioner password
   ansible.builtin.slurp:
-    src: "{{ axonn_provisioner_secret }}"
-  register: axonn_provisioner_password
+    src: "{{ lagrange_provisioner_secret }}"
+  register: lagrange_provisioner_password
   no_log: true
   check_mode: false
   failed_when: false
 
 - name: The provisioner role on the tenant cluster, with the privileges the sandbox saga needs
   community.postgresql.postgresql_user:
-    name: "{{ axonn_provisioner_role }}"
-    password: "{{ (axonn_provisioner_password.content | default('') | b64decode) or omit }}"
-    no_password_changes: "{{ not (axonn_restore | default(false) | bool) }}"
+    name: "{{ lagrange_provisioner_role }}"
+    password: "{{ (lagrange_provisioner_password.content | default('') | b64decode) or omit }}"
+    no_password_changes: "{{ not (lagrange_restore | default(false) | bool) }}"
     role_attr_flags: LOGIN,CREATEDB,CREATEROLE
-    login_unix_socket: "{{ axonn_db_socket }}"
-    port: "{{ axonn_tenant_pool_port }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_tenant_pool_port }}"
     db: postgres
   become: true
   become_user: postgres
@@ -24,11 +24,11 @@
   community.postgresql.postgresql_query:
     query: SELECT 1 AS present FROM pg_roles WHERE rolname = %(role)s
     named_args:
-      role: "{{ axonn_provisioner_role }}"
-    login_unix_socket: "{{ axonn_db_socket }}"
+      role: "{{ lagrange_provisioner_role }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
     port: 5432
     db: postgres
-  register: axonn_provisioner_on_platform
+  register: lagrange_provisioner_on_platform
   changed_when: false
   check_mode: false
   become: true
@@ -37,7 +37,7 @@
 
 - name: Read-back, the provisioner is absent from the platform cluster
   ansible.builtin.assert:
-    that: axonn_provisioner_on_platform.rowcount == 0
-    fail_msg: "{{ axonn_provisioner_role }} exists on the PLATFORM cluster; it must not"
+    that: lagrange_provisioner_on_platform.rowcount == 0
+    fail_msg: "{{ lagrange_provisioner_role }} exists on the PLATFORM cluster; it must not"
     quiet: true
   when: not ansible_check_mode

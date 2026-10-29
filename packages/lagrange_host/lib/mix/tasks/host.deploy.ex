@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Host.Deploy do
   @shortdoc "Deploys HEAD to the platform host and reads its status"
   @moduledoc """
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
-  there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/axonn/deploys/`, then runs `host.status`.
+  there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 

@@ -2,10 +2,10 @@
   community.postgresql.postgresql_user:
     name: "{{ item.1 }}"
     state: absent
-    login_unix_socket: "{{ axonn_db_socket }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ item.0.port }}"
     db: postgres
-  loop: "{{ axonn_db_clusters | product(axonn_db_absent_roles) | list }}"
+  loop: "{{ lagrange_db_clusters | product(lagrange_db_absent_roles) | list }}"
   loop_control:
     label: "{{ item.0.name }}/{{ item.1 }}"
   become: true

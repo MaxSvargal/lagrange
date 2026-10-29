@@ -30,10 +30,10 @@ defmodule Lagrange.Engine.Prompt.Fragments do
 
       for subject <- Map.keys(declared), do: @external_resource(Path.join(dir, subject <> ".md"))
 
-      @axonn_prompt_fragments Lagrange.Engine.Prompt.Fragments.build!(dir, declared)
+      @lagrange_prompt_fragments Lagrange.Engine.Prompt.Fragments.build!(dir, declared)
 
       @impl Lagrange.Engine.Prompt.Fragments
-      def fragments, do: @axonn_prompt_fragments
+      def fragments, do: @lagrange_prompt_fragments
     end
   end
 

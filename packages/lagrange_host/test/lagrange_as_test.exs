@@ -16,8 +16,8 @@ defmodule LagrangeHost.LagrangeAsTest do
 
     @template
     |> File.read!()
-    |> String.replace("{{ axonn_mise_data }}", @data)
-    |> String.replace("{{ axonn_mise_config }}", @config)
+    |> String.replace("{{ lagrange_mise_data }}", @data)
+    |> String.replace("{{ lagrange_mise_config }}", @config)
     |> then(&File.write!(helper, &1))
 
     File.chmod!(helper, 0o755)

@@ -1,0 +1,8 @@
+# deployment/FR-091. Managed by ops/ansible (role confinement, gateway).
+[Unit]
+Description=ex_sandbox gateway
+Before=slices.target
+
+[Slice]
+MemoryHigh={{ lagrange_gateway_high_mb }}M
+MemoryMax={{ lagrange_gateway_max_mb }}M

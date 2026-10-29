@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Host.Probe do
     {opts, _, _} = OptionParser.parse(argv, strict: [host: :string, json: :boolean])
     root = File.cwd!()
     config = LagrangeHost.load(root)
-    tool = "/usr/local/bin/axonn-sandbox-launch"
+    tool = "/usr/local/bin/#{config.release}-sandbox-launch"
 
     into = [into: LagrangeHost.Report.stream(opts)]
     probed = LagrangeHost.Remote.run(config, root, opts[:host], ["sudo", tool, "probe"], into)

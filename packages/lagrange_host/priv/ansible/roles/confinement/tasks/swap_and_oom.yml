@@ -1,22 +1,22 @@
 - name: What the sandbox slice uses now
   ansible.builtin.slurp:
-    src: "{{ axonn_sandbox_slice_memory_current }}"
-  register: axonn_sandbox_slice_current
+    src: "{{ lagrange_sandbox_slice_memory_current }}"
+  register: lagrange_sandbox_slice_current
   failed_when: false
   check_mode: false
 
 - name: Refuse a soft limit below what the sandboxes use
   ansible.builtin.assert:
     that: >-
-      (axonn_sandbox_slice_current.content | b64decode | trim | int) // 1048576
-      <= axonn_sandboxes_high_mb | int
+      (lagrange_sandbox_slice_current.content | b64decode | trim | int) // 1048576
+      <= lagrange_sandboxes_high_mb | int
     fail_msg: >-
-      axonn-sandbox.slice uses {{ (axonn_sandbox_slice_current.content | b64decode | trim | int) // 1048576 }}MB
-      and the budget's MemoryHigh is {{ axonn_sandboxes_high_mb }}M (MemTotal {{ axonn_total_mb }}MB):
+      "{{ lagrange_product }}-sandbox.slice" uses {{ (lagrange_sandbox_slice_current.content | b64decode | trim | int) // 1048576 }}MB
+      and the budget's MemoryHigh is {{ lagrange_sandboxes_high_mb }}M (MemTotal {{ lagrange_total_mb }}MB):
       applying it would put running sandboxes under reclaim. Raise the sandboxes_high row in
       inventory/group_vars/all/budget.yml, or stop sandboxes first. No unit was changed.
     quiet: true
-  when: axonn_sandbox_slice_current.content is defined
+  when: lagrange_sandbox_slice_current.content is defined
 
 - name: Swap
   ansible.builtin.import_tasks: swap.yml
@@ -24,12 +24,12 @@
 - name: The memory sysctls
   ansible.builtin.import_tasks: sysctl_dropins.yml
   vars:
-    axonn_sysctl_dropins: [60-axonn-memory.conf]
+    lagrange_sysctl_dropins: ["60-{{ lagrange_product }}-memory.conf"]
 
 - name: Compressed swap in memory, ahead of the swap file
   ansible.builtin.template:
-    src: axonn-zswap.conf.j2
-    dest: /etc/tmpfiles.d/axonn-zswap.conf
+    src: product-zswap.conf.j2
+    dest: /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
     owner: root
     group: root
     mode: "0644"
@@ -43,13 +43,13 @@
     group: root
     mode: "0755"
   loop:
-    - axonn@.service.d
-    - axonn.slice.d
-    - axonn-workload.slice.d
-    - "user@{{ axonn_uid }}.service.d"
+    - "{{ lagrange_product }}@.service.d"
+    - "{{ lagrange_product }}.slice.d"
+    - "{{ lagrange_product }}-workload.slice.d"
+    - "user@{{ lagrange_uid }}.service.d"
     - postgresql@.service.d
-    - "postgresql@{{ axonn_pg_version }}-platform.service.d"
-    - "postgresql@{{ axonn_pg_version }}-tenants.service.d"
+    - "postgresql@{{ lagrange_pg_version }}-platform.service.d"
+    - "postgresql@{{ lagrange_pg_version }}-tenants.service.d"
     - system.slice.d
 
 - name: Directory for the user-level sandbox slice
@@ -68,36 +68,36 @@
     group: root
     mode: "0644"
   loop:
-    - {src: axonn@.service-10-oom.conf, dest: axonn@.service.d/10-oom.conf}
-    - {src: axonn-workload.slice-10-oom.conf, dest: axonn-workload.slice.d/10-oom.conf}
-    - {src: user-10-oom.conf, dest: "user@{{ axonn_uid }}.service.d/10-oom.conf"}
-    - {src: user-20-oomd.conf, dest: "user@{{ axonn_uid }}.service.d/20-oomd.conf"}
+    - {src: product@.service-10-oom.conf, dest: "{{ lagrange_product }}@.service.d/10-oom.conf"}
+    - {src: product-workload.slice-10-oom.conf, dest: "{{ lagrange_product }}-workload.slice.d/10-oom.conf"}
+    - {src: user-10-oom.conf, dest: "user@{{ lagrange_uid }}.service.d/10-oom.conf"}
+    - {src: user-20-oomd.conf, dest: "user@{{ lagrange_uid }}.service.d/20-oomd.conf"}
     - {src: postgresql-10-oom.conf, dest: postgresql@.service.d/10-oom.conf}
   loop_control:
     label: "{{ item.dest }}"
-  notify: [Reload systemd, Reload the axonn user manager]
+  notify: [Reload systemd, Reload the serve account's user manager]
 
 - name: Each cluster bounded inside its own cgroup
   ansible.builtin.template:
     src: postgresql-memory.conf.j2
-    dest: "/etc/systemd/system/postgresql@{{ axonn_pg_version }}-{{ axonn_cluster.name }}.service.d/10-memory.conf"
+    dest: "/etc/systemd/system/postgresql@{{ lagrange_pg_version }}-{{ lagrange_cluster.name }}.service.d/10-memory.conf"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ axonn_pg_clusters }}"
+  loop: "{{ lagrange_pg_clusters }}"
   loop_control:
-    loop_var: axonn_cluster
-    label: "{{ axonn_cluster.name }}"
-  notify: [Reload systemd, Reload the axonn user manager]
+    loop_var: lagrange_cluster
+    label: "{{ lagrange_cluster.name }}"
+  notify: [Reload systemd, Reload the serve account's user manager]
 
 - name: The platform floor, shared by both release slots
   ansible.builtin.template:
-    src: axonn.slice-20-memory.conf.j2
-    dest: /etc/systemd/system/axonn.slice.d/20-memory.conf
+    src: product.slice-20-memory.conf.j2
+    dest: /etc/systemd/system/{{ lagrange_product }}.slice.d/20-memory.conf
     owner: root
     group: root
     mode: "0644"
-  notify: [Reload systemd, Reload the axonn user manager]
+  notify: [Reload systemd, Reload the serve account's user manager]
 
 - name: The slice that carries the sum of the floors
   ansible.builtin.template:
@@ -106,21 +106,21 @@
     owner: root
     group: root
     mode: "0644"
-  notify: [Reload systemd, Reload the axonn user manager]
+  notify: [Reload systemd, Reload the serve account's user manager]
 
-- name: Runtime directory of the axonn user manager
+- name: Runtime directory of the serve account's user manager
   ansible.builtin.stat:
-    path: "/run/user/{{ axonn_uid }}"
-  register: axonn_user_runtime
+    path: "/run/user/{{ lagrange_uid }}"
+  register: lagrange_user_runtime
 
-- name: Refuse a sandbox slice the axonn user manager cannot load
+- name: Refuse a sandbox slice the serve account's user manager cannot load
   ansible.builtin.import_tasks: check_user_slice.yml
   vars:
-    axonn_slice_account: axonn
-    axonn_slice_uid: "{{ axonn_uid }}"
-    axonn_slice_runtime: "{{ axonn_user_runtime }}"
+    lagrange_slice_account: "{{ lagrange_product }}"
+    lagrange_slice_uid: "{{ lagrange_uid }}"
+    lagrange_slice_runtime: "{{ lagrange_user_runtime }}"
 
-- name: The cap on all sandboxes together, a unit of the axonn user manager
+- name: The cap on all sandboxes together, a unit of the serve account's user manager
   ansible.builtin.import_tasks: user_slice.yml
 
 - name: Enable systemd-oomd for memory pressure
@@ -131,4 +131,4 @@
 
 - name: Apply the unit changes before the probe
   ansible.builtin.meta: flush_handlers
-  when: axonn_user_runtime.stat.exists
+  when: lagrange_user_runtime.stat.exists

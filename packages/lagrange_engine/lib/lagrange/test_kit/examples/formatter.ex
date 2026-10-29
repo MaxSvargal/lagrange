@@ -34,8 +34,8 @@ if Mix.env() == :test do
       duplicates = Overlap.duplicates(tests)
       IO.puts(overlap(duplicates, length(Overlap.unkeyed(tests))))
       suites = domain_suites()
-      IO.puts(unbuildable(Enum.flat_map(suites, & &1.__axonn_unbuildable__())))
-      IO.puts(skipped(Enum.flat_map(suites, & &1.__axonn_skipped__())))
+      IO.puts(unbuildable(Enum.flat_map(suites, & &1.__lagrange_unbuildable__())))
+      IO.puts(skipped(Enum.flat_map(suites, & &1.__lagrange_skipped__())))
 
       if duplicates != [] and Enum.any?(~w(LAGRANGE_PREPUSH AXONN_PREPUSH), &System.get_env/1) do
         System.at_exit(fn _status -> exit({:shutdown, 1}) end)
@@ -81,7 +81,7 @@ if Mix.env() == :test do
 
     defp domain_suites do
       for {module, _} <- :code.all_loaded(),
-          function_exported?(module, :__axonn_skipped__, 0),
+          function_exported?(module, :__lagrange_skipped__, 0),
           do: module
     end
 

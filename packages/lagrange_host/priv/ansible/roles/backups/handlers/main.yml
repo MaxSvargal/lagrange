@@ -4,6 +4,6 @@
 
 - name: Restart the TLS front
   ansible.builtin.systemd_service:
-    name: axonn-backup-tls.service
+    name: "{{ lagrange_product }}-backup-tls.service"
     state: restarted
   when: not ansible_check_mode

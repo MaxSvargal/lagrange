@@ -1,0 +1,6 @@
+# Managed by Ansible (role backups).
+foreground = yes
+[garage]
+accept = 127.0.0.1:{{ lagrange_backup_tls_port }}
+connect = {{ lagrange_backup_garage_s3_hostport }}
+cert = {{ lagrange_backup_tls_pem }}

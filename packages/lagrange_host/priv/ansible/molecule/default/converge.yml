@@ -3,6 +3,6 @@
   gather_facts: true
   become: true
   vars:
-    axonn_restart_services: true
+    lagrange_restart_services: true
   roles:
-    - role: "{{ lookup('env', 'AXONN_ROLE') | default('base', true) }}"
+    - role: "{{ lookup('env', 'LAGRANGE_ROLE') | default('base', true) }}"

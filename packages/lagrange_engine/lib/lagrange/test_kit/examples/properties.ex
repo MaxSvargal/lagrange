@@ -205,7 +205,7 @@ if Mix.env() == :test do
     defp literals(companion) do
       for %{name: name} = meta <- Info.examples(companion),
           not Map.has_key?(meta, :derived),
-          values = companion.__axonn_example__(name),
+          values = companion.__lagrange_example__(name),
           {field, value} <- Map.new(values[:input] || %{}),
           not referenced?(value),
           reduce: %{} do

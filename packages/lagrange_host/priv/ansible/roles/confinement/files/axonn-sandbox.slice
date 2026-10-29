@@ -1,9 +1,0 @@
-[Unit]
-Description=Axonn tenant sandboxes
-Before=slices.target
-
-[Slice]
-Delegate=cpu cpuset io memory pids
-
-[Install]
-WantedBy=slices.target

@@ -26,7 +26,7 @@ table inet filter {
 		# from the one this change replaces. the `access` role greps for this
 		# comment rather than for the policy, because the check has to answer
 		# *whose* ruleset is in force, not whether any is.
-		counter comment "axonn-managed-ruleset"
+		counter comment "{{ lagrange_product }}-managed-ruleset"
 
 		# Return traffic for connections this host opened. The platform's
 		# outbound calls, apt, and the CI runner's poll all live here - none
@@ -57,7 +57,7 @@ table inet filter {
 		udp dport 443 accept
 
 		# deployment/FR-032: the gateway link's rules, written by role wireguard
-		# only when axonn_wireguard_enabled; empty otherwise.
+		# only when lagrange_wireguard_enabled; empty otherwise.
 		include "/etc/nftables.d/*.nft"
 	}
 
@@ -80,7 +80,7 @@ table inet filter {
 		# ports (one per slot) on loopback, for the release account
 		# only. A drop here fails the sender's connect with a permission error.
 {% if lagrange_host_products | length == 1 %}
-		oif lo tcp dport { 4369{% for slot, row in lagrange_host_products[0].slots | default(axonn_slot_table) | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ axonn_accounts.serve.name }}" drop
+		oif lo tcp dport { 4369{% for slot, row in lagrange_host_products[0].slots | default(lagrange_default_slot_table) | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ lagrange_accounts.serve.name }}" drop
 {% else %}
 		oif lo tcp dport 4369 meta skuid != { {% for product in lagrange_host_products %}"{{ product.name }}"{{ ', ' if not loop.last }}{% endfor %} } drop
 {% for product in lagrange_host_products %}

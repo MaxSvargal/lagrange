@@ -4,20 +4,21 @@
   gather_facts: true
   vars:
     lagrange_product: demo
-    axonn_repo_root: "{{ lookup('env', 'AXONN_REPO_ROOT') }}"
-    axonn_accounts:
+    lagrange_repo_root: "{{ lookup('env', 'LAGRANGE_REPO_ROOT') }}"
+    lagrange_accounts:
       serve: {name: demo}
-    axonn_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
-    axonn_mise_list: /etc/apt/sources.list.d/mise.list
-    axonn_mise_config: /etc/demo/mise.toml
-    axonn_mise_data: /opt/demo/mise
-    axonn_mise_apt: >-
-      {{ lookup('ansible.builtin.env', 'AXONN_MISE_APT', default='')
-         or lookup('ansible.builtin.ini', 'AXONN_MISE_APT', type='properties', file=playbook_dir ~ '/../../../../../../services.env') }}
-    axonn_pin_file: mise.toml
-    axonn_toolchain_tools: [node]
-    axonn_node_version: "22.20.0"
-    axonn_toolchain_pins: {node: "{{ axonn_node_version }}"}
+    lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+    lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+    lagrange_mise_config: /etc/demo/mise.toml
+    lagrange_mise_data: /opt/demo/mise
+    lagrange_mise_apt: >-
+      {{ lookup('ansible.builtin.env', 'LAGRANGE_MISE_APT', default='')
+         or lookup('ansible.builtin.env', 'AXONN_MISE_APT', default='')
+         or lookup('ansible.builtin.ini', 'LAGRANGE_MISE_APT', type='properties', file=playbook_dir ~ '/../../../../../../services.env') }}
+    lagrange_pin_file: mise.toml
+    lagrange_toolchain_tools: [node]
+    lagrange_node_version: "22.20.0"
+    lagrange_toolchain_pins: {node: "{{ lagrange_node_version }}"}
   pre_tasks:
     - name: The bwrap the smoke runs under
       ansible.builtin.apt:

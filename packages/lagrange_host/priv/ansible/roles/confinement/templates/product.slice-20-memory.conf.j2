@@ -1,0 +1,5 @@
+# deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
+# Both release slots share it (design D7). Sized against this host's MemTotal ({{ lagrange_total_mb }}MB).
+[Slice]
+MemoryMin={{ lagrange_platform_min_mb }}M
+MemoryLow={{ lagrange_platform_low_mb }}M

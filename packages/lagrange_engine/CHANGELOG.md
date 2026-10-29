@@ -8,6 +8,14 @@
   `Lagrange.Engine.Config.queues/0` answers `Lagrange.Engine.Kernel.queues/0`,
   and the test kit's glue defaults to `Lagrange.Engine.Test.PlatformGlue`
   (`platform/FR-079`).
+
+### Breaking
+
+- The example hooks a domain's examples compile to are `__lagrange_example__/0`,
+  `__lagrange_examples__/0`, `__lagrange_suites__/0`, `__lagrange_skipped__/0`,
+  `__lagrange_unbuildable__/0` and `__lagrange_domain_suite__/0`, from their
+  `__axonn_*` names (`deployment/FR-099`).
+
 - A product that registers no pipeline boots without config:
   `Lagrange.Engine.Roles.Model.Guard`'s `verify_at_boot?` defaults to
   whether any pipeline is registered, and `Lagrange.Engine.StageRunner`'s

@@ -1,6 +1,6 @@
 - name: The alert user, read-only on the journal
   ansible.builtin.user:
-    name: "{{ axonn_alert_user }}"
+    name: "{{ lagrange_alert_user }}"
     system: true
     shell: /usr/sbin/nologin
     create_home: false
@@ -10,8 +10,8 @@
 
 - name: The alert script
   ansible.builtin.copy:
-    src: axonn-alert
-    dest: "{{ axonn_alert_script }}"
+    src: product-alert
+    dest: "{{ lagrange_alert_script }}"
     owner: root
     group: root
     mode: "0755"
@@ -19,9 +19,9 @@
 
 - name: The secrets the alerts use
   ansible.builtin.slurp:
-    src: "{{ axonn_secrets_dir }}/{{ item }}"
-  loop: "{{ axonn_alert_secret_names }}"
-  register: axonn_alert_secret_files
+    src: "{{ lagrange_secrets_dir }}/{{ item }}"
+  loop: "{{ lagrange_alert_secret_names }}"
+  register: lagrange_alert_secret_files
   no_log: true
   check_mode: false
   failed_when: false
@@ -29,25 +29,25 @@
 
 - name: The secrets as values
   ansible.builtin.set_fact:
-    axonn_alert_secret_values: >-
-      {{ dict(axonn_alert_secret_names | zip(axonn_alert_secret_files.results
+    lagrange_alert_secret_values: >-
+      {{ dict(lagrange_alert_secret_names | zip(lagrange_alert_secret_files.results
          | map(attribute='content', default='') | map('b64decode') | map('trim'))) }}
   no_log: true
   tags: [alerting]
 
 - name: A secret that is not there yet only warns
   ansible.builtin.debug:
-    msg: "{{ item }} is not in {{ axonn_secrets_dir }}; its alerts stay off until the operator adds it and alerting is converged again"
-  loop: "{{ axonn_alert_secret_names }}"
-  when: not axonn_alert_secret_values[item]
+    msg: "{{ item }} is not in {{ lagrange_secrets_dir }}; its alerts stay off until the operator adds it and alerting is converged again"
+  loop: "{{ lagrange_alert_secret_names }}"
+  when: not lagrange_alert_secret_values[item]
   tags: [alerting]
 
 - name: The alerting environment
   ansible.builtin.template:
     src: alerting.env.j2
-    dest: "{{ axonn_alert_env_file }}"
+    dest: "{{ lagrange_alert_env_file }}"
     owner: root
-    group: "{{ axonn_alert_user }}"
+    group: "{{ lagrange_alert_user }}"
     mode: "0640"
   no_log: true
   diff: false
@@ -55,38 +55,38 @@
 
 - name: The check and heartbeat units
   ansible.builtin.template:
-    src: "{{ item }}.j2"
+    src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
     owner: root
     group: root
     mode: "0644"
   loop:
-    - axonn-watch.service
-    - axonn-watch.timer
-    - axonn-heartbeat.service
-    - axonn-heartbeat.timer
+    - "{{ lagrange_product }}-watch.service"
+    - "{{ lagrange_product }}-watch.timer"
+    - "{{ lagrange_product }}-heartbeat.service"
+    - "{{ lagrange_product }}-heartbeat.timer"
   notify: Reload systemd for alerting
   tags: [alerting]
 
 - name: The accounts that run each product's deploy
   ansible.builtin.getent:
     database: passwd
-  register: axonn_alert_deploy_accounts
+  register: lagrange_alert_deploy_accounts
   tags: [alerting]
 
 - name: The deploy marker directory, one per product
   ansible.builtin.template:
-    src: axonn-deploy-marker.conf.j2
-    dest: /etc/tmpfiles.d/axonn-deploy.conf
+    src: product-deploy-marker.conf.j2
+    dest: /etc/tmpfiles.d/{{ lagrange_product }}-deploy.conf
     owner: root
     group: root
     mode: "0644"
-  register: axonn_alert_tmpfiles
+  register: lagrange_alert_tmpfiles
   tags: [alerting]
 
 - name: Create the deploy marker directory now
-  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/axonn-deploy.conf
-  when: axonn_alert_tmpfiles is changed
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/{{ lagrange_product }}-deploy.conf
+  when: lagrange_alert_tmpfiles is changed
   changed_when: true
   tags: [alerting]
 
@@ -95,7 +95,7 @@
     file: scheduled.yml
     apply:
       tags: [alerting]
-  loop: "{{ axonn_alert_scheduled_units }}"
+  loop: "{{ lagrange_alert_scheduled_units }}"
   tags: [alerting]
 
 - name: Apply the units before enabling the timers
@@ -107,7 +107,7 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: [axonn-watch.timer, axonn-heartbeat.timer]
+  loop: ["{{ lagrange_product }}-watch.timer", "{{ lagrange_product }}-heartbeat.timer"]
   tags: [alerting]
 
 - name: Healthchecks.io checks
@@ -117,25 +117,25 @@
 
 - name: The environment file mode
   ansible.builtin.stat:
-    path: "{{ axonn_alert_env_file }}"
-  register: axonn_alert_env_stat
+    path: "{{ lagrange_alert_env_file }}"
+  register: lagrange_alert_env_stat
   tags: [alerting]
 
 - name: Read-back, the environment file is not world readable
   ansible.builtin.assert:
-    that: axonn_alert_env_stat.stat.mode | default('0640') == '0640'
-    fail_msg: "{{ axonn_alert_env_file }} must be 0640 root:{{ axonn_alert_user }}"
+    that: lagrange_alert_env_stat.stat.mode | default('0640') == '0640'
+    fail_msg: "{{ lagrange_alert_env_file }} must be 0640 root:{{ lagrange_alert_user }}"
     quiet: true
   tags: [alerting]
 
 - name: Read-back, a dry check exits clean
-  ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ axonn_alert_user }} {{ axonn_alert_script }} check --dry-run
+  ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ lagrange_alert_user }} {{ lagrange_alert_script }} check --dry-run
   changed_when: false
   check_mode: false
   tags: [alerting]
 
 - name: Read-back, both timers are active
-  ansible.builtin.command: systemctl is-active axonn-watch.timer axonn-heartbeat.timer  # noqa command-instead-of-module
+  ansible.builtin.command: systemctl is-active {{ lagrange_product }}-watch.timer {{ lagrange_product }}-heartbeat.timer  # noqa command-instead-of-module
   changed_when: false
   check_mode: false
   tags: [alerting]

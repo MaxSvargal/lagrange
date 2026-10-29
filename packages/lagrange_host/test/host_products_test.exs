@@ -67,13 +67,13 @@ defmodule LagrangeHost.HostProductsTest do
     @describetag scenario: "deployment/FR-094/S1"
 
     @roles LagrangeHost.package_roles()
-    @table ~s({"axonn_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
+    @table ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
 
     defp render(dir, src, roles) do
       dest = Path.join(dir, Path.basename(src, ".j2"))
       defaults = for role <- roles, do: "@" <> Path.join(@roles, "#{role}/defaults/main.yml")
-      accounts = ~s({"axonn_accounts": {"serve": {"name": "axonn"}}})
-      vars = defaults ++ [@table, accounts, "axonn_release_name=axonn", "axonn_uid=1001"]
+      accounts = ~s({"lagrange_accounts": {"serve": {"name": "axonn"}}})
+      vars = defaults ++ [@table, accounts, "lagrange_release_name=axonn", "lagrange_uid=1001"]
 
       {out, status} =
         System.cmd(LagrangeHost.priv() <> "/bin/render.sh", [Path.join(@roles, src), dest | vars],
@@ -87,10 +87,10 @@ defmodule LagrangeHost.HostProductsTest do
 
     @tag subject: "deployment/FR-094/S1"
     test "an inventory listing no products renders today's files", %{tmp_dir: dir} do
-      assert render(dir, "platform/templates/axonn-ready.service.j2", ~w(platform)) == """
+      assert render(dir, "platform/templates/product-ready.service.j2", ~w(platform)) == """
              # Managed by Ansible (role platform).
              [Unit]
-             Description=Axonn platform: wait for a slot's on-demand-TLS ask endpoint
+             Description=axonn platform: wait for a slot's on-demand-TLS ask endpoint
              After=axonn@a.service axonn@b.service
 
              [Service]
@@ -105,7 +105,7 @@ defmodule LagrangeHost.HostProductsTest do
       assert render(dir, "firewall/templates/nftables.conf.j2", ~w(firewall)) =~
                ~s(\t\toif lo tcp dport { 4369, 4370, 4470 } meta skuid != "axonn" drop\n\t}\n}\n)
 
-      assert render(dir, "backups/templates/axonn-files-snapshot.j2", ~w(backups)) == """
+      assert render(dir, "backups/templates/product-files-snapshot.j2", ~w(backups)) == """
              #!/bin/sh
              # Managed by Ansible (role backups).
              set -eu
@@ -171,9 +171,9 @@ defmodule LagrangeHost.HostProductsTest do
       [
         {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
         {"LAGRANGE_PRODUCT", product},
-        {"AXONN_DEPLOY_LOCK", Path.join(dir, "run/#{product}/deploy.lock")},
-        {"AXONN_DEPLOY_LOG", Path.join(dir, "log/#{product}/deploys.log")},
-        {"AXONN_DEPLOY_OUTCOME", Path.join(dir, "run/#{product}/deploy.outcome")}
+        {"LAGRANGE_DEPLOY_LOCK", Path.join(dir, "run/#{product}/deploy.lock")},
+        {"LAGRANGE_DEPLOY_LOG", Path.join(dir, "log/#{product}/deploys.log")},
+        {"LAGRANGE_DEPLOY_OUTCOME", Path.join(dir, "run/#{product}/deploy.outcome")}
       ]
     end
 

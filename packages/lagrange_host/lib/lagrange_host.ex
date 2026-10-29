@@ -128,8 +128,8 @@ defmodule LagrangeHost do
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
-      {"AXONN_HOST_ANSIBLE", Path.dirname(playbook)},
-      {"AXONN_REPO_ROOT", root},
+      {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
+      {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release}
     ]
 

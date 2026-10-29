@@ -1,6 +1,6 @@
 - name: The status reader
-  ansible.builtin.copy:
-    src: lagrange-status
+  ansible.builtin.template:
+    src: "{{ role_path }}/files/lagrange-status"
     dest: /usr/local/bin/lagrange-status
     owner: root
     group: root
@@ -15,8 +15,8 @@
 
 - name: The sandbox launch record
   ansible.builtin.copy:
-    src: axonn-sandbox-launch
-    dest: /usr/local/bin/axonn-sandbox-launch
+    src: product-sandbox-launch
+    dest: /usr/local/bin/{{ lagrange_product }}-sandbox-launch
     owner: root
     group: root
     mode: "0755"

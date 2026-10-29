@@ -12,14 +12,24 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-ROOT = os.environ.get("AXONN_ROOT", "/opt/axonn")
-STATE = os.environ.get("AXONN_STATE", "/var/lib/axonn")
-FREE_PERCENT = int(os.environ.get("AXONN_STATUS_FREE_PERCENT", "15"))
-DRIFT_HOURS = int(os.environ.get("AXONN_STATUS_DRIFT_HOURS", "26"))
+PRODUCT = os.environ.get("LAGRANGE_PRODUCT", "{{ lagrange_product }}")
+
+
+def setting(name, default):
+    if "LAGRANGE_" + name not in os.environ and "AXONN_" + name in os.environ:
+        print(f"AXONN_{name} is read until 2026-12-31; set LAGRANGE_{name}", file=sys.stderr)
+        return os.environ["AXONN_" + name]
+    return os.environ.get("LAGRANGE_" + name, default)
+
+
+ROOT = setting("ROOT", f"/opt/{PRODUCT}")
+STATE = setting("STATE", f"/var/lib/{PRODUCT}")
+FREE_PERCENT = int(setting("STATUS_FREE_PERCENT", "15"))
+DRIFT_HOURS = int(setting("STATUS_DRIFT_HOURS", "26"))
 VOLUMES = {
     "root": "/",
-    "tenants": os.environ.get("AXONN_TENANT_ROOT", "/var/lib/axonn/tenants"),
-    "database": os.environ.get("AXONN_DATABASE_ROOT", "/var/lib/postgresql"),
+    "tenants": setting("TENANT_ROOT", f"/var/lib/{PRODUCT}/tenants"),
+    "database": setting("DATABASE_ROOT", "/var/lib/postgresql"),
 }
 SIGNAL = re.compile(r"signal=(\S+) state=(ok|fail)(?: detail=(.*))?$")
 
@@ -52,7 +62,7 @@ def units():
 
 
 def backups():
-    code, out = run("journalctl", "-t", "axonn-backup", "-o", "cat", "--no-pager", "-n", "5000")
+    code, out = run("journalctl", "-t", f"{PRODUCT}-backup", "-o", "cat", "--no-pager", "-n", "5000")
     last = {}
     for line in out.splitlines():
         match = SIGNAL.search(line.strip())
@@ -100,7 +110,7 @@ def volumes():
 
 def sandbox():
     try:
-        code, out = run("axonn-sandbox-launch", "state")
+        code, out = run(f"{PRODUCT}-sandbox-launch", "state")
     except OSError:
         code, out = 1, ""
     state = out.strip() if code == 0 else "unknown"

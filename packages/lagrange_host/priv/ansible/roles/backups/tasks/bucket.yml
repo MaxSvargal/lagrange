@@ -1,8 +1,8 @@
 - name: Whether the local Garage has been provisioned
   ansible.builtin.stat:
-    path: "{{ axonn_backup_garage_stamp }}"
-  register: axonn_backup_garage_stamped
+    path: "{{ lagrange_backup_garage_stamp }}"
+  register: lagrange_backup_garage_stamped
 
 - name: The bucket, key and grants
   ansible.builtin.import_tasks: bucket_grants.yml
-  when: not ansible_check_mode or axonn_backup_garage_stamped.stat.exists
+  when: not ansible_check_mode or lagrange_backup_garage_stamped.stat.exists

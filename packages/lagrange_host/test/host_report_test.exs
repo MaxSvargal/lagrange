@@ -207,9 +207,9 @@ defmodule LagrangeHost.HostReportTest do
       assert out =~ "deployed\n"
 
       assert out |> String.split("\n", trim: true) |> List.last() ==
-               "next: mix host.logs axonn-wal.service"
+               "next: mix host.logs demo-wal.service"
 
-      assert error.message =~ "next: mix host.logs axonn-wal.service"
+      assert error.message =~ "next: mix host.logs demo-wal.service"
     end
   end
 end
