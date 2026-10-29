@@ -164,6 +164,34 @@ defmodule Lagrange.Tenancy.ExportTest do
     end
 
     @tag subject: "tenancy/FR-031/S1"
+    test "carries every row of a resource keyed by its parent rather than an id, past one batch",
+         %{tenant: tenant, user: user, tmp_dir: tmp_dir} do
+      TestRepo.query!(
+        """
+        WITH tokens AS (
+          INSERT INTO api_tokens (tenant_id, user_id, name, prefix, secret_hash)
+          SELECT $1::uuid, $2::uuid, 'counted-' || n, 'lgr_counted-' || n,
+                 sha256(convert_to('counted ' || n, 'UTF8'))
+          FROM generate_series(1, 501) AS n
+          RETURNING id, tenant_id
+        )
+        INSERT INTO test_token_counters (api_token_id, tenant_id, uses)
+        SELECT id, tenant_id, 1 FROM tokens
+        """,
+        [Ecto.UUID.dump!(tenant.id), Ecto.UUID.dump!(user.id)]
+      )
+
+      run = queue(tenant)
+      assert :ok = Export.run(run.id)
+
+      files = archive(run, tmp_dir)
+      counters = lines(files["test_token_counters.jsonl"])
+      assert length(counters) == 501
+      assert counters |> Enum.map(& &1["api_token_id"]) |> Enum.uniq() |> length() == 501
+      assert Jason.decode!(files["manifest.json"])["resources"]["test_token_counters"] == 501
+    end
+
+    @tag subject: "tenancy/FR-031/S1"
     test "holds none of another organization's rows", %{tenant: tenant, tmp_dir: tmp_dir} do
       run = queue(tenant)
       assert :ok = Export.run(run.id)
