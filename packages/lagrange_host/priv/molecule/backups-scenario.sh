@@ -109,18 +109,22 @@ for var in PASSWORD PASSWORD2; do
 done
 
 cat >/tmp/render.py <<'PY'
-import json, sys
-import jinja2, yaml
+import json, re, sys
+import jinja2, jinja2.nativetypes, yaml
 over = json.load(open("/tmp/vars.json"))
 over["lagrange_backup_obscured_password"] = open("/tmp/obscured.PASSWORD").read().strip()
 over["lagrange_backup_obscured_salt"] = open("/tmp/obscured.PASSWORD2").read().strip()
 env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True, trim_blocks=True)
 env.filters["bool"] = lambda v: v if isinstance(v, bool) else str(v).lower() in ("1", "true", "yes", "y", "on")
+env.filters["regex_replace"] = lambda v, pattern, replacement="": re.sub(pattern, replacement, v)
+native = jinja2.nativetypes.NativeEnvironment(undefined=jinja2.StrictUndefined)
+native.filters.update(bool=env.filters["bool"], regex_replace=env.filters["regex_replace"])
 defaults = yaml.safe_load(open("/roles/backups/defaults/main.yml"))
 ctx = dict(defaults, **over)
 def resolve(v):
     if isinstance(v, str) and "{{" in v:
-        return env.from_string(v).render(ctx)
+        value = native.from_string(v).render(ctx)
+        return value if isinstance(value, (list, dict)) else env.from_string(v).render(ctx)
     if isinstance(v, list):
         return [resolve(x) for x in v]
     if isinstance(v, dict):
