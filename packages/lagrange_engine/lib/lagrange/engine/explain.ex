@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Explain do
   @root Path.expand("../../../../..", __DIR__)
   @engine "packages/lagrange_engine/lib/lagrange/engine"
   @pages "docs/reference/pipelines"
+  @test_kit ~r{/lib/lagrange/test_kit/}
   @readers %{capability: {2, 3}, roles_with: {1, 2}, role_where: {1, 3}}
   @defs [:def, :defp]
 
@@ -30,7 +31,7 @@ defmodule Lagrange.Engine.Explain do
           line: pos_integer()
         }
 
-  @doc "Each shipped pipeline declaring model options, with its page's path; test fixtures have none."
+  @doc "Each shipped pipeline declaring model options, with its page's path; test fixtures and test kits have none."
   @spec pages() :: %{module() => String.t()}
   def pages do
     for module <- Pipelines.declared(),
@@ -40,8 +41,10 @@ defmodule Lagrange.Engine.Explain do
         do: {module, Path.join(@pages, "#{Info.pipeline_name(module)}.md")}
   end
 
-  defp shipped?(module),
-    do: "lib" in (module.module_info(:compile)[:source] |> to_string() |> Path.split())
+  defp shipped?(module) do
+    source = to_string(module.module_info(:compile)[:source])
+    "lib" in Path.split(source) and not Regex.match?(@test_kit, source)
+  end
 
   @doc "The pipelines whose given page text differs from what `pipeline/1` prints."
   @spec stale(%{module() => String.t()}) :: [module()]
