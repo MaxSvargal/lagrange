@@ -55,6 +55,7 @@ defmodule Lagrange.Accounts.Event do
     # `allow_nil? true` (the default) is load-bearing: an act performed by the
     # platform, such as offboarding, has no user actor and must still be logged.
     persist_actor_primary_key(:actor_user_id, Lagrange.Accounts.User)
+    advisory_lock_key_generator(Lagrange.Accounts.Event.LockKey)
   end
 
   tenant_isolation do
