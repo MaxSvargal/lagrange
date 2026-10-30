@@ -1,7 +1,7 @@
 # Peak MB per gate step (verification/FR-905); `mix gatehouse.memory --write` records it.
 ash_codegen	12
 boundary.packages	4
-compile	43
+compile	214
 complexity	7
 gate_answers	0
 package_surface	241

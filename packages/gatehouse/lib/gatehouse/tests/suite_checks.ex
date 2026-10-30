@@ -311,7 +311,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
     end
   end
 
-  defp free_ports(names) do
+  @doc false
+  def free_ports(names) do
     sockets =
       for name <- names do
         {:ok, socket} = :gen_tcp.listen(0, [])

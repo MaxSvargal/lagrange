@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
+  alias Gatehouse.Tests.SuiteChecks
   alias Gatehouse.Tests.Watch
 
   @type lane ::
@@ -65,6 +66,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The test database's `max_connections`, which bounds the cases of every lane together."
     @callback db_connections() :: pos_integer() | nil
 
+    @doc "The env variables naming an endpoint port, each a free one in every lane and retry."
+    @callback ports() :: [String.t()]
+
     @optional_callbacks prepare: 2,
                         compiled: 1,
                         suite_env: 1,
@@ -75,7 +79,8 @@ defmodule Gatehouse.Tests.Lanes do
                         at_once: 0,
                         partitions: 0,
                         cases: 0,
-                        db_connections: 0
+                        db_connections: 0,
+                        ports: 0
   end
 
   defmodule OneSuite do
@@ -272,7 +277,10 @@ defmodule Gatehouse.Tests.Lanes do
             {status, peak, watched} =
               Watch.cmd(
                 ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                [cd: Path.expand(app_dir, root), env: [{"TMPDIR", tmp <> "/"} | env]],
+                [
+                  cd: Path.expand(app_dir, root),
+                  env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
+                ],
                 rss_cap
               )
 
@@ -303,7 +311,9 @@ defmodule Gatehouse.Tests.Lanes do
     statuses =
       Map.new(statuses, fn {name, status} ->
         index = Enum.find_index(lanes, &(elem(&1, 0) == name))
-        {name, retry_failures(Enum.at(lanes, index), root, dir, lane_tmp(dir, index), status)}
+
+        {name,
+         retry_failures(Enum.at(lanes, index), table, root, dir, lane_tmp(dir, index), status)}
       end)
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
@@ -368,7 +378,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, root, dir, tmp, status)
+  defp retry_failures({name, app_dir, args, env}, table, root, dir, tmp, status)
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
@@ -397,7 +407,7 @@ defmodule Gatehouse.Tests.Lanes do
           "/bin/sh",
           ["-c", ~S(exec "$@" >"$0" 2>&1), retry, "mix", "test" | tag_filters(args) ++ failed],
           cd: cd,
-          env: [{"TMPDIR", tmp <> "/"} | env]
+          env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
         )
 
       if retry_status == 0 do
@@ -411,7 +421,12 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures(_lane, _root, _dir, _tmp, status), do: status
+  defp retry_failures(_lane, _table, _root, _dir, _tmp, status), do: status
+
+  defp ports(table, env) do
+    ports = SuiteChecks.free_ports(call(table, :ports, [], []))
+    ports ++ Enum.reject(env, fn {key, _} -> List.keymember?(ports, key, 0) end)
+  end
 
   defp lane_tmp(dir, index), do: Path.join(dir, "t#{index}")
 

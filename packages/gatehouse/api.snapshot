@@ -30,6 +30,7 @@ callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
 callback Gatehouse.Tests.Lanes.Table.named_lanes/2
 callback Gatehouse.Tests.Lanes.Table.partitions/0
+callback Gatehouse.Tests.Lanes.Table.ports/0
 callback Gatehouse.Tests.Lanes.Table.prepare/2
 callback Gatehouse.Tests.Lanes.Table.split/1
 callback Gatehouse.Tests.Lanes.Table.suite_env/1

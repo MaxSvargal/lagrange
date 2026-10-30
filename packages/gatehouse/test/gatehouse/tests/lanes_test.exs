@@ -161,6 +161,57 @@ defmodule Gatehouse.Tests.LanesTest do
     assert_received {:mix_shell, :info, ["  one: Result: 1 passed"]}
   end
 
+  defmodule PortTable do
+    @behaviour Gatehouse.Tests.Lanes.Table
+
+    @impl true
+    def base_lanes, do: []
+
+    @impl true
+    def split(_name), do: :single
+
+    @impl true
+    def ports, do: ["LANE_PORT"]
+  end
+
+  test "a lane and its retry each bind a free port, not the one their env names", %{root: root} do
+    {:ok, held} = :gen_tcp.listen(0, [])
+    {:ok, taken} = :inet.port(held)
+    File.mkdir_p!(Path.join(root, "bind/test"))
+
+    File.write!(Path.join(root, "bind/mix.exs"), """
+    defmodule Bind.MixProject do
+      use Mix.Project
+
+      def project, do: [app: :bind, version: "0.1.0", elixir: "~> 1.17", deps: []]
+    end
+    """)
+
+    File.write!(Path.join(root, "bind/test/test_helper.exs"), "ExUnit.start()\n")
+
+    File.write!(Path.join(root, "bind/test/bind_test.exs"), """
+    defmodule Bind.BindTest do
+      use ExUnit.Case, async: true
+
+      test "binds its port, then fails on its first run only" do
+        port = String.to_integer(System.fetch_env!("LANE_PORT"))
+        assert {:ok, socket} = :gen_tcp.listen(port, [])
+        :gen_tcp.close(socket)
+        marker = Path.expand("../bind.marker", __DIR__)
+        first? = not File.exists?(marker)
+        File.write!(marker, "")
+        refute first?
+      end
+    end
+    """)
+
+    lanes = [{"bind", "bind", [], [{"MIX_ENV", "test"}, {"LANE_PORT", "#{taken}"}]}]
+
+    assert :ok = Lanes.run(lanes, nil, root: root, compile: false, table: PortTable)
+    assert_received {:mix_shell, :error, ["  bind: flaky, passed on retry: " <> _]}
+    :gen_tcp.close(held)
+  end
+
   describe "the watch" do
     defp script(root, name, body) do
       File.write!(Path.join(root, name), "#!/bin/sh\n" <> body)
