@@ -89,7 +89,7 @@ defmodule LagrangeHosting.MixProject do
       {:sourceror, "~> 1.7"},
       {:slugify, "~> 1.3"},
       {:swoosh, "~> 1.16"},
-      {:muontrap, "~> 2.0"}
+      {:muontrap, path: "../../vendor/muontrap", override: true}
     ]
   end
 end
