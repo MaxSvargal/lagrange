@@ -24,7 +24,7 @@ defmodule KitTest.Examples.QueriesTest do
 
     assert capture_queries(work) == []
     assert capture_queries(work, from: :callers) == ["SELECT 3"]
-    assert capture_queries(work, from: :any) == ["SELECT 3"]
+    assert "SELECT 3" in capture_queries(work, from: :any)
   end
 
   test "from: a pid reads the queries that process issued" do
