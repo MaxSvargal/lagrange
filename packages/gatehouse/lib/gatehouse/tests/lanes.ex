@@ -389,17 +389,23 @@ defmodule Gatehouse.Tests.Lanes do
           uniq: true,
           do: location
 
-    files =
+    modules =
       for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
-          {files, 0} =
-            System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"], cd: cd),
-          file <- String.split(files, "\n", trim: true),
           uniq: true,
-          do: file
+          do:
+            {module,
+             for(
+               {files, 0} <- [
+                 System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"], cd: cd)
+               ],
+               file <- String.split(files, "\n", trim: true),
+               do: file
+             )}
 
+    files = modules |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
     failed = tests ++ files
 
-    if failed != [] and length(failed) <= 10 do
+    if failed != [] and length(failed) <= 10 and not List.keymember?(modules, [], 1) do
       retry = Path.join(dir, "#{name}-retry.log")
       Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
       File.rm(retry)

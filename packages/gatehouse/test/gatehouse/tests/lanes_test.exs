@@ -296,6 +296,44 @@ defmodule Gatehouse.Tests.LanesTest do
     assert_received {:mix_shell, :error, ["  tiers: flaky, passed on retry: " <> _]}
   end
 
+  test "a setup_all module no test file defines leaves the lane failed, unretried", %{
+    root: root
+  } do
+    File.mkdir_p!(Path.join(root, "nameless/test"))
+
+    File.write!(Path.join(root, "nameless/mix.exs"), """
+    defmodule Nameless.MixProject do
+      use Mix.Project
+
+      def project, do: [app: :nameless, version: "0.1.0", elixir: "~> 1.17", deps: []]
+    end
+    """)
+
+    File.write!(Path.join(root, "nameless/test/test_helper.exs"), "ExUnit.start()\n")
+
+    File.write!(Path.join(root, "nameless/test/nameless_test.exs"), """
+    Module.create(
+      Nameless.HiddenTest,
+      quote do
+        use ExUnit.Case
+        setup_all do: raise("always")
+        test "never runs", do: :ok
+      end,
+      __ENV__
+    )
+    """)
+
+    {_, 0} = System.cmd("git", ["add", "nameless"], cd: root)
+    lanes = [{"nameless", "nameless", [], [{"MIX_ENV", "test"}]}]
+
+    assert_raise Mix.Error, ~r/the suite failed in: nameless/, fn ->
+      Lanes.run(lanes, nil, root: root, compile: false)
+    end
+
+    refute_received {:mix_shell, :info, ["  nameless: retrying " <> _]}
+    refute_received {:mix_shell, :error, ["  nameless: flaky, passed on retry: " <> _]}
+  end
+
   describe "the watch" do
     defp script(root, name, body) do
       File.write!(Path.join(root, name), "#!/bin/sh\n" <> body)
