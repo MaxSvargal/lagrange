@@ -269,6 +269,11 @@ msgstr "Вернуться в студию"
 msgid "Billing and plan"
 msgstr "Оплата и тариф"
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel dictation"
+msgstr "Отменить диктовку"
+
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "Canvas panning and zooming"
@@ -492,6 +497,26 @@ msgstr "Удалить чат «%{name}»?"
 #, elixir-autogen, elixir-format
 msgid "Delete the project “%{name}”?"
 msgstr "Удалить проект «%{name}»?"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Dictate"
+msgstr "Диктовать"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Dictated text inserted."
+msgstr "Надиктованный текст вставлен."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Dictation cancelled. Nothing was sent."
+msgstr "Диктовка отменена. Ничего не отправлено."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Dictation is not available here."
+msgstr "Диктовка здесь недоступна."
 
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
@@ -839,6 +864,11 @@ msgstr "Разговор не выбран."
 msgid "No invitation is outstanding. Everyone invited has either accepted or their invitation has expired."
 msgstr "Ожидающих приглашений нет. Все приглашённые либо приняли приглашение, либо срок его действия истёк."
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "No microphone could be opened. Check that one is connected."
+msgstr "Не удалось открыть микрофон. Проверьте, что он подключён."
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "No more designs can be made"
@@ -929,6 +959,11 @@ msgstr "В архиве пусто."
 msgid "Nothing from the agent yet."
 msgstr "От агента пока ничего нет."
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was heard, so nothing was inserted."
+msgstr "Ничего не слышно, поэтому ничего не вставлено."
+
 #: lib/lagrange_web/shell/core_components.ex
 #, elixir-autogen, elixir-format
 msgid "Notification"
@@ -960,6 +995,11 @@ msgstr "Открыть файл"
 #, elixir-autogen, elixir-format
 msgid "Page previews"
 msgstr "Предпросмотр страниц"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Part of the dictation was not transcribed. Retry it to fill the gap."
+msgstr "Часть диктовки не распознана. Повторите, чтобы заполнить пропуск."
 
 #: lib/lagrange_web/live/passkey_offer.ex
 #, elixir-autogen, elixir-format
@@ -1090,6 +1130,16 @@ msgstr "Получен сигнал"
 msgid "Recorded a result"
 msgstr "Записан результат"
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Recording. Enter stops and inserts the text, Escape cancels."
+msgstr "Идёт запись. Enter останавливает и вставляет текст, Escape отменяет."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Recording. Your voice is sent to the transcription provider to become text, and is not kept."
+msgstr "Идёт запись. Голос отправляется сервису распознавания, чтобы стать текстом, и не сохраняется."
+
 #: lib/lagrange_web/live/new_version_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Reload"
@@ -1187,6 +1237,11 @@ msgstr "Восстановить «%{name}»"
 #, elixir-autogen, elixir-format
 msgid "Resume the build"
 msgstr "Продолжить сборку"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Retry transcription"
+msgstr "Повторить распознавание"
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -1413,6 +1468,11 @@ msgstr "Ещё пишется…"
 msgid "Stop"
 msgstr "Остановить"
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Stop dictation"
+msgstr "Остановить диктовку"
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Stopped (%{cause})"
@@ -1482,6 +1542,16 @@ msgstr "Приглашение действует до %{date}."
 #, elixir-autogen, elixir-format
 msgid "The invitation was not accepted, and nothing was changed. Try again in a moment."
 msgstr "Приглашение не принято, ничего не изменилось. Попробуйте ещё раз чуть позже."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "The last dictation is still being transcribed."
+msgstr "Предыдущая диктовка ещё распознаётся."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "The microphone is blocked. Allow it in your browser's site settings, next to the address bar, then try again."
+msgstr "Микрофон заблокирован. Разрешите его в настройках сайта в браузере, рядом с адресной строкой, и попробуйте снова."
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -1577,6 +1647,11 @@ msgstr "Этот адрес ещё не подтверждён. Перейдит
 #, elixir-autogen, elixir-format
 msgid "This browser cannot create passkeys. You can still rename and remove them here."
 msgstr "Этот браузер не может создавать ключи доступа. Переименовывать и удалять их здесь всё равно можно."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "This browser cannot record audio for dictation."
+msgstr "Этот браузер не может записывать звук для диктовки."
 
 #: lib/lagrange_web/shell/rail/archive.ex
 #, elixir-autogen, elixir-format
@@ -1684,6 +1759,11 @@ msgstr[0] "Слишком много попыток. Попробуйте сно
 msgstr[1] "Слишком много попыток. Попробуйте снова через %{count} секунды."
 msgstr[2] "Слишком много попыток. Попробуйте снова через %{count} секунд."
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Transcribing..."
+msgstr "Распознаю…"
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Undid a step (%{step})"
@@ -1728,16 +1808,6 @@ msgstr "Использовать %{x}"
 #, elixir-autogen, elixir-format
 msgid "Used a tool"
 msgstr "Использовал инструмент"
-
-#: lib/lagrange_web/shell/composer.ex
-#, elixir-autogen, elixir-format
-msgid "Voice mode"
-msgstr "Голосовой режим"
-
-#: lib/lagrange_web/shell/composer.ex
-#, elixir-autogen, elixir-format
-msgid "Voice mode is coming"
-msgstr "Голосовой режим скоро появится"
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -1833,6 +1903,11 @@ msgstr "Не удалось сохранить язык."
 #, elixir-autogen, elixir-format
 msgid "Your own access to this organization ends, and this page stops being reachable to you. Nothing you made is deleted."
 msgstr "Ваш доступ к организации прекратится, и эта страница станет недоступна. Ничего из созданного вами не удаляется."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "[not transcribed]"
+msgstr "[не распознано]"
 
 #: lib/lagrange_web/shell/rail/presenter.ex
 #, elixir-autogen, elixir-format

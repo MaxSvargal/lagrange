@@ -187,6 +187,9 @@ fun Lagrange.ModelAccess.Seed.run/0
 fun Lagrange.ModelAccess.Seed.shipped_author/0
 fun Lagrange.ModelAccess.Supervisor.start_link/0
 fun Lagrange.ModelAccess.Supervisor.start_link/1
+fun Lagrange.ModelAccess.Transcription.OpenAI.configured?/0
+fun Lagrange.ModelAccess.Transcription.OpenAI.opts/0
+fun Lagrange.ModelAccess.Transcription.OpenAI.provider/0
 fun Lagrange.ModelAccess.credential_problem/2
 fun LagrangeMedia.Cost.new/2
 fun LagrangeMedia.Provider.modalities/0
@@ -200,6 +203,7 @@ fun LagrangeMedia.Providers.Fake.fail/3
 fun LagrangeMedia.Providers.Fake.time_out/1
 fun LagrangeMedia.Providers.Fake.webhook/2
 fun LagrangeMedia.Providers.Gemini.aspects/0
+fun LagrangeMedia.Providers.OpenAI.media_types/0
 module Lagrange.ModelAccess
 module Lagrange.ModelAccess.Api
 module Lagrange.ModelAccess.Api.Provider.Anthropic
@@ -229,6 +233,7 @@ module Lagrange.ModelAccess.Providers
 module Lagrange.ModelAccess.Seed
 module Lagrange.ModelAccess.Supervisor
 module Lagrange.ModelAccess.Tier
+module Lagrange.ModelAccess.Transcription.OpenAI
 module Lagrange.Platform.Ports.Hosting
 module Lagrange.Platform.Ports.Meter
 module Lagrange.Platform.Ports.Store
@@ -239,4 +244,5 @@ module LagrangeMedia.Cost
 module LagrangeMedia.Provider
 module LagrangeMedia.Providers.Fake
 module LagrangeMedia.Providers.Gemini
+module LagrangeMedia.Providers.OpenAI
 module Mix.Tasks.LagrangeModelAccess.Install

@@ -1,0 +1,72 @@
+defmodule LagrangeMedia.OpenAITest do
+  use ExUnit.Case, async: true
+
+  alias LagrangeMedia.Providers.OpenAI
+  alias LagrangeMedia.Scripts.OpenAI, as: Script
+
+  use LagrangeMedia.ProviderCase, script: Script
+
+  test "the recorded reply reads as the text, no word timings, and the audio seconds" do
+    assert {:ok, {:done, result}} = OpenAI.submit(Script.request(), Script.opts(:complete))
+
+    assert result == %{
+             media_type: "text/plain",
+             text: "Add a pricing page with three tiers and a monthly toggle.",
+             words: [],
+             cost: LagrangeMedia.Cost.new(:audio_second, 12)
+           }
+
+    assert OpenAI.estimate(Script.request(), []) == {:ok, result.cost}
+  end
+
+  test "the clip is sent as recorded, with the model, the hint as prompt and json" do
+    test = self()
+    opts = Keyword.put(Script.opts(:complete), :model, "gpt-transcribe")
+
+    Req.Test.stub(OpenAI, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:sent, Plug.Conn.get_req_header(conn, "content-type"), body})
+      Req.Test.json(conn, %{"text" => "ok"})
+    end)
+
+    request = %{Script.request() | media_type: "audio/mp4", audio: "recorded-mp4-bytes"}
+    assert {:ok, {:done, %{text: "ok"}}} = OpenAI.submit(request, opts)
+
+    assert_received {:sent, ["multipart/form-data" <> _], body}
+    assert body =~ ~s(filename="audio.mp4")
+    assert body =~ "content-type: audio/mp4"
+    assert body =~ "recorded-mp4-bytes"
+    assert body =~ "gpt-transcribe"
+    assert body =~ "Bakery site"
+    assert body =~ ~s(name="response_format"\r\n\r\njson)
+  end
+
+  test "each refusal is its own outcome" do
+    opts = Script.opts(:complete)
+
+    for {status, name, outcome} <- [
+          {401, "unauthorized", :unauthenticated},
+          {413, "too_large", :too_large},
+          {429, "rate_limited", :rate_limited},
+          {429, "insufficient_quota", :out_of_credit}
+        ] do
+      Script.stub(status, name)
+      assert OpenAI.submit(Script.request(), opts) == {:error, outcome}
+    end
+  end
+
+  test "an unreachable provider is :unreachable" do
+    opts = Script.opts(:complete)
+    Req.Test.stub(OpenAI, &Req.Test.transport_error(&1, :econnrefused))
+
+    assert {:error, :unreachable} = OpenAI.submit(Script.request(), opts)
+  end
+
+  test "no credential is :not_configured, and nothing is sent" do
+    Req.Test.stub(OpenAI, fn _conn -> flunk("sent without a credential") end)
+
+    for key <- [nil, ""] do
+      assert {:error, :not_configured} = OpenAI.submit(Script.request(), api_key: key)
+    end
+  end
+end

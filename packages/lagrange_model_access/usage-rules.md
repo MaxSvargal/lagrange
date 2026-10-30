@@ -52,6 +52,10 @@ config :lagrange_engine, Lagrange.Engine.Roles.Model,
   unavailable.
 - `config :lagrange_model_access, Lagrange.ModelAccess.Images.Gemini, api_key:`.
   Absent, image generation is off and `Images.configured?/0` is `false`.
+- `config :lagrange_model_access, Lagrange.ModelAccess.Transcription.OpenAI, api_key:`.
+  Absent, transcription is unavailable: `Transcription.OpenAI.configured?/0` is
+  `false`. `Transcription.OpenAI.provider/0` and `Transcription.OpenAI.opts/0`
+  are the provider and the options a call takes.
 
 Read settings through `Lagrange.ModelAccess.Config.of/1`, never
 `Application.get_env/3` in a new module.

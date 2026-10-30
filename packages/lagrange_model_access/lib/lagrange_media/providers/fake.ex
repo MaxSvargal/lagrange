@@ -3,8 +3,9 @@ defmodule LagrangeMedia.Providers.Fake do
   A media provider that completes, fails or times out a job on command
   (`model-access/FR-045`), with every modality and operation.
 
-  Jobs live in one process for the node, started on first use. A request
-  with `fake: :at_once` is answered by `submit/2` with its result. A
+  Jobs live in one process for the node, started on first use. A request,
+  or the provider's options, with `fake: :at_once` is answered by `submit/2`
+  with its result. A
   result's bytes are generated as they are streamed, `:size` bytes of them
   (`request[:size]`, 1024 by default). Webhooks are signed with
   `opts[:secret]` as HMAC-SHA256 in `x-fake-signature`.
@@ -51,11 +52,11 @@ defmodule LagrangeMedia.Providers.Fake do
   def estimate(request, _opts), do: {:ok, cost(request)}
 
   @impl true
-  def submit(request, _opts) do
+  def submit(request, opts) do
     ref = "fake-" <> Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)
     put(ref, %{request: request, status: :running})
 
-    if request[:fake] == :at_once do
+    if (request[:fake] || opts[:fake]) == :at_once do
       complete(ref)
       {:ok, {:done, result(request, %{})}}
     else
@@ -169,12 +170,17 @@ defmodule LagrangeMedia.Providers.Fake do
       size: request[:size] || 1024,
       cost: cost(request)
     }
-    |> Map.merge(if modality == :transcription, do: %{words: words(request)}, else: %{})
+    |> Map.merge(if modality == :transcription, do: transcript(request), else: %{})
     |> Map.merge(overrides)
   end
 
-  defp words(request) do
-    (request[:transcript] || "hello world")
+  defp transcript(request) do
+    text = request[:transcript] || "hello world"
+    %{text: text, words: words(text)}
+  end
+
+  defp words(text) do
+    text
     |> String.split()
     |> Enum.with_index()
     |> Enum.map(fn {word, i} -> %{word: word, start: i * 0.5, end: i * 0.5 + 0.4} end)

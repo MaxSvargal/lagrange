@@ -39,4 +39,8 @@ if config_env() == :test do
   config :lagrange_model_access, Lagrange.ModelAccess.Images.Gemini,
     api_key: nil,
     req_options: [plug: {Req.Test, Lagrange.ModelAccess.Images.Gemini}, retry: false]
+
+  config :lagrange_model_access, Lagrange.ModelAccess.Transcription.OpenAI,
+    api_key: nil,
+    req_options: [plug: {Req.Test, LagrangeMedia.Providers.OpenAI}, retry: false]
 end

@@ -10,8 +10,12 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaProviderBehavio
   use ExUnit.Case, async: true
 
   @tag scenario: "model-access/FR-045/S1"
-  test "the fake and Gemini, recorded, pass the same shared cases" do
-    for script <- [LagrangeMedia.Scripts.Fake, LagrangeMedia.Scripts.Gemini],
+  test "the fake, Gemini and OpenAI, recorded, pass the same shared cases" do
+    for script <- [
+          LagrangeMedia.Scripts.Fake,
+          LagrangeMedia.Scripts.Gemini,
+          LagrangeMedia.Scripts.OpenAI
+        ],
         name <- [:submit, :complete, :fail, :cancel, :webhook, :forged, :undeclared] do
       LagrangeMedia.ProviderCase.run(script, name)
     end

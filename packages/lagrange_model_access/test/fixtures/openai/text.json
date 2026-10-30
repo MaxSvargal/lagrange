@@ -1,0 +1,10 @@
+{
+  "text": "Add a pricing page with three tiers and a monthly toggle.",
+  "usage": {
+    "type": "tokens",
+    "input_tokens": 98,
+    "input_token_details": {"text_tokens": 0, "audio_tokens": 98},
+    "output_tokens": 14,
+    "total_tokens": 112
+  }
+}

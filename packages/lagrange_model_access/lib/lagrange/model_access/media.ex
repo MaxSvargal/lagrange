@@ -230,7 +230,13 @@ defmodule Lagrange.ModelAccess.Media do
       else: {:error, {:unsupported, modality, operation}}
   end
 
-  defp routes, do: Keyword.get(config(), :routes, %{image: Lagrange.ModelAccess.Images.Gemini})
+  defp routes do
+    Keyword.get(config(), :routes, %{
+      image: Lagrange.ModelAccess.Images.Gemini,
+      transcription: Lagrange.ModelAccess.Transcription.OpenAI
+    })
+  end
+
   defp route(modality), do: Map.get(routes(), modality)
 
   defp resolve({provider, provider_opts}), do: {provider, provider_opts}
@@ -311,7 +317,7 @@ defmodule Lagrange.ModelAccess.Media do
       end
     else
       {:ok, ended} = transition(job, :complete, %{cost: cost})
-      settle(ended, cost, nil)
+      settle(ended, cost, result[:cost])
       {:ok, %{job: ended, result: result, asset: nil}}
     end
   end

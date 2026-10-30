@@ -78,7 +78,8 @@ defmodule Lagrange.ModelAccess.BackendTest do
                delegated_cli: :harness,
                api: :platform,
                app_gateway: :none,
-               image_generation: :none
+               image_generation: :none,
+               media_openai: :none
              }
     end
 

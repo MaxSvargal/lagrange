@@ -226,6 +226,14 @@ defmodule LagrangeWeb.Shell.Composer do
     the product's slash commands. Drawn by `SlashCommandMenu.menu/1`.
     """
 
+  attr :dictation, :map,
+    default: nil,
+    doc: """
+    Transcription's availability, `%{available?:, detail:}`,
+    or `nil` where dictation is off. Unavailable, the voice control says
+    `detail` and asks for no microphone.
+    """
+
   slot :attachments,
     doc: "What the brief carries, drawn above the field inside the drop target."
 
@@ -469,21 +477,84 @@ defmodule LagrangeWeb.Shell.Composer do
               >
                 <%!-- `aria-disabled` and a title, never `disabled`, so the
                       control stays reachable and announces itself
-                      unavailable. --%>
-                <Button.button
+                      unavailable. The hook's state is written through
+                      `this.js()`, so a patch keeps it; the meter and the
+                      live region are the hook's own. --%>
+                <div
                   :if={@trailing in [:voice, :send, :queue]}
-                  id="studio-composer-voice"
-                  data-part="composer-voice"
-                  type="button"
-                  variant="secondary"
-                  size="icon-sm"
-                  aria-disabled="true"
-                  title={gettext("Voice mode is coming")}
-                  class="shrink-0"
+                  id="studio-composer-dictation"
+                  data-part="composer-dictation"
+                  data-dictation={if dictating?(@dictation), do: "available", else: "unavailable"}
+                  data-copy={dictation_copy()}
+                  phx-hook=".Dictation"
+                  class="group/dictation flex shrink-0 items-center gap-ax-50"
                 >
-                  <.icon name="lucide-mic" class="size-4" />
-                  <span class="sr-only">{gettext("Voice mode")}</span>
-                </Button.button>
+                  <div
+                    id="studio-composer-dictation-meter"
+                    data-part="composer-dictation-meter"
+                    phx-update="ignore"
+                    class="hidden items-center gap-ax-50 group-data-[recording]/dictation:flex"
+                  >
+                    <span aria-hidden="true" class="flex items-center gap-px">
+                      <span
+                        :for={_bar <- 1..4}
+                        data-part="composer-dictation-level"
+                        class="ax-dictation-level w-0.5 bg-current"
+                      />
+                    </span>
+                    <span
+                      data-part="composer-dictation-elapsed"
+                      class="text-body-xs tabular-nums text-muted-foreground"
+                    >0:00</span>
+                    <Button.button
+                      data-part="composer-dictation-cancel"
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title={gettext("Cancel dictation")}
+                    >
+                      <.icon name="lucide-x" class="size-4" />
+                      <span class="sr-only">{gettext("Cancel dictation")}</span>
+                    </Button.button>
+                  </div>
+                  <Button.button
+                    data-part="composer-dictation-retry"
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    hidden
+                    title={gettext("Retry transcription")}
+                  >
+                    <.icon name="lucide-rotate-ccw" class="size-4" />
+                    <span class="sr-only">{gettext("Retry transcription")}</span>
+                  </Button.button>
+                  <Button.button
+                    id="studio-composer-voice"
+                    data-part="composer-voice"
+                    type="button"
+                    variant="secondary"
+                    size="icon-sm"
+                    aria-disabled={to_string(!dictating?(@dictation))}
+                    aria-pressed={dictating?(@dictation) && "false"}
+                    aria-describedby="studio-composer-dictation-status"
+                    title={dictation_title(@dictation)}
+                    class="shrink-0"
+                  >
+                    <.icon name="lucide-mic" class="size-4 group-data-[recording]/dictation:hidden" />
+                    <.icon
+                      name="lucide-square"
+                      class="hidden size-3.5 group-data-[recording]/dictation:block"
+                    />
+                    <span class="sr-only">{gettext("Dictate")}</span>
+                  </Button.button>
+                  <span
+                    id="studio-composer-dictation-status"
+                    data-part="composer-dictation-status"
+                    phx-update="ignore"
+                    aria-live="polite"
+                    class="sr-only"
+                  >{dictation_status(@dictation)}</span>
+                </div>
                 <%!-- The wrapper carries the motion: `ax-control` and
                       `ax-transition` on one element cancel each other. --%>
                 <div
@@ -673,6 +744,10 @@ defmodule LagrangeWeb.Shell.Composer do
       import hook from "@/js/studio/composer/attachment_viewer.js";
       export default hook;
     </script>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Dictation">
+      import hook from "@/js/studio/composer/dictation.js";
+      export default hook;
+    </script>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ComposerFocus">
       import hook from "@/js/studio/composer/composer_focus.js";
       export default hook;
@@ -771,7 +846,43 @@ defmodule LagrangeWeb.Shell.Composer do
   # Derived from the stem: what shows before the hook mounts.
   defp placeholder_at_rest, do: placeholder_stem() <> "..."
 
-  defp uploading?(upload), do: Enum.any?(upload.entries, &(&1.valid? and not &1.done?))
+  defp dictating?(%{available?: true}), do: true
+  defp dictating?(_dictation), do: false
+
+  defp dictation_title(%{available?: true}), do: gettext("Dictate")
+  defp dictation_title(dictation), do: dictation_status(dictation)
+
+  defp dictation_status(%{available?: true}), do: nil
+  defp dictation_status(%{detail: detail}) when is_binary(detail), do: detail
+  defp dictation_status(_dictation), do: gettext("Dictation is not available here.")
+
+  defp dictation_copy do
+    Phoenix.json_library().encode!(%{
+      dictate: gettext("Dictate"),
+      stop: gettext("Stop dictation"),
+      recording: gettext("Recording. Enter stops and inserts the text, Escape cancels."),
+      notice:
+        gettext(
+          "Recording. Your voice is sent to the transcription provider to become text, and is not kept."
+        ),
+      transcribing: gettext("Transcribing..."),
+      inserted: gettext("Dictated text inserted."),
+      cancelled: gettext("Dictation cancelled. Nothing was sent."),
+      busy: gettext("The last dictation is still being transcribed."),
+      unsupported: gettext("This browser cannot record audio for dictation."),
+      denied:
+        gettext(
+          "The microphone is blocked. Allow it in your browser's site settings, next to the address bar, then try again."
+        ),
+      noMicrophone: gettext("No microphone could be opened. Check that one is connected."),
+      nothingHeard: gettext("Nothing was heard, so nothing was inserted."),
+      partLost: gettext("Part of the dictation was not transcribed. Retry it to fill the gap."),
+      gap: gettext("[not transcribed]")
+    })
+  end
+
+  defp uploading?(upload),
+    do: Enum.any?(upload.entries, &(&1.valid? and not &1.done?))
 
   defp placeholder_copy,
     do: Phoenix.json_library().encode!(%{stem: placeholder_stem(), tails: placeholder_tails()})
