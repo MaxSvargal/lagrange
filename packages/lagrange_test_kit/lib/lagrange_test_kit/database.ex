@@ -188,6 +188,74 @@ defmodule LagrangeTestKit.Database do
     tenant_id
   end
 
+  @job_events [[:oban, :engine, :insert_job, :stop], [:oban, :engine, :insert_all_jobs, :stop]]
+
+  @doc false
+  def committing_jobs(repo) do
+    if Code.ensure_loaded?(Oban) do
+      owner = self()
+      {:ok, holder} = Agent.start(fn -> [] end)
+
+      :ok =
+        :telemetry.attach_many(
+          {__MODULE__, :jobs, owner},
+          @job_events,
+          &__MODULE__.record_jobs/4,
+          %{owner: owner, holder: holder}
+        )
+
+      ExUnit.Callbacks.on_exit(fn -> delete_jobs!(repo, owner) end)
+    end
+
+    :ok
+  end
+
+  @doc false
+  def record_jobs(_event, _measurements, meta, %{owner: owner, holder: holder}) do
+    ids =
+      for %{id: id, conflict?: false} <- List.wrap(meta[:job] || meta[:jobs]),
+          is_integer(id),
+          do: id
+
+    if ids != [] and owner in [self() | Process.get(:"$callers", [])] do
+      table = ~s|"#{meta.conf.prefix}"."oban_jobs"|
+
+      try do
+        Agent.update(holder, &[{table, ids} | &1])
+      catch
+        :exit, _ -> :ok
+      end
+    end
+
+    :ok
+  end
+
+  @doc false
+  def delete_jobs!(repo, owner \\ self()) do
+    handler = {__MODULE__, :jobs, owner}
+
+    case Enum.find(:telemetry.list_handlers(hd(@job_events)), &(&1.id == handler)) do
+      nil ->
+        :ok
+
+      %{config: %{holder: holder}} ->
+        :telemetry.detach(handler)
+        recorded = Agent.get(holder, & &1)
+        Agent.stop(holder)
+
+        fn ->
+          :ok = Ecto.Adapters.SQL.Sandbox.checkout(repo, sandbox: false)
+
+          delete_in_order!(
+            repo,
+            for({table, ids} <- recorded, do: {"DELETE FROM #{table} WHERE id = ANY($1)", [ids]})
+          )
+        end
+        |> Task.async()
+        |> Task.await(:infinity)
+    end
+  end
+
   @doc "Records a committed row of `table` that carries no tenant column, deleted with `tenant_id`."
   def committed(tenant_id, table, id) do
     Agent.update({:global, {__MODULE__, tenant_id}}, &[{table, to_string(id)} | &1])
