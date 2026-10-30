@@ -87,12 +87,10 @@ defmodule LagrangeTestKit.Config do
     if pid == self() do
       Process.get({__MODULE__, app})
     else
-      case Process.info(pid, :dictionary) do
-        {:dictionary, dictionary} ->
-          List.keyfind(dictionary, {__MODULE__, app}, 0, {nil, nil}) |> elem(1)
-
-        nil ->
-          nil
+      case Process.info(pid, {:dictionary, {__MODULE__, app}}) do
+        {_key, :undefined} -> nil
+        {_key, entries} -> entries
+        nil -> nil
       end
     end
   end
