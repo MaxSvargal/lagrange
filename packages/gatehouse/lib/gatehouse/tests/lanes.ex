@@ -200,6 +200,15 @@ defmodule Gatehouse.Tests.Lanes do
       else: default
   end
 
+  # Resolved so a sandbox profile built from a lane's TMPDIR matches the path
+  # the kernel checks (`/tmp` is a link to `/private/tmp` on macOS).
+  defp tmp_root do
+    case File.read_link("/tmp") do
+      {:ok, target} -> Path.expand(target, "/")
+      {:error, _reason} -> "/tmp"
+    end
+  end
+
   @doc """
   Runs `lanes` side by side, each its own `mix test`, a log per lane; a green
   lane prints its result line, a red one its log from the first failure. A
@@ -212,7 +221,7 @@ defmodule Gatehouse.Tests.Lanes do
     table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
 
-    dir = Path.join("/tmp", "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
+    dir = Path.join(tmp_root(), "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
 
     File.mkdir_p!(dir)
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes

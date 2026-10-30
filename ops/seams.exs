@@ -348,6 +348,8 @@
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "packages/lagrange_model_access/test/lagrange/model_access/delegated_tenant_home_test.exs" =>
+      "links a storage root from a sibling it removes on exit, never an ancestor",
     "packages/lagrange_model_access/test/lagrange/model_access/toolchain_real_path_test.exs" =>
       "links a toolchain directory to a sibling, never an ancestor",
     "packages/lagrange_storage/test/lagrange/storage/confinement_test.exs" =>

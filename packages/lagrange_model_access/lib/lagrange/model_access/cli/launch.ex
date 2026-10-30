@@ -336,8 +336,17 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   defp refusal([]), do: {:error, :no_toolchain}
 
   # Same resolver as the grant, so both name the same directory.
-  defp real_path(dir),
-    do: dir |> Path.expand() |> ExSandbox.Hardening.Confinement.resolve_executable()
+  # `resolve_executable/1` does not re-resolve a link's absolute target, so a
+  # link into `/var` or `/tmp` stays unresolved after one pass.
+  defp real_path(path, hops \\ 32)
+  defp real_path(path, 0), do: path
+
+  defp real_path(path, hops) do
+    case path |> Path.expand() |> ExSandbox.Hardening.Confinement.resolve_executable() do
+      ^path -> path
+      resolved -> real_path(resolved, hops - 1)
+    end
+  end
 
   defp carries_toolchain?(dir) do
     bin = Path.join(dir, "usr/bin")
@@ -368,13 +377,15 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   @spec confinement_opts(String.t(), [String.t()], [String.t()]) :: keyword()
   def confinement_opts(permit_path, extra_paths \\ [], candidates \\ @toolchain_candidates)
       when is_binary(permit_path) and is_list(extra_paths) and is_list(candidates) do
+    permit_path = real_path(permit_path)
+
     [
       permit_path: permit_path,
       # Appended to, never replacing, the permit path (the run's own `HOME`).
       # Each entry widens the profile by exactly itself.
       permit_extra_subpaths:
         permit_extra_subpaths(permit_path) ++
-          extra_paths ++ toolchain_grants(permit_path, candidates)
+          Enum.map(extra_paths, &real_path/1) ++ toolchain_grants(permit_path, candidates)
     ]
   end
 

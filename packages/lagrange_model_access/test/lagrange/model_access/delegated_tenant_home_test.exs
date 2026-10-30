@@ -407,7 +407,10 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
 
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/shell-here-documents-write-inside-home"
     test "a shell here-document writes its temp file inside the home", ctx do
-      home = Launch.prepare_agent_home!(storage_path(ctx))
+      storage = storage_path(ctx) <> "-link"
+      File.ln_s!(storage_path(ctx), storage)
+      on_exit(fn -> File.rm(storage) end)
+      home = Launch.prepare_agent_home!(storage)
       env = Env.pinned_env(home: home, toolchain: nil)
 
       assert String.starts_with?(Map.new(env)["TMPPREFIX"], Path.join(home, "tmp") <> "/"), """
@@ -416,15 +419,20 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       """
 
       zsh = System.find_executable("zsh")
-      sandbox_exec = System.find_executable("sandbox-exec")
 
-      if zsh && sandbox_exec do
+      if zsh && System.find_executable("sandbox-exec") do
         target = Path.join(home, "written.txt")
-        profile = ~s|(version 1)(allow default)(deny file-write* (subpath "/private/tmp"))|
         script = "cat > #{target} <<'EOF'\nwritten\nEOF"
 
+        {:ok, spec} =
+          ExSandbox.Hardening.Confinement.confine(
+            {zsh, ["-c", script]},
+            Launch.confinement_opts(storage)
+          )
+
         {output, status} =
-          System.cmd(sandbox_exec, ["-p", profile, zsh, "-c", script],
+          System.cmd(spec.cmd, spec.args,
+            cd: spec.cd,
             env: [{"PATH", "/usr/bin:/bin"} | env],
             stderr_to_stdout: true
           )

@@ -202,15 +202,17 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/pre-flight-launch-build-same"
     test "the pre-flight and the launch build the same options", ctx do
       path = storage_path(ctx)
+      {real, 0} = System.cmd("pwd", ["-P"], cd: path)
+      real = String.trim_trailing(real)
 
       # ⚠️ `model-access/FR-022` added the host's toolchain to this list, and
       # this assertion was widened by exactly that one term.
       assert Launch.confinement_opts(path) == [
-               permit_path: path,
+               permit_path: real,
                permit_extra_subpaths:
-                 Launch.permit_extra_subpaths(path) ++
+                 Launch.permit_extra_subpaths(real) ++
                    Launch.toolchain_grants(
-                     path,
+                     real,
                      Launch.toolchain_candidates()
                    )
              ]
