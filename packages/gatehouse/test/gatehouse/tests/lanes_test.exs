@@ -47,8 +47,6 @@ defmodule Gatehouse.Tests.LanesTest do
   end
 
   setup do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
     root = Fixture.write!("lanes_project", "lanes")
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
     on_exit(fn -> File.rm_rf!(root) end)

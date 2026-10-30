@@ -50,9 +50,6 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
     root: root,
     mix: mix
   } do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-
     dirs = for n <- 1..6, do: "packages/p#{n}"
 
     Repeat.packages(root, dirs, 3,
