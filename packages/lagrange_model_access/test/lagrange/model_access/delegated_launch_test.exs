@@ -117,6 +117,35 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
     end
   end
 
+  describe "a command reached through a chain of links" do
+    @tag subject: "Lagrange.ModelAccess.Cli.Launch/command-behind-link-chain-runs"
+    test "runs, because its grant names the file the kernel executes", ctx do
+      tools = storage_path(ctx) <> "-tools"
+      near = tools <> "-near"
+      far = tools <> "-far"
+      File.mkdir_p!(tools)
+      File.ln_s!(tools, near)
+      File.ln_s!(near, far)
+
+      on_exit(fn ->
+        File.rm(far)
+        File.rm(near)
+        File.rm_rf(tools)
+      end)
+
+      tool = Path.join(tools, "tool")
+      File.write!(tool, "#!/bin/sh\necho ran\n")
+      File.chmod!(tool, 0o755)
+
+      opts = Launch.port_options(Path.join(far, "tool"), [], with_storage([], ctx))
+
+      ["--", _shell, "-c", _script, "sh", confiner | rest] =
+        Enum.drop_while(Keyword.fetch!(opts, :args), &(&1 != "--"))
+
+      assert System.cmd(confiner, rest, stderr_to_stdout: true) == {"ran\n", 0}
+    end
+  end
+
   describe "🔒 the child is told it is inside bubblewrap when it is (FR-003)" do
     # ⚠️ MEASURED 2026-09-15 on the production host. Every Studio run failed
     # before it produced a single event, and the whole of the 93 bytes it wrote

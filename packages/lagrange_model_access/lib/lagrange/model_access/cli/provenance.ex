@@ -67,7 +67,7 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
           host_version: String.t() | :unknown
         }
   def executable_evidence(command \\ command()) do
-    path = ExSandbox.Hardening.Confinement.resolve_executable(command)
+    path = Lagrange.ModelAccess.Cli.Launch.resolve_command(command)
 
     %{
       path: path,

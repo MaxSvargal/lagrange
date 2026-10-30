@@ -520,9 +520,18 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     ExSandbox.Capability.check(:resource_limits).available?
   end
 
-  # Looked up in the control plane's PATH, with symlinks followed, since both
-  # bwrap binds and SBPL match the resolved path. Same resolver as the grant.
-  defp resolve_command(command), do: ExSandbox.Hardening.Confinement.resolve_executable(command)
+  @doc """
+  The file `command` names: looked up in `PATH`, then every link followed,
+  since bwrap binds and SBPL rules match the resolved path. Returns a bare
+  name unchanged when `PATH` has no such command.
+  """
+  @spec resolve_command(String.t()) :: String.t()
+  def resolve_command(command) when is_binary(command) do
+    case ExSandbox.Hardening.Confinement.resolve_executable(command) do
+      "/" <> _ = path -> real_path(path)
+      unresolved -> unresolved
+    end
+  end
 
   # The scrub always applies; `:env` carries the caller's credentials through
   # `invocation_env/1`, which appends the scrub last so it cannot be overridden.
