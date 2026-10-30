@@ -25,7 +25,7 @@ Resolving the table SHALL register nothing.
 - **WHEN** a request that runs as no test records a hostname through Pacing
 - **THEN** the hostname is in the named table and not in the test's copy
 
-### Requirement: `testing/FR-911` — a module that declares itself async never resets node-wide state
+### Requirement: `testing/FR-911` — a module that declares itself async never resets or takes over node-wide state
 
 A test-hygiene row SHALL match a node-wide reset in a test module that
 declares `async: true`. A node-wide reset is any of:
@@ -38,8 +38,20 @@ declares `async: true`. A node-wide reset is any of:
   such as `Pacing.reset` or `AuthorizationLedger.reset`
 
 Each match SHALL point to the `private_tables:` tag, to
-`LagrangeTestKit.Config.with_config/2`, or to a private stub. A module that
-does not declare `async: true` SHALL NOT match.
+`LagrangeTestKit.Config.with_config/2`, or to a private stub.
+
+A second row SHALL match, in the same modules, a takeover of state that the
+whole database cluster shares:
+
+- an `Ecto.Adapters.SQL.Sandbox.mode` call given `{:shared, _}`
+- a `Sandbox.start_owner!` call given `shared: true`
+- a SQL string holding `CREATE TRIGGER`, `DROP TRIGGER`, `DROP DATABASE` or
+  `DROP ROLE`
+
+Each match SHALL point to the kit's per-test owner and allowances for a
+shared sandbox, and to `async: false` with a `shares: [:pg_cluster]` claim
+for cluster DDL. A module that does not declare `async: true` SHALL NOT
+match either row.
 
 #### Scenario: a reset in an async module is refused {#testing/FR-911/S1}
 - **GIVEN** an added line in an `async: true` test module that calls `Pacing.reset()` through an alias
@@ -55,6 +67,16 @@ does not declare `async: true` SHALL NOT match.
 - **GIVEN** a module with no `async: true`, whose `# Sync:` reason is `node_global`, and that calls `:ets.delete_all_objects/1`
 - **WHEN** `source_rules` runs
 - **THEN** the row does not match that call
+
+#### Scenario: a shared sandbox in an async module is refused {#testing/FR-911/S4}
+- **GIVEN** an added `Ecto.Adapters.SQL.Sandbox.start_owner!(Repo, shared: true)` in the `setup_all` of an `async: true` module
+- **WHEN** `source_rules` runs
+- **THEN** it fails on that line and names the per-test owner
+
+#### Scenario: cluster DDL in an async module is refused {#testing/FR-911/S5}
+- **GIVEN** an added `Repo.query!("DROP DATABASE " <> name)` in an `async: true` module
+- **WHEN** `source_rules` runs
+- **THEN** it fails on that line and names `async: false` with `shares: [:pg_cluster]`
 
 ### Requirement: `testing/FR-912` — the kit scopes a query to the rows the calling test wrote
 
@@ -125,6 +147,11 @@ failed again. Each row SHALL hold:
 - the test file and its blob id at HEAD
 - the lane and the seed, read from the lane log
 - the branch and the HEAD commit
+- the number of tests that passed on retry in that lane run
+
+When a settle reports an unattributed job (`testing/FR-076`), the lane
+runner SHALL append a row of kind `unattributed` that names the job's worker
+module, its source file and that file's blob id, in place of a test.
 
 A write that fails SHALL be printed and SHALL NOT change the lane's result.
 
@@ -143,12 +170,22 @@ A write that fails SHALL be printed and SHALL NOT change the lane's result.
 - **WHEN** both lanes finish
 - **THEN** the one ledger holds both rows
 
+#### Scenario: an unattributed job is recorded against its worker {#testing/FR-915/S4}
+- **GIVEN** a lane in which a settle reports an unattributed job of one worker
+- **WHEN** the lane finishes
+- **THEN** the lane's result is unchanged, and the ledger holds an `unattributed` row naming that worker, its file and blob
+
 ### Requirement: `testing/FR-916` — a test over its flake budget is reported, and blocks the push that touches it
 
 The `quarantine` step SHALL read the flake ledger and drop rows older than
 14 days from the file. A test is over budget when it is not quarantined
 (`testing/FR-050`) and has two or more rows in that window whose blob id
-equals its file's blob in the current tree.
+equals its file's blob in the current tree. A row from a lane run in which
+three or more tests passed on retry SHALL NOT count towards any one test:
+the step SHALL report that run as a lane-wide burst. A worker is over budget
+in the same way when it has two or more `unattributed` rows on its file's
+current blob, and the rules below apply to it with its file in place of the
+test's.
 
 - In `prepush`, the step SHALL fail for an over-budget test only when the
   push changes the test's file or a module in its closure, or when its rows
@@ -178,6 +215,16 @@ turn every failure into a report.
 - **GIVEN** a test over its flake budget whose file the commit changes
 - **WHEN** `precommit` runs
 - **THEN** it prints the test and its rows, and the step passes
+
+#### Scenario: a lane-wide burst charges no test {#testing/FR-916/S5}
+- **GIVEN** two lane runs in which the same five tests passed on retry together, and a push that changes one of their files
+- **WHEN** `prepush` runs
+- **THEN** the step reports two lane-wide bursts and passes
+
+#### Scenario: a push that touches a worker leaving unattributed jobs fails {#testing/FR-916/S6}
+- **GIVEN** two `unattributed` rows in the last 14 days for one worker on its current blob, and a push that changes that worker's file
+- **WHEN** `prepush` runs
+- **THEN** the `quarantine` step fails, naming the worker and `Lagrange.Owner.carry/0`
 
 ### Requirement: `testing/FR-917` — the push repeat check runs the branch's changed test files until one fails
 
@@ -210,6 +257,19 @@ the failing iteration's seed:
 - **WHEN** the repeat pass runs and the fresh rerun at that seed passes
 - **THEN** the check reports the test as failing only on repetition and does not fail
 
+### Requirement: `testing/FR-918` — each browser test's requests come from their own client address
+
+The web test kit SHALL give each browser context it opens an
+`x-forwarded-for` header holding an address no other open context holds,
+from `198.18.0.0/15`. A journey's browser options SHALL be able to replace
+it. The kit SHALL expose the same header for a plain PhoenixTest test and
+for a conn test.
+
+#### Scenario: two async browser tests are throttled apart {#testing/FR-918/S1}
+- **GIVEN** an app throttle keyed by client address, and two async browser tests that each sign in until one below the limit
+- **WHEN** both tests run at once
+- **THEN** neither test is throttled
+
 ## MODIFIED Requirements
 
 ### Requirement: `testing/FR-076` — the platform kit settles a package's background jobs in one call
@@ -226,8 +286,9 @@ owner and that the caller's open transaction wrote. That holds both when
 the job's tenant is picked and when the job itself is picked. Any other
 fetch SHALL run the production query unchanged. A kit that drains scheduled
 jobs SHALL make available only the scheduled jobs it may fetch. A settle
-that ends with committed jobs on its queues that carry no owner SHALL fail
-naming them as unattributed.
+that ends with committed jobs on its queues that carry no owner SHALL print
+each one once, as unattributed, with its queue, worker and id, and SHALL NOT
+fail for them.
 
 #### Scenario: chained platform jobs settle in one call {#testing/FR-076/S1}
 - **GIVEN** a test whose work enqueues a job on one platform queue, and that job enqueues another on a second platform queue
@@ -259,10 +320,10 @@ naming them as unattributed.
 - **WHEN** concurrent tasks call `fetch_jobs/3` directly, as the locking test does
 - **THEN** they take disjoint rows as in production, and no owner filter applies
 
-#### Scenario: an unattributed job fails the settle {#testing/FR-076/S7}
+#### Scenario: an unattributed job is reported, not failed {#testing/FR-076/S7}
 - **GIVEN** a committed job with no owner meta on a platform queue
 - **WHEN** a test calls the platform kit's settle
-- **THEN** the call fails, naming the job's queue and worker as unattributed
+- **THEN** the call returns `:ok`, prints the job's queue, worker and id as unattributed, and leaves the job `available`
 
 ### Requirement: `testing/FR-048` — no test asserts a measured duration or reaches a host outside the machine to prove a timeout or an egress rule
 
@@ -276,8 +337,10 @@ pattern matches them.
 
 A test-hygiene row SHALL match a `:timer.tc` call in a test tree, outside a
 test, `describe` or module tagged `:perf`, and SHALL point to a relative
-cost compare. The kit SHALL declare a `:perf` tier whose tests run outside
-the blocking lanes, one case at a time.
+cost compare and to a fake clock for a deadline. The kit SHALL declare a
+`:perf` tier whose tests run outside the blocking lanes, one case at a
+time. A `:perf` test that bounds a duration SHALL bound it net of a
+baseline measured in the same test, the same way.
 
 #### Scenario: a timeout is the configured value {#testing/FR-048/S1}
 - **GIVEN** each bounded service adapter and a stub transport that records the request options and answers with a transport timeout
@@ -303,3 +366,8 @@ the blocking lanes, one case at a time.
 - **GIVEN** the same line in a test tagged `:perf`
 - **WHEN** `source_rules` runs
 - **THEN** the row does not match, and the test runs only in the `:perf` tier lane
+
+#### Scenario: a perf bound is net of its baseline {#testing/FR-048/S6}
+- **GIVEN** a `:perf` test that bounds a round trip carrying an injected 50 ms delay
+- **WHEN** it runs on a loaded machine
+- **THEN** it bounds the round trip minus a baseline round trip without the delay, both timed in the test, and not the round trip against the bare delay

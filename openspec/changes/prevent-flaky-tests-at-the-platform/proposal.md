@@ -23,8 +23,14 @@ records every pass on retry in a ledger that a gate acts on.
   A new hygiene row refuses a node-wide reset in a module that declares
   `async: true`: `:ets.delete_all_objects`, `:persistent_term.put` or
   `erase`, a listed library `reset`, `Req.Test.set_req_test_to_shared` or
-  `Mox.set_mox_global`. `async: false` with a `# Sync:` reason
-  (`testing/FR-081`) stays the fallback.
+  `Mox.set_mox_global`. A second row refuses, in the same modules, a shared
+  sandbox owner or mode and cluster DDL (`CREATE`/`DROP TRIGGER`,
+  `DROP DATABASE`, `DROP ROLE`). `async: false` with a `# Sync:` reason
+  (`testing/FR-081`) stays the fallback, with `shares: [:pg_cluster]` for
+  DDL.
+- **Node-global allowances.** Each browser context the kit opens sends its
+  own client address in `x-forwarded-for`, so a throttle keyed by client
+  address does not count every test as one client.
 - **Unscoped DB reads.** The test kit gains `written_here/0`, the SQL
   predicate "this test's open transaction wrote the row", which comes from
   axonn. It also gains a count helper scoped by that predicate. A new
@@ -36,24 +42,28 @@ records every pass on retry in a ledger that a gate acts on.
   reply reached the page. A journey's browser interaction, and a public kit
   helper for PhoenixTest tests, waits for both whenever the target carries a
   `phx-` event binding. A journey `shows:` that was already visible before
-  its act fails, and `stays:` is the escape hatch.
+  its act fails, and `stays:` is the escape hatch. A test whose pages flood
+  the console fails at its next interaction, and pages open with reduced
+  motion.
 - **Shared jobs.**
   - While Oban drains from a test, FairEngine fetches only the test's own
     jobs, using the drainer's process flag. Production SQL stays the code
     under test everywhere else.
   - The kits stage only their own scheduled jobs.
-  - A settle that ends with unowned committed jobs names them instead of
-    passing.
+  - A settle that ends with unowned committed jobs reports them and passes.
+    The lane runner records them against their worker, and a push that
+    touches a worker with repeated unattributed jobs fails.
   - The owner meta key becomes `lagrange_owner`.
 - **Unsupervised starts.** A new hygiene row refuses a named or unlinked
   process start in a test or setup body.
 - **Wall-clock timing.** A new hygiene row refuses `:timer.tc` in a test
-  outside a new quiet `:perf` tier.
+  outside a new quiet `:perf` tier. A `:perf` bound is net of a baseline.
 - **Flake ledger.** Every pass on retry, including the passing part of a
   partial retry, appends a row to `gatehouse/flakes.tsv` under the git common
   dir. Each row is keyed by test module and name, plus the test file's blob
   id. The `quarantine` step reports a test that passed on retry twice in 14
-  days on its current blob. Prepush fails on it only when the push touches
+  days on its current blob, leaving out lane runs in which three or more
+  tests passed on retry together. Prepush fails on it only when the push touches
   the test's file or closure, or the rows came from this branch. CI carries
   the ledger through a best-effort job cache.
 - **Repeat until failure.** The push repeat check runs the branch's changed
@@ -73,13 +83,15 @@ None.
 - `testing`:
   - private per-test tables and the reset row
   - the kit's own-row predicate and count, and the unscoped-count row
-  - the unsupervised-start row
+  - the unsupervised-start row and the shared-sandbox and DDL row
+  - a per-test client address for browser contexts
   - the flake ledger, the flake budget, and repeat until failure
   - FR-076 (a drain runs only the caller's jobs)
   - FR-048 (the timing row and the `:perf` tier)
 - `verification`:
   - the act's server-and-page ack wait and the public helper
   - the refusal of a `shows:` that was already visible before its act
+  - the per-test console-error budget and reduced motion
 
 ## Impact
 
@@ -131,8 +143,8 @@ Other:
 Cost:
 
 - a table seam in `Lagrange.Owner`
-- a test-only telemetry handler and a page listener
-- four hygiene rows
+- a test-only telemetry handler, a page listener and a console counter
+- five hygiene rows
 - a ledger file
 - a drain-time clause in FairEngine's fetch
 
@@ -141,6 +153,8 @@ Escape hatch:
 - A test can run serially with a `# Sync:` reason instead of taking a
   private table.
 - An interaction can pass `ack: false`, and `stays:` replaces `shows:`.
+- A `console_errors:` tag raises a test's budget, and a journey's browser
+  options replace the client address and reduced motion.
 - A flaky test can be quarantined with an owner and a date.
 - `GATEHOUSE_FLAKE_BUDGET=off` turns the budget into a report.
 - `GATEHOUSE_REPEAT_UNTIL_FAILURE=0` turns the repeat off.

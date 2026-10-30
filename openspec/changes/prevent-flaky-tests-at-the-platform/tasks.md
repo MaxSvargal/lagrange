@@ -1,3 +1,7 @@
+## 0. Base (framework)
+
+- [ ] 0.1 Rebase `lane/flake-platform` onto `lane/kit-retry-fixes` (03e9fd86, a0daef1b, and the kit's `committing_jobs` cleanup once it lands there). Verify: `git merge-base --is-ancestor a0daef1b HEAD`. {no-behavior: takes in fixes that task 3 and task 7 build on}
+
 ## 1. Own-row queries (framework, class 2)
 
 - [ ] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
@@ -19,20 +23,21 @@
   - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
   - Drain without `with_scheduled`.
   - Make `left/1` use the D1 condition.
-  - Fail a settle that ends with owner-less committed jobs, naming them.
+  - Report each owner-less committed job once as `unattributed job: <queue> <worker> <id>`, and still return `:ok`.
 
   Verify: `testing/FR-076/S1`, `S2`, `S3`, `S5` and `S7`.
 
 ## 3. Flake ledger and budget (framework)
 
-- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3. A failed write is printed. Verify: `testing/FR-915/S1`, `S2` and `S3`, with a stub `mix` whose first run fails two tests and whose retry fails one.
+- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
 - [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
   - It rewrites the file without rows older than 14 days.
-  - It counts rows for the current blob.
+  - It counts rows for the current blob, leaving out runs with three or more retry passes, which it reports as bursts.
+  - It applies the same budget to workers with `unattributed` rows.
   - Prepush fails only on a touched test (closure through `Affected.graph/2`) or on rows from this branch. Otherwise it reports.
   - `GATEHOUSE_FLAKE_BUDGET=off` turns failures into reports.
 
-  Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S4` against a fixture repo and ledger.
+  Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S6` against a fixture repo and ledger.
 - [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
   - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
   - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
@@ -51,10 +56,13 @@
 - [ ] 4.2 The journey runner:
   - takes a before-count and reads the target's bindings per interaction;
   - waits for the ack and for the count to change, or for the next page to connect after a redirect or a navigation;
-  - adds the connected wait to path visits and to the `:act` session setup.
+  - adds the connected wait to path visits and to the `:act` session setup;
+  - honours `expect: :event` on an act for JS-hook pushes.
 
-  Verify: `verification/FR-906/S1` to `S4` in browser journeys, `S2` with a `phx-target={@myself}` form.
+  Verify: `verification/FR-906/S1` to `S4` and `S6` in browser journeys, `S2` with a `phx-target={@myself}` form and `S6` with a hook that pushes 300 ms after the last keystroke.
 - [ ] 4.3 Before each act, the runner checks the visibility of the `shows:` selectors up to the next act. A selector already visible fails. `stays:` asserts after the act only. Verify: `verification/FR-907/S1`, `S2` and `S3`.
+- [ ] 4.4 Add the kit's `js_logger:` module, counting console errors and page errors per page guid. The runner and `after_act/2` fail past the test's budget (default 100, `console_errors:` tag), with an `on_exit` check. Kit contexts default to `reduced_motion: :reduce`. Verify: `verification/FR-908/S1`, `S2` and `S3`.
+- [ ] 4.5 Give each kit browser context an `x-forwarded-for` from `198.18.0.0/15`, allocated by counter, and add `Lagrange.TestKit.Browser.client_header/0`. Verify: `testing/FR-918/S1` with a throttle keyed through `LagrangeApp.RemoteIp.client/2`.
 
 ## 5. Private named tables and the reset row (framework, class 1)
 
@@ -77,11 +85,17 @@
   - `hygiene_node_reset` seeded with the existing hits.
 
   Verify: `testing/FR-911/S1`, `S2` and `S3`.
+- [ ] 5.4 Add the `shared_takeover` row (`async_only`, design D6) for shared sandbox mode or owner and cluster DDL, with:
+  - its anchor row;
+  - an `instead:` pointing at `{:use, LagrangeTestKit.Shares}`;
+  - `hygiene_shared_takeover` seeded with the existing hits.
+
+  Verify: `testing/FR-911/S4` and `S5`.
 
 ## 6. Start and timing rows (framework, classes 4 and 5)
 
 - [ ] 6.1 Add the body-scoped `{:call, ...}` form and the `unsupervised_start` row, which leaves `test_helper.exs` out. Add its anchor row, point `instead:` at `start_supervised`'s surface entry, and seed `hygiene_unsupervised_start`. Verify: `testing/FR-914/S1` and `S2`.
-- [ ] 6.2 Add the `timing_budget` row on `:timer.tc`, with the `:perf` tag exemption through the existing tag mechanism. Add a held `:perf` tier to `tiers.exs`, which `Ops.TierLanes` runs with `--max-cases 1`. Add the anchor row, the `instead:` surface entry, and seed `hygiene_timing_budget`. Verify: `testing/FR-048/S4` and `S5`, and `testing/FR-048/S1` to `S3` unchanged.
+- [ ] 6.2 Add the `timing_budget` row on `:timer.tc`, with the `:perf` tag exemption through the existing tag mechanism. Add a held `:perf` tier to `tiers.exs`, which `Ops.TierLanes` runs with `--max-cases 1`. Add the anchor row, the `instead:` surface entry, and seed `hygiene_timing_budget`. Verify: `testing/FR-048/S4`, `S5` and `S6`, and `testing/FR-048/S1` to `S3` unchanged.
 
 ## 7. Repeat until failure (framework)
 
@@ -93,10 +107,46 @@
 
 ## 9. Docs (framework)
 
-- [ ] 9.1 Add a `docs/agents/testing-practices.md` section on the flake ledger, the budget and repeat until failure, next to P13 (`:21`). Verify: `mix openspec.check` doc references. {no-behavior: docs for gate behaviour specified in FR-915 to FR-917}
+- [ ] 9.1 Add these to `docs/agents/testing-practices.md`:
+  - next to P13 (`:21`), a section on the flake ledger, the budget, bursts and repeat until failure;
+  - a "sync point" practice: a process with periodic work exposes a synchronous `*_now` call, such as `StageLeases.tick_now/1`, and a test calls it before it asserts on, or kills, that work (design D10);
+  - a "net of a baseline" line for `:perf` bounds.
+
+  Verify: `mix openspec.check` doc references. {no-behavior: docs for gate behaviour specified in FR-915 to FR-917 and FR-048, plus guidance for a class no row can match}
 
 ## 10. axonn adoption (follow-up, axonn repo, after the pin bump)
 
 - [ ] 10.1 Replace `shared_helpers.ex`'s `written_here/0` with the kit's, and migrate bare counts. Each migration lowers `hygiene_unscoped_count`. Verify: the axonn suites that used the local helper.
 - [ ] 10.2 Take `private_tables: [Pacing]` in the async modules that called `Pacing.reset/0`, then drop the `# Sync:` from the frame TLS handshake test (258162786). Verify: the handshake test passes under `--repeat-until-failure 20` with those modules in the same run, through the Caddy path.
 - [ ] 10.3 Remove the local journey waits that the ack makes redundant, including the one 3044856ba added, and rename any `axonn_owner` reads. Verify: the axonn browser journeys pass under `GATEHOUSE_REPEAT_UNTIL_FAILURE=10`.
+- [ ] 10.4 Drop BrowserCase's per-test `x-forwarded-for` in favour of the kit's, and add `expect: :event` to the debounced editor's acts. Verify: the auth-throttled journeys and the editor journeys pass under `GATEHOUSE_REPEAT_UNTIL_FAILURE=10`.
+
+## Pass 2 answers (deflake-lane root causes, 2026-10-30)
+
+- **Class 1, shared sandbox in async modules.** Folded into FR-911 as a
+  second `async_only` row (task 5.4). A wrapper helper is matched where it
+  is defined.
+- **Class 2, committed leftovers and settle theft.** D1 confirmed. The
+  unattributed default is now report-and-record: the settle passes, the
+  ledger charges the worker, and a push touching that worker fails
+  (FR-076/S7, FR-915/S4, FR-916/S6). Failing the settle would blame
+  whichever test settles next. The `committing_jobs` cleanup is a
+  dependency (task 0.1).
+- **Class 3, cluster DDL in async modules.** The DDL half of the task 5.4
+  row. The fix it names is `async: false` with `shares: [:pg_cluster]`.
+- **Class 4, unscoped global reads.** Confirms FR-912 and FR-913. Nothing
+  new.
+- **Class 5, wall-clock deadlines.** Confirms FR-048. Adds net-of-baseline
+  (FR-048/S6, task 9.1).
+- **Class 6, node-global allowances.** New FR-918 (task 4.5). axonn drops its
+  BrowserCase header (task 10.4).
+- **Class 7, host starvation.** New verification/FR-908: a console budget
+  and a reduced-motion default (task 4.4).
+- **Class 8, tooling.** Rebase first (task 0.1). D3's reuse record and D8
+  are updated.
+- **Class 9, missing sync point.** Guidance only (D10, task 9.1).
+- **Class 10, unreproduced.** Treated as data. It led to the lane-wide burst
+  rule (FR-916/S5).
+- **Pass-1 risk: the debounced editor's push.** Resolved by `expect: :event`
+  per act (FR-906/S6, tasks 4.2 and 10.4). Treating any `phx-hook` as a
+  binding was rejected.

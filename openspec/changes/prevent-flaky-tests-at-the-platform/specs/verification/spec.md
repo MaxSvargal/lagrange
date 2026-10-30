@@ -21,7 +21,9 @@ wait for the next page's LiveView to connect.
 The kit SHALL expose the same wait as a public helper that takes a session
 and an interaction. A path visit, and the session given to an `:act`
 context, SHALL wait for the LiveView to connect. An interaction given
-`ack: false` SHALL NOT wait.
+`ack: false` SHALL NOT wait. An interaction given `expect: :event` SHALL
+wait as a bound one does, for an event that a JS hook pushes, including one
+it pushes after a debounce.
 
 #### Scenario: an expectation runs after the server handled the click {#verification/FR-906/S1}
 - **GIVEN** a journey that clicks a button whose handler sets a dirty mark, on a page that already shows a dirty-mark selector before the click
@@ -48,6 +50,11 @@ context, SHALL wait for the LiveView to connect. An interaction given
 - **WHEN** the click's event is handled
 - **THEN** the helper returns, and it never returns before the server's reply reached the page
 
+#### Scenario: a debounced hook push is waited on when the act expects it {#verification/FR-906/S6}
+- **GIVEN** an editor whose JS hook pushes its content 300 ms after the last keystroke, and an act that types into it with `expect: :event`
+- **WHEN** the act runs
+- **THEN** the act returns only after the hook's event was handled and its reply reached the page
+
 ### Requirement: `verification/FR-907` — a journey expectation that was already visible before its act is refused
 
 Before each act, the journey runner SHALL check which `shows:` selectors of
@@ -73,3 +80,28 @@ visible after the act, and SHALL NOT be checked before it.
 - **GIVEN** the same act followed by `stays: {:part, "toolbar"}`, which is visible before and after the click
 - **WHEN** the journey runs
 - **THEN** the expectation passes
+
+### Requirement: `verification/FR-908` — a browser test whose page floods the console fails fast, and pages run without motion
+
+The web test kit SHALL count, per test, the error-level console messages
+and page errors of every page the test opens. When a test's count passes
+its budget (default 100, set by a `console_errors:` tag), the journey runner
+and the ack helper SHALL fail the test at its next interaction or wait,
+naming the most frequent message and its count. A test SHALL fail the same
+way at its end. The browser contexts the kit opens SHALL request reduced
+motion unless a journey's browser options say otherwise.
+
+#### Scenario: a hook that re-pushes while disconnected fails the test fast {#verification/FR-908/S1}
+- **GIVEN** a page whose hook pushes in a loop while its LiveView is disconnected, logging an error each time
+- **WHEN** a journey runs its next act on that page
+- **THEN** the journey fails at that act, naming the repeated message and its count, before the step's timeout
+
+#### Scenario: a few console errors stay under the budget {#verification/FR-908/S2}
+- **GIVEN** a page that logs three console errors while loading
+- **WHEN** a journey runs on it
+- **THEN** the journey's result does not depend on those errors
+
+#### Scenario: pages open with reduced motion {#verification/FR-908/S3}
+- **GIVEN** a journey with no browser options
+- **WHEN** its page evaluates `matchMedia('(prefers-reduced-motion: reduce)').matches`
+- **THEN** the result is true
