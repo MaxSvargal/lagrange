@@ -324,7 +324,10 @@ defmodule LagrangeTestKit do
     case LagrangeTestKit.Bucket.provision(config, env) do
       {:ok, name} ->
         Application.put_env(app, key, Keyword.put(config, :bucket, name))
-        ExUnit.after_suite(fn _ -> LagrangeTestKit.Bucket.remove(name, config, env) end)
+
+        ExUnit.after_suite(
+          after_last_run(fn _ -> LagrangeTestKit.Bucket.remove(name, config, env) end)
+        )
 
       {:fallback, reason} ->
         IO.puts(
@@ -338,7 +341,7 @@ defmodule LagrangeTestKit do
   defp use_storage({app, key, root}) do
     folder = LagrangeTestKit.Storage.provision(root)
     Application.put_env(app, key, Keyword.put(Application.get_env(app, key, []), :root, folder))
-    ExUnit.after_suite(fn _ -> File.rm_rf(folder) end)
+    ExUnit.after_suite(after_last_run(fn _ -> File.rm_rf(folder) end))
   end
 
   defp start_database(repos, migrations, opts, env) do

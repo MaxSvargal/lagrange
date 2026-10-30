@@ -383,34 +383,39 @@ defmodule Gatehouse.Tests.Lanes do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
 
-    failed =
+    tests =
       for [_, location] <-
             Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
           uniq: true,
           do: location
 
-    failed =
-      failed ++
-        for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
-            {files, 0} =
-              System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"], cd: cd),
-            file <- String.split(files, "\n", trim: true),
-            uniq: true,
-            do: file
+    files =
+      for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
+          {files, 0} =
+            System.cmd("git", ["grep", "-l", "defmodule #{module} do", "--", "test"], cd: cd),
+          file <- String.split(files, "\n", trim: true),
+          uniq: true,
+          do: file
+
+    failed = tests ++ files
 
     if failed != [] and length(failed) <= 10 do
       retry = Path.join(dir, "#{name}-retry.log")
       Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
+      File.rm(retry)
 
-      {_out, retry_status} =
-        System.cmd(
-          "/bin/sh",
-          ["-c", ~S(exec "$@" >"$0" 2>&1), retry, "mix", "test" | tag_filters(args) ++ failed],
-          cd: cd,
-          env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
-        )
+      passed? =
+        Enum.all?(retry_commands(args, tests, files), fn command ->
+          {_out, retry_status} =
+            System.cmd("/bin/sh", ["-c", ~S(exec "$@" >>"$0" 2>&1), retry, "mix" | command],
+              cd: cd,
+              env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
+            )
 
-      if retry_status == 0 do
+          retry_status == 0
+        end)
+
+      if passed? do
         Mix.shell().error("  #{name}: flaky, passed on retry: #{Enum.join(failed, ", ")}")
         0
       else
@@ -422,6 +427,18 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _root, _dir, _tmp, status), do: status
+
+  @doc false
+  @spec retry_commands([String.t()], [String.t()], [Path.t()]) :: [[String.t()]]
+  def retry_commands(args, tests, files) do
+    filters = tag_filters(args)
+    only = Enum.flat_map(tests, &["--only", "location:" <> &1])
+    paths = tests |> Enum.map(&(&1 |> String.split(":") |> hd())) |> Enum.uniq()
+
+    for {selection, paths} <- [{only, paths}, {[], files}],
+        paths != [],
+        do: ["test" | filters ++ selection ++ paths]
+  end
 
   defp ports(table, env) do
     ports = SuiteChecks.free_ports(call(table, :ports, [], []))
