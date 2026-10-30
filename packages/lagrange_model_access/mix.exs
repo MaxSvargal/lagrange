@@ -109,7 +109,7 @@ defmodule LagrangeModelAccess.MixProject do
        override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
-      {:muontrap, path: "../../vendor/muontrap", override: true},
+      {:muontrap, path: "../../third_party/muontrap", override: true},
       {:thousand_island, "~> 1.5"}
     ]
   end
