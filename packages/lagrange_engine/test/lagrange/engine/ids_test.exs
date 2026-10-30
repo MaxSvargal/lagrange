@@ -14,6 +14,13 @@ defmodule Lagrange.Engine.IdsTest do
 
   defp within?(id, {floor, ceiling}), do: id >= floor and id <= ceiling
 
+  defp uuid_v7(at) do
+    ns = DateTime.to_unix(at, :nanosecond)
+    fraction = div(rem(ns, 1_000_000) * 4096, 1_000_000)
+    <<rand_b::62, _::2>> = :crypto.strong_rand_bytes(8)
+    Ecto.UUID.cast!(<<div(ns, 1_000_000)::48, 7::4, fraction::12, 2::2, rand_b::62>>)
+  end
+
   @tag subject: "Lagrange.Engine.Ids#range"
   property "an id created inside the range is within its bounds, one outside is not" do
     check all(
@@ -25,11 +32,11 @@ defmodule Lagrange.Engine.IdsTest do
           ) do
       bounds = Ids.bounds(at(from), at(from + span))
 
-      assert within?(Ash.UUIDv7.generate(at(from + offset)), bounds)
-      assert within?(Ash.UUIDv7.generate(at(from)), bounds)
-      assert within?(Ash.UUIDv7.generate(at(from + span)), bounds)
-      refute within?(Ash.UUIDv7.generate(at(from - before)), bounds)
-      refute within?(Ash.UUIDv7.generate(at(from + span + later)), bounds)
+      assert within?(uuid_v7(at(from + offset)), bounds)
+      assert within?(uuid_v7(at(from)), bounds)
+      assert within?(uuid_v7(at(from + span)), bounds)
+      refute within?(uuid_v7(at(from - before)), bounds)
+      refute within?(uuid_v7(at(from + span + later)), bounds)
     end
   end
 end
