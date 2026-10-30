@@ -688,8 +688,8 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :project_badge, :string, default: nil
 
   # Where a part with no mention goes if sent now (`studio/FR-235`), at the top
-  # left of the field, after the project a new conversation opens in
-  # (`studio/FR-598`). Not a control: no list, no pick, nothing to activate
+  # left of the field, after the project a new conversation opens in.
+  # Not a control: no list, no pick, nothing to activate
   # (`/S7`). Mentions and commands change where words go.
   defp addressee_tag(assigns) do
     ~H"""

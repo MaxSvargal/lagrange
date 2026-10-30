@@ -74,8 +74,8 @@ defmodule LagrangeWeb.Shell.UI.GuidePanelTest do
     assert attribute(panel, "data-region") == "canvas"
   end
 
-  @tag subject: ["LagrangeWeb.Shell.UI.GuidePanel/actions-wrap-below-mute", "studio/FR-383/S8"]
-  test "the actions wrap below the mute choice rather than cover it (studio/FR-383/S8)" do
+  @tag subject: "LagrangeWeb.Shell.UI.GuidePanel/actions-wrap-below-mute"
+  test "the actions wrap below the mute choice rather than cover it" do
     footer = LazyHTML.query(panel(), ~s|[data-part="guide-footer"]|)
     actions = LazyHTML.query(footer, ~s|[data-part="guide-actions"]|)
 

@@ -52,7 +52,7 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
           current view is a pill with glyph and word, the rest bare glyphs
           (named by `aria-label`) with hairlines between. One thumb slides to
           the pressed member on the client; the press never waits for the
-          server (`studio/FR-597`). --%>
+          server. --%>
     <div
       id="studio-views"
       data-part="studio-views"

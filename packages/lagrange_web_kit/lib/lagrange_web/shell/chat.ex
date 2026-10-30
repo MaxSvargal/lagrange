@@ -198,7 +198,7 @@ defmodule LagrangeWeb.Shell.Chat do
         {gettext("No conversation selected.")}
       </p>
       <%!-- With no conversation the dock starts a new one in the open
-            project (`studio/FR-598`). --%>
+            project. --%>
       <div :if={!@selected_conversation_id && @composer != []} class="flex-1" />
       <div
         :if={@selected_conversation_id || @composer != []}

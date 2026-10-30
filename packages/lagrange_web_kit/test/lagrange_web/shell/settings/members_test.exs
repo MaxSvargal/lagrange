@@ -16,10 +16,7 @@ defmodule LagrangeWeb.Shell.Settings.MembersTest do
     assert Members.removal_confirmation(entry, nil) == nil
   end
 
-  @tag subject: [
-         "LagrangeWeb.Shell.Settings.Members/founder-own-row-offers-no-removal",
-         "studio/FR-027/S5"
-       ]
+  @tag subject: "LagrangeWeb.Shell.Settings.Members/founder-own-row-offers-no-removal"
   test "the founder's own row offers no removal; an invited member's does" do
     entry = %{membership: %{id: "m1", user_id: "u1"}}
 
