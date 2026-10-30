@@ -121,11 +121,22 @@ defmodule Lagrange.Engine.Promoted.LetTheKitDriveStages.LeftRunningTest do
 
     left =
       for _slot <- 1..2 do
-        assert {:ok, pid} = StageRunner.start(fn -> receive(after: (60_000 -> :ok)) end)
+        assert {:ok, pid} = start_when_free(fn -> receive(after: (60_000 -> :ok)) end)
         pid
       end
 
     :persistent_term.put({Lagrange.Engine.Promoted.LetTheKitDriveStages, :left}, left)
+  end
+
+  defp start_when_free(fun) do
+    with {:error, :at_capacity} <- StageRunner.start(fun) do
+      for pid <- Enum.take(Task.Supervisor.children(Lagrange.Engine.StageSupervisor), 1) do
+        ref = Process.monitor(pid)
+        assert_receive {:DOWN, ^ref, :process, _, _}, 30_000
+      end
+
+      start_when_free(fun)
+    end
   end
 end
 
