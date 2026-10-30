@@ -59,6 +59,7 @@ defmodule LagrangeTestKit.MixProject do
       {:mox, "~> 1.2"},
       {:picosat_elixir, "~> 0.2", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
+      {:oban, "~> 2.19", only: :test},
       gatehouse()
     ]
   end

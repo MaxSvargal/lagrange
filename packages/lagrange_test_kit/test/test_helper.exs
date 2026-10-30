@@ -17,6 +17,8 @@ LagrangeTestKit.start(
           "CREATE POLICY lagrange_tenant ON kit_isolated_rows USING (#{tenant}) WITH CHECK (#{tenant})"
         ],
         do: Ecto.Adapters.SQL.query!(KitTest.Repo, sql, [])
+
+    Ecto.Migrator.run(KitTest.Repo, [{1, KitTest.ObanJobs}], :up, all: true, log: false)
   end,
   sandbox: :manual
 )

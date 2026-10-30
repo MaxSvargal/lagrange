@@ -90,6 +90,7 @@ defmodule LagrangeTestKit.DataCase do
 
       tags[:committing] ->
         :ok = SQL.Sandbox.checkout(repo, sandbox: false)
+        LagrangeTestKit.Database.committing_jobs(repo)
 
       true ->
         pid = LagrangeTestKit.LazyOwner.start!(repo, shared: not tags[:async])

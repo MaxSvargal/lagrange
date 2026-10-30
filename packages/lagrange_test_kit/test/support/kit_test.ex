@@ -135,3 +135,11 @@ defmodule KitTest.Endpoint do
 
   plug(KitTest.Router)
 end
+
+defmodule KitTest.ObanJobs do
+  @moduledoc false
+  use Ecto.Migration
+
+  def up, do: Oban.Migration.up()
+  def down, do: Oban.Migration.down(version: 1)
+end
