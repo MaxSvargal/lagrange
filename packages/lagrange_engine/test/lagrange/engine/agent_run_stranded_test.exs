@@ -19,9 +19,6 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
 
   import Lagrange.TestKit.Context, only: [scope_for: 1]
 
-  # ⚠️ Earned by ONE test: `🔒 run concurrently against a live cancellation`.
-  @moduletag :committing
-
   require Ash.Query
 
   alias Lagrange.Engine
@@ -107,9 +104,11 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
   end
 
   describe "🔒 the sweep's write refuses a run that moved underneath it (D1, 4.2)" do
+    @tag :committing
     @tag subject: "Lagrange.Engine.Admission/run-concurrently-against-live-cancellation"
     test "🔒 run concurrently against a live cancellation, exactly one commits" do
       ctx = context()
+      LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo, ctx.tenant.id)
 
       # ⚠️ Twenty-five times, for the reason `Lagrange.Engine.GatesTest`'s
       # concurrent case gives: a race guarded by a single attempt is a coin
@@ -259,7 +258,6 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
     @tag subject: "Lagrange.Engine/run-parked-open-gate-survives"
     test "🔒 a run parked at an open gate survives another tenant's pass", ctx do
       _other = Generators.Tenancy.active_tenant()
-      LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo, _other.id)
 
       held = held_run(ctx, gate?: true, stage?: false, sandbox?: false)
       age!(held, 20)
@@ -430,7 +428,6 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
   # context.
   defp context do
     tenant = Generators.Tenancy.active_tenant()
-    LagrangeTestKit.Database.committing_tenant(Lagrange.Platform.TestRepo, tenant.id)
     scope = scope_for(tenant.id)
     project = Generators.project(owner_ref: tenant.id, name: "stranded-test")
 

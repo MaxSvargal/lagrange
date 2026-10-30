@@ -1,5 +1,5 @@
 {
-  "text": "Add a pricing page with three tiers and a monthly toggle.",
+  "text": "Add a pricing section with three tiers and a monthly toggle.",
   "usage": {
     "type": "tokens",
     "input_tokens": 98,

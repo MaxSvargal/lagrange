@@ -6,12 +6,13 @@ defmodule LagrangeMedia.OpenAITest do
 
   use LagrangeMedia.ProviderCase, script: Script
 
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/recorded-reply-reads-as-text"
   test "the recorded reply reads as the text, no word timings, and the audio seconds" do
     assert {:ok, {:done, result}} = OpenAI.submit(Script.request(), Script.opts(:complete))
 
     assert result == %{
              media_type: "text/plain",
-             text: "Add a pricing page with three tiers and a monthly toggle.",
+             text: "Add a pricing section with three tiers and a monthly toggle.",
              words: [],
              cost: LagrangeMedia.Cost.new(:audio_second, 12)
            }
@@ -19,6 +20,7 @@ defmodule LagrangeMedia.OpenAITest do
     assert OpenAI.estimate(Script.request(), []) == {:ok, result.cost}
   end
 
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/clip-sent-as-recorded"
   test "the clip is sent as recorded, with the model, the hint as prompt and json" do
     test = self()
     opts = Keyword.put(Script.opts(:complete), :model, "gpt-transcribe")
@@ -41,6 +43,7 @@ defmodule LagrangeMedia.OpenAITest do
     assert body =~ ~s(name="response_format"\r\n\r\njson)
   end
 
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/each-refusal-own-outcome"
   test "each refusal is its own outcome" do
     opts = Script.opts(:complete)
 
@@ -55,6 +58,7 @@ defmodule LagrangeMedia.OpenAITest do
     end
   end
 
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/unreachable-provider"
   test "an unreachable provider is :unreachable" do
     opts = Script.opts(:complete)
     Req.Test.stub(OpenAI, &Req.Test.transport_error(&1, :econnrefused))
@@ -62,6 +66,7 @@ defmodule LagrangeMedia.OpenAITest do
     assert {:error, :unreachable} = OpenAI.submit(Script.request(), opts)
   end
 
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/no-credential-sends-nothing"
   test "no credential is :not_configured, and nothing is sent" do
     Req.Test.stub(OpenAI, fn _conn -> flunk("sent without a credential") end)
 
