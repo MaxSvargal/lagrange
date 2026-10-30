@@ -3,333 +3,409 @@
 For the motivation, see proposal.md under Why. This section covers only what
 the approach depends on, as of 52c82093.
 
-- **Retries.** `Gatehouse.Tests.Lanes.retry_failures/6`
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:381-424`) reruns up to
-  10 failed tests alone. When a rerun passes, it prints
-  `flaky, passed on retry` (line 414), returns 0, and keeps nothing.
-- **Shared stores.** The store sits under `git rev-parse --git-common-dir`
-  (`packages/gatehouse/lib/gatehouse/tests/store.ex:13-15`), so every
-  worktree shares it. The catch ledger follows the same rule
-  (`packages/gatehouse/lib/gatehouse/catches.ex:12-17`), and CI copies it out
-  as an artifact (`ci/gate.gitlab-ci.yml`, `.lagrange_catches`).
-- **Full-run split.** The `--full` path (`lanes.ex:136-138`) uses
-  `side_by_side_lanes`, which hands ExUnit `--partitions` (`lanes.ex:749`).
-  That splits files by hash, not by duration. The affected path already
-  balances by recorded duration through `split/6` (`lanes.ex:702-710`), using
-  `Affected.async_weighted/4` and `Affected.balanced/3`
-  (`packages/gatehouse/lib/gatehouse/tests/affected.ex:283`, `:301`).
-- **Job settles.**
-  - `Lagrange.Platform.Test.settle/1`
-    (`packages/lagrange_kernel/lib/lagrange/test_kit/test.ex:33-84`) drains
-    the kernel, billing and storage queues with `Oban.drain_queue/1`.
-  - `left/1` (lines 73-84) selects every available job, whoever enqueued it.
-  - The engine kit's `drain/3` and `jobs_left/1`
-    (`packages/lagrange_engine/lib/lagrange/test_kit/test.ex:550-564`, `:615`)
-    work the same way.
-  - Oban's drainer calls `conf.engine.fetch_jobs/3` in the caller's process
-    (`deps/oban/lib/oban/queues/drainer.ex:70-71`, Oban 2.24.1).
-  - In `:test`, FairEngine stamps `meta["axonn_owner"]` on every insert from
-    a process with an owner
-    (`packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex:150-162`),
-    and `fetch_jobs/3` is defined at line 58.
-  - FR-076 already promises "the jobs that the calling test's work left".
-    The code does not keep that promise.
+- **Retries.**
+  - `Gatehouse.Tests.Lanes.retry_failures/6`
+    (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:381-424`) parses
+    `file:line` locations and setup_all modules from the lane log, then
+    reruns up to 10 of them in one `mix test`.
+  - When the rerun exits 0, it prints `flaky, passed on retry` (line 414)
+    and keeps nothing. A partial pass also keeps nothing.
+- **Per-lane ports.** Free ports per lane come from the private
+  `ports(table, env)` (`lanes.ex:426`).
+- **Shared ledger path.** The catch ledger's path helper
+  `Gatehouse.Catches.path/1` (`packages/gatehouse/lib/gatehouse/catches.ex:12-17`)
+  is hard-wired to `ledger.tsv` under the git common dir, which every
+  worktree shares. `Store.prune/2` (`store.ex:114`) deletes key files by
+  mtime and has no row pruning.
+- **Quarantine step.** `gatehouse.quarantine --check` runs in both gates
+  (`packages/gatehouse/lib/gatehouse/steps.ex:56-61`,
+  `ops/lib/gates.ex:301-306`). Neither caller passes the gate's name.
+- **Oban drains.**
+  - The drainer sets `:oban_draining` for the duration of a drain
+    (`deps/oban/lib/oban/queues/drainer.ex:12,25`, Oban 2.24.1) and fetches
+    through `conf.engine.fetch_jobs/3` in the caller's process (`:70-71`).
+  - With `with_scheduled`, it first runs `update_all` over every scheduled
+    and retryable job in the queue (`stage_scheduled`, `:27-40`).
+- **FairEngine fetch.**
+  - `fetch_jobs/3` (`packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex:58-100`)
+    picks tenants in a recursive `keys` CTE, then the jobs in a locking
+    `LATERAL`, each bounded by `demand`.
+  - In `:test`, inserts stamp `meta["axonn_owner"]`
+    (`carry_owner/1`, `:150-162`).
+  - `LagrangeTestKit.Owner.handle_event` reads the same key back.
+- **Kit settles.**
+  - `Lagrange.Platform.Test.settle/2`
+    (`packages/lagrange_kernel/lib/lagrange/test_kit/test.ex:55-64`) returns
+    `:ok` on the first pass that runs nothing.
+  - Its `left/1` (`:73-84`) selects every available job on its queues.
+  - The engine kit's `drain/3` (`packages/lagrange_engine/lib/lagrange/test_kit/test.ex:550-564`)
+    passes `with_scheduled`. Its `jobs_left/1` (`:615`) is already scoped by
+    run id.
+- **Tests that call the fetch directly.**
+  - `fair_engine_locking_test.exs` inserts owner-less rows (`:63`) and
+    fetches from `Task.async` (`:78`, `:97`, `:163`).
+  - `fair_engine_test.exs` and axonn's `fair_fetch_test.exs` call
+    `Oban.Engine.fetch_jobs` from the test process.
 - **Owners.**
   - `Lagrange.Owner` (`packages/lagrange_resource/lib/lagrange/owner.ex`)
-    delegates to `LagrangeTestKit.Owner` in `:test` and is plain `$callers`
-    in any other environment.
-  - `LagrangeTestKit.Owner.value/2`
-    (`packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex:122`) already
-    reads a key from the nearest process dictionary along the owner chain.
-- **Named node tables.**
-  - Pacing keeps `@table __MODULE__.Table`
-    (`packages/lagrange_hosting/lib/lagrange/hosting/routing/pacing.ex:50`,
-    created at `:195`). `reset/0` at `:109` empties it, and
-    `packages/lagrange_hosting/surface.baseline:544` marks that function
-    `test-only`.
-  - The same pattern appears in `authorization_ledger.ex:66,157`,
-    `refusal_collector.ex:73` and `credential_probe/secrets.ex:70`.
-- **Hygiene rows.** `LagrangeGen.TestHygiene`
-  (`packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex:22-131`) holds
-  them, and `Gatehouse.SourceRules.TestHygiene` runs them (FR-053). An added
-  hit is refused, and existing hits count against `test.ceiling`. The
-  `polls` row's `@deadline` regex (line 19) already catches
-  `System.monotonic_time(...) -`. Nothing catches `:timer.tc`.
-- **Journey browser acts.**
-  - The journey runner
-    (`packages/lagrange_test_kit_web/lib/lagrange/test_kit/journey/runner.ex`)
-    waits for `[data-phx-main].phx-connected` after a visit (`:135`) and
-    asserts `shows:` through `PhoenixTest.assert_has` (`:233-245`).
-  - Nothing ties an expectation to the server having handled the act, so a
-    selector already in the page passes at once. axonn 3044856ba is that
-    case.
-- **Shell sandbox stage.** `LagrangeWeb.Shell.Hooks`
-  (`packages/lagrange_web_kit/lib/lagrange_web/shell/hooks.ex:22-26`) already
-  compiles a `:sandbox` stage that is empty outside `:test`, gated on
-  `config :lagrange_web_kit, :sql_sandbox`.
-- **Browser pool.** phoenix_test_playwright 0.17.0 checks a browser out of
-  `:default_pool` per module in `setup_all`. `new_session` opens a fresh
-  BrowserContext per test (runner `:290-303`). Journey browser modules run
-  `async: false` (`journey.ex:87`), so a lane already holds one browser and
-  opens one context per test.
-- **Lagrange contract lanes.** `ops/lib/lanes.ex:249-269` runs every
-  non-draft grader on every gate. `due_tiers/0` (`:272-300`) skips already
-  passed files through `Closure.unpassed_in/3`.
+    delegates to `LagrangeTestKit.Owner` in `:test`.
+  - `LagrangeTestKit.Owner.lookup/0` searches the caller chain and registers
+    the caller under the owner it finds.
+  - `value/2` (`owner.ex:122`) reads a key along `chain/0`.
+- **Pacing.**
+  - `@table __MODULE__.Table` is created at `pacing.ex:194`.
+  - `reset/0` is at `:109` and is marked `test-only` at
+    `surface.baseline:544`.
+  - The GenServer writes the table from `handle_cast({:confirm, ...})`, a
+    `Task.start` it spawns (`:216-222`), `handle_info({:issued, ...})`
+    (`:229`) and its sweep timer.
+  - `ready?` calls `:ets.whereis(@table)`.
+  - `AuthorizationLedger.reset/0` is listed as `dead`, not `test-only`
+    (`surface.baseline:57`).
+- **Hygiene rows.**
+  - The rows live in `LagrangeGen.TestHygiene`
+    (`packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex:22-131`).
+  - Its `findings/2` serves `source_rules` and `mix lagrange_gen.check_tests`.
+  - `{:call, mfas}` resolves an alias with `Module.concat`
+    (`:290-299`), so `Pacing.reset()` written through an alias never equals
+    the full module.
+  - The `{:host, []}` row is exempted by tag (`:355-401`).
+  - Ceilings are `hygiene_<row>` (`:175-176`).
+  - `Ops.KitSurface` (`ops/lib/kit_surface.ex:229-275`) requires every
+    row's `instead:` to name a kit surface entry.
+- **Journey runner.**
+  - In `packages/lagrange_test_kit_web/lib/lagrange/test_kit/journey/runner.ex`,
+    `visit :run` waits for `[data-phx-main].phx-connected` (`:135`).
+  - A path visit (`:154-160`) does not wait.
+  - `:act` contexts get a fresh session per attempt (`:318-329`).
+  - `shows:` uses `PhoenixTest.assert_has` (`:233-245`), which matches
+    `visible=true` (phoenix_test_playwright 0.17.0, `playwright.ex:758`).
+- **LiveView telemetry.** LiveView 1.2.12 emits
+  `[:phoenix, :live_view | :live_component, :handle_event, :stop]`
+  (`channel.ex:569`, `:858`). Hooks are unavailable to stateful components.
+  Phoenix's JS `Socket.onMessage/1` and `LiveSocket.getSocket/0` are public.
+- **Repeat steps.**
+  - `Repeat.packages/4` (`repeat.ex:23-55`) runs whole suites of changed
+    packages under seeds.
+  - `Repeat.product/3` (`:94`) selects changed files and skips files
+    recorded steady (`:103-113`).
+- **Browser pool.** phoenix_test_playwright 0.17.0 checks a pool browser
+  out per module in `setup_all`. `new_session` opens a fresh BrowserContext
+  per test.
+- **CI.** `.lagrange_gate` extends `.lagrange_toolchain` and
+  `.lagrange_catches` (`ci/gate.gitlab-ci.yml:9-38`), with `GIT_DEPTH: 50`.
 - **axonn.**
-  - `written_here/0` and `own_run_ids/1` live in
+  - `written_here/0` lives at
     `apps/axonn_web/test/support/shared_helpers.ex:158-170`.
-  - ccbd7f353 traced a count leak to concurrent `:committing` modules.
+  - ccbd7f353 traced a count leak to `:committing` modules.
   - 258162786 made the frame TLS test serial because other async modules
     call `Pacing.reset/0`.
+  - 3044856ba waited on a selector that was already in the page.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Each of the five classes is either impossible through a kit default, or
-  refused on an added line by a check that already runs in `precommit`.
-- A pass on retry becomes durable data that a gate acts on.
+- Each class is either impossible through a kit default, or refused on an
+  added line by a row that `LagrangeGen.TestHygiene` serves to every
+  reader.
+- Production SQL stays the code under test.
+- A pass on retry becomes durable data that a gate acts on, without blocking
+  a push that did not cause the flake.
 
 **Non-Goals:**
 
-- New gate steps where an existing step can carry the check. The budget
-  rides the `quarantine` step, the repeat run rides `package_repeat` and
-  `product_repeat`, and the lint rows ride `source_rules`.
-- A change to app code outside test builds, apart from the table seam's
-  inlined no-op.
+- New gate steps. The budget rides the `quarantine` step, the repeat rides
+  `package_repeat` and `product_repeat`, and the rows ride `source_rules`.
+- Lane rebalancing and the contract-grader skip. See the proposal's
+  Non-Goals.
 
 ## Decisions
 
 The groups are ordered by expected flake reduction per unit of work. The
-order in tasks.md follows it.
+order in tasks.md follows it, with `written_here` first because D1 uses it.
 
-### D1. Scope the drain in FairEngine's `:test` fetch (class 4)
+### D1. Scope fetches during a drain, inside the CTE and the LATERAL (class 4)
 
-FairEngine's `fetch_jobs/3` gains a `:test`-only clause. When
-`Lagrange.Owner.lookup/0` returns an owner, the fetch adds this condition to
-the query:
+- **Where the filter applies.** `fetch_jobs/3` adds the owner condition only
+  when `Process.get(:oban_draining)` is true and `Lagrange.Owner.lookup/0`
+  returns an owner. The kits' `left/1` uses the same condition. Producers,
+  direct fetches and the locking test keep the production query.
+- **The condition.**
 
-`meta->>'axonn_owner' = <owner text> OR (meta->>'axonn_owner' IS NULL AND <written_here>)`
+  ```
+  meta->>'lagrange_owner' = <owner> OR (meta->>'lagrange_owner' IS NULL AND <written_here>)
+  ```
 
-`left/1` and `jobs_left/1` use the same condition. Because Oban's drainer
-fetches in the caller's process, every `Oban.drain_queue` from a test is
-scoped. That covers both kits' settles and any direct drain. It is one
-clause in one module, and every settle caller benefits with no migration.
-
-- Alternative: filter in each kit's `drain/1`. Rejected, because
-  `Oban.drain_queue` has no job filter and the kits would have to
-  reimplement the drainer.
-- Alternative: give each test its own queue prefix. Rejected, because it
-  costs a schema per test.
-- A job inserted by a process with no owner, inside the test's transaction,
-  still matches through `written_here`.
+  It goes into both the `keys` CTE probes and the `LATERAL`. If it sat only
+  on the outer select, foreign rows would fill a tenant's `demand` and
+  starve the test's own jobs.
+- **Rejected alternative:** gating on `Mix.env() == :test`. That would swap
+  in different SQL under every test, and the locking test would fail on its
+  owner-less rows.
+- **Scheduled jobs.** The kits stop passing `with_scheduled`. They first
+  run a scoped `update_all` that makes available only their own
+  scheduled or retryable jobs at or before the test clock, then drain. That
+  closes the drainer's queue-wide `stage_scheduled`.
+- **Unowned jobs.** `settle/2` checks the scoped `left/1` and also selects
+  committed jobs that carry no owner. Those fail the settle as
+  "unattributed", naming the queue and worker, with the hint
+  `Lagrange.Owner.carry/0`. An owner-less committed job means an enqueue
+  site dropped the owner, which is a defect to fix where the job is
+  enqueued.
+- **The rename.** `axonn_owner` becomes `lagrange_owner` in `carry_owner/1`
+  and `LagrangeTestKit.Owner.handle_event`. Readers were found with
+  `git grep axonn_owner` across Lagrange and axonn. Jobs persist only in
+  test databases, so nothing in production needs a data migration. axonn's
+  adoption task greps its tree for the old key.
 
 ### D2. Promote `written_here/0` to `LagrangeTestKit.Queries` (class 2)
 
-`LagrangeTestKit.Queries` (`packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex`)
-already owns "the repo queries a piece of work issues". The new functions
-are `written_here/0` and `own_count(repo, table, where \\ "true")`. They
-move axonn's code as is.
+- `written_here/0` and `own_count(repo, table, where \\ "true")` move
+  axonn's code as is. The moduledoc gains one sentence.
+- The count row is a `{:regex, sources, except: [..]}` row:
+  - It matches `Repo.aggregate(Alias,`, `Ash.count!?(Alias` (the alias as
+    the first argument) and `count(*)` without `where`.
+  - Its `except:` becomes a list, so `tenant:`, `scope:`, `actor:` or
+    `written_here` anywhere in the call's span exempts it. The span is the
+    call's full AST range, so a multi-line call counts as one.
+- Under read committed, rows that a `:committing` module commits are
+  visible to every sandbox, so a bare count is exposed even in a sandboxed
+  test.
 
-The lint row is a `{:regex, ...}` row that matches `Repo.aggregate(`,
-`Ash.count`/`Ash.count!` and `count(*)`, except lines that mention
-`written_here`. The existing `except:` match form carries it.
+### D3. The flake ledger, keyed by test and blob, and its budget in `quarantine`
 
-A sandboxed count is exposed too: under Postgres read committed, rows that
-a `:committing` module commits are visible to every sandbox transaction.
+- **Paths.** `Catches.path/2` takes the file name, defaulting to
+  `ledger.tsv`, and the flake ledger uses `flakes.tsv`.
+- **Rows.** `retry_failures/6` runs the retry with
+  `--formatter ExUnit.CLIFormatter` as today, then compares the retried set
+  with the retry log's failures. It writes one row per test that passed:
+  - time
+  - module and test name, from the lane log's `N) test <name> (<Module>)`
+    line
+  - file
+  - `git rev-parse HEAD:<file>`
+  - lane
+  - seed, from the lane log's `Randomized with seed N`
+  - branch
+  - short HEAD
 
-### D3. The flake ledger beside the catch ledger, and its budget in the `quarantine` step
+  A setup_all failure has no test name, so it writes a row with name `*`.
+- **Budget.** `Gatehouse.Tests.Quarantine` gains the budget read:
+  - It rewrites the file without rows older than 14 days.
+  - It counts rows whose blob equals the file's blob in the current tree.
+    That needs no history, so it works in shallow CI clones.
+  - Gates pass `--gate precommit|prepush` to `gatehouse.quarantine --check`
+    in `steps.ex:56-61` and `ops/lib/gates.ex:301-306`.
+- **When prepush fails.** It fails on an over-budget test only when the test
+  file, or a file in its closure, is in the push's diff, or when a row's
+  branch is the pushing branch. The closure comes from `Affected.graph/2`,
+  which `test.affected` already builds. Otherwise the step reports. A
+  shared ledger therefore never blocks a person on a flake their change did
+  not touch.
+- **CI.** `.lagrange_flakes` declares `cache:` as a list holding the
+  toolchain's entry and `{key: gatehouse-flakes, paths:
+  [gatehouse-flakes.tsv], policy: pull-push, when: always}`.
+  - `before_script` is `!reference [.lagrange_toolchain, before_script]`
+    plus a best-effort copy into the common dir.
+  - `after_script` copies the ledger out with `|| true`.
+  - Cache eviction or a racing writer loses rows, so the budget fails open.
+- **Rejected alternatives:**
+  - a committed ledger, because every flake would be a merge conflict
+  - a `%ct` cutoff, which is wrong on shallow clones
+  - file-and-line keys, which drift with edits
 
-- **Where the rows go.** `retry_failures/6` appends rows to
-  `<git-common-dir>/gatehouse/flakes.tsv` through the path helper of
-  `Gatehouse.Catches`. Each row holds time, test, file, lane, seed and short
-  HEAD.
-- **Why a separate file.** The catch ledger's columns are per step
-  (`verification/FR-078`), so a flake row does not fit them.
-- **Where the budget runs.** `Gatehouse.Tests.Quarantine` already reads tags
-  and fails stale ones in the `quarantine` step
-  (`mix gatehouse.quarantine --check`,
-  `packages/gatehouse/lib/gatehouse/steps.ex:56-61`), which runs in both
-  gates. It gains the budget read, and the step passes the task its gate so
-  the task knows whether to fail or report.
-  - "Since the file last changed" is
-    `git log -1 --format=%ct -- <file>`, compared with each row's time.
-  - The step fails in `prepush` and reports in `precommit`. Per the product
-    rule, an unrelated local commit is never blocked by a test somebody else
-    made flaky.
-- **CI.** `ci/gate.gitlab-ci.yml` gains a `.lagrange_flakes` cache with key
-  `gatehouse-flakes-$CI_PROJECT_ID` and `policy: pull-push`. Its
-  `before_script` copies `gatehouse-flakes.tsv` into the common dir, and
-  `after_script` copies it back out.
-- Rejected alternatives:
-  - A committed ledger, because every flake would be a merge conflict.
-  - A database, which would add a service the gates do not have today.
-- **Retention.** `Store.prune/2` prunes rows older than 14 days on read.
+### D4. The ack: a server telemetry message plus a page reply count (class 3)
 
-### D4. The ack hook in the shell's sandbox stage (class 3)
+- **Server half.** `Lagrange.TestKit.Ack` attaches a telemetry handler at
+  kit start, only in `:test`, to
+  `[:phoenix, :live_view, :handle_event, :stop]` and
+  `[:phoenix, :live_component, :handle_event, :stop]`.
+  - The handler runs in the LiveView process. It sends
+    `{:lagrange_ack, event, redirected?}` to `Lagrange.Owner.lookup/0`'s
+    owner, which the LiveView has through the sandbox hook.
+  - This covers component events, which hooks cannot.
+  - `redirected?` is read from the stop metadata's socket.
+- **Page half.** A listener installed lazily with
+  `PhoenixTest.Playwright.evaluate/2`, guarded by `window.__lagrangeAcks`,
+  increments a counter on every `phx_reply` through
+  `liveSocket.getSocket().onMessage`, and mirrors it to
+  `document.documentElement.dataset.lagrangeAcks`.
+- **Per interaction.**
+  1. The runner evaluates the target's bindings (`closest('[phx-click]')`,
+     its form's `phx-change`/`phx-submit`) and the current count in one
+     call.
+  2. It interacts.
+  3. If there was a binding, it does `assert_receive {:lagrange_ack, ...}`
+     with the smoke step bound. If the event did not redirect, it then does
+     `assert_has("html:not([data-lagrange-acks='<before>'])")`. If it did
+     redirect, it waits for the next page's connected selector.
 
-- **Server side.** `LagrangeWeb.Live.AckHook` joins the `:sandbox` stage
-  under the same compile gate as `SandboxHook` (`hooks.ex:22-26`), so a
-  production build has no hook. On mount, it attaches a `:handle_event`
-  hook. That hook increments an assign and calls
-  `push_event(socket, "lagrange:ack", %{n: n})`, which LiveView delivers in
-  the reply to the event being handled.
-- **Client side.** The runner installs one listener per visit with
-  `PhoenixTest.Playwright.evaluate/2`, because 0.17.0 has no init-script API.
-  The listener writes `document.documentElement.dataset.lagrangeAcks`.
-  Before an act, the runner reads the value. After the act, it calls
-  `assert_has("html[data-lagrange-acks='<n+1>']")`, which is the driver's
-  own wait (`verification/FR-063`).
-- **Public helper.** `Lagrange.TestKit.Ack.after_act/2` exposes the same
-  logic for plain PhoenixTest tests.
-- Rejected alternatives:
-  - A MutationObserver on LiveView's `phx-*-loading` classes. Those are
-    LiveView internals, and they change between versions.
-  - Rendering the count in the layout, which would mean editing every app's
-    layout.
+  Taking a before-count per interaction (not per act), and waiting for
+  "changed" rather than "exactly n+1", tolerates several events and several
+  LiveViews.
+- **Visits.** A path visit and `:act` session setup add the connected wait
+  that `visit :run` has.
+- **Public helper.** `Lagrange.TestKit.Ack.after_act(session, fun)` is the
+  same routine for plain PhoenixTest tests.
+- **Debounced pushes.** A JS-hook `pushEvent` (axonn's debounced editor) is
+  not a binding. The helper's `expect: :event` option forces the wait for
+  that case.
+- **Rejected alternatives:**
+  - an `on_mount` hook, which misses components and nested `live_render`
+  - a MutationObserver on `phx-*-loading`, which reads LiveView internals
+  - rendering the count in the layout, which would mean editing every app
 
-### D5. The pre-act snapshot check in the journey runner (class 3)
+### D5. Visible pre-act check, limited to the next act (class 3)
 
-Before each browser act, the runner evaluates each later `shows:` selector
-with `document.querySelector`. One evaluate per act returns a list. A
-selector that matched fails with the message in `verification/FR-907`. This
-check runs at journey runtime because the initial render is only known
-then. A static lint cannot know it.
+- Before an act, the runner collects the `shows:` selectors up to the next
+  act. It checks each with the same `visible=true` locator that
+  `assert_has` uses: one `PhoenixTest.Playwright` locator count per
+  selector, at timeout 0.
+- A selector that is visible fails, as `verification/FR-907` describes.
+- `stays:` is the escape hatch. It asserts visibility after the act and
+  skips the pre-check.
 
-### D6. A private table through `Lagrange.Owner.table/1` (class 1)
+### D6. Private tables through `Lagrange.Owner.table/1` (class 1)
 
-- **The seam.** `Lagrange.Owner.table(name)` returns `name` outside `:test`,
-  and that function is inlined. In `:test` it delegates to
-  `LagrangeTestKit.Owner.table/1`. That function finds the owner with
-  `lookup/0`, reads `{:lagrange_table, name}` from the owner's dictionary
-  through the existing `value/2` reader, and falls back to `name`.
-- **Taking a copy.** `LagrangeTestKit.Owner.private_table!(name)` creates a
-  table. It is public, owned by the test process, and made with
-  `:ets.info(name)`'s `type`, `keypos`, `read_concurrency` and
-  `write_concurrency`. It is registered under that key, and a `tables:` tag
-  on DataCase calls it.
-- **Library change.** Pacing and the other three hosting tables replace
-  `@table` in their `:ets` calls with `table()`, which is
-  `Lagrange.Owner.table(@table)`.
-- Rejected alternative: `Registry` per test. That still needs a seam, and
-  it costs more.
-- **Reset row.** Its `match` gains a qualifier, `async_only: true`, which
-  `Gatehouse.SourceRules.TestHygiene` evaluates with the `@sync_use` regex
-  that `SuiteChecks` already holds (`suite_checks.ex:14`). ExUnit runs serial
-  modules after the async ones, so a reset in a serial module cannot race an
-  async test in the same VM.
-- **Which `reset` calls match.** The `test-only` reset names are read from
-  each package's `surface.baseline` at rule load. That avoids a second list.
+- **The seam.** `Lagrange.Owner.table(name)` returns `name` outside
+  `:test`. In `:test` it delegates to `LagrangeTestKit.Owner.table/1`:
+  1. It reads a per-process memo `{:lagrange_table, name}`, stored with the
+     `$callers` head it was resolved for.
+  2. On a miss, it calls a new side-effect-free `peek/0`. That is
+     `lookup/0`'s search without registration.
+  3. It reads the owner's `{:lagrange_table, name}` entry, memoises the
+     result and returns it.
 
-### D7. Hygiene rows for unsupervised starts and timing (classes 4 and 5)
+  The memo is checked against the current `$callers` head, so a pooled
+  process that later runs as another test re-resolves.
+- **Taking a copy.** The `private_tables:` DataCase tag (beside
+  `keep_tables:`) calls `private_table!/1`. That creates a public table,
+  owned by the test process, with `:ets.info(name)`'s options.
+- **Pacing.** Request-path reads and writes use `table()`.
+  - `handle_cast({:confirm, ...})` carries `Lagrange.Owner.carry/0` from the
+    caller, and the spawned task `adopt/2`s it before writing.
+  - `handle_info({:issued, ...})` and the sweep run as no test and use the
+    named table.
+  - `ready?` keeps `:ets.whereis(@table)`, because it asks whether the
+    server is up, not about rows.
+- **AuthorizationLedger** gets the same seam. The refusal collector and the
+  secrets table have no async resetter today, so they stay as they are.
+- **The handshake test.** It reaches Pacing through Caddy as no test, so it
+  stays on the named table. It becomes safe to run async once the other
+  modules stop resetting that table. Task 10.2 verifies it through that
+  path.
+- **Reset row.** It is a `{:regex, ...}` row with a new
+  `async_only: true` qualifier, evaluated in `LagrangeGen.TestHygiene`. The
+  qualifier matches only modules whose `use` line says `async: true`. The
+  regex lists `\b(?:Pacing|AuthorizationLedger)\.reset\(`,
+  `:ets\.delete_all_objects\(`, `:persistent_term\.(?:put|erase)\(`,
+  `Req\.Test\.set_req_test_to_shared\b` and `Mox\.set_mox_global\b` in the
+  row itself. Adding a library reset means adding a name.
 
-- Both are `{:call, mfas}` rows in `@rules`, and they need no engine change.
-- The timing row's `instead` points at `LagrangeTestKit.Queries` counts or
-  at moving the check to a quiet tier. A quiet tier is an existing tier tag
-  that runs alone, such as `soak`.
-- The `wall_clock` row stays limited to the clock trees.
+### D7. Start and timing rows (classes 4 and 5)
+
+- **Start row.** A new `{:call, mfas, with_arg: {:name, :_}, in: [:test,
+  :setup]}` form, evaluated over the test, `setup` and `setup_all` bodies'
+  AST ranges. A second `{:call, ...}` row matches unlinked `start`.
+  `test_helper.exs` is not in `:tests` trees for this row.
+- **Timing row.** It matches only `{:call, [{:timer, :tc}]}`. The `:perf`
+  tag reuses the `{:host, []}` tag exemption (`test_hygiene.ex:355-401`).
+- **The `:perf` tier.** It joins `LagrangeTestKit.Tiers.Generic` (tiers.exs)
+  as a held tier that `Ops.TierLanes` runs with `--max-cases 1`.
+- **Plumbing in each row's task.** Each row's `instead:` names a kit
+  surface entry (`Ops.KitSurface`), its `anchor:` gets a row in
+  `docs/agents/testing-practices.md`, and `mix fix` seeds its
+  `hygiene_<row>` ceiling.
 
 ### D8. Repeat until failure in the existing repeat steps
 
-`SuiteChecks.seeded_runs/3` (`suite_checks.ex:251`) gains a sibling,
-`repeat_runs/3`. It runs `mix test <files> --repeat-until-failure N` under one
-lane slot. `Repeat.packages/4` (`repeat.ex:23`) and `Repeat.product/3`
-(`:94`) call it after the seeded runs, on the same selection. The run reuses
-`SuiteChecks.settle/3` (`:371`) to tell load from seed.
+- **Which files.** `Repeat.packages/4` filters the changed paths through
+  `Repeat.selection/4` to changed `*_test.exs` files per package, and drops
+  steady ones the same way `product/3` does.
+- **The run.** A new `SuiteChecks.repeat_runs/3` runs
+  `mix test <files> --repeat-until-failure N` under one lane slot. On a
+  failure it reads the iteration's seed from the log and reruns the file in
+  a fresh VM with `--seed`:
+  - If the fresh run fails, the step blocks.
+  - If it passes, the failure happened only on repetition in one VM, and
+    the step reports it.
+- **Cost bound.** Per push, the extra cost is the sum of the selected
+  files' median durations from `Store.test_durations/1`, times N, plus one
+  fresh rerun per failure. The step prints that bound before it starts.
+  `N` is `GATEHOUSE_REPEAT_UNTIL_FAILURE` (default 10, 0 to disable).
 
-`N` is `GATEHOUSE_REPEAT_UNTIL_FAILURE`, which defaults to 10.
+### D9. One browser per lane is verified, not built
 
-### D9. A full run through the affected split
-
-When given `--full`, `lanes_main` builds its lanes with
-`affected_lanes(table, root, Affected.full(root))` instead of
-`side_by_side_lanes`, so both runs share one split. This removes code: the
-`--partitions` path stays only for `named_lanes`.
-
-### D10. Contract lanes through `Closure.unpassed_in`
-
-`contract_lanes/1` filters its grader files with
-`Closure.unpassed_in(graph, store, files)`, which is the call `due_tier/3`
-makes. When graders were named explicitly (a non-empty `changes`), it runs
-them all. When the graph has no entry for a grader, it keeps that grader.
-
-### D11. One browser per lane is verified, not built
-
-The pool already behaves as required (see Context). The task asserts it with
-a two-test browser module and counts `Browser.newContext` against one
-`launch` through Playwright's protocol log.
+A two-test journey module under Playwright's protocol log must show one
+browser launch and two `newContext` calls.
 
 ### Reuse record
 
 | Candidate | Found at | Adopted? | Why |
 |---|---|---|---|
-| `Gatehouse.Catches.path/1` | `catches.ex:12` | Yes | The common-dir path and append-or-print behaviour for the flake ledger. |
-| `Gatehouse.Tests.Store` | `store.ex:13-114` | Partly | The common-dir root and `prune/2`. Its key-file layout does not fit a row log. |
-| `Gatehouse.Tests.Quarantine` / `quarantine` step | `quarantine.ex` | Yes | Carries the flake budget, so no new step is added. |
-| `Repeat.packages/4`, `Repeat.product/3`, `SuiteChecks.settle/3` | `repeat.ex:23,94`, `suite_checks.ex:371` | Yes | Carry the repeat-until-failure run and its load-versus-seed report. |
-| `Lanes.affected_lanes/3`, `Affected.balanced/3` | `lanes.ex:637`, `affected.ex:283` | Yes | The full run reuses the duration split. |
-| `Closure.unpassed_in/3` | `ops/lib/lanes.ex:293` | Yes | The contract-lane skip. |
-| `LagrangeGen.TestHygiene` rows and `source_rules` | `test_hygiene.ex:22` | Yes | Every new lint is a row. Only the reset row needs a qualifier. |
-| `Lagrange.Owner` / `LagrangeTestKit.Owner.value/2` | `owner.ex:122` | Yes | The private-table lookup. |
-| `LagrangeTestKit.Config.with_config/2` | `config.ex:19` | Yes | The fix the reset row names for `:persistent_term`. Per-test terms are not rebuilt. |
-| FairEngine `carry_owner/1` | `fair_engine.ex:150` | Yes | Owner meta already exists, so the scoped fetch only reads it. |
-| `LagrangeWeb.Shell.Hooks` `:sandbox` stage | `hooks.ex:22` | Yes | The test-only compile gate for the ack hook. |
-| `PhoenixTest.Playwright.evaluate/2` and `assert_has` | deps 0.17.0 | Yes | The listener install and the event wait. |
-| `Oban.Testing` `assert_enqueued`/`perform_job` | deps | No | It does not settle chained jobs (FR-076), which the kits exist for. |
-| `ExUnit --repeat-until-failure` | Elixir 1.17+ | Yes | Already named in `docs/agents/testing-practices.md:22` (P13). |
-| ExUnit `--partitions` | stdlib | Dropped for `--full` | Hash split, blind to duration. |
-| `Lanes.ports/0` | `lanes.ex:426` | Kept as is | Already closes port collisions. |
+| `Gatehouse.Catches.path/1` | `catches.ex:12` | Yes, widened to `path/2` | The common-dir path for the flake ledger. |
+| `Gatehouse.Tests.Store.prune/2` | `store.ex:114` | No | It prunes key files by mtime, not rows. The ledger rewrites itself on read. |
+| `Gatehouse.Tests.Quarantine` / `quarantine` step | `quarantine.ex`, `steps.ex:56` | Yes | Carries the budget, so no new step is added. |
+| `Affected.graph/2`, `Closure` | `affected.ex`, `closure.ex` | Yes | The closure test for blocking a push. |
+| `Repeat.selection/4`, steady store, `SuiteChecks.settle/3` | `repeat.ex:74,103`, `suite_checks.ex:371` | Yes | File selection and the load-versus-seed report for the repeat. |
+| `ExUnit --repeat-until-failure` | Elixir 1.17+ | Yes | Already named in `docs/agents/testing-practices.md:21` (P13). |
+| `LagrangeGen.TestHygiene` rows, `except:`, tag exemption | `test_hygiene.ex:22,355` | Yes | All four rows go here. The new forms are `async_only`, an `except:` list and a body-scoped call. |
+| `Lagrange.Owner` / `LagrangeTestKit.Owner.value/2`, `carry/0`, `adopt/2` | `owner.ex:122` | Yes | Table lookup and Pacing's task. A side-effect-free `peek/0` is added. |
+| `LagrangeTestKit.Config.with_config/2` | `config.ex:19` | Yes | The fix the reset row names for `:persistent_term`. |
+| FairEngine `carry_owner/1` and Oban's `:oban_draining` flag | `fair_engine.ex:150`, `drainer.ex:12` | Yes | Owner meta and the drain gate already exist. |
+| LiveView `handle_event` telemetry | `channel.ex:569,858` | Yes | Covers components, unlike `on_mount`. |
+| `LagrangeWeb.Shell.Hooks` `:sandbox` stage | `hooks.ex:22` | No | An `on_mount` hook misses components. |
+| `PhoenixTest.Playwright.evaluate/2`, `assert_has` | deps 0.17.0 | Yes | Listener install and the page wait. |
+| `Oban.Testing` `perform_job` | deps | No | It does not settle chained jobs (FR-076). |
+| `Lanes.affected_lanes/3`, `Affected.balanced/3` | `lanes.ex:637`, `affected.ex:283` | Kept | The gates already balance by duration, so nothing is added. |
 
 ### Enforcement per rule
 
 | Rule | Mechanism |
 |---|---|
-| FR-910 private table | Kit default by tag. Its oracle is the Pacing async test pair. |
-| FR-911 no node-wide reset in async | `source_rules` hygiene row with `async_only`. Existing hits count against `test.ceiling`. |
+| FR-910 private table | Kit tag. The oracle is the Pacing async pair. |
+| FR-911 reset row | `source_rules` / `check_tests` row with `async_only`, counted against `hygiene_node_reset`. |
 | FR-912 scoped count | Kit function. |
-| FR-913 no unscoped count | `source_rules` hygiene row. |
-| FR-914 settle scope | Code in FairEngine `:test` fetch, which no caller can bypass. |
-| FR-915 supervised start | `source_rules` hygiene row. |
-| FR-916 no timing budget | `source_rules` hygiene row. |
-| FR-917 ledger | Lane runner code. |
-| FR-918 budget | The `quarantine` step, which fails in `prepush` and reports in `precommit`. |
-| FR-919 repeat until failure | `package_repeat` / `product_repeat` in `prepush`. |
-| FR-920, FR-921 | Lane planning code. |
-| verification/FR-906 ack | Journey runner code, plus the kit helper. |
-| verification/FR-907 pre-act match | Journey runner code, at runtime. |
+| FR-913 count row | `source_rules` row, counted against `hygiene_unscoped_count`. |
+| FR-914 start row | `source_rules` row, counted against `hygiene_unsupervised_start`. |
+| FR-915 ledger | Lane runner code. |
+| FR-916 budget | The `quarantine` step. Prepush fails only on a touched test. |
+| FR-917 repeat | `package_repeat` / `product_repeat`. |
+| FR-076 (modified) | FairEngine drain-time clause and the kits' scoped staging. |
+| FR-048 (modified) | `source_rules` row with the `:perf` tag exemption, plus the `:perf` tier. |
+| verification/FR-906 | Journey runner, plus the public helper. |
+| verification/FR-907 | Journey runner, at runtime. |
 
 ## Risks / Trade-offs
 
-- **Scoped fetch hides needed jobs.** A test that relied on draining another
-  test's jobs now sees them stay. → Such a test was already order-dependent.
-  The settle failure names the queues, and `left/1` is scoped too, so a job
-  the test truly owns is never hidden.
-- **Ack misses some acts.** An act that triggers no LiveView event, such as
-  a plain link or JS-only UI, never raises the count. → The runner waits
-  only on acts that push an event (`click`, `fill` with `phx-change`,
-  `submit`), and the ack helper refuses other acts with a message. `ack: false`
-  opts out.
-- **Ack listener lost on reload.** A full page navigation drops the
-  listener. → The runner reinstalls it after each visit and after each
-  connected wait.
-- **Reset row exempts serial modules.** If a serial module's VM partition
-  runs beside async modules of another partition, a reset can still race.
-  → Partitions are separate VMs, so a node table is not shared across them.
-- **CI cache eviction.** The cache can lose the flake history. → The budget
-  then undercounts, so it fails open rather than blocking. The catch ledger
-  artifact keeps 90 days for reports.
-- **Repeat cost.** `--repeat-until-failure 10` adds time to every push. →
-  The runs are bounded by the FR-079 selection (changed files only) and by
-  the budget slots, and `GATEHOUSE_REPEAT_UNTIL_FAILURE=0` disables them.
+- **Hidden jobs.** A test that relied on draining another test's jobs now
+  sees them stay. → Such a test was already order-dependent, and the
+  unattributed-job failure names any owner-less leftover.
+- **`written_here` timing.** The predicate is "txid in progress", so a
+  `:committing` test cannot claim an owner-less job that a process inserted
+  after the commit. → Such a job fails the settle as unattributed, pointing
+  at `carry/0`.
+- **Ack mismatch.** The telemetry message arrives, but the page reply never
+  comes, for example on a dropped socket. → The page wait has the smoke step
+  bound and fails naming the event. `ack: false` opts out.
+- **Bindings set by JS.** A binding added by a JS hook at runtime is not seen
+  before the act. → `expect: :event` forces the wait.
+- **Memo staleness.** A memoised table can go stale in a pooled process. →
+  The memo is keyed on the `$callers` head, and a miss re-resolves.
+- **Lost ledger rows in CI.** Concurrent pipelines race on the cache. → The
+  last writer wins, rows are lost, and the budget fails open.
+- **Repeat time.** The extra time is printed before the run and is bounded
+  by the changed files only. `GATEHOUSE_REPEAT_UNTIL_FAILURE=0` disables it.
 
 ## Migration Plan
 
-1. Land the framework groups in task order. Each one is independent and
-   ships behind no flag, since the lint rows refuse added lines only.
-2. Raise the `test.ceiling` rows by the existing hits in each tree in the
-   same commit that adds a row.
-3. axonn adopts on its next Lagrange pin, in the follow-up group in
-   tasks.md. Each migration lowers a ceiling.
+1. Land the framework groups in task order. Each row seeds its
+   `hygiene_<row>` ceiling with the existing hits in the same commit.
+2. In the commit that changes the meta key, check that
+   `git grep axonn_owner` returns nothing in Lagrange.
+3. axonn adopts on its next pin, in the follow-up group. Each migration
+   lowers a ceiling.
 4. To roll back, revert the commit. The ledger file is unused data.
 
 ## Open Questions
@@ -337,15 +413,12 @@ a two-test browser module and counts `Browser.newContext` against one
 None that change the specs or tasks. These defaults were chosen without
 asking:
 
-- Flake budget: 2 retry-passes in 14 days, counted from the file's last
-  change.
+- Flake budget: 2 retry-passes in 14 days on the test file's current blob.
+- The budget blocks prepush only for a touched test or rows from this
+  branch, and reports otherwise.
+- An unattributed owner-less committed job fails the settle.
 - `--repeat-until-failure` count: 10.
-- The budget fails `prepush` only, and `precommit` reports.
-- The ledger is a separate `flakes.tsv` beside `ledger.tsv`, carried through
-  CI by the job cache, never committed.
-- The ack is pushed by the server through a test-only hook, and the browser
-  listener is installed with `evaluate/2`.
-- Private tables are opt-in by `tables:` tag, not on by default for every
-  test.
-- The browser pool size is left at the library default and verified, not
-  pinned.
+- Private tables are opt-in by tag, and only Pacing and AuthorizationLedger
+  get the seam now.
+- `:perf` is a new held tier with one case at a time.
+- Browser pool size is left at the library default.

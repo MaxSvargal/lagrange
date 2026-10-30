@@ -1,51 +1,102 @@
-## 1. Settles run only the caller's jobs (framework, class 4)
+## 1. Own-row queries (framework, class 2)
 
-- [ ] 1.1 FairEngine gets a `:test`-only `fetch_jobs/3` clause that filters by caller owner meta, or by no owner plus `written_here` (design D1). `Lagrange.Platform.Test.left/1` and `Lagrange.Engine.Test.jobs_left/1` use the same condition. Verify: `testing/FR-914/S1`, `testing/FR-914/S2`. The oracle is a committed job carrying a foreign owner that is still `available` after the settle.
+- [ ] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
+- [ ] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
+  - Widen `except:` to a list.
+  - Add the row's `docs/agents/testing-practices.md` anchor row.
+  - Point its `instead:` at a kit `@surface` entry for `own_count/3`.
+  - Seed `hygiene_unscoped_count` with the existing hits through `mix fix`.
 
-## 2. Own-row queries (framework, class 2)
+  Verify: `testing/FR-913/S1` and `testing/FR-913/S2` in the hygiene rule test, plus `mix gates.check` for the anchor and surface checks.
 
-- [ ] 2.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a `:committing` module's committed row that is left out of the count.
-- [ ] 2.2 Add the `unscoped_count` hygiene row in `LagrangeGen.TestHygiene`, with an `except:` on `written_here`. Raise the `test.ceiling` `lines` row by the existing hits. Verify: `testing/FR-913/S1`, `testing/FR-913/S2` in the hygiene rule test.
+## 2. Drains run only the caller's jobs (framework, class 4)
+
+- [ ] 2.1 Make FairEngine's `fetch_jobs/3` add the owner clause (design D1) to the `keys` CTE probes and to the `LATERAL`, but only while `Process.get(:oban_draining)` is set and an owner resolves. Rename the meta key to `lagrange_owner` in `carry_owner/1` and in `LagrangeTestKit.Owner.handle_event`. Verify:
+  - `testing/FR-076/S4` and `testing/FR-076/S6`;
+  - `fair_engine_locking_test.exs`, `fair_engine_test.exs` and axonn's `fair_fetch_test.exs` pass unchanged;
+  - `git grep axonn_owner` is empty in Lagrange.
+- [ ] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
+  - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
+  - Drain without `with_scheduled`.
+  - Make `left/1` use the D1 condition.
+  - Fail a settle that ends with owner-less committed jobs, naming them.
+
+  Verify: `testing/FR-076/S1`, `S2`, `S3`, `S5` and `S7`.
 
 ## 3. Flake ledger and budget (framework)
 
-- [ ] 3.1 `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, through `Gatehouse.Catches`' path helper. A failed write is printed. Verify: `testing/FR-917/S1`, `testing/FR-917/S2`, with a stub `mix` whose first run fails one test.
-- [ ] 3.2 `mix gatehouse.quarantine --check` reads the ledger: rows from the last 14 days, after the file's last commit, two or more for a test that is not quarantined. It fails for `prepush` and reports for `precommit`, and `GATEHOUSE_FLAKE_BUDGET=off` turns the failure into a report. Verify: `testing/FR-918/S1`-`S3` against a fixture repo and ledger.
-- [ ] 3.3 Add a `.lagrange_flakes` cache to `ci/gate.gitlab-ci.yml` that copies the ledger in before the job and out after it. `prepush` extends it. Verify: `mix gates.check` and a YAML lint of the file. {no-behavior: CI wiring that carries a file the gate already reads}
+- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3. A failed write is printed. Verify: `testing/FR-915/S1`, `S2` and `S3`, with a stub `mix` whose first run fails two tests and whose retry fails one.
+- [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
+  - It rewrites the file without rows older than 14 days.
+  - It counts rows for the current blob.
+  - Prepush fails only on a touched test (closure through `Affected.graph/2`) or on rows from this branch. Otherwise it reports.
+  - `GATEHOUSE_FLAKE_BUDGET=off` turns failures into reports.
 
-## 4. Acts wait for the server (framework, class 3)
+  Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S4` against a fixture repo and ledger.
+- [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
+  - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
+  - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
+  - `prepush` extends `.lagrange_flakes`.
 
-- [ ] 4.1 Add `LagrangeWeb.Live.AckHook` to the shell's `:sandbox` stage under its compile gate. It counts handled events and pushes `lagrange:ack`. Verify: `verification/FR-906/S3` (the `:prod` hook list) and a LiveView test that sees the push in the reply to an event.
-- [ ] 4.2 The journey runner installs the listener after each visit and waits for the count above its pre-act value after each event act. `ack: false` skips the wait. Add `Lagrange.TestKit.Ack.after_act/2`. Verify: `verification/FR-906/S1`, `verification/FR-906/S2` in a browser journey. The oracle is a handler that sets a mark after a delay.
-- [ ] 4.3 Before each act, the journey runner evaluates the `shows:` selectors that follow it and fails one that already matches. Verify: `verification/FR-907/S1`, `verification/FR-907/S2`.
+  Verify: `glab ci lint` on the file, or, where that is not available, a test that renders the merged prepush job from the YAML and asserts the cache list and the scripts. {no-behavior: CI wiring that carries a file the gate already reads}
 
-## 5. Private named tables (framework, class 1)
+## 4. Acts wait for the server and the page (framework, class 3)
 
-- [ ] 5.1 Add `Lagrange.Owner.table/1` (inlined to the name outside `:test`), `LagrangeTestKit.Owner.table/1`, `private_table!/1`, and the DataCase `tables:` tag. Verify: `testing/FR-910/S2` with a scratch table, and `testing/FR-910/S3` against the non-test branch.
-- [ ] 5.2 Pacing, the authorization ledger, the refusal collector and the credential-probe secrets reach their tables through `table()`. Verify: `testing/FR-910/S1` with two async pacing tests.
-- [ ] 5.3 Add the `node_reset` hygiene row with the `async_only` qualifier in the source rule. Its `test-only` reset names are read from the surface baselines. Raise the ceiling by the existing hits. Verify: `testing/FR-911/S1`, `testing/FR-911/S2`.
+- [ ] 4.1 Add `Lagrange.TestKit.Ack`:
+  - a telemetry handler on `[:phoenix, :live_view | :live_component, :handle_event, :stop]`, attached at web kit start in `:test`, that sends `{:lagrange_ack, event, redirected?}` to the owner;
+  - the lazily installed page listener that counts `phx_reply`;
+  - `after_act/2` with `ack: false` and `expect: :event`.
+
+  Add its kit `@surface` entry and the `docs/agents/testing-practices.md` row in the same commit. Verify: `verification/FR-906/S5` in a browser test. The oracle is a handler that sets a mark after a delay.
+- [ ] 4.2 The journey runner:
+  - takes a before-count and reads the target's bindings per interaction;
+  - waits for the ack and for the count to change, or for the next page to connect after a redirect or a navigation;
+  - adds the connected wait to path visits and to the `:act` session setup.
+
+  Verify: `verification/FR-906/S1` to `S4` in browser journeys, `S2` with a `phx-target={@myself}` form.
+- [ ] 4.3 Before each act, the runner checks the visibility of the `shows:` selectors up to the next act. A selector already visible fails. `stays:` asserts after the act only. Verify: `verification/FR-907/S1`, `S2` and `S3`.
+
+## 5. Private named tables and the reset row (framework, class 1)
+
+- [ ] 5.1 Add the table lookup and the tag (design D6):
+  - `Lagrange.Owner.table/1`, which returns the name outside `:test`;
+  - `LagrangeTestKit.Owner.peek/0`, with no registration;
+  - `table/1`, memoised per process on the `$callers` head;
+  - `private_table!/1`;
+  - the DataCase `private_tables:` tag.
+
+  Verify: `testing/FR-910/S2` and `S3` with a scratch table.
+- [ ] 5.2 Make Pacing and `AuthorizationLedger` reach their tables through `table()` on request paths (design D6):
+  - `handle_cast({:confirm, ...})` carries the owner into its task.
+  - `handle_info({:issued, ...})`, the sweep and `ready?` keep the named table.
+
+  Verify: `testing/FR-910/S1` with two async pacing tests under `--repeat-until-failure 20`.
+- [ ] 5.3 Add the `node_reset` row with the `async_only` qualifier keyed on an explicit `async: true` (design D6), with:
+  - its anchor row;
+  - an `instead:` pointing at the `private_tables:` surface entry;
+  - `hygiene_node_reset` seeded with the existing hits.
+
+  Verify: `testing/FR-911/S1`, `S2` and `S3`.
 
 ## 6. Start and timing rows (framework, classes 4 and 5)
 
-- [ ] 6.1 Add the `unsupervised_start` hygiene row and raise the ceiling by the existing hits. Verify: `testing/FR-915/S1`.
-- [ ] 6.2 Add the `timing_budget` hygiene row and raise the ceiling by the existing hits. Verify: `testing/FR-916/S1`.
-- [ ] 6.3 Add `docs/agents/testing-practices.md` anti-pattern rows and anchors for the five new hygiene rows and the ack helper. Verify: `mix openspec.check` doc references and the hygiene anchor test. {no-behavior: docs the rows' `anchor:` keys point at}
+- [ ] 6.1 Add the body-scoped `{:call, ...}` form and the `unsupervised_start` row, which leaves `test_helper.exs` out. Add its anchor row, point `instead:` at `start_supervised`'s surface entry, and seed `hygiene_unsupervised_start`. Verify: `testing/FR-914/S1` and `S2`.
+- [ ] 6.2 Add the `timing_budget` row on `:timer.tc`, with the `:perf` tag exemption through the existing tag mechanism. Add a held `:perf` tier to `tiers.exs`, which `Ops.TierLanes` runs with `--max-cases 1`. Add the anchor row, the `instead:` surface entry, and seed `hygiene_timing_budget`. Verify: `testing/FR-048/S4` and `S5`, and `testing/FR-048/S1` to `S3` unchanged.
 
 ## 7. Repeat until failure (framework)
 
-- [ ] 7.1 Add `SuiteChecks.repeat_runs/3`, which runs `--repeat-until-failure N` under one slot, with `GATEHOUSE_REPEAT_UNTIL_FAILURE` defaulting to 10. `Repeat.packages/4` and `Repeat.product/3` call it after the seeds and report the iteration and seed. Verify: `testing/FR-919/S1`, with a fixture test that fails on every tenth run.
+- [ ] 7.1 Add `SuiteChecks.repeat_runs/3` (design D8). `Repeat.packages/4` and `Repeat.product/3` give it changed, non-steady `*_test.exs` files only, print the cost bound, and rerun a failing iteration fresh at its seed. `GATEHOUSE_REPEAT_UNTIL_FAILURE` defaults to 10. Verify: `testing/FR-917/S1`, `S2` and `S3`, with a fixture test that fails on every tenth run and a fixture that fails only when state carries over in one VM.
 
-## 8. Speed (framework)
+## 8. Browser pool (framework)
 
-- [ ] 8.1 `--full` plans its lanes through `affected_lanes/3` over `Affected.full/1`. Verify: `testing/FR-920/S1` with injected durations. Oracle: `mix test.lanes --full --dry-run` wall time of the slowest lane, measured on Lagrange before and after.
-- [ ] 8.2 `Ops.Lanes.contract_lanes/1` filters through `Closure.unpassed_in/3` when no change ids are named. Verify: `testing/FR-921/S1`.
-- [ ] 8.3 Check that a browser lane launches one browser and opens a fresh context per test. Verify: a two-test journey module under the protocol log counts 1 launch and 2 `newContext`. {no-behavior: asserts the pool's existing behaviour}
+- [ ] 8.1 Confirm one browser per lane and a fresh context per test. Verify: a two-test journey module run under the Playwright protocol log shows one browser launch and two `newContext` calls. {no-behavior: checks existing pooling, no code change expected}
 
-## 9. axonn adoption (follow-up, after the Lagrange pin bump)
+## 9. Docs (framework)
 
-- [ ] 9.1 Replace `written_here/0`, `own_run_ids/1` and `run_count/0` in `apps/axonn_web/test/support/shared_helpers.ex` with the kit's functions, and scope the unscoped counts the new row lists. Verify: the row's axonn hits fall, and the `lines` ceiling is lowered.
-- [ ] 9.2 Give `frame_hostname_tls_handshake_test.exs`, `pacing_sweep_test.exs` and `platform_host_authorization_test.exs` a `tables:` tag. Remove `Pacing.reset/0` and the `# Sync: node_global` reason. Verify: each module runs `async: true` and the `sync` ceiling falls.
-- [ ] 9.3 Move axonn's `:persistent_term.put/erase` and `:ets.delete_all_objects` test calls (for example `apps/axonn/test/axonn/design/backend/proof_test.exs:304`, the capture tests and the role tests) to `with_config/2` or a private table. Verify: the `node_reset` hits in axonn fall to zero, or each remaining module states its `# Sync:` reason.
-- [ ] 9.4 Remove the settle workarounds in axonn tests that waited out other tests' jobs, now that the drain is scoped. Verify: the affected files pass `--repeat-until-failure 10`.
-- [ ] 9.5 Wrap axonn's PhoenixTest browser acts outside journeys in `Lagrange.TestKit.Ack.after_act/2`, starting with the editor's dirty mark. Verify: those files pass `--repeat-until-failure 10` in the playwright tier.
-- [ ] 9.6 Extend `.lagrange_flakes` in axonn's CI. Verify: a pipeline's after-script lists `gatehouse-flakes.tsv`.
+- [ ] 9.1 Add a `docs/agents/testing-practices.md` section on the flake ledger, the budget and repeat until failure, next to P13 (`:21`). Verify: `mix openspec.check` doc references. {no-behavior: docs for gate behaviour specified in FR-915 to FR-917}
+
+## 10. axonn adoption (follow-up, axonn repo, after the pin bump)
+
+- [ ] 10.1 Replace `shared_helpers.ex`'s `written_here/0` with the kit's, and migrate bare counts. Each migration lowers `hygiene_unscoped_count`. Verify: the axonn suites that used the local helper.
+- [ ] 10.2 Take `private_tables: [Pacing]` in the async modules that called `Pacing.reset/0`, then drop the `# Sync:` from the frame TLS handshake test (258162786). Verify: the handshake test passes under `--repeat-until-failure 20` with those modules in the same run, through the Caddy path.
+- [ ] 10.3 Remove the local journey waits that the ack makes redundant, including the one 3044856ba added, and rename any `axonn_owner` reads. Verify: the axonn browser journeys pass under `GATEHOUSE_REPEAT_UNTIL_FAILURE=10`.

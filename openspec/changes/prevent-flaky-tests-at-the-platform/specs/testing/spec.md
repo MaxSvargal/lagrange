@@ -2,17 +2,17 @@
 
 ### Requirement: `testing/FR-910` — a test can hold a private copy of a library's named table
 
-A library module that keeps state in a named ETS table SHALL reach the table
-through `Lagrange.Owner`, which outside `:test` returns the named table
-itself. A test that asks the kit for a private copy of a named table, by tag
-or by call, SHALL get an empty table with the original's type, key position
-and concurrency options. Every process that runs as that test SHALL read and
-write the copy, and every other process SHALL keep the named table. The copy
-SHALL end with the test.
+A library module that keeps request-path state in a named ETS table SHALL
+reach that table through `Lagrange.Owner`. A test tagged
+`private_tables: [name]` SHALL get, for each name, an empty table with the
+original's type, key position and concurrency options. Every process that
+runs as that test SHALL read and write the copy. Every process that does not
+run as a test SHALL keep the named table. The copy SHALL end with the test.
+Resolving the table SHALL register nothing.
 
 #### Scenario: two async tests each see only their own pacing rows {#testing/FR-910/S1}
-- **GIVEN** two async tests that each take a private copy of the pacing table
-- **WHEN** each test records a different hostname and then reads the table
+- **GIVEN** two async tests, each tagged `private_tables: [Pacing.Table]`
+- **WHEN** each test records a different hostname through Pacing and reads it back
 - **THEN** each test sees only its own hostname, and the named table holds neither
 
 #### Scenario: a process the test started writes the copy {#testing/FR-910/S2}
@@ -20,26 +20,39 @@ SHALL end with the test.
 - **WHEN** a process started under the test writes a row through the library
 - **THEN** the test reads that row from its copy, and the named table is unchanged
 
-#### Scenario: outside test the named table is used {#testing/FR-910/S3}
-- **WHEN** the library resolves its table in a release built for `:prod`
-- **THEN** it gets the named table, and no owner lookup runs
+#### Scenario: a process with no owner keeps the named table {#testing/FR-910/S3}
+- **GIVEN** a test with a private copy of the pacing table
+- **WHEN** a request that runs as no test records a hostname through Pacing
+- **THEN** the hostname is in the named table and not in the test's copy
 
-### Requirement: `testing/FR-911` — an async test never resets node-wide state
+### Requirement: `testing/FR-911` — a module that declares itself async never resets node-wide state
 
-A test-hygiene row SHALL match, in a test module that runs async, a call to
-`:ets.delete_all_objects/1`, `:persistent_term.put/2` or
-`:persistent_term.erase/1`, or to any function that a package's surface
-baseline marks `test-only` and names `reset`. Each match SHALL point to the
-private table copy of `testing/FR-910` or to `LagrangeTestKit.Config.with_config/2`.
-A serial module with a `# Sync:` reason (`testing/FR-081`) SHALL NOT match.
+A test-hygiene row SHALL match a node-wide reset in a test module that
+declares `async: true`. A node-wide reset is any of:
+
+- a call to `:ets.delete_all_objects/1`
+- a call to `:persistent_term.put/2` or `:persistent_term.erase/1`
+- `Req.Test.set_req_test_to_shared`
+- `Mox.set_mox_global`
+- a call to a library reset that the row lists by its last alias segment,
+  such as `Pacing.reset` or `AuthorizationLedger.reset`
+
+Each match SHALL point to the `private_tables:` tag, to
+`LagrangeTestKit.Config.with_config/2`, or to a private stub. A module that
+does not declare `async: true` SHALL NOT match.
 
 #### Scenario: a reset in an async module is refused {#testing/FR-911/S1}
-- **GIVEN** an added line in an `async: true` test module that calls `Pacing.reset()`
+- **GIVEN** an added line in an `async: true` test module that calls `Pacing.reset()` through an alias
 - **WHEN** `source_rules` runs
-- **THEN** it fails on that line and names the private table copy
+- **THEN** it fails on that line and names the `private_tables:` tag
 
-#### Scenario: a reset in a serial module is allowed {#testing/FR-911/S2}
-- **GIVEN** an `async: false` module with a `# Sync: node_global` reason that calls `:ets.delete_all_objects/1`
+#### Scenario: a shared stub in an async module is refused {#testing/FR-911/S2}
+- **GIVEN** an added `Req.Test.set_req_test_to_shared()` in an `async: true` module
+- **WHEN** `source_rules` runs
+- **THEN** it fails on that line
+
+#### Scenario: a reset in a serial module is allowed {#testing/FR-911/S3}
+- **GIVEN** a module with no `async: true`, whose `# Sync:` reason is `node_global`, and that calls `:ets.delete_all_objects/1`
 - **WHEN** `source_rules` runs
 - **THEN** the row does not match that call
 
@@ -55,143 +68,238 @@ count of a table's rows filtered by a condition and that predicate.
 - **WHEN** the sandboxed test counts runs through the kit
 - **THEN** the count is 2
 
-### Requirement: `testing/FR-913` — a test never counts rows without scoping them
+### Requirement: `testing/FR-913` — a test never counts rows over a bare resource
 
-A test-hygiene row SHALL match an aggregate in a test tree that does not
-mention `written_here`. That covers a repo `aggregate` call, an `Ash.count`
-call and a SQL `count(*)`. Each match SHALL point to the kit's scoped count
-(`testing/FR-912`), or to a filter on a tenant or record that the test
-created.
+A test-hygiene row SHALL match a count whose subject is a bare resource or
+table with nothing that scopes it. The forms it covers are:
 
-#### Scenario: an unscoped count is refused {#testing/FR-913/S1}
+- a repo `aggregate` call whose first argument is a module alias
+- an `Ash.count` or `Ash.count!` call whose first argument is a module alias
+- a SQL `count(*)` with no `where`
+
+A call SHALL NOT match when its arguments name `tenant:`, `scope:`, `actor:`
+or `written_here`. Each match SHALL point to the kit's scoped count
+(`testing/FR-912`).
+
+#### Scenario: a bare count is refused {#testing/FR-913/S1}
 - **GIVEN** an added line `assert Repo.aggregate(Run, :count) == 1` in a test
 - **WHEN** `source_rules` runs
 - **THEN** it fails on that line and names the kit's scoped count
 
 #### Scenario: a scoped count is allowed {#testing/FR-913/S2}
-- **GIVEN** an added line that counts with a `written_here()` condition
+- **GIVEN** added lines `Ash.count!(Run, tenant: org)` and a multi-line count whose call names `written_here()`
 - **WHEN** `source_rules` runs
-- **THEN** the row does not match that line
+- **THEN** the row matches neither
 
-### Requirement: `testing/FR-914` — a settle runs and counts only the calling test's jobs
+### Requirement: `testing/FR-914` — a process a test starts by name or unlinked runs under the test's supervision
 
-When a test calls the platform kit's settle or the engine kit's drain, the
-call SHALL run only jobs that carry the caller's owner in their meta, or
-that carry no owner and that the caller's open transaction wrote. Jobs left
-behind by another test SHALL be neither run nor counted. The same scope SHALL
-apply to the count of jobs left that a failed settle reports.
+A test-hygiene row SHALL match, inside a `test`, `setup` or `setup_all`
+body, any of these calls:
 
-#### Scenario: another test's committed job is not run {#testing/FR-914/S1}
-- **GIVEN** a job that another test committed onto a platform queue, and a test that enqueues one job of its own
-- **WHEN** the test calls the platform kit's settle
-- **THEN** only the test's own job has run, and the settle reports no jobs left
+- a `GenServer.start`, `GenServer.start_link`, `Agent.start_link` or
+  `Supervisor.start_link` call that passes `name:`
+- a `GenServer.start`, `Agent.start` or `Task.start` call
 
-#### Scenario: the engine kit's drain is scoped too {#testing/FR-914/S2}
-- **GIVEN** a stage job carrying another test's owner on the `stages` queue
-- **WHEN** a test drains the engine queues
-- **THEN** that job is still available
+`test_helper.exs` SHALL NOT be scanned by this row. Each match SHALL point to
+`start_supervised!/1`.
 
-### Requirement: `testing/FR-915` — a process a test starts runs under the test's supervision
-
-A test-hygiene row SHALL match a call in a test tree to `GenServer.start`,
-`GenServer.start_link`, `Agent.start`, `Agent.start_link`, `Task.start`,
-`Supervisor.start_link` or `DynamicSupervisor.start_link`. Each match SHALL
-point to `start_supervised!/1`.
-
-#### Scenario: an unsupervised start is refused {#testing/FR-915/S1}
-- **GIVEN** an added line `{:ok, pid} = GenServer.start_link(Worker, [], name: Worker)` in a test
+#### Scenario: a named start is refused {#testing/FR-914/S1}
+- **GIVEN** an added line `{:ok, _} = GenServer.start_link(Worker, [], name: Worker)` in a test body
 - **WHEN** `source_rules` runs
 - **THEN** it fails on that line and names `start_supervised!/1`
 
-### Requirement: `testing/FR-916` — a test never times its own work against a wall-clock budget
-
-A test-hygiene row SHALL match a call to `:timer.tc` or to
-`System.os_time` in a test tree. Each match SHALL point to a relative cost
-compare, such as a query or reduction count, or to a quiet tier. The row
-SHALL extend `testing/FR-048`, whose monotonic-deadline form the `polls` row
-already catches.
-
-#### Scenario: a timed assert is refused {#testing/FR-916/S1}
-- **GIVEN** an added line `{us, _} = :timer.tc(fn -> render(view) end)` in a test
+#### Scenario: an unnamed linked counter is allowed {#testing/FR-914/S2}
+- **GIVEN** an added line `{:ok, counter} = Agent.start_link(fn -> 0 end)` in a test body
 - **WHEN** `source_rules` runs
-- **THEN** it fails on that line and names a relative cost compare
+- **THEN** the row does not match that line
 
-### Requirement: `testing/FR-917` — every pass on retry is recorded in a ledger every worktree shares
+### Requirement: `testing/FR-915` — every pass on retry is recorded in a ledger every worktree shares
 
-When the lane runner retries a failed test and the retry passes, it SHALL
-append one row per test to `gatehouse/flakes.tsv` under the checkout's
-common git directory. Each row SHALL hold the time, the test, its file, the
-lane, the seed and the HEAD commit. A write that fails SHALL be printed and
-SHALL NOT change the lane's result.
+When the lane runner retries failed tests, it SHALL append one row to
+`gatehouse/flakes.tsv`, under the checkout's common git directory, for each
+retried test that passed. This SHALL hold even when other retried tests
+failed again. Each row SHALL hold:
 
-#### Scenario: a retry pass is recorded {#testing/FR-917/S1}
+- the time
+- the test module and test name
+- the test file and its blob id at HEAD
+- the lane and the seed, read from the lane log
+- the branch and the HEAD commit
+
+A write that fails SHALL be printed and SHALL NOT change the lane's result.
+
+#### Scenario: a retry pass is recorded {#testing/FR-915/S1}
 - **GIVEN** a lane in which one test fails and then passes when retried alone
 - **WHEN** the lane finishes
-- **THEN** the lane passes, and the ledger holds one row naming that test, its file, the lane, the seed and the commit
+- **THEN** the lane passes, and the ledger holds one row naming that test's module and name, its file and blob, the lane, the seed and the commit
 
-#### Scenario: two worktrees share the ledger {#testing/FR-917/S2}
+#### Scenario: a partial retry records the tests that passed {#testing/FR-915/S2}
+- **GIVEN** a lane with two failed tests, of which one passes on retry and one fails again
+- **WHEN** the lane finishes
+- **THEN** the lane fails, and the ledger holds a row for the test that passed
+
+#### Scenario: two worktrees share the ledger {#testing/FR-915/S3}
 - **GIVEN** two worktrees of one checkout, each with a lane whose test passes on retry
 - **WHEN** both lanes finish
 - **THEN** the one ledger holds both rows
 
-### Requirement: `testing/FR-918` — a test over its flake budget fails the push until it is fixed or quarantined
+### Requirement: `testing/FR-916` — a test over its flake budget is reported, and blocks the push that touches it
 
-The `quarantine` step (`mix gatehouse.quarantine --check`) SHALL read the flake ledger. It SHALL count each
-test's rows from the last 14 days whose commit is not older than the last
-commit that changed the test's file. When a test that is not quarantined
-(`testing/FR-050`) has two or more such rows, the step SHALL fail in
-`prepush` and report in `precommit`. The message SHALL name the test, its
-rows, and the two ways out: fix it, or quarantine it with an owner and a
-date. `GATEHOUSE_FLAKE_BUDGET=off` SHALL turn the failure into a report.
+The `quarantine` step SHALL read the flake ledger and drop rows older than
+14 days from the file. A test is over budget when it is not quarantined
+(`testing/FR-050`) and has two or more rows in that window whose blob id
+equals its file's blob in the current tree.
 
-#### Scenario: a twice-flaky test fails the push {#testing/FR-918/S1}
-- **GIVEN** a ledger with two retry-pass rows for one test in the last 14 days, after its file last changed
+- In `prepush`, the step SHALL fail for an over-budget test only when the
+  push changes the test's file or a module in its closure, or when its rows
+  were recorded on the pushing branch.
+- In every other case it SHALL report the test.
+
+The message SHALL name the test, its rows, and the two ways out: fix it, or
+quarantine it with an owner and a date. `GATEHOUSE_FLAKE_BUDGET=off` SHALL
+turn every failure into a report.
+
+#### Scenario: a push that touches a twice-flaky test fails {#testing/FR-916/S1}
+- **GIVEN** two retry-pass rows in the last 14 days for one test on its current blob, and a push that changes a module in its closure
 - **WHEN** `prepush` runs
 - **THEN** the `quarantine` step fails, naming the test, both rows, fix and quarantine
 
-#### Scenario: a change to the file clears the count {#testing/FR-918/S2}
-- **GIVEN** the same two rows, and a later commit that changes the test's file
+#### Scenario: an unrelated push only reports {#testing/FR-916/S2}
+- **GIVEN** the same rows, recorded on another branch, and a push that touches neither the test's file nor its closure
 - **WHEN** `prepush` runs
-- **THEN** the `quarantine` step passes
+- **THEN** the step prints the test and its rows and passes
 
-#### Scenario: precommit only reports {#testing/FR-918/S3}
-- **GIVEN** a test over its flake budget
+#### Scenario: a change to the file clears the count {#testing/FR-916/S3}
+- **GIVEN** the same rows, and a later commit that changes the test's file
+- **WHEN** `prepush` runs
+- **THEN** no row counts, and the step passes
+
+#### Scenario: precommit only reports {#testing/FR-916/S4}
+- **GIVEN** a test over its flake budget whose file the commit changes
 - **WHEN** `precommit` runs
 - **THEN** it prints the test and its rows, and the step passes
 
-### Requirement: `testing/FR-919` — the push repeat check runs the branch's tests until one fails
+### Requirement: `testing/FR-917` — the push repeat check runs the branch's changed test files until one fails
 
 After the seeded runs (`testing/FR-079`, `testing/FR-903`), `package_repeat`
-and `product_repeat` SHALL run the test files the branch adds or changes once
-more with `--repeat-until-failure`. The count SHALL default to 10. Each run
-SHALL hold a unit of the lanes' budget. A failure SHALL be reported with its
-iteration and seed, and SHALL be told apart as seed-dependent or
-load-sensitive the same way as in `testing/FR-079`.
+and `product_repeat` SHALL run once more with
+`--repeat-until-failure N` (default 10) over the `*_test.exs` files that the
+branch adds or changes and that are not recorded steady. Each run SHALL
+hold a unit of the lanes' budget.
 
-#### Scenario: a test that fails one run in ten is caught {#testing/FR-919/S1}
-- **GIVEN** a changed test file whose test fails once in every ten runs
+When an iteration fails, the check SHALL rerun that file in a fresh VM with
+the failing iteration's seed:
+
+- If the fresh run fails, the check SHALL fail and name the test and the
+  seed.
+- If the fresh run passes, the check SHALL report the test as failing only
+  on repetition in one VM, and SHALL NOT fail.
+
+#### Scenario: a test that fails one run in ten is caught {#testing/FR-917/S1}
+- **GIVEN** a changed test file whose test fails once in every ten runs, independent of VM state
 - **WHEN** `package_repeat` runs
-- **THEN** it reports that test with the iteration and seed that failed
+- **THEN** it fails, naming the test and the seed of the fresh run that failed
 
-### Requirement: `testing/FR-920` — a full run splits its lanes by recorded duration
+#### Scenario: an unchanged package's suite is not repeated {#testing/FR-917/S2}
+- **GIVEN** a branch that changes one test file in one package and a `lib` module in a second package
+- **WHEN** `package_repeat` runs its repeat-until-failure pass
+- **THEN** it repeats only that one file, and no file of the second package
 
-A full lane run (`--full`) SHALL split each lane's files with the same
-duration-balanced split that the affected run uses. A file with no recorded
-duration SHALL count as the median. It SHALL NOT use ExUnit's
-`--partitions` hashing.
+#### Scenario: a failure only in a repeating VM is reported {#testing/FR-917/S3}
+- **GIVEN** a changed test that commits a row and fails on its second run in the same VM
+- **WHEN** the repeat pass runs and the fresh rerun at that seed passes
+- **THEN** the check reports the test as failing only on repetition and does not fail
 
-#### Scenario: the slow files spread over the lanes {#testing/FR-920/S1}
-- **GIVEN** recorded durations of 60 s, 50 s and twenty files of 1 s, and two lanes
-- **WHEN** the full run plans its lanes
-- **THEN** the 60 s and 50 s files land in different lanes, and the lanes' totals differ by at most the longest small file
+## MODIFIED Requirements
 
-### Requirement: `testing/FR-921` — a contract lane skips graders whose closure already passed
+### Requirement: `testing/FR-076` — the platform kit settles a package's background jobs in one call
 
-Lagrange's contract lanes SHALL skip a grader file when the store already
-records a pass for its closure, in the same way the tier lanes skip their
-files. A grader whose closure cannot be computed SHALL run.
+The platform test kit SHALL run, in one call, the jobs that the calling
+test's work left on the platform package's queues, including jobs those
+jobs enqueue on another of its queues. It SHALL NOT run a job scheduled
+for later than the test's clock. When the call's deadline passes with
+jobs still left, it SHALL fail naming the queues and the workers left.
 
-#### Scenario: an untouched grader is not rerun {#testing/FR-921/S1}
-- **GIVEN** a grader that passed, and a change that touches no module in its closure
-- **WHEN** the gate plans its contract lanes
-- **THEN** that grader is in no lane, and the run prints that it was recorded passing
+While Oban drains from a test process, the fetch SHALL take only jobs that
+carry the caller's owner in their `lagrange_owner` meta, or that carry no
+owner and that the caller's open transaction wrote. That holds both when
+the job's tenant is picked and when the job itself is picked. Any other
+fetch SHALL run the production query unchanged. A kit that drains scheduled
+jobs SHALL make available only the scheduled jobs it may fetch. A settle
+that ends with committed jobs on its queues that carry no owner SHALL fail
+naming them as unattributed.
+
+#### Scenario: chained platform jobs settle in one call {#testing/FR-076/S1}
+- **GIVEN** a test whose work enqueues a job on one platform queue, and that job enqueues another on a second platform queue
+- **WHEN** the test calls the platform kit's settle once
+- **THEN** both jobs have run, and the outcome they record is visible to the test
+
+#### Scenario: a scheduled job stays scheduled {#testing/FR-076/S2}
+- **GIVEN** a platform job scheduled one hour after the test's clock
+- **WHEN** the test calls the platform kit's settle
+- **THEN** that job has not run
+
+#### Scenario: a job that never finishes is named {#testing/FR-076/S3}
+- **GIVEN** a platform job that re-enqueues itself on every run
+- **WHEN** the test calls the platform kit's settle with a 200 ms deadline
+- **THEN** the call fails, naming the queue and the worker left
+
+#### Scenario: another test's committed job is neither run nor counted {#testing/FR-076/S4}
+- **GIVEN** a job that another test committed with its own owner onto a platform queue, ahead of the calling test's own job under the same tenant
+- **WHEN** the test calls the platform kit's settle
+- **THEN** only the test's own job has run, the other job is still `available`, and the settle reports nothing left
+
+#### Scenario: another test's scheduled job is not staged {#testing/FR-076/S5}
+- **GIVEN** a scheduled stage job carrying another test's owner
+- **WHEN** a test drains the engine queues with scheduled jobs included
+- **THEN** that job is still `scheduled`
+
+#### Scenario: a fetch outside a drain is the production query {#testing/FR-076/S6}
+- **GIVEN** jobs with no owner meta, inserted by a test
+- **WHEN** concurrent tasks call `fetch_jobs/3` directly, as the locking test does
+- **THEN** they take disjoint rows as in production, and no owner filter applies
+
+#### Scenario: an unattributed job fails the settle {#testing/FR-076/S7}
+- **GIVEN** a committed job with no owner meta on a platform queue
+- **WHEN** a test calls the platform kit's settle
+- **THEN** the call fails, naming the job's queue and worker as unattributed
+
+### Requirement: `testing/FR-048` — no test asserts a measured duration or reaches a host outside the machine to prove a timeout or an egress rule
+
+A test of an adapter's timeout SHALL assert the timeouts the adapter passes
+to its transport and the error it returns for a transport timeout, through
+a stub transport, and SHALL NOT assert elapsed wall time. A test of an
+egress rule SHALL assert it against a listener on the loopback interface and
+SHALL NOT reach a public host. A test that starts processes visible to
+other lanes SHALL mark them uniquely for that test, so no other lane's
+pattern matches them.
+
+A test-hygiene row SHALL match a `:timer.tc` call in a test tree, outside a
+test, `describe` or module tagged `:perf`, and SHALL point to a relative
+cost compare. The kit SHALL declare a `:perf` tier whose tests run outside
+the blocking lanes, one case at a time.
+
+#### Scenario: a timeout is the configured value {#testing/FR-048/S1}
+- **GIVEN** each bounded service adapter and a stub transport that records the request options and answers with a transport timeout
+- **WHEN** the adapter is called
+- **THEN** the recorded `receive_timeout` and `connect_timeout` equal the adapter's declared bound, and the adapter returns its timeout error
+
+#### Scenario: egress is proved on loopback {#testing/FR-048/S2}
+- **GIVEN** a loopback listener standing in for an outside host and a network guard that refuses every non-loopback address
+- **WHEN** the designer sandbox's egress is exercised against an allowed and a refused target on that listener
+- **THEN** the allowed request arrives at the listener, the refused one does not, and no non-loopback address was contacted
+
+#### Scenario: two lanes' slot tests do not touch each other {#testing/FR-048/S3}
+- **GIVEN** two concurrent runs of the slot test, each with its own decoys
+- **WHEN** each runs its stop script for slot b
+- **THEN** each stops only its own decoy, and every other decoy is still alive
+
+#### Scenario: a timed assert is refused {#testing/FR-048/S4}
+- **GIVEN** an added line `{us, _} = :timer.tc(fn -> render(view) end)` in an untagged test
+- **WHEN** `source_rules` runs
+- **THEN** it fails on that line and names a relative cost compare
+
+#### Scenario: a perf-tagged test may time itself {#testing/FR-048/S5}
+- **GIVEN** the same line in a test tagged `:perf`
+- **WHEN** `source_rules` runs
+- **THEN** the row does not match, and the test runs only in the `:perf` tier lane
