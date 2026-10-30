@@ -37,7 +37,6 @@ defmodule LagrangeWeb.Shell.Rail do
   alias LagrangeWeb.Shell.Draft
   alias LagrangeWeb.Shell.Rail.Archive
   alias LagrangeWeb.Shell.Rail.Presenter
-  alias LagrangeWeb.Shell.ResizeHandle
   alias LagrangeWeb.Shell.Type
   alias LagrangeWeb.Shell.UI.ActionMenu
   alias LagrangeWeb.Shell.UI.Button
@@ -139,22 +138,6 @@ defmodule LagrangeWeb.Shell.Rail do
       data-float={@float? && "true"}
       class={sidebar_class(@float?)}
     >
-      <%!-- `studio/FR-532/S1`: below the column tier the open project's rail
-            is a bottom sheet; its top edge resizes it and a swipe down
-            closes it. --%>
-      <ResizeHandle.resize_handle
-        :if={@open_project_id}
-        id="studio-rail-sheet-resize"
-        data-part="sheet-resize"
-        target="studio-sidebar"
-        property="--ax-sheet-h"
-        edge="block-start"
-        orientation="horizontal"
-        label={gettext("Resize the chat")}
-        data-collapse-attribute="data-rail"
-        data-collapse-value="closed"
-        class={["ax-sheet-grip", Tiers.at(:columns, "hidden")]}
-      />
       <%!-- `studio/FR-036`: the rail heading -- mark,
             open project, panel toggle, collapse.
 
@@ -295,8 +278,6 @@ defmodule LagrangeWeb.Shell.Rail do
         <%!-- `studio/FR-036/S1`, `studio/FR-036/S4`: last in the row. `ms-auto`
               is on the panel toggle so the pair sits together at the end. --%>
         <.rail_collapse_trigger />
-        <%!-- With a project open the phone rail is a sheet, closed by a swipe
-              down its grip. --%>
         <Button.button
           :if={is_nil(@open_project_id)}
           id="studio-rail-overlay-close"
@@ -304,12 +285,7 @@ defmodule LagrangeWeb.Shell.Rail do
           variant="ghost"
           size="icon-sm"
           aria-controls="studio-sidebar"
-          phx-click={
-            JS.dispatch("axonn:client-state",
-              to: "#studio",
-              detail: %{target: "studio-sidebar", attribute: "data-rail", values: ["closed"]}
-            )
-          }
+          phx-click={show_layer("main")}
           data-part="rail-overlay-close"
           aria-label={gettext("Close")}
           class={["inline-flex", Tiers.at(:columns, "hidden")]}
@@ -540,6 +516,29 @@ defmodule LagrangeWeb.Shell.Rail do
           )
         ]}
       >
+        <%!-- Below the column tier the chat is the phone's main layer; its
+              bar opens the menu beneath it and the canvas over it. --%>
+        <div
+          :if={@open_project_id}
+          data-part="chat-bar"
+          class={[
+            "flex shrink-0 items-center justify-between px-ax-150 pt-ax-100",
+            Tiers.at(:columns, "hidden")
+          ]}
+        >
+          <.rail_overlay_trigger />
+          <Button.button
+            id="studio-canvas-layer-trigger"
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            phx-click={show_layer("canvas")}
+            data-part="canvas-layer-trigger"
+            aria-label={gettext("Show the canvas")}
+          >
+            <.icon name="lucide-panels-top-left" class="size-5" />
+          </Button.button>
+        </div>
         {render_slot(@beneath)}
       </div>
     </aside>
@@ -953,8 +952,8 @@ defmodule LagrangeWeb.Shell.Rail do
   end
 
   @doc """
-  Toggles the rail overlay below `Tiers.min_width(:columns)`.
-  Rendered by the shell, since the closed rail
+  Opens and closes the menu layer below `Tiers.min_width(:columns)`
+  (`js/app/layers.js`). Rendered by the shell, since the menu beneath
   cannot hold its own opener.
   """
   attr(:rest, :global)
@@ -965,23 +964,22 @@ defmodule LagrangeWeb.Shell.Rail do
       id="studio-rail-overlay-trigger"
       type="button"
       variant="outline"
-      size="sm"
+      size="icon-lg"
       aria-controls="studio-sidebar"
-      phx-click={overlay_command()}
+      phx-click={JS.dispatch("axonn:layer", detail: %{layer: "menu", toggle: true})}
       data-part="rail-overlay-trigger"
-      aria-label={gettext("Sessions")}
-      class={Tiers.at(:columns, "hidden")}
+      aria-label={gettext("Menu")}
+      class={["shrink-0", Tiers.at(:columns, "hidden")]}
       {@rest}
     >
       <%!-- Icon-only; `aria-label` names it. --%>
-      <.icon name="lucide-menu" class="size-4" />
+      <.icon name="lucide-menu" class="size-5" />
     </Button.button>
     """
   end
 
   @doc """
-  `studio/FR-532/S1`: the menu bar's Chat and History, each opening the rail
-  sheet on its panel and setting the editor's sheet aside.
+  The menu bar's Chat and History: the chat layer and the menu beneath it.
   """
   attr(:item_class, :any, required: true, doc: "The menu bar's item face.")
 
@@ -991,7 +989,7 @@ defmodule LagrangeWeb.Shell.Rail do
       id="studio-rail-sheet-toggle"
       type="button"
       aria-controls="studio-sidebar"
-      phx-click={show_sheet("agent")}
+      phx-click={show_layer("main")}
       data-part="rail-sheet-toggle"
       data-shows="agent"
       class={@item_class}
@@ -1003,7 +1001,7 @@ defmodule LagrangeWeb.Shell.Rail do
       id="studio-rail-history-toggle"
       type="button"
       aria-controls="studio-sidebar"
-      phx-click={show_sheet("sessions")}
+      phx-click={show_layer("menu")}
       data-part="rail-history-toggle"
       data-shows="sessions"
       class={@item_class}
@@ -1014,29 +1012,5 @@ defmodule LagrangeWeb.Shell.Rail do
     """
   end
 
-  defp show_sheet(tab) do
-    [
-      {"studio-sidebar", "data-rail-tab", tab},
-      {"studio-sidebar", "data-rail", "open"},
-      {"studio-inspector-dock", "data-dock", "collapsed"}
-    ]
-    |> Enum.reduce(%JS{}, fn {target, attribute, value}, js ->
-      JS.dispatch(js, "axonn:client-state",
-        to: "#studio",
-        detail: %{target: target, attribute: attribute, values: [value]}
-      )
-    end)
-  end
-
-  # As `collapse_command/0`. ⚠️ `closed` first: the rendered default.
-  defp overlay_command do
-    JS.dispatch("axonn:client-state",
-      to: "#studio",
-      detail: %{
-        target: "studio-sidebar",
-        attribute: "data-rail",
-        values: ["closed", "open"]
-      }
-    )
-  end
+  defp show_layer(layer), do: JS.dispatch("axonn:layer", detail: %{layer: layer})
 end

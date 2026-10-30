@@ -190,6 +190,10 @@ defmodule LagrangeWeb.Shell.Composer do
     there is no conversation and every sentence is a new brief.
     """
 
+  attr :project_badge, :string,
+    default: nil,
+    doc: "The open project's name while the next send starts a new conversation in it."
+
   attr :sending?, :boolean,
     default: false,
     doc: "Whether a sentence this tab sent is still being read; the corner offers stop."
@@ -377,7 +381,11 @@ defmodule LagrangeWeb.Shell.Composer do
             {render_slot(@attachments)}
             <SlashCommandMenu.menu commands={@slash_commands} />
             <MentionMenu.menu :if={@addressee} handles={@addressee[:mentions] || []} />
-            <.addressee_tag :if={@addressee} addressee={@addressee} />
+            <.addressee_tag
+              :if={@addressee || @project_badge}
+              addressee={@addressee}
+              project_badge={@project_badge}
+            />
             <input
               type="hidden"
               id="studio-composer-element-refs"
@@ -396,8 +404,8 @@ defmodule LagrangeWeb.Shell.Composer do
             </div>
             <.form_control>
               <%!-- `placeholder` shows before the hook mounts;
-                    `data-placeholder` is the hook's animated copy (front
-                    door only). `bare`: the block draws edge, fill and focus. No `max-h-*`: `growField()` in
+                    `data-placeholder` is the hook's animated copy (landing
+                    only). `bare`: the block draws edge, fill and focus. No `max-h-*`: `growField()` in
                     `.ComposerFocus` computes the ceiling. --%>
               <.textarea
                 field={@composer_form[:instruction]}
@@ -409,7 +417,7 @@ defmodule LagrangeWeb.Shell.Composer do
                 maxlength={@max_length}
                 phx-debounce="300"
                 placeholder={placeholder_at_rest()}
-                data-placeholder={@action && placeholder_copy()}
+                data-placeholder={@position == :landing && placeholder_copy()}
                 text_size="prompt"
                 face="bare"
                 class="px-ax-65 pb-ax-85 focus-visible:outline-none"
@@ -676,15 +684,30 @@ defmodule LagrangeWeb.Shell.Composer do
   # first (a parked run is in flight and would be offered pause again). For a
   # run in flight, activity decides the empty corner: working gets stop,
   # waiting gets voice; typed text queues.
-  attr :addressee, :map, required: true
+  attr :addressee, :map, default: nil
+  attr :project_badge, :string, default: nil
 
   # Where a part with no mention goes if sent now (`studio/FR-235`), at the top
-  # left of the field. Not a control: no list, no pick, nothing to activate
+  # left of the field, after the project a new conversation opens in
+  # (`studio/FR-598`). Not a control: no list, no pick, nothing to activate
   # (`/S7`). Mentions and commands change where words go.
   defp addressee_tag(assigns) do
     ~H"""
-    <div data-part="addressee" class="min-w-0 px-ax-65 pt-ax-50">
+    <div data-part="addressee" class="flex min-w-0 items-center gap-ax-50 px-ax-65 pt-ax-50">
       <span
+        :if={@project_badge}
+        id="studio-composer-project"
+        data-part="composer-project"
+        class={[
+          "ax-pill-soft inline-flex min-w-0 items-center gap-ax-50 rounded-md px-ax-100 py-ax-25",
+          Type.at(:annotation)
+        ]}
+      >
+        <.icon name="lucide-folder" class="size-3 shrink-0" />
+        <span class="truncate">{@project_badge}</span>
+      </span>
+      <span
+        :if={@addressee}
         id="studio-addressee-chip"
         data-part="addressee-tag"
         data-addressee={@addressee.addressee}

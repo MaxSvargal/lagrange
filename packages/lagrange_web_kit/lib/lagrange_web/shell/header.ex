@@ -15,7 +15,6 @@ defmodule LagrangeWeb.Shell.Header do
 
   import LagrangeWeb.Shell.CoreComponents, only: [flash: 1]
 
-  alias LagrangeWeb.Shell.Tiers
   alias LagrangeWeb.Shell.Type
   alias LagrangeWeb.Shell.UI.Card
   alias Phoenix.LiveView.JS
@@ -98,13 +97,14 @@ defmodule LagrangeWeb.Shell.Header do
       :if={@header?}
       id="studio-header"
       data-part="studio-header"
-      class={[
-        "flex shrink-0 flex-wrap items-center gap-ax-200 px-ax-300 py-ax-100",
-        Tiers.at(:columns, "flex-nowrap")
-      ]}
+      class="flex shrink-0 flex-nowrap items-center gap-ax-200 px-ax-300 py-ax-100"
     >
       <%!-- `studio/FR-530/S1`: moves with the floating rail; `app.css`. --%>
-      <div :if={@views != []} data-part="studio-header-views" class="ax-follow-rail flex min-w-0">
+      <div
+        :if={@views != []}
+        data-part="studio-header-views"
+        class="ax-follow-rail flex min-w-0 overflow-clip"
+      >
         {render_slot(@views)}
       </div>
 

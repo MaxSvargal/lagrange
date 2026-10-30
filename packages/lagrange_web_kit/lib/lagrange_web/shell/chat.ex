@@ -190,16 +190,25 @@ defmodule LagrangeWeb.Shell.Chat do
           import hook from "@/js/studio/chat/transcript_scroll.js";
           export default hook;
         </script>
-
-        <div data-part="composer-dock" class="shrink-0 p-ax-100">
-          <Suggestions.suggestions entries={@suggestions} />
-          {render_slot(@offers)}
-          {render_slot(@composer)}
-        </div>
       </div>
-      <p :if={!@selected_conversation_id} class={"p-ax-100 #{Type.at(:prose)} text-muted-foreground"}>
+      <p
+        :if={!@selected_conversation_id && @composer == []}
+        class={"p-ax-100 #{Type.at(:prose)} text-muted-foreground"}
+      >
         {gettext("No conversation selected.")}
       </p>
+      <%!-- With no conversation the dock starts a new one in the open
+            project (`studio/FR-598`). --%>
+      <div :if={!@selected_conversation_id && @composer != []} class="flex-1" />
+      <div
+        :if={@selected_conversation_id || @composer != []}
+        data-part="composer-dock"
+        class="shrink-0 p-ax-100"
+      >
+        <Suggestions.suggestions entries={@suggestions} />
+        {render_slot(@offers)}
+        {render_slot(@composer)}
+      </div>
     </section>
     """
   end

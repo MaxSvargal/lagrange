@@ -516,11 +516,6 @@ msgstr ""
 msgid "Edit this brief"
 msgstr ""
 
-#: lib/lagrange_web/shell/layout.ex
-#, elixir-autogen, elixir-format
-msgid "Edits"
-msgstr ""
-
 #: lib/lagrange_web/auth/identity_form.ex
 #: lib/lagrange_web/auth/reset_form.ex
 #: lib/lagrange_web/shell/settings/notifications.ex
@@ -764,6 +759,11 @@ msgstr ""
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Members"
+msgstr ""
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Menu"
 msgstr ""
 
 #: lib/lagrange_web/shell/settings_layout.ex
@@ -1150,11 +1150,6 @@ msgstr ""
 msgid "Repeat the password."
 msgstr ""
 
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Resize the chat"
-msgstr ""
-
 #: lib/lagrange_web/shell/layout.ex
 #, elixir-autogen, elixir-format
 msgid "Resize the editor"
@@ -1335,6 +1330,11 @@ msgstr ""
 msgid "Sessions"
 msgstr ""
 
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Settings"
+msgstr ""
+
 #: lib/lagrange_web/shell/chat.ex
 #, elixir-autogen, elixir-format
 msgid "Show earlier replies"
@@ -1343,6 +1343,11 @@ msgstr ""
 #: lib/lagrange_web/shell/rail.ex
 #, elixir-autogen, elixir-format
 msgid "Show sidebar"
+msgstr ""
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Show the canvas"
 msgstr ""
 
 #: lib/lagrange_web/shell/layout.ex

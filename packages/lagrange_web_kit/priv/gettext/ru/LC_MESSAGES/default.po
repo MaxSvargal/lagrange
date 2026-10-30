@@ -518,11 +518,6 @@ msgstr "Убрана неверная проверка"
 msgid "Edit this brief"
 msgstr "Изменить это задание"
 
-#: lib/lagrange_web/shell/layout.ex
-#, elixir-autogen, elixir-format
-msgid "Edits"
-msgstr "Правки"
-
 #: lib/lagrange_web/auth/identity_form.ex
 #: lib/lagrange_web/auth/reset_form.ex
 #: lib/lagrange_web/shell/settings/notifications.ex
@@ -767,6 +762,11 @@ msgstr "мая"
 #, elixir-autogen, elixir-format
 msgid "Members"
 msgstr "Участники"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Menu"
+msgstr "Меню"
 
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
@@ -1153,11 +1153,6 @@ msgstr "Переименовано: %{name}."
 msgid "Repeat the password."
 msgstr "Повторите пароль."
 
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Resize the chat"
-msgstr "Изменить высоту чата"
-
 #: lib/lagrange_web/shell/layout.ex
 #, elixir-autogen, elixir-format
 msgid "Resize the editor"
@@ -1338,6 +1333,11 @@ msgstr "Действия с сессией"
 msgid "Sessions"
 msgstr "Сессии"
 
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Settings"
+msgstr "Настройки"
+
 #: lib/lagrange_web/shell/chat.ex
 #, elixir-autogen, elixir-format
 msgid "Show earlier replies"
@@ -1347,6 +1347,11 @@ msgstr "Показать более ранние ответы"
 #, elixir-autogen, elixir-format
 msgid "Show sidebar"
 msgstr "Показать боковую панель"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Show the canvas"
+msgstr "Показать холст"
 
 #: lib/lagrange_web/shell/layout.ex
 #, elixir-autogen, elixir-format

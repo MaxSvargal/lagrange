@@ -210,11 +210,13 @@ defmodule LagrangeWeb.Shell.Plan do
   # the pin.
   #
   # ⚠️ Not `waiting`: the waiting slot already draws those lines
-  # (`Transcript.Presenter.waiting_lines/1`).
+  # (`Transcript.Presenter.waiting_lines/1`). Not `questions`, nor the settle
+  # pass's `decision`/`from`: asked or decided, not worked (`studio/FR-187`).
   #
   # ⚠️ A new role's plan keys must be added here; otherwise its plans render
   # as the unrecognised-plan sentence.
-  @plan_keys ~w(approach steps files surfaces checks questions)
+  @plan_keys ~w(approach steps files surfaces checks)
+  @not_work ~w(questions summary waiting decision from)
 
   @doc """
   The plan keys this module lays out.
@@ -242,7 +244,7 @@ defmodule LagrangeWeb.Shell.Plan do
   # first of those is a thing to say on the surface.
   defp planned?(payload) do
     case field(payload, "plan") do
-      plan when is_map(plan) -> map_size(plan) > 0
+      plan when is_map(plan) -> plan |> Map.keys() |> Enum.any?(&(to_string(&1) not in @not_work))
       _absent -> false
     end
   end
@@ -271,8 +273,7 @@ defmodule LagrangeWeb.Shell.Plan do
   defp step_text(step) when is_map(step) do
     text(
       field(step, "label") || field(step, "summary") || field(step, "description") ||
-        field(step, "content") ||
-        field(step, "question")
+        field(step, "content")
     )
   end
 

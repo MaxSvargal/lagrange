@@ -153,8 +153,9 @@ defmodule LagrangeWeb.Shell.Layout do
               not in the header, because the landing draws no header bar. --%>
         <div
           :if={@arrangement != :project}
+          data-part="phone-bar"
           class={[
-            "flex shrink-0 items-center px-ax-300 pt-ax-100",
+            "flex shrink-0 items-center px-ax-150 pt-ax-100",
             Tiers.at(:columns, "hidden")
           ]}
         >
@@ -187,9 +188,8 @@ defmodule LagrangeWeb.Shell.Layout do
             {render_slot(@inspector)}
           </.inspector_dock>
         </div>
-        <%!-- `studio/FR-532/S1`: below the column tier the open project's
-              chat, history and editor are sheets over the canvas, each opened
-              from this menu bar and closed by a swipe down. --%>
+        <%!-- Below the column tier the canvas is the phone's top layer; this
+              bar goes back to the chat or the menu beneath it. --%>
         <nav
           :if={@arrangement == :project}
           data-part="bottom-bar"
@@ -200,17 +200,6 @@ defmodule LagrangeWeb.Shell.Layout do
           ]}
         >
           <Rail.rail_sheet_toggles item_class={menu_item_class()} />
-          <button
-            id="studio-inspector-sheet-toggle"
-            type="button"
-            aria-controls="studio-inspector-dock"
-            phx-click={show_editor()}
-            data-part="inspector-sheet-toggle"
-            class={menu_item_class()}
-          >
-            <.icon name="lucide-sliders-horizontal" class="size-5" />
-            <span>{gettext("Edits")}</span>
-          </button>
           {render_slot(@menu, menu_item_class())}
         </nav>
       </div>
@@ -247,16 +236,6 @@ defmodule LagrangeWeb.Shell.Layout do
 
   defp menu_item_class do
     "ax-menu-item flex min-w-0 flex-1 flex-col items-center gap-ax-25 rounded-lg py-ax-75 text-muted-foreground ax-focus"
-  end
-
-  defp show_editor do
-    [{"studio-sidebar", "data-rail", "closed"}, {"studio-inspector-dock", "data-dock", "open"}]
-    |> Enum.reduce(%JS{}, fn {target, attribute, value}, js ->
-      JS.dispatch(js, "axonn:client-state",
-        to: "#studio",
-        detail: %{target: target, attribute: attribute, values: [value]}
-      )
-    end)
   end
 
   attr(:filled, :boolean, required: true)

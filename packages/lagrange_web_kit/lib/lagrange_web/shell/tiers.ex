@@ -113,7 +113,11 @@ defmodule LagrangeWeb.Shell.Tiers do
       "overflow-visible" => "md:overflow-visible",
       "p-0" => "md:p-0",
       "p-ax-400" => "md:p-ax-400",
-      "gap-ax-400" => "md:gap-ax-400"
+      "gap-ax-400" => "md:gap-ax-400",
+      "gap-ax-100" => "md:gap-ax-100",
+      "top-ax-200" => "md:top-ax-200",
+      "right-ax-300" => "md:right-ax-300",
+      "z-10" => "md:z-10"
     },
     inspector: %{
       "block" => "lg:block",

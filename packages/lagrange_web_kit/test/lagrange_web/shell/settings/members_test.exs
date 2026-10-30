@@ -15,4 +15,17 @@ defmodule LagrangeWeb.Shell.Settings.MembersTest do
     assert Members.removal_confirmation(entry, "m1") =~ "Nothing you made is deleted."
     assert Members.removal_confirmation(entry, nil) == nil
   end
+
+  @tag subject: [
+         "LagrangeWeb.Shell.Settings.Members/founder-own-row-offers-no-removal",
+         "studio/FR-027/S5"
+       ]
+  test "the founder's own row offers no removal; an invited member's does" do
+    entry = %{membership: %{id: "m1", user_id: "u1"}}
+
+    refute Members.removable?(entry, "u1", "u1")
+    assert Members.removable?(entry, "u1", "u2")
+    assert Members.removable?(entry, "u1", nil)
+    assert Members.removable?(entry, "u2", "u2")
+  end
 end

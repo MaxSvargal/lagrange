@@ -48,64 +48,68 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
   """
   def workspace_views(assigns) do
     ~H"""
-    <%!-- ⚠️ A segmented control where only the selection carries a name: the
-          current view is an accent pill with glyph and word, the rest bare
-          glyphs (still named by `aria-label`) with hairlines between.
-
-          ⚠️ Accent is right here despite `UI.ActionButton`'s "neutral": this
-          is the view switcher, and the header has no primary action for it
-          to outrank.
-
-          ⚠️ The hairlines are `view-divider` elements, not `ActionGroup`'s
-          `separated`, which would square the members' corners. --%>
-    <%!-- The GROUP declares the gesture, not the
-      member: the pressed member is the one that is NOT selected, and the box
-      that moves is the selected one. A declaration on the member would put the
-      scope on the wrong side of the animation. --%>
+    <%!-- A segmented control where only the selection carries a name: the
+          current view is a pill with glyph and word, the rest bare glyphs
+          (named by `aria-label`) with hairlines between. One thumb slides to
+          the pressed member on the client; the press never waits for the
+          server (`studio/FR-597`). --%>
     <div
       id="studio-views"
       data-part="studio-views"
-      data-view-transition
+      phx-hook=".ViewThumb"
       class="flex shrink-0 items-center"
     >
-      <%!-- ⚠️ One background, moved by the browser: the selected member
-            carries `view-transition-name` (`assets/css/app.css`), so old and
-            new selection are one box that the View Transitions API slides.
-
-            ⚠️ This relies on `app.js` wrapping LiveView's patch in
-            `document.startViewTransition`, armed on a press of these actions.
-
-            ⚠️ No fallback: without support the selection moves without
-            animating, which beats maintaining a measured polyfill. --%>
       <ActionGroup.action_group
         label={gettext("Workspace views")}
         shape="pill"
         flush
-        class="ax-track-flat"
+        class="ax-track-flat relative isolate"
       >
+        <span data-part="view-thumb" aria-hidden="true" phx-update="ignore" id="studio-views-thumb" />
         <%= for {row, index} <- Enum.with_index(@views) do %>
           <span
             :if={index > 0}
-            role={!beside_selected?(@views, index, @view) && "separator"}
-            aria-hidden={beside_selected?(@views, index, @view) && "true"}
+            aria-hidden="true"
             data-part="view-divider"
-            class={[
-              "h-ax-200 w-px shrink-0 bg-border-translucent",
-              beside_selected?(@views, index, @view) && "opacity-0"
-            ]}
+            class="h-ax-200 w-px shrink-0 bg-border-translucent"
           />
           <.view_action row={row} view={@view} />
         <% end %>
       </ActionGroup.action_group>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".ViewThumb">
+        export default {
+          mounted() {
+            this.thumb = this.el.querySelector("[data-part='view-thumb']")
+            this.place = () => {
+              const on = this.el.querySelector("[data-part='view-action'][aria-pressed='true']")
+              if (!on) { return }
+              this.thumb.style.width = `${on.offsetWidth}px`
+              this.thumb.style.transform = `translateX(${on.offsetLeft}px)`
+              this.el.dataset.thumbReady = ""
+            }
+            this.onPress = (event) => {
+              const member = event.target.closest?.("[data-part='view-action']")
+              if (member?.getAttribute("aria-pressed") === "true" && !member.hasAttribute("aria-busy")) {
+                event.stopImmediatePropagation()
+              }
+            }
+            this.el.addEventListener("click", this.onPress, true)
+            this.pressed = new MutationObserver(this.place)
+            this.pressed.observe(this.el, { attributes: true, subtree: true, attributeFilter: ["aria-pressed"] })
+            this.sized = new ResizeObserver(this.place)
+            this.el.querySelectorAll("[data-part='view-action']").forEach((member) => this.sized.observe(member))
+            this.place()
+          },
+          updated() { this.place() },
+          destroyed() {
+            this.el.removeEventListener("click", this.onPress, true)
+            this.pressed.disconnect()
+            this.sized.disconnect()
+          }
+        }
+      </script>
     </div>
     """
-  end
-
-  # The rule between two members hides beside the selected one, where it would
-  # cut into the pill.
-  defp beside_selected?(views, index, view) do
-    selected = Enum.find_index(views, fn {value, _, _} -> value == to_string(view) end)
-    index in [selected, selected && selected + 1]
   end
 
   attr :row, :any, required: true
@@ -123,15 +127,12 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
       )
 
     ~H"""
-    <%!-- ⚠️ The word shows on the selected member at every width; one label
-          fits at 375px where four do not. --%>
-    <%!-- ⚠️ `pl-`/`pr-` sort after the base `px-ax-100` and win it; a
-            second `px-` only wins when its name sorts later, as `150` does. --%>
+    <%!-- Every member carries its word; CSS shows it on the pressed one only,
+          so a press re-lays out before the server answers. --%>
     <ActionButton.action_button
       id={"studio-views-trigger-#{@value}"}
       data-part="view-action"
       data-value={@value}
-      data-view-transition-name={@selected? && "studio-view-tab"}
       size="md"
       shape="pill"
       selected={@selected?}
@@ -142,16 +143,10 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
       data-optimistic-value={@value}
       data-optimistic-attribute="aria-pressed"
       data-optimistic-payload={Jason.encode!(%{"value" => @value})}
-      class={[
-        "gap-ax-75",
-        Type.at(:body),
-        if(@selected?, do: "px-ax-150", else: "pr-ax-100 pl-ax-150")
-      ]}
+      class={["gap-ax-75 pr-ax-100 pl-ax-150", Type.at(:body)]}
     >
       <.icon name={@icon} class="size-4 shrink-0" />
-      <%!-- The word rides the view transition's cross-fade; an entrance
-            animation of its own would be a second, mistimed fade. --%>
-      <span :if={@selected?}>{@label}</span>
+      <span data-part="view-label">{@label}</span>
     </ActionButton.action_button>
     """
   end

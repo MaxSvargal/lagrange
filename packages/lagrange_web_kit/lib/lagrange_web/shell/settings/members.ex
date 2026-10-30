@@ -22,6 +22,7 @@ defmodule LagrangeWeb.Shell.Settings.Members do
   attr :invite_form, :any, required: true
   attr :invite_notice, :any, required: true
   attr :current_user_id, :string, required: true
+  attr :founder_id, :string, default: nil, doc: "`Tenant.created_by_id`; `nil` when unknown."
   attr :confirming_removal_of, :string, required: true
 
   @doc "The members region."
@@ -50,7 +51,7 @@ defmodule LagrangeWeb.Shell.Settings.Members do
           </span>
 
           <%!-- Label names what the button ends. --%>
-          <SettingsCard.settings_card>
+          <SettingsCard.settings_card :if={removable?(entry, @current_user_id, @founder_id)}>
             <:row
               label={gettext("Access to this organization")}
               detail={removal_confirmation(entry, @confirming_removal_of)}
@@ -184,6 +185,11 @@ defmodule LagrangeWeb.Shell.Settings.Members do
   @spec remove_label(map(), term()) :: String.t()
   def remove_label(%{membership: %{user_id: id}}, id), do: gettext("Remove yourself")
   def remove_label(_entry, _current_user_id), do: gettext("Remove")
+
+  @doc false
+  @spec removable?(map(), term(), term()) :: boolean()
+  def removable?(%{membership: %{user_id: id}}, id, id), do: false
+  def removable?(_entry, _current_user_id, _founder_id), do: true
 
   @doc "What removing this row costs, only while its confirmation is open."
   @spec removal_confirmation(map(), term()) :: String.t() | nil

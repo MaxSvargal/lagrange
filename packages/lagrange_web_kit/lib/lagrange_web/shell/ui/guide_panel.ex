@@ -103,7 +103,7 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
           </div>
           <footer
             data-part="guide-footer"
-            class="flex items-center justify-between gap-ax-200 px-ax-300 pb-ax-300 pt-ax-200"
+            class="flex flex-wrap items-center justify-between gap-ax-200 px-ax-300 pb-ax-300 pt-ax-200"
           >
             <label class="group/mute flex shrink-0 cursor-pointer select-none items-center gap-ax-100 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-foreground">
               <span class="relative inline-flex size-4 shrink-0 items-center justify-center">
@@ -125,7 +125,7 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
             <div
               :if={@actions != []}
               data-part="guide-actions"
-              class="flex min-w-0 items-center justify-end gap-ax-100"
+              class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-ax-100"
             >
               {render_slot(@actions)}
             </div>

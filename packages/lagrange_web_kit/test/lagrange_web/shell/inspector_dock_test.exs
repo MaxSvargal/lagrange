@@ -82,18 +82,18 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Layout/bottom-bar"
-  test "the project arrangement has a menu bar that opens the chat and editor sheets (studio/FR-532/S1, BUG-045)" do
+  test "the project arrangement has a menu bar that brings in the chat and the menu (studio/FR-532/S1, BUG-045)" do
     doc = render_layout(false)
 
     assert attribute(doc, "[data-part=bottom-bar]", "class") =~ "md:hidden"
     chat = attribute(doc, "[data-part=bottom-bar] #studio-rail-sheet-toggle", "phx-click")
-    assert chat =~ "data-rail"
-    assert chat =~ ~s(["open"])
-    assert chat =~ ~s(["collapsed"])
+    assert chat =~ "axonn:layer"
+    assert chat =~ ~s("layer":"main")
 
-    edits = attribute(doc, "[data-part=bottom-bar] #studio-inspector-sheet-toggle", "phx-click")
-    assert edits =~ ~s(["closed"])
-    assert edits =~ ~s(["open"])
+    history = attribute(doc, "[data-part=bottom-bar] #studio-rail-history-toggle", "phx-click")
+    assert history =~ ~s("layer":"menu")
+
+    assert doc |> LazyHTML.query("#studio-inspector-sheet-toggle") |> Enum.to_list() == []
     assert doc |> LazyHTML.query("#studio-rail-overlay-trigger") |> Enum.to_list() == []
   end
 end
