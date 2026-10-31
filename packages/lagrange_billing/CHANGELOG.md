@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Breaking
+
+- `priv/billing/plans.yaml` is now `plans.sample.yaml`, neutral and never a
+  default. `seed_plans/0` and `mix lagrange.billing.seed_plans` read
+  `config :lagrange_billing, :plans_path`, a path or `{app, relative_path}`, and
+  return an error naming that key when it is unset.
+
 - `mix lagrange_billing.upgrade <from> <to>` moves billing's config keys
   from `:lagrange_platform` to `:lagrange_billing` (`platform/FR-075`).
 - `mix igniter.install lagrange_billing` registers `Lagrange.Billing.Extension` in the product and writes its

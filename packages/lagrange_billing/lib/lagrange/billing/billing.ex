@@ -263,17 +263,20 @@ defmodule Lagrange.Billing do
   end
 
   @doc """
-  Writes every plan in `path` (default: `priv/billing/plans.yaml`), keyed on
-  `key`. Running it twice leaves one row per plan, carrying the file's latest
+  Writes every plan in `path`, keyed on `key`. With no `path` it reads
+  `config :lagrange_billing, :plans_path`, a path or `{app, relative_path}`, and
+  returns an error naming that key when it is unset: no price list ships as a
+  default. `priv/billing/plans.sample.yaml` is a starting point. Running it twice leaves one row per plan, carrying the file's latest
   values; a plan the file gives no provider references keeps the stored
   ones. Returns the keys written, in file order, or
   `{:error, {:extension_not_registered, Lagrange.Billing.Extension}}` and
   writes nothing when the product does not register billing.
   """
-  @spec seed_plans(Path.t()) :: {:ok, [String.t()]} | {:error, term()}
-  def seed_plans(path \\ Application.app_dir(:lagrange_billing, "priv/billing/plans.yaml")) do
+  @spec seed_plans(Path.t() | nil) :: {:ok, [String.t()]} | {:error, term()}
+  def seed_plans(path \\ nil) do
     with :ok <- registered(),
-         {:ok, %{"plans" => plans}} when is_list(plans) <- YamlElixir.read_from_file(path) do
+         {:ok, path} <- plans_path(path),
+         {:ok, plans} <- read_plans(path) do
       Ash.transact(Plan, fn ->
         Enum.reduce_while(plans, [], fn plan, keys ->
           case plan |> with_stored_refs() |> seed_plan(authorize?: false) do
@@ -286,7 +289,30 @@ defmodule Lagrange.Billing do
         {:ok, keys} when is_list(keys) -> {:ok, Enum.reverse(keys)}
         {:error, error} -> {:error, error}
       end
-    else
+    end
+  end
+
+  defp plans_path(path) when is_binary(path), do: {:ok, path}
+
+  defp plans_path(nil) do
+    case Lagrange.Config.get_env(:lagrange_billing, :plans_path) do
+      {app, relative} ->
+        {:ok, Application.app_dir(app, relative)}
+
+      path when is_binary(path) ->
+        {:ok, path}
+
+      nil ->
+        {:error,
+         "no price list: pass a path, or set `config :lagrange_billing, :plans_path, " <>
+           "{:my_app, \"priv/billing/plans.yaml\"}` (lagrange_billing's " <>
+           "priv/billing/plans.sample.yaml is a starting point)"}
+    end
+  end
+
+  defp read_plans(path) do
+    case YamlElixir.read_from_file(path) do
+      {:ok, %{"plans" => plans}} when is_list(plans) -> {:ok, plans}
       {:ok, _other} -> {:error, "#{path} has no `plans` list"}
       {:error, error} -> {:error, error}
     end

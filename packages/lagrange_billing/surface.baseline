@@ -82,5 +82,5 @@ product Lagrange.Billing.topic/1
 product Lagrange.Billing.unpriced_plans/1
 product Lagrange.Billing.upgrade_amount/3
 product Lagrange.Billing.upgrade_plans/1
-env lib/lagrange/billing/billing.ex 1
+env lib/lagrange/billing/billing.ex 2
 env lib/lagrange/billing/subscriptions.ex 2

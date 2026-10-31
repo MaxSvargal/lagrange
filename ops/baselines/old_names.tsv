@@ -70,7 +70,6 @@ packages/lagrange_app/lib/lagrange_app/extensions.ex	axonn_extensions	product-fa
 packages/lagrange_app/test/lagrange_app/extensions_test.exs	axonn_extensions	test fixture: a neutral name when the file is next touched
 packages/lagrange_app/test/lagrange_app/readers_test.exs	AXONN_APP_NO_SUCH_VARIABLE	test fixture: a neutral name when the file is next touched
 packages/lagrange_app/test/promoted/publish_the_test_kit_as_one_surface/publish_the_test_kit_as_one_surface_test.exs	/axonn_kit_|bAxonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_billing/priv/billing/plans.yaml	Axonn\.Release\.seed_billing_plans|bin/axonn|Axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_browser/README.md	/opt/axonn/browser	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_browser/lib/lagrange_browser/browser_sandbox.ex	axonn\-template\-recorder|AXONN_BROWSER_ROOT|/tmp/axonn\-egress\-	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_browser/lib/lagrange_browser/capture/browser.ex	axonn\-capture	product-facing: read by products, hosts or stored data across release versions; renamed under its own window

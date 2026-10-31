@@ -1,7 +1,7 @@
 defmodule LagrangeAdminWeb.PlanLive do
   @moduledoc """
   `/billing/plans`: the platform's price list, read-only. Plans are seeded
-  from `priv/billing/plans.yaml` with `mix lagrange.billing.seed_plans`, so the
+  from the product's price list with `mix lagrange.billing.seed_plans`, so the
   list matches the provider's prices by construction.
   """
   @moduledoc tier: :internal

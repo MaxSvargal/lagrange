@@ -1,6 +1,9 @@
-# The platform's price list (`billing/FR-001`, `billing/FR-008`), written into
-# `billing_plans` by `mix lagrange.billing.seed_plans` (or
-# `bin/axonn eval "Axonn.Release.seed_billing_plans()"` in a release).
+# A sample price list (`billing/FR-001`, `billing/FR-008`). Copy it into the
+# product, set your own prices and name it:
+#
+#     config :lagrange_billing, :plans_path, {:my_app, "priv/billing/plans.yaml"}
+#
+# `mix lagrange.billing.seed_plans` then writes it into `billing_plans`.
 #
 # Seeding is keyed on `key`: running it again updates a plan in place and
 # never adds a second row. A plan removed from this file stays in the table,
@@ -35,9 +38,6 @@ plans:
       - 125 credits a month
       - Private projects
       - Custom domains
-      - Remove the Axonn badge
-      - Production sandboxes stay running
-      - Deeper agents (higher effort on retries)
     provider_refs: {}
 
   - key: business
@@ -51,7 +51,6 @@ plans:
       - SSO
       - Opt out of data training
       - Roles and permissions
-      - Reasoning-tier planner and coder
 
   - key: enterprise
     tier: enterprise
@@ -61,5 +60,4 @@ plans:
       - Custom allowance and pricing
       - SCIM and audit logs
       - Dedicated support
-      - Highest agent depth
     provider_refs: {}

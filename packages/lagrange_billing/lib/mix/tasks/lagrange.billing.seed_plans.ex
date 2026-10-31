@@ -1,9 +1,10 @@
 defmodule Mix.Tasks.Lagrange.Billing.SeedPlans do
   use Boundary, classify_to: Lagrange.Billing
-  @shortdoc "Writes the plans in priv/billing/plans.yaml into billing_plans"
+  @shortdoc "Writes the product's price list into billing_plans"
 
   @moduledoc """
-  Puts the platform's price list in `billing_plans`.
+  Puts the product's price list, from `config :lagrange_billing, :plans_path`
+  or the path given, in `billing_plans`.
 
       mix lagrange.billing.seed_plans
       mix lagrange.billing.seed_plans path/to/plans.yaml

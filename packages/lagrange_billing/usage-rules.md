@@ -16,6 +16,8 @@ Plans, subscriptions, credit packs and the payment provider boundary, as a
   `Lagrange.Billing.Subscriptions` and the `request_subscription_*` actions.
   Never write a `Lagrange.Billing.Subscription` row yourself.
 - Wrap a provider credential in `Lagrange.Billing.Secret`.
-- Seed plans with `mix lagrange.billing.seed_plans`.
+- Name the price list with `config :lagrange_billing, :plans_path`, starting
+  from `priv/billing/plans.sample.yaml`, and seed it with
+  `mix lagrange.billing.seed_plans`.
 - Money moves only at the provider, from a declared effect, never inside a
   transaction. Pass every charge's idempotency key to the provider.
