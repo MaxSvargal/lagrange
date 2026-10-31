@@ -37,6 +37,10 @@ A product's production host, run from the product's own data:
   `deploy`, `pg_upgrade` and `rollback` take `--dry-run`, which prints the
   host and the commands and runs none; `converge --dry-run` then runs under
   `--check --diff`, which skips `command` and `shell` tasks.
+- `mix services.outdated [--pin FILE]`: compares the `LAGRANGE_*` pins, the
+  framework's `services.env` with the product's merged over it, with upstream's
+  apt indexes and tags, and fails naming each pin behind with the lines to paste.
+  It needs `docker buildx`, `curl` and network access.
 
 The library reads no application environment.
 

@@ -11,6 +11,8 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   and `host.status`.
 - Rehearse a change in containers with `mix host.rehearse` and the Molecule
   scenarios under `priv/ansible/molecule` before it reaches a real host.
+- Run `mix services.outdated` on a schedule: it fails naming each `LAGRANGE_*`
+  pin in `services.env` behind a newer patch and prints the lines to paste.
 - A package role names no product: no product name, no path under `apps/`,
   no tenant concept. Put product-specific steps in the product's own roles.
 - The library reads no application environment.

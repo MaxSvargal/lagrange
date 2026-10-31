@@ -8,20 +8,6 @@ defmodule Ops.Gates.SourceRules do
 
   @root Path.expand("../../..", __DIR__)
   @lib "packages/*/lib/**/*.ex"
-  @rules [
-    Ops.Gates.SourceRules.Core,
-    Gatehouse.SourceRules.AshWay,
-    Gatehouse.SourceRules.Telemetry,
-    Gatehouse.SourceRules.OwnerLookup,
-    Gatehouse.SourceRules.OutsideCalls,
-    Gatehouse.SourceRules.StageKills,
-    Gatehouse.SourceRules.TestHygiene,
-    Gatehouse.SourceRules.Shell,
-    Gatehouse.SourceRules.NewExports,
-    Ops.Gates.SourceRules.HostPackage,
-    Ops.Gates.SourceRules.OldNames,
-    Ops.Gates.SourceRules.UsageRules
-  ]
 
   @doc "The glob of every package's `lib/` modules."
   def lib, do: @lib
@@ -30,11 +16,11 @@ defmodule Ops.Gates.SourceRules do
   def seam(name), do: Gatehouse.SourceRules.seam(Gatehouse.SourceRules.config(), name)
 
   @doc "The rule modules."
-  def modules, do: @rules
+  def modules, do: section()[:modules]
 
   @doc "Loads the rule modules."
   def load do
-    Enum.each(@rules, &Code.ensure_loaded!/1)
+    Enum.each(modules(), &Code.ensure_loaded!/1)
 
     :ok
   end
@@ -42,20 +28,16 @@ defmodule Ops.Gates.SourceRules do
   @doc "Every rule's findings over `root`, each carrying its rule's name."
   def findings(root \\ @root) do
     load()
-    Gatehouse.SourceRules.findings(@rules, root, opts())
+    Gatehouse.SourceRules.findings(modules(), root, opts())
   end
 
   @doc "The rule named `name`'s findings over `root`."
   def findings(root, name) do
     load()
-    Gatehouse.SourceRules.findings(@rules, root, name, opts())
+    Gatehouse.SourceRules.findings(modules(), root, name, opts())
   end
 
-  @doc "Runs every rule over the repository (`testing/FR-059`)."
-  def main(_argv) do
-    load()
-    Gatehouse.SourceRules.main(@rules, @root, opts())
-  end
+  defp opts, do: [exclude: section()[:exclude], config_root: @root]
 
-  defp opts, do: [exclude: [Ops.TestKitPaths.pattern()], config_root: @root]
+  defp section, do: Gatehouse.Config.section(:source_rules, @root)
 end

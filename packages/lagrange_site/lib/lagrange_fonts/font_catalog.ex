@@ -47,11 +47,11 @@ defmodule LagrangeFonts.FontCatalog do
     raise "the hostable font catalog at #{@path} is empty; refresh it rather than shipping a build that can host no typeface"
   end
 
-  @doc "Where the catalog is generated from."
+  @doc false
   @spec source() :: String.t()
   def source, do: @source
 
-  @doc "Where the generated catalog is written, for the refresh task."
+  @doc false
   @spec path() :: String.t()
   def path, do: @path
 
@@ -78,13 +78,7 @@ defmodule LagrangeFonts.FontCatalog do
     |> String.replace(~r/[\s_]+/, "-")
   end
 
-  @doc """
-  The catalog file's contents for a Fontsource API response body.
-
-  Pure, so the refresh's filtering and ordering is graded without a network.
-  One `[id, family]` pair per line, sorted by id, so a refresh's diff names
-  exactly the families that came and went.
-  """
+  @doc false
   @spec render([map()]) :: String.t()
   def render(fonts) when is_list(fonts) do
     pairs =

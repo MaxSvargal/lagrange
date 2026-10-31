@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix services.outdated` names each `LAGRANGE_*` pin behind
+  a newer patch of its series and prints the lines to paste. It reads the
+  framework's `services.env` with the product's merged over it, or one file with
+  `--pin`, and compares only the pins it finds. A tag without a version is
+  compared by digest. A file with no `LAGRANGE_*` pin is refused.
 - `host.converge` reaches the hosts through a SOCKS5 proxy named by
   `LAGRANGE_HOST_PROXY` or `LAGRANGE_HOST_PROXY_FILE`, with a control path
   directory per proxy.

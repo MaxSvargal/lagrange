@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:ash_codegen`, `:sobelow` and `:source_rules`,
+  each configured in `.gatehouse.exs` and checking nothing until it is:
+  `ash_codegen: [projects: [{dir, app | [app]}]]` (`Gatehouse.AshCodegen`),
+  `sobelow: [projects: glob | [glob]]` (`Gatehouse.Sobelow`) and
+  `source_rules: [modules: [rule_module], exclude: [regex]]`
+  (`Gatehouse.SourceRules.run/1`).
 - `Gatehouse.SourceRules.listed/2` outside a git checkout walks the tree
   without following links and with the scan exclusions, instead of raising.
 

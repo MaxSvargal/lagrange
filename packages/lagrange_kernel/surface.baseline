@@ -196,7 +196,6 @@ product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1
-product Lagrange.Platform.Release.migrated/1
 product Lagrange.Platform.Release.operator_command/1
 product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1

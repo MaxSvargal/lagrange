@@ -14,6 +14,20 @@
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
   not in a local copy of the rule.
+- `:source_rules` runs the rule modules `source_rules: [modules:]` names and
+  skips the paths matching its `exclude:` regexes; with no `modules:` it runs
+  no rule, and a rule module is adopted by listing it.
+- `:ash_codegen` belongs in `precommit`, with each project that owns
+  migrations under `ash_codegen: [projects: [{dir, app | [app]}]]`. A
+  project's domains are its apps' `ash_domains` less any another project also
+  names; `Gatehouse.AshCodegen.projects/1` and `Gatehouse.AshCodegen.domains/1` read
+  them.
+  Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
+  answers with the project dirs to check; the default planner checks them all.
+- `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
+  of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
+  dependencies or an umbrella app's. A reviewed false positive goes in that
+  project's `.sobelow-skips`.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s.
