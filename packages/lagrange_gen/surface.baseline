@@ -167,7 +167,6 @@ product LagrangeGen.Accounts.generated_client_address?/3
 product LagrangeGen.Accounts.wire/3
 product LagrangeGen.Backend.edits/3
 product LagrangeGen.Backend.wire/2
-product LagrangeGen.Base.files/3
 product LagrangeGen.Build.operation/3
 product LagrangeGen.Extensions.snapshot_path/0
 product LagrangeGen.Forms.call/3

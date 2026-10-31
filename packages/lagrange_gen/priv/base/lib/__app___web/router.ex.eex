@@ -22,12 +22,12 @@ defmodule <%= @web %>.Router do
   end
 
   # `AXONN_PREVIEW_FRAME_ANCESTORS` names the origins that may frame these
-  # pages, read per request; any origin may when it is unset.
+  # pages, read per request; only this application may when it is unset.
   defp frame_headers(conn, _opts) do
     put_secure_browser_headers(conn, %{
       "content-security-policy" =>
         "base-uri 'self'; frame-ancestors " <>
-          System.get_env("AXONN_PREVIEW_FRAME_ANCESTORS", "*") <> ";"
+          System.get_env("AXONN_PREVIEW_FRAME_ANCESTORS", "'self'") <> ";"
     })
   end
 <%= if @operations? do %>

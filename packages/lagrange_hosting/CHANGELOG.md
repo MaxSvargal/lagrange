@@ -11,6 +11,10 @@
   and `prewarm-build.sh` takes them as `MIX_EXS_BASE64` and `MIX_LOCK_BASE64`.
   The stamp keeps its format, so a current set is not rebuilt. A gateway no
   longer stages the inputs; `lagrange_gateway_prewarm.staging` is unused.
+- `Lagrange.Hosting.ApplicationEnv.install/2` writes
+  `AXONN_PREVIEW_FRAME_ANCESTORS` from the new
+  `Routing.Origin.studio_origins/0`, so the studio can still frame a generated
+  app whose own default is now `'self'`.
 - Hosting's tests run the engine's fixture product: its test config names
   `Lagrange.Engine.Test.FixtureProduct.Pipelines` and the platform's engine
   ports, so `given: [:run]` works in a hosting test (`testing/FR-312`).

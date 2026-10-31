@@ -596,7 +596,7 @@ env lib/lagrange/hosting/routing/caddy_metrics.ex 1
 env lib/lagrange/hosting/routing/caddy_reconciler.ex 2
 env lib/lagrange/hosting/routing/derive.ex 1
 env lib/lagrange/hosting/routing/edge_push.ex 1
-env lib/lagrange/hosting/routing/origin.ex 1
+env lib/lagrange/hosting/routing/origin.ex 3
 env lib/lagrange/hosting/routing/pacing.ex 3
 env lib/lagrange/hosting/routing/route_source.ex 1
 env lib/lagrange/hosting/routing/targets.ex 1

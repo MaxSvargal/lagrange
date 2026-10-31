@@ -57,6 +57,22 @@ defmodule Lagrange.Hosting.Routing.Origin do
   # socket handshake.
   def valid?(_other), do: false
 
+  @doc false
+  @spec studio_origins() :: [String.t()]
+  def studio_origins do
+    routing = Lagrange.Config.get_env(:lagrange_hosting, Routing, [])
+
+    hosts = [routing[:platform_host] | Keyword.get(routing, :platform_origins, [])]
+
+    Enum.uniq(endpoint_url() ++ for(host <- hosts, is_binary(host), do: "https://" <> host))
+  end
+
+  defp endpoint_url do
+    endpoint = Lagrange.Config.get_env(:lagrange_web_kit, :endpoint)
+
+    if endpoint && Process.whereis(endpoint), do: [endpoint.url()], else: []
+  end
+
   defp registered?(host) do
     case Lagrange.Hosting.Routing.HostResolution.resolve(host) do
       {:ok, _resolution} -> true

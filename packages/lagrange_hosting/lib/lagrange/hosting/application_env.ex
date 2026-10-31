@@ -3,7 +3,8 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   Writes a project's application settings and secrets into a workspace as the
   file the application's start command sources (`sandbox/FR-108`,
   `sandbox/FR-242`). Settings come first, so a secret wins a name both hold;
-  the AI gateway's token and address (`Lagrange.Hosting.AiToken`) come last.
+  the AI gateway's token and address (`Lagrange.Hosting.AiToken`) come next, and
+  every file ends with the origins that may frame the application.
 
   Modelled on `Lagrange.Hosting.Credentials`: one file at the workspace
   root, owner-only, sourced by `Lagrange.Hosting.MaterializedApp.start/1` with
@@ -65,8 +66,18 @@ defmodule Lagrange.Hosting.ApplicationEnv do
 
     with :ok <- File.touch(path),
          :ok <- File.chmod(path, 0o600),
-         :ok <- File.write(path, env(secrets)) do
+         :ok <- File.write(path, env(secrets ++ frame_ancestors())) do
       {:ok, path}
+    end
+  end
+
+  defp frame_ancestors do
+    case Lagrange.Hosting.Routing.Origin.studio_origins() do
+      [] ->
+        []
+
+      origins ->
+        [%{name: "AXONN_PREVIEW_FRAME_ANCESTORS", secret: Enum.join(origins ++ ["'self'"], " ")}]
     end
   end
 
