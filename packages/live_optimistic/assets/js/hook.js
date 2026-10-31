@@ -4,6 +4,11 @@ import { createOptimistic } from "./optimistic.js"
 
 const groups = new Map()
 const shownNotices = new Set()
+let hiddenAt = -Infinity
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = performance.now() }
+})
 
 function groupOf(name) {
   if (!groups.has(name)) { groups.set(name, { members: new Set(), model: null, pending: new Map(), busy: false }) }
@@ -44,6 +49,20 @@ function draw(group, shown, busy) {
 
     if (busy && (on || value === undefined)) { el.setAttribute("aria-busy", "true") } else { el.removeAttribute("aria-busy") }
   }
+}
+
+function reportOf(el) {
+  const event = el.dataset.optimisticEvent
+  const listed = document.querySelector("[data-optimistic-painted]")?.dataset.optimisticPainted.split(" ").includes(event)
+  return listed && !document.hidden ? { event, at: performance.now() } : null
+}
+
+function standingIn() {
+  const shown = {}
+  for (const el of document.querySelectorAll("[data-optimistic-stand-in]")) {
+    if (Number(getComputedStyle(el).opacity) > 0) { shown[el.dataset.optimisticStandIn] = true }
+  }
+  return shown
 }
 
 function payloadOf(el) {
@@ -141,7 +160,10 @@ export default {
     const payload = this.payload(next)
     const token = group.model.press(next)
     group.pending.set(token, this)
-    if (next !== before) { group.busy = true }
+    if (next !== before) {
+      group.busy = true
+      group.report = reportOf(this.el)
+    }
     draw(group, group.model.shown(), group.busy)
     if (this.el.dataset.optimisticExec) { this.js().exec(this.el.dataset.optimisticExec) }
 
@@ -187,9 +209,24 @@ export default {
     const group = this.group
     if (!group.pending.delete(token) || !group.model) { return }
     group.model.settle(token, outcome, value)
-    if (group.pending.size === 0) { group.busy = false }
+    const settled = group.pending.size === 0
+    const report = settled && outcome === "accepted" && group.busy ? group.report : null
+    const shown = report ? standingIn() : null
+    if (settled) {
+      group.busy = false
+      group.report = null
+    }
     draw(group, group.model.shown(), group.busy)
-    if (group.pending.size === 0) { group.model = null }
+    if (settled) { group.model = null }
+    if (report) { this.reportPaint(report, shown) }
     if (outcome === "refused" && this.el.dataset.optimisticRefused) { this.js().exec(this.el.dataset.optimisticRefused) }
+  },
+
+  reportPaint({ event, at }, shown) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (hiddenAt >= at) { return }
+      const duration = Math.round(performance.now() - at)
+      this.pushEvent("interaction_painted", { ...shown, event, duration }).catch(() => {})
+    }))
   }
 }

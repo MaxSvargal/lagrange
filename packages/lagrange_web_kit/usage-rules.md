@@ -20,3 +20,6 @@ invitations, and the endpoint's security headers.
   as a function, never load a whole body into memory.
 - Declare each studio interaction in `LagrangeWeb.Interaction` with its
   responsiveness tier.
+- Record a switch's client-measured wait with
+  `LagrangeWeb.Interaction.Telemetry.painted/4`, from the view's handler of
+  `live_optimistic`'s `"interaction_painted"` report.

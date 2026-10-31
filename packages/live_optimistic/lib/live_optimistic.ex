@@ -29,6 +29,13 @@ defmodule LiveOptimistic do
       stand: refused, unanswered at a reconnect, or declined while offline.
     * `:declined` - the id of a notice shown when pressed offline. Without it,
       the first element marked `data-optimistic-notice`.
+
+  An element whose `data-optimistic-painted` lists events by space has a press
+  of them that changes what is shown report how long it waited. Two frames after
+  an accepted answer, the view gets `"interaction_painted"` with `event`, the
+  `duration` in milliseconds, and `true` under the name of each element marked
+  `data-optimistic-stand-in="name"` that had any opacity when the answer came. A
+  press refused, or made or waited on while the page was hidden, reports nothing.
   """
   use Boundary, check: [in: false, out: false]
 
