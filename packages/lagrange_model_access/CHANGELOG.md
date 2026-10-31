@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Launch.cgroup_base/0` defaults to `<product>/model_access`;
+  `:cgroup_base` still overrides.
+
 - A CLI grant expires a day after it is granted; a sweep every ten minutes
   revokes the expired ones (`model-access/FR-054`).
 - `mix igniter.install lagrange_model_access` registers `Lagrange.ModelAccess.Extension` in the product and writes its

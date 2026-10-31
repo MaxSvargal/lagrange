@@ -16,9 +16,25 @@ defmodule Lagrange.Hosting.Beam.Slice do
 
   alias Lagrange.Hosting.Beam.Remote
 
-  @default_path "/sys/fs/cgroup/user.slice/user-*.slice/user@*.service/axonn.slice/axonn-sandbox.slice"
-
   @type reading :: %{current_bytes: non_neg_integer(), cap_bytes: non_neg_integer()}
+
+  @doc false
+  @spec name() :: String.t()
+  def name do
+    :ex_sandbox
+    |> Application.get_env(:beam, [])
+    |> Keyword.get_lazy(:slice, fn -> "#{Lagrange.Config.product_slug()}-sandbox.slice" end)
+  end
+
+  @doc false
+  @spec cgroup_path(String.t()) :: Path.t()
+  def cgroup_path(slice) do
+    parts = slice |> String.trim_trailing(".slice") |> String.split("-")
+
+    1..length(parts)
+    |> Enum.map(&((Enum.take(parts, &1) |> Enum.join("-")) <> ".slice"))
+    |> Path.join()
+  end
 
   @doc "The slice's current memory and cap."
   @spec read(struct()) :: {:ok, reading()} | {:error, term()}
@@ -140,7 +156,7 @@ defmodule Lagrange.Hosting.Beam.Slice do
       Keyword.get(
         Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []),
         :path,
-        @default_path
+        "/sys/fs/cgroup/user.slice/user-*.slice/user@*.service/" <> cgroup_path(name())
       )
 
     case Path.wildcard(pattern) do

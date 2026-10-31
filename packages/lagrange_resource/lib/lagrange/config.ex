@@ -123,6 +123,14 @@ defmodule Lagrange.Config do
   end
 
   @doc """
+  The product's name as a host path or cgroup segment: `product_name/0`
+  lowercased, keeping letters and digits. Ansible's `lagrange_product` holds the
+  same value on a host.
+  """
+  @spec product_slug() :: String.t()
+  def product_slug, do: product_name() |> String.downcase() |> String.replace(~r/[^a-z0-9]/, "")
+
+  @doc """
   The Ash domains the running product holds: those of every loaded application
   built on `product_app()`, itself included, or of every loaded application
   when no application holds the product.

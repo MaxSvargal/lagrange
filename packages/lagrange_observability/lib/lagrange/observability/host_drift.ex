@@ -1,7 +1,7 @@
 defmodule Lagrange.Observability.HostDrift do
   @moduledoc """
   The host's drift summary (`deployment/FR-033`): reads the file the
-  `axonn-drift` timer writes and moves the `host.drift` alert, so a hand edit
+  `lagrange-drift` timer writes and moves the `host.drift` alert, so a hand edit
   reaches the operators by role and task. It changes nothing on the host.
   """
 
@@ -38,7 +38,7 @@ defmodule Lagrange.Observability.HostDrift do
   def evaluate(opts \\ []) do
     now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
 
-    case read(Keyword.get(opts, :path, path())) do
+    case read(Keyword.get_lazy(opts, :path, &path/0)) do
       nil ->
         nil
 
@@ -55,8 +55,10 @@ defmodule Lagrange.Observability.HostDrift do
     end
   end
 
-  defp path,
-    do: Lagrange.Config.get_env(:lagrange_observability, :drift_path, "/var/lib/axonn/drift.json")
+  defp path do
+    Lagrange.Config.get_env(:lagrange_observability, :drift_path) ||
+      "/var/lib/#{Lagrange.Config.product_slug()}/drift.json"
+  end
 
   defp count(n) when is_integer(n) and n >= 0, do: n
   defp count(_), do: 0

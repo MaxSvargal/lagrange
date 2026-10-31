@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `HostDrift` reads `/var/lib/<product>/drift.json` by default, where the
+  `drift` role writes it; `:drift_path` still overrides.
+
 ### Breaking
 
 - `Lagrange.Observability.Kernel`, declared `always:` in the package's

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Config.product_slug/0`: `product_name/0` as a host path segment.
+
 ### Breaking
 
 - `Lagrange.Extension` gains two optional callbacks: `boot/0`, run once the

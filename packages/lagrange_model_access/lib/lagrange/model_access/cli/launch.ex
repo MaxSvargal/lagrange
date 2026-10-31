@@ -472,7 +472,9 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     if cgroups_available?() do
       base =
         Lagrange.ModelAccess.Config.of(@config_module)
-        |> Keyword.get(:cgroup_base, "axonn/model_access")
+        |> Keyword.get_lazy(:cgroup_base, fn ->
+          "#{Lagrange.Config.product_slug()}/model_access"
+        end)
 
       if controllers_delegated?(base), do: base
     end

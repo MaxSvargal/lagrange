@@ -5,6 +5,8 @@ defmodule Lagrange.Hosting.HostPreconditions do
   the Ansible role that declares it. Nothing is written.
   """
 
+  alias Lagrange.Hosting.Beam.Slice
+
   @cgroup_root "/sys/fs/cgroup"
 
   @type failure :: %{precondition: String.t(), role: String.t()}
@@ -13,9 +15,9 @@ defmodule Lagrange.Hosting.HostPreconditions do
   @spec failures(keyword()) :: [failure()]
   def failures(opts \\ []) do
     root = Keyword.get(opts, :cgroup_root, @cgroup_root)
-    slice = Keyword.get(opts, :slice, slice())
+    slice = Keyword.get_lazy(opts, :slice, &Slice.name/0)
 
-    case File.read(Path.join([root, cgroup_path(slice), "cgroup.controllers"])) do
+    case File.read(Path.join([root, Slice.cgroup_path(slice), "cgroup.controllers"])) do
       {:ok, controllers} ->
         if "memory" in String.split(controllers),
           do: [],
@@ -41,17 +43,5 @@ defmodule Lagrange.Hosting.HostPreconditions do
                   &"#{&1.precondition} (declared by the Ansible role #{&1.role})"
                 )
     end
-  end
-
-  defp cgroup_path(slice) do
-    parts = slice |> String.trim_trailing(".slice") |> String.split("-")
-
-    1..length(parts)
-    |> Enum.map(&((Enum.take(parts, &1) |> Enum.join("-")) <> ".slice"))
-    |> Path.join()
-  end
-
-  defp slice do
-    :ex_sandbox |> Application.get_env(:beam, []) |> Keyword.get(:slice, "axonn-sandbox.slice")
   end
 end
