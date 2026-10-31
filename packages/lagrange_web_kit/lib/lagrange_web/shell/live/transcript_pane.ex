@@ -26,6 +26,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   alias Lagrange.Engine.Port.AgentRuns
   alias LagrangeWeb.Shell.Live.RunFeed
   alias LagrangeWeb.Shell.Plan
+  alias LagrangeWeb.Shell.Transcript
   alias LagrangeWeb.Shell.Transcript.Presenter
   alias LagrangeWeb.Shell.Live.TranscriptPane.Attachments
   alias LagrangeWeb.Shell.Live.TranscriptPane.Feed
@@ -97,6 +98,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   end
 
   @recent 3
+  @peeked_turns 50
   @page 5
 
   @doc "`load_earlier_runs`: the next page of earlier runs' events (`agents/FR-431/S5`)."
@@ -165,6 +167,61 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       |> sync_turns()
     end
   end
+
+  @doc """
+  `studio/FR-1006`: a conversation's last turns as markup, read through
+  `read.scope` with nothing assigned or subscribed to, or `nil` when that scope
+  sees no turns. Runs off the LiveView's process.
+  """
+  @spec peek(%{scope: term(), names: map(), panes: term(), lanes: list()}, String.t()) ::
+          String.t() | nil
+  def peek(%{scope: scope, names: names, panes: panes} = read, thread_id) do
+    revisions = read_revisions(scope, thread_id)
+    directives = read_directives(scope, thread_id)
+    ids = Enum.flat_map(revisions ++ directives, &List.wrap(Map.get(&1, :message_id)))
+    messages = messages(scope, thread_id, Enum.uniq(ids))
+
+    history =
+      case read_history(scope, nil, thread_id, recent: @recent) do
+        {:ok, runs} -> runs
+        :none -> []
+      end
+
+    fold =
+      Presenter.fold(
+        [],
+        [],
+        nil,
+        with_messages(revisions, messages, names),
+        directives
+        |> with_words()
+        |> with_messages(messages, names)
+        |> Kernel.++(send_groups(sends(scope, thread_id), names)),
+        history,
+        nil,
+        panes
+      )
+
+    case fold |> Presenter.held() |> Enum.take(-@peeked_turns) do
+      [] -> nil
+      turns -> at_rest(turns, read)
+    end
+  end
+
+  defp at_rest(turns, %{panes: panes, lanes: lanes}) do
+    %{
+      turns: Enum.map(turns, fn {id, turn} -> {id, drawn_turn(turn)} end),
+      panes: panes,
+      lanes: lanes,
+      __changed__: nil
+    }
+    |> Transcript.turns_at_rest()
+    |> Phoenix.HTML.Safe.to_iodata()
+    |> IO.iodata_to_binary()
+  end
+
+  defp drawn_turn(turn),
+    do: turn |> Presenter.header() |> Map.put(:rows, Presenter.turn_rows(turn))
 
   @doc """
   Draws what the person asked for, at the head of the transcript.
@@ -745,12 +802,15 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
 
   defp thread_history(socket, thread_id, opts \\ [recent: @recent]) do
     open = socket.assigns[:open_conversation]
+    read_history(socket.assigns.scope, open && open.thread, thread_id, opts)
+  end
 
+  defp read_history(scope, thread, thread_id, opts) do
     case AgentRuns.thread_history(
            thread_id,
-           [scope: socket.assigns.scope, thread: open && open.thread, lineage: true] ++ opts
+           [scope: scope, thread: thread, lineage: true] ++ opts
          ) do
-      {:ok, runs} -> {:ok, Attachments.of_runs(runs, socket.assigns.scope, thread_id)}
+      {:ok, runs} -> {:ok, Attachments.of_runs(runs, scope, thread_id)}
       {:error, _reason} -> :none
     end
   end

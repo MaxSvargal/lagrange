@@ -186,6 +186,7 @@ fun LagrangeWeb.Shell.Live.TranscriptPane.handle_info/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.init/1
 fun LagrangeWeb.Shell.Live.TranscriptPane.note/3
 fun LagrangeWeb.Shell.Live.TranscriptPane.note/4
+fun LagrangeWeb.Shell.Live.TranscriptPane.peek/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.prompt/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.recorded_file/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.retrack/1

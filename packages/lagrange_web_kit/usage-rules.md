@@ -23,3 +23,5 @@ invitations, and the endpoint's security headers.
 - Record a switch's client-measured wait with
   `LagrangeWeb.Interaction.Telemetry.painted/4`, from the view's handler of
   `live_optimistic`'s `"interaction_painted"` report.
+
+- `LagrangeWeb.Shell.Live.TranscriptPane.peek/2` draws a conversation's last turns as a string, off the LiveView's process, through the scope it is given (`studio/FR-1006`).

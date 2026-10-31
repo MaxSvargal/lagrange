@@ -46,6 +46,7 @@ dead LagrangeWeb.Shell.Live.ErrorPane.handle_event/3
 dead LagrangeWeb.Shell.Live.ErrorPane.handle_info/2
 dead LagrangeWeb.Shell.Live.RunFeed.follow/2
 dead LagrangeWeb.Shell.Live.TranscriptPane.handle_event/3
+dead LagrangeWeb.Shell.Live.TranscriptPane.peek/2
 dead LagrangeWeb.Shell.ProjectArrangement.project_arrangement/1
 dead LagrangeWeb.Shell.Settings.Members.members/1
 dead LagrangeWeb.Shell.Settings.Notifications.notifications/1

@@ -41,6 +41,90 @@ defmodule LagrangeWeb.Shell.Transcript do
     end
   end
 
+  attr(:id, :string, required: true)
+  attr(:turn, :map, required: true)
+  attr(:lanes, :list, default: [])
+  slot(:inner_block, required: true)
+
+  defp turn(assigns) do
+    ~H"""
+    <%!-- The person's turn is an inset bubble, the agent's full width. The
+          `sr-only` caption carries attribution for screen readers. --%>
+    <li
+      id={@id}
+      data-part="transcript-turn"
+      data-authored-by={@turn.author}
+      data-source-turn={@turn[:source?]}
+      class={
+        [
+          "ax-arrive flex flex-col gap-ax-100",
+          # Logical properties, so an RTL locale mirrors the turn.
+          @turn.author == "person" && "items-end ps-ax-700"
+        ]
+      }
+    >
+      <span data-part="transcript-turn-author" class="sr-only">{@turn.label}</span>
+      <%!-- The role that produced this stretch (`Lagrange.Engine.Role.label/1`),
+            drawn only where it changes. Beside the `sr-only` author, not
+            instead of it. --%>
+      <span
+        :if={@turn.role_label}
+        data-part="transcript-turn-role"
+        data-role={@turn.role}
+        data-tone={
+          LagrangeWeb.Shell.Canvas.AgentPresence.tone(
+            @turn[:designer],
+            @lanes
+          )
+        }
+        class={"text-foreground #{Type.at(:annotation)}"}
+      >
+        {@turn.role_label}
+      </span>
+      {render_slot(@inner_block)}
+    </li>
+    """
+  end
+
+  attr(:turns, :list, required: true, doc: "`{dom_id, turn}`, each turn with its `rows`.")
+  attr(:lanes, :list, default: [])
+  attr(:panes, :any, default: nil)
+
+  @doc """
+  `studio/FR-1006`: turns drawn with no `LiveComponent`, so they can become a
+  string off the LiveView's process.
+  """
+  def turns_at_rest(assigns) do
+    ~H"""
+    <ol data-part="transcript-turns" class="flex flex-col gap-ax-300">
+      <.turn :for={{dom_id, turn} <- @turns} id={dom_id} turn={turn} lanes={@lanes}>
+        <ol data-part="transcript-turn-body" class="flex min-w-0 max-w-full flex-col gap-ax-200">
+          <.row_item :for={row <- turn.rows} row={row} panes={@panes} />
+        </ol>
+      </.turn>
+    </ol>
+    """
+  end
+
+  attr(:row, :map, required: true)
+  attr(:panes, :any, default: nil)
+
+  @doc "One row's `<li>`, the transcript's DOM contract (`LagrangeWeb.Shell.TranscriptRow`)."
+  def row_item(assigns) do
+    ~H"""
+    <li
+      id={Presenter.row_dom_id(@row)}
+      data-part={Presenter.row_part(@row)}
+      data-kind={@row.kind}
+      data-seq={@row.seq}
+      data-authored-by={Presenter.authored_by(@row.kind)}
+      class={Type.at(:prose)}
+    >
+      {transcript_row(%{event: @row, panes: @panes, __changed__: nil})}
+    </li>
+    """
+  end
+
   attr(:turns, :any,
     required: true,
     doc: "`@streams.transcript_turns`, or any enumerable of `{dom_id, turn}`."
@@ -117,40 +201,7 @@ defmodule LagrangeWeb.Shell.Transcript do
         data-part="transcript-turns"
         class="flex flex-col gap-ax-300"
       >
-        <%!-- The person's turn is an inset bubble, the agent's full width. The
-              `sr-only` caption carries attribution for screen readers. --%>
-        <li
-          :for={{dom_id, turn} <- @turns}
-          id={dom_id}
-          data-part="transcript-turn"
-          data-authored-by={turn.author}
-          data-source-turn={turn[:source?]}
-          class={
-            [
-              "ax-arrive flex flex-col gap-ax-100",
-              # Logical properties, so an RTL locale mirrors the turn.
-              turn.author == "person" && "items-end ps-ax-700"
-            ]
-          }
-        >
-          <span data-part="transcript-turn-author" class="sr-only">{turn.label}</span>
-          <%!-- The role that produced this stretch (`Lagrange.Engine.Role.label/1`),
-                drawn only where it changes. Beside the `sr-only` author, not
-                instead of it. --%>
-          <span
-            :if={turn.role_label}
-            data-part="transcript-turn-role"
-            data-role={turn.role}
-            data-tone={
-              LagrangeWeb.Shell.Canvas.AgentPresence.tone(
-                turn[:designer],
-                @lanes
-              )
-            }
-            class={"text-foreground #{Type.at(:annotation)}"}
-          >
-            {turn.role_label}
-          </span>
+        <.turn :for={{dom_id, turn} <- @turns} id={dom_id} turn={turn} lanes={@lanes}>
           <%!-- A streamed turn carries a `body` the pane's own component draws,
                 so an event re-sends only changed rows. The module comes with
                 the item, so this layer names no pane module. --%>
@@ -175,7 +226,7 @@ defmodule LagrangeWeb.Shell.Transcript do
               panes={@panes}
             />
           </ol>
-        </li>
+        </.turn>
       </ol>
       <div
         id="studio-held-send"
