@@ -64,7 +64,7 @@ defmodule LagrangeGen.ListsTest do
     {assigns, query}
   end
 
-  describe "design/FR-371: a list is searched, sorted and paged in its address" do
+  describe "a list is searched, sorted and paged in its address" do
     setup do
       files =
         Plan.render(plan(%{"search" => true, "sort" => ["name", "age"], "per_page" => 20}),

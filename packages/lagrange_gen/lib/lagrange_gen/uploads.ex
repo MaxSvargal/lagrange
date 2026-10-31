@@ -2,7 +2,7 @@ defmodule LagrangeGen.Uploads do
   @moduledoc """
   `<App>Web.Uploads` for a web app: each file input its operations send,
   allowed as a LiveView upload within its size limit, and taken from the
-  socket as the file a submission carries (`design/FR-375`).
+  socket as the file a submission carries.
   """
 
   alias LagrangeGen.Traits

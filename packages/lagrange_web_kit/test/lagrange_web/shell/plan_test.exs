@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.PlanTest do
   @moduledoc """
-  The pinned plan, and where its ticks come from (`studio/FR-041`).
+  The pinned plan, and where its ticks come from.
 
   ## What is under test
 
@@ -26,7 +26,7 @@ defmodule LagrangeWeb.Shell.PlanTest do
 
   alias LagrangeWeb.Shell.Plan
 
-  describe "the agent's own report (`studio/FR-041/S2`)" do
+  describe "the agent's own report" do
     @tag subject: "LagrangeWeb.Shell.Plan/todowrite-list-taken-whole-own"
     test "a TodoWrite list is taken whole, with its own statuses" do
       checklist =
@@ -78,7 +78,7 @@ defmodule LagrangeWeb.Shell.PlanTest do
     end
   end
 
-  describe "the platform's fallback (`studio/FR-041/S3`)" do
+  describe "the platform's fallback" do
     @tag subject: "LagrangeWeb.Shell.Plan/stages-left-behind-ticked-current"
     test "stages left behind are ticked and the current one is not" do
       checklist =
@@ -188,7 +188,7 @@ defmodule LagrangeWeb.Shell.PlanTest do
           checklist ->
             refute Enum.any?(checklist.items, &(&1.status == :active)),
                    """
-                   `studio/FR-041`: the fallback marked an item as being worked
+                   the fallback marked an item as being worked
                    on. Which item a run is on is a fact only the run has; the
                    platform knows which stage it is in and nothing finer.
 
@@ -201,7 +201,7 @@ defmodule LagrangeWeb.Shell.PlanTest do
     end
   end
 
-  describe "no plan, no pin (`studio/FR-041/S4`)" do
+  describe "no plan, no pin" do
     @tag subject: "LagrangeWeb.Shell.Plan/event-list-no-plan-yields"
     test "an event list with no plan in it yields nil, not an empty checklist" do
       assert Plan.checklist([]) == nil
@@ -238,7 +238,7 @@ defmodule LagrangeWeb.Shell.PlanTest do
     end
   end
 
-  describe "the pin reports and cannot be told otherwise (`studio/FR-041/S2`, `/S5`)" do
+  describe "the pin reports and cannot be told otherwise (`/S5`)" do
     @tag subject: "LagrangeWeb.Shell.Plan/count-marks-say-what-reported"
     test "the count and the marks say what was reported" do
       html =

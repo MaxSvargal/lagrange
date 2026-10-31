@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.InspectorDockTest do
   @moduledoc """
-  `studio/FR-530`, `studio/FR-531`: the canvas fills the surface and the
+  the canvas fills the surface and the
   editor floats over it in a dock that slides in and collapses to a toolbar.
   """
   use ExUnit.Case, async: true
@@ -30,7 +30,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> List.first()
 
   @tag subject: "LagrangeWeb.Shell.Layout/inspector-dock"
-  test "the editor floats in a dock over the card, not beside it (studio/FR-530/S2, BUG-031)" do
+  test "the editor floats in a dock over the card, not beside it (BUG-031)" do
     doc = render_layout(true)
 
     assert [_] =
@@ -47,7 +47,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Layout/inspector-collapses"
-  test "a resize released below half the minimum collapses the dock to its toolbar (studio/FR-531/S1)" do
+  test "a resize released below half the minimum collapses the dock to its toolbar" do
     doc = render_layout(true)
 
     assert attribute(doc, "#studio-inspector-resize", "data-collapse-target") ==
@@ -68,7 +68,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Layout/inspector-sheet"
-  test "below the column tier the dock is a sheet with a grip that collapses it (studio/FR-537/S1, BUG-047)" do
+  test "below the column tier the dock is a sheet with a grip that collapses it (BUG-047)" do
     doc = render_layout(true)
     grip = "#studio-inspector-dock > #studio-inspector-sheet-resize"
 
@@ -82,7 +82,7 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Layout/bottom-bar"
-  test "the project arrangement has a menu bar that brings in the chat and the menu (studio/FR-532/S1, BUG-045)" do
+  test "the project arrangement has a menu bar that brings in the chat and the menu (BUG-045)" do
     doc = render_layout(false)
 
     assert attribute(doc, "[data-part=bottom-bar]", "class") =~ "md:hidden"

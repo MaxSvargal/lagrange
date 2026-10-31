@@ -1,13 +1,12 @@
 defmodule LagrangeGen.Accounts.OwnerSources do
   @moduledoc """
-  The owner's accounts page, where the owner sets a person's password
-  (`design/FR-336`): the sources, written for the app `my_app`.
+  The owner's accounts page, where the owner sets a person's password: the sources, written for the app `my_app`.
   """
 
   def passwords do
     ~S'''
     defmodule MyApp.Accounts.Passwords do
-      @moduledoc "The owner's view of accounts: each person, and a new password that ends their sessions (`design/FR-336`)."
+      @moduledoc "The owner's view of accounts: each person, and a new password that ends their sessions."
 
       @owner [context: %{owner_area: true}]
 
@@ -47,7 +46,7 @@ defmodule LagrangeGen.Accounts.OwnerSources do
   def notices do
     ~S'''
     defmodule MyApp.Accounts.Notices do
-      @moduledoc "Mail a person is sent about their account, when the application has a mailer (`design/FR-336`)."
+      @moduledoc "Mail a person is sent about their account, when the application has a mailer."
 
       @mailer MyApp.Mailer
 
@@ -79,7 +78,7 @@ defmodule LagrangeGen.Accounts.OwnerSources do
   def controller do
     ~S'''
     defmodule MyAppWeb.OwnerAccountsController do
-      @moduledoc "The owner's list of accounts, where they set a person's password (`design/FR-336`)."
+      @moduledoc "The owner's list of accounts, where they set a person's password."
 
       use MyAppWeb, :controller
 

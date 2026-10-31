@@ -27,7 +27,7 @@ defmodule LagrangeWeb.Shell.LandingArrangement do
 
   slot :panel,
     doc: """
-    `studio/FR-206`, `studio/FR-215`. Replaces the composer when the surface asks
+    Replaces the composer when the surface asks
     something else.
 
     ⚠️ Must stay a slot at the composer's tree position with its id:

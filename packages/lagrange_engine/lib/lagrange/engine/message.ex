@@ -18,8 +18,7 @@ defmodule Lagrange.Engine.Message do
   - `absorbed` -> `handed_back` only from `Variant.Edit.withdraw` ("Not this");
   - `held` -> `pending` only from `Pause.send_now/3`: the held record is the one
     delivered, not a second send;
-  - `answered` -> `pending` only from `Conversation.send_anyway/3`
-    (`studio/FR-288`).
+  - `answered` -> `pending` only from `Conversation.send_anyway/3`.
 
   ## Isolation
 
@@ -193,11 +192,11 @@ defmodule Lagrange.Engine.Message do
 
     attribute(:settled_at, :utc_datetime_usec, public?: true)
 
-    # One send can reach several addressees, a row each (`studio/FR-277`).
+    # One send can reach several addressees, a row each.
     # `send_id` is shared by every row one send wrote; `lines` are the
     # zero-based lines of that send this row's `body` carries, ascending. Both
     # are nil on a send with no mention and on rows written before them, and
-    # the transcript draws such a row as a send of its own (`studio/FR-279`).
+    # the transcript draws such a row as a send of its own.
     attribute(:send_id, :uuid, public?: true)
     attribute(:lines, {:array, :integer}, public?: true)
 
@@ -209,7 +208,7 @@ defmodule Lagrange.Engine.Message do
     attribute :suggestion_index, :integer do
       public?(true)
       constraints(min: 0)
-      description("The taken item's index in its set (`studio/FR-289`).")
+      description("The taken item's index in its set.")
     end
 
     create_timestamp(:inserted_at)

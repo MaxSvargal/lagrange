@@ -153,8 +153,7 @@ defmodule Lagrange.Engine.Directives do
   end
 
   @doc """
-  Takes directive `id` back from its run, if no boundary took it first
-  (`studio/FR-287`).
+  Takes directive `id` back from its run, if no boundary took it first.
 
   The row is read pending under `FOR UPDATE`, so a boundary that holds it
   is waited for and then finds it gone, and one that comes after skips it.

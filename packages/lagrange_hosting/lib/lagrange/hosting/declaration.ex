@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.Declaration do
   @moduledoc """
   An application's `axonn.yaml`: the secrets, settings, hosts, next steps and
   webhooks it needs (`sandbox/FR-241`). A secret's `pattern:` is the shape of
-  its value that the composer holds back (`studio/FR-329`).
+  its value that the composer holds back.
 
   `parse/1` never fails. A file that does not parse, and every malformed
   entry, becomes a finding naming its line; the well-formed entries are

@@ -238,7 +238,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_publish,
       tier: :acknowledged,
       reason:
-        "the deployment continues after the reply -- the product's `Studio.publish/3` answers with an enqueued job and the worker walks the phase chain afterwards -- so showing the publish finished would be showing a result that does not exist yet (studio/FR-058, FR-059/S4)",
+        "the deployment continues after the reply -- the product's `Studio.publish/3` answers with an enqueued job and the worker walks the phase chain afterwards -- so showing the publish finished would be showing a result that does not exist yet (FR-059/S4)",
       selector: "#probe-studio-publish-trigger",
       surface: :studio,
       surface_selector: "#studio-publish-button",
@@ -252,7 +252,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_publish_target_menu,
       tier: :local,
       reason:
-        "the menu presents targets the document already carries -- it was rendered from the same `PublishControl.read/1` the button was -- and whether it is open is state no server holds; choosing one of them is `:studio_publish`, a separate interaction (studio/FR-058/S3)",
+        "the menu presents targets the document already carries -- it was rendered from the same `PublishControl.read/1` the button was -- and whether it is open is state no server holds; choosing one of them is `:studio_publish`, a separate interaction",
       selector: "#probe-studio-publish-target [data-part='trigger']",
       surface: :studio,
       surface_selector: "#studio-publish-target-trigger",
@@ -302,7 +302,7 @@ defmodule LagrangeWeb.Interaction do
       effects: []
     },
     # ---------------------------------------------------------------------
-    # Studio presses answered in the browser (studio/FR-332). The chosen
+    # Studio presses answered in the browser. The chosen
     # value lives in `.ClientState`'s store. Those driven by the hook or a
     # `JS` command are `:inert` until the socket mounts them; the kit's own
     # controls are `:operable`. `surface_selector: :none` marks a control the
@@ -312,7 +312,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_transcript_call_fold,
       tier: :local,
       reason:
-        "folding a tool call shows less of a transcript the page already holds; what was said does not change (studio/FR-332)",
+        "folding a tool call shows less of a transcript the page already holds; what was said does not change",
       selector: "#probe-studio-call-fold-trigger",
       surface: :studio,
       surface_selector: :none,
@@ -326,7 +326,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_composer_breadth_menu,
       tier: :local,
       reason:
-        "the menu shows counts the composer already carries; choosing one is the form's own change (studio/FR-332)",
+        "the menu shows counts the composer already carries; choosing one is the form's own change",
       selector: "#probe-studio-breadth [data-part='trigger']",
       surface: :studio,
       surface_selector: "[data-part='studio-breadth'] [data-part='trigger']",
@@ -340,7 +340,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_composer_method_menu,
       tier: :local,
       reason:
-        "the menu shows methods the composer already carries; choosing one is the form's own change (studio/FR-332)",
+        "the menu shows methods the composer already carries; choosing one is the form's own change",
       selector: "#probe-studio-method [data-part='trigger']",
       surface: :studio,
       surface_selector: "[data-part='studio-method'] [data-part='trigger']",
@@ -354,7 +354,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_code_directory_collapse,
       tier: :local,
       reason:
-        "collapsing a directory hides entries already listed; expanding one is a separate, optimistic press (studio/FR-332)",
+        "collapsing a directory hides entries already listed; expanding one is a separate, optimistic press",
       selector: "#probe-studio-code-collapse",
       surface: :studio,
       surface_selector: :none,
@@ -368,7 +368,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_canvas_full_height,
       tier: :local,
       reason:
-        "Fit or Full page changes how much of a rendered card is shown, not what it renders (studio/FR-332)",
+        "Fit or Full page changes how much of a rendered card is shown, not what it renders",
       selector: "#probe-studio-full-height",
       surface: :studio,
       surface_selector: :none,
@@ -382,7 +382,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_element_box_overlay,
       tier: :local,
       reason:
-        "the overlay outlines boxes the frame already laid out; nothing is authored by showing it (studio/FR-332)",
+        "the overlay outlines boxes the frame already laid out; nothing is authored by showing it",
       selector: "#probe-studio-box-overlay",
       surface: :studio,
       surface_selector: :none,
@@ -396,7 +396,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_tailwind_row,
       tier: :local,
       reason:
-        "opening a row shows classes the inspector already carries; its shared count is fetched apart from the press (studio/FR-332)",
+        "opening a row shows classes the inspector already carries; its shared count is fetched apart from the press",
       selector: "#probe-studio-tailwind-row",
       surface: :studio,
       surface_selector: :none,
@@ -409,8 +409,7 @@ defmodule LagrangeWeb.Interaction do
     %{
       key: :studio_asset_details_close,
       tier: :local,
-      reason:
-        "closing the details hides a panel already drawn; no asset is changed by it (studio/FR-332)",
+      reason: "closing the details hides a panel already drawn; no asset is changed by it",
       selector: "#probe-studio-asset-details-close",
       surface: :studio,
       surface_selector: :none,
@@ -424,7 +423,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_asset_removal_cancel,
       tier: :local,
       reason:
-        "cancelling the removal question leaves the asset as it was; nothing was sent to undo (studio/FR-332)",
+        "cancelling the removal question leaves the asset as it was; nothing was sent to undo",
       selector: "#probe-studio-asset-removal-cancel",
       surface: :studio,
       surface_selector: :none,
@@ -438,7 +437,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_rail_pin,
       tier: :local,
       reason:
-        "a pin orders this person's own rail and is kept in their browser; the projects and sessions are unchanged (studio/FR-332, studio/FR-333)",
+        "a pin orders this person's own rail and is kept in their browser; the projects and sessions are unchanged",
       selector: "#probe-studio-rail-pin",
       surface: :studio,
       surface_selector: "[data-part='project-pin']",
@@ -449,15 +448,15 @@ defmodule LagrangeWeb.Interaction do
       effects: []
     },
     # ---------------------------------------------------------------------
-    # Studio presses drawn at once and settled on the server's reply
-    # (studio/FR-334). `LiveOptimistic` puts the shown state back when the
+    # Studio presses drawn at once and settled on the server's reply.
+    # `LiveOptimistic` puts the shown state back when the
     # reply refuses or never comes.
     # ---------------------------------------------------------------------
     %{
       key: :studio_canvas_item_select,
       tier: :optimistic,
       reason:
-        "selecting a card says which frame the inspector describes; putting it back restores a selection the platform already held, and nothing authored changes (studio/FR-334)",
+        "selecting a card says which frame the inspector describes; putting it back restores a selection the platform already held, and nothing authored changes",
       selector: "#probe-studio-card-b",
       surface: :studio,
       surface_selector: :none,
@@ -471,7 +470,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_view_select,
       tier: :optimistic,
       reason:
-        "every view is drawn from state the page already holds, so showing the chosen one before the address settles misrepresents nothing (studio/FR-334)",
+        "every view is drawn from state the page already holds, so showing the chosen one before the address settles misrepresents nothing",
       selector: "#probe-studio-view-code",
       surface: :studio,
       surface_selector: "[data-part='view-action'][data-value='code']",
@@ -485,7 +484,7 @@ defmodule LagrangeWeb.Interaction do
       key: :studio_code_directory_expand,
       tier: :optimistic,
       reason:
-        "the directory opens at once and reads busy until its listing lands; a refused listing closes it again, and no file changes (studio/FR-334)",
+        "the directory opens at once and reads busy until its listing lands; a refused listing closes it again, and no file changes",
       selector: "#probe-studio-code-directory-trigger",
       surface: :studio,
       surface_selector: :none,

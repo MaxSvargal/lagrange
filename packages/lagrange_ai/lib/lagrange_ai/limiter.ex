@@ -1,7 +1,6 @@
 defmodule LagrangeAi.Limiter do
   @moduledoc """
-  How many messages a person may send in a sliding window
-  (`design/FR-342`): each key's send times, held by one process on this
+  How many messages a person may send in a sliding window: each key's send times, held by one process on this
   node, which counts each message in turn.
   """
 

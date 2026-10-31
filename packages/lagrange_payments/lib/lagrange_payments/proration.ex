@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Proration do
   @moduledoc """
-  What an upgrade charges now (`design/FR-341`, design D6): the new price
+  What an upgrade charges now: the new price
   less the old for what is left of the period, rounded down to a minor
   unit, never below zero. A per-member price is for every seat.
   """

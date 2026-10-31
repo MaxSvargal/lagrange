@@ -26,8 +26,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
 
   * `:host_root`: the browser root, or none for the Docker image.
   * `:limits`: `%{cpu_limit:, disk_quota_mb:}` for each sandbox.
-  * `:memory_limit_mb`: the browser's own memory cap, 3,072 MB unless set
-    (`design/FR-380`).
+  * `:memory_limit_mb`: the browser's own memory cap, 3,072 MB unless set.
   * `:admission`: a module whose `admit(mechanism, sandbox)` answers
     `{:ok, holder}` once the host has room for the sandbox's cap, and whose
     `discharge(holder)` gives the room back. None admits every run.

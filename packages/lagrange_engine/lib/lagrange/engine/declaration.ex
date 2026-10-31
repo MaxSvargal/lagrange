@@ -208,7 +208,7 @@ defmodule Lagrange.Engine.Declaration do
       label: "Moved to a fully planned run",
       description: """
       A quick change the person asked to plan fully before it wrote
-      anything (`studio/FR-286`): `Run`'s `:reroute` ends it, and a
+      anything: `Run`'s `:reroute` ends it, and a
       run for the same sentence starts on `app_feature`. A handover the
       person chose, not a failure, and not a wall.
       """

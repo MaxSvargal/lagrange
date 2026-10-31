@@ -1,7 +1,7 @@
 defmodule LagrangeApp.Traits.StageHistory do
   @moduledoc """
   Records each move of a stage field as a row of its history entity, with
-  when it happened and who made it (`design/FR-372`).
+  when it happened and who made it.
   """
 
   use Ash.Resource.Change

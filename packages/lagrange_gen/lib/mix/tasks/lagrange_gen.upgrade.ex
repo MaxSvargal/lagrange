@@ -56,7 +56,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @debug_errors ~r/^([ \t]*)debug_errors: true\b/m
 
     @doc """
-    Keeps the last good build serving in the dev endpoint (`studio/FR-419`):
+    Keeps the last good build serving in the dev endpoint:
     a bare `plug Phoenix.CodeReloader` gets `LagrangeApp.LastGoodBuild.reload/2`
     as its reloader, and `debug_errors: true` in `config/dev.exs` becomes
     `false`. An edited line is left as it is.
@@ -95,7 +95,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     ]
 
     @doc """
-    Puts the generated runtime helpers on `lagrange_app` (`design/FR-336`): a
+    Puts the generated runtime helpers on `lagrange_app`: a
     generated `ClientAddress` becomes one call to `LagrangeApp.RemoteIp`, and
     the generated `as`, `person`, `member` and `user_id` of page data,
     record pages and operations become an `LagrangeApp.Who` import, each `as`

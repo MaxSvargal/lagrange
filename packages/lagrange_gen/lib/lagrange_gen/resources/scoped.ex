@@ -2,7 +2,7 @@ defmodule LagrangeGen.Resources.Scoped do
   @moduledoc """
   A resource whose rows belong to a person (`account`) or to an organization
   (`organization`): one action per operation, and policies that deny what
-  they do not allow (`design/FR-336`, `design/FR-337`, `design/FR-338`).
+  they do not allow.
   """
 
   alias LagrangeApp.Naming

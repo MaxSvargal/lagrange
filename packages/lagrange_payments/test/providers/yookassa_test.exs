@@ -1,4 +1,4 @@
-# guards: design/FR-335, YooKassa payments in exact rubles under one key
+# YooKassa payments in exact rubles under one key
 defmodule LagrangePayments.Providers.YooKassaTest do
   use ExUnit.Case, async: true
 
@@ -190,7 +190,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
     assert {:ok, %{amount: nil}} = YooKassa.payment("pay-1")
   end
 
-  describe "recurring (design/FR-340)" do
+  describe "recurring" do
     test "a first payment asks YooKassa to save the method, and a saved one is read back" do
       assert {:ok, _started} =
                YooKassa.start(@order, "https://shop.test/back", "k", save_method: true)

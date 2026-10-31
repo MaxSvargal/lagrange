@@ -1,5 +1,5 @@
 defmodule LagrangeApp.Traits do
-  @moduledoc "What the traits a generated application carries share at run time (`design/FR-372`, `design/FR-373`)."
+  @moduledoc "What the traits a generated application carries share at run time."
 
   @doc "How a row names the person who wrote it: the actor's email, else nil for a visitor."
   def by(%{email: email}) when not is_nil(email), do: to_string(email)

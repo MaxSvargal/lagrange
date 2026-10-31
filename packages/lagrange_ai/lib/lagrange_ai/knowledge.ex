@@ -1,6 +1,6 @@
 defmodule LagrangeAi.Knowledge do
   @moduledoc """
-  The chat's answers from the owner's documents (`design/FR-376`): each
+  The chat's answers from the owner's documents: each
   document is split into passages kept with a full-text index, a question
   finds the passages that share its words, and the chat turn is handed them
   with their documents' names and asked to name the one it used.

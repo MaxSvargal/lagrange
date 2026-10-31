@@ -14,8 +14,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     `--kind` is `create`, `update` or `delete`. `--page` defaults to `/`.
     The form submits the way its page is served: a page the router hands
-    the page controller posts, a LiveView page submits over the socket
-    (`design/FR-369`).
+    the page controller posts, a LiveView page submits over the socket.
 
     ```bash
     #{@example}

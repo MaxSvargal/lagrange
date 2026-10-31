@@ -13,7 +13,7 @@
 # `playwright install --with-deps chromium` brings Chromium, its headless shell
 # and their system libraries and fonts, at the version `package.json` pins.
 # The full browser stays because `capture.mjs`'s headed path
-# (`design/FR-274`) launches it. `webp` adds `cwebp` (the poster) and
+# launches it. `webp` adds `cwebp` (the poster) and
 # `img2webp` (the animated preview). `pwuser` is the user the Playwright image
 # runs as, kept so the browser sandbox's uid rules hold.
 #

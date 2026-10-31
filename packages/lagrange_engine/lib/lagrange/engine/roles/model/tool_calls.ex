@@ -25,7 +25,7 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
   name: a missing row is recoverable, a row asserting a tool ran is not.
 
   Each row carries `"root"`, the working directory the harness's init line
-  reports, so the studio can show paths from the workspace (`studio/FR-067`),
+  reports, so the studio can show paths from the workspace,
   and both rows of a labelled call carry its `"label"` (`agents/FR-308`): the
   invoke's own, else the one `Lagrange.Engine.Roles.Model.Prose` held back from the
   text before it.

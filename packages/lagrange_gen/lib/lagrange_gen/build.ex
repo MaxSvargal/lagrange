@@ -2,7 +2,7 @@ defmodule LagrangeGen.Build do
   @moduledoc """
   The pure builders a plan is rendered through: resources, the operations
   dispatcher, page assigns, one form and one test per operation, record
-  pages, list controls, and the test samples (`design/FR-330`).
+  pages, list controls, and the test samples.
   """
 
   alias LagrangeApp.Naming

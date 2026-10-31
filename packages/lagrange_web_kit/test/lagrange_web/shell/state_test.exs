@@ -204,7 +204,7 @@ defmodule LagrangeWeb.Components.Studio.StateTest do
     end
   end
 
-  describe "the compact presentation (studio/FR-162)" do
+  describe "the compact presentation" do
     defp compact(view, extra \\ %{}) do
       render_component(
         &State.state_compact/1,

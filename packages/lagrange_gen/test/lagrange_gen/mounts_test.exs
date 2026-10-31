@@ -20,7 +20,7 @@ defmodule LagrangeGen.MountsTest do
   defp operation(slug, kind, page \\ "/"),
     do: %{slug: slug, kind: kind, entity: "Task", table: "tasks", page: page}
 
-  test "an update the design does not show is mounted on its page with the rows (design/FR-360/S1)" do
+  test "an update the design does not show is mounted on its page with the rows" do
     sources = %{@home => @bound_live}
 
     {placed, unmounted} =
@@ -36,14 +36,14 @@ defmodule LagrangeGen.MountsTest do
     refute placed[@home] =~ "CreateTask"
   end
 
-  test "a form the design binds by phx-submit or action is not mounted again (design/FR-360/S2)" do
+  test "a form the design binds by phx-submit or action is not mounted again" do
     for page <- [@bound_live, @bound_site] do
       assert Mounts.placed(%{@home => page}, "app", [operation("create_task", :create)]) ==
                {%{}, []}
     end
   end
 
-  describe "design/FR-361: a row's own delete and toggle" do
+  describe "a row's own delete and toggle" do
     @fields %{"title" => %{"type" => "string"}, "done" => %{"type" => "boolean"}}
 
     defp update(inputs),
@@ -102,7 +102,7 @@ defmodule LagrangeGen.MountsTest do
     refute placed[@home] =~ "records="
   end
 
-  test "applying the placed forms and asking again adds nothing (design/FR-360/S3)" do
+  test "applying the placed forms and asking again adds nothing" do
     sources = %{@home => @bound_live}
     operations = [operation("update_task", :update), operation("delete_task", :delete)]
 
@@ -112,7 +112,7 @@ defmodule LagrangeGen.MountsTest do
     assert Mounts.placed(applied, "app", operations) == {%{}, []}
   end
 
-  describe "design/FR-362: a mounted form goes where its entity's rows are" do
+  describe "a mounted form goes where its entity's rows are" do
     @listed ~S"""
     <main>
       <h1>Tasks</h1>

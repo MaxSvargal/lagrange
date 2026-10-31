@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Live.ClientScope do
   @moduledoc """
-  `studio/FR-333`: the ids that scope the display state the browser keeps,
+  the ids that scope the display state the browser keeps,
   and the first-paint script that reads it before the stylesheet loads.
   """
   import Phoenix.Component, only: [assign: 3]

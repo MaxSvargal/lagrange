@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.GateKind do
   @moduledoc """
   The closed set of decisions a run can stop for, and the words each one is
-  said in (`agents/a-gate-names-its-decision`, `studio/FR-188`).
+  said in (`agents/a-gate-names-its-decision`).
 
   The shape `Lagrange.Engine.TerminalCause` has: a closed set the database
   enforces, with the words a person reads beside each value.

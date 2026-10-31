@@ -1,7 +1,7 @@
 defmodule LagrangeGen.Mounts do
   @moduledoc """
   Places each built operation's form on its page when nothing there submits
-  it yet (`design/FR-360`), with its entity's rows (`design/FR-362`): a
+  it yet, with its entity's rows: a
   per-row form inside the element that renders each row, a create directly
   before the list, and at the end of the page when the page lists none.
   """

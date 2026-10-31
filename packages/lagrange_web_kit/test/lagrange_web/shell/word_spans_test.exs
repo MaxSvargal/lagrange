@@ -36,7 +36,7 @@ defmodule LagrangeWeb.Shell.WordSpansTest do
   @extension [strikethrough: true, table: true, autolink: true, tasklist: true]
   @options [extension: @extension, render: [escape: true, hardbreaks: true]]
 
-  describe "the same document, with its words made addressable (6.2, studio/FR-054/S1)" do
+  describe "the same document, with its words made addressable (6.2)" do
     @tag subject: "LagrangeWeb.Shell.WordSpans/stripping-word-spans-leaves-renderers"
     property "stripping the word spans leaves the renderer's own output" do
       check all(markdown <- document()) do

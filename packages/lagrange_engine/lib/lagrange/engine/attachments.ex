@@ -1,6 +1,6 @@
 defmodule Lagrange.Engine.Attachments do
   @moduledoc """
-  The files a model launch carries (`studio/FR-028`): its run's brief on a
+  The files a model launch carries: its run's brief on a
   fresh session, and the person's sentences it delivers on any session, read
   from their messages and put on the launch as `:reference_attachments`.
   """

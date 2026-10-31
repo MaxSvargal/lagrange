@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Live.PasskeysLive do
   @moduledoc """
-  The Passkeys dialog at `/account/passkeys` (`studio/FR-359`,
-  `accounts/FR-029`): list, add over the socket, rename and
+  The Passkeys dialog at `/account/passkeys` (`accounts/FR-029`): list, add over the socket, rename and
   confirmed remove of the signed-in person's passkeys. A ceremony that fails
   or is cancelled leaves the list as it was and says so in `#passkeys-status`.
   """

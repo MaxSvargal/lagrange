@@ -1,5 +1,5 @@
 defmodule LagrangeCanvas.Fold.ClassExpressionTest do
-  # guards: design/FR-314, an earlier style edit folds as a class
+  # an earlier style edit folds as a class
   use ExUnit.Case, async: true
 
   alias LagrangeCanvas.Fold.ClassExpression

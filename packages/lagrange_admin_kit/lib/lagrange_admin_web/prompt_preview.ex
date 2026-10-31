@@ -3,7 +3,7 @@ defmodule LagrangeAdminWeb.PromptPreview do
   What a product shows on the prompt page for the subjects it claims by
   prefix (`admin-console/FR-059`): everything a call of the subject is sent
   as a draft (`selected`) would send it, part by part, for the page's
-  "What a lane of this method is sent" card (`axonn-admin/FR-051`).
+  "What a lane of this method is sent" card.
   """
   @moduledoc tier: :extension
 

@@ -1,4 +1,4 @@
-// The post-sign-in passkey offer (`studio/FR-359`, design D12): the create
+// The post-sign-in passkey offer: the create
 // ceremony under `passkey_offer:*`, withdrawn without a platform authenticator.
 import { createHook } from "./create.js"
 

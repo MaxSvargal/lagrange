@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Shell.Canvas.AgentCursors do
   @moduledoc """
-  The layer of agent cursors on the canvas surface (`studio/FR-294`,
-  `studio/FR-295`). Which lanes are working, where the coder is and what the
+  The layer of agent cursors on the canvas surface. Which lanes are working, where the coder is and what the
   lanes are called come from the product.
   """
   use Phoenix.Component

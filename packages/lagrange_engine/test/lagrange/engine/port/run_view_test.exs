@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Port.RunViewTest do
   @moduledoc """
   A run read with `RunView.fields/0` as its select answers the same view as
-  the full row (`studio/FR-298`).
+  the full row.
   """
   use ExUnit.Case, async: true
   use ExUnitProperties

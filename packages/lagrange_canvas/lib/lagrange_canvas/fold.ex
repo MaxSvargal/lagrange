@@ -1,7 +1,7 @@
 defmodule LagrangeCanvas.Fold do
   @moduledoc """
   A design document with a person's edits applied, in `seq` order; the last
-  `kind: :document` edit is the new base (`design/FR-445`).
+  `kind: :document` edit is the new base.
 
   The frame applies the same edits live. This is that operation without a DOM,
   for every reader that needs the design as bytes: materialization, page sets,
@@ -22,7 +22,7 @@ defmodule LagrangeCanvas.Fold do
 
   An edit that finds no element is skipped and logged.
 
-  ## Classes, inline style and theme values (`design/FR-314`)
+  ## Classes, inline style and theme values
 
   A `class` or `style` edit sets that attribute. A `token` edit
   (`--name: value`) is a declaration in the editor's own theme block, the
@@ -31,7 +31,7 @@ defmodule LagrangeCanvas.Fold do
   `Fold.ClassExpression` finds for it, and only the last such edit of a property
   on an element is folded, since it overrode the ones before.
 
-  ## Structure, rich content and reversals (`design/FR-313`)
+  ## Structure, rich content and reversals
 
   Reversals are resolved first: newest to oldest, a reversal that is itself
   reversed does nothing, and any other reversal cancels the row it names. The
@@ -41,7 +41,7 @@ defmodule LagrangeCanvas.Fold do
   identified `"<variantId>:d<seq>.<k>"`, `k` counting them in document order,
   so a later row can address them and every fold names them alike. `content`
   replaces the children with the recorded markup, which `Vocabulary` already
-  reduced to the allowlist; an `insert` (`studio/FR-325`) lands `"<variantId>:d<seq>.0"`.
+  reduced to the allowlist; an `insert` lands `"<variantId>:d<seq>.0"`.
 
   ## Theme binding, simplified
 
@@ -103,7 +103,7 @@ defmodule LagrangeCanvas.Fold do
   end
 
   # The last `:document` edit is the new base; the edits before it are inside
-  # the source it carries (`design/FR-445/S2`, `S3`).
+  # the source it carries (`S3`).
   defp rebased(edits, document) do
     case Enum.find_index(Enum.reverse(edits), &(Map.get(&1, :kind) == :document)) do
       nil ->

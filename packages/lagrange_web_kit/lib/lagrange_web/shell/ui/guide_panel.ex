@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.UI.GuidePanel do
   @moduledoc """
   A guide panel: a `popover="manual"` dialog that floats over one region of
-  the page and leaves the page live (`studio/FR-380`, `studio/FR-381`).
+  the page and leaves the page live.
 
   It is in the top layer with no backdrop and no light dismiss, so the page
   behind it answers every click. Render it only while it is open: the hook

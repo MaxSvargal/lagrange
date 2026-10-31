@@ -500,8 +500,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
     update :reroute do
       description("""
-      Stops a quick change the person asked to plan fully
-      (`studio/FR-286`), through the cancel path, with cause `rerouted`.
+      Stops a quick change the person asked to plan fully, through the cancel path, with cause `rerouted`.
       The run for the same sentence on `app_feature` is started by the caller.
       """)
 

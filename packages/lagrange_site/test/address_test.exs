@@ -1,5 +1,5 @@
 defmodule LagrangeSite.AddressTest do
-  @moduledoc "`LagrangeSite.Address.resolve/2` with no destination policy (`design/FR-016`)."
+  @moduledoc "`LagrangeSite.Address.resolve/2` with no destination policy."
   use ExUnit.Case, async: true
 
   alias LagrangeSite.Address

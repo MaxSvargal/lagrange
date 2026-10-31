@@ -1,4 +1,4 @@
-# guards: design/FR-335, one capped request with a named failure kind for every provider
+# one capped request with a named failure kind for every provider
 defmodule LagrangePayments.HttpTest do
   use ExUnit.Case, async: true
 

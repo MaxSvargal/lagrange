@@ -5,7 +5,7 @@ defmodule LagrangeGen.Forms do
   An update or a delete renders one form per row the visitor can see,
   carrying the row's id. A create on a page that lists none of its rows
   lists them under the form, so what was saved is seen, each linking to its
-  record page when its entity has one (`design/FR-370`).
+  record page when its entity has one.
   """
 
   def call(web, operation, listed? \\ true)

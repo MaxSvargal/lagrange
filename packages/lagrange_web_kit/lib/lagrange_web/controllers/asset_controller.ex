@@ -66,7 +66,7 @@ defmodule LagrangeWeb.AssetController do
     end
   end
 
-  @doc "A design document asset's poster (`studio/FR-326`), the tenant's own only."
+  @doc "A design document asset's poster, the tenant's own only."
   def poster(conn, %{"id" => id}) do
     with {:ok, %{state: :stored, poster_key: key} = asset} when is_binary(key) <-
            Assets.get_asset(id, scope: conn.assigns.scope),

@@ -1,6 +1,6 @@
 defmodule LagrangeApp.RemoteIp do
   @moduledoc """
-  The address a request came from (`design/FR-336`): the connection's peer,
+  The address a request came from: the connection's peer,
   or, when that peer is a trusted proxy, the last address of its
   `X-Forwarded-For`, the one the proxy saw. A forwarded header from any
   other peer is ignored, so it cannot claim an address.

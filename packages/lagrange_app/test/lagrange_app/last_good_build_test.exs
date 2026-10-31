@@ -1,4 +1,3 @@
-# guards: studio/FR-419
 defmodule LagrangeApp.LastGoodBuildTest do
   use ExUnit.Case, async: true
 

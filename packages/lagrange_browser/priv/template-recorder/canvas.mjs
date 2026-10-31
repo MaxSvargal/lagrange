@@ -1,5 +1,5 @@
 // What a canvas draws, from its frames (`capture-canvas-animations` D1,
-// D4, `design/FR-300`, `design/FR-303`). `capture.mjs` reads a source
+// D4). `capture.mjs` reads a source
 // canvas's frames with it; `compare.mjs` judges a rendered canvas against
 // its source with it.
 //

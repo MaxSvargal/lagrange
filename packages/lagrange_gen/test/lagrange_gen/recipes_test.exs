@@ -11,7 +11,7 @@ defmodule LagrangeGen.RecipesTest do
            &Path.basename/1
          )
 
-  describe "design/FR-377: the kit builds whole domains from recipes" do
+  describe "the kit builds whole domains from recipes" do
     test "the recipes are crm, ats, helpdesk, booking, ai_chat and ai_bot" do
       assert Recipes.ids() == ~w(ai_bot ai_chat ats booking crm helpdesk)
     end

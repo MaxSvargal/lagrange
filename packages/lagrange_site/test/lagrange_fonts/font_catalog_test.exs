@@ -1,7 +1,7 @@
 defmodule LagrangeFonts.FontCatalogTest do
   @moduledoc """
   The hostable-font catalog is embedded at compile time and its refresh is a
-  pure function of the API body (`design/FR-017`). Nothing here
+  pure function of the API body. Nothing here
   reaches the network.
   """
   use ExUnit.Case, async: true

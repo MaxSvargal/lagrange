@@ -1,7 +1,7 @@
 if Mix.env() == :test do
   defmodule LagrangeWeb.Surface.Test.Untranslated do
     @moduledoc """
-    The English left in a page rendered in another locale (`studio/FR-583`):
+    The English left in a page rendered in another locale:
     every visible text run, and every `aria-label`, `title`, `placeholder` and
     `alt`, that holds a Latin word of three letters or more outside code,
     URLs, paths, identifiers and the allowed names, the product's among them.

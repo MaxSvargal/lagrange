@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.AiToken do
   @moduledoc """
   The per-project `AXONN_AI_TOKEN` an application reaches the AI gateway
   with, bound to the project's `chat` install: removing the item revokes it
-  (`metering/FR-028`, `design/FR-342`).
+  (`metering/FR-028`).
   """
   require Logger
 

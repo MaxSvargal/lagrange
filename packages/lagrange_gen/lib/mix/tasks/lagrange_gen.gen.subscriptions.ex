@@ -6,8 +6,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     Sells the plan's `"plans"` as subscriptions: a pricing page, trials
     without a card, renewals each period with retries, cancelling and
     changing plan at `/billing`, and what each plan grants and allows
-    enforced on the server (`design/FR-339`, `design/FR-340`,
-    `design/FR-341`). Needs accounts and payments.
+    enforced on the server. Needs accounts and payments.
 
     ```bash
     #{@example}

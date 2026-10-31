@@ -38,7 +38,7 @@ export function collectFacts(limit) {
   // A colour as `#rrggbb`, or `#rrggbb/a.aa` under full opacity, or null
   // when fully transparent. A value that is not `rgb()` (`oklab()`,
   // `oklch()`, `lab()`, `color()`) is painted opaque on a 1x1 canvas and
-  // read back, its alpha taken from the value (`design/FR-289/S5`).
+  // read back, its alpha taken from the value.
   let canvas = null;
   const painted = (value) => {
     try {
@@ -88,7 +88,7 @@ export function collectFacts(limit) {
   const elements = [];
   let truncated = false;
 
-  // The content root (`design/FR-289/S7`): from `body`, past fixed and
+  // The content root: from `body`, past fixed and
   // absolutely positioned children, dialogs and what a visitor cannot see,
   // into the in-flow child holding at least 80% of the page's height (or
   // the only one), repeatedly. Its in-flow children taller than 40 px are
@@ -199,7 +199,7 @@ export function collectFacts(limit) {
   };
 
   // The stacking layer an element paints in, for telling an overlap meant
-  // as design from an accident (`design/FR-424`): its nearest self-or-
+  // as design from an accident: its nearest self-or-
   // ancestor that is fixed or sticky, or sets a `z-index` on a positioned
   // element or a flex or grid item; 0, the page, when none does. Plain
   // `position: absolute` declares no layer.
@@ -220,7 +220,7 @@ export function collectFacts(limit) {
 
   let transparent = null;
   // The `position: fixed` element being walked, whose subtree a full-page
-  // shot draws wherever the viewport stood (`design/FR-379`).
+  // shot draws wherever the viewport stood.
   let pinned = null;
   const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT);
   for (let el = walker.currentNode; el; el = walker.nextNode()) {
@@ -230,7 +230,7 @@ export function collectFacts(limit) {
     // What a visitor cannot see, because it or an ancestor has opacity 0
     // (opacity is not inherited, so the ancestor is remembered) or it is
     // `visibility: hidden` (inherited, so its own computed value tells), is
-    // recorded with `hid` and its box (`design/FR-289/S8`): a slider's
+    // recorded with `hid` and its box: a slider's
     // other slides, a pager's other panels.
     if (transparent && !transparent.contains(el)) transparent = null;
     const s = getComputedStyle(el);
@@ -298,7 +298,7 @@ export function collectFacts(limit) {
     if (m) st.m = m;
     if (border) st.b = `${s.borderTopWidth} ${s.borderTopStyle} ${hex(s.borderTopColor)}`;
     // A radius as drawn: never more than half the box's shorter side, so
-    // `9999px` on a 40 px button reads 20px (`design/FR-289/S5`).
+    // `9999px` on a 40 px button reads 20px.
     const radius = parseFloat(s.borderTopLeftRadius) || 0;
     if (radius > 0) {
       const half = Math.min(rect.width, rect.height) / 2;
@@ -329,8 +329,8 @@ export function collectFacts(limit) {
 // --- pixels ------------------------------------------------------------------
 
 const SIGNATURE_COLUMNS = 24;
-// How far a band is looked for from where the band above it was found
-// (`design/FR-283`, design.md D6): a few rows of drift are forgiven, a
+// How far a band is looked for from where the band above it was found:
+// a few rows of drift are forgiven, a
 // section 150 px lower than its source costs its pixels, as a visitor sees.
 export const SEARCH_ROWS = 60;
 // Two screens of a pager differing in fewer than this share of their pixels
@@ -537,7 +537,7 @@ export function cropMismatch(sourcePiece, renderedPiece, { sourceY = 0, rendered
 // --- coverage ----------------------------------------------------------------
 
 // Under this share of the page's content shown, a width's coverage is
-// recorded; at or above it the screenshot counts as whole (`design/FR-292`).
+// recorded; at or above it the screenshot counts as whole.
 export const COVERED = 0.95;
 
 // IN THE PAGE: the page's content height. The document's, or an element's
@@ -619,7 +619,7 @@ export function narrow(img, width) {
 const top = (img, rows) =>
   img.height > rows ? { width: img.width, height: rows, data: img.data.subarray(0, img.width * rows * 4) } : img;
 
-// Two screenshots at one width (`design/FR-378`): `source` and `rendered`
+// Two screenshots at one width: `source` and `rendered`
 // are their first `rows` rows, `crops` is `sectionCrops`'s list, and
 // `piece(crop)` cuts a crop's pair from the whole screenshots.
 export function shotPair(source, rendered, sourceFacts, renderedFacts, { width, rows, cropRows: tall = CROP_ROWS } = {}) {

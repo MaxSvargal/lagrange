@@ -184,7 +184,7 @@ defmodule LagrangeWeb.Shell.UI.SpectrumComponentsTest do
 
       assert html =~ "The design stopped before finishing",
              """
-             `studio/FR-162`: a distinction carried only by colour is a
+             a distinction carried only by colour is a
              distinction about one man in twelve cannot make, and one nobody
              can make in a screen reader. The heading is required for that
              reason and this asserts it is rendered.

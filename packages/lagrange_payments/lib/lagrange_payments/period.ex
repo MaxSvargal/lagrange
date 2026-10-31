@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Period do
   @moduledoc """
-  Subscription periods (`design/FR-340`): a monthly period ends on its
+  Subscription periods: a monthly period ends on its
   anchor's day of the month, clamped to the month's last day, and a yearly
   one on the anchor's day a year on. Times are UTC.
   """

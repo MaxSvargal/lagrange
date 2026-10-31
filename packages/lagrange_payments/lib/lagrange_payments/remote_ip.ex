@@ -1,7 +1,6 @@
 defmodule LagrangePayments.RemoteIp do
   @moduledoc """
-  The address a provider's notification came from (`design/FR-335`, design
-  D5): the connection's peer, or, when that peer is a trusted proxy, the
+  The address a provider's notification came from: the connection's peer, or, when that peer is a trusted proxy, the
   last address of its `X-Forwarded-For`, which is the one the proxy saw.
   A forwarded header from any other peer is ignored, so it cannot claim an
   address.

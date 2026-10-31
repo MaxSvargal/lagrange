@@ -46,7 +46,7 @@ defmodule LagrangeGen.PageRenderTest do
     Rewrite.Source.get(source, :content)
   end
 
-  describe "design/FR-369: a page can be a website page in a web app" do
+  describe "a page can be a website page in a web app" do
     test "a plain /jobs page in a live application is routed to a controller and its form posts (S1)" do
       igniter =
         live_project()

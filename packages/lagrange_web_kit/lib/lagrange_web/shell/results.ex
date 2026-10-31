@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Results do
   @moduledoc """
-  A completed run's results page (`studio/FR-413`): the deliverables grouped by
+  A completed run's results page: the deliverables grouped by
   map item and variant, each with its viewer, file name, size and download,
   "Download all" when there is more than one, and the items that failed with
   their reasons. `path/1` is the address the completion notification links.

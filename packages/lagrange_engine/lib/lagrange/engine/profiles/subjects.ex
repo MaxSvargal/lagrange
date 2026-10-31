@@ -13,7 +13,7 @@ defmodule Lagrange.Engine.Profiles.Subjects do
     * each model reader, `reader.<reading>`;
     * the product's named methods' root and each method under it
       (`Lagrange.Engine.PromptSource.method_subjects/0`);
-    * the subjects each registered pipeline's roles declare (`design/FR-432`),
+    * the subjects each registered pipeline's roles declare,
       such as `capture.analyst`, `capture.scripts` and `capture.adapter`;
     * `image.generate`, the platform's image generation, which carries only
       the `image` field (`model-access/FR-036`);

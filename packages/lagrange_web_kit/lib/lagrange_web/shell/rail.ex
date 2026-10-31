@@ -51,7 +51,7 @@ defmodule LagrangeWeb.Shell.Rail do
 
   attr(:loading?, :boolean,
     default: false,
-    doc: "`studio/FR-298`: the first response's frame, before the projects are read."
+    doc: "the first response's frame, before the projects are read."
   )
 
   attr(:projects, :list, required: true, doc: "The org's projects, as the product lists them.")
@@ -86,7 +86,7 @@ defmodule LagrangeWeb.Shell.Rail do
     default: "expanded",
     doc: """
     The collapse on FIRST render; the visitor surface and a workspace with
-    no projects pass `"collapsed"` (`studio/FR-205`).
+    no projects pass `"collapsed"`.
 
     ⚠️ A default, not a memory: after first render the client owns it
     (`studio-surface-system` 4.1, `.ClientState`).
@@ -103,16 +103,15 @@ defmodule LagrangeWeb.Shell.Rail do
 
   attr(:float?, :boolean,
     default: false,
-    doc:
-      "`studio/FR-420`: drawn over the arrangement at every tier, so a toggle never resizes it."
+    doc: "drawn over the arrangement at every tier, so a toggle never resizes it."
   )
 
-  attr(:archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`.")
-  attr(:rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about.")
+  attr(:archived, :map, default: nil, doc: "the opened archive, or `nil`.")
+  attr(:rail_delete, :map, default: nil, doc: "the item a delete asks about.")
 
   slot(:beneath, doc: "D96: the agent chat, beneath the project tree.")
 
-  slot(:account, doc: "`studio/FR-552`: the account control, beside the logo in the heading.")
+  slot(:account, doc: "the account control, beside the logo in the heading.")
 
   def rail(assigns) do
     ~H"""
@@ -138,7 +137,7 @@ defmodule LagrangeWeb.Shell.Rail do
       data-float={@float? && "true"}
       class={sidebar_class(@float?)}
     >
-      <%!-- `studio/FR-036`: the rail heading -- mark,
+      <%!-- the rail heading -- mark,
             open project, panel toggle, collapse.
 
             ⚠️ Rendered in every arrangement, including with no project open.
@@ -147,8 +146,7 @@ defmodule LagrangeWeb.Shell.Rail do
         data-part="rail-heading"
         class="flex shrink-0 items-center gap-ax-100 py-ax-200 pe-ax-75 ps-ax-200"
       >
-        <%!-- `studio/FR-036/S1`: the logo, a link home. With no project open
-              (`studio/FR-009`, `studio/FR-010/S3`) the full logo names the
+        <%!-- the logo, a link home. With no project open the full logo names the
               surface; with one open, the mark alone leaves the row to the
               project switcher. --%>
         <.link
@@ -248,9 +246,8 @@ defmodule LagrangeWeb.Shell.Rail do
           </DropdownMenu.dropdown_menu_content>
         </DropdownMenu.dropdown_menu>
 
-        <%!-- `studio/FR-037`: one icon toggle between
-              the agent and sessions panels, only with a project open
-              (`studio/FR-165/S5`, `studio/FR-019`).
+        <%!-- one icon toggle between
+              the agent and sessions panels, only with a project open.
 
               ⚠️ Client-only: `rail_tab_command/0` is a
               `JS.dispatch`, never `JS.push`/`JS.patch`.
@@ -277,7 +274,7 @@ defmodule LagrangeWeb.Shell.Rail do
           <span class="sr-only hidden group-data-[rail-tab=sessions]:inline">{gettext("Agent")}</span>
         </Toggle.toggle>
 
-        <%!-- `studio/FR-036/S1`, `studio/FR-036/S4`: last in the row. `ms-auto`
+        <%!-- last in the row. `ms-auto`
               is on the panel toggle so the pair sits together at the end. --%>
         <.rail_collapse_trigger />
         <Button.button
@@ -296,11 +293,9 @@ defmodule LagrangeWeb.Shell.Rail do
         </Button.button>
       </header>
 
-      <%!-- `studio/FR-164`, `studio/FR-164/S4`:
-            the session title/status row is removed; see `sessions_nav/1`. --%>
+      <%!-- the session title/status row is removed; see `sessions_nav/1`. --%>
 
-      <%!-- Sessions panel; the whole column on landing (`studio/FR-163`,
-            `studio/FR-163/S4`, `studio/FR-165/S5`).
+      <%!-- Sessions panel; the whole column on landing.
 
             ⚠️ Visibility reads the `<aside>`'s `data-rail-tab`; the rules apply
             only with a project open. --%>
@@ -313,12 +308,11 @@ defmodule LagrangeWeb.Shell.Rail do
           @open_project_id && "hidden group-data-[rail-tab=sessions]:flex"
         ]}
       >
-        <%!-- `studio/FR-164`: new, rename,
+        <%!-- new, rename,
               delete in one menu; typing happens in dialogs. Form
               ids, fields and events are unchanged.
 
-              ⚠️ Gated on a project, not a session: `StudioLive` reads `@project`
-              (`studio/FR-164/S3`, `studio/FR-019`). --%>
+              ⚠️ Gated on a project, not a session: `StudioLive` reads `@project`. --%>
         <div
           :if={@open_project_id}
           data-part="session-actions"
@@ -801,7 +795,7 @@ defmodule LagrangeWeb.Shell.Rail do
     """
   end
 
-  # `studio/FR-420`: floating, the rail keeps the overlay at every tier and
+  # floating, the rail keeps the overlay at every tier and
   # slides out, so the arrangement under it is never resized.
   defp sidebar_class(true) do
     [
@@ -911,7 +905,7 @@ defmodule LagrangeWeb.Shell.Rail do
 
   def rail_collapse_trigger(assigns) do
     ~H"""
-    <%!-- `studio/FR-036/S4`: `ghost` + `icon-sm`, no border or padding. --%>
+    <%!-- `ghost` + `icon-sm`, no border or padding. --%>
     <Button.button
       id="studio-rail-collapse-trigger"
       type="button"

@@ -44,7 +44,7 @@ defmodule LagrangeGen.TraitsTest do
   defp render(plan), do: Plan.render(plan, app: "crm")
   defp flat(source), do: String.replace(source, ~r/\s+/, " ")
 
-  describe "design/FR-372: an entity moves through stages" do
+  describe "an entity moves through stages" do
     test "the trait adds the history entity, the relation and the move on the record page" do
       expanded = Traits.expand(plan("plain"))
       deal = Enum.find(expanded.entities, &(&1["name"] == "Deal"))
@@ -167,7 +167,7 @@ defmodule LagrangeGen.TraitsTest do
     end
   end
 
-  describe "design/FR-373: a record carries notes" do
+  describe "a record carries notes" do
     test "the trait adds the note entity in its record's scope and the form on the record page" do
       expanded =
         Traits.expand(organization(plan("plain", %{"notes" => true})))
@@ -228,7 +228,7 @@ defmodule LagrangeGen.TraitsTest do
     end
   end
 
-  describe "design/FR-374: a record is assigned to a member" do
+  describe "a record is assigned to a member" do
     defp team(render) do
       plan = organization(plan(render, ["assignee"]))
       %{plan | items: ["accounts", "organizations"]}
@@ -297,7 +297,7 @@ defmodule LagrangeGen.TraitsTest do
 
   defp files_test(plan), do: render(plan)["test/crm_web/records/deals_assignee_test.exs"]
 
-  describe "design/FR-375: files can be attached to a record" do
+  describe "files can be attached to a record" do
     defp attached(render, settings \\ %{"field" => "contract", "types" => ["pdf"], "max_mb" => 1}) do
       plan = plan(render, %{"files" => settings})
 

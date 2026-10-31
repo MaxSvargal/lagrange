@@ -1,4 +1,3 @@
-# guards: design/FR-336
 defmodule LagrangeApp.RemoteIpTest do
   use ExUnit.Case, async: true
 

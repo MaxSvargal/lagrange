@@ -60,7 +60,7 @@ defmodule LagrangeGen.ViewsTest do
     Module.concat(web, PageData)
   end
 
-  describe "design/FR-364: a view is applied in the query, read from the address" do
+  describe "a view is applied in the query, read from the address" do
     test "the address's view filters the rows and is the current view" do
       page_data = page_data(ViewsTest.Filtered)
 

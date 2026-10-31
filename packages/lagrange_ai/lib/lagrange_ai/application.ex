@@ -1,5 +1,5 @@
 defmodule LagrangeAi.Application do
-  @moduledoc "Starts the processes that own the chat's counts and the fake gateway's state (`design/FR-342`)."
+  @moduledoc "Starts the processes that own the chat's counts and the fake gateway's state."
 
   use Application
 

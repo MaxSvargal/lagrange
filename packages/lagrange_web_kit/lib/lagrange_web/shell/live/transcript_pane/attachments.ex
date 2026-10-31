@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.Live.TranscriptPane.Attachments do
   @moduledoc """
   The files the person's turns carried, read from their messages, each marked
-  `"removed"` once the project no longer holds it (`studio/FR-028`).
+  `"removed"` once the project no longer holds it.
   """
   @moduledoc tier: :internal
 

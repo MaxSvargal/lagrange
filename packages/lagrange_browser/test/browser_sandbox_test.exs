@@ -75,7 +75,7 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
   defp install(root), do: File.mkdir_p!(Path.join([root, "node_modules", "playwright"]))
 
   @tag subject: "LagrangeBrowser.BrowserSandbox.node/2"
-  test "without a browser root the Docker image's scripts are named (axonn-deployment/FR-027/S2)" do
+  test "without a browser root the Docker image's scripts are named" do
     Application.delete_env(:lagrange_browser, BrowserSandbox)
 
     assert BrowserSandbox.node("render.mjs", ["/workspace"]) ==
@@ -83,7 +83,7 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
   end
 
   @tag subject: "LagrangeBrowser.BrowserSandbox.available?/0"
-  test "a root with no Playwright in it is not a browser (axonn-deployment/FR-027/S2)", %{
+  test "a root with no Playwright in it is not a browser", %{
     root: root
   } do
     host(root)
@@ -97,7 +97,7 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
   end
 
   @tag subject: "LagrangeBrowser.BrowserSandbox.workspace/1/run-browser-root-carries-this"
-  test "a run on a browser root carries this release's scripts and finds the browser (axonn-deployment/FR-027/S2)",
+  test "a run on a browser root carries this release's scripts and finds the browser",
        %{root: root} do
     host(root)
     install(root)

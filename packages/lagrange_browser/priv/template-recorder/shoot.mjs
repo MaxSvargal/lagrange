@@ -1,6 +1,6 @@
 // One way of shooting a page, shared by the source's capture
 // (`capture.mjs`) and the adaptation's comparison (`compare.mjs`)
-// (`let-capture-steps-see-the-page` D3, `design/FR-292`).
+// (`let-capture-steps-see-the-page` D3).
 //
 // Both sides get the same browser (`launch`), the same context
 // (`contextOptions`: a 900 px tall desktop viewport, locale, timezone, user
@@ -301,7 +301,7 @@ export async function resetCarousels(page) {
   if (reset > 0) await page.clock.runFor(400).catch(() => page.waitForTimeout(400));
 }
 
-// A hand-written slider (`design/FR-292/S5`): its slides are
+// A hand-written slider: its slides are
 // `[aria-roledescription=slide]`, `.slide`, or the children of a track
 // (`.track`, `.slides`, `.slider__track`, ...). The first is shown, any
 // other shown over it is hidden, and a track moved by a translate is put
@@ -397,7 +397,7 @@ async function unclipScroller(page) {
 // keeps the document one screen tall and moves a wrapper with a translate.
 // That wrapper, taller than the screen and clipped by an ancestor or a
 // root no taller than the screen, loses its transform and grows to its
-// content, with its ancestors (`design/FR-292/S1`).
+// content, with its ancestors.
 async function unrollTransform(page) {
   return page
     .evaluate(() => {
@@ -499,7 +499,7 @@ async function restore(page) {
 // (`sameScreen`), so a moving background does not make every screen new.
 // The screens are stacked into one picture and their facts into one record,
 // `y` offset by each screen's place. Fixed and sticky elements are hidden
-// from the second screen on, so a header shows once (`design/FR-292/S2`);
+// from the second screen on, so a header shows once;
 // one taller than half the screen is a panel and stays. Each screen is a
 // section. Answers null for a page that is not one screen tall or does not
 // move, and leaves the page on its first screen.

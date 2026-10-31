@@ -1,8 +1,7 @@
 defmodule LagrangeSite.NavTest do
   @moduledoc """
   The pages offered when a design is chosen come from the reference's own
-  navigation (`studio/FR-048`/S2), and only from its own host
-  (`studio/FR-048`/S5).
+  navigation, and only from its own host.
 
   ## Why the fixtures are whole pages and not `<nav>` fragments
 
@@ -161,7 +160,7 @@ defmodule LagrangeSite.NavTest do
     end
   end
 
-  describe "the reference's host (studio/FR-048/S5)" do
+  describe "the reference's host" do
     @tag subject: "LagrangeSite.Nav/only-host-candidate-may"
     test "🔒 is the only host a candidate may be on" do
       candidates =
@@ -207,7 +206,7 @@ defmodule LagrangeSite.NavTest do
     end
   end
 
-  describe "one same-host rule (design/FR-246)" do
+  describe "one same-host rule" do
     @reference "https://www.zzquarrymill.example/"
 
     for {scenario, url, expected} <- [

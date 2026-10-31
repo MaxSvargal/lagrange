@@ -1,4 +1,4 @@
-// The scroll film's pure half (design/FR-421): which offsets to shoot, how much
+// The scroll film's pure half: which offsets to shoot, how much
 // a page's look depends on its scripts, and the two films under a deadline.
 
 export const FILM_STEP = 0.75;

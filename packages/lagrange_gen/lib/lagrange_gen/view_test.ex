@@ -1,6 +1,6 @@
 defmodule LagrangeGen.ViewTest do
   @moduledoc """
-  The test an entity's views are generated with (`design/FR-364`): its
+  The test an entity's views are generated with: its
   first view with a field, given in the address, lists only its rows and
   marks its control current; an address naming no view lists them all.
   Written for an entity a visitor reads, with a text field to tell rows

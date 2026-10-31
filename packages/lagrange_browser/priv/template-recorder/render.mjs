@@ -9,7 +9,7 @@
 //    pages: {<viewport>: {height, sliced}}, blocked: [url], errors: [message]}
 //
 // With `{check: [widths], crops: {<width>: [x, y, w, h]}}` it measures the
-// page instead (`design/FR-422`): one load, resized to each width, writing
+// page instead: one load, resized to each width, writing
 // `<workspace>/facts/<width>.json` (`collectFacts`) and, for each width with a
 // region, `<workspace>/facts/crop-<width>.png`, the region clamped to the
 // viewport's width and to CROP_MAX rows. `render.json` is then

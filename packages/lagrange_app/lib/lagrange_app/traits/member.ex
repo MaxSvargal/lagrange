@@ -1,5 +1,5 @@
 defmodule LagrangeApp.Traits.Member do
-  @moduledoc "Refuses an assignee who is not a member of the row's organization (`design/FR-374`)."
+  @moduledoc "Refuses an assignee who is not a member of the row's organization."
 
   use Ash.Resource.Change
 

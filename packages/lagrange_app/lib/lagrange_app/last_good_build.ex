@@ -1,7 +1,7 @@
 defmodule LagrangeApp.LastGoodBuild do
   @moduledoc """
   A `Phoenix.CodeReloader` reloader that keeps serving the last build that
-  compiled (`studio/FR-419`): a failed recompile writes its output to the log
+  compiled: a failed recompile writes its output to the log
   and lets the request through to the modules already loaded.
   """
 

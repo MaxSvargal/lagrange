@@ -3,8 +3,7 @@ defmodule LagrangeGen.Operations.Scoped do
   `<App>Web.Operations` of an application people sign in to: each `run/3`
   clause acts for the `<App>Web.Who` that sent it, as the visitor, the
   account or the organization member its entity's scope names, and leaves
-  what a role may do to the resource's policies (`design/FR-336`,
-  `design/FR-337`, `design/FR-338`).
+  what a role may do to the resource's policies.
   """
 
   @doc "The whole module for `operations`, each carrying its entity's `scope` and `follows`."

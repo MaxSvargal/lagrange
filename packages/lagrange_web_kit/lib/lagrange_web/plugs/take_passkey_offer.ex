@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Plugs.TakePasskeyOffer do
   @moduledoc """
-  Takes the `"offer_passkey"` flag a password sign-in leaves in the session
-  (`studio/FR-359`) on the first page render after it, so the
+  Takes the `"offer_passkey"` flag a password sign-in leaves in the session on the first page render after it, so the
   offer is shown once. `LagrangeWeb.Live.PasskeyOffer.session/1` hands it to
   that render's LiveView session.
   """

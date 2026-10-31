@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Canvas do
   @moduledoc """
-  The one pan-and-zoom surface every canvas item lives on (`studio/FR-019`).
+  The one pan-and-zoom surface every canvas item lives on.
   The items, the layers over them and what floats above the surface are the
   product's slots; the geometry is `LagrangeWeb.Shell.Canvas.Presenter`.
   """

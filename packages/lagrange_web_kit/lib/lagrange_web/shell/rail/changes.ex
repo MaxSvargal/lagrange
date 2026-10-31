@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Rail.Changes do
   @moduledoc """
-  `studio/FR-299`: rail changes folded per group into `rail_pending` for
+  rail changes folded per group into `rail_pending` for
   `@window` ms, then each changed group re-read once through the product's
   `reload:` callback. A change whose group cannot be told (`nil`) is one
   re-read of the whole rail.

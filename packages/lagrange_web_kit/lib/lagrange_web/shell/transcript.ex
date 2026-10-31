@@ -64,7 +64,7 @@ defmodule LagrangeWeb.Shell.Transcript do
   attr(:template, :map,
     default: nil,
     doc: """
-    `studio/FR-237/S1`: the gallery template the conversation started from,
+    the gallery template the conversation started from,
     `%{slug:, digest:, title:}`, or
     `nil`. Drawn above the first message.
     """
@@ -232,7 +232,7 @@ defmodule LagrangeWeb.Shell.Transcript do
     end
   end
 
-  # A send with a mention (`studio/FR-279`): one bubble, as typed, each line
+  # A send with a mention: one bubble, as typed, each line
   # saying where it went and what became of it there. `data-addressee` is the
   # chip's encoding and `data-fate` the row's, so a reader compares the
   # records and not the translated words. `data-explicit` when the person
@@ -1062,7 +1062,7 @@ defmodule LagrangeWeb.Shell.Transcript do
   defp result(value, root),
     do: value |> Wording.relative(root) |> Presenter.detail() |> Wording.relative(root)
 
-  # The agent's label for the call (`studio/FR-300`), else its description,
+  # The agent's label for the call, else its description,
   # else a derived sentence.
   defp tool_sentence(payload) do
     case Enum.find(

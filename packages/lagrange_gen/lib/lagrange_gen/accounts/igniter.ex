@@ -1,6 +1,6 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule LagrangeGen.Accounts.Igniter do
-    @moduledoc "Applies `LagrangeGen.Accounts` to an existing application's files (`design/FR-336`)."
+    @moduledoc "Applies `LagrangeGen.Accounts` to an existing application's files."
 
     @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md", "test/test_helper.exs"]
     @globs [

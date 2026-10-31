@@ -1,9 +1,8 @@
 defmodule LagrangePayments.Providers.Stripe do
   @moduledoc """
-  Stripe Checkout as a provider (`design/FR-334`). A payment's ref is its
+  Stripe Checkout as a provider. A payment's ref is its
   Checkout Session id; a notification is a webhook event whose signature
-  verifies under `config :lagrange_payments, :webhook_secret`. A renewal
-  (`design/FR-340`) is a PaymentIntent on the card the first payment saved,
+  verifies under `config :lagrange_payments, :webhook_secret`. A renewal is a PaymentIntent on the card the first payment saved,
   and its ref is the PaymentIntent id.
   """
 

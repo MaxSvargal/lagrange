@@ -15,7 +15,7 @@ defmodule Lagrange.Storage.RepositoryRefsTest do
 
   ## ⚠️ Never-published, zero and unknown are three answers
 
-  `studio/FR-060/S2`. `{:ok, 0}` says *nothing changed since you published*;
+  `{:ok, 0}` says *nothing changed since you published*;
   `{:ok, :unknown}` says *your pin names a commit this workspace cannot see*.
 
   ## Fault injection

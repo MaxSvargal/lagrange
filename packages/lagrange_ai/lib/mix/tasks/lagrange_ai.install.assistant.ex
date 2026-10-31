@@ -3,7 +3,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     use Boundary, classify_to: LagrangeAi
     @example "mix lagrange_ai.install.assistant"
     @moduledoc """
-    Gives the chat tools that act as the person asking (`design/FR-343`):
+    Gives the chat tools that act as the person asking:
     `<App>.Assistant` reads what the person may read and proposes the
     application's operations, which run only when the person confirms. A
     plan field marked `"searchable": true` gets an embedding, and the
@@ -138,7 +138,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       ~S'''
       defmodule MyApp.Assistant do
         @moduledoc """
-        The chat's tools, each acting as the person asking (`design/FR-343`):
+        The chat's tools, each acting as the person asking:
         reads of the resources with policies, and the operations as proposals
         that run only when the person confirms them.
         """
@@ -354,8 +354,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       defmodule MyApp.Assistant.Nearest do
         @moduledoc """
         Orders a read by closeness in meaning to its `query` argument, the
-        closest eight first, among the rows the read's policies allow
-        (`design/FR-343`).
+        closest eight first, among the rows the read's policies allow.
         """
         use Ash.Resource.Preparation
 
@@ -383,7 +382,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       defmodule MyApp.Assistant.Stale do
         @moduledoc """
         Clears a row's embedding when one of its searchable `fields` changes,
-        so the next question embeds it again (`design/FR-343`).
+        so the next question embeds it again.
         """
         use Ash.Resource.Change
 

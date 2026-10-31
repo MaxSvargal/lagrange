@@ -1,7 +1,6 @@
 defmodule Lagrange.Billing.OrderNumber do
   @moduledoc """
-  The order numbers the platform's AmeriaBank payments take
-  (`design/FR-433`): one per key and generation, unique across every
+  The order numbers the platform's AmeriaBank payments take: one per key and generation, unique across every
   tenant, and never taken again once taken.
   """
   @moduledoc tier: :internal

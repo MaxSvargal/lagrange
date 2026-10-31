@@ -211,7 +211,7 @@ defmodule LagrangeWeb.Shell.Plan do
   #
   # ⚠️ Not `waiting`: the waiting slot already draws those lines
   # (`Transcript.Presenter.waiting_lines/1`). Not `questions`, nor the settle
-  # pass's `decision`/`from`: asked or decided, not worked (`studio/FR-187`).
+  # pass's `decision`/`from`: asked or decided, not worked.
   #
   # ⚠️ A new role's plan keys must be added here; otherwise its plans render
   # as the unrecognised-plan sentence.

@@ -1,15 +1,13 @@
 defmodule LagrangeGen.Plan do
   @moduledoc """
   `.axonn/plan.json`: the entities, pages, operations, roles and items an
-  application is built from, merged by key (`design/FR-329`). An entity's
-  `scope` is `public`, `visitor` (the default), `account` or `organization`
-  (`design/FR-336`, `design/FR-337`); `roles` maps a role to `"*"` or the
-  operation slugs it may run (`design/FR-338`); `plans` are what the
-  application sells, each granting operations and limits (`design/FR-339`).
+  application is built from, merged by key. An entity's
+  `scope` is `public`, `visitor` (the default), `account` or `organization`; `roles` maps a role to `"*"` or the
+  operation slugs it may run; `plans` are what the
+  application sells, each granting operations and limits.
   A page's `render`, `plain` or `live`, overrides the plan's for that page
-  alone (`design/FR-369`). An entity marked `record_page` gets a page per
-  record (`design/FR-370`); its `list` is searched, sorted and paged
-  (`design/FR-371`).
+  alone. An entity marked `record_page` gets a page per
+  record; its `list` is searched, sorted and paged.
   """
 
   @path ".axonn/plan.json"
@@ -151,7 +149,7 @@ defmodule LagrangeGen.Plan do
 
   @doc """
   How the page at `path` is served, `"plain"` or `"live"`: its own `render`,
-  else the plan's (`design/FR-369`).
+  else the plan's.
   """
   def page_render(%__MODULE__{} = plan, path) do
     case Enum.find(plan.pages, &(&1["path"] == path)) do
@@ -165,8 +163,7 @@ defmodule LagrangeGen.Plan do
 
   @doc """
   The plan with each page a web app's plan leaves unmarked and no operation
-  submits from marked `plain`: a page that only shows things opens no socket
-  (`design/FR-369`).
+  submits from marked `plain`: a page that only shows things opens no socket.
   """
   def with_page_renders(%__MODULE__{render: "live"} = plan) do
     submitted = MapSet.new(plan.operations, &(&1["page"] || "/"))
@@ -199,7 +196,7 @@ defmodule LagrangeGen.Plan do
   end
 
   @doc """
-  The views of an entity's list the scaffold can build (`design/FR-364`),
+  The views of an entity's list the scaffold can build,
   each with its address `slug`: the whole list when it names no field, else
   the rows whose true-or-false or choice `field` holds `value`.
   """
@@ -208,7 +205,7 @@ defmodule LagrangeGen.Plan do
   end
 
   @doc """
-  How an entity's list is searched, sorted and paged (`design/FR-371`), from
+  How an entity's list is searched, sorted and paged, from
   its `list` entry: `search` and `sort` are `true` or field names, `per_page`
   a row count. Search reads `string` and `text` fields; sort any field. `nil`
   when the list does none of them.
@@ -283,8 +280,7 @@ defmodule LagrangeGen.Plan do
 
   @doc """
   The plan with every visitor entity following the account when people
-  sign in, so what a visitor wrote is theirs after signing in
-  (`design/FR-365`).
+  sign in, so what a visitor wrote is theirs after signing in.
   """
   def with_owners(%__MODULE__{} = plan) do
     if accounts?(plan) do
@@ -403,7 +399,7 @@ defmodule LagrangeGen.Plan do
     end
   end
 
-  @doc "The tree a plan builds, as `path => contents` (`design/FR-330`)."
+  @doc "The tree a plan builds, as `path => contents`."
   def render(%__MODULE__{} = plan, opts) do
     LagrangeGen.Build.files(plan |> LagrangeGen.Traits.expand() |> with_tables(), opts)
   end

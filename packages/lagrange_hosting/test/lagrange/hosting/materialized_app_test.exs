@@ -61,7 +61,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       ** (EXIT) :eaddrinuse
   """
 
-  describe "the last marker is the state (8.6, studio/FR-008/S2)" do
+  describe "the last marker is the state (8.6)" do
     @tag subject: "Lagrange.Hosting.MaterializedApp/booted-server-has-served-page-building"
     test "a booted server that has served a page is building" do
       assert MaterializedApp.classify(@boot) == :ok
@@ -176,7 +176,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
 
   @cold_started "Generated storefront app\n"
 
-  describe "how far a cold build has come (studio/FR-394)" do
+  describe "how far a cold build has come" do
     @tag :tmp_dir
     @tag subject: "Lagrange.Hosting.MaterializedApp/dependencies-built-count-against-locked-ones"
     test "the dependencies built count against the locked ones", %{tmp_dir: dir} do

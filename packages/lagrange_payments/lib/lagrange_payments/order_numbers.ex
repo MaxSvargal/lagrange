@@ -1,7 +1,6 @@
 defmodule LagrangePayments.OrderNumbers do
   @moduledoc """
-  Where a provider that keys payments by an integer order number takes it
-  (`design/FR-433`): one number per idempotency key, the same one every
+  Where a provider that keys payments by an integer order number takes it: one number per idempotency key, the same one every
   time, never shared with another key and never handed out again once
   retired. Numbers lie in `1..2_147_483_647`.
 

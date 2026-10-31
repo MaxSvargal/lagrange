@@ -1,7 +1,6 @@
 defmodule LagrangeGen.Accounts do
   @moduledoc """
-  Accounts and organizations for an application (`design/FR-336`,
-  `design/FR-337`, `design/FR-338`): the files they add and the edits they
+  Accounts and organizations for an application: the files they add and the edits they
   make to the pages, router, layout and configuration. The materializer
   applies them to a fresh tree and `mix lagrange_gen.gen.accounts` and
   `mix lagrange_gen.gen.organizations` to an existing one; applying them again

@@ -1,14 +1,14 @@
 defmodule LagrangeGen.Accounts.TeamSources do
   @moduledoc """
   The modules `LagrangeGen.Accounts` writes into an application whose people
-  belong to organizations (`design/FR-337`, `design/FR-338`), spelled for an
+  belong to organizations, spelled for an
   application named `my_app`.
   """
 
   def organization do
     ~S'''
     defmodule MyApp.Accounts.Organization do
-      @moduledoc "A team whose members share its records (`design/FR-337`)."
+      @moduledoc "A team whose members share its records."
 
       use Ash.Resource,
         otp_app: :my_app,
@@ -59,7 +59,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
   def membership do
     ~S'''
     defmodule MyApp.Accounts.Membership do
-      @moduledoc "A person's place in an organization, with their role (`design/FR-337`)."
+      @moduledoc "A person's place in an organization, with their role."
 
       use Ash.Resource,
         otp_app: :my_app,
@@ -137,7 +137,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
     defmodule MyApp.Accounts.Invitation do
       @moduledoc """
       A link that joins an organization. Only the token's SHA-256 is kept;
-      the link is shown once, to the person who invited (`design/FR-337`).
+      the link is shown once, to the person who invited.
       """
 
       use Ash.Resource,
@@ -217,8 +217,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
     defmodule MyApp.Accounts.Teams do
       @moduledoc """
       Organizations and who belongs to them, with the rules no page can skip:
-      who may manage members, and that an organization keeps an owner
-      (`design/FR-337`, `design/FR-338`).
+      who may manage members, and that an organization keeps an owner.
       """
 
       require Ash.Query
@@ -527,7 +526,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
     """
     defmodule MyApp.Accounts.Roles do
       @moduledoc \"\"\"
-      What each role may run, from the plan's matrix (`design/FR-338`). The
+      What each role may run, from the plan's matrix. The
       resources' policies enforce it; a page reads it only to hide what a
       person could not run.
       \"\"\"
@@ -556,7 +555,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
   def member_check do
     ~S'''
     defmodule MyApp.Accounts.Checks.Member do
-      @moduledoc "The actor belongs to the organization the request is for (`design/FR-337`)."
+      @moduledoc "The actor belongs to the organization the request is for."
 
       use Ash.Policy.SimpleCheck
 
@@ -575,7 +574,7 @@ defmodule LagrangeGen.Accounts.TeamSources do
   def role_check do
     ~S'''
     defmodule MyApp.Accounts.Checks.Role do
-      @moduledoc "The actor's role in the tenant organization may run the operation (`design/FR-338`)."
+      @moduledoc "The actor's role in the tenant organization may run the operation."
 
       use Ash.Policy.SimpleCheck
 

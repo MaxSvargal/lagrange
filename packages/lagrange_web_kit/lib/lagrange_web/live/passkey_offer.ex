@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Live.PasskeyOffer do
   @moduledoc """
-  The post-sign-in passkey offer (`studio/FR-359`): an `on_mount`
+  The post-sign-in passkey offer: an `on_mount`
   hook that owns the notice's state and events, and the notice itself.
   Declining stops it for 90 days; a cancelled ceremony hides it for this
   page only.

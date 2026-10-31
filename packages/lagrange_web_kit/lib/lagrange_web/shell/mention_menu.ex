@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.MentionMenu do
   @moduledoc """
-  The composer's mention offer (`studio/FR-278`): a listbox of the handles this
+  The composer's mention offer: a listbox of the handles this
   conversation has now, each beside the words the transcript uses for it,
   hidden until an `@` is typed where a mention can start. No handle, no
   markup.

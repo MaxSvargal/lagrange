@@ -2,8 +2,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
   use Boundary, classify_to: LagrangeGen
   @example "mix lagrange_gen.prewarm.lock [--write]"
   @moduledoc """
-  Resolves the prebuilt dependency lock the way the host does
-  (`design/FR-179`): `lagrange_hosting`'s `prewarm-build.sh` runs in the pinned
+  Resolves the prebuilt dependency lock the way the host does: `lagrange_hosting`'s `prewarm-build.sh` runs in the pinned
   `elixir` image with `bubblewrap` installed, over
   `docker/sandbox-prewarm`. Without `--write` it exits 1 on a lock the build
   would rewrite, printing the lines it would change. With `--write` it copies

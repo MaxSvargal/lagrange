@@ -2,7 +2,7 @@ defmodule LagrangeGen.PageController do
   @moduledoc """
   `<App>Web.PageController` for a web app's first `plain` page: it serves
   each page from `PageData` and answers a posted form with a redirect back
-  to the page it came from (`design/FR-369`).
+  to the page it came from.
   """
 
   @doc "The controller of `web`, serving no page yet."

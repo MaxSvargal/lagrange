@@ -1,4 +1,4 @@
-# guards: design/FR-322, Stripe's webhook signature, its tolerance and a byte-changed body
+# Stripe's webhook signature, its tolerance and a byte-changed body
 defmodule LagrangePayments.WebhookTest do
   use ExUnit.Case, async: true
 

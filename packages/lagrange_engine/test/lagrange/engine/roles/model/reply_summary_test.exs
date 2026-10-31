@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Roles.Model.ReplySummaryTest do
   @moduledoc """
   A schema reply's summary, decoded out of its `StructuredOutput` input as it
-  streams (`agents/FR-281`, `studio/FR-016/S4`).
+  streams (`agents/FR-281`).
   """
   use ExUnit.Case, async: true
 

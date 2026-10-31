@@ -1,6 +1,6 @@
 defmodule LagrangeGen.OperationTest do
   @moduledoc """
-  The test an operation is generated with (`design/FR-345`): the probe's
+  The test an operation is generated with: the probe's
   findings for that operation, split three ways. Every way a person submits
   it answers, each required input blank is refused, and another visitor's,
   account's or organization's row is beyond its reach (`agents/FR-315`).

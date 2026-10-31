@@ -1,5 +1,5 @@
 defmodule Lagrange.Assets.Preparations.Library do
-  @moduledoc "The library's kind and search, as a filter (`studio/FR-326`)."
+  @moduledoc "The library's kind and search, as a filter."
   @moduledoc tier: :internal
   use Ash.Resource.Preparation
 

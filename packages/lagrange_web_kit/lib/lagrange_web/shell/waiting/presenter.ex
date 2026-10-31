@@ -23,7 +23,7 @@ defmodule LagrangeWeb.Shell.Waiting.Presenter do
 
   def sentences(_none), do: []
 
-  @doc "What a build's progress says in words (`studio/FR-394`)."
+  @doc "What a build's progress says in words."
   @spec build_label(map()) :: String.t()
   def build_label(%{phase: :deps, done: done, total: total}) when is_integer(total),
     do: dgettext("studio", "Building dependencies, %{done} of %{total}", done: done, total: total)

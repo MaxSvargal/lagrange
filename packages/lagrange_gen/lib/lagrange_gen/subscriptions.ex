@@ -1,7 +1,6 @@
 defmodule LagrangeGen.Subscriptions do
   @moduledoc """
-  Plans people subscribe to (`design/FR-339`, `design/FR-340`,
-  `design/FR-341`): the billing domain, its pages and the edits that wire
+  Plans people subscribe to: the billing domain, its pages and the edits that wire
   them into an application with accounts and payments. Applying it again
   changes nothing.
   """

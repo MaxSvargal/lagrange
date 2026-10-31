@@ -1,7 +1,6 @@
 defmodule LagrangeGen.Subscriptions.WebSources do
   @moduledoc """
-  The pages the `subscriptions` item adds (`design/FR-339`, `design/FR-340`,
-  `design/FR-341`), written for `my_app`.
+  The pages the `subscriptions` item adds, written for `my_app`.
   """
 
   def pricing_controller do
@@ -387,7 +386,7 @@ defmodule LagrangeGen.Subscriptions.WebSources do
   def export_controller do
     ~S'''
     defmodule MyAppWeb.ExportController do
-      @moduledoc "Every row of a table the signed-in person may read, as CSV, on any plan (`design/FR-341`)."
+      @moduledoc "Every row of a table the signed-in person may read, as CSV, on any plan."
 
       use MyAppWeb, :controller
 

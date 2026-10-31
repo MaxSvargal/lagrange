@@ -7,13 +7,13 @@ defmodule LagrangeCanvas.Vocabulary do
     same map, so what is recordable and what is foldable are one list.
   - The four content properties, `CONTENT`: `text`, `src`, `alt`, `href`.
   - `order`, with the value `up` or `down` (`port.reorder`).
-  - `class`, `style` and `token` (`design/FR-314`): the element's whole class
+  - `class`, `style` and `token`: the element's whole class
     list, its whole inline style, and one theme variable as `--name: value`.
-  - `move`, `remove`, `duplicate` and `content` (`design/FR-313`): a move's
+  - `move`, `remove`, `duplicate` and `content`: a move's
     value is `{"to": identity, "index": integer}`, a removal and a duplicate
     carry no value, and rich content is reduced to the `studio/FR-310`
     allowlist when it is recorded.
-  - `insert` (`studio/FR-325`): a new image, valued
+  - `insert`: a new image, valued
     `{"to": identity, "index": integer, "src": path, "alt": text}`.
   - `reverse`, naming the edit it reverses in `reverses_seq`.
 

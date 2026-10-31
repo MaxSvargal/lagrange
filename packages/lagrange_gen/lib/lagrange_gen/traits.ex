@@ -1,9 +1,7 @@
 defmodule LagrangeGen.Traits do
   @moduledoc """
   The traits a plan entity may carry, each expanded into the entities,
-  relations and operations the other builders already build: `stages`
-  (`design/FR-372`), `notes` (`design/FR-373`), `assignee`
-  (`design/FR-374`) and `files` (`design/FR-375`).
+  relations and operations the other builders already build: `stages`, `notes`, `assignee` and `files`.
   """
 
   alias LagrangeApp.Naming

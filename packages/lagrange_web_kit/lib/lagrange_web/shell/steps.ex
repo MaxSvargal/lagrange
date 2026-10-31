@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Shell.Steps do
   @moduledoc """
-  A run's steps with their state and the history of their answers
-  (`studio/FR-411`). A stale step is marked and keeps its previous result.
+  A run's steps with their state and the history of their answers. A stale step is marked and keeps its previous result.
   """
   @moduledoc tier: :internal
   use Phoenix.Component

@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Guide do
   @moduledoc """
-  The guide's frame (`studio/FR-380`): a panel over the canvas for one guide,
+  The guide's frame: a panel over the canvas for one guide,
   and the live region that announces the open guide's title. What each panel
   says is the product's.
   """

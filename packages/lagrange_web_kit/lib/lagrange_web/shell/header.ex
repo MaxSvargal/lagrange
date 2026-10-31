@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.Header do
   @moduledoc """
   The persistent header above the workspace on every studio surface, plus the
-  flash region and the connection indication (`studio/FR-035`). The header
+  flash region and the connection indication. The header
   carries navigation only; the view tabs, the publish control and the account
   menu are the product's slots.
 
@@ -99,7 +99,7 @@ defmodule LagrangeWeb.Shell.Header do
       data-part="studio-header"
       class="flex shrink-0 flex-nowrap items-center gap-ax-200 px-ax-300 py-ax-100"
     >
-      <%!-- `studio/FR-530/S1`: moves with the floating rail; `app.css`. --%>
+      <%!-- moves with the floating rail; `app.css`. --%>
       <div
         :if={@views != []}
         data-part="studio-header-views"

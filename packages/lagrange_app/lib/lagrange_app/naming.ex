@@ -1,7 +1,7 @@
 defmodule LagrangeApp.Naming do
   @moduledoc """
   Every name an application derives, derived once, for the platform and the
-  generators alike (`design/FR-331`).
+  generators alike.
   """
 
   @irregular %{

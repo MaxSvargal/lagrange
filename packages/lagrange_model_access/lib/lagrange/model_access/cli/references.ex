@@ -1,7 +1,6 @@
 defmodule Lagrange.ModelAccess.Cli.References do
   @moduledoc """
-  The files a launch's message carried, as content blocks on its user message
-  (`studio/FR-028`): images as image blocks, PDFs as document blocks, text as
+  The files a launch's message carried, as content blocks on its user message: images as image blocks, PDFs as document blocks, text as
   text blocks. A file that cannot be read, or does not fit the message's
   budget, is named in a text block rather than dropped, so the model knows it
   was attached.

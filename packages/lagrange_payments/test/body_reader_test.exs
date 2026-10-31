@@ -1,4 +1,4 @@
-# guards: design/FR-322, the webhook's raw body kept for its signature
+# the webhook's raw body kept for its signature
 defmodule LagrangePayments.BodyReaderTest do
   use ExUnit.Case, async: true
 

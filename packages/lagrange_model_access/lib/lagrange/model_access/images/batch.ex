@@ -1,7 +1,6 @@
 defmodule Lagrange.ModelAccess.Images.Batch do
   @moduledoc """
-  Several images from one prompt, each made in its own task
-  (`studio/FR-320`). A batch outlives the process that started it: it is
+  Several images from one prompt, each made in its own task. A batch outlives the process that started it: it is
   registered under its project while it runs, and every slot's result is
   broadcast on `topic/1` as `{:image_generated, batch_id, slot, outcome}`.
   """

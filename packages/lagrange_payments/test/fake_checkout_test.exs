@@ -1,4 +1,4 @@
-# guards: design/FR-334, the Fake's hosted page behaves as Stripe Checkout's
+# the Fake's hosted page behaves as Stripe Checkout's
 defmodule LagrangePayments.Fake.CheckoutTest do
   # Sync: node_global, app_env -- LagrangePayments.Fake and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false

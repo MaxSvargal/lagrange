@@ -1,4 +1,4 @@
-# guards: design/FR-334, one idempotency key per payment attempt and per refund
+# one idempotency key per payment attempt and per refund
 defmodule LagrangePayments.ProviderTest do
   use ExUnit.Case, async: true
 

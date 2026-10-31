@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Providers.AmeriaBank do
   @moduledoc """
-  AmeriaBank's vPOS 3.1 REST API as a provider (`design/FR-433`). A payment
+  AmeriaBank's vPOS 3.1 REST API as a provider. A payment
   is keyed by an integer `OrderID` from the configured
   `LagrangePayments.OrderNumbers` source, and its `Opaque` names the order.
   The bank sends no notifications: the return page and the reconfirm sweep
@@ -16,8 +16,7 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   AMD when unset);
   `unsettled_codes` lists the `RefundPayment` codes for a payment not yet
   settled (none until the bank names them, so they read as errors);
-  `bindings: "true"` once the bank enables saved cards for the merchant
-  (`design/FR-435`), and `binding_gone_codes` lists the
+  `bindings: "true"` once the bank enables saved cards for the merchant, and `binding_gone_codes` lists the
   `MakeBindingPayment` codes for a saved card the bank no longer holds.
   `:ameriabank_req_options` is merged into every request, and
   `:app_name` opens the description the bank shows the buyer when it is

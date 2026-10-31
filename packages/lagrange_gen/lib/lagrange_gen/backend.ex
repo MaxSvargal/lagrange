@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Backend do
   @moduledoc """
-  The edits that give an application its database (`design/FR-330`): the Ash
+  The edits that give an application its database: the Ash
   dependencies, the repo in the supervision tree, in each config and in the
   test helper and cases, and the runtime credentials read from the environment. The
   materializer applies them to a fresh tree and `mix lagrange_gen.gen.backend`

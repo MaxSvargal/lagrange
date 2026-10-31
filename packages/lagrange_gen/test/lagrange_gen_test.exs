@@ -222,7 +222,7 @@ defmodule LagrangeGenTest do
       assert_creates(igniter, "test/support/samples.ex")
     end
 
-    test "a page that already submits it is left as it was (design/FR-360/S2)" do
+    test "a page that already submits it is left as it was" do
       bound =
         ~s(<main>\n  <form phx-submit="create_task"><input name="title" /></form>\n</main>\n)
 

@@ -33,7 +33,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :action, :string,
     default: nil,
     doc: """
-    `studio/FR-206`, design D3. Where the form posts, for the one surface that
+    Where the form posts, for the one surface that
     has no socket to submit through: the visitor's opening screen at `/`, whose
     brief has to reach the product's `BriefController` as an ordinary request
     because only a `Plug` can write the session that then survives a mail round
@@ -63,7 +63,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :action_event, :string,
     default: nil,
     doc: """
-    `studio/FR-206/S5`, design D3. With `action` set: the LiveView event the
+    With `action` set: the LiveView event the
     submit ALSO sends, so the surface changes state on the press instead of
     after a page load.
 
@@ -78,7 +78,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :max_length, :integer,
     default: nil,
     doc: """
-    `studio/FR-207`, design D7. The field's `maxlength`, mirroring
+    The field's `maxlength`, mirroring
     the product's `BriefController.limit/0`. A courtesy to somebody typing; the
     refusal in the controller is the rule, and is what a paste or a rebuilt
     form meets.
@@ -87,7 +87,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :panel_id, :string,
     default: nil,
     doc: """
-    `studio/FR-215`, design D7. The id the raised block carries when this
+    The id the raised block carries when this
     composer is one STATE of a panel rather than the whole of it.
 
     The block is that panel: `studio/FR-215/S1` marks the node and reads the
@@ -107,7 +107,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :panel_transition_name, :string,
     default: nil,
     doc: """
-    `studio/FR-215`, design D1/D7. The block's `data-view-transition-name`,
+    The block's `data-view-transition-name`,
     given only where the panel changes state IN PLACE (the front door), so the
     browser morphs one box through every state.
 
@@ -132,7 +132,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :upload, :any,
     required: true,
     doc: """
-    `attach-files-to-a-brief` 1.2 (`studio/FR-028`, D1). The LiveView's
+    `attach-files-to-a-brief` 1.2. The LiveView's
     `:attachment` upload config. ONE config reaches both the file control and
     the drop target, which is what makes "pick a file" and "drop a file" the
     same operation rather than two that have to be kept in agreement.
@@ -210,7 +210,7 @@ defmodule LagrangeWeb.Shell.Composer do
     ⚠️ This is the one signal that outranks `run_in_flight?` at the corner. A
     paused run has not ended, so the lifecycle says "still stoppable" -- and
     there is nothing left to stop, because the person already stopped it. The
-    corner turns into the resume instead (`studio/FR-158`, `studio/FR-208`):
+    corner turns into the resume instead:
     the same position, the one control, now saying the other half of the act.
 
     ⚠️ Not folded into `run_in_flight?` by the caller. That value is read by the
@@ -221,7 +221,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :slash_commands, :list,
     default: [],
     doc: """
-    `studio/FR-274`: the slash commands the server offers in this
+    the slash commands the server offers in this
     conversation, `[%{name:, description:}]`, from
     the product's slash commands. Drawn by `SlashCommandMenu.menu/1`.
     """
@@ -442,7 +442,7 @@ defmodule LagrangeWeb.Shell.Composer do
               data-part="composer-footer"
               class="flex flex-wrap items-end justify-between gap-ax-100"
             >
-              <%!-- `studio/FR-534`: the controls wrap onto another line in a
+              <%!-- the controls wrap onto another line in a
                     narrow column; `ms-auto` keeps the trailing cluster at the
                     end of whichever line it lands on. --%>
               <div
@@ -770,7 +770,7 @@ defmodule LagrangeWeb.Shell.Composer do
   attr :addressee, :map, default: nil
   attr :project_badge, :string, default: nil
 
-  # Where a part with no mention goes if sent now (`studio/FR-235`), at the top
+  # Where a part with no mention goes if sent now, at the top
   # left of the field, after the project a new conversation opens in.
   # Not a control: no list, no pick, nothing to activate
   # (`/S7`). Mentions and commands change where words go.

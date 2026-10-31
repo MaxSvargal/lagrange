@@ -33,7 +33,7 @@ defmodule LagrangeSite.LinksTest do
 
   @tag :tmp_dir
   @tag subject: "LagrangeSite.Links.fetch_all/2/page-becomes-readable-text-under"
-  test "a page becomes readable text under source/, and a 404 an entry with a reason (design/FR-201)",
+  test "a page becomes readable text under source/, and a 404 an entry with a reason",
        %{tmp_dir: dir} do
     menu = "https://www.roastery.example/menu"
     gone = "https://www.roastery.example/gone"
@@ -64,7 +64,7 @@ defmodule LagrangeSite.LinksTest do
   end
 
   @tag subject: "LagrangeSite.Links.fetch_all/2/without-into-nothing-written-entry"
-  test "without into: nothing is written and the entry carries the text (design/FR-201)" do
+  test "without into: nothing is written and the entry carries the text" do
     url = "https://plain.example/notes.txt"
     assert {:ok, [entry]} = Links.fetch_all([url], net(%{url => "  plain notes  "}))
     assert entry.text == "plain notes\n"
@@ -72,7 +72,7 @@ defmodule LagrangeSite.LinksTest do
   end
 
   @tag subject: "LagrangeSite.Links.file_name/1"
-  test "names: host and path, at most 80 characters, a hash on collision (design/FR-201)" do
+  test "names: host and path, at most 80 characters, a hash on collision" do
     assert Links.file_name("https://www.a.example/") == "a-example.md"
     assert Links.file_name("https://a.example/Our Story/") == "a-example-our-story.md"
 

@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Entitlements do
   @moduledoc """
-  Plans beside roles (`design/FR-339`): every scoped resource's writes are
+  Plans beside roles: every scoped resource's writes are
   allowed only when the subscriber's plan grants them, and its creates only
   under the plan's limits, counted with the subscriber's row locked. The
   check and the limit ask `MyApp.Billing.Entitlements`, which the
@@ -150,7 +150,7 @@ defmodule LagrangeGen.Entitlements do
   def refusal do
     ~S'''
     defmodule MyApp.Accounts.Refusal do
-      @moduledoc "An operation the subscriber's plan does not allow, and where to change that (`design/FR-339`)."
+      @moduledoc "An operation the subscriber's plan does not allow, and where to change that."
 
       use Splode.Error, fields: [:explain, :link], class: :forbidden
 
@@ -195,7 +195,7 @@ defmodule LagrangeGen.Entitlements do
     """
     defmodule MyApp.Accounts.Checks.Entitled do
       @moduledoc \"\"\"
-      The subscriber's plan grants the operation (`design/FR-339`). A role
+      The subscriber's plan grants the operation. A role
       that may not run it is left to `Checks.Role`; a plan that does not grant
       it refuses with where to change the plan.
       \"\"\"
@@ -233,8 +233,7 @@ defmodule LagrangeGen.Entitlements do
     ~S'''
     defmodule MyApp.Accounts.Changes.Within do
       @moduledoc """
-      A create stays within the subscriber's plan limit for its rows
-      (`design/FR-339`, design D5). The count runs in the create's
+      A create stays within the subscriber's plan limit for its rows. The count runs in the create's
       transaction with the subscriber's row locked, so two creates cannot
       both take the last place.
       """

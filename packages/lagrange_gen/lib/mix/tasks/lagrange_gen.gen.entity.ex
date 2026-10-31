@@ -6,8 +6,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     Adds an entity to `<App>.Content`: an Ash resource stored in Postgres whose
     rows belong to the visitor who wrote them, its `list_*` and
     `list_*_for_visitor` functions, its migration and its test. A visitor
-    sees the seeded rows until their first write copies them
-    (`design/FR-352`).
+    sees the seeded rows until their first write copies them.
 
     Each field is `name:type`, with `:required` when a row cannot be saved
     without it.

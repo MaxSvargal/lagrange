@@ -57,7 +57,7 @@ defmodule Lagrange.Engine.Run.Reads do
         where: ~s("holds_tenant_slot?" = true)
       )
 
-      # `:latest_for_thread` and `:latest_for_threads` (`studio/FR-298`).
+      # `:latest_for_thread` and `:latest_for_threads`.
       index([:thread_id, :inserted_at, :id], name: "engine_runs_by_thread_recent")
       index([:thread_id, :id], name: "engine_runs_thread_id_id_index", concurrently: true)
 

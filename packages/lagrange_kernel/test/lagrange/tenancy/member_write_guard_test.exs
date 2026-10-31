@@ -1,7 +1,7 @@
 defmodule Lagrange.Tenancy.MemberWriteGuardTest do
   @moduledoc """
   A member, in their own tenant's scope, is authorized for no write on the
-  tenant row but `:rename` (`studio/FR-026`). Reads (`:read`, `:active`)
+  tenant row but `:rename`. Reads (`:read`, `:active`)
   are the read policy's business, graded in `Lagrange.Tenancy.PolicyTest`.
 
   A new action on `Tenant` lands here unauthorized for members, because the

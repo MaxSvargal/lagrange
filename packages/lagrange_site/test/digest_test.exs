@@ -12,7 +12,7 @@ defmodule LagrangeSite.DigestTest do
 
   alias LagrangeSite.Digest
 
-  describe "markup/1 (design/FR-192)" do
+  describe "markup/1" do
     @tag subject: "LagrangeSite.Digest.markup/1/icon-keeps-element-loses-geometry"
     test "an icon keeps its element and loses its geometry" do
       html =
@@ -52,7 +52,7 @@ defmodule LagrangeSite.DigestTest do
     end
   end
 
-  describe "styles/1 (design/FR-192)" do
+  describe "styles/1" do
     @tag subject: "LagrangeSite.Digest.styles/1/stylesheet-small-enough-read-handed"
     test "a stylesheet small enough to read is handed over untouched" do
       sheet = ":root { --brand: #0af; }\n.card { border-radius: 12px; }"

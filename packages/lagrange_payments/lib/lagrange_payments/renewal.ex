@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Renewal do
   @moduledoc """
-  One charge per period, by construction (`design/FR-340`, design D3).
+  One charge per period, by construction.
 
   A charge is a map with `id`, `subscription_id`, `period_start`,
   `attempt`, `method`, `amount`, `currency`, `ref` and, optionally,

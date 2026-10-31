@@ -10,7 +10,7 @@ defmodule Lagrange.Engine.Prompt.Publish do
       declare, or does not place each required slot exactly once
       (`Lagrange.Engine.Roles.Method.check/3`, the check a shipped method
       passes when it compiles);
-    * the composition rule (`design/021-FR-040`, `design/FR-310/S2`): a
+    * the composition rule (`design/021-FR-040`): a
       named method repeats no line of a partial, which reaches it anyway; a
       partial repeats no line of a named method, and the preamble says
       nothing about how to design.

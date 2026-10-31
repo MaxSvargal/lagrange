@@ -1,6 +1,6 @@
 defmodule LagrangeAi.Chat do
   @moduledoc """
-  One turn of a conversation (`design/FR-342`, `design/FR-343`): the model
+  One turn of a conversation: the model
   is asked, a tool it calls is run and its result handed back, until it
   answers in words. A tool that would change data answers with a proposal
   the person confirms later, never with the change.

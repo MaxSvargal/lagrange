@@ -1,7 +1,7 @@
 defmodule LagrangeGen.RecordPages do
   @moduledoc """
   A page per record at `/<table>/:id` for each plan entity marked
-  `record_page` (`design/FR-370`): the record read as its list is read, its
+  `record_page`: the record read as its list is read, its
   fields, its update and delete forms, and the rows of every `has_many`
   relation, each linking to its own page. A record the reader may not read
   is not found.
@@ -15,7 +15,7 @@ defmodule LagrangeGen.RecordPages do
   @doc "The plan's entities that have a record page."
   def entities(plan), do: Enum.filter(plan.entities, &(&1["record_page"] == true))
 
-  @doc "The entities with record pages whose rows also show as a board of their stages (`design/FR-372`)."
+  @doc "The entities with record pages whose rows also show as a board of their stages."
   def boards(plan), do: Enum.filter(entities(plan), &Traits.stages/1)
 
   @doc "Each record-page entity's other views of its rows, as `{entity, view}`: its board, its rows assigned to the reader."
@@ -586,7 +586,7 @@ defmodule LagrangeGen.RecordPages do
       %{
         "#{dir}/controllers/file_controller.ex" => """
         defmodule #{web}.FileController do
-          @moduledoc "A record's attached files, sent only to whoever may read the record (`design/FR-375`)."
+          @moduledoc "A record's attached files, sent only to whoever may read the record."
           use #{web}, :controller
 
           alias #{web}.Records

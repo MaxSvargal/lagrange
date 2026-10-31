@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Recipes do
   @moduledoc """
-  The domains the kit builds whole (`design/FR-377`): each recipe in
+  The domains the kit builds whole: each recipe in
   `priv/recipes/` is a plan of entities, traits, operations and items that
   the Planner lays under the plan it writes for the brief.
   """

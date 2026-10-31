@@ -1,7 +1,6 @@
 defmodule LagrangeFonts.FontsHostedTest do
   @moduledoc """
-  `Fonts.choose/2`'s `hosted:` input and the `:hosted` origin (`design/FR-194`,
-  D5).
+  `Fonts.choose/2`'s `hosted:` input and the `:hosted` origin.
 
   The oracle is a property: over random family lists, with a hosting record
   claimed for every one of them, a family the package catalog carries is never

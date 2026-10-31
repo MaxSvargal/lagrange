@@ -19,21 +19,21 @@ defmodule LagrangeWeb.CoreComponentsTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.CoreComponents/text-field-wears-kit-inputs"
-  test "a text field wears the kit input's classes (studio/FR-039/S1)" do
+  test "a text field wears the kit input's classes" do
     html = render_component(&Input.input/1, %{name: "n", value: ""})
 
     assert class_of(html, "input") == Helpers.input_class()
   end
 
   @tag subject: "LagrangeWeb.Shell.CoreComponents/textarea-wears-kit-textareas-classes"
-  test "a textarea wears the kit textarea's classes (studio/FR-039/S1)" do
+  test "a textarea wears the kit textarea's classes" do
     html = render_component(&Textarea.textarea/1, %{name: "n", value: ""})
 
     assert class_of(html, "textarea") == Helpers.textarea_class()
   end
 
   @tag subject: "LagrangeWeb.Shell.CoreComponents/checkbox-kits-drawn-box-still"
-  test "a checkbox is the kit's drawn box, still one submitted checkbox (studio/FR-039/S1)" do
+  test "a checkbox is the kit's drawn box, still one submitted checkbox" do
     html = render_component(&Checkbox.checkbox/1, %{id: "c", name: "c", value: true})
 
     assert html =~ ~s(data-part="check")
@@ -56,7 +56,7 @@ defmodule LagrangeWeb.CoreComponentsTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.CoreComponents/icon-rendered-kit-module-keeps"
-  test "an icon rendered from a kit module keeps aria-hidden on its span (studio/FR-039/S1)" do
+  test "an icon rendered from a kit module keeps aria-hidden on its span" do
     html = render_component(&KitIconCaller.decorative/1, %{})
 
     assert html =~ ~r/<span[^>]*class="lucide-x\s*"[^>]*aria-hidden="true"/
@@ -64,7 +64,7 @@ defmodule LagrangeWeb.CoreComponentsTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.CoreComponents/name-outside-pinned-lucide-set"
-  test "a name outside the pinned Lucide set is refused, not drawn empty (studio/FR-264/S1)" do
+  test "a name outside the pinned Lucide set is refused, not drawn empty" do
     assert_raise ArgumentError, fn ->
       render_component(&LagrangeWeb.Shell.CoreComponents.icon/1, %{name: "lucide-not-a-glyph"})
     end

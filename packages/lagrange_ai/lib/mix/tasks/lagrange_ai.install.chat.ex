@@ -3,8 +3,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     use Boundary, classify_to: LagrangeAi
     @example "mix lagrange_ai.install.chat"
     @moduledoc """
-    Adds a chat at `/chat` that answers from the owner's instructions
-    (`design/FR-342`): the `ChatConversation` and `ChatMessage` resources in
+    Adds a chat at `/chat` that answers from the owner's instructions: the `ChatConversation` and `ChatMessage` resources in
     `<App>.Content`, `<App>.Chat`, the streaming `ChatLive`, the owner's
     `/owner/chats` page, the per-person limits and their tests on
     `LagrangeAi.Fake`.
@@ -93,7 +92,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       defmodule MyApp.Content.ChatConversation do
         @moduledoc """
         A chat conversation, the person's who had it: their account, or their
-        visit until they sign in (`design/FR-342`).
+        visit until they sign in.
         """
 
         use Ash.Resource,
@@ -179,7 +178,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
         @moduledoc """
         One message of a chat conversation: the person's, the model's, or a
         notice. A model's message may carry proposals that wait for the
-        person to confirm them (`design/FR-343`).
+        person to confirm them.
         """
 
         use Ash.Resource,
@@ -245,11 +244,10 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       ~S'''
       defmodule MyApp.Chat do
         @moduledoc """
-        The chat (`design/FR-342`): each conversation is the person's who had
+        The chat: each conversation is the person's who had
         it, a message past their hourly limit is never sent, and the reply is
         written by the model through the platform's gateway. With
-        `MyApp.Assistant` present, the model also gets its tools and passages
-        (`design/FR-343`).
+        `MyApp.Assistant` present, the model also gets its tools and passages.
         """
 
         alias MyApp.Content.{ChatConversation, ChatMessage}
@@ -412,7 +410,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
         ~S'''
         defmodule MyAppWeb.ChatLive do
           @moduledoc """
-          The chat (`design/FR-342`): the person's conversation, the reply as
+          The chat: the person's conversation, the reply as
           it streams, and a notice when they must wait or may retry.
           """
           use MyAppWeb, :live_view

@@ -5,7 +5,7 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
 
   Below 1024 px (down to 375 px) Studio is a **viewing** surface: navigation,
   projects, conversations, run progress, previews and the element inspector
-  (FR-060…FR-067, `studio/FR-170`). At or above it adds **editing**: canvas
+  (FR-060…FR-067). At or above it adds **editing**: canvas
   panning and zooming (FR-040).
 
   Contract:

@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Live.LocaleHook do
   @moduledoc """
-  Carries the reader's language into a LiveView process (`accounts/FR-010`,
-  `studio/FR-189`), and changes it.
+  Carries the reader's language into a LiveView process (`accounts/FR-010`), and changes it.
 
   Gettext's locale is per process, and a LiveView's connected mount runs in a
   fresh one that `LagrangeWeb.Plugs.Locale` never touched -- so without this hook

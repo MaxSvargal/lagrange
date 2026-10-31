@@ -2,7 +2,7 @@ defmodule Mix.Tasks.LagrangeGen.CheckItem do
   use Boundary, classify_to: LagrangeGen
   @example "mix lagrange_gen.check_item packages/lagrange_payments"
   @moduledoc """
-  Checks a runtime package for the catalog (`design/FR-319`): nothing under
+  Checks a runtime package for the catalog: nothing under
   its `lib/` defines a page (a LiveView, a controller or a `.heex`
   template), and it has its `usage-rules.md`. Pages belong to generators,
   which write them into the application that then owns them.

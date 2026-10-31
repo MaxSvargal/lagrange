@@ -1,8 +1,6 @@
 defmodule LagrangeGen.Resources do
   @moduledoc """
-  The content domain, its repo and one Ash resource per plan entity
-  (`design/FR-330`), scoped as the entity's plan scope says
-  (`design/FR-336`, `design/FR-337`). The repo carries no credentials:
+  The content domain, its repo and one Ash resource per plan entity, scoped as the entity's plan scope says. The repo carries no credentials:
   `config/runtime.exs` reads them from the environment.
   """
 
@@ -189,7 +187,7 @@ defmodule LagrangeGen.Resources do
     end
   end
 
-  @doc "Whether `entity`'s seeded rows are samples each owner copies on their first write (`design/FR-352`)."
+  @doc "Whether `entity`'s seeded rows are samples each owner copies on their first write."
   def samples?(entity), do: Plan.scope(entity) == "visitor"
 
   @doc "The `read :for_visitor` of `entity`, as source."

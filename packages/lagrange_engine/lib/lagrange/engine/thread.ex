@@ -99,7 +99,7 @@ defmodule Lagrange.Engine.Thread do
 
     attribute(:deleted_at, :utc_datetime_usec, public?: true)
 
-    # `studio/FR-590`: archived conversations leave the rail's reads.
+    # archived conversations leave the rail's reads.
     attribute(:archived_at, :utc_datetime_usec, public?: true)
 
     # The fork point (`agents/FR-443`). Plain uuids, no foreign key: a fork
@@ -243,13 +243,13 @@ defmodule Lagrange.Engine.Thread do
     end
 
     update :archive do
-      description("Takes the conversation out of the rail; nothing is deleted (`studio/FR-590`).")
+      description("Takes the conversation out of the rail; nothing is deleted.")
       accept([])
       change(set_attribute(:archived_at, &Lagrange.Engine.Clock.now/0))
     end
 
     update :unarchive do
-      description("Returns an archived conversation to the rail (`studio/FR-591`).")
+      description("Returns an archived conversation to the rail.")
       accept([])
       change(set_attribute(:archived_at, nil))
     end

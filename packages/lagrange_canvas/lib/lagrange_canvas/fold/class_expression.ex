@@ -1,8 +1,7 @@
 defmodule LagrangeCanvas.Fold.ClassExpression do
   @moduledoc """
   An earlier style edit (one of `LagrangeCanvas.Vocabulary.writes/0`'s ids) as the
-  Tailwind class that expresses it exactly, placed in the element's class list
-  (`design/FR-314`).
+  Tailwind class that expresses it exactly, placed in the element's class list.
 
   `:inline` whenever no utility expresses the value, or a class on the element
   of the same utility family cannot be told apart without the theme compiler:

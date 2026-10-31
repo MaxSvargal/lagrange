@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Seeds do
   @moduledoc """
-  The seeds of an application, one part per generator (`design/FR-330`):
+  The seeds of an application, one part per generator:
   each writes `priv/repo/seeds/<name>.exs`, and `priv/repo/seeds.exs` runs
   every part in name order.
   """

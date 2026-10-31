@@ -44,7 +44,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane.FeedTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Live.TranscriptPane.Feed/pushing-deliveries-time-holds-what"
-  property "pushing deliveries one at a time holds what the whole list says (studio/FR-247)" do
+  property "pushing deliveries one at a time holds what the whole list says" do
     check all({events, parts} <- deliveries()) do
       feed = Enum.reduce(parts, Feed.new(), &Feed.push(&2, &1))
 
@@ -56,7 +56,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane.FeedTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.Live.TranscriptPane.Feed/empty-feed-says-nothing-happened"
-  test "an empty feed says nothing happened (studio/FR-247)" do
+  test "an empty feed says nothing happened" do
     feed = Feed.new()
     assert Feed.to_list(feed) == []
 

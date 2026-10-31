@@ -5,7 +5,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Lets people sign up and in with a password: `<App>.Accounts.User` and its
     tokens, `/sign-up`, `/sign-in` and `/sign-out`, attempts slowed past a
-    limit, and a visitor's rows claimed on sign-in (`design/FR-336`). An
+    limit, and a visitor's rows claimed on sign-in. An
     application that already has them is left as it is.
 
     ```bash

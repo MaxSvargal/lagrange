@@ -3,7 +3,7 @@ defmodule LagrangeGen.Operations do
   `<App>Web.Operations`: one `run/3` clause per operation, each acting for
   the visitor whose session sent it and answering `:ok` or
   `{:refused, sentences}`, and `operations/0`, the list they are dispatched
-  from (`design/FR-330`, `agents/FR-315`).
+  from (`agents/FR-315`).
   """
 
   @doc "The whole module for `operations`."
@@ -159,7 +159,7 @@ defmodule LagrangeGen.Operations do
     """
   end
 
-  @doc "What every `<App>Web.Operations` carries besides its clauses: the list, `submit/3`, and the reading of a browser's submission (`design/FR-350`)."
+  @doc "What every `<App>Web.Operations` carries besides its clauses: the list, `submit/3`, and the reading of a browser's submission."
   def body, do: listing() <> reading() <> kept() <> samples()
 
   defp listing do
@@ -284,7 +284,7 @@ defmodule LagrangeGen.Operations do
     """
   end
 
-  # design/FR-352: an owner's first write copies the samples to them, and a
+  # an owner's first write copies the samples to them, and a
   # write naming a sample applies to the owner's copy of it.
   defp samples do
     """

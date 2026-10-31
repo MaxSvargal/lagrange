@@ -1,7 +1,7 @@
 defmodule LagrangeGen.Base do
   @moduledoc """
   The base template under `priv/base/`: one Phoenix application that renders
-  as a website (`plain`) or a web app (`live`) (`design/FR-327`).
+  as a website (`plain`) or a web app (`live`).
 
   A file ending `.eex` is rendered with the assigns and written without the
   suffix; `__app__` in a path is the application's name. `assets/` is written

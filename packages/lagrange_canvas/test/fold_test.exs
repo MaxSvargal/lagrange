@@ -39,7 +39,7 @@ defmodule LagrangeCanvas.FoldTest do
     html |> LazyHTML.from_document() |> LazyHTML.query(selector) |> LazyHTML.text()
   end
 
-  describe "no edits (design/FR-035/S2)" do
+  describe "no edits" do
     @tag subject: "LagrangeCanvas.Fold.fold/3/same-binary-comes-back"
     test "the same binary comes back" do
       document = design_document()
@@ -163,7 +163,7 @@ defmodule LagrangeCanvas.FoldTest do
     end
 
     @tag subject: "LagrangeCanvas.Fold.fold/3/class-edit-elements-class-list"
-    test "a class edit is the element's class list (design/FR-314/S1)" do
+    test "a class edit is the element's class list" do
       source = doc(~s(<div class="p-2 text-lg">x</div>))
       folded = Fold.fold(source, [edit(1, 0, "class", "p-2 md:p-6 text-lg")], @v)
 
@@ -267,7 +267,7 @@ defmodule LagrangeCanvas.FoldTest do
 
   # ── generators ──────────────────────────────────────────────────────────────
 
-  describe "structure and reversals (design/FR-313)" do
+  describe "structure and reversals" do
     @row ~s(<div data-axonn-element="row"><a data-axonn-element="a">A</a>) <>
            ~s(<b data-axonn-element="b">B</b><i data-axonn-element="c">C</i></div>)
 

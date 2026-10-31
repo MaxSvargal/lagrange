@@ -3,8 +3,7 @@ defmodule LagrangeGen.PageData do
   `<App>Web.PageData`: the assigns every page renders from. An operation on
   an entity needs that entity's rows, read for the visitor, among them. In
   an application people sign in to, each entity's rows are read as its scope
-  says: the account's as the actor, the organization's as its tenant
-  (`design/FR-336`, `design/FR-337`).
+  says: the account's as the actor, the organization's as its tenant.
   """
 
   alias LagrangeGen.Plan

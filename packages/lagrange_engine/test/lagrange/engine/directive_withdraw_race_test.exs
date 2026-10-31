@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.DirectiveWithdrawRaceTest do
   @moduledoc """
   A progress answer's withdrawal and a boundary released together: exactly
-  one wins, and the message's fate says which (`studio/FR-287/S5`).
+  one wins, and the message's fate says which.
 
   `:real_schemas` for `Lagrange.Engine.DirectiveExactlyOnceTest`'s reason: a
   row lock is only contended across two connections.
@@ -20,7 +20,7 @@ defmodule Lagrange.Engine.DirectiveWithdrawRaceTest do
   @rounds 100
 
   @tag subject: "Lagrange.Engine.Directives/withdrawal-racing-boundary-sets-exactly"
-  test "a withdrawal racing a boundary sets exactly one stamp, 100 times (studio/FR-287/S5)" do
+  test "a withdrawal racing a boundary sets exactly one stamp, 100 times" do
     ctx = fixture()
 
     outcomes =

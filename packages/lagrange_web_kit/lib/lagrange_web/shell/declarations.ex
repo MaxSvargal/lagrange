@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.Declarations do
   @moduledoc """
   What the registered pipelines declare for a person to read, in the
-  reader's language (`studio/FR-404`): each gate's label, its description and the labels of
+  reader's language: each gate's label, its description and the labels of
   its inputs, choices and actions, in the `declarations` gettext domain,
   and the engine's refusals of an answer, in the `errors` domain. The labels
   come from the product's pipelines, so the product's

@@ -556,7 +556,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     |> assign(:transcript_sends, sends(scope, thread_id))
   end
 
-  # Every row of every send that had a mention (`studio/FR-279`). The send is
+  # Every row of every send that had a mention. The send is
   # drawn from these rows, once, so a part nothing else recorded -- one handed
   # back -- is still on the page after a reload.
   defp sends(_scope, thread_id) when not is_binary(thread_id), do: []

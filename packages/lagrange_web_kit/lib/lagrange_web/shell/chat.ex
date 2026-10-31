@@ -75,19 +75,19 @@ defmodule LagrangeWeb.Shell.Chat do
   attr(:transcript_waiting, :list,
     default: nil,
     doc: """
-    `studio/FR-071`: the stage in flight's own waiting lines, or `nil` when no
+    the stage in flight's own waiting lines, or `nil` when no
     stage has offered any. `nil` is the generic state and not an absence.
     """
   )
 
   attr(:build_progress, :map,
     default: nil,
-    doc: "`studio/FR-394`: how far the application's build has come, drawn on the waiting line."
+    doc: "how far the application's build has come, drawn on the waiting line."
   )
 
   attr(:suggestions, :list,
     default: [],
-    doc: "`studio/FR-289`: the row of suggestions above the composer, or `[]`."
+    doc: "the row of suggestions above the composer, or `[]`."
   )
 
   slot(:banner, doc: "A banner above the plan, such as the template being edited.")
@@ -216,7 +216,7 @@ defmodule LagrangeWeb.Shell.Chat do
     """
   end
 
-  @doc "`studio/FR-298`: the region `chat/1` fills, drawn loading in the first response."
+  @doc "the region `chat/1` fills, drawn loading in the first response."
   def frame(assigns) do
     ~H"""
     <section

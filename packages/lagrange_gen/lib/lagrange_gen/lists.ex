@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Lists do
   @moduledoc """
-  Searched, sorted and paged lists (`design/FR-371`): the `PageData` reads
+  Searched, sorted and paged lists: the `PageData` reads
   that apply `?q=`, `?sort=` and `?page=` in the query and compose with a
   view, the `<Web>.Lists` controls that keep them in the address, and the
   generated test of an entity's search and pages.
@@ -157,7 +157,7 @@ defmodule LagrangeGen.Lists do
   def source(web) do
     ~S'''
     defmodule __WEB__.Lists do
-      @moduledoc "The search, sort and page controls over a list, kept in the page address (design/FR-371)."
+      @moduledoc "The search, sort and page controls over a list, kept in the page address."
       use Phoenix.Component
 
       attr :table, :string, required: true

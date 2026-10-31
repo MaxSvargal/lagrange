@@ -49,7 +49,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @type t :: :ok | :failing | :unknown
 
   @typedoc """
-  How far a build that has not booted yet has come (`studio/FR-394`).
+  How far a build that has not booted yet has come.
 
   `fraction` is `nil` when the total is unknown. `done` and `total` count
   dependencies, `files` the application's own `Compiling N files`.

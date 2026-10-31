@@ -75,7 +75,7 @@ defmodule Lagrange.Engine.Port.Live do
   end
 
   # A fork's source runs through the fork point, and their own source's
-  # before them (`studio/FR-392`). A source the scope cannot read adds none.
+  # before them. A source the scope cannot read adds none.
   defp lineage(thread, opts, scope) do
     with true <- Keyword.get(opts, :lineage, false),
          %{forked_from_thread_id: source_id, forked_from_run_id: run_id}

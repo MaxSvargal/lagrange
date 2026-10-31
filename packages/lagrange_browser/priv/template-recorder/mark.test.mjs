@@ -1,5 +1,4 @@
 // node --test packages/lagrange_browser/priv/template-recorder/mark.test.mjs
-// guards: design/FR-282
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drawMarks } from "./mark.mjs";

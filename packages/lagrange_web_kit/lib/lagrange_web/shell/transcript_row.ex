@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.TranscriptRow do
   @moduledoc """
   One row of the transcript, as a unit the framework can decline to redraw
-  (`studio/FR-186/S2`, `/S3`).
+  (`/S3`).
 
   A `LiveComponent` and not a function component: the transcript streams TURNS,
   so every event of an active run re-inserts the turn holding it, and the rows

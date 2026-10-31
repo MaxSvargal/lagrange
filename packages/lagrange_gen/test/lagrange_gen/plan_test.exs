@@ -40,7 +40,7 @@ defmodule LagrangeGen.PlanTest do
     assert Plan.with_items(following).items == ["accounts"]
   end
 
-  test "with sign-in, a visitor's rows follow the account; other scopes stay (design/FR-365/S2)" do
+  test "with sign-in, a visitor's rows follow the account; other scopes stay" do
     plan =
       Plan.new(%{
         "items" => ["accounts"],

@@ -49,7 +49,7 @@ defmodule LagrangeWeb.Shell.BudgetGateTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.BudgetGate/closes"
-  test "only the notice with no continue closes, so Continue stays reachable (studio/FR-536/S1, S2)" do
+  test "only the notice with no continue closes, so Continue stays reachable (S2)" do
     close = &(render_gate(&1) |> LazyHTML.query(~s|[data-part="gate-close"]|) |> Enum.to_list())
 
     [button] = close.(:plan_allowance)

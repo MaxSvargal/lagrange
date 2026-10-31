@@ -1,7 +1,6 @@
 defmodule LagrangeApp.Who do
   @moduledoc """
-  The scope a generated application reads a person's rows in
-  (`design/FR-336`, `design/FR-337`): the signed-in account as the actor,
+  The scope a generated application reads a person's rows in: the signed-in account as the actor,
   the organization as its tenant. A `who` is any map with `:user` and
   `:organization_id`.
   """

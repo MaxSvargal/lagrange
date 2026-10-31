@@ -8,7 +8,7 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierTest do
   The threshold (**1024 px**) and each tier's capabilities are transcribed
   from `spec.md`, not from the module under test: below the threshold the
   surface is for viewing and the contextual inspector; canvas manipulation
-  is offered only at or above it (`studio/FR-537`).
+  is offered only at or above it.
 
   Everything else is asserted as a *property*, because restating
   `width >= 1024` proves only that a line was copied. The properties rule out

@@ -15,7 +15,7 @@ defmodule LagrangeAi.KnowledgeTest do
   }
   @question [%{"role" => "user", "content" => "How long does a refund take?"}]
 
-  describe "design/FR-376: the chat answers from the owner's documents" do
+  describe "the chat answers from the owner's documents" do
     test "the found passages reach the model with their document's name, and the answer names it (S1)" do
       Fake.script([%{text: "A refund takes 14 days. (Source: Refunds.md)"}])
       asked = self()

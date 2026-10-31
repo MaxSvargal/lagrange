@@ -1,5 +1,5 @@
 defmodule LagrangeCanvas.VocabularyTest do
-  # guards: design/FR-314, what a class, style or theme edit may record
+  # what a class, style or theme edit may record
   use ExUnit.Case, async: true
   use ExUnitProperties
 
@@ -88,7 +88,7 @@ defmodule LagrangeCanvas.VocabularyTest do
     end
   end
 
-  describe "content (studio/FR-310)" do
+  describe "content" do
     @allowed ~w(strong em u s code a br)
 
     @tag subject: "LagrangeCanvas.Vocabulary.reduce/2/allowlist-stands-everything-else-arrives"

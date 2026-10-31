@@ -14,8 +14,7 @@ defmodule Lagrange.Engine.RunDirective do
 
   `delivered_at` is nil until a role's input carried the sentence;
   `undelivered_at` is nil until the run ended with it pending;
-  `withdrawn_at` is nil until a progress answer took it back
-  (`studio/FR-287`). All absent is *pending*.
+  `withdrawn_at` is nil until a progress answer took it back. All absent is *pending*.
 
   ⚠️ **Nothing here delivers into an invocation in flight**: the harness gets
   its prompt at `exec`; a sentence reaches the run at its next boundary.
@@ -228,7 +227,7 @@ defmodule Lagrange.Engine.RunDirective do
     update :withdraw do
       description("""
       Takes a still-pending sentence back from the run because the platform
-      answered it in place (`studio/FR-287`), and settles its message
+      answered it in place, and settles its message
       `answered`. Refused once a boundary delivered it or the run abandoned
       it; `Lagrange.Engine.Directives.withdraw/2` holds the row lock that makes
       the check and the stamp one step against a boundary.

@@ -2,8 +2,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
   use Boundary, classify_to: LagrangeGen
   @example "mix lagrange_gen.new shop --render live --app shop"
   @moduledoc """
-  Writes a new application from the base template, with one home page
-  (`design/FR-327`). It carries copies of `lagrange_app`, `lagrange_gen`,
+  Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_gen`,
   `lagrange_test_kit` and `gatehouse` under `vendor/`, which its `mix.exs` names by path
   (`platform/FR-015`, `testing/FR-057`).
 

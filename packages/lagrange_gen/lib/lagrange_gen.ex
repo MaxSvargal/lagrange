@@ -157,8 +157,7 @@ defmodule LagrangeGen do
 
     @doc """
     How the page at `path` is served: `:site` when the router hands it the
-    page controller, `:app` when it is a LiveView, else `base/1`
-    (`design/FR-369`).
+    page controller, `:app` when it is a LiveView, else `base/1`.
     """
     @spec page_base(Igniter.t(), String.t()) :: :app | :site
     def page_base(igniter, path) do

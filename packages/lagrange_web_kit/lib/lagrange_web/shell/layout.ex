@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Layout do
   @moduledoc """
-  The studio surface's frame (`studio/FR-035`): the one `<div id="studio">`,
+  The studio surface's frame: the one `<div id="studio">`,
   the rail and its resize edge, the workspace column with its header and the
   arrangement card, the inspector's column, and the hooks that own the
   surface's client-only display state. Everything drawn inside is a slot.
@@ -57,8 +57,7 @@ defmodule LagrangeWeb.Shell.Layout do
 
   slot(:inspector,
     doc: """
-    The inspection panel, floated over the card in a dock with its resize edge
-    (`studio/FR-530/S2`). The dock renders only with it, so a handle never
+    The inspection panel, floated over the card in a dock with its resize edge. The dock renders only with it, so a handle never
     resizes nothing.
     """
   )
@@ -80,7 +79,7 @@ defmodule LagrangeWeb.Shell.Layout do
           `bg-sidebar`; the rail and the header paint none of their own.
           `data-view` is here as well as on the card, so a rule can select the
           chrome by view without `:has()`. `lang` because a language switch
-          does not re-render the root layout (`studio/FR-190`). --%>
+          does not re-render the root layout. --%>
     <div
       id="studio"
       lang={@locale}
@@ -99,7 +98,7 @@ defmodule LagrangeWeb.Shell.Layout do
       data-view={@view}
       data-arrangement={@arrangement}
     >
-      <%!-- `studio/FR-170`. The only source of `"capability-tier:viewport"`;
+      <%!-- The only source of `"capability-tier:viewport"`;
             without it a builder who drags the window across 1024px keeps the
             tier they connected at. `hidden` is safe: the hook reads
             `window.innerWidth` and never measures itself. One per page. --%>
@@ -120,7 +119,7 @@ defmodule LagrangeWeb.Shell.Layout do
       />
       {render_slot(@before)}
       {render_slot(@rail)}
-      <%!-- `studio/FR-038`. The rail's edge, a sibling of the `<aside>` so it
+      <%!-- The rail's edge, a sibling of the `<aside>` so it
             sits on the boundary it moves. The width is client-owned
             (`027-FR-010`), written as `--ax-rail-w` and clamped in `app.css`;
             `hidden` at the base tier, where the rail is an overlay. --%>
@@ -221,7 +220,7 @@ defmodule LagrangeWeb.Shell.Layout do
           resets server-rendered attributes on every patch and rejoin, so the
           hook re-applies the builder's choice. Controls dispatch
           `axonn:client-state`; choices are kept per person and workspace in
-          `localStorage` (studio/FR-333). --%>
+          `localStorage`. --%>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ClientState">
       import hook from "@/js/studio/layout/client_state.js";
       export default hook;
@@ -244,7 +243,7 @@ defmodule LagrangeWeb.Shell.Layout do
   attr(:filled, :boolean, required: true)
   slot(:inner_block, required: true)
 
-  # `studio/FR-530/S2`, `studio/FR-531/S1`: the editor floats over the card on
+  # the editor floats over the card on
   # the right and slides in; a resize released below half its minimum collapses
   # it to the toolbar, which brings it back. Empty, it is out of view and draws
   # no resize handle, there being no panel to resize; a canvas
@@ -282,7 +281,7 @@ defmodule LagrangeWeb.Shell.Layout do
           Tiers.at(:columns, "block")
         ]}
       />
-      <%!-- `studio/FR-537/S1`: below the column tier the dock is a bottom
+      <%!-- below the column tier the dock is a bottom
             sheet; its top edge resizes it and a swipe down collapses it. --%>
       <ResizeHandle.resize_handle
         :if={@filled}

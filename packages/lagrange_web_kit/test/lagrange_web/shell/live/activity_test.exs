@@ -32,7 +32,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     |> Map.new(fn {state, ordinal} -> {"variant-#{ordinal}", %{state: state}} end)
   end
 
-  describe "there is no run (studio/FR-157)" do
+  describe "there is no run" do
     @tag subject: "LagrangeWeb.Shell.Live.Activity/absent-run-ended-whatever-transcript"
     test "an absent run is ended, whatever the transcript and the canvas still hold" do
       assert Activity.state([], %{}, nil) == :ended
@@ -40,7 +40,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
   end
 
-  describe "a terminal event ends the run (studio/FR-043, unchanged)" do
+  describe "a terminal event ends the run (unchanged)" do
     @tag subject: "LagrangeWeb.Shell.Live.Activity/terminal-event-beats-open-gate"
     test "the terminal event beats an open gate" do
       events = [event(:gate_opened), event(:terminal)]
@@ -58,7 +58,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
   end
 
-  describe "an answered gate puts the run back to work (studio/FR-157/S3)" do
+  describe "an answered gate puts the run back to work" do
     @tag subject: "LagrangeWeb.Shell.Live.Activity/gate-opened-followed-gate-decided"
     test "gate_opened followed by gate_decided is working" do
       events = [event(:gate_opened), event(:gate_decided)]
@@ -79,7 +79,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
   end
 
-  describe "an open gate with nothing arriving is a question (studio/FR-157/S1)" do
+  describe "an open gate with nothing arriving is a question" do
     @tag subject: "LagrangeWeb.Shell.Live.Activity/gate-alone-over-empty-document"
     test "a gate alone over an empty document map is awaiting" do
       assert Activity.state([event(:gate_opened)], %{}, @run) == :awaiting_decision
@@ -97,7 +97,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
   end
 
-  describe "an open gate over a live fan-out is still work (studio/FR-157/S2)" do
+  describe "an open gate over a live fan-out is still work" do
     @tag subject: "LagrangeWeb.Shell.Live.Activity/streaming-document-holds-surface-working"
     test "one streaming document holds the surface in working" do
       events = [event(:gate_opened)]
@@ -155,7 +155,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
   end
 
-  describe "from the run's Lagrange.Engine.Feed (studio/FR-400)" do
+  describe "from the run's Lagrange.Engine.Feed" do
     alias Lagrange.Engine.Feed
     alias Lagrange.Engine.Port.RunView
 
@@ -192,7 +192,7 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
     end
 
     @tag subject: "LagrangeWeb.Shell.Live.Activity/terminal-event-ends-whatever-state"
-    test "a terminal event ends it whatever state it names (studio/FR-043)" do
+    test "a terminal event ends it whatever state it names" do
       assert Activity.state(feed([{:terminal, %{"state" => "succeeded"}}]), %{}, @run) == :ended
       assert Activity.state(feed([{:terminal, %{}}]), %{}, @run) == :ended
     end

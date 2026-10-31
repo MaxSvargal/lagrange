@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.NextStepOffer do
   @moduledoc """
   A next step from an application's `axonn.yaml` that was offered on its
-  project, so it is offered once (`design/FR-321`). Owner-scoped like
+  project, so it is offered once. Owner-scoped like
   `Lagrange.Hosting.Installation`.
   """
   use Ash.Resource,

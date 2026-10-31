@@ -244,8 +244,7 @@ defmodule Lagrange.Assets.Asset do
 
     read :library do
       description("""
-      The open project's stored assets as the library shows them
-      (`studio/FR-326`): newest first, narrowed to one kind and to a search
+      The open project's stored assets as the library shows them: newest first, narrowed to one kind and to a search
       over filenames and generation prompts, a page at a time.
       """)
 
@@ -427,7 +426,7 @@ defmodule Lagrange.Assets.Asset do
     create :reserve_referenced do
       description("""
       Records a file the platform kept from a reference because the file's own
-      licence permits redistributing it (`design/FR-194`), before its bytes are
+      licence permits redistributing it, before its bytes are
       written. Distinct from `:reserve` so the provenance is set by the action
       rather than accepted (`assets/FR-003`), and distinct from `:generated`
       because the work is the foundry's, not the platform's.
@@ -548,7 +547,7 @@ defmodule Lagrange.Assets.Asset do
     update :record_poster do
       description("""
       Notes that a design document's poster is stored beside its bytes, under
-      a key derived from the asset's own (`studio/FR-326`).
+      a key derived from the asset's own.
       """)
 
       require_atomic?(false)

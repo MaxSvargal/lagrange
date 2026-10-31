@@ -7,7 +7,7 @@
 // Chromium's only way out is `--egress`, the relay to the platform's egress
 // proxy (`relay.mjs`, D2); the sandbox has no network of its own.
 //
-// The browser presents as an ordinary desktop Chrome (`design/FR-264`): a
+// The browser presents as an ordinary desktop Chrome: a
 // Chrome user agent, a language, a timezone, a desktop viewport, and no
 // automation flag on `navigator`. `--state` names a file of cookies and
 // storage kept between the pages of one capture, read before the page loads
@@ -34,10 +34,10 @@
 //   * `screenshots/<width>.png`: full page, at 390, 768 and 1440 px.
 //   * `styles/<width>.json`: at each of those widths, the elements'
 //     geometry and computed styles (`structure.mjs`'s `collectFacts`), at
-//     most `MAX_ELEMENTS` (`design/FR-279`), read at the moment the
+//     most `MAX_ELEMENTS`, read at the moment the
 //     screenshot shows. A width whose facts cannot be read has none; the
 //     capture goes on.
-//   * In `snapshot.json`, `canvases` (`design/FR-300`): each `<canvas>` of
+//   * In `snapshot.json`, `canvases`: each `<canvas>` of
 //     at least 64 x 64 px at 1440 px, in document order, at most
 //     `CANVAS_MAX`: `{n, kind, box, images, code: [{url, line, column,
 //     role}], moving, blank, colors, frames}`. An init script (`canvasProbe`)
@@ -61,7 +61,7 @@
 //   * In `snapshot.json`, `coverage`: `{<width>: share}` for a width whose
 //     screenshot shows less than the page's content (under 0.95), when an
 //     element scrolls its overflow in a way neither the transform unrolling
-//     nor the screen pager undoes (`design/FR-292`).
+//     nor the screen pager undoes.
 //
 // Each width is shot by `shoot.mjs`'s `shootWidth`, as `compare.mjs`
 // shoots the adaptation: the page's clock is installed before it loads and
@@ -230,7 +230,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
   const left = () => deadline - Date.now();
   const cutShort = [];
   // The service-worker scripts the page asked to register: contexts block
-  // workers, so the call is only noted (`design/FR-267`).
+  // workers, so the call is only noted.
   await context.addInitScript(() => {
     const workers = navigator.serviceWorker;
     if (!workers || typeof workers.register !== "function") return;
@@ -281,7 +281,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
     }
   };
 
-  // Which script asked for which (design/FR-417): the CDP initiator of each
+  // Which script asked for which: the CDP initiator of each
   // script request, read by the script analyst to keep a unit with its loader.
   const initiators = {};
   try {
@@ -416,7 +416,7 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
   };
 }
 
-// The scroll film (design/FR-421, D2): the page shot at each offset with its
+// The scroll film: the page shot at each offset with its
 // scripts running (the page's clock advanced after each scroll), then in a
 // context with JavaScript off. Each shot is a viewport-sized JPEG; the
 // distance of a shot from its twin is a pixelmatch share.
@@ -530,7 +530,7 @@ function libraryGlobals(names) {
   return names.filter((name) => typeof window[name] !== "undefined");
 }
 
-// The main document as the server sent it (design/FR-421): the stored body of
+// The main document as the server sent it: the stored body of
 // the last navigation response for the final URL, or null when it was not kept.
 function servedDocument(responses, main) {
   if (!main) return null;
@@ -1178,7 +1178,7 @@ async function record(response, responses, out, maxBody) {
 
 // A body past the cap is never stored, but the adapter still names it by its
 // hash, so it is fetched once more through the same proxy and hashed as it
-// streams by. The platform links it from its source (design/FR-267/S2).
+// streams by. The platform links it from its source.
 const HASH_LIMIT_FACTOR = 8;
 
 async function hashOversized(page, responses, maxBody, left) {

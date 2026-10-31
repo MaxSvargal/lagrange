@@ -51,7 +51,7 @@ defmodule LagrangeWeb.Shell.PartialMarkdownTest do
     render: [escape: true, hardbreaks: true]
   ]
 
-  describe "every prefix renders as the document it is becoming (6.1, `studio/FR-016/S5`)" do
+  describe "every prefix renders as the document it is becoming (6.1)" do
     @tag subject: "LagrangeWeb.Shell.PartialMarkdown/nothing-frame-shows-taken-away"
     property "nothing a frame shows is taken away by the next one" do
       check all(document <- document()) do

@@ -43,7 +43,7 @@ defmodule Lagrange.Engine.Pause do
   @doc """
   Parks `run` on a `:paused` gate and returns the gate. The run is parked as
   part of opening it; a caller that wants the parked run reads it back. Work
-  that does not park is logged, and the pause still holds (`studio/FR-421`).
+  that does not park is logged, and the pause still holds.
 
   ## Options
 
@@ -135,7 +135,7 @@ defmodule Lagrange.Engine.Pause do
     * `:unaddressed` -- `:untold` lets a sentence that names no item resume
       every parked item untold rather than be refused. `send_now/3` sets it:
       a held brief is the run's next instruction, not a sentence about one
-      item (`design/FR-413`).
+      item.
   """
   @spec resume(Run.t(), String.t() | nil, keyword()) ::
           {:ok, Run.t()} | {:error, term()}
@@ -304,7 +304,7 @@ defmodule Lagrange.Engine.Pause do
 
   A brief names no item: sent into a run with several items parked and none
   addressed, it is handed to the stage and every item resumes untold, so
-  nothing is refused after the run was parked (`design/FR-413`). An item
+  nothing is refused after the run was parked. An item
   named with `:addressed_item` is still the only one that hears it, and a run
   with one item parked hears it.
 
@@ -322,8 +322,7 @@ defmodule Lagrange.Engine.Pause do
 
   @doc """
   Stops a working run and continues the same stage at once, so the sentences
-  already addressed to it are delivered now rather than at its next boundary
-  (`studio/FR-415`). Refusals are `request/2`'s and `resume/3`'s.
+  already addressed to it are delivered now rather than at its next boundary. Refusals are `request/2`'s and `resume/3`'s.
   """
   @spec deliver_now(Run.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def deliver_now(%Run{} = run, opts \\ []) do

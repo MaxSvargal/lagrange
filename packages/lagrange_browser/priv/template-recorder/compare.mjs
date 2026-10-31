@@ -1,6 +1,6 @@
 // Compares an adapted page with its source's screenshots
 // (`capture-a-site-as-a-template` D8,
-// `design/FR-280`, `design/FR-281`).
+// ).
 //
 //   node /opt/recorder/compare.mjs [workspace]
 //
@@ -20,7 +20,7 @@
 //     matches with the source's, with `canvases`: `[{source_i, verdict,
 //     share, moving}]`, each source canvas (a `canvas` element of the
 //     source's facts, in order) judged against the rendering's canvas in
-//     the same place in order (`canvas.mjs`'s `verdict`, `design/FR-303`):
+//     the same place in order (`canvas.mjs`'s `verdict`):
 //     the source's frame cut from its screenshot, whether it moves from
 //     `<workspace>/source/canvases.json` (the capture's), and the
 //     rendering's clipped twice, `CANVAS_GAP_MS` of page time apart;
@@ -40,7 +40,7 @@
 //
 //   rewritten after every width, so a run stopped by its time limit leaves
 //   the widths it finished (`Capture.Comparison` keeps them,
-//   `design/FR-303/S3`).
+//   ).
 //
 // `mismatch` is the share of the source's unmasked pixels that differ once
 // each 120-row band is aligned with the rendering within `SEARCH_ROWS` (60)
@@ -270,8 +270,8 @@ process.stdout.write(`compared ${Object.keys(results).length} blocked ${blocked.
 // The source's scroll film (`<workspace>/source/film.json` and
 // `source/film/<offset>.jpg`, from `film.mjs`'s `offsets`) taken again of the
 // adaptation at the same offsets, as `capture.mjs`'s `recordFilm` took it, and
-// each pair's pixelmatch share written under `motion.distances`
-// (`design/FR-420`). Never a score: `Capture.Comparison.with_motion` turns it
+// each pair's pixelmatch share written under `motion.distances`.
+// Never a score: `Capture.Comparison.with_motion` turns it
 // into a cause.
 async function decodeJpeg(page, bytes) {
   const decoded = await page.evaluate(async (base64) => {

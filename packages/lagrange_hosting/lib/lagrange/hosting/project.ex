@@ -46,15 +46,13 @@ defmodule Lagrange.Hosting.Project do
 
   actions do
     read :listed do
-      description("Projects the studio lists: neither archived nor deleted (`studio/FR-590`).")
+      description("Projects the studio lists: neither archived nor deleted.")
       filter(expr(is_nil(archived_at) and is_nil(deleted_at)))
       prepare(build(sort: [inserted_at: :asc]))
     end
 
     read :archived do
-      description(
-        "Archived projects that are not deleted, newest archive first (`studio/FR-591`)."
-      )
+      description("Archived projects that are not deleted, newest archive first.")
 
       filter(expr(not is_nil(archived_at) and is_nil(deleted_at)))
       prepare(build(sort: [archived_at: :desc]))
@@ -74,7 +72,7 @@ defmodule Lagrange.Hosting.Project do
 
     update :soft_delete do
       description("""
-      Marks the project deleted for good (`studio/FR-592`). The row stays so
+      Marks the project deleted for good. The row stays so
       what references it still resolves, under a name suffixed with its id so
       the owner can reuse the name; the product port's `delete_project/2` releases
       what it owns.

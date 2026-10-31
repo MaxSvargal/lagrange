@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Live.FirstResponse do
   @moduledoc """
-  `studio/FR-298`: the first response is the frame, the regions the live page
+  the first response is the frame, the regions the live page
   fills, drawn loading, with nothing read, subscribed or watched for it.
   """
   import Phoenix.Component, only: [assign: 3]

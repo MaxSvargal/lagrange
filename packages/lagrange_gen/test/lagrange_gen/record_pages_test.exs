@@ -68,7 +68,7 @@ defmodule LagrangeGen.RecordPagesTest do
 
   defp flat(source), do: String.replace(source, ~r/\s+/, " ")
 
-  describe "design/FR-370: a record has its own page" do
+  describe "a record has its own page" do
     test "a company's page shows its fields and its contacts, each a link to its own page (S1)" do
       files = render(plan("plain"))
       page = files["lib/crm_web/controllers/record_html.ex"]

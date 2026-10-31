@@ -1,7 +1,7 @@
 defmodule LagrangeApp.Traits.Attach do
   @moduledoc """
   Stores the file a form sent for a record in the record's file table,
-  within the item's size and types, and reads it back (`design/FR-375`).
+  within the item's size and types, and reads it back.
   """
 
   use Ash.Resource.Change

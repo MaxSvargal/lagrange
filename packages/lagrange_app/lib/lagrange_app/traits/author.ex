@@ -1,5 +1,5 @@
 defmodule LagrangeApp.Traits.Author do
-  @moduledoc "Names the person who wrote a row in its author field, on create (`design/FR-373`)."
+  @moduledoc "Names the person who wrote a row in its author field, on create."
 
   use Ash.Resource.Change
 

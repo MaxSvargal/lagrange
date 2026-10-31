@@ -124,7 +124,7 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   than its kept rows (`agents/FR-431`). Off by default.
 
   `:lineage` -- a fork's history starts with its source's runs through the
-  fork point, each `source?` (`studio/FR-392`). Off by default.
+  fork point, each `source?`. Off by default.
   """
   @callback thread_history(thread_id :: String.t(), opts()) ::
               {:ok, [run_history()]} | {:error, term()}

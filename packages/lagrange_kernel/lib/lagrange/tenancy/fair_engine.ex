@@ -23,7 +23,7 @@ defmodule Lagrange.Tenancy.FairEngine do
   Site captures all run as the one house tenant and their jobs carry the
   capture instead, so each capture is its
   own partition: one capture's ten page jobs do not hold every later
-  capture back (`design/FR-269`).
+  capture back.
 
   Not a `priority` stamped at enqueue: `Oban.insert_all/1` stamps a whole batch
   before any of it counts as depth. A tenant working alone takes every slot,

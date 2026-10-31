@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Validator do
   @moduledoc """
   Matches a request's `if-none-match` against the entity tag of the response it
-  would get (`assets/FR-010`, `design/FR-311`). `*` matches nothing: callers
+  would get (`assets/FR-010`). `*` matches nothing: callers
   may ask before they know the representation exists.
   """
 

@@ -225,12 +225,12 @@ defmodule LagrangeSite.FetchTest do
     end
   end
 
-  # `design/FR-023`, D3. A stylesheet is capped an order of magnitude under a
+  # A stylesheet is capped an order of magnitude under a
   # response in general, because after the output contract's own frameworks are
   # skipped by name a megabyte of CSS is either a framework nobody recognised or
   # a build artifact -- and the aggregate budget stops at whole-resource
   # boundaries, so one huge sheet encountered first would spend all of it.
-  describe "the stylesheet cap (`design/FR-023`, D3)" do
+  describe "the stylesheet cap" do
     @tag subject: "LagrangeSite.Fetch.max_stylesheet_bytes/0/separate-from-response-cap-order"
     test "is separate from the response cap and an order of magnitude below it" do
       assert Fetch.max_stylesheet_bytes() < 5_000_000,

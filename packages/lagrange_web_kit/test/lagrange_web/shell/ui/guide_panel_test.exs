@@ -1,10 +1,9 @@
 defmodule LagrangeWeb.Shell.UI.GuidePanelTest do
   @moduledoc """
   What `LagrangeWeb.Shell.UI.GuidePanel` states before any script: a
-  non-modal dialog in the top layer, named by its title (`studio/FR-380`).
+  non-modal dialog in the top layer, named by its title.
   """
   use ExUnit.Case, async: true
-  # guards: studio/FR-380/S1
 
   import Phoenix.Component, only: [sigil_H: 2]
   import Phoenix.LiveViewTest

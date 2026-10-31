@@ -1,4 +1,3 @@
-# guards: design/FR-336, design/FR-337
 defmodule LagrangeApp.WhoTest do
   use ExUnit.Case, async: true
 

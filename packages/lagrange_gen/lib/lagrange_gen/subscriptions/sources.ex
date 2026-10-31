@@ -1,13 +1,12 @@
 defmodule LagrangeGen.Subscriptions.Sources do
   @moduledoc """
-  The billing domain the `subscriptions` item adds (`design/FR-339`,
-  `design/FR-340`, `design/FR-341`), written for `my_app`.
+  The billing domain the `subscriptions` item adds, written for `my_app`.
   """
 
   def domain do
     ~S'''
     defmodule MyApp.Billing do
-      @moduledoc "Subscriptions to the application's plans (`design/FR-339`)."
+      @moduledoc "Subscriptions to the application's plans."
 
       use Ash.Domain, otp_app: :my_app
 
@@ -25,7 +24,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
     ~S'''
     defmodule MyApp.Billing.Plans do
       @moduledoc """
-      The plans this application sells, from its plan file (`design/FR-339`).
+      The plans this application sells, from its plan file.
       A plan without a price is free and applies to every subscriber without
       a paid one. With no plans at all, everything is allowed.
       """
@@ -110,7 +109,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
     ~S'''
     defmodule MyApp.Billing.Entitlements do
       @moduledoc """
-      What the subscriber's plan allows (`design/FR-339`, design D5), asked by
+      What the subscriber's plan allows, asked by
       `MyApp.Accounts.Checks.Entitled` and `MyApp.Accounts.Changes.Within`. A
       refusal names the plan that allows it and where to get it.
       """
@@ -260,8 +259,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
     ~S'''
     defmodule MyApp.Billing.Subscriptions do
       @moduledoc """
-      Each subscriber's subscription and every change to it
-      (`design/FR-339`, `design/FR-340`, `design/FR-341`). A period is charged
+      Each subscriber's subscription and every change to it. A period is charged
       once: its charge row is unique per period and its provider key per
       attempt (`LagrangePayments.Renewal`). A charge is paid only when its
       provider, asked, says so for its amount. Nothing here removes a
@@ -600,7 +598,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
         end
       end
 
-      @doc "Cancels `subscriber`'s subscription at the end of its paid period (`design/FR-341`)."
+      @doc "Cancels `subscriber`'s subscription at the end of its paid period."
       def cancel(subscriber) do
         case current(subscriber) do
           %{state: state} = subscription when state in @renewable ->
@@ -716,7 +714,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
       Renews `subscription` when it is due on the renewals clock: ends a
       trial without a payment method, ends a cancelled subscription, charges
       the period once, retries a failed charge and lapses one unpaid seven
-      days after its period ended (`design/FR-340`, design D3, D4).
+      days after its period ended.
       """
       def renew(%Subscription{id: id}) do
         subscription = Ash.get!(Subscription, id, authorize?: false)
@@ -931,7 +929,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
         {:error, "This could not be done just now. Please try again."}
       end
 
-      @doc "A provider's notification about a subscription charge (`design/FR-334`)."
+      @doc "A provider's notification about a subscription charge."
       def notify(id, conn) do
         case Provider.fetch(id) do
           {:ok, provider} -> Notification.handle(provider, conn, orders())
@@ -979,7 +977,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
     ~S'''
     defmodule MyApp.Billing.Subscription do
       @moduledoc """
-      A subscriber's subscription (`design/FR-340`, design D4): its plan,
+      A subscriber's subscription: its plan,
       period and state. `:renew` runs when `due_at` passes on the renewals
       clock, through `MyApp.Billing.Subscriptions.renew/1`.
       """
@@ -1124,7 +1122,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
   def renew do
     ~S'''
     defmodule MyApp.Billing.Renew do
-      @moduledoc "The subscription's `:renew` action (`design/FR-340`)."
+      @moduledoc "The subscription's `:renew` action."
 
       use Ash.Resource.ManualUpdate
 
@@ -1138,7 +1136,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
     ~S'''
     defmodule MyApp.Billing.Charge do
       @moduledoc """
-      One charge of a subscription (`design/FR-340`, design D3): unique per
+      One charge of a subscription: unique per
       period and kind, so a period is charged once whatever runs twice.
       `ref` is the provider's payment, recorded before it is confirmed.
       """

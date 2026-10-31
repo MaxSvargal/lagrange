@@ -94,7 +94,7 @@ defmodule LagrangeWeb.AuthController do
     |> redirect(to: return_to)
   end
 
-  # `studio/FR-359`: only a password sign-in leads to the passkey offer.
+  # only a password sign-in leads to the passkey offer.
   defp offer_passkey(conn, {:password, :sign_in}), do: put_session(conn, "offer_passkey", true)
   defp offer_passkey(conn, _activity), do: delete_session(conn, "offer_passkey")
 

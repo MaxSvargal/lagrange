@@ -137,7 +137,7 @@ defmodule Ops.Gates.SourceRules.Core do
         "agent_kit_generator",
         "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.contact.ex",
         text("defmodule"),
-        "the contact generator is no longer in the kit (`design/FR-319`)"
+        "the contact generator is no longer in the kit"
       ),
       forbids(
         "no_platform_repo",

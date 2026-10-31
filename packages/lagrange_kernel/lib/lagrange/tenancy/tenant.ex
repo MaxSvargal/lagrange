@@ -64,7 +64,7 @@ defmodule Lagrange.Tenancy.Tenant do
 
   policies do
     # `Lagrange.Resource.OperatorAccess` prepends the platform-admin bypass here.
-    # A member may rename their own organization (`studio/FR-026`).
+    # A member may rename their own organization.
     bypass action(:rename) do
       authorize_if(expr(exists(memberships, user_id == ^actor(:id))))
     end
@@ -281,8 +281,7 @@ defmodule Lagrange.Tenancy.Tenant do
 
     update :rename do
       description("""
-      Renames the organization from its settings (`accounts/FR-016`,
-      `studio/FR-026`). Any member may; the name follows `Lagrange.Tenancy.TenantName`
+      Renames the organization from its settings (`accounts/FR-016`). Any member may; the name follows `Lagrange.Tenancy.TenantName`
       and stays unique per founder.
       """)
 

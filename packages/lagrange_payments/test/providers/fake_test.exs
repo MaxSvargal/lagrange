@@ -1,4 +1,4 @@
-# guards: design/FR-334/S5, a fake payment needs no keys and pays nothing in production
+# a fake payment needs no keys and pays nothing in production
 defmodule LagrangePayments.Providers.FakeTest do
   # Sync: node_global, app_env -- the fake provider, its :fake switch, the clock offset and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
@@ -70,7 +70,7 @@ defmodule LagrangePayments.Providers.FakeTest do
     assert Fake.refund_status(refund) == {:ok, :succeeded}
   end
 
-  describe "recurring (design/FR-340)" do
+  describe "recurring" do
     setup do
       {:ok, %{ref: ref}} =
         Fake.start(@order, "https://shop.test/back", "first", save_method: true)

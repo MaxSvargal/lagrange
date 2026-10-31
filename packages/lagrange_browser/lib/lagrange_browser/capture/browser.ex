@@ -19,7 +19,7 @@ defmodule LagrangeBrowser.Capture.Browser do
   of time, so the capture goes on with the other pages.
   `{:error, reason}` is kept for what no page can do anything about.
 
-  ## A run that did not finish is lost (`design/FR-380`)
+  ## A run that did not finish is lost
 
   A run that reached the page timeout, hit a sandbox cap or found its
   sandbox gone answers `{:lost, reason}`: the session may still hold its

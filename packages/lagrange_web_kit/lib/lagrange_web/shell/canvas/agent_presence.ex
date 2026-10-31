@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Shell.Canvas.AgentPresence do
   @moduledoc """
   Which agents have a cursor on the canvas, and each one's name, tone, target
-  card and drift (`studio/FR-294`). Pure and socket-free. The lanes' names
+  card and drift. Pure and socket-free. The lanes' names
   are the product's; the six tones are the shell's.
   """
   @moduledoc tier: :internal

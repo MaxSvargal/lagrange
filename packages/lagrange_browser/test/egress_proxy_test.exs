@@ -10,7 +10,7 @@ defmodule LagrangeBrowser.EgressProxyTest do
   """
   use ExUnit.Case, async: true
 
-  # guards: design/FR-264 -- a capture browser reaches the source site and no internal address
+  # a capture browser reaches the source site and no internal address
   use ExUnitProperties
 
   import ExUnit.CaptureLog

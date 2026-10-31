@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Live.RunFeed do
   @moduledoc """
-  How a LiveView follows a run (`studio/FR-400`): `use` it, call `follow/2`,
+  How a LiveView follows a run: `use` it, call `follow/2`,
   and read `@feed` (`Lagrange.Engine.Feed`) and the `:feed_stages` stream. Live
   events are folded in a `:handle_info` hook with no database read, then
   handed to the view's `c:handle_feed/2`.

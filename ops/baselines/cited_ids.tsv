@@ -4,11 +4,10 @@ agents	706
 agents-runs	3
 api	8
 assets	7
-axonn-admin	4
-axonn-deployment	11
+axonn-deployment	1
 cap	1
-deployment	58
-design	330
+deployment	49
+design	35
 ghost	1
 kernel	3
 nbilling	2
@@ -19,7 +18,7 @@ platform	2
 routing	107
 sandbox	119
 shop	9
-studio	305
+studio	94
 studio-design	1
 tbilling	3
 testing	6

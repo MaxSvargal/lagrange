@@ -1,5 +1,5 @@
 defmodule Lagrange.Billing.OrderNumbers do
-  @moduledoc "`LagrangePayments.OrderNumbers` over `Lagrange.Billing.OrderNumber` (`design/FR-433`)."
+  @moduledoc "`LagrangePayments.OrderNumbers` over `Lagrange.Billing.OrderNumber`."
 
   @behaviour LagrangePayments.OrderNumbers
 

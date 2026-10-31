@@ -1,14 +1,14 @@
 defmodule LagrangeGen.Accounts.Sources do
   @moduledoc """
   The modules `LagrangeGen.Accounts` writes into an application people sign in
-  to (`design/FR-336`), spelled for an application named `my_app`.
+  to, spelled for an application named `my_app`.
   """
 
   @doc "The accounts domain, naming `resources`."
   def domain(resources) do
     """
     defmodule MyApp.Accounts do
-      @moduledoc "The people who sign in, their sessions and their organizations (`design/FR-336`)."
+      @moduledoc "The people who sign in, their sessions and their organizations."
 
       use Ash.Domain, otp_app: :my_app
 
@@ -22,7 +22,7 @@ defmodule LagrangeGen.Accounts.Sources do
   def user do
     ~S'''
     defmodule MyApp.Accounts.User do
-      @moduledoc "A person who signs in with an email and a password (`design/FR-336`)."
+      @moduledoc "A person who signs in with an email and a password."
 
       use Ash.Resource,
         otp_app: :my_app,
@@ -170,7 +170,7 @@ defmodule LagrangeGen.Accounts.Sources do
   def token do
     ~S'''
     defmodule MyApp.Accounts.Token do
-      @moduledoc "A signed-in session's token, stored so signing out ends it (`design/FR-336`)."
+      @moduledoc "A signed-in session's token, stored so signing out ends it."
 
       use Ash.Resource,
         otp_app: :my_app,
@@ -227,7 +227,7 @@ defmodule LagrangeGen.Accounts.Sources do
       @moduledoc """
       Slows password guessing: past 5 attempts for one email, or 20 from one
       address, in a window, the next attempt says how long to wait. Nothing
-      is locked (`design/FR-336`).
+      is locked.
       """
 
       use GenServer
@@ -321,7 +321,7 @@ defmodule LagrangeGen.Accounts.Sources do
 
     """
     defmodule MyApp.Accounts.Claim do
-      @moduledoc "Gives a person who signs in the rows they wrote as a visitor (`design/FR-336`)."
+      @moduledoc "Gives a person who signs in the rows they wrote as a visitor."
 
     #{body}end
     """
@@ -344,7 +344,7 @@ defmodule LagrangeGen.Accounts.Sources do
     defmodule MyAppWeb.Who do
       @moduledoc """
       Who sent a request: the visitor, the person signed in, and the
-      organization they act in and their role there (`design/FR-336`).
+      organization they act in and their role there.
       """
     ALIAS
       defstruct visitor_id: nil, user: nil, organization_id: nil, role: nil
@@ -397,7 +397,7 @@ defmodule LagrangeGen.Accounts.Sources do
     ~S'''
     defmodule MyAppWeb.ClientAddress do
       @moduledoc """
-      The address a request came from (`design/FR-336`), read by
+      The address a request came from, read by
       `LagrangeApp.RemoteIp` with `config :my_app, :trusted_proxies`, CIDR
       strings; unset, loopback and the private networks.
       """

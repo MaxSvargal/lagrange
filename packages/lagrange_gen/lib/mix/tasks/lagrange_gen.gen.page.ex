@@ -7,7 +7,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `controllers/page_html/`, its route, and a test that a visitor reaches it.
     On a LiveView application the page is a LiveView; otherwise the page
     controller serves it. `--render plain` or `--render live` serves this
-    page that way whatever the application's default (`design/FR-369`).
+    page that way whatever the application's default.
 
     ```bash
     #{@example}

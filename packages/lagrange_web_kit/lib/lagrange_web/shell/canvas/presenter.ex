@@ -45,7 +45,7 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
   @spec mount_margin() :: float()
   def mount_margin, do: 1.0
 
-  @doc "The width every frame is drawn at until a builder picks another (`studio/FR-316`)."
+  @doc "The width every frame is drawn at until a builder picks another."
   @spec default_width() :: pos_integer()
   def default_width, do: @default_width
 

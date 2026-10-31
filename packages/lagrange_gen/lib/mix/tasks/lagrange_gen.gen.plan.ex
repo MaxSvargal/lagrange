@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix lagrange_gen.gen.plan .axonn/plan.json"
     @moduledoc """
     Applies every entity and operation of a plan file the application does not
-    have yet, then generates one migration for all of them (`design/FR-330`).
+    have yet, then generates one migration for all of them.
     An entity the application already has gets the plan's missing fields as
     optional ones, so its rows and forms keep saving.
 

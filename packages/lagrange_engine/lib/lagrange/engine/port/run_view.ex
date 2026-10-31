@@ -75,7 +75,7 @@ defmodule Lagrange.Engine.Port.RunView do
 
   @doc """
   The `Run` attributes `from_run/1` reads: the select of a read that only
-  answers with views (`studio/FR-298`).
+  answers with views.
   """
   @spec fields() :: [atom()]
   def fields, do: [:route_facts | @fields]

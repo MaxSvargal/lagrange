@@ -71,7 +71,7 @@ defmodule LagrangeWeb.Shell.Waiting do
   attr :build, :map,
     default: nil,
     doc: """
-    `studio/FR-394`: the development application's build progress
+    the development application's build progress
     (`%{phase:, fraction:, done:, total:, files:}`), or `nil` when it is not
     building. Drawn whether or not the run is working, and outside the polite
     live region so a counting label is not announced on every read.

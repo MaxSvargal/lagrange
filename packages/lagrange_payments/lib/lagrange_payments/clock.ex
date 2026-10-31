@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Clock do
   @moduledoc """
-  The time renewals are scheduled by (`design/FR-340/S3`): the system's
+  The time renewals are scheduled by: the system's
   UTC time, which only a preview with the fake provider configured may move
   ahead, so a month of renewals can be seen in minutes. With a real provider
   configured the offset is ignored and cannot be set.

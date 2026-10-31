@@ -4,7 +4,7 @@ defmodule LagrangeWeb.Shell.SettingsCardTest do
   alias LagrangeWeb.Shell.SettingsCard
 
   @tag subject: "LagrangeWeb.Shell.SettingsCard/notification-row-naming-subject-reads"
-  test "a notification row naming a subject reads the stored preference, absent is off (studio/FR-200)" do
+  test "a notification row naming a subject reads the stored preference, absent is off" do
     row = %{subject: :member_joined}
 
     assert {:live_switch, true,
@@ -18,7 +18,7 @@ defmodule LagrangeWeb.Shell.SettingsCardTest do
   end
 
   @tag subject: "LagrangeWeb.Shell.SettingsCard/resolved-rows-decide-statement-live"
-  test "resolved rows decide the statement: one live, one marked (studio/FR-200)" do
+  test "resolved rows decide the statement: one live, one marked" do
     cards =
       SettingsCard.resolve_controls(
         [

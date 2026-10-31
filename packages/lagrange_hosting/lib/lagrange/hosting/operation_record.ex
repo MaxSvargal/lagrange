@@ -24,7 +24,7 @@ defmodule Lagrange.Hosting.OperationRecord do
 
   actions do
     read :recent_for_sandbox do
-      description("One sandbox's records at or after `since`, newest first (`studio/FR-426`).")
+      description("One sandbox's records at or after `since`, newest first.")
 
       argument(:sandbox_ref, :string, allow_nil?: false)
       argument(:since, :utc_datetime_usec, allow_nil?: false)

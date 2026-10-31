@@ -2,7 +2,7 @@ if Mix.env() == :test do
   defmodule LagrangeWeb.Surface.Test.Gate do
     @moduledoc """
     The `:gate_ask` kind of `LagrangeWeb.Surface.Test` (`verification/FR-030`
-    to `FR-032`, `studio/FR-404`): every gate a registered pipeline or the
+    to `FR-032`): every gate a registered pipeline or the
     engine declares, resolved against a sample run, and the four checks over
     what the person sees: `renders`, `fields`, `refusals` and `answers`.
     """

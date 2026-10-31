@@ -54,7 +54,7 @@ defmodule LagrangeSite.DiscoveryTest do
     end
   end
 
-  describe "what the search carries (design/FR-014, D4)" do
+  describe "what the search carries" do
     @tag subject: "LagrangeSite.Discovery.search/2/category-neither-business-name-nor"
     test "🔒 the category, and neither the business name nor its domain" do
       assert {:ok, _candidates} =
@@ -70,7 +70,7 @@ defmodule LagrangeSite.DiscoveryTest do
 
       refute body =~ @business,
              """
-             `design/FR-014`/S1. A search on the customer's own name returns the
+             A search on the customer's own name returns the
              customer's own site, the capture succeeds, and the design is
              derived from the thing being replaced. Every downstream check
              passes.
@@ -170,7 +170,7 @@ defmodule LagrangeSite.DiscoveryTest do
     end
   end
 
-  describe "what it refuses (design/FR-018)" do
+  describe "what it refuses" do
     @tag subject: "LagrangeSite.Discovery.search/2/empty-result-set-naming-category"
     test "an empty result set, naming the category that found nothing" do
       assert {:error, %{kind: :no_candidates, category: "roastery"}} =

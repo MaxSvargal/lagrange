@@ -1,4 +1,4 @@
-# guards: design/FR-335, a forwarded address counts only from a trusted proxy
+# a forwarded address counts only from a trusted proxy
 defmodule LagrangePayments.RemoteIpTest do
   use ExUnit.Case, async: true
 

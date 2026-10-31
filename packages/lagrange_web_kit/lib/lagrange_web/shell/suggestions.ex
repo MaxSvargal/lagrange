@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.Suggestions do
   @moduledoc """
-  The row of suggestions above the composer (`studio/FR-303`): the
+  The row of suggestions above the composer: the
   engine's actions, each firing its own control's event, then the agent's
   sentences, each with an edit control. A model's words are text only.
   """

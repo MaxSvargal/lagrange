@@ -5,8 +5,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Lets people work in organizations: a personal one at sign-up, a switcher
     at `/organizations`, members, roles and invitation links at `/members`,
-    and each organization's records kept to it (`design/FR-337`,
-    `design/FR-338`). Adds accounts first when the application has none.
+    and each organization's records kept to it. Adds accounts first when the application has none.
 
     ```bash
     #{@example}

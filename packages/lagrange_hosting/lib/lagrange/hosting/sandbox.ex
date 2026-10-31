@@ -318,8 +318,7 @@ defmodule Lagrange.Hosting do
   def topic(tenant_id), do: "sandbox:" <> to_string(tenant_id)
 
   @doc """
-  What the scope's organization is shown about `environment_id`'s site
-  (`studio/FR-426`, `studio/FR-427`); `{:error, :not_found}` for an
+  What the scope's organization is shown about `environment_id`'s site; `{:error, :not_found}` for an
   environment it cannot read. Its news arrives on `topic/1` as
   `{:site_status, environment_id}`.
   """
@@ -346,7 +345,7 @@ defmodule Lagrange.Hosting do
     to: Lagrange.Hosting.SiteFacts,
     as: :status
 
-  @doc "Each gateway's placed sandboxes for the operators (`axonn-admin/FR-061`)."
+  @doc "Each gateway's placed sandboxes for the operators."
   @spec gateway_sandboxes(String.t()) :: [map()]
   defdelegate gateway_sandboxes(gateway_id), to: Lagrange.Hosting.SiteFacts, as: :for_gateway
 

@@ -323,7 +323,7 @@ defmodule LagrangeWeb.Shell.Wording do
   end
 
   @doc """
-  A path as the transcript shows it (`studio/FR-067`): from the run's workspace
+  A path as the transcript shows it: from the run's workspace
   `root` when it lies inside it, else its own last segment. The root is the
   directory the harness reported, removed as a known prefix; the host's storage
   layout is never parsed. The control that opens the file keeps the path the

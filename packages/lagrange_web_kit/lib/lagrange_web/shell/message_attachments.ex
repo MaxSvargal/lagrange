@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.MessageAttachments do
   @moduledoc """
-  The files a sent message carried, under its bubble (`studio/FR-028`): a
+  The files a sent message carried, under its bubble: a
   thumbnail for an image, an icon and the name otherwise. Each opens the
   composer's attachment viewer, paged across this message's files; one the
   project no longer holds is named as removed.

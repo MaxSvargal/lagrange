@@ -26,7 +26,7 @@ defmodule LagrangeFonts.FontsTest do
   # A catalog built from names, as the generated one is keyed.
   defp catalog(names), do: Map.new(names, &{FontCatalog.id(&1), &1})
 
-  describe "a face the built application can host is preferred (design/FR-017)" do
+  describe "a face the built application can host is preferred" do
     @tag subject: "LagrangeFonts.Fonts/open-family-catalog-does-not"
     test "🔒 an open family the catalog does not package is substituted, and the record says so" do
       # Lora is open by licence; this catalog does not package it, so the

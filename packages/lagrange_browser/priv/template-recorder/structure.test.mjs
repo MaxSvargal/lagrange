@@ -1,5 +1,4 @@
 // node --test packages/lagrange_browser/priv/template-recorder/structure.test.mjs
-// guards: design/FR-280, design/FR-281, design/FR-282, design/FR-283, design/FR-289, design/FR-292
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -161,7 +160,7 @@ test("a carousel's slide outside its clipping frame is marked clipped", () => {
   assert.equal(slide("Second slide").clip, true);
 });
 
-// design/FR-289/S8: what a visitor cannot see is recorded, marked.
+// what a visitor cannot see is recorded, marked.
 test("an element under a transparent ancestor or hidden is recorded hid, with its box", () => {
   const body = h(
     "body",
@@ -181,7 +180,6 @@ test("an element under a transparent ancestor or hidden is recorded hid, with it
   assert.equal(byText.get("After").hid, undefined);
 });
 
-// design/FR-379
 test("an element inside a fixed bar is recorded fix", () => {
   const body = h(
     "body",
@@ -194,7 +192,6 @@ test("an element inside a fixed bar is recorded fix", () => {
   assert.equal(byText.get("Title").fix, undefined);
 });
 
-// design/FR-289/S7
 test("sections skip a fixed button and a dialog, and look into the wrapper past its sidebar", () => {
   const body = h(
     "body",
@@ -224,7 +221,6 @@ test("a header and a footer beside the page's main block stay sections; a headin
   assert.deepEqual(facts(body).sections.map((s) => s.name), ["banner", "Alpha", "Beta", "contentinfo"]);
 });
 
-// design/FR-289/S5
 test("a colour in another notation is painted to hex, its alpha kept", () => {
   const body = h(
     "body",
@@ -251,7 +247,7 @@ test("a radius is recorded as drawn: no more than half the box's shorter side", 
   assert.deepEqual(facts(body).elements.map((e) => e.s.r), ["100px", "20px", "20px"]);
 });
 
-// design/FR-292: coverage counts only scrolling overflow.
+// coverage counts only scrolling overflow.
 test("only an element that scrolls its overflow makes a page partly covered", () => {
   const box = (overflowY) => {
     const el = h("div", { box: [0, 0, 390, 600], style: { overflowY } });
@@ -369,7 +365,7 @@ test("a crop pair's mismatch is its own pieces' aligned difference", () => {
   assert.equal(cropMismatch(source, half, { sourceY: 1000, renderedY: 1000, sourceMasks: masks, renderedMasks: masks }), 0);
 });
 
-test("a declared stacking order is a layer; a plain absolute box is not (design/FR-424)", () => {
+test("a declared stacking order is a layer; a plain absolute box is not", () => {
   const body = h(
     "body",
     { box: [0, 0, 390, 900] },

@@ -221,7 +221,7 @@ defmodule Lagrange.Accounts.User do
       writable?(false)
     end
 
-    # Set by `:decline_passkey_offer` (`studio/FR-359`).
+    # Set by `:decline_passkey_offer`.
     attribute :passkey_offer_declined_at, :utc_datetime_usec do
       public?(true)
       writable?(false)
@@ -362,7 +362,7 @@ defmodule Lagrange.Accounts.User do
     end
 
     update :decline_passkey_offer do
-      description("Stops the passkey offer for 90 days, on every browser (`studio/FR-359`).")
+      description("Stops the passkey offer for 90 days, on every browser.")
       accept([])
       change(set_attribute(:passkey_offer_declined_at, &DateTime.utc_now/0))
     end
@@ -764,7 +764,7 @@ defmodule Lagrange.Accounts.User do
   end
 
   calculations do
-    # `studio/FR-359`: a customer with no passkey who has not declined the
+    # a customer with no passkey who has not declined the
     # offer in the last 90 days.
     calculate :passkey_offer?,
               :boolean,

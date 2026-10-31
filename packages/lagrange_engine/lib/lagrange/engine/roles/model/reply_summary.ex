@@ -1,14 +1,13 @@
 defmodule Lagrange.Engine.Roles.Model.ReplySummary do
   @moduledoc """
   A schema reply's `summary`, drawn while the model writes it
-  (`agents/FR-281`, `studio/FR-016/S4`).
+  (`agents/FR-281`).
 
   A schema role answers through the `StructuredOutput` tool, whose input
   arrives as `input_json_delta` fragments of one JSON object. `feed/2` follows
   that object's top level fragment by fragment and answers the decoded bytes
   its `summary` string gained, which `absorb/4` writes through
-  `Lagrange.Engine.Roles.Model.Prose`'s buffer (`agents/FR-432`). The notation itself is never a transcript row
-  (`studio/FR-016/S6`): only the decoded sentence is.
+  `Lagrange.Engine.Roles.Model.Prose`'s buffer (`agents/FR-432`). The notation itself is never a transcript row: only the decoded sentence is.
 
   A second `StructuredOutput` call in one invocation, after the harness
   refused the first input, contributes only what extends the sentence

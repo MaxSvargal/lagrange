@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Auth.IdentityForm do
   @moduledoc """
-  The front door's sign-in and registration forms (`accounts/FR-025`,
-  `studio/FR-206`).
+  The front door's sign-in and registration forms (`accounts/FR-025`).
 
   A real form: `action` is the strategy's route, so without JavaScript it
   posts there and `LagrangeWeb.AuthController` answers. Over the socket each

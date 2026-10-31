@@ -1,5 +1,5 @@
 // A worker-drawn canvas's island, written down as data
-// (`capture-copies-canvas-islands` D2, `design/FR-300`).
+// (`capture-copies-canvas-islands` D2).
 //
 // Pure: no imports, no I/O. `encode` refers to nothing outside itself, so
 // `capture.mjs` injects its source into the page, where a posted value is

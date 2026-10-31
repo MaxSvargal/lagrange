@@ -197,7 +197,7 @@ defmodule LagrangeWeb.Shell.PartialJsonTest do
     end
   end
 
-  # `studio/FR-016/S6` -- design D2. A model that fences its reply despite being
+  # A model that fences its reply despite being
   # told not to must read the same as one that did not; the fence is transport,
   # and `S6` says transport is never the reading.
   #
