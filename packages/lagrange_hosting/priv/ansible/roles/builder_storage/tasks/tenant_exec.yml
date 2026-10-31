@@ -74,7 +74,7 @@
 
 - name: Stop those scopes so they restart with exec
   ansible.builtin.command: >-
-    /usr/local/bin/axonn-as -n {{ lagrange_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_serving_uid.stdout | trim }}
+    /usr/local/bin/lagrange-as -n {{ lagrange_accounts.serve.name }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_serving_uid.stdout | trim }}
     systemctl --user stop {{ item }}
   loop: "{{ lagrange_noexec_scopes.stdout_lines }}"
   changed_when: true

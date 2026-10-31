@@ -162,8 +162,6 @@ packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	axonn\-admin/FR\-06
 packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex	bin/axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/stripe_connect.ex	axonn_project	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/workers/request_activity_scrape_worker.ex	AXONN_REQUEST_SCRAPE_INTERVAL_SECONDS	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/priv/ansible/roles/builder_platform/templates/product-probe@.service.j2	Axonn\.Release\.probe_sandbox|Axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/priv/ansible/roles/builder_storage/tasks/tenant_exec.yml	/usr/local/bin/axonn\-as	window: the old-name links and units a converge removes
 packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf	axonn\-managed\-ruleset	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/priv/ansible/roles/roles.exs	AXONN_RUN_HISTORY_COMPACTION_ENABLED|AXONN_SANDBOX_REAP_RECLAIM|AXONN_IDLE_STOP_ENABLED	product-owned: release_env_required flags only the product reads
 packages/lagrange_hosting/priv/templates/migrations/move_hosting_names.exs	Axonn\.Hosting|Axonn\.Routing	persisted: migrations that move stored old names
