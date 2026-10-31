@@ -61,6 +61,15 @@ defmodule Ops.CanaryTest do
     assert report =~ "marker"
   end
 
+  @tag subject: "testing/FR-295/canary-waits-for-package-surface"
+  test "the canary's clones never change under package_surface" do
+    steps = Ops.Gates.list(:prepush)
+    canary = Enum.find(steps, &(&1.name == "canary"))
+
+    assert Enum.any?(steps, &(&1.name == "package_surface"))
+    assert "package_surface" in canary.after
+  end
+
   @tag subject: "testing/FR-295/S2"
   test "a product that builds prints one ok line", %{tmp_dir: tmp} do
     {lagrange, commit} = lagrange(tmp, %{"marker" => "here"})
