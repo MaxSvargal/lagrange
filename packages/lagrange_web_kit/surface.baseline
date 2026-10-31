@@ -61,7 +61,6 @@ dead LagrangeWeb.Shell.UI.DropdownMenu.dropdown_menu_link_item/1
 dead LagrangeWeb.Shell.UI.Popover.popover/1
 dead LagrangeWeb.Shell.UI.Popover.popover_content/1
 dead LagrangeWeb.Shell.UI.Popover.popover_trigger/1
-dead LagrangeWeb.Shell.UI.Skeleton.skeleton/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs_content/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs_list/1
