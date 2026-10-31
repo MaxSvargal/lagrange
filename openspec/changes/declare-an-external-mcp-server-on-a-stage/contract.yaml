@@ -1,0 +1,34 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: model-access/FR-055/S1
+    test: contract/declared_server_config_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-055/S2
+    test: contract/declared_server_config_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-055/S3
+    test: contract/declared_server_config_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-055/S4
+    test: contract/declared_server_config_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-056/S1
+    test: contract/declared_server_process_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-056/S2
+    test: contract/declared_server_process_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-056/S3
+    test: contract/declared_server_process_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-056/S4
+    test: contract/declared_server_process_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-056/S5
+    test: contract/declared_server_process_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-027/S3
+    test: contract/declared_server_config_test.exs
+    app: lagrange_model_access

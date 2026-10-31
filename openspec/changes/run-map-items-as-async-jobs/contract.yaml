@@ -1,0 +1,46 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: engine/FR-546/S1
+    test: contract/async_map_test.exs
+    app: lagrange_engine
+  - id: engine/FR-546/S2
+    test: contract/async_map_test.exs
+    app: lagrange_engine
+  - id: engine/FR-546/S3
+    test: contract/async_map_test.exs
+    app: lagrange_engine
+  - id: engine/FR-546/S4
+    test: contract/async_map_test.exs
+    app: lagrange_engine
+  - id: engine/FR-546/S5
+    test: contract/async_map_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S1
+    test: contract/map_reservation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S2
+    test: contract/map_reservation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S3
+    test: contract/map_reservation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S4
+    test: contract/map_reservation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S5
+    test: contract/map_reservation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-548/S1
+    test: contract/map_failure_test.exs
+    app: lagrange_engine
+  - id: engine/FR-548/S2
+    test: contract/map_failure_test.exs
+    app: lagrange_engine
+  - id: engine/FR-548/S3
+    test: contract/map_failure_test.exs
+    app: lagrange_engine
+  - id: engine/FR-548/S4
+    test: contract/map_failure_test.exs
+    app: lagrange_engine
