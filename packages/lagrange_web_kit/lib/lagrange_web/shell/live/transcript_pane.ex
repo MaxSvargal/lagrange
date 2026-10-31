@@ -207,7 +207,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       kind: :sending,
       id: System.unique_integer([:positive]),
       text: text,
-      inserted_at: DateTime.utc_now()
+      copies: copies(read_rows(socket.assigns), text)
     }
 
     socket |> assign(:transcript_sending, sending) |> sync_turns()
@@ -574,17 +574,14 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   defp pending(nil, _rows), do: []
 
   defp pending(sending, rows) do
-    since = DateTime.add(sending.inserted_at, -5)
+    if copies(rows, sending.text) > sending.copies, do: [], else: [sending]
+  end
 
-    drawn? =
-      Enum.any?(rows, fn row ->
-        at = Map.get(row, :inserted_at)
+  defp read_rows(assigns),
+    do: (assigns[:transcript_sends] || []) ++ (assigns[:transcript_revisions] || [])
 
-        (Map.get(row, :body) || Map.get(row, :instruction)) == sending.text and
-          (is_nil(at) or DateTime.compare(at, since) != :lt)
-      end)
-
-    if drawn?, do: [], else: [sending]
+  defp copies(rows, text) do
+    Enum.count(rows, &((Map.get(&1, :body) || Map.get(&1, :instruction)) == text))
   end
 
   # One send as `Presenter` draws it: each line once, with every row that

@@ -1,0 +1,2 @@
+# packages/live_optimistic's test-hygiene rows (testing/FR-053).
+hygiene_support_require 0 # change: make-every-studio-press-answer-at-once

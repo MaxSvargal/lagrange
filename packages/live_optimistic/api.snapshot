@@ -1,0 +1,12 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun LiveOptimistic.flip/2
+fun LiveOptimistic.flip/3
+fun LiveOptimistic.pick/3
+fun LiveOptimistic.pick/4
+fun LiveOptimistic.remove/2
+fun LiveOptimistic.remove/3
+fun LiveOptimistic.shows/1
+fun LiveOptimistic.shows/2
+fun LiveOptimistic.submit/3
+fun LiveOptimistic.submit/4
+module LiveOptimistic

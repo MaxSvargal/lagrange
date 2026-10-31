@@ -60,6 +60,7 @@ defmodule LagrangeWebKit.MixProject do
       {:phoenix_ecto, "~> 4.5"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2"},
+      {:live_optimistic, path: "../live_optimistic", env: Mix.env()},
       {:ash, "~> 3.0"},
       {:ash_authentication, "~> 4.0"},
       {:ash_authentication_phoenix, "~> 2.0"},

@@ -177,6 +177,14 @@ defmodule LagrangeWeb.Shell.Transcript do
           </ol>
         </li>
       </ol>
+      <div
+        id="studio-held-send"
+        phx-update="ignore"
+        hidden
+        data-part="held-send"
+        class="ax-bubble ms-auto mt-ax-300 w-fit bg-card px-ax-300 py-ax-200 shadow-surface-xs text-chat whitespace-pre-wrap break-words text-foreground-secondary"
+      >
+      </div>
     </section>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".QuoteSource">
       import hook from "@/js/studio/transcript/quote_source.js";

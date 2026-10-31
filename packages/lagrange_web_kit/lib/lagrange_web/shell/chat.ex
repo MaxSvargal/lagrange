@@ -116,8 +116,11 @@ defmodule LagrangeWeb.Shell.Chat do
         <button
           :if={@forked_from}
           type="button"
-          phx-click="select_conversation"
+          id="studio-forked-from"
           phx-value-conversation-id={@forked_from.id}
+          {LiveOptimistic.pick("select_conversation", "rail-conversation", @forked_from.id,
+            attribute: "data-selected"
+          )}
           data-part="forked-from"
           data-forked-from={@forked_from.id}
           class={"#{Type.at(:annotation)} ax-focus ax-transition flex w-full min-w-0 items-center gap-ax-50 px-ax-100 py-ax-75 text-left text-muted-foreground ax-wash-hover hover:text-foreground"}

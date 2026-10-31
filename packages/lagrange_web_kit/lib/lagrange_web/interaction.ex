@@ -215,7 +215,7 @@ defmodule LagrangeWeb.Interaction do
       effects: []
     },
     %{
-      key: :studio_project_rename,
+      key: :studio_conversation_rename,
       tier: :optimistic,
       reason:
         "reversing a rename loses no builder-authored information, so the displayed name may update before the platform confirms it (018-FR-060)",
@@ -227,7 +227,7 @@ defmodule LagrangeWeb.Interaction do
       owner: :server,
       first_render: :inert,
       address: :none,
-      state: :studio_project_rename_state,
+      state: :studio_conversation_rename_state,
       effects: []
     },
     # ---------------------------------------------------------------------
@@ -450,7 +450,7 @@ defmodule LagrangeWeb.Interaction do
     },
     # ---------------------------------------------------------------------
     # Studio presses drawn at once and settled on the server's reply
-    # (studio/FR-334). `.Optimistic` puts the shown state back when the
+    # (studio/FR-334). `LiveOptimistic` puts the shown state back when the
     # reply refuses or never comes.
     # ---------------------------------------------------------------------
     %{
@@ -493,6 +493,128 @@ defmodule LagrangeWeb.Interaction do
       first_render: :inert,
       address: :none,
       state: :studio_code_directory_listing,
+      effects: []
+    },
+    %{
+      key: :studio_settings_section_select,
+      tier: :optimistic,
+      reason:
+        "a settings section is drawn from what the page holds; putting it back restores a view, not data",
+      selector: "#probe-studio_settings_section_select-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :replace,
+      state: :studio_settings_section,
+      effects: []
+    },
+    %{
+      key: :studio_design_variant_select,
+      tier: :optimistic,
+      reason:
+        "choosing a variant says which design is shown; the press writes nothing a refusal would lose",
+      selector: "#probe-studio_design_variant_select-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_design_variant,
+      effects: []
+    },
+    %{
+      key: :studio_code_tab_close,
+      tier: :optimistic,
+      reason: "a closed tab is a reading position; putting it back loses nothing",
+      selector: "#probe-studio_code_tab_close-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_code_tabs,
+      effects: []
+    },
+    %{
+      key: :studio_notification_toggle,
+      tier: :optimistic,
+      reason:
+        "a notification choice harms nothing while unsaved, and the switch returns if the write fails",
+      selector: "#probe-studio_notification_toggle-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_notification_preference,
+      effects: []
+    },
+    %{
+      key: :studio_rail_archive,
+      tier: :optimistic,
+      reason:
+        "archiving hides a row and destroys nothing; a refusal returns the row to its place",
+      selector: "#probe-studio_rail_archive-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_rail_archived,
+      effects: []
+    },
+    %{
+      key: :studio_queued_brief_remove,
+      tier: :optimistic,
+      reason: "a queued brief has not started; one that has is refused and its row returns",
+      selector: "#probe-studio_queued_brief_remove-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_queued_briefs,
+      effects: []
+    },
+    %{
+      key: :studio_canvas_page_remove,
+      tier: :optimistic,
+      reason: "a removed page is set aside and can be restored, so showing it gone is not a loss",
+      selector: "#probe-studio_canvas_page_remove-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_canvas_set_aside,
+      effects: []
+    },
+    %{
+      key: :studio_attachment_remove,
+      tier: :optimistic,
+      reason: "an unsent attachment is the person's draft; a refusal draws the chip back",
+      selector: "#probe-studio_attachment_remove-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_attachments,
+      effects: []
+    },
+    %{
+      key: :studio_send,
+      tier: :optimistic,
+      reason:
+        "the message shows and the field empties at the press, and the words stay held until the answer returns or accepts them",
+      selector: "#probe-studio_send-b",
+      surface: :studio,
+      surface_selector: :none,
+      owner: :server,
+      first_render: :inert,
+      address: :none,
+      state: :studio_composer_send,
       effects: []
     },
     %{

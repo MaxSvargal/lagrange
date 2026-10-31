@@ -387,6 +387,8 @@
       "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_ai/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_app/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
+    "packages/live_optimistic/test/test_helper.exs" =>
+      "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_gen/test/test_helper.exs" => "loads the mutant `GATEHOUSE_MUTANT` names",
     "packages/lagrange_payments/test/test_helper.exs" =>
       "loads the mutant `GATEHOUSE_MUTANT` names"

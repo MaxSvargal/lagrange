@@ -8,7 +8,7 @@ defmodule LagrangeWeb.Shell.Layout do
   ⚠️ The `.ClientState` hook stays here: a `.` hook name resolves against
   the declaring module, so the rail would reset on every patch elsewhere.
 
-  Press-drawn controls name `LagrangeWeb.Shell.Layout.Optimistic`; draft fields `.Draft`.
+  Press-drawn controls use `LiveOptimistic`; draft fields `.Draft`.
   """
   @moduledoc tier: :extension
   use Phoenix.Component
@@ -104,6 +104,15 @@ defmodule LagrangeWeb.Shell.Layout do
             tier they connected at. `hidden` is safe: the hook reads
             `window.innerWidth` and never measures itself. One per page. --%>
       <div id="studio-error-reporter" phx-hook=".ErrorReporter" hidden></div>
+      <p
+        id="studio-press-declined"
+        data-optimistic-notice
+        role="status"
+        hidden
+        class="hidden fixed bottom-ax-200 left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-ax-150 py-ax-75 text-sm text-popover-foreground"
+      >
+        {gettext("You are offline. Nothing changed; try again once you are back.")}
+      </p>
       <CapabilityTier.viewport_reporter
         id="studio-capability-tier"
         tier={@capability_tier}
@@ -215,12 +224,6 @@ defmodule LagrangeWeb.Shell.Layout do
           `localStorage` (studio/FR-333). --%>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ClientState">
       import hook from "@/js/studio/layout/client_state.js";
-      export default hook;
-    </script>
-    <%!-- A card select, a view switch or a directory expand, drawn at the
-          press and settled on the server's reply (studio/FR-334). --%>
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".Optimistic">
-      import hook from "@/js/studio/optimistic_hook.js";
       export default hook;
     </script>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Draft">

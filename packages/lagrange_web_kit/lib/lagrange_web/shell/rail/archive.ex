@@ -43,7 +43,10 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
     >
       <ActionMenu.action_menu_item
         data-part="archive-item"
-        on-select={JS.push("archive_rail_item", value: %{kind: @kind, id: @id})}
+        id={"studio-rail-archive-#{@id}"}
+        phx-value-kind={@kind}
+        phx-value-id={@id}
+        {LiveOptimistic.remove("archive_rail_item", item_group(@id), attribute: "data-pressed")}
       >
         <.icon name="lucide-archive" class="size-4 shrink-0" />
         {gettext("Archive")}
@@ -88,7 +91,11 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
             type="button"
             variant="outline"
             id="studio-rail-delete-archive"
-            phx-click={JS.push("archive_rail_item", value: %{kind: @target.kind, id: @target.id})}
+            phx-value-kind={@target.kind}
+            phx-value-id={@target.id}
+            {LiveOptimistic.remove("archive_rail_item", item_group(@target.id),
+              attribute: "data-pressed"
+            )}
           >
             {gettext("Archive instead")}
           </Button.button>
@@ -120,9 +127,17 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
   defp delete_description(_conversation),
     do: gettext("This cannot be undone. An archived chat can be restored.")
 
+  @doc false
+  def removes(_kind, id),
+    do: LiveOptimistic.shows(item_group(id), value: "removed", attribute: "data-removed")
+
+  defp item_group(id), do: "rail-item-#{id}"
+
   attr :archived, :map,
     default: nil,
-    doc: "`%{projects, conversations}` once opened; `nil` while closed, so nothing is read."
+    doc:
+      "`%{projects, conversations}` once opened, with `status: :reading | :failed` until read; " <>
+        "`nil` while closed, so nothing is read."
 
   @doc "The one Archived entry at the bottom of the rail, and its list when open."
   def archived_entry(assigns) do
@@ -149,9 +164,16 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
         />
       </button>
 
-      <ul :if={@archived} id="studio-rail-archived-list" class="pb-ax-75">
+      <ul
+        :if={@archived}
+        id="studio-rail-archived-list"
+        class="pb-ax-75"
+        aria-busy={to_string(@archived[:status] == :reading)}
+      >
         <li
           :for={project <- @archived.projects}
+          id={"studio-rail-archived-#{project.id}"}
+          {removes("project", project.id)}
           data-part="archived-project"
           data-project-id={project.id}
           class="flex min-w-0 items-center gap-ax-50 py-ax-50 pe-ax-50 ps-ax-100"
@@ -162,6 +184,8 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
         </li>
         <li
           :for={thread <- @archived.conversations}
+          id={"studio-rail-archived-#{thread.id}"}
+          {removes("conversation", thread.id)}
           data-part="archived-conversation"
           data-conversation-id={thread.id}
           class="flex min-w-0 items-center gap-ax-50 py-ax-50 pe-ax-50 ps-ax-100"
@@ -173,7 +197,14 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
           <.archived_actions kind="conversation" id={thread.id} name={thread.title} />
         </li>
         <li
-          :if={@archived.projects == [] and @archived.conversations == []}
+          :if={@archived[:status] == :failed}
+          data-part="archived-unread"
+          class={["px-ax-100 py-ax-50 text-muted-foreground", Type.at(:body)]}
+        >
+          {gettext("The archive could not be read.")}
+        </li>
+        <li
+          :if={!@archived[:status] and @archived.projects == [] and @archived.conversations == []}
           data-part="archived-empty"
           class={["px-ax-100 py-ax-50 text-muted-foreground", Type.at(:body)]}
         >
@@ -197,7 +228,10 @@ defmodule LagrangeWeb.Shell.Rail.Archive do
       data-part="restore-item"
       aria-label={gettext("Restore %{name}", name: @name || Presenter.untitled())}
       title={gettext("Restore")}
-      phx-click={JS.push("restore_rail_item", value: %{kind: @kind, id: @id})}
+      id={"studio-rail-restore-#{@id}"}
+      phx-value-kind={@kind}
+      phx-value-id={@id}
+      {LiveOptimistic.remove("restore_rail_item", item_group(@id), attribute: "data-pressed")}
     >
       <.icon name="lucide-archive-restore" class="size-4" />
     </Button.button>

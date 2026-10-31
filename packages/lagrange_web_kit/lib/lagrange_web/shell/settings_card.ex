@@ -283,7 +283,8 @@ defmodule LagrangeWeb.Shell.SettingsCard do
     assigns =
       assigns
       |> assign(:checked, checked)
-      |> assign(:event, event.event)
+      |> assign(:event, !event[:press] && event.event)
+      |> assign(:press, event[:press] || [])
       |> assign(
         :values,
         Map.new(event.values, fn {key, value} -> {"phx-value-#{key}", value} end)
@@ -297,6 +298,7 @@ defmodule LagrangeWeb.Shell.SettingsCard do
       phx-target={@target}
       phx-value-enabled={to_string(!@checked)}
       {@values}
+      {@press}
     />
     """
   end
@@ -331,7 +333,14 @@ defmodule LagrangeWeb.Shell.SettingsCard do
   @spec notification_control(map(), map()) :: tuple()
   def notification_control(%{subject: subject}, preferences) do
     {:live_switch, Map.get(preferences, subject, false),
-     %{event: "toggle_notification", values: %{subject: subject}}}
+     %{
+       event: "toggle_notification",
+       values: %{subject: subject},
+       press:
+         LiveOptimistic.flip("toggle_notification", "notification-#{subject}",
+           state_key: "enabled"
+         )
+     }}
   end
 
   def notification_control(%{control: control}, _preferences), do: control

@@ -82,7 +82,12 @@ defmodule LagrangeWeb.Shell.SettingsLayout do
       </div>
 
       <%!-- `ScrollArea`, not `overflow-auto`. --%>
-      <ScrollArea.scroll_area data-part="settings-pane" class="min-h-0 min-w-0 flex-1 md:ml-ax-100">
+      <ScrollArea.scroll_area
+        id={"#{@part}-pane"}
+        data-part="settings-pane"
+        class="min-h-0 min-w-0 flex-1 md:ml-ax-100"
+        {LiveOptimistic.shows("settings-section")}
+      >
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-ax-500 p-ax-300 md:p-ax-500">
           <button
             type="button"
@@ -118,13 +123,12 @@ defmodule LagrangeWeb.Shell.SettingsLayout do
         current?={@open == slug}
         icon={section_icon(slug)}
         data-section={slug}
-        phx-click={
-          JS.set_attribute({"data-pane", "open"}, to: {:closest, "[data-pane]"})
-          |> JS.push("select_settings_section",
-            value: %{section: slug},
-            loading: ~s([data-part="#{@part}"] [data-part="settings-pane"])
-          )
-        }
+        id={"#{@id}-#{slug}"}
+        phx-value-section={slug}
+        {LiveOptimistic.pick("select_settings_section", "settings-section", slug,
+          current: true,
+          exec: JS.set_attribute({"data-pane", "open"}, to: {:closest, "[data-pane]"})
+        )}
       >
         {section_title(slug)}
         <:trailing>

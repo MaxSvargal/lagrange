@@ -137,12 +137,8 @@ defmodule LagrangeWeb.Shell.WorkspaceViews do
       shape="pill"
       selected={@selected?}
       aria-label={@label}
-      phx-hook="LagrangeWeb.Shell.Layout.Optimistic"
-      data-optimistic-group="studio.view"
-      data-optimistic-event="select_view"
-      data-optimistic-value={@value}
-      data-optimistic-attribute="aria-pressed"
-      data-optimistic-payload={Jason.encode!(%{"value" => @value})}
+      value={@value}
+      {LiveOptimistic.pick("select_view", "studio.view", @value, attribute: "aria-pressed")}
       class={["gap-ax-75 pr-ax-100 pl-ax-150", Type.at(:body)]}
     >
       <.icon name={@icon} class="size-4 shrink-0" />

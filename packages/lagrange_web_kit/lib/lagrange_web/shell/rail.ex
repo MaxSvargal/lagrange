@@ -213,7 +213,9 @@ defmodule LagrangeWeb.Shell.Rail do
                   data-project-id={view.project.id}
                   data-current={to_string(view.project.id == @open_project_id)}
                   aria-current={view.project.id == @open_project_id && "true"}
-                  on-select={JS.push("select_project", value: %{"project-id" => view.project.id})}
+                  id={"studio-project-switcher-item-#{view.project.id}"}
+                  phx-value-project-id={view.project.id}
+                  {LiveOptimistic.pick("select_project", "rail-project", view.project.id, current: true)}
                 >
                   <.icon
                     name="lucide-check"
@@ -458,8 +460,14 @@ defmodule LagrangeWeb.Shell.Rail do
             </Dialog.dialog_header>
             <.form
               for={@rename_conversation_form}
-              phx-submit="rename_conversation"
               id="studio-rename-conversation-form"
+              {LiveOptimistic.submit(
+                "rename_conversation",
+                "conversation-title-#{@selected_conversation_id}",
+                "conversation[title]",
+                exec: JS.dispatch("phx:axonn:close-dialog", detail: %{id: "studio-rename-session-content"}),
+                refused: JS.dispatch("axonn:show-modal", to: "#studio-rename-session-content")
+              )}
             >
               <.form_item class="min-w-0 space-y-ax-75">
                 <.form_label
@@ -482,7 +490,6 @@ defmodule LagrangeWeb.Shell.Rail do
                   type="submit"
                   variant="outline"
                   size="sm"
-                  phx-disable-with={gettext("Saving…")}
                   id="studio-rename-conversation-submit"
                   class="w-full"
                 >
@@ -623,6 +630,7 @@ defmodule LagrangeWeb.Shell.Rail do
       current?={@view.project.id == @open_project_id}
       part="session-group"
       data-project-id={@view.project.id}
+      {Archive.removes("project", @view.project.id)}
       label_class={"#{Type.at(:label)} text-foreground"}
       data-client-state="rail.pins"
       data-client-member={@view.project.id}
@@ -632,8 +640,9 @@ defmodule LagrangeWeb.Shell.Rail do
         <span class="group/side-nav-heading relative flex min-w-0">
           <button
             type="button"
-            phx-click="select_project"
+            id={"studio-session-group-trigger-#{@view.project.id}"}
             phx-value-project-id={@view.project.id}
+            {LiveOptimistic.pick("select_project", "rail-project", @view.project.id, current: true)}
             data-part="session-group-trigger"
             data-project-id={@view.project.id}
             aria-current={@view.project.id == @open_project_id && "true"}
@@ -696,26 +705,28 @@ defmodule LagrangeWeb.Shell.Rail do
     ~H"""
     <SideNav.side_nav_item
       current?={@conversation.thread.id == @selected_conversation_id}
-      phx-click={
-        JS.push("select_conversation",
-          value: %{"conversation-id" => @conversation.thread.id}
-        )
-        |> show_agent_panel()
-      }
+      id={"studio-session-option-#{@conversation.thread.id}"}
+      phx-value-conversation-id={@conversation.thread.id}
+      {LiveOptimistic.pick("select_conversation", "rail-conversation", @conversation.thread.id,
+        current: true,
+        exec: show_agent_panel(%JS{})
+      )}
       part="session-option"
       data-conversation-id={@conversation.thread.id}
       data-conversation-status={@conversation.status}
       data-forked-from={@source && @source.id}
-      row={pin_state(@conversation.thread.id)}
+      row={removable_row(@conversation.thread.id)}
       class={[
         "w-full py-ax-100 pe-ax-100 ps-ax-500",
         Type.at(:body),
         "text-muted-foreground"
       ]}
     >
-      <span class="block truncate pe-ax-400 group-hover/side-nav-item:pe-ax-700">
-        {Presenter.session_label(@conversation)}
-      </span>
+      <span
+        id={"studio-session-title-#{@conversation.thread.id}"}
+        class="block truncate pe-ax-400 group-hover/side-nav-item:pe-ax-700"
+        {LiveOptimistic.shows("conversation-title-#{@conversation.thread.id}", text: true)}
+      >{Presenter.session_label(@conversation)}</span>
       <span
         :if={@source}
         data-part="session-fork-of"
@@ -868,6 +879,13 @@ defmodule LagrangeWeb.Shell.Rail do
         values: ["agent", "sessions"]
       }
     )
+  end
+
+  defp removable_row(conversation_id) do
+    conversation_id
+    |> pin_state()
+    |> Map.put("id", "studio-session-row-#{conversation_id}")
+    |> Map.merge(Map.new(Archive.removes("conversation", conversation_id)))
   end
 
   # Shows the chat panel outright.

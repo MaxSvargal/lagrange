@@ -37,6 +37,7 @@ A package named `x` lives at `packages/x`.
 | `lagrange_test_kit` | library | The test kit for an application on lagrange_app: data and conn cases, per-test config, fakes, event waits, seeds and tiers. |
 | `lagrange_test_kit_web` | framework | The web test kits of a Lagrange product: journeys, derived surface suites and signed-out route examples. |
 | `lagrange_web_kit` | framework | The web framework a Lagrange product mounts: studio shell, sign-in, organizations, plugs and live hooks, downloads and the passkey ceremony JS. |
+| `live_optimistic` | library | Draws a LiveView press at once and settles it on the server's reply, with no client store. |
 <!-- codemap:end -->
 
 Layers (ADR 0008): a package may name the layers below it, never above.

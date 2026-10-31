@@ -21,6 +21,7 @@
   layers: [
     library: [
       "packages/lagrange_resource/",
+      "packages/live_optimistic/",
       "packages/lagrange_site/",
       "packages/lagrange_fonts/",
       "packages/lagrange_browser/",

@@ -321,6 +321,8 @@ defmodule LagrangeWeb.Shell.Composer do
             >
               <li
                 :for={brief <- @queued_briefs}
+                id={"studio-queued-brief-#{brief.id}"}
+                {LiveOptimistic.shows("queued-brief-#{brief.id}", value: "removed", attribute: "data-removed")}
                 data-part="composer-queued-brief"
                 data-brief-id={brief.id}
                 data-sending={to_string(Map.get(brief, :sending?, false))}
@@ -357,7 +359,7 @@ defmodule LagrangeWeb.Shell.Composer do
                   data-part="composer-queued-brief-send-now"
                   phx-click="send_queued_brief_now"
                   phx-value-id={brief.id}
-                  class="ax-transition inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground ax-wash-hover hover:text-accent-foreground focus-visible:ax-focus"
+                  class="phx-click-loading:animate-pulse ax-transition inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground ax-wash-hover hover:text-accent-foreground focus-visible:ax-focus"
                 >
                   <span class="sr-only">{gettext("Interrupt the build and send this now")}</span>
                   <.icon name="lucide-arrow-up" class="size-3.5" />
@@ -376,9 +378,12 @@ defmodule LagrangeWeb.Shell.Composer do
                 <button
                   :if={not Map.get(brief, :sending?, false)}
                   type="button"
+                  id={"studio-queued-brief-remove-#{brief.id}"}
                   data-part="composer-queued-brief-remove"
-                  phx-click="remove_queued_brief"
                   phx-value-id={brief.id}
+                  {LiveOptimistic.remove("remove_queued_brief", "queued-brief-#{brief.id}",
+                    attribute: "data-pressed"
+                  )}
                   class="ax-transition inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground ax-wash-hover hover:text-accent-foreground focus-visible:ax-focus"
                 >
                   <span class="sr-only">{gettext("Remove this brief from the queue")}</span>
@@ -603,10 +608,13 @@ defmodule LagrangeWeb.Shell.Composer do
                   id="studio-composer-stop"
                   data-part="composer-stop"
                   title={@stop_label}
-                  class="shrink-0"
+                  class="shrink-0 phx-click-loading:w-auto phx-click-loading:px-ax-100"
                 >
-                  <.icon name="lucide-square-filled" class="size-3.5" />
-                  <span class="sr-only">{@stop_label}</span>
+                  <.icon name="lucide-square-filled" class="size-3.5 phx-click-loading:hidden" />
+                  <span class="sr-only phx-click-loading:hidden">{@stop_label}</span>
+                  <span class={"hidden phx-click-loading:inline #{Type.at(:prose)}"}>
+                    {gettext("Stopping…")}
+                  </span>
                 </Button.button>
                 <%!-- Resumes a paused build with no sentence; typing turns the
                       corner back into a send that resumes with it. Hence the
