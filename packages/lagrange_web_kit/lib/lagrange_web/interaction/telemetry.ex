@@ -34,7 +34,6 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   * A truly `:local` interaction never reaches the server, so it cannot emit.
   * Client-measured response time is not available server-side.
   """
-  @moduledoc tier: :internal
 
   alias LagrangeWeb.Interaction
 

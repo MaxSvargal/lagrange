@@ -78,6 +78,7 @@ dead LagrangeWeb.live_view/1
 dead LagrangeWeb.router/0
 own-package LagrangeWeb.Gettext.translate/2
 own-package LagrangeWeb.Gettext.words/0
+own-package LagrangeWeb.Interaction.Telemetry.sample_rate/0
 own-package LagrangeWeb.Layouts.flash_group/1
 own-package LagrangeWeb.OrganizationHTML.create_organization_form/1
 own-package LagrangeWeb.OrganizationHTML.join_offers/1

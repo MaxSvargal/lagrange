@@ -48,6 +48,15 @@ fun LagrangeWeb.IdentityAnnouncement.child_spec/1
 fun LagrangeWeb.IdentityAnnouncement.destination/0
 fun LagrangeWeb.IdentityAnnouncement.new_visit/0
 fun LagrangeWeb.IdentityAnnouncement.subscribe/1
+fun LagrangeWeb.Interaction.Telemetry.declined/2
+fun LagrangeWeb.Interaction.Telemetry.declined/3
+fun LagrangeWeb.Interaction.Telemetry.events/0
+fun LagrangeWeb.Interaction.Telemetry.outcomes/0
+fun LagrangeWeb.Interaction.Telemetry.resolved/3
+fun LagrangeWeb.Interaction.Telemetry.resolved/4
+fun LagrangeWeb.Interaction.Telemetry.responded/2
+fun LagrangeWeb.Interaction.Telemetry.responded/3
+fun LagrangeWeb.Interaction.Telemetry.sample_rate/0
 fun LagrangeWeb.Interaction.address_effects/0
 fun LagrangeWeb.Interaction.all/0
 fun LagrangeWeb.Interaction.by_surface/1
@@ -345,6 +354,7 @@ module LagrangeWeb.FrontDoorAuthOverrides
 module LagrangeWeb.Gettext
 module LagrangeWeb.IdentityAnnouncement
 module LagrangeWeb.Interaction
+module LagrangeWeb.Interaction.Telemetry
 module LagrangeWeb.InternalEndpoint
 module LagrangeWeb.InternalEndpoint.Guard
 module LagrangeWeb.InvitationController
