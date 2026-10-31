@@ -181,7 +181,7 @@ defmodule Lagrange.Platform.Release do
     ]
   end
 
-  @doc "A `migrate/0` result as a step result."
+  @doc false
   @spec migrated({:ok, [integer()]} | {:error, term()}) :: step_result()
   def migrated({:ok, applied}), do: {:ok, "#{length(applied)} migration(s) applied"}
   def migrated(error), do: error

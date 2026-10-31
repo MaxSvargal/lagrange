@@ -14,9 +14,6 @@ own-package LagrangeSite.Discovery.query/1
 own-package LagrangeSite.Fetch.post/3
 own-package LagrangeSite.Links.file_name/2
 own-package LagrangeSite.Nav.path_for/1
-product LagrangeFonts.FontCatalog.path/0
-product LagrangeFonts.FontCatalog.render/1
-product LagrangeFonts.FontCatalog.source/0
 product LagrangeFonts.FontHosting.host/2
 product LagrangeFonts.FontHosting.max_face_bytes/0
 product LagrangeFonts.FontHosting.reasons/0

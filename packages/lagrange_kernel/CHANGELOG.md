@@ -62,6 +62,8 @@
 
 ### Breaking
 
+- `Lagrange.Platform.Release.migrated/1` is internal; no product calls it.
+
 - `Lagrange.Platform.Release.migrate/1` is `migrate/0`, and
   `Lagrange.Platform.Migrations.migrate_moving/4` is `migrate_moving/3`: a
   migration marked `@contraction true` names its data moves in `@moves [Module]`,
