@@ -91,12 +91,9 @@ packages/lagrange_engine/lib/lagrange/engine/evals/replays/command.ex	axonn\.exp
 packages/lagrange_engine/lib/lagrange/engine/executor/recording.ex	axonn\-recording\-|axonn\-snapshot\-	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_engine/lib/lagrange/engine/manifest.ex	axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_engine/lib/lagrange/engine/prompt/preview.ex	axonn\.prompt\.render	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/fragment.language.md	Axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_engine/lib/lagrange/engine/roles/model/transcript.ex	axonn_run_transcript	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_engine/lib/lagrange/tracing.ex	AXONN_TRACING	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_engine/lib/lagrange/tracing/egress.ex	axonn	window: the rename reads the old names until 2026-12-31
-packages/lagrange_engine/test/fixtures/prompts/moved/fragment.contract.ru.txt	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/fixtures/prompts/moved/fragment.language.en.txt	Axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/admission_concurrency_test.exs	Axonn\.Engine\.SkeletonTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/admission_test.exs	Axonn\.Hosting\.Beam\.Gateway\.Changes\.ReserveMemory	test fixture: a neutral name when the file is next touched
 packages/lagrange_engine/test/lagrange/engine/port/fake_obligations_test.exs	Axonn\.Engine\.Port\.BindingTest	test fixture: a neutral name when the file is next touched

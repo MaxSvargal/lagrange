@@ -29,6 +29,10 @@ defmodule Lagrange.Engine.Prompt.RestructureTest do
 
   @tag subject: "Lagrange.Engine.Roles.OutputContract/reply-contract-s-words-person"
   test "the reply contract's words and the person's language" do
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
+      Lagrange.Platform => [product_name: "Tasks"]
+    })
+
     contract =
       OutputContract.new([{"summary", ~s("string")}, {"files", ~s(["path",\n           "more"])}])
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `fragment.language` names the product from `Lagrange.Config.product_name/0`
+  and takes a `product` variable; a profile overriding it may use it.
 - `Lagrange.Engine.Test.FixtureProduct` ships in `lib/` (test env only), with
   `Lagrange.Engine.Test.FixtureProduct.Pipelines`, a registry naming it alone.
   Its routes add `:signing`, starting at the signer, and the parked

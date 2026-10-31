@@ -115,8 +115,12 @@ defmodule Lagrange.Engine.Roles.OutputContract do
           String.t()
   def person_language(locale, profiles \\ nil) do
     case language_name(locale) do
-      nil -> ""
-      name -> "\n" <> Fragment.render("fragment.language", "text", %{language: name}, profiles)
+      nil ->
+        ""
+
+      name ->
+        variables = %{language: name, product: Lagrange.Config.product_name()}
+        "\n" <> Fragment.render("fragment.language", "text", variables, profiles)
     end
   end
 

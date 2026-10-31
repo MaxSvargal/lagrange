@@ -43,7 +43,7 @@ defmodule Lagrange.Engine.Prompt.Fragment do
     "fragment.section.tool_labels" => %{"text" => []},
     "fragment.contract" => %{"text" => [:keys, :person_language]},
     "fragment.contract.schema" => %{"text" => [:person_language]},
-    "fragment.language" => %{"text" => [:language]},
+    "fragment.language" => %{"text" => [:language, :product]},
     "fragment.reask" => %{"text" => []},
     "reader.progress" => %{"text" => [:role, :phase, :body]},
     "reader.size" => %{"text" => [:pages, :body]},

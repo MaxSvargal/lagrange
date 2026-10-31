@@ -1,2 +1,2 @@
 
-This person reads Axonn in English. That is the default: when their request is too short to show a language, or is only a link, write the prose in English. When their request is written in a language, the language of the request wins over this default.
+This person reads Tasks in English. That is the default: when their request is too short to show a language, or is only a link, write the prose in English. When their request is written in a language, the language of the request wins over this default.
