@@ -19,6 +19,10 @@ fun LagrangeHost.Playbook.drift/2
 fun LagrangeHost.Playbook.pin_line/0
 fun LagrangeHost.Playbook.pins/1
 fun LagrangeHost.Playbook.write/2
+fun LagrangeHost.Proxy.env/0
+fun LagrangeHost.Proxy.env/1
+fun LagrangeHost.Proxy.target/0
+fun LagrangeHost.Proxy.target/1
 fun LagrangeHost.Rehearse.fixture/1
 fun LagrangeHost.Rehearse.run/2
 fun LagrangeHost.Remote.run/4
@@ -39,6 +43,7 @@ module LagrangeHost.Inventory
 module LagrangeHost.Logs
 module LagrangeHost.Molecule
 module LagrangeHost.Playbook
+module LagrangeHost.Proxy
 module LagrangeHost.Rehearse
 module LagrangeHost.Remote
 module LagrangeHost.Tools

@@ -13,6 +13,17 @@ defmodule Mix.Tasks.Host.Converge do
   limits the run to one inventory host. An inventory whose `lagrange_products` claim one
   port twice is refused before anything runs. Every other argument, and every argument after
   `--`, goes to `ansible-playbook`.
+
+  To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
+  command line:
+
+      export LAGRANGE_HOST_PROXY=socks5://USER:PASSWORD@HOST:PORT
+      # or
+      export LAGRANGE_HOST_PROXY_FILE=~/.config/host-proxy.url
+      mix host.converge --check
+
+  The run gets a control path directory of its own, so a direct ControlMaster left over
+  from an earlier run is not reused (`LagrangeHost.Proxy`).
   """
   use Mix.Task
 
@@ -45,7 +56,8 @@ defmodule Mix.Tasks.Host.Converge do
         limit || "every host of #{config.inventory}",
         [{exe, planned}],
         opts,
-        ["runs under --check --diff, which skips command and shell tasks"]
+        ["runs under --check --diff, which skips command and shell tasks"] ++
+          proxy_note(LagrangeHost.Proxy.target())
       )
     end
 
@@ -70,6 +82,9 @@ defmodule Mix.Tasks.Host.Converge do
 
     Report.finish("host.converge", [item], opts)
   end
+
+  defp proxy_note(nil), do: []
+  defp proxy_note(target), do: ["reaches the hosts through the SOCKS5 proxy #{target}"]
 
   defp own_options([], opts, forwarded), do: {opts, Enum.reverse(forwarded)}
 
