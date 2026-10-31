@@ -7,6 +7,59 @@ defmodule Gatehouse.OpenSpec.StatusTest do
 
   @settings Gatehouse.OpenSpec.validate([])
 
+  describe "operator markers" do
+    defp tree_with(tasks) do
+      %Tree{
+        changes: [
+          %{
+            id: "a-change",
+            yaml_path: "c/.openspec.yaml",
+            yaml: "status: in-progress\n",
+            tasks_path: "c/tasks.md",
+            tasks: tasks
+          }
+        ]
+      }
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Status/operator-only-change-waits-apart"
+    test "a change whose only unticked tasks carry the marker is operator-waiting, not open" do
+      tree = tree_with("- [x] 1.1 Done\n- [ ] 1.2 Rotate the key {operator: holds the key}\n")
+
+      assert [
+               %{
+                 id: "a-change",
+                 open: 0,
+                 operator: [%{task: "1.2 Rotate the key", what: "holds the key"}]
+               }
+             ] = Status.waiting(tree)
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Status/mixed-change-counts-its-open-work"
+    test "open work and a wrapped operator task are told apart" do
+      tree =
+        tree_with("- [ ] 1.1 Build it\n- [ ] 1.2 Rotate\n  the key {operator: holds the key}\n")
+
+      assert [%{open: 1, operator: [%{task: "1.2 Rotate the key"}]}] = Status.waiting(tree)
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Status/ticked-operator-task-waits-for-nothing"
+    test "a ticked marker waits for nothing, and a change with no unticked task is not listed" do
+      assert Status.waiting(tree_with("- [x] 1.1 Rotate {operator: holds the key}\n")) == []
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Status/empty-operator-marker-is-a-finding"
+    test "an empty marker is a finding naming the task" do
+      tree = tree_with("- [ ] 1.2 Rotate the key {operator: }\n")
+
+      assert [%{rule: "operator marker", file: "c/tasks.md", message: message}] =
+               Status.marker_findings(tree)
+
+      assert message =~ "1.2 Rotate the key"
+      assert Enum.any?(Status.tree_findings(tree, @settings), &(&1.rule == "operator marker"))
+    end
+  end
+
   describe "the field is present" do
     test "a body with no status: line states none" do
       assert Status.status_of("id: narrate-the-wait\nblast_radius: small\n") == nil
