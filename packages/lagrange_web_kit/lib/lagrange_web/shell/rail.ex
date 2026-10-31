@@ -110,6 +110,11 @@ defmodule LagrangeWeb.Shell.Rail do
   attr(:archived, :map, default: nil, doc: "`studio/FR-591`: the opened archive, or `nil`.")
   attr(:rail_delete, :map, default: nil, doc: "`studio/FR-592`: the item a delete asks about.")
 
+  attr(:mark, :boolean,
+    default: false,
+    doc: "`studio/FR-1007`: draw the selected session as one mark moved on the client."
+  )
+
   slot(:beneath, doc: "D96: the agent chat, beneath the project tree.")
 
   slot(:account, doc: "`studio/FR-552`: the account control, beside the logo in the heading.")
@@ -376,6 +381,7 @@ defmodule LagrangeWeb.Shell.Rail do
             projects={@projects}
             open_project_id={@open_project_id}
             selected_conversation_id={@selected_conversation_id}
+            mark={@mark}
           />
           <Archive.archived_entry :if={@projects != [] or @archived} archived={@archived} />
         </ScrollArea.scroll_area>
@@ -555,6 +561,7 @@ defmodule LagrangeWeb.Shell.Rail do
   attr(:projects, :list, required: true, doc: "As `rail/1`'s.")
   attr(:open_project_id, :string, default: nil)
   attr(:selected_conversation_id, :string, default: nil)
+  attr(:mark, :boolean, default: false, doc: "As `rail/1`'s.")
 
   @doc """
   Every project with its sessions, as one navigation rendered in both
@@ -585,7 +592,9 @@ defmodule LagrangeWeb.Shell.Rail do
       id="studio-session-history"
       label={gettext("Sessions")}
       part="session-history"
-      class="h-full p-0 [&_li[data-pinned]]:order-first"
+      mark={@mark}
+      phx-hook={@mark && "LagrangeWeb.Shell.Rail.RailMark"}
+      class={["h-full p-0 [&_li[data-pinned]]:order-first", @mark && "relative isolate"]}
     >
       <%!-- Rows are `w-full`, sessions indented `ps-ax-500` under the project
             heading. ⚠️ Use `pe-`/`py-` with `ps-`, not `px-` plus a `ps-`
@@ -612,6 +621,61 @@ defmodule LagrangeWeb.Shell.Rail do
         </p>
       </:empty>
     </SideNav.side_nav>
+    <script :if={@mark} :type={Phoenix.LiveView.ColocatedHook} name=".RailMark">
+      export default {
+        mounted() {
+          this.mark = this.el.querySelector("[data-part='side-nav-mark']")
+          this.at = null
+          this.place = () => {
+            const row = this.el.querySelector("[data-part='session-option'][aria-current]")
+            const box = row?.getBoundingClientRect()
+            if (!row) {
+              delete this.el.dataset.markReady
+              this.at = null
+              return
+            }
+            if (!box.height) {
+              this.hidden = true
+              return
+            }
+            const frame = this.el.getBoundingClientRect()
+            const next = { row, x: box.left - frame.left, y: box.top - frame.top, w: box.width, h: box.height }
+            const last = this.at
+            if (last && last.row === next.row && last.x === next.x && last.y === next.y && last.w === next.w && last.h === next.h) {
+              this.el.dataset.markReady = ""
+              return
+            }
+            const travel = !this.hidden && last !== null && last.row !== next.row
+            this.hidden = false
+            if (!travel) { this.mark.style.transition = "none" }
+            this.mark.style.width = `${next.w}px`
+            this.mark.style.height = `${next.h}px`
+            this.mark.style.transform = `translate(${next.x}px, ${next.y}px)`
+            if (!travel) {
+              void this.mark.offsetWidth
+              this.mark.style.transition = ""
+            }
+            this.at = next
+            this.el.dataset.markReady = ""
+          }
+          this.changed = new MutationObserver(this.place)
+          this.changed.observe(this.el, {
+            attributes: true,
+            childList: true,
+            subtree: true,
+            attributeFilter: ["aria-current", "data-pinned"]
+          })
+          this.sized = new ResizeObserver(this.place)
+          this.sized.observe(this.el)
+          this.place()
+        },
+        updated() { this.place() },
+        destroyed() {
+          this.changed.disconnect()
+          this.sized.disconnect()
+        }
+      }
+    </script>
     """
   end
 
