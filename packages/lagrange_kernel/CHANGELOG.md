@@ -62,6 +62,13 @@
 
 ### Breaking
 
+- `Lagrange.Effects`, `Lagrange.Effects.Outbox` (with `Lagrange.Effects.Outbox.enqueue/2`)
+  and `Lagrange.Effects.Workers.RunEffect` are gone: use `Lagrange.Outbox` and
+  `Lagrange.Outbox.Workers.RunEffect`. Ship
+  `priv/templates/migrations/move_jobs_to_the_outbox_worker.exs` and
+  `move_the_old_slot_jobs_to_the_outbox_worker.exs` first; a job still waiting
+  under the old worker name no longer runs.
+
 - `Lagrange.Platform.Release.migrated/1` is internal; no product calls it.
 
 - `Lagrange.Platform.Release.migrate/1` is `migrate/0`, and

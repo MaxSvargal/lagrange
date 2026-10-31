@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/platform_migrations.ex Code.eval_file
-dead Lagrange.Effects.Outbox.enqueue/2
 dead Lagrange.Metering.child_spec/1
 dead Lagrange.Operators.OwnActs.passkey_regressed/1
 dead Lagrange.Passkeys.Strategy.transform/2

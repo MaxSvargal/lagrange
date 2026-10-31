@@ -51,7 +51,7 @@ defmodule LagrangeKernel.MixProject do
         Passkeys: ~r/^Lagrange\.Passkeys(\.|$)/,
         Operators: ~r/^Lagrange\.Operators(\.|$)/,
         Metering: ~r/^Lagrange\.Metering(\.|$)/,
-        Outbox: ~r/^Lagrange\.(Outbox|Effects)(\.|$)/,
+        Outbox: ~r/^Lagrange\.Outbox(\.|$)/,
         Webhooks: ~r/^Lagrange\.Webhooks(\.|$)/,
         Verification: ~r/^Lagrange\.Verification(\.|$)/,
         Mail: ~r/^Lagrange\.Mailer(\.|$)/,

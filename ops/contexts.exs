@@ -71,7 +71,6 @@
     exports: [Lagrange.Billing.Providers.Stripe.Request]
   ],
   "Deliverables" => [layer: :l2, exports: []],
-  "Effects" => [layer: :l1, rank: 1, exports: []],
   "Outbox" => [
     layer: :l1,
     rank: 0,
