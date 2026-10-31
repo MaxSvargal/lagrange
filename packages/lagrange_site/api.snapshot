@@ -67,3 +67,4 @@ module LagrangeSite.Html
 module LagrangeSite.Links
 module LagrangeSite.Nav
 module LagrangeSite.Robots
+module Mix.Tasks.LagrangeSite.RefreshFontCatalog

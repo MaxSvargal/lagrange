@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix lagrange_site.refresh_font_catalog` regenerates the embedded font catalog.
+
 ### Breaking
 
 - `Robots.agent/0` defaults to `lagrange-reference`; set

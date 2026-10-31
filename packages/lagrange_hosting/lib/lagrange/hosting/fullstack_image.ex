@@ -44,7 +44,6 @@ defmodule Lagrange.Hosting.FullstackImage do
         )
   @dockerfile "docker/Dockerfile.sandbox-fullstack"
   @service_port 4000
-  @repository "axonn-sandbox-fullstack"
 
   @bake_inputs [
                  @dockerfile,
@@ -72,11 +71,9 @@ defmodule Lagrange.Hosting.FullstackImage do
                |> Base.encode16(case: :lower)
                |> binary_part(0, 12)
 
-  @image "#{@repository}:#{@bake_digest}"
-
-  @doc "The digest-tagged image."
+  @doc "The digest-tagged image, under the product's name."
   @spec image() :: String.t()
-  def image, do: @image
+  def image, do: "#{Lagrange.Config.product_slug()}-sandbox-fullstack:#{@bake_digest}"
 
   @doc "The port the application inside the image listens on."
   @spec service_port() :: pos_integer()
@@ -139,7 +136,7 @@ defmodule Lagrange.Hosting.FullstackImage do
     case ensure_built(run) do
       {:error, {:build_failed, output}} ->
         raise """
-        could not build #{@image} from #{@dockerfile}.
+        could not build #{image()} from #{@dockerfile}.
 
         The image was absent, so a build was required -- the tag carries the
         Dockerfile's digest, so this means the file changed (or was never built
@@ -149,7 +146,7 @@ defmodule Lagrange.Hosting.FullstackImage do
         """
 
       {:error, reason} ->
-        raise "could not build #{inspect(@image)} from #{@dockerfile}: #{inspect(reason)}"
+        raise "could not build #{inspect(image())} from #{@dockerfile}: #{inspect(reason)}"
 
       _present_or_built ->
         :ok
@@ -160,16 +157,16 @@ defmodule Lagrange.Hosting.FullstackImage do
     do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:rebuild] == true
 
   defp image_present?(run) do
-    match?({_, 0}, run.("docker", ["image", "inspect", @image], stderr_to_stdout: true))
+    match?({_, 0}, run.("docker", ["image", "inspect", image()], stderr_to_stdout: true))
   end
 
   defp build(run) do
-    case run.("docker", ["build", "-f", @dockerfile, "-t", @image, "."],
+    case run.("docker", ["build", "-f", @dockerfile, "-t", image(), "."],
            cd: @root,
            stderr_to_stdout: true
          ) do
       {_output, 0} ->
-        LagrangeBrowser.ImagePrune.superseded(@image, run)
+        LagrangeBrowser.ImagePrune.superseded(image(), run)
         :built
 
       {output, _status} ->

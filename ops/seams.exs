@@ -13,6 +13,9 @@
     "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   ],
   "http_seam" => %{
+    "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
+      "an operator's mix task that refreshes a checked-in catalog; it never " <>
+        "runs in a product",
     "packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex" =>
       "writes routes to the edge proxy's admin API over a unix socket, which " <>
         "Finch dials and Lagrange.Http's options do not; it is this platform's " <>
@@ -172,6 +175,7 @@
         "run's own stage list, which the code interface reads whole"
   },
   "req_through_http" => [
+    "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex",
