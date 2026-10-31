@@ -1,19 +1,19 @@
 # Bytes per agent doc; docs.rules reports a doc over its row or with none.
 # `mix docs.rules --write` lowers rows.
 CLAUDE.md 4238
-docs/agents/baseline-and-collisions.md 5322
-docs/agents/codemap.md 5180
-docs/agents/conventions.md 15536
-docs/agents/domain.md 3819
-docs/agents/gates.md 15452
-docs/agents/issue-tracker.md 3657
-docs/agents/measurements.md 17584
-docs/agents/skills.md 7372
-docs/agents/testing-evidence.md 9306
-docs/agents/testing-fixtures.md 8460
-docs/agents/testing-practices.md 5610
-docs/agents/testing-pipelines.md 11612
-docs/agents/testing-runs.md 6609
-docs/agents/testing-tiers.md 3551
-docs/agents/testing.md 7470
+docs/agents/baseline-and-collisions.md 5320
+docs/agents/codemap.md 5170
+docs/agents/conventions.md 15533
+docs/agents/domain.md 3768
+docs/agents/gates.md 14599
+docs/agents/issue-tracker.md 3654
+docs/agents/measurements.md 5768
+docs/agents/skills.md 7309
+docs/agents/testing-evidence.md 9298
+docs/agents/testing-fixtures.md 8446
+docs/agents/testing-practices.md 5607
+docs/agents/testing-pipelines.md 11605
+docs/agents/testing-runs.md 6608
+docs/agents/testing-tiers.md 3548
+docs/agents/testing.md 7342
 docs/agents/triage-labels.md 3161

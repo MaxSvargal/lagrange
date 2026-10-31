@@ -87,14 +87,13 @@ Split work by concurrency, not by the task list.
   [`triage-labels.md`](triage-labels.md)).
 - **Forbidden structures**: `mattpocock:domain-modeling` and
   `grill-with-docs` author `CONTEXT.md` and `docs/adr/` ([`domain.md`](domain.md)).
-  `.claude/hooks/guard-forbidden-docs.py` refuses those writes. `grill-me`
-  and `grilling` stay.
+  `grill-me` and `grilling` stay.
 - **Wrong stack**: `migrate-to-shoehorn`, `setup-ts-deep-modules`,
   `typescript-best-practices`, `setup-pre-commit`, `scaffold-exercises`.
 - **Replaced by the runner**: `spec-kit-orchestration` and
   `spec-kit-artifacts`, deleted; loop control is `.loop/`, the artifact
   chain is OpenSpec's.
-- **Superseded**: `mattpocock:code-review` (by `mix openspec.ash.verify
+- **Superseded**: `mattpocock:code-review` (by Axonn's `mix openspec.ash.verify
   --strict` and the built-in `code-review`), `caveman-review`.
 
 **Caveman is typed, off by default.** It trims the replies a person reads. Turn

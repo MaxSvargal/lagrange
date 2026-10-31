@@ -38,8 +38,8 @@ then `/<behaviour>`.** The module must be defined in `lib`, `dev`,
 arity (`defp` does not count). A key that is neither a subject nor a scenario
 id is an orphan. (unenforced)
 
-`mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
-test, or an `Lagrange.Examples` example, that fails with "body not written".
+Axonn's `mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
+test or `Lagrange.Examples` example, that fails with "body not written".
 
 ## Properties over examples
 
@@ -65,9 +65,9 @@ closure holds the file, then each mutant compiled over the original through
 never written. `--dry-run` prints the plan; `--report` writes counts to
 `_build/mutation/report.json`. A survivor means the suite asserts your
 implementation rather than the requirement: the fix is a better oracle, not
-more coverage. It runs on demand only, never in a gate. `mix mutants.check`
-fails `mix verify` when a behavior-changing task is ticked with no record: it
-catches a missing record, not a missing injection, which is why `mix mutate`
+more coverage. It runs on demand, never in a gate. Axonn's `mix mutants.check`
+fails its `mix verify` when a behavior-changing task is ticked with no record: it
+catches a missing record, not a missing injection, so `mix mutate`
 writes the record from a mutant it watched die. (unenforced)
 
 **The record grammar.** Two lines, indented under the task, written by `mix
@@ -101,7 +101,7 @@ needs no record says so, with a reason, anywhere in its own block:
   other {no-behavior: prose and one config rule; no logic to inject a fault into}
 ```
 
-`mix mutants.check` reads that marker and nothing else about intent. An
+That check reads that marker and nothing else about intent. An
 opt-in marker would be forgotten in silence; a forgotten opt-out costs a red
 gate. The reason is mandatory. The alternatives are in
 [`measurements.md`](measurements.md).

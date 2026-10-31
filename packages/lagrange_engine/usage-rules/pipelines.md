@@ -127,8 +127,8 @@ end
   droughts:]`. A flat option, or one under the wrong concern, fails the
   build naming its concern. `Lagrange.Engine.RoleOptions.all/0` lists every
   option with its concern, default,
-  meaning and the engine function that reads it; `mix engine.explain
-  <pipeline>` prints a pipeline's roles with the readers of what they
-  declare. The list's length is capped by
+  meaning and the engine function that reads it;
+  `Lagrange.Engine.Explain.pipeline/1` renders a pipeline's roles with the
+  readers of what they declare. The list's length is capped by
   `ops/baselines/role_options.ceiling`: fold a new option into an existing
   concern's before raising it.
