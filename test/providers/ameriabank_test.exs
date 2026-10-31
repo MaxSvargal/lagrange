@@ -56,7 +56,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     )
   end
 
-  describe "design/FR-433/S1" do
+  describe "starting a payment" do
     test "one payment of the exact dram amount under an integer number, naming the order" do
       assert {:ok, %{ref: ref, redirect: redirect}} =
                AmeriaBank.start(
@@ -129,7 +129,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-433/S2" do
+  describe "the order number's range" do
     test "a number outside 1..2147483647 starts nothing and sends nothing" do
       with_config(:lagrange_payments, order_numbers: Overflowing)
 
@@ -158,7 +158,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     refute AmeriaBank.configured?()
   end
 
-  describe "design/FR-433/S9" do
+  describe "a payment started in test" do
     test "a payment started in test stays on the test host and its amount rule after a switch to live" do
       with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "test"))
       {:ok, %{ref: ref}} = AmeriaBank.start(@order, "https://shop.example/r", "order-k-5")
@@ -183,7 +183,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-433/S3" do
+  describe "the mode's host and amount" do
     setup do
       with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "test"))
       :ok
@@ -278,7 +278,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-433/S5" do
+  describe "a started payment naming another order" do
     test "a started payment that names another order, or none, is renumbered once and never sent to" do
       with_config(:lagrange_payments,
         order_numbers: Counting,
@@ -317,7 +317,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-433/S6" do
+  describe "a key numbered too long ago" do
     test "a key numbered longer ago than the page lives is renumbered before its one InitPayment" do
       for {minutes, renumbered?} <- [{21, true}, {5, false}] do
         taken_at = DateTime.add(DateTime.utc_now(), -minutes * 60, :second)
@@ -341,7 +341,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-433/S10 and S12" do
+  describe "a price in fractions of a dram" do
     test "a price in fractions of a dram is refused with nothing sent, and the log names whole dram" do
       order = %{
         @order
@@ -600,7 +600,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     edges |> Enum.chunk_every(2, 1, :discard) |> Enum.map(fn [a, b] -> b - a end)
   end
 
-  describe "design/FR-446/S1" do
+  describe "a currency the account takes" do
     @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/taken-currency-sent"
 
     test "a USD order on a merchant taking AMD and USD is sent as 20 in currency 840" do
@@ -617,7 +617,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-446/S2" do
+  describe "a currency the account does not take" do
     @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/currency-not-taken-refused"
 
     test "a EUR order on a merchant taking AMD alone is refused before any request" do
@@ -632,7 +632,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  describe "design/FR-446/S3" do
+  describe "test mode's ten dram" do
     @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/test-mode-sends-ten-amd"
 
     setup do
