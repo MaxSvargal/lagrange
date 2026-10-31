@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   whichever test happened to touch the database first -- so the operator reads
   a `DBConnection.ConnectionError` under a test name that has nothing to do
   with the cause, repeated once per test, several hundred times. With
-  `axonn-dev-pg` stopped, the useful information is one line in a 3,000-line
+  the dev database stopped, the useful information is one line in a 3,000-line
   scroll, and the visible symptom is "the suite is failing".
 
   One connection attempt before anything boots costs a few milliseconds and
@@ -23,7 +23,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
 
   `mix test` starting a long-lived container as a side effect is a surprise:
   the container is still running when the suite ends, on a port the operator
-  did not ask to have bound. Set `AXONN_DB_AUTOSTART=1` and this will run the
+  did not ask to have bound. Set `LAGRANGE_DB_AUTOSTART=1` and this will run the
   compose service and wait for it -- opt in, so the operator who wants that
   convenience has said so, and the one who does not gets a command to copy.
 
@@ -32,10 +32,11 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
 
   ## Scope
 
-  `apps/axonn`'s own suite does not need this: `mix axonn.test.container`
-  gives that invocation a Postgres of its own. This is for the apps that
-  connect to a server they did not create -- `apps/axonn_web`, and
-  `apps/axonn` when `AXONN_DB_HOST` opts out of the container.
+  A suite that starts a Postgres of its own does not need this. This is for the
+  apps that connect to a server they did not create.
+
+  `AXONN_DB_AUTOSTART` is read when `LAGRANGE_DB_AUTOSTART` is unset, until
+  2026-12-31.
 
       mix lagrange.db.preflight
   """
@@ -62,7 +63,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
         :ok
 
       {:error, reason} ->
-        if Lagrange.Env.get("AXONN_DB_AUTOSTART") in ~w(1 true) do
+        if autostart?() do
           autostart(host, port, reason)
         else
           Mix.raise(unreachable_message(host, port, reason))
@@ -94,7 +95,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
 
     if is_nil(System.find_executable("docker")) do
       Mix.raise("""
-      AXONN_DB_AUTOSTART is set and nothing is listening on #{host}:#{port},
+      LAGRANGE_DB_AUTOSTART is set and nothing is listening on #{host}:#{port},
       but `docker` is not on PATH, so there is nothing here to start.
 
       #{unreachable_message(host, port, reason)}
@@ -184,9 +185,24 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
 
         Or have this step start it for you, every run:
 
-            AXONN_DB_AUTOSTART=1 mix test
+            LAGRANGE_DB_AUTOSTART=1 mix test
         """
     end
+  end
+
+  defp autostart? do
+    value = Lagrange.Env.get("LAGRANGE_DB_AUTOSTART") || old_autostart()
+    value in ~w(1 true)
+  end
+
+  defp old_autostart do
+    value = Lagrange.Env.get("AXONN_DB_AUTOSTART")
+
+    if value,
+      do:
+        Mix.shell().info("AXONN_DB_AUTOSTART is read until 2026-12-31; use LAGRANGE_DB_AUTOSTART")
+
+    value
   end
 
   defp unreachable_message(host, port, reason) do

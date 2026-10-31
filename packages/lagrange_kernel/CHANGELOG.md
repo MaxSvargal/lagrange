@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix lagrange.db.preflight` reads `LAGRANGE_DB_AUTOSTART`, and
+  `AXONN_DB_AUTOSTART` until 2026-12-31 with one line naming the new variable.
+
 - `mix lagrange_kernel.upgrade` reads a product's `config/runtime.exs` and
   `apps/*/config/runtime.exs` on disk again; the old-names step no longer
   raises `{:badpattern, :missing_delimiter}` outside Igniter's test mode, and
