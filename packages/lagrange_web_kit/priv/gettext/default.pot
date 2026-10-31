@@ -1305,11 +1305,6 @@ msgstr ""
 msgid "Save these pages into the template this conversation edits."
 msgstr ""
 
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Saving…"
-msgstr ""
-
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Schedules"
@@ -1475,6 +1470,11 @@ msgstr ""
 msgid "Stopped (%{cause})"
 msgstr ""
 
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Stopping…"
+msgstr ""
+
 #: lib/lagrange_web/shell/rail.ex
 #, elixir-autogen, elixir-format
 msgid "Switch between the agent and the sessions"
@@ -1508,6 +1508,11 @@ msgstr ""
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "That passkey could not sign you in."
+msgstr ""
+
+#: lib/lagrange_web/shell/rail/archive.ex
+#, elixir-autogen, elixir-format
+msgid "The archive could not be read."
 msgstr ""
 
 #: lib/lagrange_web/shell/wording.ex
@@ -1862,6 +1867,11 @@ msgstr ""
 #: lib/lagrange_web/shell/transcript/presenter.ex
 #, elixir-autogen, elixir-format
 msgid "You"
+msgstr ""
+
+#: lib/lagrange_web/shell/layout.ex
+#, elixir-autogen, elixir-format
+msgid "You are offline. Nothing changed; try again once you are back."
 msgstr ""
 
 #: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
