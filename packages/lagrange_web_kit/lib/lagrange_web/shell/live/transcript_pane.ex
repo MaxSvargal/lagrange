@@ -169,7 +169,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   end
 
   @doc """
-  `studio/FR-1006`: a conversation's last turns as markup, read through
+  A conversation's last turns as markup, read through
   `read.scope` with nothing assigned or subscribed to, or `nil` when that scope
   sees no turns. Runs off the LiveView's process.
   """

@@ -91,7 +91,7 @@ defmodule LagrangeWeb.Shell.Transcript do
   attr(:panes, :any, default: nil)
 
   @doc """
-  `studio/FR-1006`: turns drawn with no `LiveComponent`, so they can become a
+  Turns drawn with no `LiveComponent`, so they can become a
   string off the LiveView's process.
   """
   def turns_at_rest(assigns) do
