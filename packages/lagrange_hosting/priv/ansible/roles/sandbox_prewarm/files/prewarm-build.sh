@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${INPUTS_DIR:?}" "${ERLANG:?}" "${ELIXIR:?}" "${DEST:?}" "${INPUTS:?}"
+: "${MIX_EXS_BASE64:?}" "${MIX_LOCK_BASE64:?}" "${ERLANG:?}" "${ELIXIR:?}" "${DEST:?}" "${INPUTS:?}"
 
 BUNDLERS="mix run --no-start --no-compile -e 'Application.put_env(:esbuild, :version, \"0.25.4\"); Application.put_env(:esbuild, :path, \"/workspace/bin/esbuild\"); Esbuild.install()' && mix run --no-start --no-compile -e 'Application.put_env(:tailwind, :version, \"4.1.12\"); Application.put_env(:tailwind, :path, \"/workspace/bin/tailwind\"); Tailwind.install()'"
 
@@ -9,7 +9,8 @@ stage="$DEST.new.$$"
 old="$DEST.old.$$"
 rm -rf -- "$stage"
 install -d -m 0755 -- "$stage"
-cp -- "$INPUTS_DIR/mix.exs" "$INPUTS_DIR/mix.lock" "$stage/"
+printf '%s' "$MIX_EXS_BASE64" | base64 -d >"$stage/mix.exs"
+printf '%s' "$MIX_LOCK_BASE64" | base64 -d >"$stage/mix.lock"
 
 binds=()
 for root in /usr /lib /lib64 /bin /sbin /etc; do
@@ -46,8 +47,8 @@ fi
 
 [ -z "${RESOLVED_LOCK:-}" ] || cp -- "$stage/mix.lock" "$RESOLVED_LOCK"
 
-if ! cmp -s -- "$stage/mix.lock" "$INPUTS_DIR/mix.lock"; then
-	diff -- "$INPUTS_DIR/mix.lock" "$stage/mix.lock" >&2 || true
+if ! cmp -s -- "$stage/mix.lock" <(printf '%s' "$MIX_LOCK_BASE64" | base64 -d); then
+	diff -- <(printf '%s' "$MIX_LOCK_BASE64" | base64 -d) "$stage/mix.lock" >&2 || true
 	rm -rf -- "$stage"
 	printf 'mix deps.get rewrote the prebuilt lock; %s is unchanged\n' "$DEST" >&2
 	exit 1

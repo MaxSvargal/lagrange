@@ -21,14 +21,34 @@
   loop: "{{ lagrange_env_stamp_paths }}"
   register: lagrange_env_stamps
 
-- name: The release environment
-  ansible.builtin.template:
-    src: "{{ lagrange_release_env_template }}"
-    dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
-    owner: "{{ lagrange_product }}"
-    group: "{{ lagrange_product }}"
-    mode: "0600"
-  no_log: true
+- name: The release environment, whose failure reports no secret
+  block:
+    - name: The release environment
+      ansible.builtin.template:
+        src: "{{ lagrange_release_env_template }}"
+        dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
+        owner: "{{ lagrange_product }}"
+        group: "{{ lagrange_product }}"
+        mode: "0600"
+      no_log: true
+      ignore_errors: false
+  rescue:
+    - name: The template renders with every secret and existing value empty, so its error can quote none
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.template', lagrange_release_env_template, template_vars=lagrange_env_valueless) is string
+        quiet: true
+      vars:
+        lagrange_env_valueless:
+          lagrange_secret_values: "{{ dict(lagrange_secret_values | zip_longest([], fillvalue='')) }}"
+          lagrange_env_existing: "{{ dict(lagrange_env_existing | zip_longest([], fillvalue='')) }}"
+
+    - name: Why the release environment was not written
+      ansible.builtin.fail:
+        msg: >-
+          /etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written:
+          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result
+          else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
+          ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
 
 - name: Operator-supplied secrets still missing
   ansible.builtin.debug:

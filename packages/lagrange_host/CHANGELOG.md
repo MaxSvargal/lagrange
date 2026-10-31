@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `platform`: a failed write of the release environment says why without
+  printing a value: the template is rendered again with every secret and
+  existing value empty, and a failure only the real values cause reports its
+  error type alone. The tasks that read the existing file carry `no_log`, so
+  `-v` no longer prints its values.
 - `bootstrap.sh` ships the framework's `services.env` at
   `deps/lagrange/services.env` and the product's at `services.env`, and runs
   the playbook with `lagrange_repo_root` and `LAGRANGE_REPO_ROOT` set to the

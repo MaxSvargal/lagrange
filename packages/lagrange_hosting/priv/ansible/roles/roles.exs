@@ -8,6 +8,9 @@
   ],
   parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},
   vars: %{
+    "lagrange_pgb_socket_dir" => "/run/{{ lagrange_product }}-db",
+    "lagrange_pgb_port" => 6432,
+    "lagrange_provisioner_role" => "lagrange_provisioner",
     "lagrange_platform_capabilities" =>
       ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
     "lagrange_release_env_required" => [
