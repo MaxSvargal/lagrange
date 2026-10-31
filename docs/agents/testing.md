@@ -110,5 +110,3 @@ hand (`verification/FR-029` to `FR-037`).
   fails on a
   bound port with no entry.
 
-The pilot's counts and what it kept:
-[`measurements.md`](measurements.md#surfaces-before-derived-suites-surfaces-and-journeys).
