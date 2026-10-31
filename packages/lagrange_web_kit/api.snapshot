@@ -52,6 +52,8 @@ fun LagrangeWeb.Interaction.Telemetry.declined/2
 fun LagrangeWeb.Interaction.Telemetry.declined/3
 fun LagrangeWeb.Interaction.Telemetry.events/0
 fun LagrangeWeb.Interaction.Telemetry.outcomes/0
+fun LagrangeWeb.Interaction.Telemetry.painted/3
+fun LagrangeWeb.Interaction.Telemetry.painted/4
 fun LagrangeWeb.Interaction.Telemetry.resolved/3
 fun LagrangeWeb.Interaction.Telemetry.resolved/4
 fun LagrangeWeb.Interaction.Telemetry.responded/2

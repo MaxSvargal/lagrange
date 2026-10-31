@@ -137,6 +137,7 @@ defmodule LagrangeWeb.Shell.Chat do
             id="studio-transcript-skeleton"
             aria-hidden="true"
             data-part="transcript-skeleton"
+            data-optimistic-stand-in="skeleton"
             class="pointer-events-none absolute inset-0 flex flex-col gap-ax-300 p-ax-100 opacity-0"
           >
             <Skeleton.skeleton class="h-4 w-3/4" />

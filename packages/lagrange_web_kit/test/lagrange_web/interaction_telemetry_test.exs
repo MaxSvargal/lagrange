@@ -262,4 +262,24 @@ defmodule LagrangeWeb.InteractionTelemetryTest do
       end
     end
   end
+
+  describe "painted/3" do
+    test "carries the duration and the three facts" do
+      facts = %{kind: :view, copy: false, skeleton: true}
+      Telemetry.painted(:studio_view_select, 120, facts)
+
+      assert_received {:telemetry, [:lagrange, :web, :interaction, :painted], %{duration: 120},
+                       %{key: :studio_view_select, kind: :view, copy: false, skeleton: true}}
+    end
+
+    test "refuses a kind outside the bounded set" do
+      assert_raise FunctionClauseError, fn ->
+        Telemetry.painted(
+          :studio_view_select,
+          120,
+          %{kind: opaque(:other), copy: false, skeleton: false}
+        )
+      end
+    end
+  end
 end

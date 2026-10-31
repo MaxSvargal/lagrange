@@ -319,6 +319,7 @@ product LagrangeWebKit.Routes.verify!/1
 test-only LagrangeWeb.Interaction.Telemetry.declined/3
 test-only LagrangeWeb.Interaction.Telemetry.events/0
 test-only LagrangeWeb.Interaction.Telemetry.outcomes/0
+test-only LagrangeWeb.Interaction.Telemetry.painted/4
 test-only LagrangeWeb.Interaction.address_effects/0
 test-only LagrangeWeb.Interaction.forced_confirmed?/1
 test-only LagrangeWeb.Interaction.forced_confirmed_effects/0
