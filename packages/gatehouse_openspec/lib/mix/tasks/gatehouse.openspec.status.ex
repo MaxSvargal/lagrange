@@ -3,11 +3,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   @shortdoc "Fails when a change's status is missing, unknown or contradicts its tasks"
   @moduledoc """
   Fails when a change's `status:` is missing, outside the configured
-  vocabulary, or `draft` with a task ticked.
+  vocabulary, or `draft` with a task ticked, or when a task carries an empty
+  `{operator: }`.
 
       mix gatehouse.openspec.status
-      mix gatehouse.openspec.status --fix    # applies the configured renames and draft -> in-progress
-      mix gatehouse.openspec.status --list   # every offender, with its reason
+      mix gatehouse.openspec.status --fix      # applies the configured renames and draft -> in-progress
+      mix gatehouse.openspec.status --list     # every offender, with its reason
+      mix gatehouse.openspec.status --waiting  # open work, then the tasks waiting on the operator
 
   `--fix` never fills in a missing status.
   """
@@ -17,26 +19,46 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _, _} = OptionParser.parse(argv, strict: [fix: :boolean, list: :boolean])
+    {opts, _, _} =
+      OptionParser.parse(argv, strict: [fix: :boolean, list: :boolean, waiting: :boolean])
+
     root = Gatehouse.Config.root()
     settings = Gatehouse.OpenSpec.settings(root)
-    rows = Status.rows(Tree.load(root, settings), settings)
+    tree = Tree.load(root, settings)
+    rows = Status.rows(tree, settings)
     offenders = Enum.reject(rows, &(&1.verdict == :ok))
     offenders = if opts[:fix], do: Status.fix(root, offenders, settings), else: offenders
-    lines = Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}")
+    markers = Status.marker_findings(tree)
+
+    lines =
+      Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
+        Enum.map(markers, &"  #{&1.file}  #{&1.message}")
 
     if opts[:list], do: Enum.each(lines, &Mix.shell().info(&1))
+    if opts[:waiting], do: print_waiting(Status.waiting(tree))
 
-    case offenders do
+    case lines do
       [] ->
         Mix.shell().info("openspec status: #{length(rows)} changes, all stated")
 
       _ ->
         Mix.raise("""
-        #{length(offenders)} of #{length(rows)} changes do not state a usable status:
+        #{length(lines)} findings over #{length(rows)} changes' status and operator markers:
         #{Enum.join(lines, "\n")}
-        Fix: `mix gatehouse.openspec.status --fix` rewrites the mechanical ones; set the rest by hand, one of #{Enum.join(settings[:statuses], " | ")}
+        Fix: `mix gatehouse.openspec.status --fix` rewrites the mechanical ones; set the rest by hand, one of #{Enum.join(settings[:statuses], " | ")}; give each empty `{operator: }` its text
         """)
+    end
+  end
+
+  defp print_waiting(rows) do
+    Mix.shell().info("open work:")
+    for %{id: id, open: open} <- rows, open > 0, do: Mix.shell().info("  #{id}: #{open} open")
+
+    Mix.shell().info("operator-waiting:")
+
+    for %{id: id, operator: [_ | _] = tasks} <- rows do
+      Mix.shell().info("  #{id}:")
+      for %{task: task, what: what} <- tasks, do: Mix.shell().info("    #{task} -- #{what}")
     end
   end
 end

@@ -4,6 +4,9 @@ defmodule Gatehouse.OpenSpec.Status do
   `statuses:` vocabulary, and not `draft` beside a ticked task. `fix/2`
   makes the mechanical moves only: each `renames:` entry, and `draft` ->
   `in-progress` where a box is ticked. A missing `status:` needs a person.
+
+  A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
+  it apart from open work, and a marker with no text is a finding.
   """
 
   @behaviour Gatehouse.Check
@@ -13,6 +16,7 @@ defmodule Gatehouse.OpenSpec.Status do
 
   @task_line ~r/^\s*- \[(?<box>[ xX])\]/
   @status_line ~r/^status:[ \t]*(?<status>\S+)[ \t]*$/m
+  @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
   @impl true
   def findings(root) do
@@ -23,8 +27,73 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc "The offenders of an already read `tree`, as findings."
   @spec tree_findings(Tree.t(), keyword()) :: [Finding.t()]
   def tree_findings(%Tree{} = tree, settings \\ Gatehouse.OpenSpec.settings()) do
-    for row <- offenders(tree, settings),
-        do: %Finding{rule: "change status", file: row.file, message: reason(row, settings)}
+    status =
+      for row <- offenders(tree, settings),
+          do: %Finding{rule: "change status", file: row.file, message: reason(row, settings)}
+
+    status ++ marker_findings(tree)
+  end
+
+  @doc false
+  @spec marker_findings(Tree.t()) :: [Finding.t()]
+  def marker_findings(%Tree{} = tree) do
+    for change <- tree.changes,
+        %{text: text} <- tasks(change.tasks),
+        operator_what(text) == "" do
+      %Finding{
+        rule: "operator marker",
+        file: change.tasks_path,
+        message: "`#{strip_marker(text)}` carries `{operator: }` with no text"
+      }
+    end
+  end
+
+  @doc false
+  @spec waiting(Tree.t()) :: [%{id: String.t(), operator: [map()], open: non_neg_integer()}]
+  def waiting(%Tree{} = tree) do
+    for change <- tree.changes,
+        unticked = for(task <- tasks(change.tasks), not task.ticked?, do: task.text),
+        unticked != [] do
+      operator =
+        for text <- unticked,
+            what = operator_what(text),
+            what != "",
+            do: %{task: strip_marker(text), what: what}
+
+      %{id: change.id, operator: operator, open: length(unticked) - length(operator)}
+    end
+  end
+
+  defp operator_what(text) do
+    case Regex.named_captures(@operator, text) do
+      nil -> nil
+      %{"what" => what} -> String.trim(what)
+    end
+  end
+
+  defp strip_marker(text), do: String.replace(text, @operator, "")
+
+  defp tasks(nil), do: []
+
+  defp tasks(body) do
+    body
+    |> String.split("\n")
+    |> Enum.reduce([], fn line, acc ->
+      case {Regex.named_captures(@task_line, line), acc} do
+        {%{"box" => box}, _} ->
+          text = line |> String.replace(~r/^\s*- \[[ xX]\]\s*/, "") |> String.trim()
+          [%{ticked?: String.downcase(box) == "x", text: text} | acc]
+
+        {nil, [task | rest]} ->
+          if String.match?(line, ~r/^\s+\S/),
+            do: [%{task | text: task.text <> " " <> String.trim(line)} | rest],
+            else: acc
+
+        {nil, []} ->
+          acc
+      end
+    end)
+    |> Enum.reverse()
   end
 
   @doc "Each change of `tree` with its status, ticked flag and verdict."
