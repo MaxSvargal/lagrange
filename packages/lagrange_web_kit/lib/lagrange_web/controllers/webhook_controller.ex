@@ -9,6 +9,7 @@ defmodule LagrangeWeb.WebhookController do
 
   require Logger
 
+  @doc false
   def receive(conn, %{"source" => source}) do
     case Lagrange.Webhooks.Inbound.receive(
            source,

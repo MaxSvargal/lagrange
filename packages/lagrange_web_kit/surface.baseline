@@ -308,7 +308,6 @@ product LagrangeWeb.Shell.Wording.tool_sentence/2
 product LagrangeWeb.Shell.Wording.unbranded/1
 product LagrangeWeb.TenantSession.bind/2
 product LagrangeWeb.Validator.fresh?/2
-product LagrangeWeb.WebhookController.receive/2
 product LagrangeWeb.static_paths/0
 product LagrangeWebKit.Download.Zip.entry_data/2
 product LagrangeWebKit.Download.Zip.entry_start/2

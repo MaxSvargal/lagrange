@@ -30,11 +30,6 @@
         name: demo
         home: /opt/demo
         system: true
-    - name: The browser's inputs where a release would carry them
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../../template-recorder/"
-        dest: /opt/demo/build/deps/lagrange/packages/lagrange_browser/priv/template-recorder/
-        mode: preserve
   roles:
     - role: toolchain
     - role: browser

@@ -34,7 +34,6 @@ own-package Lagrange.Accounts.MailLayout.put/5
 own-package Lagrange.Accounts.MailLayout.put_language/2
 own-package Lagrange.Accounts.Notification.Mail.frame/5
 own-package Lagrange.Accounts.Organization.organization_invitations/1
-own-package Lagrange.Accounts.Organization.organization_roster/1
 own-package Lagrange.Accounts.PlatformRoles.role_names/0
 own-package Lagrange.Accounts.Telemetry.organization_created/2
 own-package Lagrange.Accounts.Telemetry.organization_creation_failed/3
@@ -110,7 +109,6 @@ own-package Lagrange.Product.Info.meters/1
 own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
 own-package Lagrange.Product.Wiring.prose_findings/1
-own-package Lagrange.Product.framework_root/0
 own-package Lagrange.Product.platform_kinds/0
 own-package Lagrange.Product.platform_subjects/0
 own-package Lagrange.Product.units/0
@@ -133,7 +131,6 @@ own-package Lagrange.Tenancy.Stranded.past_grace?/1
 own-package Lagrange.Tenancy.Stranded.stranded?/1
 own-package Lagrange.Tenancy.TenantName.max_length/0
 own-package Lagrange.Tenancy.TenantName.message/1
-own-package Lagrange.Tenancy.TenantName.validate/1
 own-package Lagrange.Tenancy.Workers.PurgeTenant.enqueue/1
 own-package Lagrange.Tenancy.Workers.PurgeTenant.job/3
 own-package Lagrange.Tenancy.Workers.TenantWorker.resumes?/1
@@ -157,6 +154,7 @@ product Lagrange.Accounts.Notification.Telegram.set_webhook/1
 product Lagrange.Accounts.Notification.Telegram.webhook_secret/0
 product Lagrange.Accounts.Organization.invite_member/2
 product Lagrange.Accounts.Organization.organization_members/1
+product Lagrange.Accounts.Organization.organization_roster/1
 product Lagrange.Accounts.Organization.set_notification_preference/4
 product Lagrange.Accounts.PlatformRoles.set/2
 product Lagrange.Accounts.Telemetry.events/0
@@ -209,11 +207,13 @@ product Lagrange.Product.Declaration.capabilities/0
 product Lagrange.Product.Declaration.channel_names/0
 product Lagrange.Product.Declaration.urgent_subjects/0
 product Lagrange.Product.Info.sources/1
+product Lagrange.Product.framework_root/0
 product Lagrange.Tenancy.Content.kept/0
 product Lagrange.Tenancy.Purge.kept/0
 product Lagrange.Tenancy.Purge.run/1
 product Lagrange.Tenancy.Purge.steps/0
 product Lagrange.Tenancy.Purge.unowned/0
+product Lagrange.Tenancy.TenantName.validate/1
 product Lagrange.Tenancy.Workers.BackfillContentKey.fill/2
 product Lagrange.Tenancy.Workers.BackfillContentKey.tables/0
 product Lagrange.Webhooks.publish/3
@@ -266,6 +266,7 @@ env lib/lagrange/tenancy/export.ex 2
 env lib/lagrange/tenancy/lifecycle.ex 1
 env lib/lagrange/tenancy/tenant.ex 4
 env lib/lagrange/tenancy/workers/tenant_worker.ex 1
+env lib/lagrange/test_kit/context.ex 2
 env lib/lagrange/verification/resolver.ex 1
 env lib/lagrange/webhooks.ex 1
 env lib/lagrange/webhooks/effects/deliver_webhook.ex 1

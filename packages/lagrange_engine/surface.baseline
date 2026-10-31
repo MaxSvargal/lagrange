@@ -121,7 +121,6 @@ own-package Lagrange.Engine.Evals.Replays.estimate/2
 own-package Lagrange.Engine.Evals.Replays.outcome/1
 own-package Lagrange.Engine.EventCatalogue.outward/1
 own-package Lagrange.Engine.EventCatalogue.publish/1
-own-package Lagrange.Engine.Events.subscribe/1
 own-package Lagrange.Engine.Executor.Recording.apply_effects/2
 own-package Lagrange.Engine.Executor.Recording.import/2
 own-package Lagrange.Engine.Executor.Recording.miss/2
@@ -501,6 +500,7 @@ product Lagrange.Engine.Evals.Experiments.resolving_arm/1
 product Lagrange.Engine.Evals.Replays.Command.run/3
 product Lagrange.Engine.Evals.Replays.estimate/4
 product Lagrange.Engine.Events.after_commit/1
+product Lagrange.Engine.Events.subscribe/1
 product Lagrange.Engine.Events.topic/1
 product Lagrange.Engine.Events.transact/2
 product Lagrange.Engine.Executor.Recording.export/2
@@ -598,6 +598,7 @@ product Lagrange.Engine.Pipeline.steps_requiring/1
 product Lagrange.Engine.Pipeline.subjects/1
 product Lagrange.Engine.Pipeline.verification_bound/0
 product Lagrange.Engine.Pipelines.Read.ladder_errors/1
+product Lagrange.Engine.Pipelines.Read.table/1
 product Lagrange.Engine.Pipelines.call/4
 product Lagrange.Engine.Pipelines.capability/3
 product Lagrange.Engine.Pipelines.check_stage_baseline/1
@@ -705,6 +706,7 @@ product Lagrange.Engine.Roles.OutputContract.read/2
 product Lagrange.Engine.Roles.PromptSections.build/3
 product Lagrange.Engine.Roles.PromptSections.tool_labels/1
 product Lagrange.Engine.Roles.Reply.summary/1
+product Lagrange.Engine.Routes.Check.check!/3
 product Lagrange.Engine.Routes.escalated?/1
 product Lagrange.Engine.Routes.not_run/2
 product Lagrange.Engine.Routes.start/1

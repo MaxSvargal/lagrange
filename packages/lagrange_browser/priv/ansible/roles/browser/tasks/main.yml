@@ -1,19 +1,7 @@
-- name: Where the browser's inputs live
-  ansible.builtin.shell:
-    executable: /bin/bash
-    cmd: |
-      for d in {{ lagrange_browser_sources | map('quote') | join(' ') }}; do
-        if [ -f "$d/package.json" ]; then printf '%s' "$d"; exit 0; fi
-      done
-  register: lagrange_browser_source
-  changed_when: false
-  check_mode: false
-
 - name: Read-back, the browser has a source
   ansible.builtin.assert:
-    that: lagrange_browser_source.stdout | length > 0
-    fail_msg: >-
-      no browser source (lagrange_browser/priv/template-recorder in {{ lagrange_browser_sources | join(' or ') }})
+    that: lagrange_browser_package is file
+    fail_msg: no browser source at {{ lagrange_browser_package }} on the controller
     quiet: true
 
 - name: The pinned node
@@ -28,16 +16,8 @@
     quiet: true
 
 - name: The inputs the browser is stamped with
-  ansible.builtin.shell:
-    executable: /bin/bash
-    cmd: |
-      set -o pipefail
-      src={{ lagrange_browser_source.stdout | quote }}
-      { sha256sum -- "$src/package.json" | awk '{print $1}'
-        printf 'node %s\nlayout 2\n' {{ lagrange_node_version | quote }}; }
-  register: lagrange_browser_inputs
-  changed_when: false
-  check_mode: false
+  ansible.builtin.set_fact:
+    lagrange_browser_inputs: "{{ lookup('ansible.builtin.file', lagrange_browser_package, rstrip=false) | hash('sha256') }}\nnode {{ lagrange_node_version }}\nlayout 2"
 
 - name: The installed browser's stamp
   ansible.builtin.slurp:
@@ -55,7 +35,7 @@
   ansible.builtin.command: "true"
   register: lagrange_browser_state
   changed_when: >-
-    (lagrange_browser_stamp.content | default('') | b64decode | trim) != (lagrange_browser_inputs.stdout | trim)
+    (lagrange_browser_stamp.content | default('') | b64decode | trim) != (lagrange_browser_inputs | trim)
     or not lagrange_browser_playwright.stat.exists
   check_mode: false
 
@@ -63,9 +43,9 @@
   ansible.builtin.script:
     cmd: browser-build.sh
   environment:
-    INPUTS_DIR: "{{ lagrange_browser_source.stdout }}"
+    PACKAGE_JSON_BASE64: "{{ lookup('ansible.builtin.file', lagrange_browser_package, rstrip=false) | b64encode }}"
     NODE: "{{ lagrange_mise_data }}/installs/node/{{ lagrange_node_version }}"
     DEST: "{{ lagrange_browser_dir }}"
-    INPUTS: "{{ lagrange_browser_inputs.stdout }}"
+    INPUTS: "{{ lagrange_browser_inputs }}"
   when: lagrange_browser_state is changed
   changed_when: true

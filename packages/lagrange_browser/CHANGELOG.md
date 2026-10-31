@@ -8,3 +8,6 @@
   molecule scenario reads `LAGRANGE_MISE_APT` (`deployment/FR-099`).
 - Removed, as nothing in Lagrange or its products calls it:
   `LagrangeBrowser.Render.Resources.max_resources/0`.
+- The `browser` role reads `package.json` on the controller, at `lagrange_browser_package`,
+  in place of `lagrange_browser_sources` on the host, so a host converges without a
+  framework checkout.

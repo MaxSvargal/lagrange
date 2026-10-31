@@ -61,6 +61,7 @@ defmodule LagrangeGen.AccountsTest do
     files = Accounts.wire(@base, "tasks", plan(["accounts"], "account"))
 
     assert files["mix.exs"] =~ ~s|{:ash_authentication, "~> 4.15"}|
+    assert files["mix.exs"] =~ ~s|{:assent, "~> 0.3.2", override: true}|
     assert files["config/config.exs"] =~ "ash_domains: [Tasks.Content, Tasks.Accounts]"
     assert files["lib/tasks/application.ex"] =~ "{AshAuthentication.Supervisor, otp_app: :tasks}"
     assert files["lib/tasks_web/router.ex"] =~ ~s|post "/sign-in", AuthController, :sign_in|

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${INPUTS_DIR:?}" "${NODE:?}" "${DEST:?}" "${INPUTS:?}"
+: "${PACKAGE_JSON_BASE64:?}" "${NODE:?}" "${DEST:?}" "${INPUTS:?}"
 
 smoke() {
 	local dir="$1" node="$2" work root status verdict
@@ -53,7 +53,7 @@ stage="$DEST.new.$$"
 old="$DEST.old.$$"
 rm -rf -- "$stage"
 install -d -m 0755 -- "$stage"
-cp -- "$INPUTS_DIR/package.json" "$stage/"
+printf '%s' "$PACKAGE_JSON_BASE64" | base64 -d >"$stage/package.json"
 
 if ! (cd -- "$stage" &&
 	PATH="$NODE/bin:$PATH" npm install --omit=dev --no-audit --no-fund --no-save >/dev/null &&

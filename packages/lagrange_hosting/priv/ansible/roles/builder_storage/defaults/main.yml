@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_storage_dir: "/var/lib/{{ lagrange_product }}"
 lagrange_tenant_size_gb: 20
 lagrange_sandbox_size_gb: 20
 lagrange_snapshot_size_gb: 20
