@@ -73,13 +73,13 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
       "--cap-add",
       "SYS_ADMIN",
       "-v",
-      "#{Path.join(root, @inputs)}:/inputs:ro",
-      "-v",
       "#{@script}:/prewarm-build.sh:ro",
       "-v",
       "#{resolved}:/resolved.lock",
       "-e",
-      "INPUTS_DIR=/inputs",
+      "MIX_EXS_BASE64=#{encoded(root, "mix.exs")}",
+      "-e",
+      "MIX_LOCK_BASE64=#{encoded(root, "mix.lock")}",
       "-e",
       "ERLANG=/usr/local/lib/erlang",
       "-e",
@@ -98,6 +98,9 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
 
     System.cmd(docker, args, stderr_to_stdout: true)
   end
+
+  defp encoded(root, file),
+    do: [root, @inputs, file] |> Path.join() |> File.read!() |> Base.encode64()
 
   defp pin(root) do
     toml = File.read!(Path.join(root, "mise.toml"))

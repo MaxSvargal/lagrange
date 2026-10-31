@@ -119,6 +119,16 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       end
 
       assert {:ok, vars} = YamlElixir.read_from_string(with_hosting)
+
+      defaults =
+        YamlElixir.read_from_file!(
+          Path.expand("../../../priv/ansible/roles/sandbox_databases/defaults/main.yml", __DIR__)
+        )
+
+      for name <- ~w(lagrange_pgb_socket_dir lagrange_pgb_port lagrange_provisioner_role) do
+        assert vars[name] == defaults[name]
+      end
+
       assert "AXONN_IDLE_STOP_ENABLED=true" in vars["lagrange_release_env_required"]
       assert vars["lagrange_slot_ready_ask"] == "/internal/tls/authorize?domain=readiness.invalid"
     end

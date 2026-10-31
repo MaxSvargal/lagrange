@@ -1,19 +1,9 @@
-- name: Where the prebuilt set's inputs live
-  ansible.builtin.shell:
-    executable: /bin/bash
-    cmd: |
-      for d in {{ lagrange_prewarm_sources | map('quote') | join(' ') }}; do
-        if [ -f "$d/mix.exs" ] && [ -f "$d/mix.lock" ]; then printf '%s' "$d"; exit 0; fi
-      done
-  register: lagrange_prewarm_source
-  changed_when: false
-  check_mode: false
-
 - name: Read-back, the prebuilt set has a source
   ansible.builtin.assert:
-    that: lagrange_prewarm_source.stdout | length > 0
-    fail_msg: >-
-      no prebuilt set source (docker/sandbox-prewarm under {{ lagrange_repo_root }} or /opt/{{ lagrange_product }}/build)
+    that:
+      - (lagrange_prewarm_source ~ '/mix.exs') is file
+      - (lagrange_prewarm_source ~ '/mix.lock') is file
+    fail_msg: no prebuilt set source at {{ lagrange_prewarm_source }} on the controller
     quiet: true
 
 - name: The pinned toolchain
@@ -28,16 +18,13 @@
     quiet: true
 
 - name: The inputs the set is stamped with
-  ansible.builtin.shell:
-    executable: /bin/bash
-    cmd: |
-      set -o pipefail
-      src={{ lagrange_prewarm_source.stdout | quote }}
-      { sha256sum -- "$src/mix.exs" "$src/mix.lock" | awk '{print $1}'
-        printf 'erlang %s\nelixir %s\nmix_env dev test\n' {{ lagrange_erlang_version | quote }} {{ lagrange_elixir_version | quote }}; }
-  register: lagrange_prewarm_inputs
-  changed_when: false
-  check_mode: false
+  ansible.builtin.set_fact:
+    lagrange_prewarm_inputs: |-
+      {{ lookup('ansible.builtin.file', lagrange_prewarm_source ~ '/mix.exs', rstrip=false) | hash('sha256') }}
+      {{ lookup('ansible.builtin.file', lagrange_prewarm_source ~ '/mix.lock', rstrip=false) | hash('sha256') }}
+      erlang {{ lagrange_erlang_version }}
+      elixir {{ lagrange_elixir_version }}
+      mix_env dev test
 
 - name: The installed set's stamp
   ansible.builtin.slurp:
@@ -56,7 +43,7 @@
   ansible.builtin.command: "true"
   register: lagrange_prewarm_state
   changed_when: >-
-    (lagrange_prewarm_stamp.content | default('') | b64decode | trim) != (lagrange_prewarm_inputs.stdout | trim)
+    (lagrange_prewarm_stamp.content | default('') | b64decode | trim) != (lagrange_prewarm_inputs | trim)
     or (lagrange_prewarm_files.results | rejectattr('stat.exists') | list | length > 0)
   check_mode: false
 
@@ -64,10 +51,11 @@
   ansible.builtin.script:
     cmd: prewarm-build.sh
   environment:
-    INPUTS_DIR: "{{ lagrange_prewarm_source.stdout }}"
+    MIX_EXS_BASE64: "{{ lookup('ansible.builtin.file', lagrange_prewarm_source ~ '/mix.exs', rstrip=false) | b64encode }}"
+    MIX_LOCK_BASE64: "{{ lookup('ansible.builtin.file', lagrange_prewarm_source ~ '/mix.lock', rstrip=false) | b64encode }}"
     ERLANG: "{{ lagrange_mise_data }}/installs/erlang/{{ lagrange_erlang_version }}"
     ELIXIR: "{{ lagrange_mise_data }}/installs/elixir/{{ lagrange_elixir_version }}"
     DEST: "{{ lagrange_prewarm_dir }}"
-    INPUTS: "{{ lagrange_prewarm_inputs.stdout }}"
+    INPUTS: "{{ lagrange_prewarm_inputs }}"
   when: lagrange_prewarm_state is changed
   changed_when: true

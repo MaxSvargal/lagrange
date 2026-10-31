@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix lagrange_gen.prewarm.lock` hands `prewarm-build.sh` its inputs as
+  `MIX_EXS_BASE64` and `MIX_LOCK_BASE64`.
 - `mix lagrange.upgrade` puts `mix.exs`, `mix.lock` and `deps/lagrange` back
   at the old ref when `deps.update` or an upgrader fails, so a re-run applies
   every step; `--from <ref>` runs the upgraders from a ref other than the pin's.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The manifest publishes `lagrange_pgb_socket_dir`, `lagrange_pgb_port` and
+  `lagrange_provisioner_role`, which a product's release environment template
+  reads from outside `sandbox_databases`' private scope; run
+  `mix lagrange.host.playbook` to take them.
+- `sandbox_prewarm` reads `mix.exs` and `mix.lock` on the controller, at
+  `lagrange_prewarm_source`, in place of `lagrange_prewarm_sources` on the host,
+  and `prewarm-build.sh` takes them as `MIX_EXS_BASE64` and `MIX_LOCK_BASE64`.
+  The stamp keeps its format, so a current set is not rebuilt. A gateway no
+  longer stages the inputs; `lagrange_gateway_prewarm.staging` is unused.
 - Hosting's tests run the engine's fixture product: its test config names
   `Lagrange.Engine.Test.FixtureProduct.Pipelines` and the platform's engine
   ports, so `given: [:run]` works in a hosting test (`testing/FR-312`).

@@ -22,6 +22,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
   setup %{tmp_dir: dir} do
     inputs = Path.join(dir, "docker/sandbox-prewarm")
     File.mkdir_p!(inputs)
+    File.write!(Path.join(inputs, "mix.exs"), "defmodule Prewarm.MixProject do\nend\n")
     File.write!(Path.join(inputs, "mix.lock"), @committed)
     File.write!(Path.join(dir, "mise.toml"), ~s([tools]\nelixir = "1.20.4-otp-29"\n))
 
@@ -84,7 +85,7 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
 
     args = dir |> Path.join("args") |> File.read!() |> String.split("\n")
     assert "elixir:1.20.4-otp-29" in args
-    assert "INPUTS_DIR=/inputs" in args
+    assert "MIX_LOCK_BASE64=#{Base.encode64(@committed)}" in args
   end
 
   test "the build runs the hosting package's prewarm script", %{tmp_dir: dir, docker: docker} do
