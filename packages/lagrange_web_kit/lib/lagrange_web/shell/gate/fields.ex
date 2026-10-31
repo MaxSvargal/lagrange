@@ -126,7 +126,7 @@ defmodule LagrangeWeb.Shell.Gate.Fields do
           class={
             if @cards? or @variants?,
               do:
-                "flex cursor-pointer flex-col gap-ax-050 rounded-md border border-border p-ax-075 has-checked:border-primary",
+                "flex cursor-pointer flex-col gap-ax-050 rounded-md border border-border p-ax-075 has-checked:border-foreground/25 has-checked:bg-foreground/5",
               else: "flex cursor-pointer items-center gap-ax-075"
           }
         >
