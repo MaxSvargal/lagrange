@@ -24,6 +24,23 @@ The project's `.gatehouse.exs` holds its config, read like `.credo.exs`:
 `gates:` takes either that keyword of built-in step names and
 `{name, check_module}` pairs, or a module implementing `Gatehouse.Gate`.
 
+Three built-in steps read a section of their own and check nothing without it:
+
+```elixir
+[
+  gates: [precommit: [:compile, :ash_codegen, :source_rules], prepush: [:sobelow]],
+  ash_codegen: [projects: [{"apps/shop", [:shop]}]],
+  sobelow: [projects: "apps/*"],
+  source_rules: [
+    modules: [Gatehouse.SourceRules.AshWay, Shop.Rules],
+    exclude: [~r{/test_kit/}],
+    lib: "apps/*/lib/**/*.ex",
+    tests: "apps/*/test/**/*.exs",
+    seams: "ops/seams.exs"
+  ]
+]
+```
+
 | Task | Does |
 | --- | --- |
 | `mix gatehouse.run GATE` | runs a gate's steps |

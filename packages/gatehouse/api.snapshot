@@ -34,6 +34,12 @@ callback Gatehouse.Tests.Lanes.Table.ports/0
 callback Gatehouse.Tests.Lanes.Table.prepare/2
 callback Gatehouse.Tests.Lanes.Table.split/1
 callback Gatehouse.Tests.Lanes.Table.suite_env/1
+fun Gatehouse.AshCodegen.domains/0
+fun Gatehouse.AshCodegen.domains/1
+fun Gatehouse.AshCodegen.projects/0
+fun Gatehouse.AshCodegen.projects/1
+fun Gatehouse.AshCodegen.run/1
+fun Gatehouse.AshCodegen.run/2
 fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
 fun Gatehouse.Bookkeeping.CLI.main/1
@@ -138,6 +144,7 @@ fun Gatehouse.CompileConnected.settings/0
 fun Gatehouse.CompileConnected.settings/1
 fun Gatehouse.Complexity.measure/1
 fun Gatehouse.Complexity.write/1
+fun Gatehouse.Config.ash_domains/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -354,6 +361,8 @@ fun Gatehouse.SkillBudget.ceiling/1
 fun Gatehouse.SkillBudget.inventory/1
 fun Gatehouse.SkillBudget.settings/0
 fun Gatehouse.SkillBudget.settings/1
+fun Gatehouse.Sobelow.run/1
+fun Gatehouse.Sobelow.run/2
 fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
@@ -392,6 +401,8 @@ fun Gatehouse.SourceRules.re/1
 fun Gatehouse.SourceRules.requires/4
 fun Gatehouse.SourceRules.requires/5
 fun Gatehouse.SourceRules.rule/2
+fun Gatehouse.SourceRules.run/0
+fun Gatehouse.SourceRules.run/1
 fun Gatehouse.SourceRules.seam/2
 fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
@@ -554,6 +565,7 @@ fun Gatehouse.Tier.references/2
 fun Gatehouse.Tier.verdict/2
 fun Gatehouse.Tier.verdict/3
 module Gatehouse
+module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
@@ -612,6 +624,7 @@ module Gatehouse.Registries.TestSubjects
 module Gatehouse.Report
 module Gatehouse.Result
 module Gatehouse.SkillBudget
+module Gatehouse.Sobelow
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay

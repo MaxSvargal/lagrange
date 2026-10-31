@@ -48,17 +48,18 @@ defmodule Ops.TestSupport.MeasuredTree do
 
   defp compute({:domain_graph, root}) do
     trees = for tree <- @package_roots, do: {tree, directories(Path.join(root, tree))}
+    test_kit = Gatehouse.Config.section(:source_rules)[:exclude]
 
     owned =
       for {tree, directories} <- trees,
           path <- Path.wildcard(Path.join([root, tree, "**/*.ex"])),
-          not Ops.TestKitPaths.test_kit?(path),
+          not Enum.any?(test_kit, &Regex.match?(&1, path)),
           do: {path, owner(Path.relative_to(path, Path.join(root, tree)), directories)}
 
     nodes =
       for {tree, directories} <- trees,
           directory <- directories,
-          not Ops.TestKitPaths.test_kit?(Path.join(tree, directory) <> "/"),
+          not Enum.any?(test_kit, &Regex.match?(&1, Path.join(tree, directory) <> "/")),
           into: %{},
           do: {String.to_atom(Macro.camelize(directory)), Macro.camelize(directory)}
 

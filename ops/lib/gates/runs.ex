@@ -127,99 +127,6 @@ defmodule Ops.Gates.Runs do
     Code.ensure_loaded?(module) and File.read(path) == {:ok, Spark.CheatSheet.cheat_sheet(module)}
   end
 
-  @codegen_projects [
-    {"packages/lagrange_kernel", :lagrange_kernel},
-    {"packages/lagrange_billing", :lagrange_billing},
-    {"packages/lagrange_storage", :lagrange_storage},
-    {"packages/lagrange_model_access", :lagrange_model_access},
-    {"packages/lagrange_engine", :lagrange_engine},
-    {"packages/lagrange_observability", :lagrange_observability}
-  ]
-
-  @doc "Each project that owns migrations, with the app whose `ash_domains` are its own."
-  def codegen_projects, do: @codegen_projects
-
-  @doc "The `mix ash.codegen` arguments that check one project's domains against its own snapshots and migrations."
-  @spec codegen_args(String.t()) :: [String.t()]
-  def codegen_args(dir) do
-    {^dir, app} = List.keyfind(@codegen_projects, dir, 0)
-
-    [
-      "--check",
-      "--domains",
-      Enum.map_join(domains_of(app), ",", &inspect/1),
-      "--snapshot-path",
-      Path.join([@root, dir, "priv/resource_snapshots"]),
-      "--migration-path",
-      Path.join([@root, dir, "priv/repo/migrations"])
-    ]
-  end
-
-  @doc "Every Ash domain the projects that own migrations name."
-  def ash_domains, do: @codegen_projects |> Enum.flat_map(&domains_of(elem(&1, 1))) |> Enum.uniq()
-
-  defp domains_of(app) do
-    others =
-      for {_, other} <- @codegen_projects,
-          other != app,
-          do: Application.get_env(other, :ash_domains, [])
-
-    Application.get_env(app, :ash_domains, []) -- List.flatten(others)
-  end
-
-  def ash_codegen(dirs) do
-    dirs = if dirs == [], do: Enum.map(@codegen_projects, &elem(&1, 0)), else: dirs
-
-    failed =
-      for dir <- dirs, not codegen_current?(dir), do: dir
-
-    if failed == [],
-      do: :ok,
-      else: {:error, "pending code generation in #{Enum.join(failed, ", ")}"}
-  end
-
-  defp codegen_current?(dir) do
-    Mix.shell().info("ash.codegen --check: #{dir}")
-    Mix.Task.get!("ash.codegen").run(codegen_args(dir))
-    true
-  rescue
-    error ->
-      Mix.shell().error(Exception.message(error))
-      false
-  catch
-    :exit, _ -> false
-  end
-
-  @doc "Scans every package against its own `.sobelow-skips`."
-  def sobelow(argv) do
-    packages =
-      for mix <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")), do: Path.dirname(mix)
-
-    failures =
-      packages
-      |> Gatehouse.Tests.Lanes.side_by_side("sobelow", fn dir ->
-        {output, status} =
-          System.cmd(
-            "mix",
-            ["sobelow", "--skip", "--exit", "medium", "--root", dir, "--threshold", "medium"] ++
-              argv,
-            cd: @root,
-            stderr_to_stdout: true
-          )
-
-        {Path.relative_to(dir, @root), status, output}
-      end)
-      |> Enum.flat_map(fn
-        {_project, 0, _output} -> []
-        {project, _status, output} -> ["#{project}:\n#{output}"]
-      end)
-
-    case failures do
-      [] -> Mix.shell().info("sobelow: #{length(packages)} packages clean")
-      reports -> Mix.raise("sobelow report:\n" <> Enum.join(reports, "\n"))
-    end
-  end
-
   def package_tests(argv) do
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
@@ -256,10 +163,6 @@ defmodule Ops.Gates.Runs do
   defp where(dir, %{file: nil}), do: dir
   defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
   defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
-
-  def source_rules do
-    Ops.Gates.SourceRules.main([])
-  end
 
   def gate_answers(argv) do
     roots = Gatehouse.Config.section(:boundary)[:roots]
