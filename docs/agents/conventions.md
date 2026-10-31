@@ -28,7 +28,7 @@ Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage, every
 compose and Dockerfile image) are pinned once, in `services.env`, which
 Ansible, compose, the Dockerfiles and the test kit read. A security fix
 ships within 7 days, other patches monthly in one batch. Axonn's weekly
-`services-outdated` job runs its `mix services.outdated` and prints the lines
+`services-outdated` job runs `mix services.outdated` (`lagrange_host`) and prints the lines
 to paste when a pin is behind; then run its `service_pin_test.exs` and provision once.
 
 ## Where things live
