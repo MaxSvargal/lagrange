@@ -14,6 +14,8 @@ dead Gatehouse.Tests.Closure.names/2
 dead Gatehouse.Tests.Closure.references/2
 dead Gatehouse.Tests.Repeat.product/3
 dead Gatehouse.Tests.SuiteChecks.owner/2
+own-package Gatehouse.AshCodegen.projects/1
+own-package Gatehouse.AshCodegen.run/2
 own-package Gatehouse.Bookkeeping.Attributes.uncovered/2
 own-package Gatehouse.Bookkeeping.CLI.run/1
 own-package Gatehouse.Bookkeeping.build/1
@@ -67,6 +69,7 @@ own-package Gatehouse.CompileConnected.render/1
 own-package Gatehouse.CompileConnected.settings/1
 own-package Gatehouse.Complexity.measure/1
 own-package Gatehouse.Complexity.write/1
+own-package Gatehouse.Config.ash_domains/1
 own-package Gatehouse.Config.get/3
 own-package Gatehouse.Config.path/1
 own-package Gatehouse.Config.read/1
@@ -186,6 +189,7 @@ own-package Gatehouse.Report.rows/1
 own-package Gatehouse.Report.shares/4
 own-package Gatehouse.SkillBudget.inventory/1
 own-package Gatehouse.SkillBudget.settings/1
+own-package Gatehouse.Sobelow.run/2
 own-package Gatehouse.SourceCache.memoized/1
 own-package Gatehouse.SourceCache.memoized/2
 own-package Gatehouse.SourceCache.once/2
@@ -198,7 +202,9 @@ own-package Gatehouse.SourceRules.Telemetry.rules/1
 own-package Gatehouse.SourceRules.TestHygiene.rules/1
 own-package Gatehouse.SourceRules.code_of/1
 own-package Gatehouse.SourceRules.cut/3
+own-package Gatehouse.SourceRules.main/3
 own-package Gatehouse.SourceRules.names/1
+own-package Gatehouse.SourceRules.run/1
 own-package Gatehouse.Steps.build/1
 own-package Gatehouse.Steps.defaults/1
 own-package Gatehouse.Table.check/4

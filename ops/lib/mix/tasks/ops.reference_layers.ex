@@ -18,7 +18,7 @@ defmodule Mix.Tasks.Ops.ReferenceLayers do
 
   @impl Mix.Task
   def run(argv) do
-    domains = Ops.Gates.Runs.ash_domains()
+    domains = Gatehouse.AshCodegen.domains()
     references = ReferenceLayers.relationships(domains)
 
     reverse =

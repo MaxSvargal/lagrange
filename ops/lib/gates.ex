@@ -61,14 +61,7 @@ defmodule Ops.Gates do
             needs: [@compile_step],
             fix: {:edit, "what the Fix: line under each failing check above names"}
           ),
-          step("sobelow", "security findings at medium confidence or above",
-            command: "mix sobelow --skip --exit medium, in each package",
-            run: &Runs.sobelow/1,
-            guards: :security,
-            fix:
-              {:edit,
-               "the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips"}
-          ),
+          Gatehouse.Steps.step(:sobelow),
           Gatehouse.Steps.step(:"deps.audit")
         ]
 
@@ -255,25 +248,20 @@ defmodule Ops.Gates do
         run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
         fix: {:run, "mix format"}
       ),
-      step(
-        "source_rules",
-        "the rules about source text (`testing/FR-026`)",
-        paths: [
-          "packages/*/{lib,test}/**",
-          "packages/*/{mix.exs,usage-rules.md}",
-          "packages/*/test.ceiling",
-          "ops/baselines/engine_product_words.tsv",
-          "ops/lib/gates/source_rules**",
-          "ops/seams.exs",
-          ".gatehouse.exs",
-          "ops/test/**",
-          "**/*.sh"
-        ],
-        run: fn _argv -> Runs.source_rules() end,
-        guards: :security,
-        needs: [@compile_step],
-        fix: {:edit, "each file:line above, or permit it in its rule"}
-      ),
+      %{
+        Gatehouse.Steps.step(:source_rules)
+        | paths: [
+            "packages/*/{lib,test}/**",
+            "packages/*/{mix.exs,usage-rules.md}",
+            "packages/*/test.ceiling",
+            "ops/baselines/engine_product_words.tsv",
+            "ops/lib/gates/source_rules**",
+            "ops/seams.exs",
+            ".gatehouse.exs",
+            "ops/test/**",
+            "**/*.sh"
+          ]
+      },
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
@@ -388,17 +376,7 @@ defmodule Ops.Gates do
           {:edit,
            "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}
       ),
-      step(
-        "ash_codegen",
-        "touched projects' snapshots and migrations match their resources (`platform/FR-047`)",
-        command: "ash.codegen --check, per project",
-        scope: "ash_codegen",
-        run: fn argv -> Runs.ash_codegen(argv) end,
-        needs: [@compile_step],
-        fix:
-          {:edit,
-           "the resource above, or run `mix ash.codegen <name>` with the project's domains and paths"}
-      )
+      Gatehouse.Steps.step(:ash_codegen)
     ]
   end
 
