@@ -137,6 +137,7 @@ defmodule Lagrange.Platform.MigrationsMovingTest do
   end
 
   @tag criterion: "deployment/FR-090/S4"
+  @tag subject: "deployment/FR-090/a-named-move-with-no-report-stops-setup"
   test "a named move with no report/0 stops setup, and the moves before it do not run", ctx do
     [expand, _contract, _later] = three(ctx, [FirstMove, NoReport])
     recording(ctx)
