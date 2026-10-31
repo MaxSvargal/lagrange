@@ -18,7 +18,8 @@ defmodule Lagrange.Engine.RunArchive do
 
   @doc """
   Archives `run`'s events, then cuts their file bodies and records the run as
-  archived, in one transaction. `opts` go to the object store.
+  archived, in one transaction. The run's `:events_archived` metadata is how many
+  events the archive holds. `opts` go to the object store.
   """
   @spec compact(Run.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def compact(%Run{} = run, opts \\ []) do
@@ -26,7 +27,7 @@ defmodule Lagrange.Engine.RunArchive do
       Ash.transact([RunEvent, Run], fn ->
         with :ok <- cut(events),
              {:ok, run} <- Engine.note_events_archived(run, @system),
-             do: run
+             do: Ash.Resource.put_metadata(run, :events_archived, length(events))
       end)
     end
   end

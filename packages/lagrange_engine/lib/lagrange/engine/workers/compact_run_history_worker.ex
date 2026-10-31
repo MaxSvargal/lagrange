@@ -37,13 +37,17 @@ defmodule Lagrange.Engine.Workers.CompactRunHistoryWorker do
   defp compact(cutoff) do
     case Engine.list_compactable_runs(cutoff, authorize?: false) do
       {:ok, runs} ->
-        compacted = runs |> Enum.map(&compact_run/1) |> Enum.count(& &1)
+        archived = Enum.flat_map(runs, &compact_run/1)
+        compacted = length(archived)
+        events = Enum.sum(archived)
 
         :telemetry.execute(
           [:lagrange, :engine, :run_history, :compacted],
-          %{count: compacted},
+          %{count: compacted, events: events},
           %{idle_since: cutoff}
         )
+
+        Logger.info("run history compaction pass: #{compacted} runs archived, #{events} events")
 
         :ok
 
@@ -54,12 +58,12 @@ defmodule Lagrange.Engine.Workers.CompactRunHistoryWorker do
 
   defp compact_run(run) do
     case RunArchive.compact(run) do
-      {:ok, _run} ->
-        true
+      {:ok, compacted} ->
+        [compacted.__metadata__.events_archived]
 
       {:error, reason} ->
         Logger.warning("run #{run.id} left uncompacted: #{inspect(reason)}")
-        false
+        []
     end
   end
 

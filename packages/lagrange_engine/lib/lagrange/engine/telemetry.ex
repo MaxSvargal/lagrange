@@ -17,7 +17,7 @@ defmodule Lagrange.Engine.Telemetry do
   | `[:lagrange, :engine, :recording, :served]` | a replay is served an executor recording | `Lagrange.Engine.Executor.Recording` | `tenant_id`, `recording_id`, `run_id`; measurements `count` |
   | `[:lagrange, :engine, :raw_capture, :swept]` | the raw-capture retention sweep completes | `Lagrange.Engine.Workers.RawCaptureSweepWorker` | `count`, `cutoff`, `retention_days` |
   | `[:lagrange, :engine, :reconciled]` | the run-reconcile sweep completes a pass | `Lagrange.Engine.Workers.RunReconcileWorker` | `inactive`, `slots` |
-  | `[:lagrange, :engine, :run_history, :compacted]` | a compaction pass over idle runs completes | `Lagrange.Engine.Workers.CompactRunHistoryWorker` | `idle_since`; measurements `count` |
+  | `[:lagrange, :engine, :run_history, :compacted]` | a compaction pass over idle runs completes | `Lagrange.Engine.Workers.CompactRunHistoryWorker` | `idle_since`; measurements `count`, `events` |
   | `[:lagrange, :engine, :stage_leases, :renewed]` | a lease keeper renews the leases of the stages its node runs | `Lagrange.Engine.StageLeases` | `holder`; measurements `duration`, `running`, `renewed` |
   | `[:lagrange, :executor, :call]` | an executor call returns | `Lagrange.Engine.Executor` | `run_id`, `stage_id`, `tenant_id`, `flow`, `step`, `model` or `tool`; measurements `duration` |
   """
