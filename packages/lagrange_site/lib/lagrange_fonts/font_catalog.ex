@@ -11,9 +11,8 @@ defmodule LagrangeFonts.FontCatalog do
   at runtime, so a build with no network still gets a real answer instead of
   silently finding no fonts.
 
-  Refresh with `mix axonn.design.refresh_font_catalog`, which fetches
-  `#{"https://api.fontsource.org/v1/fonts"}`, keeps the openly licensed
-  families, and rewrites the file; review the diff like any other change. A
+  Refresh by fetching `#{"https://api.fontsource.org/v1/fonts"}`, keeping the
+  openly licensed families, and rewriting the file; review the diff like any other change. A
   family published after the last refresh is substituted rather than used.
   """
 
@@ -39,7 +38,7 @@ defmodule LagrangeFonts.FontCatalog do
                  the hostable font catalog is not at #{@path} (#{:file.format_error(reason)}).
 
                  `LagrangeFonts.FontCatalog` embeds it at compile time.
-                 Run `mix axonn.design.refresh_font_catalog` and build again.
+                 Restore the file and build again.
                  """
              end)
 

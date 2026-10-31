@@ -32,7 +32,7 @@ defmodule LagrangeTestKit.Shares do
 
   @doc """
   Starts a server over `resources:`. `machine_root:` is where machine-wide
-  units live: `$LAGRANGE_TEST_SHARES_ROOT`, else `axonn-test-shares` in the user's
+  units live: `$LAGRANGE_TEST_SHARES_ROOT`, else `lagrange-test-shares` in the user's
   cache directory, which a run's private `TMPDIR` does not move.
   """
   def start_link(opts) do
@@ -45,7 +45,7 @@ defmodule LagrangeTestKit.Shares do
 
   defp machine_root do
     case LagrangeTestKit.Env.renamed(System.get_env(), "TEST_SHARES_ROOT") do
-      root when root in [nil, ""] -> :filename.basedir(:user_cache, "axonn-test-shares")
+      root when root in [nil, ""] -> :filename.basedir(:user_cache, "lagrange-test-shares")
       root -> root
     end
   end
@@ -90,7 +90,7 @@ defmodule LagrangeTestKit.Shares do
 
   @doc """
   `resources` with each capacity named in `spec` replaced, `spec` being
-  `"name:n,name:n"` as `AXONN_TEST_SHARES` holds it. A machine-wide resource
+  `"name:n,name:n"` as `LAGRANGE_TEST_SHARES` holds it. A machine-wide resource
   stays machine-wide.
   """
   @spec override(keyword(), String.t() | nil) :: keyword()

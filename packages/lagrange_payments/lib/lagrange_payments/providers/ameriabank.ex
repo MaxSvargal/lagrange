@@ -116,7 +116,7 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   end
 
   defp holder_id(key),
-    do: "axonn-" <> binary_part(Base.encode16(:crypto.hash(:sha256, key), case: :lower), 0, 32)
+    do: "holder-" <> binary_part(Base.encode16(:crypto.hash(:sha256, key), case: :lower), 0, 32)
 
   defp begin(order, return_url, key, holder) do
     mode = mode()

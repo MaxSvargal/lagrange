@@ -84,7 +84,7 @@ cannot judge the resource, and write its test by hand.
 Build a generated app once per module (`testing/FR-043`). `Lagrange.TestKit.GeneratedApp.hold_workspace!/3` in
 `setup_all` holds a workspace; `ws.probe.(edit)` probes an edited copy and
 restores it. A product's catalog has one composed app per run
-(`Axonn.TestSupport.Composition.catalog!/0`).
+(its test support's `Composition.catalog!/0`).
 An item's contribution is checked in-process (`contribution/1`, `check/2`
 against its `declared/1` routes, resources and files); its own suite runs
 only when its sources changed since it last passed (`unpassed/0`). A new
@@ -114,7 +114,7 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
 test file of an app or package that reads `Lagrange.Config`, and on
 `System.put_env` or `System.delete_env` in a touched test file or support
 module. The only OS env writes left are the run's own setup
-(`test_helper.exs`, `axonn.test.container`) and the serial tests of a config
+(`test_helper.exs`, the product's test container task) and the serial tests of a config
 file read with `Config.Reader`. (check: test_put_env)
 
 ## Races are derived

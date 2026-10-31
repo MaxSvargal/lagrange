@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.AiToken do
   @moduledoc """
-  The per-project `AXONN_AI_TOKEN` an application reaches the AI gateway
+  The per-project `LAGRANGE_AI_TOKEN` an application reaches the AI gateway
   with, bound to the project's `chat` install: removing the item revokes it
   (`metering/FR-028`).
   """
@@ -51,20 +51,29 @@ defmodule Lagrange.Hosting.AiToken do
     case {issue(project_ref), gateway_url()} do
       {{:ok, token}, nil} ->
         Logger.error(
-          "AXONN_AI_GATEWAY_URL is not set: project #{project_ref}'s chat answers not_configured"
+          "the AI gateway's `:gateway_url` is not set: project #{project_ref}'s chat answers not_configured"
         )
 
-        [%{name: "AXONN_AI_TOKEN", secret: token}]
+        tokens(token)
 
       {{:ok, token}, url} ->
-        [
-          %{name: "AXONN_AI_TOKEN", secret: token},
-          %{name: "AXONN_AI_GATEWAY", secret: url}
-        ]
+        tokens(token) ++
+          [
+            %{name: "LAGRANGE_AI_GATEWAY", secret: url},
+            %{name: "AXONN_AI_GATEWAY", secret: url}
+          ]
 
       {{:error, :not_installed}, _url} ->
         []
     end
+  end
+
+  # An application generated before the rename reads the old names.
+  defp tokens(token) do
+    [
+      %{name: "LAGRANGE_AI_TOKEN", secret: token},
+      %{name: "AXONN_AI_TOKEN", secret: token}
+    ]
   end
 
   @doc "The gateway's base address as an application reaches it, `nil` when unset."

@@ -20,7 +20,7 @@ defmodule Lagrange.Platform.Release.Database do
 
   @doc """
   Connection options for the bootstrap superuser on the server `target`
-  addresses, or `nil` when `AXONN_DB_SUPERUSER` is unset and no default is
+  addresses, or `nil` when `LAGRANGE_DB_SUPERUSER` is unset and no default is
   given.
 
   The Mix tasks pass `default: "postgres"`, the local and CI identity. The
@@ -28,7 +28,7 @@ defmodule Lagrange.Platform.Release.Database do
   """
   @spec superuser_config(conn_opts(), keyword()) :: conn_opts() | nil
   def superuser_config(target, opts \\ []) do
-    case System.get_env("AXONN_DB_SUPERUSER") || opts[:default] do
+    case Lagrange.Env.renamed("DB_SUPERUSER") || opts[:default] do
       nil ->
         nil
 
@@ -37,7 +37,7 @@ defmodule Lagrange.Platform.Release.Database do
         |> Keyword.take([:hostname, :port, :socket_dir, :ssl])
         |> Keyword.merge(
           username: username,
-          password: System.get_env("AXONN_DB_SUPERPASS", opts[:default_password] || "postgres"),
+          password: Lagrange.Env.renamed("DB_SUPERPASS", opts[:default_password] || "postgres"),
           database: "postgres"
         )
     end

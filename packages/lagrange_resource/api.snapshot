@@ -94,6 +94,8 @@ fun Lagrange.Env.all/0
 fun Lagrange.Env.child/0
 fun Lagrange.Env.get/1
 fun Lagrange.Env.get/2
+fun Lagrange.Env.renamed/1
+fun Lagrange.Env.renamed/2
 fun Lagrange.Extension.extension?/1
 fun Lagrange.Extension.get/2
 fun Lagrange.Extension.get/3

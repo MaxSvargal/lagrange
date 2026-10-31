@@ -2,8 +2,7 @@ defmodule Lagrange.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostT
   @moduledoc """
   Promoted out of the archived change `let-the-designer-find-pictures-and-see-its-page`.
 
-  the production
-  host's browser, and a release that renders on it.
+  The production host's browser, and a release that renders on it.
 
   S1 reads the `runtime` role's `browser-build.sh`: its proof is a run as root on a Linux
   host (the archived change's tasks.md 6.1, measured there), which no test
@@ -49,7 +48,7 @@ defmodule Lagrange.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostT
     end
   end
 
-  describe "axonn-deployment/FR-027/S2" do
+  describe "a release on a browser root" do
     setup %{tmp_dir: root} do
       File.mkdir_p!(Path.join([root, "node_modules", "playwright"]))
 

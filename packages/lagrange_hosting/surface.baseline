@@ -32,7 +32,7 @@ own-package Lagrange.Hosting.ApplicationLiveness.start_from/2
 own-package Lagrange.Hosting.ApplicationSecret.Effects.payment_secret?/1
 own-package Lagrange.Hosting.ApplicationSecret.Effects.project/1
 own-package Lagrange.Hosting.ApplicationSecret.Effects.write_key/1
-own-package Lagrange.Hosting.ApplicationSecret.platform_prefix/0
+own-package Lagrange.Hosting.ApplicationSecret.platform_prefix/1
 own-package Lagrange.Hosting.ApplicationSetting.effective/1
 own-package Lagrange.Hosting.Attachments.attach/3
 own-package Lagrange.Hosting.Attachments.attachment/2

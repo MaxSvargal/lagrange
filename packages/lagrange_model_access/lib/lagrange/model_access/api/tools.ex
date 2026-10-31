@@ -4,7 +4,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
 
   The names are the delegated CLI's: the profile's `:tools` and
   `:disallowed_tools` narrow both kinds alike, and a grant's platform tools are
-  offered as `mcp__axonn__<name>` and called through `Lagrange.Engine.Mcp`. Every
+  offered as `mcp__<slug>__<name>` and called through `Lagrange.Engine.Mcp`. Every
   file and shell tool runs through `Lagrange.ModelAccess.Api.Shell`, so the
   sandbox, not this module, decides which paths a call reaches.
   """
@@ -14,7 +14,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
 
   alias Lagrange.ModelAccess.Api.Shell
 
-  @mcp_prefix "mcp__axonn__"
+  @old_mcp_server "axonn"
 
   @builtin %{
     "Bash" => %{
@@ -139,7 +139,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     case mcp_request(token, "tools/list", %{}) do
       {:ok, %{"tools" => tools}} ->
         for tool <- tools,
-            name = @mcp_prefix <> tool["name"],
+            name = "mcp__" <> Lagrange.Config.product_slug() <> "__" <> tool["name"],
             name not in Enum.map(disallowed, &to_string/1) do
           %{
             "name" => name,
@@ -158,7 +158,14 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   model reads, never a raise.
   """
   @spec call(String.t(), map(), Shell.place(), String.t() | nil) :: {String.t(), boolean()}
-  def call(@mcp_prefix <> name, input, _place, token) when is_binary(token) do
+  def call(name, input, place, token) do
+    case {platform_tool(name), token} do
+      {tool, token} when is_binary(tool) and is_binary(token) -> call_platform(tool, input, token)
+      _builtin -> call_builtin(name, input, place)
+    end
+  end
+
+  defp call_platform(name, input, token) do
     case mcp_request(token, "tools/call", %{"name" => name, "arguments" => input}) do
       {:ok, %{"content" => content} = result} ->
         text = content |> Enum.map_join("\n", &(&1["text"] || "")) |> Shell.text()
@@ -169,12 +176,21 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     end
   end
 
-  def call(name, input, place, _token) do
+  defp call_builtin(name, input, place) do
     case run(name, input, place) do
       {:ok, text} -> {Shell.text(text), false}
       {:error, text} -> {Shell.text(text), true}
     end
   end
+
+  defp platform_tool("mcp__" <> rest) do
+    case String.split(rest, "__", parts: 2) do
+      [server, tool] -> if server in [Lagrange.Config.product_slug(), @old_mcp_server], do: tool
+      _other -> nil
+    end
+  end
+
+  defp platform_tool(_name), do: nil
 
   defp run("Bash", %{"command" => command} = input, place) do
     timeout = min(input["timeout"] || 120_000, 600_000)

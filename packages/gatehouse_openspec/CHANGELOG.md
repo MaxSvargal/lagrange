@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
 - `Gatehouse.OpenSpec.CitedIds` counts, per namespace, the requirement ids
   source under `trees:` cites and no living spec, active change or upstream
   spec holds, and fails a namespace over its row in the `cited:` ceiling;

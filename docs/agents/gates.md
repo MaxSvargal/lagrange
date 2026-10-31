@@ -169,11 +169,11 @@ path the build account does not own fails the rehearsal naming it.
 
 The rehearsal is `molecule test -s push_deploy`, run by hand and not in
 `precommit` (`deployment/FR-078`). Its data is the sanitized export that
-`axonn-rehearsal-export`, in the `backups` role once
-`axonn_rehearsal_recipient` is set, leaves as
-`/var/lib/axonn/rehearsal/latest.dump.age` by running
+`<product>-rehearsal-export`, in the `backups` role once
+`lagrange_rehearsal_recipient` is set, leaves as
+`/var/lib/<product>/rehearsal/latest.dump.age` by running
 the release's `rehearsal_export/1` on a scratch restore
-(`deployment/FR-085`; the role names `Axonn.Release`, the Axonn product's).
+(`deployment/FR-085`; the role names the product's release module).
 
 ### Lanes
 

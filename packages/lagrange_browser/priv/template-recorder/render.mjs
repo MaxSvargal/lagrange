@@ -39,7 +39,7 @@ import { proxyServer } from "./relay.mjs";
 const workspace = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "/workspace";
 const egressAt = process.argv.indexOf("--egress");
 const egress = egressAt > 0 ? process.argv[egressAt + 1] : null;
-const DOC_URL = "https://document.axonn.invalid/";
+const DOC_URL = "https://document.lagrange.invalid/";
 
 // Options the caller validated;
 // checked again here only so a malformed file cannot name a strange shot.

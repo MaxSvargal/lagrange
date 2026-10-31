@@ -67,7 +67,7 @@ import { HEIGHT, contextOptions, installClock, launch, pause, shootWidth, stopAu
 import { alignedDiff, cropMismatch, masksOf, shotPair } from "./structure.mjs";
 
 const workspace = process.argv[2] ?? "/workspace";
-const DOC_URL = "https://document.axonn.invalid/";
+const DOC_URL = "https://document.lagrange.invalid/";
 // Past this many rows a page is cut: the diff of a 30 000 px page is not
 // what the operator is looking for, and the PNG would not fit in memory.
 const MAX_HEIGHT = 12_000;

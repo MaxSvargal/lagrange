@@ -61,7 +61,7 @@ defmodule LagrangeBrowser.Capture.Browser do
   """
   @spec open(keyword()) :: {:ok, session()} | {:error, term()}
   def open(opts \\ []) do
-    dir = BrowserSandbox.workspace("axonn-capture")
+    dir = BrowserSandbox.workspace("lagrange-capture")
     egress = Keyword.put(Keyword.get(opts, :egress, []), :label, "capture")
 
     case BrowserSandbox.open(dir, owner_ref: @owner_ref, egress: egress) do

@@ -312,7 +312,7 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
       port ->
         %{
           "mcpServers" => %{
-            "axonn" => %{
+            Lagrange.Config.product_slug() => %{
               "type" => "http",
               "url" => "http://127.0.0.1:#{port}/mcp/#{token}",
               "timeout" => @tool_timeout

@@ -54,7 +54,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     end
 
     defp searchable(igniter) do
-      with {:ok, json} <- File.read(LagrangeGen.Plan.path()),
+      with {:ok, json} <- LagrangeGen.Plan.read(),
            %LagrangeGen.Plan{entities: entities} <- LagrangeGen.Plan.decode!(json) do
         for entity <- entities,
             LagrangeGen.Plan.scope(entity) in ["account", "organization"],

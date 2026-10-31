@@ -34,7 +34,7 @@ Serializes a repair of one sandbox across every node, by the only lock the platf
 
 ## `Lagrange.Hosting.AiGateway`
 
-The one door an application's model calls pass through: it resolves the application's `AXONN_AI_TOKEN`, holds the application to its monthly cap before the provider is called, calls the provider through `Lagrange.ModelAccess.Api.Provider.Anthropic` with the platform's key, streams the reply back and records what the provider reported as the tenant's consumption as the `:api` backend.
+The one door an application's model calls pass through: it resolves the application's `LAGRANGE_AI_TOKEN`, holds the application to its monthly cap before the provider is called, calls the provider through `Lagrange.ModelAccess.Api.Provider.Anthropic` with the platform's key, streams the reply back and records what the provider reported as the tenant's consumption as the `:api` backend.
 
 - `Lagrange.Hosting.AiGateway.admit/1`
 - `Lagrange.Hosting.AiGateway.cap_setting/0`
@@ -46,7 +46,7 @@ The one door an application's model calls pass through: it resolves the applicat
 
 ## `Lagrange.Hosting.AiToken`
 
-The per-project `AXONN_AI_TOKEN` an application reaches the AI gateway with, bound to the project's `chat` install: removing the item revokes it.
+The per-project `LAGRANGE_AI_TOKEN` an application reaches the AI gateway with, bound to the project's `chat` install: removing the item revokes it.
 
 - `Lagrange.Hosting.AiToken.gateway_url/0`
 
@@ -142,7 +142,7 @@ Creates, drops, and scopes a sandbox's own logical database.
 
 ## `Lagrange.Hosting.Declaration`
 
-An application's `axonn.yaml`: the secrets, settings, hosts, next steps and webhooks it needs.
+An application's `lagrange.yaml`: the secrets, settings, hosts, next steps and webhooks it needs.
 
 - `Lagrange.Hosting.Declaration.drop/3`
 - `Lagrange.Hosting.Declaration.file_name/0`
@@ -367,7 +367,7 @@ The literal addresses a grant is refused for beyond `ExSandbox.Egress.Allowlist`
 
 ## `Lagrange.Hosting.Restore`
 
-Gives a holder's workspace back as it was at the start its attachment records, keeping the attempt: keeps the work under `refs/axonn/attempts/<holder_ref>`, unwinds the migrations the holder added, reverts every non-person commit since the start in one platform commit, then restarts the preview so it serves the restored code.
+Gives a holder's workspace back as it was at the start its attachment records, keeping the attempt: keeps the work under `refs/lagrange/attempts/<holder_ref>`, unwinds the migrations the holder added, reverts every non-person commit since the start in one platform commit, then restarts the preview so it serves the restored code.
 
 - `Lagrange.Hosting.Restore.ref/1`
 - `Lagrange.Hosting.Restore.restore/2`

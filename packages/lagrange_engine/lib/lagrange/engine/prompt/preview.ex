@@ -2,7 +2,7 @@ defmodule Lagrange.Engine.Prompt.Preview do
   @moduledoc """
   A role's call as a version of its prompt would send it, layer by layer
   (`admin-console/FR-029`): the admin's prompt page and
-  `mix axonn.prompt.render` print the same thing.
+  a product's render task print the same thing.
 
   The source is the shipped text, a published version, or a draft that is
   not saved anywhere. Against a recorded stage the run's slots hold what

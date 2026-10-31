@@ -61,7 +61,7 @@ defmodule LagrangeBrowser.EgressProxyTest do
   end
 
   defp proxy(opts) do
-    path = "/tmp/axonn-egress-test-#{System.unique_integer([:positive])}.sock"
+    path = "/tmp/lagrange-egress-test-#{System.unique_integer([:positive])}.sock"
 
     pid =
       start_supervised!(

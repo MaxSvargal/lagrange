@@ -29,7 +29,7 @@ defmodule LagrangeGen.Subscriptions.Sources do
       a paid one. With no plans at all, everything is allowed.
       """
 
-      @path Path.expand("../../../.axonn/plan.json", __DIR__)
+      @path Path.expand("../../../.lagrange/plan.json", __DIR__)
       @external_resource @path
 
       @plan (case File.read(@path) do

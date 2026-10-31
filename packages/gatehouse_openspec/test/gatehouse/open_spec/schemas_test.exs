@@ -13,7 +13,7 @@ defmodule Gatehouse.OpenSpec.SchemasTest do
   test "an absent link is made to the package's schemas", %{root: root, path: path} do
     assert Schemas.link(root) == :ok
     assert File.read_link!(path) == Schemas.dir()
-    assert File.dir?(Path.join(path, "axonn"))
+    assert File.dir?(Path.join(path, "lagrange"))
   end
 
   test "a link to another checkout is replaced", %{root: root, path: path} do

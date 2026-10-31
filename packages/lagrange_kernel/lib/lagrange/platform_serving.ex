@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.Serving do
   @moduledoc """
   Whether this node takes new traffic (`deployment/FR-070`). It serves from
   boot until a drain starts; the edge's health check reads it through
-  `/_axonn/serving` on every endpoint.
+  `/_lagrange/serving` on every endpoint.
   """
 
   @key {__MODULE__, :draining}

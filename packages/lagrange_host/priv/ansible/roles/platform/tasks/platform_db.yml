@@ -179,6 +179,8 @@
   ansible.builtin.copy:
     dest: "{{ lagrange_platform_migrator_env }}"
     content: |
+      LAGRANGE_DB_USER={{ lagrange_platform_db_migrator }}
+      LAGRANGE_DB_PASSWORD={{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') }}
       AXONN_DB_USER={{ lagrange_platform_db_migrator }}
       AXONN_DB_PASSWORD={{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') }}
     owner: "{{ lagrange_product }}"

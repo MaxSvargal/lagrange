@@ -35,7 +35,7 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   A deployment with no proxy (the edge reconciler disarmed) is not scraped: the
   pass completes with no `meta`, which `last_pass/0` reads as not authoritative.
 
-  `interval_seconds` (`AXONN_REQUEST_SCRAPE_INTERVAL_SECONDS`) sets this
+  `interval_seconds` sets this
   cron and the sweep's, so the staleness guard matches the scrape cadence.
 
   Tenant context: none. A platform sweep reads `DomainRegistration` rows

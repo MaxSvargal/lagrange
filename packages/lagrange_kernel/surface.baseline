@@ -202,7 +202,6 @@ product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1
 product Lagrange.Platform.Release.steps/0
 product Lagrange.Platform.Repo.PoolSize.default/1
-product Lagrange.Platform.Serving.stop/0
 product Lagrange.Product.Declaration.capabilities/0
 product Lagrange.Product.Declaration.channel_names/0
 product Lagrange.Product.Declaration.urgent_subjects/0

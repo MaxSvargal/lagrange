@@ -80,7 +80,7 @@ defmodule LagrangeBrowser.Render.Browser do
     with :ok <- check_available(),
          :ok <- BrowserSandbox.ensure_image(Keyword.get(opts, :run, &System.cmd/3)) do
       deadline = now() + Keyword.get(opts, :budget_ms, @budget_ms)
-      dir = BrowserSandbox.workspace("axonn-design-render")
+      dir = BrowserSandbox.workspace("lagrange-design-render")
 
       try do
         render(html, dir, deadline, opts, read)

@@ -2,7 +2,14 @@ if Code.ensure_loaded?(Igniter) do
   defmodule LagrangeGen.Accounts.Igniter do
     @moduledoc "Applies `LagrangeGen.Accounts` to an existing application's files."
 
-    @files ["mix.exs", ".formatter.exs", ".axonn/plan.json", "AGENTS.md", "test/test_helper.exs"]
+    @files [
+      "mix.exs",
+      ".formatter.exs",
+      LagrangeGen.Plan.path(),
+      LagrangeGen.Plan.old_path(),
+      "AGENTS.md",
+      "test/test_helper.exs"
+    ]
     @globs [
       "config/*.exs",
       "lib/**/*.{ex,heex}",
@@ -19,9 +26,9 @@ if Code.ensure_loaded?(Igniter) do
       igniter
       |> rewrite(fn files, app ->
         plan =
-          case files do
-            %{".axonn/plan.json" => json} -> LagrangeGen.Plan.decode!(json)
-            _none -> LagrangeGen.Plan.new(%{})
+          case files[LagrangeGen.Plan.path()] || files[LagrangeGen.Plan.old_path()] do
+            nil -> LagrangeGen.Plan.new(%{})
+            json -> LagrangeGen.Plan.decode!(json)
           end
 
         plan = %{plan | items: Enum.uniq(plan.items ++ items)}

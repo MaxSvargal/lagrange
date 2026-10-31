@@ -1,11 +1,11 @@
 defmodule Lagrange.Accounts.VerifyEmailDomain do
   @moduledoc """
   Observes whether an email domain claim's own token is published at
-  `_axonn-join.<domain>`, the way a hostname is proven:
+  `_<slug>-join.<domain>`, the way a hostname is proven:
 
     * Only the claim's own token counts; a value left by another claimant
       proves nothing.
-    * Its own label, never `_axonn-challenge`, so a hostname proof cannot open
+    * Its own label, never `_<slug>-challenge`, so a hostname proof cannot open
       an organization.
     * Values from the untrusted zone are never echoed; the count is enough.
     * It writes nothing; its caller runs `mark_verified`.
@@ -20,8 +20,8 @@ defmodule Lagrange.Accounts.VerifyEmailDomain do
           {:txt_mismatch, published: non_neg_integer()} | {:txt_lookup_failed, term()}
 
   @doc """
-  `:ok` when `claim`'s own token is among the TXT values at its join name,
-  otherwise the reason. Never raises on a lookup that errors.
+  `:ok` when `claim`'s own token is among the TXT values at one of its join
+  names, otherwise the reason at the first. Never raises on a lookup that errors.
   """
   @spec verify(EmailDomainClaim.t(), txt_fun()) :: :ok | {:error, refusal()}
   def verify(
@@ -29,7 +29,12 @@ defmodule Lagrange.Accounts.VerifyEmailDomain do
         txt_fun \\ &Lagrange.Verification.Resolver.txt/1
       )
       when is_function(txt_fun, 1) do
-    case txt_fun.(EmailDomainClaim.join_name(domain)) do
+    answers = domain |> EmailDomainClaim.join_names() |> Enum.map(&published(&1, token, txt_fun))
+    if :ok in answers, do: :ok, else: hd(answers)
+  end
+
+  defp published(name, token, txt_fun) do
+    case txt_fun.(name) do
       {:ok, values} when is_list(values) ->
         if Enum.any?(values, &Lagrange.ChallengeToken.matches?(&1, token)) do
           :ok

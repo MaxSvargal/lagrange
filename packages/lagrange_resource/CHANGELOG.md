@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Env.renamed/2` reads a `LAGRANGE_` name before its `AXONN_` name until 2026-12-31 (`deployment/FR-121`).
 - `Lagrange.Config.product_slug/0`: `product_name/0` as a host path segment.
 
 ### Breaking

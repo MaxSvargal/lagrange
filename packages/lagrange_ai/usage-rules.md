@@ -67,7 +67,7 @@ environment variable.
 
 | Variable | Meaning |
 |---|---|
-| `AXONN_AI_GATEWAY`, `AXONN_AI_TOKEN` | set by the platform; never set by hand |
+| `LAGRANGE_AI_GATEWAY`, `LAGRANGE_AI_TOKEN` | set by the platform; never set by hand |
 | `AI_INSTRUCTIONS` | the chat's system instructions |
 | `AI_MODEL` | the model id |
 | `AI_VISITOR_MESSAGES_PER_HOUR` | per-visitor message limit |

@@ -330,7 +330,10 @@ slot_answers() {
 		return
 	fi
 	code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
-		"http://127.0.0.1:$(slot_port "$slot" PORT)/_axonn/serving")" || return 1
+		"http://127.0.0.1:$(slot_port "$slot" PORT)/_lagrange/serving")" || return 1
+	[ "$code" = 200 ] ||
+		code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' \
+			"http://127.0.0.1:$(slot_port "$slot" PORT)/_axonn/serving")" || return 1
 	[ "$code" = 200 ] || return 1
 	ask="$(slot_port "$slot" READY_ASK)"
 	[ -n "$ask" ] || return 0

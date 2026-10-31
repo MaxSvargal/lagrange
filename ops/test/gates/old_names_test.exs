@@ -18,6 +18,16 @@ defmodule Ops.Gates.OldNamesTest do
   end
 
   @tag scenario: "testing/FR-309/S1"
+  test "no row lets the starter say the old name", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, "packages/pkg/priv/templates/starter/config.eex", "AXONN_DB_HOST\n")
+    put(dir, "ops/baselines/old_names.tsv", "packages/**\tAXONN_DB_HOST\twide\n")
+
+    assert [%{file: "packages/pkg/priv/templates/starter/config.eex", line: 1}] =
+             SourceRules.findings(dir, "old_names")
+  end
+
+  @tag scenario: "testing/FR-309/S1"
   test "a new old name fails the gate", %{tmp_dir: dir} do
     SourceRules.load()
     put(dir, "packages/pkg/lib/pkg.ex", "defmodule Pkg do\n  @knob \"AXONN_NEW_KNOB\"\nend\n")
@@ -42,6 +52,33 @@ defmodule Ops.Gates.OldNamesTest do
     )
 
     assert [%{line: 2}] = SourceRules.findings(dir, "old_names")
+  end
+
+  @tag scenario: "testing/FR-309/S3"
+  test "documents and specs are read, an OpenSpec change is not", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, "docs/agents/guide.md", "read `AXONN_NEW_KNOB`\n")
+    put(dir, "openspec/specs/x/spec.md", "the `axonn` schema\n")
+    put(dir, "openspec/changes/a/proposal.md", "retires `axonn`\n")
+    put(dir, "ops/baselines/old_names.tsv", "")
+
+    assert ["docs/agents/guide.md", "openspec/specs/x/spec.md"] =
+             dir |> SourceRules.findings("old_names") |> Enum.map(& &1.file) |> Enum.sort()
+  end
+
+  @tag scenario: "testing/FR-919/S1"
+  test "a row that covers no line fails the gate", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, "packages/pkg/lib/pkg.ex", "AXONN_DB_HOST\n")
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "# glob\tregex\treason\npackages/*/lib/**\tAXONN_DB_\tkept\npackages/*/lib/**\tAXONN_GONE\trenamed\n"
+    )
+
+    assert [%{file: "ops/baselines/old_names.tsv", line: 3}] =
+             SourceRules.findings(dir, "old_names_rows")
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"

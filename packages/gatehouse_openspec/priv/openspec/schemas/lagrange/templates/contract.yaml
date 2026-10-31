@@ -19,7 +19,7 @@
 #      a Spec Change Request (gatehouse_openspec's templates/scr.md).
 #
 # Criterion IDs are DERIVED, never authored. verify computes them from
-# structure -- `resource:Axonn.Design.Variant/attribute:label`,
+# structure -- `resource:MyApp.Design.Variant/attribute:label`,
 # `resource:.../action:open/argument:seed` -- so they stay stable when prose is
 # reworded. The runner fingerprints repeat failures by these ids, so an
 # author-supplied id that drifts would silently defeat stall detection.
@@ -34,10 +34,10 @@ version: 1
 requires: []
 
 # Resources this change touches. Omit the key entirely for a change that
-# touches no Ash resource -- and prefer the `axonn-minimal` schema for those.
+# touches no Ash resource -- and prefer the `lagrange-minimal` schema for those.
 resources: []
-#   - module: Axonn.Design.Variant
-#     domain: Axonn.Design          # required: domain-level policies are
+#   - module: MyApp.Design.Variant
+#     domain: MyApp.Design          # required: domain-level policies are
 #                                   # invisible without it
 #     operation: modified           # added | modified | removed
 #

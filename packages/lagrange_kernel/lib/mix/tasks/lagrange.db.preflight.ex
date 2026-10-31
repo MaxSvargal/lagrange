@@ -215,10 +215,10 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
     #{start_hint()}
 
     Or point the suite somewhere else, from a file rather than the command line
-    (`AXONN_DB_PASS` lives beside these, and a value on a command line is in
+    (`LAGRANGE_DB_PASS` lives beside these, and a value on a command line is in
     argv, which every process on this machine can read):
 
-        AXONN_DB_HOST, AXONN_DB_PORT in .env
+        LAGRANGE_DB_HOST, LAGRANGE_DB_PORT in .env
     """
   end
 end

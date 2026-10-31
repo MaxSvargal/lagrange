@@ -19,6 +19,8 @@ defmodule Ops.Starter do
     {"MIX_DEPS_PATH", nil},
     {"MIX_TEST_PARTITION", nil},
     {"DATABASE_URL", nil},
+    {"LAGRANGE_DB_HOST", nil},
+    {"LAGRANGE_DB_PORT", nil},
     {"AXONN_DB_HOST", nil},
     {"AXONN_DB_PORT", nil},
     {"AXONN_TEST_DB_HOST", nil},

@@ -533,7 +533,7 @@ defmodule LagrangeGen.Subscriptions.WebSources do
 
     The plan's `"plans"` are on sale at `/pricing`; each subscriber (the
     organization, or the account without organizations) manages theirs at
-    `/billing`. `MyApp.Billing.Plans` reads the plans from `.axonn/plan.json`
+    `/billing`. `MyApp.Billing.Plans` reads the plans from `.lagrange/plan.json`
     when it compiles.
 
     - What a plan grants and allows is enforced on the server:

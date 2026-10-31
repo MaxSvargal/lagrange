@@ -17,7 +17,7 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
   alias AshAuthentication.Errors.AuthenticationFailed
   alias Lagrange.Passkeys.Strategy
 
-  @cookie "_axonn_passkey"
+  @old_cookie "_axonn_passkey"
   @cookie_max_age 15 * 60
   @bound_per_browser 8
 
@@ -53,7 +53,7 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
 
     conn =
       case List.delete(bound, posted) do
-        [] -> Plug.Conn.delete_resp_cookie(conn, @cookie, cookie_opts(conn))
+        [] -> Plug.Conn.delete_resp_cookie(conn, cookie(), cookie_opts(conn))
         rest -> bind(conn, rest)
       end
 
@@ -69,7 +69,9 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
   end
 
   defp bind(conn, ids),
-    do: Plug.Conn.put_resp_cookie(conn, @cookie, ids, [sign: true] ++ cookie_opts(conn))
+    do: Plug.Conn.put_resp_cookie(conn, cookie(), ids, [sign: true] ++ cookie_opts(conn))
+
+  defp cookie, do: "_#{Lagrange.Config.product_slug()}_passkey"
 
   defp cookie_opts(conn),
     do: [
@@ -80,7 +82,9 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
     ]
 
   defp bound(conn) do
-    case Plug.Conn.fetch_cookies(conn, signed: [@cookie]).cookies[@cookie] do
+    cookies = Plug.Conn.fetch_cookies(conn, signed: [cookie(), @old_cookie]).cookies
+
+    case cookies[cookie()] || cookies[@old_cookie] do
       ids when is_list(ids) -> Enum.filter(ids, &is_binary/1)
       _none -> []
     end

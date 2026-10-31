@@ -1,7 +1,7 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.LagrangeGen.Gen.Plan do
     use Boundary, classify_to: LagrangeGen
-    @example "mix lagrange_gen.gen.plan .axonn/plan.json"
+    @example "mix lagrange_gen.gen.plan .lagrange/plan.json"
     @moduledoc """
     Applies every entity and operation of a plan file the application does not
     have yet, then generates one migration for all of them.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sandbox names, the recorder image and capture workspaces say `lagrange` (`deployment/FR-121`).
 ### Breaking
 
 - The template recorder's page globals are `window.__lagrange*`, and the

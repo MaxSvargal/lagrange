@@ -5,12 +5,14 @@ ports="${LAGRANGE_READY_PORTS:-${AXONN_READY_PORTS:-{% for slot, row in lagrange
 tries="${LAGRANGE_READY_TRIES:-${AXONN_READY_TRIES:-120}}"
 for _ in $(seq 1 "$tries"); do
 	for port in $ports; do
-		code="$(curl -sS --max-time 2 -o /dev/null -w "%{http_code}" \
-			"http://127.0.0.1:${port}{{ lagrange_slot_ready_ask or '/_axonn/serving' }}" 2>/dev/null)"
-		if [[ "$code" =~ {{ '^[2345]' if lagrange_slot_ready_ask else '^200$' }} ]]; then
-			echo "a slot answers on ${port}"
-			exit 0
-		fi
+		for ask in {{ lagrange_slot_ready_ask or '/_lagrange/serving /_axonn/serving' }}; do
+			code="$(curl -sS --max-time 2 -o /dev/null -w "%{http_code}" \
+				"http://127.0.0.1:${port}${ask}" 2>/dev/null)"
+			if [[ "$code" =~ {{ '^[2345]' if lagrange_slot_ready_ask else '^200$' }} ]]; then
+				echo "a slot answers on ${port}"
+				exit 0
+			fi
+		done
 	done
 	sleep 1
 done

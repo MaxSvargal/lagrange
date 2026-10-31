@@ -11,7 +11,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
   alias LagrangePayments.Test.{AmeriaBankStub, MemoryOrderNumbers}
 
   @return "https://shop.example/billing"
-  @method "axonn-0123456789abcdef0123456789abcdef"
+  @method "holder-0123456789abcdef0123456789abcdef"
 
   defmodule Aged do
     @moduledoc false
@@ -80,7 +80,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
           Keyword.merge(LagrangeTestKit.Config.get_env(:lagrange_payments, :ameriabank), extra)
       )
 
-  describe "design/FR-435/S1" do
+  describe "bindings off" do
     test "with bindings off, AmeriaBank does not renew and AMD offers no recurring provider" do
       ameriabank(bindings: nil)
 
@@ -102,7 +102,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
       assert {:ok, %{ref: ref}} = AmeriaBank.start(order, @return, key, save_method: true)
       assert [%{body: %{"CardHolderID" => holder}}] = AmeriaBankStub.calls("InitPayment")
 
-      assert holder =~ ~r/^axonn-[0-9a-f]{32}$/
+      assert holder =~ ~r/^holder-[0-9a-f]{32}$/
       refute holder =~ "7d1e5c2a"
       refute String.contains?(holder, key)
 
@@ -166,7 +166,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
     end
   end
 
-  describe "design/FR-435/S2" do
+  describe "a renewal run twice" do
     test "a renewal run twice with a crash between the charge and recording it charges once" do
       assert_raise RuntimeError, fn ->
         Renewal.step(AmeriaBank, charge(), fn _charge, _changes -> raise "crash" end)
@@ -247,7 +247,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
     end
   end
 
-  describe "design/FR-435/S3" do
+  describe "a challenged renewal" do
     test "a challenged renewal opens the bank's page for the period under the same card id" do
       AmeriaBankStub.binding(%{"AcsUrl" => "https://acs.example/challenge"})
 
@@ -278,7 +278,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
     end
   end
 
-  describe "design/FR-435/S4" do
+  describe "a card the bank no longer holds" do
     test "a card the bank no longer holds asks for a card and is not charged again" do
       AmeriaBankStub.binding(%{
         "ResponseCode" => "test-binding-gone",

@@ -110,7 +110,7 @@ fun LagrangeGen.Plan.organizations?/1
 fun LagrangeGen.Plan.page_base/2
 fun LagrangeGen.Plan.page_render/2
 fun LagrangeGen.Plan.patch/2
-fun LagrangeGen.Plan.path/0
+fun LagrangeGen.Plan.read/0
 fun LagrangeGen.Plan.render/2
 fun LagrangeGen.Plan.roles/1
 fun LagrangeGen.Plan.scope/1

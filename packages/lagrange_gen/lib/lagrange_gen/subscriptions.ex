@@ -8,6 +8,13 @@ defmodule LagrangeGen.Subscriptions do
   alias LagrangeGen.{Backend, Plan}
   alias LagrangeGen.Subscriptions.{Sources, WebSources}
 
+  # An application holding its plan under the old name compiles against that file.
+  defp plans(files) do
+    if Map.has_key?(files, Plan.path()) or not Map.has_key?(files, Plan.old_path()),
+      do: Sources.plans(),
+      else: String.replace(Sources.plans(), Plan.path(), Plan.old_path())
+  end
+
   @doc "`files`, as `path => contents`, with subscriptions added for `plan`."
   @spec wire(%{Path.t() => String.t()}, String.t(), Plan.t()) :: %{Path.t() => String.t()}
   def wire(files, app, %Plan{} = plan) do
@@ -15,19 +22,19 @@ defmodule LagrangeGen.Subscriptions do
     spell = &LagrangeGen.Accounts.spell(&1, app)
 
     files
-    |> Map.merge(new_files(app, organizations?, spell), fn _path, kept, _new -> kept end)
+    |> Map.merge(new_files(files, app, organizations?, spell), fn _path, kept, _new -> kept end)
     |> Backend.wire(Enum.map(edits(app), &LagrangeGen.Accounts.spelled(&1, spell)))
     |> Backend.wire(found_edits(files, app, spell))
   end
 
-  defp new_files(app, organizations?, spell) do
+  defp new_files(files, app, organizations?, spell) do
     lib = "lib/#{app}"
     web = "lib/#{app}_web"
     billing = "#{lib}/billing"
 
     %{
       "#{lib}/billing.ex" => Sources.domain(),
-      "#{billing}/plans.ex" => Sources.plans(),
+      "#{billing}/plans.ex" => plans(files),
       "#{billing}/entitlements.ex" => Sources.entitlements(),
       "#{billing}/subscriptions.ex" => Sources.subscriptions(organizations?),
       "#{billing}/subscription.ex" => Sources.subscription(),

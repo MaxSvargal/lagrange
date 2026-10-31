@@ -149,7 +149,7 @@ defmodule Lagrange.Promoted.ReachModelsOverApi.ApiLoopTest do
 
     cli =
       (listed -- profile[:disallowed_tools]) ++
-        Enum.map(platform, &("mcp__axonn__" <> &1["name"]))
+        Enum.map(platform, &("mcp__#{Lagrange.Config.product_slug()}__" <> &1["name"]))
 
     agent = script([{:text, "done"}])
 

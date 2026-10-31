@@ -1,6 +1,6 @@
 defmodule Lagrange.Engine.Evals.Replays.Command do
   @moduledoc """
-  `mix axonn.experiment.replay` (`admin-console/FR-031`): prepares a replay
+  A product's replay task (`admin-console/FR-031`): prepares a replay
   of an experiment over the current version of a golden set as an operator,
   prints its estimate, and starts it only when confirmed.
   """

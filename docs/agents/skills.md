@@ -1,8 +1,7 @@
 # Skills: which one, when, and what we retired
 
 Read this to choose a skill or decide on a sub-agent.
-This file names one skill per situation. The delivery flow is [`axonn`](../../.claude/skills/axonn/SKILL.md);
-the system is [`docs/METHODOLOGY.md`](../METHODOLOGY.md).
+This file names one skill per situation. The delivery flow and the system are in [`docs/METHODOLOGY.md`](../METHODOLOGY.md).
 
 ## The rule that decides every collision
 

@@ -113,7 +113,8 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
     defp port, do: 20_000 + :rand.uniform(20_000)
 
     @doc "The plan a file set carries, decoded."
-    def plan(files), do: glue().plan(Map.fetch!(files, ".axonn/plan.json"))
+    def plan(files),
+      do: glue().plan(files[".lagrange/plan.json"] || Map.fetch!(files, ".axonn/plan.json"))
 
     @doc "The run's dependency cache for a file set's lockfile, filled when missing."
     def cache!(files) do
@@ -466,7 +467,7 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
     end
 
     @doc "Where a generated app's `Esbuild` keeps its binary across runs."
-    def esbuild_path, do: Path.join([System.tmp_dir!(), "axonn-contract-esbuild", "esbuild"])
+    def esbuild_path, do: Path.join([System.tmp_dir!(), "lagrange-contract-esbuild", "esbuild"])
 
     @doc "Asserts the suite passed and ran a test, with the output's tail on failure."
     def assert_passed!({output, status, _results}) do

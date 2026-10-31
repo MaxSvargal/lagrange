@@ -1,7 +1,7 @@
 # OpenSpec project configuration. `context:` is the only project text OpenSpec
 # delivers into every artifact prompt; anything else is a pointer.
 
-schema: axonn
+schema: lagrange
 
 context: |
   Lagrange is a generic agent framework: Elixir packages under packages/

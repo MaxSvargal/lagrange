@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.DeclarationTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  # guards: sandbox/FR-241 -- axonn.yaml is read entry by entry, and a merge adds only what it lacks
+  # guards: sandbox/FR-241 -- lagrange.yaml is read entry by entry, and a merge adds only what it lacks
 
   alias Lagrange.Hosting.Declaration
 
@@ -24,6 +24,42 @@ defmodule Lagrange.Hosting.DeclarationTest do
 
       assert parsed.hosts == expected_hosts
       assert Enum.map(findings, & &1.line) == expected_lines
+    end
+  end
+
+  describe "reconcile_workspace/3" do
+    @tag :tmp_dir
+    @tag scenario: "deployment/FR-121/S7"
+    test "reads the file under its old name, and the new name first", %{tmp_dir: workspace} do
+      project = %{id: "project"}
+      File.write!(Path.join(workspace, "axonn.yaml"), "- not a map\n")
+
+      assert {:ok, %{findings: [%{line: 1}]}} =
+               Declaration.reconcile_workspace(project, workspace)
+
+      File.write!(Path.join(workspace, "lagrange.yaml"), "\n\n- not a map\n")
+
+      assert {:ok, %{findings: [%{line: 3}]}} =
+               Declaration.reconcile_workspace(project, workspace)
+    end
+
+    @tag :tmp_dir
+    @tag scenario: "deployment/FR-121/S7"
+    test "an entry only the old file declares survives the new file", %{tmp_dir: workspace} do
+      File.write!(
+        Path.join(workspace, "axonn.yaml"),
+        Declaration.render(%{next_steps: [%{id: "from_old", say: "Old."}]})
+      )
+
+      File.write!(
+        Path.join(workspace, "lagrange.yaml"),
+        Declaration.render(%{next_steps: [%{id: "from_new", say: "New."}]})
+      )
+
+      assert {:ok, %{next_steps: steps}} =
+               Declaration.reconcile_workspace(%{id: "project"}, workspace)
+
+      assert steps |> Enum.map(& &1.id) |> Enum.sort() == ["from_new", "from_old"]
     end
   end
 

@@ -18,7 +18,7 @@ defmodule Lagrange.Hosting.Routing.Derive do
   `frames` isn't mistaken for one.
 
   `base_domain:` under `config :lagrange_hosting, Lagrange.Hosting.Routing` comes from
-  `AXONN_BASE_DOMAIN` and has no default — see `base_domain/1`. Local dev uses
+  the deployment and has no default — see `base_domain/1`. Local dev uses
   `*.localhost`, which browsers resolve to loopback without DNS and for which
   no publicly trusted certificate can be issued.
   """

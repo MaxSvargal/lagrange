@@ -10,7 +10,7 @@ defmodule Lagrange.Platform.Release do
         su         app         su       app
 
   Every helper acts on `repo/0`. `roles` and `own` need a superuser, so they
-  run only when one is given in `AXONN_DB_SUPERUSER`/`AXONN_DB_SUPERPASS` and
+  run only when one is given in `LAGRANGE_DB_SUPERUSER`/`LAGRANGE_DB_SUPERPASS` and
   report `skipped` otherwise; `verify` runs on both paths. The SQL lives in
   `Lagrange.Platform.Release.Database`.
 
@@ -45,7 +45,7 @@ defmodule Lagrange.Platform.Release do
   @doc """
   Creates the application role and the product database, and revokes
   `PUBLIC`'s `CONNECT` on it, when a superuser was provided. Without
-  `AXONN_DB_SUPERUSER` this returns `{:skipped, _}`; `verify/0` checks the
+  `LAGRANGE_DB_SUPERUSER` this returns `{:skipped, _}`; `verify/0` checks the
   host's provisioning.
   """
   @spec roles() :: {:ok, [String.t()]} | {:skipped, String.t()} | {:error, term()}
@@ -53,7 +53,7 @@ defmodule Lagrange.Platform.Release do
     config = start_postgrex()
 
     case Database.superuser_config(config) do
-      nil -> {:skipped, "AXONN_DB_SUPERUSER unset; the host provisioned roles and database"}
+      nil -> {:skipped, "LAGRANGE_DB_SUPERUSER unset; the host provisioned roles and database"}
       superuser -> Database.roles(superuser, config)
     end
   end
@@ -69,7 +69,7 @@ defmodule Lagrange.Platform.Release do
 
     case Database.superuser_config(config) do
       nil ->
-        {:skipped, "AXONN_DB_SUPERUSER unset; the application role ran the migrations"}
+        {:skipped, "LAGRANGE_DB_SUPERUSER unset; the application role ran the migrations"}
 
       superuser ->
         Database.own(Keyword.put(superuser, :database, config[:database]), config[:username])

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Workspaces use `refs/lagrange/*` and `.lagrange-*`; old refs are read as a fallback (`deployment/FR-121`).
 - A commit author's email domain follows the product: `agents.<product>.local`
   and `platform@<product>.local`.
 

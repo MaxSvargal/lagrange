@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A generated app gets `LAGRANGE_DB_*`, `LAGRANGE_AI_*`, `LAGRANGE_SECRET_KEY_BASE`, `.lagrange-*.env`, `lagrange.yaml` and `lagrange-slot=`; the old names are written or read beside them (`deployment/FR-121`).
 - The manifest publishes `lagrange_pgb_socket_dir`, `lagrange_pgb_port` and
   `lagrange_provisioner_role`, which a product's release environment template
   reads from outside `sandbox_databases`' private scope; run
@@ -18,7 +19,7 @@
   `lagrange_release_module`, and `builder_storage` calls `lagrange-as`. A
   product on this role needs `<Product>.Release.probe_sandbox/0`.
 - `Lagrange.Hosting.ApplicationEnv.install/2` writes
-  `AXONN_PREVIEW_FRAME_ANCESTORS` from the new
+  `LAGRANGE_PREVIEW_FRAME_ANCESTORS` and `AXONN_PREVIEW_FRAME_ANCESTORS` from the new
   `Routing.Origin.studio_origins/0`, so the studio can still frame a generated
   app whose own default is now `'self'`.
 - Hosting's tests run the engine's fixture product: its test config names
@@ -46,6 +47,10 @@
   and `databases` (`sandbox_databases`). They run when the product registers
   `Lagrange.Hosting.Extension`; the `gateway` Molecule scenario moves with
   them.
+
+### Breaking
+
+- `Lagrange.Hosting.ApplicationSecret.platform_prefix/0` becomes `platform_prefix/1`, which answers which of the platform's prefixes a name begins with, or `nil`, since a stored name may begin with `LAGRANGE_` or the old one.
 
 ## 0.1.0
 

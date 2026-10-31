@@ -13,11 +13,6 @@
     "lagrange_provisioner_role" => "lagrange_provisioner",
     "lagrange_platform_capabilities" =>
       ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
-    "lagrange_release_env_required" => [
-      "AXONN_SANDBOX_REAP_RECLAIM=true",
-      "AXONN_RUN_HISTORY_COMPACTION_ENABLED=true",
-      "AXONN_IDLE_STOP_ENABLED=true"
-    ],
     "lagrange_slot_ready_ask" => "/internal/tls/authorize?domain=readiness.invalid"
   }
 }

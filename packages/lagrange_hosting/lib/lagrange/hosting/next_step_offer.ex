@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.NextStepOffer do
   @moduledoc """
-  A next step from an application's `axonn.yaml` that was offered on its
+  A next step from an application's `lagrange.yaml` that was offered on its
   project, so it is offered once. Owner-scoped like
   `Lagrange.Hosting.Installation`.
   """

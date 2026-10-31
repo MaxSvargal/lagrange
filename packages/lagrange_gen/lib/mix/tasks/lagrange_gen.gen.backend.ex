@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix lagrange_gen.gen.backend"
     @moduledoc """
     Gives an application its database: the Ash and AshPostgres dependencies,
-    `<App>.Repo` reading the `AXONN_DB_*` environment, the `<App>.Content`
+    `<App>.Repo` reading the `LAGRANGE_DB_*` environment, the `<App>.Content`
     domain, the repo in the supervision tree, and the test sandbox. An
     application that already has them is left as it is.
 

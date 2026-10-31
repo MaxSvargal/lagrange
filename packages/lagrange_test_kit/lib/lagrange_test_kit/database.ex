@@ -3,7 +3,7 @@ defmodule LagrangeTestKit.Database do
   A suite's database (`testing/FR-019`, `testing/FR-020`, `testing/FR-063`, `testing/FR-906`).
 
   With no server named, one tuned PostgreSQL per machine runs as the
-  `axonn-test-pg` container: data on tmpfs, durability off, and it stops
+  `lagrange-test-pg` container: data on tmpfs, durability off, and it stops
   itself after 30 minutes with no client. A template, named by
   `template_name/1` over the files that define it, is built once under an
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
@@ -16,9 +16,11 @@ defmodule LagrangeTestKit.Database do
   role setup holds both role locks (`testing/FR-292`).
   """
 
-  @shared_name "axonn-test-pg"
-  @server_label "axonn.test.server"
-  @owner_label "axonn.test.owner"
+  @shared_name "lagrange-test-pg"
+  @server_label "lagrange.test.server"
+  @old_server_label "axonn.test.server"
+  @owner_label "lagrange.test.owner"
+  @old_owner_label "axonn.test.owner"
   @legacy_label "axonn.worktree"
   @run_prefix "lagrange_test_"
   @run_prefixes ["lagrange_test_", "axonn_test_"]
@@ -48,7 +50,7 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   The URL a suite named `name` uses: `DATABASE_URL` as it is, `name` on the
-  `AXONN_DB_HOST` server, or a run database on the test server (`open/3`).
+  `LAGRANGE_DB_HOST` server, or a run database on the test server (`open/3`).
   """
   @spec url_for(map(), String.t(), keyword()) :: String.t()
   def url_for(env, name, opts \\ []) do
@@ -69,7 +71,7 @@ defmodule LagrangeTestKit.Database do
   @spec unavailable() :: String.t()
   def unavailable do
     "no test database: install Docker so the test kit can start one, " <>
-      "or set DATABASE_URL (or AXONN_DB_HOST) to a PostgreSQL server you run"
+      "or set DATABASE_URL (or LAGRANGE_DB_HOST) to a PostgreSQL server you run"
   end
 
   @doc """
@@ -109,7 +111,7 @@ defmodule LagrangeTestKit.Database do
       url = env["DATABASE_URL"] ->
         {:named, url}
 
-      host = env["AXONN_DB_HOST"] ->
+      host = renamed(env, "DB_HOST") ->
         {:named, named_url(env, host, name)}
 
       true ->
@@ -134,7 +136,7 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   A `build:` that runs `mix args` in `dir` with the template's server and
-  name in `AXONN_DB_*` and in `LAGRANGE_TEST_DB_*` and `AXONN_TEST_DB_*`,
+  name in `LAGRANGE_DB_*` and `LAGRANGE_TEST_DB_*`, and in their `AXONN_` names,
   plus `env`.
   """
   @spec mix_build(Path.t(), [String.t()], [{String.t(), String.t()}]) :: (String.t() -> :ok)
@@ -145,12 +147,12 @@ defmodule LagrangeTestKit.Database do
 
       env =
         [
-          {"AXONN_DB_HOST", "localhost"},
-          {"AXONN_DB_PORT", port},
-          {"AXONN_DB_SUPERUSER", "postgres"},
-          {"AXONN_DB_SUPERPASS", "postgres"},
           {"MIX_ENV", "test"}
         ] ++
+          both("DB_HOST", "localhost") ++
+          both("DB_PORT", port) ++
+          both("DB_SUPERUSER", "postgres") ++
+          both("DB_SUPERPASS", "postgres") ++
           both("TEST_DB_HOST", "localhost") ++
           both("TEST_DB_PORT", port) ++ both("TEST_DB_NAME", database) ++ env
 
@@ -316,9 +318,9 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp named_url(env, host, name) do
-    user = Map.get(env, "AXONN_DB_SUPERUSER", "postgres")
-    pass = Map.get(env, "AXONN_DB_SUPERPASS", "postgres")
-    port = renamed(env, "TEST_DB_PORT") || env["AXONN_DB_PORT"] || "5432"
+    user = renamed(env, "DB_SUPERUSER") || "postgres"
+    pass = renamed(env, "DB_SUPERPASS") || "postgres"
+    port = renamed(env, "TEST_DB_PORT") || renamed(env, "DB_PORT") || "5432"
     database = renamed(env, "TEST_DB_NAME") || name
     "ecto://#{user}:#{pass}@#{renamed(env, "TEST_DB_HOST") || host}:#{port}/#{database}"
   end
@@ -635,7 +637,8 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp reap_servers do
-    for {id, owner} <- servers("#{@server_label}=own", @owner_label),
+    for {server, owner} <- [{@server_label, @owner_label}, {@old_server_label, @old_owner_label}],
+        {id, owner} <- servers("#{server}=own", owner),
         owner_gone?(owner),
         do: remove_server(id)
 

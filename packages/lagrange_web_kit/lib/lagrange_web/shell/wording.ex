@@ -469,14 +469,14 @@ defmodule LagrangeWeb.Shell.Wording do
   No CLI built-in is called `say`, so nothing existing is captured by it.
   """
   @narration_tool "say"
-  @narration_server "axonn"
+  @stored_narration_tool "mcp__axonn__say"
 
   @spec narration_tool() :: String.t()
-  def narration_tool, do: "mcp__" <> @narration_server <> "__" <> @narration_tool
+  def narration_tool, do: "mcp__" <> Lagrange.Config.product_slug() <> "__" <> @narration_tool
 
   @spec narration?(term()) :: boolean()
   def narration?(name) when is_binary(name) do
-    String.downcase(name) in [@narration_tool, narration_tool()]
+    String.downcase(name) in [@narration_tool, narration_tool(), @stored_narration_tool]
   end
 
   def narration?(_name), do: false

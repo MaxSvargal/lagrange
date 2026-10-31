@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.Restore do
   @moduledoc """
   Gives a holder's workspace back as it was at the start its attachment
   records, keeping the attempt (`agents/FR-335`): keeps the work under
-  `refs/axonn/attempts/<holder_ref>`, unwinds the migrations the holder
+  `refs/lagrange/attempts/<holder_ref>`, unwinds the migrations the holder
   added, reverts every non-person commit since the start in one platform
   commit, then restarts the preview so it serves the restored code.
   """
@@ -19,7 +19,7 @@ defmodule Lagrange.Hosting.Restore do
 
   @doc "The ref a holder's attempt is kept under."
   @spec ref(String.t()) :: String.t()
-  def ref(holder_ref), do: "refs/axonn/attempts/" <> holder_ref
+  def ref(holder_ref), do: "refs/lagrange/attempts/" <> holder_ref
 
   @doc """
   Restores `holder_ref`'s workspace and answers the outcome, or `nil` when

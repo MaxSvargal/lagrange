@@ -1,7 +1,7 @@
-name: axonn
+name: lagrange
 version: 1
 description: >-
-  Axonn spec-driven flow. Adds a machine-checkable resource delta
+  The Lagrange spec-driven flow. Adds a machine-checkable resource delta
   (contract.yaml) between proposal and design, so `mix openspec.ash.verify`
   grades convergence deterministically instead of by model judgement.
 artifacts:
@@ -99,12 +99,12 @@ artifacts:
       them, and hand-authored ids that drift defeat stall detection.
 
       A change that touches no Ash resource AND states no spec requirement
-      should use the `axonn-minimal` schema instead of writing an empty
+      should use the `lagrange-minimal` schema instead of writing an empty
       contract here.
 
       A change that touches no Ash resource but DOES state requirements stays
       on this schema and writes `resources: []` with a `scenarios:` block.
-      `axonn-minimal` declares no specs artifact and requires
+      `lagrange-minimal` declares no specs artifact and requires
       `skip_specs: true`, so sending such a change there would make it discard
       the requirements it exists to state -- choosing the grader over the
       behaviour.
@@ -122,7 +122,7 @@ artifacts:
           scenarios:
             - id: studio/FR-157/S1      # the id from the delta's {#...} anchor
               test: contract/parked_run_test.exs
-              app: axonn_web
+              app: my_app_web
 
       Each `test:` MUST resolve inside `openspec/changes/<change>/contract/`,
       which is frozen against this change's implementing agent; a contract
@@ -244,7 +244,7 @@ artifacts:
 
       Specs should be testable - each scenario is a potential test case.
 
-      Axonn addition - EXCLUSIVITY (Principle III). Specs carry the RESIDUE
+      Addition - EXCLUSIVITY (Principle III). Specs carry the RESIDUE
       ONLY: behavior the Ash DSL cannot express. Restating a declared
       attribute, constraint, identity, action or policy here is a defect, not
       coverage - it creates a second place to update and a second thing to
@@ -288,7 +288,7 @@ artifacts:
 
       Good design docs explain the "why" behind technical decisions.
 
-      Axonn addition - the Principle XI reuse record is mandatory. Before
+      Addition - the Principle XI reuse record is mandatory. Before
       proposing new code, search for existing packages, mix tasks and modules
       that already do the job, and record what you found and why you did or did
       not adopt each. A reuse record naming zero candidates fails the

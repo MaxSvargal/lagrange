@@ -7,7 +7,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
   ## Two hosts, one script
 
   Development runs the browser in the Docker image below. A host that names a
-  browser root (`AXONN_BROWSER_ROOT`) instead runs it in an
+  browser root instead runs it in an
   `ExSandbox.Mechanism.Beam` sandbox: bwrap over the host's `/usr`, with the
   root and `/etc/fonts` bound read-only and no network namespace at all. The
   scripts are the same files either way; `node/2` names where each host finds
@@ -52,7 +52,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
   @root Path.expand("../../priv", __DIR__)
   @dockerfile "Dockerfile"
   @context "template-recorder"
-  @repository "axonn-template-recorder"
+  @repository "lagrange-template-recorder"
 
   @script_names Path.join([@root, @context, "*.mjs"])
                 |> Path.wildcard()
@@ -245,7 +245,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
   # only, and `EgressProxy` removes a socket already at its path, so a
   # restarted node could take a running capture's socket.
   defp egress_path(%{mechanism: Docker}),
-    do: "/tmp/axonn-egress-#{unique_id()}.sock"
+    do: "/tmp/lagrange-egress-#{unique_id()}.sock"
 
   defp egress_path(%{dir: dir}), do: Path.join(dir, @egress_socket)
 

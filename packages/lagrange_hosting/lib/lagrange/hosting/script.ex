@@ -84,7 +84,7 @@ defmodule Lagrange.Hosting.Script do
 
   defp files(files) do
     Enum.map_join(files, "", fn {path, contents} ->
-      marker = "AXONN_#{System.unique_integer([:positive])}"
+      marker = "LAGRANGE_#{System.unique_integer([:positive])}"
 
       "mkdir -p #{Path.dirname(path)} && cat > #{path} <<'#{marker}'\n" <>
         contents <> "\n#{marker}\n"

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `/_lagrange/serving` answers beside `/_axonn/serving`, and the known-browser cookie takes the product's slug and reads the old name (`deployment/FR-121`, `platform/FR-083`).
 - `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
   sign-in, organization and invitation routes and each registered
   extension's `routes/0` with one call (`web-shell/FR-410`).

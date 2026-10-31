@@ -112,7 +112,7 @@ defmodule Lagrange.Hosting.Schema do
   defp later(v), do: Integer.to_string(String.to_integer(v) + 1)
 
   # Where the Docker image bakes the `prewarm/2` set. A Beam host builds it at
-  # `AXONN_SANDBOX_PREWARM`, which `config/runtime.exs` passes here.
+  # the path the product's `config/runtime.exs` passes here.
   #
   # ⚠️ The step succeeds on an image with no bake; it fails only when
   # `Lagrange.Hosting.execute_in_sandbox/3` cannot run a command at all.

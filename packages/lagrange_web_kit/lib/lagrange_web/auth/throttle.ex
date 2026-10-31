@@ -57,7 +57,7 @@ defmodule LagrangeWeb.Auth.Throttle do
     ]
   }
 
-  @cookie "_axonn_known"
+  @old_cookie "_axonn_known"
   @session_key "known_addresses"
   @remembered 5
   @year 365 * 24 * 60 * 60
@@ -95,14 +95,14 @@ defmodule LagrangeWeb.Auth.Throttle do
   """
   @spec admitted(Plug.Conn.t(), String.t() | nil) :: Plug.Conn.t()
   def admitted(conn, address) when is_binary(address) do
-    conn = fetch_cookies(conn, signed: [@cookie])
+    conn = fetch_cookies(conn, signed: [cookie(), @old_cookie])
     proven(address, source(conn))
 
     known =
       [digest(address) | List.delete(known(conn), digest(address))] |> Enum.take(@remembered)
 
     conn
-    |> put_resp_cookie(@cookie, known,
+    |> put_resp_cookie(cookie(), known,
       sign: true,
       max_age: @year,
       same_site: "Lax",
@@ -116,7 +116,7 @@ defmodule LagrangeWeb.Auth.Throttle do
   @doc "Where a request's attempt comes from."
   @spec source(Plug.Conn.t()) :: Source.t()
   def source(%Plug.Conn{} = conn) do
-    conn = fetch_cookies(conn, signed: [@cookie])
+    conn = fetch_cookies(conn, signed: [cookie(), @old_cookie])
     %Source{client: client(conn.remote_ip, conn.req_headers), known: known(conn)}
   end
 
@@ -169,7 +169,9 @@ defmodule LagrangeWeb.Auth.Throttle do
 
   defp format(ip), do: ip |> :inet.ntoa() |> to_string()
 
-  defp known(conn), do: valid_known(conn.cookies[@cookie])
+  defp known(conn), do: valid_known(conn.cookies[cookie()] || conn.cookies[@old_cookie])
+
+  defp cookie, do: "_#{Lagrange.Config.product_slug()}_known"
 
   defp valid_known(list) when is_list(list), do: Enum.filter(list, &is_binary/1)
   defp valid_known(_none), do: []
@@ -234,7 +236,7 @@ defmodule LagrangeWeb.Auth.Throttle do
 
   @impl Plug
   def call(conn, :recall) do
-    conn = fetch_cookies(conn, signed: [@cookie])
+    conn = fetch_cookies(conn, signed: [cookie(), @old_cookie])
 
     case {known(conn), get_session(conn, @session_key)} do
       {[], _held} -> conn

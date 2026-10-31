@@ -1,6 +1,6 @@
 defmodule LagrangeGen.Plan do
   @moduledoc """
-  `.axonn/plan.json`: the entities, pages, operations, roles and items an
+  `.lagrange/plan.json`: the entities, pages, operations, roles and items an
   application is built from, merged by key. An entity's
   `scope` is `public`, `visitor` (the default), `account` or `organization`; `roles` maps a role to `"*"` or the
   operation slugs it may run; `plans` are what the
@@ -10,7 +10,8 @@ defmodule LagrangeGen.Plan do
   record; its `list` is searched, sorted and paged.
   """
 
-  @path ".axonn/plan.json"
+  @path ".lagrange/plan.json"
+  @old_path ".axonn/plan.json"
   @keys %{entities: "name", pages: "path", operations: "slug"}
   @order ~w(version render entities pages operations roles plans items skipped)
   @first ~w(name slug path item entity kind table type source title price currency interval)
@@ -38,8 +39,18 @@ defmodule LagrangeGen.Plan do
           skipped: [entry()]
         }
 
-  @doc "Where an application keeps its plan."
+  @doc false
   def path, do: @path
+
+  @doc false
+  @spec old_path() :: Path.t()
+  def old_path, do: @old_path
+
+  @doc "The plan file's text in the current directory, under either name."
+  @spec read() :: {:ok, String.t()} | {:error, File.posix()}
+  def read do
+    with {:error, _absent} <- File.read(@path), do: File.read(@old_path)
+  end
 
   @doc "A plan from its JSON object, string-keyed as `decode!/1` reads it."
   def new(map) when is_map(map) do

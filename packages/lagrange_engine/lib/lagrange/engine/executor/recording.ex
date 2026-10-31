@@ -145,7 +145,7 @@ defmodule Lagrange.Engine.Executor.Recording do
     file =
       Path.join(
         System.tmp_dir!(),
-        "axonn-recording-#{recording.id}-#{System.unique_integer([:positive])}.patch"
+        "lagrange-recording-#{recording.id}-#{System.unique_integer([:positive])}.patch"
       )
 
     try do
@@ -265,7 +265,9 @@ defmodule Lagrange.Engine.Executor.Recording do
     do: Workspace.git(workspace, args, Workspace.pinned(workspace) ++ env)
 
   defp snapshot_tree(workspace) do
-    index = Path.join(System.tmp_dir!(), "axonn-snapshot-#{System.unique_integer([:positive])}")
+    index =
+      Path.join(System.tmp_dir!(), "lagrange-snapshot-#{System.unique_integer([:positive])}")
+
     env = [{"GIT_INDEX_FILE", index}]
 
     try do

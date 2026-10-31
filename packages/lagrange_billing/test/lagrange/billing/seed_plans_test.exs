@@ -27,7 +27,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
   end
 
   describe "with no path" do
-    @tag subject: "Lagrange.Billing/unset-price-list-errors-naming-key"
+    @tag scenario: "billing/FR-034/S2"
     test "an unset price list is an error naming the key, and nothing is seeded" do
       without_config(:lagrange_billing, [:plans_path])
 
@@ -46,7 +46,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
       assert {:ok, ["free" | _]} = Lagrange.Billing.seed_plans()
     end
 
-    @tag subject: "Lagrange.Billing/path-price-list-reads"
+    @tag scenario: "billing/FR-034/S1"
     test "a path price list is read" do
       with_config(:lagrange_billing, plans_path: @sample)
 

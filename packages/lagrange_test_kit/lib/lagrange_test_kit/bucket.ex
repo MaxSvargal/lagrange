@@ -1,7 +1,7 @@
 defmodule LagrangeTestKit.Bucket do
   @moduledoc """
   A run's own object-store bucket (`testing/FR-086`). Buckets are named
-  `axonn-test-<os pid>-<8 hex>` and created through Garage's admin API with
+  `lagrange-test-<os pid>-<8 hex>` and created through Garage's admin API with
   the grants and CORS rule `garage-init` gives the shared test bucket. A run
   empties and removes the buckets of runs whose process is gone before it
   creates its own. When anything fails it returns `{:fallback, reason}` and
@@ -11,7 +11,7 @@ defmodule LagrangeTestKit.Bucket do
 
   @default_admin "http://127.0.0.1:9003"
   @default_token "axonn-dev-admin-token"
-  @name ~r/\Aaxonn-test-(\d+)-[0-9a-f]{8}\z/
+  @name ~r/\A(?:lagrange|axonn)-test-(\d+)-[0-9a-f]{8}\z/
   @cors ~s(<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>)
   @timeout 5_000
   @owner %{read: false, write: false, owner: true}
@@ -102,7 +102,7 @@ defmodule LagrangeTestKit.Bucket do
 
   defp create(admin, config) do
     name =
-      "axonn-test-#{System.pid()}-#{Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)}"
+      "lagrange-test-#{System.pid()}-#{Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)}"
 
     key = Keyword.fetch!(config, :access_key_id)
     %{"id" => id} = admin_call!(admin, :post, "/v2/CreateBucket", %{globalAlias: name})

@@ -63,7 +63,7 @@ defmodule LagrangeGen.MixProject do
     [
       {:boundary, "~> 0.10", runtime: false},
       gatehouse(),
-      app(),
+      {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
       {:igniter, "~> 0.6", optional: true},
@@ -76,11 +76,5 @@ defmodule LagrangeGen.MixProject do
     if File.exists?(Path.expand("../gatehouse/mix.exs", __DIR__)),
       do: {:gatehouse, path: "../gatehouse", optional: true},
       else: {:gatehouse, "~> 0.1", optional: true}
-  end
-
-  defp app do
-    if File.exists?(Path.expand("../lagrange_app/mix.exs", __DIR__)),
-      do: {:lagrange_app, path: "../lagrange_app"},
-      else: {:lagrange_app, "~> 1.0", organization: "axonn"}
   end
 end

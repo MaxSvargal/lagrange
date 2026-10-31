@@ -256,7 +256,7 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     :ok =
       Input.line(state.input, %{
         "type" => "control_request",
-        "request_id" => "axonn-#{System.unique_integer([:positive])}",
+        "request_id" => "lagrange-#{System.unique_integer([:positive])}",
         "request" => %{"subtype" => "interrupt"}
       })
 

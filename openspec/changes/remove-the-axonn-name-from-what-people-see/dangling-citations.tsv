@@ -1,0 +1,672 @@
+file	line	citation	decision
+docs/agents/conventions.md	80	studio/FR-012	dropped
+docs/agents/measurements.md	115	studio/FR-177	dropped
+docs/agents/measurements.md	115	studio/FR-305	dropped
+openspec/specs/accounts/contract.md	1140	studio/FR-359	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	181	studio/FR-026	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	198	studio/FR-207	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	400	design/FR-058	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	526	studio/FR-211	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	788	studio/FR-241	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	900	studio/FR-211	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	973	studio/FR-206	kept: a living spec changes when a change archives
+openspec/specs/accounts/spec.md	1109	studio/FR-211	kept: a living spec changes when a change archives
+openspec/specs/admin-console/spec.md	56	axonn-admin/FR-019	kept: a living spec changes when a change archives
+openspec/specs/assets/contract.md	91	design/FR-194	kept: a living spec changes when a change archives
+openspec/specs/assets/contract.md	131	studio/FR-326	kept: a living spec changes when a change archives
+openspec/specs/assets/contract.md	163	studio/FR-326	kept: a living spec changes when a change archives
+openspec/specs/assets/spec.md	247	design/FR-277	kept: a living spec changes when a change archives
+openspec/specs/assets/spec.md	325	design/FR-313	kept: a living spec changes when a change archives
+openspec/specs/assets/spec.md	391	design/FR-426	kept: a living spec changes when a change archives
+openspec/specs/assets/spec.md	393	design/FR-296	kept: a living spec changes when a change archives
+openspec/specs/billing/spec.md	204	studio/FR-437	kept: a living spec changes when a change archives
+openspec/specs/billing/spec.md	411	design/FR-433	kept: a living spec changes when a change archives
+openspec/specs/billing/spec.md	411	design/FR-434	kept: a living spec changes when a change archives
+openspec/specs/billing/spec.md	412	design/FR-435	kept: a living spec changes when a change archives
+openspec/specs/billing/spec.md	412	design/FR-446	kept: a living spec changes when a change archives
+openspec/specs/deployment/spec.md	708	axonn-deployment/FR-002	kept: a living spec changes when a change archives
+openspec/specs/model-access/spec.md	1144	design/FR-197	kept: a living spec changes when a change archives
+openspec/specs/model-access/spec.md	1149	design/FR-016	kept: a living spec changes when a change archives
+openspec/specs/operators/spec.md	258	studio/FR-276	kept: a living spec changes when a change archives
+openspec/specs/tenancy/contract.md	121	studio/FR-026	kept: a living spec changes when a change archives
+openspec/specs/tenancy/spec.md	124	axonn-deployment/FR-005	kept: a living spec changes when a change archives
+ops/lib/gates/source_rules/core.ex	140	design/FR-319	dropped
+packages/gatehouse_openspec/lib/gatehouse/open_spec/id_next.ex	15	studio/FR-013	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.show.ex	9	studio/FR-326	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.show.ex	10	studio/FR-326/S2	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/priv/openspec/schemas/axonn/schema.yaml	123	studio/FR-157/S1	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	24	studio/FR-012	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	26	studio/FR-013	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	30	studio/FR-012	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	31	studio/FR-040	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	33	studio/FR-041	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	33	studio/FR-042	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	37	design/FR-003	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	39	design/FR-004	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	43	studio/FR-012	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	57	studio/FR-012	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	60	studio/FR-9999	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	61	studio/FR-9999	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	66	studio/FR-013	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	70	design/FR-003	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/id_next_test.exs	73	design/FR-004	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	38	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	39	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	42	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	47	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	53	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	54	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	55	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	58	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	65	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	66	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	68	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	75	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	76	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	82	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	87	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	88	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	95	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	100	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	103	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	105	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	110	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	114	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	115	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	117	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	121	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	126	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	129	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	133	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	134	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	140	studio/FR-999	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	147	design/FR-012	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	180	studio/FR-231	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	269	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	274	studio/FR-061	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	277	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	282	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	282	studio/FR-062	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	308	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/gatehouse_openspec/test/gatehouse/open_spec/ids_test.exs	309	studio/FR-058	kept: an illustrative id the parser's tests read
+packages/lagrange_admin_kit/lib/lagrange_admin_web/live/prompt_live.ex	17	axonn-admin/FR-051	dropped
+packages/lagrange_admin_kit/lib/lagrange_admin_web/prompt_preview.ex	6	axonn-admin/FR-051	dropped
+packages/lagrange_ai/lib/lagrange_ai/application.ex	2	design/FR-342	dropped
+packages/lagrange_ai/lib/lagrange_ai/chat.ex	3	design/FR-342	dropped
+packages/lagrange_ai/lib/lagrange_ai/chat.ex	3	design/FR-343	dropped
+packages/lagrange_ai/lib/lagrange_ai/knowledge.ex	3	design/FR-376	dropped
+packages/lagrange_ai/lib/lagrange_ai/limiter.ex	4	design/FR-342	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex	6	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex	141	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex	358	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex	386	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	7	design/FR-342	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	96	design/FR-342	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	182	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	248	design/FR-342	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	252	design/FR-343	dropped
+packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex	415	design/FR-342	dropped
+packages/lagrange_ai/test/knowledge_test.exs	18	design/FR-376	dropped
+packages/lagrange_app/lib/lagrange_app/last_good_build.ex	4	studio/FR-419	dropped
+packages/lagrange_app/lib/lagrange_app/naming.ex	4	design/FR-331	dropped
+packages/lagrange_app/lib/lagrange_app/remote_ip.ex	3	design/FR-336	dropped
+packages/lagrange_app/lib/lagrange_app/traits.ex	2	design/FR-372	dropped
+packages/lagrange_app/lib/lagrange_app/traits.ex	2	design/FR-373	dropped
+packages/lagrange_app/lib/lagrange_app/traits/attach.ex	4	design/FR-375	dropped
+packages/lagrange_app/lib/lagrange_app/traits/author.ex	2	design/FR-373	dropped
+packages/lagrange_app/lib/lagrange_app/traits/member.ex	2	design/FR-374	dropped
+packages/lagrange_app/lib/lagrange_app/traits/stage_history.ex	4	design/FR-372	dropped
+packages/lagrange_app/lib/lagrange_app/who.ex	4	design/FR-336	dropped
+packages/lagrange_app/lib/lagrange_app/who.ex	4	design/FR-337	dropped
+packages/lagrange_app/test/lagrange_app/last_good_build_test.exs	1	studio/FR-419	dropped
+packages/lagrange_app/test/lagrange_app/remote_ip_test.exs	1	design/FR-336	dropped
+packages/lagrange_app/test/lagrange_app/who_test.exs	1	design/FR-336	dropped
+packages/lagrange_app/test/lagrange_app/who_test.exs	1	design/FR-337	dropped
+packages/lagrange_billing/lib/lagrange/billing/order_number.ex	4	design/FR-433	dropped
+packages/lagrange_billing/lib/lagrange/billing/order_numbers.ex	2	design/FR-433	dropped
+packages/lagrange_browser/lib/lagrange_browser/browser_sandbox.ex	30	design/FR-380	dropped
+packages/lagrange_browser/lib/lagrange_browser/capture/browser.ex	22	design/FR-380	dropped
+packages/lagrange_browser/priv/Dockerfile	16	design/FR-274	dropped
+packages/lagrange_browser/priv/template-recorder/canvas.mjs	2	design/FR-300	dropped
+packages/lagrange_browser/priv/template-recorder/canvas.mjs	2	design/FR-303	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	10	design/FR-264	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	37	design/FR-279	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	40	design/FR-300	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	64	design/FR-292	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	233	design/FR-267	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	284	design/FR-417	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	419	design/FR-421	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	533	design/FR-421	dropped
+packages/lagrange_browser/priv/template-recorder/capture.mjs	1181	design/FR-267/S2	dropped
+packages/lagrange_browser/priv/template-recorder/compare.mjs	3	design/FR-280	dropped
+packages/lagrange_browser/priv/template-recorder/compare.mjs	3	design/FR-281	dropped
+packages/lagrange_browser/priv/template-recorder/compare.mjs	15	design/FR-292/S4	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_browser/priv/template-recorder/compare.mjs	23	design/FR-303	dropped
+packages/lagrange_browser/priv/template-recorder/compare.mjs	43	design/FR-303/S3	dropped
+packages/lagrange_browser/priv/template-recorder/compare.mjs	125	design/FR-418	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_browser/priv/template-recorder/compare.mjs	274	design/FR-420	dropped
+packages/lagrange_browser/priv/template-recorder/film.mjs	1	design/FR-421	dropped
+packages/lagrange_browser/priv/template-recorder/island.mjs	2	design/FR-300	dropped
+packages/lagrange_browser/priv/template-recorder/mark.test.mjs	2	design/FR-282	dropped
+packages/lagrange_browser/priv/template-recorder/render.mjs	12	design/FR-422	dropped
+packages/lagrange_browser/priv/template-recorder/shoot.mjs	3	design/FR-292	dropped
+packages/lagrange_browser/priv/template-recorder/shoot.mjs	304	design/FR-292/S5	dropped
+packages/lagrange_browser/priv/template-recorder/shoot.mjs	400	design/FR-292/S1	dropped
+packages/lagrange_browser/priv/template-recorder/shoot.mjs	502	design/FR-292/S2	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	2	design/FR-279	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_browser/priv/template-recorder/structure.mjs	41	design/FR-289/S5	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	91	design/FR-289/S7	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	202	design/FR-424	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	223	design/FR-379	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	233	design/FR-289/S8	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	301	design/FR-289/S5	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	333	design/FR-283	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	540	design/FR-292	dropped
+packages/lagrange_browser/priv/template-recorder/structure.mjs	622	design/FR-378	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-280	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-281	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-282	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-283	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-289	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	2	design/FR-292	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	164	design/FR-289/S8	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	184	design/FR-379	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	197	design/FR-289/S7	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	227	design/FR-289/S5	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	254	design/FR-292	dropped
+packages/lagrange_browser/priv/template-recorder/structure.test.mjs	372	design/FR-424	dropped
+packages/lagrange_browser/test/browser_sandbox_test.exs	78	axonn-deployment/FR-027/S2	dropped
+packages/lagrange_browser/test/browser_sandbox_test.exs	86	axonn-deployment/FR-027/S2	dropped
+packages/lagrange_browser/test/browser_sandbox_test.exs	100	axonn-deployment/FR-027/S2	dropped
+packages/lagrange_browser/test/egress_proxy_test.exs	13	design/FR-264	dropped
+packages/lagrange_browser/test/egress_route_test.exs	12	design/FR-264	dropped
+packages/lagrange_browser/test/promoted/browser_host_test.exs	5	axonn-deployment/FR-027/S1	dropped
+packages/lagrange_browser/test/promoted/browser_host_test.exs	5	axonn-deployment/FR-027/S2	dropped
+packages/lagrange_browser/test/promoted/browser_host_test.exs	52	axonn-deployment/FR-027/S2	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	4	design/FR-445	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	25	design/FR-314	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	34	design/FR-313	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	44	studio/FR-325	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	106	design/FR-445/S2	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/fold/class_expression.ex	5	design/FR-314	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/vocabulary.ex	10	design/FR-314	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/vocabulary.ex	12	design/FR-313	dropped
+packages/lagrange_canvas/lib/lagrange_canvas/vocabulary.ex	14	studio/FR-310	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_canvas/lib/lagrange_canvas/vocabulary.ex	16	studio/FR-325	dropped
+packages/lagrange_canvas/test/fold/class_expression_test.exs	2	design/FR-314	dropped
+packages/lagrange_canvas/test/fold_test.exs	42	design/FR-035/S2	dropped
+packages/lagrange_canvas/test/fold_test.exs	166	design/FR-314/S1	dropped
+packages/lagrange_canvas/test/fold_test.exs	270	design/FR-313	dropped
+packages/lagrange_canvas/test/vocabulary_test.exs	2	design/FR-314	dropped
+packages/lagrange_canvas/test/vocabulary_test.exs	91	studio/FR-310	dropped
+packages/lagrange_engine/lib/lagrange/engine/attachments.ex	3	studio/FR-028	dropped
+packages/lagrange_engine/lib/lagrange/engine/changes/hold_stage_lease.ex	4	design/FR-430	dropped
+packages/lagrange_engine/lib/lagrange/engine/declaration.ex	211	studio/FR-286	dropped
+packages/lagrange_engine/lib/lagrange/engine/directives.ex	157	studio/FR-287	dropped
+packages/lagrange_engine/lib/lagrange/engine/gate_kind.ex	4	studio/FR-188	dropped
+packages/lagrange_engine/lib/lagrange/engine/message.ex	22	studio/FR-288	dropped
+packages/lagrange_engine/lib/lagrange/engine/message.ex	196	studio/FR-277	dropped
+packages/lagrange_engine/lib/lagrange/engine/message.ex	200	studio/FR-279	dropped
+packages/lagrange_engine/lib/lagrange/engine/message.ex	212	studio/FR-289	dropped
+packages/lagrange_engine/lib/lagrange/engine/pause.ex	46	studio/FR-421	dropped
+packages/lagrange_engine/lib/lagrange/engine/pause.ex	138	design/FR-413	dropped
+packages/lagrange_engine/lib/lagrange/engine/pause.ex	307	design/FR-413	dropped
+packages/lagrange_engine/lib/lagrange/engine/pause.ex	326	studio/FR-415	dropped
+packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex	127	studio/FR-392	dropped
+packages/lagrange_engine/lib/lagrange/engine/port/live.ex	78	studio/FR-392	dropped
+packages/lagrange_engine/lib/lagrange/engine/port/run_view.ex	78	studio/FR-298	dropped
+packages/lagrange_engine/lib/lagrange/engine/profiles/subjects.ex	16	design/FR-432	dropped
+packages/lagrange_engine/lib/lagrange/engine/prompt/publish.ex	13	design/FR-310/S2	dropped
+packages/lagrange_engine/lib/lagrange/engine/role_options.ex	35	design/FR-432	dropped
+packages/lagrange_engine/lib/lagrange/engine/roles/model/reply_summary.ex	4	studio/FR-016/S4	dropped
+packages/lagrange_engine/lib/lagrange/engine/roles/model/reply_summary.ex	11	studio/FR-016/S6	dropped
+packages/lagrange_engine/lib/lagrange/engine/roles/model/tool_calls.ex	28	studio/FR-067	dropped
+packages/lagrange_engine/lib/lagrange/engine/run/lifecycle.ex	504	studio/FR-286	dropped
+packages/lagrange_engine/lib/lagrange/engine/run/reads.ex	60	studio/FR-298	dropped
+packages/lagrange_engine/lib/lagrange/engine/run_directive.ex	18	studio/FR-287	dropped
+packages/lagrange_engine/lib/lagrange/engine/run_directive.ex	231	studio/FR-287	dropped
+packages/lagrange_engine/lib/lagrange/engine/thread.ex	102	studio/FR-590	dropped
+packages/lagrange_engine/lib/lagrange/engine/thread.ex	246	studio/FR-590	dropped
+packages/lagrange_engine/lib/lagrange/engine/thread.ex	252	studio/FR-591	dropped
+packages/lagrange_engine/test/lagrange/engine/directive_withdraw_race_test.exs	4	studio/FR-287/S5	dropped
+packages/lagrange_engine/test/lagrange/engine/directive_withdraw_race_test.exs	23	studio/FR-287/S5	dropped
+packages/lagrange_engine/test/lagrange/engine/port/run_view_test.exs	4	studio/FR-298	dropped
+packages/lagrange_engine/test/lagrange/engine/roles/model/reply_summary_test.exs	4	studio/FR-016/S4	dropped
+packages/lagrange_gen/lib/lagrange_gen.ex	161	design/FR-369	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts.ex	3	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts.ex	4	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts.ex	4	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/igniter.ex	3	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/owner_sources.ex	4	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/owner_sources.ex	10	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/owner_sources.ex	50	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/owner_sources.ex	82	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	4	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	11	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	25	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	173	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	230	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	324	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	347	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/sources.ex	400	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	4	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	4	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	11	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	62	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	140	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	221	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	221	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	530	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	559	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/accounts/team_sources.ex	578	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/backend.ex	3	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/base.ex	4	design/FR-327	dropped
+packages/lagrange_gen/lib/lagrange_gen/build.ex	5	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/entitlements.ex	3	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/entitlements.ex	153	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/entitlements.ex	198	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/entitlements.ex	237	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/forms.ex	8	design/FR-370	dropped
+packages/lagrange_gen/lib/lagrange_gen/lists.ex	3	design/FR-371	dropped
+packages/lagrange_gen/lib/lagrange_gen/lists.ex	160	design/FR-371	dropped
+packages/lagrange_gen/lib/lagrange_gen/mounts.ex	4	design/FR-360	dropped
+packages/lagrange_gen/lib/lagrange_gen/mounts.ex	4	design/FR-362	dropped
+packages/lagrange_gen/lib/lagrange_gen/operation_test.ex	3	design/FR-345	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations.ex	6	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations.ex	162	design/FR-350	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations.ex	287	design/FR-352	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations/scoped.ex	6	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations/scoped.ex	7	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/operations/scoped.ex	7	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/page_controller.ex	5	design/FR-369	dropped
+packages/lagrange_gen/lib/lagrange_gen/page_data.ex	7	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/page_data.ex	7	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	4	design/FR-329	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	6	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	6	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	7	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	8	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	10	design/FR-369	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	11	design/FR-370	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	12	design/FR-371	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	154	design/FR-369	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	169	design/FR-369	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	202	design/FR-364	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	211	design/FR-371	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	287	design/FR-365	dropped
+packages/lagrange_gen/lib/lagrange_gen/plan.ex	406	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/recipes.ex	3	design/FR-377	dropped
+packages/lagrange_gen/lib/lagrange_gen/record_pages.ex	4	design/FR-370	dropped
+packages/lagrange_gen/lib/lagrange_gen/record_pages.ex	18	design/FR-372	dropped
+packages/lagrange_gen/lib/lagrange_gen/record_pages.ex	589	design/FR-375	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources.ex	4	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources.ex	5	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources.ex	5	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources.ex	192	design/FR-352	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex	5	design/FR-336	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex	5	design/FR-337	dropped
+packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex	5	design/FR-338	dropped
+packages/lagrange_gen/lib/lagrange_gen/seeds.ex	3	design/FR-330	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions.ex	3	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions.ex	3	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions.ex	4	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	3	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	4	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	4	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	10	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	28	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	113	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	264	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	264	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	264	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	603	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	719	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	934	design/FR-334	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	982	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	1127	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/sources.ex	1141	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/web_sources.ex	3	design/FR-339	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/web_sources.ex	3	design/FR-340	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/web_sources.ex	4	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/subscriptions/web_sources.ex	390	design/FR-341	dropped
+packages/lagrange_gen/lib/lagrange_gen/traits.ex	5	design/FR-372	dropped
+packages/lagrange_gen/lib/lagrange_gen/traits.ex	5	design/FR-373	dropped
+packages/lagrange_gen/lib/lagrange_gen/traits.ex	6	design/FR-374	dropped
+packages/lagrange_gen/lib/lagrange_gen/traits.ex	6	design/FR-375	dropped
+packages/lagrange_gen/lib/lagrange_gen/uploads.ex	5	design/FR-375	dropped
+packages/lagrange_gen/lib/lagrange_gen/view_test.ex	3	design/FR-364	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.check_item.ex	5	design/FR-319	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.accounts.ex	8	design/FR-336	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.entity.ex	10	design/FR-352	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.operation.ex	18	design/FR-369	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.organizations.ex	8	design/FR-337	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.organizations.ex	9	design/FR-338	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.page.ex	10	design/FR-369	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.plan.ex	7	design/FR-330	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.subscriptions.ex	9	design/FR-339	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.subscriptions.ex	9	design/FR-340	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.subscriptions.ex	10	design/FR-341	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex	6	design/FR-327	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.prewarm.lock.ex	6	design/FR-179	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	59	studio/FR-419	dropped
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	98	design/FR-336	dropped
+packages/lagrange_gen/test/fixtures/client_address_1_1.txt	3	design/FR-336	kept: a fixture is a frozen copy that an upgrade matches by its hash
+packages/lagrange_gen/test/lagrange_gen/lists_test.exs	67	design/FR-371	dropped
+packages/lagrange_gen/test/lagrange_gen/mounts_test.exs	23	design/FR-360/S1	dropped
+packages/lagrange_gen/test/lagrange_gen/mounts_test.exs	39	design/FR-360/S2	dropped
+packages/lagrange_gen/test/lagrange_gen/mounts_test.exs	46	design/FR-361	dropped
+packages/lagrange_gen/test/lagrange_gen/mounts_test.exs	105	design/FR-360/S3	dropped
+packages/lagrange_gen/test/lagrange_gen/mounts_test.exs	115	design/FR-362	dropped
+packages/lagrange_gen/test/lagrange_gen/page_render_test.exs	49	design/FR-369	dropped
+packages/lagrange_gen/test/lagrange_gen/plan_test.exs	43	design/FR-365/S2	dropped
+packages/lagrange_gen/test/lagrange_gen/recipes_test.exs	14	design/FR-377	dropped
+packages/lagrange_gen/test/lagrange_gen/record_pages_test.exs	71	design/FR-370	dropped
+packages/lagrange_gen/test/lagrange_gen/traits_test.exs	47	design/FR-372	dropped
+packages/lagrange_gen/test/lagrange_gen/traits_test.exs	170	design/FR-373	dropped
+packages/lagrange_gen/test/lagrange_gen/traits_test.exs	231	design/FR-374	dropped
+packages/lagrange_gen/test/lagrange_gen/traits_test.exs	300	design/FR-375	dropped
+packages/lagrange_gen/test/lagrange_gen/views_test.exs	63	design/FR-364	dropped
+packages/lagrange_gen/test/lagrange_gen_test.exs	225	design/FR-360/S2	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex	5	design/FR-342	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex	5	studio/FR-329	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/interface.ex	178	studio/FR-002/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	36	studio/FR-008/S2	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	52	studio/FR-394	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/next_step_offer.ex	4	design/FR-321	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/operation_record.ex	27	studio/FR-426	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/project.ex	49	studio/FR-590	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/project.ex	56	studio/FR-591	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/project.ex	77	studio/FR-592	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex	322	studio/FR-426	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex	322	studio/FR-427	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex	349	axonn-admin/FR-061	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	3	studio/FR-426	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	4	studio/FR-427	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	8	axonn-admin/FR-061	dropped
+packages/lagrange_hosting/lib/lagrange/hosting/status_watcher.ex	401	studio/FR-008/S2	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_hosting/test/lagrange/hosting/materialized_app_test.exs	64	studio/FR-008/S2	dropped
+packages/lagrange_hosting/test/lagrange/hosting/materialized_app_test.exs	179	studio/FR-394	dropped
+packages/lagrange_kernel/lib/lagrange/accounts/user.ex	224	studio/FR-359	dropped
+packages/lagrange_kernel/lib/lagrange/accounts/user.ex	365	studio/FR-359	dropped
+packages/lagrange_kernel/lib/lagrange/accounts/user.ex	767	studio/FR-359	dropped
+packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex	26	design/FR-269	dropped
+packages/lagrange_kernel/lib/lagrange/tenancy/tenant.ex	67	studio/FR-026	dropped
+packages/lagrange_kernel/lib/lagrange/tenancy/tenant.ex	285	studio/FR-026	dropped
+packages/lagrange_kernel/priv/repo/migrations/20260925101504_stop_sharing_designs_to_the_gallery.exs	3	design/FR-215	kept: a migration is history
+packages/lagrange_kernel/priv/repo/migrations/20261005130000_index_capture_jobs.exs	6	design/FR-269	kept: a migration is history
+packages/lagrange_kernel/test/lagrange/promoted/confirmation_gate_test.exs	27	studio/FR-206	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_kernel/test/lagrange/tenancy/member_write_guard_test.exs	4	studio/FR-026	dropped
+packages/lagrange_model_access/lib/lagrange/model_access/cli/references.ex	4	studio/FR-028	dropped
+packages/lagrange_model_access/lib/lagrange/model_access/images/batch.ex	4	studio/FR-320	dropped
+packages/lagrange_payments/lib/lagrange_payments/clock.ex	3	design/FR-340/S3	dropped
+packages/lagrange_payments/lib/lagrange_payments/http.ex	3	design/FR-335	dropped
+packages/lagrange_payments/lib/lagrange_payments/money.ex	4	design/FR-334	dropped
+packages/lagrange_payments/lib/lagrange_payments/notification.ex	3	design/FR-334	dropped
+packages/lagrange_payments/lib/lagrange_payments/order_numbers.ex	4	design/FR-433	dropped
+packages/lagrange_payments/lib/lagrange_payments/period.ex	3	design/FR-340	dropped
+packages/lagrange_payments/lib/lagrange_payments/proration.ex	3	design/FR-341	dropped
+packages/lagrange_payments/lib/lagrange_payments/provider.ex	3	design/FR-334	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex	3	design/FR-433	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex	15	design/FR-446	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex	20	design/FR-435	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/fake.ex	3	design/FR-334/S5	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/fake.ex	11	design/FR-340	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex	3	design/FR-334	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex	6	design/FR-340	dropped
+packages/lagrange_payments/lib/lagrange_payments/providers/yookassa.ex	3	design/FR-335	dropped
+packages/lagrange_payments/lib/lagrange_payments/remote_ip.ex	3	design/FR-335	dropped
+packages/lagrange_payments/lib/lagrange_payments/renewal.ex	3	design/FR-340	dropped
+packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex	547	design/FR-433	dropped
+packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex	610	design/FR-433	dropped
+packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex	675	design/FR-434	dropped
+packages/lagrange_payments/lib/mix/tasks/lagrange_payments.install.ex	1014	design/FR-434	dropped
+packages/lagrange_payments/test/body_reader_test.exs	1	design/FR-322	dropped
+packages/lagrange_payments/test/fake_checkout_test.exs	1	design/FR-334	dropped
+packages/lagrange_payments/test/http_test.exs	1	design/FR-335	dropped
+packages/lagrange_payments/test/live/ameriabank_sandbox_test.exs	1	design/FR-433	dropped
+packages/lagrange_payments/test/money_test.exs	1	design/FR-334	dropped
+packages/lagrange_payments/test/notification_test.exs	1	design/FR-334	dropped
+packages/lagrange_payments/test/provider_test.exs	1	design/FR-334	dropped
+packages/lagrange_payments/test/providers/ameriabank_bindings_test.exs	1	design/FR-435	dropped
+packages/lagrange_payments/test/providers/ameriabank_bindings_test.exs	83	design/FR-435/S1	dropped
+packages/lagrange_payments/test/providers/ameriabank_bindings_test.exs	169	design/FR-435/S2	dropped
+packages/lagrange_payments/test/providers/ameriabank_bindings_test.exs	250	design/FR-435/S3	dropped
+packages/lagrange_payments/test/providers/ameriabank_bindings_test.exs	281	design/FR-435/S4	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	1	design/FR-433	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	59	design/FR-433/S1	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	132	design/FR-433/S2	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	161	design/FR-433/S9	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	186	design/FR-433/S3	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	281	design/FR-433/S5	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	320	design/FR-433/S6	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	344	design/FR-433/S10	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	423	design/FR-433/S4	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	462	design/FR-433/S8	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	516	design/FR-433/S9	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	529	design/FR-433/S11	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	603	design/FR-446/S1	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	620	design/FR-446/S2	dropped
+packages/lagrange_payments/test/providers/ameriabank_test.exs	635	design/FR-446/S3	dropped
+packages/lagrange_payments/test/providers/fake_test.exs	1	design/FR-334/S5	dropped
+packages/lagrange_payments/test/providers/fake_test.exs	73	design/FR-340	dropped
+packages/lagrange_payments/test/providers/stripe_test.exs	1	design/FR-334	dropped
+packages/lagrange_payments/test/providers/stripe_test.exs	90	design/FR-340	dropped
+packages/lagrange_payments/test/providers/yookassa_test.exs	1	design/FR-335	dropped
+packages/lagrange_payments/test/providers/yookassa_test.exs	193	design/FR-340	dropped
+packages/lagrange_payments/test/recurring_test.exs	1	design/FR-340	dropped
+packages/lagrange_payments/test/remote_ip_test.exs	1	design/FR-335	dropped
+packages/lagrange_payments/test/webhook_test.exs	1	design/FR-322	dropped
+packages/lagrange_site/test/address_test.exs	2	design/FR-016	dropped
+packages/lagrange_site/test/digest_test.exs	15	design/FR-192	dropped
+packages/lagrange_site/test/digest_test.exs	55	design/FR-192	dropped
+packages/lagrange_site/test/discovery_test.exs	57	design/FR-014	dropped
+packages/lagrange_site/test/discovery_test.exs	73	design/FR-014	dropped
+packages/lagrange_site/test/discovery_test.exs	173	design/FR-018	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/discovery_test.exs	233	design/FR-018	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/fetch_test.exs	4	design/FR-016	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/fetch_test.exs	228	design/FR-023	dropped
+packages/lagrange_site/test/fetch_test.exs	233	design/FR-023	dropped
+packages/lagrange_site/test/fetch_test.exs	362	design/FR-016	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/lagrange_fonts/font_catalog_test.exs	4	design/FR-017	dropped
+packages/lagrange_site/test/lagrange_fonts/fonts_hosted_test.exs	3	design/FR-194	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/lagrange_fonts/fonts_hosted_test.exs	13	design/FR-194	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/lagrange_fonts/fonts_test.exs	29	design/FR-017	dropped
+packages/lagrange_site/test/links_test.exs	36	design/FR-201	dropped
+packages/lagrange_site/test/links_test.exs	67	design/FR-201	dropped
+packages/lagrange_site/test/links_test.exs	75	design/FR-201	dropped
+packages/lagrange_site/test/nav_test.exs	4	studio/FR-048	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/nav_test.exs	5	studio/FR-048	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_site/test/nav_test.exs	164	studio/FR-048/S5	dropped
+packages/lagrange_site/test/nav_test.exs	210	design/FR-246	dropped
+packages/lagrange_site/test/nav_test.exs	294	studio/FR-048	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/assets/asset.ex	248	studio/FR-326	dropped
+packages/lagrange_storage/lib/lagrange/assets/asset.ex	430	design/FR-194	dropped
+packages/lagrange_storage/lib/lagrange/assets/asset.ex	551	studio/FR-326	dropped
+packages/lagrange_storage/lib/lagrange/assets/preparations/library.ex	2	studio/FR-326	dropped
+packages/lagrange_storage/lib/lagrange/storage/author.ex	21	studio/FR-064	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/author.ex	52	studio/FR-064	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/author.ex	92	studio/FR-064	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/author.ex	127	studio/FR-064	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex	71	design/FR-177/S3	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex	76	design/FR-007/S3	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex	245	design/FR-007/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/lib/lagrange/storage/repository/read.ex	232	studio/FR-064/S4	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_storage/test/lagrange/storage/repository_refs_test.exs	18	studio/FR-060/S2	dropped
+packages/lagrange_test_kit_web/lib/lagrange/test_kit/journey.ex	40	studio/FR-045/S2	kept: an example of the option in a doc
+packages/lagrange_test_kit_web/lib/lagrange/test_kit/surface/gate.ex	5	studio/FR-404	dropped
+packages/lagrange_test_kit_web/lib/lagrange/test_kit/surface/untranslated.ex	4	studio/FR-583	dropped
+packages/lagrange_web_kit/assets/js/passkey/offer.js	1	studio/FR-359	dropped
+packages/lagrange_web_kit/lib/lagrange_web/auth/identity_form.ex	4	studio/FR-206	dropped
+packages/lagrange_web_kit/lib/lagrange_web/controllers/asset_controller.ex	69	studio/FR-326	dropped
+packages/lagrange_web_kit/lib/lagrange_web/controllers/auth_controller.ex	97	studio/FR-359	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	241	studio/FR-058	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	255	studio/FR-058/S3	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	305	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	315	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	329	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	343	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	357	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	371	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	385	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	399	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	413	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	427	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	441	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	441	studio/FR-333	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	453	studio/FR-334	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	460	studio/FR-334	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	474	studio/FR-334	dropped
+packages/lagrange_web_kit/lib/lagrange_web/interaction.ex	488	studio/FR-334	dropped
+packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex	4	studio/FR-189	dropped
+packages/lagrange_web_kit/lib/lagrange_web/live/passkey_offer.ex	3	studio/FR-359	dropped
+packages/lagrange_web_kit/lib/lagrange_web/live/passkeys_live.ex	3	studio/FR-359	dropped
+packages/lagrange_web_kit/lib/lagrange_web/plugs/take_passkey_offer.ex	4	studio/FR-359	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/canvas.ex	3	studio/FR-019	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/canvas/agent_cursors.ex	3	studio/FR-294	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/canvas/agent_cursors.ex	4	studio/FR-295	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/canvas/agent_presence.ex	4	studio/FR-294	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/canvas/presenter.ex	48	studio/FR-316	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/capability_tier.ex	8	studio/FR-170	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/chat.ex	73	studio/FR-237/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/chat.ex	78	studio/FR-071	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/chat.ex	85	studio/FR-394	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/chat.ex	90	studio/FR-289	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/chat.ex	219	studio/FR-298	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	36	studio/FR-206	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	56	studio/FR-204/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	66	studio/FR-206/S5	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	81	studio/FR-207	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	90	studio/FR-215	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	93	studio/FR-215/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	97	studio/FR-039	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	101	studio/FR-204/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	110	studio/FR-215	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	115	studio/FR-204/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	117	studio/FR-210/S3	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	135	studio/FR-028	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	213	studio/FR-158	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	213	studio/FR-208	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	224	studio/FR-274	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	445	studio/FR-534	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/composer.ex	773	studio/FR-235	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/core_components.ex	61	studio/FR-162	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/core_components.ex	190	studio/FR-264/S3	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/declarations.ex	4	studio/FR-404	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/guide.ex	3	studio/FR-380	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/header.ex	4	studio/FR-035	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/header.ex	102	studio/FR-530/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/landing_arrangement.ex	4	studio/FR-550	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/landing_arrangement.ex	30	studio/FR-206	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/landing_arrangement.ex	30	studio/FR-215	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/landing_arrangement.ex	34	studio/FR-215/S1	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	3	studio/FR-035	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	61	studio/FR-530/S2	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	83	studio/FR-190	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	102	studio/FR-170	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	123	studio/FR-038	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	224	studio/FR-333	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	247	studio/FR-530/S2	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	247	studio/FR-531/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	285	studio/FR-537/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/activity.ex	45	studio/FR-043	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/client_scope.ex	3	studio/FR-333	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/first_response.ex	3	studio/FR-298	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/rail_pane.ex	4	studio/FR-332	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/run_feed.ex	3	studio/FR-400	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/transcript_pane.ex	559	studio/FR-279	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/transcript_pane.ex	1050	studio/FR-218	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/live/transcript_pane/attachments.ex	4	studio/FR-028	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/mention_menu.ex	3	studio/FR-278	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/message_attachments.ex	3	studio/FR-028	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/plan.ex	214	studio/FR-187	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	54	studio/FR-298	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	89	studio/FR-205	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	107	studio/FR-420	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	110	studio/FR-591	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	111	studio/FR-592	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	115	studio/FR-552	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	141	studio/FR-036	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	150	studio/FR-036/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	151	studio/FR-009	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	151	studio/FR-010/S3	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	251	studio/FR-037	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	253	studio/FR-165/S5	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	253	studio/FR-019	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	280	studio/FR-036/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	280	studio/FR-036/S4	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	299	studio/FR-164	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	299	studio/FR-164/S4	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	302	studio/FR-163	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	303	studio/FR-163/S4	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	303	studio/FR-165/S5	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	316	studio/FR-164	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	321	studio/FR-164/S3	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	321	studio/FR-019	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	804	studio/FR-420	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	840	studio/FR-038/S2	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	914	studio/FR-036/S4	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail/archive.ex	3	studio/FR-590	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/rail/changes.ex	3	studio/FR-299	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/results.ex	3	studio/FR-413	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/state.ex	248	studio/FR-162	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/steps.ex	4	studio/FR-411	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/suggestions.ex	3	studio/FR-303	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/tiers.ex	82	studio/FR-036/S4	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/transcript.ex	67	studio/FR-237/S1	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/transcript.ex	235	studio/FR-279	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/transcript.ex	1065	studio/FR-300	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/transcript_row.ex	4	studio/FR-186/S2	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/ui/guide_panel.ex	4	studio/FR-380	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/ui/guide_panel.ex	4	studio/FR-381	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/waiting.ex	56	studio/FR-071/S12	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/shell/waiting.ex	74	studio/FR-394	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/waiting/presenter.ex	26	studio/FR-394	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	326	studio/FR-067	dropped
+packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	527	studio/FR-057	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/lib/lagrange_web/validator.ex	4	design/FR-311	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/capability_tier_test.exs	11	studio/FR-537	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/core_components_test.exs	22	studio/FR-039/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/core_components_test.exs	29	studio/FR-039/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/core_components_test.exs	36	studio/FR-039/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/core_components_test.exs	59	studio/FR-039/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/components/core_components_test.exs	67	studio/FR-264/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/interaction_test.exs	78	studio/FR-430	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/interaction_test.exs	78	studio/FR-431	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/budget_gate_test.exs	52	studio/FR-536/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	3	studio/FR-530	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	3	studio/FR-531	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	33	studio/FR-530/S2	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	50	studio/FR-531/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	71	studio/FR-537/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	85	studio/FR-532/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	35	studio/FR-157	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	43	studio/FR-043	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	61	studio/FR-157/S3	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	82	studio/FR-157/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	100	studio/FR-157/S2	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	158	studio/FR-400	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	195	studio/FR-043	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/transcript_pane/feed_test.exs	47	studio/FR-247	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/live/transcript_pane/feed_test.exs	59	studio/FR-247	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/partial_json_test.exs	3	studio/FR-016	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/partial_json_test.exs	75	studio/FR-016/S6	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/partial_json_test.exs	200	studio/FR-016/S6	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/partial_markdown_test.exs	54	studio/FR-016/S5	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	3	studio/FR-041	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	29	studio/FR-041/S2	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	81	studio/FR-041/S3	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	191	studio/FR-041	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	204	studio/FR-041/S4	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	215	studio/FR-187/S3	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/plan_test.exs	241	studio/FR-041/S2	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/settings_card_test.exs	7	studio/FR-200	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/settings_card_test.exs	21	studio/FR-200	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	70	studio/FR-162	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	207	studio/FR-162	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	222	studio/FR-162	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/ui/guide_panel_test.exs	4	studio/FR-380	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/ui/guide_panel_test.exs	7	studio/FR-380/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/ui/spectrum_components_test.exs	187	studio/FR-162	dropped
+packages/lagrange_web_kit/test/lagrange_web/shell/word_spans_test.exs	5	studio/FR-054	kept: the sentence leans on the id, reworded when the file next changes
+packages/lagrange_web_kit/test/lagrange_web/shell/word_spans_test.exs	39	studio/FR-054/S1	dropped
+packages/lagrange_web_kit/test/lagrange_web/validator_test.exs	3	design/FR-311	kept: the sentence leans on the id, reworded when the file next changes

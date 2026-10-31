@@ -1,7 +1,7 @@
 defmodule LagrangeAi.Gateway do
   @moduledoc """
   The application's one door to a model: the platform's AI gateway at
-  `AXONN_AI_GATEWAY`, reached with the application's own `AXONN_AI_TOKEN`
+  `LAGRANGE_AI_GATEWAY`, reached with the application's own `LAGRANGE_AI_TOKEN`
   (`metering/FR-028`). The application never holds a provider's key.
 
   `config :lagrange_ai, req_options: [plug: LagrangeAi.Fake]` answers from the
@@ -79,8 +79,8 @@ defmodule LagrangeAi.Gateway do
 
   defp options do
     extra = Application.get_env(:lagrange_ai, :req_options, [])
-    token = System.get_env("AXONN_AI_TOKEN")
-    base = System.get_env("AXONN_AI_GATEWAY")
+    token = System.get_env("LAGRANGE_AI_TOKEN") || System.get_env("AXONN_AI_TOKEN")
+    base = System.get_env("LAGRANGE_AI_GATEWAY") || System.get_env("AXONN_AI_GATEWAY")
 
     cond do
       Keyword.has_key?(extra, :plug) ->

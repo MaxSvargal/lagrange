@@ -76,14 +76,8 @@ defmodule LagrangePayments.MixProject do
       {:jason, "~> 1.4"},
       {:decimal, "~> 2.0 or ~> 3.0"},
       {:igniter, "~> 0.6", optional: true},
-      kit(),
+      {:lagrange_gen, path: "../lagrange_gen", runtime: false, optional: true},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
-  end
-
-  defp kit do
-    if File.exists?(Path.expand("../lagrange_gen/mix.exs", __DIR__)),
-      do: {:lagrange_gen, path: "../lagrange_gen", runtime: false, optional: true},
-      else: {:lagrange_gen, "~> 1.0", organization: "axonn", runtime: false, optional: true}
   end
 end

@@ -1,4 +1,4 @@
-name: axonn-minimal
+name: lagrange-minimal
 version: 1
 description: Lightweight flow for contained changes that touch no Ash resource.
 artifacts:
@@ -18,7 +18,7 @@ artifacts:
 
       This schema is for changes that touch NO Ash resource - tooling, docs,
       CLI flags, build scripts. If the change adds or alters a resource,
-      attribute, action or policy, stop and use the `axonn` schema instead: the
+      attribute, action or policy, stop and use the `lagrange` schema instead: the
       contract artifact is what makes convergence deterministic, and a
       resource change without one can only be graded by eye.
 

@@ -14,8 +14,7 @@ defmodule Lagrange.Hosting.Registry do
   An unknown stack raises, naming the stack.
 
   `config :lagrange_hosting, :sandbox_mechanisms` maps stack identifiers to mechanism
-  modules and is read in `config/runtime.exs` from
-  `AXONN_SANDBOX_MECHANISMS`. Unset is `%{}`: nothing is registered,
+  modules, set in the product's `config/runtime.exs`. Unset is `%{}`: nothing is registered,
   including on macOS, where nothing can run tenant code.
 
   Registration is environment-driven, not capability-driven: it says a

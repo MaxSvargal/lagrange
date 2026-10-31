@@ -40,4 +40,14 @@ defmodule Lagrange.Engine.Prompt.RestructureTest do
     assert_moved("fragment.contract.ru", OutputContract.form(contract, "ru"))
     assert_moved("fragment.language.en", OutputContract.person_language("en"))
   end
+
+  @tag scenario: "platform/FR-083/S5"
+  test "the language fragment names the declared product" do
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
+      Lagrange.Platform => [product_name: "Acme"]
+    })
+
+    assert OutputContract.person_language("en") =~ "reads Acme in English"
+    refute OutputContract.person_language("en") =~ "Axonn"
+  end
 end

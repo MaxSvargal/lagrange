@@ -209,7 +209,7 @@ defmodule Lagrange.Hosting.DataStore.Dump do
       env: [
         {"PGPASSWORD", store.secret},
         {"PGCONNECT_TIMEOUT", "10"},
-        {"PGAPPNAME", "axonn-snapshot"}
+        {"PGAPPNAME", "lagrange-snapshot"}
       ],
       stderr_to_stdout: true
     )

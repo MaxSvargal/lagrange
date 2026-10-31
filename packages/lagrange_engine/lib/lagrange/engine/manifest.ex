@@ -199,7 +199,7 @@ defmodule Lagrange.Engine.Manifest do
         _none -> []
       end
 
-    granted = if is_binary(token), do: ["axonn"], else: []
+    granted = if is_binary(token), do: [Lagrange.Config.product_slug()], else: []
     (servers ++ granted) |> Enum.uniq() |> Enum.sort()
   end
 

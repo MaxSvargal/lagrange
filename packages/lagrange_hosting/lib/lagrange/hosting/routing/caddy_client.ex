@@ -126,7 +126,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
             "try_interval" => "250ms"
           },
           "health_checks" => %{
-            "active" => %{"uri" => "/_axonn/serving", "interval" => "1s", "timeout" => "1s"}
+            "active" => %{"uri" => "/_lagrange/serving", "interval" => "1s", "timeout" => "1s"}
           }
         }
       ],

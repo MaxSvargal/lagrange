@@ -90,7 +90,7 @@ defmodule Lagrange.Hosting.StripeConnect do
           {:ok, %{id: String.t(), secret: String.t()}} | {:error, error()}
   def create_endpoint(key, url, events, project_ref) do
     form =
-      [{"url", url}, {"metadata[axonn_project]", project_ref}] ++
+      [{"url", url}, {"metadata[lagrange_project]", project_ref}] ++
         (events |> Enum.with_index() |> Enum.map(fn {e, i} -> {"enabled_events[#{i}]", e} end))
 
     with {:ok, body} <- request(:post, @api_base, "/v1/webhook_endpoints", key, form: form) do

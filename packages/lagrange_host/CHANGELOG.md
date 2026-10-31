@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
 - `platform`: a failed write of the release environment says why without
   printing a value: the template is rendered again with every secret and
   existing value empty, and a failure only the real values cause reports its

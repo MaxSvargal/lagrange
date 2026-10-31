@@ -230,7 +230,10 @@ defmodule Lagrange.Hosting.PaymentWebhook do
   end
 
   defp ours?(endpoint, project_ref, connection, url) do
-    get_in(endpoint, ["metadata", "axonn_project"]) == project_ref or
+    project_ref in [
+      get_in(endpoint, ["metadata", "lagrange_project"]),
+      get_in(endpoint, ["metadata", "axonn_project"])
+    ] or
       (is_binary(connection.webhook_endpoint_id) and
          endpoint["id"] == connection.webhook_endpoint_id) or
       (is_binary(url) and endpoint["url"] == url)

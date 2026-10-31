@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The language fragment names the declared product, and workspaces hold `.lagrange/plan.json`, read before the old path (`platform/FR-083`).
 - `fragment.language` names the product from `Lagrange.Config.product_name/0`
   and takes a `product` variable; a profile overriding it may use it.
 - `Lagrange.Engine.Test.FixtureProduct` ships in `lib/` (test env only), with

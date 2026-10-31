@@ -31,7 +31,7 @@ The library reads only its own application environment:
 
 ```elixir
 config :lagrange_browser, LagrangeBrowser.BrowserSandbox,
-  host_root: "/opt/axonn/browser",
+  host_root: "/opt/my_app/browser",
   limits: %{cpu_limit: 2000, disk_quota_mb: 4096},
   memory_limit_mb: 3072
 ```

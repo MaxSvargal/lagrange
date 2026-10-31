@@ -2,7 +2,7 @@ defmodule Lagrange.Tracing do
   @moduledoc """
   Where tracing is turned on, and the only module that knows whether it is.
 
-  One switch, `AXONN_TRACING`, read in `config/runtime.exs` into
+  One switch, read in the product's `config/runtime.exs` into
   `config :lagrange_engine, Lagrange.Tracing, enabled: ...`. `setup/0` runs once at boot,
   before the supervision tree, and either attaches everything or nothing:
 

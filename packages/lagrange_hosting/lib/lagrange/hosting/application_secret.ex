@@ -56,7 +56,7 @@ defmodule Lagrange.Hosting.ApplicationSecret do
 
   # The prefix of every value the platform issues into a workspace itself
   # (`Lagrange.Hosting.Credentials.env/1`).
-  @platform_prefix "AXONN_"
+  @platform_prefixes ["LAGRANGE_", "AXONN_"]
 
   postgres do
     table("hosting_application_secrets")
@@ -120,7 +120,7 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       public?(true)
     end
 
-    # The shape `sh` can export. The `AXONN_` refusal is a separate validation
+    # The shape `sh` can export. The platform prefix refusal is a separate validation
     # below so that the two mistakes get two sentences.
     attribute :name, :string do
       allow_nil?(false)
@@ -293,16 +293,16 @@ defmodule Lagrange.Hosting.ApplicationSecret do
   validations do
     validate(
       fn changeset, _context ->
-        case Ash.Changeset.get_attribute(changeset, :name) do
-          @platform_prefix <> _rest ->
+        case Lagrange.Hosting.ApplicationSecret.platform_prefix(
+               Ash.Changeset.get_attribute(changeset, :name)
+             ) do
+          nil ->
+            :ok
+
+          prefix ->
             {:error,
              field: :name,
-             message:
-               "names beginning with #{@platform_prefix} are the platform's own; " <>
-                 "choose another name"}
-
-          _other ->
-            :ok
+             message: "names beginning with #{prefix} are the platform's own; choose another name"}
         end
       end,
       on: [:create]
@@ -311,7 +311,10 @@ defmodule Lagrange.Hosting.ApplicationSecret do
     validate(Lagrange.Hosting.ApplicationSecret.Validations.NotASetting, on: [:create])
   end
 
-  @doc "The prefix a stored name may not begin with."
-  @spec platform_prefix() :: String.t()
-  def platform_prefix, do: @platform_prefix
+  @doc "The platform's prefix `name` begins with, which a stored name may not, or `nil`."
+  @spec platform_prefix(term()) :: String.t() | nil
+  def platform_prefix(name) when is_binary(name),
+    do: Enum.find(@platform_prefixes, &String.starts_with?(name, &1))
+
+  def platform_prefix(_name), do: nil
 end

@@ -1,7 +1,7 @@
 defmodule LagrangeBrowser.BrowserSandboxTest do
   @moduledoc """
   The host-browser half of `LagrangeBrowser.BrowserSandbox`: what a production
-  host with no Docker (`AXONN_BROWSER_ROOT`) is told to run, and what it finds
+  host with no Docker is told to run, and what it finds
   in the run directory. The confinement itself is Linux's and is proved by
   the `runtime` role's browser smoke run; here the mechanism is a
   stand-in that records what it was asked.

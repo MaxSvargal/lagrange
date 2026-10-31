@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Generated applications read `LAGRANGE_*` names and `.lagrange/plan.json`, and old ones keep theirs (`deployment/FR-121`).
 - `mix lagrange_gen.prewarm.lock` hands `prewarm-build.sh` its inputs as
   `MIX_EXS_BASE64` and `MIX_LOCK_BASE64`.
 - `mix lagrange.upgrade` puts `mix.exs`, `mix.lock` and `deps/lagrange` back
@@ -34,6 +35,7 @@
 
 ### Breaking
 
+- `LagrangeGen.Plan.path/0` is no longer public. Read the plan with `LagrangeGen.Plan.read/0`, which also finds a plan under its old name.
 - `Mix.Tasks.Lagrange.Install.usage_rules/1` is private to
   `Mix.Tasks.LagrangeGen.Install`.
 - Removed, as nothing in Lagrange or its products calls them:

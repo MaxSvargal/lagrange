@@ -18,8 +18,6 @@ defmodule Lagrange.Hosting.ApplicationSetting do
   alias Lagrange.Hosting.ApplicationSecret.Effects
   alias Lagrange.Hosting.ApplicationSettingChange
 
-  @platform_prefix Lagrange.Hosting.ApplicationSecret.platform_prefix()
-
   postgres do
     table("hosting_application_settings")
 
@@ -161,15 +159,15 @@ defmodule Lagrange.Hosting.ApplicationSetting do
   validations do
     validate(
       fn changeset, _context ->
-        case Ash.Changeset.get_attribute(changeset, :name) do
-          @platform_prefix <> _rest ->
+        case Lagrange.Hosting.ApplicationSecret.platform_prefix(
+               Ash.Changeset.get_attribute(changeset, :name)
+             ) do
+          prefix when is_binary(prefix) ->
             {:error,
              field: :name,
-             message:
-               "names beginning with #{@platform_prefix} are the platform's own; " <>
-                 "choose another name"}
+             message: "names beginning with #{prefix} are the platform's own; choose another name"}
 
-          _other ->
+          nil ->
             :ok
         end
       end,

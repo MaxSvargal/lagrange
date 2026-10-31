@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Axonn name leaves what people see (`platform/FR-083`, `packages/lagrange_kernel/UPGRADING.md`): `Lagrange.Config.product_slug/0` names the join and challenge DNS labels and the passkey cookie, and `LAGRANGE_DB_SUPERUSER`, `LAGRANGE_DB_SUPERPASS`, `LAGRANGE_DB_AUTOSTART` are read before their `AXONN_` names until 2026-12-31.
 - `mix lagrange.db.preflight` reads `LAGRANGE_DB_AUTOSTART`, and
   `AXONN_DB_AUTOSTART` until 2026-12-31 with one line naming the new variable.
 

@@ -37,16 +37,16 @@ defmodule Lagrange.Hosting.ImageUserTest do
   describe "agree/3" do
     @tag subject: "Lagrange.Hosting.ImageUser/agreeing-uids-provision"
     test "agreeing uids provision" do
-      assert ImageUser.agree("axonn-sandbox-fullstack:abc", 1000, 1000) == :ok
-      assert ImageUser.agree("axonn-sandbox-fullstack:abc", 0, 0) == :ok
+      assert ImageUser.agree("lagrange-sandbox-fullstack:abc", 1000, 1000) == :ok
+      assert ImageUser.agree("lagrange-sandbox-fullstack:abc", 0, 0) == :ok
     end
 
     @tag subject: "Lagrange.Hosting.ImageUser/disagreement-refused-refusal-names-both-uids"
     test "a disagreement is refused, and the refusal names both uids" do
       assert {:error, {:sandbox_image_uid_mismatch, message}} =
-               ImageUser.agree("axonn-sandbox-fullstack:abc", 0, 501)
+               ImageUser.agree("lagrange-sandbox-fullstack:abc", 0, 501)
 
-      assert message =~ "axonn-sandbox-fullstack:abc"
+      assert message =~ "lagrange-sandbox-fullstack:abc"
       assert message =~ "uid 0"
       assert message =~ "uid 501"
     end
@@ -54,7 +54,7 @@ defmodule Lagrange.Hosting.ImageUserTest do
     @tag subject: "Lagrange.Hosting.ImageUser/refusal-names-remedy-operator-can-carry-out"
     test "the refusal names a remedy the operator can carry out" do
       assert {:error, {:sandbox_image_uid_mismatch, message}} =
-               ImageUser.agree("axonn-sandbox-fullstack:abc", 1000, 501)
+               ImageUser.agree("lagrange-sandbox-fullstack:abc", 1000, 501)
 
       assert message =~ "docker/Dockerfile.sandbox-fullstack"
       assert message =~ "rebuild"

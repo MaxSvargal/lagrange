@@ -10,8 +10,8 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   root, owner-only, sourced by `Lagrange.Hosting.MaterializedApp.start/1` with
   `set -a`.
 
-  ⚠️ Sourced **before** the platform's own `.axonn-db.env`, so a name that
-  slipped past the `AXONN_` refusal is overwritten by the platform's value.
+  ⚠️ Sourced **before** the platform's own `.lagrange-db.env`, so a name that
+  slipped past the `LAGRANGE_` refusal is overwritten by the platform's value.
 
   ## ⚠️ No value on a command line, none in a log
 
@@ -28,11 +28,19 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   alias Lagrange.Hosting.Environment
   alias Lagrange.Storage.Filesystem
 
-  @env_file ".axonn-app.env"
+  @env_file ".lagrange-app.env"
+  @old_env_file ".axonn-app.env"
 
   @doc "The file the secrets are written to, relative to the workspace root."
   @spec env_file() :: String.t()
   def env_file, do: @env_file
+
+  @doc false
+  @spec source_optional(String.t()) :: String.t()
+  def source_optional(workspace) do
+    "if [ -f #{workspace}/#{@env_file} ]; then . #{workspace}/#{@env_file}; " <>
+      "elif [ -f #{workspace}/#{@old_env_file} ]; then . #{workspace}/#{@old_env_file}; fi"
+  end
 
   @doc """
   The file's text: one `NAME='value'` line per secret.
@@ -63,12 +71,18 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   @spec install(String.t(), [map()]) :: {:ok, String.t()} | {:error, term()}
   def install(workspace, secrets) when is_binary(workspace) do
     path = Path.join(workspace, @env_file)
+    text = env(secrets ++ frame_ancestors())
 
-    with :ok <- File.touch(path),
-         :ok <- File.chmod(path, 0o600),
-         :ok <- File.write(path, env(secrets ++ frame_ancestors())) do
+    with :ok <- write_private(path, text),
+         :ok <- write_private(Path.join(workspace, @old_env_file), text) do
       {:ok, path}
     end
+  end
+
+  defp write_private(path, text) do
+    with :ok <- File.touch(path),
+         :ok <- File.chmod(path, 0o600),
+         do: File.write(path, text)
   end
 
   defp frame_ancestors do
@@ -77,7 +91,12 @@ defmodule Lagrange.Hosting.ApplicationEnv do
         []
 
       origins ->
-        [%{name: "AXONN_PREVIEW_FRAME_ANCESTORS", secret: Enum.join(origins ++ ["'self'"], " ")}]
+        value = Enum.join(origins ++ ["'self'"], " ")
+
+        [
+          %{name: "LAGRANGE_PREVIEW_FRAME_ANCESTORS", secret: value},
+          %{name: "AXONN_PREVIEW_FRAME_ANCESTORS", secret: value}
+        ]
     end
   end
 

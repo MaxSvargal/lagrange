@@ -16,8 +16,8 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
     @tag subject: "Lagrange.Hosting.Schema/stopping-b-leaves-root-running"
     test "stopping b leaves a and the root running" do
       lane = lane()
-      a = decoy("axonn-slot=#{lane}-a")
-      b = decoy("axonn-slot=#{lane}-b")
+      a = decoy("lagrange-slot=#{lane}-a")
+      b = decoy("lagrange-slot=#{lane}-b")
       root = decoy("mix phx.server #{lane}")
 
       assert {_, 0} = System.cmd("sh", ["-c", MaterializedApp.stop_script("#{lane}-b")])
@@ -32,8 +32,8 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
     @tag subject: "Lagrange.Hosting.Schema/stopping-root-matches-root-neither-slot"
     test "stopping the root matches the root and neither slot" do
       lane = lane()
-      a = decoy("axonn-slot=#{lane}-a")
-      b = decoy("axonn-slot=#{lane}-b")
+      a = decoy("lagrange-slot=#{lane}-a")
+      b = decoy("lagrange-slot=#{lane}-b")
       root = decoy("mix phx.server #{lane}")
 
       [_, pattern] = Regex.run(~r/pkill -f '([^']+)'/, MaterializedApp.stop_script(:root))
@@ -55,12 +55,12 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
       lane = lane()
       script = MaterializedApp.stop_script("#{lane}-b")
       [first | rest] = String.graphemes("#{lane}-b")
-      marker = "axonn-slot=[#{first}]#{Enum.join(rest)}"
+      marker = "(lagrange|axonn)-slot=[#{first}]#{Enum.join(rest)}"
 
       assert Regex.scan(~r/p(?:kill|grep)(?: -9)? -f '([^']+)'/, script, capture: :all_but_first) ==
                [[marker], [marker], [marker]]
 
-      assert MaterializedApp.stop_script("b") =~ "pkill -f 'axonn-slot=[b]'"
+      assert MaterializedApp.stop_script("b") =~ "pkill -f '(lagrange|axonn)-slot=[b]'"
     end
   end
 
@@ -71,7 +71,7 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
 
       assert script =~ "cd /workspace/.slots/b || exit 64"
       assert script =~ "export PORT=4001"
-      assert script =~ "axonn-slot=b"
+      assert script =~ "lagrange-slot=b"
       assert script =~ ". /workspace/"
       refute script =~ "phx.server"
       refute script =~ "/workspace/.slots/b/."
@@ -111,7 +111,7 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
       assert launcher =~ ":debug_heex_annotations, false"
       assert launcher =~ ":debug_attributes, false"
       assert launcher =~ "#{inspect(Lagrange.Hosting.Schema.inspector_flag())}, false"
-      assert launcher =~ ~s|System.get_env("AXONN_SECRET_KEY_BASE")|
+      assert launcher =~ ~s|System.get_env("LAGRANGE_SECRET_KEY_BASE")|
       assert launcher =~ "secret_key_base: secret"
 
       {put, _} = :binary.match(launcher, ":debug_heex_annotations, false")

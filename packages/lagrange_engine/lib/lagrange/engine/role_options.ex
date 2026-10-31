@@ -32,7 +32,7 @@ defmodule Lagrange.Engine.RoleOptions do
     %{
       name: :subjects,
       concern: :tools,
-      requirement: "design/FR-432",
+      requirement: "engine/FR-428",
       type: {:list, :string},
       default: [],
       doc: "Profile subjects the role's stages are configured under, beside its own."

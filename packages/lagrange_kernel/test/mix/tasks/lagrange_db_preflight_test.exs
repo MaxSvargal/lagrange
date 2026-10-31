@@ -32,7 +32,7 @@ defmodule Lagrange.Db.PreflightTaskTest do
   @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/set-compose-names-it-in-the-fix"
   test "with :dev_compose set, the reported fix names that file" do
     with_config(:lagrange_kernel, dev_compose: "docker/not-here.yml")
-    with_env(LAGRANGE_DB_AUTOSTART: nil)
+    with_env(LAGRANGE_DB_AUTOSTART: nil, AXONN_DB_AUTOSTART: nil)
 
     error = assert_raise Mix.Error, fn -> Task.run([]) end
 

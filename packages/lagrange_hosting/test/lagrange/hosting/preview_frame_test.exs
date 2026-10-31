@@ -4,7 +4,7 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
   alias Lagrange.Hosting.ApplicationEnv
   alias Lagrange.Hosting.Routing
 
-  @variable "AXONN_PREVIEW_FRAME_ANCESTORS"
+  @variable "LAGRANGE_PREVIEW_FRAME_ANCESTORS"
 
   defmodule StudioEndpoint do
     def url, do: "https://studio.example"
@@ -18,9 +18,9 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
     served
   end
 
-  defp sourced(path) do
+  defp sourced(path, variable \\ @variable) do
     {value, 0} =
-      System.cmd("sh", ["-c", ~s(set -a; . "$1"; set +a; printf %s "$#{@variable}"), "sh", path])
+      System.cmd("sh", ["-c", ~s(set -a; . "$1"; set +a; printf %s "$#{variable}"), "sh", path])
 
     value
   end
@@ -52,6 +52,16 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
              "base-uri 'self'; frame-ancestors https://studio.example https://apex.example 'self';"
 
     assert File.stat!(path).mode |> Bitwise.band(0o777) == 0o600
+  end
+
+  @tag :tmp_dir
+  test "an application generated before the rename reads the old name", %{tmp_dir: dir} do
+    studio_on_endpoint()
+
+    {:ok, path} = ApplicationEnv.install(dir, [])
+
+    assert sourced(path, "AXONN_PREVIEW_FRAME_ANCESTORS") == sourced(path)
+    assert sourced(path) =~ "https://studio.example"
   end
 
   @tag :tmp_dir

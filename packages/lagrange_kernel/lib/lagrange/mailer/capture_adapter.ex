@@ -14,9 +14,8 @@ defmodule Lagrange.Mailer.CaptureAdapter do
   check is `api_client` being `false` or `nil`, so a new stub needs no entry
   here. Capture happens in both branches, before the transport.
 
-  It lives under `lib/` because `config/test.exs` is umbrella-wide and
-  `apps/axonn_web`'s tests deliver identity mail too; `apps/axonn/test/support`
-  is not on that app's load path.
+  It lives under `lib/` because a product's web tests deliver identity mail
+  too, and its core app's `test/support` is not on that app's load path.
   """
 
   use Swoosh.Adapter, required_config: []

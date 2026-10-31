@@ -17,7 +17,7 @@ smoke() {
 			.launch({ ...options, channel: "chromium" })
 			.catch(() => chromium.launch(options));
 		const page = await browser.newPage({ viewport: { width: 390, height: 300 } });
-		await page.setContent("<h1 style='font:48px serif'>Axonn</h1>");
+		await page.setContent("<h1 style='font:48px serif'>Lagrange</h1>");
 		await page.screenshot({ path: "/workspace/smoke.png" });
 		await browser.close();
 	SMOKE

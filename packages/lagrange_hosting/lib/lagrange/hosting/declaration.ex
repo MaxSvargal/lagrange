@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.Declaration do
   @moduledoc """
-  An application's `axonn.yaml`: the secrets, settings, hosts, next steps and
+  An application's `lagrange.yaml`: the secrets, settings, hosts, next steps and
   webhooks it needs (`sandbox/FR-241`). A secret's `pattern:` is the shape of
   its value that the composer holds back.
 
@@ -22,7 +22,8 @@ defmodule Lagrange.Hosting.Declaration do
           webhooks: [map()]
         }
 
-  @file_name "axonn.yaml"
+  @file_name "lagrange.yaml"
+  @old_file_name "axonn.yaml"
   @name ~r/^[A-Z_][A-Z0-9_]*$/
   @sections [
     secrets: "name",
@@ -57,7 +58,7 @@ defmodule Lagrange.Hosting.Declaration do
           {:ok, %{findings: [finding()], next_steps: [map()]}}
   def reconcile(%{id: project_ref}, yaml, opts \\ []) do
     {entries, findings} = parse(yaml)
-    granted_by = Keyword.get(opts, :granted_by, "axonn.yaml")
+    granted_by = Keyword.get(opts, :granted_by, @file_name)
 
     applied =
       if unparsed?(findings) do
@@ -77,15 +78,18 @@ defmodule Lagrange.Hosting.Declaration do
   def file_name, do: @file_name
 
   @doc """
-  Reconciles `project` with the `axonn.yaml` in `workspace`. A workspace with
-  no file changes nothing: the project keeps what it had.
+  Reconciles `project` with the `lagrange.yaml` in `workspace`, with each entry only the file under its
+  old name declares. A workspace with no file changes nothing: the project keeps what it had.
   """
   @spec reconcile_workspace(%{id: String.t()}, String.t(), keyword()) ::
           {:ok, %{findings: [finding()], next_steps: [map()]}}
   def reconcile_workspace(project, workspace, opts \\ []) do
-    case File.read(Path.join(workspace, @file_name)) do
-      {:ok, yaml} -> reconcile(project, yaml, opts)
-      {:error, _absent} -> {:ok, %{findings: [], next_steps: []}}
+    case {File.read(Path.join(workspace, @file_name)),
+          File.read(Path.join(workspace, @old_file_name))} do
+      {{:ok, yaml}, {:ok, old}} -> reconcile(project, merge(yaml, old), opts)
+      {{:ok, yaml}, _absent} -> reconcile(project, yaml, opts)
+      {_absent, {:ok, old}} -> reconcile(project, old, opts)
+      _neither -> {:ok, %{findings: [], next_steps: []}}
     end
   end
 

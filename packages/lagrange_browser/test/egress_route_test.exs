@@ -51,7 +51,7 @@ defmodule LagrangeBrowser.EgressRouteTest do
     ]
   end
 
-  defp socket_path, do: "/tmp/axonn-route-#{System.unique_integer([:positive])}.sock"
+  defp socket_path, do: "/tmp/lagrange-route-#{System.unique_integer([:positive])}.sock"
 
   defp proxy(fixture_port) do
     path = socket_path()
@@ -160,7 +160,7 @@ defmodule LagrangeBrowser.EgressRouteTest do
   @tag subject: "LagrangeBrowser.BrowserSandbox.open/2"
   test "a non-Docker sandbox finds its proxy's socket in its workspace, gone at close" do
     # Short: a Unix socket path is at most 104 bytes on macOS.
-    dir = "/tmp/axonn-bs-#{System.unique_integer([:positive])}"
+    dir = "/tmp/lagrange-bs-#{System.unique_integer([:positive])}"
     File.mkdir_p!(dir)
 
     {:ok, session} =
@@ -185,7 +185,7 @@ defmodule LagrangeBrowser.EgressRouteTest do
 
   @tag subject: "LagrangeBrowser.EgressProxy/pinned-egress-reaches-one-application"
   test "a session opened with a pinned egress reaches its one application and nothing else" do
-    dir = "/tmp/axonn-bs-#{System.unique_integer([:positive])}"
+    dir = "/tmp/lagrange-bs-#{System.unique_integer([:positive])}"
     File.mkdir_p!(dir)
 
     {:ok, session} =

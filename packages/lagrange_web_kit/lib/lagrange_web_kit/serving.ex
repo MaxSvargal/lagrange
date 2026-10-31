@@ -1,8 +1,9 @@
 defmodule LagrangeWebKit.Serving do
   @moduledoc """
-  `GET /_axonn/serving`: 200 while the node serves, 503 once it drains
+  `GET /_lagrange/serving`: 200 while the node serves, 503 once it drains
   (`deployment/FR-070`). Plugged first on every endpoint the edge balances,
-  so the answer costs no session, parser or router.
+  so the answer costs no session, parser or router. `/_axonn/serving` answers
+  the same until 2026-12-31 (`deployment/FR-121`).
   """
   @behaviour Plug
 
@@ -12,8 +13,8 @@ defmodule LagrangeWebKit.Serving do
   def init(opts), do: opts
 
   @impl true
-  def call(%Plug.Conn{method: method, path_info: ["_axonn", "serving"]} = conn, _opts)
-      when method in ["GET", "HEAD"] do
+  def call(%Plug.Conn{method: method, path_info: [root, "serving"]} = conn, _opts)
+      when method in ["GET", "HEAD"] and root in ["_lagrange", "_axonn"] do
     {status, body} =
       if Lagrange.Platform.Serving.serving?(), do: {200, "serving"}, else: {503, "draining"}
 

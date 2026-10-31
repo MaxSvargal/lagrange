@@ -43,7 +43,7 @@ defmodule Lagrange.Hosting.MixCommand do
     else
       launcher = Keyword.get(opts, :launcher, "mix")
       env = Keyword.get(opts, :env, "${MIX_ENV:-dev}")
-      marker = "_build/.axonn-deps-#{env}"
+      marker = "_build/.lagrange-deps-#{env}"
 
       "{ fp=$(#{fingerprint()}); " <>
         "if [ \"$(cat #{marker} 2>/dev/null)\" = \"$fp\" ]; then " <>

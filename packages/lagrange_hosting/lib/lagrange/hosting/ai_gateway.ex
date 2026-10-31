@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.AiGateway do
   @moduledoc """
   The one door an application's model calls pass through: it resolves the
-  application's `AXONN_AI_TOKEN`, holds the application to its monthly cap
+  application's `LAGRANGE_AI_TOKEN`, holds the application to its monthly cap
   before the provider is called, calls the provider through
   `Lagrange.ModelAccess.Api.Provider.Anthropic` with the platform's key,
   streams the reply back and records what the provider reported as the
@@ -50,7 +50,7 @@ defmodule Lagrange.Hosting.AiGateway do
   @doc "The application setting that holds the monthly cap."
   def cap_setting, do: @cap_setting
 
-  @doc "`project_ref`'s `AXONN_AI_TOKEN`, while it has `chat` installed."
+  @doc "`project_ref`'s `LAGRANGE_AI_TOKEN`, while it has `chat` installed."
   defdelegate token(project_ref), to: AiToken, as: :issue
 
   @doc """

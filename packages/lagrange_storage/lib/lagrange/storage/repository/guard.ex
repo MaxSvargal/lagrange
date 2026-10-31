@@ -32,7 +32,7 @@ defmodule Lagrange.Storage.Repository.Guard do
   reports no census and no gates at all. The same check for git would cause
   the same outage on any image that ships without it.
 
-  So `config/test.exs` gates this on `AXONN_INTEGRATION_GIT=1`, exactly as it
+  So `config/test.exs` gates this on a switch of its own, exactly as it
   gates the CLI check on `LAGRANGE_INTEGRATION_CLI=1`. Every other deployment
   defaults to on.
 
@@ -112,7 +112,7 @@ defmodule Lagrange.Storage.Repository.Guard do
 
             config :lagrange_storage, #{inspect(__MODULE__)}, verify_at_boot?: false
 
-        `config/test.exs` does exactly that unless AXONN_INTEGRATION_GIT=1 says \
+        `config/test.exs` does exactly that unless its switch says \
         the run means to use git.
         """
     end

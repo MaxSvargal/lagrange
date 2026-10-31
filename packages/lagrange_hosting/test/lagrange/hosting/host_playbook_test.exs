@@ -113,7 +113,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
         ]
 
       for name <-
-            ~w(lagrange_platform_capabilities lagrange_release_env_required lagrange_slot_ready_ask) do
+            ~w(lagrange_platform_capabilities lagrange_slot_ready_ask) do
         assert with_hosting =~ "\n#{name}: "
         refute without =~ name
       end
@@ -129,7 +129,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
         assert vars[name] == defaults[name]
       end
 
-      assert "AXONN_IDLE_STOP_ENABLED=true" in vars["lagrange_release_env_required"]
+      refute Map.has_key?(vars, "lagrange_release_env_required")
       assert vars["lagrange_slot_ready_ask"] == "/internal/tls/authorize?domain=readiness.invalid"
     end
 

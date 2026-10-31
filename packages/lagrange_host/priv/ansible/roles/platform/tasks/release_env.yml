@@ -85,7 +85,7 @@
       {{ lagrange_env_unsourceable.stdout_lines | join(' ') }}
     quiet: true
 
-- name: The lines the registered extensions need in the file (deployment/FR-074, deployment/FR-098)
+- name: The lines the product's manifest requires in the file (deployment/FR-074, deployment/FR-098)
   ansible.builtin.command:
     argv: [grep, -cxF, "{{ item }}", "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"]
   loop: "{{ lagrange_release_env_required }}"
@@ -97,7 +97,7 @@
 - name: Read-back, the file sets each of them
   ansible.builtin.assert:
     that: item.stdout | trim == '1'
-    fail_msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not set {{ item.item }}, which a registered extension needs"
+    fail_msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env does not set {{ item.item }}, which the product's manifest requires"
     quiet: true
   loop: "{{ lagrange_env_required.results }}"
   loop_control:

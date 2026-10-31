@@ -35,6 +35,20 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
     end
   end
 
+  describe "deployment/FR-121/S6" do
+    @describetag scenario: "deployment/FR-121/S6"
+
+    test "the new database host wins over the old" do
+      env = %{"AXONN_DB_HOST" => "old.example", "LAGRANGE_DB_HOST" => "new.example"}
+      assert URI.parse(Database.url_for(env, "kit")).host == "new.example"
+    end
+
+    test "the old database host alone is still read" do
+      assert URI.parse(Database.url_for(%{"AXONN_DB_HOST" => "old.example"}, "kit")).host ==
+               "old.example"
+    end
+  end
+
   describe "testing/FR-292/S3" do
     @describetag scenario: "testing/FR-292/S3"
 

@@ -13,13 +13,13 @@ defmodule Gatehouse.OpenSpec.ShippedSchemaTest do
   test "a repository holding only config.yaml validates a change against the shipped schema",
        %{tmp_dir: tmp} do
     repo = Path.join(tmp, "repo")
-    put(repo, "openspec/config.yaml", "schema: axonn\n")
+    put(repo, "openspec/config.yaml", "schema: lagrange\n")
 
     assert {_, 0} = openspec(repo, @priv, ~w(new change add-a-thing))
 
     assert {status, 0} = openspec(repo, @priv, ~w(status --change add-a-thing --json))
     status = status |> json_part() |> JSON.decode!()
-    assert status["schemaName"] == "axonn"
+    assert status["schemaName"] == "lagrange"
 
     assert Enum.map(status["artifacts"], & &1["id"]) ==
              ~w(proposal contract specs design tasks)
@@ -59,13 +59,13 @@ defmodule Gatehouse.OpenSpec.ShippedSchemaTest do
   test "the validity check honours a change's skip_specs under the shipped minimal schema",
        %{tmp_dir: tmp} do
     repo = Path.join(tmp, "repo")
-    put(repo, "openspec/config.yaml", "schema: axonn\n")
+    put(repo, "openspec/config.yaml", "schema: lagrange\n")
     put(repo, "openspec/specs/.keep", "")
 
     put(
       repo,
       "openspec/changes/tidy-a-thing/.openspec.yaml",
-      "schema: axonn-minimal\nskip_specs: true\n"
+      "schema: lagrange-minimal\nskip_specs: true\n"
     )
 
     put(repo, "openspec/changes/tidy-a-thing/proposal.md", """
@@ -88,18 +88,30 @@ defmodule Gatehouse.OpenSpec.ShippedSchemaTest do
     assert status != 0
   end
 
-  test "without the shipped defaults the same repository has no such schema", %{tmp_dir: tmp} do
+  @tag scenario: "deployment/FR-121/S8"
+  test "a repository still naming the old schema resolves through its alias", %{tmp_dir: tmp} do
     repo = Path.join(tmp, "repo")
     put(repo, "openspec/config.yaml", "schema: axonn\n")
+
+    assert {_, 0} = openspec(repo, @priv, ~w(new change add-a-thing))
+    assert {status, 0} = openspec(repo, @priv, ~w(status --change add-a-thing --json))
+
+    assert Enum.map(JSON.decode!(json_part(status))["artifacts"], & &1["id"]) ==
+             ~w(proposal contract specs design tasks)
+  end
+
+  test "without the shipped defaults the same repository has no such schema", %{tmp_dir: tmp} do
+    repo = Path.join(tmp, "repo")
+    put(repo, "openspec/config.yaml", "schema: lagrange\n")
     change(repo, "add-a-thing")
-    put(repo, "openspec/changes/add-a-thing/.openspec.yaml", "schema: axonn\n")
+    put(repo, "openspec/changes/add-a-thing/.openspec.yaml", "schema: lagrange\n")
 
     empty = Path.join(tmp, "empty")
     File.mkdir_p!(empty)
 
     assert {output, status} = openspec(repo, empty, ~w(status --change add-a-thing))
     assert status != 0
-    assert output =~ "Unknown schema 'axonn'"
+    assert output =~ "Unknown schema 'lagrange'"
   end
 
   defp openspec(repo, data_home, args) do

@@ -7,7 +7,7 @@ defmodule Lagrange.Hosting.Credentials do
   `Lagrange.Hosting.Provision`'s saga created one database and one least-privilege
   role at provision time and persisted the secret as
   `Lagrange.Hosting.SandboxCredential`. This module reads that row. When a
-  sandbox's application reads `AXONN_DB_` and the row is missing, `ensure/1`
+  sandbox's application reads `LAGRANGE_DB_` and the row is missing, `ensure/1`
   asks `Provision.reissue/1` for it: a second provisioning path is a second
   place tenancy can be wrong.
 
@@ -27,8 +27,9 @@ defmodule Lagrange.Hosting.Credentials do
 
   ## The credential is written into the workspace
 
-  As `AXONN_DB_*` environment for the application to read at boot
-  (`config/runtime.exs`), in a `0600` file in the workspace, the sandbox's own
+  As `LAGRANGE_DB_*` environment for the application to read at boot
+  (`config/runtime.exs`), written under its old names too for an application
+  generated before them (`deployment/FR-121`), in a `0600` file in the workspace, the sandbox's own
   bind mount. No connection string exists anywhere: five discrete values are
   written and read. The tenant's application can read its own credential,
   which it needs to connect to its own database.
@@ -75,11 +76,19 @@ defmodule Lagrange.Hosting.Credentials do
     end
   end
 
-  @env_file ".axonn-db.env"
+  @env_file ".lagrange-db.env"
+  @old_env_file ".axonn-db.env"
 
   @doc "The file the credential is written to, relative to the workspace root."
   @spec env_file() :: String.t()
   def env_file, do: @env_file
+
+  @doc false
+  @spec source_optional(String.t()) :: String.t()
+  def source_optional(workspace) do
+    "if [ -f #{workspace}/#{@env_file} ]; then . #{workspace}/#{@env_file}; " <>
+      "elif [ -f #{workspace}/#{@old_env_file} ]; then . #{workspace}/#{@old_env_file}; fi"
+  end
 
   @doc """
   Reads the credential provisioning issued for this sandbox.
@@ -138,11 +147,17 @@ defmodule Lagrange.Hosting.Credentials do
         _none -> ""
       end
 
+    text = env(credential) <> host
+
     with :ok <- File.mkdir_p(workspace),
-         :ok <- File.write(path, env(credential) <> host),
-         :ok <- File.chmod(path, 0o600) do
+         :ok <- write_private(path, text),
+         :ok <- write_private(Path.join(workspace, @old_env_file), text) do
       {:ok, path}
     end
+  end
+
+  defp write_private(path, text) do
+    with :ok <- File.write(path, text), do: File.chmod(path, 0o600)
   end
 
   @doc """
@@ -150,7 +165,7 @@ defmodule Lagrange.Hosting.Credentials do
 
   A command or a start can run before generation has installed it. A sandbox
   with no credential whose application reads none is left as it is; one whose
-  `config/runtime.exs` reads `AXONN_DB_` is issued one, and the repair logged.
+  `config/runtime.exs` reads `LAGRANGE_DB_` is issued one, and the repair logged.
   """
   @spec ensure(struct()) :: :ok
   def ensure(%{id: id, workspace_path: workspace} = record)
@@ -172,9 +187,11 @@ defmodule Lagrange.Hosting.Credentials do
     end
   end
 
-  defp reads_credential?(workspace) do
+  @doc false
+  @spec reads_credential?(String.t()) :: boolean()
+  def reads_credential?(workspace) do
     case File.read(Path.join(workspace, "config/runtime.exs")) do
-      {:ok, source} -> String.contains?(source, "AXONN_DB_")
+      {:ok, source} -> String.contains?(source, ["LAGRANGE_DB_", "AXONN_DB_"])
       {:error, _absent} -> false
     end
   end
@@ -237,7 +254,8 @@ defmodule Lagrange.Hosting.Credentials do
   """
   @spec with_env(String.t(), String.t()) :: String.t()
   def with_env(command, dir \\ "/workspace") do
-    "set -a; . /workspace/#{@env_file}; set +a; cd #{dir} && #{command}"
+    "set -a; if [ -f /workspace/#{@env_file} ]; then . /workspace/#{@env_file}; " <>
+      "else . /workspace/#{@old_env_file}; fi; set +a; cd #{dir} && #{command}"
   end
 
   @doc """
@@ -252,12 +270,17 @@ defmodule Lagrange.Hosting.Credentials do
   """
   @spec with_optional_env(String.t(), String.t()) :: String.t()
   def with_optional_env(command, dir \\ "/workspace") do
-    "set -a; [ -f /workspace/#{@env_file} ] && . /workspace/#{@env_file}; set +a; " <>
-      "cd #{dir} && #{command}"
+    "set -a; #{source_optional("/workspace")}; set +a; cd #{dir} && #{command}"
   end
 
   defp env(%Credential{} = credential) do
     """
+    LAGRANGE_DB_HOST=#{credential.host_from_sandbox}
+    LAGRANGE_DB_PORT=#{credential.port}
+    LAGRANGE_DB_NAME=#{credential.database}
+    LAGRANGE_DB_USER=#{credential.role}
+    LAGRANGE_DB_PASSWORD=#{credential.secret}
+    LAGRANGE_SECRET_KEY_BASE=#{secret_key_base(credential)}
     AXONN_DB_HOST=#{credential.host_from_sandbox}
     AXONN_DB_PORT=#{credential.port}
     AXONN_DB_NAME=#{credential.database}
@@ -283,7 +306,7 @@ defmodule Lagrange.Hosting.Credentials do
 
     %Credential{
       # ⚠️ `:hostname` OR `:socket_dir`: `config/runtime.exs` sets one, never
-      # both (an absolute `AXONN_DB_HOST` is a pgbouncer socket directory), so
+      # both (an absolute `LAGRANGE_DB_HOST` is a pgbouncer socket directory), so
       # `fetch!(:hostname)` raises on the production host.
       host: Keyword.get(config, :hostname) || Keyword.fetch!(config, :socket_dir),
       host_from_sandbox: host_from_sandbox(),

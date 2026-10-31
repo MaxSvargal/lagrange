@@ -190,7 +190,7 @@ defmodule LagrangeTestKit do
 
   With `migrations:`, a list of migration directories, the kit gives the
   repos their database (`testing/FR-063`) before anything else and starts
-  them: the server `DATABASE_URL` or `AXONN_DB_HOST` names, migrated, or a
+  them: the server `DATABASE_URL` or `LAGRANGE_DB_HOST` names, migrated, or a
   run database cloned from a template on the test server and dropped after
   the suite. The template is named over those migrations and the `template:`
   files, and `build:`, given the template's URL, fills it in place of

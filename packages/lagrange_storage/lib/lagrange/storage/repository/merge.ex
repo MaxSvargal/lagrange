@@ -22,13 +22,17 @@ defmodule Lagrange.Storage.Repository.Merge do
   # The materialization's own line of history. It is a ref rather than a
   # branch on purpose: nothing checks it out, `git branch` does not list it,
   # and a builder working in the workspace cannot end up standing on it.
-  @generated_ref "refs/axonn/generated"
+  @generated_ref "refs/lagrange/generated"
+
+  # Read until the workspace's next build writes the ref above
+  # (`deployment/FR-121`): an old release's line of history stays one line.
+  @old_generated_ref "refs/axonn/generated"
 
   # Everything `build/4` writes outside the object database goes here, under
   # `.git`, and is removed before the call returns. A build leaves the working
   # tree byte-identical, so a scratch file in the workspace -- even a deleted
   # one -- would be the defect rather than an implementation detail.
-  @scratch ".git/axonn-build"
+  @scratch ".git/lagrange-build"
 
   # ⚠️ Every generated entry is a regular non-executable file: the materializer
   # hands over contents, not modes. An executable generated file is a change to
@@ -109,7 +113,7 @@ defmodule Lagrange.Storage.Repository.Merge do
          {:ok, expanded} <- Repository.directory(root),
          :ok <- materialized(expanded),
          :ok <- clean(expanded) do
-      case Repository.git(expanded, merge_args(author)) do
+      case Repository.git(expanded, merge_args(author, generated_ref(expanded))) do
         {:ok, _} -> Read.head(expanded)
         {:error, failure} -> merge_failed(expanded, failure)
       end
@@ -117,10 +121,17 @@ defmodule Lagrange.Storage.Repository.Merge do
   end
 
   defp materialized(root) do
-    case Repository.rev_parse(root, @generated_ref) do
-      {:ok, _sha} -> :ok
-      {:error, _} -> {:error, :nothing_materialized}
+    case generated_ref(root) do
+      nil -> {:error, :nothing_materialized}
+      _ref -> :ok
     end
+  end
+
+  defp generated_ref(root) do
+    Enum.find(
+      [@generated_ref, @old_generated_ref],
+      &match?({:ok, _sha}, Repository.rev_parse(root, &1))
+    )
   end
 
   defp clean(root) do
@@ -131,7 +142,7 @@ defmodule Lagrange.Storage.Repository.Merge do
     end
   end
 
-  defp merge_args(%Author{} = author) do
+  defp merge_args(%Author{} = author, generated_ref) do
     Repository.identity(author) ++
       [
         "merge",
@@ -139,14 +150,14 @@ defmodule Lagrange.Storage.Repository.Merge do
         # the platform writes, and git's own default merge subject carries none of
         # them. The subject below is what `--no-edit` would have written.
         "--message",
-        Author.message_with_trailers(author, "Merge #{@generated_ref}"),
+        Author.message_with_trailers(author, "Merge #{generated_ref}"),
         # See `build/4`: the generated line of history is its own root, so the
         # first merge into a workspace has no common ancestor and git refuses
         # without this. It is a statement that the two histories are meant to be
         # unrelated, not a loosening -- from the second materialization on there
         # is a real base and the flag changes nothing.
         "--allow-unrelated-histories",
-        @generated_ref
+        generated_ref
       ]
   end
 
@@ -302,9 +313,11 @@ defmodule Lagrange.Storage.Repository.Merge do
   end
 
   defp generated_parent(root) do
-    case Repository.rev_parse(root, @generated_ref) do
-      {:ok, sha} -> {:ok, [sha]}
-      {:error, _} -> {:ok, []}
+    with ref when is_binary(ref) <- generated_ref(root),
+         {:ok, sha} <- Repository.rev_parse(root, ref) do
+      {:ok, [sha]}
+    else
+      _none -> {:ok, []}
     end
   end
 

@@ -17,7 +17,7 @@ defmodule Lagrange.Hosting.Routing.Verify do
     * CNAME. The chain terminates at the hostname recorded (never
       recomputed) for this registration's own environment, read through
       `Lagrange.Hosting.Routing.Address.for_environment/2`.
-    * TXT. `_axonn-challenge.<hostname>` carrying this registration's own
+    * TXT. `_<slug>-challenge.<hostname>` carrying this registration's own
       token — the fallback for apex domains and anyone whose provider gives
       them an A record instead of a CNAME.
 
@@ -35,7 +35,7 @@ defmodule Lagrange.Hosting.Routing.Verify do
 
   @default_verification_window_hours 72
 
-  @challenge_label "_axonn-challenge"
+  @old_challenge_label "_axonn-challenge"
 
   @type proof :: :cname | :txt
   @type refusal :: {:no_proof, [{proof(), term()}]} | :not_verifiable
@@ -75,7 +75,9 @@ defmodule Lagrange.Hosting.Routing.Verify do
   """
   @spec challenge_name(DomainRegistration.t() | String.t()) :: String.t()
   def challenge_name(%DomainRegistration{hostname: hostname}), do: challenge_name(hostname)
-  def challenge_name(hostname) when is_binary(hostname), do: "#{@challenge_label}.#{hostname}"
+
+  def challenge_name(hostname) when is_binary(hostname),
+    do: "_#{Lagrange.Config.product_slug()}-challenge.#{hostname}"
 
   @doc """
   When `registration` is released for want of proof.
@@ -133,7 +135,17 @@ defmodule Lagrange.Hosting.Routing.Verify do
   defp txt_proof(%DomainRegistration{verification_token: nil}), do: {:error, :no_token}
 
   defp txt_proof(%DomainRegistration{verification_token: token} = registration) do
-    case Resolver.txt(challenge_name(registration)) do
+    answers =
+      Enum.map(
+        [challenge_name(registration), "#{@old_challenge_label}.#{registration.hostname}"],
+        &published(&1, token)
+      )
+
+    if :ok in answers, do: :ok, else: hd(answers)
+  end
+
+  defp published(name, token) do
+    case Resolver.txt(name) do
       {:ok, values} ->
         if Enum.any?(values, &constant_time_equal?(&1, token)) do
           :ok

@@ -29,7 +29,7 @@ the hook. Nothing runs the suite at commit time or on a merge.
 ## Servers and collisions
 
 **Every run clones its own database on the one tuned server**
-(`testing/FR-019`, `FR-020`, `FR-063`): `axonn-test-pg`, data on tmpfs,
+(`testing/FR-019`, `FR-020`, `FR-063`): `lagrange-test-pg`, data on tmpfs,
 durability off, idle-stopped after 30 minutes, run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
@@ -41,7 +41,7 @@ idle for three days are reaped.
 `LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`).
 
 **Concurrent runs do not collide**: no two share a database, so the
-`:real_schemas` sweep truncates only its own. Setting `AXONN_DB_HOST`, to
+`:real_schemas` sweep truncates only its own. Setting `LAGRANGE_DB_HOST`, to
 any value, opts out onto that server's one database; set it only on
 purpose. (unenforced)
 
@@ -119,7 +119,7 @@ screenshots to `${TMPDIR}reference-parity`.
 
 ## Tracing is a switch, not a tier
 
-`AXONN_TRACING=1` turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
+A product's tracing switch turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
 tracer, the Ecto and Oban handlers, and context carried across the stage job
 and task. `config/runtime.exs` reads it once and `Lagrange.Tracing.setup/0`
 attaches everything or nothing. No test is excluded without it. The Axonn

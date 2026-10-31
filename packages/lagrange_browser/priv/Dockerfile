@@ -6,7 +6,7 @@
 # with the digest of this file and `template-recorder/`, so an edit to either
 # makes a new tag and a rebuild follows.
 #
-#   docker build -f priv/Dockerfile -t axonn-template-recorder priv/template-recorder
+#   docker build -f priv/Dockerfile -t lagrange-template-recorder priv/template-recorder
 #
 # `node:24-slim` with only the browser Playwright needs (`sandbox/FR-255`),
 # rather than the Playwright image, which carries Firefox and WebKit too.

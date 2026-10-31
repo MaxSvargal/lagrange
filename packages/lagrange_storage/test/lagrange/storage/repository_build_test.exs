@@ -23,7 +23,7 @@ defmodule Lagrange.Storage.RepositoryBuildTest do
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.TestGitTemplate
 
-  @generated_ref "refs/axonn/generated"
+  @generated_ref "refs/lagrange/generated"
 
   @moduletag template_files: %{"existing/kept.txt" => "written by a builder\n"}
   setup_all {TestGitTemplate, :ensured}
@@ -46,6 +46,22 @@ defmodule Lagrange.Storage.RepositoryBuildTest do
       assert snapshot(root) == before
       assert git(root, ["rev-parse", @generated_ref]) |> String.trim() == commit
       assert git(root, ["status", "--porcelain"]) == ""
+    end
+
+    @tag scenario: "deployment/FR-121/S5"
+    test "a workspace's old generated ref is the parent, and the new ref takes the build" do
+      root = workspace()
+      old = "refs/axonn/generated"
+
+      assert {:ok, first} = Repository.build(root, @files, "Materialize", author())
+      git(root, ["update-ref", old, first])
+      git(root, ["update-ref", "-d", @generated_ref])
+
+      assert {:ok, second} =
+               Repository.build(root, Map.put(@files, "b", "b\n"), "Again", author())
+
+      assert git(root, ["rev-parse", "#{second}^"]) |> String.trim() == first
+      assert git(root, ["rev-parse", @generated_ref]) |> String.trim() == second
     end
 
     @tag subject: "Lagrange.Storage.Repository/commit-writes-holds-exactly-file"

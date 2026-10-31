@@ -145,7 +145,7 @@ link on the last line it prints (about 30 s), then `/workspace/studio`, which bi
 organization. No password is typed. The link signs in once and lives five
 minutes. `--email` picks the account (default `agent@example.test`, created
 and confirmed when absent); `--url http://localhost:4000` sets the origin
-when the browser is not on `https://axonn.local`. The task exists in `:dev`
+when the browser is not on the product's local origin. The task exists in `:dev`
 and `:test` only (`testing/FR-087`).
 
 ## A guard is a guard once you have watched it fail

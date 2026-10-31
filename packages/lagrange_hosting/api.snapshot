@@ -53,7 +53,7 @@ fun Lagrange.Hosting.ApplicationLiveness.start_from/2
 fun Lagrange.Hosting.ApplicationSecret.Effects.payment_secret?/1
 fun Lagrange.Hosting.ApplicationSecret.Effects.project/1
 fun Lagrange.Hosting.ApplicationSecret.Effects.write_key/1
-fun Lagrange.Hosting.ApplicationSecret.platform_prefix/0
+fun Lagrange.Hosting.ApplicationSecret.platform_prefix/1
 fun Lagrange.Hosting.ApplicationSetting.effective/1
 fun Lagrange.Hosting.ApplicationSetting.history/1
 fun Lagrange.Hosting.Attachments.attach/2

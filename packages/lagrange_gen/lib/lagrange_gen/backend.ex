@@ -48,7 +48,7 @@ defmodule LagrangeGen.Backend do
       {:insert, "test/test_helper.exs", "Ecto.Migrator", "LagrangeTestKit.start()",
        """
        # The database is the one the platform provisioned for this application, named
-       # by `AXONN_DB_*` in `config/runtime.exs`; its role cannot create another.
+       # by `LAGRANGE_DB_*` in `config/runtime.exs`; its role cannot create another.
        LagrangeTestKit.start(
          repos: [#{repo}],
          migrations: [Ecto.Migrator.migrations_path(#{repo})],
@@ -129,7 +129,7 @@ defmodule LagrangeGen.Backend do
   defp runtime(app, repo) do
     """
 
-    db_host = System.fetch_env!("AXONN_DB_HOST")
+    db_host = System.fetch_env!("LAGRANGE_DB_HOST")
 
     db_address =
       if String.starts_with?(db_host, "/"),
@@ -140,10 +140,10 @@ defmodule LagrangeGen.Backend do
            #{repo},
            db_address ++
              [
-               port: String.to_integer(System.fetch_env!("AXONN_DB_PORT")),
-               database: System.fetch_env!("AXONN_DB_NAME"),
-               username: System.fetch_env!("AXONN_DB_USER"),
-               password: System.fetch_env!("AXONN_DB_PASSWORD"),
+               port: String.to_integer(System.fetch_env!("LAGRANGE_DB_PORT")),
+               database: System.fetch_env!("LAGRANGE_DB_NAME"),
+               username: System.fetch_env!("LAGRANGE_DB_USER"),
+               password: System.fetch_env!("LAGRANGE_DB_PASSWORD"),
                pool_size: 5
              ]
     """

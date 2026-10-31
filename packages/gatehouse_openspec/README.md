@@ -46,8 +46,8 @@ The package claims `openspec:` in `.gatehouse.exs`:
 
 ## Process defaults
 
-`priv/openspec/` holds the process the checks grade: the `axonn` and
-`axonn-minimal` schemas, the `scr.md` and `question.md` templates, and the
+`priv/openspec/` holds the process the checks grade: the `lagrange` and
+`lagrange-minimal` schemas, the `scr.md` and `question.md` templates, and the
 process principles (`principles.md`). A repository states its own principles
 in `openspec/principles.md` and selects a schema in `openspec/config.yaml`.
 

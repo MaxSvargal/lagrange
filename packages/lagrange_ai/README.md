@@ -2,7 +2,7 @@
 
 A chat and an assistant for a Lagrange application. Every model call goes
 through the platform's AI gateway with the application's own
-`AXONN_AI_TOKEN`; the gateway holds the provider's key, meters the tokens
+`LAGRANGE_AI_TOKEN`; the gateway holds the provider's key, meters the tokens
 to the owner and stops at the monthly cap. The application never holds a
 provider key.
 
@@ -26,7 +26,7 @@ and their tests.
 
 ## Configuration
 
-`AXONN_AI_GATEWAY` and `AXONN_AI_TOKEN` are set by the platform. In tests:
+`LAGRANGE_AI_GATEWAY` and `LAGRANGE_AI_TOKEN` are set by the platform. In tests:
 
 ```elixir
 config :lagrange_ai, req_options: [plug: LagrangeAi.Fake]

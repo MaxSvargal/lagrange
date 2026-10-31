@@ -82,7 +82,7 @@ defmodule Lagrange.Hosting.Routing.Authorize do
   end
 
   # The platform's own hostname or the admin app's, never anything
-  # derived from a tenant: `https://axonn.io/` has no registration row,
+  # derived from a tenant: `https://example.com/` has no registration row,
   # so without this branch the front door answers `:unregistered` and
   # the TLS handshake fails. `:admin_host` is set only where the admin
   # endpoint runs, so no certificate is issued for a name nothing serves.

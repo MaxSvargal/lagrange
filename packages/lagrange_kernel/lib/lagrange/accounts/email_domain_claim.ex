@@ -4,7 +4,7 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
   decision to admit people who hold an address there.
 
   `verified_at` is a proof: the organization's token was found in DNS at
-  `_axonn-join.<domain>`. `joining_enabled` is a member's decision. They are
+  `_<slug>-join.<domain>`. `joining_enabled` is a member's decision. They are
   kept apart so publishing a record never opens an organization by itself;
   `mark_verified` sets only the first. A claim admits people only when both
   hold (`Lagrange.Accounts.DomainJoining`).
@@ -27,10 +27,10 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
   alias Lagrange.Accounts.EmailDomainClaim.Changes
   alias Lagrange.Accounts.EmailDomainClaim.Validations
 
-  # The label a member publishes the token at. Not `_axonn-challenge`, which
+  # The label a member publishes the token at. Not `_<slug>-challenge`, which
   # proves a hostname: one record must not answer
   # both questions.
-  @join_label "_axonn-join"
+  @old_join_label "_axonn-join"
 
   postgres do
     table("email_domain_claims")
@@ -230,9 +230,14 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
 
   @doc "The label the token is published under."
   @spec join_label() :: String.t()
-  def join_label, do: @join_label
+  def join_label, do: "_#{Lagrange.Config.product_slug()}-join"
 
   @doc "The full name a member publishes the TXT record at."
   @spec join_name(String.t() | Ash.CiString.t()) :: String.t()
-  def join_name(domain), do: @join_label <> "." <> to_string(domain)
+  def join_name(domain), do: join_label() <> "." <> to_string(domain)
+
+  @doc false
+  @spec join_names(String.t() | Ash.CiString.t()) :: [String.t()]
+  def join_names(domain),
+    do: Enum.uniq([join_name(domain), @old_join_label <> "." <> to_string(domain)])
 end

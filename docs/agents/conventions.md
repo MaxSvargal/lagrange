@@ -5,8 +5,8 @@ Elixir and web conventions. `openspec/principles.md` states what binds. Only
 `config.yaml`'s `context:` and `rules:` reach every artifact prompt; rely on them
 for what you cannot afford to miss.
 
-Axonn is a multi-tenant platform where agents generate designs and turn them
-into working full-stack applications. Further stacks arrive behind adapters
+Lagrange is the multi-tenant platform under products whose agents generate
+designs and turn them into working full-stack applications. Further stacks arrive behind adapters
 (Principle VI).
 
 ## Stack
@@ -50,7 +50,7 @@ openspec/
   adr/                     # decisions that outlive their change
   questions/               # open clarifications
 packages/gatehouse_openspec/priv/openspec/
-  schemas/                 # artifact chains: axonn, axonn-minimal
+  schemas/                 # artifact chains: lagrange, lagrange-minimal
   templates/               # scr.md, question.md
   principles.md            # process principles; read-only to an implementing agent
 docs/agents/conventions.md # this file
@@ -77,7 +77,7 @@ sentence in the body too. (check: openspec validate)
 ### A requirement's heading is `### Requirement: `
 
 `openspec` parses a requirement only from a `### Requirement: ` heading. A
-heading written as ``### `studio/FR-012` — the rule`` is prose to the parser:
+heading written as ``### `billing/FR-012` — the rule`` is prose to the parser:
 not validated, not counted, and archive silently drops a MODIFIED delta
 naming it. Repairing such a heading is not an amendment; changing what a
 requirement says is, and goes through archiving.
@@ -86,7 +86,7 @@ requirement says is, and goes through archiving.
 
 ```yaml
 # openspec/changes/<id>/.openspec.yaml
-schema: axonn
+schema: lagrange
 id: add-custom-domains
 status: draft | approved | in-progress | verified | archived
 priority: 2

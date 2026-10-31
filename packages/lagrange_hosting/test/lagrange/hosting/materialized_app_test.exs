@@ -115,7 +115,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
   describe "the log the platform reads is the log it writes (8.6)" do
     @tag subject: "Lagrange.Hosting.MaterializedApp/path-so-start-read-cannot-disagree"
     test "one path, so a start and a read cannot disagree" do
-      assert log_in(MaterializedApp.log_path(), "/home/sandbox") == "/tmp/axonn-app.log"
+      assert log_in(MaterializedApp.log_path(), "/home/sandbox") == "/tmp/lagrange-app.log"
     end
 
     # A Beam sandbox's mount view has no `/tmp`. The expression is evaluated by
@@ -124,9 +124,9 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
     @tag :tmp_dir
     @tag subject: "Lagrange.Hosting.MaterializedApp/sandbox-tmp-writes-log-home"
     test "a sandbox with no /tmp writes the log into HOME", %{tmp_dir: home} do
-      no_tmp = String.replace(MaterializedApp.log_path(), "/tmp", "/nonexistent-axonn-tmp")
+      no_tmp = String.replace(MaterializedApp.log_path(), "/tmp", "/nonexistent-tmp")
 
-      assert log_in(no_tmp, home) == Path.join(home, "axonn-app.log")
+      assert log_in(no_tmp, home) == Path.join(home, "lagrange-app.log")
     end
   end
 
@@ -266,12 +266,12 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
   defp output_in(dir, log) do
     File.write!(Path.join(dir, "mix.lock"), @lock)
     File.write!(Path.join(dir, "mix.exs"), @mix_exs)
-    File.write!(Path.join(dir, "axonn-app.log"), log)
+    File.write!(Path.join(dir, "lagrange-app.log"), log)
 
     script =
       :root
       |> MaterializedApp.reading_script()
-      |> String.replace("/tmp", "/nonexistent-axonn-tmp")
+      |> String.replace("/tmp", "/nonexistent-tmp")
       |> String.replace("/workspace", ~s("#{dir}"))
 
     {output, 0} = System.cmd("sh", ["-c", script], env: [{"HOME", dir}])

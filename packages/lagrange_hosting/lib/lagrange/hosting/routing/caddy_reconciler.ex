@@ -36,9 +36,8 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   defaults to `false` because it dials a real proxy admin socket at
   boot. `config/prod.exs` turns it on.
 
-  `config/runtime.exs` reads `AXONN_CADDY_RECONCILER`: only the literal
-  `0` or `false` turns it off, without a rebuild, and unset keeps the
-  default. A new host's first boot sets it to `0` and lets the static
+  The product's `config/runtime.exs` can turn it off without a rebuild, and
+  unset keeps the default. A new host's first boot sets it to `0` and lets the static
   Caddyfile serve.
   """
   use GenServer

@@ -79,9 +79,9 @@ defmodule Lagrange.Hosting.MaterializedApp do
   # A Beam sandbox has no `/tmp`, so a fixed path there would stop the server.
   #
   # Its mount view holds only the runtime, its storage (`HOME`), the workspace,
-  # `/proc` and `/dev`. There `: > /tmp/axonn-app.log` fails, `sh` exits on the
+  # `/proc` and `/dev`. There `: > /tmp/lagrange-app.log` fails, `sh` exits on the
   # redirect error, and every publish would smoke-test a port nothing listens on.
-  @log_path ~S|$(for d in /tmp "$HOME"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; break; }; done)/axonn-app.log|
+  @log_path ~S|$(for d in /tmp "$HOME"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; break; }; done)/lagrange-app.log|
 
   # Enough to hold a compile failure's diagnostic and the pass that preceded
   # it, bounded so a long-lived server's request log is not shipped every read.
@@ -99,14 +99,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @reboot "reboot-it"
   @nothing_built "nothing-built"
 
-  @boot_mark "_build/.axonn-boot"
+  @boot_mark "_build/.lagrange-boot"
 
   @published_build "_build/published"
 
   @release "lagrange_site"
   @release_bin "_release/bin/#{@release}"
   @failed_release "_release.failed"
-  @release_failed "axonn: the release exited with status"
+  @release_failed "lagrange: the release exited with status"
 
   @doc "The name of the release a published slot is built and started as (`sandbox/FR-289`)."
   @spec release() :: String.t()
@@ -121,9 +121,9 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @compile_done "Generated "
   @booted "Endpoint at http"
 
-  @locked_tag "axonn-locked "
-  @app_tag "axonn-app "
-  @mark_tag "axonn-mark "
+  @locked_tag "lagrange-locked "
+  @app_tag "lagrange-app "
+  @mark_tag "lagrange-mark "
   @deps_share 0.8
   @app_at 0.85
   @starting_at 0.95
@@ -181,7 +181,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   `:root` is `start/1`. A named slot runs `launcher/0` instead of
   `mix phx.server`, so the port comes from `PORT` whatever the application's
-  own config says, and the process carries `axonn-slot=<slot>` in its argv,
+  own config says, and the process carries `lagrange-slot=<slot>` in its argv,
   which is how `stop/2` finds this one instance and not its neighbour.
   """
   @spec start(struct(), Slots.serving()) :: :ok | {:error, term()}
@@ -235,7 +235,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   defp running_pattern(slot) do
     {first, rest} = String.split_at(to_string(slot), 1)
-    "axonn-slot=[#{first}]#{rest}"
+    "(lagrange|axonn)-slot=[#{first}]#{rest}"
   end
 
   defp serving(%{workspace_path: root}) when is_binary(root), do: Slots.serving(root)
@@ -249,6 +249,13 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @spec log_path(Slots.serving()) :: String.t()
   def log_path(:root), do: @log_path
   def log_path(slot), do: String.replace_suffix(@log_path, ".log", "-#{slot}.log")
+
+  # A server started before the rename keeps writing the old log until it
+  # restarts (`deployment/FR-121`).
+  defp read_log(slot) do
+    path = log_path(slot)
+    ~s(log=#{path}; [ -f "$log" ] || log=#{String.replace(path, "/lagrange-app", "/axonn-app")})
+  end
 
   @doc """
   The script `start/2` runs for a named slot.
@@ -266,8 +273,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
     cd #{dir} || exit 64
     log=#{log_path(slot)}
     : > "$log" || exit 66
-    set -a; [ -f #{@workspace}/#{ApplicationEnv.env_file()} ] && . #{@workspace}/#{ApplicationEnv.env_file()}; set +a
-    set -a; [ -f #{@workspace}/#{Credentials.env_file()} ] && . #{@workspace}/#{Credentials.env_file()}; set +a
+    set -a; #{ApplicationEnv.source_optional(@workspace)}; set +a
+    set -a; #{Credentials.source_optional(@workspace)}; set +a
     export PORT=#{port}
     from_source() {
     #{Schema.prewarm_command()}
@@ -279,7 +286,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
     if [ -x #{@release_bin} ]; then
       (
         trap '' HUP
-        RELEASE_DISTRIBUTION=none ERL_AFLAGS="-axonn-slot=#{slot}" #{@release_bin} start
+        RELEASE_DISTRIBUTION=none ERL_AFLAGS="-lagrange-slot=#{slot}" #{@release_bin} start
         status=$?
         if [ "$status" -ne 0 ] && [ "$status" -lt 128 ]; then
           echo "#{@release_failed} $status; starting from source"
@@ -309,7 +316,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   into `#{@published_build}`, because the endpoint reads those at compile
   time. The `_build/dev` the publish steps compile into is left as it was.
 
-  A slot signs sessions with the sandbox's own `AXONN_SECRET_KEY_BASE`
+  A slot signs sessions with the sandbox's own `LAGRANGE_SECRET_KEY_BASE`
   (`Lagrange.Hosting.Credentials.secret_key_base/1`), never the
   generated config's, and with a key of its own boot when it has no
   database.
@@ -320,14 +327,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @spec launcher(Slots.slot()) :: String.t()
   def launcher(slot) do
     """
-    _slot = "axonn-slot=#{slot}"
+    _slot = "lagrange-slot=#{slot}"
     port = String.to_integer(System.fetch_env!("PORT"))
     app = Mix.Project.config()[:app]
     Application.load(app)
     for {key, conf} <- Application.get_all_env(app), is_atom(key), Keyword.keyword?(conf),
         String.ends_with?(Atom.to_string(key), "Endpoint") do
       http = Keyword.put(Keyword.get(conf, :http, []), :port, port)
-      secret = System.get_env("AXONN_SECRET_KEY_BASE") || Base.url_encode64(:crypto.strong_rand_bytes(64), padding: false)
+      secret = System.get_env("LAGRANGE_SECRET_KEY_BASE") || System.get_env("AXONN_SECRET_KEY_BASE") || Base.url_encode64(:crypto.strong_rand_bytes(64), padding: false)
       published = [http: http, server: true, debug_errors: false, code_reloader: false, reloadable_apps: [], live_reload: [], secret_key_base: secret]
       Application.put_env(app, key, Keyword.merge(conf, published), persistent: true)
     end
@@ -360,8 +367,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
     cd #{workspace} || exit 64
     log=#{@log_path}
     : > "$log" || exit 66
-    set -a; [ -f #{workspace}/#{ApplicationEnv.env_file()} ] && . #{workspace}/#{ApplicationEnv.env_file()}; set +a
-    set -a; [ -f #{workspace}/#{Credentials.env_file()} ] && . #{workspace}/#{Credentials.env_file()}; set +a
+    set -a; #{ApplicationEnv.source_optional(workspace)}; set +a
+    set -a; #{Credentials.source_optional(workspace)}; set +a
     #{Schema.prewarm_command()}
     #{MixCommand.command("mix deps.get")} >>"$log" 2>&1 || exit 65
     #{boot_mark()}
@@ -515,7 +522,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec build_state(struct()) :: t()
   def build_state(record) do
-    command = "tail -n #{@tail_lines} #{log_path(serving(record))} 2>/dev/null"
+    command = "#{read_log(serving(record))}; tail -n #{@tail_lines} \"$log\" 2>/dev/null"
 
     # ⚠️ `repair: false`, the only such caller: this is a polled *read*, and a
     # read that healed would put a restart on a polling loop and fight
@@ -540,7 +547,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @doc "Whether the root's server is still compiling, by the end of its log (`agents/FR-491`)."
   @spec building?(struct()) :: boolean()
   def building?(record) do
-    command = "tail -n #{@tail_lines} #{@log_path} 2>/dev/null"
+    command = "#{read_log(:root)}; tail -n #{@tail_lines} \"$log\" 2>/dev/null"
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", command]},
            timeout: @read_timeout_ms,
@@ -596,7 +603,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @spec reading_script(Slots.serving()) :: String.t()
   def reading_script(slot) do
     """
-    log=#{log_path(slot)}
+    #{read_log(slot)}
     cd #{Slots.dir(slot)} 2>/dev/null && {
       sed -n 's/^  "\\([a-z0-9_]*\\)".*/#{@locked_tag}\\1/p' mix.lock 2>/dev/null
       sed -n 's/^ *app: :\\([a-z0-9_]*\\).*/#{@app_tag}\\1/p' mix.exs 2>/dev/null | head -n 1

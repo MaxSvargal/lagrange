@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Containers, labels and buckets say `lagrange`; old ones are still reaped, and old variables read until 2026-12-31 (`deployment/FR-121`).
 - `LagrangeTestKit.ServicePin.read/2` merges the framework's `services.env`
   with the product's; a product file is optional (`deployment/FR-053`).
 

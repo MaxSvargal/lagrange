@@ -54,7 +54,7 @@ defmodule Lagrange.Hosting.Beam.Remote do
   end
 
   defp control_dir do
-    dir = Path.join(System.tmp_dir!(), "axonn-gateway-ssh")
+    dir = Path.join(System.tmp_dir!(), "lagrange-gateway-ssh")
     File.mkdir_p!(dir)
     dir
   end

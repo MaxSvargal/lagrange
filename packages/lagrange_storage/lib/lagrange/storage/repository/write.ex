@@ -39,7 +39,7 @@ defmodule Lagrange.Storage.Repository.Write do
   .elixir_ls/
   """
 
-  @secrets ~w(.axonn-app.env .axonn-db.env)
+  @secrets ~w(.lagrange-app.env .lagrange-db.env .axonn-app.env .axonn-db.env)
 
   # Not committed, and not the project's concern: what the platform itself
   # leaves in a workspace.
@@ -47,6 +47,10 @@ defmodule Lagrange.Storage.Repository.Write do
   # Written by the platform: its own files, kept out of your history and
   # out of your project's .gitignore.
   .agent-home/
+  .lagrange-app.env
+  .lagrange-db.env
+  .lagrange/renders/
+  .lagrange/scaffold.json
   .axonn-app.env
   .axonn-db.env
   .axonn/renders/
@@ -377,7 +381,7 @@ defmodule Lagrange.Storage.Repository.Write do
   (`agents/FR-335`).
   """
   @spec keep(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  def keep(root, "refs/axonn/attempts/" <> _ = ref) when is_binary(root) do
+  def keep(root, "refs/lagrange/attempts/" <> _ = ref) when is_binary(root) do
     with :ok <- Availability.check_available(),
          {:ok, expanded} <- Repository.directory(root) do
       case Repository.git(expanded, ["rev-parse", "--verify", "--quiet", ref]) do
@@ -509,7 +513,7 @@ defmodule Lagrange.Storage.Repository.Write do
   # never over a builder's own. `.git/info/exclude` is the platform's, written
   # on every `ensure/1`, and is never committed.
   #
-  # ⚠️ Only `.axonn/renders/` and the scaffold report are excluded, never `.axonn/` whole:
+  # ⚠️ Only the renders and the scaffold report are excluded, never `.lagrange/` whole:
   # the design materializer commits a deletion there, and an
   # ignored file has no deletion to commit.
   defp write_platform_exclude(root) do
