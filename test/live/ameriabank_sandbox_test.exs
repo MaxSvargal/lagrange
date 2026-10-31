@@ -1,4 +1,4 @@
-# guards: design/FR-433, a payment started on AmeriaBank's test server answers with a bank page
+# a payment started on AmeriaBank's test server answers with a bank page
 defmodule LagrangePayments.Live.AmeriaBankSandboxTest do
   @moduledoc """
   One payment of 10 AMD on the bank's public test merchant. Credentials come

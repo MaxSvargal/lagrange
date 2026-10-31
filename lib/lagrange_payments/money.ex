@@ -1,7 +1,7 @@
 defmodule LagrangePayments.Money do
   @moduledoc """
   Amounts are integers in a currency's minor unit everywhere in the package
-  and the application (`design/FR-334`). A provider that takes a decimal
+  and the application. A provider that takes a decimal
   string converts at its edge, by the currency's ISO 4217 exponent. A
   string that does not convert exactly is `:error`, so it never matches an
   order.

@@ -1,4 +1,4 @@
-# guards: design/FR-334, amounts are minor units converted exactly at the edge
+# amounts are minor units converted exactly at the edge
 defmodule LagrangePayments.MoneyTest do
   use ExUnit.Case, async: true
   use ExUnitProperties

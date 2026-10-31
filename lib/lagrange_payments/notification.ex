@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Notification do
   @moduledoc """
-  The one path by which an order becomes paid (`design/FR-334`, design D2).
+  The one path by which an order becomes paid.
 
   A provider's notification is only a nudge: `handle/3` asks the provider
   whether it verifies and which payment it names, then `confirm/3` fetches

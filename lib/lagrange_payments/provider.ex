@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Provider do
   @moduledoc """
-  The interface every payment provider shares (`design/FR-334`), and which
+  The interface every payment provider shares, and which
   providers a checkout offers.
 
   An order handed to a provider is a map with `id`, `attempt`, `currency`,

@@ -1,4 +1,4 @@
-# guards: design/FR-334, Stripe Checkout behind the provider interface
+# Stripe Checkout behind the provider interface
 defmodule LagrangePayments.Providers.StripeTest do
   # Sync: node_global, app_env -- LagrangePayments.Fake and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
@@ -87,7 +87,7 @@ defmodule LagrangePayments.Providers.StripeTest do
     assert Fake.refunds() == []
   end
 
-  describe "recurring (design/FR-340)" do
+  describe "recurring" do
     setup do
       {:ok, %{ref: ref}} = Stripe.start(@order, "https://shop.test/r", "first", save_method: true)
       assert [%{"customer_creation" => "always"}] = Fake.sessions()

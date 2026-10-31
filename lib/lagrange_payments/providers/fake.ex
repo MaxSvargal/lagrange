@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Providers.Fake do
   @moduledoc """
-  A provider that takes no money (`design/FR-334/S5`, design D7): its
+  A provider that takes no money: its
   payment page is the application's own `/payments/fake/:ref`, where the
   visitor pays or cancels. Offered only when
   `config :lagrange_payments, fake: true` and no real provider is configured;
@@ -8,7 +8,7 @@ defmodule LagrangePayments.Providers.Fake do
   Payments live in memory for the life of the node.
 
   A payment started with `save_method: true` saves a payment method when
-  paid, which `charge/3` charges off-session (`design/FR-340`). An
+  paid, which `charge/3` charges off-session. An
   idempotency key is remembered for 24 hours of `LagrangePayments.Clock`, as
   Stripe remembers one. `fail_next/1` and `next_charges/2` make the next
   charges fail the ways real ones do.

@@ -1,4 +1,4 @@
-# guards: design/FR-340, periods, proration and one charge per period
+# periods, proration and one charge per period
 defmodule LagrangePayments.RecurringTest do
   # Sync: node_global, app_env -- the fake provider and its :fake switch are shared by the whole run.
   use ExUnit.Case, async: false

@@ -543,8 +543,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       """
       defmodule #{inspect(n.number)} do
         @moduledoc \"\"\"
-        The order numbers a provider that keys payments by an integer takes
-        (`design/FR-433`): one per key and generation, and a number once
+        The order numbers a provider that keys payments by an integer takes: one per key and generation, and a number once
         taken is never taken again.
         \"\"\"
 
@@ -607,7 +606,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
 
       """
       defmodule #{inspect(n.numbers)} do
-        @moduledoc "`LagrangePayments.OrderNumbers` over `#{inspect(n.number)}` (`design/FR-433`)."
+        @moduledoc "`LagrangePayments.OrderNumbers` over `#{inspect(n.number)}`."
 
         @behaviour LagrangePayments.OrderNumbers
 
@@ -671,8 +670,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       """
       defmodule #{inspect(n.sweep)} do
         @moduledoc \"\"\"
-        Runs `#{inspect(n.payments)}.reconfirm_due/0` every minute
-        (`design/FR-434`). `config :#{n.app}, #{inspect(n.sweep)}, enabled: false`
+        Runs `#{inspect(n.payments)}.reconfirm_due/0` every minute. `config :#{n.app}, #{inspect(n.sweep)}, enabled: false`
         leaves it to the caller.
         \"\"\"
 
@@ -1011,7 +1009,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
         end
 
         @doc \"\"\"
-        Asks again about every order whose check is due (`design/FR-434`):
+        Asks again about every order whose check is due:
         each payment it started that has not settled, then its pending
         refunds, and schedules its next check. One order's failure is logged
         and never stops the others.

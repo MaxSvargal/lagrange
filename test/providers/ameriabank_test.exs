@@ -1,4 +1,4 @@
-# guards: design/FR-433, AmeriaBank payments in exact dram under one order number
+# AmeriaBank payments in exact dram under one order number
 defmodule LagrangePayments.Providers.AmeriaBankTest do
   # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
   use ExUnit.Case, async: false
@@ -420,7 +420,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   describe "refunds (D6)" do
     use ExUnitProperties
 
-    test "design/FR-433/S4: a refund whose answer was lost is sent once and answers the same ref" do
+    test "a refund whose answer was lost is sent once and answers the same ref" do
       ref = paid(105_000, "live")
       AmeriaBankStub.drop_after("RefundPayment")
       money = %{amount: 50_000, currency: "AMD", refunded: 0}
@@ -459,7 +459,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       assert {:ok, :succeeded} = AmeriaBank.refund_status("l.#{id}/50000")
     end
 
-    test "design/FR-433/S8: test-mode refunds are scaled cumulatively to the 10 AMD taken" do
+    test "test-mode refunds are scaled cumulatively to the 10 AMD taken" do
       ref = paid(250_000, "test")
 
       assert {:ok, _ref} =
@@ -513,7 +513,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       end
     end
 
-    test "design/FR-433/S9: a test payment is refunded on the test host after a switch to live" do
+    test "a test payment is refunded on the test host after a switch to live" do
       ref = paid(250_000, "test")
       with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "live"))
 
@@ -526,7 +526,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       assert raw =~ ~s("Amount":10.00)
     end
 
-    test "design/FR-433/S11: an unsettled whole refund within 72 hours is a void, a partial one waits" do
+    test "an unsettled whole refund within 72 hours is a void, a partial one waits" do
       with_config(:lagrange_payments,
         ameriabank: Keyword.put(config(), :unsettled_codes, ["UNSETTLED"])
       )

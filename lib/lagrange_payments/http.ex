@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Http do
   @moduledoc """
-  The one way a payment provider is called (`design/FR-335`): the body is
+  The one way a payment provider is called: the body is
   capped, the wait is capped, nothing is retried, and a failure names its
   kind through `kind/1`.
 

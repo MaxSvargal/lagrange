@@ -1,6 +1,6 @@
 defmodule LagrangePayments.Providers.YooKassa do
   @moduledoc """
-  YooKassa's payments API v3 as a provider (`design/FR-335`). A payment's
+  YooKassa's payments API v3 as a provider. A payment's
   ref is YooKassa's payment id. Requests carry Basic auth `shopId:secretKey`
   and an `Idempotence-Key`; amounts are decimal strings in rubles. Its
   notifications are unsigned, so one counts only from YooKassa's published

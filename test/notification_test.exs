@@ -1,4 +1,4 @@
-# guards: design/FR-334, only a fetched payment for the order's amount marks it paid
+# only a fetched payment for the order's amount marks it paid
 defmodule LagrangePayments.NotificationTest do
   use ExUnit.Case, async: true
 

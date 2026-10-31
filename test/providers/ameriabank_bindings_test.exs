@@ -1,4 +1,4 @@
-# guards: design/FR-435, AmeriaBank renewals from a saved card
+# AmeriaBank renewals from a saved card
 defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
   # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
   use ExUnit.Case, async: false
