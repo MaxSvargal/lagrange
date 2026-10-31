@@ -17,6 +17,7 @@ defmodule LagrangeWeb.Shell.Chat do
   alias LagrangeWeb.Shell.UI.Button
   alias LagrangeWeb.Shell.UI.ScrollArea
   alias LagrangeWeb.Shell.UI.Separator
+  alias LagrangeWeb.Shell.UI.Skeleton
   alias LagrangeWeb.Shell.Waiting
 
   attr(:selected_conversation_id, :string, default: nil)
@@ -132,6 +133,16 @@ defmodule LagrangeWeb.Shell.Chat do
         {render_slot(@plan)}
         <Separator.separator :if={@plan != []} />
         <div data-part="transcript-region" class="relative flex min-h-0 flex-1 flex-col">
+          <div
+            id="studio-transcript-skeleton"
+            aria-hidden="true"
+            data-part="transcript-skeleton"
+            class="pointer-events-none absolute inset-0 flex flex-col gap-ax-300 p-ax-100 opacity-0"
+          >
+            <Skeleton.skeleton class="h-4 w-3/4" />
+            <Skeleton.skeleton class="h-4 w-full" />
+            <Skeleton.skeleton class="h-4 w-2/3" />
+          </div>
           <ScrollArea.scroll_area
             id="studio-transcript-scroll"
             data-part="transcript-scroll"

@@ -6,7 +6,7 @@ const groups = new Map()
 const shownNotices = new Set()
 
 function groupOf(name) {
-  if (!groups.has(name)) { groups.set(name, { members: new Set(), model: null, pending: new Map() }) }
+  if (!groups.has(name)) { groups.set(name, { members: new Set(), model: null, pending: new Map(), busy: false }) }
   return groups.get(name)
 }
 
@@ -100,7 +100,7 @@ export default {
       this.join()
     }
     const { model, pending } = this.group
-    if (model && pending.size > 0) { draw(this.group, model.shown(), true) }
+    if (model && pending.size > 0) { draw(this.group, model.shown(), this.group.busy) }
   },
 
   reconnected() {
@@ -136,11 +136,13 @@ export default {
     if (!group.model) {
       group.model = createOptimistic({ initial: confirmedOf(group, this.el), show: () => {} })
     }
-    const next = this.nextValue(group.model.shown())
+    const before = group.model.shown()
+    const next = this.nextValue(before)
     const payload = this.payload(next)
     const token = group.model.press(next)
     group.pending.set(token, this)
-    draw(group, group.model.shown(), true)
+    if (next !== before) { group.busy = true }
+    draw(group, group.model.shown(), group.busy)
     if (this.el.dataset.optimisticExec) { this.js().exec(this.el.dataset.optimisticExec) }
 
     this.push(payload).then(
@@ -185,7 +187,8 @@ export default {
     const group = this.group
     if (!group.pending.delete(token) || !group.model) { return }
     group.model.settle(token, outcome, value)
-    draw(group, group.model.shown(), group.pending.size > 0)
+    if (group.pending.size === 0) { group.busy = false }
+    draw(group, group.model.shown(), group.busy)
     if (group.pending.size === 0) { group.model = null }
     if (outcome === "refused" && this.el.dataset.optimisticRefused) { this.js().exec(this.el.dataset.optimisticRefused) }
   }
