@@ -19,10 +19,6 @@ fun LagrangeHost.Playbook.drift/2
 fun LagrangeHost.Playbook.pin_line/0
 fun LagrangeHost.Playbook.pins/1
 fun LagrangeHost.Playbook.write/2
-fun LagrangeHost.Proxy.env/0
-fun LagrangeHost.Proxy.env/1
-fun LagrangeHost.Proxy.target/0
-fun LagrangeHost.Proxy.target/1
 fun LagrangeHost.Rehearse.fixture/1
 fun LagrangeHost.Rehearse.run/2
 fun LagrangeHost.Remote.run/4

@@ -56,6 +56,8 @@
 
 ### Breaking
 
+- `LagrangeHost.Proxy` `env/0`, `env/1`, `target/0` and `target/1` are internal;
+  they were public only between commits of this unreleased version.
 - The framework-owned `axonn` names are `lagrange` names (`deployment/FR-099`).
   Until 2026-12-31 an inventory, host script or `services.env` under the old
   names still works, with one line naming the new ones; `mix lagrange.upgrade`

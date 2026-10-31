@@ -86,6 +86,7 @@ own-package Lagrange.Platform.Release.Database.revoke_public/1
 own-package Lagrange.Platform.Release.Database.roles/2
 own-package Lagrange.Platform.Release.Database.verify/1
 own-package Lagrange.Platform.Release.grant_role_message/3
+own-package Lagrange.Platform.Release.migrate/0
 own-package Lagrange.Platform.Release.own/0
 own-package Lagrange.Platform.Release.repo/0
 own-package Lagrange.Platform.Release.verify/0
@@ -195,7 +196,6 @@ product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1
-product Lagrange.Platform.Release.migrate/0
 product Lagrange.Platform.Release.migrated/1
 product Lagrange.Platform.Release.operator_command/1
 product Lagrange.Platform.Release.roles/0

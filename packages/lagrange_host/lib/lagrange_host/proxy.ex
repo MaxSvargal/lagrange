@@ -14,7 +14,7 @@ defmodule LagrangeHost.Proxy do
   @file_var "LAGRANGE_HOST_PROXY_FILE"
   @connect "bin/socks5-connect.py"
 
-  @doc "The environment that sends a playbook through the proxy `vars` name; empty when they name none."
+  @doc false
   @spec env(%{optional(String.t()) => String.t()}) :: [{String.t(), String.t()}]
   def env(vars \\ System.get_env()) do
     case url(vars) do
@@ -23,7 +23,7 @@ defmodule LagrangeHost.Proxy do
     end
   end
 
-  @doc "The proxy's `host:port`, without its credential, or `nil`."
+  @doc false
   @spec target(%{optional(String.t()) => String.t()}) :: String.t() | nil
   def target(vars \\ System.get_env()) do
     with url when is_binary(url) <- url(vars) do
