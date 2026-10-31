@@ -166,13 +166,13 @@ A product's web app is no shared home: web code two apps share goes to a package
 
   A `NNN-` number belongs only to a requirement that spec made.
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
-  `@tag criterion: "..."` so coverage is computable and repeat failures are
-  fingerprintable.
-- Migrations: `mix ash.codegen <descriptive_lower_snake_case>`.
+  `@tag criterion: "..."` so coverage is computable.
+- Migrations: `mix ash.codegen <snake_case_name>`.
 - A platform migration never removes what the serving release reads
   (`deployment/FR-072`): the old release serves on the new schema. A column's removal takes two
   deploys: stop using it (`migration_ignore_attributes`), then drop it in a
-  migration marked `@contraction true`. A rename is add, backfill, switch
+  migration marked `@contraction true`. A guarded contraction names `@moves
+  [Module]` (`report/0`); setup runs it first. A rename is add, backfill, switch
   reads, contract; a type change is a contraction. An index on an existing
   table is `concurrently: true` with `@disable_ddl_transaction true` and
   `@disable_migration_lock true`. (unenforced)
@@ -202,7 +202,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   instead. Load relationships with `load:`, never `Ash.get` in a loop.
   (check: source_rules)
 - No raw `Repo`/`Ecto.Query` against a table an Ash resource owns. It bypasses
-  policies and tenancy, and it decays silently when the resource changes.
+  policies and tenancy and decays silently when the resource changes.
   `Oban.Job` is fine. A counted bulk delete compiles its `WHERE` from a read
   action with `Ash.Query.data_layer_query/1`.
 - Authorization is Ash policies only; no layer reimplements a decision.
@@ -217,7 +217,7 @@ A product's web app is no shared home: web code two apps share goes to a package
 - Touching a resource, action, policy, calculation, aggregate or migration:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage
-  rules, kept out of `CLAUDE.md` (~16k tokens a session).
+  rules, kept out of `CLAUDE.md`.
 - HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
   (check: source_rules)
 - A side effect of a write (mail, a provider call, a storage delete, a job

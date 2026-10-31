@@ -60,3 +60,10 @@ Lagrange.Product.Declaration.sender(:report_ready)
   cached at boot. Never name the product module in platform code.
 - `Lagrange.Product.Info` reads a given product module; use it in tooling and
   tests, not in a request path.
+
+## Setup
+
+`Lagrange.Platform.Release.steps/0` runs in a product's release;
+`Lagrange.Platform.Release.migrate/0` is its migrate step. A migration marked
+`@contraction true` that refuses on data names its moves in `@moves [Module]`,
+and each move's `report/0` answers `{:ok, line} | {:error, line}`.

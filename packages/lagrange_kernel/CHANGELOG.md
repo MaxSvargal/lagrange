@@ -62,6 +62,11 @@
 
 ### Breaking
 
+- `Lagrange.Platform.Release.migrate/1` is `migrate/0`, and
+  `Lagrange.Platform.Migrations.migrate_moving/4` is `migrate_moving/3`: a
+  migration marked `@contraction true` names its data moves in `@moves [Module]`,
+  each answering `report/0` with `{:ok, line} | {:error, line}`, and setup runs
+  them before that contraction (`deployment/FR-090`).
 - `mix lagrange_kernel.upgrade` across the commit that retires the `axonn`
   names rewrites the product's `services.env` keys, `ops/ansible` variables,
   `ops/host/*.env` host script variables, `AXONN_RELEASE_COMMIT` in `mix.exs`

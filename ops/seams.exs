@@ -181,6 +181,8 @@
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
   ],
   "no_runtime_atoms" => %{
+    "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
+      "names the move modules a release's own migration source lists, at setup",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>

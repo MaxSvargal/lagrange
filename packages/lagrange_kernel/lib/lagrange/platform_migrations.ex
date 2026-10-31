@@ -21,6 +21,7 @@ defmodule Lagrange.Platform.Migrations do
   @kernel [:lagrange_platform, :lagrange_kernel, :lagrange_engine, :lagrange_observability]
   @platform [:lagrange_kernel, :lagrange_billing, :lagrange_storage]
   @contraction ~r/^\s*@contraction\s+true\b/m
+  @moves ~r/^\s*@moves\s+\[([^\]]*)\]/m
 
   @doc "Each split migration's version and the versions split from it."
   @spec splits() :: %{integer() => [integer()]}
@@ -83,42 +84,84 @@ defmodule Lagrange.Platform.Migrations do
   end
 
   @doc """
-  `migrate/3` in two passes when a pending migration is
-  marked `@contraction true`: the pending ones before it, then `moves`, then
-  the rest, so a contraction's guard finds the data already moved. Answers
-  `moves`' error without applying the contraction.
+  `migrate/3` that stops before each pending migration marked `@contraction
+  true`, in version order, and calls `report/0` of each module its `@moves [...]`
+  names (`deployment/FR-089`, `deployment/FR-090`), so a contraction's guard
+  finds the data already moved. Answers a move's error, or names a module the
+  release cannot call, with that contraction unapplied.
   """
-  @spec migrate_moving(Ecto.Repo.t(), [Path.t()] | nil, (-> :ok | {:error, term()}), keyword()) ::
+  @spec migrate_moving(Ecto.Repo.t(), [Path.t()] | nil, keyword()) ::
           {:ok, [integer()]} | {:error, term()}
-  def migrate_moving(repo, paths, moves, opts \\ []) do
+  def migrate_moving(repo, paths, opts \\ []) do
     paths = paths || paths(repo)
     mark_splits(repo, paths, opts)
 
-    with {:ok, before} <- before_contraction(repo, paths, moves, opts) do
+    with {:ok, before} <- before_contractions(repo, paths, opts) do
       {:ok, before ++ Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :all, true))}
     end
   end
 
-  defp before_contraction(repo, paths, moves, opts) do
-    case pending_contraction(repo, paths, opts) do
-      nil ->
-        {:ok, []}
+  defp before_contractions(repo, paths, opts) do
+    repo
+    |> pending_contractions(paths, opts)
+    |> Enum.reduce_while({:ok, []}, fn {version, moves}, {:ok, applied} ->
+      before = Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :to, version - 1))
 
-      version ->
-        before = Ecto.Migrator.run(repo, paths, :up, Keyword.put(opts, :to, version - 1))
-        with :ok <- moves.(), do: {:ok, before}
+      case run_moves(version, moves) do
+        :ok -> {:cont, {:ok, applied ++ before}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp pending_contractions(repo, paths, opts) do
+    applied = MapSet.new(Ecto.Migrator.migrated_versions(repo, opts))
+
+    for {version, file} <- Enum.sort(files(paths)),
+        not MapSet.member?(applied, version),
+        source = File.read!(file),
+        Regex.match?(@contraction, source),
+        do: {version, moves(source)}
+  end
+
+  defp moves(source) do
+    case Regex.run(@moves, source) do
+      [_, names] ->
+        names
+        |> String.split(",", trim: true)
+        |> Enum.map(&String.trim/1)
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.map(&Module.concat([&1]))
+
+      nil ->
+        []
     end
   end
 
-  defp pending_contraction(repo, paths, opts) do
-    applied = MapSet.new(Ecto.Migrator.migrated_versions(repo, opts))
+  defp run_moves(version, moves) do
+    with :ok <- callable(version, moves) do
+      Enum.reduce_while(moves, :ok, fn move, :ok ->
+        case Lagrange.Platform.Release.run_operator(&move.report/0) do
+          {:ok, line} ->
+            IO.puts("setup: move #{inspect(move)} #{line}")
+            {:cont, :ok}
 
-    paths
-    |> files()
-    |> Enum.reject(fn {version, _file} -> MapSet.member?(applied, version) end)
-    |> Enum.filter(fn {_version, file} -> Regex.match?(@contraction, File.read!(file)) end)
-    |> Enum.map(&elem(&1, 0))
-    |> Enum.min(fn -> nil end)
+          error ->
+            {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp callable(version, moves) do
+    case Enum.reject(moves, &(Code.ensure_loaded?(&1) and function_exported?(&1, :report, 0))) do
+      [] ->
+        :ok
+
+      [move | _] ->
+        {:error,
+         "contraction #{version} names #{inspect(move)}, which this release does not hold"}
+    end
   end
 
   @doc """
