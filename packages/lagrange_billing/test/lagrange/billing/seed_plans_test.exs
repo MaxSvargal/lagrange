@@ -27,6 +27,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
   end
 
   describe "with no path" do
+    @tag subject: "Lagrange.Billing/unset-price-list-errors-naming-key"
     test "an unset price list is an error naming the key, and nothing is seeded" do
       without_config(:lagrange_billing, [:plans_path])
 
@@ -36,6 +37,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
       assert plans() == []
     end
 
+    @tag subject: "Lagrange.Billing/app-relative-price-list-reads-from-app"
     test "an {app, relative} price list is read from that app" do
       with_config(:lagrange_billing,
         plans_path: {:lagrange_billing, "priv/billing/plans.sample.yaml"}
@@ -44,6 +46,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
       assert {:ok, ["free" | _]} = Lagrange.Billing.seed_plans()
     end
 
+    @tag subject: "Lagrange.Billing/path-price-list-reads"
     test "a path price list is read" do
       with_config(:lagrange_billing, plans_path: @sample)
 
