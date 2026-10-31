@@ -252,8 +252,8 @@ defmodule Lagrange.Storage.Filesystem do
   (`run_path/1`, `<root>/<tenant>/<run_ref>`) and, through its grants, its
   workspace (`<root>/<tenant>/workspaces/<env>`). The dossier is not in
   `run_path/1`'s `planning/`, because that would put a file this node reads
-  back with `:erlang.binary_to_term/2` inside a directory an agent can write
-  (`apps/axonn/SOBELOW-SKIPS.md` row 28). Here no agent's permit reaches it.
+  back with `:erlang.binary_to_term/2` inside a directory an agent can write.
+  Here no agent's permit reaches it.
 
   `planning/` is an interposed literal for `workspace_path/1`'s reason: without
   it a run's planning would share a namespace with every run's scratch.

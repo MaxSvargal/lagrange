@@ -40,3 +40,4 @@ product LagrangeSite.Robots.allows?/2
 test-only LagrangeFonts.Fonts.fallback_family/0
 test-only LagrangeSite.Discovery.choose/2
 test-only LagrangeSite.Fetch.collector/1
+env lib/lagrange_site/robots.ex 1

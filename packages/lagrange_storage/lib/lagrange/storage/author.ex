@@ -10,7 +10,7 @@ defmodule Lagrange.Storage.Author do
   product (`Lagrange-Origin` under the default `product_name`), and they are for
   different readers:
 
-      Author: Build <coder@agents.axonn.local>
+      Author: Build <coder@agents.tasks.local>
 
           Save lib/app_web/live/page.ex
 
@@ -21,7 +21,7 @@ defmodule Lagrange.Storage.Author do
   is what `studio/FR-064` reads.
 
   ⚠️ **Never parse the email.** It is a display detail that changes when a role
-  is renamed; matching `@agents.axonn.local` would one day credit an agent's
+  is renamed; matching `@agents.<product>.local` would one day credit an agent's
   commit to a person. Read the `Lagrange-Origin` trailer instead.
 
   The trailer is a documented git interface: `git log
@@ -48,9 +48,6 @@ defmodule Lagrange.Storage.Author do
   workspace outlives a rename.
   """
 
-  @agent_domain "agents.axonn.local"
-  @platform_email "platform@axonn.local"
-
   @typedoc """
   Who made a change, as `studio/FR-064` distinguishes them: an agent acting in
   a run, a person at the keyboard, or the platform materializing a design.
@@ -75,7 +72,7 @@ defmodule Lagrange.Storage.Author do
   def platform,
     do: %__MODULE__{
       name: Lagrange.Platform.Config.product_name(),
-      email: @platform_email,
+      email: "platform@#{Lagrange.Config.product_slug()}.local",
       origin: :platform
     }
 
@@ -141,6 +138,6 @@ defmodule Lagrange.Storage.Author do
   defp email_for(role) do
     role
     |> String.replace("_", "-")
-    |> Kernel.<>("@" <> @agent_domain)
+    |> Kernel.<>("@agents.#{Lagrange.Config.product_slug()}.local")
   end
 end

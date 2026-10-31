@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A commit author's email domain follows the product: `agents.<product>.local`
+  and `platform@<product>.local`.
+
 - `Lagrange.Assets.Asset`'s `project_table` defaults to `"hosting_projects"`
   (`platform/FR-079`).
 - `mix lagrange_storage.upgrade <from> <to>` moves storage's config keys

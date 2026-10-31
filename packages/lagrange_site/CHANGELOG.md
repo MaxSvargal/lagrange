@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Breaking
+
+- `Robots.agent/0` defaults to `lagrange-reference`; set
+  `config :lagrange_site, :robots_agent` to keep another name.
+
 - `LagrangeFonts.*` moved in from `lagrange_fonts` under the same names; the
   package gains `brotli` and `priv/fontsource_catalog.json`.
 

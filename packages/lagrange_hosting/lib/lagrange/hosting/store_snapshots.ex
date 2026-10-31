@@ -19,11 +19,11 @@ defmodule Lagrange.Hosting.StoreSnapshots do
 
   Restore is operator-triggered, from the release:
 
-      bin/axonn eval 'Lagrange.Hosting.StoreSnapshots.list("<environment id>") |> IO.inspect()'
-      bin/axonn eval 'Lagrange.Hosting.StoreSnapshots.restore("<snapshot id>") |> IO.inspect()'
+      bin/<product> eval 'Lagrange.Hosting.StoreSnapshots.list("<environment id>") |> IO.inspect()'
+      bin/<product> eval 'Lagrange.Hosting.StoreSnapshots.restore("<snapshot id>") |> IO.inspect()'
 
-  `list/1` needs the repo; under `bin/axonn eval` start it first with
-  `Application.ensure_all_started(:lagrange_hosting)`, or use `bin/axonn rpc` against the
+  `list/1` needs the repo; under `bin/<product> eval` start it first with
+  `Application.ensure_all_started(:lagrange_hosting)`, or use `bin/<product> rpc` against the
   running node, which is the intended form.
   """
 

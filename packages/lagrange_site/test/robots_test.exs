@@ -10,6 +10,10 @@ defmodule LagrangeSite.RobotsTest do
 
   @public {93, 184, 216, 34}
 
+  test "the crawler's default name names no product" do
+    assert Robots.agent() == "lagrange-reference"
+  end
+
   defp serving(body, opts \\ []) do
     [
       destination: LagrangeSite.TestPolicy,

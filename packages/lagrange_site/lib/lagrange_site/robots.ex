@@ -21,15 +21,14 @@ defmodule LagrangeSite.Robots do
 
   alias LagrangeSite.Fetch
 
-  # What this platform calls itself when it asks. A site that wants to exclude
-  # it by name can, which is the point of sending a name at all.
-  @agent "axonn-reference"
-
   @type refusal :: %{kind: :robots_disallowed, url: String.t(), rule: String.t()}
 
-  @doc "The user-agent token this platform matches itself against."
+  @doc """
+  The user-agent token this platform matches itself against, so a site can
+  exclude it by name: `config :lagrange_site, :robots_agent`.
+  """
   @spec agent() :: String.t()
-  def agent, do: @agent
+  def agent, do: Application.get_env(:lagrange_site, :robots_agent, "lagrange-reference")
 
   @doc """
   `:ok` when the site permits fetching `url`, or a refusal naming which rule
@@ -145,7 +144,8 @@ defmodule LagrangeSite.Robots do
   # This platform's own name first; `*` only when the file says nothing about
   # it. A site that named this crawler meant that group and not the fallback.
   defp applicable(groups) do
-    named = Enum.filter(groups, fn {agents, _} -> @agent in agents end)
+    agent = agent()
+    named = Enum.filter(groups, fn {agents, _} -> agent in agents end)
     wildcard = Enum.filter(groups, fn {agents, _} -> "*" in agents end)
 
     case named do

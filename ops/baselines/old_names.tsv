@@ -159,7 +159,6 @@ packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex	axonn\-admin/FR\-061	p
 packages/lagrange_hosting/lib/lagrange/hosting/schema.ex	AXONN_SANDBOX_PREWARM	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/script.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/site_facts.ex	axonn\-admin/FR\-061	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex	bin/axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/stripe_connect.ex	axonn_project	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/lib/lagrange/hosting/workers/request_activity_scrape_worker.ex	AXONN_REQUEST_SCRAPE_INTERVAL_SECONDS	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf	axonn\-managed\-ruleset	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
@@ -194,10 +193,7 @@ packages/lagrange_hosting/test/promoted/the_crawler_route_precedes_the_proxy_rou
 packages/lagrange_hosting/usage-rules.md	axonn\-slot|axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_hosting/usage-rules/api.md	axonn\.yaml	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_kernel/config/config.exs	https://admin\.axonn\.test|noreply@axonn\.test|axonn_test|axonn_app|Axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_kernel/lib/lagrange/accounts/locale.ex	apps/axonn_web/priv/gettext/	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_kernel/lib/lagrange/mailer/capture_adapter.ex	apps/axonn/test/support|apps/axonn_web	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_kernel/lib/lagrange/operators/commands.ex	AXONN_ADMIN_HOST	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_kernel/lib/lagrange/platform_release_database.ex	axonn\-deployment/FR\-002|axonn\-deployment/FR\-003	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex	axonn_owner	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_kernel/test/lagrange/accounts/identity_mail_test.exs	noreply@axonn\.test|Axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_kernel/test/lagrange/accounts/invitation_test.exs	axonn_web|axonn	test fixture: a neutral name when the file is next touched
@@ -263,9 +259,6 @@ packages/lagrange_resource/lib/lagrange/scope/checks.ex	axonn_parent	product-fac
 packages/lagrange_resource/test/lagrange/resource/names_nothing_outside_test.exs	bAxonn|Axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_resource/test/promoted/give_tests_their_context_by_declaration/per_process_config_test.exs	Axonn\.Promoted\.GiveTestsTheirContextByDeclaration\.SyncKey|Axonn\.Promoted\.GiveTestsTheirContextByDeclaration\.Key|axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_site/lib/lagrange_fonts/font_catalog.ex	axonn\.design\.refresh_font_catalog	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_site/lib/lagrange_site/robots.ex	axonn\-reference	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_storage/lib/lagrange/storage/author.ex	coder@agents\.axonn\.local|platform@axonn\.local|@agents\.axonn\.local|agents\.axonn\.local	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_storage/lib/lagrange/storage/filesystem.ex	apps/axonn/SOBELOW\-SKIPS\.md	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_storage/lib/lagrange/storage/repository/guard.ex	AXONN_INTEGRATION_GIT	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex	\.git/axonn\-build	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_storage/test/lagrange/assets/materialization_test.exs	axonn\-assets	test fixture: a neutral name when the file is next touched
@@ -277,7 +270,6 @@ packages/lagrange_test_kit/test/examples/database_image_test.exs	AXONN_POSTGRES_
 packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_TEST_DB_PORT|axonn_test_roles	test fixture: a neutral name when the file is next touched
 packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarations/journey_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.Journeys	test fixture: a neutral name when the file is next touched
 packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarations/overlap_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.HandWritten	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/lib/lagrange_web/controllers/auth_controller.ex	apps/axonn_web/mix\.exs	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/LICENSE	Axonn	copyright
 packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
 packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window

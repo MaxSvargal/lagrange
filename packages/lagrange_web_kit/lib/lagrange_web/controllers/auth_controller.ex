@@ -3,8 +3,7 @@ defmodule LagrangeWeb.AuthController do
   Where `ash_authentication`'s strategy routes land after they succeed or fail.
 
   Hand-written rather than generated, because the generator that writes this
-  file also decides where it goes, and it decided wrong twice — see
-  `apps/axonn_web/mix.exs` for the measurement. The contents below are the
+  file also decides where it goes, and it decided wrong twice. The contents below are the
   installer's, transplanted; only the module's location and the resource it
   names (`Lagrange.Accounts.User`, owned by `:lagrange_kernel`) are ours.
   """

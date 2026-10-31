@@ -4,8 +4,8 @@ defmodule Lagrange.Accounts.Locale do
 
   A type rather than a string, so an unsupported language cannot reach the
   renderer and produce a half-translated screen. Labels are each language's
-  name in itself. A new language needs its catalogue under
-  `apps/axonn_web/priv/gettext/` too.
+  name in itself. A new language needs its catalogue in the
+  product's gettext too.
   """
   use Ash.Type.Enum,
     values: [
