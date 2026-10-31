@@ -46,6 +46,7 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   require Logger
 
   alias Lagrange.Hosting.Routing.CaddyClient
+  alias Lagrange.Hosting.Workers.RequestActivityScrapeWorker
 
   @default_interval :timer.minutes(5)
 
@@ -259,7 +260,7 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
     # swallowed -- every hostname that should have moved and did not is
     # attributable to the proxy.
     {result, registered, failed} =
-      case CaddyClient.replace_routes(routes, client_opts) do
+      case CaddyClient.replace_routes(routes, write_opts(client_opts)) do
         {:ok, count} ->
           {{:ok, count}, count, 0}
 
@@ -279,5 +280,36 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
     )
 
     result
+  end
+
+  defp write_opts(client_opts) do
+    if enabled?(),
+      do: Keyword.put_new(client_opts, :before_write, &pass_before_reload/0),
+      else: client_opts
+  end
+
+  defp enabled? do
+    Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:enabled] == true
+  end
+
+  # Routing never waits on activity: a pass that fails costs the sweep one
+  # interval, and the write goes on.
+  defp pass_before_reload do
+    case guarded(&RequestActivityScrapeWorker.pass_before_reload/0) do
+      mark when is_function(mark, 0) -> fn -> guarded(mark) end
+      nil -> nil
+    end
+  end
+
+  defp guarded(fun) do
+    fun.()
+  rescue
+    error ->
+      Logger.warning("caddy reconciler: pass before reload failed: #{inspect(error)}")
+      nil
+  catch
+    kind, reason ->
+      Logger.warning("caddy reconciler: pass before reload failed: #{inspect({kind, reason})}")
+      nil
   end
 end

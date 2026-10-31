@@ -592,7 +592,7 @@ env lib/lagrange/hosting/routing/authorization_record.ex 1
 env lib/lagrange/hosting/routing/authorize.ex 1
 env lib/lagrange/hosting/routing/caddy_client.ex 2
 env lib/lagrange/hosting/routing/caddy_metrics.ex 1
-env lib/lagrange/hosting/routing/caddy_reconciler.ex 2
+env lib/lagrange/hosting/routing/caddy_reconciler.ex 3
 env lib/lagrange/hosting/routing/derive.ex 1
 env lib/lagrange/hosting/routing/edge_push.ex 1
 env lib/lagrange/hosting/routing/origin.ex 3
