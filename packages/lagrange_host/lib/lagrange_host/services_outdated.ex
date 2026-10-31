@@ -44,7 +44,17 @@ defmodule LagrangeHost.ServicesOutdated do
 
     [framework, Path.join(root, "services.env")]
     |> Enum.filter(&File.regular?/1)
-    |> Enum.reduce(%{}, &Map.merge(&2, parse(File.read!(&1))))
+    |> Enum.reduce(%{}, &Map.merge(&2, read_pins(&1)))
+  end
+
+  defp read_pins(path) do
+    text = File.read!(path)
+
+    if Regex.match?(~r/^AXONN_\w+=/m, text) do
+      IO.puts(:stderr, "#{path}: AXONN_* pins are not read; rename them to LAGRANGE_*")
+    end
+
+    parse(text)
   end
 
   @doc "The findings, empty when every pin is on the newest patch of its series."

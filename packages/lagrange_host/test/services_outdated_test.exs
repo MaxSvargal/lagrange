@@ -149,6 +149,15 @@ defmodule LagrangeHost.ServicesOutdatedTest do
   end
 
   @tag :tmp_dir
+  test "read names AXONN_ pins it does not read", %{tmp_dir: root} do
+    File.write!(Path.join(root, "services.env"), "AXONN_CADDY_APT=2.11.7\n")
+
+    assert ExUnit.CaptureIO.capture_io(:stderr, fn ->
+             assert ServicesOutdated.read(root) == %{}
+           end) =~ "AXONN_* pins are not read"
+  end
+
+  @tag :tmp_dir
   test "the task refuses a file with no LAGRANGE_ pin before asking upstream", %{tmp_dir: root} do
     path = Path.join(root, "services.env")
     File.write!(path, "OTHER_CADDY_APT=2.11.7\n")
