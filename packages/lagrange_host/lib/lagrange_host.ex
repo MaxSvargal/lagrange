@@ -115,6 +115,7 @@ defmodule LagrangeHost do
   The command `host.converge` runs: `{executable, args, opts}` for `System.cmd/3`.
 
   `:check` adds `--check --diff`, `:limit` names the host (`-l`), and `:args` appends further `ansible-playbook` arguments.
+  `:vars` is the environment `LagrangeHost.Proxy` reads, the system's by default.
   """
   @spec converge(config(), Path.t(), keyword()) :: {String.t(), [String.t()], keyword()}
   def converge(config, root, opts \\ []) do
@@ -136,6 +137,7 @@ defmodule LagrangeHost do
          System.get_env("LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
+      | LagrangeHost.Proxy.env(Keyword.get(opts, :vars, System.get_env()))
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}

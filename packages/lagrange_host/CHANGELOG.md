@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `host.converge` reaches the hosts through a SOCKS5 proxy named by
+  `LAGRANGE_HOST_PROXY` or `LAGRANGE_HOST_PROXY_FILE`, with a control path
+  directory per proxy.
 - `platform`: with `PLATFORM_DB_MIGRATOR_PASSWORD` set, the release setup units
   migrate as the migrator role: `migrator.env` now sets a URL-encoded
   `DATABASE_URL`, which the product's runtime reads, instead of
