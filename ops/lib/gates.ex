@@ -115,7 +115,7 @@ defmodule Ops.Gates do
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           needs: [@compile_step],
-          after: [],
+          after: ["package_surface"],
           fix:
             {:edit, "the product printed above: file its fix with the Lagrange commit it names"}
         )

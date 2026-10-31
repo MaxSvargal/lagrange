@@ -56,6 +56,18 @@ defmodule Axonn.Platform.BackupsContainerTest do
         {key, String.trim(value)}
       end
 
+    case Regex.run(~r/\d+ bytes free under \/var\/lib\/demo\/drill, \d+ needed/, out) do
+      [numbers] ->
+        flunk(
+          "precondition: the Docker VM's disk is too full to run this test (#{numbers}). " <>
+            "This is not a backups failure: free VM disk (`docker system df`, then remove " <>
+            "unused test images and containers) and rerun."
+        )
+
+      nil ->
+        :ok
+    end
+
     assert code == 0, out
     assert facts["done"] == "1", out
     {:ok, facts: facts, log: out}
