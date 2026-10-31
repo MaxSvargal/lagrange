@@ -27,6 +27,22 @@ defmodule LagrangeWeb.Shell.UI.SideNavTest do
       assert html =~ ~s(aria-label="Sessions")
       assert html =~ ~s(data-part="side-nav")
     end
+
+    @tag subject: "LagrangeWeb.Shell.UI.SideNav/draws-mark-only-when-asked"
+    test "draws the one mark only when asked" do
+      plain = render_component(&SideNav.side_nav/1, %{id: "nav", inner_block: slot("entries")})
+
+      marked =
+        render_component(&SideNav.side_nav/1, %{
+          id: "nav",
+          mark: true,
+          inner_block: slot("entries")
+        })
+
+      refute plain =~ "side-nav-mark"
+      assert [_one] = Regex.scan(~r/data-part="side-nav-mark"/, marked)
+      assert marked =~ ~s(id="nav-mark")
+    end
   end
 
   describe "side_nav_group/1" do
