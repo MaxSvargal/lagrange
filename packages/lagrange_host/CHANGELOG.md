@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `platform`: with `PLATFORM_DB_MIGRATOR_PASSWORD` set, the release setup units
+  migrate as the migrator role: `migrator.env` now sets a URL-encoded
+  `DATABASE_URL`, which the product's runtime reads, instead of
+  `AXONN_DB_USER` and `AXONN_DB_PASSWORD`, which nothing read. Handing an
+  existing database to the migrator no longer takes `CONNECT` from the app
+  role, and moves the app role's functions, types and extensions along with
+  its tables. A manual `Release.rollback` needs the same `DATABASE_URL`.
 - `platform`: a failed write of the release environment says why without
   printing a value: the template is rendered again with every secret and
   existing value empty, and a failure only the real values cause reports its
