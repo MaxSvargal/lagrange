@@ -179,7 +179,7 @@ defmodule LagrangeGen.Accounts do
 
     [
       {:insert, "mix.exs", "{:ash_authentication,", ~s({:ash_phoenix, "~> 2.3"}),
-       ~s({:ash_phoenix, "~> 2.3"},\n      {:ash_authentication, "~> 4.15"},\n      {:bcrypt_elixir, "~> 3.0"},\n      {:picosat_elixir, "~> 0.2"})},
+       ~s({:ash_phoenix, "~> 2.3"},\n      {:ash_authentication, "~> 4.15"},\n      {:assent, "~> 0.3.2", override: true},\n      {:bcrypt_elixir, "~> 3.0"},\n      {:picosat_elixir, "~> 0.2"})},
       {:insert, ".formatter.exs", ":ash_authentication", ":ash_postgres",
        ":ash_postgres, :ash_authentication"},
       {:insert, "config/config.exs", "MyApp.Accounts", "ash_domains: [MyApp.Content]",
