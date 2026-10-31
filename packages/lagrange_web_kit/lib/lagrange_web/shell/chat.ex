@@ -144,9 +144,21 @@ defmodule LagrangeWeb.Shell.Chat do
             <Skeleton.skeleton class="h-4 w-full" />
             <Skeleton.skeleton class="h-4 w-2/3" />
           </div>
+          <div
+            id="studio-transcript-copy"
+            inert
+            aria-hidden="true"
+            phx-update="ignore"
+            phx-hook=".TranscriptCopy"
+            data-part="transcript-copy"
+            data-optimistic-stand-in="copy"
+            class="pointer-events-none absolute inset-0 overflow-hidden p-ax-100 opacity-0"
+          >
+          </div>
           <ScrollArea.scroll_area
             id="studio-transcript-scroll"
             data-part="transcript-scroll"
+            data-transcript-of={@selected_conversation_id}
             phx-hook=".TranscriptScroll"
             class="min-h-0 flex-1"
           >
@@ -201,6 +213,10 @@ defmodule LagrangeWeb.Shell.Chat do
             </Button.button>
           </div>
         </div>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".TranscriptCopy">
+          import hook from "@/js/studio/chat/transcript_copy";
+          export default hook;
+        </script>
         <script :type={Phoenix.LiveView.ColocatedHook} name=".TranscriptScroll">
           import hook from "@/js/studio/chat/transcript_scroll.js";
           export default hook;

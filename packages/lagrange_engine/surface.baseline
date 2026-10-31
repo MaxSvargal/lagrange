@@ -22,6 +22,7 @@ dead Lagrange.Engine.Roles.Reply.stated?/3
 dead Lagrange.Engine.Run.Request.Refused.message/1
 dead Lagrange.Engine.Run.thread_slot_states/0
 dead Lagrange.Engine.StageLeases.start_link/1
+dead Lagrange.Engine.Start.check/3
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.TerminalCause.phrase/1
 dead Lagrange.Engine.Test.Generators.finished_stage/1
@@ -464,6 +465,7 @@ product Lagrange.Engine.Budget.hard_limit?/1
 product Lagrange.Engine.Budget.lift/2
 product Lagrange.Engine.Budget.open_call/2
 product Lagrange.Engine.Cancellation.cancel/3
+product Lagrange.Engine.Cancellation.cancel_flow_runs/1
 product Lagrange.Engine.Changes.NameASettledCall.placeholder/0
 product Lagrange.Engine.Checks.artifacts/5
 product Lagrange.Engine.Checks.before/3
@@ -747,7 +749,6 @@ product Lagrange.Engine.StageRunner.stop/2
 product Lagrange.Engine.StageTools.granted/1
 product Lagrange.Engine.StageTools.granted/2
 product Lagrange.Engine.StageTools.web_fetch?/2
-product Lagrange.Engine.Start.check/3
 product Lagrange.Engine.Store.put/4
 product Lagrange.Engine.Suggestions.contract/2
 product Lagrange.Engine.Suggestions.keep/1
@@ -858,7 +859,6 @@ product Lagrange.Tracing.enabled?/0
 product Lagrange.Tracing.insert_job/1
 product Lagrange.Tracing.last_export/0
 test-only Lagrange.Engine.Admission.reconcile/2
-test-only Lagrange.Engine.Cancellation.cancel_flow_runs/1
 test-only Lagrange.Engine.EventCatalogue.event_types/0
 test-only Lagrange.Engine.Executor.Request.digest/1
 test-only Lagrange.Engine.Flow.Conformance.assert_dropped/3
