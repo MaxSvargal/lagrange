@@ -33,11 +33,20 @@
   ansible.builtin.command:
     argv: "{{ ['sh', '-c', lagrange_secrets_read, 'sh', lagrange_secrets_dir] + lagrange_alert_secret_names }}"
   vars:
-    lagrange_secrets_read: d=$1; shift; for n; do echo "$n $(base64 -w0 "$d/$n" 2>/dev/null)"; done
+    lagrange_secrets_read: >-
+      d=$1; shift; for n; do f=$d/$n; o=$d/AXONN_${n#LAGRANGE_};
+      if [ ! -s "$f" ] && [ -s "$o" ]; then f=$o; echo "$n" >&2; fi;
+      echo "$n $(base64 -w0 "$f" 2>/dev/null)"; done
   register: lagrange_alert_secret_files
   changed_when: false
   no_log: true
   check_mode: false
+  tags: [alerting]
+
+- name: A secret under its old file name is read until 2026-12-31
+  ansible.builtin.debug:
+    msg: "Rename {{ lagrange_secrets_dir }}/{{ item | regex_replace('^LAGRANGE_', 'AXONN_') }} to {{ item }}"
+  loop: "{{ lagrange_alert_secret_files.stderr_lines }}"
   tags: [alerting]
 
 - name: The secrets as values

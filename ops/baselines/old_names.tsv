@@ -122,8 +122,6 @@ packages/lagrange_host/priv/ansible/molecule/escrow/converge.yml	AXONN_SANDBOX_D
 packages/lagrange_host/priv/ansible/molecule/escrow/verify.yml	ENV\.AXONN_SANDBOX_DB_PASSWORD	persisted: escrow secret keys already stored
 packages/lagrange_host/priv/ansible/molecule/names/prepare.yml	axonn\-drift\.service|axonn\-drift\.timer|axonn\-status|axonn\-as	window: the old-name links and units a converge removes
 packages/lagrange_host/priv/ansible/molecule/names/verify.yml	/usr/local/bin/axonn\-|axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes
-packages/lagrange_host/priv/ansible/roles/alerting/defaults/main.yml	AXONN_ALERT_TELEGRAM_CHAT_ID|AXONN_HEALTHCHECKS_PING_KEY|AXONN_ALERT_TELEGRAM_TOKEN	persisted: escrow secret keys already stored
-packages/lagrange_host/priv/ansible/roles/alerting/tasks/healthchecks.yml	lagrange_alert_escrow_values\.secrets\.AXONN_HEALTHCHECKS_API_KEY	persisted: escrow secret keys already stored
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names until 2026-12-31
 packages/lagrange_host/priv/ansible/roles/drift/tasks/units.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes
 packages/lagrange_host/priv/ansible/roles/platform/files/lagrange-status	axonn|AXONN	window: the rename reads the old names until 2026-12-31

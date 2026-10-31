@@ -7,6 +7,10 @@
   existing value empty, and a failure only the real values cause reports its
   error type alone. The tasks that read the existing file carry `no_log`, so
   `-v` no longer prints its values.
+- The alerting role names its secrets `LAGRANGE_ALERT_TELEGRAM_TOKEN`,
+  `LAGRANGE_ALERT_TELEGRAM_CHAT_ID`, `LAGRANGE_HEALTHCHECKS_PING_KEY` and
+  `LAGRANGE_HEALTHCHECKS_API_KEY`. Files and escrow keys under the `AXONN_`
+  names are read until 2026-12-31, each with one line naming the new key.
 - `bootstrap.sh` ships the framework's `services.env` at
   `deps/lagrange/services.env` and the product's at `services.env`, and runs
   the playbook with `lagrange_repo_root` and `LAGRANGE_REPO_ROOT` set to the

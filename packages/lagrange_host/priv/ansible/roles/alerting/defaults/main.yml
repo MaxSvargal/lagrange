@@ -16,9 +16,9 @@ lagrange_alert_host: "{{ lagrange_phx_host_default | default('') }}"
 lagrange_alert_pg: "{{ lagrange_pg_version | default(lagrange_pg_version_default | default(18)) }}"
 
 lagrange_alert_secret_names:
-  - AXONN_ALERT_TELEGRAM_TOKEN
-  - AXONN_ALERT_TELEGRAM_CHAT_ID
-  - AXONN_HEALTHCHECKS_PING_KEY
+  - LAGRANGE_ALERT_TELEGRAM_TOKEN
+  - LAGRANGE_ALERT_TELEGRAM_CHAT_ID
+  - LAGRANGE_HEALTHCHECKS_PING_KEY
 
 lagrange_alert_watched_units: >-
   {{ lagrange_host_products | map(attribute='name') | product(['.service', '-setup.service', '-ready.service']) | map('join') | list
