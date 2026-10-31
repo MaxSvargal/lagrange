@@ -68,6 +68,7 @@ defmodule LagrangeAdminKit.MixProject do
       {:phoenix_live_dashboard, "~> 0.9"},
       {:ash_phoenix, "~> 2.0"},
       {:ash_authentication_phoenix, "~> 2.0"},
+      {:assent, "~> 0.3.2", override: true},
       # A pre-1.0 package pins `~> <major>.<minor>`. 0.20, not 0.21: ash_backpex 0.2 requires it.
       {:backpex, "~> 0.20.0"},
       {:ash_backpex, "~> 0.2.0"},

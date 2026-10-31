@@ -4,9 +4,13 @@ dead Lagrange.ModelAccess.Cli.Egress.url/1
 dead Lagrange.ModelAccess.Images.Gemini.configured?/0
 dead Lagrange.ModelAccess.Images.Gemini.opts/0
 dead Lagrange.ModelAccess.Images.Gemini.provider/0
+dead Lagrange.ModelAccess.Transcription.OpenAI.configured?/0
+dead Lagrange.ModelAccess.Transcription.OpenAI.opts/0
+dead Lagrange.ModelAccess.Transcription.OpenAI.provider/0
 dead LagrangeMedia.Provider.modalities/0
 dead LagrangeMedia.Providers.Fake.charged/1
 dead LagrangeMedia.Providers.Fake.fail/3
+dead LagrangeMedia.Providers.OpenAI.media_types/0
 own-package Lagrange.ModelAccess.Api.prompt_version/1
 own-package Lagrange.ModelAccess.Backend.available/1
 own-package Lagrange.ModelAccess.Backend.classify_status/1
@@ -49,7 +53,6 @@ own-package Lagrange.ModelAccess.Config.all/0
 own-package Lagrange.ModelAccess.Config.pubsub/0
 own-package Lagrange.ModelAccess.Config.task_supervisor/0
 own-package Lagrange.ModelAccess.Images.settings/1
-own-package Lagrange.ModelAccess.Media.availability/1
 own-package Lagrange.ModelAccess.Media.available?/1
 own-package Lagrange.ModelAccess.Media.backend/1
 own-package Lagrange.ModelAccess.Media.finish/2
@@ -58,7 +61,6 @@ own-package Lagrange.ModelAccess.Media.poll_overdue/0
 own-package Lagrange.ModelAccess.Media.price/2
 own-package Lagrange.ModelAccess.Media.provider/1
 own-package Lagrange.ModelAccess.Media.providers/0
-own-package Lagrange.ModelAccess.Media.request/3
 own-package Lagrange.ModelAccess.Media.sentence/1
 own-package Lagrange.ModelAccess.Media.usd/1
 own-package Lagrange.ModelAccess.Pins.selection/1
@@ -131,6 +133,8 @@ product Lagrange.ModelAccess.Images.edit/3
 product Lagrange.ModelAccess.Images.generate/2
 product Lagrange.ModelAccess.Images.running_batches/1
 product Lagrange.ModelAccess.Images.topic/1
+product Lagrange.ModelAccess.Media.availability/1
+product Lagrange.ModelAccess.Media.request/3
 product Lagrange.ModelAccess.Pins.configured/1
 product Lagrange.ModelAccess.Seed.run/0
 product Lagrange.ModelAccess.credential_problem/2

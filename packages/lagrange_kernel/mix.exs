@@ -96,6 +96,7 @@ defmodule LagrangeKernel.MixProject do
       {:ash_state_machine, "~> 0.2"},
       {:ash_oban, "~> 0.8"},
       {:ash_authentication, "~> 4.0"},
+      {:assent, "~> 0.3.2", override: true},
       {:ash_events, "~> 0.8"},
       {:bcrypt_elixir, "~> 3.0"},
       {:wax_, "~> 0.7"},

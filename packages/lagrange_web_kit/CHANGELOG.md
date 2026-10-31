@@ -34,6 +34,9 @@
   `LagrangeWeb.Shell.WordSpans.class/0`, `LagrangeWeb.Shell.WordSpans.part/0`
   and `LagrangeWeb.TenantSession.key/0`.
 
+- `LagrangeWeb.WebhookController.receive/2` is `@doc false`: products reach it
+  through `LagrangeWeb.Shell.Router.lagrange_routes/1`.
+
 ## 0.1.0
 
 ### Breaking

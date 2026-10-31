@@ -26,6 +26,7 @@ product LagrangeTestKit.Bucket.dead/2
 product LagrangeTestKit.Bucket.provision/2
 product LagrangeTestKit.Bucket.remove/3
 product LagrangeTestKit.DataCase.start_owner/1
+product LagrangeTestKit.Database.committed/3
 product LagrangeTestKit.Database.dead_run_databases/2
 product LagrangeTestKit.Database.remove_server/1
 product LagrangeTestKit.Database.stale_templates/3
@@ -41,7 +42,6 @@ product LagrangeTestKit.Shares.override/2
 product LagrangeTestKit.Shares.start_link/1
 product LagrangeTestKit.TenantIsolation.assert_isolated/2
 product LagrangeTestKit.on?/1
-test-only LagrangeTestKit.Database.committed/3
 test-only LagrangeTestKit.Database.url_for/3
 env lib/lagrange_test_kit.ex 3
 env lib/lagrange_test_kit/config.ex 1

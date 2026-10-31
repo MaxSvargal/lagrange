@@ -305,7 +305,6 @@ fun LagrangeWeb.Shell.Wording.unbranded/1
 fun LagrangeWeb.Shell.WorkspaceViews.workspace_views/1
 fun LagrangeWeb.TenantSession.bind/2
 fun LagrangeWeb.Validator.fresh?/2
-fun LagrangeWeb.WebhookController.receive/2
 fun LagrangeWeb.channel/0
 fun LagrangeWeb.controller/0
 fun LagrangeWeb.controller/1

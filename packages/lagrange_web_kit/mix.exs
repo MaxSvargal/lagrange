@@ -63,6 +63,7 @@ defmodule LagrangeWebKit.MixProject do
       {:ash, "~> 3.0"},
       {:ash_authentication, "~> 4.0"},
       {:ash_authentication_phoenix, "~> 2.0"},
+      {:assent, "~> 0.3.2", override: true},
       {:ecto_sql, "~> 3.13"},
       {:gettext, "~> 1.0"},
       {:hammer, "~> 7.0"},
