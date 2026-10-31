@@ -1,0 +1,8 @@
+- name: An extension's unit, under the platform's names and hardening
+  ansible.builtin.template:
+    src: "{{ lagrange_unit_template }}"
+    dest: "/etc/systemd/system/{{ lagrange_unit_template | regex_replace('\\.j2$', '') | regex_replace('^product', lagrange_product) }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd

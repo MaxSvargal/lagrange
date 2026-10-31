@@ -1,9 +1,9 @@
 - name: The sandbox launch probe unit
-  ansible.builtin.template:
-    src: product-probe@.service.j2
-    dest: /etc/systemd/system/{{ lagrange_product }}-probe@.service
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Reload systemd
+  ansible.builtin.include_role:
+    name: platform
+    tasks_from: unit
+    apply:
+      tags: [units, builder_platform]
+  vars:
+    lagrange_unit_template: product-probe@.service.j2
   tags: [units, builder_platform]

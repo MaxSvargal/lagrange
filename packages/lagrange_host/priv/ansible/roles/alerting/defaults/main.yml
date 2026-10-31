@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_alert_script: /usr/local/sbin/{{ lagrange_product }}-alert
 lagrange_alert_user: "{{ lagrange_product }}-alert"

@@ -1,4 +1,5 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/x86_64-unknown-linux-musl/garage"
 lagrange_garage_bin: /usr/local/bin/garage
 lagrange_garage_conf: /etc/garage.toml
