@@ -10,6 +10,8 @@ packages/*/LICENSE	(?i)axonn	copyright
 {packages,ops}/**	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|lagrange_\w*.*axonn_|axonn_\w*.*lagrange_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	window: the old name read beside the new one until 2026-12-31
 ops/baselines/**	(?i)axonn	generated baselines mirror the tree and fall with it
 {packages,ops}/**	organization: "axonn"	cross-boundary: the Hex organization the packages are published under
+packages/lagrange_host/lib/lagrange_host/services_outdated.ex	AXONN_	migration warning: tells a product its old pins are no longer read
+packages/lagrange_host/test/services_outdated_test.exs	AXONN_	test fixture: the old pins the migration warning names
 packages/lagrange_host/priv/ansible/roles/*/templates/{caddy,accounts}.env.j2	axonn|AXONN	window: dual-written for old readers until 2026-12-31
 ops/canary.exs	git@github\.com:GravitinoUp/axonn\.io\-elixir\.git|axonn	cross-boundary: the product repository and the OpenSpec schema name products' changes use
 ops/lib/gates/source_rules/core.ex	Axonn\.Repo|r/Axonn|bAxonn|axonn|Axonn	gate pattern: names the old name to refuse or classify it
