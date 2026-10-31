@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Lagrange.Platform.Migrations.migrate_moving/3` reads a contraction's `@moves`
+  from its parsed source and takes only module names, so a `@moves` of tuples or
+  atoms, or one quoted in a moduledoc, no longer stops setup (`deployment/FR-090`).
+
 - `mix lagrange.db.preflight` reads `LAGRANGE_DB_AUTOSTART`, and
   `AXONN_DB_AUTOSTART` until 2026-12-31 with one line naming the new variable.
 

@@ -21,7 +21,6 @@ defmodule Lagrange.Platform.Migrations do
   @kernel [:lagrange_platform, :lagrange_kernel, :lagrange_engine, :lagrange_observability]
   @platform [:lagrange_kernel, :lagrange_billing, :lagrange_storage]
   @contraction ~r/^\s*@contraction\s+true\b/m
-  @moves ~r/^\s*@moves\s+\[([^\]]*)\]/m
 
   @doc "Each split migration's version and the versions split from it."
   @spec splits() :: %{integer() => [integer()]}
@@ -86,7 +85,7 @@ defmodule Lagrange.Platform.Migrations do
   @doc """
   `migrate/3` that stops before each pending migration marked `@contraction
   true`, in version order, and calls `report/0` of each module its `@moves [...]`
-  names (`deployment/FR-089`, `deployment/FR-090`), so a contraction's guard
+  names, any other `@moves` value being the migration's own (`deployment/FR-089`, `deployment/FR-090`), so a contraction's guard
   finds the data already moved. Answers a move's error, or names a module the
   release cannot call, with that contraction unapplied.
   """
@@ -125,17 +124,18 @@ defmodule Lagrange.Platform.Migrations do
   end
 
   defp moves(source) do
-    case Regex.run(@moves, source) do
-      [_, names] ->
-        names
-        |> String.split(",", trim: true)
-        |> Enum.map(&String.trim/1)
-        |> Enum.reject(&(&1 == ""))
-        |> Enum.map(&Module.concat([&1]))
+    {_ast, moves} =
+      source
+      |> Code.string_to_quoted!()
+      |> Macro.prewalk([], fn
+        {:@, _, [{:moves, _, [names]}]} = node, moves when is_list(names) ->
+          {node, moves ++ for({:__aliases__, _, parts} <- names, do: Module.concat(parts))}
 
-      nil ->
-        []
-    end
+        node, moves ->
+          {node, moves}
+      end)
+
+    moves
   end
 
   defp run_moves(version, moves) do

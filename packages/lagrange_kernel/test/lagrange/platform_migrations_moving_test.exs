@@ -148,6 +148,45 @@ defmodule Lagrange.Platform.MigrationsMovingTest do
     assert applied(ctx.admin, ctx.versions) == [expand]
   end
 
+  @tag subject: "deployment/FR-090/an-unrelated-moves-attribute-is-not-a-move"
+  test "a contraction whose @moves holds no module names applies with no move run", ctx do
+    [first, second, third, _] = ctx.versions
+
+    unrelated = """
+    @contraction true
+      @moves [{"Old.Name.", "New.Name."},
+              {"Older.Name.", "Newer.Name."}]
+      def renames, do: @moves
+    """
+
+    migration(ctx, first, "Expand", "", "add :moved, :text")
+    migration(ctx, second, "ContractTuples", unrelated, "remove :held")
+    migration(ctx, third, "ContractAtoms", "@contraction true\n  @moves [:pause]", "remove :kept")
+    Process.put(:moves, fn move -> flunk("#{inspect(move)} was named by nothing") end)
+
+    assert {:ok, [^first, ^second, ^third]} = migrate(ctx.dir)
+    assert columns(ctx.admin, ctx.table) == ["id", "moved"]
+  end
+
+  @tag subject: "deployment/FR-090/a-moves-line-in-a-moduledoc-is-not-a-move"
+  test "a @moves line in a contraction's moduledoc is not a move", ctx do
+    [_expand, contract, _later] = three(ctx, [])
+
+    doc = """
+    @moduledoc \"\"\"
+      A guarded contraction names its moves:
+
+      @moves [Lagrange.Platform.NoSuchMove]
+      \"\"\"
+      @contraction true
+    """
+
+    migration(ctx, contract, "Contract", doc, "remove :held")
+    Process.put(:moves, fn move -> flunk("#{inspect(move)} was named by nothing") end)
+
+    assert {:ok, [_, ^contract, _]} = migrate(ctx.dir)
+  end
+
   defp migrate(dir) do
     Lagrange.Platform.Release.run_bounded(TestRepo, fn pid ->
       Migrations.migrate_moving(TestRepo, [dir], dynamic_repo: pid, log: false)
