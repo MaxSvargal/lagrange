@@ -174,7 +174,7 @@ growth shows.
 counted against the package's `untested.ceiling`; a ceiling falls freely and
 rises only by a committed edit.
 
-**What the gates check.**
+**Axonn's gates.**
 
 - `mix lint.examples` (precommit on the diff, prepush on the tree): a
   changed action of a verified resource has a companion or an `untested`

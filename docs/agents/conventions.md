@@ -27,9 +27,9 @@ Pin exact versions in `mix.lock`; re-verify before bumping anything flagged frag
 Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage, every
 compose and Dockerfile image) are pinned once, in `services.env`, which
 Ansible, compose, the Dockerfiles and the test kit read. A security fix
-ships within 7 days, other patches monthly in one batch. The weekly
-`services-outdated` job runs `mix services.outdated` and prints the lines to
-paste when a pin is behind; then run `service_pin_test.exs` and provision once.
+ships within 7 days, other patches monthly in one batch. Axonn's weekly
+`services-outdated` job runs its `mix services.outdated` and prints the lines
+to paste when a pin is behind; then run its `service_pin_test.exs` and provision once.
 
 ## Where things live
 
@@ -150,7 +150,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   | `hosting-routing` | `Lagrange.Hosting.Routing` | DomainRegistration, ProjectLabel, CrawlerFile, AuthorizationRecord: labels, the certificate gate and the proxy route set |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
-  alone (`mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
+  alone (Axonn's `mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
   `admin-console` (`packages/lagrange_admin_kit`), `web-shell` and `agents`
   (`Lagrange.Deliverables`).
 
@@ -208,7 +208,7 @@ A product's web app is no shared home: web code two apps share goes to a package
 - Authorization is Ash policies only; no layer reimplements a decision.
 - Reusable changes, validations, preparations and checks live in named modules.
 - Every public action carries a `description` — it is introspectable, so it is how
-  the DSL carries its own prose. `mix openspec.ash.sync` lists the public
+  the DSL carries its own prose. Axonn's `mix openspec.ash.sync` lists the public
   actions missing one (inside a pawl run the runner does it for you). Write
   it on the action, not as prose in the spec (Principle III). Never hand-edit
   an `<!-- ash-derived:start -->` region: change the resource and re-sync. (unenforced)

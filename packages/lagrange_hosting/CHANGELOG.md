@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `FullstackImage.image/0` names the image `<product_slug>-sandbox-fullstack`.
 - The manifest publishes `lagrange_pgb_socket_dir`, `lagrange_pgb_port` and
   `lagrange_provisioner_role`, which a product's release environment template
   reads from outside `sandbox_databases`' private scope; run

@@ -1,11 +1,9 @@
 # Codemap
 
 Capability names: [`conventions.md`](conventions.md), "Naming". Each package is
-a Mix project; the root `mix.exs` path-depends on all and on `ops`, and runs the gates.
+a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 
 ## `packages/` — the framework
-
-A package named `x` lives at `packages/x`.
 
 `mix gatehouse.codemap --write` generates this table from each package's
 `mix.exs` description and `ops/layers.exs`: edit those. (check: codemap)
@@ -55,7 +53,6 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `openspec/changes/` | Work in flight; `archive/` is frozen (`archive/INDEX.tsv` maps ids) |
 | `openspec/adr/` | Architecture decisions |
 | `lib/` | `Lagrange.Workspace.Repo`, which the root's `ash_codegen` checks snapshots against |
-| `ops/` | `lagrange_ops`: the gates (`Ops.Gates`), diff planner (`Ops.DiffScope`), source rules, test lanes and tiers (`ops/tiers.exs`), graph sources, `mix ops.*` |
-| `ops/baselines/` | Measured rows the gates hold |
+| `ops/` | `lagrange_ops`: the gates (`Ops.Gates`), diff planner, source rules, test lanes and tiers (`ops/tiers.exs`), graph sources, `mix ops.*` |
 | `ops/scripts/` | The merge driver `bookkeeping_merge.exs`, `shellcheck.sh`, `ansible-lint.sh` |
 | `ci/gate.gitlab-ci.yml` | GitLab gate jobs a product extends |
