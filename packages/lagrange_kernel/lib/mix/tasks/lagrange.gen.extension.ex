@@ -46,17 +46,24 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
       opts[:capability] ||
         app |> String.replace_prefix("lagrange_", "") |> String.replace("_", "-")
 
-    assigns = [app: app, module: module, capability: capability, deps: deps(opts[:packages])]
     root = Path.join(:code.priv_dir(:lagrange_kernel), "templates/extension")
 
-    for template <- Path.wildcard(Path.join(root, "**/*.eex")), into: %{} do
+    for template <- Path.wildcard(Path.join(root, "**/*")), File.regular?(template), into: %{} do
       file =
         template
         |> Path.relative_to(root)
         |> String.replace("__path__", path)
         |> String.replace("__app__", app)
 
-      {String.replace_suffix(file, ".eex", ""), EEx.eval_file(template, assigns: assigns)}
+      source =
+        template
+        |> File.read!()
+        |> String.replace("MyApp", module)
+        |> String.replace("my_app", app)
+        |> String.replace("MY_APP_CAPABILITY", capability)
+        |> String.replace("      MY_APP_DEPS", deps(opts[:packages]))
+
+      {file, source}
     end
   end
 

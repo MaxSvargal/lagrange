@@ -12,7 +12,6 @@ defmodule LagrangeGen.TemplatesTest do
   @templates Path.expand("../../../*/priv/{templates,base}/**/*", __DIR__)
   @assigns [
     app: @app,
-    module: "ShopFloor",
     otp: "ShopFloor",
     web: "ShopFloorWeb",
     live?: true,
@@ -26,10 +25,7 @@ defmodule LagrangeGen.TemplatesTest do
     head: "",
     title: ~s("Home"),
     body_end: "",
-    dev_config: "",
-    capability: "shop",
-    deps: "",
-    lagrange: ""
+    dev_config: ""
   ]
 
   defp golden(name, files), do: Golden.check(name, files, Path.expand("../golden", __DIR__))
@@ -81,8 +77,8 @@ defmodule LagrangeGen.TemplatesTest do
       for {name, source} <- [
             {"parses.ex", "defmodule MyApp do\nend\n"},
             {"broken.ex", "defmodule MyApp do\n"},
-            {"renders.ex.eex", "defmodule <%= @module %> do\nend\n"},
-            {"broken.ex.eex", "defmodule <%= @module %> do\n"},
+            {"renders.ex.eex", "defmodule <%= @otp %> do\nend\n"},
+            {"broken.ex.eex", "defmodule <%= @otp %> do\n"},
             {"notes.md", "defmodule MyApp do\n"}
           ] do
         path = Path.join(dir, name)

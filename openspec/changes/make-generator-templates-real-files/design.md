@@ -68,3 +68,11 @@ File by file. Rollback is a revert.
 ## Open Questions
 
 None that change what gets built.
+
+### D6. Files without a branch are plain
+
+An eex file with no `<% if %>` became a plain file spelled with `MyApp`, `my_app` and a `MY_APP_` placeholder for each value a name cannot carry: 46 files across `priv/base`, the starter and the extension. Seven base files still branch and stay eex. `priv/base/.gatehouse.exs` lost its suffix, so `verification/FR-066/S2` names the new path.
+
+A deps or function placeholder is replaced with its indent and following blank line, so its form survives the formatter: `      MY_APP_DEPS` in a list, and `  MY_APP_LAGRANGE` between two functions.
+
+`repo.ex.eex` needed no fix of its own. It failed the raw parse only for its `<%= %>`, and as a plain file it parses.

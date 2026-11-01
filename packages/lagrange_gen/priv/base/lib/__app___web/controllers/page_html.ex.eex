@@ -1,9 +1,0 @@
-defmodule <%= @web %>.PageHTML do
-  @moduledoc """
-  The application's pages: each template beside this file is one page.
-  """
-
-  use <%= @web %>, :html
-
-  embed_templates "page_html/*"
-end

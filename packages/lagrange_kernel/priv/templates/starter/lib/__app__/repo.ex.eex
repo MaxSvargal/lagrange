@@ -1,4 +1,0 @@
-defmodule <%= @module %>.Repo do
-  @moduledoc "<%= @module %>'s repository."
-  use Lagrange.Platform.Repo, otp_app: :<%= @app %>
-end

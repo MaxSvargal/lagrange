@@ -6,7 +6,7 @@
 
 - [x] 2.1 Move `sources.ex`'s heredocs to files, with `organizations?` and `cart?` per D2; verify `S3`.
 - [x] 2.2 Move the payments installer's heredocs; verify the same way, plus `mix igniter.install` in a test project.
-- [ ] 2.3 Fix `repo.ex.eex`, and move eex files without branches to plain files; verify `S3` and the starter check.
+- [x] 2.3 Fix `repo.ex.eex`, and move eex files without branches to plain files; verify `S3` and the starter check.
 
 ## 3. Hold
 

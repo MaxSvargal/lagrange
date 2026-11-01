@@ -3,9 +3,9 @@ defmodule LagrangeGen.Base do
   The base template under `priv/base/`: one Phoenix application that renders
   as a website (`plain`) or a web app (`live`).
 
-  A file ending `.eex` is rendered with the assigns and written without the
-  suffix; `__app__` in a path is the application's name. `assets/` is written
-  only for `live`.
+  A file ending `.eex` branches on the assigns, so it is rendered and written
+  without the suffix. Any other file is spelled for the application. `__app__`
+  in a path is the application's name. `assets/` is written only for `live`.
   """
 
   @root Path.expand("../../priv/base", __DIR__)
@@ -40,7 +40,8 @@ defmodule LagrangeGen.Base do
         unquote(EEx.compile_file(source, engine: EEx.SmartEngine))
       end
     else
-      defp render_file(unquote(relative), _assigns), do: unquote(File.read!(source))
+      defp render_file(unquote(relative), assigns),
+        do: spell(unquote(File.read!(source)), assigns)
     end
   end
 
@@ -93,5 +94,13 @@ defmodule LagrangeGen.Base do
       {relative |> String.replace_suffix(".eex", "") |> String.replace("__app__", app),
        render_file(relative, assigns)}
     end
+  end
+
+  defp spell(source, assigns) do
+    source
+    |> LagrangeApp.Naming.spell(assigns[:otp], assigns[:app])
+    |> String.replace("MY_APP_TEST_PORT", to_string(assigns[:port] + 1))
+    |> String.replace("MY_APP_PORT", to_string(assigns[:port]))
+    |> String.replace("MY_APP_PATHS", assigns[:paths])
   end
 end

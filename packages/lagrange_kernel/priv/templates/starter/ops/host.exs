@@ -1,0 +1,1 @@
+%{release: "my_app"}
