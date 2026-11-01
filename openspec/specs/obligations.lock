@@ -413,6 +413,9 @@ assets/FR-022	31c91e33eed0
 assets/FR-023	4f97202f1981
 	assets/FR-023/S1	c9f9d394f714
 	assets/FR-023/S2	066a4ab55d7e
+assets/FR-024	65a63678efca
+	assets/FR-024/S1	0131cf6df611
+	assets/FR-024/S2	acd4841f1fdf
 billing/FR-001	e6d884f93f1a
 	billing/FR-001/S1	29a5721c1f31
 billing/FR-002	b5dd4c82a08d
@@ -794,6 +797,8 @@ engine/FR-481	8b161cc79563
 engine/FR-545	cbfd198d967e
 	engine/FR-545/S1	8b174ecb6b7c
 	engine/FR-545/S2	40c372b04c10
+engine/FR-546	23d1a0863457
+	engine/FR-546/S1	8d2dba3522fe
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -867,6 +872,9 @@ metering/FR-038	17bab8d16b02
 	metering/FR-038/S1	80aebcdea8a6
 	metering/FR-038/S2	d8c2872ced21
 	metering/FR-038/S3	ae3b02b79c4b
+metering/FR-039	86844b151fc6
+	metering/FR-039/S1	7a9c23eab4ef
+	metering/FR-039/S2	5e7d2e8820c2
 model-access/FR-001	e73d83d0832c
 	model-access/FR-001/S1	d0bce9bb47f6
 model-access/FR-003	111a5ea48e14
@@ -1049,6 +1057,13 @@ model-access/FR-056	accc48375474
 model-access/FR-059	28d3f8ccbc99
 	model-access/FR-059/S1	902c52c1b02e
 	model-access/FR-059/S2	bd4d43e82ead
+model-access/FR-060	6ad1c4436181
+	model-access/FR-060/S1	5a1c522d92af
+model-access/FR-061	41cced247c12
+	model-access/FR-061/S1	b313e584094f
+	model-access/FR-061/S2	7990b907a889
+model-access/FR-062	8d5657f56f66
+	model-access/FR-062/S1	cf917332e470
 observability/FR-001	84a3f51c56a2
 	observability/FR-001/S1	7a25c0f07617
 	observability/FR-001/S2	3934ac3f2cca
