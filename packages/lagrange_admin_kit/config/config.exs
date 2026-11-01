@@ -30,18 +30,20 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
     live_view: [signing_salt: "kit-test-live"],
     check_origin: {LagrangeWebKit.Origin, :same_origin?, [LagrangeAdminKit.TestEndpoint]}
 
-  for endpoint <- [LagrangeAdminKit.Test.ProductEndpoint, LagrangeAdminKit.Test.PanelEndpoint] do
-    config :lagrange_admin_kit, endpoint,
-      url: [host: "localhost"],
-      secret_key_base: "kit-test-secret-key-base-kit-test-secret-key-base-kit-test-secret-key",
-      server: false,
-      render_errors: [
-        formats: [html: LagrangeAdminWeb.ErrorHTML, json: LagrangeAdminWeb.ErrorJSON],
-        layout: false
-      ],
-      pubsub_server: LagrangeAdminKit.TestPubSub,
-      live_view: [signing_salt: "kit-test-product"]
-  end
+  identity_endpoint = [
+    url: [host: "localhost"],
+    secret_key_base: "kit-test-secret-key-base-kit-test-secret-key-base-kit-test-secret-key",
+    server: false,
+    render_errors: [
+      formats: [html: LagrangeAdminWeb.ErrorHTML, json: LagrangeAdminWeb.ErrorJSON],
+      layout: false
+    ],
+    pubsub_server: LagrangeAdminKit.TestPubSub,
+    live_view: [signing_salt: "kit-test-product"]
+  ]
+
+  config :lagrange_admin_kit, LagrangeAdminKit.Test.ProductEndpoint, identity_endpoint
+  config :lagrange_admin_kit, LagrangeAdminKit.Test.PanelEndpoint, identity_endpoint
 
   config :lagrange_admin_kit, LagrangeAdminKit.TestStudio,
     url: [host: "studio.lagrange.test", port: 443, scheme: "https"]
