@@ -136,6 +136,7 @@
       Gatehouse.SourceRules.TestHygiene,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
+      Gatehouse.SourceRules.Templates,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules

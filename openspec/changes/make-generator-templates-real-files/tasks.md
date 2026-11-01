@@ -10,4 +10,4 @@
 
 ## 3. Hold
 
-- [ ] 3.1 Add the template paths to formatter inputs, and add the heredoc rule; verify `platform/FR-098/S1` and `mix precommit`.
+- [x] 3.1 Add the template paths to formatter inputs, and add the heredoc rule; verify `platform/FR-098/S1` and `mix precommit`.

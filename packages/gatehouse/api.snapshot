@@ -642,6 +642,7 @@ module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
+module Gatehouse.SourceRules.Templates
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
 module Gatehouse.StepRun
