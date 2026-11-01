@@ -1,12 +1,12 @@
 ## 1. Assets
 
-- [ ] 1.1 Stream materialization through `Objects.stream_to/3` and skip present files; verify `assets/FR-024/S1` and `S2`
+- [x] 1.1 Stream materialization through `Objects.stream_to/3` and skip present files; verify `assets/FR-024/S1` and `S2`
 
 ## 2. `:api` loop
 
-- [ ] 2.1 Add cache breakpoints as D2 says; verify `model-access/FR-060/S1`
-- [ ] 2.2 Retry before the first event and raise the receive timeout as D3 says; verify `model-access/FR-061/S1` and `S2`
-- [ ] 2.3 Pass tool result content blocks through; verify `model-access/FR-062/S1`
+- [x] 2.1 Add cache breakpoints as D2 says; verify `model-access/FR-060/S1`
+- [x] 2.2 Retry before the first event and raise the receive timeout as D3 says; verify `model-access/FR-061/S1` and `S2`
+- [x] 2.3 Pass tool result content blocks through; verify `model-access/FR-062/S1`
 
 ## 3. Sweeps
 
