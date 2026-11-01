@@ -1,0 +1,56 @@
+# The push gate, off the pusher's machine (`testing/FR-925`). Each job runs a gate
+# a developer runs, after setup only (`deployment/FR-025`). The toolchain is
+# `mise.toml`'s. The test kit starts PostgreSQL from `services.env` in Docker, as
+# it does on a laptop (`testing/FR-019`), so no service here restates that pin.
+name: prepush
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepush-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepush:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_SSH_COMMAND: ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.10.9"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: mix-${{ runner.os }}-${{ hashFiles('mise.toml', 'mix.lock') }}
+          path: |
+            deps
+            _build
+      - run: npm install --global @fission-ai/openspec@1.11.0
+      - run: mix local.hex --force --if-missing
+      - run: mix local.rebar --force --if-missing
+      - run: mix deps.get
+      - run: mix archive.install hex phx_new --force
+      - run: mix prepush
+      - name: Keep the catch ledger (verification/FR-078)
+        if: always()
+        run: cp "$(git rev-parse --git-common-dir)/gatehouse/ledger.tsv" gatehouse-ledger.tsv || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gatehouse-ledger
+          path: gatehouse-ledger.tsv
+          if-no-files-found: ignore
+          retention-days: 90

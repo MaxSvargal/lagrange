@@ -1,6 +1,6 @@
 # The toolchain this repository is built with, stated once (`deployment/FR-004`).
 # Every consumer reads this file rather than restating it: `mise install` on a
-# developer machine and in every `ci/gate.gitlab-ci.yml` job.
+# developer machine and in `.github/workflows/prepush.yml`.
 # A package's `mix.exs` declares `elixir: "~> 1.18"` or similar -- a floor;
 # this file is the build, which is pinned.
 [tools]

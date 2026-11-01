@@ -34,7 +34,7 @@ A check that blocks SHALL fail when it could not reach its verdict, and name wha
 
 ### Requirement: `testing/FR-925` — the push gate does not depend on one machine's hook
 
-The repository SHALL run the full push gate outside the pusher's machine, for each pull request and each push to `main`. A checkout's hook path SHALL be checkable, and a path outside that checkout's packages SHALL be a finding.
+The repository SHALL run the full push gate outside the pusher's machine, for each pull request and each push to `main`. A checkout's hook path SHALL be checkable, and a path that is absolute or leads outside that checkout SHALL be a finding.
 
 #### Scenario: the remote run is the gate {#testing/FR-925/S1}
 - **WHEN** the repository's workflow file is read

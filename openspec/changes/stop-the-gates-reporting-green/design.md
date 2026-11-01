@@ -65,6 +65,18 @@ The first run found three entries, and nothing else:
 
 `testing/FR-924` as first written fails any check that could not reach its verdict. That contradicts `testing/FR-295`, where a product that cannot be fetched never blocks, and `testing/FR-297`, where an unreachable advisory feed is reported. So the requirement fails a check that blocks, and holds a report-only check to `warned` or `skipped`. `deps.audit` keeps its reported feed outage, now `warned`.
 
+### D11. The workflow leaves PostgreSQL to the test kit
+
+D3 planned a `services:` entry. The test kit already starts PostgreSQL in Docker from `services.env` (`testing/FR-019`), and a runner has Docker, so a service would restate the pin `deployment/FR-053` keeps in one place and would run a path no laptop runs. The workflow has no `services:`. The canary clones without credentials, so a private product is `skipped` on the remote run, and it stays covered by the local push.
+
+### D12. The mirror question answered no
+
+The only remote is GitHub. `gh api repos/GravitinoUp/lagrange` says `mirror_url: null`, `/hooks` is empty, and the repository holds no GitLab remote or setting. So `.gitlab-ci.yml` goes, and `ci/gate.gitlab-ci.yml` with it, since it was only included from there: neither Axonn's nor Reelsberry's pipeline includes it. `deployment/FR-025` moves to the workflow in the same wave.
+
+### D13. Hook paths must be relative and inside
+
+`testing/FR-925` as first written called a path outside "that checkout's packages" a finding. That flags `.githooks`, Lagrange's own right answer, and `deps/gatehouse/priv/githooks`, a product's. The rule is that the path is relative and stays inside the checkout. An absolute path into the checkout itself is a finding too, since `core.hooksPath` is shared by every linked worktree.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

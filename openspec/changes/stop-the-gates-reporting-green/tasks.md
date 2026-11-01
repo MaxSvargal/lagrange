@@ -12,7 +12,7 @@
 ## 3. Remote enforcement
 
 - [ ] 3.1 Add the workflow running `mix prepush`, and delete `.gitlab-ci.yml` once no mirror is found; verify `testing/FR-925/S1` and one green run on a pull request. A mirror that lives goes to the owner with the file left in place.
-- [ ] 3.2 Add `mix gatehouse.githooks --check`; verify `testing/FR-925/S2`; oracle: it flags this machine's absolute path.
+- [x] 3.2 Add `mix gatehouse.githooks --check`; verify `testing/FR-925/S2`; oracle: it flags this machine's absolute path.
 
 ## 4. Async
 
