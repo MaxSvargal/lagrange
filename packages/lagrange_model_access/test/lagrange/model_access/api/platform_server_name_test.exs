@@ -54,7 +54,7 @@ defmodule Lagrange.ModelAccess.Api.PlatformServerNameTest do
     assert text =~ "no tool named no_such_tool"
   end
 
-  @tag scenario: "model-access/FR-059/S2"
+  @tag subject: "model-access/FR-059/a-refusal-under-the-old-server-narrows"
   test "a refusal under the old server narrows a delegated launch too" do
     args =
       Args.pinned_config_args(
