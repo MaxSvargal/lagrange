@@ -5,7 +5,7 @@
 ]
 
 === README.md
-  # Elixir.Test
+  # Elixir.ShopFloor
 
   **TODO: Add description**
 
@@ -17,14 +17,14 @@
   ```elixir
   def deps do
     [
-      {:test, "~> 0.1.0"}
+      {:shop_floor, "~> 0.1.0"}
     ]
   end
   ```
 
   Documentation can be generated with [ExDoc](https://github.com/elixir-lang/ex_doc)
   and published on [HexDocs](https://hexdocs.pm). Once published, the docs can
-  be found at <https://hexdocs.pm/test>.
+  be found at <https://hexdocs.pm/shop_floor>.
 
 === config/runtime.exs
 import Config
@@ -36,8 +36,8 @@ db_address =
     do: [socket_dir: db_host],
     else: [hostname: db_host]
 
-config :test,
-       Test.Repo,
+config :shop_floor,
+       ShopFloor.Repo,
        db_address ++
          [
            port: String.to_integer(System.fetch_env!("LAGRANGE_DB_PORT")),
@@ -47,10 +47,10 @@ config :test,
            pool_size: 5
          ]
 
-=== lib/test.ex
-defmodule Elixir.Test do
+=== lib/shop_floor.ex
+defmodule Elixir.ShopFloor do
   @moduledoc """
-  Documentation for `Elixir.Test`.
+  Documentation for `Elixir.ShopFloor`.
   """
 
   @doc """
@@ -58,7 +58,7 @@ defmodule Elixir.Test do
 
   ## Examples
 
-      iex> Elixir.Test.hello()
+      iex> Elixir.ShopFloor.hello()
       :world
 
   """
@@ -67,8 +67,8 @@ defmodule Elixir.Test do
   end
 end
 
-=== lib/test/assistant.ex
-defmodule Test.Assistant do
+=== lib/shop_floor/assistant.ex
+defmodule ShopFloor.Assistant do
   @moduledoc """
   The chat's tools, each acting as the person asking:
   reads of the resources with policies, and the operations as proposals
@@ -78,8 +78,8 @@ defmodule Test.Assistant do
   require Ash.Query
   require Logger
 
-  @domain Test.Content
-  @operations TestWeb.Operations
+  @domain ShopFloor.Content
+  @operations ShopFloorWeb.Operations
   @rows 50
   @pending 64
   @searchable []
@@ -286,8 +286,8 @@ defmodule Test.Assistant do
   defp entity(resource), do: resource |> Module.split() |> List.last()
 end
 
-=== lib/test/assistant/nearest.ex
-defmodule Test.Assistant.Nearest do
+=== lib/shop_floor/assistant/nearest.ex
+defmodule ShopFloor.Assistant.Nearest do
   @moduledoc """
   Orders a read by closeness in meaning to its `query` argument, the
   closest eight first, among the rows the read's policies allow.
@@ -313,8 +313,8 @@ defmodule Test.Assistant.Nearest do
   end
 end
 
-=== lib/test/assistant/stale.ex
-defmodule Test.Assistant.Stale do
+=== lib/shop_floor/assistant/stale.ex
+defmodule ShopFloor.Assistant.Stale do
   @moduledoc """
   Clears a row's embedding when one of its searchable `fields` changes,
   so the next question embeds it again.
@@ -332,18 +332,18 @@ defmodule Test.Assistant.Stale do
   def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
 end
 
-=== lib/test/chat.ex
-defmodule Test.Chat do
+=== lib/shop_floor/chat.ex
+defmodule ShopFloor.Chat do
   @moduledoc """
   The chat: each conversation is the person's who had
   it, a message past their hourly limit is never sent, and the reply is
   written by the model through the platform's gateway. With
-  `Test.Assistant` present, the model also gets its tools and passages.
+  `ShopFloor.Assistant` present, the model also gets its tools and passages.
   """
 
-  alias Test.Content.{ChatConversation, ChatMessage}
+  alias ShopFloor.Content.{ChatConversation, ChatMessage}
 
-  @assistant Test.Assistant
+  @assistant ShopFloor.Assistant
   @window 3600
   @kept 40
 
@@ -506,35 +506,35 @@ defmodule Test.Chat do
   end
 end
 
-=== lib/test/content.ex
-defmodule Test.Content do
+=== lib/shop_floor/content.ex
+defmodule ShopFloor.Content do
   @moduledoc "What this application stores."
 
-  use Ash.Domain, otp_app: :test
+  use Ash.Domain, otp_app: :shop_floor
 
   resources do
-    resource(Test.Content.ChatConversation)
-    resource(Test.Content.ChatMessage)
+    resource(ShopFloor.Content.ChatConversation)
+    resource(ShopFloor.Content.ChatMessage)
   end
 end
 
-=== lib/test/content/chat_conversation.ex
-defmodule Test.Content.ChatConversation do
+=== lib/shop_floor/content/chat_conversation.ex
+defmodule ShopFloor.Content.ChatConversation do
   @moduledoc """
   A chat conversation, the person's who had it: their account, or their
   visit until they sign in.
   """
 
   use Ash.Resource,
-    otp_app: :test,
-    domain: Test.Content,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Content,
     data_layer: AshPostgres.DataLayer
 
   require Ash.Query
 
   postgres do
     table("chat_conversations")
-    repo(Test.Repo)
+    repo(ShopFloor.Repo)
   end
 
   actions do
@@ -596,15 +596,15 @@ defmodule Test.Content.ChatConversation do
   end
 
   relationships do
-    has_many :messages, Test.Content.ChatMessage do
+    has_many :messages, ShopFloor.Content.ChatMessage do
       destination_attribute(:conversation_id)
       sort(inserted_at: :asc)
     end
   end
 end
 
-=== lib/test/content/chat_message.ex
-defmodule Test.Content.ChatMessage do
+=== lib/shop_floor/content/chat_message.ex
+defmodule ShopFloor.Content.ChatMessage do
   @moduledoc """
   One message of a chat conversation: the person's, the model's, or a
   notice. A model's message may carry proposals that wait for the
@@ -612,13 +612,13 @@ defmodule Test.Content.ChatMessage do
   """
 
   use Ash.Resource,
-    otp_app: :test,
-    domain: Test.Content,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Content,
     data_layer: AshPostgres.DataLayer
 
   postgres do
     table("chat_messages")
-    repo(Test.Repo)
+    repo(ShopFloor.Repo)
 
     references do
       reference(:conversation, on_delete: :delete)
@@ -660,7 +660,7 @@ defmodule Test.Content.ChatMessage do
   end
 
   relationships do
-    belongs_to :conversation, Test.Content.ChatConversation do
+    belongs_to :conversation, ShopFloor.Content.ChatConversation do
       allow_nil?(false)
       public?(true)
       attribute_public?(true)
@@ -668,11 +668,11 @@ defmodule Test.Content.ChatMessage do
   end
 end
 
-=== lib/test/repo.ex
-defmodule Test.Repo do
+=== lib/shop_floor/repo.ex
+defmodule ShopFloor.Repo do
   @moduledoc "This application's connection to the database its sandbox owns."
 
-  use AshPostgres.Repo, otp_app: :test
+  use AshPostgres.Repo, otp_app: :shop_floor
 
   @impl true
   def installed_extensions,
@@ -691,15 +691,15 @@ defmodule Test.Repo do
   def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}
 end
 
-=== lib/test_web/chat_live.ex
-defmodule TestWeb.ChatLive do
+=== lib/shop_floor_web/chat_live.ex
+defmodule ShopFloorWeb.ChatLive do
   @moduledoc """
   The chat: the person's conversation, the reply as
   it streams, and a notice when they must wait or may retry.
   """
-  use TestWeb, :live_view
+  use ShopFloorWeb, :live_view
 
-  alias Test.Chat
+  alias ShopFloor.Chat
 
   @impl true
   def mount(_params, session, socket) do
@@ -872,16 +872,17 @@ defmodule TestWeb.ChatLive do
   end
 end
 
-=== lib/test_web/chats_controller.ex
-defmodule TestWeb.ChatsController do
-  use TestWeb, :controller
+=== lib/shop_floor_web/chats_controller.ex
+defmodule ShopFloorWeb.ChatsController do
+  use ShopFloorWeb, :controller
 
-  def index(conn, _params), do: render(conn, :index, conversations: Test.Chat.conversations())
+  def index(conn, _params),
+    do: render(conn, :index, conversations: ShopFloor.Chat.conversations())
 end
 
-=== lib/test_web/chats_html.ex
-defmodule TestWeb.ChatsHTML do
-  use TestWeb, :html
+=== lib/shop_floor_web/chats_html.ex
+defmodule ShopFloorWeb.ChatsHTML do
+  use ShopFloorWeb, :html
 
   def index(assigns) do
     ~H"""
@@ -903,12 +904,12 @@ defmodule TestWeb.ChatsHTML do
 end
 
 === mix.exs
-defmodule Elixir.Test.MixProject do
+defmodule Elixir.ShopFloor.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :test,
+      app: :shop_floor,
       version: "0.1.0",
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
@@ -946,49 +947,50 @@ end
   ]
 }
 
-=== test/test_helper.exs
-ExUnit.start()
-=== test/test_test.exs
-defmodule Elixir.TestTest do
+=== test/shop_floor_test.exs
+defmodule Elixir.ShopFloorTest do
   use ExUnit.Case
-  doctest Elixir.Test
+  doctest Elixir.ShopFloor
 
   test "greets the world" do
-    assert Elixir.Test.hello() == :world
+    assert Elixir.ShopFloor.hello() == :world
   end
 end
 
-=== test/test_web/assistant_test.exs
-defmodule TestWeb.AssistantTest do
+=== test/shop_floor_web/assistant_test.exs
+defmodule ShopFloorWeb.AssistantTest do
   use ExUnit.Case, async: true
 
   test "the chat's own records are never a tool" do
     names =
-      Enum.map(Test.Assistant.tools(%{user: %{id: "someone"}, visitor_id: "v"}), & &1["name"])
+      Enum.map(
+        ShopFloor.Assistant.tools(%{user: %{id: "someone"}, visitor_id: "v"}),
+        & &1["name"]
+      )
 
     refute "list_chat_conversations" in names
     refute "list_chat_messages" in names
   end
 
   test "a question with nothing searchable gets no passages" do
-    assert Test.Assistant.passages(%{user: nil}, nil) == []
+    assert ShopFloor.Assistant.passages(%{user: nil}, nil) == []
   end
 
   test "a tool the application does not have is an error the model reads" do
-    assert {:error, _} = Test.Assistant.run(%{user: nil}, "list_chat_messages", %{})
-    assert {:error, _} = Test.Assistant.run(%{user: nil}, "drop_everything", %{})
+    assert {:error, _} = ShopFloor.Assistant.run(%{user: nil}, "list_chat_messages", %{})
+    assert {:error, _} = ShopFloor.Assistant.run(%{user: nil}, "drop_everything", %{})
   end
 end
 
-=== test/test_web/chat_test.exs
-defmodule TestWeb.ChatTest do
+=== test/shop_floor_web/chat_test.exs
+defmodule ShopFloorWeb.ChatTest do
   use ExUnit.Case, async: false
 
   import PhoenixTest
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Test.Repo)
-    Ecto.Adapters.SQL.Sandbox.mode(Test.Repo, {:shared, self()})
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(ShopFloor.Repo)
+    Ecto.Adapters.SQL.Sandbox.mode(ShopFloor.Repo, {:shared, self()})
     LagrangeAi.Fake.reset()
     LagrangeAi.Limiter.clear()
     :ok
@@ -1042,13 +1044,15 @@ defmodule TestWeb.ChatTest do
     |> assert_has("[data-chat=message][data-role=assistant]", text: "OK.", timeout: 5_000)
 
     Phoenix.ConnTest.build_conn()
-    |> LagrangeTestKit.ConnCase.as_owner(:test)
+    |> LagrangeTestKit.ConnCase.as_owner(:shop_floor)
     |> visit("/owner/chats")
     |> assert_has("[data-chat=conversation]", text: "Is there parking?")
 
     assert Phoenix.ConnTest.build_conn()
-           |> Phoenix.ConnTest.dispatch(TestWeb.Endpoint, :get, "/owner/chats", nil)
+           |> Phoenix.ConnTest.dispatch(ShopFloorWeb.Endpoint, :get, "/owner/chats", nil)
            |> Map.get(:status) == 401
   end
 end
 
+=== test/test_helper.exs
+ExUnit.start()

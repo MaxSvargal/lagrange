@@ -5,7 +5,7 @@
 ]
 
 === README.md
-  # Elixir.Test
+  # Elixir.ShopFloor
 
   **TODO: Add description**
 
@@ -17,14 +17,14 @@
   ```elixir
   def deps do
     [
-      {:test, "~> 0.1.0"}
+      {:shop_floor, "~> 0.1.0"}
     ]
   end
   ```
 
   Documentation can be generated with [ExDoc](https://github.com/elixir-lang/ex_doc)
   and published on [HexDocs](https://hexdocs.pm). Once published, the docs can
-  be found at <https://hexdocs.pm/test>.
+  be found at <https://hexdocs.pm/shop_floor>.
 
 === config/runtime.exs
 import Config
@@ -36,8 +36,8 @@ db_address =
     do: [socket_dir: db_host],
     else: [hostname: db_host]
 
-config :test,
-       Test.Repo,
+config :shop_floor,
+       ShopFloor.Repo,
        db_address ++
          [
            port: String.to_integer(System.fetch_env!("LAGRANGE_DB_PORT")),
@@ -81,10 +81,10 @@ if config_env() != :test do
     fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
 end
 
-=== lib/test.ex
-defmodule Elixir.Test do
+=== lib/shop_floor.ex
+defmodule Elixir.ShopFloor do
   @moduledoc """
-  Documentation for `Elixir.Test`.
+  Documentation for `Elixir.ShopFloor`.
   """
 
   @doc """
@@ -92,7 +92,7 @@ defmodule Elixir.Test do
 
   ## Examples
 
-      iex> Elixir.Test.hello()
+      iex> Elixir.ShopFloor.hello()
       :world
 
   """
@@ -101,14 +101,14 @@ defmodule Elixir.Test do
   end
 end
 
-=== lib/test/content.ex
-defmodule Test.Content do
+=== lib/shop_floor/content.ex
+defmodule ShopFloor.Content do
   @moduledoc "What this application stores."
 
-  use Ash.Domain, otp_app: :test
+  use Ash.Domain, otp_app: :shop_floor
 
   resources do
-    resource(Test.Content.Order) do
+    resource(ShopFloor.Content.Order) do
       define(:place_order, action: :place)
       define(:start_order_payment, action: :start_payment)
       define(:mark_order_paid, action: :mark_paid, args: [:provider, :provider_ref])
@@ -121,22 +121,22 @@ defmodule Test.Content do
       define(:schedule_order_check, action: :schedule_check)
     end
 
-    resource(Test.Content.OrderRefund) do
+    resource(ShopFloor.Content.OrderRefund) do
       define(:request_refund, action: :request)
       define(:record_refund, action: :record)
       define(:get_refund, action: :numbered, args: [:order_id, :n])
       define(:list_pending_refunds, action: :pending)
     end
 
-    resource(Test.Content.OrderNumber) do
+    resource(ShopFloor.Content.OrderNumber) do
       define(:take_order_number, action: :take)
       define(:current_order_number, action: :current, args: [:key])
     end
   end
 end
 
-=== lib/test/content/order.ex
-defmodule Test.Content.Order do
+=== lib/shop_floor/content/order.ex
+defmodule ShopFloor.Content.Order do
   @moduledoc """
   What a shopper checked out. `:pending` until its provider reports a
   payment that succeeded for the order's total; nothing the browser
@@ -147,13 +147,13 @@ defmodule Test.Content.Order do
   """
 
   use Ash.Resource,
-    otp_app: :test,
-    domain: Test.Content,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Content,
     data_layer: AshPostgres.DataLayer
 
   postgres do
     table("orders")
-    repo(Test.Repo)
+    repo(ShopFloor.Repo)
 
     custom_statements do
       statement :provider_from_stripe_session do
@@ -266,7 +266,7 @@ defmodule Test.Content.Order do
       constraints(one_of: [:pending, :paid])
     end
 
-    attribute :lines, {:array, Test.Content.OrderLine} do
+    attribute :lines, {:array, ShopFloor.Content.OrderLine} do
       allow_nil?(false)
       public?(true)
     end
@@ -310,7 +310,7 @@ defmodule Test.Content.Order do
   end
 
   relationships do
-    has_many(:refunds, Test.Content.OrderRefund)
+    has_many(:refunds, ShopFloor.Content.OrderRefund)
   end
 
   aggregates do
@@ -329,8 +329,8 @@ defmodule Test.Content.Order do
   end
 end
 
-=== lib/test/content/order_line.ex
-defmodule Test.Content.OrderLine do
+=== lib/shop_floor/content/order_line.ex
+defmodule ShopFloor.Content.OrderLine do
   @moduledoc "One line of an order, as it was priced when the shopper checked out."
 
   use Ash.Resource, data_layer: :embedded
@@ -342,21 +342,21 @@ defmodule Test.Content.OrderLine do
   end
 end
 
-=== lib/test/content/order_number.ex
-defmodule Test.Content.OrderNumber do
+=== lib/shop_floor/content/order_number.ex
+defmodule ShopFloor.Content.OrderNumber do
   @moduledoc """
   The order numbers a provider that keys payments by an integer takes: one per key and generation, and a number once
   taken is never taken again.
   """
 
   use Ash.Resource,
-    otp_app: :test,
-    domain: Test.Content,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Content,
     data_layer: AshPostgres.DataLayer
 
   postgres do
     table("order_numbers")
-    repo(Test.Repo)
+    repo(ShopFloor.Repo)
   end
 
   actions do
@@ -401,8 +401,8 @@ defmodule Test.Content.OrderNumber do
   end
 end
 
-=== lib/test/content/order_refund.ex
-defmodule Test.Content.OrderRefund do
+=== lib/shop_floor/content/order_refund.ex
+defmodule ShopFloor.Content.OrderRefund do
   @moduledoc """
   Money the owner gave back on a paid order. `n` numbers an order's
   refunds from 0, and one `n` is one refund however often its form is
@@ -411,13 +411,13 @@ defmodule Test.Content.OrderRefund do
   """
 
   use Ash.Resource,
-    otp_app: :test,
-    domain: Test.Content,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Content,
     data_layer: AshPostgres.DataLayer
 
   postgres do
     table("order_refunds")
-    repo(Test.Repo)
+    repo(ShopFloor.Repo)
   end
 
   actions do
@@ -478,7 +478,7 @@ defmodule Test.Content.OrderRefund do
   end
 
   relationships do
-    belongs_to :order, Test.Content.Order do
+    belongs_to :order, ShopFloor.Content.Order do
       allow_nil?(false)
       attribute_writable?(true)
     end
@@ -489,8 +489,8 @@ defmodule Test.Content.OrderRefund do
   end
 end
 
-=== lib/test/payments.ex
-defmodule Test.Payments do
+=== lib/shop_floor/payments.ex
+defmodule ShopFloor.Payments do
   @moduledoc """
   What the checkout charges and how an order becomes paid. Lines come
   from the visitor's session, which the server signs: the cart when
@@ -564,7 +564,7 @@ defmodule Test.Payments do
   defp placed(%{checkout_token: nil}), do: :none
 
   defp placed(%{checkout_token: token} = attrs) do
-    case Test.Content.get_order_by_checkout(token) do
+    case ShopFloor.Content.get_order_by_checkout(token) do
       {:ok, order} -> if same?(order, attrs), do: {:ok, order}, else: :changed
       {:error, _none} -> :none
     end
@@ -577,7 +577,7 @@ defmodule Test.Payments do
   end
 
   defp create(attrs) do
-    case Test.Content.place_order(attrs) do
+    case ShopFloor.Content.place_order(attrs) do
       {:ok, order} ->
         {:ok, order}
 
@@ -598,7 +598,8 @@ defmodule Test.Payments do
   def pay(%{state: :paid} = order, _provider, _return_url), do: {:done, order}
 
   def pay(%{total_cents: 0} = order, _provider, _return_url) do
-    with {:ok, order} <- Test.Content.mark_order_paid(order, "none", "none"), do: {:done, order}
+    with {:ok, order} <- ShopFloor.Content.mark_order_paid(order, "none", "none"),
+         do: {:done, order}
   end
 
   def pay(order, provider, return_url) do
@@ -639,7 +640,7 @@ defmodule Test.Payments do
     with {:ok, %{ref: ref, redirect: url}} <-
            provider.start(payment, return_url, Provider.key(payment)),
          {:ok, _order} <-
-           Test.Content.start_order_payment(order, %{
+           ShopFloor.Content.start_order_payment(order, %{
              provider: provider.id(),
              provider_ref: ref,
              payment_url: url,
@@ -681,7 +682,7 @@ defmodule Test.Payments do
   and never stops the others.
   """
   def reconfirm_due(now \\ Clock.now()) do
-    for order <- Test.Content.list_unsettled_orders!(now) do
+    for order <- ShopFloor.Content.list_unsettled_orders!(now) do
       try do
         reconfirm(order, now)
       rescue
@@ -697,7 +698,7 @@ defmodule Test.Payments do
     open = order |> refs() |> live(now) |> Enum.filter(&(asked(order, &1) == :open))
     waiting? = refunds_waiting?(order)
 
-    Test.Content.schedule_order_check(order, %{
+    ShopFloor.Content.schedule_order_check(order, %{
       next_check_at: next_check(order, open, waiting?, now),
       earlier_refs: Enum.reject(open, &(&1["ref"] == order.provider_ref))
     })
@@ -807,7 +808,7 @@ defmodule Test.Payments do
 
   @doc "Asks Stripe whether the order of Checkout Session `session_id` is paid."
   def confirm_session(session_id) do
-    case Test.Content.get_order_by_session(session_id) do
+    case ShopFloor.Content.get_order_by_session(session_id) do
       {:ok, order} -> confirm_order(order.id)
       {:error, _not_found} -> {:unpaid, nil}
     end
@@ -854,7 +855,7 @@ defmodule Test.Payments do
   """
   def refund(id, amount, n) do
     with {:ok, id} <- Ecto.UUID.cast(id),
-         {:ok, order} <- Test.Content.get_order(id, load: [:refunded_cents, :refund_count]),
+         {:ok, order} <- ShopFloor.Content.get_order(id, load: [:refunded_cents, :refund_count]),
          :paid <- order.state,
          {:ok, provider} <- Provider.fetch(order.provider),
          {n, ""} <- Integer.parse(to_string(n)),
@@ -874,7 +875,7 @@ defmodule Test.Payments do
   end
 
   defp numbered(order, n, amount) do
-    case Test.Content.get_refund(order.id, n) do
+    case ShopFloor.Content.get_refund(order.id, n) do
       {:ok, refund} ->
         {:ok, refund}
 
@@ -885,12 +886,12 @@ defmodule Test.Payments do
         with {:ok, cents} <- refundable(order, amount) do
           attrs = %{order_id: order.id, n: n, amount_cents: cents, currency: order.currency}
 
-          case Test.Content.request_refund(attrs) do
+          case ShopFloor.Content.request_refund(attrs) do
             {:ok, refund} ->
               {:ok, refund}
 
             {:error, reason} ->
-              case Test.Content.get_refund(order.id, n) do
+              case ShopFloor.Content.get_refund(order.id, n) do
                 {:ok, refund} -> {:ok, refund}
                 {:error, _none} -> {:error, reason}
               end
@@ -903,7 +904,7 @@ defmodule Test.Payments do
     soon = DateTime.add(Clock.now(), @first_check, :second)
 
     if is_nil(order.next_check_at) or DateTime.compare(order.next_check_at, soon) == :gt,
-      do: Test.Content.schedule_order_check(order, %{next_check_at: soon})
+      do: ShopFloor.Content.schedule_order_check(order, %{next_check_at: soon})
   end
 
   defp refundable(order, amount) do
@@ -920,7 +921,7 @@ defmodule Test.Payments do
 
   @doc "Asks the providers about every refund still pending."
   def refresh_refunds do
-    for refund <- Test.Content.list_pending_refunds!(),
+    for refund <- ShopFloor.Content.list_pending_refunds!(),
         {:ok, provider} <- [Provider.fetch(refund.order.provider)] do
       settle_refund(provider, refund.order, refund)
     end
@@ -932,7 +933,7 @@ defmodule Test.Payments do
     do: {:ok, refund}
 
   defp settle_refund(provider, order, %{provider_ref: nil} = refund) do
-    {:ok, %{refunds: refunds}} = Test.Content.get_order(order.id, load: [:refunds])
+    {:ok, %{refunds: refunds}} = ShopFloor.Content.get_order(order.id, load: [:refunds])
     earlier = Enum.filter(refunds, &(&1.n < refund.n and &1.state != :canceled))
 
     if Enum.any?(earlier, &is_nil(&1.provider_ref)),
@@ -952,7 +953,7 @@ defmodule Test.Payments do
 
       {:error, reason} ->
         Logger.warning("refund #{refund.n} of order #{order.id} was not made: #{inspect(reason)}")
-        if refused?(reason), do: Test.Content.record_refund(refund, %{state: :canceled})
+        if refused?(reason), do: ShopFloor.Content.record_refund(refund, %{state: :canceled})
         {:error, reason}
     end
   end
@@ -964,7 +965,7 @@ defmodule Test.Payments do
         {:error, _unreachable} -> :pending
       end
 
-    Test.Content.record_refund(refund, %{provider_ref: ref, state: state})
+    ShopFloor.Content.record_refund(refund, %{provider_ref: ref, state: state})
   end
 
   defp refused?({_provider, status, _body}) when status in 400..499 and status not in [409, 429],
@@ -985,21 +986,21 @@ defmodule Test.Payments do
   def orders do
     %{
       find: fn provider, ref ->
-        case Test.Content.get_order_by_payment(provider, ref) do
+        case ShopFloor.Content.get_order_by_payment(provider, ref) do
           {:ok, order} -> {:ok, order}
           {:error, _not_found} -> :error
         end
       end,
       get: &get/1,
       mark_paid: fn order, payment ->
-        Test.Content.mark_order_paid(order, payment.provider, payment.ref)
+        ShopFloor.Content.mark_order_paid(order, payment.provider, payment.ref)
       end
     }
   end
 
   defp get(id) do
     with {:ok, id} <- Ecto.UUID.cast(id),
-         {:ok, order} <- Test.Content.get_order(id) do
+         {:ok, order} <- ShopFloor.Content.get_order(id) do
       {:ok, order}
     else
       _not_found -> :error
@@ -1033,9 +1034,9 @@ defmodule Test.Payments do
   defp given_line(_malformed), do: []
 end
 
-=== lib/test/payments/order_numbers.ex
-defmodule Test.Payments.OrderNumbers do
-  @moduledoc "`LagrangePayments.OrderNumbers` over `Test.Content.OrderNumber`."
+=== lib/shop_floor/payments/order_numbers.ex
+defmodule ShopFloor.Payments.OrderNumbers do
+  @moduledoc "`LagrangePayments.OrderNumbers` over `ShopFloor.Content.OrderNumber`."
 
   @behaviour LagrangePayments.OrderNumbers
 
@@ -1073,7 +1074,7 @@ defmodule Test.Payments.OrderNumbers do
   defp take(key, generation, tries) do
     attrs = %{key: key, generation: generation, number: :rand.uniform(@max)}
 
-    case Test.Content.take_order_number(attrs) do
+    case ShopFloor.Content.take_order_number(attrs) do
       {:ok, row} ->
         {:ok, row, :new}
 
@@ -1086,17 +1087,17 @@ defmodule Test.Payments.OrderNumbers do
   end
 
   defp current(key) do
-    case Test.Content.current_order_number(key) do
+    case ShopFloor.Content.current_order_number(key) do
       {:ok, row} -> {:ok, row}
       {:error, _none} -> :none
     end
   end
 end
 
-=== lib/test/payments/sweep.ex
-defmodule Test.Payments.Sweep do
+=== lib/shop_floor/payments/sweep.ex
+defmodule ShopFloor.Payments.Sweep do
   @moduledoc """
-  Runs `Test.Payments.reconfirm_due/0` every minute. `config :test, Test.Payments.Sweep, enabled: false`
+  Runs `ShopFloor.Payments.reconfirm_due/0` every minute. `config :shop_floor, ShopFloor.Payments.Sweep, enabled: false`
   leaves it to the caller.
   """
 
@@ -1108,14 +1109,14 @@ defmodule Test.Payments.Sweep do
 
   @impl true
   def init(_opts) do
-    if Application.get_env(:test, __MODULE__, [])[:enabled] == false,
+    if Application.get_env(:shop_floor, __MODULE__, [])[:enabled] == false,
       do: :ignore,
       else: {:ok, schedule(nil)}
   end
 
   @impl true
   def handle_info(:sweep, state) do
-    Test.Payments.reconfirm_due()
+    ShopFloor.Payments.reconfirm_due()
     {:noreply, schedule(state)}
   end
 
@@ -1125,11 +1126,11 @@ defmodule Test.Payments.Sweep do
   end
 end
 
-=== lib/test/repo.ex
-defmodule Test.Repo do
+=== lib/shop_floor/repo.ex
+defmodule ShopFloor.Repo do
   @moduledoc "This application's connection to the database its sandbox owns."
 
-  use AshPostgres.Repo, otp_app: :test
+  use AshPostgres.Repo, otp_app: :shop_floor
 
   @impl true
   def installed_extensions,
@@ -1148,11 +1149,11 @@ defmodule Test.Repo do
   def min_pg_version, do: %Version{major: 14, minor: 0, patch: 0}
 end
 
-=== lib/test_web/checkout.ex
-defmodule TestWeb.Checkout do
+=== lib/shop_floor_web/checkout.ex
+defmodule ShopFloorWeb.Checkout do
   @moduledoc "The checkout's parts: the payment notice, the lines, the pay buttons and an order's status."
 
-  use TestWeb, :html
+  use ShopFloorWeb, :html
 
   @symbols %{"usd" => "$", "eur" => "€", "gbp" => "£"}
 
@@ -1280,19 +1281,19 @@ defmodule TestWeb.Checkout do
   end
 end
 
-=== lib/test_web/checkout_controller.ex
-defmodule TestWeb.CheckoutController do
+=== lib/shop_floor_web/checkout_controller.ex
+defmodule ShopFloorWeb.CheckoutController do
   @moduledoc """
   Sends the shopper to the payment page of the provider they chose for
   the lines their session holds. The order is placed `:pending` first,
   so its id names the payment.
   """
 
-  use TestWeb, :controller
+  use ShopFloorWeb, :controller
 
   require Logger
 
-  alias Test.Payments
+  alias ShopFloor.Payments
 
   def create(conn, params) do
     with {:ok, order} <-
@@ -1378,11 +1379,11 @@ defmodule TestWeb.CheckoutController do
   defp port(_scheme, port), do: ":#{port}"
 end
 
-=== lib/test_web/checkout_live.ex
-defmodule TestWeb.CheckoutLive do
-  use TestWeb, :live_view
+=== lib/shop_floor_web/checkout_live.ex
+defmodule ShopFloorWeb.CheckoutLive do
+  use ShopFloorWeb, :live_view
 
-  alias Test.Payments
+  alias ShopFloor.Payments
 
   @impl true
   def mount(_params, session, socket) do
@@ -1410,13 +1411,13 @@ defmodule TestWeb.CheckoutLive do
       <p :if={Phoenix.Flash.get(@flash, :error)} role="alert">
         {Phoenix.Flash.get(@flash, :error)}
       </p>
-      <TestWeb.Checkout.notice mode={@mode} />
+      <ShopFloorWeb.Checkout.notice mode={@mode} />
       <p :if={@mixed_currency} class="checkout-mixed-currency" role="alert">
         Your cart holds prices in more than one currency, and one payment takes only one.
         Remove the items in one currency to pay for the rest.
       </p>
-      <TestWeb.Checkout.lines lines={@lines} currency={@currency} total={not @mixed_currency} />
-      <TestWeb.Checkout.pay_button
+      <ShopFloorWeb.Checkout.lines lines={@lines} currency={@currency} total={not @mixed_currency} />
+      <ShopFloorWeb.Checkout.pay_button
         :if={not @mixed_currency}
         mode={@mode}
         lines={@lines}
@@ -1429,11 +1430,11 @@ defmodule TestWeb.CheckoutLive do
   end
 end
 
-=== lib/test_web/fake_payment_controller.ex
-defmodule TestWeb.FakePaymentController do
+=== lib/shop_floor_web/fake_payment_controller.ex
+defmodule ShopFloorWeb.FakePaymentController do
   @moduledoc "The fake provider's payment page: pays or cancels a test payment, then returns."
 
-  use TestWeb, :controller
+  use ShopFloorWeb, :controller
 
   alias LagrangePayments.Notification
   alias LagrangePayments.Providers.Fake
@@ -1450,7 +1451,7 @@ defmodule TestWeb.FakePaymentController do
 
     case settled do
       {:ok, payment} ->
-        Notification.confirm(Fake, ref, Test.Payments.orders())
+        Notification.confirm(Fake, ref, ShopFloor.Payments.orders())
         redirect(conn, external: payment.return_url)
 
       :error ->
@@ -1459,16 +1460,16 @@ defmodule TestWeb.FakePaymentController do
   end
 end
 
-=== lib/test_web/fake_payment_html.ex
-defmodule TestWeb.FakePaymentHTML do
-  use TestWeb, :html
+=== lib/shop_floor_web/fake_payment_html.ex
+defmodule ShopFloorWeb.FakePaymentHTML do
+  use ShopFloorWeb, :html
 
   def show(assigns) do
     ~H"""
     <main class="fake-payment">
       <h1>Test payment</h1>
       <p class="payment-notice test-mode" role="note">Test mode: no real payment is taken.</p>
-      <p class="amount">{TestWeb.Checkout.price(@payment.amount, @payment.currency)}</p>
+      <p class="amount">{ShopFloorWeb.Checkout.price(@payment.amount, @payment.currency)}</p>
       <form :if={@payment.status == :pending} action={"/payments/fake/" <> @payment.ref} method="post">
         <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
         <button type="submit" name="outcome" value="pay">Pay</button>
@@ -1480,13 +1481,13 @@ defmodule TestWeb.FakePaymentHTML do
   end
 end
 
-=== lib/test_web/order_confirmation_controller.ex
-defmodule TestWeb.OrderConfirmationController do
+=== lib/shop_floor_web/order_confirmation_controller.ex
+defmodule ShopFloorWeb.OrderConfirmationController do
   @moduledoc "Where a provider returns the shopper: asks the provider whether the order is paid, then says so."
 
-  use TestWeb, :controller
+  use ShopFloorWeb, :controller
 
-  alias Test.Payments
+  alias ShopFloor.Payments
 
   def show(conn, %{"order" => id}) when is_binary(id),
     do: answer(conn, Payments.confirm_order(id))
@@ -1507,31 +1508,31 @@ defmodule TestWeb.OrderConfirmationController do
   end
 end
 
-=== lib/test_web/order_confirmation_html.ex
-defmodule TestWeb.OrderConfirmationHTML do
-  use TestWeb, :html
+=== lib/shop_floor_web/order_confirmation_html.ex
+defmodule ShopFloorWeb.OrderConfirmationHTML do
+  use ShopFloorWeb, :html
 
   def show(assigns) do
     ~H"""
     <main class="order-confirmation">
       <meta :if={@status == :confirming} http-equiv="refresh" content="10" />
       <h1>Your order</h1>
-      <TestWeb.Checkout.notice mode={@mode} />
-      <TestWeb.Checkout.order_status status={@status} order={@order} />
+      <ShopFloorWeb.Checkout.notice mode={@mode} />
+      <ShopFloorWeb.Checkout.order_status status={@status} order={@order} />
     </main>
     """
   end
 end
 
-=== lib/test_web/orders_controller.ex
-defmodule TestWeb.OrdersController do
-  use TestWeb, :controller
+=== lib/shop_floor_web/orders_controller.ex
+defmodule ShopFloorWeb.OrdersController do
+  use ShopFloorWeb, :controller
 
-  alias Test.Payments
+  alias ShopFloor.Payments
 
   def index(conn, _params) do
     Payments.refresh_refunds()
-    orders = Test.Content.list_orders!(load: [:refunded_cents, :refund_count])
+    orders = ShopFloor.Content.list_orders!(load: [:refunded_cents, :refund_count])
     render(conn, :index, orders: orders)
   end
 
@@ -1561,9 +1562,9 @@ defmodule TestWeb.OrdersController do
   end
 end
 
-=== lib/test_web/orders_html.ex
-defmodule TestWeb.OrdersHTML do
-  use TestWeb, :html
+=== lib/shop_floor_web/orders_html.ex
+defmodule ShopFloorWeb.OrdersHTML do
+  use ShopFloorWeb, :html
 
   def index(assigns) do
     ~H"""
@@ -1580,12 +1581,12 @@ defmodule TestWeb.OrdersHTML do
           <tr :for={order <- @orders} data-state={order.state}>
             <td>{Calendar.strftime(order.inserted_at, "%Y-%m-%d %H:%M")}</td>
             <td>{Enum.map_join(order.lines, ", ", &"#{&1.name} × #{&1.quantity}")}</td>
-            <td>{TestWeb.Checkout.price(order.total_cents, order.currency)}</td>
+            <td>{ShopFloorWeb.Checkout.price(order.total_cents, order.currency)}</td>
             <td class="provider">{order.provider}</td>
             <td class="state">{order.state}</td>
             <td>
               <span :if={order.refunded_cents > 0} class="refunded">
-                Refunded {TestWeb.Checkout.price(order.refunded_cents, order.currency)}
+                Refunded {ShopFloorWeb.Checkout.price(order.refunded_cents, order.currency)}
               </span>
               <form
                 :if={order.state == :paid and order.refunded_cents < order.total_cents}
@@ -1600,7 +1601,7 @@ defmodule TestWeb.OrdersHTML do
                   name="amount"
                   inputmode="decimal"
                   aria-label="Amount to refund"
-                  placeholder={TestWeb.Checkout.price(order.total_cents - order.refunded_cents, order.currency)}
+                  placeholder={ShopFloorWeb.Checkout.price(order.total_cents - order.refunded_cents, order.currency)}
                 />
                 <button type="submit">Refund</button>
               </form>
@@ -1613,8 +1614,8 @@ defmodule TestWeb.OrdersHTML do
   end
 end
 
-=== lib/test_web/payment_notification_controller.ex
-defmodule TestWeb.PaymentNotificationController do
+=== lib/shop_floor_web/payment_notification_controller.ex
+defmodule ShopFloorWeb.PaymentNotificationController do
   @moduledoc """
   A payment provider's notifications. A notification only names a
   payment: the order is paid once the provider, asked again, says that
@@ -1622,9 +1623,9 @@ defmodule TestWeb.PaymentNotificationController do
   nothing.
   """
 
-  use TestWeb, :controller
+  use ShopFloorWeb, :controller
 
-  alias Test.Payments
+  alias ShopFloor.Payments
 
   def create(conn, %{"provider" => provider}) do
     {status, _outcome} = Payments.notify(provider, conn)
@@ -1634,15 +1635,15 @@ defmodule TestWeb.PaymentNotificationController do
   def stripe(conn, params), do: create(conn, Map.put(params, "provider", "stripe"))
 end
 
-=== lib/test_web/payment_settings_controller.ex
-defmodule TestWeb.PaymentSettingsController do
+=== lib/shop_floor_web/payment_settings_controller.ex
+defmodule ShopFloorWeb.PaymentSettingsController do
   @moduledoc """
   The owner's view of payments: which providers take payment, in which
   mode and currencies, which secrets are set (never their values), and
   the exact address each provider sends notifications to.
   """
 
-  use TestWeb, :controller
+  use ShopFloorWeb, :controller
 
   alias LagrangePayments.Provider
 
@@ -1699,9 +1700,9 @@ defmodule TestWeb.PaymentSettingsController do
   defp port(_scheme, port), do: ":#{port}"
 end
 
-=== lib/test_web/payment_settings_html.ex
-defmodule TestWeb.PaymentSettingsHTML do
-  use TestWeb, :html
+=== lib/shop_floor_web/payment_settings_html.ex
+defmodule ShopFloorWeb.PaymentSettingsHTML do
+  use ShopFloorWeb, :html
 
   def show(assigns) do
     ~H"""
@@ -1744,12 +1745,12 @@ defmodule TestWeb.PaymentSettingsHTML do
 end
 
 === mix.exs
-defmodule Elixir.Test.MixProject do
+defmodule Elixir.ShopFloor.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :test,
+      app: :shop_floor,
       version: "0.1.0",
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
@@ -1787,20 +1788,18 @@ end
   ]
 }
 
-=== test/test_helper.exs
-ExUnit.start()
-=== test/test_test.exs
-defmodule Elixir.TestTest do
+=== test/shop_floor_test.exs
+defmodule Elixir.ShopFloorTest do
   use ExUnit.Case
-  doctest Elixir.Test
+  doctest Elixir.ShopFloor
 
   test "greets the world" do
-    assert Elixir.Test.hello() == :world
+    assert Elixir.ShopFloor.hello() == :world
   end
 end
 
-=== test/test_web/checkout_test.exs
-defmodule TestWeb.CheckoutTest do
+=== test/shop_floor_web/checkout_test.exs
+defmodule ShopFloorWeb.CheckoutTest do
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -1809,12 +1808,12 @@ defmodule TestWeb.CheckoutTest do
 
   alias LagrangePayments.Fake
 
-  @endpoint TestWeb.Endpoint
+  @endpoint ShopFloorWeb.Endpoint
   @lines [%{"name" => "Enamel Mug", "unit_cents" => 1800, "quantity" => 2, "currency" => "usd"}]
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Test.Repo)
-    Ecto.Adapters.SQL.Sandbox.mode(Test.Repo, {:shared, self()})
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(ShopFloor.Repo)
+    Ecto.Adapters.SQL.Sandbox.mode(ShopFloor.Repo, {:shared, self()})
     Application.put_env(:lagrange_payments, :secret_key, "sk_test_application")
     on_exit(fn -> Application.delete_env(:lagrange_payments, :secret_key) end)
     :ok
@@ -1845,7 +1844,7 @@ defmodule TestWeb.CheckoutTest do
 
   defp order(session_id) do
     %{rows: [[state, paid_at]]} =
-      Test.Repo.query!(
+      ShopFloor.Repo.query!(
         "select state, paid_at from orders where stripe_session_id = $1",
         [session_id]
       )
@@ -1855,7 +1854,7 @@ defmodule TestWeb.CheckoutTest do
 
   defp order_id(session_id) do
     %{rows: [[id]]} =
-      Test.Repo.query!("select id::text from orders where provider_ref = $1", [session_id])
+      ShopFloor.Repo.query!("select id::text from orders where provider_ref = $1", [session_id])
 
     id
   end
@@ -1885,7 +1884,7 @@ defmodule TestWeb.CheckoutTest do
 
     assert redirected_to(conn, 302) == "/checkout"
     assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "not set up"
-    assert %{rows: [[1]]} = Test.Repo.query!("select count(*) from orders")
+    assert %{rows: [[1]]} = ShopFloor.Repo.query!("select count(*) from orders")
   end
 
   test "the order records the provider and the payment it opened" do
@@ -1894,7 +1893,7 @@ defmodule TestWeb.CheckoutTest do
     ref = session["id"]
 
     assert %{rows: [["stripe", ^ref, ^ref]]} =
-             Test.Repo.query!("select provider, provider_ref, stripe_session_id from orders")
+             ShopFloor.Repo.query!("select provider, provider_ref, stripe_session_id from orders")
   end
 
   test "a checkout form submitted twice opens one payment for one order" do
@@ -1903,7 +1902,7 @@ defmodule TestWeb.CheckoutTest do
     second = token |> submit() |> redirected_to(302)
 
     assert first == second
-    assert %{rows: [[id]]} = Test.Repo.query!("select id::text from orders")
+    assert %{rows: [[id]]} = ShopFloor.Repo.query!("select id::text from orders")
     assert Enum.count(Fake.sessions(), &(&1["client_reference_id"] == id)) == 1
   end
 
@@ -1998,7 +1997,7 @@ defmodule TestWeb.CheckoutTest do
     conn = build_conn() |> init_test_session(checkout_lines: lines) |> post("/checkout")
     assert redirected_to(conn, 302) == "/checkout"
     assert length(Fake.sessions()) == sessions
-    assert %{rows: [[0]]} = Test.Repo.query!("select count(*) from orders")
+    assert %{rows: [[0]]} = ShopFloor.Repo.query!("select count(*) from orders")
   end
 
   test "a paid session for another application's order is answered 200 and changes nothing" do
@@ -2020,7 +2019,7 @@ defmodule TestWeb.CheckoutTest do
       assert webhook(body, signature) |> response(200)
     end
 
-    assert %{rows: [[0]]} = Test.Repo.query!("select count(*) from orders")
+    assert %{rows: [[0]]} = ShopFloor.Repo.query!("select count(*) from orders")
   end
 
   test "without keys the fake provider's page pays the order, and a canceled one is not paid" do
@@ -2043,7 +2042,7 @@ defmodule TestWeb.CheckoutTest do
       assert build_conn() |> get(back) |> html_response(200) =~ says
 
       assert %{rows: [[^state]]} =
-               Test.Repo.query!("select state from orders where provider_ref = $1", [ref])
+               ShopFloor.Repo.query!("select state from orders where provider_ref = $1", [ref])
     end
   end
 
@@ -2061,7 +2060,7 @@ defmodule TestWeb.CheckoutTest do
     Fake.pay(session["id"])
     id = order_id(session["id"])
     build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
-    owner = fn -> as_owner(build_conn(), :test) end
+    owner = fn -> as_owner(build_conn(), :shop_floor) end
 
     for _press <- 1..2 do
       assert owner.()
@@ -2076,7 +2075,7 @@ defmodule TestWeb.CheckoutTest do
     assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "left to refund"
 
     assert %{rows: [[500, "succeeded"]]} =
-             Test.Repo.query!(
+             ShopFloor.Repo.query!(
                "select amount_cents, state from order_refunds where order_id::text = $1",
                [id]
              )
@@ -2090,7 +2089,7 @@ defmodule TestWeb.CheckoutTest do
     Fake.pay(session["id"])
     id = order_id(session["id"])
     build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
-    owner = fn -> as_owner(build_conn(), :test) end
+    owner = fn -> as_owner(build_conn(), :shop_floor) end
 
     for {status, n} <- [{409, 0}, {429, 1}] do
       Fake.answer_next_refund(status)
@@ -2108,7 +2107,7 @@ defmodule TestWeb.CheckoutTest do
              Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
 
     assert %{rows: [["succeeded"], ["succeeded"]]} =
-             Test.Repo.query!(
+             ShopFloor.Repo.query!(
                "select state from order_refunds where order_id::text = $1 order by n",
                [id]
              )
@@ -2124,7 +2123,7 @@ defmodule TestWeb.CheckoutTest do
 
   defp checks(ref) do
     %{rows: [[id, state, paid_at, started_at, next_check_at]]} =
-      Test.Repo.query!(
+      ShopFloor.Repo.query!(
         "select id::text, state, paid_at, payment_started_at, next_check_at from orders where provider_ref = $1",
         [ref]
       )
@@ -2150,7 +2149,7 @@ defmodule TestWeb.CheckoutTest do
     refute html =~ "Back to checkout"
 
     {:ok, _paid} = LagrangePayments.Providers.Fake.pay(ref)
-    assert :ok = Test.Payments.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
+    assert :ok = ShopFloor.Payments.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
     assert %{state: "paid", paid_at: %NaiveDateTime{} = paid_at, next_check_at: nil} = checks(ref)
 
     assert build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200) =~
@@ -2171,7 +2170,7 @@ defmodule TestWeb.CheckoutTest do
           nil
 
         at ->
-          :ok = Test.Payments.reconfirm_due(at)
+          :ok = ShopFloor.Payments.reconfirm_due(at)
           next = checks(ref).next_check_at
           {at, next && utc(next)}
       end)
@@ -2186,7 +2185,7 @@ defmodule TestWeb.CheckoutTest do
   end
 
   test "an order number is one per key, and a renumbered key gets one no key held" do
-    numbers = Test.Payments.OrderNumbers
+    numbers = ShopFloor.Payments.OrderNumbers
     {:ok, n, :new} = numbers.number("order-a-1")
     assert {:ok, ^n, {:existing, %DateTime{}}} = numbers.number("order-a-1")
     {:ok, m, :new} = numbers.number("order-b-1")
@@ -2209,7 +2208,7 @@ defmodule TestWeb.CheckoutTest do
     Fake.pay(session["id"])
     id = order_id(session["id"])
     build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200)
-    owner = fn -> as_owner(build_conn(), :test) end
+    owner = fn -> as_owner(build_conn(), :shop_floor) end
     intent = Fake.session(session["id"])["payment_intent"]
 
     Fake.answer_next_refund(409)
@@ -2223,7 +2222,7 @@ defmodule TestWeb.CheckoutTest do
     assert [_first, _second] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
 
     assert %{rows: [["succeeded"], ["succeeded"]]} =
-             Test.Repo.query!(
+             ShopFloor.Repo.query!(
                "select state from order_refunds where order_id::text = $1 order by n",
                [id]
              )
@@ -2232,7 +2231,7 @@ defmodule TestWeb.CheckoutTest do
   test "the payments page names each provider's secrets and exact notification address" do
     html =
       build_conn()
-      |> as_owner(:test)
+      |> as_owner(:shop_floor)
       |> put_req_header("x-forwarded-proto", "https")
       |> put_req_header("x-forwarded-host", "shop.example.com")
       |> get("/owner/payments")
@@ -2250,7 +2249,7 @@ defmodule TestWeb.CheckoutTest do
 
     html =
       build_conn()
-      |> as_owner(:test)
+      |> as_owner(:shop_floor)
       |> get("/owner/orders")
       |> html_response(200)
 
@@ -2260,3 +2259,5 @@ defmodule TestWeb.CheckoutTest do
   end
 end
 
+=== test/test_helper.exs
+ExUnit.start()

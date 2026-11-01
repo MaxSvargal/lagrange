@@ -18,7 +18,7 @@ defmodule Mix.Tasks.LagrangePayments.InstallTest do
   end
 
   defp installed(files) do
-    test_project(app: :shop_floor, files: files)
+    test_project(app_name: :shop_floor, files: files)
     |> Igniter.compose_task("lagrange_payments.install", [])
     |> written()
   end
