@@ -2428,9 +2428,8 @@ the branch it started from.
 
 ### Requirement: `testing/FR-309` — the framework tree names no old product
 
-`mix precommit` SHALL fail on a line under `packages/` or `ops/` that says
-`axonn`, in any case, unless the line is in a CHANGELOG or a row of
-`ops/baselines/old_names.tsv` covers it. Each row names a path glob, a
+`mix precommit` SHALL fail on a tracked line that says `axonn`, in any case,
+unless the line is in a CHANGELOG, in an OpenSpec change, or a row of `ops/baselines/old_names.tsv` covers it. Each row names a path glob, a
 pattern and the reason the name stays.
 
 #### Scenario: a new old name fails the gate {#testing/FR-309/S1}
@@ -2440,6 +2439,10 @@ pattern and the reason the name stays.
 #### Scenario: an allowlisted name passes {#testing/FR-309/S2}
 - **WHEN** a row covers a line's path and pattern
 - **THEN** the step reports nothing for it
+
+#### Scenario: a document is read too {#testing/FR-309/S3}
+- **WHEN** a file under `docs/` or `openspec/specs/` gains a line naming `axonn`
+- **THEN** the step reports that file and line
 
 ### Requirement: `testing/FR-310` — a package brings its own `given:` names
 
@@ -2503,6 +2506,7 @@ name SHALL start on its first unparked route.
 #### Scenario: a package with no pipeline runs the fixture {#testing/FR-312/S3}
 - **WHEN** a hosting test tagged `given: [:deployment, :run]` runs
 - **THEN** the run is on the fixture product's first route and shares the deployment's project
+
 ### Requirement: `testing/FR-901` — the test and gate load is sized from the machine it runs on
 
 The lane runner SHALL size its load at run time from one budget: the CPU
@@ -2646,3 +2650,13 @@ clone, never by symlink.
 #### Scenario: the task is absent from production {#testing/FR-087/S4}
 - **WHEN** the kit's compile paths are read for `:prod`
 - **THEN** they hold no `dev/mix_tasks`, and in `:test` the task is loaded
+
+### Requirement: `testing/FR-919` — a row that covers nothing fails the gate
+
+The `source_rules` gate step SHALL report a row of
+`ops/baselines/old_names.tsv` that covers no tracked line, so a renamed value
+cannot leave a row behind that would excuse its return.
+
+#### Scenario: a dead row is reported {#testing/FR-919/S1}
+- **WHEN** a row's glob and pattern match no line
+- **THEN** the step reports that row by its line in the allowlist
