@@ -9,7 +9,11 @@ defmodule Lagrange.ModelAccess.Extension do
   def config_keys,
     do: [
       {:lagrange_engine, Lagrange.Engine,
-       [store: [type: :atom, default: Lagrange.Platform.Ports.Store]]}
+       [store: [type: :atom, default: Lagrange.Platform.Ports.Store]]},
+      {:lagrange_model_access, Lagrange.ModelAccess.Api,
+       [api_key: [type: :string, variable: "ANTHROPIC_API_KEY"]]},
+      {:lagrange_model_access, Lagrange.ModelAccess.Images.Gemini,
+       [api_key: [type: :string, variable: "GEMINI_API_KEY"]]}
     ]
 
   @impl Lagrange.Extension

@@ -14,7 +14,7 @@ defmodule Lagrange.Platform.TestRepo do
 
   defp connection do
     [
-      username: "axonn_app",
+      username: test_db("USER") || "lagrange_kernel_app",
       password: test_db("PASSWORD") || "app",
       hostname: test_db("HOST") || System.get_env("AXONN_DB_HOST", "localhost"),
       port: String.to_integer(test_db("PORT") || System.get_env("AXONN_DB_PORT", "5432")),

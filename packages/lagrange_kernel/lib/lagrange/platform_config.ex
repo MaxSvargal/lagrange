@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.Config do
   @moduledoc """
   The platform's processes, repo and name as the host names them (`platform/FR-009`):
   `config :lagrange_kernel, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
-  `oban:`, `product_name:` and `root_extras:`; the repo is `config :lagrange_resource, :repo`.
+  `oban:`, `product_name:` and `root_extras:`; the repo is `config :lagrange_kernel, :repo`.
   The installed packages list their extensions under `lagrange_extensions` (`platform/FR-072`).
   """
 

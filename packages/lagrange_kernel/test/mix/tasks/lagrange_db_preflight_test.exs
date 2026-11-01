@@ -15,7 +15,7 @@ defmodule Lagrange.Db.PreflightTaskTest do
   end
 
   setup do
-    with_config(:lagrange_resource, repo: ClosedRepo)
+    with_config(:lagrange_kernel, repo: ClosedRepo)
     with_env(LAGRANGE_DB_AUTOSTART: "1", AXONN_DB_AUTOSTART: nil)
   end
 

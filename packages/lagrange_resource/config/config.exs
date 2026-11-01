@@ -3,8 +3,9 @@ import Config
 config :ash, default_string_length_count: :codepoints
 
 if config_env() == :test do
+  config :lagrange_kernel, repo: Lagrange.Resource.TestRepo
+
   config :lagrange_resource,
-    repo: Lagrange.Resource.TestRepo,
     effects_outbox: Lagrange.Resource.Test.Fakes.Outbox,
     operator_access: [
       operator_check: Lagrange.Resource.Test.Fakes.OperatorCheck,

@@ -65,7 +65,7 @@ defmodule Lagrange.Product.WiringTest do
 
   for path <- framework_configs, do: import_config(path)
 
-  config :lagrange_resource, repo: ProductApp.Repo
+  config :lagrange_kernel, repo: ProductApp.Repo
 
   import_config "\#{config_env()}.exs"
   """
@@ -200,7 +200,7 @@ defmodule Lagrange.Product.WiringTest do
           [:lagrange_engine, :ash_domains],
           [:lagrange_kernel, Lagrange.Tenancy.Tenant],
           [:lagrange_storage, Lagrange.Assets.Asset],
-          [:lagrange_resource, :repo],
+          [:lagrange_kernel, :repo],
           [:lagrange_resource, :tenant_source],
           [:lagrange_kernel, Lagrange.Tenancy.Lifecycle],
           [:lagrange_engine, Lagrange.Engine, :store]
@@ -208,7 +208,7 @@ defmodule Lagrange.Product.WiringTest do
       assert get_in(after_[env], key) == get_in(before[env], key), "#{env} #{inspect(key)}"
     end
 
-    assert get_in(after_.test, [:lagrange_resource, :repo]) == ProductApp.Repo
+    assert get_in(after_.test, [:lagrange_kernel, :repo]) == ProductApp.Repo
     assert get_in(after_.test, [:lagrange_kernel, Lagrange.Platform.TestRepo]) == nil
     assert get_in(after_.test, [:lagrange_kernel, Lagrange.Webhooks]) == nil
 

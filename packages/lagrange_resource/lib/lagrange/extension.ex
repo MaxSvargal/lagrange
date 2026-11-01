@@ -40,8 +40,13 @@ defmodule Lagrange.Extension do
   @callback requires() :: [atom()]
   @doc "Named checks the boot runs before the release starts."
   @callback boot_checks() :: [{atom(), check()}]
-  @doc "`{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options` schema."
-  @callback config_keys() :: [{atom(), atom(), keyword()}]
+  @doc """
+  `{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options`
+  schema. A `nil` key means an option sits directly under `app`. An option also takes
+  `variable:`, the environment variable that sets it, `required_in:`, the environments that
+  fail without it, and `parse:`, a function from the variable's text to the value.
+  """
+  @callback config_keys() :: [{atom(), atom() | nil, keyword()}]
   @doc "Runs once the boot checks pass, before the product's tree starts."
   @callback boot() :: :ok
   @doc "The ids of the runs whose stages execute on this node, which a drain waits for."

@@ -18,6 +18,14 @@ defmodule Lagrange.Product.Info do
     end)
   end
 
+  @doc "The names the product declares in place of the ones its app derives."
+  @spec names(module()) :: keyword(String.t())
+  def names(product) do
+    for option <- [:role, :provisioner_role, :database, :test_database],
+        value = Extension.get_opt(product, [:names], option),
+        do: {option, value}
+  end
+
   @doc "The product's own notification subjects, in declaration order."
   @spec subjects(module()) :: [Subject.t()]
   def subjects(product),

@@ -26,7 +26,7 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 
 - Name the host's PubSub, task supervisor and Oban under
   `config :lagrange_kernel, Lagrange.Platform`, and the repo under
-  `config :lagrange_resource, :repo`. Read them through
+  `config :lagrange_kernel, :repo`. Read them through
   `Lagrange.Platform.Config`; never name a product's repo in platform code.
 - Start `Lagrange.Platform.Supervisor` after the repo, PubSub and Oban.
 - A package reads its environment in its `Config` module only.

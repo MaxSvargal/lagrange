@@ -92,6 +92,16 @@ defmodule Lagrange.Mailer.UnisenderGo.Credential do
     end
   end
 
+  @doc "The credential's row of the name table (`platform/FR-084`)."
+  @spec config_keys() :: {atom(), module(), keyword()}
+  def config_keys do
+    {:lagrange_kernel, __MODULE__,
+     [
+       key: [type: :string, variable: @key_variable],
+       endpoint: [type: :string, variable: "UNISENDER_GO_ENDPOINT"]
+     ]}
+  end
+
   defp setting(name) do
     :lagrange_kernel
     |> Lagrange.Config.get_env(__MODULE__, [])

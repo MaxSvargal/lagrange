@@ -13,19 +13,16 @@ defmodule LagrangeTestKit.Database do
   of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
   the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A
   `LAGRANGE_TEST_*` variable is read before its `AXONN_TEST_*` name, and
-  role setup holds both role locks (`testing/FR-292`).
+  role setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
+  its template's name (`testing/FR-921`), so two roles on one server get two templates.
   """
 
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"
-  @old_server_label "axonn.test.server"
   @owner_label "lagrange.test.owner"
-  @old_owner_label "axonn.test.owner"
-  @legacy_label "axonn.worktree"
   @run_prefix "lagrange_test_"
-  @run_prefixes ["lagrange_test_", "axonn_test_"]
   @template_prefix "lagrange_tpl_"
-  @role_locks ["axonn_test_roles", "lagrange_test_roles"]
+  @role_lock "lagrange_test_roles"
   @template_idle_seconds 3 * 24 * 3600
   @idle_minutes 30
   @gb 1024 * 1024 * 1024
@@ -101,7 +98,8 @@ defmodule LagrangeTestKit.Database do
   `{:named, url}` when `env` names a server, otherwise `{:run, run}`: a
   database cloned for this run on the shared server, or on one of its own
   with `own: true` or `LAGRANGE_TEST_FRESH_SERVER=1`. Options: `template:`, the
-  files whose contents name the template; `build:`, a function given the
+  files whose contents name the template; `role:`, the role the suite connects as, which
+  names it too; `build:`, a function given the
   template's URL that creates and fills it; `live:`, a function returning
   the templates not to drop however old.
   """
@@ -116,7 +114,9 @@ defmodule LagrangeTestKit.Database do
 
       true ->
         ensure_docker!()
-        template = if opts[:build], do: template_name(Keyword.get(opts, :template, []))
+        template =
+          if opts[:build], do: template_name(Keyword.get(opts, :template, []), opts[:role])
+
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
         own? = Keyword.get(opts, :own, renamed(env, "TEST_FRESH_SERVER") == "1")
         server = if own?, do: own_server(), else: shared_server()
@@ -164,17 +164,17 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   The template a set of files names: `lagrange_tpl_` and the first 16 hex of
-  sha256 over the server image and each file's name and contents, sorted.
-  A missing file counts as empty.
+  sha256 over the server image, the role the suite connects as, and each file's name and
+  contents, sorted. A missing file counts as empty.
   """
-  @spec template_name([Path.t()]) :: String.t()
-  def template_name(files) do
+  @spec template_name([Path.t()], String.t() | nil) :: String.t()
+  def template_name(files, role \\ nil) do
     digest =
       files
       |> Enum.map(&{Path.basename(&1), read_or_empty(&1)})
       |> Enum.sort()
       |> Enum.map(fn {name, contents} -> [name, 0, contents, 0] end)
-      |> then(&sha256([image(), 0 | &1]))
+      |> then(&sha256([image(), 0, to_string(role), 0 | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
   end
@@ -551,7 +551,7 @@ defmodule LagrangeTestKit.Database do
 
   defp build_template(server, template, build) do
     building = template <> "_building"
-    for lock <- @role_locks, do: query!(server, "SELECT pg_advisory_lock(hashtext($1))", [lock])
+    query!(server, "SELECT pg_advisory_lock(hashtext($1))", [@role_lock])
 
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
@@ -571,8 +571,7 @@ defmodule LagrangeTestKit.Database do
         ~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false)
       )
     after
-      for lock <- Enum.reverse(@role_locks),
-          do: query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [lock])
+      query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [@role_lock])
     end
   end
 
@@ -637,13 +636,8 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp reap_servers do
-    for {server, owner} <- [{@server_label, @owner_label}, {@old_server_label, @old_owner_label}],
-        {id, owner} <- servers("#{server}=own", owner),
+    for {id, owner} <- servers("#{@server_label}=own", @owner_label),
         owner_gone?(owner),
-        do: remove_server(id)
-
-    for {id, _} <- servers(@legacy_label, @legacy_label),
-        match?({:exited, _}, server_state(id)),
         do: remove_server(id)
   end
 
@@ -683,7 +677,7 @@ defmodule LagrangeTestKit.Database do
 
     templates =
       for [name, true, used] <- rows,
-          String.starts_with?(name, [@template_prefix, "axonn_tpl_"]),
+          String.starts_with?(name, @template_prefix),
           do: {name, used}
 
     case stale_templates(templates, live, System.os_time(:second)) do
@@ -700,7 +694,7 @@ defmodule LagrangeTestKit.Database do
   def dead_run_databases(names, alive?) do
     for name <- names,
         [_, pid] <- [
-          Regex.run(~r/\A(?:#{Enum.join(@run_prefixes, "|")})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
+          Regex.run(~r/\A#{@run_prefix}(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
         ],
         not alive?.(String.to_integer(pid)),
         do: name

@@ -19,7 +19,7 @@ config :lagrange_kernel, Lagrange.Tenancy.Tenant,
   member_resource: Lagrange.Accounts.Membership,
   period_platform_tokens: Lagrange.Metering.Calculations.PeriodPlatformTokens
 
-config :lagrange_resource, repo: Lagrange.Platform.TestRepo
+config :lagrange_kernel, repo: Lagrange.Platform.TestRepo
 
 if config_env() in [:dev, :test], do: config(:swoosh, :api_client, false)
 

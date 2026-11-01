@@ -33,4 +33,71 @@ defmodule Lagrange.Platform.Kernel do
 
   @impl Lagrange.Extension
   def provides, do: [:metering]
+
+  @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_kernel, nil,
+       [
+         identity_base_url: [type: :string, variable: "LAGRANGE_BASE_URL", required_in: [:prod]],
+         admin_base_url: [
+           type: :string,
+           variable: "LAGRANGE_ADMIN_HOST",
+           parse: &("https://" <> &1)
+         ],
+         identity_from: [
+           type: {:tuple, [:string, :string]},
+           variable: "LAGRANGE_IDENTITY_FROM",
+           required_in: [:prod],
+           parse: &Lagrange.Mailer.Identity.parse/1
+         ],
+         token_signing_secret: [
+           type: :string,
+           variable: "TOKEN_SIGNING_SECRET",
+           required_in: [:prod]
+         ]
+       ]},
+      {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
+       [key: [type: :string, variable: "LAGRANGE_DEIDENTIFICATION_KEY", required_in: [:prod]]]},
+      Lagrange.Mailer.UnisenderGo.Credential.config_keys()
+    ] ++ repo_rows() ++ endpoint_rows()
+  end
+
+  defp repo_rows do
+    case Lagrange.Config.get_env(:lagrange_kernel, :repo) do
+      nil ->
+        []
+
+      repo ->
+        [
+          {repo.config()[:otp_app], repo,
+           [
+             url: [type: :string, variable: "DATABASE_URL", required_in: [:prod]],
+             pool_size: [type: :pos_integer, variable: "POOL_SIZE", parse: &String.to_integer/1],
+             socket_options: [type: {:list, :atom}, variable: "ECTO_IPV6", parse: &ip_family/1]
+           ]}
+        ]
+    end
+  end
+
+  defp endpoint_rows do
+    with endpoint when endpoint != nil <- Lagrange.Config.get_env(:lagrange_web_kit, :endpoint),
+         app when app != nil <- Application.get_application(endpoint) do
+      [
+        {app, endpoint,
+         [
+           secret_key_base: [type: :string, variable: "SECRET_KEY_BASE", required_in: [:prod]],
+           url: [type: :keyword_list, variable: "PHX_HOST", parse: &public_url/1],
+           http: [type: :keyword_list, variable: "PORT", parse: &listen/1],
+           server: [type: :boolean, variable: "PHX_SERVER", parse: fn _set -> true end]
+         ]}
+      ]
+    else
+      nil -> []
+    end
+  end
+
+  defp ip_family(value), do: if(value in ~w(true 1), do: [:inet6], else: [])
+  defp public_url(host), do: [host: host, port: 443, scheme: "https"]
+  defp listen(port), do: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: String.to_integer(port)]
 end

@@ -25,6 +25,7 @@ if Code.ensure_loaded?(Igniter) do
       {:bcrypt_elixir, :log_rounds},
       {:lagrange_kernel, Lagrange.Tenancy.Tenant},
       {:lagrange_storage, Module.concat(["Lagrange.Assets.Asset"])},
+      {:lagrange_kernel, :repo},
       {:lagrange_resource, :repo},
       {:lagrange_resource, :tenant_source},
       {:lagrange_resource, :effects_outbox},

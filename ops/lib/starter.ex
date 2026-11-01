@@ -29,7 +29,7 @@ defmodule Ops.Starter do
     {"LAGRANGE_TEST_DB_HOST", nil},
     {"LAGRANGE_TEST_DB_PORT", nil},
     {"LAGRANGE_TEST_DB_NAME", nil},
-    {"LAGRANGE_TEST_DB_USER", "axonn_app"}
+    {"LAGRANGE_TEST_DB_USER", nil}
   ]
 
   @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)

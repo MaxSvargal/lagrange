@@ -18,11 +18,22 @@ defmodule Lagrange.Platform.Application do
 
   @doc false
   @spec extensions() :: [{module(), keyword()}]
-  def extensions do
-    case product() && Info.extensions(product()) do
+  def extensions, do: extensions(product())
+
+  @doc "The extensions `product` runs."
+  @spec extensions(module() | nil) :: [{module(), keyword()}]
+  def extensions(product) do
+    case product && Info.extensions(product) do
       nil -> Enum.map(default_extensions(), &{&1, []})
       registered -> Enum.map(registered, &{&1.module, &1.options})
     end
+  end
+
+  @doc "Every module whose callbacks `product` gathers: the kernel's, always-on, then registered."
+  @spec contributors(module() | nil) :: [module()]
+  def contributors(product) do
+    kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
+    kernel ++ Enum.map(extensions(product), &elem(&1, 0))
   end
 
   defp contributors do
@@ -278,11 +289,20 @@ defmodule Lagrange.Platform.Application do
     for {extension, _options} <- contributors(),
         {app, key, schema} <- Extension.get(extension, :config_keys),
         {option, spec} <- schema,
-        message = invalid_key(Lagrange.Config.get_env(app, key, []), option, spec),
+        message = invalid_key(config_at(app, key, option), option, Lagrange.Product.Names.schema(spec)),
         message != nil do
       {:error, "#{inspect(extension)}: `config :#{app}, #{inspect(key)}, #{option}:` #{message}."}
     end
   end
+
+  defp config_at(app, nil, option) do
+    case Lagrange.Config.fetch_env(app, option) do
+      {:ok, value} -> [{option, value}]
+      :error -> []
+    end
+  end
+
+  defp config_at(app, key, _option), do: Lagrange.Config.get_env(app, key, [])
 
   defp invalid_key(config, option, spec) do
     values = if Keyword.keyword?(config), do: Keyword.take(config, [option]), else: []

@@ -350,7 +350,11 @@ defmodule LagrangeTestKit do
     build = opts[:build] || (&migrate_into(repos, migrations, &1))
     name = to_string(Mix.Project.config()[:app])
 
-    case Database.open(env, name, template: files ++ List.wrap(opts[:template]), build: build) do
+    case Database.open(env, name,
+           template: files ++ List.wrap(opts[:template]),
+           role: role(repos),
+           build: build
+         ) do
       {:named, url} ->
         if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
 
@@ -377,6 +381,9 @@ defmodule LagrangeTestKit do
         end
     end
   end
+
+  defp role([repo | _]), do: repo.config()[:username]
+  defp role([]), do: nil
 
   defp after_last_run(closer) do
     repeats = ExUnit.configuration()[:repeat_until_failure] || 0

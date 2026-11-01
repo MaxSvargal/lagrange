@@ -2,7 +2,7 @@ defmodule Lagrange.Product.Dsl do
   @moduledoc """
   The sections of a product declaration (`platform/FR-035`): `identity`,
   `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
-  (`platform/FR-037`) and `extensions` (`platform/FR-072`).
+  (`platform/FR-037`), `extensions` (`platform/FR-072`) and `names` (`platform/FR-084`).
   """
   @moduledoc tier: :internal
 
@@ -25,6 +25,17 @@ defmodule Lagrange.Product.Dsl do
         type: :module,
         doc: "The payment provider module the billing extension charges through."
       ]
+    ]
+  }
+
+  @names %Spark.Dsl.Section{
+    name: :names,
+    describe: "Departures from the names the app name derives.",
+    schema: [
+      role: [type: :string, doc: "The database role the product connects as."],
+      provisioner_role: [type: :string, doc: "The role that provisions tenant databases."],
+      database: [type: :string, doc: "The production database."],
+      test_database: [type: :string, doc: "The test database a named server holds."]
     ]
   }
 
@@ -160,6 +171,7 @@ defmodule Lagrange.Product.Dsl do
 
   use Spark.Dsl.Extension,
     sections: [
+      @names,
       @identity,
       @notifications,
       @guidance,

@@ -53,14 +53,14 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
     @describetag scenario: "testing/FR-292/S3"
 
     @tag subject: "testing/FR-292/S3"
-    test "a role setup waits for the old pin's lock on the same server", %{tmp_dir: dir} do
+    test "a role setup waits for another suite's role lock on the same server", %{tmp_dir: dir} do
       if System.get_env("DATABASE_URL"), do: flunk("needs the kit's own test server")
 
       {:run, run} = Database.open(%{}, "fr292")
       on_exit(fn -> Database.close(run) end)
-      {:ok, old_pin} = Postgrex.start_link(url_opts(run.url))
+      {:ok, holder} = Postgrex.start_link(url_opts(run.url))
 
-      Postgrex.query!(old_pin, "SELECT pg_advisory_lock(hashtext('axonn_test_roles'))", [])
+      Postgrex.query!(holder, "SELECT pg_advisory_lock(hashtext('lagrange_test_roles'))", [])
 
       file = Path.join(dir, "template")
       File.write!(file, "fr292 #{System.unique_integer([:positive])}")
@@ -72,18 +72,18 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
             template: [file],
             build: fn url ->
               send(parent, :built)
-              Postgrex.query!(old_pin, ~s(CREATE DATABASE "#{database(url)}"), [])
+              Postgrex.query!(holder, ~s(CREATE DATABASE "#{database(url)}"), [])
             end
           )
         end)
 
       refute_receive :built, 500
-      Postgrex.query!(old_pin, "SELECT pg_advisory_unlock(hashtext('axonn_test_roles'))", [])
+      Postgrex.query!(holder, "SELECT pg_advisory_unlock(hashtext('lagrange_test_roles'))", [])
       assert_receive :built, 30_000
 
       {:run, second} = Task.await(task, 60_000)
       Database.close(second)
-      drop_template(old_pin, Database.template_name([file]))
+      drop_template(holder, Database.template_name([file]))
     end
   end
 

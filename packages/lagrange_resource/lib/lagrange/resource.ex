@@ -192,9 +192,9 @@ defmodule Lagrange.Resource do
       Lagrange.Resource.Verifiers.TimeOrderedKey
     ]
 
-  @doc "The repo `config :lagrange_resource, :repo` names (`engine/FR-442`)."
+  @doc "The repo `config :lagrange_kernel, :repo` names (`engine/FR-442`)."
   @spec repo() :: module()
-  def repo, do: Lagrange.Config.fetch_env!(:lagrange_resource, :repo)
+  def repo, do: Lagrange.Config.fetch_env!(:lagrange_kernel, :repo)
 
   @doc """
   The repo the named system paths (purge, export) read and write across

@@ -6,10 +6,10 @@
 
 ## 2. Names and runtime
 
-- [ ] 2.1 Add `Lagrange.Product.Names`, `variable:` on `config_keys/0`, the extension rows and the DSL overrides as D2 says; verify `platform/FR-084/S1` and `S2`.
-- [ ] 2.2 Add `Lagrange.Product.Runtime.config/2`; verify `platform/FR-087/S1` and `S2`; oracle: a built release boots with only the table's variables.
-- [ ] 2.3 Make the template's roles follow the running suite's repo, and put the role in its fingerprint; verify `testing/FR-921/S1` and `S2`.
-- [ ] 2.4 Remove `axonn_app` from `TestRepo` and `ops/lib/starter.ex`, and `axonn_test_roles` from `database.ex`; verify `Starter.check/2` passes; oracle: `grep axonn_app packages/*/lib ops/lib` finds only the hosting contract.
+- [x] 2.1 Add `Lagrange.Product.Names`, `variable:` on `config_keys/0`, the extension rows and the DSL overrides as D2 says; verify `platform/FR-084/S1` and `S2`.
+- [x] 2.2 Add `Lagrange.Product.Runtime.config/2`; verify `platform/FR-087/S1` and `S2`; oracle: a built release boots with only the table's variables.
+- [x] 2.3 Make the template's roles follow the running suite's repo, and put the role in its fingerprint; verify `testing/FR-921/S1` and `S2`.
+- [x] 2.4 Remove `axonn_app` from `TestRepo` and `ops/lib/starter.ex`, and `axonn_test_roles` from `database.ex`; verify `Starter.check/2` passes; oracle: `grep axonn_app packages/*/lib ops/lib` finds only the hosting contract.
 
 ## 3. Defaults in packages
 
@@ -34,9 +34,9 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Add the connection ceiling as a shipped Gatehouse step, and write it and its ceiling file into the starter; verify `platform/FR-089/S1` and `S2`.
-- [ ] 6.2 Make `mix lagrange.upgrade` exit non-zero on unfinished work; verify `platform/FR-090/S1`; oracle: the `lagrange.exs` case that exited 0 in Reelsberry now fails.
-- [ ] 6.3 Accept inline contexts in the graph loader and the brief, and write them inline in the starter; verify `platform/FR-091/S1` and `S2`.
+- [x] 6.1 Add the connection ceiling as a shipped Gatehouse step, and write it and its ceiling file into the starter; verify `platform/FR-089/S1` and `S2`.
+- [x] 6.2 Make `mix lagrange.upgrade` exit non-zero on unfinished work; verify `platform/FR-090/S1`; oracle: the `lagrange.exs` case that exited 0 in Reelsberry now fails.
+- [x] 6.3 Accept inline contexts in the graph loader and the brief, and write them inline in the starter; verify `platform/FR-091/S1` and `S2`.
 
 ## 7. Upgrader and docs
 

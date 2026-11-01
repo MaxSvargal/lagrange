@@ -314,6 +314,22 @@ Task 1.2's verdicts, all run on a copy of Reelsberry at `7074cd7` built against 
   copy's config, `Lagrange.Engine.Config.port(:store)` in the release answers
   `Lagrange.Platform.Ports.Store`. No package needs a dependency on the package below it.
 
+Decisions section 2 took in place of a question.
+
+- `provisioner_role` answers `lagrange_provisioner` unless a product declares another. The
+  role already names no product, and deriving it would rename a role on a running tenant
+  cluster for nothing. D2's derivation holds for `role`, `database` and `test_database`.
+- The table reads `use Lagrange.Product`'s compile-time app, so `Runtime.config/2` needs no
+  loaded application to find it. It loads the app's dependency closure itself, since
+  `installed_extensions/1` looks at the loaded applications.
+- `config_keys/0` takes a `nil` key for an option directly under the app, and an option takes
+  `parse:` beside `variable:` and `required_in:`.
+- The repo key is `config :lagrange_kernel, :repo`, as D1 draws it, read at compile time by
+  `Lagrange.Resource.PlatformRepo`.
+- A package suite's role is `lagrange_kernel_app`, which `Template.build/3` hands to the
+  package's test repo as `LAGRANGE_TEST_DB_USER`. `LagrangeTestKit.start/1` puts the first
+  repo's username in the template's name.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |
