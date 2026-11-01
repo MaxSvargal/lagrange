@@ -6,7 +6,7 @@ defmodule Gatehouse.Graph.Contexts do
   under the graph's namespace, or under each of a list of them.
   """
 
-  @doc "The contexts `declared` holds: itself, or the file it names under `root`; `[]` for `nil`."
+  @doc false
   def load(_root, nil), do: []
 
   def load(root, path) when is_binary(path),

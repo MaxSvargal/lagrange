@@ -32,13 +32,6 @@ defmodule Gatehouse.ConnectionCeilingTest do
     {root, [framework]}
   end
 
-  defp keys(root, packages),
-    do:
-      for(
-        {app, key, _file} <- Connection.keys(root, Connection.framework(packages)),
-        do: {app, key}
-      )
-
   @tag scenario: "platform/FR-089/S1"
   test "a new framework key past the ceiling fails naming the key", %{tmp_dir: dir} do
     {root, fw} =
@@ -101,6 +94,7 @@ defmodule Gatehouse.ConnectionCeilingTest do
   test "what counts is read off the AST, by root key and by framework module", %{tmp_dir: dir} do
     {root, fw} =
       product(dir, %{
+        "connection.ceiling" => "0\n",
         "config/config.exs" => """
         import Config
         alias Fw.Hidden, as: H
@@ -125,16 +119,19 @@ defmodule Gatehouse.ConnectionCeilingTest do
         "apps/web/config/config.exs" => "import Config\nconfig :lagrange_fw, eight: 8\n"
       })
 
-    assert Enum.sort(keys(root, fw)) ==
-             Enum.sort(
-               lagrange_fw: ":eight",
-               lagrange_fw: ":one",
-               lagrange_fw: ":two",
-               lagrange_fw: "Fw.Open",
-               lagrange_fw: ":five",
-               product: "Fw.Hidden",
-               lagrange_fw: ":seven"
-             )
+    assert {:error, report} = Connection.verdict(root, "connection.ceiling", fw)
+    assert report =~ "7 framework keys set"
+
+    for key <- [
+          ":lagrange_fw, :one  config/config.exs",
+          ":lagrange_fw, :two  config/config.exs",
+          ":lagrange_fw, Fw.Open  config/config.exs",
+          ":lagrange_fw, :five  config/config.exs",
+          ":product, Fw.Hidden  config/config.exs",
+          ":lagrange_fw, :seven  config/config.exs",
+          ":lagrange_fw, :eight  apps/web/config/config.exs"
+        ],
+        do: assert(report =~ key)
   end
 
   @tag subject: "Gatehouse.Connection.verdict/3/config-is-not-evaluated"

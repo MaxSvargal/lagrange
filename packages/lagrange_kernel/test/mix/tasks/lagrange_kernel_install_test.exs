@@ -155,7 +155,7 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
       "../../../../*"
       |> Path.expand(__DIR__)
       |> Path.wildcard()
-      |> Gatehouse.Graph.Surface.packages()
+      |> Enum.filter(&File.exists?(Path.join(&1, "api.snapshot")))
 
     assert {:ok, report} = Gatehouse.Connection.verdict(dir, "connection.ceiling", packages)
     assert report =~ "at the ceiling"

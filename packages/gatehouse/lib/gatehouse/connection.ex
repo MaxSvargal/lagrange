@@ -18,24 +18,8 @@ defmodule Gatehouse.Connection do
 
   @config_files ["config/**/*.exs", "apps/*/config/**/*.exs"]
 
-  @type framework :: {apps :: MapSet.t(String.t()), modules :: MapSet.t(module())}
+  @type framework :: {apps :: MapSet.t(String.t()), modules :: MapSet.t(String.t())}
   @type key :: {app :: atom(), key :: String.t(), file :: String.t()}
-
-  @doc "The app names and modules `packages` hold."
-  @spec framework([Path.t()]) :: framework()
-  def framework(packages \\ Surface.packages()),
-    do: {MapSet.new(packages, &Path.basename/1), Surface.defined(packages)}
-
-  @doc "Each framework key the config files under `root` set, sorted."
-  @spec keys(Path.t(), framework()) :: [key()]
-  def keys(root, framework) do
-    @config_files
-    |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
-    |> Enum.flat_map(fn path ->
-      in_source(File.read!(path), Path.relative_to(path, root), framework)
-    end)
-    |> Enum.sort()
-  end
 
   @doc """
   `{:ok, report}` when the count of framework keys the config files under
@@ -58,6 +42,20 @@ defmodule Gatehouse.Connection do
         new = keys -- at_head(root, keys, framework)
         report(count, Gatehouse.DocRules.read_ceiling(text), ceiling, keys, new)
     end
+  end
+
+  defp framework(packages),
+    do:
+      {MapSet.new(packages, &Path.basename/1), MapSet.new(Surface.defined(packages), &inspect/1)}
+
+  @spec keys(Path.t(), framework()) :: [key()]
+  defp keys(root, framework) do
+    @config_files
+    |> Enum.flat_map(&Path.wildcard(Path.join(root, &1)))
+    |> Enum.flat_map(fn path ->
+      in_source(File.read!(path), Path.relative_to(path, root), framework)
+    end)
+    |> Enum.sort()
   end
 
   defp report(count, ceiling, path, keys, new) do
@@ -107,22 +105,18 @@ defmodule Gatehouse.Connection do
           {node, found}
       end)
 
-    for {app, key} <- found, do: {app, label(key), file}
+    for {app, key} <- found, do: {app, key, file}
   end
 
-  defp root_keys(keyword, [], _aliases) when is_list(keyword), do: Keyword.keys(keyword)
-  defp root_keys({:__aliases__, _meta, parts}, _rest, aliases), do: [module(parts, aliases)]
-  defp root_keys(atom, _rest, _aliases) when is_atom(atom), do: [atom]
+  defp root_keys(keyword, [], _aliases) when is_list(keyword),
+    do: for({key, _value} <- keyword, is_atom(key), do: inspect(key))
+
+  defp root_keys({:__aliases__, meta, parts}, _rest, aliases),
+    do: [Macro.to_string({:__aliases__, meta, PackageSurface.resolve(parts, aliases)})]
+
+  defp root_keys(atom, _rest, _aliases) when is_atom(atom), do: [inspect(atom)]
   defp root_keys(other, _rest, _aliases), do: [Macro.to_string(other)]
-
-  defp module(parts, aliases) do
-    resolved = PackageSurface.resolve(parts, aliases)
-    if Enum.all?(resolved, &is_atom/1), do: Module.concat(resolved), else: Macro.to_string(parts)
-  end
 
   defp framework?({app, key}, {apps, modules}),
     do: MapSet.member?(apps, Atom.to_string(app)) or MapSet.member?(modules, key)
-
-  defp label(key) when is_atom(key), do: inspect(key)
-  defp label(key), do: key
 end

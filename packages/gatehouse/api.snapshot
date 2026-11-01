@@ -158,6 +158,8 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.Connection.verdict/2
+fun Gatehouse.Connection.verdict/3
 fun Gatehouse.DepsAudit.report/4
 fun Gatehouse.DepsAudit.run/1
 fun Gatehouse.DocRules.blocks/1
@@ -589,6 +591,7 @@ module Gatehouse.CompileConnected
 module Gatehouse.Complexity
 module Gatehouse.Config
 module Gatehouse.Config.Section
+module Gatehouse.Connection
 module Gatehouse.Deprecations
 module Gatehouse.DepsAudit
 module Gatehouse.DocRules
@@ -670,6 +673,7 @@ module Mix.Tasks.Gatehouse.Brief
 module Mix.Tasks.Gatehouse.Codemap
 module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.Complexity
+module Mix.Tasks.Gatehouse.Connection
 module Mix.Tasks.Gatehouse.Deprecations
 module Mix.Tasks.Gatehouse.DepsAudit
 module Mix.Tasks.Gatehouse.DocRules
