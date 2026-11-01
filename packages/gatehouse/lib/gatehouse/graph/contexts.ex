@@ -1,9 +1,18 @@
 defmodule Gatehouse.Graph.Contexts do
   @moduledoc """
   The context declaration: each context's layer, `rank`, `exports` and
-  directory, as `{name, opts}` pairs or a map of them. A name is a module or
-  a segment under the graph's namespace, or under each of a list of them.
+  directory, as `{name, opts}` pairs or a map of them, written in `.gatehouse.exs`
+  or in the file it names (`platform/FR-091`). A name is a module or a segment
+  under the graph's namespace, or under each of a list of them.
   """
+
+  @doc "The contexts `declared` holds: itself, or the file it names under `root`; `[]` for `nil`."
+  def load(_root, nil), do: []
+
+  def load(root, path) when is_binary(path),
+    do: root |> Path.join(path) |> Code.eval_file() |> elem(0)
+
+  def load(_root, contexts), do: contexts
 
   @doc "`contexts` as a map of name to a map of its options."
   def normalize(contexts), do: Map.new(contexts, fn {name, opts} -> {name, Map.new(opts)} end)

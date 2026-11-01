@@ -70,7 +70,7 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.graph --check",
       run: task("gatehouse.graph", ["--check"]),
       needs: [@compile_step],
-      fix: {:edit, "the reference above: name an export, or list it in the contexts file"}
+      fix: {:edit, "the reference above: name an export, or list it in the context declaration"}
     }
   end
 
