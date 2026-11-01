@@ -90,10 +90,10 @@ false` would run in no shard at all.
   implies `--trace`. Profile with an external wall clock.
 * **CI jobs declare `timeout-minutes`**, set several times above the
   measurement.
-* **The Axonn product's `Axonn.TestSupport.Watchdog`** is an ExUnit
-  formatter in its `test_helper.exs` files: a run that stops making progress prints what last
+* **`LagrangeTestKit.Watchdog`** is an ExUnit formatter, a suite's `watchdog:`:
+  a run that stops making progress prints what last
   started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
-  `LAGRANGE_INTEGRATION_CLI=1`; `AXONN_TEST_SILENCE_MS` overrides it for one
+  `LAGRANGE_INTEGRATION_CLI=1`; `LAGRANGE_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 
 ## A browser step that failed

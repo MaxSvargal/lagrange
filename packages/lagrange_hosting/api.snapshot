@@ -171,6 +171,7 @@ fun Lagrange.Hosting.Destroy.destroy_sandbox/2
 fun Lagrange.Hosting.Egress.allowed_for/1
 fun Lagrange.Hosting.Egress.apply/1
 fun Lagrange.Hosting.Egress.enforced?/1
+fun Lagrange.Hosting.Extension.suite/0
 fun Lagrange.Hosting.FullstackImage.Builder.run/0
 fun Lagrange.Hosting.FullstackImage.Builder.run/1
 fun Lagrange.Hosting.FullstackImage.bake_digest/0
@@ -574,6 +575,9 @@ fun Lagrange.Hosting.StripeConnect.delete_endpoint/2
 fun Lagrange.Hosting.StripeConnect.describe/1
 fun Lagrange.Hosting.StripeConnect.endpoints/1
 fun Lagrange.Hosting.StripeConnect.exchange/1
+fun Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
+fun Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/0
+fun Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
 fun Lagrange.Hosting.Telemetry.events/0
 fun Lagrange.Hosting.Telemetry.preview_events/0
 fun Lagrange.Hosting.Telemetry.preview_mechanism_resolved/3
@@ -869,6 +873,8 @@ module Lagrange.Hosting.StatusWatcher.Cadence
 module Lagrange.Hosting.StoreSnapshot
 module Lagrange.Hosting.StoreSnapshots
 module Lagrange.Hosting.StripeConnect
+module Lagrange.Hosting.Suite.DatabaseSweeper
+module Lagrange.Hosting.Suite.SandboxReaper
 module Lagrange.Hosting.Telemetry
 module Lagrange.Hosting.Template
 module Lagrange.Hosting.TenantLifecycle

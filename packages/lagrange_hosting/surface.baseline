@@ -536,6 +536,7 @@ product Lagrange.Hosting.stop_sandbox/2
 product Lagrange.Hosting.topic/1
 product Lagrange.Hosting.warm_preview/1
 test-only Lagrange.Hosting.Beam.Admission.register/1
+test-only Lagrange.Hosting.Extension.suite/0
 test-only Lagrange.Hosting.FullstackImage.bake_inputs/0
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.Registry.required_callbacks/0
@@ -549,6 +550,8 @@ test-only Lagrange.Hosting.Routing.PostfixWords.count/0
 test-only Lagrange.Hosting.Script.tail/2
 test-only Lagrange.Hosting.StoreSnapshots.list/1
 test-only Lagrange.Hosting.StoreSnapshots.restore/2
+test-only Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
+test-only Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
 test-only Lagrange.Hosting.Test.Generators.environment/1
 test-only Lagrange.Hosting.Test.Mechanism.calls/0
 test-only Lagrange.Hosting.Test.Mechanism.calls/1

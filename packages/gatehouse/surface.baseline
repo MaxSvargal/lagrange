@@ -311,7 +311,6 @@ product Gatehouse.Tests.Closure.affected/3
 product Gatehouse.Tests.Closure.closure/3
 product Gatehouse.Tests.Closure.key/3
 product Gatehouse.Tests.Closure.unpassed/3
-product Gatehouse.Tests.Speed.after_suite/3
 product Gatehouse.Tests.Store.misses/2
 product Gatehouse.Tests.Store.passed?/2
 product Gatehouse.Tests.Store.record/2

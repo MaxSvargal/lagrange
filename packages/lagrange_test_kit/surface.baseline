@@ -7,6 +7,7 @@ dead LagrangeTestKit.Ports.expect_port/3
 dead LagrangeTestKit.Ports.stub_port/2
 dead LagrangeTestKit.Seed.seed!/2
 dead LagrangeTestKit.Shares.capacities/1
+dead LagrangeTestKit.Watchdog.after_suite/1
 dead LagrangeTestKit.migration_paths/0
 dead LagrangeTestKit.surface/0
 own-package LagrangeTestKit.ConnCase.as_owner/2
@@ -42,6 +43,7 @@ product LagrangeTestKit.Shares.start_link/1
 product LagrangeTestKit.TenantIsolation.assert_isolated/2
 product LagrangeTestKit.on?/1
 test-only LagrangeTestKit.Database.url_for/3
+test-only LagrangeTestKit.NetworkGuard.install/1
 env lib/lagrange_test_kit.ex 3
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
