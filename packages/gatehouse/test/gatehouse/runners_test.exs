@@ -34,6 +34,7 @@ defmodule Gatehouse.RunnersTest do
       assert output =~ "fix: run `mix format`"
     end
 
+    @tag subject: "verification/FR-082/S3"
     @tag :lefthook
     test "lefthook pre-commit fails over a blocking defect" do
       dir = project()

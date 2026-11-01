@@ -2270,6 +2270,13 @@ verification/FR-080	289cda5086d1
 	verification/FR-080/S1	761f8746e000
 	verification/FR-080/S2	574eb006564e
 	verification/FR-080/S3	01c23c47affc
+verification/FR-081	8c2188f75dd4
+	verification/FR-081/S1	d7555413fb62
+	verification/FR-081/S2	0fc381cc2566
+verification/FR-082	b333d5f13a25
+	verification/FR-082/S1	b2ae4c086de9
+	verification/FR-082/S2	2135ef3b7725
+	verification/FR-082/S3	4201a87b88f7
 verification/FR-083	7752c484e475
 	verification/FR-083/S1	a46f63bc20b6
 	verification/FR-083/S2	08ffc6a04b06

@@ -83,6 +83,7 @@ defmodule Gatehouse.StepRunTest do
   end
 
   describe "the exit contract" do
+    @tag subject: "verification/FR-082/S1"
     test "a reported finding exits zero and prints blocks: false", %{tmp_dir: dir} do
       keyword(dir)
 
@@ -104,6 +105,7 @@ defmodule Gatehouse.StepRunTest do
              } = JSON.decode!(printed())
     end
 
+    @tag subject: "verification/FR-082/S2"
     test "a blocking finding exits non-zero and prints its fix", %{tmp_dir: dir} do
       keyword(dir)
 
