@@ -1467,6 +1467,13 @@ measured tokens and cost.
 - **WHEN** the model calls the shell tool to read that path
 - **THEN** the tool returns the sandbox's denial as its result, and the loop continues
 
+#### Scenario: a file tool acts on the whole file {#model-access/FR-050/S5}
+
+- **GIVEN** a file larger than the output a tool result may carry
+- **WHEN** the model edits it, reads past that size, or globs a tree whose listing is larger
+- **THEN** the edit keeps every other byte, the read returns the lines asked for, and the glob sees every file
+- **AND** a file over the limit is refused and left unchanged, never edited in part
+
 #### Scenario: every model call is traced {#model-access/FR-050/S3}
 
 - **WHEN** an `:api` invocation makes three model calls

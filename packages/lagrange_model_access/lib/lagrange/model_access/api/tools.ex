@@ -197,7 +197,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   end
 
   defp run("Read", %{"file_path" => path} = input, place) do
-    with {:ok, body} <- Shell.run(["/bin/cat", "--", path], place) do
+    with {:ok, body} <- Shell.whole(["/bin/cat", "--", path], place) do
       offset = max((input["offset"] || 1) - 1, 0)
 
       lines =
@@ -220,7 +220,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
          %{"file_path" => path, "old_string" => old, "new_string" => new} = input,
          place
        ) do
-    with {:ok, body} <- Shell.run(["/bin/cat", "--", path], place),
+    with {:ok, body} <- Shell.whole(["/bin/cat", "--", path], place),
          {:ok, edited} <- replace(body, old, new, input["replace_all"] == true),
          {:ok, _} <- write(path, edited, place) do
       {:ok, "edited #{path}"}
@@ -230,7 +230,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   defp run("Glob", %{"pattern" => pattern} = input, place) do
     root = input["path"] || "."
 
-    with {:ok, listing} <- Shell.run(["/usr/bin/find", root, "-type", "f"], place) do
+    with {:ok, listing} <- Shell.whole(["/usr/bin/find", root, "-type", "f"], place) do
       regex = glob_regex(pattern)
 
       {:ok,

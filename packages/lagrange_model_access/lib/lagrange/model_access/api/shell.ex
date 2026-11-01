@@ -13,6 +13,7 @@ defmodule Lagrange.ModelAccess.Api.Shell do
   alias Lagrange.ModelAccess.Cli.Events
 
   @output_cap 30_000
+  @whole_limit 10_000_000
   @default_timeout_ms 120_000
 
   @type place :: %{
@@ -46,7 +47,7 @@ defmodule Lagrange.ModelAccess.Api.Shell do
     deadline = Keyword.get(opts, :timeout_ms, @default_timeout_ms)
 
     try do
-      collect(port, "", deadline)
+      collect(port, "", deadline, Keyword.get(opts, :cap, @output_cap * 2))
     after
       Cli.close_confined(port)
     end
@@ -55,11 +56,26 @@ defmodule Lagrange.ModelAccess.Api.Shell do
       {:error, "the command could not be started: " <> Exception.message(error)}
   end
 
-  defp collect(port, output, deadline) do
+  @doc """
+  Runs `argv` for output a tool acts on rather than shows: all of it, or an
+  error once it passes #{@whole_limit} bytes, never a silent part of it.
+  """
+  @spec whole([String.t()], place()) :: {:ok, String.t()} | {:error, String.t()}
+  def whole(argv, place) do
+    case run(argv, place, cap: @whole_limit + 1) do
+      {:ok, output} when byte_size(output) > @whole_limit ->
+        {:error, "the output is over #{@whole_limit} bytes"}
+
+      result ->
+        result
+    end
+  end
+
+  defp collect(port, output, deadline, cap) do
     receive do
       {^port, {:data, data}} ->
         :ok = Events.acknowledge(port, byte_size(data))
-        collect(port, capped(output <> data), deadline)
+        collect(port, capped(output <> data, cap), deadline, cap)
 
       {^port, {:exit_status, 0}} ->
         {:ok, output}
@@ -71,10 +87,8 @@ defmodule Lagrange.ModelAccess.Api.Shell do
     end
   end
 
-  defp capped(output) when byte_size(output) > @output_cap * 2,
-    do: binary_part(output, 0, @output_cap * 2)
-
-  defp capped(output), do: output
+  defp capped(output, cap) when byte_size(output) > cap, do: binary_part(output, 0, cap)
+  defp capped(output, _cap), do: output
 
   @doc "The text a tool result carries: valid UTF-8, at most the cap."
   @spec text(String.t()) :: String.t()
