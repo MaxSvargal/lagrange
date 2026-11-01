@@ -43,8 +43,9 @@ the host names.
 Set the new name when you next touch the environment. Until then the old one works.
 A read through `Lagrange.Env.renamed` logs one line naming the variable to set. The
 reads in config files, `lagrange_ai` and the pool size take the old name silently.
-No code checks the date. The window ends when the rows marked `window` in
-`ops/baselines/old_names.tsv` are deleted, with the old reads they cover.
+The window ends when the rows marked `window` in `ops/baselines/old_names.tsv` are
+deleted, with the old reads they cover. Lagrange's `old_names_window` gate fails on
+any such row left after that date. No running product checks it.
 
 | Old | New |
 |---|---|

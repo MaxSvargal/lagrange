@@ -225,13 +225,15 @@ defmodule Gatehouse.SourceRules do
   matching `globs` (`Gatehouse.Glob`), relative and sorted: `files/2` for a
   glob whose walk would enter ignored trees or follow their symlinks. Outside
   a checkout it walks `root` without following a symlink.
+  `excluded: true` also keeps what the scan's `exclude:` leaves out, for a rule
+  about every tracked line rather than shipped code.
   """
-  def listed(root, globs) do
+  def listed(root, globs, opts \\ []) do
     regex = Gatehouse.Glob.to_regex(globs)
 
     Gatehouse.SourceCache.once({:listed, root}, fn {:listed, root} -> list_files(root) end)
     |> Enum.filter(&Regex.match?(regex, &1))
-    |> Enum.reject(&excluded?/1)
+    |> Enum.reject(&(!opts[:excluded] && excluded?(&1)))
     |> Enum.uniq()
     |> Enum.sort()
   end

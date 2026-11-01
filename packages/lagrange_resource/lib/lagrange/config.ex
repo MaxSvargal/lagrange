@@ -130,9 +130,23 @@ defmodule Lagrange.Config do
   """
   @spec product_slug() :: String.t()
   def product_slug do
-    named? = get_env(:lagrange_kernel, Lagrange.Platform, [])[:product_name]
-    name = if named? || get_env(:lagrange_kernel, :product), do: product_name(), else: ""
+    configured = get_env(:lagrange_kernel, Lagrange.Platform, [])[:product_name]
+    product = get_env(:lagrange_kernel, :product)
+    # Keyed by what it derives from, since a test configures per process.
+    key = {__MODULE__, :product_slug, configured, product}
 
+    case :persistent_term.get(key, nil) do
+      nil ->
+        slug = if configured || product, do: slug(product_name()), else: slug("")
+        :persistent_term.put(key, slug)
+        slug
+
+      slug ->
+        slug
+    end
+  end
+
+  defp slug(name) do
     case name |> String.downcase() |> String.replace(~r/[^a-z0-9]/, "") do
       "" -> "lagrange"
       slug -> slug

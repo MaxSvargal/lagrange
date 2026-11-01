@@ -36,6 +36,7 @@ defmodule Lagrange.Hosting.Credentials do
   """
 
   alias Lagrange.Hosting.DataStore
+  alias Lagrange.Hosting.EnvFile
   alias Lagrange.Hosting.SandboxCredential
 
   require Ash.Query
@@ -85,10 +86,8 @@ defmodule Lagrange.Hosting.Credentials do
 
   @doc false
   @spec source_optional(String.t()) :: String.t()
-  def source_optional(workspace) do
-    "if [ -f #{workspace}/#{@env_file} ]; then . #{workspace}/#{@env_file}; " <>
-      "elif [ -f #{workspace}/#{@old_env_file} ]; then . #{workspace}/#{@old_env_file}; fi"
-  end
+  def source_optional(workspace),
+    do: EnvFile.source_optional(workspace, @env_file, @old_env_file)
 
   @doc """
   Reads the credential provisioning issued for this sandbox.
@@ -139,8 +138,6 @@ defmodule Lagrange.Hosting.Credentials do
   """
   @spec install(String.t(), Credential.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def install(workspace, %Credential{} = credential, opts \\ []) when is_binary(workspace) do
-    path = Path.join(workspace, @env_file)
-
     host =
       case Keyword.get(opts, :host) do
         host when is_binary(host) -> "PHX_HOST=#{host}\n"
@@ -149,15 +146,9 @@ defmodule Lagrange.Hosting.Credentials do
 
     text = env(credential) <> host
 
-    with :ok <- File.mkdir_p(workspace),
-         :ok <- write_private(path, text),
-         :ok <- write_private(Path.join(workspace, @old_env_file), text) do
-      {:ok, path}
+    with :ok <- File.mkdir_p(workspace) do
+      EnvFile.write(workspace, @env_file, @old_env_file, text)
     end
-  end
-
-  defp write_private(path, text) do
-    with :ok <- File.write(path, text), do: File.chmod(path, 0o600)
   end
 
   @doc """

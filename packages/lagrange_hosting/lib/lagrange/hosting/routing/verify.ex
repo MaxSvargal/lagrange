@@ -135,13 +135,15 @@ defmodule Lagrange.Hosting.Routing.Verify do
   defp txt_proof(%DomainRegistration{verification_token: nil}), do: {:error, :no_token}
 
   defp txt_proof(%DomainRegistration{verification_token: token} = registration) do
-    answers =
-      Enum.map(
-        [challenge_name(registration), "#{@old_challenge_label}.#{registration.hostname}"],
-        &published(&1, token)
-      )
+    [first | rest] =
+      Enum.uniq([
+        challenge_name(registration),
+        "#{@old_challenge_label}.#{registration.hostname}"
+      ])
 
-    if :ok in answers, do: :ok, else: hd(answers)
+    with {:error, _} = refused <- published(first, token) do
+      if Enum.any?(rest, &(published(&1, token) == :ok)), do: :ok, else: refused
+    end
   end
 
   defp published(name, token) do

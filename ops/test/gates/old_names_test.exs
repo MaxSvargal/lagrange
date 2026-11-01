@@ -40,6 +40,22 @@ defmodule Ops.Gates.OldNamesTest do
     assert message =~ "ops/baselines/old_names.tsv"
   end
 
+  @tag scenario: "testing/FR-309/S1"
+  test "a test kit's file is scanned though the other source rules leave it out", %{tmp_dir: dir} do
+    SourceRules.load()
+
+    put(
+      dir,
+      "packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex",
+      "@knob \"AXONN_NEW_KNOB\"\n"
+    )
+
+    put(dir, "ops/baselines/old_names.tsv", "packages/other/**\taxonn\tunrelated\n")
+
+    assert [%{file: "packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex", line: 1}] =
+             SourceRules.findings(dir, "old_names")
+  end
+
   @tag scenario: "testing/FR-309/S2"
   test "an allowlisted name passes", %{tmp_dir: dir} do
     SourceRules.load()
@@ -79,6 +95,22 @@ defmodule Ops.Gates.OldNamesTest do
 
     assert [%{file: "ops/baselines/old_names.tsv", line: 3}] =
              SourceRules.findings(dir, "old_names_rows")
+  end
+
+  @tag subject: "Ops.Gates.SourceRules.OldNames.window/2/window-rows-fail-past-their-end"
+  test "a window row fails the gate once its window has ended", %{tmp_dir: dir} do
+    SourceRules.load()
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "# glob\tregex\treason\npackages/*/lib/**\tAXONN_DB_\tkept\npackages/*/lib/**\tAXONN_DB_\twindow: read\n"
+    )
+
+    assert [] = SourceRules.OldNames.window(dir, ~D[2026-12-31])
+
+    assert [%{file: "ops/baselines/old_names.tsv", line: 3}] =
+             SourceRules.OldNames.window(dir, ~D[2027-01-01])
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"

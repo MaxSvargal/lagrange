@@ -13,8 +13,7 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   require Logger
 
   alias Lagrange.ModelAccess.Api.Shell
-
-  @old_mcp_server "axonn"
+  alias Lagrange.ModelAccess.ToolNames
 
   @builtin %{
     "Bash" => %{
@@ -138,9 +137,11 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   defp mcp(token, disallowed) do
     case mcp_request(token, "tools/list", %{}) do
       {:ok, %{"tools" => tools}} ->
+        refused = Enum.map(disallowed, &ToolNames.current/1)
+
         for tool <- tools,
-            name = "mcp__" <> Lagrange.Config.product_slug() <> "__" <> tool["name"],
-            name not in Enum.map(disallowed, &to_string/1) do
+            name = ToolNames.prefix() <> tool["name"],
+            name not in refused do
           %{
             "name" => name,
             "description" => tool["description"] || "",
@@ -183,14 +184,12 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     end
   end
 
-  defp platform_tool("mcp__" <> rest) do
-    case String.split(rest, "__", parts: 2) do
-      [server, tool] -> if server in [Lagrange.Config.product_slug(), @old_mcp_server], do: tool
-      _other -> nil
-    end
-  end
+  defp platform_tool(name) do
+    prefix = ToolNames.prefix()
+    current = ToolNames.current(name)
 
-  defp platform_tool(_name), do: nil
+    if String.starts_with?(current, prefix), do: String.replace_prefix(current, prefix, "")
+  end
 
   defp run("Bash", %{"command" => command} = input, place) do
     timeout = min(input["timeout"] || 120_000, 600_000)

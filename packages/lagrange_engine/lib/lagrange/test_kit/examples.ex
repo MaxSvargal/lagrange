@@ -45,10 +45,10 @@ if Mix.env() == :test do
         import ExUnitProperties, only: [property: 1, property: 2, property: 3, check: 1, check: 2]
         import Lagrange.Examples, only: [example: 2, examples: 2, inputs: 1, exercise: 1]
 
-        Module.register_attribute(__MODULE__, :axonn_examples, accumulate: true)
-        Module.register_attribute(__MODULE__, :axonn_example_values, accumulate: true)
-        @axonn_examples_subject unquote(Macro.escape(subject))
-        @axonn_examples_line unquote(__CALLER__.line)
+        Module.register_attribute(__MODULE__, :lagrange_examples, accumulate: true)
+        Module.register_attribute(__MODULE__, :lagrange_example_values, accumulate: true)
+        @lagrange_examples_subject unquote(Macro.escape(subject))
+        @lagrange_examples_line unquote(__CALLER__.line)
 
         setup tags do
           Lagrange.Engine.Test.Glue.impl().sandbox(tags)
@@ -119,9 +119,11 @@ if Mix.env() == :test do
       values = {:%{}, [], fields}
 
       quote bind_quoted: [meta: Macro.escape(meta), values: Macro.escape(values)] do
-        meta = Map.put(meta, :key, Lagrange.Examples.Info.key(@axonn_examples_subject, meta.name))
-        @axonn_examples meta
-        @axonn_example_values {meta.name, values}
+        meta =
+          Map.put(meta, :key, Lagrange.Examples.Info.key(@lagrange_examples_subject, meta.name))
+
+        @lagrange_examples meta
+        @lagrange_example_values {meta.name, values}
 
         test_name =
           ExUnit.Case.register_test(__MODULE__, __ENV__.file, meta.line, :test, meta.key,
@@ -152,9 +154,9 @@ if Mix.env() == :test do
 
     @doc false
     defmacro __before_compile__(env) do
-      subject = Module.get_attribute(env.module, :axonn_examples_subject)
-      written = env.module |> Module.get_attribute(:axonn_examples) |> Enum.reverse()
-      values = Module.get_attribute(env.module, :axonn_example_values)
+      subject = Module.get_attribute(env.module, :lagrange_examples_subject)
+      written = env.module |> Module.get_attribute(:lagrange_examples) |> Enum.reverse()
+      values = Module.get_attribute(env.module, :lagrange_example_values)
 
       derived =
         for meta <- Derive.examples(subject, written, values, env),
@@ -183,7 +185,7 @@ if Mix.env() == :test do
           end
         end
 
-      property = property(subject, Module.get_attribute(env.module, :axonn_examples_line))
+      property = property(subject, Module.get_attribute(env.module, :lagrange_examples_line))
 
       derived_clauses =
         for meta <- derived do

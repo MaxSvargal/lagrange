@@ -56,6 +56,7 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
         [] -> Plug.Conn.delete_resp_cookie(conn, cookie(), cookie_opts(conn))
         rest -> bind(conn, rest)
       end
+      |> forget_old_cookie()
 
     params = %{"challenge_id" => posted, "response" => conn.params["credential"]}
 
@@ -70,6 +71,13 @@ defmodule Lagrange.Passkeys.Strategy.Plug do
 
   defp bind(conn, ids),
     do: Plug.Conn.put_resp_cookie(conn, cookie(), ids, [sign: true] ++ cookie_opts(conn))
+
+  # A product whose slug makes the old name has one cookie, just written.
+  defp forget_old_cookie(conn) do
+    if cookie() == @old_cookie,
+      do: conn,
+      else: Plug.Conn.delete_resp_cookie(conn, @old_cookie, cookie_opts(conn))
+  end
 
   defp cookie, do: "_#{Lagrange.Config.product_slug()}_passkey"
 

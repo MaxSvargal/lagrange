@@ -22,6 +22,7 @@ defmodule Lagrange.Promoted.ReachModelsOverApi.ApiLoopTest do
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.Metering
   alias Lagrange.ModelAccess.Api
+  alias Lagrange.ModelAccess.Api.Tools
   alias Lagrange.ModelAccess.Cli
   alias Lagrange.ModelAccess.Cli.Args
   alias Lagrange.ModelAccess.Cli.Grants
@@ -164,6 +165,20 @@ defmodule Lagrange.Promoted.ReachModelsOverApi.ApiLoopTest do
     assert Enum.sort(init["tools"]) == Enum.sort(cli)
     assert [%{"tools" => offered}] = requests(agent)
     assert Enum.sort(Enum.map(offered, & &1["name"])) == Enum.sort(cli)
+  end
+
+  @tag scenario: "model-access/FR-050/S1"
+  @tag subject: "model-access/FR-050/S1/a-refusal-under-the-old-server-name"
+  test "a refusal under the old server name still narrows the platform tool", ctx do
+    token = Grants.grant(Ash.UUID.generate(), ctx.paths.cwd)
+    on_exit(fn -> Grants.revoke(token) end)
+
+    prefix = "mcp__#{Lagrange.Config.product_slug()}__"
+    offered = Tools.names(Tools.definitions([], token))
+    name = Enum.find(offered, &String.starts_with?(&1, prefix))
+    old_name = String.replace_prefix(name, prefix, "mcp__axonn__")
+
+    refute name in Tools.names(Tools.definitions([disallowed_tools: [old_name]], token))
   end
 
   @tag scenario: "model-access/FR-050/S2"

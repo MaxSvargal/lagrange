@@ -123,4 +123,45 @@ defmodule Lagrange.Accounts.PasskeyTest do
     assert {:error, %Ash.Error.Forbidden{}} = add(studio)
     assert Ash.read!(Passkey, authorize?: false) == []
   end
+
+  describe "the old challenge cookie" do
+    @secret String.duplicate("s", 64)
+
+    defp sign_in_holding(ids) do
+      signed =
+        Plug.Test.conn(:post, "/")
+        |> Map.put(:secret_key_base, @secret)
+        |> Plug.Conn.put_resp_cookie("_axonn_passkey", ids, sign: true)
+
+      strategy = AshAuthentication.Info.strategy!(Lagrange.Accounts.User, :passkey)
+
+      Plug.Test.conn(:post, "/", %{"challengeId" => hd(ids), "credential" => %{}})
+      |> Plug.Test.put_req_cookie("_axonn_passkey", signed.resp_cookies["_axonn_passkey"].value)
+      |> Map.put(:secret_key_base, @secret)
+      |> Lagrange.Passkeys.Strategy.Plug.sign_in(strategy)
+    end
+
+    defp named(name) do
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
+        Lagrange.Platform => [product_name: name]
+      })
+    end
+
+    @tag subject: "Lagrange.Passkeys.Strategy.Plug.sign_in/2/forgets-the-old-cookie"
+    test "signing in forgets it, whichever challenges remain" do
+      named("Acme")
+
+      for ids <- [["a"], ["a", "b"]] do
+        conn = sign_in_holding(ids)
+        assert conn.resp_cookies["_axonn_passkey"].max_age == 0
+      end
+    end
+
+    @tag subject: "Lagrange.Passkeys.Strategy.Plug.sign_in/2/keeps-a-product-own-cookie"
+    test "a product whose own cookie has that name keeps what remains" do
+      named("Axonn")
+
+      refute sign_in_holding(["a", "b"]).resp_cookies["_axonn_passkey"].max_age == 0
+    end
+  end
 end

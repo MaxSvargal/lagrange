@@ -25,6 +25,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
 
   alias Lagrange.Hosting.ApplicationSecret
   alias Lagrange.Hosting.ApplicationSetting
+  alias Lagrange.Hosting.EnvFile
   alias Lagrange.Hosting.Environment
   alias Lagrange.Storage.Filesystem
 
@@ -37,10 +38,8 @@ defmodule Lagrange.Hosting.ApplicationEnv do
 
   @doc false
   @spec source_optional(String.t()) :: String.t()
-  def source_optional(workspace) do
-    "if [ -f #{workspace}/#{@env_file} ]; then . #{workspace}/#{@env_file}; " <>
-      "elif [ -f #{workspace}/#{@old_env_file} ]; then . #{workspace}/#{@old_env_file}; fi"
-  end
+  def source_optional(workspace),
+    do: EnvFile.source_optional(workspace, @env_file, @old_env_file)
 
   @doc """
   The file's text: one `NAME='value'` line per secret.
@@ -70,19 +69,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   """
   @spec install(String.t(), [map()]) :: {:ok, String.t()} | {:error, term()}
   def install(workspace, secrets) when is_binary(workspace) do
-    path = Path.join(workspace, @env_file)
-    text = env(secrets ++ frame_ancestors())
-
-    with :ok <- write_private(path, text),
-         :ok <- write_private(Path.join(workspace, @old_env_file), text) do
-      {:ok, path}
-    end
-  end
-
-  defp write_private(path, text) do
-    with :ok <- File.touch(path),
-         :ok <- File.chmod(path, 0o600),
-         do: File.write(path, text)
+    EnvFile.write(workspace, @env_file, @old_env_file, env(secrets ++ frame_ancestors()))
   end
 
   defp frame_ancestors do

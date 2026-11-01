@@ -29,8 +29,11 @@ defmodule Lagrange.Accounts.VerifyEmailDomain do
         txt_fun \\ &Lagrange.Verification.Resolver.txt/1
       )
       when is_function(txt_fun, 1) do
-    answers = domain |> EmailDomainClaim.join_names() |> Enum.map(&published(&1, token, txt_fun))
-    if :ok in answers, do: :ok, else: hd(answers)
+    [first | rest] = EmailDomainClaim.join_names(domain)
+
+    with {:error, _} = refused <- published(first, token, txt_fun) do
+      if Enum.any?(rest, &(published(&1, token, txt_fun) == :ok)), do: :ok, else: refused
+    end
   end
 
   defp published(name, token, txt_fun) do

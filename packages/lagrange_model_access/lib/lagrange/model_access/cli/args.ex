@@ -10,6 +10,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
 
   alias Lagrange.Engine.Prompt.Boundary
   alias Lagrange.ModelAccess.Pins
+  alias Lagrange.ModelAccess.ToolNames
 
   # Half the host's `ARG_MAX`: argv and envp share one ceiling and `MuonTrap`
   # prepends its own arguments, so this errs on the safe side.
@@ -177,7 +178,8 @@ defmodule Lagrange.ModelAccess.Cli.Args do
     * `--tools` -- the built-in tool set. Defaults to `"default"` (all
       built-ins); a role that knows what it needs passes `:tools`.
     * `--disallowedTools` -- `:disallowed_tools`, built-ins taken out of the
-      `"default"` set (`model-access/FR-030`); absent when empty.
+      `"default"` set (`model-access/FR-030`) and platform tools refused under
+      their current name (`model-access/FR-059`); absent when empty.
     * `--permission-mode` -- see `permission_mode/1`; decides whether the tools
       can be used rather than merely offered.
     * `--append-system-prompt` -- `:system`'s layers (the platform preamble
@@ -212,8 +214,12 @@ defmodule Lagrange.ModelAccess.Cli.Args do
 
   defp disallowed_tools_args(opts) do
     case Keyword.get(opts, :disallowed_tools) do
-      [_ | _] = names -> ["--disallowedTools", Enum.join(names, ",")]
-      _none -> []
+      [_ | _] = names ->
+        current = names |> Enum.map(&ToolNames.current/1) |> Enum.uniq()
+        ["--disallowedTools", Enum.join(current, ",")]
+
+      _none ->
+        []
     end
   end
 

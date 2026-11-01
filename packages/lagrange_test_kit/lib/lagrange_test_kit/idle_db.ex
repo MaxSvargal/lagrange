@@ -11,7 +11,7 @@ defmodule LagrangeTestKit.IdleDb do
   @moduledoc tier: :internal
 
   @table __MODULE__
-  @handler "axonn-test-kit-idle-db"
+  @handler "lagrange-test-kit-idle-db"
 
   @doc """
   Attaches to each repo's query event and prints the idle modules after the

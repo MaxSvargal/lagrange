@@ -10,12 +10,32 @@ defmodule Ops.Gates.SourceRules.OldNames do
   @skip ~r{(^|/)(_build|deps|node_modules|tmp|cover)/|(^|/)CHANGELOG[^/]*$|^openspec/changes/}
   @old ~r/axonn/i
   @starter ~r{/priv/templates/starter/}
+  @window_ends ~D[2026-12-31]
   @message "names `axonn`: name it after the product (`Lagrange.Config.product_slug/0`) or `lagrange`/`LAGRANGE_` " <>
-             "(reading the old name until 2026-12-31), " <>
+             "(reading the old name until #{@window_ends}), " <>
              "or add a `glob<TAB>regex<TAB>reason` row to #{@allowlist} (`testing/FR-309`)"
 
   @impl true
-  def rules, do: [rule("old_names", &check/1), rule("old_names_rows", &stale/1)]
+  def rules do
+    [
+      rule("old_names", &check/1),
+      rule("old_names_rows", &stale/1),
+      rule("old_names_window", &window/1)
+    ]
+  end
+
+  @doc "The rows a rename window holds open, once `today` is past its end."
+  def window(root, today \\ Date.utc_today()) do
+    for %{line: line, glob: glob, reason: reason} <- rows(root),
+        Date.after?(today, @window_ends),
+        String.starts_with?(reason, "window"),
+        do: %{
+          file: @allowlist,
+          line: line,
+          message:
+            "the window for `#{glob}` ended on #{@window_ends}: drop the old name and this row"
+        }
+  end
 
   defp check(root) do
     rows = rows(root)
@@ -54,7 +74,10 @@ defmodule Ops.Gates.SourceRules.OldNames do
   end
 
   defp files(root) do
-    for rel <- listed(root, @globs), rel != @allowlist, not Regex.match?(@skip, rel), do: rel
+    for rel <- listed(root, @globs, excluded: true),
+        rel != @allowlist,
+        not Regex.match?(@skip, rel),
+        do: rel
   end
 
   defp rows(root) do
@@ -63,12 +86,13 @@ defmodule Ops.Gates.SourceRules.OldNames do
         for {line, n} <- text |> String.split("\n") |> Enum.with_index(1),
             line != "",
             not String.starts_with?(line, "#"),
-            [glob, pattern, _reason] <- [String.split(line, "\t", parts: 3)],
+            [glob, pattern, reason] <- [String.split(line, "\t", parts: 3)],
             do: %{
               line: n,
               glob: glob,
               paths: Gatehouse.Glob.to_regex(glob),
-              pattern: Regex.compile!(pattern)
+              pattern: Regex.compile!(pattern),
+              reason: reason
             }
 
       {:error, _} ->

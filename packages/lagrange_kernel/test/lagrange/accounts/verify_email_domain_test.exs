@@ -30,4 +30,25 @@ defmodule Lagrange.Accounts.VerifyEmailDomainTest do
                published(%{"_acme-challenge.example.com" => ["the-token"]})
              )
   end
+
+  @tag scenario: "platform/FR-083/S3"
+  test "a match at the new label asks no further, and a refusal is the new label's" do
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
+      Lagrange.Platform => [product_name: "Acme"]
+    })
+
+    only_new = fn
+      "_acme-join.example.com" -> {:ok, ["the-token"]}
+      name -> flunk("asked #{name} after the match")
+    end
+
+    assert VerifyEmailDomain.verify(@claim, only_new) == :ok
+
+    new_refuses = fn
+      "_acme-join.example.com" -> {:ok, ["other"]}
+      _old -> {:error, :nxdomain}
+    end
+
+    assert {:error, {:txt_mismatch, published: 1}} = VerifyEmailDomain.verify(@claim, new_refuses)
+  end
 end

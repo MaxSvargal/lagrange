@@ -125,8 +125,10 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
             "try_duration" => "30s",
             "try_interval" => "250ms"
           },
+          # A slot on the older release answers only the old path, so the check
+          # moves after the window (`deployment/FR-121`).
           "health_checks" => %{
-            "active" => %{"uri" => "/_lagrange/serving", "interval" => "1s", "timeout" => "1s"}
+            "active" => %{"uri" => "/_axonn/serving", "interval" => "1s", "timeout" => "1s"}
           }
         }
       ],

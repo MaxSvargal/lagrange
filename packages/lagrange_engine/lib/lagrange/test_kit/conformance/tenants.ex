@@ -42,7 +42,9 @@ if Mix.env() == :test do
             assert {:error, _} = @adapter.operator(Ash.UUIDv7.generate())
 
             assert {:error, _} =
-                     @adapter.operator_by_email("nobody-#{System.unique_integer()}@axonn.invalid")
+                     @adapter.operator_by_email(
+                       "nobody-#{System.unique_integer()}@lagrange.invalid"
+                     )
           end
         end
       end

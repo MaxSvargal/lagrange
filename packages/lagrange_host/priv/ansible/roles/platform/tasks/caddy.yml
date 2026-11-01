@@ -137,7 +137,9 @@
     cmd: |
       for slot in {{ lagrange_slots | join(' ') }}; do
         port="$(sed -n 's/^PORT=//p' /etc/{{ lagrange_product }}/slot-$slot.env)"
-        [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/_lagrange/serving")" = 200 ] && exit 0
+        for ask in /_lagrange/serving /_axonn/serving; do
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$ask")" = 200 ] && exit 0
+        done
       done
       exit 1
   register: lagrange_edge_slot_serving
@@ -157,7 +159,7 @@
 
 - name: A changed configuration waits for the first slot deploy
   ansible.builtin.debug:
-    msg: no slot answers /_lagrange/serving yet; Caddy keeps its loaded configuration and the first slot deploy reloads it
+    msg: no slot is serving yet; Caddy keeps its loaded configuration and the first slot deploy reloads it
   when:
     - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
     - lagrange_edge_slot_serving.rc | default(1) != 0

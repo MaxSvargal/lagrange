@@ -5,6 +5,7 @@ defmodule Lagrange.ModelAccess.Api.PlatformServerNameTest do
   @moduletag :tmp_dir
 
   alias Lagrange.ModelAccess.Api.Tools
+  alias Lagrange.ModelAccess.Cli.Args
   alias Lagrange.ModelAccess.Cli.Grants
 
   defmodule InspectTool do
@@ -51,5 +52,17 @@ defmodule Lagrange.ModelAccess.Api.PlatformServerNameTest do
     assert Tools.call("mcp__axonn__no_such_tool", %{}, nil, token) == current
     assert {text, true} = current
     assert text =~ "no tool named no_such_tool"
+  end
+
+  @tag scenario: "model-access/FR-059/S2"
+  test "a refusal under the old server narrows a delegated launch too" do
+    args =
+      Args.pinned_config_args(
+        disallowed_tools: ["mcp__axonn__inspect_app", "mcp__acme__inspect_app", "WebFetch"]
+      )
+
+    refused = args |> Enum.drop_while(&(&1 != "--disallowedTools")) |> Enum.at(1)
+
+    assert refused == "mcp__acme__inspect_app,WebFetch"
   end
 end

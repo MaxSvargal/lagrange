@@ -7,7 +7,7 @@ defmodule LagrangeTestKit.PoolWaits do
   @moduledoc tier: :internal
 
   @table __MODULE__
-  @handler "axonn-test-kit-pool-waits"
+  @handler "lagrange-test-kit-pool-waits"
   @threshold_ms 500
 
   @doc "Attaches to each repo's query event and prints the starved repos after the suite."

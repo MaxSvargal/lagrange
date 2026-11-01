@@ -383,6 +383,7 @@ fun Gatehouse.SourceRules.forbids/4
 fun Gatehouse.SourceRules.forbids/5
 fun Gatehouse.SourceRules.lines/4
 fun Gatehouse.SourceRules.listed/2
+fun Gatehouse.SourceRules.listed/3
 fun Gatehouse.SourceRules.main/2
 fun Gatehouse.SourceRules.main/3
 fun Gatehouse.SourceRules.names/1
