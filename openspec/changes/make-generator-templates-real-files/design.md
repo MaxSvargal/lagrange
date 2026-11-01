@@ -27,6 +27,14 @@ Large differences use variant files such as `accounts_organizations.ex`. Small o
 | Formatted | `.formatter.exs` inputs |
 | Same output | Golden files recorded by task 1.1 |
 
+### D4. Goldens and the parse check
+
+One text file holds a run's whole output, by path, so no recorded module or test is compiled, formatted or run. `Gatehouse.Tests.Golden` compares and records them, because lagrange_gen, payments, ai and kernel each need it and all four take gatehouse in test. The goldens live with the package that owns the generator, since ops cannot reach those packages. Their tests are `closure: :tree`, because a change under `priv` is outside a test's closure.
+
+A raw parse of the 49 Elixir templates fails on 38, all eex, `repo.ex.eex` among them. Rendered, all 38 parse. So the check renders eex with default assigns, per D1, and the task's oracle reads "a raw parse names `repo.ex.eex`": the file was never wrong, only unparseable before rendering. It becomes a plain file in task 2.3.
+
+`priv/base` is walked with `priv/templates`, and keeps its directory, since the verification spec and its readers name it.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

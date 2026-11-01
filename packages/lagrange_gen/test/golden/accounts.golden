@@ -1,0 +1,1052 @@
+=== .formatter.exs
+[
+  import_deps: [:phoenix],
+  inputs: ["*.{ex,exs}", "{config,lib,test}/**/*.{ex,exs}", "priv/repo/**/*.exs"]
+]
+
+=== .gatehouse.exs
+[
+  gates: [
+    precommit: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      :quarantine
+    ],
+    prepush: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      :quarantine,
+      :"test.affected"
+    ]
+  ],
+  tests: [
+    sources: ["lib/**/*.ex"],
+    tests: ["test/**/*_test.exs"],
+    globals: ["config/*.exs", "mix.lock", "test/support/**"],
+    lanes: LagrangeGen.Lanes
+  ]
+]
+
+=== assets/css/app.css
+@import "tailwindcss" source(none);
+@source "../../lib";
+
+=== assets/js/app.js
+import "phoenix_html"
+import {Socket} from "phoenix"
+import {LiveSocket} from "phoenix_live_view"
+
+const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+const liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}})
+
+liveSocket.connect()
+window.liveSocket = liveSocket
+
+=== config/config.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  url: [host: "localhost"],
+  adapter: Bandit.PhoenixAdapter,
+  pubsub_server: ShopFloor.PubSub,
+  render_errors: [formats: [html: ShopFloorWeb.ErrorHTML], layout: false],
+  live_view: [signing_salt: "shop_floor-live"]
+
+config :phoenix, :json_library, Jason
+
+config :esbuild,
+  version: "0.25.4",
+  path: System.get_env("MIX_ESBUILD_PATH"),
+  shop_floor: [
+    args: ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => System.get_env("MIX_DEPS_PATH", Path.expand("../deps", __DIR__))}
+  ]
+
+config :tailwind,
+  version: "4.1.12",
+  path: System.get_env("MIX_TAILWIND_PATH"),
+  shop_floor: [
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/css/app.css),
+    cd: Path.expand("..", __DIR__)
+  ]
+
+import_config "#{config_env()}.exs"
+
+=== config/dev.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4000],
+  check_origin: false,
+  code_reloader: true,
+  debug_errors: false,
+  secret_key_base: String.duplicate("a", 64),
+  watchers: [esbuild: {Esbuild, :install_and_run, [:shop_floor, ~w(--sourcemap=inline --watch)]}],
+  live_reload: [
+    patterns: [
+      ~r"lib/shop_floor_web/(controllers|components|live)/.*(ex|heex)$",
+      ~r"lib/shop_floor_web/(router|endpoint)\.ex$",
+      ~r"priv/static/assets/js/.*js$"
+    ]
+  ]
+
+config :phoenix, :stacktrace_depth, 20
+config :phoenix, :plug_init_mode, :runtime
+
+=== config/prod.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4000],
+  server: true
+
+=== config/runtime.exs
+import Config
+
+# Each deployment signs its sessions with its own key; a production boot
+# without one generates a key, so its sessions end at a restart.
+case System.get_env("LAGRANGE_SECRET_KEY_BASE") do
+  nil ->
+    if config_env() == :prod do
+      config :shop_floor, ShopFloorWeb.Endpoint,
+        secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48))
+    end
+
+  secret ->
+    config :shop_floor, ShopFloorWeb.Endpoint, secret_key_base: secret
+end
+
+if secret = System.get_env("TOKEN_SIGNING_SECRET") do
+  config :shop_floor, :token_signing_secret, secret
+end
+
+=== config/test.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4001],
+  secret_key_base: String.duplicate("a", 64),
+  server: false
+
+config :phoenix_test, :endpoint, ShopFloorWeb.Endpoint
+
+config :lagrange_app, test_kit: true
+
+config :logger, level: :warning
+
+config :bcrypt_elixir, log_rounds: 4
+
+=== lib/shop_floor/accounts.ex
+defmodule ShopFloor.Accounts do
+  @moduledoc "The people who sign in, their sessions and their organizations."
+
+  use Ash.Domain, otp_app: :shop_floor
+
+  resources do
+    resource ShopFloor.Accounts.User
+    resource ShopFloor.Accounts.Token
+  end
+end
+
+=== lib/shop_floor/accounts/changes/within.ex
+defmodule ShopFloor.Accounts.Changes.Within do
+  @moduledoc """
+  A create stays within the subscriber's plan limit for its rows. The count runs in the create's
+  transaction with the subscriber's row locked, so two creates cannot
+  both take the last place.
+  """
+
+  use Ash.Resource.Change
+
+  require Ash.Query
+
+  @entitlements ShopFloor.Billing.Entitlements
+
+  @impl true
+  def change(changeset, opts, context) do
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      key = opts[:key] || changeset.resource |> Module.split() |> List.last()
+
+      with subscriber when is_binary(subscriber) <- subscriber(changeset, opts, context),
+           true <- Code.ensure_loaded?(@entitlements),
+           {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
+           :ok <- lock(subscriber),
+           count when count >= limit <- count(changeset, opts, subscriber) do
+        Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
+      else
+        _within -> changeset
+      end
+    end)
+  end
+
+  defp subscriber(changeset, opts, context) do
+    cond do
+      attribute = opts[:subscriber] -> Ash.Changeset.get_attribute(changeset, attribute)
+      is_binary(changeset.tenant) -> changeset.tenant
+      match?(%{id: id} when is_binary(id), context.actor) -> context.actor.id
+      true -> nil
+    end
+  end
+
+  defp lock(subscriber) do
+    {:ok, id} = Ecto.UUID.dump(subscriber)
+    ShopFloor.Repo.query!("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [id])
+    :ok
+  end
+
+  defp count(changeset, opts, subscriber) do
+    case opts[:subscriber] do
+      nil ->
+        query =
+          if is_binary(changeset.tenant),
+            do: changeset.resource,
+            else: Ash.Query.filter(changeset.resource, user_id == ^subscriber)
+
+        Ash.count!(query, tenant: changeset.tenant, authorize?: false)
+
+      attribute ->
+        changeset.resource
+        |> Ash.Query.filter(^ref(attribute) == ^subscriber)
+        |> Ash.count!(authorize?: false)
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/checks/entitled.ex
+defmodule ShopFloor.Accounts.Checks.Entitled do
+  @moduledoc """
+  The subscriber's plan grants the operation. A role
+  that may not run it is left to `Checks.Role`; a plan that does not grant
+  it refuses with where to change the plan.
+  """
+
+  use Ash.Policy.SimpleCheck
+
+  @entitlements ShopFloor.Billing.Entitlements
+
+  @impl true
+  def describe(_opts), do: "the subscriber's plan grants the operation"
+
+  @impl true
+  def match?(actor, %{subject: subject, action: %{name: operation}}, _opts) do
+    with subscriber when is_binary(subscriber) <- subscriber(actor, subject),
+         true <- role_allows?(actor, subscriber, operation),
+         true <- Code.ensure_loaded?(@entitlements),
+         {:refused, refusal} <- apply(@entitlements, :check, [subscriber, operation]) do
+      {:error, refusal}
+    else
+      _allowed -> true
+    end
+  end
+
+  def match?(_actor, _context, _opts), do: true
+
+  defp subscriber(%{id: user_id}, _subject) when is_binary(user_id), do: user_id
+  defp subscriber(_actor, _subject), do: nil
+
+  defp role_allows?(_actor, _subscriber, _operation), do: true
+end
+
+=== lib/shop_floor/accounts/claim.ex
+defmodule ShopFloor.Accounts.Claim do
+  @moduledoc "Gives a person who signs in the rows they wrote as a visitor."
+
+  def claim(_visitor_id, _user), do: :ok
+end
+
+=== lib/shop_floor/accounts/limiter.ex
+defmodule ShopFloor.Accounts.Limiter do
+  @moduledoc """
+  Slows password guessing: past 5 attempts for one email, or 20 from one
+  address, in a window, the next attempt says how long to wait. Nothing
+  is locked.
+  """
+
+  use GenServer
+
+  @table __MODULE__
+  @limits %{email: 5, address: 20}
+
+  def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+
+  @doc "Counts an attempt against each of `keys`: `:ok`, or `{:wait, seconds}` and nothing counted."
+  def hit(keys) do
+    now = now()
+    counted = Enum.map(keys, &count(&1, now))
+
+    case counted |> Enum.map(&wait(&1, now)) |> Enum.max(fn -> 0 end) do
+      0 ->
+        :ok
+
+      seconds ->
+        refund(keys)
+        {:wait, seconds}
+    end
+  end
+
+  @doc "Takes back the attempt `hit/1` counted against each of `keys`."
+  def refund(keys) do
+    for key <- keys, do: :ets.update_counter(@table, key, {2, -1, 0, 0}, {key, 0, now()})
+    :ok
+  end
+
+  @doc "Forgets the attempts counted against `key`."
+  def forget(key), do: :ets.delete(@table, key)
+
+  def clear, do: :ets.delete_all_objects(@table)
+
+  def message(seconds),
+    do: "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
+
+  @impl true
+  def init(nil) do
+    :ets.new(@table, [:named_table, :public, :set, write_concurrency: true])
+    {:ok, nil}
+  end
+
+  defp count({kind, _value} = key, now) do
+    since = now - window()
+    :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+    count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
+    [{^key, _count, started}] = :ets.lookup(@table, key)
+    {count > :erlang.map_get(kind, @limits), started}
+  end
+
+  defp wait({false, _started}, _now), do: 0
+  defp wait({true, started}, now), do: max(div(started + window() - now + 999, 1000), 1)
+
+  defp window, do: Keyword.get(Application.get_env(:shop_floor, __MODULE__, []), :window_ms, 60_000)
+
+  defp now, do: System.monotonic_time(:millisecond)
+end
+
+=== lib/shop_floor/accounts/refusal.ex
+defmodule ShopFloor.Accounts.Refusal do
+  @moduledoc "An operation the subscriber's plan does not allow, and where to change that."
+
+  use Splode.Error, fields: [:explain, :link], class: :forbidden
+
+  def message(%{explain: explain}), do: explain
+
+  @doc "The refusal `error` carries, or nil."
+  def find(%__MODULE__{} = refusal), do: refusal
+  def find(%{errors: errors}) when is_list(errors), do: Enum.find_value(errors, &find/1)
+  def find(_error), do: nil
+end
+
+=== lib/shop_floor/accounts/secrets.ex
+defmodule ShopFloor.Accounts.Secrets do
+  @moduledoc """
+  The key session tokens are signed with: `TOKEN_SIGNING_SECRET` when it
+  is set, otherwise one derived from the endpoint's `secret_key_base`.
+  """
+
+  use AshAuthentication.Secret
+
+  def secret_for([:authentication, :tokens, :signing_secret], ShopFloor.Accounts.User, _opts, _context) do
+    case Application.get_env(:shop_floor, :token_signing_secret) do
+      secret when is_binary(secret) and byte_size(secret) >= 32 ->
+        {:ok, secret}
+
+      _unset ->
+        base = ShopFloorWeb.Endpoint.config(:secret_key_base)
+        {:ok, Base.encode64(Plug.Crypto.KeyGenerator.generate(base, "account tokens"))}
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/teams.ex
+defmodule ShopFloor.Accounts.Teams do
+  @moduledoc "Organizations, which this application has none of: each person acts alone."
+
+  def current(_user, _organization_id), do: nil
+
+  def arrive(_user, _invitation, _new?), do: nil
+end
+
+=== lib/shop_floor/accounts/token.ex
+defmodule ShopFloor.Accounts.Token do
+  @moduledoc "A signed-in session's token, stored so signing out ends it."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Accounts,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshAuthentication.TokenResource]
+
+  postgres do
+    table "tokens"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+  end
+
+  policies do
+    bypass AshAuthentication.Checks.AshAuthenticationInteraction do
+      authorize_if always()
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/user.ex
+defmodule ShopFloor.Accounts.User do
+  @moduledoc "A person who signs in with an email and a password."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Accounts,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshAuthentication]
+
+  authentication do
+    tokens do
+      enabled? true
+      token_resource ShopFloor.Accounts.Token
+      signing_secret ShopFloor.Accounts.Secrets
+      store_all_tokens? true
+      require_token_presence_for_authentication? true
+    end
+
+    add_ons do
+      log_out_everywhere do
+        apply_on_password_change? true
+      end
+    end
+
+    strategies do
+      password :password do
+        identity_field :email
+        hash_provider AshAuthentication.BcryptProvider
+        confirmation_required? false
+        registration_enabled? true
+      end
+    end
+  end
+
+  postgres do
+    table "users"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+
+    read :get_by_subject do
+      description "Get a user by the subject claim in a JWT."
+      argument :subject, :string, allow_nil?: false
+      get? true
+      prepare AshAuthentication.Preparations.FilterBySubject
+    end
+
+    read :sign_in_with_password do
+      description "Attempt to sign in using an email and password."
+      get? true
+
+      argument :email, :ci_string do
+        allow_nil? false
+      end
+
+      argument :password, :string do
+        allow_nil? false
+        sensitive? true
+      end
+
+      prepare AshAuthentication.Strategy.Password.SignInPreparation
+
+      metadata :token, :string do
+        allow_nil? false
+      end
+    end
+
+    create :register_with_password do
+      description "Register a new user with an email and password."
+
+      argument :email, :ci_string do
+        allow_nil? false
+      end
+
+      argument :password, :string do
+        allow_nil? false
+        constraints min_length: 8
+        sensitive? true
+      end
+
+      validate match(:email, ~r/^[^\s@]+@[^\s@]+$/), message: "must be an email address"
+      change set_attribute(:email, arg(:email))
+      change AshAuthentication.Strategy.Password.HashPasswordChange
+      change AshAuthentication.GenerateTokenChange
+
+      metadata :token, :string do
+        allow_nil? false
+      end
+    end
+
+    update :set_password do
+      description "The owner sets a person's password; their other sessions end."
+      require_atomic? false
+
+      argument :password, :string do
+        allow_nil? false
+        constraints min_length: 8
+        sensitive? true
+      end
+
+      change {AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password}
+    end
+  end
+
+  policies do
+    bypass AshAuthentication.Checks.AshAuthenticationInteraction do
+      authorize_if always()
+    end
+
+    policy action_type(:read) do
+      authorize_if context_equals(:owner_area, true)
+      authorize_if expr(id == ^actor(:id))
+    end
+
+    policy action(:set_password) do
+      authorize_if context_equals(:owner_area, true)
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :email, :ci_string do
+      allow_nil? false
+      public? true
+    end
+
+    attribute :hashed_password, :string do
+      allow_nil? false
+      sensitive? true
+    end
+
+    create_timestamp :inserted_at
+    update_timestamp :updated_at
+  end
+
+  identities do
+    identity :unique_email, [:email]
+  end
+end
+
+=== lib/shop_floor/application.ex
+defmodule ShopFloor.Application do
+  @moduledoc false
+
+  use Application
+
+  @impl true
+  def start(_type, _args) do
+    children = [
+      {Phoenix.PubSub, name: ShopFloor.PubSub},
+      ShopFloorWeb.Endpoint
+    ]
+
+    Supervisor.start_link(children,
+      strategy: :one_for_one,
+      name: ShopFloor.Supervisor
+    )
+  end
+
+  @impl true
+  def config_change(changed, _new, removed) do
+    ShopFloorWeb.Endpoint.config_change(changed, removed)
+    :ok
+  end
+end
+
+=== lib/shop_floor_web.ex
+defmodule ShopFloorWeb do
+  @moduledoc """
+  What a controller, a LiveView and a template in this application are.
+  """
+
+  def controller do
+    quote do
+      use Phoenix.Controller, formats: [:html], layouts: [html: ShopFloorWeb.Layouts]
+
+      import Plug.Conn
+      unquote(verified_routes())
+    end
+  end
+
+  def live_view do
+    quote do
+      use Phoenix.LiveView, layout: {ShopFloorWeb.Layouts, :app}
+
+      unquote(verified_routes())
+    end
+  end
+
+  def html do
+    quote do
+      use Phoenix.Component
+
+      import Phoenix.Controller, only: [get_csrf_token: 0]
+      unquote(verified_routes())
+    end
+  end
+
+  def verified_routes do
+    quote do
+      use Phoenix.VerifiedRoutes,
+        endpoint: ShopFloorWeb.Endpoint,
+        router: ShopFloorWeb.Router,
+        statics: ~w(assets)
+    end
+  end
+
+  defmacro __using__(which) when is_atom(which) do
+    apply(__MODULE__, which, [])
+  end
+end
+
+=== lib/shop_floor_web/client_address.ex
+defmodule ShopFloorWeb.ClientAddress do
+  @moduledoc """
+  The address a request came from, read by
+  `LagrangeApp.RemoteIp` with `config :shop_floor, :trusted_proxies`, CIDR
+  strings; unset, loopback and the private networks.
+  """
+
+  def client(conn) do
+    trusted = Application.get_env(:shop_floor, :trusted_proxies, LagrangeApp.RemoteIp.private())
+    LagrangeApp.RemoteIp.client(conn, trusted)
+  end
+end
+
+=== lib/shop_floor_web/components/layouts.ex
+defmodule ShopFloorWeb.Layouts do
+  use ShopFloorWeb, :html
+
+  embed_templates "layouts/*"
+end
+
+=== lib/shop_floor_web/components/layouts/app.html.heex
+<nav data-generated="account" :if={assigns[:who] && @who.user} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
+  <span>{@who.user.email}</span>
+  <form data-generated="sign-out" method="post" action="/sign-out" style="margin:0">
+    <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+    <button type="submit">Sign out</button>
+  </form>
+</nav>
+<nav data-generated="sign-in" :if={!(assigns[:who] && @who.user)} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
+  <a href="/sign-in">Sign in</a>
+  <a href="/sign-up">Sign up</a>
+</nav>
+{@inner_content}
+
+=== lib/shop_floor_web/components/layouts/root.html.heex
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <title>{assigns[:page_title] || "Home"}</title>
+    <link rel="stylesheet" href={~p"/assets/app.css"} />
+    <script defer type="text/javascript" src={~p"/assets/js/app.js"}></script>
+  </head>
+  <body>
+    {@inner_content}
+  </body>
+</html>
+
+=== lib/shop_floor_web/controllers/auth_controller.ex
+defmodule ShopFloorWeb.AuthController do
+  use ShopFloorWeb, :controller
+
+  alias AshAuthentication.{Info, Strategy}
+  alias AshAuthentication.Plug.Helpers
+  alias ShopFloor.Accounts.{Claim, Limiter, Teams, User}
+
+  @mismatch "That email and password do not match."
+  @failed "This could not be saved. Please try again."
+
+  def new_account(conn, _params), do: render(conn, :sign_up, email: "", errors: [])
+
+  def new_session(conn, _params), do: render(conn, :sign_in, email: "", errors: [])
+
+  def sign_up(conn, params) do
+    {email, password} = credentials(params)
+    keys = keys(conn, email)
+
+    with :ok <- Limiter.hit(keys),
+         {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+      Limiter.refund(keys)
+      signed_in(conn, user, true)
+    else
+      {:wait, seconds} ->
+        render(conn, :sign_up, email: email, errors: [Limiter.message(seconds)])
+
+      {:error, error} ->
+        render(conn, :sign_up, email: email, errors: sentences(error))
+    end
+  end
+
+  def sign_in(conn, params) do
+    {email, password} = credentials(params)
+    keys = keys(conn, email)
+
+    with :ok <- Limiter.hit(keys),
+         {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+      Limiter.refund(keys)
+      Limiter.forget({:email, normal(email)})
+      signed_in(conn, user, false)
+    else
+      {:wait, seconds} ->
+        render(conn, :sign_in, email: email, errors: [Limiter.message(seconds)])
+
+      {:error, _error} ->
+        render(conn, :sign_in, email: email, errors: [@mismatch])
+    end
+  end
+
+  def sign_out(%{method: "POST"} = conn, _params) do
+    if user = conn.assigns.who.user, do: disconnect(user)
+
+    conn
+    |> Helpers.revoke_session_tokens(:shop_floor)
+    |> configure_session(drop: true)
+    |> redirect(to: "/")
+  end
+
+  def sign_out(conn, _params) do
+    if conn.assigns.who.user,
+      do: render(conn, :sign_out),
+      else: redirect(conn, to: "/")
+  end
+
+  @doc "Closes every open page `user` has, so each reconnects as who its session now says."
+  def disconnect(user), do: ShopFloorWeb.Endpoint.broadcast(live_socket_id(user), "disconnect", %{})
+
+  defp live_socket_id(user), do: "users_sessions:#{user.id}"
+
+  defp signed_in(conn, user, new?) do
+    :ok = Claim.claim(get_session(conn, :visitor_id), user)
+    organization = Teams.arrive(user, get_session(conn, :invitation), new?)
+
+    conn
+    |> Helpers.store_in_session(user)
+    |> put_session(:live_socket_id, live_socket_id(user))
+    |> delete_session(:invitation)
+    |> put_session(:organization_id, organization)
+    |> redirect(to: "/")
+  end
+
+  defp strategy, do: Info.strategy!(User, :password)
+
+  defp credentials(params),
+    do: {String.trim(to_string(params["email"])), to_string(params["password"])}
+
+  defp keys(conn, email),
+    do: [{:email, normal(email)}, {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
+
+  defp normal(email), do: String.downcase(email)
+
+  defp sentences(%{errors: [_ | _] = errors}), do: errors |> Enum.map(&sentence/1) |> Enum.uniq()
+  defp sentences(_error), do: [@failed]
+
+  defp sentence(%{field: :email, message: message}) when is_binary(message) do
+    if message =~ "taken",
+      do: "An account with that email already exists. Sign in instead.",
+      else: "Enter a valid email address."
+  end
+
+  defp sentence(%{field: :password}), do: "Choose a password of at least 8 characters."
+  defp sentence(_error), do: @failed
+end
+
+=== lib/shop_floor_web/controllers/auth_html.ex
+defmodule ShopFloorWeb.AuthHTML do
+  use ShopFloorWeb, :html
+
+  attr :errors, :list, required: true
+
+  def errors(assigns) do
+    ~H"""
+    <div data-generated="errors" :if={@errors != []} style="color:#b91c1c;margin:0 0 1rem">
+      <p :for={message <- @errors}>{message}</p>
+    </div>
+    """
+  end
+
+  def sign_up(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Create your account</h1>
+      <.errors errors={@errors} />
+      <form id="sign-up" method="post" action="/sign-up" style="display:grid;gap:.5rem">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <label for="sign-up-email">Email</label>
+        <input id="sign-up-email" type="email" name="email" value={@email} autocomplete="email" />
+        <label for="sign-up-password">Password</label>
+        <input id="sign-up-password" type="password" name="password" autocomplete="new-password" />
+        <button type="submit">Sign up</button>
+      </form>
+      <p>Already have an account? <a href="/sign-in">Sign in</a></p>
+    </main>
+    """
+  end
+
+  def sign_in(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Sign in</h1>
+      <.errors errors={@errors} />
+      <form id="sign-in" method="post" action="/sign-in" style="display:grid;gap:.5rem">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <label for="sign-in-email">Email</label>
+        <input id="sign-in-email" type="email" name="email" value={@email} autocomplete="email" />
+        <label for="sign-in-password">Password</label>
+        <input id="sign-in-password" type="password" name="password" autocomplete="current-password" />
+        <button type="submit">Sign in</button>
+      </form>
+      <p>New here? <a href="/sign-up">Create an account</a></p>
+    </main>
+    """
+  end
+
+  def sign_out(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Sign out</h1>
+      <form id="sign-out" method="post" action="/sign-out">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <button type="submit">Sign out</button>
+      </form>
+    </main>
+    """
+  end
+end
+
+=== lib/shop_floor_web/controllers/error_html.ex
+defmodule ShopFloorWeb.ErrorHTML do
+  use ShopFloorWeb, :html
+
+  def render(template, _assigns), do: Phoenix.Controller.status_message_from_template(template)
+end
+
+=== lib/shop_floor_web/controllers/page_html.ex
+defmodule ShopFloorWeb.PageHTML do
+  @moduledoc """
+  The application's pages: each template beside this file is one page.
+  """
+
+  use ShopFloorWeb, :html
+
+  embed_templates "page_html/*"
+end
+
+=== lib/shop_floor_web/endpoint.ex
+defmodule ShopFloorWeb.Endpoint do
+  use Phoenix.Endpoint, otp_app: :shop_floor
+
+  # The router fetches a session, so the endpoint configures one.
+  @session_options [
+    store: :cookie,
+    key: "_shop_floor_key",
+    signing_salt: "shop_floor-session",
+    same_site: "Lax"
+  ]
+
+  socket "/live", Phoenix.LiveView.Socket,
+    websocket: [connect_info: [session: @session_options]],
+    longpoll: [connect_info: [session: @session_options]]
+
+  if code_reloading? do
+    socket "/phoenix/live_reload/socket", Phoenix.LiveReloader.Socket,
+      websocket: true,
+      longpoll: false
+  end
+
+  plug Plug.Static,
+    at: "/",
+    from: :shop_floor,
+    gzip: false,
+    only: ~w(assets favicon.ico robots.txt)
+
+  if code_reloading? do
+    plug Phoenix.LiveReloader
+    plug Phoenix.CodeReloader, reloader: &LagrangeApp.LastGoodBuild.reload/2
+  end
+
+  plug Plug.RequestId
+  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+
+  plug Plug.Parsers,
+    parsers: [:urlencoded, {:multipart, length: 100_000_000}, :json],
+    pass: ["*/*"],
+    json_decoder: Phoenix.json_library()
+
+  plug Plug.MethodOverride
+  plug Plug.Head
+  plug Plug.Session, @session_options
+  plug ShopFloorWeb.Router
+end
+
+=== lib/shop_floor_web/router.ex
+defmodule ShopFloorWeb.Router do
+  use Phoenix.Router
+
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {ShopFloorWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :frame_headers
+    plug :who
+  end
+
+  scope "/", ShopFloorWeb do
+    pipe_through :browser
+
+    get "/sign-up", AuthController, :new_account
+    post "/sign-up", AuthController, :sign_up
+    get "/sign-in", AuthController, :new_session
+    post "/sign-in", AuthController, :sign_in
+    post "/sign-out", AuthController, :sign_out
+    get "/sign-out", AuthController, :sign_out
+  end
+
+  scope "/", ShopFloorWeb do
+    pipe_through :browser
+
+
+  end
+
+  # `LAGRANGE_PREVIEW_FRAME_ANCESTORS` names the origins that may frame these
+  # pages, read per request; only this application may when it is unset.
+  defp frame_headers(conn, _opts) do
+    put_secure_browser_headers(conn, %{
+      "content-security-policy" =>
+        "base-uri 'self'; frame-ancestors " <>
+          System.get_env("LAGRANGE_PREVIEW_FRAME_ANCESTORS", "'self'") <> ";"
+    })
+  end
+  defp who(conn, _opts), do: assign(conn, :who, ShopFloorWeb.Who.from_conn(conn))
+end
+
+=== lib/shop_floor_web/who.ex
+defmodule ShopFloorWeb.Who do
+  @moduledoc """
+  Who sent a request: the visitor, the person signed in, and the
+  organization they act in and their role there.
+  """
+
+  defstruct visitor_id: nil, user: nil, organization_id: nil, role: nil
+
+  def from_conn(%Plug.Conn{} = conn), do: conn |> Plug.Conn.get_session() |> from_session()
+
+  def from_session(session) do
+    case AshAuthentication.Plug.Helpers.authenticate_resource_from_session(
+           ShopFloor.Accounts.User,
+           session,
+           :shop_floor,
+           []
+         ) do
+      {:ok, user} -> %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
+      :error -> %__MODULE__{visitor_id: session["visitor_id"]}
+    end
+  end
+
+  def for_user(user, _organization_id \\ nil), do: %__MODULE__{user: user}
+end
+
+=== mix.exs
+defmodule ShopFloor.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :shop_floor,
+      version: "0.1.0",
+      elixir: "~> 1.20",
+      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      # Without this listener every recompile logs a missing-listener warning.
+      listeners: [Phoenix.CodeReloader],
+      deps: deps(),
+      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+    ]
+  end
+
+  def application do
+    [
+      mod: {ShopFloor.Application, []},
+      extra_applications: [:logger]
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
+  defp deps do
+    [
+      {:phoenix, "~> 1.8.7"},
+      {:phoenix_pubsub, "~> 2.1"},
+      {:phoenix_html, "~> 4.1"},
+      {:phoenix_live_view, "~> 1.2"},
+      {:phoenix_live_reload, "~> 1.7", only: :dev},
+      {:bandit, "~> 1.5"},
+      {:jason, "~> 1.4"},
+      {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},
+      {:phoenix_test, "~> 0.12", only: :test, runtime: false},
+      {:lazy_html, "~> 0.1", only: [:dev, :test]},
+      {:igniter, "~> 0.8", only: [:dev, :test]},
+      {:lagrange_app, path: "vendor/lagrange_app"},
+      {:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false},
+      {:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test},
+      {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}
+    ]
+  end
+end
+
+=== test/pages_test.exs
+defmodule ShopFloorWeb.PagesTest do
+  use ShopFloorWeb.ConnCase, async: true
+
+  import PhoenixTest
+
+  @paths ["/"]
+
+  test "every page of the design is served at its own address", %{conn: conn} do
+    for path <- @paths do
+      conn
+      |> visit(path)
+      |> assert_path(path)
+    end
+  end
+end
+
+=== test/support/conn_case.ex
+defmodule ShopFloorWeb.ConnCase do
+  use LagrangeTestKit.ConnCase, endpoint: ShopFloorWeb.Endpoint
+end
+
+=== test/support/data_case.ex
+defmodule ShopFloor.DataCase do
+  use LagrangeTestKit.DataCase
+end
+
+=== test/test_helper.exs
+LagrangeTestKit.start()
+

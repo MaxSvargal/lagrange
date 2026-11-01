@@ -1,0 +1,2919 @@
+=== .formatter.exs
+[
+  import_deps: [:phoenix],
+  inputs: ["*.{ex,exs}", "{config,lib,test}/**/*.{ex,exs}", "priv/repo/**/*.exs"]
+]
+
+=== .gatehouse.exs
+[
+  gates: [
+    precommit: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      :quarantine
+    ],
+    prepush: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      :quarantine,
+      :"test.affected"
+    ]
+  ],
+  tests: [
+    sources: ["lib/**/*.ex"],
+    tests: ["test/**/*_test.exs"],
+    globals: ["config/*.exs", "mix.lock", "test/support/**"],
+    lanes: LagrangeGen.Lanes
+  ]
+]
+
+=== assets/css/app.css
+@import "tailwindcss" source(none);
+@source "../../lib";
+
+=== assets/js/app.js
+import "phoenix_html"
+import {Socket} from "phoenix"
+import {LiveSocket} from "phoenix_live_view"
+
+const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+const liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}})
+
+liveSocket.connect()
+window.liveSocket = liveSocket
+
+=== config/config.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  url: [host: "localhost"],
+  adapter: Bandit.PhoenixAdapter,
+  pubsub_server: ShopFloor.PubSub,
+  render_errors: [formats: [html: ShopFloorWeb.ErrorHTML], layout: false],
+  live_view: [signing_salt: "shop_floor-live"]
+
+config :phoenix, :json_library, Jason
+
+config :esbuild,
+  version: "0.25.4",
+  path: System.get_env("MIX_ESBUILD_PATH"),
+  shop_floor: [
+    args: ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => System.get_env("MIX_DEPS_PATH", Path.expand("../deps", __DIR__))}
+  ]
+
+config :tailwind,
+  version: "4.1.12",
+  path: System.get_env("MIX_TAILWIND_PATH"),
+  shop_floor: [
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/css/app.css),
+    cd: Path.expand("..", __DIR__)
+  ]
+
+config :shop_floor, Oban,
+  repo: ShopFloor.Repo,
+  queues: [billing: 5],
+  plugins: [{Oban.Plugins.Cron, []}]
+
+import_config "#{config_env()}.exs"
+
+=== config/dev.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4000],
+  check_origin: false,
+  code_reloader: true,
+  debug_errors: false,
+  secret_key_base: String.duplicate("a", 64),
+  watchers: [esbuild: {Esbuild, :install_and_run, [:shop_floor, ~w(--sourcemap=inline --watch)]}],
+  live_reload: [
+    patterns: [
+      ~r"lib/shop_floor_web/(controllers|components|live)/.*(ex|heex)$",
+      ~r"lib/shop_floor_web/(router|endpoint)\.ex$",
+      ~r"priv/static/assets/js/.*js$"
+    ]
+  ]
+
+config :phoenix, :stacktrace_depth, 20
+config :phoenix, :plug_init_mode, :runtime
+
+=== config/prod.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4000],
+  server: true
+
+=== config/runtime.exs
+import Config
+
+# Each deployment signs its sessions with its own key; a production boot
+# without one generates a key, so its sessions end at a restart.
+case System.get_env("LAGRANGE_SECRET_KEY_BASE") do
+  nil ->
+    if config_env() == :prod do
+      config :shop_floor, ShopFloorWeb.Endpoint,
+        secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48))
+    end
+
+  secret ->
+    config :shop_floor, ShopFloorWeb.Endpoint, secret_key_base: secret
+end
+
+if secret = System.get_env("TOKEN_SIGNING_SECRET") do
+  config :shop_floor, :token_signing_secret, secret
+end
+
+=== config/test.exs
+import Config
+
+config :shop_floor, ShopFloorWeb.Endpoint,
+  http: [ip: {0, 0, 0, 0}, port: 4001],
+  secret_key_base: String.duplicate("a", 64),
+  server: false
+
+config :phoenix_test, :endpoint, ShopFloorWeb.Endpoint
+
+config :lagrange_app, test_kit: true
+
+config :logger, level: :warning
+
+config :bcrypt_elixir, log_rounds: 4
+
+config :shop_floor, Oban, testing: :manual
+
+config :shop_floor, ShopFloor.Billing.Jobs, after_migrations: true
+
+=== lib/shop_floor/accounts.ex
+defmodule ShopFloor.Accounts do
+  @moduledoc "The people who sign in, their sessions and their organizations."
+
+  use Ash.Domain, otp_app: :shop_floor
+
+  resources do
+    resource ShopFloor.Accounts.User
+    resource ShopFloor.Accounts.Token
+  end
+end
+
+=== lib/shop_floor/accounts/changes/within.ex
+defmodule ShopFloor.Accounts.Changes.Within do
+  @moduledoc """
+  A create stays within the subscriber's plan limit for its rows. The count runs in the create's
+  transaction with the subscriber's row locked, so two creates cannot
+  both take the last place.
+  """
+
+  use Ash.Resource.Change
+
+  require Ash.Query
+
+  @entitlements ShopFloor.Billing.Entitlements
+
+  @impl true
+  def change(changeset, opts, context) do
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      key = opts[:key] || changeset.resource |> Module.split() |> List.last()
+
+      with subscriber when is_binary(subscriber) <- subscriber(changeset, opts, context),
+           true <- Code.ensure_loaded?(@entitlements),
+           {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
+           :ok <- lock(subscriber),
+           count when count >= limit <- count(changeset, opts, subscriber) do
+        Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
+      else
+        _within -> changeset
+      end
+    end)
+  end
+
+  defp subscriber(changeset, opts, context) do
+    cond do
+      attribute = opts[:subscriber] -> Ash.Changeset.get_attribute(changeset, attribute)
+      is_binary(changeset.tenant) -> changeset.tenant
+      match?(%{id: id} when is_binary(id), context.actor) -> context.actor.id
+      true -> nil
+    end
+  end
+
+  defp lock(subscriber) do
+    {:ok, id} = Ecto.UUID.dump(subscriber)
+    ShopFloor.Repo.query!("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [id])
+    :ok
+  end
+
+  defp count(changeset, opts, subscriber) do
+    case opts[:subscriber] do
+      nil ->
+        query =
+          if is_binary(changeset.tenant),
+            do: changeset.resource,
+            else: Ash.Query.filter(changeset.resource, user_id == ^subscriber)
+
+        Ash.count!(query, tenant: changeset.tenant, authorize?: false)
+
+      attribute ->
+        changeset.resource
+        |> Ash.Query.filter(^ref(attribute) == ^subscriber)
+        |> Ash.count!(authorize?: false)
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/checks/entitled.ex
+defmodule ShopFloor.Accounts.Checks.Entitled do
+  @moduledoc """
+  The subscriber's plan grants the operation. A role
+  that may not run it is left to `Checks.Role`; a plan that does not grant
+  it refuses with where to change the plan.
+  """
+
+  use Ash.Policy.SimpleCheck
+
+  @entitlements ShopFloor.Billing.Entitlements
+
+  @impl true
+  def describe(_opts), do: "the subscriber's plan grants the operation"
+
+  @impl true
+  def match?(actor, %{subject: subject, action: %{name: operation}}, _opts) do
+    with subscriber when is_binary(subscriber) <- subscriber(actor, subject),
+         true <- role_allows?(actor, subscriber, operation),
+         true <- Code.ensure_loaded?(@entitlements),
+         {:refused, refusal} <- apply(@entitlements, :check, [subscriber, operation]) do
+      {:error, refusal}
+    else
+      _allowed -> true
+    end
+  end
+
+  def match?(_actor, _context, _opts), do: true
+
+  defp subscriber(%{id: user_id}, _subject) when is_binary(user_id), do: user_id
+  defp subscriber(_actor, _subject), do: nil
+
+  defp role_allows?(_actor, _subscriber, _operation), do: true
+end
+
+=== lib/shop_floor/accounts/claim.ex
+defmodule ShopFloor.Accounts.Claim do
+  @moduledoc "Gives a person who signs in the rows they wrote as a visitor."
+
+  def claim(_visitor_id, _user), do: :ok
+end
+
+=== lib/shop_floor/accounts/limiter.ex
+defmodule ShopFloor.Accounts.Limiter do
+  @moduledoc """
+  Slows password guessing: past 5 attempts for one email, or 20 from one
+  address, in a window, the next attempt says how long to wait. Nothing
+  is locked.
+  """
+
+  use GenServer
+
+  @table __MODULE__
+  @limits %{email: 5, address: 20}
+
+  def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+
+  @doc "Counts an attempt against each of `keys`: `:ok`, or `{:wait, seconds}` and nothing counted."
+  def hit(keys) do
+    now = now()
+    counted = Enum.map(keys, &count(&1, now))
+
+    case counted |> Enum.map(&wait(&1, now)) |> Enum.max(fn -> 0 end) do
+      0 ->
+        :ok
+
+      seconds ->
+        refund(keys)
+        {:wait, seconds}
+    end
+  end
+
+  @doc "Takes back the attempt `hit/1` counted against each of `keys`."
+  def refund(keys) do
+    for key <- keys, do: :ets.update_counter(@table, key, {2, -1, 0, 0}, {key, 0, now()})
+    :ok
+  end
+
+  @doc "Forgets the attempts counted against `key`."
+  def forget(key), do: :ets.delete(@table, key)
+
+  def clear, do: :ets.delete_all_objects(@table)
+
+  def message(seconds),
+    do: "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
+
+  @impl true
+  def init(nil) do
+    :ets.new(@table, [:named_table, :public, :set, write_concurrency: true])
+    {:ok, nil}
+  end
+
+  defp count({kind, _value} = key, now) do
+    since = now - window()
+    :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+    count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
+    [{^key, _count, started}] = :ets.lookup(@table, key)
+    {count > :erlang.map_get(kind, @limits), started}
+  end
+
+  defp wait({false, _started}, _now), do: 0
+  defp wait({true, started}, now), do: max(div(started + window() - now + 999, 1000), 1)
+
+  defp window, do: Keyword.get(Application.get_env(:shop_floor, __MODULE__, []), :window_ms, 60_000)
+
+  defp now, do: System.monotonic_time(:millisecond)
+end
+
+=== lib/shop_floor/accounts/refusal.ex
+defmodule ShopFloor.Accounts.Refusal do
+  @moduledoc "An operation the subscriber's plan does not allow, and where to change that."
+
+  use Splode.Error, fields: [:explain, :link], class: :forbidden
+
+  def message(%{explain: explain}), do: explain
+
+  @doc "The refusal `error` carries, or nil."
+  def find(%__MODULE__{} = refusal), do: refusal
+  def find(%{errors: errors}) when is_list(errors), do: Enum.find_value(errors, &find/1)
+  def find(_error), do: nil
+end
+
+=== lib/shop_floor/accounts/secrets.ex
+defmodule ShopFloor.Accounts.Secrets do
+  @moduledoc """
+  The key session tokens are signed with: `TOKEN_SIGNING_SECRET` when it
+  is set, otherwise one derived from the endpoint's `secret_key_base`.
+  """
+
+  use AshAuthentication.Secret
+
+  def secret_for([:authentication, :tokens, :signing_secret], ShopFloor.Accounts.User, _opts, _context) do
+    case Application.get_env(:shop_floor, :token_signing_secret) do
+      secret when is_binary(secret) and byte_size(secret) >= 32 ->
+        {:ok, secret}
+
+      _unset ->
+        base = ShopFloorWeb.Endpoint.config(:secret_key_base)
+        {:ok, Base.encode64(Plug.Crypto.KeyGenerator.generate(base, "account tokens"))}
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/teams.ex
+defmodule ShopFloor.Accounts.Teams do
+  @moduledoc "Organizations, which this application has none of: each person acts alone."
+
+  def current(_user, _organization_id), do: nil
+
+  def arrive(_user, _invitation, _new?), do: nil
+end
+
+=== lib/shop_floor/accounts/token.ex
+defmodule ShopFloor.Accounts.Token do
+  @moduledoc "A signed-in session's token, stored so signing out ends it."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Accounts,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshAuthentication.TokenResource]
+
+  postgres do
+    table "tokens"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+  end
+
+  policies do
+    bypass AshAuthentication.Checks.AshAuthenticationInteraction do
+      authorize_if always()
+    end
+  end
+end
+
+=== lib/shop_floor/accounts/user.ex
+defmodule ShopFloor.Accounts.User do
+  @moduledoc "A person who signs in with an email and a password."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Accounts,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshAuthentication]
+
+  authentication do
+    tokens do
+      enabled? true
+      token_resource ShopFloor.Accounts.Token
+      signing_secret ShopFloor.Accounts.Secrets
+      store_all_tokens? true
+      require_token_presence_for_authentication? true
+    end
+
+    add_ons do
+      log_out_everywhere do
+        apply_on_password_change? true
+      end
+    end
+
+    strategies do
+      password :password do
+        identity_field :email
+        hash_provider AshAuthentication.BcryptProvider
+        confirmation_required? false
+        registration_enabled? true
+      end
+    end
+  end
+
+  postgres do
+    table "users"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+
+    read :get_by_subject do
+      description "Get a user by the subject claim in a JWT."
+      argument :subject, :string, allow_nil?: false
+      get? true
+      prepare AshAuthentication.Preparations.FilterBySubject
+    end
+
+    read :sign_in_with_password do
+      description "Attempt to sign in using an email and password."
+      get? true
+
+      argument :email, :ci_string do
+        allow_nil? false
+      end
+
+      argument :password, :string do
+        allow_nil? false
+        sensitive? true
+      end
+
+      prepare AshAuthentication.Strategy.Password.SignInPreparation
+
+      metadata :token, :string do
+        allow_nil? false
+      end
+    end
+
+    create :register_with_password do
+      description "Register a new user with an email and password."
+
+      argument :email, :ci_string do
+        allow_nil? false
+      end
+
+      argument :password, :string do
+        allow_nil? false
+        constraints min_length: 8
+        sensitive? true
+      end
+
+      validate match(:email, ~r/^[^\s@]+@[^\s@]+$/), message: "must be an email address"
+      change set_attribute(:email, arg(:email))
+      change AshAuthentication.Strategy.Password.HashPasswordChange
+      change AshAuthentication.GenerateTokenChange
+
+      metadata :token, :string do
+        allow_nil? false
+      end
+    end
+
+    update :set_password do
+      description "The owner sets a person's password; their other sessions end."
+      require_atomic? false
+
+      argument :password, :string do
+        allow_nil? false
+        constraints min_length: 8
+        sensitive? true
+      end
+
+      change {AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password}
+    end
+  end
+
+  policies do
+    bypass AshAuthentication.Checks.AshAuthenticationInteraction do
+      authorize_if always()
+    end
+
+    policy action_type(:read) do
+      authorize_if context_equals(:owner_area, true)
+      authorize_if expr(id == ^actor(:id))
+    end
+
+    policy action(:set_password) do
+      authorize_if context_equals(:owner_area, true)
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :email, :ci_string do
+      allow_nil? false
+      public? true
+    end
+
+    attribute :hashed_password, :string do
+      allow_nil? false
+      sensitive? true
+    end
+
+    create_timestamp :inserted_at
+    update_timestamp :updated_at
+  end
+
+  identities do
+    identity :unique_email, [:email]
+  end
+end
+
+=== lib/shop_floor/application.ex
+defmodule ShopFloor.Application do
+  @moduledoc false
+
+  use Application
+
+  @impl true
+  def start(_type, _args) do
+    children = [
+      {Phoenix.PubSub, name: ShopFloor.PubSub},
+      ShopFloorWeb.Endpoint
+    ]
+
+    Supervisor.start_link(children,
+      strategy: :one_for_one,
+      name: ShopFloor.Supervisor
+    )
+  end
+
+  @impl true
+  def config_change(changed, _new, removed) do
+    ShopFloorWeb.Endpoint.config_change(changed, removed)
+    :ok
+  end
+end
+
+=== lib/shop_floor/billing.ex
+defmodule ShopFloor.Billing do
+  @moduledoc "Subscriptions to the application's plans."
+
+  use Ash.Domain, otp_app: :shop_floor
+
+  resources do
+    resource ShopFloor.Billing.Subscription
+    resource ShopFloor.Billing.Charge
+    resource ShopFloor.Billing.PaymentMethod
+    resource ShopFloor.Billing.Notice
+  end
+end
+
+=== lib/shop_floor/billing/charge.ex
+defmodule ShopFloor.Billing.Charge do
+  @moduledoc """
+  One charge of a subscription: unique per
+  period and kind, so a period is charged once whatever runs twice.
+  `ref` is the provider's payment, recorded before it is confirmed.
+  """
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Billing,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer]
+
+  postgres do
+    table "billing_charges"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+
+    create :open do
+      description "Opens a charge for a period, with the amount its plan costs then."
+
+      accept [
+        :subscription_id,
+        :subscriber_id,
+        :kind,
+        :plan,
+        :period_start,
+        :provider,
+        :amount,
+        :currency,
+        :seats
+      ]
+    end
+
+    update :record do
+      description "Records what the provider answered about the charge."
+      accept [:status, :attempt, :ref, :action_url, :paid_at]
+    end
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if ShopFloor.Billing.Checks.Subscriber
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :subscription_id, :uuid, allow_nil?: false, public?: true
+    attribute :subscriber_id, :uuid, allow_nil?: false, public?: true
+
+    attribute :kind, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:first, :renewal, :upgrade]]
+
+    attribute :plan, :string, allow_nil?: false, public?: true
+    attribute :period_start, :utc_datetime_usec, allow_nil?: false, public?: true
+
+    attribute :status, :atom,
+      allow_nil?: false,
+      default: :pending,
+      public?: true,
+      constraints: [one_of: [:pending, :requires_action, :paid, :declined]]
+
+    attribute :attempt, :integer, allow_nil?: false, default: 1, public?: true
+    attribute :ref, :string, public?: true
+    attribute :provider, :string, allow_nil?: false, public?: true
+    attribute :amount, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
+    attribute :currency, :string, allow_nil?: false, public?: true
+    attribute :seats, :integer, allow_nil?: false, default: 1, public?: true
+    attribute :action_url, :string, public?: true
+    attribute :paid_at, :utc_datetime_usec, public?: true
+    timestamps()
+  end
+
+  identities do
+    identity :one_per_period, [:subscription_id, :kind, :period_start]
+  end
+end
+
+=== lib/shop_floor/billing/checks/subscriber.ex
+defmodule ShopFloor.Billing.Checks.Subscriber do
+  @moduledoc "The actor belongs to the row's subscriber, so one subscriber never reads another's billing."
+
+  use Ash.Policy.FilterCheck
+
+  import Ash.Expr
+
+  @impl true
+  def describe(_opts), do: "the actor belongs to the subscriber"
+
+  @impl true
+  def filter(actor, _authorizer, _opts),
+    do: expr(subscriber_id in ^ShopFloor.Billing.Subscriptions.subscribers(actor))
+end
+
+=== lib/shop_floor/billing/entitlements.ex
+defmodule ShopFloor.Billing.Entitlements do
+  @moduledoc """
+  What the subscriber's plan allows, asked by
+  `ShopFloor.Accounts.Checks.Entitled` and `ShopFloor.Accounts.Changes.Within`. A
+  refusal names the plan that allows it and where to get it.
+  """
+
+  alias ShopFloor.Accounts.Refusal
+  alias ShopFloor.Billing.{Plans, Subscriptions}
+
+  def check(subscriber, operation) do
+    if Plans.grants?(Subscriptions.plan(subscriber), operation),
+      do: :ok,
+      else: {:refused, outside(subscriber, operation)}
+  end
+
+  def limit(subscriber, key) do
+    plan = Subscriptions.plan(subscriber)
+    {Plans.limit(plan, key), plan}
+  end
+
+  @doc "`:ok` when the plan has room for one more `key` beside `count`, else `{:refused, refusal}`."
+  def room(subscriber, key, count) do
+    case limit(subscriber, key) do
+      {limit, plan} when is_integer(limit) and count >= limit -> {:refused, over_limit(subscriber, key, limit, plan)}
+      _room -> :ok
+    end
+  end
+
+  def over_limit(subscriber, key, limit, plan) do
+    said = "The #{Plans.title(plan)} plan allows #{limit} #{noun(key)}."
+    former = lapsed(subscriber)
+
+    cond do
+      former && (Plans.limit(former, key) || limit + 1) > limit ->
+        refusal(said <> " Renew your #{Plans.title(former)} subscription at /billing to add more.", "/billing")
+
+      roomier = Plans.roomier(key, limit) ->
+        refusal(
+          said <> " The #{Plans.title(roomier)} plan allows #{allows(roomier, key)}: upgrade at /pricing.",
+          "/pricing"
+        )
+
+      true ->
+        refusal(said, nil)
+    end
+  end
+
+  defp outside(subscriber, operation) do
+    action = operation |> to_string() |> String.replace("_", " ") |> String.capitalize()
+    former = lapsed(subscriber)
+
+    cond do
+      former && Plans.grants?(former, operation) ->
+        refusal("#{action} needs your #{Plans.title(former)} subscription. Renew it at /billing.", "/billing")
+
+      plan = Plans.granting(operation) ->
+        refusal("#{action} is part of the #{Plans.title(plan)} plan. Subscribe at /pricing.", "/pricing")
+
+      true ->
+        refusal("#{action} is not part of your plan.", nil)
+    end
+  end
+
+  defp lapsed(subscriber) do
+    case Subscriptions.current(subscriber) do
+      %{state: :lapsed, plan: name} -> Plans.get(name)
+      _not_lapsed -> nil
+    end
+  end
+
+  defp allows(plan, key) do
+    case Plans.limit(plan, key) do
+      nil -> "any number of #{noun(key)}"
+      limit -> "#{limit} #{noun(key)}"
+    end
+  end
+
+  defp noun("members"), do: "members"
+
+  defp noun(entity) do
+    word = entity |> Macro.underscore() |> String.replace("_", " ")
+    if String.ends_with?(word, "s"), do: word, else: word <> "s"
+  end
+
+  defp refusal(explain, link), do: Refusal.exception(explain: explain, link: link)
+end
+
+=== lib/shop_floor/billing/jobs.ex
+defmodule ShopFloor.Billing.Jobs do
+  @moduledoc """
+  The job runner renewals run on: Oban, with the AshOban triggers. Where
+  the migrations run after the application starts, as in its tests, it
+  starts from `start/0` once they ran.
+  """
+
+  def child_spec(_opts) do
+    if Application.get_env(:shop_floor, __MODULE__)[:after_migrations],
+      do: Supervisor.child_spec(Task.child_spec(fn -> :ok end), id: __MODULE__),
+      else: oban()
+  end
+
+  def start, do: Supervisor.start_child(ShopFloor.Supervisor, oban())
+
+  defp oban do
+    config = AshOban.config(Application.fetch_env!(:shop_floor, :ash_domains), Application.fetch_env!(:shop_floor, Oban))
+    Supervisor.child_spec({Oban, config}, id: Oban)
+  end
+end
+
+=== lib/shop_floor/billing/notice.ex
+defmodule ShopFloor.Billing.Notice do
+  @moduledoc "What a subscriber is told about their billing (design D7), shown whether or not mail is set up."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Billing,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer]
+
+  postgres do
+    table "billing_notices"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+
+    create :post do
+      description "Tells the subscriber about a failure, a lapse, a receipt or a trial's end."
+      accept [:subscriber_id, :kind, :text, :link]
+    end
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if ShopFloor.Billing.Checks.Subscriber
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :subscriber_id, :uuid, allow_nil?: false, public?: true
+
+    attribute :kind, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:failed, :action, :lapsed, :receipt, :trial_ended]]
+
+    attribute :text, :string, allow_nil?: false, public?: true
+    attribute :link, :string, public?: true
+    timestamps()
+  end
+end
+
+=== lib/shop_floor/billing/payment_method.ex
+defmodule ShopFloor.Billing.PaymentMethod do
+  @moduledoc "A subscriber's saved payment method: the provider's reference to it, never card data."
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Billing,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer]
+
+  postgres do
+    table "billing_payment_methods"
+    repo ShopFloor.Repo
+  end
+
+  actions do
+    defaults [:read]
+
+    create :save do
+      description "Saves the method a provider returned with a paid checkout."
+      accept [:subscriber_id, :provider, :ref]
+    end
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if ShopFloor.Billing.Checks.Subscriber
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :subscriber_id, :uuid, allow_nil?: false, public?: true
+    attribute :provider, :string, allow_nil?: false, public?: true
+    attribute :ref, :string, allow_nil?: false, public?: true, sensitive?: true
+    timestamps()
+  end
+end
+
+=== lib/shop_floor/billing/plans.ex
+defmodule ShopFloor.Billing.Plans do
+  @moduledoc """
+  The plans this application sells, from its plan file.
+  A plan without a price is free and applies to every subscriber without
+  a paid one. With no plans at all, everything is allowed.
+  """
+
+  @path Path.expand("../../../.lagrange/plan.json", __DIR__)
+  @external_resource @path
+
+  @plan (case File.read(@path) do
+           {:ok, json} -> Jason.decode!(json)
+           {:error, _missing} -> %{}
+         end)
+
+  @plans Map.get(@plan, "plans") || []
+  @managers for {role, grants} <- Map.get(@plan, "roles") || %{},
+                grants == "*" or "manage_billing" in List.wrap(grants),
+                do: role
+  @free (cond do
+           @plans == [] ->
+             %{"name" => "free", "title" => "Free", "grants" => "*", "limits" => %{}}
+
+           plan = Enum.find(@plans, &(not (is_integer(&1["price"]) and &1["price"] > 0))) ->
+             plan
+
+           true ->
+             %{"name" => "none", "title" => "No plan", "grants" => [], "limits" => %{}}
+         end)
+
+  def all, do: @plans
+
+  def get(name), do: Enum.find(@plans, &(&1["name"] == name))
+
+  def free, do: @free
+
+  def paid?(%{"price" => price}) when is_integer(price), do: price > 0
+  def paid?(_plan), do: false
+
+  def title(plan), do: plan["title"] || String.capitalize(to_string(plan["name"]))
+  def currency(plan), do: plan["currency"] || "USD"
+  def interval(plan), do: plan["interval"] || "month"
+  def per_member?(plan), do: plan["per"] == "member"
+
+  def trial_days(%{"trial_days" => days}) when is_integer(days) and days > 0, do: days
+  def trial_days(_plan), do: 0
+
+  @doc "What `plan` costs a period for `seats` members."
+  def price(plan, seats), do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
+
+  def grants?(plan, operation) do
+    case plan["grants"] do
+      "*" -> true
+      grants -> to_string(operation) in List.wrap(grants)
+    end
+  end
+
+  @doc "The most rows of `key` (an entity, or `members`) `plan` allows, or nil."
+  def limit(plan, key) do
+    case get_in(plan, ["limits", key]) do
+      limit when is_integer(limit) -> limit
+      _unlimited -> nil
+    end
+  end
+
+  @doc "The cheapest paid plan that grants `operation`."
+  def granting(operation), do: cheapest(&grants?(&1, operation))
+
+  @doc "The cheapest paid plan that allows more than `count` of `key`."
+  def roomier(key, count), do: cheapest(&(limit(&1, key) == nil or limit(&1, key) > count))
+
+  defp cheapest(fit) do
+    @plans
+    |> Enum.filter(&(paid?(&1) and fit.(&1)))
+    |> Enum.min_by(& &1["price"], fn -> nil end)
+  end
+
+  @doc "Whether `role` may subscribe, change plan or cancel (design D9)."
+  def manager?(role), do: role == "owner" or role in @managers
+end
+
+=== lib/shop_floor/billing/renew.ex
+defmodule ShopFloor.Billing.Renew do
+  @moduledoc "The subscription's `:renew` action."
+
+  use Ash.Resource.ManualUpdate
+
+  @impl true
+  def update(changeset, _opts, _context), do: ShopFloor.Billing.Subscriptions.renew(changeset.data)
+end
+
+=== lib/shop_floor/billing/subscription.ex
+defmodule ShopFloor.Billing.Subscription do
+  @moduledoc """
+  A subscriber's subscription: its plan,
+  period and state. `:renew` runs when `due_at` passes on the renewals
+  clock, through `ShopFloor.Billing.Subscriptions.renew/1`.
+  """
+
+  use Ash.Resource,
+    otp_app: :shop_floor,
+    domain: ShopFloor.Billing,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshOban, AshStateMachine]
+
+  require Ash.Query
+
+  postgres do
+    table "billing_subscriptions"
+    repo ShopFloor.Repo
+  end
+
+  state_machine do
+    initial_states [:incomplete]
+    default_initial_state :incomplete
+
+    transitions do
+      transition :advance, from: [:incomplete, :lapsed, :canceled], to: [:incomplete, :active]
+      transition :advance, from: :incomplete, to: :trialing
+      transition :advance, from: :trialing, to: [:trialing, :active, :past_due, :canceled]
+      transition :advance, from: :active, to: [:active, :past_due, :canceled]
+      transition :advance, from: :past_due, to: [:active, :past_due, :lapsed, :canceled]
+    end
+  end
+
+  oban do
+    triggers do
+      trigger :renew do
+        action :renew
+        read_action :due
+        worker_read_action :read
+        stream_with :full_read
+        lock_for_update? false
+        queue :billing
+        max_attempts 3
+        worker_module_name ShopFloor.Billing.Subscription.Workers.Renew
+        scheduler_module_name ShopFloor.Billing.Subscription.Schedulers.Renew
+      end
+    end
+  end
+
+  actions do
+    defaults [:read]
+
+    read :due do
+      description "Subscriptions whose renewal, retry or end is due on the renewals clock."
+      pagination keyset?: true, required?: false
+
+      prepare fn query, _context ->
+        now = LagrangePayments.Clock.now()
+
+        Ash.Query.filter(
+          query,
+          not is_nil(due_at) and due_at <= ^now and state in [:trialing, :active, :past_due]
+        )
+      end
+    end
+
+    create :open do
+      description "Opens a subscriber's subscription, before its first payment or trial."
+      accept [:subscriber_id]
+    end
+
+    update :advance do
+      description "Moves the subscription to state `to`, with its plan, period and schedule."
+      require_atomic? false
+
+      accept [
+        :plan,
+        :provider,
+        :payment_method_id,
+        :anchor_at,
+        :current_period_start,
+        :current_period_end,
+        :trial_ends_at,
+        :cancel_at_period_end,
+        :next_plan,
+        :seats,
+        :due_at,
+        :failures
+      ]
+
+      argument :to, :atom
+
+      change fn changeset, _context ->
+        case Ash.Changeset.get_argument(changeset, :to) do
+          nil -> changeset
+          state -> AshStateMachine.transition_state(changeset, state)
+        end
+      end
+    end
+
+    update :renew do
+      description "Renews, retries, ends or lapses the subscription when it is due."
+      require_atomic? false
+      transaction? false
+      manual ShopFloor.Billing.Renew
+    end
+  end
+
+  policies do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action_type(:read) do
+      authorize_if ShopFloor.Billing.Checks.Subscriber
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :subscriber_id, :uuid, allow_nil?: false, public?: true
+    attribute :plan, :string, public?: true
+    attribute :provider, :string, public?: true
+    attribute :payment_method_id, :uuid, public?: true
+    attribute :anchor_at, :utc_datetime_usec, public?: true
+    attribute :current_period_start, :utc_datetime_usec, public?: true
+    attribute :current_period_end, :utc_datetime_usec, public?: true
+    attribute :trial_ends_at, :utc_datetime_usec, public?: true
+    attribute :cancel_at_period_end, :boolean, allow_nil?: false, default: false, public?: true
+    attribute :next_plan, :string, public?: true
+    attribute :seats, :integer, allow_nil?: false, default: 1, public?: true
+    attribute :due_at, :utc_datetime_usec, public?: true
+    attribute :failures, :integer, allow_nil?: false, default: 0, public?: true
+    timestamps()
+  end
+
+  identities do
+    identity :one_per_subscriber, [:subscriber_id]
+  end
+end
+
+=== lib/shop_floor/billing/subscriptions.ex
+defmodule ShopFloor.Billing.Subscriptions do
+  @moduledoc """
+  Each subscriber's subscription and every change to it. A period is charged
+  once: its charge row is unique per period and its provider key per
+  attempt (`LagrangePayments.Renewal`). A charge is paid only when its
+  provider, asked, says so for its amount. Nothing here removes a
+  subscriber's records.
+  """
+
+  require Ash.Query
+  require Logger
+
+  alias LagrangePayments.{Clock, Notification, Period, Proration, Provider, Renewal}
+  alias ShopFloor.Billing.{Charge, Notice, PaymentMethod, Plans, Subscription}
+
+  @renewable [:trialing, :active, :past_due]
+  @day 86_400
+
+  @doc "The subscriber `who` acts for: their account."
+  def subscriber(%{user: %{id: user_id}}) when is_binary(user_id), do: user_id
+  def subscriber(_who), do: nil
+
+  @doc "Whether `who` may change their subscriber's billing."
+  def manager?(%{user: %{}}), do: true
+  def manager?(_who), do: false
+
+  @doc "Every subscriber `actor` is."
+  def subscribers(%{id: user_id}) when is_binary(user_id), do: [user_id]
+  def subscribers(_actor), do: []
+
+  defp seats(_subscriber), do: 1
+
+  defp email(subscriber) do
+    case Ash.get(ShopFloor.Accounts.User, subscriber, authorize?: false) do
+      {:ok, %{email: email}} -> to_string(email)
+      _none -> nil
+    end
+  end
+
+  def current(subscriber) when is_binary(subscriber) do
+    Subscription
+    |> Ash.Query.filter(subscriber_id == ^subscriber)
+    |> Ash.read_one!(authorize?: false)
+  end
+
+  def current(_subscriber), do: nil
+
+  @doc "The plan `subscriber` has now: its subscription's while it runs, else the free plan."
+  def plan(subscriber) do
+    case current(subscriber) do
+      %{state: state, plan: name} when state in @renewable -> Plans.get(name) || Plans.free()
+      _ended -> Plans.free()
+    end
+  end
+
+  def running?(%{state: state}), do: state in @renewable
+  def running?(_subscription), do: false
+
+  @doc "Whether `subscription`'s subscriber may still start a trial: once per subscriber."
+  def trial?(nil), do: true
+  def trial?(%{state: :incomplete, trial_ends_at: nil}), do: true
+  def trial?(_subscription), do: false
+
+  def notices(subscriber) when is_binary(subscriber) do
+    Notice
+    |> Ash.Query.filter(subscriber_id == ^subscriber)
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  def notices(_subscriber), do: []
+
+  def receipts(subscriber) when is_binary(subscriber) do
+    Charge
+    |> Ash.Query.filter(subscriber_id == ^subscriber and status == :paid)
+    |> Ash.Query.sort(paid_at: :desc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  def receipts(_subscriber), do: []
+
+  @doc "Every subscription, for the owner."
+  def all do
+    Subscription
+    |> Ash.Query.sort(updated_at: :desc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  @doc "The plans on sale: the free ones, and the paid ones a configured provider renews in their currency."
+  def pricing, do: Enum.filter(Plans.all(), &(not Plans.paid?(&1) or offered(&1) != []))
+
+  defp offered(plan), do: Provider.recurring(Plans.currency(plan))
+
+  @doc """
+  Subscribes `subscriber` to plan `name`: a new subscription pays at
+  checkout, and a running one changes plan.
+  """
+  def subscribe(subscriber, name, origin) do
+    case current(subscriber) do
+      %{state: state} when state in [:active, :past_due] -> change(subscriber, name)
+      _none -> checkout(subscriber, name, origin)
+    end
+  end
+
+  defp checkout(subscriber, name, origin) do
+    with {:ok, plan} <- paid_plan(name),
+         [provider | _others] <- offered(plan),
+         {:ok, subscription} <- open(subscriber),
+         {:ok, charge} <- first_charge(subscription, plan, provider),
+         {:ok, %{ref: ref, redirect: url}} <-
+           provider.start(
+             order(charge, plan),
+             origin <> "/billing/return?charge=" <> charge.id,
+             "sub-first-" <> charge.id,
+             save_method: true
+           ),
+         {:ok, _charge} <- record(charge, %{ref: ref}) do
+      {:redirect, url}
+    else
+      [] -> {:error, "Payments for this plan are not set up yet."}
+      {:error, message} when is_binary(message) -> {:error, message}
+      other -> failed("checkout", other)
+    end
+  end
+
+  defp paid_plan(name) do
+    case Plans.get(name) do
+      nil -> {:error, "There is no such plan."}
+      plan -> if Plans.paid?(plan), do: {:ok, plan}, else: {:error, "That plan is free."}
+    end
+  end
+
+  @doc "`subscriber`'s subscription, opened when it has none."
+  def open(subscriber) when is_binary(subscriber) do
+    case current(subscriber) do
+      nil ->
+        case Subscription
+             |> Ash.Changeset.for_create(:open, %{subscriber_id: subscriber})
+             |> Ash.create(authorize?: false) do
+          {:ok, subscription} -> {:ok, subscription}
+          {:error, _taken} -> {:ok, current(subscriber)}
+        end
+
+      subscription ->
+        {:ok, subscription}
+    end
+  end
+
+  defp first_charge(subscription, plan, provider) do
+    waiting =
+      Charge
+      |> Ash.Query.filter(
+        subscription_id == ^subscription.id and kind == :first and status == :pending and
+          plan == ^plan["name"] and provider == ^provider.id()
+      )
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!(authorize?: false)
+
+    waiting || open_charge(subscription, :first, plan, provider.id(), Clock.now())
+  end
+
+  defp open_charge(subscription, kind, plan, provider, period_start, amount \\ nil) do
+    seats = seats(subscription.subscriber_id)
+
+    Charge
+    |> Ash.Changeset.for_create(:open, %{
+      subscription_id: subscription.id,
+      subscriber_id: subscription.subscriber_id,
+      kind: kind,
+      plan: plan["name"],
+      period_start: period_start,
+      provider: provider,
+      amount: amount || Plans.price(plan, seats),
+      currency: Plans.currency(plan),
+      seats: seats
+    })
+    |> Ash.create(authorize?: false)
+  end
+
+  defp order(charge, plan) do
+    %{
+      id: charge.id,
+      attempt: charge.attempt,
+      currency: charge.currency,
+      total_cents: charge.amount,
+      lines: [%{name: Plans.title(plan) <> " plan", unit_cents: charge.amount, quantity: 1}]
+    }
+  end
+
+  defp record(charge, changes) do
+    charge
+    |> Ash.Changeset.for_update(:record, changes)
+    |> Ash.update(authorize?: false)
+  end
+
+  @doc "Confirms charge `id` of `subscriber` with its provider, after the customer paid it."
+  def confirm_charge(subscriber, id) do
+    with %Charge{ref: ref} = charge when is_binary(ref) <- charge(subscriber, id),
+         {:ok, provider} <- Provider.fetch(charge.provider) do
+      case provider.payment(ref) do
+        {:ok, %{status: :succeeded} = payment} ->
+          if Renewal.paid_in_full?(payment, charge),
+            do: settle(charge.id, payment),
+            else: {:error, "The payment was for a different amount, so it was not counted."}
+
+        {:ok, %{status: :canceled}} ->
+          record(charge, %{status: :declined})
+          {:error, "The payment was not completed."}
+
+        {:ok, _waiting} ->
+          {:ok, :pending}
+
+        {:error, reason} ->
+          failed("confirm", reason)
+      end
+    else
+      _unknown -> {:error, "There is no such payment."}
+    end
+  end
+
+  defp charge(subscriber, id) when is_binary(subscriber) and is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} ->
+        Charge
+        |> Ash.Query.filter(id == ^id and subscriber_id == ^subscriber)
+        |> Ash.read_one!(authorize?: false)
+
+      :error ->
+        nil
+    end
+  end
+
+  defp charge(_subscriber, _id), do: nil
+
+  @doc """
+  Where the customer confirms charge `id`, when its provider asks them
+  to: its page, `:no_page` when the provider gave none, or `nil`.
+  """
+  def pay_url(subscriber, id) do
+    case charge(subscriber, id) do
+      %Charge{status: :requires_action, action_url: url} when is_binary(url) -> url
+      %Charge{status: :requires_action} -> :no_page
+      _nothing -> nil
+    end
+  end
+
+  @doc """
+  Marks charge `id` paid and applies it, in one transaction: a first
+  charge starts the subscription, a renewal advances its period and an
+  upgrade switches its plan. A charge already paid changes nothing.
+  """
+  def settle(id, payment) do
+    ShopFloor.Repo.transaction(fn ->
+      charge =
+        Charge
+        |> Ash.Query.filter(id == ^id)
+        |> Ash.Query.lock(:for_update)
+        |> Ash.read_one!(authorize?: false)
+
+      case charge do
+        %Charge{status: :paid} -> charge
+        %Charge{} -> apply_paid(charge, payment)
+      end
+    end)
+  end
+
+  defp apply_paid(charge, payment) do
+    now = Clock.now()
+    {:ok, paid} = record(charge, %{status: :paid, paid_at: now})
+    subscription = Ash.get!(Subscription, charge.subscription_id, authorize?: false)
+    plan = Plans.get(charge.plan) || Plans.free()
+
+    case charge.kind do
+      :first ->
+        ends = Period.shift(now, 1, Plans.interval(plan))
+
+        advance!(subscription, :active, %{
+          plan: charge.plan,
+          provider: charge.provider,
+          payment_method_id: method_id(charge, payment) || subscription.payment_method_id,
+          anchor_at: now,
+          current_period_start: now,
+          current_period_end: ends,
+          due_at: ends,
+          failures: 0,
+          cancel_at_period_end: false,
+          next_plan: nil,
+          seats: charge.seats
+        })
+
+      :renewal ->
+        anchor = subscription.anchor_at || charge.period_start
+        later = if DateTime.compare(now, charge.period_start) == :gt, do: now, else: charge.period_start
+        ends = Period.following(anchor, later, Plans.interval(plan))
+
+        advance!(subscription, :active, %{
+          anchor_at: anchor,
+          current_period_start: charge.period_start,
+          current_period_end: ends,
+          due_at: ends,
+          failures: 0,
+          seats: charge.seats
+        })
+
+      :upgrade ->
+        advance!(subscription, nil, %{plan: charge.plan, next_plan: nil})
+    end
+
+    notice!(
+      charge.subscriber_id,
+      :receipt,
+      "Paid #{ShopFloorWeb.Checkout.price(charge.amount, charge.currency)} for the #{Plans.title(plan)} plan.",
+      "/billing"
+    )
+
+    paid
+  end
+
+  defp method_id(charge, %{method: ref}) when is_binary(ref) do
+    existing =
+      PaymentMethod
+      |> Ash.Query.filter(subscriber_id == ^charge.subscriber_id and provider == ^charge.provider and ref == ^ref)
+      |> Ash.read_one!(authorize?: false)
+
+    method =
+      existing ||
+        PaymentMethod
+        |> Ash.Changeset.for_create(:save, %{subscriber_id: charge.subscriber_id, provider: charge.provider, ref: ref})
+        |> Ash.create!(authorize?: false)
+
+    method.id
+  end
+
+  defp method_id(_charge, _payment), do: nil
+
+  @doc "Starts plan `name`'s trial for `subscriber`, without a payment method; once per subscriber."
+  def trial(subscriber, name) do
+    with {:ok, plan} <- paid_plan(name),
+         days when days > 0 <- Plans.trial_days(plan),
+         {:ok, subscription} <- open(subscriber),
+         true <- trial?(subscription) do
+      now = Clock.now()
+      ends = DateTime.add(now, days * @day, :second)
+
+      advance(subscription, :trialing, %{
+        plan: name,
+        trial_ends_at: ends,
+        current_period_start: now,
+        current_period_end: ends,
+        due_at: ends
+      })
+    else
+      false -> {:error, "This subscription has already had its trial."}
+      0 -> {:error, "This plan has no trial."}
+      {:error, message} when is_binary(message) -> {:error, message}
+      other -> failed("trial", other)
+    end
+  end
+
+  @doc "Cancels `subscriber`'s subscription at the end of its paid period."
+  def cancel(subscriber) do
+    case current(subscriber) do
+      %{state: state} = subscription when state in @renewable ->
+        advance(subscription, nil, %{cancel_at_period_end: true, next_plan: nil})
+
+      _none ->
+        {:error, "There is no subscription to cancel."}
+    end
+  end
+
+  @doc """
+  Moves `subscriber` to plan `name`: an upgrade at once, charging the
+  prorated difference for the rest of the period (design D6); a
+  downgrade or the free plan at the end of the period.
+  """
+  def change(subscriber, name) do
+    subscription = current(subscriber)
+    target = Plans.get(name)
+
+    cond do
+      is_nil(target) ->
+        {:error, "There is no such plan."}
+
+      not running?(subscription) ->
+        {:error, "Subscribe to a plan first."}
+
+      name == subscription.plan ->
+        advance(subscription, nil, %{cancel_at_period_end: false, next_plan: nil})
+
+      not Plans.paid?(target) ->
+        cancel(subscriber)
+
+      subscription.state == :trialing ->
+        advance(subscription, nil, %{plan: name, next_plan: nil})
+
+      Plans.price(target, subscription.seats) > Plans.price(plan(subscriber), subscription.seats) ->
+        upgrade(subscription, target)
+
+      true ->
+        advance(subscription, nil, %{next_plan: name, cancel_at_period_end: false})
+    end
+  end
+
+  defp upgrade(subscription, target) do
+    now = Clock.now()
+    period = DateTime.diff(subscription.current_period_end, subscription.current_period_start)
+    remaining = DateTime.diff(subscription.current_period_end, now)
+    current = Plans.get(subscription.plan) || Plans.free()
+
+    amount =
+      Proration.upgrade(
+        Plans.price(current, subscription.seats),
+        Plans.price(target, subscription.seats),
+        remaining,
+        max(period, 1)
+      )
+
+    with {:ok, provider} <- Provider.fetch(subscription.provider),
+         false <- amount == 0,
+         method when is_binary(method) <- method_ref(subscription),
+         {:ok, charge} <- upgrade_charge(subscription, target, provider, now, amount) do
+      upgrade_step(provider, charge, method, target)
+    else
+      true -> advance(subscription, nil, %{plan: target["name"], next_plan: nil})
+      nil -> {:error, "Add a payment method first: subscribe again from the pricing page."}
+      other -> failed("upgrade", other)
+    end
+  end
+
+  defp upgrade_charge(subscription, target, provider, now, amount) do
+    open =
+      Charge
+      |> Ash.Query.filter(
+        subscription_id == ^subscription.id and kind == :upgrade and plan == ^target["name"] and
+          provider == ^provider.id() and status in [:pending, :requires_action] and
+          period_start >= ^subscription.current_period_start
+      )
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!(authorize?: false)
+
+    if open, do: {:ok, open}, else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
+  end
+
+  defp upgrade_step(_provider, %Charge{status: :requires_action} = charge, _method, _target),
+    do: {:redirect, "/billing/pay/" <> charge.id}
+
+  defp upgrade_step(provider, charge, method, target) do
+    case Renewal.step(provider, step(charge, method, target), &record_step/2) do
+      {:paid, _charge} ->
+        settle(charge.id, nil)
+
+      {:requires_action, _charge, url} ->
+        record_by_id(charge.id, %{action_url: url})
+        {:redirect, "/billing/pay/" <> charge.id}
+
+      {:declined, _charge, _reason} ->
+        record_by_id(charge.id, %{status: :declined})
+        {:error, "Your card was declined, so the plan did not change."}
+
+      {:mismatch, _charge, _payment} ->
+        {:error, "The payment was for a different amount, so it was not counted."}
+
+      {:pending, _charge} ->
+        {:ok, :pending}
+
+      {:error, reason} ->
+        failed("upgrade", reason)
+    end
+  end
+
+  @doc """
+  Renews `subscription` when it is due on the renewals clock: ends a
+  trial without a payment method, ends a cancelled subscription, charges
+  the period once, retries a failed charge and lapses one unpaid seven
+  days after its period ended.
+  """
+  def renew(%Subscription{id: id}) do
+    subscription = Ash.get!(Subscription, id, authorize?: false)
+    now = Clock.now()
+
+    cond do
+      not due?(subscription, now) ->
+        {:ok, subscription}
+
+      subscription.cancel_at_period_end ->
+        advance(subscription, :canceled, %{due_at: nil})
+
+      subscription.state == :trialing and is_nil(subscription.payment_method_id) ->
+        end_trial(subscription)
+
+      true ->
+        subscription |> next_plan() |> charge_period(now)
+    end
+  end
+
+  defp due?(%{state: state, due_at: %DateTime{} = due}, now) when state in @renewable,
+    do: DateTime.compare(due, now) != :gt
+
+  defp due?(_subscription, _now), do: false
+
+  defp next_plan(%{next_plan: name} = subscription) when is_binary(name) do
+    {:ok, subscription} = advance(subscription, nil, %{plan: name, next_plan: nil})
+    subscription
+  end
+
+  defp next_plan(subscription), do: subscription
+
+  defp charge_period(subscription, now) do
+    plan = Plans.get(subscription.plan) || Plans.free()
+    lapsing? = subscription.state == :past_due and DateTime.compare(now, Renewal.lapses_at(subscription.current_period_end)) != :lt
+
+    with {:ok, provider} <- Provider.fetch(subscription.provider),
+         {:ok, charge} <- renewal_charge(subscription, plan, provider) do
+      charge = if charge.status == :declined and not lapsing?, do: retry(charge), else: charge
+
+      cond do
+        charge.status == :paid ->
+          {:ok, subscription}
+
+        lapsing? and is_nil(charge.ref) ->
+          lapse(subscription)
+
+        true ->
+          subscription
+          |> outcome(Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2), plan, now)
+          |> then(fn
+            {:paid, _charge} -> {:ok, subscription}
+            {:held, held} -> {:ok, held}
+            _unpaid when lapsing? -> lapse(subscription)
+            result -> result
+          end)
+      end
+    else
+      other ->
+        Logger.warning("renewal of subscription #{subscription.id} waits: #{inspect(other)}")
+        {:ok, subscription}
+    end
+  end
+
+  defp outcome(_subscription, {:paid, charge}, _plan, _now) do
+    settle(charge.id, nil)
+    {:paid, charge}
+  end
+
+  defp outcome(subscription, {:declined, charge, reason}, plan, now) do
+    record_by_id(charge.id, %{status: :declined})
+
+    failed!(subscription, now, :failed,
+      "Your payment for the #{Plans.title(plan)} plan did not go through (#{reason}).",
+      "/billing"
+    )
+  end
+
+  defp outcome(subscription, {:requires_action, charge, url}, plan, now) do
+    record_by_id(charge.id, %{action_url: url})
+
+    failed!(subscription, now, :action,
+      "Confirm the payment for the #{Plans.title(plan)} plan on your bank's page. You can use another card there.",
+      "/billing/pay/" <> charge.id
+    )
+  end
+
+  defp outcome(subscription, {:pending, _charge}, _plan, _now), do: {:ok, subscription}
+
+  defp outcome(subscription, {:mismatch, _charge, _payment}, _plan, now) do
+    {:ok, held} = advance(subscription, nil, %{due_at: DateTime.add(now, @day, :second)})
+    {:held, held}
+  end
+
+  defp outcome(subscription, {:error, reason}, _plan, _now) do
+    Logger.warning("renewal of subscription #{subscription.id} waits: #{inspect(reason)}")
+    {:ok, subscription}
+  end
+
+  defp failed!(subscription, now, kind, text, link) do
+    failures = subscription.failures + 1
+    notice!(subscription.subscriber_id, kind, text, link)
+
+    advance(subscription, :past_due, %{
+      failures: failures,
+      due_at: Renewal.retry_at(failures, now, subscription.current_period_end)
+    })
+  end
+
+  defp renewal_charge(subscription, plan, provider) do
+    period_start = subscription.current_period_end
+
+    find = fn ->
+      Charge
+      |> Ash.Query.filter(subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start)
+      |> Ash.read_one!(authorize?: false)
+    end
+
+    case find.() do
+      nil ->
+        case open_charge(subscription, :renewal, plan, provider.id(), period_start) do
+          {:ok, charge} -> {:ok, charge}
+          {:error, _taken} -> {:ok, find.()}
+        end
+
+      charge ->
+        {:ok, charge}
+    end
+  end
+
+  defp retry(charge) do
+    {:ok, charge} = record(charge, %{status: :pending, attempt: charge.attempt + 1, ref: nil, action_url: nil})
+    charge
+  end
+
+  defp step(charge, method, plan) do
+    %{
+      id: charge.id,
+      subscription_id: charge.subscription_id,
+      period_start: charge.period_start,
+      attempt: charge.attempt,
+      method: method,
+      amount: charge.amount,
+      currency: charge.currency,
+      ref: charge.ref,
+      description: Plans.title(plan) <> " plan",
+      email: email(charge.subscriber_id),
+      return_url: ShopFloorWeb.Endpoint.url() <> "/billing"
+    }
+  end
+
+  defp record_step(step, changes) do
+    with {:ok, _charge} <- record_by_id(step.id, changes), do: {:ok, Map.merge(step, changes)}
+  end
+
+  defp record_by_id(id, changes), do: Charge |> Ash.get!(id, authorize?: false) |> record(changes)
+
+  defp method_ref(%{payment_method_id: id}) when is_binary(id) do
+    case Ash.get(PaymentMethod, id, authorize?: false) do
+      {:ok, method} -> method.ref
+      _missing -> nil
+    end
+  end
+
+  defp method_ref(_subscription), do: nil
+
+  defp lapse(subscription) do
+    plan = Plans.get(subscription.plan) || Plans.free()
+
+    notice!(
+      subscription.subscriber_id,
+      :lapsed,
+      "Your #{Plans.title(plan)} subscription lapsed. Your records are kept.",
+      "/billing"
+    )
+
+    advance(subscription, :lapsed, %{due_at: nil})
+  end
+
+  defp end_trial(subscription) do
+    plan = Plans.get(subscription.plan) || Plans.free()
+
+    notice!(
+      subscription.subscriber_id,
+      :trial_ended,
+      "Your #{Plans.title(plan)} trial has ended. Your records are kept.",
+      "/pricing"
+    )
+
+    advance(subscription, :canceled, %{due_at: nil})
+  end
+
+  defp advance(subscription, to, changes) do
+    subscription
+    |> Ash.Changeset.for_update(:advance, Map.put(changes, :to, to))
+    |> Ash.update(authorize?: false)
+  end
+
+  defp advance!(subscription, to, changes) do
+    {:ok, subscription} = advance(subscription, to, changes)
+    subscription
+  end
+
+  defp notice!(subscriber, kind, text, link) do
+    Notice
+    |> Ash.Changeset.for_create(:post, %{subscriber_id: subscriber, kind: kind, text: text, link: link})
+    |> Ash.create!(authorize?: false)
+  end
+
+  defp failed(step, reason) do
+    Logger.warning("billing #{step} failed: #{inspect(reason)}")
+    {:error, "This could not be done just now. Please try again."}
+  end
+
+  @doc "A provider's notification about a subscription charge."
+  def notify(id, conn) do
+    case Provider.fetch(id) do
+      {:ok, provider} -> Notification.handle(provider, conn, orders())
+      :error -> {404, :unknown_provider}
+    end
+  end
+
+  @doc "Subscription charges, as `LagrangePayments.Notification` reads and pays them."
+  def orders do
+    %{
+      find: fn provider, ref ->
+        Charge
+        |> Ash.Query.filter(provider == ^provider and ref == ^ref)
+        |> Ash.read_one(authorize?: false)
+        |> as_order()
+      end,
+      get: fn id ->
+        case Ecto.UUID.cast(id) do
+          {:ok, id} -> Charge |> Ash.get(id, authorize?: false) |> as_order()
+          :error -> :error
+        end
+      end,
+      mark_paid: fn order, payment -> settle(order.id, payment) end
+    }
+  end
+
+  defp as_order({:ok, %Charge{} = charge}) do
+    {:ok,
+     %{
+       id: charge.id,
+       total_cents: charge.amount,
+       currency: charge.currency,
+       state: charge.status,
+       provider: charge.provider,
+       provider_ref: charge.ref
+     }}
+  end
+
+  defp as_order(_none), do: :error
+end
+
+=== lib/shop_floor_web.ex
+defmodule ShopFloorWeb do
+  @moduledoc """
+  What a controller, a LiveView and a template in this application are.
+  """
+
+  def controller do
+    quote do
+      use Phoenix.Controller, formats: [:html], layouts: [html: ShopFloorWeb.Layouts]
+
+      import Plug.Conn
+      unquote(verified_routes())
+    end
+  end
+
+  def live_view do
+    quote do
+      use Phoenix.LiveView, layout: {ShopFloorWeb.Layouts, :app}
+
+      unquote(verified_routes())
+    end
+  end
+
+  def html do
+    quote do
+      use Phoenix.Component
+
+      import Phoenix.Controller, only: [get_csrf_token: 0]
+      unquote(verified_routes())
+    end
+  end
+
+  def verified_routes do
+    quote do
+      use Phoenix.VerifiedRoutes,
+        endpoint: ShopFloorWeb.Endpoint,
+        router: ShopFloorWeb.Router,
+        statics: ~w(assets)
+    end
+  end
+
+  defmacro __using__(which) when is_atom(which) do
+    apply(__MODULE__, which, [])
+  end
+end
+
+=== lib/shop_floor_web/client_address.ex
+defmodule ShopFloorWeb.ClientAddress do
+  @moduledoc """
+  The address a request came from, read by
+  `LagrangeApp.RemoteIp` with `config :shop_floor, :trusted_proxies`, CIDR
+  strings; unset, loopback and the private networks.
+  """
+
+  def client(conn) do
+    trusted = Application.get_env(:shop_floor, :trusted_proxies, LagrangeApp.RemoteIp.private())
+    LagrangeApp.RemoteIp.client(conn, trusted)
+  end
+end
+
+=== lib/shop_floor_web/components/billing_notice.ex
+defmodule ShopFloorWeb.BillingNotice do
+  @moduledoc "The banner that tells a subscriber their payment failed, their subscription lapsed or their trial ended."
+
+  use Phoenix.Component
+
+  alias ShopFloor.Billing.Subscriptions
+
+  attr :who, :any, default: nil
+
+  def banner(assigns) do
+    assigns = assign(assigns, :notice, notice(assigns.who))
+
+    ~H"""
+    <aside
+      :if={@notice}
+      id="billing-notice"
+      role="status"
+      style="background:#fff4e5;border-bottom:1px solid #f0c36d;padding:.5rem 1rem;font-size:.875rem"
+    >
+      {@notice.text} <a href={@notice.link}>{@notice.label}</a>
+    </aside>
+    """
+  end
+
+  defp notice(who) do
+    with subscriber when is_binary(subscriber) <- Subscriptions.subscriber(who),
+         %{state: state} = subscription when state in [:past_due, :lapsed, :canceled] <-
+           Subscriptions.current(subscriber) do
+      latest = List.first(Subscriptions.notices(subscriber))
+      shown(subscription, latest)
+    else
+      _nothing -> nil
+    end
+  rescue
+    _unavailable -> nil
+  end
+
+  defp shown(%{state: :past_due}, %{kind: :action} = notice),
+    do: %{text: notice.text, link: notice.link, label: "Confirm the payment"}
+
+  defp shown(%{state: :past_due}, notice),
+    do: %{text: text(notice, "Your last payment did not go through."), link: "/billing", label: "Update your payment"}
+
+  defp shown(%{state: :lapsed}, notice),
+    do: %{text: text(notice, "Your subscription lapsed."), link: "/billing", label: "Renew"}
+
+  defp shown(%{state: :canceled}, %{kind: :trial_ended} = notice),
+    do: %{text: notice.text, link: "/pricing", label: "Subscribe"}
+
+  defp shown(_subscription, _notice), do: nil
+
+  defp text(%{text: text}, _default), do: text
+  defp text(_none, default), do: default
+end
+
+=== lib/shop_floor_web/components/layouts.ex
+defmodule ShopFloorWeb.Layouts do
+  use ShopFloorWeb, :html
+
+  embed_templates "layouts/*"
+end
+
+=== lib/shop_floor_web/components/layouts/app.html.heex
+<nav data-generated="account" :if={assigns[:who] && @who.user} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
+  <span>{@who.user.email}</span>
+  <form data-generated="sign-out" method="post" action="/sign-out" style="margin:0">
+    <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+    <button type="submit">Sign out</button>
+  </form>
+</nav>
+<nav data-generated="sign-in" :if={!(assigns[:who] && @who.user)} style="display:flex;gap:1rem;justify-content:flex-end;padding:.5rem 1rem;font-size:.875rem">
+  <a href="/sign-in">Sign in</a>
+  <a href="/sign-up">Sign up</a>
+</nav>
+<ShopFloorWeb.BillingNotice.banner who={assigns[:who]} />
+{@inner_content}
+
+=== lib/shop_floor_web/components/layouts/root.html.heex
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <title>{assigns[:page_title] || "Home"}</title>
+    <link rel="stylesheet" href={~p"/assets/app.css"} />
+    <script defer type="text/javascript" src={~p"/assets/js/app.js"}></script>
+  </head>
+  <body>
+    {@inner_content}
+  </body>
+</html>
+
+=== lib/shop_floor_web/controllers/auth_controller.ex
+defmodule ShopFloorWeb.AuthController do
+  use ShopFloorWeb, :controller
+
+  alias AshAuthentication.{Info, Strategy}
+  alias AshAuthentication.Plug.Helpers
+  alias ShopFloor.Accounts.{Claim, Limiter, Teams, User}
+
+  @mismatch "That email and password do not match."
+  @failed "This could not be saved. Please try again."
+
+  def new_account(conn, _params), do: render(conn, :sign_up, email: "", errors: [])
+
+  def new_session(conn, _params), do: render(conn, :sign_in, email: "", errors: [])
+
+  def sign_up(conn, params) do
+    {email, password} = credentials(params)
+    keys = keys(conn, email)
+
+    with :ok <- Limiter.hit(keys),
+         {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+      Limiter.refund(keys)
+      signed_in(conn, user, true)
+    else
+      {:wait, seconds} ->
+        render(conn, :sign_up, email: email, errors: [Limiter.message(seconds)])
+
+      {:error, error} ->
+        render(conn, :sign_up, email: email, errors: sentences(error))
+    end
+  end
+
+  def sign_in(conn, params) do
+    {email, password} = credentials(params)
+    keys = keys(conn, email)
+
+    with :ok <- Limiter.hit(keys),
+         {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+      Limiter.refund(keys)
+      Limiter.forget({:email, normal(email)})
+      signed_in(conn, user, false)
+    else
+      {:wait, seconds} ->
+        render(conn, :sign_in, email: email, errors: [Limiter.message(seconds)])
+
+      {:error, _error} ->
+        render(conn, :sign_in, email: email, errors: [@mismatch])
+    end
+  end
+
+  def sign_out(%{method: "POST"} = conn, _params) do
+    if user = conn.assigns.who.user, do: disconnect(user)
+
+    conn
+    |> Helpers.revoke_session_tokens(:shop_floor)
+    |> configure_session(drop: true)
+    |> redirect(to: "/")
+  end
+
+  def sign_out(conn, _params) do
+    if conn.assigns.who.user,
+      do: render(conn, :sign_out),
+      else: redirect(conn, to: "/")
+  end
+
+  @doc "Closes every open page `user` has, so each reconnects as who its session now says."
+  def disconnect(user), do: ShopFloorWeb.Endpoint.broadcast(live_socket_id(user), "disconnect", %{})
+
+  defp live_socket_id(user), do: "users_sessions:#{user.id}"
+
+  defp signed_in(conn, user, new?) do
+    :ok = Claim.claim(get_session(conn, :visitor_id), user)
+    organization = Teams.arrive(user, get_session(conn, :invitation), new?)
+
+    conn
+    |> Helpers.store_in_session(user)
+    |> put_session(:live_socket_id, live_socket_id(user))
+    |> delete_session(:invitation)
+    |> put_session(:organization_id, organization)
+    |> redirect(to: "/")
+  end
+
+  defp strategy, do: Info.strategy!(User, :password)
+
+  defp credentials(params),
+    do: {String.trim(to_string(params["email"])), to_string(params["password"])}
+
+  defp keys(conn, email),
+    do: [{:email, normal(email)}, {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
+
+  defp normal(email), do: String.downcase(email)
+
+  defp sentences(%{errors: [_ | _] = errors}), do: errors |> Enum.map(&sentence/1) |> Enum.uniq()
+  defp sentences(_error), do: [@failed]
+
+  defp sentence(%{field: :email, message: message}) when is_binary(message) do
+    if message =~ "taken",
+      do: "An account with that email already exists. Sign in instead.",
+      else: "Enter a valid email address."
+  end
+
+  defp sentence(%{field: :password}), do: "Choose a password of at least 8 characters."
+  defp sentence(_error), do: @failed
+end
+
+=== lib/shop_floor_web/controllers/auth_html.ex
+defmodule ShopFloorWeb.AuthHTML do
+  use ShopFloorWeb, :html
+
+  attr :errors, :list, required: true
+
+  def errors(assigns) do
+    ~H"""
+    <div data-generated="errors" :if={@errors != []} style="color:#b91c1c;margin:0 0 1rem">
+      <p :for={message <- @errors}>{message}</p>
+    </div>
+    """
+  end
+
+  def sign_up(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Create your account</h1>
+      <.errors errors={@errors} />
+      <form id="sign-up" method="post" action="/sign-up" style="display:grid;gap:.5rem">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <label for="sign-up-email">Email</label>
+        <input id="sign-up-email" type="email" name="email" value={@email} autocomplete="email" />
+        <label for="sign-up-password">Password</label>
+        <input id="sign-up-password" type="password" name="password" autocomplete="new-password" />
+        <button type="submit">Sign up</button>
+      </form>
+      <p>Already have an account? <a href="/sign-in">Sign in</a></p>
+    </main>
+    """
+  end
+
+  def sign_in(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Sign in</h1>
+      <.errors errors={@errors} />
+      <form id="sign-in" method="post" action="/sign-in" style="display:grid;gap:.5rem">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <label for="sign-in-email">Email</label>
+        <input id="sign-in-email" type="email" name="email" value={@email} autocomplete="email" />
+        <label for="sign-in-password">Password</label>
+        <input id="sign-in-password" type="password" name="password" autocomplete="current-password" />
+        <button type="submit">Sign in</button>
+      </form>
+      <p>New here? <a href="/sign-up">Create an account</a></p>
+    </main>
+    """
+  end
+
+  def sign_out(assigns) do
+    ~H"""
+    <main data-generated="auth" style="max-width:24rem;margin:3rem auto;padding:0 1rem">
+      <h1>Sign out</h1>
+      <form id="sign-out" method="post" action="/sign-out">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <button type="submit">Sign out</button>
+      </form>
+    </main>
+    """
+  end
+end
+
+=== lib/shop_floor_web/controllers/billing_controller.ex
+defmodule ShopFloorWeb.BillingController do
+  use ShopFloorWeb, :controller
+
+  alias ShopFloor.Billing.Subscriptions
+
+  @no_page "Your bank asks you to confirm this payment, but gave no page to do it here. " <>
+             "Approve it in your bank's app if it asked you to, then come back to this page."
+
+  def show(conn, _params), do: subscriber(conn, &page(&1, &2, []))
+
+  def subscribe(conn, %{"plan" => plan}) do
+    manager(conn, fn conn, subscriber ->
+      conn |> go(Subscriptions.subscribe(subscriber, plan, origin(conn)), subscriber)
+    end)
+  end
+
+  def trial(conn, %{"plan" => plan}) do
+    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.trial(subscriber, plan), subscriber) end)
+  end
+
+  def cancel(conn, _params) do
+    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.cancel(subscriber), subscriber) end)
+  end
+
+  def change(conn, %{"plan" => plan}) do
+    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.change(subscriber, plan), subscriber) end)
+  end
+
+  def return(conn, params) do
+    subscriber(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.confirm_charge(subscriber, to_string(params["charge"])), subscriber)
+    end)
+  end
+
+  def pay(conn, %{"id" => id}) do
+    subscriber(conn, fn conn, subscriber ->
+      case Subscriptions.pay_url(subscriber, id) do
+        nil -> redirect(conn, to: "/billing")
+        :no_page -> page(conn, subscriber, [@no_page])
+        "/" <> _path = url -> redirect(conn, to: url)
+        url -> redirect(conn, external: url)
+      end
+    end)
+  end
+
+  defp go(conn, {:redirect, "/" <> _path = url}, _subscriber), do: redirect(conn, to: url)
+  defp go(conn, {:redirect, url}, _subscriber) when is_binary(url), do: redirect(conn, external: url)
+  defp go(conn, {:redirect, _none}, subscriber), do: page(conn, subscriber, [@no_page])
+  defp go(conn, {:error, message}, subscriber) when is_binary(message), do: page(conn, subscriber, [message])
+  defp go(conn, {:error, _error}, subscriber), do: page(conn, subscriber, ["This could not be done. Please try again."])
+  defp go(conn, _done, _subscriber), do: redirect(conn, to: "/billing")
+
+  defp page(conn, subscriber, errors) do
+    render(conn, :show,
+      subscription: Subscriptions.current(subscriber),
+      plan: Subscriptions.plan(subscriber),
+      plans: Subscriptions.pricing(),
+      receipts: Subscriptions.receipts(subscriber),
+      notices: Enum.take(Subscriptions.notices(subscriber), 10),
+      manager?: Subscriptions.manager?(conn.assigns.who),
+      errors: errors
+    )
+  end
+
+  defp subscriber(conn, act) do
+    case Subscriptions.subscriber(conn.assigns[:who]) do
+      nil -> redirect(conn, to: "/sign-in")
+      subscriber -> act.(conn, subscriber)
+    end
+  end
+
+  defp manager(conn, act) do
+    subscriber(conn, fn conn, subscriber ->
+      if Subscriptions.manager?(conn.assigns.who),
+        do: act.(conn, subscriber),
+        else: page(conn, subscriber, ["Only the owner can change this subscription."])
+    end)
+  end
+
+  defp origin(conn) do
+    scheme = forwarded(conn, "x-forwarded-proto") || Atom.to_string(conn.scheme)
+
+    case forwarded(conn, "x-forwarded-host") do
+      nil -> "#{scheme}://#{conn.host}#{port(scheme, conn.port)}"
+      host -> "#{scheme}://#{host}"
+    end
+  end
+
+  defp forwarded(conn, header) do
+    case get_req_header(conn, header) do
+      [value | _] -> value |> String.split(",") |> hd() |> String.trim()
+      [] -> nil
+    end
+  end
+
+  defp port("http", 80), do: ""
+  defp port("https", 443), do: ""
+  defp port(_scheme, port), do: ":#{port}"
+end
+
+=== lib/shop_floor_web/controllers/billing_html.ex
+defmodule ShopFloorWeb.BillingHTML do
+  use ShopFloorWeb, :html
+
+  alias ShopFloor.Billing.Plans
+
+  def show(assigns) do
+    ~H"""
+    <main data-generated="billing" style="max-width:48rem;margin:2rem auto;padding:0 1rem">
+      <h1>Billing</h1>
+      <ShopFloorWeb.AuthHTML.errors errors={@errors} />
+      <p id="billing-status">{status(@subscription, @plan)}</p>
+      <div :if={@manager?} style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <form :if={cancellable?(@subscription)} method="post" action="/billing/cancel">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <button type="submit">Cancel subscription</button>
+        </form>
+        <form
+          :for={plan <- @plans}
+          :if={Plans.paid?(plan) && plan["name"] != @plan["name"]}
+          method="post"
+          action={if running?(@subscription), do: "/billing/change", else: "/billing/subscribe"}
+        >
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input type="hidden" name="plan" value={plan["name"]} />
+          <button type="submit">{if running?(@subscription), do: "Switch to", else: "Subscribe to"} {Plans.title(plan)}</button>
+        </form>
+        <a :if={!running?(@subscription)} href="/pricing">See the plans</a>
+      </div>
+      <section :if={@notices != []}>
+        <h2>Messages</h2>
+        <ul id="billing-notices">
+          <li :for={notice <- @notices}>
+            {notice.text} <a :if={notice.link && notice.link != "/billing"} href={notice.link}>Open</a>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Receipts</h2>
+        <ul id="receipts">
+          <li :for={charge <- @receipts}>
+            {day(charge.paid_at)}: {ShopFloorWeb.Checkout.price(charge.amount, charge.currency)}, {charge.plan} plan
+          </li>
+        </ul>
+        <p :if={@receipts == []}>No payments yet.</p>
+      </section>
+    </main>
+    """
+  end
+
+  defp running?(%{state: state}), do: state in [:trialing, :active, :past_due]
+  defp running?(_subscription), do: false
+
+  defp cancellable?(%{cancel_at_period_end: false} = subscription), do: running?(subscription)
+  defp cancellable?(_subscription), do: false
+
+  defp status(%{state: :trialing} = s, plan),
+    do: "Your #{Plans.title(plan)} trial runs until #{day(s.current_period_end)}."
+
+  defp status(%{cancel_at_period_end: true, state: state} = s, plan) when state in [:active, :past_due],
+    do: "Your #{Plans.title(plan)} plan is cancelled. It lasts until #{day(s.current_period_end)}, and nothing more is charged."
+
+  defp status(%{state: :active, next_plan: next} = s, plan) when is_binary(next),
+    do: "Your #{Plans.title(plan)} plan lasts until #{day(s.current_period_end)}, then moves to #{Plans.title(Plans.get(next) || %{"name" => next})}."
+
+  defp status(%{state: :active} = s, plan),
+    do: "Your #{Plans.title(plan)} plan renews on #{day(s.current_period_end)}."
+
+  defp status(%{state: :past_due} = s, plan),
+    do:
+      "Your last payment for the #{Plans.title(plan)} plan did not go through. " <>
+        "You keep the plan until #{day(LagrangePayments.Renewal.lapses_at(s.current_period_end))} while we retry."
+
+  defp status(%{state: :lapsed}, plan),
+    do: "Your subscription lapsed, so you are on the #{Plans.title(plan)} plan. Your records are kept."
+
+  defp status(_subscription, plan), do: "You are on the #{Plans.title(plan)} plan."
+
+  defp day(%DateTime{} = at), do: Calendar.strftime(at, "%B %-d, %Y")
+  defp day(_at), do: ""
+end
+
+=== lib/shop_floor_web/controllers/error_html.ex
+defmodule ShopFloorWeb.ErrorHTML do
+  use ShopFloorWeb, :html
+
+  def render(template, _assigns), do: Phoenix.Controller.status_message_from_template(template)
+end
+
+=== lib/shop_floor_web/controllers/export_controller.ex
+defmodule ShopFloorWeb.ExportController do
+  @moduledoc "Every row of a table the signed-in person may read, as CSV, on any plan."
+
+  use ShopFloorWeb, :controller
+
+  def show(conn, %{"table" => table}) do
+    with %{user: %{} = user} = who <- conn.assigns[:who],
+         resource when not is_nil(resource) <- resource(table),
+         {:ok, rows} <- Ash.read(resource, read_options(resource, user, who)) do
+      fields = for attribute <- Ash.Resource.Info.public_attributes(resource), do: attribute.name
+
+      conn
+      |> put_resp_content_type("text/csv")
+      |> put_resp_header("content-disposition", ~s(attachment; filename="#{table}.csv"))
+      |> send_resp(200, csv([Enum.map(fields, &to_string/1) | Enum.map(rows, &row(&1, fields))]))
+    else
+      nil -> send_resp(conn, 404, "")
+      %{} -> redirect(conn, to: "/sign-in")
+      _refused -> send_resp(conn, 403, "")
+    end
+  end
+
+  defp resource(table) do
+    ShopFloor.Content
+    |> Ash.Domain.Info.resources()
+    |> Enum.find(&(AshPostgres.DataLayer.Info.table(&1) == table))
+  end
+
+  defp read_options(resource, user, who) do
+    if Ash.Resource.Info.multitenancy_strategy(resource),
+      do: [actor: user, tenant: Map.get(who, :organization_id)],
+      else: [actor: user]
+  end
+
+  defp row(record, fields), do: Enum.map(fields, &cell(Map.get(record, &1)))
+
+  defp cell(nil), do: ""
+  defp cell(%DateTime{} = value), do: DateTime.to_iso8601(value)
+  defp cell(value) when is_binary(value), do: value
+  defp cell(value), do: to_string(value)
+
+  defp csv(rows), do: Enum.map_join(rows, "", &(Enum.map_join(&1, ",", fn value -> escape(value) end) <> "\r\n"))
+
+  defp escape(value) do
+    if String.contains?(value, [",", "\"", "\n", "\r"]),
+      do: "\"" <> String.replace(value, "\"", "\"\"") <> "\"",
+      else: value
+  end
+end
+
+=== lib/shop_floor_web/controllers/fake_clock_controller.ex
+defmodule ShopFloorWeb.FakeClockController do
+  @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`LagrangePayments.Clock.movable?/0`)."
+
+  use ShopFloorWeb, :controller
+
+  alias LagrangePayments.Clock
+
+  @day 86_400
+
+  def show(conn, _params) do
+    if Clock.movable?(),
+      do: render(conn, :show, now: Clock.now()),
+      else: send_resp(conn, 404, "")
+  end
+
+  def create(conn, params) do
+    if Clock.movable?() do
+      days = if params["by"] == "month", do: 31, else: 1
+      Clock.travel(days * @day)
+      redirect(conn, to: "/payments/fake/clock")
+    else
+      send_resp(conn, 404, "")
+    end
+  end
+end
+
+=== lib/shop_floor_web/controllers/fake_clock_html.ex
+defmodule ShopFloorWeb.FakeClockHTML do
+  use ShopFloorWeb, :html
+
+  def show(assigns) do
+    ~H"""
+    <main class="fake-clock" style="max-width:40rem;margin:2rem auto;padding:0 1rem">
+      <h1>Test clock</h1>
+      <p class="payment-notice test-mode" role="note">
+        Test mode: renewals read this clock. It is now {Calendar.strftime(@now, "%B %-d, %Y %H:%M")} UTC.
+      </p>
+      <form method="post" action="/payments/fake/clock">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <input type="hidden" name="by" value="day" />
+        <button type="submit">Move a day ahead</button>
+      </form>
+      <form method="post" action="/payments/fake/clock">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <input type="hidden" name="by" value="month" />
+        <button type="submit">Move a month ahead</button>
+      </form>
+      <p>Renewals that come due run within a minute.</p>
+    </main>
+    """
+  end
+end
+
+=== lib/shop_floor_web/controllers/page_html.ex
+defmodule ShopFloorWeb.PageHTML do
+  @moduledoc """
+  The application's pages: each template beside this file is one page.
+  """
+
+  use ShopFloorWeb, :html
+
+  embed_templates "page_html/*"
+end
+
+=== lib/shop_floor_web/controllers/pricing_controller.ex
+defmodule ShopFloorWeb.PricingController do
+  use ShopFloorWeb, :controller
+
+  alias ShopFloor.Billing.Subscriptions
+
+  def index(conn, _params) do
+    who = conn.assigns[:who]
+    subscriber = Subscriptions.subscriber(who)
+    subscription = Subscriptions.current(subscriber)
+
+    render(conn, :index,
+      plans: Subscriptions.pricing(),
+      current: Subscriptions.plan(subscriber)["name"],
+      trial?: Subscriptions.trial?(subscription),
+      signed_in?: is_binary(subscriber)
+    )
+  end
+end
+
+=== lib/shop_floor_web/controllers/pricing_html.ex
+defmodule ShopFloorWeb.PricingHTML do
+  use ShopFloorWeb, :html
+
+  alias ShopFloor.Billing.Plans
+
+  def index(assigns) do
+    ~H"""
+    <main data-generated="pricing" style="max-width:56rem;margin:2rem auto;padding:0 1rem">
+      <h1>Plans</h1>
+      <p :if={!@signed_in?}><a href="/sign-in">Sign in</a> to subscribe.</p>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap">
+        <section
+          :for={plan <- @plans}
+          id={"plan-#{plan["name"]}"}
+          style="flex:1 1 14rem;border:1px solid #ddd;border-radius:.5rem;padding:1rem"
+        >
+          <h2>{Plans.title(plan)}</h2>
+          <p :if={Plans.paid?(plan)}>
+            {ShopFloorWeb.Checkout.price(plan["price"], Plans.currency(plan))} a {Plans.interval(plan)}{if Plans.per_member?(plan), do: " per member"}
+          </p>
+          <p :if={!Plans.paid?(plan)}>Free</p>
+          <p :if={@current == plan["name"]}><strong>Your plan</strong></p>
+          <ul>
+            <li :for={{key, limit} <- plan["limits"] || %{}}>Up to {limit} {key}</li>
+          </ul>
+          <div :if={@signed_in? && Plans.paid?(plan) && @current != plan["name"]} style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <form method="post" action="/billing/subscribe">
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="plan" value={plan["name"]} />
+              <button type="submit">Subscribe</button>
+            </form>
+            <form :if={@trial? && Plans.trial_days(plan) > 0} method="post" action="/billing/trial">
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="plan" value={plan["name"]} />
+              <button type="submit">Start trial</button>
+            </form>
+          </div>
+          <p :if={@trial? && Plans.trial_days(plan) > 0}>{Plans.trial_days(plan)} days free, no card needed.</p>
+        </section>
+      </div>
+    </main>
+    """
+  end
+end
+
+=== lib/shop_floor_web/controllers/subscribers_controller.ex
+defmodule ShopFloorWeb.SubscribersController do
+  @moduledoc "The owner's list of subscriptions."
+
+  use ShopFloorWeb, :controller
+
+  def index(conn, _params), do: render(conn, :index, subscriptions: ShopFloor.Billing.Subscriptions.all())
+end
+
+=== lib/shop_floor_web/controllers/subscribers_html.ex
+defmodule ShopFloorWeb.SubscribersHTML do
+  use ShopFloorWeb, :html
+
+  def index(assigns) do
+    ~H"""
+    <main data-generated="subscribers" style="max-width:56rem;margin:2rem auto;padding:0 1rem">
+      <h1>Subscriptions</h1>
+      <p :if={@subscriptions == []}>Nobody has subscribed yet.</p>
+      <table :if={@subscriptions != []}>
+        <thead>
+          <tr><th>Subscriber</th><th>Plan</th><th>State</th><th>Period ends</th><th>Failed payments</th></tr>
+        </thead>
+        <tbody>
+          <tr :for={subscription <- @subscriptions}>
+            <td>{subscription.subscriber_id}</td>
+            <td>{subscription.plan}</td>
+            <td>{subscription.state}</td>
+            <td>{subscription.current_period_end && Calendar.strftime(subscription.current_period_end, "%Y-%m-%d")}</td>
+            <td>{subscription.failures}</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+    """
+  end
+end
+
+=== lib/shop_floor_web/endpoint.ex
+defmodule ShopFloorWeb.Endpoint do
+  use Phoenix.Endpoint, otp_app: :shop_floor
+
+  # The router fetches a session, so the endpoint configures one.
+  @session_options [
+    store: :cookie,
+    key: "_shop_floor_key",
+    signing_salt: "shop_floor-session",
+    same_site: "Lax"
+  ]
+
+  socket "/live", Phoenix.LiveView.Socket,
+    websocket: [connect_info: [session: @session_options]],
+    longpoll: [connect_info: [session: @session_options]]
+
+  if code_reloading? do
+    socket "/phoenix/live_reload/socket", Phoenix.LiveReloader.Socket,
+      websocket: true,
+      longpoll: false
+  end
+
+  plug Plug.Static,
+    at: "/",
+    from: :shop_floor,
+    gzip: false,
+    only: ~w(assets favicon.ico robots.txt)
+
+  if code_reloading? do
+    plug Phoenix.LiveReloader
+    plug Phoenix.CodeReloader, reloader: &LagrangeApp.LastGoodBuild.reload/2
+  end
+
+  plug Plug.RequestId
+  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+
+  plug Plug.Parsers,
+    parsers: [:urlencoded, {:multipart, length: 100_000_000}, :json],
+    pass: ["*/*"],
+    json_decoder: Phoenix.json_library()
+
+  plug Plug.MethodOverride
+  plug Plug.Head
+  plug Plug.Session, @session_options
+  plug ShopFloorWeb.Router
+end
+
+=== lib/shop_floor_web/router.ex
+defmodule ShopFloorWeb.Router do
+  use Phoenix.Router
+
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {ShopFloorWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :frame_headers
+    plug :who
+  end
+
+  scope "/", ShopFloorWeb do
+    pipe_through :browser
+
+    get "/sign-up", AuthController, :new_account
+    post "/sign-up", AuthController, :sign_up
+    get "/sign-in", AuthController, :new_session
+    post "/sign-in", AuthController, :sign_in
+    post "/sign-out", AuthController, :sign_out
+    get "/sign-out", AuthController, :sign_out
+    get "/pricing", PricingController, :index
+    get "/billing", BillingController, :show
+    post "/billing/subscribe", BillingController, :subscribe
+    post "/billing/trial", BillingController, :trial
+    post "/billing/cancel", BillingController, :cancel
+    post "/billing/change", BillingController, :change
+    get "/billing/return", BillingController, :return
+    get "/billing/pay/:id", BillingController, :pay
+    get "/export/:table", ExportController, :show
+  end
+
+  scope "/", ShopFloorWeb do
+    pipe_through :browser
+
+
+  end
+
+  # `LAGRANGE_PREVIEW_FRAME_ANCESTORS` names the origins that may frame these
+  # pages, read per request; only this application may when it is unset.
+  defp frame_headers(conn, _opts) do
+    put_secure_browser_headers(conn, %{
+      "content-security-policy" =>
+        "base-uri 'self'; frame-ancestors " <>
+          System.get_env("LAGRANGE_PREVIEW_FRAME_ANCESTORS", "'self'") <> ";"
+    })
+  end
+  defp who(conn, _opts), do: assign(conn, :who, ShopFloorWeb.Who.from_conn(conn))
+end
+
+=== lib/shop_floor_web/who.ex
+defmodule ShopFloorWeb.Who do
+  @moduledoc """
+  Who sent a request: the visitor, the person signed in, and the
+  organization they act in and their role there.
+  """
+
+  defstruct visitor_id: nil, user: nil, organization_id: nil, role: nil
+
+  def from_conn(%Plug.Conn{} = conn), do: conn |> Plug.Conn.get_session() |> from_session()
+
+  def from_session(session) do
+    case AshAuthentication.Plug.Helpers.authenticate_resource_from_session(
+           ShopFloor.Accounts.User,
+           session,
+           :shop_floor,
+           []
+         ) do
+      {:ok, user} -> %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
+      :error -> %__MODULE__{visitor_id: session["visitor_id"]}
+    end
+  end
+
+  def for_user(user, _organization_id \\ nil), do: %__MODULE__{user: user}
+end
+
+=== mix.exs
+defmodule ShopFloor.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :shop_floor,
+      version: "0.1.0",
+      elixir: "~> 1.20",
+      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      # Without this listener every recompile logs a missing-listener warning.
+      listeners: [Phoenix.CodeReloader],
+      deps: deps(),
+      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+    ]
+  end
+
+  def application do
+    [
+      mod: {ShopFloor.Application, []},
+      extra_applications: [:logger]
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
+  defp deps do
+    [
+      {:phoenix, "~> 1.8.7"},
+      {:phoenix_pubsub, "~> 2.1"},
+      {:phoenix_html, "~> 4.1"},
+      {:phoenix_live_view, "~> 1.2"},
+      {:phoenix_live_reload, "~> 1.7", only: :dev},
+      {:bandit, "~> 1.5"},
+      {:jason, "~> 1.4"},
+      {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},
+      {:phoenix_test, "~> 0.12", only: :test, runtime: false},
+      {:lazy_html, "~> 0.1", only: [:dev, :test]},
+      {:igniter, "~> 0.8", only: [:dev, :test]},
+      {:lagrange_app, path: "vendor/lagrange_app"},
+      {:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false},
+      {:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test},
+      {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}
+    ]
+  end
+end
+
+=== priv/repo/migrations/20000101000000_add_oban_jobs.exs
+defmodule ShopFloor.Repo.Migrations.AddObanJobs do
+  use Ecto.Migration
+
+  def up, do: Oban.Migration.up()
+  def down, do: Oban.Migration.down(version: 1)
+end
+
+=== test/pages_test.exs
+defmodule ShopFloorWeb.PagesTest do
+  use ShopFloorWeb.ConnCase, async: true
+
+  import PhoenixTest
+
+  @paths ["/"]
+
+  test "every page of the design is served at its own address", %{conn: conn} do
+    for path <- @paths do
+      conn
+      |> visit(path)
+      |> assert_path(path)
+    end
+  end
+end
+
+=== test/shop_floor/billing/subscriber_isolation_test.exs
+defmodule ShopFloor.Billing.SubscriberIsolationTest do
+  use ShopFloor.DataCase, async: true
+
+  alias ShopFloor.Billing.{Charge, Notice, Subscription, Subscriptions}
+
+  test "one subscriber cannot read or change another's billing" do
+    {ours, our_subscriber} = member("ours")
+    {_theirs, their_subscriber} = member("theirs")
+    {:ok, _ours} = Subscriptions.open(our_subscriber)
+    {:ok, theirs} = Subscriptions.open(their_subscriber)
+
+    seed!(Notice, %{subscriber_id: their_subscriber, kind: :failed, text: "Theirs", link: "/billing"})
+
+    seed!(Charge, %{
+      subscription_id: theirs.id,
+      subscriber_id: their_subscriber,
+      kind: :first,
+      plan: "pro",
+      period_start: ~U[2026-01-01 00:00:00Z],
+      provider: "fake",
+      amount: 100,
+      currency: "USD"
+    })
+
+    assert [%{subscriber_id: ^our_subscriber}] = Ash.read!(Subscription, actor: ours)
+    assert {:error, _not_found} = Ash.get(Subscription, theirs.id, actor: ours)
+    assert [] = Ash.read!(Charge, actor: ours)
+    assert [] = Ash.read!(Notice, actor: ours)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             theirs
+             |> Ash.Changeset.for_update(:advance, %{plan: "free"}, actor: ours)
+             |> Ash.update()
+
+    assert Ash.get!(Subscription, theirs.id, authorize?: false).plan == nil
+  end
+
+  defp user(name) do
+    seed!(ShopFloor.Accounts.User, %{
+      email: "#{name}-#{System.unique_integer([:positive])}@example.com",
+      hashed_password: Bcrypt.hash_pwd_salt("a password of theirs")
+    })
+  end
+
+  defp member(name) do
+    user = user(name)
+    {user, user.id}
+  end
+end
+
+=== test/shop_floor_web/subscribers_test.exs
+defmodule ShopFloorWeb.SubscribersTest do
+  use ShopFloorWeb.ConnCase, async: true
+
+  import PhoenixTest
+
+  test "the owner sees each subscription with its plan and state", %{conn: conn} do
+    subscriber = Ash.UUID.generate()
+    {:ok, subscription} = ShopFloor.Billing.Subscriptions.open(subscriber)
+
+    subscription
+    |> Ash.Changeset.for_update(:advance, %{to: :active, plan: "listed-plan"})
+    |> Ash.update!(authorize?: false)
+
+    conn
+    |> as_owner(:shop_floor)
+    |> visit("/owner/subscribers")
+    |> assert_has("tbody tr", text: subscriber)
+    |> assert_has("tbody tr", text: "listed-plan")
+    |> assert_has("tbody tr", text: "active")
+  end
+
+  test "a visitor is asked for the password before the subscriptions", %{conn: conn} do
+    assert conn |> get("/owner/subscribers") |> response(401)
+  end
+end
+
+=== test/support/conn_case.ex
+defmodule ShopFloorWeb.ConnCase do
+  use LagrangeTestKit.ConnCase, endpoint: ShopFloorWeb.Endpoint
+end
+
+=== test/support/data_case.ex
+defmodule ShopFloor.DataCase do
+  use LagrangeTestKit.DataCase
+end
+
+=== test/support/entitled.ex
+defmodule ShopFloor.Billing.Entitled do
+  @moduledoc "For tests: puts a person's subscriber on the cheapest plan that grants an operation, without a payment."
+
+  alias ShopFloor.Billing.{Plans, Subscriptions}
+
+  def entitled(who, operation) do
+    subscriber = Subscriptions.subscriber(who)
+
+    with true <- is_binary(subscriber),
+         false <- Plans.grants?(Subscriptions.plan(subscriber), operation),
+         %{} = plan <- Plans.granting(operation) do
+      subscribe!(subscriber, plan)
+    end
+
+    who
+  end
+
+  defp subscribe!(subscriber, plan) do
+    {:ok, subscription} = Subscriptions.open(subscriber)
+    now = LagrangePayments.Clock.now()
+    ends = LagrangePayments.Period.shift(now, 1, Plans.interval(plan))
+
+    subscription
+    |> Ash.Changeset.for_update(:advance, %{
+      to: :active,
+      plan: plan["name"],
+      anchor_at: now,
+      current_period_start: now,
+      current_period_end: ends,
+      due_at: ends
+    })
+    |> Ash.update!(authorize?: false)
+  end
+end
+
+=== test/test_helper.exs
+LagrangeTestKit.start()
+

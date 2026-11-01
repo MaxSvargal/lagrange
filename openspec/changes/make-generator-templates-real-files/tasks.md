@@ -1,6 +1,6 @@
 ## 1. Goldens
 
-- [ ] 1.1 Record each generator's output for a named product as golden files, and try a parse check over `priv/templates`; verify `platform/FR-098/S2` and `S3`; oracle: the check names `repo.ex.eex`, which does not parse today.
+- [x] 1.1 Record each generator's output for a named product as golden files, and try a parse check over `priv/templates`; verify `platform/FR-098/S2` and `S3`; oracle: a raw parse names `repo.ex.eex`, which parses only once rendered (D4).
 
 ## 2. Move
 
