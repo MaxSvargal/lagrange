@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Gatehouse.InstallTest do
   use ExUnit.Case, async: false
   # Sync: node_global -- Igniter's test projects run tasks in this node.
-  # guards: verification/FR-081
+  # guards: Mix.Tasks.Gatehouse.Install
 
   import Igniter.Test
 
@@ -78,7 +78,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     |> assert_unchanged()
   end
 
-  describe "verification/FR-081" do
+  describe "a new Phoenix project" do
     @describetag :scratch_project
     @describetag timeout: 600_000
 
@@ -92,9 +92,6 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
 
       {:ok, app: phoenix(dir)}
     end
-
-    @tag scenario: "verification/FR-081/S1"
-    @tag scenario: "verification/FR-081/S2"
     test "the installer leaves a new Phoenix project gated", %{app: app} do
       assert {output, 0} = mix(app, ["precommit"])
       assert output =~ "precommit:"

@@ -1,5 +1,6 @@
 defmodule Gatehouse.StepRunTest do
   use ExUnit.Case, async: true
+  # guards: Gatehouse.StepRun
 
   alias Gatehouse.{Finding, Step, StepRun}
 
@@ -81,8 +82,7 @@ defmodule Gatehouse.StepRunTest do
     end
   end
 
-  describe "verification/FR-082" do
-    @tag scenario: "verification/FR-082/S1"
+  describe "the exit contract" do
     test "a reported finding exits zero and prints blocks: false", %{tmp_dir: dir} do
       keyword(dir)
 
@@ -103,8 +103,6 @@ defmodule Gatehouse.StepRunTest do
                ]
              } = JSON.decode!(printed())
     end
-
-    @tag scenario: "verification/FR-082/S2"
     test "a blocking finding exits non-zero and prints its fix", %{tmp_dir: dir} do
       keyword(dir)
 
@@ -114,8 +112,6 @@ defmodule Gatehouse.StepRunTest do
       assert text =~ "lib/b.ex:7: ban: no halts"
       assert text =~ "fix: edit each file:line above"
     end
-
-    @tag scenario: "verification/FR-082/S2"
     test "the JSON of a blocking finding says it blocks", %{tmp_dir: dir} do
       keyword(dir)
 

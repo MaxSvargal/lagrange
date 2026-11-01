@@ -3,7 +3,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Boundary, classify_to: Gatehouse
     @example "mix igniter.install gatehouse"
     @moduledoc """
-    Gives a Mix project its gates (`verification/FR-081`): a `.gatehouse.exs`,
+    Gives a Mix project its gates: a `.gatehouse.exs`,
     the `precommit`, `prepush` and `fix` aliases in the `test` environment, a
     `.gitattributes` line for each bookkeeping glob, and the merge driver
     registered in this clone and by `mix setup`. Run it again freely; a

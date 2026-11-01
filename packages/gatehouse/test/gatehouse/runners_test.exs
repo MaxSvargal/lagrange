@@ -1,5 +1,6 @@
 defmodule Gatehouse.RunnersTest do
   use ExUnit.Case, async: true
+  # guards: priv/runners
 
   alias Gatehouse.Steps
 
@@ -19,7 +20,7 @@ defmodule Gatehouse.RunnersTest do
     end
   end
 
-  describe "verification/FR-082" do
+  describe "the shipped runner configs" do
     @describetag :scratch_project
     @describetag timeout: 300_000
 
@@ -32,8 +33,6 @@ defmodule Gatehouse.RunnersTest do
       assert output =~ "lib/broken.ex"
       assert output =~ "fix: run `mix format`"
     end
-
-    @tag scenario: "verification/FR-082/S3"
     @tag :lefthook
     test "lefthook pre-commit fails over a blocking defect" do
       dir = project()

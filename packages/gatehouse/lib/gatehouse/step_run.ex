@@ -1,6 +1,6 @@
 defmodule Gatehouse.StepRun do
   @moduledoc """
-  One gate step run alone by name (`verification/FR-082`): it exits 0 when it
+  One gate step run alone by name: it exits 0 when it
   passes or only reports and 1 when it blocks, and `--format json` prints each
   finding with its file, line, message, fix and whether it blocks. A step that
   is no `Gatehouse.Check` has one finding when it fails, its failure message.

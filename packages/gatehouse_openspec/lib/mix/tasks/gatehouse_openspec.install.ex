@@ -3,8 +3,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Boundary, classify_to: Gatehouse.OpenSpec
     @example "mix igniter.install gatehouse_openspec"
     @moduledoc """
-    Adds the OpenSpec process to a project with an `openspec/` tree
-    (`verification/FR-082`): the gates of `mix gatehouse.install`, the
+    Adds the OpenSpec process to a project with an `openspec/` tree: the gates of `mix gatehouse.install`, the
     `openspec:` section, an `openspec` step on `prepush`, the `openspec.check`
     alias and the schema link on `mix setup`. Without a tree it changes nothing.
 

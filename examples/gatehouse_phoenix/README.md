@@ -1,8 +1,7 @@
 # Gates and OpenSpec on a Phoenix app
 
 A new Phoenix app with `mix igniter.install gatehouse_openspec` run on it, the
-Claude Code plugin enabled and its own CI. See what it adds with
-`git log -p -- mix.exs .gatehouse.exs .gitattributes`.
+Claude Code plugin enabled and its own CI.
 
 ```bash
 mix setup       # fetches dependencies, registers the merge driver, links the schemas

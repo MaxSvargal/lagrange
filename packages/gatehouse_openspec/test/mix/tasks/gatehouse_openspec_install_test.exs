@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.GatehouseOpenspec.InstallTest do
   use ExUnit.Case, async: false
   # Sync: node_global -- Igniter's test projects run tasks in this node.
-  # guards: verification/FR-082
+  # guards: Mix.Tasks.GatehouseOpenspec.Install
 
   import Igniter.Test
 

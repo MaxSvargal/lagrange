@@ -1,6 +1,6 @@
 defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   use ExUnit.Case, async: true
-  # guards: verification/FR-082
+  # guards: priv/claude_plugin
 
   @package Path.expand("..", __DIR__)
   @scripts Path.join(@package, "priv/claude_plugin/scripts")
