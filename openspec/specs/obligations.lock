@@ -2000,10 +2000,11 @@ testing/FR-304	5f4d51645c07
 	testing/FR-304/S1	ff4ad2035c51
 	testing/FR-304/S2	7f63148d4199
 	testing/FR-304/S3	ee485839fcf1
-testing/FR-305	c4a820ae911f
+testing/FR-305	acfbe7d88b72
 	testing/FR-305/S1	1ed9ce168e76
 	testing/FR-305/S2	7d5214bb4650
 	testing/FR-305/S3	27e58ab0f2f7
+	testing/FR-305/S4	50aca9d0f39c
 testing/FR-306	d939094f5569
 	testing/FR-306/S1	13975f775c0e
 	testing/FR-306/S2	8608396bd8f3

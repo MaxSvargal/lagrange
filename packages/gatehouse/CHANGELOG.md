@@ -5,6 +5,9 @@
 - `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
   `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
   with a recorded file, and `GOLDEN_RECORD=1` records it.
+- `package_surface` judges its failing rows from the tree alone: a row only a
+  checkout under `products:` contradicts is reported, and `--write` still
+  records it (`testing/FR-305`).
 - `mix gatehouse.step NAME [--format json]` runs one gate step alone and
   prints each finding's `rule`, `file`, `line`, `message`, `fix` and `blocks`;
   it exits 0 when the step passes or only reports and 1 when it blocks.
