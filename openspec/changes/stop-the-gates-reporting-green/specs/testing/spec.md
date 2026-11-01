@@ -18,7 +18,7 @@ The gate summary and the ledger SHALL record a step that found a problem and doe
 
 ### Requirement: `testing/FR-924` — a check that could not run is not a pass
 
-A check that could not reach its verdict SHALL fail and name what stopped it. A gate configuration that names a path or glob matching nothing SHALL fail.
+A check that blocks SHALL fail when it could not reach its verdict, and name what stopped it. A report-only check that could not reach its verdict SHALL report it as `warned` or `skipped`, never `ok`. A gate configuration that names a path or glob matching nothing SHALL fail.
 
 #### Scenario: a boundary check that cannot compile {#testing/FR-924/S1}
 - **WHEN** a package fails to compile under the boundary check

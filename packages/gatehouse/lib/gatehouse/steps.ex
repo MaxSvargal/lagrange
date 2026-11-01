@@ -209,6 +209,14 @@ defmodule Gatehouse.Steps do
     }
   end
 
+  def step(:dead_paths) do
+    %{
+      step({:dead_paths, Gatehouse.DeadPaths})
+      | after: [],
+        fix: {:edit, "the entry in the gate's configuration"}
+    }
+  end
+
   def step({name, check}) when is_atom(check) do
     %Step{
       name: to_string(name),

@@ -6,8 +6,8 @@
 
 ## 2. Dead checks
 
-- [ ] 2.1 Fail `boundary.packages` when it cannot compile, and fail validation when the CLI is absent; verify `testing/FR-924/S1` and `S2`.
-- [ ] 2.2 Check gate paths and globs at load, and remove `engine_product_words.tsv`, `prose` and `studio-surface`, or restore what they meant; verify `testing/FR-924/S3`, and record each entry's fate in this change.
+- [x] 2.1 Fail `boundary.packages` when it cannot compile, and fail validation when the CLI is absent; verify `testing/FR-924/S1` and `S2`.
+- [x] 2.2 Check gate paths and globs at load, and remove `engine_product_words.tsv`, `prose` and `studio-surface`, or restore what they meant; verify `testing/FR-924/S3`, and record each entry's fate in this change.
 
 ## 3. Remote enforcement
 

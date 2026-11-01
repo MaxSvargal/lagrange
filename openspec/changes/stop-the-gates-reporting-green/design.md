@@ -49,6 +49,22 @@ The stamp is `git ls-remote` per product, so resolving costs one round trip and 
 
 The `quarantine` step runs `gatehouse.quarantine --check` first. `Mix.Task.run` runs a task once per VM, so through the alias the report lane answered `:noop` and never ran. That is the same false green this change exists for, so the step reruns the task.
 
+### D9. Each gate names a live path, for every configuration shape
+
+`Gatehouse.DeadPaths` is a blocking check that `Gatehouse.Gates.steps/2` adds to precommit and prepush, last and with no prerequisite. It is there for a gate module, a keyword list and the defaults alike, so a product cannot be missing it, and a product's dead path shows as a failed step in the canary's warned line. A product with `table:` regenerates it with `mix gates.check --write` on its next pin. `package_surface.products` stays out of the table, because `tmp/canary/*` exists only after a canary run. An extension lists its section's keys through the optional `Gatehouse.Config.Section.paths/0`, so `gatehouse` does not name `openspec`.
+
+The first run found three entries, and nothing else:
+
+| Entry | Fate |
+|---|---|
+| `ops/baselines/engine_product_words.tsv`, a `source_rules` path | Removed. `engine/FR-428/S1` says the file does not exist, and the `core.ex` rule forbidding it stays. |
+| `**/prose.ceiling`, a bookkeeping kind | Removed from Lagrange's configuration. The kind stays in `Gatehouse.Bookkeeping` because Axonn's prose ceilings use it. |
+| `**/studio-surface.ceiling`, a bookkeeping kind | Removed the same way, for the same reason. |
+
+### D10. A report-only check may say it could not look
+
+`testing/FR-924` as first written fails any check that could not reach its verdict. That contradicts `testing/FR-295`, where a product that cannot be fetched never blocks, and `testing/FR-297`, where an unreachable advisory feed is reported. So the requirement fails a check that blocks, and holds a report-only check to `warned` or `skipped`. `deps.audit` keeps its reported feed outage, now `warned`.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

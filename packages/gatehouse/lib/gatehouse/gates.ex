@@ -299,11 +299,16 @@ defmodule Gatehouse.Gates do
   @doc "The steps of `gate` under the project's config."
   @spec steps(atom(), keyword()) :: [Step.t()]
   def steps(gate, config \\ Config.read()) do
-    case Keyword.get(config, :gates) do
-      nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
-      module when is_atom(module) -> module.steps(gate)
-      gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
-    end
+    declared =
+      case Keyword.get(config, :gates) do
+        nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
+        module when is_atom(module) -> module.steps(gate)
+        gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
+      end
+
+    if gate in [:precommit, :prepush],
+      do: declared ++ [Gatehouse.Steps.step(:dead_paths)],
+      else: declared
   end
 
   @doc "The configured `Gatehouse.Gate` module, or `nil` when `gates:` is a keyword."

@@ -20,7 +20,7 @@ scenarios:
     test: test/gates/runs_test.exs
     app: lagrange_ops
   - id: testing/FR-924/S2
-    test: test/gatehouse/openspec/validity_test.exs
+    test: test/gatehouse/open_spec/validity_test.exs
     app: gatehouse_openspec
   - id: testing/FR-924/S3
     test: test/gatehouse/dead_paths_test.exs

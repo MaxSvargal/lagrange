@@ -36,8 +36,6 @@
     kinds: [
       register: ["ops/baselines/pipeline_stages.tsv"],
       lock: ["openspec/specs/obligations.lock"],
-      surface: ["**/studio-surface.ceiling"],
-      prose: ["**/prose.ceiling"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
       keyed: ["**/test.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
