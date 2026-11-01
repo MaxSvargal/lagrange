@@ -93,6 +93,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
       {:ok, app: phoenix(dir)}
     end
 
+    @tag subject: ["verification/FR-081/S1", "verification/FR-081/S2"]
     test "the installer leaves a new Phoenix project gated", %{app: app} do
       assert {output, 0} = mix(app, ["precommit"])
       assert output =~ "precommit:"
