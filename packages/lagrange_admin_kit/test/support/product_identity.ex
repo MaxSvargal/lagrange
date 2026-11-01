@@ -79,11 +79,9 @@ defmodule LagrangeAdminKit.Test.PanelRouter do
 end
 
 defmodule LagrangeAdminKit.Test.IdentityEndpoint do
-  @moduledoc "An endpoint on the given router, the way a product's is."
+  @moduledoc "An endpoint's plugs on the given router, the way a product's are."
   defmacro __using__(router: router) do
     quote do
-      use Phoenix.Endpoint, otp_app: :lagrange_admin_kit
-
       @session [store: :cookie, key: "_product", signing_salt: "product-test", same_site: "Lax"]
 
       socket "/live", Phoenix.LiveView.Socket,
@@ -99,10 +97,12 @@ end
 
 defmodule LagrangeAdminKit.Test.ProductEndpoint do
   @moduledoc false
+  use Phoenix.Endpoint, otp_app: :lagrange_admin_kit
   use LagrangeAdminKit.Test.IdentityEndpoint, router: LagrangeAdminKit.Test.ProductRouter
 end
 
 defmodule LagrangeAdminKit.Test.PanelEndpoint do
   @moduledoc false
+  use Phoenix.Endpoint, otp_app: :lagrange_admin_kit
   use LagrangeAdminKit.Test.IdentityEndpoint, router: LagrangeAdminKit.Test.PanelRouter
 end
