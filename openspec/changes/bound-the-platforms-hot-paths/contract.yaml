@@ -1,0 +1,34 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: assets/FR-024/S1
+    test: test/lagrange/assets/materialization_test.exs
+    app: lagrange_storage
+  - id: assets/FR-024/S2
+    test: test/lagrange/assets/materialization_test.exs
+    app: lagrange_storage
+  - id: model-access/FR-060/S1
+    test: test/lagrange/model_access/api/prompt_cache_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-061/S1
+    test: test/lagrange/model_access/api/retry_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-061/S2
+    test: test/lagrange/model_access/api/retry_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-062/S1
+    test: test/lagrange/model_access/api/image_result_test.exs
+    app: lagrange_model_access
+  - id: engine/FR-546/S1
+    test: test/lagrange/engine/sweep_cost_test.exs
+    app: lagrange_engine
+  - id: metering/FR-039/S1
+    test: test/lagrange/metering/enqueue_units_test.exs
+    app: lagrange_kernel
+  - id: metering/FR-039/S2
+    test: test/lagrange/metering/enqueue_units_test.exs
+    app: lagrange_kernel
