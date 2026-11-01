@@ -24,6 +24,8 @@ defmodule Mix.Tasks.LagrangeAi.InstallTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/the-chat-for-a-project-with-and-without"
   test "the chat, for a project with and without accounts" do
     golden("chat", installed("lagrange_ai.install.chat"))
 
@@ -36,6 +38,8 @@ defmodule Mix.Tasks.LagrangeAi.InstallTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/the-assistant"
   test "the assistant" do
     golden("assistant", installed("lagrange_ai.install.assistant"))
   end

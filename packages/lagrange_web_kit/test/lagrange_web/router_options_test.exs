@@ -34,6 +34,8 @@ defmodule LagrangeWeb.RouterOptionsTest do
   end
 
   @tag scenario: "web-shell/FR-411/S3"
+
+  @tag subject: "web-shell/FR-411/S3/a-call-with-only-the-product-mounts-the"
   test "a call with only the product mounts the recorded route table" do
     Golden.check(
       "default_routes",
@@ -43,6 +45,8 @@ defmodule LagrangeWeb.RouterOptionsTest do
   end
 
   @tag scenario: "web-shell/FR-411/S3"
+
+  @tag subject: "web-shell/FR-411/S3/a-router-without-a-sign-in-page-keeps"
   test "a router without a sign-in page keeps the front door's panel" do
     routed =
       Plug.Conn.put_private(Plug.Test.conn(:get, "/"), :phoenix_router, LagrangeWeb.Test.Router)
@@ -52,6 +56,8 @@ defmodule LagrangeWeb.RouterOptionsTest do
   end
 
   @tag scenario: "web-shell/FR-411/S2"
+
+  @tag subject: "web-shell/FR-411/S2/a-group-left-out-answers-not-found-and"
   test "a group left out answers not found, and the rest still answer" do
     router = LagrangeWeb.Test.GroupRouter
 
@@ -77,6 +83,8 @@ defmodule LagrangeWeb.RouterOptionsTest do
   end
 
   @tag scenario: "web-shell/FR-411/S2"
+
+  @tag subject: "web-shell/FR-411/S2/a-group-the-platform-does-not-have-is"
   test "a group the platform does not have is refused at compile time" do
     assert_raise ArgumentError, ~r/names no route group: \[:billing\]/, fn ->
       Code.compile_string("""

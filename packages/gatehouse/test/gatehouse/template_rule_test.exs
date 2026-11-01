@@ -18,6 +18,8 @@ defmodule Gatehouse.TemplateRuleTest do
   end
 
   @tag scenario: "platform/FR-098/S1"
+
+  @tag subject: "platform/FR-098/S1/a-heredoc-opening-a-module-is-named-by"
   test "a heredoc opening a module is named by file and line", %{tmp_dir: dir} do
     put(dir, "packages/pkg/lib/gen.ex", ~S'''
     defmodule Pkg.Gen do
@@ -46,6 +48,8 @@ defmodule Gatehouse.TemplateRuleTest do
   end
 
   @tag scenario: "platform/FR-098/S1"
+
+  @tag subject: "platform/FR-098/S1/prose-naming-a-module-a-template-file"
   test "prose naming a module, a template file and a spelled name pass", %{tmp_dir: dir} do
     put(dir, "packages/pkg/lib/doc.ex", ~S'''
     defmodule Pkg.Doc do

@@ -66,12 +66,15 @@ defmodule LagrangeGen.TemplatesTest do
   end
 
   @tag scenario: "platform/FR-098/S2"
+
+  @tag subject: "platform/FR-098/S2/every-template-parses"
   test "every template parses" do
     assert unparsed(Path.wildcard(@templates, match_dot: true)) == []
   end
 
   @tag :tmp_dir
   @tag scenario: "platform/FR-098/S2"
+  @tag subject: "platform/FR-098/S2/a-template-that-does-not-parse-is-named"
   test "a template that does not parse is named, rendered first when it is eex", %{tmp_dir: dir} do
     paths =
       for {name, source} <- [
@@ -90,6 +93,8 @@ defmodule LagrangeGen.TemplatesTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/the-base-writes-what-was-recorded"
   test "the base writes what was recorded" do
     golden("base_plain", Base.files(@app, "plain"))
     golden("base_live", Base.files(@app, "live"))
@@ -111,6 +116,8 @@ defmodule LagrangeGen.TemplatesTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/accounts-write-what-was-recorded"
   test "accounts write what was recorded" do
     golden("accounts", wired(["accounts"], "account"))
     golden("organizations", wired(["accounts", "organizations"], "organization"))
@@ -125,6 +132,8 @@ defmodule LagrangeGen.TemplatesTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/subscriptions-write-what-was-recorded"
   test "subscriptions write what was recorded" do
     golden("subscriptions", billed(["accounts", "subscriptions"], "account"))
 
@@ -135,6 +144,8 @@ defmodule LagrangeGen.TemplatesTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/the-owner-s-accounts-page-writes-what"
   test "the owner's accounts page writes what was recorded" do
     files =
       Base.files(@app, "live")

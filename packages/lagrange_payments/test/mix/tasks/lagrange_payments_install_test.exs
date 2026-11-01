@@ -24,11 +24,15 @@ defmodule Mix.Tasks.LagrangePayments.InstallTest do
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/a-project-without-a-cart"
   test "a project without a cart" do
     golden("payments", installed(%{}))
   end
 
   @tag scenario: "platform/FR-098/S3"
+
+  @tag subject: "platform/FR-098/S3/a-project-with-a-cart"
   test "a project with a cart" do
     golden(
       "payments_cart",

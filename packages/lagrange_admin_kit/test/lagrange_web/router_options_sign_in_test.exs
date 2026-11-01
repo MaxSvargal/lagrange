@@ -44,6 +44,8 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   end
 
   @tag scenario: "web-shell/FR-411/S1"
+
+  @tag subject: "web-shell/FR-411/S1/the-sign-in-page-renders-in-the-product"
   test "the sign-in page renders in the product's layouts and overrides", %{conn: conn} do
     page = conn |> get("/sign-in") |> html_response(200)
 
@@ -53,6 +55,8 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   end
 
   @tag scenario: "web-shell/FR-411/S1"
+
+  @tag subject: "web-shell/FR-411/S1/a-person-signs-in-through-it"
   test "a person signs in through it", %{conn: conn} do
     {user, password} = Accounts.confirmed_user()
 
@@ -66,6 +70,8 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   end
 
   @tag scenario: "web-shell/FR-411/S1"
+
+  @tag subject: "web-shell/FR-411/S1/a-wrong-password-comes-back-to-the-page"
   test "a wrong password comes back to the page, in the product's layout", %{conn: conn} do
     {user, _password} = Accounts.confirmed_user()
 
@@ -82,6 +88,8 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   end
 
   @tag scenario: "web-shell/FR-411/S1"
+
+  @tag subject: "web-shell/FR-411/S1/a-registration-waits-at-the-sign-in-page"
   test "a registration waits at the sign-in page, saying where the link went", %{conn: conn} do
     email = "new-#{System.unique_integer([:positive])}@example.test"
     password = "correct-horse-battery-staple"
@@ -96,6 +104,8 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   end
 
   @tag scenario: "web-shell/FR-411/S1"
+
+  @tag subject: "web-shell/FR-411/S1/a-page-that-asks-for-a-person-sends-them"
   test "a page that asks for a person sends them to the sign-in page", %{conn: conn} do
     assert conn |> get("/organizations") |> redirected_to() == "/sign-in"
   end
