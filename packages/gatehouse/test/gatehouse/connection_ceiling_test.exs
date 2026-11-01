@@ -90,7 +90,7 @@ defmodule Gatehouse.ConnectionCeilingTest do
     assert report =~ "newly set:\n  :lagrange_fw, :b  config/config.exs"
   end
 
-  @tag subject: "Gatehouse.Connection.keys/2/what-counts"
+  @tag subject: "Gatehouse.Connection.verdict/3/what-counts"
   test "what counts is read off the AST, by root key and by framework module", %{tmp_dir: dir} do
     {root, fw} =
       product(dir, %{
