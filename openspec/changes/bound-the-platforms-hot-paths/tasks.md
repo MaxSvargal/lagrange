@@ -10,8 +10,8 @@
 
 ## 3. Sweeps
 
-- [ ] 3.1 Write the query-count test first and record the count at 1 and 51 tenants in `design.md`; verify it fails on `main`
-- [ ] 3.2 Move the four triggers to global reads with partial indexes, and batch the reconcile worker's tenant read; verify `engine/FR-546/S1` and `mix ash.codegen --check`
+- [x] 3.1 Write the query-count test first and record the count at 1 and 51 tenants in `design.md`; verify it fails on `main`
+- [x] 3.2 List each of the four triggers' tenants from one global read of its action, with partial indexes (D5), and batch the reconcile worker's tenant read; verify `engine/FR-546/S1` and `mix ash.codegen --check`
 
 ## 4. Metering
 

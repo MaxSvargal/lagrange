@@ -47,15 +47,28 @@ defmodule Lagrange.Engine.Tenants do
 
   defp call(callback, args), do: Lagrange.Engine.Binding.call(:tenants, callback, args)
 
-  defmodule ListActive do
+  defmodule WithWork do
     @moduledoc """
-    `AshOban.ListTenants` over `Lagrange.Engine.Tenants.active/0`, kept per node
-    by `Lagrange.Engine.Tenants.ActiveCache` (`engine/FR-442`, `tenancy/FR-018`).
+    `AshOban.ListTenants` over the active tenants holding work for a trigger
+    (`engine/FR-546`, `tenancy/FR-018`), from one read of the trigger's own action
+    across every tenant, so a tenant with nothing to do costs a pass nothing.
+
+    Options: `:resource` and `:read`, the trigger's own.
     """
     @moduledoc tier: :internal
     @behaviour AshOban.ListTenants
 
     @impl AshOban.ListTenants
-    def list_tenants(_opts), do: Lagrange.Engine.Tenants.ActiveCache.active()
+    def list_tenants(opts) do
+      active = MapSet.new(Lagrange.Engine.Tenants.ActiveCache.active())
+
+      opts[:resource]
+      |> Ash.Query.for_read(opts[:read], %{}, authorize?: false)
+      |> Ash.Query.select(:tenant_id)
+      |> Ash.read!()
+      |> Enum.map(& &1.tenant_id)
+      |> Enum.uniq()
+      |> Enum.filter(&MapSet.member?(active, &1))
+    end
   end
 end
