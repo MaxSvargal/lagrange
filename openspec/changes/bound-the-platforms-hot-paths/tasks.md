@@ -15,7 +15,7 @@
 
 ## 4. Metering
 
-- [ ] 4.1 Enqueue a call's units with `Oban.insert_all/2`; verify `metering/FR-039/S1` and `S2`
+- [x] 4.1 Enqueue a call's units with `Oban.insert_all/2`; verify `metering/FR-039/S1` and `S2`
 
 ## 5. Gate
 
