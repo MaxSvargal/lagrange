@@ -18,7 +18,8 @@ defmodule Gatehouse.OpenSpec.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(.claude-plugin lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+        files:
+          ~w(.claude-plugin lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
       ],
       docs: [
         main: "readme",

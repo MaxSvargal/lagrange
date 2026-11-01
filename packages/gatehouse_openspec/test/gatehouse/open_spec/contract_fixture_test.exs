@@ -26,7 +26,9 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
         |> List.last()
       )
 
-    assert Enum.map(deps, &List.last/1) -- ["boundary", "ex_doc", "igniter", "stream_data"] == ["gatehouse"]
+    assert Enum.map(deps, &List.last/1) -- ["boundary", "ex_doc", "igniter", "stream_data"] == [
+             "gatehouse"
+           ]
   end
 
   test "an unlinked scenario is found in a fixture project", %{tmp_dir: root} do

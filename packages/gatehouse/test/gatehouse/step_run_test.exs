@@ -103,6 +103,7 @@ defmodule Gatehouse.StepRunTest do
                ]
              } = JSON.decode!(printed())
     end
+
     test "a blocking finding exits non-zero and prints its fix", %{tmp_dir: dir} do
       keyword(dir)
 
@@ -112,6 +113,7 @@ defmodule Gatehouse.StepRunTest do
       assert text =~ "lib/b.ex:7: ban: no halts"
       assert text =~ "fix: edit each file:line above"
     end
+
     test "the JSON of a blocking finding says it blocks", %{tmp_dir: dir} do
       keyword(dir)
 
