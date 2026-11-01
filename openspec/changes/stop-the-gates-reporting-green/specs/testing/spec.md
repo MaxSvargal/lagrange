@@ -46,7 +46,9 @@ The repository SHALL run the full push gate outside the pusher's machine, for ea
 
 ### Requirement: `testing/FR-926` — a test that commits does not run async
 
-A test module that commits to the shared database SHALL NOT be async.
+A test module that commits to the shared database SHALL NOT be async. The one
+exception is the file a gate's seam names as the proof of `testing/FR-083`,
+which has to run beside async sandboxed tests.
 
 #### Scenario: an async test that commits {#testing/FR-926/S1}
 - **WHEN** a test module with `async: true` uses a known way of committing past the sandbox

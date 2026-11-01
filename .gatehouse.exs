@@ -136,7 +136,8 @@
       Gatehouse.SourceRules.NewExports,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.OldNames,
-      Ops.Gates.SourceRules.UsageRules
+      Ops.Gates.SourceRules.UsageRules,
+      Ops.Gates.SourceRules.AsyncCommit
     ],
     exclude: [
       ~r{(^|/)packages/[^/]+/lib/lagrange/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}

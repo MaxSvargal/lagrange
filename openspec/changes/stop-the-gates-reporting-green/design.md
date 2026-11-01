@@ -77,6 +77,10 @@ The only remote is GitHub. `gh api repos/GravitinoUp/lagrange` says `mirror_url:
 
 `testing/FR-925` as first written called a path outside "that checkout's packages" a finding. That flags `.githooks`, Lagrange's own right answer, and `deps/gatehouse/priv/githooks`, a product's. The rule is that the path is relative and stays inside the checkout. An absolute path into the checkout itself is a finding too, since `core.hooksPath` is shared by every linked worktree.
 
+### D14. The rule's reach, and the one file it leaves async
+
+The task named two tests. The rule found seven async modules that commit: three in the engine (`agent_run_stranded` too, whose `@tag :committing` sits on one property), hosting's `concurrent_allocation`, two test kit examples, and kernel's `committing_tenant`. All but the last move to `async: false`, since an example teaches what it does. `testing/FR-083/S1` grades a committing test running beside an async sandboxed one, so that file stays async and is the `async_commit` seam's only row, and `testing/FR-926` says so. The rule reads the AST per innermost module, because that file holds two modules and a comment naming a tag is not a tag. It looks at the helpers by name, `@moduletag`/`@tag :committing`, `Sandbox.mode(_, :auto)` and `{:shared, _}`, `Sandbox.checkout(_, sandbox: false)` and `unboxed_run`. A test whose helper lives in its case template is out of its reach.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

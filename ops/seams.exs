@@ -12,6 +12,10 @@
   "one_webauthn_seam" => [
     "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   ],
+  "async_commit" => %{
+    "packages/lagrange_kernel/test/promoted/run_the_serial_tests_async/committing_tenant_test.exs" =>
+      "proves testing/FR-083: a committing test beside async sandboxed tests"
+  },
   "http_seam" => %{
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>

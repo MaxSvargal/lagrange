@@ -16,7 +16,7 @@
 
 ## 4. Async
 
-- [ ] 4.1 Read how `directive_exactly_once_test.exs:45`, `directive_withdraw_race_test.exs:13` and `agent_run_stranded_test.exs:107` commit, add the rule, and move the two async tests to `async: false`; verify `testing/FR-926/S1` and the engine suite; oracle: the rule fails on the two tests before the fix.
+- [x] 4.1 Read how `directive_exactly_once_test.exs:45`, `directive_withdraw_race_test.exs:13` and `agent_run_stranded_test.exs:107` commit, add the rule, and move the two async tests to `async: false`; verify `testing/FR-926/S1` and the engine suite; oracle: the rule fails on the two tests before the fix.
 
 ## 5. Compile race
 
