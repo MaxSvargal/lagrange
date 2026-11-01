@@ -29,12 +29,12 @@ defmodule Lagrange.ModelAccess.Api.PromptCacheTest do
   test "the second request of a loop marks the history it has sent", ctx do
     agent = script([{:tool, "NoSuchTool", %{}}, {:text, "done"}])
 
-    assert {:ok, _} = Api.invoke("go", ctx.paths, api_key: "test", system: ["Be brief."])
+    assert {:ok, _} = Api.invoke("go", ctx.paths, api_key: "test", system: ["Be terse."])
 
     [first, second] = requests(agent)
 
     assert [%{"cache_control" => @ephemeral, "text" => system}] = second["system"]
-    assert system =~ "Be brief."
+    assert system =~ "Be terse."
 
     assert [%{"cache_control" => @ephemeral, "type" => "text", "text" => "go"}] =
              first["messages"] |> List.last() |> Map.fetch!("content")

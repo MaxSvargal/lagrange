@@ -23,7 +23,7 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
     def call(_arguments, _grant, _opts) do
       %{
         "content" => [
-          Mcp.text("the page as drawn"),
+          Mcp.text("the chart as drawn"),
           Mcp.image(<<0x89, "PNG\r\n", 0x1A, "\n", 1, 2, 3>>, "image/png")
         ]
       }
@@ -78,7 +78,7 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
     [_first, second] = requests(agent)
 
     assert [
-             %{"type" => "text", "text" => "the page as drawn"},
+             %{"type" => "text", "text" => "the chart as drawn"},
              %{
                "type" => "image",
                "source" => %{"type" => "base64", "media_type" => "image/png", "data" => data}
@@ -88,7 +88,7 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
     assert Base.decode64!(data) == @png
 
     assert [line] = for(%{"type" => "user"} = raw <- Enum.map(events, &Wire.raw/1), do: raw)
-    assert [%{"content" => "the page as drawn"}] = line["message"]["content"]
+    assert [%{"content" => "the chart as drawn"}] = line["message"]["content"]
   end
 
   @tag subject: "model-access/FR-062/a-text-only-result-stays-one-string"
