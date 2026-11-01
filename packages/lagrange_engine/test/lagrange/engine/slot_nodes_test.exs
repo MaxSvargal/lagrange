@@ -2,7 +2,8 @@ defmodule Lagrange.Engine.SlotNodesTest do
   @moduledoc """
   Two nodes booted with the release slots' distribution flags connect at boot,
   so a broadcast on one reaches a subscriber on the other: an ended session
-  (`deployment/FR-071/S1`) and a run's progress (`deployment/FR-071/S2`).
+  (`deployment/FR-071/S1`) and a run's progress (`deployment/FR-071/S2`). Their flags and ports come from the rendered
+  files (`deployment/FR-086`).
   """
   use ExUnit.Case, async: true
 
@@ -25,7 +26,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
     %{outgoing: outgoing, incoming: incoming}
   end
 
-  @tag subject: "deployment/FR-071/S1"
+  @tag subject: ["deployment/FR-071/S1", "deployment/FR-086/S2"]
   test "ending sessions on the incoming slot disconnects a socket on the outgoing slot", ctx do
     topic = Lagrange.Accounts.socket_topic(Ecto.UUID.generate())
     assert relayed(ctx.outgoing, ctx.incoming, topic, :disconnect) == :disconnect
@@ -38,7 +39,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
     assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
   end
 
-  @tag subject: "LagrangeHost/slot-port-base-moves-own-ports"
+  @tag subject: ["LagrangeHost/slot-port-base-moves-own-ports", "deployment/FR-086/S1"]
   test "a slot's port base moves that slot's ports and no other file", %{tmp_dir: dir} do
     moved =
       ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4200, "dist_port": 4470}}})

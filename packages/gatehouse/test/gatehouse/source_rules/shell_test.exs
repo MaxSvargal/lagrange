@@ -30,7 +30,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       [Gatehouse.SourceRules.Shell] |> SourceRules.findings(dir, name, []) |> Enum.map(& &1.file)
 
   describe "deployment/FR-075/S2: a restated account name is refused" do
-    @tag subject: "Gatehouse.SourceRules.Shell/account-name-literal"
+    @tag subject: ["Gatehouse.SourceRules.Shell/account-name-literal", "deployment/FR-075/S2"]
     test "an assigned account name is named, a map read and a logger tag are not", %{tmp_dir: dir} do
       put(dir, ".gatehouse.exs", @config)
       put(dir, "ops/host/a.sh", "BUILD_USER=axonn-ci\n")
@@ -62,7 +62,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
   end
 
   describe "deployment/FR-076/S2: a raw account switch is refused" do
-    @tag subject: "Gatehouse.SourceRules.Shell/raw-account-switch"
+    @tag subject: ["Gatehouse.SourceRules.Shell/raw-account-switch", "deployment/FR-076/S2"]
     test "setpriv by name, sudo -u and runuser -u are named; numeric ids and distribution accounts are not",
          %{tmp_dir: dir} do
       put(dir, ".gatehouse.exs", @config)
