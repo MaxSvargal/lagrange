@@ -61,6 +61,8 @@ The first run found three entries, and nothing else:
 | `**/prose.ceiling`, a bookkeeping kind | Removed from Lagrange's configuration. The kind stays in `Gatehouse.Bookkeeping` because Axonn's prose ceilings use it. |
 | `**/studio-surface.ceiling`, a bookkeeping kind | Removed the same way, for the same reason. |
 
+Axonn's first canary run raised instead of reporting, because a step's `{a,b/c}` is good to `Gatehouse.Glob` and refused by `:filelib`. The check now walks each alternative, and Axonn's six dead entries show as findings for its next pin.
+
 ### D10. A report-only check may say it could not look
 
 `testing/FR-924` as first written fails any check that could not reach its verdict. That contradicts `testing/FR-295`, where a product that cannot be fetched never blocks, and `testing/FR-297`, where an unreachable advisory feed is reported. So the requirement fails a check that blocks, and holds a report-only check to `warned` or `skipped`. `deps.audit` keeps its reported feed outage, now `warned`.
