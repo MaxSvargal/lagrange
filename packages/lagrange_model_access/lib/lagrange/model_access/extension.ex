@@ -6,6 +6,13 @@ defmodule Lagrange.ModelAccess.Extension do
   def children(_options), do: [Lagrange.ModelAccess.Supervisor]
 
   @impl Lagrange.Extension
+  def config_keys,
+    do: [
+      {:lagrange_engine, Lagrange.Engine,
+       [store: [type: :atom, default: Lagrange.Platform.Ports.Store]]}
+    ]
+
+  @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.ModelAccess]
 
   @impl Lagrange.Extension

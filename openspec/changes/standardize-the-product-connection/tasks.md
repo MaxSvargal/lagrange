@@ -1,8 +1,8 @@
 ## 1. Prove the shape
 
-- [ ] 1.1 Sort Reelsberry's 55 framework keys into D3's three homes, read-only; verify with a table of keys, saved in this change, marking the ones that truly need compile time; oracle: each key names the code that reads it.
-- [ ] 1.2 On a scratch branch, try the four mechanics everything rests on: a `test --no-start` alias in Reelsberry's umbrella, a stand-in for `Runtime.config/2` loading `Reelsberry.Product` from `runtime.exs` in a built release, and one package's domains moved to its `application/0` `env:`, and one engine port's default declared by model access's `config_keys/0`; verify with a run of each, and `mix ash.codegen --check` for the third; record the verdict in D5, and take D5's fallback if the alias fails.
-- [ ] 1.3 Do the read-only sort for Axonn: its 192 framework keys into D3's homes and its 95 runtime variables into D2's four groups; verify with the two tables saved in this change; oracle: every `AXONN_DB_*` read is marked platform, tenant or generated-app with a file and line.
+- [x] 1.1 Sort Reelsberry's 55 framework keys into D3's three homes, read-only; verify with a table of keys, saved in this change, marking the ones that truly need compile time; oracle: each key names the code that reads it.
+- [x] 1.2 On a scratch branch, try the four mechanics everything rests on: a `test --no-start` alias in Reelsberry's umbrella, a stand-in for `Runtime.config/2` loading `Reelsberry.Product` from `runtime.exs` in a built release, and one package's domains moved to its `application/0` `env:`, and one engine port's default declared by model access's `config_keys/0`; verify with a run of each, and `mix ash.codegen --check` for the third; record the verdict in D5, and take D5's fallback if the alias fails.
+- [x] 1.3 Do the read-only sort for Axonn: its 192 framework keys into D3's homes and its 95 runtime variables into D2's four groups; verify with the two tables saved in this change; oracle: every `AXONN_DB_*` read is marked platform, tenant or generated-app with a file and line.
 
 ## 2. Names and runtime
 
@@ -47,4 +47,4 @@
 
 ## 8. Spike
 
-- [ ] 8.1 Try `git:` with `subdir:` for Reelsberry's framework dependencies; verify by `mix deps.get` and `mix compile`; record the verdict in this change's design under D8 and open a separate change if it passes.
+- [x] 8.1 Try `git:` with `subdir:` for Reelsberry's framework dependencies; verify by `mix deps.get` and `mix compile`; record the verdict in this change's design under D8 and open a separate change if it passes.

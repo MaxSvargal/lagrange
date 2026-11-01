@@ -17,7 +17,7 @@ defmodule Lagrange.Domain do
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   defmacro __using__(opts) do
-    ash = Keyword.get(opts, :ash, [])
+    ash = opts |> Keyword.get(:ash, []) |> Keyword.put_new(:validate_config_inclusion?, false)
 
     boundary =
       Keyword.get_lazy(opts, :boundary, fn ->

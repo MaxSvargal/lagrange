@@ -227,6 +227,13 @@ Three `lagrange/1` copies per product remain legal under `FR-079`. A spike tries
 survive it. A registry needs hosting decisions that this change does not take. The
 result goes into a separate change.
 
+Spike result: sibling path dependencies do not survive `git:` with `subdir:`. On Reelsberry
+at 7074 each git dependency gets its own clone, so `path: "../x"` resolves into a different
+clone per parent and `mix deps.get` exits 1 with `Dependencies have diverged` (9 apps). It
+builds only when the umbrella root lists all 17 reached packages with `override: true`, at one
+full clone per package (1.3G of deps), which is not a smaller connection than `lagrange/1`.
+`lagrange/1` stays; no separate change opened.
+
 ### D9. Each suite hook moves to the package that owns its concept
 
 The rule is the one this change uses throughout. A part moves if it names no product
@@ -250,6 +257,62 @@ out of `lib` is a separate change.
 
 Alternative rejected: leaving all four in Axonn behind `start/1` options. Reelsberry runs
 with no guard or watchdog today, so a second product already goes without them.
+
+### D11. What sections 1 and 8 found
+
+Task 1.1 measures Reelsberry at 52 distinct paths on 72 sites (`sort-reelsberry-keys.md`).
+After the move it sets 5 framework keys. Task 1.3 measures Axonn at 222 distinct paths on
+317 sites and 88 literal runtime names (`sort-axonn-keys.md`, `sort-axonn-variables.md`).
+The proposal's 192 and 95 did not reproduce, and these tables replace them.
+
+These corrections to the plan follow from those reads.
+
+- `AXONN_DB_*` has three meanings, not one. On the production host it is the tenant
+  cluster (`config/runtime.exs:598,696`, `ops/ansible/templates/axonn.env.j2:22,23`). In
+  test, CI, dev and compose `AXONN_DB_HOST` and `AXONN_DB_PORT` name the platform's test
+  server (`config/test.exs:122,125`, `ops/ci/env.sh:8,9`). In a generated app it is the
+  contract. So the host-side reads become `LAGRANGE_TENANT_DB_*`, the test and CI reads
+  become `LAGRANGE_TEST_DB_*` and `LAGRANGE_DB_*`, and the contract stays.
+  `Upgrade.rename_old_names` keeps `DB_` frozen, because no text rule can tell the three
+  apart. The Axonn port decides each place from `sort-axonn-variables.md`.
+- `AXONN_DB_SUPERUSER` and `AXONN_DB_SUPERPASS` fit no group alone. `superuser_config/2`
+  works on the server its caller names, so the caller chooses the variable: the platform
+  reads `LAGRANGE_DB_SUPER*` and tenant provisioning reads `LAGRANGE_TENANT_DB_SUPER*`.
+- `AXONN_SANDBOX_DB_PASSWORD` is persisted in escrow (`old_names.tsv:193,194`), so it stays
+  frozen. It is a stored credential's name, which no boot reads under the new name.
+- `AXONN_SALES_CONTACT_URL` feeds a framework key, `:lagrange_billing, :sales_contact_url`.
+  D2's table lists it as a product's own setting. It stays Axonn's to read, and billing
+  takes the value as its key.
+- `Lagrange.Engine, :resources` is a compile read that feeds the Ash DSL
+  (`engine/host.ex:26,62`, `thread.ex:26`), so D3's claim that engine ports in `meter.ex`
+  and `workspace.ex` become run-time reads does not cover it. `resources` stays compile-time
+  with a recorded reason. The ports proper are read at run time.
+- Compile-time credential environment names and the admission cap are compile reads by
+  design, and `sort-compile-env.md` records each one that stays with its reason.
+- A package's domains leave the config files, so Ash's `validate_config_inclusion?` check
+  would warn when a package compiles. `Lagrange.Domain` turns that check off, since a package
+  declares its domains in `application/0`. A product's own `use Ash.Domain` keeps the check.
+- `mix ash.codegen --check` runs against a product's dev repo. Under `MIX_ENV=test` the
+  resources point at the test repo, so its verdict there means nothing.
+
+Task 1.2's verdicts, all run on a copy of Reelsberry at `7074cd7` built against this tree.
+
+- The alias reaches an umbrella's child. With `aliases: [test: "test --no-start"]` in
+  `apps/reelsberry/mix.exs` and Reelsberry's root alias shelling into each child, `mix test`
+  ran the helper with `:reelsberry` loaded and not started, `:ash` and `:oban` not started,
+  and the kernel loaded. `Application.ensure_all_started(:reelsberry)` then started 106
+  applications and the test passed. D5's fallback key is not needed.
+- `:lagrange_storage`'s domains moved to `application/0` `env:` with the config row gone.
+  `Lagrange.Config.ash_domains/0` holds `Lagrange.Assets`, and `MIX_ENV=dev mix ash.codegen
+  --check` exits 0 with no inclusion warning.
+
+- A stand-in for `Runtime.config/2` loads `Reelsberry.Product` from `runtime.exs` in a built
+  release. `MIX_ENV=prod mix release` exits 0, and at boot `runtime.exs` read the identity name,
+  the registered extensions and each `config_keys/0` row. The applications are already loaded
+  there, since `Application.spec(:lagrange_model_access, :vsn)` answers.
+- Model access declares the `:store` port through `config_keys/0`. With `store:` gone from the
+  copy's config, `Lagrange.Engine.Config.port(:store)` in the release answers
+  `Lagrange.Platform.Ports.Store`. No package needs a dependency on the package below it.
 
 ### Reuse record (Principle XI)
 
