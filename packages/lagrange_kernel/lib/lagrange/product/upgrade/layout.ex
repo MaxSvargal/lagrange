@@ -109,7 +109,7 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.rm(igniter, "lagrange.exs")
 
         true ->
-          Igniter.add_warning(
+          Igniter.add_issue(
             igniter,
             "lagrange.exs stays until these stop naming it; call Lagrange.Product.framework_root/0 instead:\n" <>
               Enum.join(callers, "\n")
@@ -131,8 +131,8 @@ if Code.ensure_loaded?(Igniter) do
           |> Igniter.format([path])
           |> append(apart)
 
-        {:warning, message} ->
-          Igniter.add_warning(igniter, "#{path}: #{message}")
+        {:unfinished, message} ->
+          Igniter.add_issue(igniter, message)
       end
     end
 
@@ -155,7 +155,7 @@ if Code.ensure_loaded?(Igniter) do
 
     @doc false
     @spec transform(Path.t(), String.t()) ::
-            {:ok, String.t(), %{Path.t() => String.t()}} | {:warning, String.t()}
+            {:ok, String.t(), %{Path.t() => String.t()}} | {:unfinished, String.t()}
     def transform(path, content) do
       with {:ok, content, apart} <- inline_config(path, content) do
         updated =
@@ -417,7 +417,7 @@ if Code.ensure_loaded?(Igniter) do
       with true <- config_file?(path),
            {:ok, ast} <- Sourceror.parse_string(content),
            wiring = wiring(statements(ast)),
-           true <- wiring != [] do
+           [first | _rest] <- wiring do
         own =
           replace_statements(content, fn node, _text ->
             if(node in wiring, do: :remove, else: :keep)
@@ -426,7 +426,6 @@ if Code.ensure_loaded?(Igniter) do
         case owned(path, content, own, wiring) do
           {:ok, per_env} ->
             {shared, apart} = place(per_env, path)
-            [first | _rest] = wiring
 
             content =
               replace_statements(content, fn node, _text ->
@@ -440,10 +439,11 @@ if Code.ensure_loaded?(Igniter) do
             {:ok, content, apart}
 
           {:error, message} ->
-            {:warning, message}
+            {:unfinished, "#{path}:#{Sourceror.get_line(first)} #{message}"}
         end
       else
         false -> {:ok, content, %{}}
+        [] -> {:ok, content, %{}}
         {:error, _parse} -> {:ok, content, %{}}
       end
     end

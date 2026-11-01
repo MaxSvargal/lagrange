@@ -2,7 +2,7 @@ defmodule Gatehouse.Brief do
   @moduledoc """
   What an agent needs to edit one context, read from declarations at run time
   (`verification/FR-047`): its layer, rank and allowed callees and its exports
-  (the contexts file), its Ash domains with their resources and actions, the
+  (the context declaration), its Ash domains with their resources and actions, the
   requirements whose spec text names its modules, the command for its tests
   (with the tests `openspec/promoted.tsv` carries that name its modules) and
   the `precommit` steps that cover its files, each with its fix.
@@ -12,6 +12,8 @@ defmodule Gatehouse.Brief do
   test directory under each app. `contexts:` and `namespace:` default to the
   `graph:` section's. It writes no file.
   """
+
+  alias Gatehouse.Graph.Contexts
 
   @compile {:no_warn_undefined, [Ash.Domain.Info, Ash.Resource.Info]}
 
@@ -49,13 +51,10 @@ defmodule Gatehouse.Brief do
       else: {:error, settings |> declaration() |> Map.keys() |> Enum.sort()}
   end
 
-  @doc "The declared contexts of the contexts file `settings` names, `%{}` when it names none."
+  @doc "The contexts `settings` declare, inline or in the file they name, `%{}` when they declare none."
   @spec declaration(keyword()) :: %{String.t() => keyword()}
   def declaration(settings) do
-    case settings[:contexts] do
-      nil -> %{}
-      path -> settings[:root] |> Path.join(path) |> Code.eval_file() |> elem(0) |> Map.new()
-    end
+    settings[:root] |> Contexts.load(settings[:contexts]) |> Map.new()
   end
 
   @doc """
@@ -410,7 +409,8 @@ defmodule Gatehouse.Brief do
   defp error(names, root) do
     case settings(root) do
       {:ok, settings} ->
-        "unknown context; #{settings[:contexts]} declares: #{Enum.join(names, ", ")}"
+        where = if is_binary(settings[:contexts]), do: settings[:contexts], else: ".gatehouse.exs"
+        "unknown context; #{where} declares: #{Enum.join(names, ", ")}"
 
       {:error, _names} ->
         "`.gatehouse.exs` has no `brief: [trees: [{app, lib}], tests: dir]` section " <>

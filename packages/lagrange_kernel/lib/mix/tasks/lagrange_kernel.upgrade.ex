@@ -16,7 +16,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     generated `lagrange_pin`, and a product with a generated host playbook gates
     it in `mix precommit`. An `extensions` section names the default
     extensions it omits in `leaves_out` (`platform/FR-072`).
-    `mix lagrange.upgrade` runs it.
+    `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
+    file and line, writes nothing and exits non-zero (`platform/FR-090`).
 
     ```bash
     #{@example}
@@ -36,6 +37,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {Lagrange.Effects.Changes.EnqueueAttempt, Lagrange.Outbox.Changes.EnqueueAttempt},
       {Lagrange.Effects, Lagrange.Outbox}
     ]
+
+    @impl Mix.Task
+    def run(argv) do
+      if super(argv) == :issues, do: exit({:shutdown, 1})
+    end
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),

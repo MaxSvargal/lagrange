@@ -37,7 +37,8 @@
   project's `.sobelow-skips`.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
-  live, and `contexts:` and `namespace:` default to `graph:`'s.
+  live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
+  under either section is a file or the declaration itself.
 - `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
   and dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
@@ -68,3 +69,8 @@
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
   on `openspec/internal-framework-references.ceiling`.
+- `mix gatehouse.connection --ceiling <file>` holds the framework keys a
+  product's config files set under a committed count. A framework key is a
+  root key of a `config` call on an app that holds an `api.snapshot`, or a key
+  that names a framework module under any other app. A keyword `gates:` entry
+  `:connection` runs it on `connection.ceiling`; it belongs in `prepush`.

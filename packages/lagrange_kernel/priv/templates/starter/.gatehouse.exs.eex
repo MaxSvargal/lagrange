@@ -1,0 +1,29 @@
+[
+  gates: [
+    precommit: [:compile, :"deps.unlock", :format, :quarantine, :graph],
+    prepush: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      :quarantine,
+      :graph,
+      :connection,
+      :"test.affected"
+    ]
+  ],
+  tests: [
+    sources: ["lib/**/*.ex"],
+    tests: ["test/**/*_test.exs"],
+    globals: ["config/*.exs", "mix.lock"]
+  ],
+  brief: [trees: [{".", "lib/<%= @app %>"}], tests: "test/<%= @app %>"],
+  graph: [
+    root: "lib/<%= @app %>",
+    namespace: <%= @module %>,
+    contexts: [
+      {"<%= @module %>", [exports: []]},
+      {"Notes", [exports: []]},
+      {"Summarize", [exports: [<%= @module %>.Summarize]]}
+    ]
+  ]
+]

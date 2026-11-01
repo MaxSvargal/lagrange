@@ -3,7 +3,7 @@ defmodule Gatehouse.Steps do
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
-  `:tier`, `:ash_codegen`, `:sobelow` and `:source_rules`, plus
+  `:tier`, `:connection`, `:ash_codegen`, `:sobelow` and `:source_rules`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -11,6 +11,7 @@ defmodule Gatehouse.Steps do
 
   @compile_step "compile"
   @tier_ceiling "openspec/internal-framework-references.ceiling"
+  @connection_ceiling "connection.ceiling"
 
   @doc "The default steps of `gate`."
   def defaults(:prepush), do: defaults(:precommit) ++ [:"test.affected"]
@@ -70,7 +71,7 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.graph --check",
       run: task("gatehouse.graph", ["--check"]),
       needs: [@compile_step],
-      fix: {:edit, "the reference above: name an export, or list it in the contexts file"}
+      fix: {:edit, "the reference above: name an export, or list it in the context declaration"}
     }
   end
 
@@ -153,6 +154,20 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows"}
+    }
+  end
+
+  def step(:connection) do
+    %Step{
+      name: "connection",
+      checks:
+        "framework keys the product's config sets stay under their ceiling (`platform/FR-089`)",
+      command: "gatehouse.connection --ceiling #{@connection_ceiling}",
+      run: task("gatehouse.connection", ["--ceiling", @connection_ceiling]),
+      fix:
+        {:edit,
+         "let the package's default or the product definition hold the value, " <>
+           "or commit the lower count it prints to #{@connection_ceiling}"}
     }
   end
 

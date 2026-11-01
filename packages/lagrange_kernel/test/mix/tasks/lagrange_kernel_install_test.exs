@@ -139,6 +139,44 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
   defp source(igniter, path),
     do: igniter.rewrite |> Rewrite.source!(path) |> Rewrite.Source.get(:content)
 
+  @tag :tmp_dir
+  @tag subject: "platform/FR-089/the-starters-ceiling-is-the-count-of-its-config"
+  test "the starter's connection ceiling is the framework keys its config sets", %{tmp_dir: dir} do
+    files = Lagrange.Platform.Starter.files("my_product")
+
+    for {path, contents} <- files,
+        String.starts_with?(path, "config/") or path == "connection.ceiling" do
+      target = Path.join(dir, path)
+      File.mkdir_p!(Path.dirname(target))
+      File.write!(target, contents)
+    end
+
+    packages =
+      "../../../../*"
+      |> Path.expand(__DIR__)
+      |> Path.wildcard()
+      |> Enum.filter(&File.exists?(Path.join(&1, "api.snapshot")))
+
+    assert {:ok, report} = Gatehouse.Connection.verdict(dir, "connection.ceiling", packages)
+    assert report =~ "at the ceiling"
+  end
+
+  @tag subject: "platform/FR-089/the-starter-gates-its-connection-on-prepush"
+  test "the starter runs the connection step on prepush and declares its contexts inline" do
+    {config, _binding} = Code.eval_string(file_contents(".gatehouse.exs"))
+
+    assert :connection in config[:gates][:prepush]
+    refute :connection in config[:gates][:precommit]
+    assert {"Notes", [exports: []]} in config[:graph][:contexts]
+
+    igniter = Igniter.compose_task(test_project(), "lagrange_kernel.install", [])
+    assert_creates(igniter, ".gatehouse.exs", file_contents(".gatehouse.exs"))
+    assert_creates(igniter, "connection.ceiling", file_contents("connection.ceiling"))
+
+    assert source(igniter, "mix.exs") =~ ~s(precommit: ["gatehouse.run precommit"])
+    assert source(igniter, "mix.exs") =~ "{:gatehouse,"
+  end
+
   @tag subject: "platform/FR-065/the-getting-started-guide-lists-the-installers-files"
   test "the getting-started guide lists exactly the files the installer writes" do
     guide = File.read!(Path.expand("../../../documentation/getting-started.md", __DIR__))
