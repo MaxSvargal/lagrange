@@ -59,7 +59,7 @@ defmodule Gatehouse.DeadPaths do
 
     SourceCache.memoized(fn _memo ->
       for {owner, entry} <- Enum.uniq(entries(config)),
-          SourceRules.walk(root, entry) == [] do
+          not live?(root, entry) do
         %Finding{
           rule: "dead_path",
           file: Path.basename(Config.path(root)),
@@ -67,6 +67,21 @@ defmodule Gatehouse.DeadPaths do
         }
       end
     end)
+  end
+
+  defp live?(root, entry) do
+    entry |> alternatives() |> Enum.any?(&(SourceRules.walk(root, &1) != []))
+  end
+
+  # A step's `{a,b/c}` is good to `Gatehouse.Glob` and refused by `:filelib`, which walks it.
+  defp alternatives(entry) do
+    case Regex.run(~r/^(.*?)\{([^{}]*)\}(.*)$/s, entry) do
+      [_, head, options, tail] ->
+        options |> String.split(",") |> Enum.flat_map(&alternatives(head <> &1 <> tail))
+
+      nil ->
+        [entry]
+    end
   end
 
   @doc false

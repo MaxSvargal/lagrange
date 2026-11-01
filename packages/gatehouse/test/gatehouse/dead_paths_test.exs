@@ -60,6 +60,23 @@ defmodule Gatehouse.DeadPathsTest do
     end
   end
 
+  test "braces across directories match as the step's glob does", %{tmp_dir: root} do
+    File.mkdir_p!(Path.join(root, "lib/b"))
+    File.write!(Path.join(root, "lib/b/c.ex"), "")
+
+    File.write!(Path.join(root, ".gatehouse.exs"), """
+    [shell: [scripts: ["lib/{a,b/c}.ex"]]]
+    """)
+
+    assert DeadPaths.findings(root) == []
+
+    File.write!(Path.join(root, ".gatehouse.exs"), """
+    [shell: [scripts: ["lib/{a,d/e}.ex"]]]
+    """)
+
+    assert [%{message: "shell.scripts names `lib/{a,d/e}.ex`" <> _}] = DeadPaths.findings(root)
+  end
+
   test "a gate step's paths count" do
     assert {"step stale", "ops/baselines/gone.tsv"} in DeadPaths.entries(gates: Stepped)
   end
