@@ -173,14 +173,6 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
       assert fixed.file == "spec/fixed"
       assert fixed.message =~ "tolerated_invalid"
     end
-
-    test "a validator not on PATH is noted, not failed", %{tmp_dir: root} do
-      change(root, "real")
-      config(root, validate: ["gatehouse-no-such-validator"])
-
-      assert ExUnit.CaptureIO.capture_io(fn -> assert Validity.findings(root) == [] end) =~
-               "did not run"
-    end
   end
 
   describe "contract test location" do

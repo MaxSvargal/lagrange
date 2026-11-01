@@ -1,0 +1,76 @@
+defmodule Gatehouse.DeadPathsTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.DeadPaths
+
+  @moduletag :tmp_dir
+
+  defp project(root, config, files \\ []) do
+    File.write!(Path.join(root, ".gatehouse.exs"), inspect(config, limit: :infinity))
+
+    for file <- files do
+      path = Path.join(root, file)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, "")
+    end
+  end
+
+  @tag subject: "testing/FR-924/S3"
+  test "a baseline file that does not exist and a glob that matches nothing are named",
+       %{tmp_dir: root} do
+    project(root,
+      memory: [baseline: "ops/baselines/memory.tsv"],
+      bookkeeping: [kinds: [surface: ["**/studio-surface.ceiling"]]]
+    )
+
+    messages = root |> DeadPaths.findings() |> Enum.map(& &1.message)
+
+    assert Enum.any?(messages, &(&1 =~ "memory.baseline names `ops/baselines/memory.tsv`"))
+    assert Enum.any?(messages, &(&1 =~ "bookkeeping.kinds names `**/studio-surface.ceiling`"))
+  end
+
+  test "an entry that matches is no finding", %{tmp_dir: root} do
+    project(
+      root,
+      [
+        memory: [baseline: "ops/memory.tsv"],
+        bookkeeping: [
+          kinds: [keyed: ["**/test.ceiling"]],
+          hints: %{"ops/memory.tsv" => "mix write"}
+        ],
+        boundary: [apps: "packages/*"],
+        docs: [paths: ["docs/*.md"]]
+      ],
+      ~w(ops/memory.tsv packages/a/test.ceiling docs/a.md)
+    )
+
+    assert DeadPaths.findings(root) == []
+  end
+
+  defmodule Stepped do
+    def steps(_gate) do
+      [
+        %Gatehouse.Step{
+          name: "stale",
+          run: fn _argv -> :ok end,
+          fix: nil,
+          paths: ["ops/baselines/gone.tsv"]
+        }
+      ]
+    end
+  end
+
+  test "a gate step's paths count" do
+    assert {"step stale", "ops/baselines/gone.tsv"} in DeadPaths.entries(gates: Stepped)
+  end
+
+  test "an extension adds its section's keys" do
+    defmodule Extension do
+      def key, do: :extended
+      def paths, do: [[:baseline]]
+    end
+
+    assert DeadPaths.entries(extensions: [Extension], extended: [baseline: "ops/x.tsv"]) ==
+             [{"extended.baseline", "ops/x.tsv"}]
+  end
+end

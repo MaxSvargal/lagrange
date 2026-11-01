@@ -3,6 +3,7 @@ defmodule Ops.Gates.Runs do
 
   @root Path.expand("../../..", __DIR__)
   @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$/m
+  @compile_tail 15
 
   def lower_hygiene do
     Ops.Gates.SourceRules.load()
@@ -24,8 +25,8 @@ defmodule Ops.Gates.Runs do
   @doc """
   Compiles each package in `dirs` (every covered package when empty) and fails
   on a boundary warning, naming its module; then checks coverage
-  (`verification/FR-089`, `FR-090`). A package that does not compile alone is
-  reported as unchecked.
+  (`verification/FR-089`, `FR-090`). A package that does not compile fails the
+  step too, because its boundaries went unread (`testing/FR-924`).
   """
   def boundary_packages(dirs, root \\ @root) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
@@ -46,16 +47,10 @@ defmodule Ops.Gates.Runs do
             stderr_to_stdout: true
           )
 
-        {project, status, Regex.scan(@boundary_warning, output) |> Enum.map(&hd/1)}
+        {project, status, output}
       end)
 
-    for {project, status, []} <- results,
-        status != 0,
-        do: Mix.shell().info("boundary.packages: #{project} does not compile alone; unchecked")
-
-    failures =
-      for {project, _status, [_ | _] = lines} <- results,
-          do: "#{project}:\n" <> Enum.map_join(lines, "\n", &("  " <> String.trim(&1)))
+    failures = Enum.flat_map(results, &boundary_failures/1)
 
     coverage =
       case Gatehouse.BoundaryCoverage.verdict(root) do
@@ -67,6 +62,27 @@ defmodule Ops.Gates.Runs do
       [] -> Mix.shell().info("boundary.packages: clean")
       problems -> Mix.raise("boundary.packages report:\n" <> Enum.join(problems, "\n"))
     end
+  end
+
+  defp boundary_failures({project, status, output}) do
+    case {Regex.scan(@boundary_warning, output), status} do
+      {[], 0} ->
+        []
+
+      {[], _failed} ->
+        ["#{project}: does not compile, so its boundaries were not checked\n" <> tail(output)]
+
+      {lines, _status} ->
+        ["#{project}:\n" <> Enum.map_join(lines, "\n", &("  " <> String.trim(hd(&1))))]
+    end
+  end
+
+  defp tail(output) do
+    output
+    |> String.trim_trailing()
+    |> String.split("\n")
+    |> Enum.take(-@compile_tail)
+    |> Enum.map_join("\n", &("  " <> &1))
   end
 
   def packages_compile_alone do
