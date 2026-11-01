@@ -7,7 +7,9 @@
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
 - `mix gatehouse.step NAME [--format json]` runs one step alone for another
-  runner: exit 0 when it passes or only reports, 1 when it blocks.
+  runner: exit 0 when it passes or only reports, 1 when it blocks. Copy that
+  runner's config from `deps/gatehouse/priv/runners/` to the project root:
+  `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix; a step whose fix is text
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test

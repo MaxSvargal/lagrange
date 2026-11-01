@@ -1,0 +1,94 @@
+defmodule Gatehouse.RunnersTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Steps
+
+  @runners Path.expand("../../priv/runners", __DIR__)
+  @package Path.expand("../..", __DIR__)
+
+  @env [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", nil}, {"MIX_BUILD_PATH", nil}]
+  @unformatted "defmodule   Broken do\nend\n"
+
+  for file <- ["lefthook.yml", ".check.exs", ".pre-commit-config.yaml"] do
+    test "#{file} calls every default step" do
+      text = File.read!(Path.join(@runners, unquote(file)))
+
+      for step <- Steps.defaults(:precommit) do
+        assert text =~ "mix gatehouse.step #{step}"
+      end
+    end
+  end
+
+  describe "verification/FR-082" do
+    @describetag :scratch_project
+    @describetag timeout: 300_000
+
+    test "the shipped format command fails on a defect with its message and fix" do
+      dir = project()
+
+      {output, status} = System.shell("mix gatehouse.step format 2>&1", cd: dir, env: @env)
+
+      assert status == 1
+      assert output =~ "lib/broken.ex"
+      assert output =~ "fix: run `mix format`"
+    end
+
+    @tag scenario: "verification/FR-082/S3"
+    @tag :lefthook
+    test "lefthook pre-commit fails over a blocking defect" do
+      dir = project()
+      File.cp!(Path.join(@runners, "lefthook.yml"), Path.join(dir, "lefthook.yml"))
+
+      git(dir, ["init", "-q"])
+      {_, 0} = System.cmd("lefthook", ["install"], cd: dir, stderr_to_stdout: true)
+      git(dir, ["add", "-A"])
+
+      {output, status} =
+        System.cmd(
+          "git",
+          ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+          cd: dir,
+          env: @env,
+          stderr_to_stdout: true
+        )
+
+      assert status != 0
+      assert output =~ "lib/broken.ex"
+      assert output =~ "fix: run `mix format`"
+    end
+  end
+
+  defp project do
+    dir = Path.join(System.tmp_dir!(), "gatehouse-runner-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(dir) end)
+    File.mkdir_p!(Path.join(dir, "lib"))
+    File.write!(Path.join(dir, "lib/broken.ex"), @unformatted)
+    File.write!(Path.join(dir, ".formatter.exs"), "[inputs: [\"lib/**/*.ex\"]]\n")
+    File.write!(Path.join(dir, ".gitignore"), "_build\ndeps\n")
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule Scratch.MixProject do
+      use Mix.Project
+
+      def project do
+        [
+          app: :scratch,
+          version: "0.1.0",
+          elixir: "~> 1.18",
+          deps: [{:gatehouse, path: #{inspect(@package)}}]
+        ]
+      end
+    end
+    """)
+
+    {output, status} = System.cmd("mix", ["deps.get"], cd: dir, env: @env, stderr_to_stdout: true)
+
+    assert status == 0, output
+    dir
+  end
+
+  defp git(dir, args) do
+    {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    assert status == 0, output
+  end
+end

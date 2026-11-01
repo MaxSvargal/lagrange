@@ -1,0 +1,7 @@
+repos:
+  - repo: local
+    hooks:
+      - {id: gatehouse-compile, name: compile, entry: mix gatehouse.step compile, language: system, pass_filenames: false}
+      - {id: gatehouse-deps-unlock, name: deps.unlock, entry: mix gatehouse.step deps.unlock, language: system, pass_filenames: false}
+      - {id: gatehouse-format, name: format, entry: mix gatehouse.step format, language: system, pass_filenames: false}
+      - {id: gatehouse-quarantine, name: quarantine, entry: mix gatehouse.step quarantine, language: system, pass_filenames: false}
