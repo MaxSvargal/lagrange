@@ -111,3 +111,4 @@ module Mix.Tasks.Gatehouse.Openspec.Lock
 module Mix.Tasks.Gatehouse.Openspec.Schemas
 module Mix.Tasks.Gatehouse.Openspec.Show
 module Mix.Tasks.Gatehouse.Openspec.Status
+module Mix.Tasks.GatehouseOpenspec.Install

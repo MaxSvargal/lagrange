@@ -1,5 +1,7 @@
 # Gatehouse.OpenSpec usage rules
 
+- `mix igniter.install gatehouse_openspec` sets this up in a project with an
+  `openspec/` tree, and does nothing without one.
 - List `Gatehouse.OpenSpec` under `extensions:` in `.gatehouse.exs`; its
   paths come from `openspec:`.
 - Take a new requirement id from `mix gatehouse.openspec.id_next`; never

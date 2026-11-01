@@ -30,6 +30,7 @@ defmodule Gatehouse.OpenSpec do
   """
 
   @behaviour Gatehouse.Config.Section
+  @behaviour Gatehouse.Check
 
   @defaults [
     root: "openspec",
@@ -67,6 +68,18 @@ defmodule Gatehouse.OpenSpec do
       globs -> globs
     end)
   end
+
+  @doc "Every check's findings, each blocking as its check does: the `{:openspec, #{inspect(__MODULE__)}}` gate step."
+  @impl Gatehouse.Check
+  def findings(root) do
+    Enum.flat_map(checks(), fn check ->
+      blocks = Gatehouse.Check.blocking?(check)
+      for finding <- check.findings(root), do: %{finding | blocking: blocks or finding.blocking}
+    end)
+  end
+
+  @impl Gatehouse.Check
+  def blocking?, do: false
 
   @doc "The checks `mix gatehouse.openspec.check` runs, in order."
   def checks do
