@@ -69,3 +69,8 @@
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
   on `openspec/internal-framework-references.ceiling`.
+- `mix gatehouse.connection --ceiling <file>` holds the framework keys a
+  product's config files set under a committed count. A framework key is a
+  root key of a `config` call on an app that holds an `api.snapshot`, or a key
+  that names a framework module under any other app. A keyword `gates:` entry
+  `:connection` runs it on `connection.ceiling`; it belongs in `prepush`.

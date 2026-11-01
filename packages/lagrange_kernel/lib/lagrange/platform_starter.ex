@@ -3,8 +3,9 @@ defmodule Lagrange.Platform.Starter do
 
   @moduledoc """
   The files of a starter product (`platform/FR-065`): the product
-  declaration, the platform boot, a repo, the `Note` resource and the
-  `summarize` pipeline, rendered from `priv/templates/starter`.
+  declaration, the platform boot, a repo, the `Note` resource, the
+  `summarize` pipeline and its gates with their connection ceiling
+  (`platform/FR-089`), rendered from `priv/templates/starter`.
   """
 
   @packages [
@@ -49,7 +50,9 @@ defmodule Lagrange.Platform.Starter do
   defp deps(packages) do
     runtime = for package <- @packages, do: dep(package, packages, "env: Mix.env()")
     igniter = ~s(      {:igniter, "~> 0.6", only: [:dev, :test]})
-    Enum.join(runtime ++ [dep(:lagrange_test_kit, packages, "only: :test"), igniter], ",\n")
+    gatehouse = dep(:gatehouse, packages, "only: [:dev, :test], runtime: false")
+    test_kit = dep(:lagrange_test_kit, packages, "only: :test")
+    Enum.join(runtime ++ [test_kit, gatehouse, igniter], ",\n")
   end
 
   defp dep(package, nil, opts), do: ~s(      {:#{package}, "~> 0.1", #{opts}})
