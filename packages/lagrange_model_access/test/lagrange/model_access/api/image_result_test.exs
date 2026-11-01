@@ -50,7 +50,10 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
 
     with_config(:lagrange_kernel, %{Lagrange.Platform => [product_name: "Acme"]})
     with_config(:lagrange_engine, [{Mcp, scopes: [variant: PictureTools]}])
-    with_config(:lagrange_model_access, [{Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}])
+
+    with_config(:lagrange_model_access, [
+      {Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}
+    ])
 
     token = Grants.grant(Ash.UUID.generate(), dir)
     on_exit(fn -> Grants.revoke(token) end)

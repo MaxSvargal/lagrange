@@ -1,4 +1,6 @@
 defmodule Lagrange.Engine.SweepCostTest do
+  # Sync: node_global -- a pass reads every tenant's rows, so a run another test
+  # committed outside its sandbox would change the count.
   use Lagrange.Engine.Test.DataCase, async: false
 
   import Lagrange.TestKit.Context, only: [scope_for: 1]

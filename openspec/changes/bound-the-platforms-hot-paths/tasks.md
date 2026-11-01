@@ -19,4 +19,4 @@
 
 ## 5. Gate
 
-- [ ] 5.1 Update `api.snapshot` for any new public function and run `mix precommit`; verify it passes
+- [x] 5.1 Update `api.snapshot` for any new public function and run `mix precommit`; verify it passes

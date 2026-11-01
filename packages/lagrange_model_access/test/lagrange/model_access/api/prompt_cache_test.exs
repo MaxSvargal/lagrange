@@ -12,7 +12,10 @@ defmodule Lagrange.ModelAccess.Api.PromptCacheTest do
   @ephemeral %{"type" => "ephemeral"}
 
   setup %{tmp_dir: dir} do
-    with_config(:lagrange_model_access, [{Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}])
+    with_config(:lagrange_model_access, [
+      {Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}
+    ])
+
     {:ok, paths: %{storage_path: dir, cwd: dir}}
   end
 

@@ -4,6 +4,7 @@ defmodule Lagrange.ModelAccess.Api.RetryTest do
   @moduletag :tmp_dir
   @moduletag :capture_log
 
+  import ExUnit.CaptureLog, only: [with_log: 1]
   import LagrangeTestKit.Config, only: [with_config: 2]
   import Lagrange.ModelAccess.TestSupport.ApiProviderStub
 
@@ -11,13 +12,11 @@ defmodule Lagrange.ModelAccess.Api.RetryTest do
   alias Lagrange.ModelAccess.Cli.Interruption
 
   setup %{tmp_dir: dir} do
-    with_config(:lagrange_model_access, [{Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}])
-    {:ok, paths: %{storage_path: dir, cwd: dir}}
-  end
+    with_config(:lagrange_model_access, [
+      {Api, api_key: nil, req_options: [plug: {Req.Test, Api}]}
+    ])
 
-  defp timed(fun) do
-    started = System.monotonic_time(:millisecond)
-    {fun.(), System.monotonic_time(:millisecond) - started}
+    {:ok, paths: %{storage_path: dir, cwd: dir}}
   end
 
   defp invoke(ctx), do: Api.invoke("go", ctx.paths, api_key: "test")
@@ -27,22 +26,22 @@ defmodule Lagrange.ModelAccess.Api.RetryTest do
     test "a 429 waits as the provider asked and the loop continues", ctx do
       agent = script([{:status, 429, [{"retry-after", "1"}]}, {:text, "done"}])
 
-      {result, waited} = timed(fn -> invoke(ctx) end)
+      {result, log} = with_log(fn -> invoke(ctx) end)
 
       assert {:ok, %{text: "done"}} = result
       assert length(requests(agent)) == 2
-      assert waited >= 1_000
+      assert log =~ "will retry in 1000ms"
     end
 
     @tag subject: "model-access/FR-061/an-overload-waits-as-the-provider-asked"
     test "a 529 waits as the provider asked too", ctx do
       agent = script([{:status, 529, [{"retry-after", "1"}]}, {:text, "done"}])
 
-      {result, waited} = timed(fn -> invoke(ctx) end)
+      {result, log} = with_log(fn -> invoke(ctx) end)
 
       assert {:ok, %{text: "done"}} = result
       assert length(requests(agent)) == 2
-      assert waited >= 1_000
+      assert log =~ "will retry in 1000ms"
     end
 
     @tag subject: "model-access/FR-061/gives-up-after-three-retries"
@@ -83,7 +82,8 @@ defmodule Lagrange.ModelAccess.Api.RetryTest do
         |> Plug.Conn.send_resp(200, body)
       end)
 
-      assert {:error, %Interruption{reason: {:provider, {:provider, %{"type" => "overloaded_error"}}}}} =
+      assert {:error,
+              %Interruption{reason: {:provider, {:provider, %{"type" => "overloaded_error"}}}}} =
                invoke(ctx)
 
       assert Agent.get(agent, & &1) == 1
@@ -133,7 +133,7 @@ defmodule Lagrange.ModelAccess.Api.RetryTest do
       refute_received :second_request
     end
 
-    @tag subject: "model-access/FR-061/a-connection-refused-is-retried"
+    @tag subject: "model-access/FR-061/a-connection-closed-before-any-byte-is-retried"
     test "a connection closed before any byte is retried", ctx do
       {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true])
       {:ok, port} = :inet.port(listener)

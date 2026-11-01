@@ -6,7 +6,8 @@ defmodule Lagrange.ModelAccess.TestSupport.ApiProviderStub do
 
   alias Lagrange.ModelAccess.Api
 
-  @type reply :: {:text, String.t()} | {:tool, String.t(), map()} | {:status, pos_integer(), list()}
+  @type reply ::
+          {:text, String.t()} | {:tool, String.t(), map()} | {:status, pos_integer(), list()}
 
   @doc "Answers each request with the next reply. Returns the agent `requests/1` reads."
   @spec script([reply()]) :: pid()
@@ -68,7 +69,9 @@ defmodule Lagrange.ModelAccess.TestSupport.ApiProviderStub do
 
   defp answer(conn, _n, {:status, status, headers}) do
     headers
-    |> Enum.reduce(conn, fn {name, value}, conn -> Plug.Conn.put_resp_header(conn, name, value) end)
+    |> Enum.reduce(conn, fn {name, value}, conn ->
+      Plug.Conn.put_resp_header(conn, name, value)
+    end)
     |> Plug.Conn.send_resp(status, ~s({"type":"error"}))
   end
 

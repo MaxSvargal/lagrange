@@ -335,7 +335,8 @@ defmodule Lagrange.Assets.MaterializationTest do
         {:ok, %{status: 200, headers: %{}, body: Enum.into(chunks(chunk, size), into)}}
 
       %{body: body, content_type: content_type} ->
-        {:ok, %{status: 200, headers: %{"content-type" => [content_type]}, body: read(body, into)}}
+        {:ok,
+         %{status: 200, headers: %{"content-type" => [content_type]}, body: read(body, into)}}
     end
   end
 
