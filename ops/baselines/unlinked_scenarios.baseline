@@ -357,6 +357,7 @@ deployment/FR-015/S1
 deployment/FR-015/S2
 deployment/FR-016/S1
 deployment/FR-016/S2
+deployment/FR-016/S3
 deployment/FR-017/S1
 deployment/FR-017/S2
 deployment/FR-017/S3
@@ -1091,3 +1092,8 @@ verification/FR-077/S1
 verification/FR-084/S1
 verification/FR-087/S1
 verification/FR-087/S2
+deployment/FR-077/S1
+deployment/FR-077/S2
+deployment/FR-078/S1
+model-access/FR-055/S1
+model-access/FR-055/S2
