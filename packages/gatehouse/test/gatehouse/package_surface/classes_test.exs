@@ -200,6 +200,60 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     assert class(tmp, "fr305e_pkg", {Fr305E.Pkg, :only_product, 0}) == :dead
   end
 
+  @tag subject: "testing/FR-305/S4/a-product-checkout-leaves-the-verdict-alone"
+  test "what a product checkout holds is reported and leaves the verdict alone",
+       %{tmp_dir: tmp} do
+    project(tmp, products: ["tmp/canary/*"])
+
+    pkg =
+      package(
+        tmp,
+        "fr305f_pkg",
+        [
+          {"lib/pkg.ex",
+           """
+           defmodule Fr305F.Pkg do
+             @doc "Called by no one here."
+             def adopted, do: :ok
+             @doc "Called here, and once by a product."
+             def dropped, do: local()
+             @doc "Called by the function above."
+             def local, do: :ok
+           end
+           """}
+        ],
+        baseline:
+          "dead Fr305F.Pkg.adopted/0\nproduct Fr305F.Pkg.dropped/0\nproduct Fr305F.Pkg.local/0\n",
+        compile: true
+      )
+
+    assert PackageSurface.main([], tmp) == :ok
+
+    write(tmp, "tmp/canary/shop/mix.exs", "defmodule Shop.MixProject do\nend\n")
+
+    write(
+      tmp,
+      "tmp/canary/shop/lib/shop.ex",
+      "defmodule Shop do\n  def go, do: Fr305F.Pkg.adopted()\nend\n"
+    )
+
+    assert PackageSurface.main([], tmp) == :ok
+    report = Enum.join(drain([]), "\n")
+    assert report =~ "dead Fr305F.Pkg.adopted/0 no longer holds: it is product now"
+    assert report =~ "product Fr305F.Pkg.dropped/0 no longer holds: it is dead now"
+    assert report =~ "product Fr305F.Pkg.local/0 no longer holds: it is own-package now"
+    assert Gatehouse.PackageSurface.Check.findings(tmp) |> Enum.filter(& &1.blocking) == []
+
+    File.write!(
+      Path.join(pkg, "surface.baseline"),
+      "dead Fr305F.Pkg.gone/0\ndead Fr305F.Pkg.adopted/0\nproduct Fr305F.Pkg.dropped/0\nproduct Fr305F.Pkg.local/0\n"
+    )
+
+    assert_raise Mix.Error, ~r/dead Fr305F\.Pkg\.gone\/0 no longer holds/, fn ->
+      PackageSurface.main([], tmp)
+    end
+  end
+
   defp drain(acc) do
     receive do
       {:mix_shell, :info, [message]} -> drain([message | acc])
