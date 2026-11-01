@@ -9,7 +9,12 @@ defmodule MyApp.Billing.SubscriberIsolationTest do
     {:ok, _ours} = Subscriptions.open(our_subscriber)
     {:ok, theirs} = Subscriptions.open(their_subscriber)
 
-    seed!(Notice, %{subscriber_id: their_subscriber, kind: :failed, text: "Theirs", link: "/billing"})
+    seed!(Notice, %{
+      subscriber_id: their_subscriber,
+      kind: :failed,
+      text: "Theirs",
+      link: "/billing"
+    })
 
     seed!(Charge, %{
       subscription_id: theirs.id,
@@ -46,7 +51,13 @@ defmodule MyApp.Billing.SubscriberIsolationTest do
     user = user(name)
     # template: if organizations?
     organization = seed!(MyApp.Accounts.Organization, %{name: name})
-    seed!(MyApp.Accounts.Membership, %{user_id: user.id, organization_id: organization.id, role: "owner"})
+
+    seed!(MyApp.Accounts.Membership, %{
+      user_id: user.id,
+      organization_id: organization.id,
+      role: "owner"
+    })
+
     {user, organization.id}
     # template: else
     {user, user.id}

@@ -73,9 +73,21 @@ defmodule MyAppWeb.Checkout do
 
     assigns =
       assigns
-      |> assign(:providers, assigns.providers || Enum.map(offered, &%{id: &1.id(), name: &1.name()}))
-      |> assign(:token, assigns.token || Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false))
-      |> assign(:email, if(is_nil(assigns.email), do: LagrangePayments.Provider.asks_email?(offered), else: assigns.email))
+      |> assign(
+        :providers,
+        assigns.providers || Enum.map(offered, &%{id: &1.id(), name: &1.name()})
+      )
+      |> assign(
+        :token,
+        assigns.token || Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
+      )
+      |> assign(
+        :email,
+        if(is_nil(assigns.email),
+          do: LagrangePayments.Provider.asks_email?(offered),
+          else: assigns.email
+        )
+      )
 
     ~H"""
     <form :if={@mode != :not_set_up and @lines != []} action="/checkout" method="post" class="pay">

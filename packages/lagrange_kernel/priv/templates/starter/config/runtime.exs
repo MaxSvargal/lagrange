@@ -9,7 +9,8 @@ if config_env() != :test and System.get_env("ANTHROPIC_API_KEY") do
     harness: Lagrange.ModelAccess.EngineHarness,
     models: Lagrange.ModelAccess.EngineModels
 
-  config :lagrange_model_access, Lagrange.ModelAccess.Api, api_key: System.get_env("ANTHROPIC_API_KEY")
+  config :lagrange_model_access, Lagrange.ModelAccess.Api,
+    api_key: System.get_env("ANTHROPIC_API_KEY")
 end
 
 if config_env() == :prod do

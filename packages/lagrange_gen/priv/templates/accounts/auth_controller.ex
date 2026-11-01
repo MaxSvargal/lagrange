@@ -17,7 +17,8 @@ defmodule MyAppWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       signed_in(conn, user, true)
     else
@@ -34,7 +35,8 @@ defmodule MyAppWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       Limiter.forget({:email, normal(email)})
       signed_in(conn, user, false)
@@ -85,7 +87,10 @@ defmodule MyAppWeb.AuthController do
     do: {String.trim(to_string(params["email"])), to_string(params["password"])}
 
   defp keys(conn, email),
-    do: [{:email, normal(email)}, {:address, conn |> MyAppWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
+    do: [
+      {:email, normal(email)},
+      {:address, conn |> MyAppWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}
+    ]
 
   defp normal(email), do: String.downcase(email)
 

@@ -7,7 +7,8 @@ defmodule MyApp.Accounts.Checks.Role do
   def describe(opts), do: "the actor's role may run #{opts[:operation]}"
 
   @impl true
-  def match?(%{id: user_id}, %{subject: %{tenant: organization}}, opts) when is_binary(organization) do
+  def match?(%{id: user_id}, %{subject: %{tenant: organization}}, opts)
+      when is_binary(organization) do
     case MyApp.Accounts.Teams.role(user_id, organization) do
       nil -> false
       role -> MyApp.Accounts.Roles.allowed?(role, opts[:operation])

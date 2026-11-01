@@ -47,7 +47,9 @@ defmodule MyApp.Accounts.Teams do
   end
 
   def personal(user) do
-    first = user.email |> to_string() |> String.split("@") |> hd() |> String.split(~r/[._+-]/) |> hd()
+    first =
+      user.email |> to_string() |> String.split("@") |> hd() |> String.split(~r/[._+-]/) |> hd()
+
     create(user, String.capitalize(first) <> "'s team")
   end
 
@@ -119,7 +121,8 @@ defmodule MyApp.Accounts.Teams do
   def leave(%{id: user_id} = user, organization_id, membership_id) do
     left =
       owners_locked(organization_id, fn ->
-        with {:ok, %{user_id: ^user_id} = target} <- in_organization(membership_id, organization_id),
+        with {:ok, %{user_id: ^user_id} = target} <-
+               in_organization(membership_id, organization_id),
              :ok <- keeps_owner(target, nil) do
           Ash.destroy(target, authorize?: false)
         else
@@ -263,7 +266,8 @@ defmodule MyApp.Accounts.Teams do
     end
   end
 
-  defp keeps_owner(%{role: "owner", organization_id: organization_id}, role) when role != "owner" do
+  defp keeps_owner(%{role: "owner", organization_id: organization_id}, role)
+       when role != "owner" do
     owners =
       Membership
       |> Ash.Query.filter(organization_id == ^organization_id and role == "owner")

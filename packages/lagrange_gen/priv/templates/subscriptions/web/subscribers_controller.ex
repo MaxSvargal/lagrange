@@ -3,5 +3,6 @@ defmodule MyAppWeb.SubscribersController do
 
   use MyAppWeb, :controller
 
-  def index(conn, _params), do: render(conn, :index, subscriptions: MyApp.Billing.Subscriptions.all())
+  def index(conn, _params),
+    do: render(conn, :index, subscriptions: MyApp.Billing.Subscriptions.all())
 end

@@ -2,7 +2,9 @@ defmodule MyAppWeb.AssistantTest do
   use ExUnit.Case, async: true
 
   test "the chat's own records are never a tool" do
-    names = Enum.map(MyApp.Assistant.tools(%{user: %{id: "someone"}, visitor_id: "v"}), & &1["name"])
+    names =
+      Enum.map(MyApp.Assistant.tools(%{user: %{id: "someone"}, visitor_id: "v"}), & &1["name"])
+
     refute "list_chat_conversations" in names
     refute "list_chat_messages" in names
   end

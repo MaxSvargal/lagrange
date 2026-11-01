@@ -15,15 +15,21 @@ defmodule MyAppWeb.BillingController do
   end
 
   def trial(conn, %{"plan" => plan}) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.trial(subscriber, plan), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.trial(subscriber, plan), subscriber)
+    end)
   end
 
   def cancel(conn, _params) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.cancel(subscriber), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.cancel(subscriber), subscriber)
+    end)
   end
 
   def change(conn, %{"plan" => plan}) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.change(subscriber, plan), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.change(subscriber, plan), subscriber)
+    end)
   end
 
   def return(conn, params) do
@@ -44,10 +50,18 @@ defmodule MyAppWeb.BillingController do
   end
 
   defp go(conn, {:redirect, "/" <> _path = url}, _subscriber), do: redirect(conn, to: url)
-  defp go(conn, {:redirect, url}, _subscriber) when is_binary(url), do: redirect(conn, external: url)
+
+  defp go(conn, {:redirect, url}, _subscriber) when is_binary(url),
+    do: redirect(conn, external: url)
+
   defp go(conn, {:redirect, _none}, subscriber), do: page(conn, subscriber, [@no_page])
-  defp go(conn, {:error, message}, subscriber) when is_binary(message), do: page(conn, subscriber, [message])
-  defp go(conn, {:error, _error}, subscriber), do: page(conn, subscriber, ["This could not be done. Please try again."])
+
+  defp go(conn, {:error, message}, subscriber) when is_binary(message),
+    do: page(conn, subscriber, [message])
+
+  defp go(conn, {:error, _error}, subscriber),
+    do: page(conn, subscriber, ["This could not be done. Please try again."])
+
   defp go(conn, _done, _subscriber), do: redirect(conn, to: "/billing")
 
   defp page(conn, subscriber, errors) do

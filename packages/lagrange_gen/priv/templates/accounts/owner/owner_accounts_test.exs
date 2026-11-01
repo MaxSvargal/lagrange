@@ -7,12 +7,18 @@ defmodule MyAppWeb.OwnerAccountsTest do
 
   test "a visitor is asked for the password before the accounts" do
     assert build_conn() |> get("/owner/accounts") |> response(401)
-    assert build_conn() |> post("/owner/accounts/#{Ash.UUID.generate()}/password", %{}) |> response(401)
+
+    assert build_conn()
+           |> post("/owner/accounts/#{Ash.UUID.generate()}/password", %{})
+           |> response(401)
   end
 
   test "the owner sets a password: the person's session ends and the new password signs in" do
     email = "person-#{System.unique_integer([:positive])}@example.com"
-    person = sign_up(email, "first-password") |> visit("/") |> assert_has("nav[data-generated=account]")
+
+    person =
+      sign_up(email, "first-password") |> visit("/") |> assert_has("nav[data-generated=account]")
+
     user = user!(email)
     Phoenix.PubSub.subscribe(MyApp.PubSub, "users_sessions:#{user.id}")
 

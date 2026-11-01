@@ -46,7 +46,8 @@ defmodule MyApp.Billing.Plans do
   def trial_days(_plan), do: 0
 
   @doc "What `plan` costs a period for `seats` members."
-  def price(plan, seats), do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
+  def price(plan, seats),
+    do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
 
   def grants?(plan, operation) do
     case plan["grants"] do

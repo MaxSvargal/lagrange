@@ -76,3 +76,9 @@ An eex file with no `<% if %>` became a plain file spelled with `MyApp`, `my_app
 A deps or function placeholder is replaced with its indent and following blank line, so its form survives the formatter: `      MY_APP_DEPS` in a list, and `  MY_APP_LAGRANGE` between two functions.
 
 `repo.ex.eex` needed no fix of its own. It failed the raw parse only for its `<%= %>`, and as a plain file it parses.
+
+### D7. Formatting the templates
+
+The formatter reads templates through three root `subdirectories`: `packages/*/priv/templates`, each with its own `.formatter.exs` importing the Ash, Ecto and Phoenix DSLs, and `packages/lagrange_gen/priv/base`, whose `.formatter.exs` is the one a generated app gets. Package inputs would not do it. Igniter evaluates the `.formatter.exs` of the project it runs in, so a package importing a DSL it does not depend on fails its own installer tests.
+
+Formatting changed 44 templates and re-recorded the goldens. Each recorded path's AST equals the recording before the format, so the output differs only in whitespace.

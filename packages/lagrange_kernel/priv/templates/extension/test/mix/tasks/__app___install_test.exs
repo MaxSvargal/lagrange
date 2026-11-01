@@ -10,7 +10,12 @@ defmodule Mix.Tasks.MyApp.InstallTest do
   """
 
   test "registers the extension in the product, and a second run changes nothing" do
-    igniter = Igniter.compose_task(test_project(files: %{"lib/test/product.ex" => @product}), "my_app.install", [])
+    igniter =
+      Igniter.compose_task(
+        test_project(files: %{"lib/test/product.ex" => @product}),
+        "my_app.install",
+        []
+      )
 
     assert_has_patch(igniter, "lib/test/product.ex", """
     + |    extension(MyApp.Extension)

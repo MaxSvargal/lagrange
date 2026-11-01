@@ -31,7 +31,12 @@ defmodule MyApp.Accounts.Invitation do
 
   policies do
     policy action_type(:read) do
-      authorize_if expr(exists(organization.memberships, user_id == ^actor(:id) and role in ["owner", "admin"]))
+      authorize_if expr(
+                     exists(
+                       organization.memberships,
+                       user_id == ^actor(:id) and role in ["owner", "admin"]
+                     )
+                   )
     end
   end
 

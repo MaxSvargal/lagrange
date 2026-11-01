@@ -16,7 +16,10 @@ config :lagrange_engine, Lagrange.Engine,
   meter: Lagrange.Engine.Meter.Fake
 
 config :lagrange_engine, Lagrange.Engine.Roles.Model, verify_at_boot?: false
-config :lagrange_storage, Lagrange.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
+
+config :lagrange_storage, Lagrange.Storage.Filesystem,
+  root: Path.expand("../tmp/storage", __DIR__)
+
 config :lagrange_kernel, Lagrange.Mailer, adapter: Swoosh.Adapters.Local
 config :lagrange_kernel, token_signing_secret: "dev-only-token-signing-secret-0000"
 config :swoosh, :api_client, false

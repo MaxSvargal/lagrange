@@ -9,7 +9,10 @@ defmodule MyApp.Repo.Migrations.MoveHostingNames do
   """
   use Ecto.Migration
 
-  @moves [{"Axonn.Routing.", "Lagrange.Hosting.Routing."}, {"Axonn.Hosting.", "Lagrange.Hosting."}]
+  @moves [
+    {"Axonn.Routing.", "Lagrange.Hosting.Routing."},
+    {"Axonn.Hosting.", "Lagrange.Hosting."}
+  ]
   @scrape_index "oban_jobs_request_activity_scrape_completed"
   @scrape_worker "Workers.RequestActivityScrapeWorker"
 
@@ -33,7 +36,11 @@ defmodule MyApp.Repo.Migrations.MoveHostingNames do
   end
 
   defp statements(from, to) do
-    for {table, column} <- [{"oban_jobs", "worker"}, {"effect_runs", "resource"}, {"effect_runs", "effect"}] do
+    for {table, column} <- [
+          {"oban_jobs", "worker"},
+          {"effect_runs", "resource"},
+          {"effect_runs", "effect"}
+        ] do
       """
       UPDATE #{table} SET #{column} = '#{to}' || substr(#{column}, #{String.length(from) + 1})
       WHERE starts_with(#{column}, '#{from}')

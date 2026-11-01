@@ -21,7 +21,10 @@ defmodule MyApp.Accounts.Changes.Within do
            {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
            :ok <- lock(subscriber),
            count when count >= limit <- count(changeset, opts, subscriber) do
-        Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
+        Ash.Changeset.add_error(
+          changeset,
+          apply(@entitlements, :over_limit, [subscriber, key, limit, plan])
+        )
       else
         _within -> changeset
       end

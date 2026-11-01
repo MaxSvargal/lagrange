@@ -20,15 +20,15 @@ defmodule MyApp.Billing.Subscription do
   end
 
   state_machine do
-    initial_states [:incomplete]
-    default_initial_state :incomplete
+    initial_states([:incomplete])
+    default_initial_state(:incomplete)
 
     transitions do
-      transition :advance, from: [:incomplete, :lapsed, :canceled], to: [:incomplete, :active]
-      transition :advance, from: :incomplete, to: :trialing
-      transition :advance, from: :trialing, to: [:trialing, :active, :past_due, :canceled]
-      transition :advance, from: :active, to: [:active, :past_due, :canceled]
-      transition :advance, from: :past_due, to: [:active, :past_due, :lapsed, :canceled]
+      transition(:advance, from: [:incomplete, :lapsed, :canceled], to: [:incomplete, :active])
+      transition(:advance, from: :incomplete, to: :trialing)
+      transition(:advance, from: :trialing, to: [:trialing, :active, :past_due, :canceled])
+      transition(:advance, from: :active, to: [:active, :past_due, :canceled])
+      transition(:advance, from: :past_due, to: [:active, :past_due, :lapsed, :canceled])
     end
   end
 

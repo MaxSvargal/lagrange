@@ -18,7 +18,6 @@ defmodule MyApp.Content.Order do
     repo MyApp.Repo
 
     MY_APP_BACKFILL
-
   end
 
   actions do
@@ -31,6 +30,7 @@ defmodule MyApp.Content.Order do
 
     update :start_payment do
       description "Records the payment a provider opened for the order."
+
       accept [
         :provider,
         :provider_ref,
@@ -54,7 +54,11 @@ defmodule MyApp.Content.Order do
       argument :provider, :string, allow_nil?: false
       argument :provider_ref, :string, allow_nil?: false
       change atomic_update(:paid_at, expr(if state == :pending, do: now(), else: paid_at))
-      change atomic_update(:provider, expr(if state == :pending, do: ^arg(:provider), else: provider))
+
+      change atomic_update(
+               :provider,
+               expr(if state == :pending, do: ^arg(:provider), else: provider)
+             )
 
       change atomic_update(
                :provider_ref,

@@ -10,8 +10,14 @@ defmodule MyAppWeb.MemberController do
       email = String.trim(to_string(params["email"]))
 
       case Teams.invite(who.user, who.organization_id, email, to_string(params["role"])) do
-        {:ok, token} -> page(conn, who, [], %{email: email, link: MyAppWeb.Endpoint.url() <> "/invitations/" <> token})
-        {:error, message} -> page(conn, who, [message])
+        {:ok, token} ->
+          page(conn, who, [], %{
+            email: email,
+            link: MyAppWeb.Endpoint.url() <> "/invitations/" <> token
+          })
+
+        {:error, message} ->
+          page(conn, who, [message])
       end
     end)
   end
@@ -44,7 +50,11 @@ defmodule MyAppWeb.MemberController do
       members: Teams.members(who.organization_id),
       invitations: if(manager?, do: Teams.invitations(who.organization_id), else: []),
       manager?: manager?,
-      roles: if(who.role == "owner", do: MyApp.Accounts.Roles.names(), else: MyApp.Accounts.Roles.names() -- ["owner"]),
+      roles:
+        if(who.role == "owner",
+          do: MyApp.Accounts.Roles.names(),
+          else: MyApp.Accounts.Roles.names() -- ["owner"]
+        ),
       invited: invited,
       errors: errors
     )
@@ -52,8 +62,11 @@ defmodule MyAppWeb.MemberController do
 
   defp member(conn, act) do
     case conn.assigns.who do
-      %{user: %{}, organization_id: organization} = who when is_binary(organization) -> act.(conn, who)
-      _visitor -> redirect(conn, to: "/sign-in")
+      %{user: %{}, organization_id: organization} = who when is_binary(organization) ->
+        act.(conn, who)
+
+      _visitor ->
+        redirect(conn, to: "/sign-in")
     end
   end
 end

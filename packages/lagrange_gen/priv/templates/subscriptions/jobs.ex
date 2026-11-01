@@ -14,7 +14,12 @@ defmodule MyApp.Billing.Jobs do
   def start, do: Supervisor.start_child(MyApp.Supervisor, oban())
 
   defp oban do
-    config = AshOban.config(Application.fetch_env!(:my_app, :ash_domains), Application.fetch_env!(:my_app, Oban))
+    config =
+      AshOban.config(
+        Application.fetch_env!(:my_app, :ash_domains),
+        Application.fetch_env!(:my_app, Oban)
+      )
+
     Supervisor.child_spec({Oban, config}, id: Oban)
   end
 end

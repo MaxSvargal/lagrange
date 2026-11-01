@@ -177,7 +177,10 @@ defmodule ShopFloor.Accounts.Changes.Within do
            {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
            :ok <- lock(subscriber),
            count when count >= limit <- count(changeset, opts, subscriber) do
-        Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
+        Ash.Changeset.add_error(
+          changeset,
+          apply(@entitlements, :over_limit, [subscriber, key, limit, plan])
+        )
       else
         _within -> changeset
       end
@@ -301,7 +304,8 @@ defmodule ShopFloor.Accounts.Limiter do
   def clear, do: :ets.delete_all_objects(@table)
 
   def message(seconds),
-    do: "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
+    do:
+      "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
 
   @impl true
   def init(nil) do
@@ -311,7 +315,11 @@ defmodule ShopFloor.Accounts.Limiter do
 
   defp count({kind, _value} = key, now) do
     since = now - window()
-    :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+
+    :ets.select_replace(@table, [
+      {{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}
+    ])
+
     count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
     [{^key, _count, started}] = :ets.lookup(@table, key)
     {count > :erlang.map_get(kind, @limits), started}
@@ -348,7 +356,12 @@ defmodule ShopFloor.Accounts.Secrets do
 
   use AshAuthentication.Secret
 
-  def secret_for([:authentication, :tokens, :signing_secret], ShopFloor.Accounts.User, _opts, _context) do
+  def secret_for(
+        [:authentication, :tokens, :signing_secret],
+        ShopFloor.Accounts.User,
+        _opts,
+        _context
+      ) do
     case Application.get_env(:shop_floor, :token_signing_secret) do
       secret when is_binary(secret) and byte_size(secret) >= 32 ->
         {:ok, secret}
@@ -684,7 +697,8 @@ defmodule ShopFloorWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       signed_in(conn, user, true)
     else
@@ -701,7 +715,8 @@ defmodule ShopFloorWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       Limiter.forget({:email, normal(email)})
       signed_in(conn, user, false)
@@ -752,7 +767,10 @@ defmodule ShopFloorWeb.AuthController do
     do: {String.trim(to_string(params["email"])), to_string(params["password"])}
 
   defp keys(conn, email),
-    do: [{:email, normal(email)}, {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
+    do: [
+      {:email, normal(email)},
+      {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}
+    ]
 
   defp normal(email), do: String.downcase(email)
 
@@ -962,8 +980,11 @@ defmodule ShopFloorWeb.Who do
            :shop_floor,
            []
          ) do
-      {:ok, user} -> %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
-      :error -> %__MODULE__{visitor_id: session["visitor_id"]}
+      {:ok, user} ->
+        %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
+
+      :error ->
+        %__MODULE__{visitor_id: session["visitor_id"]}
     end
   end
 

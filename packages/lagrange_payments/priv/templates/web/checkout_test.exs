@@ -19,7 +19,12 @@ defmodule MyAppWeb.CheckoutTest do
   end
 
   defp token(lines \\ @lines) do
-    html = build_conn() |> init_test_session(checkout_lines: lines) |> get("/checkout") |> html_response(200)
+    html =
+      build_conn()
+      |> init_test_session(checkout_lines: lines)
+      |> get("/checkout")
+      |> html_response(200)
+
     [input] = Regex.run(~r/<input[^>]*name="checkout"[^>]*>/, html)
     [_, token] = Regex.run(~r/value="([^"]+)"/, input)
     token
@@ -62,7 +67,10 @@ defmodule MyAppWeb.CheckoutTest do
 
   test "the checkout says a test key takes no real payment" do
     html =
-      build_conn() |> init_test_session(checkout_lines: @lines) |> get("/checkout") |> html_response(200)
+      build_conn()
+      |> init_test_session(checkout_lines: @lines)
+      |> get("/checkout")
+      |> html_response(200)
 
     assert html =~ "no real payment is taken"
     assert html =~ "$36.00"
@@ -126,7 +134,8 @@ defmodule MyAppWeb.CheckoutTest do
     session = checkout!()
     Fake.pay(session["id"])
 
-    html = build_conn() |> get("/order-confirmation?session_id=#{session["id"]}") |> html_response(200)
+    html =
+      build_conn() |> get("/order-confirmation?session_id=#{session["id"]}") |> html_response(200)
 
     assert html =~ "Your order is paid"
     assert {"paid", %NaiveDateTime{}} = order(session["id"])
@@ -151,7 +160,10 @@ defmodule MyAppWeb.CheckoutTest do
     assert webhook(body, signature) |> response(200)
     {"paid", paid_at} = order(session["id"])
 
-    assert build_conn() |> get("/order-confirmation?session_id=#{session["id"]}") |> html_response(200) =~ "Your order is paid"
+    assert build_conn()
+           |> get("/order-confirmation?session_id=#{session["id"]}")
+           |> html_response(200) =~ "Your order is paid"
+
     assert {"paid", ^paid_at} = order(session["id"])
   end
 
@@ -166,9 +178,17 @@ defmodule MyAppWeb.CheckoutTest do
   end
 
   test "a cart mixing currencies is not charged, and the checkout says why" do
-    lines = [hd(@lines), %{"name" => "Teapot", "unit_cents" => 4000, "quantity" => 1, "currency" => "eur"}]
+    lines = [
+      hd(@lines),
+      %{"name" => "Teapot", "unit_cents" => 4000, "quantity" => 1, "currency" => "eur"}
+    ]
 
-    html = build_conn() |> init_test_session(checkout_lines: lines) |> get("/checkout") |> html_response(200)
+    html =
+      build_conn()
+      |> init_test_session(checkout_lines: lines)
+      |> get("/checkout")
+      |> html_response(200)
+
     assert html =~ "more than one currency"
     refute html =~ ~s(action="/checkout")
 
@@ -183,7 +203,11 @@ defmodule MyAppWeb.CheckoutTest do
     for order_id <- [Ecto.UUID.generate(), "another-app-order-7"] do
       {:ok, %{id: id}} =
         LagrangePayments.Stripe.create_session(
-          %{id: order_id, currency: "usd", lines: [%{name: "Elsewhere", unit_cents: 500, quantity: 1}]},
+          %{
+            id: order_id,
+            currency: "usd",
+            lines: [%{name: "Elsewhere", unit_cents: 500, quantity: 1}]
+          },
           "https://elsewhere.test/done",
           "https://elsewhere.test/checkout"
         )
@@ -202,11 +226,18 @@ defmodule MyAppWeb.CheckoutTest do
     Application.put_env(:lagrange_payments, :fake, true)
     on_exit(fn -> Application.delete_env(:lagrange_payments, :fake) end)
 
-    for {outcome, state, says} <- [{"cancel", "pending", "did not complete"}, {"pay", "paid", "Your order is paid"}] do
+    for {outcome, state, says} <- [
+          {"cancel", "pending", "did not complete"},
+          {"pay", "paid", "Your order is paid"}
+        ] do
       "/payments/fake/" <> ref = token() |> submit() |> redirected_to(302)
       assert build_conn() |> get("/payments/fake/" <> ref) |> html_response(200) =~ "Pay"
 
-      back = build_conn() |> post("/payments/fake/" <> ref, %{"outcome" => outcome}) |> redirected_to(302)
+      back =
+        build_conn()
+        |> post("/payments/fake/" <> ref, %{"outcome" => outcome})
+        |> redirected_to(302)
+
       assert build_conn() |> get(back) |> html_response(200) =~ says
 
       assert %{rows: [[^state]]} =
@@ -231,7 +262,9 @@ defmodule MyAppWeb.CheckoutTest do
     owner = fn -> as_owner(build_conn(), :my_app) end
 
     for _press <- 1..2 do
-      assert owner.() |> post("/owner/orders/#{id}/refund", %{"amount" => "5,00", "n" => "0"}) |> redirected_to(302)
+      assert owner.()
+             |> post("/owner/orders/#{id}/refund", %{"amount" => "5,00", "n" => "0"})
+             |> redirected_to(302)
     end
 
     intent = Fake.session(session["id"])["payment_intent"]
@@ -241,9 +274,13 @@ defmodule MyAppWeb.CheckoutTest do
     assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "left to refund"
 
     assert %{rows: [[500, "succeeded"]]} =
-             MyApp.Repo.query!("select amount_cents, state from order_refunds where order_id::text = $1", [id])
+             MyApp.Repo.query!(
+               "select amount_cents, state from order_refunds where order_id::text = $1",
+               [id]
+             )
 
-    assert owner.() |> get("/owner/orders") |> html_response(200) =~ ~r/class="refunded"[^>]*>\s*Refunded \$5\.00/
+    assert owner.() |> get("/owner/orders") |> html_response(200) =~
+             ~r/class="refunded"[^>]*>\s*Refunded \$5\.00/
   end
 
   test "a refund Stripe answers 409 or 429 to stays pending and is counted once made" do
@@ -255,15 +292,24 @@ defmodule MyAppWeb.CheckoutTest do
 
     for {status, n} <- [{409, 0}, {429, 1}] do
       Fake.answer_next_refund(status)
-      assert owner.() |> post("/owner/orders/#{id}/refund", %{"amount" => "5,00", "n" => "#{n}"}) |> redirected_to(302)
+
+      assert owner.()
+             |> post("/owner/orders/#{id}/refund", %{"amount" => "5,00", "n" => "#{n}"})
+             |> redirected_to(302)
+
       assert owner.() |> get("/owner/orders") |> html_response(200)
     end
 
     intent = Fake.session(session["id"])["payment_intent"]
-    assert [%{"amount" => 500}, %{"amount" => 500}] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
+
+    assert [%{"amount" => 500}, %{"amount" => 500}] =
+             Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
 
     assert %{rows: [["succeeded"], ["succeeded"]]} =
-             MyApp.Repo.query!("select state from order_refunds where order_id::text = $1 order by n", [id])
+             MyApp.Repo.query!(
+               "select state from order_refunds where order_id::text = $1 order by n",
+               [id]
+             )
   end
 
   defp fake_provider! do
@@ -281,7 +327,13 @@ defmodule MyAppWeb.CheckoutTest do
         [ref]
       )
 
-    %{id: id, state: state, paid_at: paid_at, started_at: started_at, next_check_at: next_check_at}
+    %{
+      id: id,
+      state: state,
+      paid_at: paid_at,
+      started_at: started_at,
+      next_check_at: next_check_at
+    }
   end
 
   defp utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")
@@ -299,7 +351,9 @@ defmodule MyAppWeb.CheckoutTest do
     assert :ok = MyApp.Payments.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
     assert %{state: "paid", paid_at: %NaiveDateTime{} = paid_at, next_check_at: nil} = checks(ref)
 
-    assert build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200) =~ "Your order is paid"
+    assert build_conn() |> get("/order-confirmation?order=" <> id) |> html_response(200) =~
+             "Your order is paid"
+
     assert %{paid_at: ^paid_at} = checks(ref)
   end
 
@@ -367,11 +421,13 @@ defmodule MyAppWeb.CheckoutTest do
     assert [_first, _second] = Enum.filter(Fake.refunds(), &(&1["payment_intent"] == intent))
 
     assert %{rows: [["succeeded"], ["succeeded"]]} =
-             MyApp.Repo.query!("select state from order_refunds where order_id::text = $1 order by n", [id])
+             MyApp.Repo.query!(
+               "select state from order_refunds where order_id::text = $1 order by n",
+               [id]
+             )
   end
 
   test "the payments page names each provider's secrets and exact notification address" do
-
     html =
       build_conn()
       |> as_owner(:my_app)

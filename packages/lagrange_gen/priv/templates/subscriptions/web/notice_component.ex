@@ -39,7 +39,11 @@ defmodule MyAppWeb.BillingNotice do
     do: %{text: notice.text, link: notice.link, label: "Confirm the payment"}
 
   defp shown(%{state: :past_due}, notice),
-    do: %{text: text(notice, "Your last payment did not go through."), link: "/billing", label: "Update your payment"}
+    do: %{
+      text: text(notice, "Your last payment did not go through."),
+      link: "/billing",
+      label: "Update your payment"
+    }
 
   defp shown(%{state: :lapsed}, notice),
     do: %{text: text(notice, "Your subscription lapsed."), link: "/billing", label: "Renew"}

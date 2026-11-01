@@ -22,7 +22,9 @@ defmodule MyApp.Accounts.Passwords do
 
   defp revoke(user) do
     MyApp.Accounts.Token
-    |> Ash.bulk_update(:revoke_all_stored_for_subject, %{subject: AshAuthentication.user_to_subject(user)},
+    |> Ash.bulk_update(
+      :revoke_all_stored_for_subject,
+      %{subject: AshAuthentication.user_to_subject(user)},
       strategy: [:atomic, :atomic_batches, :stream],
       authorize?: false,
       return_errors?: true

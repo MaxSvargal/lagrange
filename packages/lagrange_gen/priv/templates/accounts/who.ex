@@ -19,8 +19,11 @@ defmodule MyAppWeb.Who do
            :my_app,
            []
          ) do
-      {:ok, user} -> %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
-      :error -> %__MODULE__{visitor_id: session["visitor_id"]}
+      {:ok, user} ->
+        %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
+
+      :error ->
+        %__MODULE__{visitor_id: session["visitor_id"]}
     end
   end
 
@@ -34,6 +37,7 @@ defmodule MyAppWeb.Who do
         %__MODULE__{user: user}
     end
   end
+
   # template: else
   def for_user(user, _organization_id \\ nil), do: %__MODULE__{user: user}
   # template: end

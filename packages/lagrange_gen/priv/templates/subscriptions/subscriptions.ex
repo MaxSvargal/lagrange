@@ -60,6 +60,7 @@ defmodule MyApp.Billing.Subscriptions do
       _none -> nil
     end
   end
+
   # template: else
   defp email(subscriber) do
     case Ash.get(MyApp.Accounts.User, subscriber, authorize?: false) do
@@ -67,6 +68,7 @@ defmodule MyApp.Billing.Subscriptions do
       _none -> nil
     end
   end
+
   # template: end
 
   def current(subscriber) when is_binary(subscriber) do
@@ -323,7 +325,10 @@ defmodule MyApp.Billing.Subscriptions do
 
       :renewal ->
         anchor = subscription.anchor_at || charge.period_start
-        later = if DateTime.compare(now, charge.period_start) == :gt, do: now, else: charge.period_start
+
+        later =
+          if DateTime.compare(now, charge.period_start) == :gt, do: now, else: charge.period_start
+
         ends = Period.following(anchor, later, Plans.interval(plan))
 
         advance!(subscription, :active, %{
@@ -352,13 +357,19 @@ defmodule MyApp.Billing.Subscriptions do
   defp method_id(charge, %{method: ref}) when is_binary(ref) do
     existing =
       PaymentMethod
-      |> Ash.Query.filter(subscriber_id == ^charge.subscriber_id and provider == ^charge.provider and ref == ^ref)
+      |> Ash.Query.filter(
+        subscriber_id == ^charge.subscriber_id and provider == ^charge.provider and ref == ^ref
+      )
       |> Ash.read_one!(authorize?: false)
 
     method =
       existing ||
         PaymentMethod
-        |> Ash.Changeset.for_create(:save, %{subscriber_id: charge.subscriber_id, provider: charge.provider, ref: ref})
+        |> Ash.Changeset.for_create(:save, %{
+          subscriber_id: charge.subscriber_id,
+          provider: charge.provider,
+          ref: ref
+        })
         |> Ash.create!(authorize?: false)
 
     method.id
@@ -472,7 +483,9 @@ defmodule MyApp.Billing.Subscriptions do
       |> Ash.Query.limit(1)
       |> Ash.read_one!(authorize?: false)
 
-    if open, do: {:ok, open}, else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
+    if open,
+      do: {:ok, open},
+      else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
   end
 
   defp upgrade_step(_provider, %Charge{status: :requires_action} = charge, _method, _target),
@@ -541,7 +554,10 @@ defmodule MyApp.Billing.Subscriptions do
 
   defp charge_period(subscription, now) do
     plan = Plans.get(subscription.plan) || Plans.free()
-    lapsing? = subscription.state == :past_due and DateTime.compare(now, Renewal.lapses_at(subscription.current_period_end)) != :lt
+
+    lapsing? =
+      subscription.state == :past_due and
+        DateTime.compare(now, Renewal.lapses_at(subscription.current_period_end)) != :lt
 
     with {:ok, provider} <- Provider.fetch(subscription.provider),
          {:ok, charge} <- renewal_charge(subscription, plan, provider) do
@@ -556,7 +572,11 @@ defmodule MyApp.Billing.Subscriptions do
 
         true ->
           subscription
-          |> outcome(Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2), plan, now)
+          |> outcome(
+            Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2),
+            plan,
+            now
+          )
           |> then(fn
             {:paid, _charge} -> {:ok, subscription}
             {:held, held} -> {:ok, held}
@@ -579,7 +599,10 @@ defmodule MyApp.Billing.Subscriptions do
   defp outcome(subscription, {:declined, charge, reason}, plan, now) do
     record_by_id(charge.id, %{status: :declined})
 
-    failed!(subscription, now, :failed,
+    failed!(
+      subscription,
+      now,
+      :failed,
       "Your payment for the #{Plans.title(plan)} plan did not go through (#{reason}).",
       "/billing"
     )
@@ -588,7 +611,10 @@ defmodule MyApp.Billing.Subscriptions do
   defp outcome(subscription, {:requires_action, charge, url}, plan, now) do
     record_by_id(charge.id, %{action_url: url})
 
-    failed!(subscription, now, :action,
+    failed!(
+      subscription,
+      now,
+      :action,
       "Confirm the payment for the #{Plans.title(plan)} plan on your bank's page. You can use another card there.",
       "/billing/pay/" <> charge.id
     )
@@ -621,7 +647,9 @@ defmodule MyApp.Billing.Subscriptions do
 
     find = fn ->
       Charge
-      |> Ash.Query.filter(subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start)
+      |> Ash.Query.filter(
+        subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start
+      )
       |> Ash.read_one!(authorize?: false)
     end
 
@@ -638,7 +666,9 @@ defmodule MyApp.Billing.Subscriptions do
   end
 
   defp retry(charge) do
-    {:ok, charge} = record(charge, %{status: :pending, attempt: charge.attempt + 1, ref: nil, action_url: nil})
+    {:ok, charge} =
+      record(charge, %{status: :pending, attempt: charge.attempt + 1, ref: nil, action_url: nil})
+
     charge
   end
 
@@ -712,7 +742,12 @@ defmodule MyApp.Billing.Subscriptions do
 
   defp notice!(subscriber, kind, text, link) do
     Notice
-    |> Ash.Changeset.for_create(:post, %{subscriber_id: subscriber, kind: kind, text: text, link: link})
+    |> Ash.Changeset.for_create(:post, %{
+      subscriber_id: subscriber,
+      kind: kind,
+      text: text,
+      link: link
+    })
     |> Ash.create!(authorize?: false)
   end
 

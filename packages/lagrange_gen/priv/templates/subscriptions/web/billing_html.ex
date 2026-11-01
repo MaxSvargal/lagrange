@@ -56,11 +56,14 @@ defmodule MyAppWeb.BillingHTML do
   defp status(%{state: :trialing} = s, plan),
     do: "Your #{Plans.title(plan)} trial runs until #{day(s.current_period_end)}."
 
-  defp status(%{cancel_at_period_end: true, state: state} = s, plan) when state in [:active, :past_due],
-    do: "Your #{Plans.title(plan)} plan is cancelled. It lasts until #{day(s.current_period_end)}, and nothing more is charged."
+  defp status(%{cancel_at_period_end: true, state: state} = s, plan)
+       when state in [:active, :past_due],
+       do:
+         "Your #{Plans.title(plan)} plan is cancelled. It lasts until #{day(s.current_period_end)}, and nothing more is charged."
 
   defp status(%{state: :active, next_plan: next} = s, plan) when is_binary(next),
-    do: "Your #{Plans.title(plan)} plan lasts until #{day(s.current_period_end)}, then moves to #{Plans.title(Plans.get(next) || %{"name" => next})}."
+    do:
+      "Your #{Plans.title(plan)} plan lasts until #{day(s.current_period_end)}, then moves to #{Plans.title(Plans.get(next) || %{"name" => next})}."
 
   defp status(%{state: :active} = s, plan),
     do: "Your #{Plans.title(plan)} plan renews on #{day(s.current_period_end)}."
@@ -71,7 +74,8 @@ defmodule MyAppWeb.BillingHTML do
         "You keep the plan until #{day(LagrangePayments.Renewal.lapses_at(s.current_period_end))} while we retry."
 
   defp status(%{state: :lapsed}, plan),
-    do: "Your subscription lapsed, so you are on the #{Plans.title(plan)} plan. Your records are kept."
+    do:
+      "Your subscription lapsed, so you are on the #{Plans.title(plan)} plan. Your records are kept."
 
   defp status(_subscription, plan), do: "You are on the #{Plans.title(plan)} plan."
 

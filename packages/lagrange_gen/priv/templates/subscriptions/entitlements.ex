@@ -22,8 +22,11 @@ defmodule MyApp.Billing.Entitlements do
   @doc "`:ok` when the plan has room for one more `key` beside `count`, else `{:refused, refusal}`."
   def room(subscriber, key, count) do
     case limit(subscriber, key) do
-      {limit, plan} when is_integer(limit) and count >= limit -> {:refused, over_limit(subscriber, key, limit, plan)}
-      _room -> :ok
+      {limit, plan} when is_integer(limit) and count >= limit ->
+        {:refused, over_limit(subscriber, key, limit, plan)}
+
+      _room ->
+        :ok
     end
   end
 
@@ -33,11 +36,15 @@ defmodule MyApp.Billing.Entitlements do
 
     cond do
       former && (Plans.limit(former, key) || limit + 1) > limit ->
-        refusal(said <> " Renew your #{Plans.title(former)} subscription at /billing to add more.", "/billing")
+        refusal(
+          said <> " Renew your #{Plans.title(former)} subscription at /billing to add more.",
+          "/billing"
+        )
 
       roomier = Plans.roomier(key, limit) ->
         refusal(
-          said <> " The #{Plans.title(roomier)} plan allows #{allows(roomier, key)}: upgrade at /pricing.",
+          said <>
+            " The #{Plans.title(roomier)} plan allows #{allows(roomier, key)}: upgrade at /pricing.",
           "/pricing"
         )
 
@@ -52,10 +59,16 @@ defmodule MyApp.Billing.Entitlements do
 
     cond do
       former && Plans.grants?(former, operation) ->
-        refusal("#{action} needs your #{Plans.title(former)} subscription. Renew it at /billing.", "/billing")
+        refusal(
+          "#{action} needs your #{Plans.title(former)} subscription. Renew it at /billing.",
+          "/billing"
+        )
 
       plan = Plans.granting(operation) ->
-        refusal("#{action} is part of the #{Plans.title(plan)} plan. Subscribe at /pricing.", "/pricing")
+        refusal(
+          "#{action} is part of the #{Plans.title(plan)} plan. Subscribe at /pricing.",
+          "/pricing"
+        )
 
       true ->
         refusal("#{action} is not part of your plan.", nil)

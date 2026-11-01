@@ -39,7 +39,8 @@ defmodule MyApp.Accounts.Limiter do
   def clear, do: :ets.delete_all_objects(@table)
 
   def message(seconds),
-    do: "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
+    do:
+      "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
 
   @impl true
   def init(nil) do
@@ -49,7 +50,11 @@ defmodule MyApp.Accounts.Limiter do
 
   defp count({kind, _value} = key, now) do
     since = now - window()
-    :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+
+    :ets.select_replace(@table, [
+      {{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}
+    ])
+
     count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
     [{^key, _count, started}] = :ets.lookup(@table, key)
     {count > :erlang.map_get(kind, @limits), started}

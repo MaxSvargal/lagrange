@@ -12,7 +12,8 @@ defmodule MyApp.Accounts.Notices do
             to: to_string(user.email),
             from: Application.get_env(:my_app, :mail_from, "no-reply@localhost"),
             subject: "Your password was changed",
-            text_body: "The owner set a new password for your account. Ask them for it, then sign in."
+            text_body:
+              "The owner set a new password for your account. Ask them for it, then sign in."
           ]
         ])
 

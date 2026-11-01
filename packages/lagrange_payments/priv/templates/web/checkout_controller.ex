@@ -39,7 +39,10 @@ defmodule MyAppWeb.CheckoutController do
 
       {:error, :amount_not_accepted} ->
         conn
-        |> put_flash(:error, "This order cannot be paid this way. Please choose another way to pay.")
+        |> put_flash(
+          :error,
+          "This order cannot be paid this way. Please choose another way to pay."
+        )
         |> redirect(to: "/checkout")
 
       {:error, reason} ->

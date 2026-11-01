@@ -9,7 +9,8 @@ config :lagrange_model_access, resume_interrupted_steps?: false
 config :my_app, MyApp.Repo,
   username: System.get_env("LAGRANGE_TEST_DB_USER", "my_app_app"),
   password: System.get_env("LAGRANGE_TEST_DB_PASSWORD", "app"),
-  hostname: System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("LAGRANGE_DB_HOST", "localhost"),
+  hostname:
+    System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("LAGRANGE_DB_HOST", "localhost"),
   port: String.to_integer(System.get_env("LAGRANGE_TEST_DB_PORT") || "5432"),
   database: System.get_env("LAGRANGE_TEST_DB_NAME") || "my_app_test",
   pool: Ecto.Adapters.SQL.Sandbox,
@@ -17,7 +18,9 @@ config :my_app, MyApp.Repo,
 
 config :my_app, Oban, testing: :manual
 
-config :lagrange_storage, Lagrange.Storage.Filesystem, root: Path.expand("../tmp/storage", __DIR__)
+config :lagrange_storage, Lagrange.Storage.Filesystem,
+  root: Path.expand("../tmp/storage", __DIR__)
+
 config :lagrange_kernel, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
 config :lagrange_kernel, token_signing_secret: "test-only-token-signing-secret-000"
 

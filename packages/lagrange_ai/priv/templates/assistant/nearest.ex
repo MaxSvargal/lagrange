@@ -15,8 +15,10 @@ defmodule MyApp.Assistant.Nearest do
     query
     |> Ash.Query.filter(not is_nil(embedding))
     |> Ash.Query.sort([
-      {Ash.Sort.expr_sort(fragment("(?::vector) <=> (?::float8[]::vector)", embedding, ^vector), :float),
-       :asc}
+      {Ash.Sort.expr_sort(
+         fragment("(?::vector) <=> (?::float8[]::vector)", embedding, ^vector),
+         :float
+       ), :asc}
     ])
     |> Ash.Query.limit(8)
   end

@@ -202,7 +202,10 @@ defmodule ShopFloor.Content.Order do
       change(atomic_update(:paid_at, expr(if state == :pending, do: now(), else: paid_at)))
 
       change(
-        atomic_update(:provider, expr(if state == :pending, do: ^arg(:provider), else: provider))
+        atomic_update(
+          :provider,
+          expr(if state == :pending, do: ^arg(:provider), else: provider)
+        )
       )
 
       change(

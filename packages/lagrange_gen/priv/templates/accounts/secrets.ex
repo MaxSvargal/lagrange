@@ -6,7 +6,12 @@ defmodule MyApp.Accounts.Secrets do
 
   use AshAuthentication.Secret
 
-  def secret_for([:authentication, :tokens, :signing_secret], MyApp.Accounts.User, _opts, _context) do
+  def secret_for(
+        [:authentication, :tokens, :signing_secret],
+        MyApp.Accounts.User,
+        _opts,
+        _context
+      ) do
     case Application.get_env(:my_app, :token_signing_secret) do
       secret when is_binary(secret) and byte_size(secret) >= 32 ->
         {:ok, secret}

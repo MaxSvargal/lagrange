@@ -150,7 +150,8 @@ defmodule ShopFloor.Accounts.Notices do
             to: to_string(user.email),
             from: Application.get_env(:shop_floor, :mail_from, "no-reply@localhost"),
             subject: "Your password was changed",
-            text_body: "The owner set a new password for your account. Ask them for it, then sign in."
+            text_body:
+              "The owner set a new password for your account. Ask them for it, then sign in."
           ]
         ])
 
@@ -189,7 +190,9 @@ defmodule ShopFloor.Accounts.Passwords do
 
   defp revoke(user) do
     ShopFloor.Accounts.Token
-    |> Ash.bulk_update(:revoke_all_stored_for_subject, %{subject: AshAuthentication.user_to_subject(user)},
+    |> Ash.bulk_update(
+      :revoke_all_stored_for_subject,
+      %{subject: AshAuthentication.user_to_subject(user)},
       strategy: [:atomic, :atomic_batches, :stream],
       authorize?: false,
       return_errors?: true
@@ -326,21 +329,33 @@ defmodule ShopFloorWeb.OwnerAccountsController do
 
       {:error, error} ->
         if password?(error),
-          do: conn |> put_status(:unprocessable_entity) |> page(nil, id, ["Choose a password of at least 8 characters."]),
+          do:
+            conn
+            |> put_status(:unprocessable_entity)
+            |> page(nil, id, ["Choose a password of at least 8 characters."]),
           else: conn |> put_status(:not_found) |> page("That account no longer exists.", nil, [])
     end
   end
 
-  defp password?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &(Map.get(&1, :field) == :password))
+  defp password?(%{errors: errors}) when is_list(errors),
+    do: Enum.any?(errors, &(Map.get(&1, :field) == :password))
+
   defp password?(_error), do: false
 
   defp page(conn, notice, failed, errors),
-    do: render(conn, :index, users: Passwords.accounts(), notice: notice, failed: failed, errors: errors)
+    do:
+      render(conn, :index,
+        users: Passwords.accounts(),
+        notice: notice,
+        failed: failed,
+        errors: errors
+      )
 
   defp notice(user, :sent), do: "Password set for #{user.email}, who was told by mail."
 
   defp notice(user, :not_sent),
-    do: "Password set for #{user.email}. No mail is set up, so pass the new password on to them yourself."
+    do:
+      "Password set for #{user.email}. No mail is set up, so pass the new password on to them yourself."
 end
 
 === lib/shop_floor_web/controllers/owner_accounts_html.ex
@@ -554,12 +569,18 @@ defmodule ShopFloorWeb.OwnerAccountsTest do
 
   test "a visitor is asked for the password before the accounts" do
     assert build_conn() |> get("/owner/accounts") |> response(401)
-    assert build_conn() |> post("/owner/accounts/#{Ash.UUID.generate()}/password", %{}) |> response(401)
+
+    assert build_conn()
+           |> post("/owner/accounts/#{Ash.UUID.generate()}/password", %{})
+           |> response(401)
   end
 
   test "the owner sets a password: the person's session ends and the new password signs in" do
     email = "person-#{System.unique_integer([:positive])}@example.com"
-    person = sign_up(email, "first-password") |> visit("/") |> assert_has("nav[data-generated=account]")
+
+    person =
+      sign_up(email, "first-password") |> visit("/") |> assert_has("nav[data-generated=account]")
+
     user = user!(email)
     Phoenix.PubSub.subscribe(ShopFloor.PubSub, "users_sessions:#{user.id}")
 

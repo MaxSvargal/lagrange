@@ -15,19 +15,31 @@ defmodule MyAppWeb.OwnerAccountsController do
 
       {:error, error} ->
         if password?(error),
-          do: conn |> put_status(:unprocessable_entity) |> page(nil, id, ["Choose a password of at least 8 characters."]),
+          do:
+            conn
+            |> put_status(:unprocessable_entity)
+            |> page(nil, id, ["Choose a password of at least 8 characters."]),
           else: conn |> put_status(:not_found) |> page("That account no longer exists.", nil, [])
     end
   end
 
-  defp password?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &(Map.get(&1, :field) == :password))
+  defp password?(%{errors: errors}) when is_list(errors),
+    do: Enum.any?(errors, &(Map.get(&1, :field) == :password))
+
   defp password?(_error), do: false
 
   defp page(conn, notice, failed, errors),
-    do: render(conn, :index, users: Passwords.accounts(), notice: notice, failed: failed, errors: errors)
+    do:
+      render(conn, :index,
+        users: Passwords.accounts(),
+        notice: notice,
+        failed: failed,
+        errors: errors
+      )
 
   defp notice(user, :sent), do: "Password set for #{user.email}, who was told by mail."
 
   defp notice(user, :not_sent),
-    do: "Password set for #{user.email}. No mail is set up, so pass the new password on to them yourself."
+    do:
+      "Password set for #{user.email}. No mail is set up, so pass the new password on to them yourself."
 end

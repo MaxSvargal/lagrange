@@ -39,7 +39,9 @@ defmodule MyAppWeb.ExportController do
   defp cell(value) when is_binary(value), do: value
   defp cell(value), do: to_string(value)
 
-  defp csv(rows), do: Enum.map_join(rows, "", &(Enum.map_join(&1, ",", fn value -> escape(value) end) <> "\r\n"))
+  defp csv(rows),
+    do:
+      Enum.map_join(rows, "", &(Enum.map_join(&1, ",", fn value -> escape(value) end) <> "\r\n"))
 
   defp escape(value) do
     if String.contains?(value, [",", "\"", "\n", "\r"]),

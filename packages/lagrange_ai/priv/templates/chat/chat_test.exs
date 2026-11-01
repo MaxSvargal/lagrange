@@ -26,9 +26,13 @@ defmodule MyAppWeb.ChatTest do
     |> visit("/chat")
     |> say("When do you bake?")
     |> assert_has("[data-chat=message][data-role=user]", text: "When do you bake?")
-    |> assert_has("[data-chat=message][data-role=assistant]", text: "We bake every morning.", timeout: 5_000)
+    |> assert_has("[data-chat=message][data-role=assistant]",
+      text: "We bake every morning.",
+      timeout: 5_000
+    )
 
-    assert [%{"system" => "Answer about the bakery.", "stream" => true}] = LagrangeAi.Fake.requests()
+    assert [%{"system" => "Answer about the bakery.", "stream" => true}] =
+             LagrangeAi.Fake.requests()
   end
 
   test "a message past the hourly limit says when to write again and is not sent" do
@@ -40,7 +44,10 @@ defmodule MyAppWeb.ChatTest do
     |> say("one")
     |> assert_has("[data-chat=message][data-role=assistant]", text: "OK.", timeout: 5_000)
     |> say("two")
-    |> assert_has("[data-chat=message][data-role=notice]", text: "You can write again at", timeout: 5_000)
+    |> assert_has("[data-chat=message][data-role=notice]",
+      text: "You can write again at",
+      timeout: 5_000
+    )
 
     assert length(LagrangeAi.Fake.requests()) == 1
   end
@@ -56,6 +63,8 @@ defmodule MyAppWeb.ChatTest do
     |> visit("/owner/chats")
     |> assert_has("[data-chat=conversation]", text: "Is there parking?")
 
-    assert Phoenix.ConnTest.build_conn() |> Phoenix.ConnTest.dispatch(MyAppWeb.Endpoint, :get, "/owner/chats", nil) |> Map.get(:status) == 401
+    assert Phoenix.ConnTest.build_conn()
+           |> Phoenix.ConnTest.dispatch(MyAppWeb.Endpoint, :get, "/owner/chats", nil)
+           |> Map.get(:status) == 401
   end
 end

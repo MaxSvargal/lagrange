@@ -43,7 +43,11 @@ defmodule MyAppWeb.ChatLive do
             conversation = Chat.say(socket.assigns.conversation, socket.assigns.person, text)
 
             socket
-            |> assign(conversation: conversation, messages: Chat.messages(conversation), pending: [])
+            |> assign(
+              conversation: conversation,
+              messages: Chat.messages(conversation),
+              pending: []
+            )
             |> answer()
 
           {:error, at} ->
@@ -59,7 +63,11 @@ defmodule MyAppWeb.ChatLive do
 
   def handle_event("send", _params, socket), do: {:noreply, socket}
 
-  def handle_event("retry", _params, %{assigns: %{retry?: true, streaming: nil, conversation: %{}}} = socket) do
+  def handle_event(
+        "retry",
+        _params,
+        %{assigns: %{retry?: true, streaming: nil, conversation: %{}}} = socket
+      ) do
     case Chat.admit(socket.assigns.person) do
       :ok -> answer(socket)
       {:error, at} -> {:noreply, assign(socket, notice: limited(at), retry?: false)}

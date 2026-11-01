@@ -39,7 +39,9 @@ defmodule MyApp.Assistant do
 
       operation ->
         inputs = Map.take(input || %{}, ["id" | operation.inputs])
-        {:proposal, %{"operation" => name, "inputs" => inputs, "summary" => summary(operation, inputs)}}
+
+        {:proposal,
+         %{"operation" => name, "inputs" => inputs, "summary" => summary(operation, inputs)}}
     end
   end
 
@@ -126,7 +128,8 @@ defmodule MyApp.Assistant do
 
   defp text(row, fields), do: Enum.map_join(fields, "\n", &to_string(Map.get(row, &1) || ""))
 
-  defp scope(person), do: [actor: Map.get(person, :user), tenant: Map.get(person, :organization_id)]
+  defp scope(person),
+    do: [actor: Map.get(person, :user), tenant: Map.get(person, :organization_id)]
 
   defp read(resource, person) do
     resource
@@ -144,8 +147,9 @@ defmodule MyApp.Assistant do
         do: {Atom.to_string(attribute.name), plain(Map.get(record, attribute.name))}
   end
 
-  defp plain(value) when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value),
-    do: value
+  defp plain(value)
+       when is_binary(value) or is_number(value) or is_boolean(value) or is_nil(value),
+       do: value
 
   defp plain(value) when is_atom(value), do: Atom.to_string(value)
   defp plain(value) when is_list(value), do: Enum.map(value, &plain/1)
@@ -164,7 +168,10 @@ defmodule MyApp.Assistant do
   end
 
   defp operation_tool(operation) do
-    inputs = if operation.kind in [:update, :destroy], do: ["id" | operation.inputs], else: operation.inputs
+    inputs =
+      if operation.kind in [:update, :destroy],
+        do: ["id" | operation.inputs],
+        else: operation.inputs
 
     %{
       "name" => Atom.to_string(operation.slug),

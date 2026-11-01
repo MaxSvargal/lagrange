@@ -186,7 +186,10 @@ defmodule ShopFloor.Accounts.Changes.Within do
            {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
            :ok <- lock(subscriber),
            count when count >= limit <- count(changeset, opts, subscriber) do
-        Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
+        Ash.Changeset.add_error(
+          changeset,
+          apply(@entitlements, :over_limit, [subscriber, key, limit, plan])
+        )
       else
         _within -> changeset
       end
@@ -310,7 +313,8 @@ defmodule ShopFloor.Accounts.Limiter do
   def clear, do: :ets.delete_all_objects(@table)
 
   def message(seconds),
-    do: "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
+    do:
+      "Too many attempts. Try again in #{seconds} #{if seconds == 1, do: "second", else: "seconds"}."
 
   @impl true
   def init(nil) do
@@ -320,7 +324,11 @@ defmodule ShopFloor.Accounts.Limiter do
 
   defp count({kind, _value} = key, now) do
     since = now - window()
-    :ets.select_replace(@table, [{{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}])
+
+    :ets.select_replace(@table, [
+      {{key, :_, :"$1"}, [{:"=<", :"$1", since}], [{{{:const, key}, 0, now}}]}
+    ])
+
     count = :ets.update_counter(@table, key, {2, 1}, {key, 0, now})
     [{^key, _count, started}] = :ets.lookup(@table, key)
     {count > :erlang.map_get(kind, @limits), started}
@@ -357,7 +365,12 @@ defmodule ShopFloor.Accounts.Secrets do
 
   use AshAuthentication.Secret
 
-  def secret_for([:authentication, :tokens, :signing_secret], ShopFloor.Accounts.User, _opts, _context) do
+  def secret_for(
+        [:authentication, :tokens, :signing_secret],
+        ShopFloor.Accounts.User,
+        _opts,
+        _context
+      ) do
     case Application.get_env(:shop_floor, :token_signing_secret) do
       secret when is_binary(secret) and byte_size(secret) >= 32 ->
         {:ok, secret}
@@ -716,8 +729,11 @@ defmodule ShopFloor.Billing.Entitlements do
   @doc "`:ok` when the plan has room for one more `key` beside `count`, else `{:refused, refusal}`."
   def room(subscriber, key, count) do
     case limit(subscriber, key) do
-      {limit, plan} when is_integer(limit) and count >= limit -> {:refused, over_limit(subscriber, key, limit, plan)}
-      _room -> :ok
+      {limit, plan} when is_integer(limit) and count >= limit ->
+        {:refused, over_limit(subscriber, key, limit, plan)}
+
+      _room ->
+        :ok
     end
   end
 
@@ -727,11 +743,15 @@ defmodule ShopFloor.Billing.Entitlements do
 
     cond do
       former && (Plans.limit(former, key) || limit + 1) > limit ->
-        refusal(said <> " Renew your #{Plans.title(former)} subscription at /billing to add more.", "/billing")
+        refusal(
+          said <> " Renew your #{Plans.title(former)} subscription at /billing to add more.",
+          "/billing"
+        )
 
       roomier = Plans.roomier(key, limit) ->
         refusal(
-          said <> " The #{Plans.title(roomier)} plan allows #{allows(roomier, key)}: upgrade at /pricing.",
+          said <>
+            " The #{Plans.title(roomier)} plan allows #{allows(roomier, key)}: upgrade at /pricing.",
           "/pricing"
         )
 
@@ -746,10 +766,16 @@ defmodule ShopFloor.Billing.Entitlements do
 
     cond do
       former && Plans.grants?(former, operation) ->
-        refusal("#{action} needs your #{Plans.title(former)} subscription. Renew it at /billing.", "/billing")
+        refusal(
+          "#{action} needs your #{Plans.title(former)} subscription. Renew it at /billing.",
+          "/billing"
+        )
 
       plan = Plans.granting(operation) ->
-        refusal("#{action} is part of the #{Plans.title(plan)} plan. Subscribe at /pricing.", "/pricing")
+        refusal(
+          "#{action} is part of the #{Plans.title(plan)} plan. Subscribe at /pricing.",
+          "/pricing"
+        )
 
       true ->
         refusal("#{action} is not part of your plan.", nil)
@@ -797,7 +823,12 @@ defmodule ShopFloor.Billing.Jobs do
   def start, do: Supervisor.start_child(ShopFloor.Supervisor, oban())
 
   defp oban do
-    config = AshOban.config(Application.fetch_env!(:shop_floor, :ash_domains), Application.fetch_env!(:shop_floor, Oban))
+    config =
+      AshOban.config(
+        Application.fetch_env!(:shop_floor, :ash_domains),
+        Application.fetch_env!(:shop_floor, Oban)
+      )
+
     Supervisor.child_spec({Oban, config}, id: Oban)
   end
 end
@@ -935,7 +966,8 @@ defmodule ShopFloor.Billing.Plans do
   def trial_days(_plan), do: 0
 
   @doc "What `plan` costs a period for `seats` members."
-  def price(plan, seats), do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
+  def price(plan, seats),
+    do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
 
   def grants?(plan, operation) do
     case plan["grants"] do
@@ -1001,15 +1033,15 @@ defmodule ShopFloor.Billing.Subscription do
   end
 
   state_machine do
-    initial_states [:incomplete]
-    default_initial_state :incomplete
+    initial_states([:incomplete])
+    default_initial_state(:incomplete)
 
     transitions do
-      transition :advance, from: [:incomplete, :lapsed, :canceled], to: [:incomplete, :active]
-      transition :advance, from: :incomplete, to: :trialing
-      transition :advance, from: :trialing, to: [:trialing, :active, :past_due, :canceled]
-      transition :advance, from: :active, to: [:active, :past_due, :canceled]
-      transition :advance, from: :past_due, to: [:active, :past_due, :lapsed, :canceled]
+      transition(:advance, from: [:incomplete, :lapsed, :canceled], to: [:incomplete, :active])
+      transition(:advance, from: :incomplete, to: :trialing)
+      transition(:advance, from: :trialing, to: [:trialing, :active, :past_due, :canceled])
+      transition(:advance, from: :active, to: [:active, :past_due, :canceled])
+      transition(:advance, from: :past_due, to: [:active, :past_due, :lapsed, :canceled])
     end
   end
 
@@ -1160,6 +1192,7 @@ defmodule ShopFloor.Billing.Subscriptions do
       _none -> nil
     end
   end
+
 
   def current(subscriber) when is_binary(subscriber) do
     Subscription
@@ -1415,7 +1448,10 @@ defmodule ShopFloor.Billing.Subscriptions do
 
       :renewal ->
         anchor = subscription.anchor_at || charge.period_start
-        later = if DateTime.compare(now, charge.period_start) == :gt, do: now, else: charge.period_start
+
+        later =
+          if DateTime.compare(now, charge.period_start) == :gt, do: now, else: charge.period_start
+
         ends = Period.following(anchor, later, Plans.interval(plan))
 
         advance!(subscription, :active, %{
@@ -1444,13 +1480,19 @@ defmodule ShopFloor.Billing.Subscriptions do
   defp method_id(charge, %{method: ref}) when is_binary(ref) do
     existing =
       PaymentMethod
-      |> Ash.Query.filter(subscriber_id == ^charge.subscriber_id and provider == ^charge.provider and ref == ^ref)
+      |> Ash.Query.filter(
+        subscriber_id == ^charge.subscriber_id and provider == ^charge.provider and ref == ^ref
+      )
       |> Ash.read_one!(authorize?: false)
 
     method =
       existing ||
         PaymentMethod
-        |> Ash.Changeset.for_create(:save, %{subscriber_id: charge.subscriber_id, provider: charge.provider, ref: ref})
+        |> Ash.Changeset.for_create(:save, %{
+          subscriber_id: charge.subscriber_id,
+          provider: charge.provider,
+          ref: ref
+        })
         |> Ash.create!(authorize?: false)
 
     method.id
@@ -1564,7 +1606,9 @@ defmodule ShopFloor.Billing.Subscriptions do
       |> Ash.Query.limit(1)
       |> Ash.read_one!(authorize?: false)
 
-    if open, do: {:ok, open}, else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
+    if open,
+      do: {:ok, open},
+      else: open_charge(subscription, :upgrade, target, provider.id(), now, amount)
   end
 
   defp upgrade_step(_provider, %Charge{status: :requires_action} = charge, _method, _target),
@@ -1633,7 +1677,10 @@ defmodule ShopFloor.Billing.Subscriptions do
 
   defp charge_period(subscription, now) do
     plan = Plans.get(subscription.plan) || Plans.free()
-    lapsing? = subscription.state == :past_due and DateTime.compare(now, Renewal.lapses_at(subscription.current_period_end)) != :lt
+
+    lapsing? =
+      subscription.state == :past_due and
+        DateTime.compare(now, Renewal.lapses_at(subscription.current_period_end)) != :lt
 
     with {:ok, provider} <- Provider.fetch(subscription.provider),
          {:ok, charge} <- renewal_charge(subscription, plan, provider) do
@@ -1648,7 +1695,11 @@ defmodule ShopFloor.Billing.Subscriptions do
 
         true ->
           subscription
-          |> outcome(Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2), plan, now)
+          |> outcome(
+            Renewal.step(provider, step(charge, method_ref(subscription), plan), &record_step/2),
+            plan,
+            now
+          )
           |> then(fn
             {:paid, _charge} -> {:ok, subscription}
             {:held, held} -> {:ok, held}
@@ -1671,7 +1722,10 @@ defmodule ShopFloor.Billing.Subscriptions do
   defp outcome(subscription, {:declined, charge, reason}, plan, now) do
     record_by_id(charge.id, %{status: :declined})
 
-    failed!(subscription, now, :failed,
+    failed!(
+      subscription,
+      now,
+      :failed,
       "Your payment for the #{Plans.title(plan)} plan did not go through (#{reason}).",
       "/billing"
     )
@@ -1680,7 +1734,10 @@ defmodule ShopFloor.Billing.Subscriptions do
   defp outcome(subscription, {:requires_action, charge, url}, plan, now) do
     record_by_id(charge.id, %{action_url: url})
 
-    failed!(subscription, now, :action,
+    failed!(
+      subscription,
+      now,
+      :action,
       "Confirm the payment for the #{Plans.title(plan)} plan on your bank's page. You can use another card there.",
       "/billing/pay/" <> charge.id
     )
@@ -1713,7 +1770,9 @@ defmodule ShopFloor.Billing.Subscriptions do
 
     find = fn ->
       Charge
-      |> Ash.Query.filter(subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start)
+      |> Ash.Query.filter(
+        subscription_id == ^subscription.id and kind == :renewal and period_start == ^period_start
+      )
       |> Ash.read_one!(authorize?: false)
     end
 
@@ -1730,7 +1789,9 @@ defmodule ShopFloor.Billing.Subscriptions do
   end
 
   defp retry(charge) do
-    {:ok, charge} = record(charge, %{status: :pending, attempt: charge.attempt + 1, ref: nil, action_url: nil})
+    {:ok, charge} =
+      record(charge, %{status: :pending, attempt: charge.attempt + 1, ref: nil, action_url: nil})
+
     charge
   end
 
@@ -1804,7 +1865,12 @@ defmodule ShopFloor.Billing.Subscriptions do
 
   defp notice!(subscriber, kind, text, link) do
     Notice
-    |> Ash.Changeset.for_create(:post, %{subscriber_id: subscriber, kind: kind, text: text, link: link})
+    |> Ash.Changeset.for_create(:post, %{
+      subscriber_id: subscriber,
+      kind: kind,
+      text: text,
+      link: link
+    })
     |> Ash.create!(authorize?: false)
   end
 
@@ -1957,7 +2023,11 @@ defmodule ShopFloorWeb.BillingNotice do
     do: %{text: notice.text, link: notice.link, label: "Confirm the payment"}
 
   defp shown(%{state: :past_due}, notice),
-    do: %{text: text(notice, "Your last payment did not go through."), link: "/billing", label: "Update your payment"}
+    do: %{
+      text: text(notice, "Your last payment did not go through."),
+      link: "/billing",
+      label: "Update your payment"
+    }
 
   defp shown(%{state: :lapsed}, notice),
     do: %{text: text(notice, "Your subscription lapsed."), link: "/billing", label: "Renew"}
@@ -2029,7 +2099,8 @@ defmodule ShopFloorWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :register, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       signed_in(conn, user, true)
     else
@@ -2046,7 +2117,8 @@ defmodule ShopFloorWeb.AuthController do
     keys = keys(conn, email)
 
     with :ok <- Limiter.hit(keys),
-         {:ok, user} <- Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
+         {:ok, user} <-
+           Strategy.action(strategy(), :sign_in, %{"email" => email, "password" => password}) do
       Limiter.refund(keys)
       Limiter.forget({:email, normal(email)})
       signed_in(conn, user, false)
@@ -2097,7 +2169,10 @@ defmodule ShopFloorWeb.AuthController do
     do: {String.trim(to_string(params["email"])), to_string(params["password"])}
 
   defp keys(conn, email),
-    do: [{:email, normal(email)}, {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}]
+    do: [
+      {:email, normal(email)},
+      {:address, conn |> ShopFloorWeb.ClientAddress.client() |> :inet.ntoa() |> to_string()}
+    ]
 
   defp normal(email), do: String.downcase(email)
 
@@ -2195,15 +2270,21 @@ defmodule ShopFloorWeb.BillingController do
   end
 
   def trial(conn, %{"plan" => plan}) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.trial(subscriber, plan), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.trial(subscriber, plan), subscriber)
+    end)
   end
 
   def cancel(conn, _params) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.cancel(subscriber), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.cancel(subscriber), subscriber)
+    end)
   end
 
   def change(conn, %{"plan" => plan}) do
-    manager(conn, fn conn, subscriber -> go(conn, Subscriptions.change(subscriber, plan), subscriber) end)
+    manager(conn, fn conn, subscriber ->
+      go(conn, Subscriptions.change(subscriber, plan), subscriber)
+    end)
   end
 
   def return(conn, params) do
@@ -2224,10 +2305,18 @@ defmodule ShopFloorWeb.BillingController do
   end
 
   defp go(conn, {:redirect, "/" <> _path = url}, _subscriber), do: redirect(conn, to: url)
-  defp go(conn, {:redirect, url}, _subscriber) when is_binary(url), do: redirect(conn, external: url)
+
+  defp go(conn, {:redirect, url}, _subscriber) when is_binary(url),
+    do: redirect(conn, external: url)
+
   defp go(conn, {:redirect, _none}, subscriber), do: page(conn, subscriber, [@no_page])
-  defp go(conn, {:error, message}, subscriber) when is_binary(message), do: page(conn, subscriber, [message])
-  defp go(conn, {:error, _error}, subscriber), do: page(conn, subscriber, ["This could not be done. Please try again."])
+
+  defp go(conn, {:error, message}, subscriber) when is_binary(message),
+    do: page(conn, subscriber, [message])
+
+  defp go(conn, {:error, _error}, subscriber),
+    do: page(conn, subscriber, ["This could not be done. Please try again."])
+
   defp go(conn, _done, _subscriber), do: redirect(conn, to: "/billing")
 
   defp page(conn, subscriber, errors) do
@@ -2337,11 +2426,14 @@ defmodule ShopFloorWeb.BillingHTML do
   defp status(%{state: :trialing} = s, plan),
     do: "Your #{Plans.title(plan)} trial runs until #{day(s.current_period_end)}."
 
-  defp status(%{cancel_at_period_end: true, state: state} = s, plan) when state in [:active, :past_due],
-    do: "Your #{Plans.title(plan)} plan is cancelled. It lasts until #{day(s.current_period_end)}, and nothing more is charged."
+  defp status(%{cancel_at_period_end: true, state: state} = s, plan)
+       when state in [:active, :past_due],
+       do:
+         "Your #{Plans.title(plan)} plan is cancelled. It lasts until #{day(s.current_period_end)}, and nothing more is charged."
 
   defp status(%{state: :active, next_plan: next} = s, plan) when is_binary(next),
-    do: "Your #{Plans.title(plan)} plan lasts until #{day(s.current_period_end)}, then moves to #{Plans.title(Plans.get(next) || %{"name" => next})}."
+    do:
+      "Your #{Plans.title(plan)} plan lasts until #{day(s.current_period_end)}, then moves to #{Plans.title(Plans.get(next) || %{"name" => next})}."
 
   defp status(%{state: :active} = s, plan),
     do: "Your #{Plans.title(plan)} plan renews on #{day(s.current_period_end)}."
@@ -2352,7 +2444,8 @@ defmodule ShopFloorWeb.BillingHTML do
         "You keep the plan until #{day(LagrangePayments.Renewal.lapses_at(s.current_period_end))} while we retry."
 
   defp status(%{state: :lapsed}, plan),
-    do: "Your subscription lapsed, so you are on the #{Plans.title(plan)} plan. Your records are kept."
+    do:
+      "Your subscription lapsed, so you are on the #{Plans.title(plan)} plan. Your records are kept."
 
   defp status(_subscription, plan), do: "You are on the #{Plans.title(plan)} plan."
 
@@ -2409,7 +2502,9 @@ defmodule ShopFloorWeb.ExportController do
   defp cell(value) when is_binary(value), do: value
   defp cell(value), do: to_string(value)
 
-  defp csv(rows), do: Enum.map_join(rows, "", &(Enum.map_join(&1, ",", fn value -> escape(value) end) <> "\r\n"))
+  defp csv(rows),
+    do:
+      Enum.map_join(rows, "", &(Enum.map_join(&1, ",", fn value -> escape(value) end) <> "\r\n"))
 
   defp escape(value) do
     if String.contains?(value, [",", "\"", "\n", "\r"]),
@@ -2555,7 +2650,8 @@ defmodule ShopFloorWeb.SubscribersController do
 
   use ShopFloorWeb, :controller
 
-  def index(conn, _params), do: render(conn, :index, subscriptions: ShopFloor.Billing.Subscriptions.all())
+  def index(conn, _params),
+    do: render(conn, :index, subscriptions: ShopFloor.Billing.Subscriptions.all())
 end
 
 === lib/shop_floor_web/controllers/subscribers_html.ex
@@ -2707,8 +2803,11 @@ defmodule ShopFloorWeb.Who do
            :shop_floor,
            []
          ) do
-      {:ok, user} -> %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
-      :error -> %__MODULE__{visitor_id: session["visitor_id"]}
+      {:ok, user} ->
+        %{for_user(user, session["organization_id"]) | visitor_id: session["visitor_id"]}
+
+      :error ->
+        %__MODULE__{visitor_id: session["visitor_id"]}
     end
   end
 
@@ -2802,7 +2901,12 @@ defmodule ShopFloor.Billing.SubscriberIsolationTest do
     {:ok, _ours} = Subscriptions.open(our_subscriber)
     {:ok, theirs} = Subscriptions.open(their_subscriber)
 
-    seed!(Notice, %{subscriber_id: their_subscriber, kind: :failed, text: "Theirs", link: "/billing"})
+    seed!(Notice, %{
+      subscriber_id: their_subscriber,
+      kind: :failed,
+      text: "Theirs",
+      link: "/billing"
+    })
 
     seed!(Charge, %{
       subscription_id: theirs.id,

@@ -61,7 +61,8 @@ defmodule MyApp.Payments do
   def total_cents(lines), do: lines |> Enum.map(&(&1.unit_cents * &1.quantity)) |> Enum.sum()
 
   @doc "Whether `lines` are priced in more than one currency, which one payment cannot take."
-  def mixed_currency?(lines), do: lines |> Enum.uniq_by(&String.downcase(&1.currency)) |> length() > 1
+  def mixed_currency?(lines),
+    do: lines |> Enum.uniq_by(&String.downcase(&1.currency)) |> length() > 1
 
   @doc """
   The pending order for `lines`, all priced in one currency. A checkout
@@ -214,7 +215,8 @@ defmodule MyApp.Payments do
       try do
         reconfirm(order, now)
       rescue
-        error -> Logger.error("order #{order.id} could not be checked: #{Exception.message(error)}")
+        error ->
+          Logger.error("order #{order.id} could not be checked: #{Exception.message(error)}")
       end
     end
 
@@ -261,7 +263,10 @@ defmodule MyApp.Payments do
       end
     else
       _not_configured ->
-        Logger.warning("order #{order.id}: #{id} is not configured, so its payment cannot be confirmed")
+        Logger.warning(
+          "order #{order.id}: #{id} is not configured, so its payment cannot be confirmed"
+        )
+
         :open
     end
   end
@@ -284,7 +289,12 @@ defmodule MyApp.Payments do
   end
 
   defp next_check(order, open, waiting?, now) do
-    gap = order.payment_started_at |> Kernel.||(now) |> then(&DateTime.diff(now, &1)) |> max(@first_check) |> min(@max_gap)
+    gap =
+      order.payment_started_at
+      |> Kernel.||(now)
+      |> then(&DateTime.diff(now, &1))
+      |> max(@first_check)
+      |> min(@max_gap)
 
     payment =
       case open do
@@ -292,11 +302,14 @@ defmodule MyApp.Payments do
           nil
 
         open ->
-          ends = open |> Enum.map(&DateTime.add(started_at(&1), @window, :second)) |> Enum.max(DateTime)
+          ends =
+            open
+            |> Enum.map(&DateTime.add(started_at(&1), @window, :second))
+            |> Enum.max(DateTime)
 
           if DateTime.compare(now, ends) == :lt,
             do: Enum.min([DateTime.add(now, gap, :second), ends], DateTime)
-        end
+      end
 
     refund = if waiting?, do: DateTime.add(now, gap, :second)
 
@@ -484,7 +497,9 @@ defmodule MyApp.Payments do
     MyApp.Content.record_refund(refund, %{provider_ref: ref, state: state})
   end
 
-  defp refused?({_provider, status, _body}) when status in 400..499 and status not in [409, 429], do: true
+  defp refused?({_provider, status, _body}) when status in 400..499 and status not in [409, 429],
+    do: true
+
   defp refused?(:not_paid), do: true
   defp refused?(_unreachable), do: false
 

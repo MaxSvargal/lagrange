@@ -41,7 +41,10 @@ defmodule MyApp.Content.ChatConversation do
         query =
           cond do
             is_binary(user) and is_binary(visitor) ->
-              Ash.Query.filter(query, user_id == ^user or (is_nil(user_id) and visitor_id == ^visitor))
+              Ash.Query.filter(
+                query,
+                user_id == ^user or (is_nil(user_id) and visitor_id == ^visitor)
+              )
 
             is_binary(user) ->
               Ash.Query.filter(query, user_id == ^user)

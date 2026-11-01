@@ -26,7 +26,9 @@ defmodule MyApp.Chat do
 
   @doc "The conversation's messages, oldest first."
   def messages(nil), do: []
-  def messages(conversation), do: Ash.load!(conversation, :messages, reuse_values?: false).messages
+
+  def messages(conversation),
+    do: Ash.load!(conversation, :messages, reuse_values?: false).messages
 
   @doc "Counts a message toward the person's hourly limit, or says when they may write again."
   def admit(person) do
@@ -51,9 +53,14 @@ defmodule MyApp.Chat do
   def say(conversation, person, text) do
     conversation =
       conversation ||
-        Ash.create!(ChatConversation, %{visitor_id: visitor_id(person), user_id: user_id(person)}, action: :start)
+        Ash.create!(ChatConversation, %{visitor_id: visitor_id(person), user_id: user_id(person)},
+          action: :start
+        )
 
-    Ash.create!(ChatMessage, %{conversation_id: conversation.id, role: :user, content: text}, action: :add)
+    Ash.create!(ChatMessage, %{conversation_id: conversation.id, role: :user, content: text},
+      action: :add
+    )
+
     conversation
   end
 
@@ -69,15 +76,23 @@ defmodule MyApp.Chat do
       system: system(person, question && question.content),
       model: System.get_env("AI_MODEL"),
       tools: assistant(:tools, [person], []),
-      run_tool: fn name, input -> assistant(:run, [person, name, input], {:error, "No tools."}) end,
+      run_tool: fn name, input ->
+        assistant(:run, [person, name, input], {:error, "No tools."})
+      end,
       on_text: on_text
     ]
 
-    with {:ok, %{text: text, proposals: proposals}} <- LagrangeAi.Chat.turn(history(messages), opts) do
+    with {:ok, %{text: text, proposals: proposals}} <-
+           LagrangeAi.Chat.turn(history(messages), opts) do
       {:ok,
        Ash.create!(
          ChatMessage,
-         %{conversation_id: conversation.id, role: :assistant, content: text, proposals: proposals},
+         %{
+           conversation_id: conversation.id,
+           role: :assistant,
+           content: text,
+           proposals: proposals
+         },
          action: :add
        )}
     end
@@ -109,7 +124,9 @@ defmodule MyApp.Chat do
 
   defp history(messages) do
     messages
-    |> Enum.filter(&(&1.role in [:user, :assistant] and is_binary(&1.content) and &1.content != ""))
+    |> Enum.filter(
+      &(&1.role in [:user, :assistant] and is_binary(&1.content) and &1.content != "")
+    )
     |> Enum.take(-@kept)
     |> Enum.map(&%{"role" => Atom.to_string(&1.role), "content" => &1.content})
   end
