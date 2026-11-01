@@ -68,7 +68,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     package(tmp, "fr305a_app", app, baseline: "", compile: true)
 
     assert class(tmp, "fr305a_pkg", {Fr305A.Rates, :lookup, 0}) == :cross_package
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
 
     File.rm_rf!(Path.join(tmp, "packages/fr305a_app/_build"))
     assert class(tmp, "fr305a_pkg", {Fr305A.Rates, :lookup, 0}) == :dead
@@ -152,7 +152,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
 
     File.rm_rf!(Path.join(tmp, "tmp/canary"))
     assert class(tmp, "fr305d_pkg", {Fr305D.Pkg, :only_product, 0}) == :product
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
     assert_received {:mix_shell, :info, [report]} when is_binary(report)
     assert Enum.any?(drain([report]), &(&1 =~ "product rows unverified: 1"))
   end
@@ -227,7 +227,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
         compile: true
       )
 
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
 
     write(tmp, "tmp/canary/shop/mix.exs", "defmodule Shop.MixProject do\nend\n")
 
@@ -237,7 +237,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       "defmodule Shop do\n  def go, do: Fr305F.Pkg.adopted()\nend\n"
     )
 
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
     report = Enum.join(drain([]), "\n")
     assert report =~ "dead Fr305F.Pkg.adopted/0 no longer holds: it is product now"
     assert report =~ "product Fr305F.Pkg.dropped/0 no longer holds: it is dead now"

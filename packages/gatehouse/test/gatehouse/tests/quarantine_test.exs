@@ -68,7 +68,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
       assert {_blocking, 0} =
                System.cmd("mix", ["test" | excludes], cd: dir, env: env, stderr_to_stdout: true)
 
-      printed = capture_io(fn -> assert :ok = Quarantine.report([dir]) end)
+      printed = capture_io(fn -> assert {:warned, "flips" <> _} = Quarantine.report([dir]) end)
 
       assert printed =~ "flips under one seed"
       assert printed =~ "max"

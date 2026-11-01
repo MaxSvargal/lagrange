@@ -19,8 +19,12 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
     for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
 
     case failing do
-      [] -> Mix.shell().info("quarantine: clean")
-      findings -> Mix.raise("quarantine:\n" <> Enum.join(findings, "\n"))
+      [] ->
+        Mix.shell().info("quarantine: clean")
+        Gatehouse.Gates.reported(reported)
+
+      findings ->
+        Mix.raise("quarantine:\n" <> Enum.join(findings, "\n"))
     end
   end
 

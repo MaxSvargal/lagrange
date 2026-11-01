@@ -331,29 +331,39 @@ defmodule Gatehouse.Tests.Quarantine do
   end
 
   @doc """
-  The report-only lane: runs each suite's quarantined tests, prints each one with its owner,
-  date and outcome, and returns `:ok` whatever the outcomes. Options: `args:` and `env:`
+  The report-only lane: runs each suite's quarantined tests and prints each one with its owner,
+  date and outcome; `:ok`, or `{:warned, names}` when a test failed. Options: `args:` and `env:`
   (functions of the suite).
   """
-  @spec report([Path.t()], keyword()) :: :ok
+  @spec report([Path.t()], keyword()) :: :ok | {:warned, String.t()}
   def report(dirs, opts \\ []) do
-    for dir <- dirs, tags = tags(dir), tags != [] do
-      {output, status} = run(dir, opts)
-      failed = failed_tests(output)
-      IO.puts("quarantine: #{dir}, #{count(dir)} test(s), exit #{status}")
+    dirs
+    |> Enum.flat_map(&report_suite(&1, opts))
+    |> Gatehouse.Gates.reported()
+  end
 
-      for tag <- tags, test <- tag.tests do
-        outcome =
-          if Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed"
+  defp report_suite(dir, opts) do
+    case tags(dir) do
+      [] -> []
+      tags -> report_tags(dir, tags, opts)
+    end
+  end
 
-        release = if outcome == "passed", do: "  (a candidate for release)", else: ""
-        IO.puts("  #{test.name} (#{tag.owner}, #{tag.date}): #{outcome}#{release}")
-      end
+  defp report_tags(dir, tags, opts) do
+    {output, status} = run(dir, opts)
+    failed = failed_tests(output)
+    IO.puts("quarantine: #{dir}, #{count(dir)} test(s), exit #{status}")
 
-      if failed != [], do: IO.puts(output)
+    for tag <- tags, test <- tag.tests do
+      outcome =
+        if Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed"
+
+      release = if outcome == "passed", do: "  (a candidate for release)", else: ""
+      IO.puts("  #{test.name} (#{tag.owner}, #{tag.date}): #{outcome}#{release}")
     end
 
-    :ok
+    if failed != [], do: IO.puts(output)
+    failed
   end
 
   defp run(dir, opts) do

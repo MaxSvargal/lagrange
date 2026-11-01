@@ -2,7 +2,9 @@ defmodule Gatehouse.Catches do
   @moduledoc """
   The catch ledger: one row per step a gate ran, appended to
   `gatehouse/ledger.tsv` under the checkout's common git directory, which
-  every worktree shares and nothing commits (`verification/FR-078`).
+  every worktree shares and nothing commits (`verification/FR-078`). A
+  `warned` or `skipped` row ends with what it found or why it did not look
+  (`testing/FR-923`).
   """
 
   alias Gatehouse.Result
@@ -41,9 +43,17 @@ defmodule Gatehouse.Catches do
 
     for %Result{status: status} = result <- results, status != :earlier, into: "" do
       seconds = :erlang.float_to_binary(result.seconds / 1, decimals: 1)
-      Enum.join([time, gate, result.step.name, status, seconds, head], "\t") <> "\n"
+
+      Enum.join([time, gate, result.step.name, status, seconds, head | detail(result)], "\t") <>
+        "\n"
     end
   end
+
+  defp detail(%Result{status: status, message: message})
+       when status in [:warned, :skipped] and is_binary(message),
+       do: [String.replace(message, ~r/\s*[\n\t]\s*/, " ")]
+
+  defp detail(_result), do: []
 
   defp head(root) do
     case System.cmd("git", ~w(rev-parse --short HEAD), cd: root, stderr_to_stdout: true) do
