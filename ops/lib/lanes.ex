@@ -39,7 +39,8 @@ defmodule Ops.Lanes do
   packages and worktrees compile each shared dependency once. A source counts
   only when its graph holds the same optional dependencies of that
   dependency, which its build compiled against. A dependency a package's
-  `config/` configures, and a `lagrange_*` path dependency, is never seeded.
+  `config/` configures, and a path dependency, is never seeded: a path
+  dependency's optional modules follow the package that built it.
   """
   def seed_builds(root, dirs) do
     optional = optional_deps(root)
@@ -62,8 +63,7 @@ defmodule Ops.Lanes do
           lib = Path.join(dir, "_build/test/lib"),
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
-          not String.starts_with?(dep, "lagrange"),
-          MapSet.member?(graph, dep),
+          graph[dep] == :hex,
           File.dir?(Path.join([lib, dep, "ebin"])),
           key = {dep, held(optional, dep, graph)},
           reduce: %{} do
@@ -73,7 +73,7 @@ defmodule Ops.Lanes do
     for {dir, graph} <- targets,
         lib = Path.join([root, dir, "_build/test/lib"]),
         configured = configured(Path.join(root, dir)),
-        dep <- graph,
+        {dep, :hex} <- graph,
         dep not in configured,
         source = sources[{dep, held(optional, dep, graph)}],
         target = Path.join(lib, dep),
@@ -95,12 +95,13 @@ defmodule Ops.Lanes do
     end
   end
 
-  defp held(optional, dep, graph), do: Enum.filter(Map.get(optional, dep, []), &(&1 in graph))
+  defp held(optional, dep, graph),
+    do: Enum.filter(Map.get(optional, dep, []), &Map.has_key?(graph, &1))
 
   defp graph(dir, root, read) do
     required = lock_deps(root, &(!&1[:optional]))
     test? = &(&1[:only] == nil or :test in List.wrap(&1[:only]))
-    walk(Enum.map(project_deps(read, dir, test?), &{&1, dir}), required, read, MapSet.new())
+    walk(Enum.map(project_deps(read, dir, test?), &{&1, dir}), required, read, %{})
   end
 
   defp walk([], _required, _read, graph), do: graph
@@ -109,17 +110,17 @@ defmodule Ops.Lanes do
     name = to_string(name)
 
     cond do
-      MapSet.member?(graph, name) ->
+      Map.has_key?(graph, name) ->
         walk(rest, required, read, graph)
 
       path = opts[:path] ->
         dir = Path.expand(path, base)
         children = project_deps(read, dir, &(&1[:only] == nil and !&1[:optional]))
-        walk(Enum.map(children, &{&1, dir}) ++ rest, required, read, MapSet.put(graph, name))
+        walk(Enum.map(children, &{&1, dir}) ++ rest, required, read, Map.put(graph, name, :path))
 
       true ->
         children = for dep <- Map.get(required, name, []), do: {{dep, []}, base}
-        walk(children ++ rest, required, read, MapSet.put(graph, name))
+        walk(children ++ rest, required, read, Map.put(graph, name, :hex))
     end
   end
 
