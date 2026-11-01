@@ -235,18 +235,46 @@ defmodule Lagrange.Product.WiringTest do
       """
     })
 
-    File.cd!(product, fn ->
-      Igniter.new()
-      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
-      |> Igniter.do_or_dry_run(yes: true)
+    config = File.read!(Path.join(product, "config/config.exs"))
+    {stderr, status} = upgrade_exit(product)
+
+    assert status == {:shutdown, 1}
+    assert stderr =~ "#{locator}:2 names lagrange.exs, which the upgrade removes"
+    assert File.exists?(Path.join(product, "lagrange.exs"))
+    assert File.read!(Path.join(product, "config/config.exs")) == config
+
+    assert {locator, 2, "names lagrange.exs, which the upgrade removes"} in Wiring.findings(
+             product
+           )
+  end
+
+  @tag subject: "platform/FR-090/an-upgrade-with-nothing-left-returns"
+  test "the upgrade returns when no source names lagrange.exs", %{product: product} do
+    ExUnit.CaptureIO.capture_io(fn ->
+      File.cd!(product, fn -> Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]) end)
     end)
 
-    assert File.exists?(Path.join(product, "lagrange.exs"))
+    refute File.exists?(Path.join(product, "lagrange.exs"))
+    assert Wiring.findings(product) == []
+  end
 
-    assert [
-             {"lagrange.exs", 1, _checkout},
-             {^locator, 2, "names lagrange.exs, which the upgrade removes"}
-           ] = Wiring.findings(product)
+  defp upgrade_exit(product) do
+    parent = self()
+
+    stderr =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        ExUnit.CaptureIO.capture_io(fn ->
+          File.cd!(product, fn ->
+            send(
+              parent,
+              {:exit, catch_exit(Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]))}
+            )
+          end)
+        end)
+      end)
+
+    assert_received {:exit, status}
+    {stderr, status}
   end
 
   @forms [

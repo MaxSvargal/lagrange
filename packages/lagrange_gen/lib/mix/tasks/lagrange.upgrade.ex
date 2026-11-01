@@ -11,9 +11,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   (`deployment/FR-095`), then `mix precommit`, and writes the commit message to
   `tmp/lagrange_upgrade_message.txt`: the new ref, `git log --oneline` between
   the refs over the product's packages and the CHANGELOG lines they added.
-  It does not commit, and exits non-zero when a step fails. When `deps.update` or an
-  upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange` back at the old
-  ref, so running it again applies every step; `--from <ref>` names the ref the
+  It does not commit, and exits non-zero when a step fails. An upgrader that cannot
+  finish fails, naming each place it left by file and line (`platform/FR-090`). When
+  `deps.update` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
+  back at the old ref, so running it again applies every step; `--from <ref>` names the ref the
   product's sources were last upgraded from, for a product whose pin moved without
   its upgraders.
 
@@ -23,7 +24,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   ref must be on one of its branches. The task runs from the pinned framework, so
   a fix to it applies only after the pin has moved past that fix once.
   `--dry-run` writes nothing: it prints the pin's diff, the upgraders it would
-  run and the message. `--json` prints the steps and their results as JSON.
+  run and the message. `--json` prints the steps and their results as JSON, a failed
+  step with the output it would otherwise have printed.
 
   ```bash
   #{@example}
@@ -165,11 +167,19 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp step(name, args, quiet?, env \\ []) do
     command = Enum.join(["mix" | args], " ")
 
-    case Mix.shell().cmd(command, quiet: quiet? == true, env: child_env() ++ env) do
-      0 -> %{step: name, result: "ok"}
-      status -> %{step: name, result: "failed", exit: status}
+    case shell(command, quiet?, child_env() ++ env) do
+      {_output, 0} -> %{step: name, result: "ok"}
+      {nil, status} -> %{step: name, result: "failed", exit: status}
+      {output, status} -> %{step: name, result: "failed", exit: status, output: output}
     end
   end
+
+  defp shell(command, true, env) do
+    {output, status} = System.shell(command, env: env, stderr_to_stdout: true)
+    {String.replace_invalid(output), status}
+  end
+
+  defp shell(command, _printing, env), do: {nil, Mix.shell().cmd(command, env: env)}
 
   defp from_checkout(mix_exs) do
     case Regex.run(@url, mix_exs) do
