@@ -406,6 +406,8 @@ fun Gatehouse.SourceRules.run/1
 fun Gatehouse.SourceRules.seam/2
 fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
+fun Gatehouse.StepRun.main/1
+fun Gatehouse.StepRun.main/2
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
@@ -636,6 +638,7 @@ module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
+module Gatehouse.StepRun
 module Gatehouse.Steps
 module Gatehouse.Table
 module Gatehouse.Tests.Affected
@@ -676,6 +679,7 @@ module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
+module Mix.Tasks.Gatehouse.Step
 module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table
 module Mix.Tasks.Gatehouse.Tier

@@ -205,6 +205,7 @@ own-package Gatehouse.SourceRules.cut/3
 own-package Gatehouse.SourceRules.main/3
 own-package Gatehouse.SourceRules.names/1
 own-package Gatehouse.SourceRules.run/1
+own-package Gatehouse.StepRun.main/2
 own-package Gatehouse.Steps.build/1
 own-package Gatehouse.Steps.defaults/1
 own-package Gatehouse.Table.check/4

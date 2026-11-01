@@ -371,6 +371,7 @@ defmodule Ops.Gates do
           "ops/baselines/rule_tests.tsv",
           "packages/gatehouse/lib/gatehouse/tests/rule_tests.ex"
         ],
+        check: Gatehouse.Tests.RuleTests,
         run: fn _argv -> Gatehouse.Gates.check!(Gatehouse.Tests.RuleTests, @root) end,
         fix:
           {:edit,

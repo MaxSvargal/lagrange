@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.step NAME [--format json]` runs one gate step alone and
+  prints each finding's `rule`, `file`, `line`, `message`, `fix` and `blocks`;
+  it exits 0 when the step passes or only reports and 1 when it blocks.
+  `Gatehouse.Step` gains `check:`, the check behind the step.
 - A keyword `gates:` names `:ash_codegen`, `:sobelow` and `:source_rules`,
   each configured in `.gatehouse.exs` and checking nothing until it is:
   `ash_codegen: [projects: [{dir, app | [app]}]]` (`Gatehouse.AshCodegen`),

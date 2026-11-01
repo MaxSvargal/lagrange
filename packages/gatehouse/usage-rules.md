@@ -6,6 +6,8 @@
   `gatehouse.run prepush`, and run `mix precommit` before each commit.
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
+- `mix gatehouse.step NAME [--format json]` runs one step alone for another
+  runner: exit 0 when it passes or only reports, 1 when it blocks.
 - `mix gatehouse.fix` runs each failed step's fix; a step whose fix is text
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test

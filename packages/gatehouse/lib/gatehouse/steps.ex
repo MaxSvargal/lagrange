@@ -111,6 +111,7 @@ defmodule Gatehouse.Steps do
       checks:
         "each package's size, config reads and lone behaviours under their ceilings; overflow is reported",
       command: "gatehouse.complexity",
+      check: Gatehouse.Complexity,
       run: task("gatehouse.complexity"),
       fix:
         {:edit,
@@ -211,6 +212,7 @@ defmodule Gatehouse.Steps do
   def step({name, check}) when is_atom(check) do
     %Step{
       name: to_string(name),
+      check: check,
       checks: summary(check),
       run: fn _argv -> run_check(name, check) end,
       fix: {:edit, "each file:line above"}
