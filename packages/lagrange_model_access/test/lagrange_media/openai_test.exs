@@ -67,10 +67,7 @@ defmodule LagrangeMedia.OpenAITest do
     end
   end
 
-  @tag subject: [
-         "LagrangeMedia.Providers.OpenAI.submit/2/unreachable-provider",
-         "model-access/FR-056/S3"
-       ]
+  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/unreachable-provider"
   test "an unreachable provider is :unreachable" do
     opts = Script.opts(:complete)
     Req.Test.stub(OpenAI, &Req.Test.transport_error(&1, :econnrefused))
