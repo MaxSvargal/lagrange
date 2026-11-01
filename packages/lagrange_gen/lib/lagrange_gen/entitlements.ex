@@ -17,9 +17,14 @@ defmodule LagrangeGen.Entitlements do
       spell = &LagrangeGen.Accounts.spell(&1, app)
 
       %{
-        "lib/#{app}/accounts/refusal.ex" => spell.(refusal()),
-        "lib/#{app}/accounts/checks/entitled.ex" => spell.(entitled(organizations?)),
-        "lib/#{app}/accounts/changes/within.ex" => spell.(within(organizations?))
+        "lib/#{app}/accounts/refusal.ex" => spell.(template("refusal.ex")),
+        "lib/#{app}/accounts/checks/entitled.ex" =>
+          spell.(template("entitled.ex", organizations?: organizations?)),
+        "lib/#{app}/accounts/changes/within.ex" =>
+          "within.ex"
+          |> template()
+          |> String.replace("MY_APP_SUBSCRIBERS", subscribers(organizations?))
+          |> spell.()
       }
       |> Map.merge(files, fn _path, _new, kept -> kept end)
       |> resources(app)
@@ -146,154 +151,9 @@ defmodule LagrangeGen.Entitlements do
     ])
   end
 
-  @doc "`MyApp.Accounts.Refusal`: what a plan does not allow, said with where to change it."
-  def refusal do
-    ~S'''
-    defmodule MyApp.Accounts.Refusal do
-      @moduledoc "An operation the subscriber's plan does not allow, and where to change that."
+  defp subscribers(true), do: "organizations"
+  defp subscribers(false), do: "users"
 
-      use Splode.Error, fields: [:explain, :link], class: :forbidden
-
-      def message(%{explain: explain}), do: explain
-
-      @doc "The refusal `error` carries, or nil."
-      def find(%__MODULE__{} = refusal), do: refusal
-      def find(%{errors: errors}) when is_list(errors), do: Enum.find_value(errors, &find/1)
-      def find(_error), do: nil
-    end
-    '''
-  end
-
-  @doc "`MyApp.Accounts.Checks.Entitled`, for an application with or without organizations."
-  def entitled(organizations?) do
-    {subscriber, role} =
-      if organizations? do
-        {"""
-           defp subscriber(_actor, %{tenant: organization}) when is_binary(organization), do: organization
-           defp subscriber(_actor, _subject), do: nil
-         """,
-         """
-           defp role_allows?(%{id: user_id}, organization, operation) do
-             case MyApp.Accounts.Teams.role(user_id, organization) do
-               nil -> false
-               role -> MyApp.Accounts.Roles.allowed?(role, operation)
-             end
-           end
-
-           defp role_allows?(_actor, _organization, _operation), do: false
-         """}
-      else
-        {"""
-           defp subscriber(%{id: user_id}, _subject) when is_binary(user_id), do: user_id
-           defp subscriber(_actor, _subject), do: nil
-         """,
-         """
-           defp role_allows?(_actor, _subscriber, _operation), do: true
-         """}
-      end
-
-    """
-    defmodule MyApp.Accounts.Checks.Entitled do
-      @moduledoc \"\"\"
-      The subscriber's plan grants the operation. A role
-      that may not run it is left to `Checks.Role`; a plan that does not grant
-      it refuses with where to change the plan.
-      \"\"\"
-
-      use Ash.Policy.SimpleCheck
-
-      @entitlements MyApp.Billing.Entitlements
-
-      @impl true
-      def describe(_opts), do: "the subscriber's plan grants the operation"
-
-      @impl true
-      def match?(actor, %{subject: subject, action: %{name: operation}}, _opts) do
-        with subscriber when is_binary(subscriber) <- subscriber(actor, subject),
-             true <- role_allows?(actor, subscriber, operation),
-             true <- Code.ensure_loaded?(@entitlements),
-             {:refused, refusal} <- apply(@entitlements, :check, [subscriber, operation]) do
-          {:error, refusal}
-        else
-          _allowed -> true
-        end
-      end
-
-      def match?(_actor, _context, _opts), do: true
-
-    #{subscriber}
-    #{role}end
-    """
-  end
-
-  @doc "`MyApp.Accounts.Changes.Within`: a create under the plan's limit for its rows."
-  def within(organizations?) do
-    table = if organizations?, do: "organizations", else: "users"
-
-    ~S'''
-    defmodule MyApp.Accounts.Changes.Within do
-      @moduledoc """
-      A create stays within the subscriber's plan limit for its rows. The count runs in the create's
-      transaction with the subscriber's row locked, so two creates cannot
-      both take the last place.
-      """
-
-      use Ash.Resource.Change
-
-      require Ash.Query
-
-      @entitlements MyApp.Billing.Entitlements
-
-      @impl true
-      def change(changeset, opts, context) do
-        Ash.Changeset.before_action(changeset, fn changeset ->
-          key = opts[:key] || changeset.resource |> Module.split() |> List.last()
-
-          with subscriber when is_binary(subscriber) <- subscriber(changeset, opts, context),
-               true <- Code.ensure_loaded?(@entitlements),
-               {limit, plan} when is_integer(limit) <- apply(@entitlements, :limit, [subscriber, key]),
-               :ok <- lock(subscriber),
-               count when count >= limit <- count(changeset, opts, subscriber) do
-            Ash.Changeset.add_error(changeset, apply(@entitlements, :over_limit, [subscriber, key, limit, plan]))
-          else
-            _within -> changeset
-          end
-        end)
-      end
-
-      defp subscriber(changeset, opts, context) do
-        cond do
-          attribute = opts[:subscriber] -> Ash.Changeset.get_attribute(changeset, attribute)
-          is_binary(changeset.tenant) -> changeset.tenant
-          match?(%{id: id} when is_binary(id), context.actor) -> context.actor.id
-          true -> nil
-        end
-      end
-
-      defp lock(subscriber) do
-        {:ok, id} = Ecto.UUID.dump(subscriber)
-        MyApp.Repo.query!("SELECT 1 FROM __TABLE__ WHERE id = $1 FOR UPDATE", [id])
-        :ok
-      end
-
-      defp count(changeset, opts, subscriber) do
-        case opts[:subscriber] do
-          nil ->
-            query =
-              if is_binary(changeset.tenant),
-                do: changeset.resource,
-                else: Ash.Query.filter(changeset.resource, user_id == ^subscriber)
-
-            Ash.count!(query, tenant: changeset.tenant, authorize?: false)
-
-          attribute ->
-            changeset.resource
-            |> Ash.Query.filter(^ref(attribute) == ^subscriber)
-            |> Ash.count!(authorize?: false)
-        end
-      end
-    end
-    '''
-    |> String.replace("__TABLE__", table)
-  end
+  defp template(file, flags \\ []),
+    do: LagrangeGen.Template.read(:lagrange_gen, "entitlements/" <> file, flags)
 end

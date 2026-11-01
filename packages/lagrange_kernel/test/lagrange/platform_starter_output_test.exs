@@ -19,6 +19,10 @@ defmodule Lagrange.Platform.StarterOutputTest do
   @tag scenario: "platform/FR-098/S3"
   test "the extension" do
     golden("extension", Extension.files("lagrange_shop"))
-    golden("extension_packages", Extension.files("lagrange_shop", packages: "..", capability: "shop"))
+
+    golden(
+      "extension_packages",
+      Extension.files("lagrange_shop", packages: "..", capability: "shop")
+    )
   end
 end

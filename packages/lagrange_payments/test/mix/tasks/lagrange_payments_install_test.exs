@@ -30,6 +30,9 @@ defmodule Mix.Tasks.LagrangePayments.InstallTest do
 
   @tag scenario: "platform/FR-098/S3"
   test "a project with a cart" do
-    golden("payments_cart", installed(%{"lib/shop_floor/cart.ex" => "defmodule ShopFloor.Cart do\nend\n"}))
+    golden(
+      "payments_cart",
+      installed(%{"lib/shop_floor/cart.ex" => "defmodule ShopFloor.Cart do\nend\n"})
+    )
   end
 end

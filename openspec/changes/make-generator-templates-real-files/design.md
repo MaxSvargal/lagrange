@@ -35,6 +35,16 @@ A raw parse of the 49 Elixir templates fails on 38, all eex, `repo.ex.eex` among
 
 `priv/base` is walked with `priv/templates`, and keeps its directory, since the verification spec and its readers name it.
 
+### D5. Reading a template
+
+`LagrangeGen.Template.read(app, path, flags)` reads `priv/templates` at run time, the way kernel's starter does, and settles `# template: if flag?` blocks. Variant files were not needed: every difference between two branches fit a block, and a block keeps the two side by side.
+
+The zero-argument `Sources` functions are gone, not wrapped. `Subscriptions.Sources` went with them. What remains in a `Sources` module fills a placeholder or adds a fragment to a file already there, such as a route.
+
+The AI installers and `Entitlements` moved too, by the same codemod, though the tasks name only `sources.ex` and payments. They held heredocs opening `defmodule MyApp`, and moving them leaves the rule of D3 no dated list to keep.
+
+`mix igniter.install lagrange_payments@path:...` fails inside Igniter 0.8.5 before any installer runs: `Igniter.Util.Info.add_deps` writes a path dependency it cannot parse. So task 2.2 ran `mix lagrange_payments.install --yes` and `mix lagrange_ai.install.chat --yes` in a real project with the dependency declared, the task `igniter.install` composes.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |
