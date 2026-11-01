@@ -19,7 +19,8 @@ defmodule Gatehouse.PackageSurface do
   `data <file> <form>` and `env <file> <count>` rows; `<package>/options.ceiling`
   holds `options <n>`. Both only shrink. A `product` row records the last run
   that read the products; with none to read, or while a checkout's
-  `mix.lock` lacks the `product_lock:` entry, it is kept, unverified.
+  `mix.lock` lacks the `product_lock:` entry, it is kept, unverified. What a
+  product checkout holds is only reported: the tree alone decides the verdict.
 
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
   the package directories, `.` for a single project), `consumers:` (globs
@@ -178,7 +179,7 @@ defmodule Gatehouse.PackageSurface do
     allowed = read_baseline(path).rows
 
     for {{module, name, arity}, %{class: :own_package, hidden?: false}} <-
-          Enum.sort(classes(package_root, uses)),
+          Enum.sort(classes(package_root, tree_only(uses))),
         File.exists?(path),
         row = "#{@classes.own_package} #{inspect(module)}.#{name}/#{arity}",
         row not in allowed,
@@ -824,14 +825,21 @@ defmodule Gatehouse.PackageSurface do
       for {file, line, variable} <- os_env_reads(package_root, exempt),
           do: "#{file}:#{line} reads the OS env #{variable} (platform/FR-070)"
 
-    rows ++ unverified ++ env ++ dsl_errors ++ over ++ os_env
+    moved = stale_rows(package_root, uses) -- stale(package_root, uses)
+
+    rows ++ unverified ++ env ++ dsl_errors ++ over ++ os_env ++ moved
   end
 
   @doc """
-  The rows of `<package_root>/surface.baseline` that no longer hold, each
-  named with its caller when it has one (`testing/FR-303`).
+  The rows of `<package_root>/surface.baseline` that no longer hold on this
+  tree, each named with its caller when it has one (`testing/FR-303`,
+  `testing/FR-305`).
   """
-  def stale(package_root, uses) do
+  def stale(package_root, uses), do: stale_rows(package_root, tree_only(uses))
+
+  defp tree_only(uses), do: uses |> Map.delete(:classes) |> Map.put(:products, nil)
+
+  defp stale_rows(package_root, uses) do
     case File.read(Path.join(package_root, @baseline)) do
       {:ok, text} ->
         {rows, _text} =
