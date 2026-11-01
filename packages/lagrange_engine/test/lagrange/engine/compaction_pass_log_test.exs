@@ -59,14 +59,16 @@ defmodule Lagrange.Engine.CompactionPassLogTest do
   @tag scenario: "deployment/FR-092/S2"
   test "a compaction pass logs what it archived", ctx do
     idle = [finished_run(ctx, 2), finished_run(ctx, 3)]
-    recent = finished_run(ctx, 1)
+    finished_run(ctx, 1)
     expected = idle |> Enum.map(&event_count/1) |> Enum.sum()
+    idle_ids = Enum.map(idle, & &1.id)
 
     now = DateTime.add(DateTime.utc_now(), 31 * @day, :second)
     Clock.Fake.bind(now)
 
+    # The pass reads every tenant's runs, and a test outside the sandbox may have committed some.
     Lagrange.Platform.TestRepo.update_all(
-      from(r in "engine_runs", where: r.id == type(^recent.id, Ecto.UUID)),
+      from(r in "engine_runs", where: r.id not in type(^idle_ids, {:array, Ecto.UUID})),
       set: [terminated_at: now]
     )
 
