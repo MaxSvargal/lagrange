@@ -27,6 +27,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     mix = source(igniter, "mix.exs")
     assert mix =~ ~s(precommit: ["gatehouse.run precommit"])
     assert mix =~ ~s(prepush: ["gatehouse.run prepush"])
+    assert mix =~ ~s(fix: ["gatehouse.fix"])
     assert mix =~ "gatehouse.merge_driver"
     assert mix =~ "precommit: :test"
     assert mix =~ "prepush: :test"

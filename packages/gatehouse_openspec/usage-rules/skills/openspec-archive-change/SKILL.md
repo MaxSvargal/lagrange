@@ -117,12 +117,10 @@ Archive a completed change in the experimental workflow.
 
 5. **Promote the change's scenario tests**
 
-   A scenario test lives inside the change directory because
-   `mix openspec.ash.verify` resolves a scenario's `test:` path relative to that
-   directory and refuses one outside it — a contract that could point at a test
-   in the daily suite would hand the implementing agent its own grader. That
-   containment also means the file stops running the moment the change is
-   archived, because no `test_paths` reaches into `openspec/`.
+   A scenario test lives inside the change directory, because a contract that
+   could point at a test in the daily suite would hand the implementing agent
+   its own grader. That containment also means the file stops running the moment the change is
+   archived, because no `test_paths` reaches into the OpenSpec tree (`openspec: [root:]` in `.gatehouse.exs`).
 
    So before moving anything, for every `*_test.exs` under `<changeRoot>/contract/`:
 
@@ -134,7 +132,7 @@ Archive a completed change in the experimental workflow.
      reword the moduledoc to say it was promoted out of this change. Then make it
      pass: a test frozen months ago often no longer compiles against the
      resources it was written for, and that drift is the reason this step exists.
-   - Either way, **append one row to `openspec/promoted.tsv`** for the file,
+   - Either way, **append one row to `<root>/promoted.tsv`** (`root` from `openspec: [root:]` in `.gatehouse.exs`) for the file,
      tab-separated: the archive target name (step 6), the test's path inside
      the change (`contract/<name>_test.exs`), and the path of the test that
      carries the behaviour now. Keep the rows sorted by change, then test.
@@ -194,7 +192,7 @@ Archive a completed change in the experimental workflow.
 - Use artifact graph (openspec status --json) for completion checking
 - Never block or ask on warnings: report them in the summary
 - Preserve .openspec.yaml when moving to archive (it moves with the directory)
-- Promote or account for every scenario test with a row in `openspec/promoted.tsv`, then `git rm -r <changeRoot>/contract`, before moving `changeRoot` — an archived scenario test stops running, and its behaviour must not stop being graded
+- Promote or account for every scenario test with a row in `<root>/promoted.tsv`, then `git rm -r <changeRoot>/contract`, before moving `changeRoot` — an archived scenario test stops running, and its behaviour must not stop being graded
 - Show clear summary of what happened
 - If sync is requested, run the `openspec-sync-specs` workflow inline (agent-driven)
 - Never archive while a spec sync is still in flight — run the sync inline and verify the main specs before moving `changeRoot`

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a
+  PreToolUse hook runs `mix precommit` before a `git commit` in a project with
+  `.gatehouse.exs`, a PostToolUse hook runs an edited test file, and the OpenSpec
+  skills ship from `usage-rules/skills`, which now read their paths from
+  `.gatehouse.exs`. `priv/claude_plugin/pawl/conf.sh` is a pawl adapter template.
+
 - `mix igniter.install gatehouse_openspec` (`mix gatehouse_openspec.install`)
   composes `gatehouse.install` and adds the `openspec:` section, an `openspec`
   prepush step, the `openspec.check` alias and the schema link on `mix setup`.

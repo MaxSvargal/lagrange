@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix igniter.install gatehouse"
     @moduledoc """
     Gives a Mix project its gates (`verification/FR-081`): a `.gatehouse.exs`,
-    the `precommit` and `prepush` aliases in the `test` environment, a
+    the `precommit`, `prepush` and `fix` aliases in the `test` environment, a
     `.gitattributes` line for each bookkeeping glob, and the merge driver
     registered in this clone and by `mix setup`. Run it again freely; a
     `.gatehouse.exs` already there stays as it is.
@@ -41,6 +41,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           else: Igniter.create_new_file(&1, ".gatehouse.exs", config())
       )
       |> then(&Enum.reduce(@gates, &1, fn gate, acc -> gate_alias(acc, gate) end))
+      |> Igniter.Project.TaskAliases.add_alias(:fix, ["gatehouse.fix"])
+      |> Igniter.Project.MixProject.update(:cli, [:preferred_envs, :fix], fn
+        nil -> {:ok, {:code, :test}}
+        zipper -> {:ok, zipper}
+      end)
       |> Igniter.Project.TaskAliases.add_alias(:setup, ["deps.get"])
       |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.merge_driver",
         if_exists: :append
