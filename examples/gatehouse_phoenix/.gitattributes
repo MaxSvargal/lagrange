@@ -1,0 +1,3 @@
+test.ceiling merge=bookkeeping
+complexity.ceiling merge=bookkeeping
+*.ceiling merge=bookkeeping
