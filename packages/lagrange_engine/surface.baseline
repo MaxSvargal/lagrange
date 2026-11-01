@@ -464,7 +464,6 @@ product Lagrange.Engine.Budget.hard_limit?/1
 product Lagrange.Engine.Budget.lift/2
 product Lagrange.Engine.Budget.open_call/2
 product Lagrange.Engine.Cancellation.cancel/3
-product Lagrange.Engine.Cancellation.cancel_flow_runs/1
 product Lagrange.Engine.Changes.NameASettledCall.placeholder/0
 product Lagrange.Engine.Checks.artifacts/5
 product Lagrange.Engine.Checks.before/3
@@ -859,6 +858,7 @@ product Lagrange.Tracing.enabled?/0
 product Lagrange.Tracing.insert_job/1
 product Lagrange.Tracing.last_export/0
 test-only Lagrange.Engine.Admission.reconcile/2
+test-only Lagrange.Engine.Cancellation.cancel_flow_runs/1
 test-only Lagrange.Engine.EventCatalogue.event_types/0
 test-only Lagrange.Engine.Executor.Request.digest/1
 test-only Lagrange.Engine.Flow.Conformance.assert_dropped/3
