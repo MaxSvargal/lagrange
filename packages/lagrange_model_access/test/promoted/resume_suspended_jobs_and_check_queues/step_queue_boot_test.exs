@@ -4,7 +4,7 @@ defmodule Lagrange.Promoted.ResumeSuspendedJobsAndCheckQueues.StepQueueBootTest 
 
   `agents/FR-494/S2` -- a step queue the job config lacks fails the boot.
   """
-  # Sync: app_env -- sets the engine's pipeline registry, which every layer publish reads.
+  # Sync: app_env -- sets the pipeline registry for the whole node.
   use ExUnit.Case, async: false
 
   defmodule Mark do
