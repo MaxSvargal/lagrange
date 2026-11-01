@@ -1,0 +1,11 @@
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-305/S4
+    test: test/gatehouse/package_surface/classes_test.exs
+    app: gatehouse
