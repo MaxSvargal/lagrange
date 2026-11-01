@@ -748,9 +748,9 @@ defmodule Gatehouse.PackageSurface do
   # -- the check -------------------------------------------------------------
 
   @doc """
-  `:ok`, printing as reported findings every unused export or option, data
-  form and env read `<package_root>/surface.baseline` does not hold, and an
-  option count over `<package_root>/options.ceiling`.
+  `:ok`, or `{:warned, count}` printing as reported findings every unused
+  export or option, data form and env read `<package_root>/surface.baseline`
+  does not hold, and an option count over `<package_root>/options.ceiling`.
   """
   def check(package_root, consumer_roots, exempt \\ []),
     do: check_with(package_root, uses(consumer_roots, package_root), exempt)
@@ -769,7 +769,7 @@ defmodule Gatehouse.PackageSurface do
         product's runtime config and pass the value as configuration.
         """)
 
-        :ok
+        {:warned, "#{relative(package_root, File.cwd!())}: #{length(problems)} reported"}
     end
   end
 
@@ -977,7 +977,7 @@ defmodule Gatehouse.PackageSurface do
       |> Enum.map(fn {:ok, result} -> result end)
 
     case for({:error, message} <- results, do: message) do
-      [] -> :ok
+      [] -> Gatehouse.Gates.reported(for {:warned, detail} <- results, do: detail)
       messages -> Mix.raise(Enum.join(messages, "\n"))
     end
   end
@@ -1105,12 +1105,12 @@ defmodule Gatehouse.PackageSurface do
 
       :ok
     else
-      check_with(package, uses, exempt)
+      outcome = check_with(package, uses, exempt)
 
       case {stale(package, uses), unhidden(package, uses)} do
         {[], []} ->
           Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
-          :ok
+          outcome
 
         {stale, unhidden} ->
           {:error,

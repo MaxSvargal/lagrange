@@ -228,6 +228,7 @@ defmodule Gatehouse.Steps do
 
       {:ok, text} ->
         Mix.shell().info([:yellow, "#{name}: reported\n", text])
+        {:warned, text}
 
       {:failed, text} ->
         {:error, "#{name}:\n" <> text}

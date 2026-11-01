@@ -96,8 +96,9 @@ defmodule Ops.Gates.Runs do
   def package_surface do
     Mix.Task.rerun("gatehouse.api", [])
     cheat_sheets()
-    Gatehouse.PackageSurface.main([], @root)
+    outcome = Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
+    outcome
   end
 
   defp cheat_sheets do
@@ -149,9 +150,14 @@ defmodule Ops.Gates.Runs do
       for {check, dir, finding} <- hard,
           do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
 
-    if findings == [],
-      do: Mix.shell().info("package_tests: #{length(dirs)} packages clean"),
-      else: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
+    if findings != [], do: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
+
+    Mix.shell().info("package_tests: #{length(dirs)} packages clean")
+
+    Gatehouse.Gates.reported(
+      for {check, dir, finding} <- reported,
+          do: "#{where(dir, finding)} #{check}: #{finding.detail}"
+    )
   end
 
   def package_repeat(runs) do

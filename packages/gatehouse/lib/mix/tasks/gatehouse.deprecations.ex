@@ -21,9 +21,15 @@ defmodule Mix.Tasks.Gatehouse.Deprecations do
     text = Enum.map_join(findings, "\n", &Gatehouse.Finding.describe/1)
 
     cond do
-      findings == [] -> Mix.shell().info("deprecations: none past its removal date")
-      Enum.any?(findings, & &1.blocking) -> Mix.raise("deprecations:\n" <> text)
-      true -> Mix.shell().info([:yellow, "deprecations: reported\n", text])
+      findings == [] ->
+        Mix.shell().info("deprecations: none past its removal date")
+
+      Enum.any?(findings, & &1.blocking) ->
+        Mix.raise("deprecations:\n" <> text)
+
+      true ->
+        Mix.shell().info([:yellow, "deprecations: reported\n", text])
+        {:warned, text}
     end
   end
 end

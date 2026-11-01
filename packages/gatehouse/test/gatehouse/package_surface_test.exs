@@ -119,7 +119,7 @@ defmodule Gatehouse.PackageSurfaceTest do
   end
 
   defp reported(fun) do
-    assert fun.() == :ok
+    assert {:warned, _} = fun.()
     assert_received {:mix_shell, :info, [report]}
     report
   end

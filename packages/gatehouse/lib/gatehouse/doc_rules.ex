@@ -333,6 +333,8 @@ defmodule Gatehouse.DocRules do
             "#{count} unenforced" <> if(ceiling, do: " (ceiling #{ceiling})", else: "")
         )
 
+        Gatehouse.Gates.reported(notes)
+
       {:error, lines} ->
         Mix.raise("""
         doc_rules:

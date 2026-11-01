@@ -209,9 +209,11 @@ fun Gatehouse.Gates.ledger/1
 fun Gatehouse.Gates.ledger/2
 fun Gatehouse.Gates.main/1
 fun Gatehouse.Gates.main/2
+fun Gatehouse.Gates.main/3
 fun Gatehouse.Gates.module/0
 fun Gatehouse.Gates.module/1
 fun Gatehouse.Gates.report/2
+fun Gatehouse.Gates.reported/1
 fun Gatehouse.Gates.run/1
 fun Gatehouse.Gates.run/2
 fun Gatehouse.Gates.run_check/2

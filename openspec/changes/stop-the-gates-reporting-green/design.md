@@ -37,6 +37,18 @@ The rule looks for `async: true` in a test that names `Sandbox.mode(_, :auto)`, 
 | Remote gate | The workflow itself, checked by `FR-925/S1` |
 | No async commits | Source rule in `precommit` |
 
+### D6. A warned step replays on unchanged state, a skipped step reruns
+
+The rerun ledger records `:ok` and `{:warned, detail}`, each under the step's tree and inputs. A warned row reports as `warned earlier` with its finding, so a retry neither clones the products again nor forgets what they said. It does not count as a catch again. A skipped step records nothing, because it never looked. Inputs that cannot be read (`nil`) record nothing and reuse nothing. Warned and skipped count as green when the ledger is removed after a run.
+
+### D7. Why a canary row can be reused
+
+The stamp is `git ls-remote` per product, so resolving costs one round trip and no clone. A product named in `ops/canary.exs` that cannot be fetched is `skipped`, not failed: the push gate cannot fix it, and FR-295 says a product never blocks.
+
+### D8. `test.quarantine` calls the task with `Mix.Task.rerun`
+
+The `quarantine` step runs `gatehouse.quarantine --check` first. `Mix.Task.run` runs a task once per VM, so through the alias the report lane answered `:noop` and never ran. That is the same false green this change exists for, so the step reruns the task.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |
