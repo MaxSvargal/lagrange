@@ -1428,6 +1428,10 @@ platform/FR-083	7d00911d8115
 	platform/FR-083/S3	177d5bf86400
 	platform/FR-083/S4	1e15ea1d097b
 	platform/FR-083/S5	8226f5eb5536
+platform/FR-098	8079df83f94f
+	platform/FR-098/S1	3f59d7908bb7
+	platform/FR-098/S2	f33d4042d5e2
+	platform/FR-098/S3	f13d306fc4b9
 routing/FR-034	d407657362c5
 	routing/FR-034/S1	b28649a30c4b
 	routing/FR-034/S2	d8a0c3b230ac
@@ -2241,7 +2245,7 @@ verification/FR-065	0a8c92e3b694
 	verification/FR-065/S3	40784a42c45c
 verification/FR-066	2fcf4fb15a2b
 	verification/FR-066/S1	b0b1dba37edd
-	verification/FR-066/S2	390fc851e26c
+	verification/FR-066/S2	1f7a9f3e92a0
 	verification/FR-066/S3	c28db6a256c9
 verification/FR-067	9f3bd765aa11
 	verification/FR-067/S1	be2f1e1f12c0
