@@ -55,15 +55,32 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   hostname kept across the pass is unrouted: the old routes go in the
   same write that installs their replacement.
 
-  `routes` are `RouteSource.routes/0` maps. Returns how many were written.
+  A configuration equal to the one read is not written: the proxy resets its
+  request counters on every write (`routing/FR-060`). `before_write:` is called
+  once for a changed configuration, before the post. A function it returns is
+  called after a successful post, never after a failed one.
+
+  `routes` are `RouteSource.routes/0` maps. Returns how many were placed.
   """
   @spec replace_routes([map()], keyword()) :: {:ok, non_neg_integer()} | {:error, term()}
   def replace_routes(routes, opts \\ []) do
     path = "/config/apps/http/servers/#{server(opts)}"
 
     with {:ok, config} <- read_server(path, opts),
-         :ok <- write_server(path, place(config, routes, opts), opts) do
+         :ok <- write_changed(path, config, place(config, routes, opts), opts) do
       {:ok, length(routes)}
+    end
+  end
+
+  defp write_changed(_path, config, config, _opts), do: :ok
+
+  defp write_changed(path, _config, placed, opts) do
+    before_write = Keyword.get(opts, :before_write, fn -> nil end)
+    after_write = before_write.()
+
+    with :ok <- write_server(path, placed, opts) do
+      if is_function(after_write, 0), do: after_write.()
+      :ok
     end
   end
 

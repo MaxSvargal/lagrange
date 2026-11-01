@@ -19,4 +19,5 @@ prepush:
   timeout: 90m
   script:
     - mix deps.get
+    - mix archive.install hex phx_new --force
     - mix prepush

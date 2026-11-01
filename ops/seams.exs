@@ -13,6 +13,12 @@
     "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   ],
   "http_seam" => %{
+    "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
+      "an operator's mix task that reads public package indexes; it never " <>
+        "runs in a product, and the kernel depends on this package, not the reverse",
+    "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
+      "an operator's mix task that refreshes a checked-in catalog; it never " <>
+        "runs in a product",
     "packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex" =>
       "writes routes to the edge proxy's admin API over a unix socket, which " <>
         "Finch dials and Lagrange.Http's options do not; it is this platform's " <>
@@ -172,6 +178,8 @@
         "run's own stage list, which the code interface reads whole"
   },
   "req_through_http" => [
+    "packages/lagrange_host/lib/mix/tasks/services.outdated.ex",
+    "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex",
@@ -181,6 +189,8 @@
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
   ],
   "no_runtime_atoms" => %{
+    "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
+      "names the move modules a release's own migration source lists, at setup",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>
@@ -358,6 +368,14 @@
       "links out of a storage root to test confinement; no link targets an ancestor"
   },
   "tmp_dir" => %{
+    "packages/gatehouse/test/gatehouse/runners_test.exs" =>
+      "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
+    "packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs" =>
+      "`phx.new` makes a project that must sit outside this umbrella",
+    "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
+      "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",
+    "packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_install_test.exs" =>
+      "runs `git init` for a tree that must sit outside this repository",
     "ops/test/gates/old_names_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "ops/test/seed_builds_test.exs" =>

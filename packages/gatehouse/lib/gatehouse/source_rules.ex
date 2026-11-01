@@ -104,6 +104,18 @@ defmodule Gatehouse.SourceRules do
 
   defp describe(f), do: "#{f.file}#{if f.line, do: ":#{f.line}"}: #{f.rule}: #{f.message}"
 
+  @doc """
+  Runs `main/3` over the rule modules `source_rules: [modules:]` in `root`'s
+  `.gatehouse.exs` names, leaving out the paths matching its `exclude:`
+  regexes. An unset section runs no rule.
+  """
+  def run(root \\ Gatehouse.Config.root()) do
+    section = Gatehouse.Config.section(:source_rules, root)
+    modules = Keyword.get(section, :modules, [])
+    Enum.each(modules, &Code.ensure_loaded!/1)
+    main(modules, root, exclude: section[:exclude], config_root: root)
+  end
+
   @doc "The names of the rules of `modules`."
   def names(modules), do: for(module <- modules, rule <- module.rules(), do: rule.name)
 

@@ -16,7 +16,7 @@ defmodule LagrangeWebKit.DevTasksCompiledOutTest do
     end
   end
 
-  @tag subject: "LagrangeWebKit/dev-tasks-compiled-out-of-prod"
+  @tag scenario: "testing/FR-087/S4"
   test "testing/FR-087/S4: dev/mix_tasks is compiled in :dev and :test, not :prod" do
     assert "dev/mix_tasks" in elixirc_paths(:dev)
     assert "dev/mix_tasks" in elixirc_paths(:test)

@@ -17,6 +17,7 @@ defmodule LagrangeWeb.Shell.Chat do
   alias LagrangeWeb.Shell.UI.Button
   alias LagrangeWeb.Shell.UI.ScrollArea
   alias LagrangeWeb.Shell.UI.Separator
+  alias LagrangeWeb.Shell.UI.Skeleton
   alias LagrangeWeb.Shell.Waiting
 
   attr(:selected_conversation_id, :string, default: nil)
@@ -132,9 +133,32 @@ defmodule LagrangeWeb.Shell.Chat do
         {render_slot(@plan)}
         <Separator.separator :if={@plan != []} />
         <div data-part="transcript-region" class="relative flex min-h-0 flex-1 flex-col">
+          <div
+            id="studio-transcript-skeleton"
+            aria-hidden="true"
+            data-part="transcript-skeleton"
+            data-optimistic-stand-in="skeleton"
+            class="pointer-events-none absolute inset-0 flex flex-col gap-ax-300 p-ax-100 opacity-0"
+          >
+            <Skeleton.skeleton class="h-4 w-3/4" />
+            <Skeleton.skeleton class="h-4 w-full" />
+            <Skeleton.skeleton class="h-4 w-2/3" />
+          </div>
+          <div
+            id="studio-transcript-copy"
+            inert
+            aria-hidden="true"
+            phx-update="ignore"
+            phx-hook=".TranscriptCopy"
+            data-part="transcript-copy"
+            data-optimistic-stand-in="copy"
+            class="pointer-events-none absolute inset-0 overflow-hidden p-ax-100 opacity-0"
+          >
+          </div>
           <ScrollArea.scroll_area
             id="studio-transcript-scroll"
             data-part="transcript-scroll"
+            data-transcript-of={@selected_conversation_id}
             phx-hook=".TranscriptScroll"
             class="min-h-0 flex-1"
           >
@@ -189,6 +213,10 @@ defmodule LagrangeWeb.Shell.Chat do
             </Button.button>
           </div>
         </div>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".TranscriptCopy">
+          import hook from "@/js/studio/chat/transcript_copy";
+          export default hook;
+        </script>
         <script :type={Phoenix.LiveView.ColocatedHook} name=".TranscriptScroll">
           import hook from "@/js/studio/chat/transcript_scroll.js";
           export default hook;

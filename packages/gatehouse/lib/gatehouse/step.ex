@@ -3,8 +3,9 @@ defmodule Gatehouse.Step do
   One gate step: what it checks, how to run it, its prerequisites, the steps
   it starts after (`nil`: the step listed before it), its diff scope (the
   `paths:` globs it reads, or a `scope:` the project's planner decides), its
-  fix, and what it guards (`:isolation` or `:security`, which keeps it off
-  a demotion report).
+  fix, what it guards (`:isolation` or `:security`, which keeps it off a
+  demotion report), and the `Gatehouse.Check` behind it, whose findings
+  `mix gatehouse.step` reports one by one.
 
   A fix is `{:run, command}`, a command with no judgment that `mix
   gatehouse.fix` runs; `{:command, command}`, one a person decides to run; or
@@ -16,6 +17,7 @@ defmodule Gatehouse.Step do
     :run,
     :fix,
     :command,
+    :check,
     checks: "",
     needs: [],
     after: nil,
@@ -30,6 +32,7 @@ defmodule Gatehouse.Step do
           run: ([String.t()] -> term()),
           fix: fix(),
           command: String.t() | nil,
+          check: module() | nil,
           checks: String.t(),
           needs: [String.t()],
           after: [String.t()] | nil,

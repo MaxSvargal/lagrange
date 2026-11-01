@@ -3,6 +3,21 @@
 ## Unreleased
 
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
+- `mix services.outdated` names each `LAGRANGE_*` pin behind
+  a newer patch of its series and prints the lines to paste. It reads the
+  framework's `services.env` with the product's merged over it, or one file with
+  `--pin`, and compares only the pins it finds. A tag without a version is
+  compared by digest. A file with no `LAGRANGE_*` pin is refused.
+- `host.converge` reaches the hosts through a SOCKS5 proxy named by
+  `LAGRANGE_HOST_PROXY` or `LAGRANGE_HOST_PROXY_FILE`, with a control path
+  directory per proxy.
+- `platform`: with `PLATFORM_DB_MIGRATOR_PASSWORD` set, the release setup units
+  migrate as the migrator role: `migrator.env` now sets a URL-encoded
+  `DATABASE_URL`, which the product's runtime reads, instead of
+  `AXONN_DB_USER` and `AXONN_DB_PASSWORD`, which nothing read. Handing an
+  existing database to the migrator no longer takes `CONNECT` from the app
+  role, and moves the app role's functions, types and extensions along with
+  its tables. A manual `Release.rollback` needs the same `DATABASE_URL`.
 - `platform`: a failed write of the release environment says why without
   printing a value: the template is rendered again with every secret and
   existing value empty, and a failure only the real values cause reports its
@@ -47,6 +62,8 @@
 
 ### Breaking
 
+- `LagrangeHost.Proxy` `env/0`, `env/1`, `target/0` and `target/1` are internal;
+  they were public only between commits of this unreleased version.
 - The framework-owned `axonn` names are `lagrange` names (`deployment/FR-099`).
   Until 2026-12-31 an inventory, host script or `services.env` under the old
   names still works, with one line naming the new ones; `mix lagrange.upgrade`

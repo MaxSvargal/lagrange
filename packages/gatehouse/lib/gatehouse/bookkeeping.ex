@@ -59,6 +59,9 @@ defmodule Gatehouse.Bookkeeping do
           tail: [String.t()]
         }
 
+  @doc "The `kinds:` of a project that names none."
+  def default_kinds, do: @defaults[:kinds]
+
   @doc "The `bookkeeping:` section of the project at `root`, cached until `.gatehouse.exs` changes."
   @spec settings(Path.t()) :: settings()
   def settings(root \\ Gatehouse.Config.root()) do

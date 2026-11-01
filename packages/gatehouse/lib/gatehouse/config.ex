@@ -25,6 +25,8 @@ defmodule Gatehouse.Config do
     :mutation,
     :shell,
     :source_rules,
+    :ash_codegen,
+    :sobelow,
     :brief,
     :codemap,
     :maintain,
@@ -45,6 +47,9 @@ defmodule Gatehouse.Config do
       true -> find(Path.dirname(dir))
     end
   end
+
+  @doc "The Ash domains `app` names in its env."
+  def ash_domains(app), do: Application.get_env(app, :ash_domains, [])
 
   @doc "The path of `.gatehouse.exs` under `root`."
   def path(root \\ root()), do: Path.join(root, @file_name)

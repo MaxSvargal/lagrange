@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+- `mix lagrange_site.refresh_font_catalog` regenerates the embedded font catalog.
+
 ### Breaking
+
+- `LagrangeFonts.FontCatalog.path/0`, `render/1` and `source/0` are internal;
+  `mix lagrange_site.refresh_font_catalog` is their only caller.
 
 - `Robots.agent/0` defaults to `lagrange-reference`; set
   `config :lagrange_site, :robots_agent` to keep another name.

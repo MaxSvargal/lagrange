@@ -34,6 +34,13 @@ callback Gatehouse.Tests.Lanes.Table.ports/0
 callback Gatehouse.Tests.Lanes.Table.prepare/2
 callback Gatehouse.Tests.Lanes.Table.split/1
 callback Gatehouse.Tests.Lanes.Table.suite_env/1
+fun Gatehouse.AshCodegen.domains/0
+fun Gatehouse.AshCodegen.domains/1
+fun Gatehouse.AshCodegen.projects/0
+fun Gatehouse.AshCodegen.projects/1
+fun Gatehouse.AshCodegen.run/1
+fun Gatehouse.AshCodegen.run/2
+fun Gatehouse.Bookkeeping.Attributes.lines/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
 fun Gatehouse.Bookkeeping.CLI.main/1
@@ -41,6 +48,7 @@ fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Bookkeeping.build/1
 fun Gatehouse.Bookkeeping.ceiling?/1
 fun Gatehouse.Bookkeeping.ceiling?/2
+fun Gatehouse.Bookkeeping.default_kinds/0
 fun Gatehouse.Bookkeeping.kind/1
 fun Gatehouse.Bookkeeping.kind/2
 fun Gatehouse.Bookkeeping.merge/4
@@ -138,6 +146,7 @@ fun Gatehouse.CompileConnected.settings/0
 fun Gatehouse.CompileConnected.settings/1
 fun Gatehouse.Complexity.measure/1
 fun Gatehouse.Complexity.write/1
+fun Gatehouse.Config.ash_domains/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -217,6 +226,8 @@ fun Gatehouse.Gates.tree_hash/1
 fun Gatehouse.Githooks.dir/0
 fun Gatehouse.Githooks.install/1
 fun Gatehouse.Githooks.install/2
+fun Gatehouse.Githooks.merge_driver/1
+fun Gatehouse.Githooks.merge_driver/2
 fun Gatehouse.Glob.match?/2
 fun Gatehouse.Glob.to_regex/1
 fun Gatehouse.Graph.Baseline.compare/2
@@ -354,6 +365,8 @@ fun Gatehouse.SkillBudget.ceiling/1
 fun Gatehouse.SkillBudget.inventory/1
 fun Gatehouse.SkillBudget.settings/0
 fun Gatehouse.SkillBudget.settings/1
+fun Gatehouse.Sobelow.run/1
+fun Gatehouse.Sobelow.run/2
 fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
@@ -393,9 +406,13 @@ fun Gatehouse.SourceRules.re/1
 fun Gatehouse.SourceRules.requires/4
 fun Gatehouse.SourceRules.requires/5
 fun Gatehouse.SourceRules.rule/2
+fun Gatehouse.SourceRules.run/0
+fun Gatehouse.SourceRules.run/1
 fun Gatehouse.SourceRules.seam/2
 fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
+fun Gatehouse.StepRun.main/1
+fun Gatehouse.StepRun.main/2
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
@@ -555,6 +572,7 @@ fun Gatehouse.Tier.references/2
 fun Gatehouse.Tier.verdict/2
 fun Gatehouse.Tier.verdict/3
 module Gatehouse
+module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
@@ -613,6 +631,7 @@ module Gatehouse.Registries.TestSubjects
 module Gatehouse.Report
 module Gatehouse.Result
 module Gatehouse.SkillBudget
+module Gatehouse.Sobelow
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay
@@ -624,6 +643,7 @@ module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
+module Gatehouse.StepRun
 module Gatehouse.Steps
 module Gatehouse.Table
 module Gatehouse.Tests.Affected
@@ -657,13 +677,16 @@ module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix
 module Mix.Tasks.Gatehouse.Githooks
 module Mix.Tasks.Gatehouse.Graph
+module Mix.Tasks.Gatehouse.Install
 module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory
+module Mix.Tasks.Gatehouse.MergeDriver
 module Mix.Tasks.Gatehouse.Mutate
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
+module Mix.Tasks.Gatehouse.Step
 module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table
 module Mix.Tasks.Gatehouse.Tier

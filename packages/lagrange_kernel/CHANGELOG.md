@@ -3,6 +3,10 @@
 ## Unreleased
 
 - The Axonn name leaves what people see (`platform/FR-083`, `packages/lagrange_kernel/UPGRADING.md`): `Lagrange.Config.product_slug/0` names the join and challenge DNS labels and the passkey cookie, and `LAGRANGE_DB_SUPERUSER`, `LAGRANGE_DB_SUPERPASS`, `LAGRANGE_DB_AUTOSTART` are read before their `AXONN_` names until 2026-12-31.
+- `Lagrange.Platform.Migrations.migrate_moving/3` reads a contraction's `@moves`
+  from its parsed source and takes only module names, so a `@moves` of tuples or
+  atoms, or one quoted in a moduledoc, no longer stops setup (`deployment/FR-090`).
+
 - `mix lagrange.db.preflight` reads `LAGRANGE_DB_AUTOSTART`, and
   `AXONN_DB_AUTOSTART` until 2026-12-31 with one line naming the new variable.
 
@@ -63,6 +67,20 @@
 
 ### Breaking
 
+- `Lagrange.Effects`, `Lagrange.Effects.Outbox` (with `Lagrange.Effects.Outbox.enqueue/2`)
+  and `Lagrange.Effects.Workers.RunEffect` are gone: use `Lagrange.Outbox` and
+  `Lagrange.Outbox.Workers.RunEffect`. Ship
+  `priv/templates/migrations/move_jobs_to_the_outbox_worker.exs` and
+  `move_the_old_slot_jobs_to_the_outbox_worker.exs` first; a job still waiting
+  under the old worker name no longer runs.
+
+- `Lagrange.Platform.Release.migrated/1` is internal; no product calls it.
+
+- `Lagrange.Platform.Release.migrate/1` is `migrate/0`, and
+  `Lagrange.Platform.Migrations.migrate_moving/4` is `migrate_moving/3`: a
+  migration marked `@contraction true` names its data moves in `@moves [Module]`,
+  each answering `report/0` with `{:ok, line} | {:error, line}`, and setup runs
+  them before that contraction (`deployment/FR-090`).
 - `mix lagrange_kernel.upgrade` across the commit that retires the `axonn`
   names rewrites the product's `services.env` keys, `ops/ansible` variables,
   `ops/host/*.env` host script variables, `AXONN_RELEASE_COMMIT` in `mix.exs`

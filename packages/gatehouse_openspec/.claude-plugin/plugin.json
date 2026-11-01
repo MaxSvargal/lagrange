@@ -1,0 +1,16 @@
+{
+  "name": "gatehouse-openspec",
+  "version": "0.1.0",
+  "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills and a pawl loop template.",
+  "license": "MIT",
+  "keywords": [
+    "elixir",
+    "gatehouse",
+    "openspec"
+  ],
+  "skills": "./usage-rules/skills/",
+  "hooks": "./priv/claude_plugin/hooks/hooks.json",
+  "author": {
+    "name": "Gatehouse"
+  }
+}

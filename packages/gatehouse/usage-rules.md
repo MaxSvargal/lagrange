@@ -2,10 +2,17 @@
 
 - Configure gates in `.gatehouse.exs` at the project root; an unknown key
   fails with the known ones listed.
-- Alias `precommit` and `prepush` to `gatehouse.run precommit` and
-  `gatehouse.run prepush`, and run `mix precommit` before each commit.
+- `mix igniter.install gatehouse` writes `.gatehouse.exs`, aliases `precommit`
+  and `prepush` to `gatehouse.run precommit` and `gatehouse.run prepush`, adds
+  the merge lines to `.gitattributes` and registers the merge driver. Run
+  `mix precommit` before each commit. `mix gatehouse.merge_driver` registers
+  the driver in another clone; `mix setup` runs it.
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
+- `mix gatehouse.step NAME [--format json]` runs one step alone for another
+  runner: exit 0 when it passes or only reports, 1 when it blocks. Copy that
+  runner's config from `deps/gatehouse/priv/runners/` to the project root:
+  `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix; a step whose fix is text
   prints it.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
@@ -14,6 +21,20 @@
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
   not in a local copy of the rule.
+- `:source_rules` runs the rule modules `source_rules: [modules:]` names and
+  skips the paths matching its `exclude:` regexes; with no `modules:` it runs
+  no rule, and a rule module is adopted by listing it.
+- `:ash_codegen` belongs in `precommit`, with each project that owns
+  migrations under `ash_codegen: [projects: [{dir, app | [app]}]]`. A
+  project's domains are its apps' `ash_domains` less any another project also
+  names; `Gatehouse.AshCodegen.projects/1` and `Gatehouse.AshCodegen.domains/1` read
+  them.
+  Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
+  answers with the project dirs to check; the default planner checks them all.
+- `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
+  of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
+  dependencies or an umbrella app's. A reviewed false positive goes in that
+  project's `.sobelow-skips`.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s.

@@ -1,0 +1,124 @@
+if Code.ensure_loaded?(Igniter.Mix.Task) do
+  defmodule Mix.Tasks.Gatehouse.Install do
+    use Boundary, classify_to: Gatehouse
+    @example "mix igniter.install gatehouse"
+    @moduledoc """
+    Gives a Mix project its gates: a `.gatehouse.exs`,
+    the `precommit`, `prepush` and `fix` aliases in the `test` environment, a
+    `.gitattributes` line for each bookkeeping glob, and the merge driver
+    registered in this clone and by `mix setup`. Run it again freely; a
+    `.gatehouse.exs` already there stays as it is.
+
+    ```bash
+    #{@example}
+    ```
+    """
+    @shortdoc "Installs the gates into a Mix project"
+
+    use Igniter.Mix.Task
+
+    alias Gatehouse.Bookkeeping
+    alias Gatehouse.Bookkeeping.Attributes
+
+    @gates [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+
+    @impl Igniter.Mix.Task
+    def info(_argv, _composing_task) do
+      %Igniter.Mix.Task.Info{
+        group: :gatehouse,
+        example: @example,
+        only: [:dev, :test],
+        dep_opts: [runtime: false]
+      }
+    end
+
+    @impl Igniter.Mix.Task
+    def igniter(igniter) do
+      igniter
+      |> then(
+        &if Igniter.exists?(&1, ".gatehouse.exs"),
+          do: &1,
+          else: Igniter.create_new_file(&1, ".gatehouse.exs", config())
+      )
+      |> then(&Enum.reduce(@gates, &1, fn gate, acc -> gate_alias(acc, gate) end))
+      |> Igniter.Project.TaskAliases.add_alias(:fix, ["gatehouse.fix"])
+      |> Igniter.Project.MixProject.update(:cli, [:preferred_envs, :fix], fn
+        nil -> {:ok, {:code, :test}}
+        zipper -> {:ok, zipper}
+      end)
+      |> Igniter.Project.TaskAliases.add_alias(:setup, ["deps.get"])
+      |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.merge_driver",
+        if_exists: :append
+      )
+      |> attributes()
+      |> Igniter.add_task("gatehouse.merge_driver")
+      |> Igniter.add_notice(
+        "`mix precommit` and `mix prepush` now run the gates in .gatehouse.exs. " <>
+          "A `precommit` alias that ran the tests was replaced: `test.affected` runs them on prepush."
+      )
+    end
+
+    defp config do
+      """
+      [
+        gates: [
+          precommit: #{inspect(Gatehouse.Steps.defaults(:precommit))},
+          prepush: #{inspect(Gatehouse.Steps.defaults(:prepush))}
+        ],
+        tests: [
+          sources: ["lib/**/*.ex"],
+          tests: ["test/**/*_test.exs"],
+          globals: ["config/*.exs", "mix.lock"]
+        ],
+        bookkeeping: [kinds: #{inspect(Bookkeeping.default_kinds())}]
+      ]
+      """
+    end
+
+    defp gate_alias(igniter, {name, task}) do
+      igniter
+      |> Igniter.Project.TaskAliases.add_alias(name, [task])
+      |> Igniter.Project.TaskAliases.modify_existing_alias(name, fn zipper ->
+        {:ok, Igniter.Code.Common.replace_code(zipper, inspect([task]))}
+      end)
+      |> Igniter.Project.MixProject.update(:cli, [:preferred_envs, name], fn
+        nil -> {:ok, {:code, :test}}
+        _zipper -> {:ok, {:code, :test}}
+      end)
+    end
+
+    defp attributes(igniter) do
+      lines = igniter |> kinds() |> Attributes.lines()
+
+      Igniter.create_or_update_file(
+        igniter,
+        ".gitattributes",
+        Enum.join(lines, "\n") <> "\n",
+        &add_lines(&1, lines)
+      )
+    end
+
+    defp kinds(igniter) do
+      igniter = Igniter.include_existing_file(igniter, ".gatehouse.exs")
+      {:ok, source} = Rewrite.source(igniter.rewrite, ".gatehouse.exs")
+      {config, _binding} = Code.eval_string(Rewrite.Source.get(source, :content))
+      get_in(config, [:bookkeeping, :kinds]) || Bookkeeping.default_kinds()
+    end
+
+    defp add_lines(source, lines) do
+      content = Rewrite.Source.get(source, :content)
+
+      case lines -- String.split(content, "\n") do
+        [] ->
+          source
+
+        missing ->
+          Rewrite.Source.update(
+            source,
+            :content,
+            String.trim_trailing(content) <> "\n" <> Enum.join(missing, "\n") <> "\n"
+          )
+      end
+    end
+  end
+end

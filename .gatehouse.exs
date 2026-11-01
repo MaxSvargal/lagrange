@@ -114,7 +114,35 @@
       "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
     ]
   ],
+  ash_codegen: [
+    projects: [
+      {"packages/lagrange_kernel", :lagrange_kernel},
+      {"packages/lagrange_billing", :lagrange_billing},
+      {"packages/lagrange_storage", :lagrange_storage},
+      {"packages/lagrange_model_access", :lagrange_model_access},
+      {"packages/lagrange_engine", :lagrange_engine},
+      {"packages/lagrange_observability", :lagrange_observability}
+    ]
+  ],
+  sobelow: [projects: "packages/*"],
   source_rules: [
+    modules: [
+      Ops.Gates.SourceRules.Core,
+      Gatehouse.SourceRules.AshWay,
+      Gatehouse.SourceRules.Telemetry,
+      Gatehouse.SourceRules.OwnerLookup,
+      Gatehouse.SourceRules.OutsideCalls,
+      Gatehouse.SourceRules.StageKills,
+      Gatehouse.SourceRules.TestHygiene,
+      Gatehouse.SourceRules.Shell,
+      Gatehouse.SourceRules.NewExports,
+      Ops.Gates.SourceRules.HostPackage,
+      Ops.Gates.SourceRules.OldNames,
+      Ops.Gates.SourceRules.UsageRules
+    ],
+    exclude: [
+      ~r{(^|/)packages/[^/]+/lib/lagrange/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
+    ],
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
     seams: "ops/seams.exs",

@@ -117,7 +117,8 @@ defmodule Lagrange.Hosting.ReapStorage do
   ledger rows settled without a drop, `reclaimed` is stores dropped, `failed` is
   drops that failed and left their orphan outstanding, `withheld` is orphans that
   were due and were not dropped — with `withheld_reason` saying which of the
-  gates in the moduledoc held them.
+  gates in the moduledoc held them — and `outstanding` is the ledger rows still
+  open when the pass ends (`deployment/FR-092`).
 
   Options `:grace_seconds` and `:reclaim?` override the configuration, so a test
   can exercise reclamation without a deployment ever being able to reach it by
@@ -137,9 +138,16 @@ defmodule Lagrange.Hosting.ReapStorage do
         Map.merge(reclamation, %{
           observed: observed,
           released: released,
+          outstanding: outstanding(),
           missing_stores: length(report.missing_stores),
           databases_without_role: length(report.databases_without_role)
         })
+
+      Logger.info(
+        "storage reap pass: #{counts.reclaimed} reclaimed, #{counts.outstanding} outstanding, " <>
+          "#{counts.failed} failed, #{counts.withheld} withheld, #{counts.released} released, " <>
+          "#{counts.missing_stores} missing"
+      )
 
       :telemetry.execute([:lagrange, :hosting, :storage, :reaped], counts, %{
         grace_seconds: grace,
@@ -148,6 +156,12 @@ defmodule Lagrange.Hosting.ReapStorage do
 
       {:ok, counts}
     end
+  end
+
+  defp outstanding do
+    OrphanedStore
+    |> Ash.Query.for_read(:outstanding)
+    |> Ash.count!(authorize?: false)
   end
 
   @impl Oban.Worker

@@ -54,6 +54,8 @@ defmodule LagrangeHost.LagrangeAsTest do
   end
 
   describe "deployment/FR-076/S1: the build account runs the toolchain" do
+    @describetag scenario: "deployment/FR-076/S1"
+
     test "mise's state and cache sit under the account's own home", ctx do
       {out, 0} = run(ctx, ["env"])
 

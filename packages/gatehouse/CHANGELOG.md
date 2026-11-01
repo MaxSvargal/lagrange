@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- `mix gatehouse.step NAME [--format json]` runs one gate step alone and
+  prints each finding's `rule`, `file`, `line`, `message`, `fix` and `blocks`;
+  it exits 0 when the step passes or only reports and 1 when it blocks.
+  `Gatehouse.Step` gains `check:`, the check behind the step.
+- `mix igniter.install gatehouse` (`mix gatehouse.install`) gives a Mix project
+  `.gatehouse.exs`, the `precommit` and `prepush` aliases, a `.gitattributes`
+  line per bookkeeping glob and the merge driver. A `precommit` alias already
+  there is replaced. `mix gatehouse.merge_driver` registers the driver in a
+  clone from `priv/bookkeeping_merge.exs`.
+- `priv/runners/` ships `lefthook.yml`, `.check.exs` (ex_check) and
+  `.pre-commit-config.yaml`, each calling `mix gatehouse.step` per default step.
+- A keyword `gates:` names `:ash_codegen`, `:sobelow` and `:source_rules`,
+  each configured in `.gatehouse.exs` and checking nothing until it is:
+  `ash_codegen: [projects: [{dir, app | [app]}]]` (`Gatehouse.AshCodegen`),
+  `sobelow: [projects: glob | [glob]]` (`Gatehouse.Sobelow`) and
+  `source_rules: [modules: [rule_module], exclude: [regex]]`
+  (`Gatehouse.SourceRules.run/1`).
 - `Gatehouse.SourceRules.listed/2` outside a git checkout walks the tree
   without following links and with the scan exclusions, instead of raising.
 

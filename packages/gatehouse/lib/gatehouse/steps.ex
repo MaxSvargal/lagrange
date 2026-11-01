@@ -2,8 +2,8 @@ defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
-  `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries` and
-  `:tier`, plus
+  `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
+  `:tier`, `:ash_codegen`, `:sobelow` and `:source_rules`, plus
   `{name, check_module}` for a `Gatehouse.Check`.
   """
 
@@ -111,6 +111,7 @@ defmodule Gatehouse.Steps do
       checks:
         "each package's size, config reads and lone behaviours under their ceilings; overflow is reported",
       command: "gatehouse.complexity",
+      check: Gatehouse.Complexity,
       run: task("gatehouse.complexity"),
       fix:
         {:edit,
@@ -168,9 +169,50 @@ defmodule Gatehouse.Steps do
     }
   end
 
+  def step(:ash_codegen) do
+    %Step{
+      name: "ash_codegen",
+      checks:
+        "touched projects' snapshots and migrations match their resources (`platform/FR-047`)",
+      command: "ash.codegen --check, per project",
+      scope: "ash_codegen",
+      run: fn argv -> Gatehouse.AshCodegen.run(argv) end,
+      needs: [@compile_step],
+      fix:
+        {:edit,
+         "the resource above, or run `mix ash.codegen <name>` with the project's domains and paths"}
+    }
+  end
+
+  def step(:sobelow) do
+    %Step{
+      name: "sobelow",
+      checks: "security findings at medium confidence or above",
+      command: "mix sobelow --skip --exit medium, in each project",
+      run: fn argv -> Gatehouse.Sobelow.run(argv) end,
+      guards: :security,
+      fix:
+        {:edit,
+         "the finding above; a reviewed false positive gets its fingerprint in its project's .sobelow-skips"}
+    }
+  end
+
+  def step(:source_rules) do
+    %Step{
+      name: "source_rules",
+      checks: "the rules about source text (`testing/FR-026`)",
+      command: "Gatehouse.SourceRules.run/1",
+      run: fn _argv -> Gatehouse.SourceRules.run() end,
+      guards: :security,
+      needs: [@compile_step],
+      fix: {:edit, "each file:line above, or permit it in its rule"}
+    }
+  end
+
   def step({name, check}) when is_atom(check) do
     %Step{
       name: to_string(name),
+      check: check,
       checks: summary(check),
       run: fn _argv -> run_check(name, check) end,
       fix: {:edit, "each file:line above"}

@@ -3,9 +3,6 @@ fun LagrangeFonts.FontCatalog.families/0
 fun LagrangeFonts.FontCatalog.hostable?/1
 fun LagrangeFonts.FontCatalog.hostable?/2
 fun LagrangeFonts.FontCatalog.id/1
-fun LagrangeFonts.FontCatalog.path/0
-fun LagrangeFonts.FontCatalog.render/1
-fun LagrangeFonts.FontCatalog.source/0
 fun LagrangeFonts.FontFaces.read/2
 fun LagrangeFonts.FontHosting.host/1
 fun LagrangeFonts.FontHosting.host/2
@@ -67,3 +64,4 @@ module LagrangeSite.Html
 module LagrangeSite.Links
 module LagrangeSite.Nav
 module LagrangeSite.Robots
+module Mix.Tasks.LagrangeSite.RefreshFontCatalog

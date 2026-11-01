@@ -6,11 +6,11 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
 | Tier | Runs | What |
 |---|---|---|
-| T0 | every iteration | `mix precommit`, `mix openspec.ash.sync --check` |
+| T0 | every iteration | `mix precommit` |
 | T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows the change touches |
-| T3 | per change | `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
+| T3 | per change | Axonn's `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
 | T4 | pre-merge | trial merge with main, re-run T2 |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
@@ -58,7 +58,7 @@ A step not listed is in an earlier table, run whole.
 | `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
-| `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its package's .sobelow-skips |
+| `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its project's .sobelow-skips |
 | `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
@@ -127,8 +127,7 @@ A step not listed is in an earlier table, run whole.
 - **A ceiling only reports** (`testing/FR-059`): every ceiling or baseline
   overflow prints a `reported:` finding and the step exits 0; a reviewer
   decides. Rules (a source read, a framework subject, a forbidden domain
-  edge) still block. `mix design.lint --write` lowers and prunes
-  `studio-surface.ceiling` rows.
+  edge) still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`): `.gitattributes` gives `*.ceiling` and `ops/baselines/*.tsv` the
   `bookkeeping` driver `mix setup` registers. A ceiling row both sides

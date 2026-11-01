@@ -130,7 +130,7 @@ SHALL be `mix usage_rules.sync --yes`, which `mix fix` runs.
 - **THEN** the `usage_rules` step reports itself unaffected and does not run
 
 #### Scenario: a hand edit to a managed skill fails {#verification/FR-055/S3}
-- **WHEN** a line inside the managed section of `.claude/skills/axonn-framework/SKILL.md` is changed by hand
+- **WHEN** a line inside the managed section of `.claude/skills/lagrange-framework/SKILL.md` is changed by hand
 - **THEN** the `usage_rules` step fails
 
 ### Requirement: `verification/FR-056` — the agent docs report their rule count and byte size
@@ -278,7 +278,8 @@ same line SHALL be what a record or a new task quotes.
 
 `mix mutate --record <change>/<task>` SHALL write, under task `<task>` of
 `openspec/changes/<change>/tasks.md`, the two-line record that
-`mix mutants.check` reads: `Fault-injection: <file> -- <the mutant>` and
+the record gate of the project running `mix mutate` reads (Axonn's
+`mix mutants.check`): `Fault-injection: <file> -- <the mutant>` and
 `Caught-by: <test file>:<line> -- <test name>`, taken from a `killed`
 mutant of the run (the first by file and line, or the one `--mutant <id>`
 names). A task that already has a record SHALL have it replaced, and no
@@ -288,7 +289,7 @@ SHALL leave the file unchanged; both SHALL say why.
 
 #### Scenario: the record passes the record gate {#verification/FR-025/S1}
 - **WHEN** a ticked task with no record is recorded from a killed mutant
-- **THEN** `mix mutants.check`'s parser finds nothing wrong with that task, and the record names the mutated file and the killing test's file and line
+- **THEN** that record gate's parser finds nothing wrong with that task, and the record names the mutated file and the killing test's file and line
 
 #### Scenario: recording again replaces {#verification/FR-025/S2}
 - **WHEN** the same task is recorded twice
@@ -304,7 +305,7 @@ SHALL leave the file unchanged; both SHALL say why.
 SHALL write, under that task, `Survivor-accepted: <file>:<line> -- <the
 mutant> -- <reason>`. An empty or blank reason SHALL write nothing. The
 line SHALL NOT count as a fault-injection record and SHALL NOT change what
-`mix mutants.check` reports. `mix mutate --to-task <change> --mutant <id>`
+the record gate (Axonn's `mix mutants.check`) reports. `mix mutate --to-task <change> --mutant <id>`
 SHALL append an open task to that change's `tasks.md`, under a
 `Survivors` section created if absent, naming the survivor's line.
 
@@ -345,7 +346,8 @@ SHALL be the same before and after a run.
 
 ### Requirement: `verification/FR-041` — a file under the cap needs no row
 
-A per-file ceiling SHALL declare an absolute cap for each measured field.
+The design gate of a project with a design system (Axonn's `mix design.lint`)
+SHALL read a per-file ceiling. That ceiling SHALL declare an absolute cap for each measured field.
 A file whose every measure is at or under the cap SHALL pass with no row
 and SHALL NOT have one. A file over a cap SHALL have a row; a measure over
 its row SHALL be reported (`testing/FR-059`) and SHALL NOT fail the gate.
@@ -354,15 +356,15 @@ row the cap makes needless.
 
 #### Scenario: a small file passes without a row {#verification/FR-041/S1}
 - **WHEN** a new studio component under every cap is added with no ceiling row
-- **THEN** `mix design.lint` passes
+- **THEN** the design gate passes
 
 #### Scenario: a needless row is deleted by --write {#verification/FR-041/S2}
-- **WHEN** a ceiling row exists for a file under every cap and `mix design.lint --write` runs
+- **WHEN** a ceiling row exists for a file under every cap and the design gate runs with `--write`
 - **THEN** the row is gone and no other row's value rose
 
 #### Scenario: a large file over its row fails {#verification/FR-041/S3}
 - **WHEN** a file over the line cap grows past its row
-- **THEN** `mix design.lint` prints the file, the row and the measured value as a finding and does not fail on it
+- **THEN** the design gate prints the file, the row and the measured value as a finding and does not fail on it
 
 ### Requirement: `verification/FR-043` — a baseline reports growth
 

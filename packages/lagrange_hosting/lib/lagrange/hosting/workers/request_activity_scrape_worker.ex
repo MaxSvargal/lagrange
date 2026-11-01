@@ -19,14 +19,20 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   |---|---|
   | the admin socket is unreachable | traffic is unknown, not zero |
   | the body does not parse | the same, one layer up |
-  | the metric is absent | nothing served since the last reload; completes and logs at debug |
+  | the metric is absent, with no reload the platform made | nothing served since the last reload; completes and logs at debug |
   | the `host` label is absent | per-host metrics are off, or Caddy's shape moved |
   | there is no previous pass | the counter is a total since the proxy started |
-  | a counter went **down** | the proxy restarted and reset its counters |
+  | a counter went **down**, with no reload the platform made | the proxy restarted and reset its counters |
 
   The last three record `authoritative: false` on `meta`, and the sweep refuses
   to act while the latest scrape says so: a proxy restart costs one interval of
   idle-stop, never a wrong stop.
+
+  ## A reload the platform made is a known reset (`routing/FR-060`)
+
+  `pass_before_reload/0` runs a pass right before a route write and marks it once
+  the write succeeds. The next pass counts from zero and is authoritative, and a
+  quiet one carries the mark forward on its own row.
 
   The signal counts only HTTP requests; a sandbox busy on unrequested work reads
   as idle. `Lagrange.Hosting.Lifecycle.stop_sandbox/2` keeps its data store and
@@ -75,12 +81,19 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   @doc """
   The most recent completed pass, or `nil` when there has never been one.
 
-  `%{counts: %{host => number}, authoritative?: boolean, completed_at: DateTime}`.
+  `%{counts: %{host => number}, authoritative?: boolean, reload_follows?: boolean,
+  completed_at: DateTime}`.
   Public because it is the sweep's guard, and a guard that could only be
   observed by watching a sandbox not get stopped is a guard nothing can test.
   """
   @spec last_pass() ::
-          %{counts: map(), authoritative?: boolean(), completed_at: DateTime.t()} | nil
+          %{
+            counts: map(),
+            authoritative?: boolean(),
+            reload_follows?: boolean(),
+            completed_at: DateTime.t()
+          }
+          | nil
   def last_pass do
     worker = inspect(__MODULE__)
 
@@ -130,6 +143,44 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     Lagrange.Resource.repo().one(query) == 1
   end
 
+  # A pass on a fresh row in the caller's process; the function it returns marks
+  # that row once the write succeeds.
+  @doc false
+  @spec pass_before_reload() :: (-> :ok) | nil
+  def pass_before_reload do
+    repo = Lagrange.Resource.repo()
+
+    job =
+      %{}
+      |> new(state: "executing")
+      |> repo.insert!()
+
+    case perform(%Oban.Job{id: job.id}) do
+      :ok ->
+        repo.update_all(from(j in Oban.Job, where: j.id == ^job.id),
+          set: [state: "completed", completed_at: DateTime.utc_now()]
+        )
+
+        fn -> mark_reload(job.id) end
+
+      {:error, _reason} ->
+        repo.delete!(job)
+        nil
+    end
+  end
+
+  defp mark_reload(job_id) do
+    Lagrange.Resource.repo().update_all(
+      from(j in Oban.Job,
+        where: j.id == ^job_id,
+        update: [set: [meta: fragment("? || '{\"reload_follows\": true}'::jsonb", j.meta)]]
+      ),
+      []
+    )
+
+    :ok
+  end
+
   defp as_pass(%{meta: meta, completed_at: completed_at}) do
     meta = meta || %{}
 
@@ -139,6 +190,7 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
       # anything that is not this worker, refuses to authorise a sweep rather
       # than authorising one by omission.
       authoritative?: Map.get(meta, "authoritative") == true,
+      reload_follows?: Map.get(meta, "reload_follows") == true,
       completed_at: DateTime.from_naive!(completed_at, "Etc/UTC")
     }
   end
@@ -196,18 +248,23 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # minutes, but it completes NON-authoritative with no counts: absence says
   # nothing about what was served before the reload, so it must not licence the
   # idle sweep, and an empty baseline makes the next pass non-authoritative too.
+  # After a reload the platform marked, its empty counts are zeros since a known
+  # reset, so it is authoritative and the mark stays on its own row.
   defp quiet(job_id, observed_at) do
+    follows? = match?(%{reload_follows?: true}, last_pass())
+
     Logger.debug(
       "routing: request-activity scrape found no caddy_http_* metric; the proxy " <>
-        "has served no request since its last reload. Pass completed, not authoritative."
+        "has served no request since its last reload. Pass completed, " <>
+        "authoritative: #{follows?}."
     )
 
-    remember(job_id, %{}, false, observed_at)
+    remember(job_id, %{}, follows?, observed_at, %{"reload_follows" => follows?})
 
     :telemetry.execute(
       [:lagrange, :routing, :request_activity, :scraped],
       %{hosts: 0, active_hosts: 0, recorded: 0},
-      %{authoritative?: false, observed_at: observed_at}
+      %{authoritative?: follows?, observed_at: observed_at}
     )
 
     :ok
@@ -249,6 +306,10 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # nothing here knows when those requests happened. Not an increase, and the
   # pass says so rather than guessing a time.
   defp increases(_counts, nil), do: {[], false}
+
+  defp increases(counts, %{reload_follows?: true}) do
+    {for({host, value} <- counts, above?(value, nil), do: host), true}
+  end
 
   # A completed pass that recorded no counts is no baseline either -- the row
   # exists, but the comparison it would serve does not.
@@ -338,12 +399,13 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # Written before the job completes, so the row the next pass reads carries
   # both the baseline and the verdict. Oban's own completion sets `state` and
   # `completed_at` and does not touch `meta`.
-  defp remember(job_id, counts, authoritative?, observed_at) do
-    meta = %{
-      "request_counts" => counts,
-      "authoritative" => authoritative?,
-      "observed_at" => DateTime.to_iso8601(observed_at)
-    }
+  defp remember(job_id, counts, authoritative?, observed_at, mark \\ %{}) do
+    meta =
+      Map.merge(mark, %{
+        "request_counts" => counts,
+        "authoritative" => authoritative?,
+        "observed_at" => DateTime.to_iso8601(observed_at)
+      })
 
     Lagrange.Resource.repo().update_all(from(j in Oban.Job, where: j.id == ^job_id),
       set: [meta: meta]

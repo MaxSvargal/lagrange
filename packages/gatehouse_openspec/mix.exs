@@ -18,7 +18,8 @@ defmodule Gatehouse.OpenSpec.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+        files:
+          ~w(.claude-plugin lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
       ],
       docs: [
         main: "readme",
@@ -39,6 +40,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../gatehouse"},
       {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

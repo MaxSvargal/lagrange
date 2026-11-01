@@ -1,0 +1,16 @@
+{
+  "name": "gatehouse",
+  "owner": {
+    "name": "Gatehouse"
+  },
+  "plugins": [
+    {
+      "name": "gatehouse-openspec",
+      "source": "./packages/gatehouse_openspec",
+      "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills and a pawl loop template."
+    }
+  ],
+  "metadata": {
+    "description": "Gates and the OpenSpec workflow for Elixir projects"
+  }
+}

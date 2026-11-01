@@ -1,0 +1,97 @@
+defmodule Gatehouse.OpenSpec.ClaudePluginTest do
+  use ExUnit.Case, async: true
+  # guards: priv/claude_plugin
+
+  @package Path.expand("..", __DIR__)
+  @scripts Path.join(@package, "priv/claude_plugin/scripts")
+
+  setup do
+    dir = Path.join(System.tmp_dir!(), "claude-plugin-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(dir) end)
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    stub = Path.join(bin, "mix")
+
+    File.write!(stub, """
+    #!/usr/bin/env bash
+    printf '%s\\n' "$*" >> "#{dir}/mix.log"
+    printf 'lib/broken.ex: fix: run mix format\\n'
+    exit "${STUB_STATUS:-0}"
+    """)
+
+    File.chmod!(stub, 0o755)
+    project = Path.join(dir, "project")
+    File.mkdir_p!(Path.join(project, "lib"))
+    File.write!(Path.join(project, ".gatehouse.exs"), "[]\n")
+    File.write!(Path.join(project, "mix.exs"), "")
+    {:ok, dir: dir, bin: bin, project: project, log: Path.join(dir, "mix.log")}
+  end
+
+  defp hook(script, input, ctx, status \\ "0") do
+    input_file = Path.join(ctx.dir, "input.json")
+    File.write!(input_file, JSON.encode!(input))
+
+    System.shell("#{Path.join(@scripts, script)} < #{input_file} 2>&1",
+      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"STUB_STATUS", status}]
+    )
+  end
+
+  defp bash(command, cwd), do: %{tool_input: %{command: command}, cwd: cwd}
+
+  for command <- ["git commit -m x", "git add -A && git commit -qm x", "git -c a=b commit"] do
+    test "`#{command}` blocks on a failing precommit with its report", ctx do
+      assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
+      assert output =~ "lib/broken.ex: fix: run mix format"
+      assert File.read!(ctx.log) == "precommit\n"
+    end
+  end
+
+  test "a commit passes when precommit does", ctx do
+    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+  end
+
+  for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
+    test "`#{command}` runs no gate", ctx do
+      assert {_, 0} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
+      refute File.exists?(ctx.log)
+    end
+  end
+
+  test "a project without .gatehouse.exs runs no gate", ctx do
+    File.rm!(Path.join(ctx.project, ".gatehouse.exs"))
+    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx, "1")
+    refute File.exists?(ctx.log)
+  end
+
+  test "an edited test runs from its project and a failure goes back", ctx do
+    file = Path.join(ctx.project, "test/a_test.exs")
+    File.mkdir_p!(Path.dirname(file))
+
+    assert {output, 2} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx, "1")
+    assert output =~ "lib/broken.ex"
+    assert File.read!(ctx.log) == "test #{file}\n"
+  end
+
+  test "an edited source file runs no test", ctx do
+    file = Path.join(ctx.project, "lib/a.ex")
+    assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx, "1")
+    refute File.exists?(ctx.log)
+  end
+
+  test "the skills name no path of one repository" do
+    text =
+      Path.join(@package, "usage-rules/skills/*/SKILL.md")
+      |> Path.wildcard()
+      |> Enum.map_join("\n", &File.read!/1)
+
+    for path <- ["docs/agents/", "mix openspec.", "`openspec/promoted.tsv`", "obligations.lock"] do
+      refute text =~ path
+    end
+  end
+
+  test "the manifest's paths exist" do
+    manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
+    assert File.dir?(Path.join(@package, manifest["skills"]))
+    assert File.regular?(Path.join(@package, manifest["hooks"]))
+  end
+end

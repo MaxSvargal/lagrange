@@ -85,13 +85,13 @@ defmodule Lagrange.Platform.Release do
 
   @doc """
   Applies every pending migration of each layer the repo's `migration_apps`
-  names (`platform/FR-047`), with the repo started only for the run, calling
-  `moves` before the first pending contraction
-  (`Lagrange.Platform.Migrations.migrate_moving/4`), then switches row-level
+  names (`platform/FR-047`), with the repo started only for the run, running
+  the moves each pending contraction names before it
+  (`Lagrange.Platform.Migrations.migrate_moving/3`), then switches row-level
   security on the tenant tables as configured (`platform/FR-078`).
   """
-  @spec migrate((-> :ok | {:error, term()})) :: {:ok, [integer()]} | {:error, term()}
-  def migrate(moves \\ fn -> :ok end) do
+  @spec migrate() :: {:ok, [integer()]} | {:error, term()}
+  def migrate do
     load()
 
     {:ok, result, _apps} =
@@ -99,7 +99,7 @@ defmodule Lagrange.Platform.Release do
         with {:ok, _} = done <-
                run_bounded(
                  repo,
-                 &Lagrange.Platform.Migrations.migrate_moving(repo, nil, moves, dynamic_repo: &1)
+                 &Lagrange.Platform.Migrations.migrate_moving(repo, nil, dynamic_repo: &1)
                ) do
           Lagrange.Platform.RowLevelSecurity.apply(repo)
           done
@@ -181,7 +181,7 @@ defmodule Lagrange.Platform.Release do
     ]
   end
 
-  @doc "A `migrate/1` result as a step result."
+  @doc false
   @spec migrated({:ok, [integer()]} | {:error, term()}) :: step_result()
   def migrated({:ok, applied}), do: {:ok, "#{length(applied)} migration(s) applied"}
   def migrated(error), do: error

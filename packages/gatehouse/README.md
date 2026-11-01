@@ -5,6 +5,12 @@ command, names the steps it needs and says how to fix what it reports.
 `mix gatehouse.run precommit` runs the steps a diff reaches side by side,
 prints a summary and records what passed.
 
+```bash
+mix igniter.install gatehouse
+```
+
+Or add the dependency and write `.gatehouse.exs` yourself:
+
 ```elixir
 {:gatehouse, "~> 0.1", only: [:dev, :test], runtime: false}
 ```
@@ -23,6 +29,23 @@ The project's `.gatehouse.exs` holds its config, read like `.credo.exs`:
 
 `gates:` takes either that keyword of built-in step names and
 `{name, check_module}` pairs, or a module implementing `Gatehouse.Gate`.
+
+Three built-in steps read a section of their own and check nothing without it:
+
+```elixir
+[
+  gates: [precommit: [:compile, :ash_codegen, :source_rules], prepush: [:sobelow]],
+  ash_codegen: [projects: [{"apps/shop", [:shop]}]],
+  sobelow: [projects: "apps/*"],
+  source_rules: [
+    modules: [Gatehouse.SourceRules.AshWay, Shop.Rules],
+    exclude: [~r{/test_kit/}],
+    lib: "apps/*/lib/**/*.ex",
+    tests: "apps/*/test/**/*.exs",
+    seams: "ops/seams.exs"
+  ]
+]
+```
 
 | Task | Does |
 | --- | --- |

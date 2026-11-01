@@ -1,7 +1,7 @@
 defmodule LagrangeMedia.Providers.OpenAI do
   @moduledoc """
   The one module that calls OpenAI's transcription endpoint
-  (`model-access/FR-054`): one recorded clip in, its text out, at once, so
+  (`model-access/FR-056`): one recorded clip in, its text out, at once, so
   `submit/2` returns the result. No word timings: the json response of the
   `gpt-4o-*-transcribe` models carries none.
 

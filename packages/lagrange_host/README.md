@@ -25,7 +25,11 @@ A product's production host, run from the product's own data:
   extension's in registration order, then each library's, then the
   product's. `mix lagrange.host.playbook [--check]` (in `lagrange_kernel`)
   writes them or names the files that differ.
-- `mix host.converge [--check] [-- args]`: runs that command.
+- `mix host.converge [--check] [-- args]`: runs that command. With
+  `LAGRANGE_HOST_PROXY=socks5://USER:PASSWORD@HOST:PORT`, or
+  `LAGRANGE_HOST_PROXY_FILE` naming a file that holds that URL, it reaches the
+  hosts through the proxy, with a control path directory of its own so a direct
+  ControlMaster is not reused. The credential stays out of every argument list.
 - The `host.*` tasks report items, `ok|warn|fail ITEM DETAIL`, each failing
   one followed by `next: COMMAND`, the command that moves it forward.
   `--json` prints one `{status, item, detail, next}` object per line, with
@@ -33,6 +37,10 @@ A product's production host, run from the product's own data:
   `deploy`, `pg_upgrade` and `rollback` take `--dry-run`, which prints the
   host and the commands and runs none; `converge --dry-run` then runs under
   `--check --diff`, which skips `command` and `shell` tasks.
+- `mix services.outdated [--pin FILE]`: compares the `LAGRANGE_*` pins, the
+  framework's `services.env` with the product's merged over it, with upstream's
+  apt indexes and tags, and fails naming each pin behind with the lines to paste.
+  It needs `docker buildx`, `curl` and network access.
 
 The library reads no application environment.
 

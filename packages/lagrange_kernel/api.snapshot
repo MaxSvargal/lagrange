@@ -158,7 +158,6 @@ fun Lagrange.AdvisoryLock.with_session_lock/2
 fun Lagrange.AdvisoryLock.with_session_lock/3
 fun Lagrange.ChallengeToken.matches?/2
 fun Lagrange.ChallengeToken.mint/0
-fun Lagrange.Effects.Outbox.enqueue/2
 fun Lagrange.Host.uid/0
 fun Lagrange.Http.Destination.describe/1
 fun Lagrange.Http.Destination.refused_class/1
@@ -301,8 +300,6 @@ fun Lagrange.Platform.Release.fmt/1
 fun Lagrange.Platform.Release.grant_role/2
 fun Lagrange.Platform.Release.grant_role_message/3
 fun Lagrange.Platform.Release.migrate/0
-fun Lagrange.Platform.Release.migrate/1
-fun Lagrange.Platform.Release.migrated/1
 fun Lagrange.Platform.Release.operator_command/1
 fun Lagrange.Platform.Release.own/0
 fun Lagrange.Platform.Release.repo/0
@@ -491,8 +488,6 @@ module Lagrange.Accounts.VerifyEmailDomain
 module Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.AdvisoryLock
 module Lagrange.ChallengeToken
-module Lagrange.Effects
-module Lagrange.Effects.Outbox
 module Lagrange.Host
 module Lagrange.Http
 module Lagrange.Http.Destination

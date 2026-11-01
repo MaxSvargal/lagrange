@@ -22,25 +22,12 @@ defmodule LagrangeWeb.Shell.TranscriptRow do
   use Phoenix.LiveComponent
 
   alias LagrangeWeb.Shell.Transcript
-  alias LagrangeWeb.Shell.Transcript.Presenter
-  alias LagrangeWeb.Shell.Type
 
   # ⚠️ `__changed__: nil` is required: `assign/3` refuses a bare map, and this
   # `render/1` runs only when its assigns changed. A plain remote call, since
   # `<Transcript.transcript_row />` would close a compile cycle.
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    ~H"""
-    <li
-      id={Presenter.row_dom_id(@row)}
-      data-part={Presenter.row_part(@row)}
-      data-kind={@row.kind}
-      data-seq={@row.seq}
-      data-authored-by={Presenter.authored_by(@row.kind)}
-      class={Type.at(:prose)}
-    >
-      {Transcript.transcript_row(%{event: @row, panes: assigns[:panes], __changed__: nil})}
-    </li>
-    """
+    Transcript.row_item(%{row: assigns.row, panes: assigns[:panes], __changed__: nil})
   end
 end

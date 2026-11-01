@@ -61,7 +61,6 @@ dead LagrangeWeb.Shell.UI.DropdownMenu.dropdown_menu_link_item/1
 dead LagrangeWeb.Shell.UI.Popover.popover/1
 dead LagrangeWeb.Shell.UI.Popover.popover_content/1
 dead LagrangeWeb.Shell.UI.Popover.popover_trigger/1
-dead LagrangeWeb.Shell.UI.Skeleton.skeleton/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs_content/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs_list/1
@@ -173,6 +172,8 @@ product LagrangeWeb.IdentityAnnouncement.await/2
 product LagrangeWeb.IdentityAnnouncement.destination/0
 product LagrangeWeb.IdentityAnnouncement.new_visit/0
 product LagrangeWeb.IdentityAnnouncement.subscribe/1
+product LagrangeWeb.Interaction.Telemetry.events/0
+product LagrangeWeb.Interaction.Telemetry.painted/4
 product LagrangeWeb.Interaction.Telemetry.resolved/4
 product LagrangeWeb.Interaction.Telemetry.responded/3
 product LagrangeWeb.Interaction.all/0
@@ -246,6 +247,7 @@ product LagrangeWeb.Shell.Live.TranscriptPane.feed/2
 product LagrangeWeb.Shell.Live.TranscriptPane.handle_info/2
 product LagrangeWeb.Shell.Live.TranscriptPane.init/1
 product LagrangeWeb.Shell.Live.TranscriptPane.note/4
+product LagrangeWeb.Shell.Live.TranscriptPane.peek/2
 product LagrangeWeb.Shell.Live.TranscriptPane.prompt/2
 product LagrangeWeb.Shell.Live.TranscriptPane.recorded_file/2
 product LagrangeWeb.Shell.Live.TranscriptPane.retrack/1
@@ -318,7 +320,6 @@ product LagrangeWebKit.Download.send_stream/4
 product LagrangeWebKit.Download.send_zip/4
 product LagrangeWebKit.Routes.verify!/1
 test-only LagrangeWeb.Interaction.Telemetry.declined/3
-test-only LagrangeWeb.Interaction.Telemetry.events/0
 test-only LagrangeWeb.Interaction.Telemetry.outcomes/0
 test-only LagrangeWeb.Interaction.address_effects/0
 test-only LagrangeWeb.Interaction.forced_confirmed?/1

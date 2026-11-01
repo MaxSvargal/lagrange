@@ -1,0 +1,159 @@
+defmodule Mix.Tasks.Gatehouse.InstallTest do
+  use ExUnit.Case, async: false
+  # Sync: node_global -- Igniter's test projects run tasks in this node.
+  # guards: Mix.Tasks.Gatehouse.Install
+
+  import Igniter.Test
+
+  @package Path.expand("../../..", __DIR__)
+  @env [{"MIX_ENV", "dev"}, {"MIX_DEPS_PATH", nil}, {"MIX_BUILD_PATH", nil}]
+
+  defp install(project \\ test_project()),
+    do: Igniter.compose_task(project, "gatehouse.install", [])
+
+  test "a project gets its config, aliases, attributes and driver" do
+    igniter = install()
+
+    assert_creates(igniter, ".gatehouse.exs")
+
+    assert_creates(
+      igniter,
+      ".gitattributes",
+      "test.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
+    )
+
+    assert_has_task(igniter, "gatehouse.merge_driver", [])
+
+    mix = source(igniter, "mix.exs")
+    assert mix =~ ~s(precommit: ["gatehouse.run precommit"])
+    assert mix =~ ~s(prepush: ["gatehouse.run prepush"])
+    assert mix =~ ~s(fix: ["gatehouse.fix"])
+    assert mix =~ "gatehouse.merge_driver"
+    assert mix =~ "precommit: :test"
+    assert mix =~ "prepush: :test"
+  end
+
+  test "an existing precommit alias is replaced" do
+    project =
+      test_project(
+        files: %{
+          "mix.exs" => """
+          defmodule Test.MixProject do
+            use Mix.Project
+
+            def project, do: [app: :test, version: "0.1.0", aliases: aliases()]
+            def cli, do: [preferred_envs: [precommit: :dev]]
+
+            defp aliases, do: [precommit: ["format", "test"]]
+          end
+          """
+        }
+      )
+
+    mix = project |> install() |> source("mix.exs")
+
+    assert mix =~ ~s(precommit: ["gatehouse.run precommit"])
+    refute mix =~ ~s("format", "test")
+    assert mix =~ "precommit: :test"
+  end
+
+  test "a config already there keeps its globs and gets their lines" do
+    config = ~s([bookkeeping: [kinds: [baseline: ["ops/baselines/*.tsv"]]]]\n)
+
+    igniter =
+      install(
+        test_project(files: %{".gatehouse.exs" => config, ".gitattributes" => "*.png binary\n"})
+      )
+
+    assert_unchanged(igniter, ".gatehouse.exs")
+
+    assert source(igniter, ".gitattributes") ==
+             "*.png binary\nops/baselines/*.tsv merge=bookkeeping\n"
+  end
+
+  test "a second install changes nothing" do
+    install()
+    |> apply_igniter!()
+    |> install()
+    |> assert_unchanged()
+  end
+
+  describe "a new Phoenix project" do
+    @describetag :scratch_project
+    @describetag timeout: 600_000
+
+    setup do
+      dir = Path.join(System.tmp_dir!(), "gatehouse-phx-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+
+      if {:ok, []} == phx_new_archives(),
+        do: flunk("phx.new is missing: run `mix archive.install hex phx_new --force`")
+
+      {:ok, app: phoenix(dir)}
+    end
+
+    test "the installer leaves a new Phoenix project gated", %{app: app} do
+      assert {output, 0} = mix(app, ["precommit"])
+      assert output =~ "precommit:"
+
+      {config, _} = Code.eval_file(Path.join(app, ".gatehouse.exs"))
+
+      for {_kind, globs} <- config[:bookkeeping][:kinds], glob <- globs do
+        sample = glob |> String.replace("**/", "") |> String.replace("*", "sample")
+        {attr, 0} = System.cmd("git", ["check-attr", "merge", "--", sample], cd: app)
+        assert attr =~ "merge: bookkeeping", "#{glob}: #{attr}"
+      end
+
+      {driver, 0} = System.cmd("git", ["config", "merge.bookkeeping.driver"], cd: app)
+      assert driver =~ "priv/bookkeeping_merge.exs"
+
+      File.write!(Path.join(app, "lib/unformatted.ex"), "defmodule   Unformatted do\nend\n")
+      assert {output, status} = mix(app, ["precommit"])
+      assert status != 0
+      assert output =~ "lib/unformatted.ex"
+      assert output =~ "mix format"
+    end
+  end
+
+  defp phx_new_archives do
+    {:ok, Path.wildcard(Path.join(Mix.path_for(:archives), "phx_new-*"))}
+  end
+
+  defp phoenix(dir) do
+    assert {_, 0} =
+             mix(dir, ~w(phx.new scratch --no-install --no-ecto --no-assets --no-mailer
+                 --no-dashboard --no-gettext))
+
+    app = Path.join(dir, "scratch")
+    file = Path.join(app, "mix.exs")
+
+    deps = """
+    defp deps do
+        [
+          {:gatehouse, path: #{inspect(@package)}, only: [:dev, :test], runtime: false},
+          {:igniter, "~> 0.6", only: [:dev, :test]},
+    """
+
+    File.write!(file, String.replace(File.read!(file), ~r/defp deps do\n\s*\[\n/, deps <> "\n"))
+    assert {_, 0} = mix(app, ["deps.get"])
+    git(app, ["init", "-q"])
+    git(app, ["add", "-A"])
+    git(app, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "new"])
+    assert {output, 0} = mix(app, ["gatehouse.install", "--yes"])
+    assert output =~ "gatehouse"
+    app
+  end
+
+  defp mix(dir, args), do: System.cmd("mix", args, cd: dir, env: @env, stderr_to_stdout: true)
+
+  defp git(dir, args) do
+    {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    assert status == 0, output
+  end
+
+  defp source(igniter, path) do
+    {:ok, source} = Rewrite.source(igniter.rewrite, path)
+    Rewrite.Source.get(source, :content)
+  end
+end

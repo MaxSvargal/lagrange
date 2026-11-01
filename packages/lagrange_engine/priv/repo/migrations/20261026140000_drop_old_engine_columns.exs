@@ -8,6 +8,7 @@ defmodule Lagrange.Repo.Migrations.DropOldEngineColumns do
   use Ecto.Migration
 
   @contraction true
+  @moves [Lagrange.Engine.RunFactsMove]
 
   @stage [
     {:output, :map},

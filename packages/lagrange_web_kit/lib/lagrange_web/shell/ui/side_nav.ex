@@ -59,7 +59,13 @@ defmodule LagrangeWeb.Shell.UI.SideNav do
       </.side_nav>
   """
   attr :label, :string, default: nil
+  attr :id, :string, default: nil
   attr :part, :string, default: "side-nav", doc: "The `data-part` name. See `side_nav_item/1`'s."
+
+  attr :mark, :boolean,
+    default: false,
+    doc: "Draws the one element a hook places under the current entry. Needs an `id`."
+
   attr :class, :any, default: nil
   attr :rest, :global
 
@@ -74,7 +80,20 @@ defmodule LagrangeWeb.Shell.UI.SideNav do
 
   def side_nav(assigns) do
     ~H"""
-    <nav aria-label={@label} data-part={@part} class={classes(["min-w-0", @class])} {@rest}>
+    <nav
+      id={@id}
+      aria-label={@label}
+      data-part={@part}
+      class={classes(["min-w-0", @class])}
+      {@rest}
+    >
+      <span
+        :if={@mark}
+        id={@id && "#{@id}-mark"}
+        data-part="side-nav-mark"
+        aria-hidden="true"
+        phx-update="ignore"
+      />
       <ul class="flex min-w-0 flex-col gap-ax-200 p-ax-100">
         {render_slot(@inner_block)}
       </ul>

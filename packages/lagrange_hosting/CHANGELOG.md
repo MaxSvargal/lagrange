@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A generated app gets `LAGRANGE_DB_*`, `LAGRANGE_AI_*`, `LAGRANGE_SECRET_KEY_BASE`, `.lagrange-*.env`, `lagrange.yaml` and `lagrange-slot=`; the old names are written or read beside them (`deployment/FR-121`).
+- `FullstackImage.image/0` names the image `<product_slug>-sandbox-fullstack`.
 - The manifest publishes `lagrange_pgb_socket_dir`, `lagrange_pgb_port` and
   `lagrange_provisioner_role`, which a product's release environment template
   reads from outside `sandbox_databases`' private scope; run

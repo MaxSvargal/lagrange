@@ -11,8 +11,9 @@ defmodule LagrangeFonts.FontCatalog do
   at runtime, so a build with no network still gets a real answer instead of
   silently finding no fonts.
 
-  Refresh by fetching `#{"https://api.fontsource.org/v1/fonts"}`, keeping the
-  openly licensed families, and rewriting the file; review the diff like any other change. A
+  Refresh with `mix lagrange_site.refresh_font_catalog`, which fetches
+  `#{"https://api.fontsource.org/v1/fonts"}`, keeps the openly licensed
+  families, and rewrites the file; review the diff like any other change. A
   family published after the last refresh is substituted rather than used.
   """
 
@@ -38,7 +39,7 @@ defmodule LagrangeFonts.FontCatalog do
                  the hostable font catalog is not at #{@path} (#{:file.format_error(reason)}).
 
                  `LagrangeFonts.FontCatalog` embeds it at compile time.
-                 Restore the file and build again.
+                 Run `mix lagrange_site.refresh_font_catalog` and build again.
                  """
              end)
 
@@ -46,11 +47,11 @@ defmodule LagrangeFonts.FontCatalog do
     raise "the hostable font catalog at #{@path} is empty; refresh it rather than shipping a build that can host no typeface"
   end
 
-  @doc "Where the catalog is generated from."
+  @doc false
   @spec source() :: String.t()
   def source, do: @source
 
-  @doc "Where the generated catalog is written, for the refresh task."
+  @doc false
   @spec path() :: String.t()
   def path, do: @path
 
@@ -77,13 +78,7 @@ defmodule LagrangeFonts.FontCatalog do
     |> String.replace(~r/[\s_]+/, "-")
   end
 
-  @doc """
-  The catalog file's contents for a Fontsource API response body.
-
-  Pure, so the refresh's filtering and ordering is graded without a network.
-  One `[id, family]` pair per line, sorted by id, so a refresh's diff names
-  exactly the families that came and went.
-  """
+  @doc false
   @spec render([map()]) :: String.t()
   def render(fonts) when is_list(fonts) do
     pairs =

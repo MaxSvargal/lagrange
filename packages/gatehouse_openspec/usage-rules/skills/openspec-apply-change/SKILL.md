@@ -104,17 +104,16 @@ Implement tasks from an OpenSpec change.
    - Error or blocker encountered → report and wait for guidance
    - User interrupts
 
-   **Scenario keys (this repo).** Before ticking a task whose delta spec has
+   **Scenario keys.** Before ticking a task whose delta spec has
    `#### Scenario: ... {#<cap>/FR-xxx/Sn}` headings, key a test to each
-   scenario id as `docs/agents/testing-evidence.md` ("Linking a scenario to
-   its test") says; `mix openspec.scenario.skeleton <id>` prints one. Once the
-   change is archived, `mix openspec.check` catches the misses:
+   scenario id with `@tag scenario: "<cap>/FR-xxx/Sn"`. Once the change is
+   archived, `mix gatehouse.openspec.check` catches the misses:
    - `scenario links`: a living scenario with no keyed test, or a key naming
      no real module or function. Key the test or fix the key.
-   - `obligation lock`: a requirement differs from its row in
-     `openspec/specs/obligations.lock`. Rows come from archiving: after
-     `openspec archive`, run `mix gatehouse.openspec.lock --write` and commit
-     the lock with the archive.
+   - `obligation lock`, when `.gatehouse.exs` sets `openspec: [lock:]`: a
+     requirement differs from its row in that file. Rows come from archiving:
+     after `openspec archive`, run `mix gatehouse.openspec.lock --write` and
+     commit the lock with the archive.
 
 7. **On completion or pause, show status**
 

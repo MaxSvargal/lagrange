@@ -9,7 +9,7 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
 
   @root Path.expand("../../../..", __DIR__)
   @reserved ~w(stages workflow default variables include image services cache before_script after_script)
-  @setup ~w(local.hex local.rebar deps.get assets.setup)
+  @setup ~w(local.hex local.rebar archive.install deps.get assets.setup)
   @mix ~r/(?:^|[\s;(&|])mix\s+([\w.]+)/
 
   defp pipeline do

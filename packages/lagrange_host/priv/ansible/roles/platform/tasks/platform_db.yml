@@ -78,11 +78,16 @@
   become_user: postgres
   when: not ansible_check_mode
 
-- name: Can any role connect to the platform database without a grant
+- name: Does the database's CONNECT list differ from the product's own roles
   community.postgresql.postgresql_query:
-    query: SELECT 1 WHERE has_database_privilege('public', %(db)s, 'CONNECT')
+    query: >-
+      SELECT 1 WHERE has_database_privilege('public', %(db)s, 'CONNECT')
+      OR NOT has_database_privilege(%(app)s, %(db)s, 'CONNECT')
+      OR NOT has_database_privilege(%(system)s, %(db)s, 'CONNECT')
     named_args:
       db: "{{ lagrange_platform_db_name }}"
+      app: "{{ lagrange_platform_db_user }}"
+      system: "{{ lagrange_platform_db_system }}"
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_platform_pg_port }}"
     db: postgres
@@ -129,6 +134,10 @@
       UNION ALL
       SELECT 'default privileges' WHERE NOT EXISTS (
       SELECT 1 FROM pg_default_acl WHERE defaclrole = %(migrator)s::regrole AND defaclobjtype = 'r')
+      UNION ALL
+      SELECT 'objects owned by the app role' WHERE EXISTS (
+      SELECT 1 FROM pg_shdepend d JOIN pg_database db ON db.oid = d.dbid
+      WHERE db.datname = current_database() AND d.deptype = 'o' AND d.refobjid = %(app)s::regrole)
     named_args:
       migrator: "{{ lagrange_platform_db_migrator }}"
       app: "{{ lagrange_platform_db_user }}"
@@ -143,9 +152,10 @@
   become_user: postgres
   when: not ansible_check_mode and lagrange_platform_migrator_on
 
-- name: The migrator owns every table, and the app and system roles hold DML only
+- name: The migrator owns every object, and the app and system roles hold DML only
   community.postgresql.postgresql_query:
     query: |
+      REASSIGN OWNED BY "{{ lagrange_platform_db_user }}" TO "{{ lagrange_platform_db_migrator }}";
       DO $$
       DECLARE r record;
       BEGIN
@@ -176,13 +186,9 @@
   when: not ansible_check_mode and (lagrange_platform_ownership is changed)
 
 - name: The migrator's credential, which only the release setup units read
-  ansible.builtin.copy:
+  ansible.builtin.template:
+    src: migrator.env.j2
     dest: "{{ lagrange_platform_migrator_env }}"
-    content: |
-      LAGRANGE_DB_USER={{ lagrange_platform_db_migrator }}
-      LAGRANGE_DB_PASSWORD={{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') }}
-      AXONN_DB_USER={{ lagrange_platform_db_migrator }}
-      AXONN_DB_PASSWORD={{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') }}
     owner: "{{ lagrange_product }}"
     group: "{{ lagrange_product }}"
     mode: "0600"

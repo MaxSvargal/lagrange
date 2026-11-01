@@ -39,6 +39,7 @@ module LagrangeHost.Inventory
 module LagrangeHost.Logs
 module LagrangeHost.Molecule
 module LagrangeHost.Playbook
+module LagrangeHost.Proxy
 module LagrangeHost.Rehearse
 module LagrangeHost.Remote
 module LagrangeHost.Tools
@@ -51,3 +52,4 @@ module Mix.Tasks.Host.Probe
 module Mix.Tasks.Host.Rehearse
 module Mix.Tasks.Host.Rollback
 module Mix.Tasks.Host.Status
+module Mix.Tasks.Services.Outdated

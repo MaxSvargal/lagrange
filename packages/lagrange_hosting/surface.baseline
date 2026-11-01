@@ -98,7 +98,6 @@ own-package Lagrange.Hosting.Interface.repair_sandbox/2
 own-package Lagrange.Hosting.Interface.sandbox_for_environment/2
 own-package Lagrange.Hosting.Interface.sandbox_status/2
 own-package Lagrange.Hosting.Lifecycle.adopt_running/1
-own-package Lagrange.Hosting.Lifecycle.memory_high/2
 own-package Lagrange.Hosting.Lifecycle.stop_sandbox/2
 own-package Lagrange.Hosting.MaterializedApp.boot_mark/0
 own-package Lagrange.Hosting.MaterializedApp.compiling?/1
@@ -170,8 +169,6 @@ own-package Lagrange.Hosting.Routing.Label.claimable?/1
 own-package Lagrange.Hosting.Routing.Label.development_hex/1
 own-package Lagrange.Hosting.Routing.Label.from_project_name/1
 own-package Lagrange.Hosting.Routing.Label.message/1
-own-package Lagrange.Hosting.Routing.Label.qualify/2
-own-package Lagrange.Hosting.Routing.Label.refusal/1
 own-package Lagrange.Hosting.Routing.Manage.attach_domain/2
 own-package Lagrange.Hosting.Routing.Manage.detach_domain/2
 own-package Lagrange.Hosting.Routing.Manage.lookup_hostname/1
@@ -209,7 +206,6 @@ own-package Lagrange.Hosting.Telemetry.preview_status_checked/5
 own-package Lagrange.Hosting.Test.Mechanism.install/2
 own-package Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 own-package Lagrange.Hosting.Workers.AwaitCapacity.await/1
-own-package Lagrange.Hosting.Workers.AwaitCapacity.waiting?/1
 own-package Lagrange.Hosting.Workers.AwaitCapacity.waiting_ids/0
 own-package Lagrange.Hosting.Workers.AwaitCapacity.wake/0
 own-package Lagrange.Hosting.Workers.CheckApplications.request/1
@@ -310,6 +306,7 @@ product Lagrange.Hosting.Hosts.revoke/3
 product Lagrange.Hosting.Hosts.settle/2
 product Lagrange.Hosting.KnownHosts.decide/2
 product Lagrange.Hosting.KnownHosts.member?/2
+product Lagrange.Hosting.Lifecycle.memory_high/2
 product Lagrange.Hosting.Lifecycle.start_sandbox/2
 product Lagrange.Hosting.MaterializedApp.build_state/1
 product Lagrange.Hosting.MaterializedApp.building?/1
@@ -417,7 +414,9 @@ product Lagrange.Hosting.Routing.Derive.frame_hostname/2
 product Lagrange.Hosting.Routing.Derive.tenant_id_from_frame_hostname/2
 product Lagrange.Hosting.Routing.EdgePush.push/2
 product Lagrange.Hosting.Routing.HostResolution.resolve/1
+product Lagrange.Hosting.Routing.Label.qualify/2
 product Lagrange.Hosting.Routing.Label.qualify_development/2
+product Lagrange.Hosting.Routing.Label.refusal/1
 product Lagrange.Hosting.Routing.Origin.valid?/1
 product Lagrange.Hosting.Routing.Pacing.check/1
 product Lagrange.Hosting.Routing.Pacing.confirm/1
@@ -484,6 +483,7 @@ product Lagrange.Hosting.StripeConnect.describe/1
 product Lagrange.Hosting.StripeConnect.exchange/1
 product Lagrange.Hosting.Telemetry.events/0
 product Lagrange.Hosting.Telemetry.preview_events/0
+product Lagrange.Hosting.Workers.AwaitCapacity.waiting?/1
 product Lagrange.Hosting.Workers.ColdStartWorker.host_causes/0
 product Lagrange.Hosting.Workers.ColdStartWorker.relaunch_report/1
 product Lagrange.Hosting.Workers.ColdStartWorker.request/2
@@ -592,7 +592,7 @@ env lib/lagrange/hosting/routing/authorization_record.ex 1
 env lib/lagrange/hosting/routing/authorize.ex 1
 env lib/lagrange/hosting/routing/caddy_client.ex 2
 env lib/lagrange/hosting/routing/caddy_metrics.ex 1
-env lib/lagrange/hosting/routing/caddy_reconciler.ex 2
+env lib/lagrange/hosting/routing/caddy_reconciler.ex 3
 env lib/lagrange/hosting/routing/derive.ex 1
 env lib/lagrange/hosting/routing/edge_push.ex 1
 env lib/lagrange/hosting/routing/origin.ex 3

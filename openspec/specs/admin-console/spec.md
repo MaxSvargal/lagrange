@@ -430,7 +430,7 @@ it cannot show a value a launch would not use.
 A run's page SHALL offer "explain" for each stage, as a column added to the
 stage's panel (`admin-console/FR-032`). It shows that stage's recorded
 provenance (`agents/FR-277`) beside what the same subject would resolve to
-now. `mix axonn.config.resolve <subject> --tenant <id>` SHALL print
+now. `mix lagrange.config.resolve <subject> --tenant <id>` SHALL print
 the same explanation.
 
 #### Scenario: a tenant's cell names its override {#admin-console/FR-024/S1}
@@ -649,7 +649,8 @@ a preference. The page totals the preferences and figures per arm.
 The system map (`admin-console/FR-025`) SHALL show, for each route, its last
 7 days' run count and who decided it, split by decider.
 
-`mix axonn.experiment.replay EXPERIMENT --set GOLDEN` SHALL prepare a replay
+A product's task over `Lagrange.Engine.Evals.Replays.Command` (Axonn's
+`mix axonn.experiment.replay EXPERIMENT --set GOLDEN`) SHALL prepare a replay
 and print its estimate, and start it only with `--confirm`.
 
 #### Scenario: a replay shows its cost first {#admin-console/FR-031/S1}
@@ -704,8 +705,9 @@ version.
 The preview SHALL show the person's words only to operators allowed to read
 that tenant, and record opening them as a tenant read (`operators/FR-004`).
 
-`mix axonn.prompt.render SUBJECT --stage ID [--version N]` SHALL print the same
-preview. `mix axonn.config.export | import` SHALL carry the registry too, as
+A product's task over `Lagrange.Engine.Prompt.Preview` (Axonn's
+`mix axonn.prompt.render SUBJECT --stage ID [--version N]`) SHALL print the
+same preview. `mix lagrange.config.export | import` SHALL carry the registry too, as
 one file per subject beside the profile layers. An import is validated and
 published like the page's publish, and prompts are imported before layers.
 

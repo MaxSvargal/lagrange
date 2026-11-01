@@ -29,7 +29,7 @@ load-bearing decisions. Point at them rather than restating them.
 ## Do not create parallel structures
 
 There is no `CONTEXT.md`, no `CONTEXT-MAP.md`, and no `docs/adr/` in this repo, and none
-should be created; `.claude/hooks/guard-forbidden-docs.py` refuses the write.
+should be created.
 Where a skill reaches for one:
 
 | Skill reaches for | Write to instead                        |
@@ -56,7 +56,7 @@ means it was first stated in the capability spec. (unenforced)
 
 ## Restating a declared fact is a defect
 
-Principle III exclusivity: if `mix openspec.ash.sync` can derive it, writing it again in
+Principle III exclusivity: if Axonn's `mix openspec.ash.sync` can derive it, writing it again in
 prose is a defect, not coverage. A scenario asserting a declared constraint is a defect,
 not a test. This applies to skill output as much as to spec text.
 

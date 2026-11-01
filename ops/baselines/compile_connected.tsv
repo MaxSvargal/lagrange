@@ -225,7 +225,6 @@ packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex
-packages/lagrange_kernel	lib/lagrange/effects.ex	lib/lagrange/outbox.ex
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex
 packages/lagrange_kernel	lib/lagrange/metering/metering.ex	lib/lagrange/metering/consumption_record.ex
 packages/lagrange_kernel	lib/lagrange/operators/audit_event.ex	lib/lagrange/operators/checks/actor_is_operator.ex

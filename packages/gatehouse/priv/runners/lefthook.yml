@@ -1,0 +1,15 @@
+pre-commit:
+  piped: true
+  commands:
+    compile:
+      priority: 1
+      run: mix gatehouse.step compile
+    deps.unlock:
+      priority: 2
+      run: mix gatehouse.step deps.unlock
+    format:
+      priority: 3
+      run: mix gatehouse.step format
+    quarantine:
+      priority: 4
+      run: mix gatehouse.step quarantine

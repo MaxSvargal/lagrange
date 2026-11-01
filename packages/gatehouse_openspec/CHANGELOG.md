@@ -3,6 +3,18 @@
 ## Unreleased
 
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
+- The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a
+  PreToolUse hook runs `mix precommit` before a `git commit` in a project with
+  `.gatehouse.exs`, a PostToolUse hook runs an edited test file, and the OpenSpec
+  skills ship from `usage-rules/skills`, which now read their paths from
+  `.gatehouse.exs`. `priv/claude_plugin/pawl/conf.sh` is a pawl adapter template.
+
+- `mix igniter.install gatehouse_openspec` (`mix gatehouse_openspec.install`)
+  composes `gatehouse.install` and adds the `openspec:` section, an `openspec`
+  prepush step, the `openspec.check` alias and the schema link on `mix setup`.
+  Without an `openspec/` tree it changes nothing. `Gatehouse.OpenSpec` is a
+  `Gatehouse.Check`, so `{:openspec, Gatehouse.OpenSpec}` is a gate step.
+
 - `Gatehouse.OpenSpec.CitedIds` counts, per namespace, the requirement ids
   source under `trees:` cites and no living spec, active change or upstream
   spec holds, and fails a namespace over its row in the `cited:` ceiling;

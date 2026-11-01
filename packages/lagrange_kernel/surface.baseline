@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/platform_migrations.ex Code.eval_file
-dead Lagrange.Effects.Outbox.enqueue/2
 dead Lagrange.Metering.child_spec/1
 dead Lagrange.Operators.OwnActs.passkey_regressed/1
 dead Lagrange.Passkeys.Strategy.transform/2
@@ -86,6 +85,7 @@ own-package Lagrange.Platform.Release.Database.revoke_public/1
 own-package Lagrange.Platform.Release.Database.roles/2
 own-package Lagrange.Platform.Release.Database.verify/1
 own-package Lagrange.Platform.Release.grant_role_message/3
+own-package Lagrange.Platform.Release.migrate/0
 own-package Lagrange.Platform.Release.own/0
 own-package Lagrange.Platform.Release.repo/0
 own-package Lagrange.Platform.Release.verify/0
@@ -195,8 +195,6 @@ product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1
-product Lagrange.Platform.Release.migrate/1
-product Lagrange.Platform.Release.migrated/1
 product Lagrange.Platform.Release.operator_command/1
 product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1

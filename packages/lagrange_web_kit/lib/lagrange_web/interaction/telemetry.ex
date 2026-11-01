@@ -12,6 +12,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   | `[:lagrange, :web, :interaction, :responded]` | `duration` | `key`, `tier`, `surface`, and the context |
   | `[:lagrange, :web, :interaction, :resolved]` | `duration` | above, plus `outcome` |
   | `[:lagrange, :web, :interaction, :declined]` | — | above, plus `reason` |
+  | `[:lagrange, :web, :interaction, :painted]` | `duration` | above, plus `kind`, `copy`, `skeleton` |
 
   `tier` comes from the `LagrangeWeb.Interaction` registry: callers pass a key,
   never a tier.
@@ -32,7 +33,6 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   ## Gaps
 
   * A truly `:local` interaction never reaches the server, so it cannot emit.
-  * Client-measured response time is not available server-side.
   """
 
   alias LagrangeWeb.Interaction
@@ -47,6 +47,8 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   # will eventually carry a value someone interpolated into it.
   @decline_reasons [:disconnected, :reconnecting, :revoked]
 
+  @paint_kinds [:view, :conversation]
+
   @default_sample_rate 0.01
 
   @doc "The permitted `outcome` values."
@@ -57,7 +59,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   the list.
   """
   @spec events() :: [[atom()]]
-  def events, do: Enum.map([:responded, :resolved, :declined], &(@prefix ++ [&1]))
+  def events, do: Enum.map([:responded, :resolved, :declined, :painted], &(@prefix ++ [&1]))
 
   @doc """
   The sample rate for `:local`-tier events: a judgement of signal against
@@ -94,6 +96,26 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   """
   def declined(key, reason, context \\ nil) when reason in @decline_reasons do
     emit(:declined, key, %{}, %{reason: reason}, context)
+  end
+
+  @doc """
+  Emits `[:lagrange, :web, :interaction, :painted]` for `key`: what the browser
+  measured from the press to the first paint of the answer, in native time units.
+  """
+  def painted(
+        key,
+        duration,
+        %{kind: kind, copy: copy, skeleton: skeleton} = facts,
+        context \\ nil
+      )
+      when kind in @paint_kinds and is_boolean(copy) and is_boolean(skeleton) do
+    emit(
+      :painted,
+      key,
+      %{duration: duration},
+      Map.take(facts, [:kind, :copy, :skeleton]),
+      context
+    )
   end
 
   defp emit(event, key, measurements, extra, context) do

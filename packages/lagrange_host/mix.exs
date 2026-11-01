@@ -46,6 +46,7 @@ defmodule LagrangeHost.MixProject do
     [
       {:boundary, "~> 0.10", runtime: false},
       {:yaml_elixir, "~> 2.11"},
+      {:req, "~> 0.5"},
       {:sbom, "~> 0.12", runtime: false},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]

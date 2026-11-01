@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "gatehouse": {
+      "source": {"source": "github", "repo": "GravitinoUp/lagrange"}
+    }
+  },
+  "enabledPlugins": {
+    "gatehouse-openspec@gatehouse": true
+  }
+}

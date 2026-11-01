@@ -6,7 +6,10 @@ defmodule LagrangeMedia.OpenAITest do
 
   use LagrangeMedia.ProviderCase, script: Script
 
-  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/recorded-reply-reads-as-text"
+  @tag subject: [
+         "LagrangeMedia.Providers.OpenAI.submit/2/recorded-reply-reads-as-text",
+         "model-access/FR-056/S1"
+       ]
   test "the recorded reply reads as the text, no word timings, and the audio seconds" do
     assert {:ok, {:done, result}} = OpenAI.submit(Script.request(), Script.opts(:complete))
 
@@ -20,7 +23,10 @@ defmodule LagrangeMedia.OpenAITest do
     assert OpenAI.estimate(Script.request(), []) == {:ok, result.cost}
   end
 
-  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/clip-sent-as-recorded"
+  @tag subject: [
+         "LagrangeMedia.Providers.OpenAI.submit/2/clip-sent-as-recorded",
+         "model-access/FR-056/S2"
+       ]
   test "the clip is sent as recorded, with the model, the hint as prompt and json" do
     test = self()
     opts = Keyword.put(Script.opts(:complete), :model, "gpt-transcribe")
@@ -43,7 +49,10 @@ defmodule LagrangeMedia.OpenAITest do
     assert body =~ ~s(name="response_format"\r\n\r\njson)
   end
 
-  @tag subject: "LagrangeMedia.Providers.OpenAI.submit/2/each-refusal-own-outcome"
+  @tag subject: [
+         "LagrangeMedia.Providers.OpenAI.submit/2/each-refusal-own-outcome",
+         "model-access/FR-056/S3"
+       ]
   test "each refusal is its own outcome" do
     opts = Script.opts(:complete)
 

@@ -52,6 +52,8 @@ fun LagrangeWeb.Interaction.Telemetry.declined/2
 fun LagrangeWeb.Interaction.Telemetry.declined/3
 fun LagrangeWeb.Interaction.Telemetry.events/0
 fun LagrangeWeb.Interaction.Telemetry.outcomes/0
+fun LagrangeWeb.Interaction.Telemetry.painted/3
+fun LagrangeWeb.Interaction.Telemetry.painted/4
 fun LagrangeWeb.Interaction.Telemetry.resolved/3
 fun LagrangeWeb.Interaction.Telemetry.resolved/4
 fun LagrangeWeb.Interaction.Telemetry.responded/2
@@ -184,6 +186,7 @@ fun LagrangeWeb.Shell.Live.TranscriptPane.handle_info/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.init/1
 fun LagrangeWeb.Shell.Live.TranscriptPane.note/3
 fun LagrangeWeb.Shell.Live.TranscriptPane.note/4
+fun LagrangeWeb.Shell.Live.TranscriptPane.peek/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.prompt/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.recorded_file/2
 fun LagrangeWeb.Shell.Live.TranscriptPane.retrack/1

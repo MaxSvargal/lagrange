@@ -1,7 +1,7 @@
 defmodule Lagrange.ModelAccess.TranscriptionBindingTest do
   @moduledoc """
   `Lagrange.ModelAccess.Transcription.OpenAI`: transcription is routed to OpenAI,
-  and present only with its credential (`model-access/FR-054`, `FR-046`).
+  and present only with its credential (`model-access/FR-056`, `FR-046`).
   """
   use ExUnit.Case, async: true
 

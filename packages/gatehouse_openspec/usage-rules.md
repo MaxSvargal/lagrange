@@ -1,5 +1,9 @@
 # Gatehouse.OpenSpec usage rules
 
+- `mix igniter.install gatehouse_openspec` sets this up in a project with an
+  `openspec/` tree, and does nothing without one.
+- The package is a Claude Code plugin; the root `.claude-plugin/marketplace.json`
+  lists it. Copy `priv/claude_plugin/pawl/conf.sh` to `.loop/conf.sh` for pawl.
 - List `Gatehouse.OpenSpec` under `extensions:` in `.gatehouse.exs`; its
   paths come from `openspec:`.
 - Take a new requirement id from `mix gatehouse.openspec.id_next`; never
