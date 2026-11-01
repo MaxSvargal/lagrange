@@ -31,7 +31,7 @@ defmodule Lagrange.Accounts.VerifyEmailDomainTest do
              )
   end
 
-  @tag scenario: "platform/FR-083/S3"
+  @tag subject: "platform/FR-083/a-match-at-the-new-label-asks-no-further"
   test "a match at the new label asks no further, and a refusal is the new label's" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Platform => [product_name: "Acme"]
