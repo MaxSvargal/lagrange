@@ -40,6 +40,7 @@ fun Gatehouse.AshCodegen.projects/0
 fun Gatehouse.AshCodegen.projects/1
 fun Gatehouse.AshCodegen.run/1
 fun Gatehouse.AshCodegen.run/2
+fun Gatehouse.Bookkeeping.Attributes.lines/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
 fun Gatehouse.Bookkeeping.CLI.main/1
@@ -47,6 +48,7 @@ fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Bookkeeping.build/1
 fun Gatehouse.Bookkeeping.ceiling?/1
 fun Gatehouse.Bookkeeping.ceiling?/2
+fun Gatehouse.Bookkeeping.default_kinds/0
 fun Gatehouse.Bookkeeping.kind/1
 fun Gatehouse.Bookkeeping.kind/2
 fun Gatehouse.Bookkeeping.merge/4
@@ -224,6 +226,8 @@ fun Gatehouse.Gates.tree_hash/1
 fun Gatehouse.Githooks.dir/0
 fun Gatehouse.Githooks.install/1
 fun Gatehouse.Githooks.install/2
+fun Gatehouse.Githooks.merge_driver/1
+fun Gatehouse.Githooks.merge_driver/2
 fun Gatehouse.Glob.match?/2
 fun Gatehouse.Glob.to_regex/1
 fun Gatehouse.Graph.Baseline.compare/2
@@ -672,8 +676,10 @@ module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix
 module Mix.Tasks.Gatehouse.Githooks
 module Mix.Tasks.Gatehouse.Graph
+module Mix.Tasks.Gatehouse.Install
 module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory
+module Mix.Tasks.Gatehouse.MergeDriver
 module Mix.Tasks.Gatehouse.Mutate
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries

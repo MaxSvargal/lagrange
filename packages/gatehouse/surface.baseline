@@ -7,6 +7,7 @@ data lib/gatehouse/graph.ex Code.eval_file
 data lib/gatehouse/source_rules.ex Code.eval_file
 data lib/gatehouse/tests/closure.ex Code.eval_file
 data lib/gatehouse/tests/suite_checks.ex Code.eval_file
+data lib/mix/tasks/gatehouse.install.ex Code.eval_string
 dead Gatehouse.Bookkeeping.CLI.main/1
 dead Gatehouse.SkillBudget.ceiling/1
 dead Gatehouse.Tests.Closure.defs/2
@@ -16,9 +17,11 @@ dead Gatehouse.Tests.Repeat.product/3
 dead Gatehouse.Tests.SuiteChecks.owner/2
 own-package Gatehouse.AshCodegen.projects/1
 own-package Gatehouse.AshCodegen.run/2
+own-package Gatehouse.Bookkeeping.Attributes.lines/1
 own-package Gatehouse.Bookkeeping.Attributes.uncovered/2
 own-package Gatehouse.Bookkeeping.CLI.run/1
 own-package Gatehouse.Bookkeeping.build/1
+own-package Gatehouse.Bookkeeping.default_kinds/0
 own-package Gatehouse.Bookkeeping.kind/2
 own-package Gatehouse.Bookkeeping.merge_files/6
 own-package Gatehouse.Bookkeeping.number/1
@@ -109,6 +112,7 @@ own-package Gatehouse.Gates.summary/1
 own-package Gatehouse.Gates.tree_hash/1
 own-package Gatehouse.Githooks.dir/0
 own-package Gatehouse.Githooks.install/2
+own-package Gatehouse.Githooks.merge_driver/2
 own-package Gatehouse.Glob.match?/2
 own-package Gatehouse.Graph.Baseline.compare/2
 own-package Gatehouse.Graph.Baseline.lowered/2

@@ -5,6 +5,12 @@ command, names the steps it needs and says how to fix what it reports.
 `mix gatehouse.run precommit` runs the steps a diff reaches side by side,
 prints a summary and records what passed.
 
+```bash
+mix igniter.install gatehouse
+```
+
+Or add the dependency and write `.gatehouse.exs` yourself:
+
 ```elixir
 {:gatehouse, "~> 0.1", only: [:dev, :test], runtime: false}
 ```

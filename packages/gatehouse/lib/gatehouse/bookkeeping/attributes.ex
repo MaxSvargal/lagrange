@@ -48,11 +48,14 @@ defmodule Gatehouse.Bookkeeping.Attributes do
     end
   end
 
-  defp line(path, settings) do
-    glob =
-      Enum.find(settings.globs, path, &Gatehouse.Glob.match?(&1, path))
-      |> String.replace_prefix("**/", "")
-
-    "#{glob} merge=#{@driver}"
+  @doc "The `.gitattributes` line of each glob in a `kinds:` keyword."
+  def lines(kinds) do
+    kinds |> Enum.flat_map(&elem(&1, 1)) |> Enum.map(&line/1) |> Enum.uniq()
   end
+
+  defp line(path, settings) do
+    settings.globs |> Enum.find(path, &Gatehouse.Glob.match?(&1, path)) |> line()
+  end
+
+  defp line(glob), do: "#{String.replace_prefix(glob, "**/", "")} merge=#{@driver}"
 end

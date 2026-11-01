@@ -35,6 +35,25 @@ defmodule Gatehouse.Githooks do
     end
   end
 
+  @doc """
+  Registers the `bookkeeping` merge driver in the checkout at `root` and returns
+  its command, naming the script of the `gatehouse` the project resolved.
+  """
+  @spec merge_driver(Path.t(), Path.t() | nil) :: String.t() | :no_checkout
+  def merge_driver(root, package \\ Mix.Project.deps_paths()[:gatehouse]) do
+    case git(root, ["rev-parse", "--show-toplevel"]) do
+      {top, 0} ->
+        script = Path.relative_to(Path.join(package, "priv/bookkeeping_merge.exs"), top)
+        driver = "elixir #{script} %O %A %B %P %L"
+        {_, 0} = git(root, ["config", "merge.bookkeeping.name", "Bookkeeping rows"])
+        {_, 0} = git(root, ["config", "merge.bookkeeping.driver", driver])
+        driver
+
+      _not_a_checkout ->
+        :no_checkout
+    end
+  end
+
   defp gatehouse_hooks?(path), do: Enum.take(Path.split(path), -3) == ~w(gatehouse priv githooks)
 
   defp set(root, prefix, hooks) do

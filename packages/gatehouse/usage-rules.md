@@ -2,8 +2,11 @@
 
 - Configure gates in `.gatehouse.exs` at the project root; an unknown key
   fails with the known ones listed.
-- Alias `precommit` and `prepush` to `gatehouse.run precommit` and
-  `gatehouse.run prepush`, and run `mix precommit` before each commit.
+- `mix igniter.install gatehouse` writes `.gatehouse.exs`, aliases `precommit`
+  and `prepush` to `gatehouse.run precommit` and `gatehouse.run prepush`, adds
+  the merge lines to `.gitattributes` and registers the merge driver. Run
+  `mix precommit` before each commit. `mix gatehouse.merge_driver` registers
+  the driver in another clone; `mix setup` runs it.
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
 - `mix gatehouse.step NAME [--format json]` runs one step alone for another
