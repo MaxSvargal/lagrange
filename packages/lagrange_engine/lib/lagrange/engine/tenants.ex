@@ -50,8 +50,14 @@ defmodule Lagrange.Engine.Tenants do
   defmodule WithWork do
     @moduledoc """
     `AshOban.ListTenants` over the active tenants holding work for a trigger
-    (`engine/FR-546`, `tenancy/FR-018`), from one read of the trigger's own action
-    across every tenant, so a tenant with nothing to do costs a pass nothing.
+    (`engine/FR-546`, `engine/FR-548`, `tenancy/FR-018`). The database answers the
+    trigger's own read with one row per tenant, so neither an idle tenant nor a backlog
+    adds a row.
+
+    It drops the read's `after_action` hooks. A check made after the query, such as
+    `Lagrange.Engine.Run.Preparations.NoSandboxHeld`, belongs to the tenant's own
+    pass, which makes it for every run. So a tenant may be listed and its pass find
+    nothing, but a tenant holding work is never left out.
 
     Options: `:resource` and `:read`, the trigger's own.
     """
@@ -64,10 +70,11 @@ defmodule Lagrange.Engine.Tenants do
 
       opts[:resource]
       |> Ash.Query.for_read(opts[:read], %{}, authorize?: false)
+      |> Ash.Query.unset([:sort, :select, :after_action])
+      |> Ash.Query.distinct(:tenant_id)
       |> Ash.Query.select(:tenant_id)
       |> Ash.read!()
       |> Enum.map(& &1.tenant_id)
-      |> Enum.uniq()
       |> Enum.filter(&MapSet.member?(active, &1))
     end
   end

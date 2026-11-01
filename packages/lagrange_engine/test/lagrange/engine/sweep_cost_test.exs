@@ -7,6 +7,7 @@ defmodule Lagrange.Engine.SweepCostTest do
   alias Lagrange.Engine
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.StageLease
+  alias Lagrange.Engine.Tenants.WithWork
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.Engine.Test.Triggers
   alias Lagrange.Engine.Workers.RunReconcileWorker
@@ -14,6 +15,7 @@ defmodule Lagrange.Engine.SweepCostTest do
 
   @idle_tenants 50
   @lapsed_stage "Lagrange.Engine.Run.AshOban.Worker.LapsedStage"
+  @stranded "Lagrange.Engine.Run.AshOban.Worker.Stranded"
   @schedulers [
     Lagrange.Engine.Run.AshOban.Scheduler.Abandoned,
     Lagrange.Engine.Run.AshOban.Scheduler.Stranded,
@@ -42,6 +44,50 @@ defmodule Lagrange.Engine.SweepCostTest do
 
     assert %{success: 1} = Triggers.drain!()
     assert Ash.get!(Run, run.id, authorize?: false).stage_resumes == 1
+  end
+
+  @tag scenario: "engine/FR-548/S1"
+  test "a backlog adds one fetched row per tenant, not one per run" do
+    before = %{
+      lapsed_stages: rows_fetched_listing(:lapsed_stages),
+      stranded: rows_fetched_listing(:stranded)
+    }
+
+    tenants = for _ <- 1..2, do: Generators.Tenancy.active_tenant()
+
+    for tenant <- tenants, _ <- 1..4 do
+      lapsed_run(tenant)
+      stale_run(tenant)
+    end
+
+    for {read, fetched} <- before do
+      assert rows_fetched_listing(read) == fetched + length(tenants), "#{read} fetched per run"
+
+      listed = WithWork.list_tenants(resource: Run, read: read)
+      assert Enum.all?(tenants, &(&1.id in listed)), "#{read} lost a tenant"
+    end
+  end
+
+  @tag scenario: "engine/FR-548/S2"
+  test "a run holding a sandbox hides no other run of its tenant" do
+    tenant = Generators.Tenancy.active_tenant()
+    held = stale_run(tenant, sandbox?: true, minutes: 240)
+    free = stale_run(tenant, minutes: 120)
+
+    only_held = stale_run(Generators.Tenancy.active_tenant(), sandbox?: true, minutes: 240)
+
+    listed = WithWork.list_tenants(resource: Run, read: :stranded)
+    assert tenant.id in listed
+    assert only_held.tenant_id in listed, "a listing may hold a tenant its pass finds empty"
+
+    :ok = Lagrange.Engine.Run.AshOban.Scheduler.Stranded.perform(%Oban.Job{args: %{}})
+
+    jobs = TestRepo.all(from(j in Oban.Job, where: j.worker == @stranded))
+    ids = Enum.map(jobs, & &1.args["primary_key"]["id"])
+
+    assert free.id in ids
+    refute held.id in ids
+    refute only_held.id in ids
   end
 
   @tag subject: "engine/FR-546/a-suspended-tenant-holding-work-is-not-listed"
@@ -84,12 +130,40 @@ defmodule Lagrange.Engine.SweepCostTest do
     end
   end
 
+  defp rows_fetched_listing(read) do
+    test = self()
+    {:ok, counter} = Agent.start_link(fn -> 0 end)
+    id = "sweep-rows-#{inspect(test)}"
+
+    :telemetry.attach(
+      id,
+      [:lagrange, :platform, :test_repo, :query],
+      fn _event, _measure, meta, _config ->
+        case meta do
+          %{source: "engine_runs", result: {:ok, %{num_rows: rows}}} when self() == test ->
+            Agent.update(counter, &(&1 + rows))
+
+          _other ->
+            :ok
+        end
+      end,
+      nil
+    )
+
+    try do
+      WithWork.list_tenants(resource: Run, read: read)
+      Agent.get(counter, & &1)
+    after
+      :telemetry.detach(id)
+    end
+  end
+
   defp lapsed_stage_jobs do
     TestRepo.all(from(j in Oban.Job, where: j.worker == @lapsed_stage))
   end
 
-  defp lapsed_run do
-    run = live_run()
+  defp lapsed_run(tenant \\ Generators.Tenancy.active_tenant()) do
+    run = live_run(tenant)
 
     Engine.begin_stage!(
       %{run_id: run.id, role: :shout, attempt: 1, input: %{"objective" => "plan"}},
@@ -106,12 +180,41 @@ defmodule Lagrange.Engine.SweepCostTest do
   end
 
   # A healthy run, so each idle tenant is one a pass could ask about.
-  defp idle_tenant, do: live_run()
+  defp idle_tenant, do: live_run(Generators.Tenancy.active_tenant())
 
-  defp live_run do
-    tenant = Generators.Tenancy.active_tenant()
+  defp stale_run(tenant, opts \\ []) do
+    run = live_run(tenant)
+
+    if opts[:sandbox?] do
+      Engine.record_run_attachment!(
+        run,
+        :sandbox,
+        %{sandbox_ref: "sandbox-#{run.id}", provisioned?: true},
+        scope: scope_for(tenant.id)
+      )
+    end
+
+    id = Ecto.UUID.dump!(run.id)
+    minutes = Keyword.get(opts, :minutes, 120)
+
+    TestRepo.query!(
+      "UPDATE engine_runs SET updated_at = updated_at - make_interval(mins => $2) WHERE id = $1",
+      [id, minutes]
+    )
+
+    TestRepo.query!(
+      "UPDATE engine_run_events SET inserted_at = inserted_at - make_interval(mins => $2) " <>
+        "WHERE run_id = $1",
+      [id, minutes]
+    )
+
+    run
+  end
+
+  defp live_run(tenant) do
     scope = scope_for(tenant.id)
-    project = Generators.project(owner_ref: tenant.id, name: "sweep-#{tenant.id}")
+    name = "sweep-#{System.unique_integer([:positive])}"
+    project = Generators.project(owner_ref: tenant.id, name: name)
     thread = Engine.open_thread!(tenant.id, project.id, %{title: "sweep"}, scope: scope)
 
     %{

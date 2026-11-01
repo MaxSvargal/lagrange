@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-548/S1
+    test: test/lagrange/engine/sweep_cost_test.exs
+    app: lagrange_engine
+  - id: engine/FR-548/S2
+    test: test/lagrange/engine/sweep_cost_test.exs
+    app: lagrange_engine
