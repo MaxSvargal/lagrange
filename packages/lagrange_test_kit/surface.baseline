@@ -34,7 +34,6 @@ product LagrangeTestKit.Database.template_name/1
 product LagrangeTestKit.Events.listen/1
 product LagrangeTestKit.Owner.close/1
 product LagrangeTestKit.Owner.open/2
-product LagrangeTestKit.ServicePin.parse/1
 product LagrangeTestKit.ServicePin.read!/1
 product LagrangeTestKit.Shares.claim/2
 product LagrangeTestKit.Shares.claim_tags/1
