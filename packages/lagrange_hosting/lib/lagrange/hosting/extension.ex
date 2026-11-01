@@ -71,6 +71,16 @@ defmodule Lagrange.Hosting.Extension do
     ]
   end
 
+  if Mix.env() == :test do
+    @doc "The suite hooks of a product that registers Hosting (`testing/FR-922`)."
+    def suite do
+      [
+        reaper: Lagrange.Hosting.Suite.SandboxReaper,
+        sweeper: Lagrange.Hosting.Suite.DatabaseSweeper
+      ]
+    end
+  end
+
   defp product_port do
     port = Hosting.Product.impl()
 

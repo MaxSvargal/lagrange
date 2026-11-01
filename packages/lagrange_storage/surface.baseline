@@ -44,7 +44,6 @@ product Lagrange.Storage.Confinement.check/2
 product Lagrange.Storage.Confinement.check_all/2
 product Lagrange.Storage.Content.media_type/1
 product Lagrange.Storage.Filesystem.planning_path/1
-product Lagrange.Storage.Filesystem.root/0
 product Lagrange.Storage.Objects.max_bytes/0
 product Lagrange.Storage.Objects.part_bytes/0
 product Lagrange.Storage.Objects.template_key/3
