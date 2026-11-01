@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-931/S1
+    test: test/gatehouse/openspec/freeze_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-931/S2
+    test: test/gatehouse/openspec/freeze_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-932/S1
+    test: test/gatehouse/spec_bytes_test.exs
+    app: gatehouse
+  - id: testing/FR-932/S2
+    test: test/gatehouse/spec_bytes_test.exs
+    app: gatehouse

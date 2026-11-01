@@ -1,0 +1,19 @@
+## 1. Measure
+
+- [ ] 1.1 Generate the per-product list of named modules with `mix gatehouse.tier --consumers` in both products; verify `platform/FR-092/S1`; oracle: Reelsberry's list holds the 24 modules found by alias expansion.
+- [ ] 1.2 Read both run starters and their callers, and record sync or async in D3; verify by the recorded answer with file and line.
+
+## 2. Tag
+
+- [ ] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
+- [ ] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
+
+## 3. Facade
+
+- [ ] 3.1 Add `Lagrange.Engine.Port.AgentRuns` with `%Refused{}`; verify `engine/FR-547/S1`, `S2` and `S3`; oracle: a refused start leaves no run row.
+- [ ] 3.2 Add the upgrader rewriting Axonn's run calls to the facade, and tag the old starters internal; verify on a copy of Axonn with `mix compile --warnings-as-errors`.
+
+## 4. Flip
+
+- [ ] 4.1 Flip the `cond`, add `--surface`, and write the one breaking entry; verify `platform/FR-088/S1` and `S2` and `mix prepush` in Lagrange.
+- [ ] 4.2 Reset both products' ceilings to measured counts through the upgrader; verify `mix gatehouse.tier` in each; oracle: Axonn's count is near the audited 375, and a large gap gets explained before landing.

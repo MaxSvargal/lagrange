@@ -1,0 +1,307 @@
+## Context
+
+The proposal holds the measurements. Three causes sit underneath them.
+
+1. Mix does not load a dependency's `config/*.exs`. Defaults kept there had to be
+   copied into each product, first through `lagrange.exs` and then by the upgrader.
+2. The platform's start sequence is exposed as parts, so each product and each test
+   helper assembles it again.
+3. The `axonn_*` names survive because the template's roles come from building
+   `lagrange_kernel`, not from the product under test.
+
+Elixir's practice points the same way. The Library Guidelines say to avoid
+application configuration in libraries and keep defaults in code. Oban and Phoenix
+take options through a child spec (`{Oban, opts}`). Tool settings belong in root
+dotfiles such as `.formatter.exs` and `.gatehouse.exs`. `compile_env` is for values
+that must shape compilation. `runtime.exs` may call compiled dependencies, and
+`config.exs` may not.
+
+## Goals / Non-Goals
+
+**Goals:** a product's connection is one product definition, one child, one runtime
+call and one test call. Each name has one source. The size of the connection cannot
+grow unnoticed.
+
+**Non-Goals:** those in the proposal.
+
+## Decisions
+
+### D1. The target shape
+
+```elixir
+# config/config.exs
+config :lagrange_kernel, product: Reelsberry.Product, repo: Reelsberry.Repo
+
+# config/runtime.exs
+for {app, opts} <- Lagrange.Product.Runtime.config(Reelsberry.Product, config_env()),
+    do: config(app, opts)
+
+# application.ex
+children = [
+  {Lagrange.Platform,
+   product: Reelsberry.Product, oban: [queues: Reelsberry.Media.Config.queues()]},
+  ReelsberryWeb.Endpoint
+]
+
+# mix.exs
+aliases: [test: "test --no-start"]
+
+# test_helper.exs
+LagrangeTestKit.start_platform(product: Reelsberry.Product)
+```
+
+The product keeps `runtime.exs` and adds its own settings below the call. Its own
+Ash domains stay under `ash_domains`, because Ash's tooling reads that key, and the
+platform adds the domains its extensions declare. `oban:` takes the overrides
+`oban_config/2` already merges, so a product's queues and crontab add to the packages'. Alternative rejected: packages read variables at
+boot themselves. That hides configuration from the file where Elixir developers look
+for it.
+
+The product appears in both `config.exs` and the child because code outside the tree
+reads the config key. The child raises at start when the two differ (`FR-086/S3`).
+
+### D2. The name table is data
+
+`Lagrange.Product.Names` holds rows of `{setting, variable, required_in, default}`
+and derives `role`, `provisioner_role`, `database` and `test_database` from the app
+name. Kernel owns its own rows, and each extension contributes its rows through
+`Lagrange.Extension.config_keys/0`. That callback already holds each key's schema and
+default, and the boot already validates it, yet no package implements it. An option
+gains `variable:`, which the readers drop before `Spark.Options` sees the schema. A
+second callback would be a second list of the same keys. Kernel cannot know Hosting's settings, and Reelsberry should not
+see them. The starter, doctor and `Runtime.config/2` read the gathered rows.
+`lagrange_host` and `lagrange_test_kit` do not depend on kernel, so neither calls the
+table at compile time. `mix lagrange.host.playbook` lives in kernel and hands the rows
+to `LagrangeHost.Playbook.derive` as data, and the kit reaches kernel as D5 says.
+Overrides are options on the product DSL, so a departure from a derived name is
+visible in the product definition. Alternative rejected: a name function per package,
+which is how the names diverged.
+
+Each variable falls into one of four groups.
+
+| Group | Name | Example |
+|---|---|---|
+| Ecosystem convention | Unchanged | `PORT`, `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POOL_SIZE`, `OTEL_*`, `ANTHROPIC_API_KEY` |
+| Platform setting | `LAGRANGE_*` | `REELSBERRY_BASE_URL`, `IDENTITY_BASE_URL` to `LAGRANGE_BASE_URL`; `AXONN_SANDBOX_*` to `LAGRANGE_SANDBOX_*` |
+| Product's own setting | `<APP>_*`, read by the product | `AXONN_SALES_CONTACT_URL` |
+| Generated-app contract | Unchanged, written only by `lagrange_hosting` | `AXONN_SECRET_KEY_BASE`, `AXONN_PREVIEW_FRAME_ANCESTORS` |
+
+A host runs one product, so a product prefix on a platform setting adds nothing.
+
+`AXONN_DB_*` needs care. Axonn's `config/test.exs` warns that on the production host
+it is the tenant cluster, and that `AXONN_DB_PASSWORD` belongs to a generated tenant
+app. Treating it as an old spelling of `LAGRANGE_DB_*` would point Axonn at the wrong
+cluster. So the host-side reads become `LAGRANGE_TENANT_DB_*`, and the variables
+written into a generated app stay as the contract.
+
+### D3. Each key gets one of three homes
+
+| Kind of key | Home | Example |
+|---|---|---|
+| Has a default | The package's code, third argument of the read | engine stage runner, readers, lifecycle participants |
+| Product fact read at run time | The product definition or a child option | domains, extensions, queues |
+| Product fact that shapes compilation | `config.exs`, as few as the compiler demands | `repo` |
+
+Packages hold 46 `compile_env` reads. 3 are Gatehouse reading its own tool config and
+stay. 14 are in kernel, engine, resource and storage, the packages every product
+compiles. 29 are in web kit, hosting, model access, app and admin kit. Each of the 43
+moves to a run-time read unless the compiled code differs by its value. Engine ports
+in `meter.ex` and `workspace.ex` are read through `Application.get_env` or
+`:persistent_term` at the start of the child. Task 1.1 sorts Reelsberry's keys before
+the rest. A default that needs a package below the reader goes through `config_keys/0`
+of the package that owns it. The engine cannot name `Lagrange.Platform.Ports.Store` in
+`lagrange_model_access`, so model access declares that default. Task 1.2 proves one row
+reads at boot. Reelsberry fills none of the 62 behaviours and still configures six engine
+ports, framework naming framework, which is what this erases. A package's default domains go in its `application/0` `env:`, since a
+dependency's app env reaches the product and its config files do not. That is what lets
+`mix ash.codegen` and `stale_ash_domains` keep working with the product's rows gone, and
+task 1.2 proves it. `Lagrange.Product.Installer` stops writing defaults into
+`runtime.exs`, which is the opposite of this table (`platform/FR-074`). The ceiling
+starts at what task 1.1 measures, with
+a target of at most 8 framework keys for Reelsberry. Axonn gets no number yet. Its
+192 keys include real product facts for Hosting, such as sandbox limits and routing,
+and those move to the product definition or stay with a reason. Task 1.3 measures
+them. A key that cannot leave is recorded with its reason.
+
+Alternative rejected: a shared config module products import. It is `lagrange.exs`
+again under another name.
+
+### D4. `Lagrange.Platform` replaces the assembly functions
+
+`Lagrange.Platform` is a supervisor in `lagrange_kernel`. The name is free today, since
+`Lagrange.Platform.*` is only a namespace, and the module has nothing to do with the
+`lagrange_platform` compatibility package. Its `init/1` runs the boot checks, then starts
+what `children/3` starts today, the repo included, in the same order under
+`:one_for_one`. `Lagrange.Platform.Supervisor` stays as the kernel extension's child.
+`Lagrange.Platform.Application.boot!/0` and `children/3` leave here, and the upgrader
+rewrites each product's call when it takes the pin. Its `check!/1` and `diagnose/1` stay, since the
+doctor and the release call them. Nothing keeps the removed functions alive for
+compatibility, since each product moves through its pin. `start_platform?` goes.
+The child takes no `leave_out:` option. The DSL's `leaves_out` already names what a
+product goes without, and a second spelling of one fact would be a defect.
+
+Axonn sets three constraints, and this shape meets them.
+
+- Its caches must outlive Oban. They stay as ordinary children ahead of the platform
+  child. The Axonn port's first task confirms that none of them needs the repo or PubSub at start.
+- Its recorder and watcher registries come after the platform. They stay as ordinary
+  children after it.
+- Many of its tests read `Axonn.Application.oban_queues/0`, and one reads
+  `oban_config/2` over a production config. So `oban_config/2` moves to
+  `Lagrange.Platform` as a public read rather than being deleted. Axonn's filter on
+  the Hosting domains goes away, since domains now derive from extensions.
+
+### D5. The test entry wraps `start/1`
+
+The two products test differently today. Reelsberry sets `start_platform?` to false
+and builds the tree in its helper, so the kit can give the repo its database first.
+Axonn lets its `Application` start the tree against a named database. `LagrangeTestKit.start_platform/1`
+makes one standard from these. The kit gives the database first, then starts the
+product's application, and platform fakes stop being config keys. A product's own
+fakes (Axonn's 20 `config :axonn` test keys) stay in its config, since they are product
+facts.
+
+Three mechanics make that order work.
+
+- `mix test` starts the application before the helper runs, so a `test` alias passes
+  `--no-start`. The starter and upgrader write the alias, and a `Wiring` finding names a
+  product without it (`FR-920/S3`). Task 1.2 proves the alias reaches an umbrella's child
+  apps. If it does not, the fallback is one key in `config/test.exs`,
+  `config :lagrange_kernel, deferred: true`, which makes the child start nothing until
+  the kit asks.
+- The kit has no dependency on kernel, and kernel's suite depends on the kit, so adding
+  one would make a Mix cycle. The kit dispatches at run time with `no_warn_undefined`,
+  as it already does for `Lagrange.Platform.Standalone`. It calls one kernel function,
+  `Lagrange.Platform.Suite.prepare/2`, which builds the template and gathers each
+  extension's fakes.
+- An extension names its fakes through a new optional callback, `suite/0`. `prepare/2`
+  writes those and the call's overrides under one key the kit owns,
+  `config :lagrange_kernel, Lagrange.Platform.Suite`, before the application starts. The
+  child merges that key over its options, so no product's config holds it.
+
+The kit reads the repo's own config to build the template, and the role goes into the
+template's fingerprint, so `FR-921/S2` needs no extra lock. `axonn_test_roles` and the
+old labels leave `database.ex` once no run uses them.
+
+Each package's own suite calls the same entry with its own repo. `TestRepo` gets the
+role `lagrange_kernel_app` by the same derivation.
+
+### D6. The connection ceiling counts framework keys
+
+The connection ceiling in `FR-089` counts framework keys only. `testing/FR-293` already
+holds internal references, and naming a public or extension module is the surface being
+used as meant. A framework key is a `config` call on an app that holds an `api.snapshot`,
+or a key under a product's app whose name is a framework module. The step follows
+`Gatehouse.Steps.step(:tier)`, including its pass-and-print when a count falls.
+
+An earlier draft of this change also made every module carry a tier, on the claim that
+untagged modules already count as internal. That is false. `Gatehouse.Graph.References.tier/1`
+gives an untagged module with a text moduledoc `:public`. Flipping that default is a
+breaking event of its own for about 1,000 modules, so `state-the-public-surface` holds it.
+
+### D7. Enforcement of each rule
+
+| Rule | Mechanism |
+|---|---|
+| Names have one source | `FR-084` test, plus the old-name gate over `packages/` and `ops/` |
+| Defaults stay in packages | `FR-085` boot test on the generated starter, in `Lagrange.Product.Wiring` findings |
+| One entry | Removing the old functions makes a stray call a compile warning, which `compile --warnings-as-errors` in `precommit` and the canary fails |
+| Test alias present | `Lagrange.Product.Wiring` finding |
+| Connection only shrinks | A `prepush` step with the product's ceiling file |
+| Upgrades finish | Non-zero exit from `mix lagrange.upgrade` |
+| Playbook matches the table | `mix lagrange.host.playbook --check` |
+
+### D10. The product definition takes what config still holds
+
+`pipelines:`, `participants:` and `event_sinks:` are product facts held as keys, so they
+join the DSL: `engine do pipelines ...; event_sinks ... end` and `tenancy do participants
+... end`. `payments` leaves `identity` for `billing do payments ... end`. `product_name`
+goes, since `identity.name` holds it (`auth_overrides.ex:127`). `Lagrange.Extension` stays
+a behaviour. It has seven implementers, all package authors, and a Spark DSL would add
+compile weight for none of them. `tenant_content/0` has no implementer and leaves it.
+
+### D8. Dependency resolution gets a spike, not a decision
+
+Three `lagrange/1` copies per product remain legal under `FR-079`. A spike tries
+`git:` with `subdir:` on Reelsberry and records whether sibling path dependencies
+survive it. A registry needs hosting decisions that this change does not take. The
+result goes into a separate change.
+
+### D9. Each suite hook moves to the package that owns its concept
+
+The rule is the one this change uses throughout. A part moves if it names no product
+concept and a second product would need it, and it goes to the lowest package that owns
+the concept.
+
+| Hook | Lines | Names | Moves to | Default |
+|---|---|---|---|---|
+| Network guard | 79 | Req and hosts | `lagrange_test_kit`, with `req` optional | On |
+| Watchdog | 214 | ExUnit events | `lagrange_test_kit` | On |
+| Sandbox reaper | 135 | Sandbox containers | `lagrange_hosting`, through `suite/0` | On where Hosting is registered |
+| Database sweeper | 120 | `sandbox_*` databases | `lagrange_hosting`, through `suite/0` | On where Hosting is registered |
+| Tiers | Short list | Tags | Stays a `start/1` option, since a suite's tiers are its own | Declared tiers |
+| `after:` | Product seeds | Axonn's seeds | Stays a `start/1` option | None |
+
+`start_platform/1` accepts every `start/1` option, and `guard: false` or a module
+replaces any hook. `AXONN_NETWORK_GUARD` becomes `LAGRANGE_NETWORK_GUARD`. The sweeper's
+guards stay with it, never under a partition or on the shared server. The hosting hooks
+follow the `Mix.env()` guard its two test-kit modules use today, and moving that pattern
+out of `lib` is a separate change.
+
+Alternative rejected: leaving all four in Axonn behind `start/1` options. Reelsberry runs
+with no guard or watchdog today, so a second product already goes without them.
+
+### Reuse record (Principle XI)
+
+| Candidate | Verdict |
+|---|---|
+| `Lagrange.Product` Spark DSL | Adopted for D1 and D2 overrides. |
+| `Lagrange.Product.Upgrade.Layout` | Adopted. It gains removal of default-equal keys. |
+| `Lagrange.Product.Wiring` | Adopted. It gains the default-key finding. |
+| `LagrangeTestKit.start/1` | Adopted. D5 wraps it. |
+| `mix gatehouse.tier` and its ceiling file | Adopted as the model for the connection ceiling. |
+| `Gatehouse.Graph.Contexts.normalize/1` | Adopted. It already takes a list, so inline contexts need only the loader. |
+| `mix lagrange.host.playbook --check` | Adopted for `FR-122`. |
+| `old_names.tsv` | Adopted as the old-name gate's table. |
+| `Lagrange.Config` in `lagrange_resource` | Rejected as the home for `Names`. It handles per-process config, a different job. |
+| Mix `Config.Provider` | Rejected. It runs only in releases, and dev and test need the same call. |
+| Hex or a private registry | Deferred to the D8 spike. |
+| The playbook's generated `old_names` role, already in Axonn's `site.yml` | Adopted for the one-deploy overlap in `FR-123`. |
+| `testing/FR-293` | Left to count internal references, rather than a second count here. |
+| The extension contract (`Lagrange.Extension`, `Extension.get/2`, `gathered/1`) | Adopted. `config_keys/0` gains `variable:`, and the contract gains `suite/0`. |
+| `api.snapshot` | Adopted to decide which apps are framework apps. |
+| `Gatehouse.Steps.step(:tier)` | Adopted as the model for the connection ceiling's step. |
+| `oban_config/2`'s overrides | Adopted as the child's `oban:` option, rather than a new `queues:`. |
+| The kit's `no_warn_undefined` dispatch | Adopted for reaching kernel from the kit. |
+| `packages/lagrange_host/test/old_names_test.exs` and `ops/test/gates/old_names_test.exs` | Adopted as the homes of `FR-123`'s tests. |
+
+## Risks / Trade-offs
+
+- [Compile-time keys resist moving and the key count stays high] → Task 1.1 measures on Reelsberry first. A key that stays gets a recorded reason.
+- [`Runtime.config/2` fails inside a release boot, before applications start, or cannot load a Spark product module there] → Task 1.2 proves it on a scratch release before any package moves, and task 2.2 boots a real one. The call stays free of `Mix` and of started applications.
+- [`--no-start` does not reach an umbrella's child apps] → Task 1.2 tries it first. D5 records the one-key fallback.
+- [A package's `env:` domains stay listed in a product that compiles the package and never registers its extension] → `Lagrange.Config.ash_domains` narrows them to registered extensions, which replaces Axonn's own filter. Task 1.2 checks `mix ash.codegen --check` against it.
+- [The guard fails Reelsberry tests on their first run under it] → The Reelsberry port in `port-the-products-to-the-standard-connection` stubs or tags each one. It is a finding, not a regression, and `LAGRANGE_NETWORK_GUARD=record` lists them first.
+- [The canary reports both products red between landing and each upgrade] → `testing/FR-295` reports and does not fail a push, so this does not block. The report is expected until task 9.1.
+- [Run-time reads of ports cost time on a hot path] → Read at child start into `:persistent_term`, and compare the sweep timing from `engine/FR-546` before and after.
+- [A local dev database's tables are owned by `axonn_app`] → `mix lagrange.db.roles` creates the new role, and the upgrader's report gives the `REASSIGN OWNED` statement. This is the one manual step, and it is listed in `UPGRADING.md`.
+- [A deployed host loses a variable] → Both names are written for one deploy, and the doctor reports strays.
+- [The tier codemod hides a module a product uses] → It reads both products' references first and reports them rather than guessing.
+- [A rename points Axonn at the tenant cluster instead of the platform's database] → `AXONN_DB_*` gets its own table row and never maps to `LAGRANGE_DB_*`. `deployment/FR-122/S3` tests it, and Axonn's production deploy waits for a dry run of the playbook.
+- [Starting the platform as a nested supervisor changes restart behaviour] → Children keep their order and `:one_for_one`. A child that exhausts the nested limit now restarts the platform before it reaches Axonn's top supervisor. Task 4.1 asserts the shutdown order, and Axonn's drain test covers the rest.
+- [Axonn's suite gets slower or breaks when the kit gives the database first] → The Axonn port compares the full suite's time before and after. A real regression stops the wave and comes back as a design change.
+- [Axonn's production host carries generated apps, so a bad variable move has customers behind it] → Reelsberry moves first. Axonn's deploy needs the owner's yes, a playbook dry run and `mix lagrange.doctor --env prod` first.
+- [Reelsberry and Axonn cannot move on the same day] → Each moves on its own pin bump, so a product stays on the old API until its upgrade.
+
+## Migration Plan
+
+1. Build the entries next to the old functions on a branch and prove them on Reelsberry at a path dependency.
+2. Land Lagrange with the upgrader, the removals and the gates.
+3. `port-the-products-to-the-standard-connection` runs the upgrade and both deploys in each product, and holds its rollback.
+
+Rollback of this change is the previous Lagrange commit, since no product has moved when it lands.
+
+## Open Questions
+
+- Does `git:` with `subdir:` keep path dependencies between packages working? The D8 spike answers it, and no task here depends on it.
+- Does `--no-start` in an alias reach an umbrella's child apps? Task 1.2 answers it, and D5 holds the fallback.

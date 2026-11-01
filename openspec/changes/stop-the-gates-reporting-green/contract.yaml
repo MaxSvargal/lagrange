@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-923/S1
+    test: test/gatehouse/gates_outcome_test.exs
+    app: gatehouse
+  - id: testing/FR-923/S2
+    test: test/gatehouse/gates_outcome_test.exs
+    app: gatehouse
+  - id: testing/FR-923/S3
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-924/S1
+    test: test/gates/runs_test.exs
+    app: lagrange_ops
+  - id: testing/FR-924/S2
+    test: test/gatehouse/openspec/validity_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-924/S3
+    test: test/gatehouse/dead_paths_test.exs
+    app: gatehouse
+  - id: testing/FR-925/S1
+    test: test/remote_enforcement_test.exs
+    app: lagrange_ops
+  - id: testing/FR-925/S2
+    test: test/mix/tasks/gatehouse_githooks_test.exs
+    app: gatehouse
+  - id: testing/FR-926/S1
+    test: test/gates/async_commit_test.exs
+    app: lagrange_ops

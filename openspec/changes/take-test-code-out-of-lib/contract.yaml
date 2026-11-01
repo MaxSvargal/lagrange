@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-928/S1
+    test: test/gatehouse/test_code_in_lib_test.exs
+    app: gatehouse
+  - id: testing/FR-928/S2
+    test: test/gatehouse/graph/surface_test.exs
+    app: gatehouse
+  - id: testing/FR-928/S3
+    test: test/test_kit_build_test.exs
+    app: lagrange_ops

@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-088/S1
+    test: test/gatehouse/graph/references_tier_test.exs
+    app: gatehouse
+  - id: platform/FR-088/S2
+    test: test/gatehouse/tier_surface_test.exs
+    app: gatehouse
+  - id: platform/FR-092/S1
+    test: test/gatehouse/tier_consumers_test.exs
+    app: gatehouse
+  - id: engine/FR-547/S1
+    test: test/lagrange/engine/port/agent_runs_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S2
+    test: test/lagrange/engine/port/agent_runs_test.exs
+    app: lagrange_engine
+  - id: engine/FR-547/S3
+    test: test/lagrange/engine/port/agent_runs_test.exs
+    app: lagrange_engine

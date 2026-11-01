@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-093/S1
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-093/S2
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-094/S1
+    test: test/lagrange_web/plugs/health_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-094/S2
+    test: test/lagrange_web/controllers/export_controller_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-094/S3
+    test: test/lagrange/observability/metrics_test.exs
+    app: lagrange_observability

@@ -1,0 +1,57 @@
+## Context
+
+Requirements, scenarios, KB, unlinked: testing 115/344/150/183, verification 91/209/102/108, platform 70/196/103/108, model-access 56/141/92/108, accounts 55/148/89/123, deployment 46/130/66/66, admin-console 41/77/49/55, engine 30/92/52/81, tenancy 28/80/36/43, billing 24/47/29/47, metering 21/52/32/51, assets 21/45/30/39, operators 20/58/33/43, observability 11/18/13/12, hosting-routing 10/21/13/0, web-shell 9/27/14/15, hosting 6/21/11/0, webhooks 5/14/7/14, agents 1/2/1/0. Total 660, 1,722, 921KB. `bytes.ceiling` reports only and blocks only on a row naming no living spec (`spec_bytes.ex:1-6,15,32-41`). No capability freeze mechanism exists, and `obligations.lock` is the nearest.
+
+## Goals / Non-Goals
+
+**Goals:** a new person can learn what the engine promises from its spec.
+
+**Non-Goals:** more bytes overall. Trimming testing pays for some of the growth.
+
+## Decisions
+
+### D1. Freeze counts, not edits
+
+`freeze:` rows in `openspec/config.yaml` name capabilities. `gatehouse_openspec` compares added and removed in the delta. Modifying a requirement stays free. Rejected: human review only, since that is the written rule that already failed.
+
+The freeze waits until in-flight changes that add testing ids land or carry reasons. This change set adds ten to `testing` and five to `verification`, so it applies only after them.
+
+### D2. Bytes block with a real row
+
+`--write` once sets each flagged spec's row to its size today, rounded up. Then the row limits growth, and lowering it is a task. Rejected: blocking at today's arbitrary numbers, since 13 specs would fail on day one and nobody would learn anything.
+
+### D3. Where new requirements come from
+
+For engine, web shell and hosting, a task reads the public surface from `state-the-public-surface` and writes residue only: the behaviour an Ash declaration cannot state. Ids come from `mix openspec.id.next`, and each task lands as its own small change. Lib lines per requirement is the signal, not the target, since a count target invites filler.
+
+### D4. Enforcement
+
+| Rule | Mechanism |
+|---|---|
+| Frozen stays frozen | `mix openspec.check` |
+| Bytes bind | `spec_bytes` step blocking |
+| New requirements are real | Each scenario links to a test, with `testing/FR-016` holding the baseline |
+
+### Reuse record (Principle XI)
+
+| Candidate | Verdict |
+|---|---|
+| `Gatehouse.Openspec` check pipeline | Extended with the freeze pass. |
+| `spec_bytes.ex` | Extended to block. |
+| `obligations.lock` | Considered for the freeze, rejected because it locks text, not count. |
+| `openspec.scenario.skeleton` | Adopted for linking billing and webhooks. |
+| `mix openspec.id.next` | Adopted for ids. |
+
+## Risks / Trade-offs
+
+- [The freeze blocks a real need] → A stated reason passes.
+- [New requirements just describe the code] → The config's residue rule, and a reviewer reading the scenario's failure case.
+- [Linking billing finds untested behaviour] → That is the value. Each gap becomes a test or a removed scenario.
+
+## Migration Plan
+
+Spec bytes first, then the core specs in steps, then the freeze last, after this change set's testing ids archive.
+
+## Open Questions
+
+None that change what gets built.

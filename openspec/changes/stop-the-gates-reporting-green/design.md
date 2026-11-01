@@ -1,0 +1,62 @@
+## Context
+
+See proposal.md, Why. `Canary.report/1` (`ops/lib/canary.ex:63-69`) prints a yellow fail and returns `:ok`. `Gatehouse.Gates.attempt/2` (`gates.ex:194-198`) treats only `{:error, _}` and a raise as failure. The ledger hash (`gates.ex:450-457`) covers framework source and not the product. That last point comes from reading the code, so task 1.2 proves it first.
+
+`.gitlab-ci.yml:17-23` runs `mix prepush`, but the only remote is GitHub, which has no `.github` directory and 0 workflows. Branch protection answered 403 to the API, so it is unverified, and so is any GitLab mirror. `core.hooksPath` is an absolute path into `~/Documents/Projects/lagrange`.
+
+## Goals / Non-Goals
+
+**Goals:** the ledger can be trusted, and a dead check is visible.
+
+**Non-Goals:** new checks. Each thing here makes an existing check honest.
+
+## Decisions
+
+### D1. Outcome is a value, not a colour
+
+`attempt/2` returns one of `:ok`, `{:warned, detail}`, `{:failed, detail}` or `{:skipped, reason}`. The ledger stores the same four. Rejected: a side file of canary results, since it leaves `ok` in the ledger. A report-only step returning `:ok` with findings is the defect, so report-only steps return `{:warned, detail}` when they have findings. That covers `effects.check` and `test.quarantine` without making them block.
+
+### D2. The canary hash takes the product's commit
+
+Each step may give extra hash inputs, and the canary gives the product's resolved `main` commit. Rejected: never caching the canary, which adds a clone to every rerun. The canary passes `--all` to the product's precommit so that an empty diff scopes nothing out.
+
+### D3. GitHub Actions replaces the stale CI file
+
+The workflow runs `mix prepush` with Postgres as a service. `.gitlab-ci.yml` is deleted after task 3.1 confirms no mirror. If a mirror lives, the workflow still lands and the question goes to the owner. Remote minutes are the cost, and the gain is the only enforcement that does not need a laptop. Rejected: a stronger local hook, which has the same failure.
+
+### D4. Async commits are a source rule
+
+The rule looks for `async: true` in a test that names `Sandbox.mode(_, :auto)`, `unboxed_run` or the commit helpers task 4.1 finds in the two known tests. Rejected: a runtime check, since the victim fails far from the culprit, as the comment at `compaction_pass_log_test.exs:69` shows.
+
+### D5. Enforcement of each rule
+
+| Rule | Mechanism |
+|---|---|
+| Outcome is honest | `attempt/2`'s return type and `FR-923` tests |
+| Dead checks fail | Each pass returns a failure, and config globs are checked at load |
+| Remote gate | The workflow itself, checked by `FR-925/S1` |
+| No async commits | Source rule in `precommit` |
+
+### Reuse record (Principle XI)
+
+| Candidate | Verdict |
+|---|---|
+| `Gatehouse.Gates.attempt/2` | Extended. A second runner is rejected. |
+| `Gatehouse.Bookkeeping.stale/3` | Adopted for the dead-path check where a file already uses it. |
+| `gatehouse.githooks` | Extended with `--check`, and Axonn's hand-rolled install goes in `keep-one-copy-of-the-tooling`. |
+| `testing/FR-295` | Kept. `warned` is how it reports. |
+| `.gitlab-ci.yml` | Its commands move to the workflow. |
+
+## Risks / Trade-offs
+
+- [A run that was green turns red everywhere at once] → Task 2 lists every newly failing entry before it blocks. The dead paths known today are `ops/baselines/engine_product_words.tsv` and the `prose` and `studio-surface` globs.
+- [Remote `mix prepush` needs sibling checkouts] → The canary skips with `skipped` when it cannot clone. The workflow's first run decides.
+- [Machines without the `openspec` CLI fail] → That is the requirement. The error names the install command.
+
+## Migration Plan
+
+Land in one wave. The ledger reader accepts old `ok` rows. Rollback is a revert.
+
+## Open Questions
+
+- Is a GitLab mirror still alive? Task 3.1 answers, and it does not change what gets built.

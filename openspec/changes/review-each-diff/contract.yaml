@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-906/S1
+    test: test/gatehouse/review_test.exs
+    app: gatehouse
+  - id: verification/FR-906/S2
+    test: test/gatehouse/review_test.exs
+    app: gatehouse
+  - id: verification/FR-906/S3
+    test: test/gatehouse/open_spec/review_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-907/S1
+    test: test/gatehouse/review_mutants_test.exs
+    app: gatehouse
+  - id: verification/FR-907/S2
+    test: test/gatehouse/review_mutants_test.exs
+    app: gatehouse
+  - id: verification/FR-908/S1
+    test: test/gatehouse/review_yield_test.exs
+    app: gatehouse
+  - id: verification/FR-908/S2
+    test: test/gatehouse/review_yield_test.exs
+    app: gatehouse
+  - id: verification/FR-909/S1
+    test: test/gatehouse/review_benchmark_test.exs
+    app: gatehouse
+  - id: verification/FR-909/S2
+    test: test/gatehouse/review_benchmark_test.exs
+    app: gatehouse
+  - id: verification/FR-910/S1
+    test: test/gatehouse/review_judge_test.exs
+    app: gatehouse
+  - id: verification/FR-910/S2
+    test: test/gatehouse/review_judge_test.exs
+    app: gatehouse
+  - id: verification/FR-910/S3
+    test: test/gatehouse/review_judge_test.exs
+    app: gatehouse

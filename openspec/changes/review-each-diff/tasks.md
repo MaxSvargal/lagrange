@@ -1,0 +1,25 @@
+## 1. Report
+
+- [ ] 1.1 Add the finding struct, the source contract and `mix gatehouse.review`, with Markdown and JSON output; verify `verification/FR-906/S2`.
+- [ ] 1.2 Add the blast source; verify `verification/FR-906/S1`; oracle: run on a real past commit that changed a published function, it names the callers that commit edited.
+- [ ] 1.3 Add the affected-tests source; verify on a real diff that it matches `mix gatehouse.affected --since REF --dry-run`.
+- [ ] 1.4 Add the scope source through `gatehouse_openspec`; verify `verification/FR-906/S3`.
+
+## 2. Mutants
+
+- [ ] 2.1 Add the mutant source with its budget; verify `verification/FR-907/S1` and `S2`; oracle: deleting the assertion that kills a known mutant makes it appear in the report.
+
+## 3. Pull requests and yield
+
+- [ ] 3.1 Add the workflow step keeping one updated comment; verify on a test pull request that two pushes leave one comment.
+- [ ] 3.2 Add fingerprints, yield rows and the listing, and keep rows across CI runs; verify `verification/FR-908/S1` and `S2`; oracle: moving a flagged line down by ten lines keeps the same fingerprint.
+
+## 4. Benchmark
+
+- [ ] 4.1 Read the 16 small fix commits, and record each that qualifies with the lines a reviewer should flag; verify by the saved corpus and its count.
+- [ ] 4.2 Add the benchmark and its baseline; verify `verification/FR-909/S1` and `S2`, and record each source's catches and false alarms here.
+
+## 5. Learning
+
+- [ ] 5.1 Add the judge command with its allowlist and citation check; verify `verification/FR-910/S1`, `S2` and `S3`. Only start after task 4.2 has a baseline.
+- [ ] 5.2 Read the 35 fix commits with no test and the 23 that touched gates, and list which defect classes could become rules; verify by a saved list naming a commit for each class. Each rule then lands on its own.
