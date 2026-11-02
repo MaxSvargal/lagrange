@@ -197,6 +197,8 @@ defmodule LagrangeHost.Molecule do
     args = [
       "--from",
       "molecule==" <> pin(config, root, "MOLECULE"),
+      "--with",
+      "ansible-core==" <> pin(config, root, "ANSIBLE_CORE"),
       "molecule",
       "test",
       "-s",

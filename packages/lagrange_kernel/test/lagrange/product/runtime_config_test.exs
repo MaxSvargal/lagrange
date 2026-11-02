@@ -92,6 +92,15 @@ defmodule Lagrange.Product.RuntimeConfigTest do
       assert_raise ArgumentError, ~r/FR087_TOP/, fn -> Runtime.config(Product, :prod) end
     end
 
+    @tag scenario: "platform/FR-087/S3"
+    @tag subject: "platform/FR-087/S3/whitespace-is-unset"
+    test "a required variable holding only whitespace counts as unset" do
+      with_env([{"FR087_TOP", " \t\n"}])
+
+      assert_raise ArgumentError, ~r/FR087_TOP/, fn -> Runtime.config(Product, :prod) end
+      refute Keyword.has_key?(Runtime.config(Product, :dev)[:lagrange_kernel], :top)
+    end
+
     @tag subject: "platform/FR-087/S2/dev-needs-none"
     test "dev does not require it" do
       assert is_list(Runtime.config(Product, :dev))

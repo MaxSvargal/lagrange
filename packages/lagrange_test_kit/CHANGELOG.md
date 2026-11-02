@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.migration_paths/0` includes the standalone migration only for a product whose project resource is the standalone one, so a host product's suite no longer fails with 42P07 on `hosting_projects` (`testing/FR-920`).
 - `LagrangeTestKit.start_platform/1` starts a product's suite from its definition (`testing/FR-920`), and `use LagrangeTestKit.DataCase, repo: {Module, :function}` resolves the repo at run time.
 - `LagrangeTestKit.NetworkGuard` and `LagrangeTestKit.Watchdog` are the `guard:` and `watchdog:` of `start/1`; `req` is an optional dependency (`testing/FR-922`).
 - Containers, labels and buckets say `lagrange`; old ones are still reaped, and old variables read until 2026-12-31 (`deployment/FR-121`).

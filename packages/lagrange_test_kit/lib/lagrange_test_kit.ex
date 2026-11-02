@@ -316,8 +316,8 @@ defmodule LagrangeTestKit do
 
   @doc """
   The migrations of each loaded `lagrange_*` application, and the kernel's
-  standalone host's when it is compiled, for `start/1`'s `migrations:`
-  (`platform/FR-079`).
+  standalone host's when it is compiled and the product's assets point at its project,
+  for `start/1`'s `migrations:` (`platform/FR-079`).
   """
   @spec migration_paths() :: [Path.t()]
   def migration_paths do
@@ -329,7 +329,9 @@ defmodule LagrangeTestKit do
           do: path
 
     standalone =
-      if Code.ensure_loaded?(@standalone), do: [@standalone.migrations_path()], else: []
+      if Code.ensure_loaded?(@standalone) and @standalone.project_in_use?(),
+        do: [@standalone.migrations_path()],
+        else: []
 
     Enum.sort(apps) ++ standalone
   end

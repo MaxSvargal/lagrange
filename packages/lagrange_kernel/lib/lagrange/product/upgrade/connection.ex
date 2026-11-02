@@ -124,8 +124,7 @@ if Code.ensure_loaded?(Igniter) do
           end)
         end)
 
-      moved
-      |> Enum.reduce(igniter, fn {:move, place, node}, igniter ->
+      Enum.reduce(moved, igniter, fn {:move, place, node}, igniter ->
         Spark.Igniter.set_option(
           igniter,
           product,
@@ -134,7 +133,6 @@ if Code.ensure_loaded?(Igniter) do
           &{:ok, Zipper.replace(&1, node)}
         )
       end)
-      |> move_payments(product)
     end
 
     defp fact_places(rows) do
@@ -223,87 +221,9 @@ if Code.ensure_loaded?(Igniter) do
       for %{app: ^app, key: ^key, gate: gate} = row <- items, :maybe in gate, do: row
     end
 
-    defp move_payments(igniter, product) do
-      with {:ok, igniter, _module, stated} <-
-             Spark.Igniter.find(igniter, product, &stated_payments/2),
-           {:ok, igniter, _module, billed} <-
-             Spark.Igniter.find(igniter, product, &billed_payments/2) do
-        settle_payments(igniter, product, stated, billed)
-      else
-        {:error, igniter} ->
-          Igniter.add_issue(
-            igniter,
-            "#{place(igniter, product)} could not be read, so its `identity` was not checked " <>
-              "for `payments`. Move `payments` to `billing` by hand."
-          )
-      end
-    end
-
-    defp settle_payments(igniter, _product, :none, _billed), do: igniter
-
-    defp settle_payments(igniter, product, {:ok, node}, :none) do
-      igniter
-      |> drop_identity_payments(product)
-      |> Spark.Igniter.set_option(product, [:billing, :payments], node)
-    end
-
-    defp settle_payments(igniter, product, {:ok, node}, {:ok, held}) do
-      if Sourceror.to_string(held) == Sourceror.to_string(node) do
-        drop_identity_payments(igniter, product)
-      else
-        Igniter.add_issue(
-          igniter,
-          "#{path_of(igniter, product)}:#{Sourceror.get_line(node, 1)} names one provider in " <>
-            "`identity` and another in `billing`. Keep one in `billing` by hand."
-        )
-      end
-    end
-
-    defp path_of(igniter, module) do
-      {:ok, {_igniter, source, _zipper}} = Igniter.Project.Module.find_module(igniter, module)
-      source.path
-    end
-
     defp place(igniter, module) do
       {:ok, {_igniter, source, zipper}} = Igniter.Project.Module.find_module(igniter, module)
       "#{source.path}:#{Sourceror.get_line(Zipper.node(zipper), 1)}"
-    end
-
-    defp drop_identity_payments(igniter, product) do
-      Igniter.Project.Module.find_and_update_module!(igniter, product, fn zipper ->
-        {:ok, drop_payments(zipper)}
-      end)
-    end
-
-    defp stated_payments(_module, zipper), do: payments_in(zipper, :identity)
-    defp billed_payments(_module, zipper), do: payments_in(zipper, :billing)
-
-    defp payments_in(zipper, section) do
-      with {:ok, body} <- section_body(zipper, section),
-           {:ok, call} <-
-             Igniter.Code.Function.move_to_function_call_in_current_scope(body, :payments, 1),
-           {:ok, argument} <- Igniter.Code.Function.move_to_nth_argument(call, 0) do
-        {:ok, {:ok, Zipper.node(argument)}}
-      else
-        _not_stated -> {:ok, :none}
-      end
-    end
-
-    defp drop_payments(zipper) do
-      with {:ok, body} <- section_body(zipper, :identity),
-           {:ok, call} <-
-             Igniter.Code.Function.move_to_function_call_in_current_scope(body, :payments, 1) do
-        Zipper.remove(call)
-      else
-        _not_stated -> zipper
-      end
-    end
-
-    defp section_body(zipper, section) do
-      with {:ok, zipper} <-
-             Igniter.Code.Function.move_to_function_call_in_current_scope(zipper, section, 1) do
-        Igniter.Code.Common.move_to_do_block(zipper)
-      end
     end
 
     defp prune_config(igniter, product, repo, defaults, on_kit?) do
