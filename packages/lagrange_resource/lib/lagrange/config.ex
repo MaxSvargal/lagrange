@@ -173,7 +173,7 @@ defmodule Lagrange.Config do
   The Ash domains the running product holds: those of every loaded application
   built on `product_app()`, itself included, or of every loaded application
   when no application holds the product, less those of a package whose
-  extensions the product's `extensions` section leaves out.
+  extensions the product does not run.
   """
   @spec ash_domains() :: [module()]
   def ash_domains do
@@ -228,16 +228,18 @@ defmodule Lagrange.Config do
   defp application_of(product), do: Application.get_application(product)
 
   # An application stays out when it lists extensions a product chooses and the
-  # product's `extensions` section registers none of them. A product with no
-  # section keeps every one, as `nil` here says.
-  defp participating?(_app, nil), do: true
-
+  # product registers none of them. With no `extensions` section, `nil` here, a
+  # product registers the `default:` ones, as `Lagrange.Platform.Application` runs them.
   defp participating?(app, registered) do
     listed = get_env(app, :lagrange_extensions, [])
+    default = Keyword.get(listed, :default, [])
 
-    case Keyword.get(listed, :default, []) ++ Keyword.get(listed, :optional, []) do
-      [] -> true
-      chosen -> Keyword.has_key?(listed, :always) or Enum.any?(chosen, &(&1 in registered))
+    case default ++ Keyword.get(listed, :optional, []) do
+      [] ->
+        true
+
+      chosen ->
+        Keyword.has_key?(listed, :always) or Enum.any?(chosen, &(&1 in (registered || default)))
     end
   end
 
