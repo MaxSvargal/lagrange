@@ -49,7 +49,7 @@
       ansible.builtin.fail:
         msg: >-
           /etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written:
-          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result
+          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result or ansible_failed_result.msg is match('RenameConflict: ')
           else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
           ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
 

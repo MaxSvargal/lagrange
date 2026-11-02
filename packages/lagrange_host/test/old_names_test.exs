@@ -6,6 +6,7 @@ defmodule LagrangeHost.OldNamesTest do
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @old_names Path.join(LagrangeHost.package_roles(), "base/tasks/old_names.yml")
+  @filter Path.join(LagrangeHost.package_roles(), "platform/filter_plugins/release_env.py")
 
   defp ansible_core do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
@@ -126,7 +127,19 @@ defmodule LagrangeHost.OldNamesTest do
   describe "deployment/FR-123/S2" do
     @describetag scenario: "deployment/FR-123/S2"
 
-    defp render(dir, written) do
+    @one_rename [%{old: "OLD_NAME", new: "LAGRANGE_NAME"}]
+    @two_renames [
+      %{old: "GENERIC_NAME", new: "LAGRANGE_NAME"},
+      %{old: "DEMO_NAME", new: "LAGRANGE_NAME"}
+    ]
+
+    defp render(dir, written, renames \\ @one_rename) do
+      assert {out, 0} = converge(dir, written, renames)
+      assert out =~ "failed=0", out
+      File.read!(Path.join(dir, "product.env"))
+    end
+
+    defp converge(dir, written, renames) do
       env_file = Path.join(dir, "product.env")
       File.write!(Path.join(dir, "env.j2"), written)
 
@@ -136,7 +149,7 @@ defmodule LagrangeHost.OldNamesTest do
         vars:
           lagrange_env_current_release: #{dir}/current
           lagrange_release_env_template: #{dir}/env.j2
-          lagrange_env_renames: [{old: OLD_NAME, new: LAGRANGE_NAME}]
+          lagrange_env_renames: #{JSON.encode!(renames)}
         tasks:
           - ansible.builtin.slurp:
               src: #{env_file}
@@ -150,29 +163,53 @@ defmodule LagrangeHost.OldNamesTest do
               dest: #{env_file}
       """)
 
-      assert {out, 0} =
-               System.cmd(
-                 "uvx",
-                 [
-                   "--from",
-                   "ansible-core==#{ansible_core()}",
-                   "ansible-playbook",
-                   "-i",
-                   "localhost,",
-                   "-c",
-                   "local",
-                   "play.yml"
-                 ],
-                 cd: dir,
-                 stderr_to_stdout: true,
-                 env: [
-                   {"ANSIBLE_NOCOLOR", "1"},
-                   {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}
-                 ]
-               )
+      ansible_playbook(dir)
+    end
 
-      assert out =~ "failed=0", out
-      File.read!(env_file)
+    defp ansible_playbook(dir) do
+      System.cmd(
+        "uvx",
+        [
+          "--from",
+          "ansible-core==#{ansible_core()}",
+          "ansible-playbook",
+          "-i",
+          "localhost,",
+          "-c",
+          "local",
+          "play.yml"
+        ],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}
+        ]
+      )
+    end
+
+    defp overlap(dir, fixture) do
+      fixture_file = Path.join(dir, "fixture.json")
+      File.write!(fixture_file, JSON.encode!(fixture))
+
+      System.cmd(
+        "python3",
+        [
+          "-I",
+          "-c",
+          """
+          import importlib.util, json, sys
+          spec = importlib.util.spec_from_file_location("release_env", sys.argv[1])
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          fixture = json.load(open(sys.argv[2]))
+          print(module.lagrange_env_overlap(fixture["rendered"], fixture["renames"], fixture["current"], fixture["release"]), end="")
+          """,
+          @filter,
+          fixture_file
+        ],
+        stderr_to_stdout: true
+      )
     end
 
     defp serve(dir, release) do
@@ -212,6 +249,131 @@ defmodule LagrangeHost.OldNamesTest do
       serve(dir, "a")
 
       assert render(dir, "OTHER=1\n") == "OTHER=1\n"
+    end
+
+    @tag subject: "deployment/FR-123/S2/former-names-that-disagree-stop"
+    test "former names that disagree stop the filter, naming both and no value", %{tmp_dir: dir} do
+      {out, status} =
+        overlap(dir, %{
+          rendered: "OTHER=1\n",
+          renames: @two_renames,
+          current: "GENERIC_NAME=stale-value\nDEMO_NAME=live-value\n",
+          release: "a"
+        })
+
+      assert status != 0
+      assert out =~ "GENERIC_NAME"
+      assert out =~ "DEMO_NAME"
+      refute out =~ "stale-value"
+      refute out =~ "live-value"
+    end
+
+    @tag subject: "deployment/FR-123/S2/former-names-that-agree-carry-over"
+    test "former names that agree carry the one value", %{tmp_dir: dir} do
+      assert {during, 0} =
+               overlap(dir, %{
+                 rendered: "OTHER=1\n",
+                 renames: @two_renames,
+                 current: "GENERIC_NAME=value\nDEMO_NAME=value\n",
+                 release: "a"
+               })
+
+      assert during ==
+               "OTHER=1\nLAGRANGE_NAME=value\nGENERIC_NAME=value\nDEMO_NAME=value\n# lagrange_env_overlap a\n"
+    end
+
+    @tag subject: "deployment/FR-123/S2/one-former-name-beside-an-empty-one"
+    test "an empty former name holds nothing to disagree with", %{tmp_dir: dir} do
+      assert {during, 0} =
+               overlap(dir, %{
+                 rendered: "OTHER=1\n",
+                 renames: @two_renames,
+                 current: "GENERIC_NAME=\nDEMO_NAME=value\n",
+                 release: "a"
+               })
+
+      assert during == "OTHER=1\nLAGRANGE_NAME=value\nDEMO_NAME=value\n# lagrange_env_overlap a\n"
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-new-name-a-former-name-disagrees-with"
+    test "a new name a former name disagrees with stops too", %{tmp_dir: dir} do
+      {out, status} =
+        overlap(dir, %{
+          rendered: "LAGRANGE_NAME=freshly-generated\n",
+          renames: @one_rename,
+          current: "OLD_NAME=the-key-in-use\n",
+          release: "a"
+        })
+
+      assert status != 0
+      assert out =~ "LAGRANGE_NAME"
+      assert out =~ "OLD_NAME"
+      refute out =~ "freshly-generated"
+      refute out =~ "the-key-in-use"
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-changed-value-under-one-name-is-no-con"
+    test "a template changing the value of the one name it holds is no conflict", %{tmp_dir: dir} do
+      assert {"LAGRANGE_NAME=new\n", 0} =
+               overlap(dir, %{
+                 rendered: "LAGRANGE_NAME=new\n",
+                 renames: @one_rename,
+                 current: "LAGRANGE_NAME=old\n",
+                 release: "a"
+               })
+    end
+
+    @tag subject: "deployment/FR-123/S2/the-converge-stops-and-writes-nothing"
+    test "a converge over disagreeing former names stops and leaves the file", %{tmp_dir: dir} do
+      serve(dir, "a")
+      held = "GENERIC_NAME=stale-value\nDEMO_NAME=live-value\n"
+      File.write!(Path.join(dir, "product.env"), held)
+
+      {out, status} = converge(dir, "OTHER=1\n", @two_renames)
+
+      assert status != 0
+      assert out =~ "GENERIC_NAME"
+      assert out =~ "DEMO_NAME"
+      assert File.read!(Path.join(dir, "product.env")) == held
+    end
+
+    @tag subject: "deployment/FR-123/S2/the-role-shows-the-conflict-and-no-value"
+    test "the role's censored write shows the conflict's names and no value", %{tmp_dir: dir} do
+      serve(dir, "a")
+      env_file = Path.join(dir, "etc/demo/demo.env")
+      File.mkdir_p!(Path.dirname(env_file))
+      File.write!(Path.join(dir, "env.j2"), "OTHER=1\n")
+      held = "GENERIC_NAME=stale-value\nDEMO_NAME=live-value\n"
+      File.write!(env_file, held)
+
+      File.write!(Path.join(dir, "play.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        vars:
+          lagrange_product: demo
+          lagrange_secrets_dir: #{dir}/secrets
+          lagrange_env_current_release: #{dir}/current
+          lagrange_release_env_template: #{dir}/env.j2
+          lagrange_env_renames: #{JSON.encode!(@two_renames)}
+          lagrange_generated_env_secrets: []
+          lagrange_env_existing: {}
+        tasks:
+          - ansible.builtin.slurp:
+              src: #{env_file}
+            register: lagrange_env_current
+          - ansible.builtin.include_role:
+              name: platform
+              tasks_from: release_env.yml
+      """)
+
+      {out, status} = ansible_playbook(dir)
+
+      assert status != 0
+      assert out =~ ~r/GENERIC_NAME and DEMO_NAME hold different values/
+      refute out =~ "stale-value"
+      refute out =~ "live-value"
+      refute out =~ "withheld"
+      assert File.read!(env_file) == held
     end
   end
 end
