@@ -1,4 +1,8 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+# options.ceiling went from 17 to 26 with the product definition, and each option has a reader:
+# `pipelines` and `event_sinks` (engine) and `participants` (tenancy) hold what were config keys (platform/FR-102).
+# `role`, `provisioner_role`, `database` and `test_database` (names) declare a departure from a derived name (platform/FR-084).
+# `subject` and `reason` (departures) record a shape a product keeps and why (platform/FR-093).
 data lib/lagrange/platform_migrations.ex Code.eval_file
 dead Lagrange.Metering.child_spec/1
 dead Lagrange.Operators.OwnActs.passkey_regressed/1
@@ -194,7 +198,6 @@ product Lagrange.Operators.studio_account/1
 product Lagrange.Operators.studio_handoff/2
 product Lagrange.Passkeys.Challenges.issue/3
 product Lagrange.Platform.Migrations.migrate/3
-product Lagrange.Platform.Migrations.paths/1
 product Lagrange.Platform.Migrations.splits/0
 product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2

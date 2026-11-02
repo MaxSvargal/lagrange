@@ -286,10 +286,10 @@ packages/lagrange_web_kit/test/lagrange_web/shell/live/panes_callback_test.exs	A
 packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	AxonnWeb\.Browser\.SelectorDisciplineTest|AxonnWeb\.Browser\.StateCompletenessTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/origin_test.exs	https://admin\.axonn\.test:8443|https://admin\.axonn\.test:443|https://admin\.axonn\.test|HTTPS://Admin\.Axonn\.Test|http://admin\.axonn\.test|https://axonn\.test:443|http://axonn\.test:443|https://axonn\.test|admin\.axonn\.test|axonn\.test	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/security_headers_test.exs	https://admin\.axonn\.test:443|https://admin\.axonn\.test|wss://admin\.axonn\.test	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	not a read: the upgrader rewrites a product's old names
+packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window: not a read: the upgrader rewrites a product's old names until both products have taken it; owner: port-the-products-to-the-standard-connection
 packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	axonn	upgrader: its doc says what it renames
 packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|axonn|AXONN	test fixture
-packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	test fixture: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`
+packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	window: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`; owner: port-the-products-to-the-standard-connection
 packages/lagrange_kernel/test/support/test_repo.ex	AXONN_|axonn_app|axonn_test	test fixture: `axonn_app` and `axonn_test` are the role and database of the local test postgres, which nobody outside this repo reads; `AXONN_` reads the old variables until 2026-12-31
 docs/agents/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, read by a developer of this repository
 openspec/specs/**	(?i)axonn	spec text: changes when a change archives, read by a developer of this repository

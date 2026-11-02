@@ -11,9 +11,6 @@ generation.
 config :lagrange_engine, Lagrange.Engine,
   harness: Lagrange.ModelAccess.EngineHarness,
   models: Lagrange.ModelAccess.EngineModels
-
-config :lagrange_engine, Lagrange.Engine.Roles.Model,
-  delegated_driver: Lagrange.ModelAccess.Cli
 ```
 
 - Every agent invocation goes through the engine, which reaches the model
@@ -23,8 +20,9 @@ config :lagrange_engine, Lagrange.Engine.Roles.Model,
   the ports is neither confined nor metered. A single
   generation call with no loop (an image) goes through
   `Lagrange.ModelAccess.Images`.
-- A host with no `delegated_driver` does not boot. Never set it to `nil`
-  to "turn models off"; bind a test double in tests instead.
+- The delegated driver defaults to `Lagrange.ModelAccess.Cli`. A host that
+  sets `delegated_driver: nil` does not boot. Never do it to "turn models
+  off"; bind a test double in tests instead.
 - Start `Lagrange.ModelAccess.Supervisor` after `Lagrange.Platform.Supervisor`
   and `Lagrange.Engine.Supervisor`.
 - Check a release before it starts with
@@ -44,7 +42,7 @@ config :lagrange_engine, Lagrange.Engine.Roles.Model,
   compile-time `dev_credential_env` and `permit_extra_subpaths`.
 - `config :lagrange_model_access, Lagrange.ModelAccess.Bounds`:
   `no_output_deadline_ms`, `stage_ceiling_ms: [role: ms]`.
-- `config :lagrange_engine, Lagrange.Engine.Roles.Model`: `delegated_driver`, and
+- `config :lagrange_engine, Lagrange.Engine.Roles.Model`: `delegated_driver` (default `Lagrange.ModelAccess.Cli`), and
   the compile-time `operator_credential_env`, the credential names a launch
   forwards. Never list `ANTHROPIC_API_KEY` there.
 - `config :lagrange_model_access, Lagrange.ModelAccess.Api`: `api_key` (the

@@ -60,7 +60,6 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
   config :lagrange_kernel, Lagrange.Platform, pubsub: LagrangeAdminKit.TestPubSub
 
   config :lagrange_engine, Lagrange.Engine,
-    pubsub: Lagrange.Platform.PubSub,
     store: Lagrange.Platform.Ports.Store,
     workspace: Lagrange.Platform.Ports.Workspace,
     tenants: Lagrange.Platform.Ports.Tenants,

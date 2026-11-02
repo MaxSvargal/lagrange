@@ -24,7 +24,7 @@ defmodule LagrangeWeb.ExportController do
       {:error, :signed_out} ->
         conn
         |> put_session(:return_to, "/exports/#{URI.encode(token)}")
-        |> redirect(to: "/?identity=sign-in")
+        |> redirect(to: LagrangeWeb.Auth.Door.path(conn, "sign-in"))
 
       {:error, reason} when reason in [:not_found, :expired] ->
         unavailable(conn, :gone, :expired)

@@ -24,6 +24,18 @@ defmodule Lagrange.Engine.PackageDefaultsTest do
   @tag scenario: "platform/FR-085/S1"
   @tag subject: "platform/FR-085/S1/product-sets-nothing"
   test "the engine answers its own keys with nothing set" do
-    assert Lagrange.Engine.Config.pubsub() == Lagrange.Platform.PubSub
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{
+      Lagrange.Engine => Keyword.delete(Lagrange.Engine.Config.all(), :pubsub)
+    })
+
+    assert Lagrange.Engine.Config.pubsub() == Lagrange.Engine.PubSub
+  end
+
+  @tag subject: "platform/FR-067/the-engine-starts-its-default-pubsub"
+  test "the engine's supervisor runs the PubSub the engine defaults to" do
+    :ok = Phoenix.PubSub.subscribe(Lagrange.Engine.PubSub, "package-defaults")
+    :ok = Phoenix.PubSub.broadcast(Lagrange.Engine.PubSub, "package-defaults", :heard)
+
+    assert_receive :heard
   end
 end

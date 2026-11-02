@@ -41,8 +41,7 @@ defmodule LagrangeAdminWeb.ExperimentLive.Page do
 
     case Engine.get_experiment(id, actor: operator) do
       {:ok, experiment} ->
-        if connected?(socket),
-          do: Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), Experiments.topic())
+        if connected?(socket), do: Lagrange.Engine.Events.join(Experiments.topic())
 
         {:ok,
          socket

@@ -22,25 +22,11 @@ defmodule LagrangeWeb.Plugs.Health do
     conn
     |> put_resp_content_type("text/plain")
     |> put_resp_header("cache-control", "no-store")
-    |> put_tracing_headers()
     |> send_resp(status, body)
     |> halt()
   end
 
   def call(conn, _opts), do: conn
-
-  defp put_tracing_headers(conn) do
-    if Lagrange.Tracing.enabled?() do
-      conn = put_resp_header(conn, "x-lagrange-tracing", "on")
-
-      case Lagrange.Tracing.last_export() do
-        nil -> conn
-        at -> put_resp_header(conn, "x-lagrange-last-export", DateTime.to_iso8601(at))
-      end
-    else
-      put_resp_header(conn, "x-lagrange-tracing", "off")
-    end
-  end
 
   defp healthy? do
     task = Task.async(&probe/0)

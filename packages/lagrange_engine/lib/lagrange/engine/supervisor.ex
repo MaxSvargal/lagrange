@@ -1,8 +1,8 @@
 defmodule Lagrange.Engine.Supervisor do
   @moduledoc """
-  The engine's processes (`engine/FR-452`): its task supervisor, the prompt
+  The engine's processes (`engine/FR-452`): its PubSub, its task supervisor, the prompt
   version cache, the active tenants' cache, the run and stage registries, the stage leases and runner,
-  and the role supervisor. The host starts it after its PubSub and Oban.
+  and the role supervisor. The host starts it after Oban.
   """
 
   use Supervisor
@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.Supervisor do
   @impl true
   def init(_opts) do
     children = [
+      {Phoenix.PubSub, name: Lagrange.Engine.PubSub},
       {Task.Supervisor, name: Lagrange.Engine.TaskSupervisor},
       Lagrange.Engine.Prompt.Versions,
       Lagrange.Engine.Tenants.ActiveCache,

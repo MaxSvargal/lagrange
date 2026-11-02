@@ -5,6 +5,7 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   import Phoenix.LiveViewTest
 
   alias Lagrange.Platform.TestSupport.Generators.Accounts
+  alias Lagrange.Platform.TestSupport.Generators.Tenancy
 
   @endpoint LagrangeAdminKit.Test.ProductEndpoint
 
@@ -141,10 +142,38 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
     page
   end
 
+  defp finished_export do
+    {tenant, _scope} = Tenancy.tenant_with_scope()
+    token = Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false)
+
+    Ash.Seed.seed!(Lagrange.Tenancy.ExportRun, %{
+      tenant_id: tenant.id,
+      trigger: :requested,
+      state: :finished,
+      token_hash: :sha256 |> :crypto.hash(token) |> Base.encode16(case: :lower),
+      link_expires_at: DateTime.add(DateTime.utc_now(), 1, :day),
+      expires_at: DateTime.add(DateTime.utc_now(), 7, :day),
+      finished_at: DateTime.utc_now()
+    })
+
+    token
+  end
+
   for {name, door} <- @doors do
     describe "under #{name}" do
       setup do
         %{door: unquote(Macro.escape(door))}
+      end
+
+      @tag scenario: door.scenario
+      @tag subject: "#{door.scenario}/a-signed-out-export-link-goes-to-the-door"
+      test "a signed-out export link goes to the door and comes back", %{door: door} do
+        token = finished_export()
+
+        conn = dispatch(build_conn(), door.endpoint, :get, "/exports/#{token}")
+
+        assert redirected_to(conn) == door.sign_in
+        assert get_session(conn, :return_to) == "/exports/#{token}"
       end
 
       @tag scenario: door.scenario

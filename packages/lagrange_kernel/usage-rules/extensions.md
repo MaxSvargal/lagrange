@@ -86,8 +86,8 @@ end
   `:organizations`, `:invitations`). A group left out answers not found, so
   remove the links to it too.
 
-- With a section and no `migration_apps`, the repo migrates the kernel's
-  layers, each extension's `migrations_path/0`, then its own.
+- With no `migration_apps`, the repo migrates the kernel's layers, the
+  `migrations_path/0` of each extension the product runs, then its own.
 
 ## Ask before the deploy
 

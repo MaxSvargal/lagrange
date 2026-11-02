@@ -66,7 +66,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
   end
 
   defp reads(root) do
-    rows = for row <- rows(root), String.starts_with?(row.reason, @not_a_read), do: row
+    rows = for row <- rows(root), String.contains?(row.reason, @not_a_read), do: row
 
     for rel <- files(root),
         Regex.match?(@package_code, rel),

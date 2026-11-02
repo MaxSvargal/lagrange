@@ -39,7 +39,7 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       for package <- packages,
           {path, names} <- names(package, namespaces),
           guarded <- [guarded(path, lib)],
-          name <- names,
+          name <- names -- reached(path),
           owners = owners(name, lib),
           owners != [],
           package not in owners,
@@ -56,13 +56,29 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
     bad =
       for package <- packages,
           {path, names} <- names(package, namespaces),
-          name <- names,
+          name <- names -- reached(path),
           Map.has_key?(test, name),
           not Map.has_key?(lib, name),
           uniq: true,
           do: "#{Path.relative_to(path, @root)}: #{inspect(name)}"
 
     assert bad == [], Enum.join(bad, "\n")
+  end
+
+  @tag subject: "platform/FR-067/a-declared-reach-is-still-named"
+  test "every `reaches` row in ops/layers.exs names what its file still names",
+       %{namespaces: namespaces} do
+    stale =
+      for {file, {modules, _reason}} <- Ops.Layers.declaration(@root)[:reaches],
+          names =
+            Path.join(@root, file)
+            |> References.walk(namespaces)
+            |> References.full_names(namespaces),
+          module <- modules,
+          module not in names,
+          do: "#{file}: #{inspect(module)}"
+
+    assert stale == [], Enum.join(stale, "\n")
   end
 
   @tag subject: "platform/FR-067/an-app-s-ash-domains-are-its-own"
@@ -127,6 +143,9 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       {path, path |> References.walk(namespaces) |> References.full_names(namespaces)}
     end
   end
+
+  defp reached(path),
+    do: @root |> Ops.Layers.declaration() |> Ops.Layers.reached(Path.relative_to(path, @root))
 
   defp owners(name, lib) do
     name

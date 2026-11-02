@@ -57,9 +57,9 @@ defmodule Lagrange.Engine.Config do
       Lagrange.Engine.Registry.Empty
   end
 
-  @doc "The PubSub the engine broadcasts on."
+  @doc "The PubSub the engine broadcasts on: `pubsub:`, else the one its supervisor starts."
   @spec pubsub() :: atom()
-  def pubsub, do: get(:pubsub, Module.concat(["Lagrange.Platform.PubSub"]))
+  def pubsub, do: get(:pubsub, Lagrange.Engine.PubSub)
 
   @doc "The task supervisor the engine starts its unlinked work under."
   @spec task_supervisor() :: atom()
