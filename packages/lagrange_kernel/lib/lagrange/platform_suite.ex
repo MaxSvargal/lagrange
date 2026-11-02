@@ -22,7 +22,8 @@ defmodule Lagrange.Platform.Suite do
   Writes the suite's config and answers `LagrangeTestKit.start/1`'s options: `repos`,
   `template`, `build` (the triple `Template.build/3` answers), `storage`, `reaper`, `sweeper`
   and an `after` that starts the application named by `app`, then the sweeper, then the
-  caller's `after`. Options: `app`, `migrations`, `deps`, `repos` (further repos), `oban`,
+  caller's `after`. Without `migrations` there is no `build`, for a VM that only boots the
+  application on a database a suite made. Options: `app`, `migrations`, `deps`, `repos` (further repos), `oban`,
   `config` (rows), `after`, and `reaper` or `sweeper`, where `false` or a module replaces
   the extension's.
   """
@@ -48,7 +49,10 @@ defmodule Lagrange.Platform.Suite do
       Enum.reduce(suites, [], &Keyword.merge(&2, Keyword.take(&1, [:reaper, :sweeper, :storage])))
 
     sweeper = Keyword.get(opts, :sweeper, hooks[:sweeper])
-    build = Template.build(opts[:migrations], opts[:deps], repo.config()[:username])
+
+    build =
+      opts[:migrations] &&
+        Template.build(opts[:migrations], opts[:deps], repo.config()[:username])
 
     [
       repos: Enum.uniq([repo | Keyword.get(opts, :repos, [])]),

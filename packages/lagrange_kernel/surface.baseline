@@ -11,11 +11,14 @@ dead Lagrange.Platform.Release.enable_operator/1
 dead Lagrange.Platform.Release.ensure_house_tenant/0
 dead Lagrange.Platform.Release.grant_role/2
 dead Lagrange.Platform.Release.rollback/2
+dead Lagrange.Platform.Supervisor.start_link/1
 dead Lagrange.Platform.Test.queues/0
 dead Lagrange.Platform.Test.surface/0
 dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
+dead Lagrange.Platform.start_link/1
 dead Mix.Tasks.Lagrange.Host.Playbook.findings/1
 option challenge_resource
+option event_sinks
 option passkey_resource
 option provisioner_role
 option relying_party
@@ -47,8 +50,6 @@ own-package Lagrange.ChallengeToken.matches?/2
 own-package Lagrange.ChallengeToken.mint/0
 own-package Lagrange.Http.Destination.describe/1
 own-package Lagrange.Http.Destination.refused_class/1
-own-package Lagrange.Mailer.Identity.parse/1
-own-package Lagrange.Mailer.UnisenderGo.Credential.config_keys/0
 own-package Lagrange.Mailer.UnisenderGo.Credential.key_variable/0
 own-package Lagrange.Mailer.UnisenderGo.message/1
 own-package Lagrange.Metering.Bounds.deduplication_window_ms/0
@@ -78,8 +79,6 @@ own-package Lagrange.Passkeys.simulate_assertion/3
 own-package Lagrange.Passkeys.user_handle/1
 own-package Lagrange.Passkeys.verify_assertion/3
 own-package Lagrange.Passkeys.verify_registration/3
-own-package Lagrange.Platform.Application.contributors/1
-own-package Lagrange.Platform.Application.extensions/1
 own-package Lagrange.Platform.Config.all/0
 own-package Lagrange.Platform.Config.all_env/1
 own-package Lagrange.Platform.Config.oban/0
@@ -90,6 +89,8 @@ own-package Lagrange.Platform.Release.Database.own/2
 own-package Lagrange.Platform.Release.Database.revoke_public/1
 own-package Lagrange.Platform.Release.Database.roles/2
 own-package Lagrange.Platform.Release.Database.verify/1
+own-package Lagrange.Platform.Release.Template.build/3
+own-package Lagrange.Platform.Release.Template.files/0
 own-package Lagrange.Platform.Release.grant_role_message/3
 own-package Lagrange.Platform.Release.migrate/0
 own-package Lagrange.Platform.Release.own/0
@@ -112,13 +113,11 @@ own-package Lagrange.Product.Declaration.subjects/0
 own-package Lagrange.Product.Info.kinds/1
 own-package Lagrange.Product.Info.left_out/1
 own-package Lagrange.Product.Info.meters/1
-own-package Lagrange.Product.Info.names/1
 own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
-own-package Lagrange.Product.Names.app/1
-own-package Lagrange.Product.Names.derive/2
-own-package Lagrange.Product.Names.rows/1
-own-package Lagrange.Product.Names.schema/1
+own-package Lagrange.Product.Names.table/1
+own-package Lagrange.Product.Upgrade.Connection.migrate/2
+own-package Lagrange.Product.Upgrade.products/1
 own-package Lagrange.Product.Wiring.prose_findings/1
 own-package Lagrange.Product.platform_kinds/0
 own-package Lagrange.Product.platform_subjects/0
@@ -233,7 +232,6 @@ test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 test-only Lagrange.Metering.meters/0
 test-only Lagrange.Platform.Drain.start_link/1
 test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
-test-only Lagrange.Product.Names.table/1
 test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
@@ -259,12 +257,14 @@ env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
 env lib/lagrange/operators/totp.ex 1
 env lib/lagrange/outbox/run.ex 1
 env lib/lagrange/passkeys.ex 2
+env lib/lagrange/platform.ex 4
 env lib/lagrange/platform_application.ex 5
 env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1
 env lib/lagrange/platform_kernel.ex 2
 env lib/lagrange/platform_migrations.ex 1
 env lib/lagrange/platform_repo_pool_size.ex 1
+env lib/lagrange/platform_suite.ex 4
 env lib/lagrange/product/declaration.ex 1
 env lib/lagrange/secrets.ex 2
 env lib/lagrange/tenancy/content.ex 1
@@ -278,3 +278,4 @@ env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
 env lib/lagrange/webhooks/inbound.ex 1
 env lib/mix/tasks/lagrange.db.preflight.ex 2
 env lib/mix/tasks/lagrange.headless.ex 1
+env lib/mix/tasks/lagrange.host.playbook.ex 1

@@ -31,9 +31,12 @@ dsl Lagrange.Product.Dsl entity inbound.source
 dsl Lagrange.Product.Dsl entity meters.meter
 dsl Lagrange.Product.Dsl entity notifications.channel
 dsl Lagrange.Product.Dsl entity notifications.subject
+dsl Lagrange.Product.Dsl option billing.payments
 dsl Lagrange.Product.Dsl option capabilities.capability.name
 dsl Lagrange.Product.Dsl option departures.departure.reason
 dsl Lagrange.Product.Dsl option departures.departure.subject
+dsl Lagrange.Product.Dsl option engine.event_sinks
+dsl Lagrange.Product.Dsl option engine.pipelines
 dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option extensions.leaves_out
@@ -41,7 +44,6 @@ dsl Lagrange.Product.Dsl option guidance.kind.name
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
 dsl Lagrange.Product.Dsl option identity.name
-dsl Lagrange.Product.Dsl option identity.payments
 dsl Lagrange.Product.Dsl option identity.theme
 dsl Lagrange.Product.Dsl option inbound.source.name
 dsl Lagrange.Product.Dsl option inbound.source.verifier
@@ -57,8 +59,11 @@ dsl Lagrange.Product.Dsl option notifications.subject.default
 dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
+dsl Lagrange.Product.Dsl option tenancy.participants
+dsl Lagrange.Product.Dsl section billing
 dsl Lagrange.Product.Dsl section capabilities
 dsl Lagrange.Product.Dsl section departures
+dsl Lagrange.Product.Dsl section engine
 dsl Lagrange.Product.Dsl section extensions
 dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
@@ -66,6 +71,7 @@ dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
+dsl Lagrange.Product.Dsl section tenancy
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
@@ -268,14 +274,9 @@ fun Lagrange.Passkeys.simulate_assertion/3
 fun Lagrange.Passkeys.user_handle/1
 fun Lagrange.Passkeys.verify_assertion/3
 fun Lagrange.Passkeys.verify_registration/3
-fun Lagrange.Platform.Application.boot!/0
 fun Lagrange.Platform.Application.check!/1
-fun Lagrange.Platform.Application.children/2
-fun Lagrange.Platform.Application.children/3
 fun Lagrange.Platform.Application.default_extensions/0
 fun Lagrange.Platform.Application.doctor!/0
-fun Lagrange.Platform.Application.oban_config/1
-fun Lagrange.Platform.Application.oban_config/2
 fun Lagrange.Platform.Config.all/0
 fun Lagrange.Platform.Config.all_env/1
 fun Lagrange.Platform.Config.jobs/0
@@ -336,6 +337,7 @@ fun Lagrange.Platform.Serving.stop/0
 fun Lagrange.Platform.Starter.files/1
 fun Lagrange.Platform.Starter.files/2
 fun Lagrange.Platform.Starter.templates/0
+fun Lagrange.Platform.Suite.prepare/2
 fun Lagrange.Platform.Supervisor.start_link/0
 fun Lagrange.Platform.Supervisor.start_link/1
 fun Lagrange.Platform.Test.queues/0
@@ -359,6 +361,9 @@ fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/0
 fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
 fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant_with_scope/0
 fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant_with_scope/1
+fun Lagrange.Platform.oban_config/1
+fun Lagrange.Platform.oban_config/2
+fun Lagrange.Platform.start_link/1
 fun Lagrange.Poll.until/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
@@ -382,7 +387,10 @@ fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
 fun Lagrange.Product.Names.table/1
+fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
+fun Lagrange.Product.Upgrade.Connection.migrate/1
+fun Lagrange.Product.Upgrade.Connection.migrate/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/1
 fun Lagrange.Product.Upgrade.drop_framework_pins/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/3
@@ -392,6 +400,7 @@ fun Lagrange.Product.Upgrade.leave_out_defaults/1
 fun Lagrange.Product.Upgrade.leave_out_defaults/2
 fun Lagrange.Product.Upgrade.move_config/3
 fun Lagrange.Product.Upgrade.notice_pin_shadows/1
+fun Lagrange.Product.Upgrade.products/1
 fun Lagrange.Product.Upgrade.rename_old_names/1
 fun Lagrange.Product.Upgrade.rename_old_names/2
 fun Lagrange.Product.Upgrade.rename_old_names/3
@@ -538,6 +547,7 @@ module Lagrange.Passkeys.Changes.IssueChallenge
 module Lagrange.Passkeys.Changes.Register
 module Lagrange.Passkeys.Preparations.VerifyPasskey
 module Lagrange.Passkeys.Strategy
+module Lagrange.Platform
 module Lagrange.Platform.Application
 module Lagrange.Platform.Config
 module Lagrange.Platform.Drain
@@ -551,6 +561,7 @@ module Lagrange.Platform.Repo.PoolSize
 module Lagrange.Platform.RowLevelSecurity
 module Lagrange.Platform.Serving
 module Lagrange.Platform.Starter
+module Lagrange.Platform.Suite
 module Lagrange.Platform.Supervisor
 module Lagrange.Platform.Test
 module Lagrange.Platform.TestSupport.Generators.Accounts
@@ -564,6 +575,7 @@ module Lagrange.Product.Meter
 module Lagrange.Product.Names
 module Lagrange.Product.Runtime
 module Lagrange.Product.Upgrade
+module Lagrange.Product.Upgrade.Connection
 module Lagrange.Product.Upgrade.Layout
 module Lagrange.Product.Wiring
 module Lagrange.Secrets

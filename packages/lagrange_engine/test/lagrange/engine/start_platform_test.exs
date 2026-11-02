@@ -1,5 +1,6 @@
 defmodule Lagrange.Engine.StartPlatformTest do
   @moduledoc "A product's suite starts through one call (`testing/FR-920`)."
+  # Sync: app_env -- `Suite.prepare/2` writes the application's config
   use Lagrange.Engine.Test.DataCase, async: false
 
   alias Lagrange.Platform.Suite
@@ -51,8 +52,11 @@ defmodule Lagrange.Engine.StartPlatformTest do
 
       on_exit(fn ->
         {glue, suite} = held
-        Application.put_env(:lagrange_engine, Lagrange.Engine.Test, glue)
-        Application.put_env(:lagrange_kernel, Suite, suite)
+
+        Application.put_all_env(
+          lagrange_engine: [{Lagrange.Engine.Test, glue}],
+          lagrange_kernel: [{Suite, suite}]
+        )
       end)
     end
 

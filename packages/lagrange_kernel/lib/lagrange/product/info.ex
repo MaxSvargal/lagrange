@@ -4,16 +4,15 @@ defmodule Lagrange.Product.Info do
   alias Lagrange.Product.{Channel, Kind, Meter, Source, Subject}
   alias Spark.Dsl.Extension
 
-  @doc "The product's identity: `name`, `theme`, `home`, `currency` and `payments`."
+  @doc "The product's identity: `name`, `theme`, `home` and `currency`."
   @spec identity(module()) :: %{
           name: String.t(),
           theme: atom() | nil,
           home: String.t(),
-          currency: atom(),
-          payments: module() | nil
+          currency: atom()
         }
   def identity(product) do
-    Map.new([:name, :theme, :home, :currency, :payments], fn option ->
+    Map.new([:name, :theme, :home, :currency], fn option ->
       {option, Extension.get_opt(product, [:identity], option)}
     end)
   end

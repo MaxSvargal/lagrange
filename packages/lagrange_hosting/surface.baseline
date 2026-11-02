@@ -536,7 +536,6 @@ product Lagrange.Hosting.stop_sandbox/2
 product Lagrange.Hosting.topic/1
 product Lagrange.Hosting.warm_preview/1
 test-only Lagrange.Hosting.Beam.Admission.register/1
-test-only Lagrange.Hosting.Extension.suite/0
 test-only Lagrange.Hosting.FullstackImage.bake_inputs/0
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.Registry.required_callbacks/0

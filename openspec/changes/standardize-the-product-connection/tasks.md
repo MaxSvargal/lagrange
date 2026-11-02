@@ -17,7 +17,7 @@
 - [x] 3.2 Move engine's and resource's defaults, and their 8 `compile_env` reads where D3 allows; verify the engine suite passes and the `engine/FR-546/S1` sweep timing holds.
 - [x] 3.3 Move storage's and model access's defaults and storage's 2 `compile_env` reads, move package domains to `application/0` `env:`, narrow `Lagrange.Config.ash_domains` to registered extensions, and stop the installer writing defaults; verify `platform/FR-085/S2` and `platform/FR-074/S1`, `S2` and `S3`.
 - [x] 3.4 Sort the 29 `compile_env` reads left in web kit, hosting, model access, app and admin kit by D3's rule, and move each one that the compiled code does not depend on; verify `mix test` in each package; oracle: each read that stays has a recorded reason.
-- [ ] 3.5 Shrink the starter templates to product facts; verify the starter check passes and `platform/FR-085/S1`.
+- [x] 3.5 Shrink the starter templates to product facts; verify the starter check passes and `platform/FR-085/S1`.
 
 ## 4. Entry points
 
@@ -25,7 +25,7 @@
 - [x] 4.2 Add `Lagrange.Platform.Suite.prepare/2` and the `suite/0` callback, `LagrangeTestKit.start_platform/1` and the `--no-start` finding, and move fakes to options; verify `testing/FR-920/S1`, `S2` and `S3`.
 - [x] 4.3 Move the guard and watchdog into `lagrange_test_kit`, and the reaper and sweeper into `lagrange_hosting`, as D9 says, with Axonn's tests for them; verify `testing/FR-922/S1`, `S2` and `S3`; oracle: `grep -i axonn` over the moved code finds nothing.
 - [x] 4.4 Move each package suite's helper to the new entry; verify `mix test` over every package.
-- [ ] 4.5 Remove `boot!/0`, `children/3`, the old `oban_config/2` and `start_platform?`; verify `platform/FR-086/S2`.
+- [x] 4.5 Remove `boot!/0`, `children/3`, the old `oban_config/2` and `start_platform?`; verify `platform/FR-086/S2`.
 
 ## 5. Variables
 
@@ -40,10 +40,10 @@
 
 ## 7. Upgrader and docs
 
-- [ ] 7.1 Teach the upgrader to remove default-equal keys, rewrite the `Application`, test helper, `test` alias and runtime call, and report `REASSIGN OWNED`; verify `platform/FR-079/S2`, `S5` and `S7`; oracle: the upgrader run on a copy of Reelsberry at `7074cd7` leaves a passing `mix prepush`.
-- [ ] 7.2 Rewrite the connection in `packages/lagrange_kernel/README.md`, `usage-rules/extensions.md` and the `lagrange-framework` skill's source, and add the row to `packages/lagrange_kernel/UPGRADING.md`; verify `grep -E 'boot!|start_platform\?' packages/*/README.md packages/*/usage-rules*` finds nothing.
-- [ ] 7.3 Add each changed package's changelog entry and rewrite its `api.snapshot`; verify `mix gatehouse.api`, `mix openspec.check` and `mix prepush` in Lagrange.
-- [ ] 7.4 Add the DSL sections of D10 with their upgrader, and remove `product_name` and `tenant_content/0`; verify `platform/FR-102/S1` and `S2`.
+- [x] 7.1 Teach the upgrader to remove default-equal keys, rewrite the `Application`, test helper, `test` alias and runtime call, and report `REASSIGN OWNED`; verify `platform/FR-079/S2`, `S5` and `S7`; oracle: the upgrader run on a copy of Reelsberry at `7074cd7` leaves a passing `mix prepush`, once the product's own `/exports/:token` route, controller and test are gone, which port task 2.2 removes and D11 records.
+- [x] 7.2 Rewrite the connection in `packages/lagrange_kernel/README.md`, `usage-rules/extensions.md` and the `lagrange-framework` skill's source, and add the row to `packages/lagrange_kernel/UPGRADING.md`; verify `grep -E 'boot!|start_platform\?' packages/*/README.md packages/*/usage-rules*` finds nothing.
+- [x] 7.3 Add each changed package's changelog entry and rewrite its `api.snapshot`; verify `mix gatehouse.api`, `mix openspec.check` and `mix prepush` in Lagrange.
+- [x] 7.4 Add the DSL sections of D10 with their upgrader, and remove `product_name` and `tenant_content/0`; verify `platform/FR-102/S1` and `S2`.
 
 ## 8. Spike
 

@@ -22,6 +22,7 @@ dead Lagrange.Engine.Roles.Reply.stated?/3
 dead Lagrange.Engine.Run.Request.Refused.message/1
 dead Lagrange.Engine.Run.thread_slot_states/0
 dead Lagrange.Engine.StageLeases.start_link/1
+dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.TerminalCause.phrase/1
 dead Lagrange.Engine.Test.Generators.finished_stage/1
@@ -103,6 +104,7 @@ own-package Lagrange.Engine.Config.oban/0
 own-package Lagrange.Engine.Config.pipelines/0
 own-package Lagrange.Engine.Config.port/1
 own-package Lagrange.Engine.Config.pubsub/0
+own-package Lagrange.Engine.Config.queues/0
 own-package Lagrange.Engine.Config.task_supervisor/0
 own-package Lagrange.Engine.Conversation.prompt/2
 own-package Lagrange.Engine.Conversation.turn/1

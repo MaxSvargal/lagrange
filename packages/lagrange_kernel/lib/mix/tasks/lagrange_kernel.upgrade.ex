@@ -15,7 +15,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     (`deployment/FR-053`), a notice names any product file that shadows the
     generated `lagrange_pin`, and a product with a generated host playbook gates
     it in `mix precommit`. An `extensions` section names the default
-    extensions it omits in `leaves_out` (`platform/FR-072`).
+    extensions it omits in `leaves_out` (`platform/FR-072`). The product moves to the one
+    connection: `Lagrange.Product.Upgrade.Connection` holds what that rewrites.
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
     file and line, writes nothing and exits non-zero (`platform/FR-090`).
 
@@ -67,7 +68,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"5416057e", &Upgrade.drop_framework_pins(&1, checkout, from, to)},
           {"5416057e", &Upgrade.notice_pin_shadows/1},
           {"cd5f4856", &Upgrade.gate_host_playbook/1},
-          {"3d575dda", &Upgrade.leave_out_defaults/1}
+          {"3d575dda", &Upgrade.leave_out_defaults/1},
+          {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1}
         ],
         checkout
       )

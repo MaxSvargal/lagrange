@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `suite/0` names the storage fakes and the storage root, and `Lagrange.Assets.Asset` defaults its project resource (`platform/FR-079`).
 - Workspaces use `refs/lagrange/*` and `.lagrange-*`; old refs are read as a fallback (`deployment/FR-121`).
 - A commit author's email domain follows the product: `agents.<product>.local`
   and `platform@<product>.local`.

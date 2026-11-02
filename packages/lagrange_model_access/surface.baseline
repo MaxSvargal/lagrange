@@ -4,6 +4,7 @@ dead Lagrange.ModelAccess.Cli.Egress.url/1
 dead Lagrange.ModelAccess.Images.Gemini.configured?/0
 dead Lagrange.ModelAccess.Images.Gemini.opts/0
 dead Lagrange.ModelAccess.Images.Gemini.provider/0
+dead Lagrange.ModelAccess.Supervisor.start_link/1
 dead Lagrange.ModelAccess.Transcription.OpenAI.configured?/0
 dead Lagrange.ModelAccess.Transcription.OpenAI.opts/0
 dead Lagrange.ModelAccess.Transcription.OpenAI.provider/0
@@ -157,7 +158,6 @@ test-only Lagrange.ModelAccess.InvocationIdentity.identified?/1
 test-only Lagrange.ModelAccess.InvocationIdentity.origins/0
 test-only Lagrange.ModelAccess.Media.tools/0
 test-only Lagrange.ModelAccess.Providers.configured?/2
-test-only Lagrange.ModelAccess.Supervisor.start_link/1
 test-only Lagrange.ModelAccess.Usage.measurements/0
 test-only Lagrange.ModelAccess.Usage.reading?/1
 test-only LagrangeMedia.Providers.Fake.time_out/1

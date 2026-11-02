@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Config.pipelines/0` and the event catalogue read `engine do` on the product's definition; a suite's `:pipelines` and `:event_sinks` keys replace it (`platform/FR-102`).
+- The engine's defaults sit in the package, and `suite/0` names a suite's fakes (`platform/FR-079`).
 - The language fragment names the declared product, and workspaces hold `.lagrange/plan.json`, read before the old path (`platform/FR-083`).
 - `fragment.language` names the product from `Lagrange.Config.product_name/0`
   and takes a `product` variable; a profile overriding it may use it.

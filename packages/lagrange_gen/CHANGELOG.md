@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` fails when the kernel's upgrade left work behind, and names each place.
 - Generated applications read `LAGRANGE_*` names and `.lagrange/plan.json`, and old ones keep theirs (`deployment/FR-121`).
 - `mix lagrange_gen.prewarm.lock` hands `prewarm-build.sh` its inputs as
   `MIX_EXS_BASE64` and `MIX_LOCK_BASE64`.

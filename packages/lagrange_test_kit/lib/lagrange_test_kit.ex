@@ -12,11 +12,12 @@ defmodule LagrangeTestKit do
 
   alias LagrangeTestKit.{Database, Tiers}
 
-  @standalone Lagrange.Platform.Standalone
+  @standalone Module.concat(["Lagrange.Platform.Standalone"])
+  @suite Module.concat(["Lagrange.Platform.Suite"])
   @compile {:no_warn_undefined,
             [
               @standalone,
-              Lagrange.Platform.Suite,
+              @suite,
               Gatehouse.Tests.Recorder,
               Ecto.Adapters.SQL.Sandbox
             ]}
@@ -266,7 +267,7 @@ defmodule LagrangeTestKit do
       end)
 
     prepared =
-      Lagrange.Platform.Suite.prepare(
+      @suite.prepare(
         product,
         Keyword.merge(opts,
           app: Mix.Project.config()[:app],

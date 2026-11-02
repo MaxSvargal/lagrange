@@ -347,6 +347,7 @@ module LagrangeWeb.Auth.ResetForm
 module LagrangeWeb.Auth.Throttle
 module LagrangeWeb.Auth.Throttle.Counter
 module LagrangeWeb.Auth.Throttle.Source
+module LagrangeWeb.AuthBrand
 module LagrangeWeb.AuthController
 module LagrangeWeb.AuthOverrides
 module LagrangeWeb.BillingNotificationController

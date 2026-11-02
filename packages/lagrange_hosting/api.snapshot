@@ -171,7 +171,6 @@ fun Lagrange.Hosting.Destroy.destroy_sandbox/2
 fun Lagrange.Hosting.Egress.allowed_for/1
 fun Lagrange.Hosting.Egress.apply/1
 fun Lagrange.Hosting.Egress.enforced?/1
-fun Lagrange.Hosting.Extension.suite/0
 fun Lagrange.Hosting.FullstackImage.Builder.run/0
 fun Lagrange.Hosting.FullstackImage.Builder.run/1
 fun Lagrange.Hosting.FullstackImage.bake_digest/0

@@ -9,7 +9,7 @@ defmodule Lagrange.Engine.PackageDefaultsTest do
   @starter Path.expand("../../../../lagrange_kernel/priv/templates/starter", __DIR__)
 
   @tag scenario: "platform/FR-085/S1"
-  @tag subject: "platform/FR-085/product-sets-nothing"
+  @tag subject: "platform/FR-085/starter-names-product-and-repo"
   test "the starter's config names only the product and the repo" do
     for env <- [:test, :prod] do
       config = Config.Reader.read!(Path.join(@starter, "config/config.exs"), env: env)

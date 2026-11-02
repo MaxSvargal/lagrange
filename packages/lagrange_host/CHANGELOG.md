@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
 - `mix services.outdated` names each `LAGRANGE_*` pin behind
   a newer patch of its series and prints the lines to paste. It reads the

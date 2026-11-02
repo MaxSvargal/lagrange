@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The molecule converge writes the platform's `LAGRANGE_*` names (`deployment/FR-099`).
 - Sandbox names, the recorder image and capture workspaces say `lagrange` (`deployment/FR-121`).
 ### Breaking
 

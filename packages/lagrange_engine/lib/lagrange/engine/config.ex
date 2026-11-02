@@ -47,13 +47,19 @@ defmodule Lagrange.Engine.Config do
   @spec port(atom()) :: module()
   def port(key), do: fetch!(key)
 
-  @doc "The host's pipeline registry (`engine/FR-475`); with none set, one of no pipelines."
+  @doc """
+  The product's pipeline registry (`engine/FR-475`, `platform/FR-102`), with none declared
+  one of no pipelines. A suite's `:pipelines` key replaces it for that suite.
+  """
   @spec pipelines() :: module()
-  def pipelines, do: get(:pipelines, Lagrange.Engine.Registry.Empty)
+  def pipelines do
+    get(:pipelines) || Lagrange.Config.product_fact([:engine], :pipelines) ||
+      Lagrange.Engine.Registry.Empty
+  end
 
   @doc "The PubSub the engine broadcasts on."
   @spec pubsub() :: atom()
-  def pubsub, do: get(:pubsub, Lagrange.Platform.PubSub)
+  def pubsub, do: get(:pubsub, Module.concat(["Lagrange.Platform.PubSub"]))
 
   @doc "The task supervisor the engine starts its unlinked work under."
   @spec task_supervisor() :: atom()

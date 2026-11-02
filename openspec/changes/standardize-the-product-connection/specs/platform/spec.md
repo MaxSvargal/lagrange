@@ -25,7 +25,7 @@ repo's connection, its fixtures) SHALL stay in the package.
 
 #### Scenario: the upgrade moves a product off the old layout {#platform/FR-079/S2}
 - **WHEN** `lagrange_kernel.upgrade` runs on a product shaped like Reelsberry: it has `lagrange.exs`, imports package config files per environment and lists package migration directories
-- **THEN** `lagrange.exs` is gone, no file evaluates it, each environment keeps only the values that differ from a package's default, `config/config.exs` names no `AXONN_` variable and no package test repo or fixture, the test helper calls `LagrangeTestKit.migration_paths/0`, and the findings are empty
+- **THEN** `lagrange.exs` is gone, no file evaluates it, each environment keeps only the values that differ from a package's default, `config/config.exs` names no `AXONN_` variable and no package test repo or fixture, the test helper calls `LagrangeTestKit.start_platform/1` with the definition, and the findings are empty
 
 #### Scenario: a reintroduced config import is caught {#platform/FR-079/S3}
 - **WHEN** a product's config imports a package's `config/*.exs` again
@@ -66,6 +66,21 @@ sets.
 #### Scenario: a required key is left to the product {#platform/FR-074/S3}
 - **WHEN** an extension declares a required key with no default and the installer runs
 - **THEN** no value is written and the installer's report names the key
+
+### Requirement: `platform/FR-069` — one product name wherever a person sees one
+
+Every product name the platform shows a person or a client (page titles,
+the passkey relying-party name, the TOTP issuer, the mail sender name, the
+MCP `serverInfo.name` and the admin root's `data-app`) SHALL be the declared
+identity name. No config key SHALL hold a second name.
+
+#### Scenario: the declared name shows {#platform/FR-069/S1}
+- **WHEN** a product declares identity name "Reelsberry"
+- **THEN** the sign-in page title, the passkey prompt, the TOTP issuer and the MCP `serverInfo.name` all read "Reelsberry"
+
+#### Scenario: another declared name shows everywhere {#platform/FR-069/S2}
+- **WHEN** a product declares identity name "Axonn"
+- **THEN** every surface listed reads "Axonn"
 
 ## ADDED Requirements
 

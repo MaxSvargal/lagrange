@@ -75,8 +75,8 @@ defmodule Lagrange.Product.RuntimeConfigTest do
       assert_raise ArgumentError, ~r/FR087_TOP/, fn -> Runtime.config(Product, :prod) end
     end
 
-    @tag subject: "platform/FR-087/S2/other-environments"
-    test "another environment does not require it" do
+    @tag subject: "platform/FR-087/S2/dev-needs-none"
+    test "dev does not require it" do
       assert is_list(Runtime.config(Product, :dev))
     end
   end

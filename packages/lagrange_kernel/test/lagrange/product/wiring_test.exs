@@ -120,6 +120,12 @@ defmodule Lagrange.Product.WiringTest do
   end
   """
 
+  @definition """
+  defmodule ProductApp.Product do
+    use Lagrange.Product
+  end
+  """
+
   setup do
     tmp = outside_tmp("wiring")
     File.mkdir_p!(Path.join(tmp, "deps"))
@@ -166,6 +172,7 @@ defmodule Lagrange.Product.WiringTest do
   @tag scenario: "platform/FR-079/S2"
   test "the upgrade moves a Reelsberry-shaped product off lagrange.exs, writing only product-owned keys",
        %{product: product} do
+    write(product, %{"apps/product_app/lib/product_app/product.ex" => @definition})
     before = File.cd!(product, fn -> configs() end)
     refute Wiring.findings(product) == []
 
@@ -185,15 +192,16 @@ defmodule Lagrange.Product.WiringTest do
              ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("../../deps/lagrange", __DIR__)|
 
     helper = File.read!(Path.join(product, "apps/product_app/test/test_helper.exs"))
-    assert helper =~ "LagrangeTestKit.migration_paths()"
+    assert helper =~ "LagrangeTestKit.start_platform(product: ProductApp.Product)"
     refute helper =~ "lagrange ="
+    assert mix =~ ~s|test: "test --no-start"|
 
     gatehouse = File.read!(Path.join(product, ".gatehouse.exs"))
     refute gatehouse =~ "lagrange.exs"
     assert gatehouse =~ ~s|System.get_env("LAGRANGE_PATH") \|\| "deps/lagrange"|
 
     promoted = File.read!(Path.join(product, "apps/product_app/test/promoted/template_test.exs"))
-    assert promoted =~ ~s|Lagrange.Product.framework_root() \|> Path.join("packages")|
+    assert promoted =~ ~r/Lagrange\.Product\.framework_root\(\)\s+\|> Path\.join\("packages"\)/
     assert promoted =~ "~w(.gatehouse.exs)"
 
     release = File.read!(Path.join(product, "apps/product_app/lib/product_app/release.ex"))
@@ -227,7 +235,7 @@ defmodule Lagrange.Product.WiringTest do
     config = File.read!(Path.join(product, "config/config.exs"))
     refute config =~ ~r/AXONN_|TestRepo|TestSupport|Fixture/
     assert length(String.split(config, "\n")) - length(String.split(@config, "\n")) < 30
-    assert File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
+    refute File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
   end
 
   @tag scenario: "platform/FR-079/S4"

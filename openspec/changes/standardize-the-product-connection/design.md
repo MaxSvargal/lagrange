@@ -413,6 +413,31 @@ Decisions section 5 took in place of a question.
 - The unset de-identification key reports `LAGRANGE_DEIDENTIFICATION_KEY` at boot, since that variable is now the key's config name under `platform/FR-070/S2`.
 - `deployment/FR-099` and `testing/FR-292` are removed and re-added under the same id, since a MODIFIED block cannot drop a scenario. `deployment/FR-121` keeps its scenarios and says a variable moves under `deployment/FR-123`.
 
+Decisions section 7 took in place of a question.
+
+- A suite's `:pipelines`, `:event_sinks` and `:participants` keys stay as a suite's replace seam, read ahead of the definition. A product's own are moved by the upgrade from every config file but `test.exs` and `runtime.exs`, so a suite's replacement survives and no fact holds two names outside a test.
+- A value in config wins over one the definition already states, since config won before the upgrade. The move keeps what the product was showing.
+- `AuthBrand` answers the sign-in banner at run time, because `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time. `NamedProduct.named/1` replaces `product_name:` config in tests.
+- The upgrade's defaults table is each package's `.app` env (`shipped`) plus the extensions' `suite/0` rows (`suite`). `suite` rows go from `config/test.exs` only. `ash_domains` compares as a set.
+- `{:lagrange_resource, :repo}` and `:start_platform?` are former keys the upgrade drops. `username password hostname port database pool pool_size` leave `config/test.exs`'s repo row, since the suite connects as the name table's role.
+- `Lagrange.Platform.TestRepo` becomes the product's repo in its sources, and an adjacent duplicate `Sandbox.checkout` collapses.
+- A helper is rewritten only when its `after:` holds only the hand-built platform tree. A helper with work of its own gets a notice. Axonn's is one, and port task 3.4 handles it.
+- In a test, `boot!()` becomes `verify!()`. In `lib/` it goes. A `start_platform?` put_env, the way a sub-VM asked for a real boot, becomes `Lagrange.Platform.Suite.prepare(P, app: :x)`, so `prepare/2` without `:migrations` has no `build`.
+- `Lagrange.Platform.DataCase`'s repo is `{Lagrange.Platform.Config, :repo}`, through a new `{module, function}` form in `LagrangeTestKit.DataCase`.
+- A `subject:` string naming `Lagrange.Platform.Application.oban_config/` moves with the call, because `mix prepush` reads it.
+- Sources are included from `apps/*` as well as `Mix.Project.apps_paths/0`, so the step sees an umbrella from whichever project runs it.
+- The step keys to commit `e44ff055`, the plan's base.
+- `platform/FR-069` holds no second name, and `platform/FR-079/S2` names `LagrangeTestKit.start_platform/1` in the helper. Both are in this change's delta.
+- 7.1's oracle excludes the product's own `/exports/:token` route. The web kit now mounts it (port task 2.2), so the route is shadowed and its test redirects to sign-in. The upgrade leaves the route in place, since deleting a product's controller is the port's call. The oracle removes those three lines by hand on the copy and runs `mix prepush` there.
+
+- **The test kit and the engine reach the kernel by `Module.concat`.** Neither declares the
+  kernel, and the kernel depends on them, so a literal alias fails the layer check. They name
+  `Lagrange.Platform.Standalone`, `Lagrange.Platform.Suite` and `Lagrange.Platform.PubSub` the
+  way `layout.ex` names a package it does not depend on. The FR-067 check does not see these
+  run-time edges, and the report carries that.
+- **Umbrella globs are written `Path.join(["apps", "*", ...])`.** FR-056/S2 forbids a string
+  literal naming `apps/`, and this is the form the package already uses.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

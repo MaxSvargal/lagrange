@@ -1,7 +1,7 @@
 defmodule Lagrange.Product.Dsl do
   @moduledoc """
-  The sections of a product declaration (`platform/FR-035`): `identity`,
-  `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
+  The sections of a product declaration (`platform/FR-035`): `identity`, `engine`,
+  `tenancy` and `billing` (`platform/FR-102`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
   (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
   and `departures` (`platform/FR-093`).
   """
@@ -21,7 +21,37 @@ defmodule Lagrange.Product.Dsl do
         default: "/",
         doc: "Where a person lands after picking, joining or creating an organization."
       ],
-      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."]
+    ]
+  }
+
+  @engine %Spark.Dsl.Section{
+    name: :engine,
+    describe: "What the engine runs for the product.",
+    schema: [
+      pipelines: [type: :module, doc: "The registry of the pipelines a run can take."],
+      event_sinks: [
+        type: {:list, :module},
+        doc: "The modules the engine's outward events are published through."
+      ]
+    ]
+  }
+
+  @tenancy %Spark.Dsl.Section{
+    name: :tenancy,
+    describe: "How the product's tenants live.",
+    schema: [
+      participants: [
+        type: {:list, :module},
+        doc: "The tenant lifecycle's participants, in place of those the packages name."
+      ]
+    ]
+  }
+
+  @billing %Spark.Dsl.Section{
+    name: :billing,
+    describe: "How the product charges.",
+    schema: [
       payments: [
         type: :module,
         doc: "The payment provider module the billing extension charges through."
@@ -197,6 +227,9 @@ defmodule Lagrange.Product.Dsl do
     sections: [
       @names,
       @identity,
+      @engine,
+      @tenancy,
+      @billing,
       @notifications,
       @guidance,
       @meters,

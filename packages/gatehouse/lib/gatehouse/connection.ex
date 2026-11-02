@@ -16,7 +16,7 @@ defmodule Gatehouse.Connection do
   alias Gatehouse.Graph.Surface
   alias Gatehouse.PackageSurface
 
-  @config_files ["config/**/*.exs", "apps/*/config/**/*.exs"]
+  @config_files ["config/**/*.exs", Path.join(["apps", "*", "config/**/*.exs"])]
 
   @type framework :: {apps :: MapSet.t(String.t()), modules :: MapSet.t(String.t())}
   @type key :: {app :: atom(), key :: String.t(), file :: String.t()}

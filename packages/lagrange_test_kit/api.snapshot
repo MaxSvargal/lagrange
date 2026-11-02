@@ -76,6 +76,7 @@ fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
 fun LagrangeTestKit.start/1
+fun LagrangeTestKit.start_platform/1
 fun LagrangeTestKit.surface/0
 module LagrangeTestKit
 module LagrangeTestKit.Clock

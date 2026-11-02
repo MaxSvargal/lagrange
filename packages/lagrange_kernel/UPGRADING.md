@@ -1,5 +1,32 @@
 # Upgrading
 
+## One connection (`standardize-the-product-connection`)
+
+A product connects with one config key per fact, one child, one runtime call and one
+suite call. `mix lagrange.upgrade` runs `Lagrange.Product.Upgrade.Connection`, which does
+each row below and prints a notice for what it cannot rewrite.
+
+| Value | Now | The upgrade |
+|---|---|---|
+| Keys equal to a package's default | Left out | Removes them; a value of the product's own stays |
+| `Lagrange.Platform.Application.boot!/0`, `children/3`, `oban_config/2`, `:start_platform?` | `{Lagrange.Platform, product: MyApp.Product}`, `Lagrange.Platform.oban_config/2` | Rewrites the `Application`; names an aliased or unusual call |
+| Hand-built tree in `test/test_helper.exs` | `LagrangeTestKit.start_platform(product: MyApp.Product)` under `test: "test --no-start"` | Rewrites a helper starting only the platform; names one with work of its own |
+| `pipelines:`, `event_sinks:`, `participants:`, `product_name:` in config | `engine do`, `tenancy do`, `identity do name` on the definition | Moves each, from every config file but `test.exs` and `runtime.exs` |
+| `payments` under `identity` | `billing do payments(...)` | Moves it |
+| `Lagrange.Extension.tenant_content/0` | The resources' `tenant_content` sections | None: an extension removes the callback |
+| Reads of `System.get_env` for platform keys | `Lagrange.Product.Runtime.config(MyApp.Product, config_env())` | Adds the call to `runtime.exs`; your own reads stay |
+| Role in `config/dev.exs` and `config/test.exs` | The name table's `<app>_app` | Removes the test row and prints the statement below |
+
+Run `mix lagrange.db.roles`, then once per local database move the tables to the new role:
+
+```sql
+REASSIGN OWNED BY <old_role> TO <app>_app;
+```
+
+Without it the migrations fail on tables the old role owns. A suite's `:pipelines`,
+`:event_sinks` and `:participants` keys stay, as what a suite puts in place of the
+definition.
+
 ## The Axonn names leave what people see (`remove-the-axonn-name-from-what-people-see`)
 
 A name a person or model reads now follows the product's declaration. A name an

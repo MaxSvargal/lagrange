@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A product supervises `{Lagrange.Platform, product: MyApp.Product}`, the one child that runs the boot checks and starts the tree (`platform/FR-086`). `Lagrange.Platform.Application.boot!/0`, `children/3`, `oban_config/2` and the `:start_platform?` key are gone; `Lagrange.Platform.oban_config/2` takes the last one's place.
+- `Lagrange.Product.Runtime.config/2` reads the environment under the names `Lagrange.Product.Names.table/1` holds (`platform/FR-087`).
+- `identity` loses `payments`, which moves to `billing`; `engine` holds `pipelines` and `event_sinks`, `tenancy` holds `participants` (`platform/FR-102`). `product_name` and `Lagrange.Extension.tenant_content/0` are gone, so no fact holds two names.
+- `mix lagrange_kernel.upgrade` runs `Lagrange.Product.Upgrade.Connection`: it moves those facts to the definition, removes each key equal to a default, rewrites the `Application`, the test helper, the `test` alias and `runtime.exs`, and names what it cannot rewrite with the replacement (`platform/FR-079`). See `UPGRADING.md`.
+- `Lagrange.Platform.Suite.prepare/2` writes a product suite's config, and a call without `migrations:` has no `build`.
 - `Lagrange.Product.Wiring.findings/1` names each place a product departs from
   the standard shape, and a `departures` section on the definition records the
   ones it keeps and why (`platform/FR-093`).
@@ -70,6 +75,8 @@
 
 ### Breaking
 
+- `identity.payments` on `Lagrange.Product` moves to `billing.payments`.
+- `Lagrange.Platform.Application.boot!/0`, `children/2`, `children/3`, `oban_config/1` and `oban_config/2` are gone. `{Lagrange.Platform, product: MyApp.Product}` and `Lagrange.Platform.oban_config/2` replace them, and `mix lagrange.upgrade` makes the move.
 - `Lagrange.Mailer.Identity.parse/1` leaves the documented API, with no outside
   caller; a product reads `LAGRANGE_IDENTITY_FROM` through
   `Lagrange.Product.Runtime.config/2`.

@@ -3,8 +3,8 @@ defmodule Lagrange.Tenancy.Lifecycle do
   The steps of a tenant's lifecycle that other contexts join
   (`platform/FR-013`). Each package names its participants under its app env
   `tenant_lifecycle`, gathered from the registered extensions'
-  applications; `config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
-  participants: [...]` replaces them. A participant implements the callbacks
+  applications; `tenancy do participants [...] end` on the product's definition
+  replaces them, and a suite's `:participants` key replaces those. A participant implements the callbacks
   it needs.
 
   `offboarding` and `offboarded` run inside the action's transaction and may
@@ -95,10 +95,11 @@ defmodule Lagrange.Tenancy.Lifecycle do
                       offboarding_committed: 1,
                       purge: 1
 
-  @doc "The participants, in order: the configured list, or those the packages name."
+  @doc "The participants, in order: the product's list, or those the packages name."
   @spec participants() :: [module()]
   def participants do
     Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:participants] ||
+      Lagrange.Config.product_fact([:tenancy], :participants) ||
       Lagrange.Config.gathered(:tenant_lifecycle)
   end
 

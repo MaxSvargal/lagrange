@@ -15,6 +15,7 @@ own-package LagrangeTestKit.DataCase.refute_tenant_schemas!/1
 own-package LagrangeTestKit.DataCase.setup_sandbox/2
 own-package LagrangeTestKit.DataCase.sweep!/1
 own-package LagrangeTestKit.Database.image/3
+own-package LagrangeTestKit.Database.mix_build/3
 own-package LagrangeTestKit.Database.reap/1
 own-package LagrangeTestKit.Database.server_state/1
 own-package LagrangeTestKit.Database.unavailable/0
@@ -43,7 +44,7 @@ product LagrangeTestKit.migration_paths/0
 product LagrangeTestKit.on?/1
 test-only LagrangeTestKit.Database.url_for/3
 test-only LagrangeTestKit.NetworkGuard.install/1
-env lib/lagrange_test_kit.ex 3
+env lib/lagrange_test_kit.ex 4
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
 env lib/lagrange_test_kit/ports.ex 1

@@ -58,8 +58,9 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp registered_flows do
-    registry = Lagrange.Engine.Config.get(:pipelines)
-    if registry && Code.ensure_loaded?(registry), do: Pipelines.declared(), else: []
+    if Code.ensure_loaded?(Lagrange.Engine.Config.pipelines()),
+      do: Pipelines.declared(),
+      else: []
   end
 
   @doc """

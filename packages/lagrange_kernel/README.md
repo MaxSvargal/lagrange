@@ -44,68 +44,44 @@ and on no umbrella app and not on `lagrange_engine`.
 
 ```elixir
 # config/config.exs
-config :lagrange_kernel, product: MyApp.Product
+config :lagrange_kernel, product: MyApp.Product, repo: MyApp.Repo
 
-config :lagrange_kernel, Lagrange.Platform,
-  pubsub: MyApp.PubSub,
-  task_supervisor: MyApp.TaskSupervisor
+# config/runtime.exs
+for {app, opts} <- Lagrange.Product.Runtime.config(MyApp.Product, config_env()) do
+  config app, opts
+end
 
-config :lagrange_resource,
-  repo: MyApp.Repo,
-  tenant_source: Lagrange.Tenancy,
-  effects_outbox: Lagrange.Outbox
-
-config :lagrange_kernel, Lagrange.Tenancy.Tenant,
-  member_resource: Lagrange.Accounts.Membership,
-  period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
-
-config :lagrange_storage, Lagrange.Assets.Asset, project_resource: MyApp.Projects.Project
-
-config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
-  participants: [
-    Lagrange.Billing.TenantLifecycle,
-    Lagrange.Accounts.TenantLifecycle,
-    Lagrange.Metering.TenantLifecycle,
-    Lagrange.Storage.TenantLifecycle
-  ]
+# lib/my_app/application.ex
+children = [{Lagrange.Platform, product: MyApp.Product}, MyAppWeb.Endpoint]
 ```
 
-`Lagrange.Platform.Application.boot!/0` refuses to boot a release whose
-`product:` is unset or names a module that does not use `Lagrange.Product`,
-and lists every failing boot check in one message (`platform/FR-068`). The
-checks include `identity_base_url`, `identity_from` and the
-`Lagrange.Metering.Changes.DeidentifyTenantRecords, key:` (at least 32 bytes).
-The framework reads none of them from the OS environment: map your own
-variables to these keys in `config/runtime.exs` (`platform/FR-070`).
-`Lagrange.Platform.Application.children/3` starts
-`Lagrange.Storage.Repository.Guard` first, so a node without git refuses to
-boot too.
+A key equal to a package's default stays out of the product's config. A fact about
+the product sits on its definition: its name under `identity`, `payments` under
+`billing`, `participants` under `tenancy`, `pipelines` and `event_sinks` under `engine`
+(`platform/FR-102`). `Lagrange.Product.Runtime.config/2` reads the environment under
+the names the name table holds (`platform/FR-087`).
+
+`Lagrange.Platform` runs the boot checks and starts the repo, PubSub, the job queue
+and every extension's children, in one order (`platform/FR-086`). `oban:` overrides
+what `config :my_app, Oban` holds. A product's own children go ahead of it to outlive
+the job queue, or after it to use what it started.
+
+The boot checks refuse a release whose `product:` is unset or names a module that
+does not use `Lagrange.Product`, and list every failing check in one message
+(`platform/FR-068`). `Lagrange.Storage.Repository.Guard` starts first, so a node
+without git refuses to boot too.
 
 Every name a person reads (page titles, passkey prompts, the TOTP issuer, mail
-and the MCP server) is the product's declared identity name; set
-`product_name:` under `config :lagrange_kernel, Lagrange.Platform` to show a
-different one (`platform/FR-069`).
+and the MCP server) is the product's declared identity name (`platform/FR-069`).
 
 `Lagrange.Tenancy.Tenant` and `Lagrange.Assets.Asset` read their keys at compile
 time. The object store, the storage root, the mailer and the token signing
 secret are runtime settings; see `usage-rules/storage_and_http.md` and
 `usage-rules/accounts.md`.
 
-Start the platform after the repo, PubSub and Oban:
-
-```elixir
-children = [
-  MyApp.Repo,
-  {Phoenix.PubSub, name: MyApp.PubSub},
-  {Task.Supervisor, name: MyApp.TaskSupervisor},
-  {Oban, Application.fetch_env!(:my_app, Oban)},
-  Lagrange.Platform.Supervisor
-] ++ Lagrange.Storage.Extension.children([])
-```
-
-`Lagrange.Storage.Extension.children/1` (in `lagrange_storage`) starts the
-workspace session registry; `Lagrange.Platform.Application.children/3` adds it
-for you when storage is registered.
+A suite starts the same tree with `LagrangeTestKit.start_platform(product: MyApp.Product)`
+in `test/test_helper.exs`, under the `test` alias `test: "test --no-start"`, because the
+application starts on a database the kit has made (`testing/FR-920`).
 
 The platform's workers run on the Oban queues `:effects`, `:tenant_work`,
 `:tenant_purge`, `:tenancy_reconcile`, `:metering_write`, `:notifications`,
@@ -125,6 +101,9 @@ defmodule MyApp.Product do
   identity do
     name("My App")
     currency(:usd)
+  end
+
+  billing do
     payments(LagrangePayments.Providers.Stripe)
   end
 

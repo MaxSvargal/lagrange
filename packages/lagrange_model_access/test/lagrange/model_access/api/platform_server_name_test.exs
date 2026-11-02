@@ -25,7 +25,7 @@ defmodule Lagrange.ModelAccess.Api.PlatformServerNameTest do
     start_supervised!(Grants)
 
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
     LagrangeTestKit.Config.with_config(:lagrange_engine, [

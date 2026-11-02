@@ -26,7 +26,7 @@ defmodule Lagrange.Product.Wiring do
   end
 
   defp starting_suites(root) do
-    for glob <- ["test/test_helper.exs", "apps/*/test/test_helper.exs"],
+    for glob <- ["test/test_helper.exs", Path.join(["apps", "*", "test/test_helper.exs"])],
         helper <- Path.wildcard(Path.join(root, glob)),
         project = helper |> Path.dirname() |> Path.dirname(),
         mix = Path.join(project, "mix.exs"),

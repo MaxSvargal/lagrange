@@ -1,6 +1,6 @@
 defmodule Lagrange.Engine.PlatformEntryTest do
   @moduledoc "A product starts the platform with one child (`platform/FR-086`)."
-  # Sync: stops the platform this suite runs on and starts it under a product's supervisor
+  # Sync: node_global -- stops the platform this suite runs on and starts it under a product's supervisor
   use ExUnit.Case, async: false
 
   alias Ecto.Adapters.SQL.Sandbox

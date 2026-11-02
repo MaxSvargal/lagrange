@@ -36,8 +36,10 @@
   framework's pin (`deployment/FR-053`).
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
-- `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of
-  `ExUnit.start/1`, naming the suite's tiers with `tiers:`.
+- A product's `test/test_helper.exs` calls `LagrangeTestKit.start_platform/1` under
+  the mix alias `test: "test --no-start"`. A package with no product calls
+  `LagrangeTestKit.start/1`. Both replace `ExUnit.start/1` and name the suite's tiers
+  with `tiers:`.
 - `guard: LagrangeTestKit.NetworkGuard` runs `NetworkGuard.install/1`: a Req
   request leaving the run is refused, and `LAGRANGE_NETWORK_GUARD=record` lists
   it instead. `watchdog: LagrangeTestKit.Watchdog` halts a silent run and

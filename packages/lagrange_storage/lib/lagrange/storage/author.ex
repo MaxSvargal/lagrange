@@ -7,7 +7,7 @@ defmodule Lagrange.Storage.Author do
   ## Two fields, and the product reads only one of them
 
   Every commit carries an author line *and* an origin trailer named after the
-  product (`Lagrange-Origin` under the default `product_name`), and they are for
+  product (`Lagrange-Origin` when no product is declared), and they are for
   different readers:
 
       Author: Build <coder@agents.tasks.local>

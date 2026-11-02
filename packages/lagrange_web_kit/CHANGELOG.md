@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-069`).
 - `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
   `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`
   mounts it at `GET /exports/:token` (`platform/FR-094`). A product deletes its

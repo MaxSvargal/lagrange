@@ -26,7 +26,7 @@ defmodule Lagrange.Product.Shape do
   end
 
   defp modules(root) do
-    for glob <- ["lib/**/*.ex", "apps/*/lib/**/*.ex"],
+    for glob <- ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])],
         path <- Path.wildcard(Path.join(root, glob)),
         {:ok, ast} <- [Code.string_to_quoted(File.read!(path))],
         {:defmodule, _, [name, [do: body]]} <- Macro.prewalker(ast) do

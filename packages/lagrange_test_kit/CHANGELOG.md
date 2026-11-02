@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.start_platform/1` starts a product's suite from its definition (`testing/FR-920`), and `use LagrangeTestKit.DataCase, repo: {Module, :function}` resolves the repo at run time.
 - `LagrangeTestKit.NetworkGuard` and `LagrangeTestKit.Watchdog` are the `guard:` and `watchdog:` of `start/1`; `req` is an optional dependency (`testing/FR-922`).
 - Containers, labels and buckets say `lagrange`; old ones are still reaped, and old variables read until 2026-12-31 (`deployment/FR-121`).
 - `LagrangeTestKit.ServicePin.read/2` merges the framework's `services.env`

@@ -107,19 +107,23 @@ defmodule Lagrange.Config do
   def product_app, do: :lagrange_kernel |> fetch_env!(:product) |> Application.get_application()
 
   @doc """
-  The name a person reads for the product (`platform/FR-069`): `product_name:`
-  under `config :lagrange_kernel, Lagrange.Platform` when set, else the
-  configured product's declared identity name.
+  The name a person reads for the product (`platform/FR-069`): the configured
+  product's declared identity name.
   """
   @spec product_name() :: String.t()
-  def product_name do
-    :lagrange_kernel
-    |> get_env(Lagrange.Platform, [])
-    |> Keyword.get_lazy(:product_name, fn ->
-      :lagrange_kernel
-      |> fetch_env!(:product)
-      |> Spark.Dsl.Extension.get_opt([:identity], :name)
-    end)
+  def product_name,
+    do: Spark.Dsl.Extension.get_opt(fetch_env!(:lagrange_kernel, :product), [:identity], :name)
+
+  @doc """
+  One option of the configured product's definition (`platform/FR-102`), `nil` when no
+  product is configured or the definition does not state it.
+  """
+  @spec product_fact([atom()], atom()) :: term()
+  def product_fact(section, option) do
+    case get_env(:lagrange_kernel, :product) do
+      nil -> nil
+      product -> Spark.Dsl.Extension.get_opt(product, section, option)
+    end
   end
 
   @doc """
@@ -130,14 +134,13 @@ defmodule Lagrange.Config do
   """
   @spec product_slug() :: String.t()
   def product_slug do
-    configured = get_env(:lagrange_kernel, Lagrange.Platform, [])[:product_name]
     product = get_env(:lagrange_kernel, :product)
     # Keyed by what it derives from, since a test configures per process.
-    key = {__MODULE__, :product_slug, configured, product}
+    key = {__MODULE__, :product_slug, product}
 
     case :persistent_term.get(key, nil) do
       nil ->
-        slug = if configured || product, do: slug(product_name()), else: slug("")
+        slug = if product, do: slug(product_name()), else: slug("")
         :persistent_term.put(key, slug)
         slug
 

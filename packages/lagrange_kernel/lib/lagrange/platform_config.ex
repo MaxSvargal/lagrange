@@ -2,9 +2,9 @@ defmodule Lagrange.Platform.Config do
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
-  The platform's processes, repo and name as the host names them (`platform/FR-009`):
+  The platform's processes and repo as the host names them (`platform/FR-009`):
   `config :lagrange_kernel, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
-  `oban:`, `product_name:` and `root_extras:`; the repo is `config :lagrange_kernel, :repo`.
+  `oban:` and `root_extras:`; the repo is `config :lagrange_kernel, :repo`.
   The installed packages list their extensions under `lagrange_extensions` (`platform/FR-072`).
   """
 
@@ -45,7 +45,7 @@ defmodule Lagrange.Platform.Config do
 
   @doc "Every key under `config :lagrange_kernel, Lagrange.Platform`."
   @spec all() :: keyword()
-  def all, do: Lagrange.Config.get_env(@app, Lagrange.Platform, [])
+  def all, do: Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Platform, [])
 
   @doc "Every key `app` configures."
   @spec all_env(atom()) :: keyword()

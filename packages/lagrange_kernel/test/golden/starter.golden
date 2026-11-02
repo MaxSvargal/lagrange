@@ -93,8 +93,6 @@ config :ash_oban, pro?: false
 
 config :lagrange_kernel, product: ShopFloor.Product, repo: ShopFloor.Repo
 
-config :lagrange_engine, Lagrange.Engine, pipelines: ShopFloor.Pipelines
-
 config :shop_floor,
   ecto_repos: [ShopFloor.Repo],
   ash_domains: [ShopFloor.Notes]
@@ -157,7 +155,7 @@ config :logger, level: :warning
 
 === connection.ceiling
 # The framework keys config/*.exs may set. Only lower it: mix gatehouse.connection prints the number.
-12
+11
 
 === lib/shop_floor/application.ex
 defmodule ShopFloor.Application do
@@ -238,6 +236,10 @@ defmodule ShopFloor.Product do
   identity do
     name("ShopFloor")
     currency(:usd)
+  end
+
+  engine do
+    pipelines(ShopFloor.Pipelines)
   end
 end
 

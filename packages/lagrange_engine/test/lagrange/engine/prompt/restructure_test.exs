@@ -30,7 +30,7 @@ defmodule Lagrange.Engine.Prompt.RestructureTest do
   @tag subject: "Lagrange.Engine.Roles.OutputContract/reply-contract-s-words-person"
   test "the reply contract's words and the person's language" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Tasks"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Tasks")
     })
 
     contract =
@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.Prompt.RestructureTest do
   @tag scenario: "platform/FR-083/S5"
   test "the language fragment names the declared product" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
     assert OutputContract.person_language("en") =~ "reads Acme in English"

@@ -31,7 +31,10 @@ defmodule Lagrange.Platform.DrainTest do
     on_exit(&Lagrange.Platform.Serving.reset/0)
 
     :ok = Supervisor.terminate_child(Lagrange.Platform, Lagrange.Platform.Drain)
-    on_exit(fn -> {:ok, _} = Supervisor.restart_child(Lagrange.Platform, Lagrange.Platform.Drain) end)
+
+    on_exit(fn ->
+      {:ok, _} = Supervisor.restart_child(Lagrange.Platform, Lagrange.Platform.Drain)
+    end)
 
     start_supervised!(
       {Oban,

@@ -42,9 +42,11 @@ defmodule Lagrange.Billing.Payments do
         List.wrap(config[:provider])
 
       true ->
+        payments = Lagrange.Config.product_fact([:billing], :payments)
+
         declared =
-          if payments_provider?(identity.payments) and identity.payments.configured?(),
-            do: [identity.payments],
+          if payments_provider?(payments) and payments.configured?(),
+            do: [payments],
             else: []
 
         case Enum.filter(Enum.uniq(declared ++ Provider.listed()), &sold?(&1, currency)) do
