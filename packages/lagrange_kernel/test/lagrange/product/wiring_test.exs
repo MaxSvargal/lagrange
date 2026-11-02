@@ -267,12 +267,17 @@ defmodule Lagrange.Product.WiringTest do
 
   @tag subject: "platform/FR-090/an-upgrade-with-nothing-left-returns"
   test "the upgrade returns when no source names lagrange.exs", %{product: product} do
-    ExUnit.CaptureIO.capture_io(fn ->
-      File.cd!(product, fn -> Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]) end)
-    end)
+    ExUnit.CaptureIO.capture_io(fn -> upgrade(product) end)
 
     refute File.exists?(Path.join(product, "lagrange.exs"))
     assert Wiring.findings(product) == []
+  end
+
+  # The task compiles first. Under `mix test --no-compile` that compile is still to
+  # run, and from the product's directory it prunes this suite's code paths.
+  defp upgrade(product) do
+    Mix.Task.run("compile")
+    File.cd!(product, fn -> Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]) end)
   end
 
   defp upgrade_exit(product) do
@@ -281,12 +286,7 @@ defmodule Lagrange.Product.WiringTest do
     stderr =
       ExUnit.CaptureIO.capture_io(:stderr, fn ->
         ExUnit.CaptureIO.capture_io(fn ->
-          File.cd!(product, fn ->
-            send(
-              parent,
-              {:exit, catch_exit(Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]))}
-            )
-          end)
+          send(parent, {:exit, catch_exit(upgrade(product))})
         end)
       end)
 
