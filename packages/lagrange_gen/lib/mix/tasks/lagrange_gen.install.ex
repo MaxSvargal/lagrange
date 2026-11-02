@@ -12,9 +12,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     resolved packages; the `precommit`, `prepush` and `openspec.check` aliases
     those hooks run, in the `test` environment; the `gatehouse` and
     `gatehouse_openspec` dependencies beside the resolved `lagrange_gen`; a
-    default `.gatehouse.exs`; and `/openspec/schemas` in `.gitignore`. Run it
-    again after an upgrade: what a product already configured stays as it is,
-    and the synced skills follow the new Lagrange.
+    default `.gatehouse.exs`, whose gates hold the skills to their usage rules
+    (`verification/FR-990`); and `/openspec/schemas` in `.gitignore`. What a
+    product already configured stays as it is.
 
     ```bash
     #{@example}
@@ -32,6 +32,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     ]
     @gatehouse_exs """
     [
+      gates: [
+        precommit: [:compile, :"deps.unlock", :format, :quarantine, :usage_rules],
+        prepush: [:compile, :"deps.unlock", :format, :quarantine, :usage_rules, :"test.affected"]
+      ],
       extensions: [Gatehouse.OpenSpec],
       openspec: [root: "openspec", trees: ["."]]
     ]
