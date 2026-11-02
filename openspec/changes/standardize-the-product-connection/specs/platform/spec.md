@@ -1,3 +1,10 @@
+## REMOVED Requirements
+
+### Requirement: `platform/FR-069` — one product name wherever a person sees one
+
+**Reason**: `product_name:` goes, so the scenario of its override has no subject and a MODIFIED block may not drop it.
+**Migration**: re-added under the same id below, with the declared identity name as the only name.
+
 ## MODIFIED Requirements
 
 ### Requirement: `platform/FR-079` — a product knows the framework checkout only to resolve its dependencies
@@ -67,6 +74,8 @@ sets.
 - **WHEN** an extension declares a required key with no default and the installer runs
 - **THEN** no value is written and the installer's report names the key
 
+## ADDED Requirements
+
 ### Requirement: `platform/FR-069` — one product name wherever a person sees one
 
 Every product name the platform shows a person or a client (page titles,
@@ -81,8 +90,6 @@ identity name. No config key SHALL hold a second name.
 #### Scenario: another declared name shows everywhere {#platform/FR-069/S2}
 - **WHEN** a product declares identity name "Axonn"
 - **THEN** every surface listed reads "Axonn"
-
-## ADDED Requirements
 
 ### Requirement: `platform/FR-084` — one table names what a product connects with
 
