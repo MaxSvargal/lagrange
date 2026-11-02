@@ -44,7 +44,10 @@ jobs:
       - run: mix local.rebar --force --if-missing
       - run: mix deps.get
       - run: mix archive.install hex phx_new --force
-      - run: sudo apt-get update && sudo apt-get install --yes bubblewrap postgresql-client-18
+      # The runner's own Postgres is 16, and its image leaves no repository for 18.
+      - run: sudo apt-get install --yes postgresql-common
+      - run: sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+      - run: sudo apt-get install --yes bubblewrap postgresql-client-18
       # Ubuntu 24.04 refuses the user namespace bubblewrap confines a child in.
       - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
       - run: ops/scripts/test-object-store.sh >> "$GITHUB_ENV"
