@@ -18,6 +18,14 @@ defmodule Lagrange.Platform.StarterOutputTest do
     golden("starter_packages", Starter.files("shop_floor", packages: "../packages"))
   end
 
+  @tag subject: "platform/FR-087/a-starter-s-production-release-wires-its-driver"
+  test "a starter's production config wires what its boot check asks for" do
+    prod = Config.Reader.eval!("config/prod.exs", Starter.files("shop_floor")["config/prod.exs"])
+
+    assert prod[:lagrange_engine][Lagrange.Engine.Roles.Model][:delegated_driver] ==
+             Lagrange.ModelAccess.Cli
+  end
+
   @tag scenario: "platform/FR-098/S3"
 
   @tag subject: "platform/FR-098/S3/the-extension"

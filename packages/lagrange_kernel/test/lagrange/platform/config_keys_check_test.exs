@@ -24,12 +24,12 @@ defmodule Lagrange.Platform.ConfigKeysCheckTest do
     assert findings({Lagrange.TestKit.PoolSize, :size, []}) == []
   end
 
-  @tag subject: "platform/FR-052/a-repo-resolves-a-computed-pool-size"
+  @tag subject: "platform/FR-052/a-repo-resolves-a-derived-pool-size"
   test "a pool size the repo derives is valid" do
     assert findings(:derived) == []
   end
 
-  @tag subject: "platform/FR-052/a-repo-resolves-a-computed-pool-size"
+  @tag subject: "platform/FR-052/any-other-pool-size-is-refused"
   test "any other pool size is refused" do
     assert [message] = findings("ten")
     assert message =~ "must be a positive integer"
