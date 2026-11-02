@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A keyword `gates:` names `:usage_rules`: `mix usage_rules.sync --check` in a `dev` subprocess, scoped to `mix.{exs,lock}` and `.claude/skills/**`, fixed by `mix usage_rules.sync --yes` (`verification/FR-990`). It needs `:usage_rules` in the project's dependencies, so it is not a default.
 - `mix gatehouse.connection` holds a product's framework keys under the ceiling in its Gatehouse config, and a graph's contexts may be inline in that config (`platform/FR-079`).
 - `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
   `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
