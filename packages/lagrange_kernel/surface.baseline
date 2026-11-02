@@ -234,6 +234,7 @@ test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 test-only Lagrange.Metering.meters/0
 test-only Lagrange.Platform.Drain.start_link/1
 test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
+test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
 test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
@@ -259,7 +260,7 @@ env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
 env lib/lagrange/operators/totp.ex 1
 env lib/lagrange/outbox/run.ex 1
 env lib/lagrange/passkeys.ex 2
-env lib/lagrange/platform.ex 4
+env lib/lagrange/platform.ex 3
 env lib/lagrange/platform_application.ex 5
 env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1

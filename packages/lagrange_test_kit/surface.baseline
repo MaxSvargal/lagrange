@@ -49,5 +49,5 @@ env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
 env lib/lagrange_test_kit/ports.ex 1
 env lib/lagrange_test_kit/queries.ex 1
-env lib/lagrange_test_kit/state.ex 1
+env lib/lagrange_test_kit/state.ex 3
 env lib/lagrange_test_kit/switch.ex 1

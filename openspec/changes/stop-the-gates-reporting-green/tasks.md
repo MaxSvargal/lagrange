@@ -21,3 +21,8 @@
 ## 5. Compile race
 
 - [ ] 5.1 Try to reproduce the reported compile race with `mix prepush` on a cold `_build` three times, and record the result here. Known adjacent facts are the Mix lock keyed on the path string (e8032a23) and `boundary.packages` running `compile --force` (`ops/lib/gates.ex:337`). Verify by a recorded verdict. A reproduction opens its own change.
+
+## 6. Found while running the gates
+
+- [x] 6.1 Keep the canary tests clear of an inherited `LAGRANGE_CANARY=0`, which failed `affected` in a push that used the documented skip; verify `LAGRANGE_CANARY=0 mix test test/canary_test.exs`.
+- [x] 6.2 Stop gate runs leaking an anonymous Postgres volume, and fail a `docker rm` without `-v`; verify `testing/FR-933/S1` and a probe of the starter's run showing no volume mount.

@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostKernelOnlyMoleculeTest do
 
   @moduletag :integration_docker
   @moduletag :tmp_dir
-  @moduletag timeout: :timer.minutes(20)
+  @moduletag timeout: :timer.minutes(30)
 
   describe "deployment/FR-098/S1" do
     @tag subject: "deployment/FR-098/S1"
@@ -21,8 +21,12 @@ defmodule LagrangeHost.HostKernelOnlyMoleculeTest do
 
       config = LagrangeHost.load(root)
 
-      with {:error, step, out} <- LagrangeHost.Molecule.run(config, root, "kernel_only"),
-           do: flunk("#{step} failed:\n#{out}")
+      result =
+        LagrangeHost.DockerDisk.one_at_a_time(fn ->
+          LagrangeHost.Molecule.run(config, root, "kernel_only")
+        end)
+
+      with {:error, step, out} <- result, do: flunk("#{step} failed:\n#{out}")
     end
   end
 end

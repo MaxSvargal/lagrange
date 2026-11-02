@@ -100,38 +100,41 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
   end
 
   setup_all do
-    {out, code} =
-      System.cmd(
-        "docker",
-        ~w(build -q -t #{@image} -f #{@priv}/molecule/Dockerfile.pg-upgrade #{@priv}/ansible),
-        stderr_to_stdout: true
-      )
-
-    assert code == 0, out
-
     root = Path.expand("../tmp/#{inspect(__MODULE__)}", __DIR__)
     File.rm_rf!(root)
+    release = release(root)
 
     {out, code} =
-      System.cmd(
-        "docker",
-        [
-          "run",
-          "--rm",
-          "--network",
-          "none",
-          "-v",
-          "#{@priv}/bin:/ops:ro",
-          "-v",
-          "#{@priv}/molecule/pg-upgrade-scenario.sh:/scenario.sh:ro",
-          "-v",
-          "#{release(root)}:/release:ro",
-          @image,
-          "bash",
-          "/scenario.sh"
-        ],
-        stderr_to_stdout: true
-      )
+      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+        {out, code} =
+          System.cmd(
+            "docker",
+            ~w(build -q -t #{@image} -f #{@priv}/molecule/Dockerfile.pg-upgrade #{@priv}/ansible),
+            stderr_to_stdout: true
+          )
+
+        assert code == 0, out
+
+        System.cmd(
+          "docker",
+          [
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "-v",
+            "#{@priv}/bin:/ops:ro",
+            "-v",
+            "#{@priv}/molecule/pg-upgrade-scenario.sh:/scenario.sh:ro",
+            "-v",
+            "#{release}:/release:ro",
+            @image,
+            "bash",
+            "/scenario.sh"
+          ],
+          stderr_to_stdout: true
+        )
+      end)
 
     assert code == 0, out
 

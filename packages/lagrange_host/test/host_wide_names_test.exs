@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostWideNamesTest do
 
   @moduletag :integration_docker
   @moduletag :tmp_dir
-  @moduletag timeout: :timer.minutes(15)
+  @moduletag timeout: :timer.minutes(30)
 
   describe "deployment/FR-093/S3" do
     @describetag scenario: "deployment/FR-093/S3"
@@ -23,7 +23,10 @@ defmodule LagrangeHost.HostWideNamesTest do
 
       config = LagrangeHost.load(root)
 
-      assert :ok = LagrangeHost.Molecule.run(config, root, "names")
+      assert :ok =
+               LagrangeHost.DockerDisk.one_at_a_time(fn ->
+                 LagrangeHost.Molecule.run(config, root, "names")
+               end)
     end
   end
 end
