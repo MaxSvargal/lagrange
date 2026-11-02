@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-934/S1
+    test: test/seed_builds_test.exs
+    app: lagrange_ops
+  - id: testing/FR-934/S2
+    test: test/seed_builds_test.exs
+    app: lagrange_ops

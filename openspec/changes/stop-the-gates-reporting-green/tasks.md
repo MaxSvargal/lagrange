@@ -20,10 +20,12 @@
 
 ## 5. Compile race
 
-- [ ] 5.1 Try to reproduce the reported compile race with `mix prepush` on a cold `_build` three times, and record the result here. Known adjacent facts are the Mix lock keyed on the path string (e8032a23) and `boundary.packages` running `compile --force` (`ops/lib/gates.ex:337`). Verify by a recorded verdict. A reproduction opens its own change.
+- [x] 5.1 Try to reproduce the reported compile race with `mix prepush` on a cold `_build` three times, and record the result here. Known adjacent facts are the Mix lock keyed on the path string (e8032a23) and `boundary.packages` running `compile --force` (`ops/lib/gates.ex:337`). Verify by a recorded verdict. A reproduction opens its own change.
+  Verdict: reproduced on the runner, not on the laptop. Six cold runs here, on a laptop at load 4.65 to 23, never failed a compile step through a race. The first two failed `boundary.packages` on eight packages the same way each time, which was the seeded gatehouse build `2a8d64dd` removed, reproducible with one lane alone. At `e73fb6ec` all builds were cleared and each of the three runs passed `boundary.packages` and `packages compile alone`, with load 4.65, 11.48 and 7.41 at their starts. Remote run 41374868620 failed `boundary.packages` in 4.6 seconds: `could not copy recursively from .../lagrange_engine/_build/test/lib/mime` while `packages compile alone`, started the same instant, was compiling that build. `seed-from-finished-builds` is its own change.
 
 ## 6. Found while running the gates
 
 - [x] 6.1 Keep the canary tests clear of an inherited `LAGRANGE_CANARY=0`, which failed `affected` in a push that used the documented skip; verify `LAGRANGE_CANARY=0 mix test test/canary_test.exs`.
 - [x] 6.2 Stop gate runs leaking an anonymous Postgres volume, and fail a `docker rm` without `-v`; verify `testing/FR-933/S1` and a probe of the starter's run showing no volume mount.
 - [x] 6.3 Give the workflow what the suites need, `bwrap`, `pg_dump` 18 and an object store of the pin's, and correct what the second remote run found; verify the storage, model access, gatehouse, test kit and `lagrange_app` suites locally and the run named in 3.1.
+- [x] 6.4 Stop `engine/FR-441/S3` counting a neighbour's ports, which failed `package_repeat` in one cold run; verify the engine's test under three seeds.
