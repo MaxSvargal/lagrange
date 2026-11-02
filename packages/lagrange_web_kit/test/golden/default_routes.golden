@@ -2,6 +2,7 @@
 * /auth AshAuthentication.Phoenix.StrategyRouter [path: "/auth", as: :auth, controller: LagrangeWeb.AuthController, not_found_plug: nil, resources: [Lagrange.Accounts.User]] nil [:browser, :identity_throttle]
 delete /sign-out LagrangeWeb.AuthController :sign_out nil [:browser, :identity_throttle]
 get /confirm_new_user/:token LagrangeWeb.ConfirmationController :show nil [:browser, :identity_throttle]
+get /exports/:token LagrangeWeb.ExportController :show nil [:browser]
 get /fixture LagrangeWeb.OrganizationController :index nil [:browser]
 get /invitations/:id LagrangeWeb.InvitationController :show nil [:browser]
 get /organizations LagrangeWeb.OrganizationController :index nil [:browser, :require_member]

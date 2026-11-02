@@ -12,6 +12,7 @@ defmodule LagrangeObservability.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange observability: telemetry from declarations, metrics, rollups, alert rules, the Ash tracer, health sweep and funnel events.",

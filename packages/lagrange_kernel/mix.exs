@@ -102,6 +102,7 @@ defmodule LagrangeKernel.MixProject do
 
   defp aliases do
     [
+      test: "test --no-start",
       cheat_sheets: [
         "spark.cheat_sheets --extensions Lagrange.Passkeys.Strategy,Lagrange.Product.Dsl"
       ]

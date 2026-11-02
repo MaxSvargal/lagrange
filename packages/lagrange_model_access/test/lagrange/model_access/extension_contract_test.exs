@@ -208,10 +208,9 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
 
     assert Enum.sort(queues()) ==
              Enum.sort(
-               Keyword.merge(
-                 Lagrange.Platform.Config.jobs()[:queues],
-                 Lagrange.Engine.Config.jobs()[:queues]
-               )
+               Lagrange.Platform.Config.jobs()[:queues]
+               |> Keyword.merge(Lagrange.Engine.Config.jobs()[:queues])
+               |> Keyword.merge(Lagrange.Observability.Kernel.queues())
              )
 
     registering(Empty)

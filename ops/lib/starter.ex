@@ -45,6 +45,7 @@ defmodule Ops.Starter do
 
     for args <- [
           ~w(lagrange_storage.install --yes),
+          ~w(gatehouse.connection --ceiling connection.ceiling),
           ~w(compile --warnings-as-errors),
           ~w(test),
           ~w(lagrange.host.playbook),

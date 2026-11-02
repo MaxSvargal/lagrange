@@ -66,6 +66,7 @@ defmodule LagrangeEngine.MixProject do
 
   defp aliases do
     [
+      test: "test --no-start",
       cheat_sheets: [
         "spark.cheat_sheets --extensions Lagrange.Deliverables.Dsl,Lagrange.Engine.Executors.Model.Dsl,Lagrange.Engine.Flow.Dsl.Extension,Lagrange.Engine.Flow.Observability,Lagrange.Engine.Pipeline.Dsl.Extension"
       ]

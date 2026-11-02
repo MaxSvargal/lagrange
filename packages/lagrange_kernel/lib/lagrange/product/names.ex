@@ -12,7 +12,7 @@ defmodule Lagrange.Product.Names do
   alias Lagrange.Product.Info
 
   @provisioner_role "lagrange_provisioner"
-  @reads [:variable, :required_in, :parse]
+  @reads [:variable, :required_in, :not_in, :parse]
 
   @typedoc "Where a setting lives. A `nil` key is the option directly under the app."
   @type setting :: {app :: atom(), key :: atom() | nil, option :: atom()}
@@ -22,6 +22,7 @@ defmodule Lagrange.Product.Names do
           setting: setting(),
           variable: String.t() | nil,
           required_in: [atom()],
+          not_in: [atom()],
           default: term(),
           parse: (String.t() -> term()) | nil
         }
@@ -79,6 +80,7 @@ defmodule Lagrange.Product.Names do
         setting: {app, key, option},
         variable: spec[:variable],
         required_in: Keyword.get(spec, :required_in, []),
+        not_in: Keyword.get(spec, :not_in, []),
         default: spec[:default],
         parse: spec[:parse]
       }

@@ -12,6 +12,7 @@ defmodule LagrangeModelAccess.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption.",

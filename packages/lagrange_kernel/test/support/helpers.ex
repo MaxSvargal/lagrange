@@ -71,7 +71,7 @@ defmodule Lagrange.Platform.TestSupport.Helpers do
   end
 
   def restart_oban do
-    case Supervisor.restart_child(Lagrange.Platform.TestSupervisor, Oban) do
+    case Supervisor.restart_child(Lagrange.Platform, Oban) do
       {:ok, _pid} -> :ok
       {:error, :running} -> :ok
       {:error, {:already_started, _pid}} -> :ok
@@ -79,7 +79,7 @@ defmodule Lagrange.Platform.TestSupport.Helpers do
   end
 
   def without_oban! do
-    :ok = Supervisor.terminate_child(Lagrange.Platform.TestSupervisor, Oban)
+    :ok = Supervisor.terminate_child(Lagrange.Platform, Oban)
     on_exit(fn -> restart_oban() end)
     :ok
   end

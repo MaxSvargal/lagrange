@@ -12,6 +12,7 @@ defmodule LagrangeHosting.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",

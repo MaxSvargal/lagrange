@@ -258,6 +258,7 @@ defmodule LagrangeTestKit do
   @spec start_platform(keyword()) :: :ok
   def start_platform(opts) do
     {product, opts} = Keyword.pop!(opts, :product)
+    logger_and_database()
 
     migrations =
       Keyword.get_lazy(opts, :migrations, fn ->
@@ -286,6 +287,12 @@ defmodule LagrangeTestKit do
         start_repos?: false
       )
     )
+  end
+
+  # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
+  defp logger_and_database do
+    {:ok, _started} = Application.ensure_all_started([:logger, :ecto_sql, :postgrex])
+    if level = Application.get_env(:logger, :level), do: Logger.configure(level: level)
   end
 
   defp own_migrations do

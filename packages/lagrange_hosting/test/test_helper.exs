@@ -8,16 +8,11 @@ migrations =
     &Path.expand("../../#{&1}/migrations", __DIR__)
   )
 
-{build_dir, build_args, build_env} =
-  Lagrange.Platform.Release.Template.build(migrations, Path.expand("../../../deps", __DIR__))
-
-LagrangeTestKit.start(
-  storage:
-    {:lagrange_storage, Lagrange.Storage.Filesystem,
-     Application.fetch_env!(:lagrange_storage, Lagrange.Storage.Filesystem)[:root]},
+LagrangeTestKit.start_platform(
+  product: Lagrange.Platform.Test.FixtureProduct,
   migrations: migrations,
-  template: Lagrange.Platform.Release.Template.files(),
-  build: LagrangeTestKit.Database.mix_build(build_dir, build_args, build_env),
+  oban: [queues: [commands: 1] ++ Lagrange.Hosting.Extension.queues()],
+  tiers: [:machine_global, :integration_caddy, :integration_cli],
   after: fn ->
     Application.put_env(
       :lagrange_hosting,
@@ -31,29 +26,12 @@ LagrangeTestKit.start(
     {:ok, _} =
       Supervisor.start_link(
         [
-          {Phoenix.PubSub, name: Lagrange.Platform.PubSub},
           {Finch, name: Lagrange.Hosting.Routing.CaddyFinch},
-          {Task.Supervisor, name: Lagrange.TaskSupervisor},
           Lagrange.Hosting.CredentialProbe.Secrets,
           {LagrangeTestKit.Shares,
-           resources: elem(Code.eval_file(Path.expand("shares.exs", __DIR__)), 0)},
-          {Oban,
-           repo: TestRepo,
-           engine: Lagrange.Tenancy.FairEngine,
-           testing: :manual,
-           queues: false,
-           plugins: false}
+           resources: elem(Code.eval_file(Path.expand("shares.exs", __DIR__)), 0)}
         ],
-        strategy: :one_for_one,
-        name: Lagrange.Platform.TestSupervisor
+        strategy: :one_for_one
       )
-
-    {:ok, _} = Lagrange.Platform.Supervisor.start_link()
-
-    {:ok, _} =
-      Supervisor.start_link(Lagrange.Storage.Extension.children([]), strategy: :one_for_one)
-  end,
-  repos: [TestRepo],
-  tiers: [:machine_global, :integration_caddy, :integration_cli],
-  sandbox: :manual
+  end
 )

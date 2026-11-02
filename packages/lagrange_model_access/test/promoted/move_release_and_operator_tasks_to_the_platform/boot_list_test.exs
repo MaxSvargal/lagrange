@@ -8,7 +8,6 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
   """
   use ExUnit.Case, async: true
 
-  alias Lagrange.Platform.Application, as: Platform
   alias Lagrange.Platform.TestRepo
 
   @tag scenario: "platform/FR-052/S1"

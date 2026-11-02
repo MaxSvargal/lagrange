@@ -20,7 +20,7 @@ defmodule Lagrange.Product.Runtime do
   @spec config(module(), atom()) :: [{atom(), keyword()}]
   def config(product, env) do
     product |> Names.app() |> load()
-    rows = Enum.filter(Names.rows(product), & &1.variable)
+    rows = Enum.filter(Names.rows(product), &(&1.variable && env not in &1.not_in))
     values = for row <- rows, value = read(row), value != nil, do: {row.setting, value}
 
     missing!(rows, values, env)

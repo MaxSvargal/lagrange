@@ -12,6 +12,7 @@ defmodule LagrangeWebKit.MixProject do
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       start_permanent: false,
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       deps_path: deps_path(),
       gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],

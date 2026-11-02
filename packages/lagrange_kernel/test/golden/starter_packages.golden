@@ -8,6 +8,37 @@
   ]
 ]
 
+=== .gatehouse.exs
+[
+  gates: [
+    precommit: [:compile, :"deps.unlock", :format, :quarantine, :graph],
+    prepush: [
+      :compile,
+      :"deps.unlock",
+      :format,
+      :quarantine,
+      :graph,
+      :connection,
+      :"test.affected"
+    ]
+  ],
+  tests: [
+    sources: ["lib/**/*.ex"],
+    tests: ["test/**/*_test.exs"],
+    globals: ["config/*.exs", "mix.lock"]
+  ],
+  brief: [trees: [{".", "lib/shop_floor"}], tests: "test/shop_floor"],
+  graph: [
+    root: "lib/shop_floor",
+    namespace: ShopFloor,
+    contexts: [
+      {"ShopFloor", [exports: []]},
+      {"Notes", [exports: []]},
+      {"Summarize", [exports: [ShopFloor.Summarize]]}
+    ]
+  ]
+]
+
 === README.md
 # ShopFloor
 
@@ -60,120 +91,13 @@ import Config
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
-config :lagrange_kernel, product: ShopFloor.Product
+config :lagrange_kernel, product: ShopFloor.Product, repo: ShopFloor.Repo
+
+config :lagrange_engine, Lagrange.Engine, pipelines: ShopFloor.Pipelines
 
 config :shop_floor,
   ecto_repos: [ShopFloor.Repo],
   ash_domains: [ShopFloor.Notes]
-
-config :lagrange_kernel,
-  ash_domains: [
-    Lagrange.Accounts,
-    Lagrange.Tenancy,
-    Lagrange.Metering,
-    Lagrange.Operators,
-    Lagrange.Verification,
-    Lagrange.Outbox,
-    Lagrange.Webhooks
-  ]
-
-config :lagrange_billing, ash_domains: [Lagrange.Billing]
-config :lagrange_storage, ash_domains: [Lagrange.Assets]
-
-config :lagrange_engine, ash_domains: [Lagrange.Engine]
-config :lagrange_model_access, ash_domains: [Lagrange.ModelAccess]
-
-config :shop_floor, ShopFloor.Repo,
-  migration_apps: [
-    :lagrange_kernel,
-    :lagrange_billing,
-    :lagrange_storage,
-    :lagrange_model_access,
-    :lagrange_engine,
-    :shop_floor
-  ]
-
-config :lagrange_resource,
-  repo: ShopFloor.Repo,
-  tenant_source: Lagrange.Tenancy,
-  effects_outbox: Lagrange.Outbox,
-  operator_access: [
-    operator_check: Lagrange.Operators.Checks.ActorIsOperator,
-    step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,
-    audit_change: Lagrange.Operators.Changes.Audit,
-    house_work_validation: Lagrange.Operators.Validations.HouseWorkOnly,
-    operator: Lagrange.Operators.Operator
-  ]
-
-config :lagrange_kernel, Lagrange.Platform,
-  pubsub: ShopFloor.PubSub,
-  task_supervisor: Lagrange.TaskSupervisor
-
-config :lagrange_engine, Lagrange.Engine,
-  pipelines: ShopFloor.Pipelines,
-  pubsub: ShopFloor.PubSub,
-  task_supervisor: Lagrange.TaskSupervisor
-
-config :lagrange_engine, :readers, %{
-  subjects: {Lagrange.Engine.Pipelines, :subjects, 1},
-  grants: {Lagrange.Engine.StageTools, :granted, 2},
-  measured_by: {Lagrange.Engine.Escalation, :check, 2},
-  judges: {Lagrange.Engine.Escalation, :at_send_back, 4},
-  escalates_to: {Lagrange.Engine.Escalation, :at_send_back, 4},
-  draft_keys: {Lagrange.Engine.Pipeline, :escalate, 2},
-  continues_plan: {Lagrange.Engine.Roles.Model, :continues_plan?, 1},
-  prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_items, 2},
-  suggests_profile: {Lagrange.Engine.Profiles.Defaults, :for, 1},
-  droughts: {Lagrange.Engine.Walls.Detect, :new, 1},
-  workspace: {Lagrange.Engine.StageExecution, :execute, 2},
-  run_kind: {Lagrange.Engine.Run.Kind, :expression, 2}
-}
-
-config :lagrange_kernel, :spend_bound_consulters, %{
-  run_budget: [Lagrange.Engine.Budget, Lagrange.Engine.Roles.Model],
-  hard_limit: [Lagrange.Engine.Budget]
-}
-
-config :lagrange_engine, Lagrange.Engine.StageRunner,
-  holds_connections?: true,
-  concurrency: 4,
-  lease_ms: 90_000,
-  renew_ms: 30_000,
-  resume_allowance: 3,
-  await_ms: 0
-
-config :lagrange_engine, Lagrange.Engine.TenantAdmission, default_concurrent_run_cap: 5
-config :lagrange_engine, Lagrange.Engine.Pipeline, verification_bound: 3, continuation_bound: 10
-config :lagrange_engine, Lagrange.Engine.Roles.Model, efforts: [summarizer: ~w(medium)]
-config :lagrange_engine, Lagrange.Engine.Runtime, stop_grace_ms: 10_000
-
-config :lagrange_engine, Lagrange.Engine.Profiles.Defaults,
-  fast_model: "claude-haiku-4-5-20251001"
-
-config :lagrange_engine, Lagrange.Engine.Waiting,
-  model: "claude-haiku-4-5-20251001",
-  enabled: false
-
-config :lagrange_engine, Lagrange.Engine.Workers.CompactRunHistoryWorker,
-  enabled?: false,
-  idle_days: 30
-
-config :lagrange_engine, Lagrange.Engine.Invariants, after_transition: false
-
-config :lagrange_kernel, Lagrange.Tenancy.Tenant,
-  member_resource: Lagrange.Accounts.Membership,
-  period_platform_tokens: Lagrange.Billing.Calculations.PeriodPlatformTokens
-
-config :lagrange_storage, Lagrange.Assets.Asset,
-  project_resource: Lagrange.Platform.Standalone.Project
-
-config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
-  participants: [
-    Lagrange.Billing.TenantLifecycle,
-    Lagrange.Accounts.TenantLifecycle,
-    Lagrange.Metering.TenantLifecycle,
-    Lagrange.Storage.TenantLifecycle
-  ]
 
 import_config "#{config_env()}.exs"
 
@@ -217,100 +141,33 @@ config :swoosh, :api_client, Swoosh.ApiClient.Req
 === config/runtime.exs
 import Config
 
-if config_env() != :test and System.get_env("DATABASE_URL") do
-  config :shop_floor, ShopFloor.Repo, url: System.get_env("DATABASE_URL")
-end
+for {app, opts} <- Lagrange.Product.Runtime.config(ShopFloor.Product, config_env()),
+    do: config(app, opts)
 
 if config_env() != :test and System.get_env("ANTHROPIC_API_KEY") do
   config :lagrange_engine, Lagrange.Engine,
     harness: Lagrange.ModelAccess.EngineHarness,
     models: Lagrange.ModelAccess.EngineModels
-
-  config :lagrange_model_access, Lagrange.ModelAccess.Api,
-    api_key: System.get_env("ANTHROPIC_API_KEY")
-end
-
-if config_env() == :prod do
-  identity_from = System.get_env("IDENTITY_FROM")
-
-  config :lagrange_kernel,
-    identity_base_url: System.get_env("IDENTITY_BASE_URL"),
-    identity_from: identity_from && Lagrange.Mailer.Identity.parse(identity_from)
-
-  config :lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
-    key: System.get_env("METERING_DEIDENTIFICATION_KEY")
 end
 
 === config/test.exs
 import Config
 
 config :logger, level: :warning
-config :bcrypt_elixir, log_rounds: 1
 
-config :shop_floor, start_platform?: false
-config :lagrange_model_access, resume_interrupted_steps?: false
-
-config :shop_floor, ShopFloor.Repo,
-  username: System.get_env("LAGRANGE_TEST_DB_USER", "shop_floor_app"),
-  password: System.get_env("LAGRANGE_TEST_DB_PASSWORD", "app"),
-  hostname:
-    System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("LAGRANGE_DB_HOST", "localhost"),
-  port: String.to_integer(System.get_env("LAGRANGE_TEST_DB_PORT") || "5432"),
-  database: System.get_env("LAGRANGE_TEST_DB_NAME") || "shop_floor_test",
-  pool: Ecto.Adapters.SQL.Sandbox,
-  pool_size: 10
-
-config :shop_floor, Oban, testing: :manual
-
-config :lagrange_storage, Lagrange.Storage.Filesystem,
-  root: Path.expand("../tmp/storage", __DIR__)
-
-config :lagrange_kernel, Lagrange.Mailer, adapter: Lagrange.Mailer.CaptureAdapter
-config :lagrange_kernel, token_signing_secret: "test-only-token-signing-secret-000"
-
-config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
-
-config :lagrange_engine, Lagrange.Engine,
-  harness: Lagrange.Engine.Harness.Fake,
-  models: Lagrange.Engine.Models.Fake,
-  store: Lagrange.Engine.Store.Fake,
-  workspace: Lagrange.Engine.Workspace.Fake,
-  tenants: Lagrange.Engine.Tenants.Fake,
-  meter: Lagrange.Engine.Meter.Fake
-
-config :lagrange_engine, Lagrange.Engine.Roles.Model, verify_at_boot?: false
-config :lagrange_engine, Lagrange.Tracing, enabled: false
-config :opentelemetry, traces_exporter: :none
-
-config :swoosh, :api_client, false
-
-config :lagrange_engine, Lagrange.Engine.StageRunner, await_ms: 1_000
-
-config :lagrange_engine, Lagrange.Engine.Tenants.ActiveCache, ttl_ms: 0
-config :lagrange_engine, Lagrange.Engine.Prompt.Versions, cache: false
-config :lagrange_engine, Lagrange.Engine.Port.Fake, enabled: true
+=== connection.ceiling
+# The framework keys config/*.exs may set. Only lower it: mix gatehouse.connection prints the number.
+12
 
 === lib/shop_floor/application.ex
 defmodule ShopFloor.Application do
-  @moduledoc "ShopFloor's supervision tree: the platform's children over its repo."
+  @moduledoc "ShopFloor's supervision tree: the platform, over its repo."
   use Application
 
   @impl Application
   def start(_type, _args) do
-    Supervisor.start_link(children(), strategy: :one_for_one, name: ShopFloor.Supervisor)
-  end
-
-  defp children do
-    if Application.get_env(:shop_floor, :start_platform?, true) do
-      :ok = Lagrange.Platform.Application.boot!()
-
-      Lagrange.Platform.Application.children(
-        ShopFloor.Repo,
-        Application.fetch_env!(:shop_floor, :ash_domains)
-      )
-    else
-      []
-    end
+    children = [{Lagrange.Platform, product: ShopFloor.Product}]
+    Supervisor.start_link(children, strategy: :one_for_one, name: ShopFloor.Supervisor)
   end
 end
 
@@ -471,9 +328,12 @@ defmodule ShopFloor.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
+      aliases: aliases(),
       deps: deps()
     ]
   end
+
+  def cli, do: [preferred_envs: [precommit: :test, prepush: :test]]
 
   def application do
     [
@@ -493,6 +353,14 @@ defmodule ShopFloor.MixProject do
         package
       ])
 
+  defp aliases do
+    [
+      precommit: ["gatehouse.run precommit"],
+      prepush: ["gatehouse.run prepush"],
+      test: "test --no-start"
+    ]
+  end
+
   defp deps do
     [
       {:lagrange_kernel, path: lagrange("lagrange_kernel"), env: Mix.env()},
@@ -502,6 +370,7 @@ defmodule ShopFloor.MixProject do
       {:lagrange_model_access, path: lagrange("lagrange_model_access"), env: Mix.env()},
       {:lagrange_resource, path: lagrange("lagrange_resource"), env: Mix.env()},
       {:lagrange_test_kit, path: lagrange("lagrange_test_kit"), only: :test},
+      {:gatehouse, path: lagrange("gatehouse"), only: [:dev, :test], runtime: false},
       {:igniter, "~> 0.6", only: [:dev, :test]}
     ]
   end
@@ -624,36 +493,5 @@ defmodule ShopFloor.DataCase do
 end
 
 === test/test_helper.exs
-alias Lagrange.Platform.Release.Template
-
-migrations =
-  LagrangeTestKit.migration_paths() ++ [Path.expand("../priv/repo/migrations", __DIR__)]
-
-{build_dir, build_args, build_env} = Template.build(migrations, Mix.Project.deps_path())
-
-LagrangeTestKit.start(
-  migrations: migrations,
-  template: Template.files(),
-  build: LagrangeTestKit.Database.mix_build(build_dir, build_args, build_env),
-  after: fn ->
-    children =
-      Lagrange.Platform.Application.children(
-        ShopFloor.Repo,
-        Application.fetch_env!(:shop_floor, :ash_domains),
-        oban:
-          Lagrange.Platform.Application.oban_config(ShopFloor.Repo,
-            testing: :manual,
-            plugins: []
-          )
-      )
-
-    {:ok, _} =
-      Supervisor.start_link(children -- [ShopFloor.Repo],
-        strategy: :one_for_one,
-        name: ShopFloor.TestSupervisor
-      )
-  end,
-  repos: [ShopFloor.Repo],
-  sandbox: :manual
-)
+LagrangeTestKit.start_platform(product: ShopFloor.Product)
 

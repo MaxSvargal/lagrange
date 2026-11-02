@@ -34,10 +34,8 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     assert file_contents("config/config.exs") =~ "config :lagrange_kernel, product: Test.Product"
     assert_creates(igniter, "lib/test/summarize.ex", file_contents("lib/test/summarize.ex"))
 
-    assert file_contents("config/test.exs") =~
-             ~s|System.get_env("LAGRANGE_TEST_DB_USER", "test_app")|
-
-    refute file_contents("config/test.exs") =~ "axonn_app"
+    assert file_contents("test/test_helper.exs") =~ "start_platform(product: Test.Product)"
+    refute file_contents("config/test.exs") =~ "LAGRANGE_TEST_DB_USER"
     assert_creates(igniter, "config/prod.exs", file_contents("config/prod.exs"))
     assert file_contents("config/prod.exs") =~ "config :swoosh, :api_client, Swoosh.ApiClient.Req"
   end
@@ -112,7 +110,7 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     config = source(igniter, "config/config.exs")
     assert config =~ "product: Mine.Product"
     refute config =~ "Test.Product"
-    assert config =~ "config :lagrange_billing, ash_domains: [Lagrange.Billing]"
+    refute config =~ "ash_domains: [Lagrange.Billing]"
 
     assert_unchanged(igniter, "lib/test/repo.ex")
     assert_creates(igniter, "lib/test/summarize.ex")

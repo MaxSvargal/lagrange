@@ -90,7 +90,7 @@ defmodule Lagrange.Platform.Kernel do
         [
           {repo.config()[:otp_app], repo,
            [
-             url: [type: :string, variable: "DATABASE_URL", required_in: [:prod]],
+             url: [type: :string, variable: "DATABASE_URL", required_in: [:prod], not_in: [:test]],
              pool_size: [type: :pos_integer, variable: "POOL_SIZE", parse: &String.to_integer/1],
              socket_options: [type: {:list, :atom}, variable: "ECTO_IPV6", parse: &ip_family/1]
            ]}

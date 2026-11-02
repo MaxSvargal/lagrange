@@ -16,14 +16,14 @@
     tests: ["test/**/*_test.exs"],
     globals: ["config/*.exs", "mix.lock"]
   ],
-  brief: [trees: [{".", "lib/<%= @app %>"}], tests: "test/<%= @app %>"],
+  brief: [trees: [{".", "lib/my_app"}], tests: "test/my_app"],
   graph: [
-    root: "lib/<%= @app %>",
-    namespace: <%= @module %>,
+    root: "lib/my_app",
+    namespace: MyApp,
     contexts: [
-      {"<%= @module %>", [exports: []]},
+      {"MyApp", [exports: []]},
       {"Notes", [exports: []]},
-      {"Summarize", [exports: [<%= @module %>.Summarize]]}
+      {"Summarize", [exports: [MyApp.Summarize]]}
     ]
   ]
 ]

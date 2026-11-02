@@ -47,7 +47,10 @@ defmodule LagrangeAdminKit.MixProject do
   end
 
   defp aliases do
-    [cheat_sheets: ["spark.cheat_sheets --extensions LagrangeAdminWeb.ProductAdmin.Dsl"]]
+    [
+      test: "test --no-start",
+      cheat_sheets: ["spark.cheat_sheets --extensions LagrangeAdminWeb.ProductAdmin.Dsl"]
+    ]
   end
 
   defp deps do

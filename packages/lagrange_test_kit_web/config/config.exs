@@ -3,6 +3,7 @@ import Config
 import_config "../../lagrange_engine/config/config.exs"
 
 if config_env() == :test and Mix.Project.config()[:app] == :lagrange_test_kit_web do
+  config :lagrange_kernel, product: Lagrange.TestKitWeb.Fixture.Product
   config :lagrange_engine, Lagrange.Engine, pipelines: Lagrange.TestKitWeb.Fixture.Pipelines
 
   config :lagrange_test_kit_web, Lagrange.TestKitWeb.Fixture.Endpoint,

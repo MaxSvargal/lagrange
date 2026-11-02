@@ -37,7 +37,7 @@ defmodule Lagrange.Platform.Suite do
     suites = Enum.map(Lagrange.Platform.Application.contributors(product), &Extension.get(&1, :suite))
     Enum.each(Enum.flat_map(suites, &Keyword.get(&1, :config, [])), &default/1)
     Enum.each(Keyword.get(opts, :config, []), &override/1)
-    Application.put_env(:lagrange_kernel, __MODULE__, oban: Keyword.get(opts, :oban, testing: :manual))
+    Application.put_env(:lagrange_kernel, __MODULE__, oban: Keyword.merge([testing: :manual], Keyword.get(opts, :oban, [])))
 
     hooks = Enum.reduce(suites, [], &Keyword.merge(&2, Keyword.take(&1, [:reaper, :sweeper, :storage])))
     sweeper = Keyword.get(opts, :sweeper, hooks[:sweeper])
@@ -45,9 +45,9 @@ defmodule Lagrange.Platform.Suite do
 
     [
       repos: Enum.uniq([repo | Keyword.get(opts, :repos, [])]),
-      template: Template.files(),
+      template: Keyword.get(opts, :template, Template.files()),
       build: build,
-      storage: storage(hooks[:storage]),
+      storage: Keyword.get(opts, :storage, storage(hooks[:storage])),
       reaper: Keyword.get(opts, :reaper, hooks[:reaper]),
       after: fn ->
         :ok = start(opts[:app], product)
@@ -93,12 +93,23 @@ defmodule Lagrange.Platform.Suite do
   defp storage({app, key}),
     do: {app, key, Keyword.fetch!(Application.get_env(app, key, []), :root)}
 
+  # A value equal to the one the package ships in its `.app` is not the product's.
   defp default({app, key, value}) do
-    case {Application.fetch_env(app, key), Keyword.keyword?(value)} do
-      {{:ok, held}, true} -> Application.put_env(app, key, Keyword.merge(value, held))
-      {{:ok, _held}, false} -> :ok
-      {:error, _keyword?} -> Application.put_env(app, key, value)
+    _loaded_or_not = Application.load(app)
+    shipped = shipped(app, key)
+
+    case Application.fetch_env(app, key) do
+      {:ok, held} when {:ok, held} != shipped ->
+        if Keyword.keyword?(value), do: Application.put_env(app, key, Keyword.merge(value, held))
+
+      _unset ->
+        Application.put_env(app, key, value)
     end
+  end
+
+  defp shipped(app, key) do
+    with {:ok, [{:application, ^app, spec}]} <- :file.consult(:code.where_is_file(~c"#{app}.app")),
+         do: spec |> Keyword.get(:env, []) |> Keyword.fetch(key)
   end
 
   defp override({app, key, value}) do
