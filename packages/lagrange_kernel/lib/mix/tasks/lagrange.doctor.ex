@@ -13,7 +13,8 @@ defmodule Mix.Tasks.Lagrange.Doctor do
   `--json` prints the results as a JSON list of `check`, `status` and `fix`.
   `--env prod` runs the checks under that Mix env, reading its
   `config/runtime.exs` from the shell's environment. `--skip CHECK` leaves a
-  check out, printed as `skip`.
+  check out, printed as `skip`. Beyond the boot checks, `named_modules` reads the
+  product's source for a framework module no compiled application defines.
   """
   use Mix.Task
 
@@ -34,13 +35,33 @@ defmodule Mix.Tasks.Lagrange.Doctor do
 
   defp diagnose(opts) do
     Mix.Task.run("app.config")
-    results = Lagrange.Platform.Application.diagnose(Keyword.get_values(opts, :skip))
+    skip = Keyword.get_values(opts, :skip)
+    results = Lagrange.Platform.Application.diagnose(skip) ++ named_modules(skip)
 
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(results)),
       else: Enum.each(results, &Mix.shell().info(Lagrange.Platform.Application.line(&1)))
 
     if Enum.any?(results, &(&1.status == :fail)), do: exit({:shutdown, 1}), else: :ok
+  end
+
+  defp named_modules(skip) do
+    if "named_modules" in skip do
+      [%{check: "named_modules", status: :skip, fix: nil}]
+    else
+      case Lagrange.Product.NamedModules.absent(File.cwd!(), Mix.Project.build_path()) do
+        [] -> [%{check: "named_modules", status: :ok, fix: nil}]
+        findings -> Enum.map(findings, &absent_result/1)
+      end
+    end
+  end
+
+  defp absent_result({path, line, message}) do
+    fix =
+      "#{path}:#{line} #{message}: the pin removed or moved it, and the package's CHANGELOG " <>
+        "says what took its place"
+
+    %{check: "named_modules", status: :fail, fix: fix}
   end
 
   defp rerun(env, argv) do

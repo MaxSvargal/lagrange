@@ -7,7 +7,9 @@ timeout, and the tenant, user, run, billing, webhook and observability pages.
   router:, product_admin:`, and name that endpoint in
   `config :lagrange_admin_kit, endpoint:`. The router `use`s
   `LagrangeAdminWeb.Routes` and puts the product's routes in
-  `operator_routes`.
+  `operator_routes`. The endpoint brings `/health`, the serving probe, the
+  hardening headers, request id and telemetry, and the cookie `FR-001` requires;
+  do not plug them again. Set `force_ssl` in `config/prod.exs` as for any endpoint.
 - Add the product's own pages, run and tenant sections and prompt previews
   through the `LagrangeAdminWeb.ProductAdmin` DSL; its reference is
   `documentation/dsls/DSL-LagrangeAdminWeb.ProductAdmin.Dsl.md`. Read the
