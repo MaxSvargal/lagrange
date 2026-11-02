@@ -37,14 +37,17 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
       "lagrange_release_name: reels\nlagrange_restart_services: true\n"
     )
 
-    System.put_env("SOPS_AGE_KEY_FILE", Path.join(root, "age.key"))
-    on_exit(fn -> System.delete_env("SOPS_AGE_KEY_FILE") end)
-
     config = LagrangeHost.load(root)
+    age_key = {"SOPS_AGE_KEY_FILE", Path.join(root, "age.key")}
+
+    runner = fn exe, args, opts ->
+      opts = Keyword.update(opts, :env, [age_key], &[age_key | &1])
+      System.cmd(System.find_executable(exe) || exe, args, opts)
+    end
 
     result =
       LagrangeHost.DockerDisk.one_at_a_time(fn ->
-        LagrangeHost.Molecule.run(config, root, "escrow")
+        LagrangeHost.Molecule.run(config, root, "escrow", runner: runner)
       end)
 
     with {:error, step, out} <- result, do: flunk("#{step} failed:\n#{out}")
