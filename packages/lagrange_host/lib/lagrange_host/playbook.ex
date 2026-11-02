@@ -230,6 +230,13 @@ defmodule LagrangeHost.Playbook do
               apply:
                 tags: [always]
             tags: [always]
+          - name: An inventory the host ledger does not fit stops the converge
+            ansible.builtin.include_role:
+              name: platform
+              tasks_from: host_ledger
+              apply:
+                tags: [always]
+            tags: [always]
           - name: A product the inventory neither lists nor removes stops the converge
             ansible.builtin.include_role:
               name: platform

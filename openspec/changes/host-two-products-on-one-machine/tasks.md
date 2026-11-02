@@ -17,11 +17,11 @@ The lines run in this order, one at a time, because each builds on the last: the
 
 ## 4. Ledger, guards and lock
 
-- [ ] 4.1 Read `lagrange_host_guests` and `lagrange_host_owner`, derive `lagrange_host_guest`, and add both to the manifest's scope; oracle: `role_scope_test.exs` passes.
+- [x] 4.1 Read `lagrange_host_guests` and `lagrange_host_owner`, derive `lagrange_host_guest`, and add both to the manifest's scope; oracle: `role_scope_test.exs` passes.
 - [ ] 4.2 Create the guest's accounts, subordinate ids and slice drop-ins from its row with `accounts/tasks/account.yml`, with `subid_start` on the owner's row and `rootless_sandbox.yml:2-10` gated off for a guest; verify `deployment/FR-202/S1`; oracle: `getent`, `/etc/subuid` and `systemctl show` for the guest before it has run, with no `getent` filter left in the firewall role.
 - [ ] 4.3 Write the ledger atomically as the owner's last post-task, holding only the fields in `design.md`; verify `deployment/FR-202/S1`, `deployment/FR-202/S11`; oracle: the scenario compares each row with the inventory, and a forced failure before the last step leaves the old file and the guest refusing.
-- [ ] 4.4 Add the guest's pre-task, which reads the ledger and refuses; verify `deployment/FR-202/S3`, `deployment/FR-202/S4`, `deployment/FR-202/S5`; oracle: local `ansible-playbook` refusal tests in `test/host_cohost_test.exs`, each naming the difference.
-- [ ] 4.5 Make the owner count only its inventory and the guest count the ledger in `foreign_products.yml`, refuse a retiring owner with a guest, and refuse a guest naming a removal; verify `deployment/FR-202/S6`, `deployment/FR-202/S7`, `deployment/FR-202/S9`, `deployment/FR-202/S10`; oracle: refusal tests in both directions, and `ghost` still refuses from a guest.
+- [x] 4.4 Add the guest's pre-task, which reads the ledger and refuses; verify `deployment/FR-202/S3`, `deployment/FR-202/S4`, `deployment/FR-202/S5`; oracle: local `ansible-playbook` refusal tests in `test/host_cohost_test.exs`, each naming the difference.
+- [x] 4.5 Make the owner count only its inventory and the guest count the ledger in `foreign_products.yml`, refuse a retiring owner with a guest, and refuse a guest naming a removal; verify `deployment/FR-202/S6`, `deployment/FR-202/S7`, `deployment/FR-202/S9`, `deployment/FR-202/S10`; oracle: refusal tests in both directions, and `ghost` still refuses from a guest.
 - [ ] 4.6 Take and release the converge lock with either variable set, and skip it under `--check`; verify `deployment/FR-202/S12`; oracle: a second converge refuses at once naming the holder, the task reports no change, and the drift `--check` passes while the lock is held.
 
 ## 5. Ports and port mappers
@@ -31,7 +31,7 @@ The lines run in this order, one at a time, because each builds on the last: the
 - [ ] 5.3 Make the read-back and `pkill` at `release_env.yml:198` read the product's port and kill the offending pid; verify `deployment/FR-206/S7`; oracle: `release_env_task_test.exs`.
 - [ ] 5.4 Group the firewall template's port mapper rule by port; verify `deployment/FR-206/S3`, `deployment/FR-206/S9`; oracle: a one-inventory render holds the same bytes as before, and `molecule/products/verify.yml` does not change.
 - [ ] 5.5 Widen `port_overlap/2` to slot ranges, dist, epmd and reserved ports including 4009, across `lagrange_products`, `lagrange_host_guests` and a resolved default slot table; verify `deployment/FR-206/S5`, `deployment/FR-206/S6`; oracle: a `stream_data` property in `test/host_cohost_test.exs`, where any generated overlap refuses naming both claimants and disjoint claims pass.
-- [ ] 5.6 Repeat the check in the guest's pre-task against the ledger's ports; verify `deployment/FR-206/S10`; oracle: a refusal test naming both claimants.
+- [x] 5.6 Repeat the check in the guest's pre-task against the ledger's ports; verify `deployment/FR-206/S10`; oracle: a refusal test naming both claimants.
 - [ ] 5.7 Run a real `erl` node per product under its own cookie from the apt package, with `epmd.socket` disabled, reading each mapper as its product's account because the firewall drops root; verify `deployment/FR-206/S1`, `deployment/FR-206/S2`, `deployment/FR-206/S4`; oracle: `epmd -names` per port and `net_adm:ping` results.
 - [ ] 5.8 Run `rpc` from a stand-in release on the guest's port mapper port; verify `deployment/FR-206/S8`; oracle: the call returns the node's name, and the same call with `ERL_EPMD_PORT` unset fails.
 

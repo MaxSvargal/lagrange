@@ -27,7 +27,8 @@ defmodule LagrangeHost.CheckVerdictTest do
     {"alerting/tasks/main.yml", "A secret under its old file name"},
     {"confinement/tasks/swap_and_oom.yml", "Refuse a soft limit"},
     {"toolchain/tasks/main.yml", "The toolchain pins"},
-    {"platform/tasks/foreign_products.yml", "stops the converge"}
+    {"platform/tasks/foreign_products.yml", "stops the converge"},
+    {"platform/tasks/host_ledger.yml", "stops the converge"}
   ]
 
   defp role(dir, name, tasks) do

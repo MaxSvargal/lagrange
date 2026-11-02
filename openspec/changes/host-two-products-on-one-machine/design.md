@@ -282,7 +282,7 @@ The order:
 
 Log 41 shows a firewall reload on an owner re-converge with live neighbours. Here that reload happens at step 2, before the guest exists, and the table load runs behind the existing dead man switch. Later owner re-converges only reload the same table and skip when unchanged.
 
-**The scenario.** `packages/lagrange_host/priv/ansible/molecule/cohost/` runs both products. `converge.yml` runs each step through `ansible-playbook` delegated to localhost, so each step uses its own role tree, which is the part a same-inventory scenario cannot show. `host_cohost_molecule_test.exs` runs it under `LagrangeHost.DockerDisk.one_at_a_time`. Refusals, render checks and arithmetic go to `test/host_cohost_test.exs` with local `ansible-playbook`, in the shape of `check_verdict_test.exs`, so they grade in seconds and do not need the scenario.
+**The scenario.** `packages/lagrange_host/priv/ansible/molecule/cohost/` runs both products. `converge.yml` runs each step through `ansible-playbook` delegated to localhost, so each step uses its own role tree, which is the part a same-inventory scenario cannot show. `host_cohost_molecule_test.exs` runs it through `LagrangeHost.Molecule.run/3`, which takes the machine's heavy turn itself. Refusals, render checks and arithmetic go to `test/host_cohost_test.exs` with local `ansible-playbook`, in the shape of `check_verdict_test.exs`, so they grade in seconds and do not need the scenario.
 
 `verify.yml` grades, among the scenario ids:
 
@@ -296,7 +296,7 @@ Log 41 shows a firewall reload on an owner re-converge with live neighbours. Her
 - A route registered through the admin socket, graded across a reload with a stub hook.
 - A hung owner and an owner Caddy package bump.
 - A failed owner midway, and a second converge held off by the lock.
-- A second converge of each with `changed=0`. The serving link task that reported 1 change in logs 41 to 44 is resolved first, on a single product, since the stand-in release may be what caused it, and that is unverified.
+- A second converge of each with `changed=0`. The serving link task that reported 1 change in logs 41 to 44 is resolved first, on a single product. The cause was the task comparing a resolved path to a raw one, so any installed release reported it, and the stand-in release was not the cause.
 
 A real product's release runs only at the target, as the runbook's last check. The scenario proves the machine and role interplay with a real BEAM but not the products themselves.
 
@@ -345,7 +345,7 @@ Rejected.
 |---|---|
 | `LagrangeHost.Inventory.port_overlap/2` | Adopted and widened |
 | `LagrangeHost.Playbook`, `mix lagrange.host.playbook` | Adopted, gate on generated role entries, `vars` for the contract |
-| `LagrangeHost.Molecule`, `DockerDisk.one_at_a_time` | Adopted for the scenario |
+| `LagrangeHost.Molecule` | Adopted for the scenario |
 | `molecule/products` | Adopted as the base for matrices, stays the same-inventory proof, and does not move |
 | `foreign_products.yml`, `marked_products.yml` | Adopted, with different naming rules for owner and guest |
 | `accounts/tasks/account.yml` | Adopted for the guest's account from the owner |
@@ -358,6 +358,15 @@ Rejected.
 | Prototype's `tenant.yml` | Adopted under guest names |
 | Prototype's `caddy_tenant.yml` | Not adopted, the owner renders the site |
 | Third-party config management for shared files (e.g. `/etc/nftables.d`) | Not adopted, no include for what is shared in Garage and pgBackRest |
+
+### Decisions taken while building sections 2 to 5
+
+- **The serving link.** `stat.lnk_source` is the realpath and the task compared it to the raw `current` path, so every converge with a release replaced the link. The task now compares `stat.lnk_target`. `test/serving_link_test.exs` shows this red and green. Task 2.1 names the `default` scenario as its oracle, and that scenario installs no release, so it cannot show this defect. `molecule/cohost/` carries the second converge instead.
+- **Who reads the two variables.** The manifest's `vars` carry `lagrange_host_guest`. `lagrange_host_guests` stays out of them, because `group_vars/all/extensions.yml` of the playbook outranks the inventory's `group_vars/all` and an empty default there would hide every owner's rows. It reaches its readers as one identical `[]` role default in each.
+- **The owner runs the port check too.** The design has the guest repeat it against the ledger. The owner also runs it on resolved rows, because `port_overlap/2` cannot resolve a `lagrange_default_slot_table` that is a template.
+- **An inventory that sets both variables.** It refuses. A product owns the host or is its guest.
+- **The archive of `refuse-a-product-the-inventory-does-not-name`.** Its work is on main and this plan does not depend on the move, so it is left for the human act the repo's docs describe.
+- **`mix gatehouse.brief`.** Lagrange's `.gatehouse.exs` has no `brief:` section and no `contexts.exs`, so `docs/agents/codemap.md` and the sources stood in for it.
 
 ## Config rule
 
@@ -379,7 +388,7 @@ A guest asks for very little, and refuses only for real harm. Each refusal above
 - **`mix host.deploy` cutover beside the other product, and a Caddy reload during it.** Not run.
 - **Retirement or owner handover.** Not run, and handover is a non-goal.
 - **Molecule.** `rehearse-products.log` failed on missing `test/fixtures/products`. `molecule-products.log`'s one pass covers only the guard.
-- **Idempotence.** Runs 41 to 44 report one change each from the serving link, cause unverified.
+- **Idempotence.** Runs 41 to 44 report one change each from the serving link. The cause is found and fixed by task 2.1, and the second converge has not been rerun on a machine.
 - **The real host.** No contact.
 
 The `cohost` scenario covers different pins, a real BEAM, a stand-in cutover, a continuous probe, drills, an in-place restore, escrow and isolation on Docker. The VM probe covers AppArmor attachment. The target's runbook covers x86_64, ACME, real releases, real memory, a real deploy cutover and a reboot. arm64 Docker stays an accepted gap, closed by the target run.
@@ -399,7 +408,6 @@ Each point the review left unverified, and how this design settles it.
 | What a watcher does for a unit a product does not use | Task 6.7 |
 | Whether removal selects nothing under the ledger rule | Closed by the owner counting only its inventory. Task 11.1 is the oracle |
 | How preflight gets a derived pool | Stated assumption in section 3. It derives none |
-| The serving link's cause | Task 2.1 |
 | Whether restic's `forget` keeps dump generations apart | Task 10.2 |
 | Whether a slice drop-in applies with no slot restart | Task 9.3 |
 | Disk use on the target | Migration step 3 measures it. No requirement yet |

@@ -4,6 +4,8 @@ lagrange_accounts:
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
+lagrange_host_guests: []
+lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
 lagrange_product_slices: "{{ lagrange_host_products | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
 lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
 lagrange_aa_profile_files: ["{{ lagrange_product }}-bwrap", "{{ lagrange_product }}-unshare"]
