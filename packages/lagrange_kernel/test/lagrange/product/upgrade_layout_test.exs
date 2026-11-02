@@ -154,6 +154,8 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
 
   defp read(tmp, path), do: File.read!(Path.join(tmp, path))
 
+  defp one_line(text), do: String.replace(text, ~r/\s*\n\s*/, " ")
+
   @tag scenario: "platform/FR-079/S7"
   test "a key equal to the package's default goes, and a key with another value stays", %{
     tmp_dir: tmp
@@ -530,7 +532,11 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
     refute application =~ "boot!"
     refute application =~ "start_platform?"
     refute application =~ "Application.children"
-    assert application =~ "{Lagrange.Platform, product: ProductApp.Product, oban: oban()}"
+
+    assert one_line(application) =~
+             "{Lagrange.Platform, product: ProductApp.Product, " <>
+               "domains: Lagrange.Config.get_env(:product_app, :ash_domains, []), oban: oban()}"
+
     assert application =~ "Lagrange.Platform.oban_config(ProductApp.Repo, queues: [a: 1])"
   end
 
@@ -606,8 +612,10 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
 
     application = read(tmp, "lib/product_app/application.ex")
 
-    assert application =~
-             "{Lagrange.Platform, product: ProductApp.Product, oban: [queues: [a: 1]]}"
+    assert one_line(application) =~
+             "{Lagrange.Platform, product: ProductApp.Product, " <>
+               "domains: Application.get_env(:product_app, :ash_domains, []), " <>
+               "oban: [queues: [a: 1]]}"
 
     assert {:ok, _} = Code.string_to_quoted(application)
   end

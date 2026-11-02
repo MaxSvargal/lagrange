@@ -1,6 +1,6 @@
 defmodule Lagrange.Platform.SuiteConnectionTest do
   @moduledoc "What `Lagrange.Platform.Suite` connects a product's repo to (`testing/FR-920`, `testing/FR-060`)."
-  # Sync: Suite.prepare/2 writes the application's own environment
+  # Sync: app_env -- Suite.prepare/2 writes the application's own environment
   use ExUnit.Case, async: false
 
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -26,7 +26,7 @@ defmodule Lagrange.Platform.SuiteConnectionTest do
 
   defmodule BareRepo do
     @moduledoc false
-    use Lagrange.Platform.Repo, otp_app: :lagrange_kernel
+    use Lagrange.Platform.Repo, otp_app: :shop_app
   end
 
   @unset [
@@ -40,7 +40,7 @@ defmodule Lagrange.Platform.SuiteConnectionTest do
 
   setup do
     LagrangeTestKit.State.hold_global_config()
-    Application.delete_env(:lagrange_kernel, BareRepo)
+    Application.delete_env(:shop_app, BareRepo)
     with_config(:lagrange_kernel, repo: BareRepo)
     with_env(@unset)
     :ok
@@ -103,7 +103,7 @@ defmodule Lagrange.Platform.SuiteConnectionTest do
 
     @tag subject: "testing/FR-060/S3/a-configured-pool-wins"
     test "a size the product's config holds wins, as every other key does" do
-      Application.put_env(:lagrange_kernel, BareRepo, pool_size: 3, database: "configured")
+      Application.put_env(:shop_app, BareRepo, pool_size: 3, database: "configured")
 
       assert connection()[:pool_size] == 3
       assert connection()[:database] == "configured"

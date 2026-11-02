@@ -11,7 +11,8 @@ defmodule Lagrange.Platform do
 
   Options: `:product`, the product definition, which `config :lagrange_kernel,
   :product` must also name; `:oban`, overrides `oban_config/2` merges over
-  `config :<otp_app>, Oban`.
+  `config :<otp_app>, Oban`; `:domains`, the domains whose triggers the job queue
+  schedules, by default every running package's and the product's.
   """
 
   use Supervisor
@@ -30,7 +31,9 @@ defmodule Lagrange.Platform do
     repo = Lagrange.Platform.Config.repo()
     oban = oban(repo, opts)
 
-    Supervisor.init(tree(repo, Lagrange.Config.ash_domains(), oban: oban), strategy: :one_for_one)
+    domains = Keyword.get_lazy(opts, :domains, &Lagrange.Config.ash_domains/0)
+
+    Supervisor.init(tree(repo, domains, oban: oban), strategy: :one_for_one)
   end
 
   defp same_product!(product) do

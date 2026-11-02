@@ -41,8 +41,23 @@ defmodule Lagrange.Engine.PlatformEntryTest do
     end)
   end
 
+  defp scheduled(opts) do
+    {:ok, {_flags, children}} = Lagrange.Platform.init([product: FixtureProduct] ++ opts)
+    %{start: {Oban, :start_link, [config]}} = Enum.find(children, &(&1.id == Oban))
+
+    for {Oban.Plugins.Cron, cron} <- config[:plugins],
+        {_schedule, worker, _options} <- cron[:crontab],
+        do: worker
+  end
+
   describe "platform/FR-086/S1" do
     @describetag scenario: "platform/FR-086/S1"
+
+    @tag subject: "platform/FR-086/S1/domains-option-holds-the-schedule"
+    test "a product naming its domains schedules only their triggers" do
+      assert Lagrange.Engine.Run.AshOban.Scheduler.Abandoned in scheduled([])
+      assert scheduled(domains: []) == []
+    end
 
     @tag subject: "platform/FR-086/S1/one-child-starts-the-platform"
     test "the one child starts every part, and a table ahead of it outlives the job queue" do

@@ -591,7 +591,7 @@ if Code.ensure_loaded?(Igniter) do
 
         {:children, [repo, domains | opts], _where} when length(opts) <= 1 ->
           if own_repo?(repo, context) and own_domains?(domains, context),
-            do: platform_child(context.product, opts),
+            do: platform_child(context.product, domains, opts),
             else: node
 
         {:oban_config, _args, _where} ->
@@ -641,18 +641,18 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp platform_child(product, opts) do
-      product = inspect(product)
+    defp platform_child(product, domains, opts) do
+      held = "product: #{inspect(product)}, domains: #{Sourceror.to_string(domains)}"
 
       child =
         case opts do
           [] ->
-            "product: #{product}"
+            held
 
           [keyword] ->
             case ConfigPrune.pairs(keyword) do
-              [] -> "[{:product, #{product}} | #{Sourceror.to_string(keyword)}]"
-              pairs -> Enum.join(["product: #{product}" | Enum.map(pairs, &pair_text/1)], ", ")
+              [] -> "[#{held} | #{Sourceror.to_string(keyword)}]"
+              pairs -> Enum.join([held | Enum.map(pairs, &pair_text/1)], ", ")
             end
         end
 
