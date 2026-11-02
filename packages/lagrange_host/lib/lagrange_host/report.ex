@@ -106,6 +106,7 @@ defmodule LagrangeHost.Report do
     do: units |> String.split() |> Enum.map_join("; ", &"mix host.logs #{&1}")
 
   defp next("fail", "release", _detail, _product), do: "mix host.deploy"
+  defp next("fail", "ready", _detail, product), do: "mix host.logs #{product}-ready.service"
 
   defp next("fail", "backup:" <> signal, _detail, product),
     do: "mix host.logs #{product}-#{signal}.service"

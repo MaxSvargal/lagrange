@@ -16,6 +16,7 @@
       unreadable or decorrelated, so nothing was written
     quiet: true
   loop: "{{ lagrange_restore_required_secrets }}"
+  ignore_errors: false
 
 - name: The secrets directory
   ansible.builtin.file:

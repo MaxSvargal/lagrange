@@ -25,6 +25,13 @@ names: `move_hosting_names.exs` with the pin that adopts the package, and
 `move_the_old_node_hosting_names.exs` one release later.
 
 Its host roles, in `priv/ansible/roles`, run when the product registers the
-extension: `builder_storage`, `sandbox_prewarm`, `builder_platform`,
-`registry` and `gateway`, and the sandbox parts of the kernel's
+extension: `builder_storage`, `sandbox_prewarm`, `builder_platform`
+and `gateway`, and the sandbox parts of the kernel's
 `confinement` and `databases` (`deployment/FR-095`).
+
+A product names its tenant provisioner role in the product's `names` section,
+`provisioner_role "shop_provisioner"`, and runs `mix lagrange.host.playbook`. The
+generated `group_vars/all/extensions.yml` carries it as `lagrange_provisioner_role`,
+so the release environment renders it with no host variable (`deployment/FR-199`).
+An inventory host variable of that name still outranks the table; remove it once
+the name is declared.

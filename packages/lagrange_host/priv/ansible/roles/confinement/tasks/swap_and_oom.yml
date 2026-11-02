@@ -17,6 +17,7 @@
       inventory/group_vars/all/budget.yml, or stop sandboxes first. No unit was changed.
     quiet: true
   when: lagrange_sandbox_slice_current.content is defined
+  ignore_errors: false
 
 - name: Swap
   ansible.builtin.import_tasks: swap.yml

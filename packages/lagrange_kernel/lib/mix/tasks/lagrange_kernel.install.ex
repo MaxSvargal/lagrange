@@ -1,7 +1,7 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.LagrangeKernel.Install do
     use Boundary, classify_to: Lagrange.Platform.Release
-    @example "mix igniter.new my_product --install lagrange_platform"
+    @example "mix igniter.new my_product --install lagrange_kernel"
     @moduledoc """
     Makes the project a starter product (`platform/FR-065`, `platform/FR-074`):
     the product declaration, the platform boot, a repo, the `Note` resource

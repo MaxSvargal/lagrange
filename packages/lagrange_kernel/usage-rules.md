@@ -1,9 +1,13 @@
-# lagrange_platform usage rules
+# lagrange_kernel usage rules
 
 The services every Lagrange product runs on: tenancy, accounts, billing,
 metering, operators, storage, assets, mail, effects and webhooks. A product
 declares itself with `Lagrange.Product` and reaches the platform through its
 domains' code interfaces.
+
+Lagrange is not on hexdocs: `mix usage_rules.docs <Module>` reads a module's
+docs at the pin, and each package's DSL options are in
+`deps/lagrange/packages/*/documentation/dsls/`.
 
 ## Everything tenant-scoped takes a scope
 
@@ -62,10 +66,11 @@ playbook that drifted from the extensions.
 
 ## Sub-rules
 
-- `lagrange_platform:product`: declaring the product.
-- `lagrange_platform:tenancy`: scopes, tenant jobs and the lifecycle.
-- `lagrange_platform:accounts`: users, members, notifications and operators.
-- `lagrange_platform:billing_and_metering`: providers, plans and the ledger.
-- `lagrange_platform:effects_and_webhooks`: the outbox and webhooks.
-- `lagrange_platform:storage_and_http`: assets, object keys, run directories
+- `lagrange_kernel:product`: declaring the product.
+- `lagrange_kernel:tenancy`: scopes, tenant jobs and the lifecycle.
+- `lagrange_kernel:accounts`: users, members, notifications and operators.
+- `lagrange_kernel:billing_and_metering`: providers, plans and the ledger.
+- `lagrange_kernel:effects_and_webhooks`: the outbox and webhooks.
+- `lagrange_kernel:extensions`: an extension's declaration and its installer.
+- `lagrange_kernel:storage_and_http`: assets, object keys, run directories
   and outbound HTTP.

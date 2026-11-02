@@ -25,6 +25,7 @@
     fail_msg: no {{ item }} pin in {{ lagrange_pin_file }}
     quiet: true
   loop: "{{ lagrange_toolchain_tools }}"
+  ignore_errors: false
 
 - name: Config directory
   ansible.builtin.file:

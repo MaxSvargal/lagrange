@@ -3,6 +3,8 @@
   gather_facts: false
   vars:
     lagrange_repo_root: "{{ playbook_dir }}/../.."
+    lagrange_operator_settings: [DEMO_REGION]
+    lagrange_escrow_env_derived: [DEMO_SANDBOX_DB_PASSWORD]
   tasks:
     - name: The escrow is current
       ansible.builtin.include_role:

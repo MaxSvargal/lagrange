@@ -1,0 +1,18 @@
+- name: One unit per product, which release.sh starts before setup
+  ansible.builtin.template:
+    src: product-backup-before-setup.service.j2
+    dest: "/etc/systemd/system/{{ item }}-backup-before-setup.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_products | map(attribute='name') | list }}"
+  when: lagrange_backups_enabled | bool
+  notify: Reload systemd
+
+- name: With backups off, a deploy finds no unit to start
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}-backup-before-setup.service"
+    state: absent
+  loop: "{{ lagrange_host_products | map(attribute='name') | list }}"
+  when: not (lagrange_backups_enabled | bool)
+  notify: Reload systemd

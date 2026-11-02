@@ -35,6 +35,9 @@
   them.
   Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
   answers with the project dirs to check; the default planner checks them all.
+- `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
+  `usage_rules:` config and the `usage_rules` dependency. It runs
+  `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
 - `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
   dependencies or an umbrella app's. A reviewed false positive goes in that

@@ -181,6 +181,86 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert steps == ["pin", "lagrange_fixture.upgrade", "lagrange.host.playbook", "message"]
   end
 
+  defp with_skills(product, status) do
+    mix = Path.join(product, "mix.exs")
+
+    File.write!(
+      mix,
+      mix
+      |> File.read!()
+      |> String.replace(
+        ~s|app: :product, version: "0.1.0",|,
+        ~s|app: :product, version: "0.1.0", usage_rules: [file: "AGENTS.md"], elixirc_paths: if(Mix.env() == :dev, do: ["lib", "dev"], else: ["lib"]),|
+      )
+    )
+
+    write(product, %{
+      "dev/usage_rules_sync.ex" => """
+      defmodule Mix.Tasks.UsageRules.Sync do
+        use Mix.Task
+
+        def run(["--yes"]) do
+          File.mkdir_p!("tmp")
+          File.write!("tmp/synced_at", File.read!("mix.exs"))
+          File.write!("tmp/synced_in", to_string(Mix.env()))
+          if #{status} != 0, do: System.halt(#{status})
+        end
+      end
+      """
+    })
+  end
+
+  @tag scenario: "platform/FR-075/S3"
+  test "a bump resyncs the skills in dev at the new pin, before the gate", %{
+    product: product,
+    new: new
+  } do
+    with_skills(product, 0)
+    LagrangeTestKit.Env.with_env(%{"MIX_ENV" => "test"})
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--json"]) end)
+
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+
+    assert Enum.drop(steps, 2) == [
+             {"lagrange_fixture.upgrade", "ok"},
+             {"usage_rules.sync", "ok"},
+             {"precommit", "ok"},
+             {"message", "ok"}
+           ]
+
+    assert File.read!(Path.join(product, "tmp/synced_at")) =~ ~s|ref: "#{new}"|
+    assert File.read!(Path.join(product, "tmp/synced_in")) == "dev"
+  end
+
+  @tag scenario: "platform/FR-075/S4"
+  test "a dry run plans the resync only for a product with the config, and runs nothing", %{
+    product: product,
+    new: new
+  } do
+    steps = fn ->
+      File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run", "--json"]) end)
+      for step <- JSON.decode!(output())["steps"], do: step["step"]
+    end
+
+    refute "usage_rules.sync" in steps.()
+
+    with_skills(product, 0)
+
+    assert steps.() == ["pin", "lagrange_fixture.upgrade", "usage_rules.sync", "message"]
+    refute File.exists?(Path.join(product, "tmp/synced_at"))
+  end
+
+  test "a failed resync fails the task and still runs the gate", %{product: product, new: new} do
+    with_skills(product, 3)
+
+    catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end))
+
+    printed = output()
+    assert printed =~ "usage_rules.sync: failed (exit 3)"
+    assert printed =~ "precommit: ok"
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/json-prints-the-steps"
   test "--json prints the steps and their results", %{product: product, new: new} do
     File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run", "--json"]) end)

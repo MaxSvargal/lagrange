@@ -21,7 +21,12 @@ echo "$*" >>/tmp/systemctl.calls
 case "$1" in
 is-active)
   for unit; do :; done
-  grep -qx "$unit" /tmp/active-units 2>/dev/null ;;
+  if grep -qx "$unit" /tmp/active-units 2>/dev/null; then
+    [ "$2" = --quiet ] || echo active
+  else
+    [ "$2" = --quiet ] || echo inactive
+    exit 3
+  fi ;;
 *) exit 0 ;;
 esac
 STUB
@@ -109,7 +114,7 @@ for var in PASSWORD PASSWORD2; do
 done
 
 cat >/tmp/render.py <<'PY'
-import json, re, sys
+import itertools, json, re, sys
 import jinja2, jinja2.nativetypes, yaml
 over = json.load(open("/tmp/vars.json"))
 over["lagrange_backup_obscured_password"] = open("/tmp/obscured.PASSWORD").read().strip()
@@ -117,8 +122,9 @@ over["lagrange_backup_obscured_salt"] = open("/tmp/obscured.PASSWORD2").read().s
 env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True, trim_blocks=True)
 env.filters["bool"] = lambda v: v if isinstance(v, bool) else str(v).lower() in ("1", "true", "yes", "y", "on")
 env.filters["regex_replace"] = lambda v, pattern, replacement="": re.sub(pattern, replacement, v)
+env.filters["product"] = itertools.product
 native = jinja2.nativetypes.NativeEnvironment(undefined=jinja2.StrictUndefined)
-native.filters.update(bool=env.filters["bool"], regex_replace=env.filters["regex_replace"])
+native.filters.update(bool=env.filters["bool"], regex_replace=env.filters["regex_replace"], product=env.filters["product"])
 defaults = yaml.safe_load(open("/roles/backups/defaults/main.yml"))
 ctx = dict(defaults, **over)
 def resolve(v):
@@ -207,6 +213,11 @@ rc=0
 demo-product-dumps >/dev/null 2>&1 || rc=$?
 fact dumps_broken_exit "$rc"
 fact dumps_broken_files "$(listing)"
+rm -f "$dumps"/*.dump
+rc=0
+demo-product-dumps demo >/dev/null 2>&1 || rc=$?
+fact dumps_one_exit "$rc"
+fact dumps_one_files "$(listing)"
 demo-backup-signal fail-product-dumps
 fact dumps_signal "$(tail -n 1 /tmp/journal)"
 sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS true"
@@ -233,6 +244,11 @@ rc=0
 out=$(demo-restore cluster tenants --in-place 2>&1) || rc=$?
 fact refusal_cluster_exit "$rc"
 fact refusal_cluster "$out"
+echo shop@b.service >/tmp/active-units
+rc=0
+out=$(demo-restore files --in-place 2>&1) || rc=$?
+fact refusal_slot_exit "$rc"
+fact refusal_slot "$out"
 rm -f /tmp/active-units
 
 export RCLONE_CONFIG_PLATFORM_TYPE=s3 RCLONE_CONFIG_PLATFORM_PROVIDER=Other \

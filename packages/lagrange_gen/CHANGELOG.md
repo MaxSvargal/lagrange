@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` runs `mix usage_rules.sync --yes` in `dev` before the gate when `mix.exs` holds a `usage_rules:` config (`platform/FR-075`). The bump that first takes this needs that command by hand, since the task runs from the old pin.
+- `mix lagrange_gen.install`'s default `.gatehouse.exs` names its gates and adds `:usage_rules` to both (`verification/FR-990`).
 - `mix lagrange.upgrade` fails when the kernel's upgrade left work behind, and names each place.
 - Generated applications read `LAGRANGE_*` names and `.lagrange/plan.json`, and old ones keep theirs (`deployment/FR-121`).
 - `mix lagrange_gen.prewarm.lock` hands `prewarm-build.sh` its inputs as

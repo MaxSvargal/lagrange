@@ -31,6 +31,7 @@
       ansible.builtin.assert:
         that:
           - kernel_only_cutover.stdout is search('/usr/bin/systemctl start reels@a.service')
+          - kernel_only_cutover.stdout is search('/usr/bin/systemctl start reels-backup-before-setup.service')
           - kernel_only_cutover.stdout is search('/usr/bin/systemctl reload caddy.service')
         fail_msg: "{{ kernel_only_cutover.stdout }}"
 
@@ -47,3 +48,53 @@
     - name: The product's database role reaches its database
       ansible.builtin.command: psql -h /var/run/postgresql -U reels_app -d reels_prod -tAc 'SELECT 1'
       changed_when: false
+
+    - name: Someone edits the release environment by hand
+      ansible.builtin.lineinfile:
+        path: /etc/reels/reels.env
+        line: EDITED_BY_HAND=1
+
+    - name: Another converge rewrites it
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: release_env.yml
+      vars:
+        lagrange_product: reels
+        lagrange_release_name: reels
+        lagrange_release_env_template: "{{ playbook_dir }}/files/env.j2"
+        lagrange_db_socket: /var/run/postgresql
+        lagrange_env_existing: {}
+
+    - name: The file it replaced
+      ansible.builtin.stat:
+        path: /etc/reels/reels.env.previous
+      register: kernel_only_previous
+
+    - name: It keeps the file's mode and owner (deployment/FR-146/S1)
+      ansible.builtin.assert:
+        that:
+          - kernel_only_previous.stat.exists
+          - kernel_only_previous.stat.pw_name == 'reels'
+          - kernel_only_previous.stat.gr_name == 'reels'
+          - kernel_only_previous.stat.mode == '0600'
+        fail_msg: "{{ kernel_only_previous.stat | to_json }}"
+
+    - name: The converge after that changes nothing
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: release_env.yml
+      vars:
+        lagrange_product: reels
+        lagrange_release_name: reels
+        lagrange_release_env_template: "{{ playbook_dir }}/files/env.j2"
+        lagrange_db_socket: /var/run/postgresql
+        lagrange_env_existing: {}
+
+    - name: The copy after that converge
+      ansible.builtin.stat:
+        path: /etc/reels/reels.env.previous
+      register: kernel_only_previous_after
+
+    - name: It is gone (deployment/FR-146/S2)
+      ansible.builtin.assert:
+        that: not kernel_only_previous_after.stat.exists

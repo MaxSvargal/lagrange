@@ -1,0 +1,8 @@
+# Managed by Ansible (role backups). deployment/FR-145: release.sh starts this before setup of {{ item }}.
+[Unit]
+Description=Dump {{ item }}'s database before setup
+
+[Service]
+Type=oneshot
+Slice={{ lagrange_product }}-backup.slice
+ExecStart=/usr/local/sbin/{{ lagrange_product }}-product-dumps {{ item }}

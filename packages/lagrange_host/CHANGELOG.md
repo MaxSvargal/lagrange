@@ -9,6 +9,15 @@
 ### Changed
 
 - `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).
+- `mix host.escrow_init` creates a product's operator and recovery age keys at mode 0600 outside the repository and writes `.sops.yaml`. It refuses over what exists and prints no private key (`deployment/FR-149`). The `escrow` role creates `ops/secrets` itself.
+- The `escrow` tag captures each name in `lagrange_operator_settings` that the release environment sets, encrypted, so a restore on a new host keeps a setting no converge can regenerate. Its read-back checks that every value under `secrets` is ciphertext (`deployment/FR-148`).
+- A converge that rewrites the release environment keeps the replaced file at `/etc/<product>/<product>.env.previous`, with its mode and owner. The first converge that changes nothing, once the file holds no rename overlap, removes it (`deployment/FR-146`).
+- `release.sh activate` dumps the product's database through `<product>-backup-before-setup.service` before setup. A failed dump stops the deploy with the old release serving; with backups off the backups role removes the unit, and the deploy says it took none. The cutover sudoers gains a line, so converge before deploying this release (`deployment/FR-145`).
+- An in-place restore refuses while any product's slot or single unit is not stopped, naming the unit. `lagrange_backup_platform_units` replaces `lagrange_backup_platform_unit` (`deployment/FR-147`).
+- `mix host.converge --check` exits non-zero when a read-back really failed or a refusal stopped it, and warns of what it could not prove (`deployment/FR-197`). It names every rename conflict at once and each release-environment name a converge would change, with what decides it and no value (`deployment/FR-198`). `mix host.converge --check -- --tags release_env` asks only that.
+- `mix host.status` reports the product's ready unit (`deployment/FR-198`). A host gets it at its next converge.
+- A check on a fresh host no longer waits forever on an empty crypt secret in `backups` (`deployment/FR-197`).
+- A variable two `roles.exs` manifests set is written once to `extensions.yml`, the later manifest winning, and `Playbook.derive/7` takes the values the name table decides (`deployment/FR-199`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
@@ -34,8 +43,10 @@
   `-v` no longer prints its values.
 - The alerting role names its secrets `LAGRANGE_ALERT_TELEGRAM_TOKEN`,
   `LAGRANGE_ALERT_TELEGRAM_CHAT_ID`, `LAGRANGE_HEALTHCHECKS_PING_KEY` and
-  `LAGRANGE_HEALTHCHECKS_API_KEY`. Files and escrow keys under the `AXONN_`
-  names are read until 2026-12-31, each with one line naming the new key.
+  `LAGRANGE_HEALTHCHECKS_API_KEY`. A file or escrow key under an `AXONN_` name
+  is not read: a converge stops on such a file and names the rename, and the
+  Healthchecks.io task stops on an escrow without the new key. The operator
+  renames each once.
 - `bootstrap.sh` ships the framework's `services.env` at
   `deps/lagrange/services.env` and the product's at `services.env`, and runs
   the playbook with `lagrange_repo_root` and `LAGRANGE_REPO_ROOT` set to the

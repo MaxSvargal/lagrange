@@ -1,5 +1,0 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
-lagrange_registry_root: "/var/lib/{{ lagrange_product }}-registry/public"
-lagrange_registry_read_key_file: "{{ lagrange_secrets_dir }}/REGISTRY_READ_KEY"
-lagrange_registry_snippet: /etc/caddy/registry.caddy

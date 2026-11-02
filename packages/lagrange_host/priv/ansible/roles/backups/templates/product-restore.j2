@@ -2,7 +2,7 @@
 # Managed by Ansible (role backups).
 set -eu
 
-unit={{ lagrange_backup_platform_unit }}
+units="{{ lagrange_backup_platform_units | join(' ') }}"
 data_root={{ lagrange_backup_tenant_root }}
 rclone_env={{ lagrange_backup_rclone_env }}
 restic_env={{ lagrange_backup_restic_env }}
@@ -22,9 +22,12 @@ refuse() {
 }
 
 need_stopped() {
-  if systemctl is-active --quiet "$unit"; then
-    refuse "$unit is running; stop it before --in-place"
-  fi
+  for unit in $units; do
+    case "$(systemctl is-active "$unit" || true)" in
+    inactive | failed | unknown | "") ;;
+    *) refuse "$unit is running; stop it before --in-place" ;;
+    esac
+  done
 }
 
 scratch_config() {

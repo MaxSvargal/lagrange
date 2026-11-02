@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-145/S1
+    test: test/release_backup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-145/S2
+    test: test/release_backup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-145/S3
+    test: test/backup_before_setup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-145/S4
+    test: test/backup_before_setup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-146/S1
+    test: test/release_env_previous_test.exs
+    app: lagrange_host
+  - id: deployment/FR-146/S2
+    test: test/release_env_previous_test.exs
+    app: lagrange_host
+  - id: deployment/FR-147/S1
+    test: test/restore_guard_test.exs
+    app: lagrange_host
+  - id: deployment/FR-147/S2
+    test: test/restore_guard_test.exs
+    app: lagrange_host
+  - id: deployment/FR-148/S1
+    test: test/escrow_settings_test.exs
+    app: lagrange_host
+  - id: deployment/FR-148/S2
+    test: test/escrow_settings_test.exs
+    app: lagrange_host
+  - id: deployment/FR-149/S1
+    test: test/host_escrow_init_test.exs
+    app: lagrange_host
+  - id: deployment/FR-149/S2
+    test: test/host_escrow_init_test.exs
+    app: lagrange_host
+  - id: deployment/FR-149/S3
+    test: test/host_escrow_init_test.exs
+    app: lagrange_host

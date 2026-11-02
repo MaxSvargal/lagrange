@@ -17,7 +17,7 @@ defmodule LagrangeHost.ProductNamesTest do
   {% endfor %}release={{ lagrange_release_root }}
   storage={{ lagrange_storage_dir }}
   deployed={{ lagrange_deployed_dir }}
-  unit={{ lagrange_backup_platform_unit }}
+  units={{ lagrange_backup_platform_units | join(',') }}
   """
 
   defp render(dir, name, src, vars) do
@@ -66,7 +66,7 @@ defmodule LagrangeHost.ProductNamesTest do
              release=/opt/axonn/current
              storage=/var/lib/axonn
              deployed=/opt/axonn/deployed
-             unit=axonn.service
+             units=axonn.service,axonn@a.service,axonn@b.service
              """
 
       assert nodes(dir, vars) == ["axonn_a@127.0.0.1", "axonn_b@127.0.0.1"]
