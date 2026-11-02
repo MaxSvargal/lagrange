@@ -509,6 +509,10 @@ payment.
 - **WHEN** only AmeriaBank is configured
 - **THEN** the checkout offers AmeriaBank alone, already chosen
 
+#### Scenario: one product answers for the offer {#billing/FR-030/S3}
+- **WHEN** a running product declares a provider and a currency
+- **THEN** the offer reads both from that product, and a single-product release gets the same answer as before
+
 ### Requirement: `billing/FR-031` — an organization sees every payment it made
 
 The billing section SHALL list the organization's payments, newest first: each

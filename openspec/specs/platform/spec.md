@@ -1581,6 +1581,10 @@ configuration value.
 - **WHEN** the doctor runs with `--json`
 - **THEN** it prints a JSON list with each check's name, status and fix, and no configuration value
 
+#### Scenario: a sandbox credential key the boot would refuse {#platform/FR-073/S4}
+- **WHEN** `SANDBOX_CREDENTIAL_KEY` holds a value that does not decode to 32 bytes
+- **THEN** the doctor prints a failing line naming the key and the command that makes one, with no part of the value, and exits non-zero
+
 ### Requirement: `platform/FR-074` — an extension installs in one idempotent command
 
 Each extension package SHALL ship an Igniter task `<package>.install` that
@@ -1828,8 +1832,8 @@ starting anything.
 
 The platform SHALL give `runtime.exs` one call that reads every platform setting
 from the variables the name table lists. That call SHALL work in a release. A
-required variable that is absent in production SHALL fail the boot by naming that
-variable.
+required variable that is absent or blank in production SHALL fail the boot by naming
+that variable.
 
 #### Scenario: a release reads its settings {#platform/FR-087/S1}
 - **WHEN** a release boots with the table's variables set
@@ -1838,6 +1842,10 @@ variable.
 #### Scenario: a variable is missing {#platform/FR-087/S2}
 - **WHEN** a production boot lacks a required variable
 - **THEN** the boot fails with an error naming the variable
+
+#### Scenario: a variable holds only whitespace {#platform/FR-087/S3}
+- **WHEN** a production boot has a required variable set to whitespace
+- **THEN** the boot fails with an error naming the variable, as it does for an absent one
 
 ### Requirement: `platform/FR-089` — the size of a product's connection only falls
 
