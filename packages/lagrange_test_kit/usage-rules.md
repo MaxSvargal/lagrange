@@ -31,6 +31,8 @@
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
   is. Call either from an `async: false` test; an `async: true` one is refused.
+- The template a run builds from a set of files and a role is named by
+  `LagrangeTestKit.Database.template_name/2`.
 - The PostgreSQL image a run starts: `LagrangeTestKit.Database.image/3` reads
   `LAGRANGE_POSTGRES_IMAGE`, then the product's `services.env`, then the
   framework's pin (`deployment/FR-053`).
