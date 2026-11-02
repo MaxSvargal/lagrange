@@ -41,7 +41,9 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
   end
 
   defp differences(dir, rendered, current, secrets \\ %{}, renames \\ []) do
-    assert {out, 0} = filter(dir, "lagrange_env_differences", [rendered, renames, current, secrets])
+    assert {out, 0} =
+             filter(dir, "lagrange_env_differences", [rendered, renames, current, secrets])
+
     JSON.decode!(out)
   end
 
@@ -95,7 +97,8 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
           {"ANSIBLE_NOCOLOR", "1"},
           {"PYTHONDONTWRITEBYTECODE", "1"},
           {"ANSIBLE_FILTER_PLUGINS", Path.join(@role, "filter_plugins")},
-          {"ANSIBLE_CALLBACK_PLUGINS", Path.join(LagrangeHost.priv(), "ansible/callback_plugins")},
+          {"ANSIBLE_CALLBACK_PLUGINS",
+           Path.join(LagrangeHost.priv(), "ansible/callback_plugins")},
           {"ANSIBLE_CALLBACKS_ENABLED", "lagrange_check"},
           {"LAGRANGE_CHECK_REPORT", report}
         ]
@@ -156,7 +159,8 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
         "IN_FILE=env-value\nFOR_GENERATION=env-value\nFROM_TEMPLATE=env-value\n" <>
           "THE_URL=ecto://app:env-value@db/app\nSAME=same-value\nGONE=env-value\n"
 
-      rows = differences(dir, rendered, current, %{"IN_FILE" => "file-value", "FOR_GENERATION" => ""})
+      rows =
+        differences(dir, rendered, current, %{"IN_FILE" => "file-value", "FOR_GENERATION" => ""})
 
       assert rows == [
                %{"name" => "FOR_GENERATION", "wins" => "generated"},
@@ -170,8 +174,12 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
     @tag subject: "deployment/FR-198/S2/a-check-names-them-through-the-role"
     test "a check through the role names them, warns and quotes no value", %{tmp_dir: dir} do
       {out, status, items} =
-        check(dir, "IN_FILE=file-value\nFROM_TEMPLATE=template-value\nSAME=1\n",
-          "IN_FILE=env-value\nFROM_TEMPLATE=env-value\nSAME=1\n", %{"IN_FILE" => "file-value"})
+        check(
+          dir,
+          "IN_FILE=file-value\nFROM_TEMPLATE=template-value\nSAME=1\n",
+          "IN_FILE=env-value\nFROM_TEMPLATE=env-value\nSAME=1\n",
+          %{"IN_FILE" => "file-value"}
+        )
 
       assert status == 0, out
       assert out =~ "past the release environment"
@@ -189,7 +197,9 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
       rows =
         differences(dir, "OTHER=1\n", "OLD_ONE=old-one\nNEW_ONE=new-one\n", %{}, [hd(@renames)])
 
-      assert rows == [%{"name" => "NEW_ONE", "wins" => "conflict", "held" => ["NEW_ONE", "OLD_ONE"]}]
+      assert rows == [
+               %{"name" => "NEW_ONE", "wins" => "conflict", "held" => ["NEW_ONE", "OLD_ONE"]}
+             ]
     end
   end
 
@@ -213,7 +223,9 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
 
     @tag subject: "deployment/FR-198/S3/a-carried-value-is-no-difference"
     test "a renamed value the converge carries over is no difference", %{tmp_dir: dir} do
-      assert differences(dir, "OTHER=1\n", "OTHER=1\nOLD_ONE=held\nNEW_ONE=held\n", %{}, [hd(@renames)]) ==
+      assert differences(dir, "OTHER=1\n", "OTHER=1\nOLD_ONE=held\nNEW_ONE=held\n", %{}, [
+               hd(@renames)
+             ]) ==
                []
     end
   end

@@ -59,14 +59,20 @@
           lagrange_secret_values: "{{ dict(lagrange_secret_values | zip_longest([], fillvalue='')) }}"
           lagrange_env_existing: "{{ dict(lagrange_env_existing | zip_longest([], fillvalue='')) }}"
 
+    - name: A rename conflict stops a check too
+      ansible.builtin.fail:
+        msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written: {{ ansible_failed_result.msg }}"
+      ignore_errors: false
+      when: >-
+        ansible_failed_result.msg is match('RenameConflict: ')
+
     - name: Why the release environment was not written
       ansible.builtin.fail:
         msg: >-
           /etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written:
-          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result or ansible_failed_result.msg is match('RenameConflict: ')
+          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result
           else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
           ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
-      ignore_errors: "{{ ansible_check_mode and ansible_failed_result.msg is not match('RenameConflict: ') }}"
 
 - name: Operator-supplied secrets still missing
   ansible.builtin.debug:

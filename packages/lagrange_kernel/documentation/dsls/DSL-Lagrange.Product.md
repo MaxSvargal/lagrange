@@ -22,7 +22,7 @@ Departures from the names the app name derives.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`role`](#names-role){: #names-role } | `String.t` |  | The database role the product connects as. |
-| [`provisioner_role`](#names-provisioner_role){: #names-provisioner_role } | `String.t` |  | The role that provisions tenant databases. |
+| [`provisioner_role`](#names-provisioner_role){: #names-provisioner_role } | `String.t` |  | The role that provisions tenant databases. The host playbook renders this name. |
 | [`database`](#names-database){: #names-database } | `String.t` |  | The production database. |
 | [`test_database`](#names-test_database){: #names-test_database } | `String.t` |  | The test database a named server holds. |
 

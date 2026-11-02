@@ -69,7 +69,9 @@ defmodule LagrangeHost.LagrangeStatusTest do
       stub(ctx.bin, "systemctl", ~s(test "$1" = is-active && echo activating; exit 3))
 
       assert {out, 1} = status(ctx)
-      assert out =~ "fail ready product-ready is activating; Caddy stays stopped until it is active"
+
+      assert out =~
+               "fail ready product-ready is activating; Caddy stays stopped until it is active"
     end
 
     @tag scenario: "deployment/FR-198/S4"

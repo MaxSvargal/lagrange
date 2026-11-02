@@ -11,7 +11,8 @@ defmodule LagrangeHost.CheckReport do
   @next "mix host.converge --check"
   @wins %{
     "file" => "the secret file wins over the value in the env",
-    "generated" => "no secret file; a converge generates one, which wins over the value in the env",
+    "generated" =>
+      "no secret file; a converge generates one, which wins over the value in the env",
     "template" => "the template wins over the value in the env",
     "dropped" => "the template writes no line for it; a converge removes it"
   }
@@ -19,7 +20,10 @@ defmodule LagrangeHost.CheckReport do
   @doc "A path for one run's report; the callback creates the file."
   @spec path() :: Path.t()
   def path do
-    Path.join(System.tmp_dir!(), "lagrange-check-#{System.pid()}-#{System.unique_integer([:positive])}")
+    Path.join(
+      System.tmp_dir!(),
+      "lagrange-check-#{System.pid()}-#{System.unique_integer([:positive])}"
+    )
   end
 
   @doc "The items of the report at `path`, which it removes. A run that wrote none has none."
@@ -48,7 +52,14 @@ defmodule LagrangeHost.CheckReport do
   end
 
   defp line(%{"kind" => "task", "verdict" => verdict} = task) do
-    [Report.item("fail", "#{verdict}:#{task["role"]}", "#{task["task"]} on #{task["host"]}", @next)]
+    [
+      Report.item(
+        "fail",
+        "#{verdict}:#{task["role"]}",
+        "#{task["task"]} on #{task["host"]}",
+        @next
+      )
+    ]
   end
 
   defp line(%{"kind" => "env", "changes" => changes, "product" => product}) do

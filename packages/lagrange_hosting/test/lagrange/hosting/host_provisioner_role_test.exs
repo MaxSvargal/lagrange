@@ -85,7 +85,14 @@ defmodule Lagrange.Hosting.HostProvisionerRoleTest do
     {out, 0} =
       System.cmd(
         "uvx",
-        ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "hosts.ini", "probe.yml"],
+        [
+          "--from",
+          "ansible-core==#{version}",
+          "ansible-playbook",
+          "-i",
+          "hosts.ini",
+          "probe.yml"
+        ],
         cd: dir,
         stderr_to_stdout: true,
         env: [{"ANSIBLE_NOCOLOR", "1"}, {"ANSIBLE_ROLES_PATH", dir}]
