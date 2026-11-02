@@ -21,7 +21,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
       ~s({"checked_at": "#{now}", "changed": 0, "failed": 0})
     )
 
-    stub(bin, "systemctl", "exit 0")
+    stub(bin, "systemctl", ~s(test "$1" = is-active && echo active; exit 0))
 
     stub(
       bin,
@@ -61,6 +61,22 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert out =~ "ok backup:backup-tenants"
       assert out =~ "ok drift"
       assert out =~ "ok volume:root 60% free"
+    end
+
+    @tag scenario: "deployment/FR-198/S4"
+    @tag subject: "deployment/FR-198/S4/an-inactive-ready-unit-fails-and-names-itself"
+    test "a ready unit that is not active fails and says Caddy stays stopped", ctx do
+      stub(ctx.bin, "systemctl", ~s(test "$1" = is-active && echo activating; exit 3))
+
+      assert {out, 1} = status(ctx)
+      assert out =~ "fail ready product-ready is activating; Caddy stays stopped until it is active"
+    end
+
+    @tag scenario: "deployment/FR-198/S4"
+    @tag subject: "deployment/FR-198/S4/an-active-ready-unit-is-ok"
+    test "an active ready unit is ok", ctx do
+      assert {out, 0} = status(ctx)
+      assert out =~ "ok ready"
     end
 
     test "S2: a failing backup signal is named with its detail, the last one deciding", ctx do

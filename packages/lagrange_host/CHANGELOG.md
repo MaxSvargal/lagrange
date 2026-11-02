@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix host.converge --check` exits non-zero when a read-back really failed or a refusal stopped it, and warns of what it could not prove (`deployment/FR-197`). It names every rename conflict at once and each release-environment name a converge would change, with what decides it and no value (`deployment/FR-198`). `mix host.converge --check -- --tags release_env` asks only that.
+- `mix host.status` reports the product's ready unit (`deployment/FR-198`). A host gets it at its next converge.
+- A check on a fresh host no longer waits forever on an empty crypt secret in `backups` (`deployment/FR-197`).
+- A variable two `roles.exs` manifests set is written once to `extensions.yml`, the later manifest winning, and `Playbook.derive/7` takes the values the name table decides (`deployment/FR-199`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
 - `LagrangeHost.DockerDisk.one_at_a_time/2` runs a disk-heavy container test once no

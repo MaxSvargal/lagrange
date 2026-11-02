@@ -26,6 +26,20 @@
 
 - name: The release environment, whose failure reports no secret
   block:
+    - name: The names a converge would change in it
+      ansible.builtin.set_fact:
+        lagrange_env_changes: >-
+          {{ lookup('ansible.builtin.template', lagrange_release_env_template)
+          | lagrange_env_differences(lagrange_env_renames, lagrange_env_current.content | default('') | b64decode, lagrange_secret_values) }}
+      no_log: true
+      ignore_errors: false
+
+    - name: Those names, and what decides each
+      ansible.builtin.debug:
+        msg:
+          lagrange_product: "{{ lagrange_product }}"
+          lagrange_env_changes: "{{ lagrange_env_changes }}"
+
     - name: The release environment
       ansible.builtin.template:
         src: release.env.j2
@@ -52,6 +66,7 @@
           {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result or ansible_failed_result.msg is match('RenameConflict: ')
           else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
           ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
+      ignore_errors: "{{ ansible_check_mode and ansible_failed_result.msg is not match('RenameConflict: ') }}"
 
 - name: Operator-supplied secrets still missing
   ansible.builtin.debug:

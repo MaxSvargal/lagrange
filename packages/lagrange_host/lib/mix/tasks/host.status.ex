@@ -2,8 +2,8 @@ defmodule Mix.Tasks.Host.Status do
   use Boundary, classify_to: LagrangeHost
   @shortdoc "Reads the host's health in one call"
   @moduledoc """
-  Prints the platform host's release, failed units, backup signals, drift summary and
-  volumes, one `ok|warn|fail ITEM DETAIL` line each, then the next command of each
+  Prints the platform host's release, failed units, readiness, backup signals, drift summary
+  and volumes, one `ok|warn|fail ITEM DETAIL` line each, then the next command of each
   failing item, and fails when any item does.
 
       mix host.status [--host NAME] [--json]
