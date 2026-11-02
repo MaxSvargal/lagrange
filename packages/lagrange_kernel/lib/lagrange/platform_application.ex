@@ -342,6 +342,7 @@ defmodule Lagrange.Platform.Application do
     end
   end
 
+  defp type_name({:or, [type | _resolved_later]}), do: type_name(type)
   defp type_name({:list, type}), do: "a list of #{type_name(type)}"
   defp type_name(:string), do: "a string"
   defp type_name(:atom), do: "an atom"
