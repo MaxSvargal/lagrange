@@ -20,6 +20,7 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :preview, :read]` | a status watcher's read lands, news or not | `Lagrange.Hosting.StatusWatcher` | `project_id`, `environment_id`, `sandbox_state`, `tenant_id` |
   | `[:lagrange, :hosting, :preview, :reachability_changed]` | reachability is checked (never emitted while it is a constant) | `Lagrange.Hosting.StatusWatcher` | `project_id`, `environment_id`, `reachability`, `tenant_id` |
   | `[:lagrange, :hosting, :default_secret_refused]` | a declared secret's platform default is a live key and is withheld | `Lagrange.Hosting.ApplicationEnv` | the secret's name, never its value |
+  | `[:lagrange, :hosting, :data_store, :creating]` | a sandbox's database is about to be created | `Lagrange.Hosting.DataStore` | `name` |
   """
 
   @doc """
@@ -33,7 +34,8 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :storage, :reaped],
       [:lagrange, :hosting, :idle_sweep, :refused],
       [:lagrange, :hosting, :idle_sweep, :swept],
-      [:lagrange, :hosting, :default_secret_refused]
+      [:lagrange, :hosting, :default_secret_refused],
+      [:lagrange, :hosting, :data_store, :creating]
     ] ++ preview_events()
   end
 

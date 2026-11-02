@@ -303,7 +303,8 @@ packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade notes: what a product do
 packages/lagrange_engine/lib/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one until 2026-12-31; owner: port-the-products-to-the-standard-connection
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine; owner: port-the-products-to-the-standard-connection
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	test fixture: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
-packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_	window: sweeps databases an old pin left on a machine; owner: port-the-products-to-the-standard-connection
+packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine; owner: port-the-products-to-the-standard-connection
+packages/lagrange_test_kit/test/lagrange_test_kit/database_old_pin_test.exs	axonn	window: pins the sweep of what an old pin left on a machine; owner: port-the-products-to-the-standard-connection
 packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex	axonn_owner	persisted: `fair_engine` writes this key into jobs already queued
 packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_	test fixture: the name the kit no longer reads
 packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	test fixture: the name a host script no longer reads

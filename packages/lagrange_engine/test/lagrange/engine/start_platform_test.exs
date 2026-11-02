@@ -45,19 +45,7 @@ defmodule Lagrange.Engine.StartPlatformTest do
     @describetag scenario: "testing/FR-920/S2"
 
     setup do
-      held = {
-        Application.get_env(:lagrange_engine, Lagrange.Engine.Test),
-        Application.get_env(:lagrange_kernel, Suite)
-      }
-
-      on_exit(fn ->
-        {glue, suite} = held
-
-        Application.put_all_env(
-          lagrange_engine: [{Lagrange.Engine.Test, glue}],
-          lagrange_kernel: [{Suite, suite}]
-        )
-      end)
+      LagrangeTestKit.State.hold_global_config()
     end
 
     @tag subject: "testing/FR-920/S2/suite-passes-its-glue"

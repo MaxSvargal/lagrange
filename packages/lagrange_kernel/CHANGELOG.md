@@ -6,7 +6,7 @@
 - `Lagrange.Product.Runtime.config/2` reads the environment under the names `Lagrange.Product.Names.table/1` holds (`platform/FR-087`).
 - `identity` loses `payments`, which moves to `billing`; `engine` holds `pipelines` and `event_sinks`, `tenancy` holds `participants` (`platform/FR-102`). `product_name` and `Lagrange.Extension.tenant_content/0` are gone, so no fact holds two names.
 - `mix lagrange_kernel.upgrade` runs `Lagrange.Product.Upgrade.Connection`: it moves those facts to the definition, removes each key equal to a default, rewrites the `Application`, the test helper, the `test` alias and `runtime.exs`, and names what it cannot rewrite with the replacement (`platform/FR-079`). See `UPGRADING.md`.
-- `Lagrange.Platform.Suite.prepare/2` writes a product suite's config, and a call without `migrations:` has no `build`.
+- `Lagrange.Platform.Suite.prepare/2` writes a product suite's config, and a call without `migrations:` has no `build`. The repo takes `LAGRANGE_DB_PORT` beside `LAGRANGE_DB_HOST`, `MIX_TEST_PARTITION` in its database name, and the pool `testing/FR-060` derives.
 - `Lagrange.Product.Wiring.findings/1` names each place a product departs from
   the standard shape, and a `departures` section on the definition records the
   ones it keeps and why (`platform/FR-093`).

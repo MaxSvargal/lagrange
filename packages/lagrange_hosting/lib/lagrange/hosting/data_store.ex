@@ -53,6 +53,8 @@ defmodule Lagrange.Hosting.DataStore do
   # identifier in DDL, a `LIKE` operand has a placeholder form, so it uses one.
   @like_sandbox "sandbox\\_%"
 
+  @creating [:lagrange, :hosting, :data_store, :creating]
+
   @databases_query """
   SELECT datname FROM pg_database
   WHERE datname LIKE $1 AND NOT datistemplate
@@ -138,6 +140,7 @@ defmodule Lagrange.Hosting.DataStore do
     secret = generate_secret()
 
     with :ok <- validate_identifier(name),
+         :ok <- :telemetry.execute(@creating, %{count: 1}, %{name: name}),
          :ok <- Connection.with_connection(:maintenance, &provision(&1, name, secret)),
          # Schema-level grants must run *inside* the new database: `REVOKE ...
          # ON SCHEMA public` acts on the schema of whichever database the

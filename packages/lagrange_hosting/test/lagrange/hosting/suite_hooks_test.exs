@@ -34,8 +34,7 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
   end
 
   setup do
-    suite = Application.get_env(:lagrange_kernel, Suite)
-    on_exit(fn -> Application.put_all_env(lagrange_kernel: [{Suite, suite}]) end)
+    LagrangeTestKit.State.hold_global_config()
   end
 
   @tag scenario: "testing/FR-922/S3"
@@ -44,6 +43,28 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
     assert Extension.suite() == [reaper: SandboxReaper, sweeper: DatabaseSweeper]
     assert function_exported?(Code.ensure_loaded!(SandboxReaper), :reap_stale!, 0)
     assert function_exported?(Code.ensure_loaded!(DatabaseSweeper), :sweep, 0)
+  end
+
+  defmodule OrderSweeper do
+    @moduledoc false
+    def sweep, do: send(self(), :swept)
+  end
+
+  @tag scenario: "testing/FR-922/S3"
+  @tag subject: "testing/FR-922/S3/sweeps-after-the-callers-after"
+  test "the sweep runs after the caller's `after`, which configures what it reaches" do
+    prepared =
+      Suite.prepare(WithHosting,
+        app: :lagrange_hosting,
+        sweeper: OrderSweeper,
+        migrations: [],
+        deps: nil,
+        after: fn -> send(self(), :caller_after) end
+      )
+
+    prepared[:after].()
+
+    assert {:messages, [:caller_after, :swept]} = Process.info(self(), :messages)
   end
 
   @tag scenario: "testing/FR-922/S3"
