@@ -33,6 +33,7 @@ defmodule Lagrange.Product.NamedModulesTest do
   end
 
   @tag scenario: "platform/FR-073/S4"
+  @tag subject: "platform/FR-073/S4/child-list-names-removed-module"
   test "a child list naming a removed module is found, with its path and line", %{tmp_dir: root} do
     write(root, "apps/shop_admin/lib/application.ex", """
     defmodule ShopAdmin.Application do

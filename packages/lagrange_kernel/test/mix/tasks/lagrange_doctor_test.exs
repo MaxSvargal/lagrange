@@ -42,6 +42,7 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
 
   @tag :tmp_dir
   @tag scenario: "platform/FR-073/S4"
+  @tag subject: "platform/FR-073/S4/doctor-fails-a-removed-module"
   test "a framework module nothing compiled defines fails the doctor, and --skip leaves it out",
        %{tmp_dir: root} do
     File.mkdir_p!(Path.join(root, "lib"))
