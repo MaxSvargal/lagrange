@@ -331,10 +331,14 @@
     "packages/lagrange_observability/lib/lagrange/observability/step_cost.ex"
   ],
   "put_env" => %{
+    "packages/lagrange_kernel/test/lagrange/platform_suite_connection_test.exs" =>
+      "`Suite.prepare/2` reads and writes the application's own env, which an overlay cannot show it",
     "packages/lagrange_ai/test/test_helper.exs" =>
       "points the node-wide Req options at the fake before any test starts",
     "packages/lagrange_hosting/test/test_helper.exs" =>
-      "points the sandbox database at the run's own server, known only once the kit started it"
+      "points the sandbox database at the run's own server, known only once the kit started it",
+    "packages/lagrange_test_kit/test/lagrange_test_kit/hold_global_config_test.exs" =>
+      "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>

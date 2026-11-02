@@ -1,10 +1,12 @@
 defmodule Lagrange.Platform.DoctorMatchesBootTest do
   @moduledoc "The doctor answers as the boot does for a key left to its default (`platform/FR-068`)."
-  use ExUnit.Case, async: true
+  # Sync: node_global -- the doctor's `Declaration.load!/0` writes a persistent term
+  use ExUnit.Case, async: false
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Platform.Application, as: PlatformApplication
+  alias Lagrange.Product.Declaration
 
   defmodule Port do
     @behaviour Lagrange.Extension
@@ -37,7 +39,8 @@ defmodule Lagrange.Platform.DoctorMatchesBootTest do
   end
 
   @tag subject: "platform/FR-068/S2/doctor-adopts-what-the-boot-adopts"
-  test "a product that leaves a key to its default passes the doctor and the boot alike" do
+  test "a product that leaves a key to its default passes the doctor and the boot" do
+    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: NoKey)
 
     assert [%{status: :ok}] =

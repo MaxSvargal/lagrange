@@ -46,7 +46,7 @@ defmodule LagrangeHost.OldNamesTest do
       ],
       cd: dir,
       stderr_to_stdout: true,
-      env: [{"ANSIBLE_NOCOLOR", "1"}]
+      env: [{"ANSIBLE_NOCOLOR", "1"}, {"PYTHONDONTWRITEBYTECODE", "1"}]
     )
   end
 
@@ -118,7 +118,11 @@ defmodule LagrangeHost.OldNamesTest do
           ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i inventory.yml play.yml --tags x),
           cd: root,
           stderr_to_stdout: true,
-          env: [{"ANSIBLE_NOCOLOR", "1"}, {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}]
+          env: [
+            {"ANSIBLE_NOCOLOR", "1"},
+            {"PYTHONDONTWRITEBYTECODE", "1"},
+            {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}
+          ]
         )
 
       assert status == 0, out
@@ -185,6 +189,7 @@ defmodule LagrangeHost.OldNamesTest do
         stderr_to_stdout: true,
         env: [
           {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
           {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}
         ]
       )
@@ -198,6 +203,7 @@ defmodule LagrangeHost.OldNamesTest do
         "python3",
         [
           "-I",
+          "-B",
           "-c",
           """
           import importlib.util, json, sys
@@ -422,6 +428,7 @@ defmodule LagrangeHost.OldNamesTest do
         stderr_to_stdout: true,
         env: [
           {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
           {"PATH", shims <> ":" <> System.get_env("PATH")}
         ]
       )
@@ -524,7 +531,7 @@ defmodule LagrangeHost.OldNamesTest do
           ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i localhost, -c local play.yml),
           cd: dir,
           stderr_to_stdout: true,
-          env: [{"ANSIBLE_NOCOLOR", "1"}]
+          env: [{"ANSIBLE_NOCOLOR", "1"}, {"PYTHONDONTWRITEBYTECODE", "1"}]
         )
 
       assert status != 0
