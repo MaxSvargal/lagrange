@@ -21,6 +21,8 @@ lagrange_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.e
 lagrange_restore_escrow_file: ops/secrets/platform.sops.yaml
 lagrange_hidepid_group: adm
 lagrange_restore_required_secrets: []
+# Rows of {name, gen, owner}. irreplaceable: true marks a row whose new value would lose stored data
+# or lock the app out: a converge refuses to generate it once the release environment exists.
 lagrange_generated_secrets: []
 lagrange_env_renames: []
 

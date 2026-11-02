@@ -34,7 +34,7 @@ A lost ssh connection during `--push` exits non-zero after a cutover that may ha
 
 ### The refusal sits at the generator, not in the escrow check
 
-`restore.yml` in the accounts role knows the escrow. It runs per product and cannot see whether backups are on or what they need. The `backups` role's `secrets.yml` is where a passphrase gets generated, and it is skipped with backups off. So the refusal runs just before generation, asks whether each file exists, and fires only under `lagrange_restore`. A passphrase already on the host is not regenerated, so it needs no refusal. A separate list would drift, so `lagrange_backup_secrets` marks each secret that encrypts stored copies. That covers `PGBACKREST_CIPHER_PASS`, `RESTIC_PASSWORD` and both rclone crypt values, whose loss has the same effect. The access keys are left out: a new key reaches the same copies once the bucket grants it.
+`restore.yml` in the accounts role knows the escrow. It runs per product and cannot see whether backups are on or what they need. The `backups` role's `secrets.yml` is where a passphrase gets generated, and it is skipped with backups off. So the refusal runs just before generation, asks whether each file exists, and fires only under `lagrange_restore`. A passphrase already on the host is not regenerated, so it needs no refusal. A separate list would drift, so `lagrange_backup_secrets` marks each secret that encrypts stored copies. That covers `PGBACKREST_CIPHER_PASS`, `RESTIC_PASSWORD` and both rclone crypt values, whose loss has the same effect. The access keys are left out because a new key loses no copy. It does not always reach them: on a host with a local Garage, `bucket_grants.yml` imports a key only when its name is absent, so where the key's name already exists the new values never reach Garage and the backups fail on auth. A restore onto a new host has an empty Garage, so the key is imported there.
 
 Roles before `backups` have already run when the refusal fires. A restore reruns once the escrow holds the passphrase. Under `--check` the refusal is skipped, because `restore.yml` writes nothing there and every file would read as missing.
 
@@ -46,6 +46,34 @@ The carrying file is the marker. Only a converge writes it, and only after the s
 
 The refusal stops the converge before it can overwrite the file, so the old value stays on the host. `pgbackrest.conf` and the restic environment hold it plainly, and the rclone environment holds it obscured. The message says so, and points at the escrow and the product's restore page. Lagrange has no restore page of its own, so it names none by path. An operator who knows no old copies exist deletes the file and converges again.
 
-The access keys stay out, though the same files carry them. A new key loses no copy. It does stop the backups on a host with a local Garage, because `bucket_grants.yml` imports a key only when its name is absent, so the new values never reach Garage. That is a different failure with a different repair, and it is left alone here.
+The access keys stay out, though the same files carry them, because a new key loses no copy. The local Garage failure above is a different failure with a different repair. `bucket_grants.yml` is a listed follow-up and is not changed here.
 
 Under `--check` the refusal is skipped, as the restore's is. A marker cannot tell a host that lost a secret from one where an earlier skipped step left the secret unwritten, and a check writes neither.
+
+### Generated secrets refuse where the release environment exists
+
+The accounts generator has the same flaw with a wider reach. The marker is `lagrange_restore_env_file`, which the accounts role already declares. Only a converge writes the release environment, and only after this role's secrets exist, so that file with a missing secret means the secret was lost. The refusal runs after adoption, because a renamed file is a held value, and before generation.
+
+`irreplaceable: true` is a column of `lagrange_generated_secrets`. Lagrange declares no rows. Each product's `ops/ansible/inventory/group_vars/all/product.yml` does, so marking is a product edit. Until a product marks its rows, this refusal does nothing for it.
+
+Rows, traced per product:
+
+| Row | Mark | Why |
+|---|---|---|
+| `SANDBOX_CREDENTIAL_KEY` | yes | Encrypts stored credentials. |
+| `METERING_DEIDENTIFICATION_KEY`, `REELSBERRY_DEIDENTIFICATION_KEY` | yes | Keys stored data, which a new value decorrelates. |
+| `PLATFORM_DB_PASSWORD` | yes | `platform_db.yml` sets `no_password_changes: true`, so the role keeps the old password while the environment takes the new one. The app cannot log in. The migrator and system passwords would be the same if a table lists them. |
+| `OBJECTS_ACCESS_KEY_ID`, `OBJECTS_SECRET_ACCESS_KEY` | yes | `objects/tasks/bucket.yml` imports a key only when its name is absent, so Garage keeps the old key while the environment takes the new one. The app cannot reach its objects. |
+| `tenant_provisioner.password` (Axonn) | yes | `provisioner.yml` sets `no_password_changes` outside a restore. The role keeps the old password while the environment takes the new one. |
+| `pgbouncer_lookup.password` (Axonn) | yes | `pgbouncer_lookup.yml` does the same, and pgbouncer presents the new value upstream. |
+| `TOKEN_SIGNING_SECRET` (Axonn) | yes | `Lagrange.Hosting.AiToken` derives each project's `LAGRANGE_AI_TOKEN` from it, and `ApplicationEnv` delivers that token into the tenant app. A new value locks each deployed app out of the AI gateway until it is delivered again. |
+| `TOKEN_SIGNING_SECRET` (Reelsberry) | no | Reelsberry's `config` and `lib` do not use `Lagrange.Hosting`. Its only effect found is on session tokens, and users sign in again. |
+| `SECRET_KEY_BASE` | no | It signs sessions and short-lived tokens such as the admin step-up. Neither product's `lib` signs or encrypts anything else with it. A sandbox's own `secret_key_base` derives from its credential, not from this. Users sign in again. |
+| `RELEASE_COOKIE` | no | Only the release environment holds it, and it binds nothing stored. The next restart takes the new value. The role scripts use `eval`, which starts its own VM and needs no cookie. |
+| `GARAGE_RPC_SECRET` | no | It is only in `garage.toml`, on a loopback single node, and encrypts nothing. The role writes it and restarts Garage, so the daemon and the CLI agree. |
+
+The refusal does not fire under `lagrange_restore`. `restore.yml` seeds the release environment before this task with `force: false`, so the file exists on every restore and says nothing about this host's past. That role's guard is `lagrange_restore_required_secrets`. It says "Secrets the escrow lacks are generated, with new database role passwords", and the sandbox roles honour that. `platform_db.yml` does not: its `no_password_changes: true` is unconditional, so a restore from an escrow lacking `PLATFORM_DB_PASSWORD` still locks the app out. That is a pre-existing gap, and a product closes it by listing the name in `lagrange_restore_required_secrets`.
+
+A row newly marked or newly added on an existing host has no old value, and the refusal cannot tell. The operator writes that file by hand once. The message says so, and it does not offer deleting the environment, because that file also holds operator settings a converge cannot regenerate.
+
+Under `--check` the refusal is skipped, as in `deployment/FR-211`.

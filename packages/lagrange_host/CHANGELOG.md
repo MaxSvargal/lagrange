@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A row of `lagrange_generated_secrets` marked `irreplaceable: true` is no longer generated once the release environment exists: a converge stops before generating anything, after renamed files are adopted, names each secret, and points at the escrow and the restore page. A fresh host still generates, and a restore or `--check` does not refuse. A product must mark its own rows: until it does, nothing changes for it (`deployment/FR-212`).
 - A converge refuses to generate a backup passphrase where the file that carries it exists: `pgbackrest.conf` for `PGBACKREST_CIPHER_PASS`, the restic environment for `RESTIC_PASSWORD`, the rclone environment for `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT`. It stops before any secret is generated or any of those files rewritten, names each, and points at the escrow and the restore page. A fresh host still generates, and `--check` does not refuse (`deployment/FR-211`).
 - A restore refuses to generate a backup passphrase. It fails naming each of `PGBACKREST_CIPHER_PASS`, `RESTIC_PASSWORD`, `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` that is missing, before any backup secret is written (`deployment/FR-201`).
 - `mix host.deploy` separates the cutover from the checks after it: a failed cutover exits 1, and a good cutover whose later check failed exits 3 and warns not to deploy again. Both stay non-zero (`deployment/FR-200`).

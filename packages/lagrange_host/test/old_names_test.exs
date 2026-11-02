@@ -415,6 +415,7 @@ defmodule LagrangeHost.OldNamesTest do
         gather_facts: false
         vars:
           lagrange_secrets_dir: #{dir}/secrets
+          lagrange_restore_env_file: #{dir}/absent.env
           lagrange_generated_secrets: #{JSON.encode!(generated)}
           lagrange_env_renames: #{JSON.encode!(renames)}
         tasks:

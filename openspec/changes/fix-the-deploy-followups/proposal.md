@@ -10,6 +10,7 @@ The last deploy round left seven small defects. Each one misleads an operator or
 - CI's host suite runs tests that execute `sops` and `age`, and the toolchain does not install them.
 - A restore generates a missing backup passphrase without a word. The new value cannot read the old copies.
 - A plain converge does the same on a host that already holds backups, then overwrites the files that held the old value.
+- The accounts generator does the same on a host that has converged. A new encryption key loses stored data, and a new database or Garage key locks the app out.
 
 ## What Changes
 
@@ -21,11 +22,13 @@ The last deploy round left seven small defects. Each one misleads an operator or
 - `mise.toml` installs `sops` and `age`.
 - A restore refuses to generate a backup passphrase, naming each one missing.
 - A converge refuses the same where the file that carries the passphrase already exists. A fresh host still generates.
+- A converge refuses to generate a row of `lagrange_generated_secrets` marked `irreplaceable` once the release environment exists. Products mark their own rows.
 
 ## Impact
 
 - `LagrangeTestKit.Shares`, `LagrangeTestKit.DataCase`, `LagrangeTestKit.Watchdog`
 - `Mix.Tasks.Host.Deploy`, `Mix.Tasks.Host.Converge`, `LagrangeHost.Report`
 - The `backups` role's `secrets.yml`, `pgbackrest.yml` and `lagrange_backup_secrets`, and a new `lagrange_backup_pgbackrest_conf`
+- The `accounts` role's `secrets.yml`, and a new `irreplaceable` column in each product's `lagrange_generated_secrets`
 - One engine migration's down, `mise.toml`
 - A caller reading `mix host.deploy`'s exit status keeps a non-zero exit in both failure cases.
