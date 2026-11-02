@@ -2663,8 +2663,12 @@ accept the suite's own tiers and after-start step.
 - **THEN** the engine's tests in that suite use that glue
 
 #### Scenario: a product whose test command starts the application {#testing/FR-920/S3}
-- **WHEN** a product's `mix.exs` has no `test` alias passing `--no-start`
+- **WHEN** a product's `mix.exs` has no `test` alias passing `--no-start`, in its text or through a local function it names that hands the flag to `Mix.Task.run` or `Mix.Task.rerun`
 - **THEN** `Lagrange.Product.Wiring.findings/1` names that file
+
+#### Scenario: a host product's suite runs no standalone migration {#testing/FR-920/S4}
+- **WHEN** a product's config names a project resource other than the standalone one and its suite takes `LagrangeTestKit.migration_paths/0`
+- **THEN** those paths leave out the standalone migration, and a product on the standalone project keeps it
 
 ### Requirement: `testing/FR-921` — the test template holds the role of the suite that runs
 

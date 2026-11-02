@@ -5,8 +5,8 @@ defmodule Lagrange.Product.Runtime do
       for {app, opts} <- Lagrange.Product.Runtime.config(MyProduct.Product, config_env()),
           do: config(app, opts)
 
-  The rows are `Lagrange.Product.Names`'. A blank variable counts as unset, since a host's
-  environment file writes a variable it has no value for as empty. A row whose variable is
+  The rows are `Lagrange.Product.Names`'. An empty or whitespace-only variable counts as
+  unset, since a host's environment file writes a variable it has no value for as empty. A row whose variable is
   unset is left out, so what `config/*.exs` or a package's default says still holds.
   """
   @moduledoc tier: :extension
@@ -31,10 +31,12 @@ defmodule Lagrange.Product.Runtime do
   end
 
   defp read(%{variable: variable, parse: parse}) do
-    case Lagrange.Env.get(variable) do
-      value when value in [nil, ""] -> nil
-      value when is_function(parse, 1) -> parse.(value)
-      value -> value
+    value = Lagrange.Env.get(variable)
+
+    cond do
+      is_nil(value) or String.trim(value) == "" -> nil
+      is_function(parse, 1) -> parse.(value)
+      true -> value
     end
   end
 

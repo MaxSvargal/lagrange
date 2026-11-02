@@ -1013,7 +1013,8 @@ print the commands it would run and the host, and SHALL run none of them.
 Every host task SHALL accept `--json`, which SHALL print its items as JSON
 objects with a status, an item, a detail and, for a failing item, the next
 command to run. Every failing item SHALL name its next command in the text
-output too.
+output too. `mix host.converge --check` SHALL run to the end of the play on a host the
+converge has not touched yet.
 
 #### Scenario: a dry-run deploy touches nothing {#deployment/FR-096/S1}
 
@@ -1029,6 +1030,16 @@ output too.
 
 - **WHEN** a deploy succeeds and the status finds a failing item
 - **THEN** the output ends with the command that moves that item forward
+
+#### Scenario: a check on a fresh host reaches the last role {#deployment/FR-096/S4}
+
+- **WHEN** `mix host.converge --check` runs on a host with no serving account, so the tasks that read its uid fail
+- **THEN** those failures are ignored, and no conditional evaluated outside the play's `ignore_errors` stops the run before the last role
+
+#### Scenario: a rehearsal runs production's Ansible {#deployment/FR-096/S5}
+
+- **WHEN** `mix host.rehearse` runs Molecule
+- **THEN** the run takes the `ansible-core` that `tools.pin` holds, the one a converge takes
 
 ### Requirement: `deployment/FR-098` — a product without hosting converges and deploys with the derived playbook
 

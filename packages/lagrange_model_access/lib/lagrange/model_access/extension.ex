@@ -27,8 +27,19 @@ defmodule Lagrange.ModelAccess.Extension do
     ]
 
   @impl Lagrange.Extension
+  def boot_checks, do: [credential_key: &credential_key/0]
+
+  @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.ModelAccess]
 
   @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_model_access, "priv/repo/migrations")
+
+  defp credential_key do
+    AshSandbox.EncryptedSecret.warm()
+  rescue
+    error in ArgumentError ->
+      {:error,
+       "#{Exception.message(error)}. Set SANDBOX_CREDENTIAL_KEY to the output of `openssl rand -base64 32`."}
+  end
 end

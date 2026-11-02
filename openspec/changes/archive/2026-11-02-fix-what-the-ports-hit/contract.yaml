@@ -1,0 +1,29 @@
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-920/S3
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-920/S4
+    test: test/lagrange/platform/standalone_migrations_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-087/S3
+    test: test/lagrange/product/runtime_config_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-073/S5
+    test: test/lagrange/model_access/credential_key_check_test.exs
+    app: lagrange_model_access
+  - id: billing/FR-030/S3
+    test: test/lagrange/billing/payments_source_test.exs
+    app: lagrange_billing
+  - id: deployment/FR-096/S4
+    test: test/check_mode_flush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-096/S5
+    test: test/host_logs_test.exs
+    app: lagrange_host

@@ -15,6 +15,17 @@ defmodule Lagrange.Platform.Standalone do
   @doc "The directory of the standalone host's migrations (`platform/FR-079`)."
   @spec migrations_path() :: Path.t()
   def migrations_path, do: Path.expand("migrations", __DIR__)
+
+  @doc "Whether assets belong to this project, the default when no product names its own (`testing/FR-920`)."
+  @spec project_in_use?() :: boolean()
+  def project_in_use? do
+    project =
+      :lagrange_storage
+      |> Application.get_env(Lagrange.Assets.Asset, [])
+      |> Keyword.get(:project_resource, Lagrange.Platform.Standalone.Project)
+
+    project == Lagrange.Platform.Standalone.Project
+  end
 end
 
 defmodule Lagrange.Platform.Standalone.Project do

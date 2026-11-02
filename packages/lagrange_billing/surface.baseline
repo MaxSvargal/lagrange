@@ -29,9 +29,7 @@ product Lagrange.Billing.CreditPacks.seed/1
 product Lagrange.Billing.Payments.charge/4
 product Lagrange.Billing.Payments.checkout/3
 product Lagrange.Billing.Payments.notification/3
-product Lagrange.Billing.Payments.offered/1
 product Lagrange.Billing.Payments.payment/2
-product Lagrange.Billing.Payments.provider/1
 product Lagrange.Billing.Payments.refund/4
 product Lagrange.Billing.PeriodStanding.of/2
 product Lagrange.Billing.Plan.price/2

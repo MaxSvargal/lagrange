@@ -220,9 +220,11 @@ accounts/FR-054	5b68033a8698
 	accounts/FR-054/S1	cfdd37e9c2cf
 accounts/FR-055	c214da73f126
 	accounts/FR-055/S1	5b9830c71a89
-admin-console/FR-001	4032bc4ec885
+admin-console/FR-001	82ee926f31a4
 	admin-console/FR-001/S1	3d966b2bf332
 	admin-console/FR-001/S2	26382b4fe569
+	admin-console/FR-001/S3	31909aa39cad
+	admin-console/FR-001/S4	0a9136144e84
 admin-console/FR-002	7093a2b2ed44
 	admin-console/FR-002/S1	454cae7fed2b
 	admin-console/FR-002/S2	a117d433de8f
@@ -338,6 +340,10 @@ admin-console/FR-059	846eefdf5e3a
 	admin-console/FR-059/S3	32369afb8455
 admin-console/FR-060	04c6ce8c37cd
 	admin-console/FR-060/S1	2144a02cc908
+admin-console/FR-061	e03537e562e5
+	admin-console/FR-061/S1	d897f04e5232
+	admin-console/FR-061/S2	f3224bbac354
+	admin-console/FR-061/S3	1fb799248c1b
 agents/FR-489	3726a95e5eae
 	agents/FR-489/S1	887e245a35cc
 	agents/FR-489/S2	83d9211480d5
@@ -485,6 +491,7 @@ billing/FR-029	83ae4aba6fcf
 billing/FR-030	1ff8727827df
 	billing/FR-030/S1	1f375819285c
 	billing/FR-030/S2	b4f737acfa24
+	billing/FR-030/S3	67b9be403e33
 billing/FR-031	91995a63c4bd
 	billing/FR-031/S1	603522182113
 billing/FR-034	10316c24b937
@@ -653,10 +660,12 @@ deployment/FR-095	6f470f794a93
 	deployment/FR-095/S6	f684caf61ce8
 	deployment/FR-095/S7	f210ff24ca6c
 	deployment/FR-095/S8	22180c885814
-deployment/FR-096	f7080363ff67
+deployment/FR-096	9145e348be11
 	deployment/FR-096/S1	4c61ead88908
 	deployment/FR-096/S2	5be2aba3ca37
 	deployment/FR-096/S3	64a69d516046
+	deployment/FR-096/S4	07f76ad7ba70
+	deployment/FR-096/S5	5f0ec23d3cb3
 deployment/FR-098	7e3a91ef4169
 	deployment/FR-098/S1	4fb76a062184
 	deployment/FR-098/S2	9e10398579ba
@@ -1411,10 +1420,12 @@ platform/FR-072	6cdaaa4125bf
 	platform/FR-072/S10	0ead36d7a568
 	platform/FR-072/S11	37c166abd8fc
 	platform/FR-072/S12	01c0bfe8777a
-platform/FR-073	a5b302a73352
+platform/FR-073	1f28ce278d03
 	platform/FR-073/S1	2e4f8b2dc0b8
 	platform/FR-073/S2	26808448c68e
 	platform/FR-073/S3	50af81376efc
+	platform/FR-073/S4	2f6d4a2c0ae2
+	platform/FR-073/S5	104d26962420
 platform/FR-074	353d79f1e645
 	platform/FR-074/S1	1866713a6581
 	platform/FR-074/S2	aebe69b38be5
@@ -1463,9 +1474,10 @@ platform/FR-086	1cdd8faf3fc8
 	platform/FR-086/S1	3f8f7a5819b2
 	platform/FR-086/S2	1abc871beaf2
 	platform/FR-086/S3	085c8c511f23
-platform/FR-087	f4b7404fcab7
+platform/FR-087	68325b73bfb1
 	platform/FR-087/S1	b5c927a0f973
 	platform/FR-087/S2	06387dfd085a
+	platform/FR-087/S3	2b0e0e58e513
 platform/FR-089	da0a759c9b7a
 	platform/FR-089/S1	5bb6b2ed51fd
 	platform/FR-089/S2	96b2d7ef3931
@@ -2110,7 +2122,8 @@ testing/FR-919	3633cc97f986
 testing/FR-920	3842fb61f626
 	testing/FR-920/S1	ee386aa19b99
 	testing/FR-920/S2	acf9f0178299
-	testing/FR-920/S3	89b03bdafb0b
+	testing/FR-920/S3	652933d5b6ff
+	testing/FR-920/S4	f9c430faa4eb
 testing/FR-921	c87c8f946088
 	testing/FR-921/S1	c744cb0e5cb3
 	testing/FR-921/S2	2693dc3891f7
