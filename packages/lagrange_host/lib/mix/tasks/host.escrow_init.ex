@@ -34,8 +34,13 @@ defmodule Mix.Tasks.Host.EscrowInit do
         Report.dry_run("host.escrow_init", "this machine", commands, opts, ["writes #{rule}"])
 
       refusal = refusal(root, dir, rule, keys) ->
-        fail = Report.item("fail", "escrow_init", refusal, "mix host.escrow_init --keys DIR")
-        Report.finish("host.escrow_init", [fail], opts)
+        {detail, next} = refusal
+
+        Report.finish(
+          "host.escrow_init",
+          [Report.item("fail", "escrow_init", detail, next)],
+          opts
+        )
 
       true ->
         create(dir, rule, keys, opts)
@@ -47,13 +52,15 @@ defmodule Mix.Tasks.Host.EscrowInit do
 
     cond do
       System.find_executable("age-keygen") == nil ->
-        "age-keygen is not on PATH; install age"
+        {"age-keygen is not on PATH", "install age, then run mix host.escrow_init"}
 
       existing ->
-        "#{existing} exists; the escrow's keys are set up once"
+        {"#{existing} exists; the escrow's keys are set up once",
+         "keep it, or move it away to set up new keys"}
 
       inside?(dir, root) ->
-        "#{dir} is inside the repository; the private keys stay out of it"
+        {"#{dir} is inside the repository; the private keys stay out of it",
+         "mix host.escrow_init --keys DIR"}
 
       true ->
         nil
