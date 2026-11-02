@@ -226,6 +226,20 @@ defmodule Gatehouse.PackageSurfaceTest do
     assert baseline =~ "env lib/pkg/rates.ex 1"
   end
 
+  @tag subject: "platform/FR-040/a-baseline-s-justification-survives-a-rewrite"
+  test "a rewrite keeps a baseline's justification and writes one header", %{tmp_dir: tmp} do
+    root = package(tmp, %{"lib/pkg.ex" => "defmodule Pkg do\nend\n"})
+    uses = PackageSurface.uses([], root)
+    {written, _ceiling} = PackageSurface.render(root, uses)
+
+    File.write!(Path.join(root, "surface.baseline"), written <> "# why the option stays\n")
+    {rewritten, _ceiling} = PackageSurface.render(root, uses)
+
+    assert [header, "# why the option stays" | _rows] = String.split(rewritten, "\n")
+    assert header == written |> String.split("\n") |> hd()
+    assert length(String.split(rewritten, "# Surface rows")) == 2
+  end
+
   @tag scenario: "testing/FR-291/S2"
   test "a runtime OS env read is reported by file, line and variable", %{tmp_dir: tmp} do
     root =

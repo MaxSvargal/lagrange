@@ -164,6 +164,23 @@ defmodule Ops.Gates.OldNamesTest do
     end
   end
 
+  @tag subject: "deployment/FR-123/S1/a-row-that-reads-nothing-can-still-end"
+  test "a window row that says it reads nothing covers the line until it ends", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, "packages/pkg/lib/upgrade.ex", "~r/^AXONN_/\n")
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "packages/pkg/lib/upgrade.ex\tAXONN\twindow: not a read: rewrites old names; owner: a-change\n"
+    )
+
+    assert [] = SourceRules.findings(dir, "old_names_read")
+    assert [] = SourceRules.findings(dir, "old_names_window_rows")
+    assert [] = Ops.Gates.SourceRules.OldNames.window(dir, ~D[2026-12-31])
+    assert [%{line: 1}] = Ops.Gates.SourceRules.OldNames.window(dir, ~D[2027-01-01])
+  end
+
   @tag subject: "Ops.Gates.SourceRules.OldNames/window-rows-name-an-owner-and-no-variable"
   test "a window row needs an owner and names no variable", %{tmp_dir: dir} do
     SourceRules.load()
