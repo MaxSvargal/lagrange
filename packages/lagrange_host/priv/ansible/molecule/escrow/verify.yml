@@ -87,6 +87,8 @@
           - lagrange_verify_doc.secrets.keys() | reject('match', '^ENV[.]') | sort | list == lagrange_verify_files.files | map(attribute='path') | map('basename') | sort | list
           - lagrange_verify_doc.secrets['ENV.OPERATOR_API_TOKEN'] == 'operator-token-for-the-escrow-scenario'
           - "'ENV.AXONN_SANDBOX_DB_PASSWORD' not in lagrange_verify_doc.secrets"
+          - lagrange_verify_doc.secrets['ENV.DEMO_REGION'] == 'en'
+          - "'ENV.DEMO_UNDECLARED' not in lagrange_verify_doc.secrets"
         quiet: true
 
     - name: The secret files kept to put back

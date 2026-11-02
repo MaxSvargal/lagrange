@@ -29,12 +29,11 @@
         state: "{{ item }}"
       loop: [absent, directory]
 
-    - name: The secrets and playbook directories
+    - name: The playbook directory
       ansible.builtin.file:
-        path: "{{ lagrange_scenario_repo }}/ops/{{ item }}"
+        path: "{{ lagrange_scenario_repo }}/ops/ansible"
         state: directory
         mode: "0755"
-      loop: [secrets, ansible]
 
     - name: The creation rule names the throwaway recipient
       ansible.builtin.copy:
@@ -80,12 +79,16 @@
         content: |
           PHX_HOST={{ lagrange_product }}.example
           OPERATOR_API_TOKEN=operator-token-for-the-escrow-scenario
+          DEMO_REGION=en
+          DEMO_UNDECLARED=not-escrowed
           AXONN_SANDBOX_DB_PASSWORD=derived-and-not-escrowed
       no_log: true
 
     - name: The escrow is captured
       ansible.builtin.include_role:
         name: escrow
+      vars:
+        lagrange_operator_settings: [DEMO_REGION]
 
     - name: The repository the host-side drift check reads
       ansible.builtin.include_tasks: drift_tree.yml

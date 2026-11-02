@@ -10,7 +10,7 @@
 - name: Read-back, the repository carries the creation rule
   ansible.builtin.assert:
     that: lagrange_escrow_rule.stat.exists
-    fail_msg: .sops.yaml is missing; commit the two age public keys first (back-up-and-restore-the-platform task 1.2)
+    fail_msg: .sops.yaml is missing; run mix host.escrow_init and commit it
     quiet: true
 
 - name: The secrets on the host
@@ -44,6 +44,23 @@
   changed_when: true
   no_log: true
 
+- name: Read-back, every value under secrets is ciphertext
+  ansible.builtin.assert:
+    that: (lagrange_escrow_encrypted.stdout | from_yaml).secrets.values() | reject('match', '^ENC\\[') | list | length == 0
+    fail_msg: "sops left a value in plaintext, so {{ lagrange_escrow_file }} stays unwritten; check unencrypted_regex in .sops.yaml"
+    quiet: true
+  run_once: true
+  no_log: true
+
+- name: The directory the escrow is written into
+  ansible.builtin.file:
+    path: "{{ lagrange_repo_root }}/{{ lagrange_escrow_file | dirname }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+  run_once: true
+
 - name: Write the escrow
   ansible.builtin.copy:
     content: "{{ lagrange_escrow_encrypted.stdout }}\n"
@@ -57,7 +74,10 @@
 - name: Read-back, no secret value appears in the file
   ansible.builtin.command:
     argv: [grep, -c, -F, -f, /dev/stdin, "{{ lagrange_repo_root }}/{{ lagrange_escrow_file }}"]
-    stdin: "{{ lagrange_escrow_secrets.values() | map('trim') | select | join('\n') }}"
+    stdin: >-
+      {{ lagrange_escrow_secrets | dict2items
+      | rejectattr('key', 'in', lagrange_operator_settings | map('regex_replace', '^', 'ENV.') | list)
+      | map(attribute='value') | map('trim') | select | join('\n') }}
   register: lagrange_escrow_leak
   delegate_to: localhost
   become: false

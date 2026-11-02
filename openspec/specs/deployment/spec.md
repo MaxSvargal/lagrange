@@ -1408,3 +1408,15 @@ A converge that changes `/etc/<product>/<product>.env` SHALL keep the file it re
 #### Scenario: what it prints {#deployment/FR-149/S3}
 - **WHEN** the task succeeds
 - **THEN** the output holds both public keys, both private file paths and the instruction to move them offline, and no `AGE-SECRET-KEY`
+
+### Requirement: `deployment/FR-148` — the escrow captures the operator's settings
+
+The `escrow` tag SHALL capture each name in `lagrange_operator_settings` that the release environment sets, whether or not the name looks like a secret, under `secrets` as `ENV.<NAME>`, so a value a converge cannot regenerate returns on a new host. Its value SHALL be encrypted like every other value and no task SHALL print it. A name a converge derives stays out, whichever list holds it.
+
+#### Scenario: a declared setting {#deployment/FR-148/S1}
+- **WHEN** `lagrange_operator_settings` names a variable the release environment sets, and its name matches no secret pattern
+- **THEN** the escrow holds `ENV.<NAME>` as ciphertext and the restore's seed of the environment returns the value
+
+#### Scenario: an undeclared or derived name {#deployment/FR-148/S2}
+- **WHEN** the release environment sets a variable no list declares, or a variable named in both `lagrange_operator_settings` and `lagrange_escrow_env_derived`
+- **THEN** the escrow holds no key for it
