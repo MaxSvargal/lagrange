@@ -31,3 +31,23 @@ With backups on, a restore SHALL NOT generate a secret that encrypts stored copi
 #### Scenario: a converge on a fresh host {#deployment/FR-201/S3}
 - **WHEN** a converge that is not a restore reaches the backup secrets with no file present
 - **THEN** it does not refuse, and every secret is generated
+
+### Requirement: `deployment/FR-202` — a host that holds backups refuses to generate a new passphrase
+
+With backups on, a converge SHALL NOT generate a secret that encrypts stored copies when the file that carries that secret to its tool is already on the host. `PGBACKREST_CIPHER_PASS` is carried by `pgbackrest.conf`, `RESTIC_PASSWORD` by the restic environment, and `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` by the rclone environment. The converge SHALL stop before any secret is generated and before any of those files is rewritten, name each secret and file, and point at the escrow or the restore page. A secret on the host, or one whose file is not on the host, SHALL NOT stop it, and `--check` SHALL NOT refuse.
+
+#### Scenario: a carrying file without its secret {#deployment/FR-202/S1}
+- **WHEN** a converge reaches the backup secrets with `pgbackrest.conf`, the restic environment or the rclone environment present and the matching secret file missing
+- **THEN** it fails naming that secret and file, the escrow and the restore page, no secret file is written, and the file is unchanged
+
+#### Scenario: the secrets are on the host {#deployment/FR-202/S2}
+- **WHEN** a converge reaches the backup secrets with all three files and every passphrase file present and an access key missing
+- **THEN** it does not refuse, the access key is generated, and each passphrase keeps its value
+
+#### Scenario: a fresh host {#deployment/FR-202/S3}
+- **WHEN** a converge reaches the backup secrets with a passphrase's file and its secret file both missing
+- **THEN** it does not refuse and that passphrase is generated, whichever other files exist
+
+#### Scenario: a check {#deployment/FR-202/S4}
+- **WHEN** `--check` reaches the backup secrets with a carrying file present and its secret file missing
+- **THEN** it does not refuse and writes nothing

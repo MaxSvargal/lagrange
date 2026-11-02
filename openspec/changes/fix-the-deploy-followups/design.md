@@ -38,6 +38,14 @@ A lost ssh connection during `--push` exits non-zero after a cutover that may ha
 
 Roles before `backups` have already run when the refusal fires. A restore reruns once the escrow holds the passphrase. Under `--check` the refusal is skipped, because `restore.yml` writes nothing there and every file would read as missing.
 
-### A plain converge is not changed here
+### A plain converge refuses where the carrying file exists
 
-A plain converge on a host that lost a passphrase file generates a new one too. A local run of `secrets.yml` shows that much. From the code, it then writes the new value into `pgbackrest.conf`, `restic.env` and the rclone environment, which were the host's other copies of the old one. `stanza-create` and `restic init` should then fail on a repository they cannot read, after that overwrite. The rclone crypt sync has no such check. None of those three ran here, because their binaries are not on this machine. Telling that host from a fresh one needs a marker such as the rendered files. That decision is left to a follow-up.
+A plain converge on a host that lost a passphrase file used to generate a new one. From the code, it then wrote the new value into `pgbackrest.conf`, `restic.env` and the rclone environment, which were the host's other copies of the old one. `stanza-create` and `restic init` would then fail on a repository they could not read, after that overwrite. The rclone crypt sync has no such check.
+
+The carrying file is the marker. Only a converge writes it, and only after the secret exists, so a carrying file with no secret means the secret was lost. `lagrange_backup_secrets` holds the pairing: `encrypts_copies_via` replaces `encrypts_copies` and names the file, so both refusals read one column and no second list can drift. The check is per secret. A host where `pgbackrest.conf` exists and the restic environment does not still generates `RESTIC_PASSWORD`, because `restic init` runs only after that file is written.
+
+The refusal stops the converge before it can overwrite the file, so the old value stays on the host. `pgbackrest.conf` and the restic environment hold it plainly, and the rclone environment holds it obscured. The message says so, and points at the escrow and the product's restore page. Lagrange has no restore page of its own, so it names none by path. An operator who knows no old copies exist deletes the file and converges again.
+
+The access keys stay out, though the same files carry them. A new key loses no copy. It does stop the backups on a host with a local Garage, because `bucket_grants.yml` imports a key only when its name is absent, so the new values never reach Garage. That is a different failure with a different repair, and it is left alone here.
+
+Under `--check` the refusal is skipped, as the restore's is. A marker cannot tell a host that lost a secret from one where an earlier skipped step left the secret unwritten, and a check writes neither.

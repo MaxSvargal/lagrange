@@ -25,3 +25,7 @@
 ## 7. Backup passphrases on a restore
 
 - [x] 7.1 Refuse before generating; verify `deployment/FR-201/S1`, `deployment/FR-201/S2`, `deployment/FR-201/S3`; oracle: a local play over the real task file.
+
+## 8. Backup passphrases on a plain converge
+
+- [ ] 8.1 Refuse before generating where the carrying file exists; verify `deployment/FR-202/S1`, `deployment/FR-202/S2`, `deployment/FR-202/S3`, `deployment/FR-202/S4`; oracle: a local play over the real task file.

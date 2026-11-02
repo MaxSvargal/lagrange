@@ -43,3 +43,15 @@ scenarios:
   - id: deployment/FR-201/S3
     test: test/restore_passphrases_test.exs
     app: lagrange_host
+  - id: deployment/FR-202/S1
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-202/S2
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-202/S3
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-202/S4
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host

@@ -9,6 +9,7 @@ The last deploy round left seven small defects. Each one misleads an operator or
 - `mix host.deploy` exits non-zero on any failing status item after a good cutover. An operator reads that as a failed deploy and deploys again, and the second deploy moves `previous` off the release a rollback needs.
 - CI's host suite runs tests that execute `sops` and `age`, and the toolchain does not install them.
 - A restore generates a missing backup passphrase without a word. The new value cannot read the old copies.
+- A plain converge does the same on a host that already holds backups, then overwrites the files that held the old value.
 
 ## What Changes
 
@@ -19,11 +20,12 @@ The last deploy round left seven small defects. Each one misleads an operator or
 - `mix host.deploy` separates a failed cutover (exit 1) from a good cutover whose later check failed (exit 3), and tells the operator not to deploy again in the second case.
 - `mise.toml` installs `sops` and `age`.
 - A restore refuses to generate a backup passphrase, naming each one missing.
+- A converge refuses the same where the file that carries the passphrase already exists. A fresh host still generates.
 
 ## Impact
 
 - `LagrangeTestKit.Shares`, `LagrangeTestKit.DataCase`, `LagrangeTestKit.Watchdog`
 - `Mix.Tasks.Host.Deploy`, `Mix.Tasks.Host.Converge`, `LagrangeHost.Report`
-- The `backups` role's `secrets.yml`, its new `restore_passphrases.yml` and `lagrange_backup_secrets`
+- The `backups` role's `secrets.yml`, `pgbackrest.yml` and `lagrange_backup_secrets`, and a new `lagrange_backup_pgbackrest_conf`
 - One engine migration's down, `mise.toml`
 - A caller reading `mix host.deploy`'s exit status keeps a non-zero exit in both failure cases.
