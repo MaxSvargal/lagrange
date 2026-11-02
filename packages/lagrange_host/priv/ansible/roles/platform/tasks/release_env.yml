@@ -33,6 +33,8 @@
         owner: "{{ lagrange_product }}"
         group: "{{ lagrange_product }}"
         mode: "0600"
+        backup: true
+      register: lagrange_env_write
       no_log: true
       ignore_errors: false
   rescue:
@@ -52,6 +54,27 @@
           {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result or ansible_failed_result.msg is match('RenameConflict: ')
           else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
           ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
+
+- name: The replaced file, kept for a rollback (deployment/FR-146)
+  ansible.builtin.command:
+    argv:
+      - mv
+      - -f
+      - "{{ lagrange_env_write.backup_file }}"
+      - /etc/{{ lagrange_product }}/{{ lagrange_product }}.env.previous
+  changed_when: true
+  no_log: true
+  when: lagrange_env_write.backup_file is defined
+
+- name: A file that holds no overlap and did not change needs no copy
+  ansible.builtin.file:
+    path: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env.previous
+    state: absent
+  no_log: true
+  when:
+    - lagrange_env_write is not changed
+    - not ansible_check_mode
+    - not (lagrange_env_current.content | default('') | b64decode | lagrange_env_overlap_open)
 
 - name: Operator-supplied secrets still missing
   ansible.builtin.debug:

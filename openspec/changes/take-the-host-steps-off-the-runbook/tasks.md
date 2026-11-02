@@ -12,7 +12,7 @@
 
 ## 3. The previous release environment
 
-- [ ] 3.1 Keep and remove `<product>.env.previous`; verify `deployment/FR-146/S1`, `deployment/FR-146/S2`; oracle: a local play over a real file.
+- [x] 3.1 Keep and remove `<product>.env.previous`; verify `deployment/FR-146/S1`, `deployment/FR-146/S2`; oracle: a local play over a real file.
 
 ## 4. Operator settings in the escrow
 

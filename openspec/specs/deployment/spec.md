@@ -1380,3 +1380,15 @@ name of its variable.
 #### Scenario: a dump for one product leaves the other {#deployment/FR-145/S4}
 - **WHEN** `<host>-product-dumps demo` runs on a host that also carries `shop`, whose dump would fail
 - **THEN** it exits 0 having dumped only `demo`, while with no argument it dumps both and exits non-zero naming `shop`
+
+### Requirement: `deployment/FR-146` — a rewrite of the release environment keeps the previous file through the overlap
+
+A converge that changes `/etc/<product>/<product>.env` SHALL keep the file it replaced at `<product>.env.previous`, with the same mode and owner. The copy SHALL be removed by the first converge that changes nothing, once the file no longer holds a rename overlap. No task SHALL print the copy or its values.
+
+#### Scenario: the file changes {#deployment/FR-146/S1}
+- **WHEN** a converge rewrites the release environment
+- **THEN** `<product>.env.previous` holds the replaced bytes at mode 0600 under the file's owner, and the output carries no value
+
+#### Scenario: the overlap ends {#deployment/FR-146/S2}
+- **WHEN** a converge changes nothing and the file holds no overlap marker
+- **THEN** `<product>.env.previous` is gone, while a converge over a file that still holds the marker keeps it

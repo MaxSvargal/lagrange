@@ -72,6 +72,14 @@ def lagrange_env_overlap(rendered, renames, current, release):
     return "\n".join(kept) + "\n"
 
 
+def lagrange_env_overlap_open(current):
+    """Whether the host's file holds a rename's overlap."""
+    return any(line.startswith(MARKER) for line in current.splitlines())
+
+
 class FilterModule:
     def filters(self):
-        return {"lagrange_env_overlap": lagrange_env_overlap}
+        return {
+            "lagrange_env_overlap": lagrange_env_overlap,
+            "lagrange_env_overlap_open": lagrange_env_overlap_open,
+        }
