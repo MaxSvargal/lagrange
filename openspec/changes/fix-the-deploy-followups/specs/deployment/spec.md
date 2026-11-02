@@ -54,7 +54,7 @@ With backups on, a converge SHALL NOT generate a secret that encrypts stored cop
 
 ### Requirement: `deployment/FR-212` — a host that has converged refuses to replace a secret its data or logins depend on
 
-A row of `lagrange_generated_secrets` marked `irreplaceable` holds stored data or a login the host cannot reset by writing its file. When `lagrange_restore_env_file` exists and a marked row has no secret file, a converge that is not a restore SHALL stop before any secret is generated, after renamed files have been adopted, and name each secret and the environment file, the escrow and the restore page. An unmarked row SHALL NOT stop it, a host without that file SHALL still generate, a restore SHALL NOT refuse here, and `--check` SHALL NOT refuse.
+A row of `lagrange_generated_secrets` marked `irreplaceable` holds stored data or a login the host cannot reset by writing its file. When `lagrange_restore_env_file` exists and a marked row has no secret file, a converge that is not a restore SHALL stop before any secret is generated, after renamed files have been adopted, and name each secret and the environment file, the escrow and the restore page. An unmarked row, or one with `irreplaceable: false`, SHALL NOT stop it, a host without that file SHALL still generate, a restore SHALL NOT refuse here, and `--check` SHALL NOT refuse.
 
 #### Scenario: a marked secret is missing {#deployment/FR-212/S1}
 - **WHEN** a converge reaches the generated secrets with the release environment present and a marked row's file missing

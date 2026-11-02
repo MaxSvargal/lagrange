@@ -52,7 +52,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
         lagrange_restore: Keyword.get(opts, :restore, false),
         lagrange_secrets_dir: secrets(dir),
         lagrange_restore_env_file: env_file(dir),
-        lagrange_generated_secrets: table(),
+        lagrange_generated_secrets: table() ++ Keyword.get(opts, :rows, []),
         lagrange_env_renames: Keyword.get(opts, :renames, [])
       })
 
@@ -134,6 +134,21 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
     assert held(dir) == Enum.sort(@marked ++ @unmarked)
     for name <- @marked, do: assert(File.read!(Path.join(secrets(dir), name)) == "held-#{name}")
     assert File.read!(Path.join(secrets(dir), "SECRET_KEY_BASE")) == "new"
+  end
+
+  @tag scenario: "deployment/FR-212/S3"
+  @tag subject: "deployment/FR-212/S3"
+  test "a row marked false with no file generates where the environment exists", %{tmp_dir: dir} do
+    write_env(dir)
+    hold(dir, @marked)
+
+    {output, status} =
+      converge(dir,
+        rows: [%{name: "OPTED_OUT", irreplaceable: false, gen: "printf new", owner: "nobody"}]
+      )
+
+    assert status == 0, output
+    assert File.read!(Path.join(secrets(dir), "OPTED_OUT")) == "new"
   end
 
   @tag scenario: "deployment/FR-212/S4"
