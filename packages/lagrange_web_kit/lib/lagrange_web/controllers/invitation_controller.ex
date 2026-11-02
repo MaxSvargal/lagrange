@@ -56,7 +56,7 @@ defmodule LagrangeWeb.InvitationController do
   defp sign_in_first(conn, id) do
     conn
     |> put_session(:return_to, "/invitations/#{URI.encode(id)}")
-    |> redirect(to: "/?identity=sign-in")
+    |> redirect(to: LagrangeWeb.Auth.Door.path(conn, "sign-in"))
   end
 
   defp render_invitation(conn, invitation, state) do

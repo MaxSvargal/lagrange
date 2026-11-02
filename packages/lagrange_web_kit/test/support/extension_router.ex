@@ -36,7 +36,7 @@ defmodule LagrangeWeb.Test.Router do
   import Phoenix.LiveView.Router
   import LagrangeWeb.Shell.Router
 
-  shell_pipelines(otp_app: :lagrange_kernel)
+  shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
 end
 
@@ -65,4 +65,17 @@ defmodule LagrangeWeb.Test.BillingRouter do
 
   shell_pipelines(otp_app: :lagrange_kernel)
   lagrange_routes(product: LagrangeWeb.Test.BillingProduct)
+end
+
+defmodule LagrangeWeb.Test.GroupRouter do
+  @moduledoc "A product router leaving out a route group (`web-shell/FR-411`)."
+  use Phoenix.Router
+  use AshAuthentication.Phoenix.Router
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+  import LagrangeWeb.Shell.Router
+
+  shell_pipelines()
+  lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, except: [:organizations])
 end

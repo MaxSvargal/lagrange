@@ -1,0 +1,72 @@
+=== claim.ex
+defmodule MyApp.Accounts.Claim do
+  @moduledoc "Gives a person who signs in the rows they wrote as a visitor."
+
+  require Ash.Query
+
+  @resources [MyApp.Content.Deal, MyApp.Content.Note]
+
+  def claim(visitor_id, %{id: user_id}) when is_binary(visitor_id) do
+    for resource <- @resources do
+      resource
+      |> Ash.Query.filter(visitor_id == ^visitor_id and is_nil(user_id))
+      |> Ash.bulk_update!(:claim, %{user_id: user_id},
+        strategy: [:atomic, :stream],
+        authorize?: false,
+        return_errors?: true
+      )
+    end
+
+    :ok
+  end
+
+  def claim(_visitor_id, _user), do: :ok
+end
+
+=== claim_none.ex
+defmodule MyApp.Accounts.Claim do
+  @moduledoc "Gives a person who signs in the rows they wrote as a visitor."
+
+  def claim(_visitor_id, _user), do: :ok
+end
+
+=== domain.ex
+defmodule MyApp.Accounts do
+  @moduledoc "The people who sign in, their sessions and their organizations."
+
+  use Ash.Domain, otp_app: :my_app
+
+  resources do
+    resource MyApp.Accounts.User
+    resource MyApp.Accounts.Token
+  end
+end
+
+=== roles.ex
+defmodule MyApp.Accounts.Roles do
+  @moduledoc """
+  What each role may run, from the plan's matrix. The
+  resources' policies enforce it; a page reads it only to hide what a
+  person could not run.
+  """
+
+  @matrix %{
+    "owner" => :all,
+    "member" => [:add_deal]
+  }
+  @scoped [:add_deal]
+
+  def names, do: ["owner", "member"]
+
+  def allowed?(%{role: role}, operation), do: allowed?(role, operation)
+
+  def allowed?(role, operation) do
+    not Enum.member?(@scoped, operation) or
+      case Map.get(@matrix, role) do
+        :all -> true
+        nil -> false
+        slugs -> operation in slugs
+      end
+  end
+end
+

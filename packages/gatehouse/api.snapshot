@@ -476,6 +476,7 @@ fun Gatehouse.Tests.Closure.unpassed/2
 fun Gatehouse.Tests.Closure.unpassed/3
 fun Gatehouse.Tests.Closure.unpassed_in/2
 fun Gatehouse.Tests.Closure.unpassed_in/3
+fun Gatehouse.Tests.Golden.check/3
 fun Gatehouse.Tests.Lanes.affected/1
 fun Gatehouse.Tests.Lanes.affected/2
 fun Gatehouse.Tests.Lanes.affected_lanes/3
@@ -641,6 +642,7 @@ module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
+module Gatehouse.SourceRules.Templates
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
 module Gatehouse.StepRun
@@ -649,6 +651,7 @@ module Gatehouse.Table
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Closure.Graph
+module Gatehouse.Tests.Golden
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.OneSuite
 module Gatehouse.Tests.Lanes.Table
