@@ -14,9 +14,12 @@ Readings, on the same VM:
 |---|---|---|---|---|
 | Side by side | 1570 MB | 334 MB | 1236 MB | 3m22s |
 | One at a time | 804 MB | 335 MB | 470 MB | 6m55s |
+| One at a time, `--since origin/main` | 693 MB when they began | 224 MB | 469 MB | 7m35s, 5m19s of it in containers |
 
 One at a time costs 3m33s on a run that selects all five, and nothing on a run that selects
-none. No `docker ps -s` sample in 134 showed two of them at once.
+none. No `docker ps -s` sample in either run, 281 in all, showed two of them at once. The
+second run's database lanes wrote 110 MB into the test Postgres before the containers began, so
+the idle reading moves between 693 MB and 804 MB and the spare at the lowest point was 224 MB.
 
 Alternatives:
 
