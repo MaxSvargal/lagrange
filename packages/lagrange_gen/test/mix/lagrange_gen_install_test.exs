@@ -40,6 +40,21 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
     end)
   end
 
+  @tag scenario: "verification/FR-990/S5"
+  test "the default gates hold the skills to their usage rules" do
+    igniter = install(test_project())
+
+    {gates, _} =
+      igniter.rewrite
+      |> Rewrite.source!(".gatehouse.exs")
+      |> Rewrite.Source.get(:content)
+      |> Code.eval_string()
+
+    assert :usage_rules in gates[:gates][:precommit]
+    assert :usage_rules in gates[:gates][:prepush]
+    assert List.last(gates[:gates][:prepush]) == :"test.affected"
+  end
+
   test "a product's own gate config is kept" do
     test_project(
       files: %{

@@ -213,7 +213,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   it on the action, not as prose in the spec (Principle III). Never hand-edit
   an `<!-- ash-derived:start -->` region: change the resource and re-sync. (unenforced)
 - Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory — `mix usage_rules.search_docs` exists for this. (unenforced)
+  behavior from memory. (unenforced)
 - Touching a resource, action, policy, calculation, aggregate or migration:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage

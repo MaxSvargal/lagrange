@@ -3,7 +3,9 @@ defmodule LagrangeTestKit do
 
   @moduledoc """
   The test kit for an application on `lagrange_app` (`testing/FR-055`), whose
-  public surface is `surface/0`; anything else is internal. A suite's start
+  public surface is `surface/0`; anything else is internal. A product's suite
+  starts with `start_platform/1` under `test --no-start`; a package with no
+  product starts with `start/1`. A suite's start
   (`testing/FR-031`): `start/1` excludes each tier the suite
   does not name or whose switch or probe is off, refuses a tag that looks
   like a tier no registry declares, and runs the shared start-up. A step
