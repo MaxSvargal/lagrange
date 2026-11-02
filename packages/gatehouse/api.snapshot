@@ -269,6 +269,8 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
+fun Gatehouse.HeavyRun.hold/2
+fun Gatehouse.HeavyRun.turn/2
 fun Gatehouse.Memory.accepted/0
 fun Gatehouse.Memory.accepted/1
 fun Gatehouse.Memory.baseline/0
@@ -610,6 +612,7 @@ module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Graph.Surface
 module Gatehouse.Graph.Tree
+module Gatehouse.HeavyRun
 module Gatehouse.Memory
 module Gatehouse.Mutation
 module Gatehouse.Mutation.CLI
@@ -684,6 +687,7 @@ module Mix.Tasks.Gatehouse.Durations
 module Mix.Tasks.Gatehouse.Fix
 module Mix.Tasks.Gatehouse.Githooks
 module Mix.Tasks.Gatehouse.Graph
+module Mix.Tasks.Gatehouse.Heavy
 module Mix.Tasks.Gatehouse.Install
 module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory

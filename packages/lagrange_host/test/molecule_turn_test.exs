@@ -1,5 +1,5 @@
 defmodule LagrangeHost.MoleculeTurnTest do
-  # Sync: it sets the lock's port and the path in the node's environment.
+  # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
   @moduletag :tmp_dir
@@ -16,56 +16,83 @@ defmodule LagrangeHost.MoleculeTurnTest do
     File.write!(Path.join(bin, "docker"), "#!/bin/sh\necho \"$*\" >> #{calls}\nexit 1\n")
     File.chmod!(Path.join(bin, "docker"), 0o755)
 
-    previous =
-      for name <- ["GATEHOUSE_HEAVY_PORT", "XDG_STATE_HOME", "PATH"],
-          do: {name, System.get_env(name)}
-
-    System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(port))
-    System.put_env("XDG_STATE_HOME", root)
-    System.put_env("PATH", bin <> ":" <> System.get_env("PATH"))
-
-    on_exit(fn ->
-      for {name, nil} <- previous, do: System.delete_env(name)
-      for {name, value} when is_binary(value) <- previous, do: System.put_env(name, value)
-    end)
-
     File.mkdir_p!(Path.join(root, "ops/ansible/molecule/mine"))
     File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "demo"}))
-    File.write!(Path.join(root, "ops/ansible/tools.pin"), "ANSIBLE_CORE=2.18.6\nMOLECULE=25.6.0\n")
 
-    {:ok, port: port, calls: calls, config: LagrangeHost.load(root)}
+    File.write!(
+      Path.join(root, "ops/ansible/tools.pin"),
+      "ANSIBLE_CORE=2.18.6\nMOLECULE=25.6.0\n"
+    )
+
+    env = [
+      {~c"GATEHOUSE_HEAVY_PORT", to_charlist(port)},
+      {~c"XDG_STATE_HOME", to_charlist(root)},
+      {~c"GATEHOUSE_HEAVY_RUN", false},
+      {~c"PATH", to_charlist(bin <> ":" <> System.get_env("PATH"))}
+    ]
+
+    {:ok, port: port, calls: calls, env: env}
+  end
+
+  defp molecule(%{tmp_dir: root, env: env}, opts) do
+    script = """
+    config = LagrangeHost.load(#{inspect(root)})
+    state = #{inspect(Path.join(root, "state"))}
+    result = LagrangeHost.Molecule.run(config, #{inspect(root)}, "mine", [state: state] ++ #{opts})
+    IO.puts("result: " <> inspect(result, limit: 3))
+    """
+
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("elixir")}, [
+        :binary,
+        :stderr_to_stdout,
+        {:line, 65_536},
+        {:args, paths ++ ["-e", script]},
+        {:cd, root},
+        {:env, env}
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true) end)
+    port
+  end
+
+  defp result(port) do
+    receive do
+      {^port, {:data, {:eol, "result: " <> result}}} -> result
+      {^port, {:data, {:eol, _line}}} -> result(port)
+    after
+      30_000 -> flunk("Molecule.run returned nothing")
+    end
   end
 
   @tag subject: "testing/FR-935/S7"
   test "testing/FR-935/S7 a real scenario calls nothing until the lock frees", context do
-    %{tmp_dir: root, port: port, calls: calls, config: config} = context
-    {:ok, socket} = :gen_tcp.listen(port, ip: {127, 0, 0, 1})
-    state = Path.join(root, "state")
+    %{port: lock, calls: calls} = context
+    {:ok, socket} = :gen_tcp.listen(lock, ip: {127, 0, 0, 1})
 
-    ExUnit.CaptureIO.capture_io(:stderr, fn ->
-      run = Task.async(fn -> LagrangeHost.Molecule.run(config, root, "mine", state: state) end)
+    port = molecule(context, "[]")
 
-      Process.sleep(1_500)
-      refute File.exists?(calls)
+    assert_receive {^port, {:data, {:eol, "heavy run: molecule mine is waiting for" <> _}}},
+                   30_000
 
-      :gen_tcp.close(socket)
-      assert {:error, _step, _output} = Task.await(run, 30_000)
-    end)
+    refute File.exists?(calls)
 
+    :gen_tcp.close(socket)
+
+    assert result(port) =~ ":error"
     assert File.read!(calls) =~ "image inspect"
   end
 
   @tag subject: "testing/FR-935/S7"
   test "testing/FR-935/S7 a stub runner does not wait", context do
-    %{tmp_dir: root, port: port, config: config} = context
-    {:ok, socket} = :gen_tcp.listen(port, ip: {127, 0, 0, 1})
+    {:ok, socket} = :gen_tcp.listen(context.port, ip: {127, 0, 0, 1})
     on_exit(fn -> :gen_tcp.close(socket) end)
-    runner = fn _exe, _args, _opts -> {"", 1} end
 
-    assert {:error, "key", _output} =
-             LagrangeHost.Molecule.run(config, root, "mine",
-               runner: runner,
-               state: Path.join(root, "state")
-             )
+    port = molecule(context, ~s|[runner: fn _exe, _args, _opts -> {"", 1} end]|)
+
+    assert result(port) =~ ~s|{:error, "key"|
   end
 end

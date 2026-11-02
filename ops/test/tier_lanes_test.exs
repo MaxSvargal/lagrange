@@ -1,17 +1,21 @@
 defmodule Ops.TierLanesTest do
-  # Sync: it puts a fake docker on the node's path.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
   @root Path.expand("../..", __DIR__)
   @suites ["packages/lagrange_host", "packages/lagrange_browser", "ops"]
 
-  defp docker_answering(dir, status) do
+  defp with_docker_answering(dir, status, script) do
     File.write!(Path.join(dir, "docker"), "#!/bin/sh\nexit #{status}\n")
     File.chmod!(Path.join(dir, "docker"), 0o755)
-    previous = System.get_env("PATH")
-    System.put_env("PATH", dir <> ":" <> previous)
-    on_exit(fn -> System.put_env("PATH", previous) end)
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    System.cmd(
+      "elixir",
+      paths ++ ["-e", "Application.ensure_all_started(:mix)\n" <> script],
+      env: [{"PATH", dir <> ":" <> System.get_env("PATH")}],
+      stderr_to_stdout: true
+    )
   end
 
   @tag subject: "testing/FR-936/S1"
@@ -40,21 +44,25 @@ defmodule Ops.TierLanesTest do
   test "testing/FR-936/S3 a probe answering no takes the tier's lanes out and says so", %{
     tmp_dir: dir
   } do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-    docker_answering(dir, 1)
+    {output, 0} =
+      with_docker_answering(dir, 1, """
+      IO.inspect(Ops.TierLanes.off([:integration_docker]), label: "off")
+      names = for {name, _dir, _args, _env} <- Ops.Lanes.due_tiers(), do: name
+      IO.inspect(Enum.filter(names, &(&1 =~ "integration_docker")), label: "docker lanes")
+      """)
 
-    assert Ops.TierLanes.off([:integration_docker]) == [:integration_docker]
-    lanes = Ops.Lanes.due_tiers()
-
-    refute Enum.any?(lanes, fn {name, _dir, _args, _env} -> name =~ "integration_docker" end)
-    assert_received {:mix_shell, :info, ["integration_docker: not run" <> _]}
+    assert output =~ "off: [:integration_docker]"
+    assert output =~ "integration_docker: not run"
+    assert output =~ "docker lanes: []"
   end
 
   @tag subject: "testing/FR-936/S3"
   test "testing/FR-936/S3 a probe answering yes keeps them", %{tmp_dir: dir} do
-    docker_answering(dir, 0)
+    {output, 0} =
+      with_docker_answering(dir, 0, """
+      IO.inspect(Ops.TierLanes.off([:integration_docker]), label: "off")
+      """)
 
-    assert Ops.TierLanes.off([:integration_docker]) == []
+    assert output =~ "off: []"
   end
 end
