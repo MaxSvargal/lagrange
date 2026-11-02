@@ -41,7 +41,7 @@ defmodule Lagrange.Product.WiringTest do
 
     @lagrange elem(Code.eval_file("../../lagrange.exs", __DIR__), 0)
 
-    def project, do: [app: :product_app, deps: deps()]
+    def project, do: [app: :product_app, deps: deps(), aliases: [test: "test --no-start"]]
 
     defp deps do
       [
@@ -456,6 +456,32 @@ defmodule Lagrange.Product.WiringTest do
     end
   end
 
+  describe "testing/FR-920/S3" do
+    @describetag scenario: "testing/FR-920/S3"
+
+    setup do
+      root = Path.join(System.tmp_dir!(), "wiring-#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(root) end)
+      {:ok, root: root}
+    end
+
+    @tag subject: "testing/FR-920/test-alias-no-start"
+    test "a suite with no test alias passing --no-start is named by its file", %{root: root} do
+      write(root, %{
+        "apps/held/test/test_helper.exs" => "",
+        "apps/held/mix.exs" => ~S'def aliases, do: [test: "test --no-start"]',
+        "apps/listed/test/test_helper.exs" => "",
+        "apps/listed/mix.exs" => ~S'def aliases, do: [test: ["ecto.create", "test --no-start"]]',
+        "apps/bare/test/test_helper.exs" => "",
+        "apps/bare/mix.exs" => ~S'def aliases, do: [precommit: "gatehouse.precommit"]',
+        "mix.exs" => ~S'def aliases, do: [test: &test_each_app/1]'
+      })
+
+      assert [{"apps/bare/mix.exs", 1, message}] = Wiring.findings(root)
+      assert message =~ "--no-start"
+    end
+  end
+
   describe "the product's shape (platform/FR-093)" do
     setup do
       root = Path.join(System.tmp_dir!(), "shape_#{System.unique_integer([:positive])}")
@@ -552,7 +578,7 @@ defmodule Lagrange.Product.WiringTest do
             [Listed.One, Supervisor.child_spec({Spec.Two, []}, id: :two), guarded(Wrapped.Three) | tail()]
           end
 
-          defp tail, do: Lagrange.Platform.tree(Repo, [Domain.NotAChild])
+          defp tail, do: Lagrange.Product.Extra.children(Repo, [Domain.NotAChild])
 
           defp optional do
             if enabled?(), do: [Branch.Four], else: []

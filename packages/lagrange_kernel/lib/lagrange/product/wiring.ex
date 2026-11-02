@@ -4,8 +4,9 @@ defmodule Lagrange.Product.Wiring do
   dependencies (`platform/FR-079`): a `lagrange.exs`, an evaluation of it or
   another use of its path in any source file, a config import from outside
   the product's `config/`, and a test helper naming a package's migrations
-  directory. `findings/1` adds the product's departures from the standard
-  shape (`platform/FR-093`).
+  directory. `findings/1` adds a suite whose `test` alias starts the application
+  (`testing/FR-920`) and the product's departures from the standard shape
+  (`platform/FR-093`).
   """
 
   @skipped ~w(deps _build node_modules)
@@ -20,7 +21,33 @@ defmodule Lagrange.Product.Wiring do
   def findings(root) do
     checkout(root) ++
       Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1)))) ++
+      starting_suites(root) ++
       Lagrange.Product.Shape.findings(root)
+  end
+
+  defp starting_suites(root) do
+    for glob <- ["test/test_helper.exs", "apps/*/test/test_helper.exs"],
+        helper <- Path.wildcard(Path.join(root, glob)),
+        project = helper |> Path.dirname() |> Path.dirname(),
+        mix = Path.join(project, "mix.exs"),
+        File.regular?(mix),
+        not no_start?(File.read!(mix)) do
+      {Path.relative_to(mix, root), 1,
+       ~s(has no `test` alias passing `--no-start`; the database comes up first with `test: "test --no-start"`)}
+    end
+  end
+
+  defp no_start?(source) do
+    case Code.string_to_quoted(source) do
+      {:ok, ast} ->
+        Enum.any?(Macro.prewalker(ast), fn
+          {:test, value} -> Macro.to_string(value) =~ "--no-start"
+          _node -> false
+        end)
+
+      {:error, _reason} ->
+        false
+    end
   end
 
   @doc """

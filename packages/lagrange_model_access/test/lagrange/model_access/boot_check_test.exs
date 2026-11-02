@@ -82,7 +82,9 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
   @tag scenario: "platform/FR-068/S5"
   test "the guard runs as a boot check, and a product's own guard child still starts" do
     children =
-      Lagrange.Platform.tree(TestRepo, [], oban: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1]))
+      Lagrange.Platform.tree(TestRepo, [],
+        oban: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
+      )
 
     refute Enum.any?(children, &match?(%{start: {Lagrange.Storage.Repository.Guard, _, _}}, &1))
 
@@ -98,7 +100,8 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
     LagrangeTestKit.Env.with_env(%{"PATH" => ""})
 
-    assert assert_raise(ArgumentError, &Platform.verify!/0).message =~ "cannot run git on this node"
+    assert assert_raise(ArgumentError, &Platform.verify!/0).message =~
+             "cannot run git on this node"
   end
 
   @tag scenario: "platform/FR-070/S1"

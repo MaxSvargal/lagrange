@@ -429,3 +429,24 @@ Rollback of this change is the previous Lagrange commit, since no product has mo
 
 - Does `git:` with `subdir:` keep path dependencies between packages working? The D8 spike answers it, and no task here depends on it.
 - Does `--no-start` in an alias reach an umbrella's child apps? Task 1.2 answers it, and D5 holds the fallback.
+
+Decisions section 4 took:
+
+- `suite/0` answers `config:`, `{app, key, value}` rows, and the hooks `reaper:`, `sweeper:` and
+  `storage:`. A row's value a package ships in its `.app` counts as unset, so Swoosh's shipped
+  `api_client` does not outrank the kernel's fake.
+- `Lagrange.Platform.tree/3` stays `@doc false`; it is what the child starts and what a test
+  compares the running order to. The boot checks and the default adoption run in `verify!/0`.
+- The kit starts the repo for migrations only (`start_repos?: false`). The application starts it
+  again as the platform's first child, so the pool's options are the product's.
+- A package's suite takes `Lagrange.Platform.Test.FixtureProduct`. `lagrange_test_kit_web` has its
+  own, since its suite needs an inbound route the fixture lacks.
+- `oban:` on `start_platform/1` merges over `testing: :manual`. The packages that run the
+  `Flows.Queued` fixture pass `queues: [commands: 1]`.
+- `not_in:` on a `config_keys/0` row keeps it out of an environment. The repo's `DATABASE_URL` row
+  is `not_in: [:test]`, so a suite never takes its repo from a developer's shell.
+- `--no-start` stops Logger, and a restarted Logger forgets `config :logger, level:`, so the kit
+  restores the level.
+- The starter's `.eex` files with no substitution left became plain files.
+- `Wiring.findings/1` reads the `test` alias in the `mix.exs` beside each `test/test_helper.exs`, so
+  an umbrella root that shells into its apps is not itself a finding.

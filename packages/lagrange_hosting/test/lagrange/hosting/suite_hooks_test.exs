@@ -1,9 +1,42 @@
 defmodule Lagrange.Hosting.SuiteHooksTest do
   @moduledoc "`testing/FR-922/S3`: the sandbox hooks come with the Hosting extension."
-  use ExUnit.Case, async: true
+  # Sync: prepare/2 writes the suite's application env
+  use ExUnit.Case, async: false
 
   alias Lagrange.Hosting.Extension
   alias Lagrange.Hosting.Suite.{DatabaseSweeper, SandboxReaper}
+  alias Lagrange.Platform.Suite
+
+  defmodule WithHosting do
+    @moduledoc false
+    use Lagrange.Product
+
+    identity do
+      name("With")
+      theme(:with)
+      currency(:usd)
+    end
+
+    extensions do
+      extension(Lagrange.Hosting.Extension)
+    end
+  end
+
+  defmodule WithoutHosting do
+    @moduledoc false
+    use Lagrange.Product
+
+    identity do
+      name("Without")
+      theme(:without)
+      currency(:usd)
+    end
+  end
+
+  setup do
+    suite = Application.get_env(:lagrange_kernel, Suite)
+    on_exit(fn -> Application.put_env(:lagrange_kernel, Suite, suite) end)
+  end
 
   @tag scenario: "testing/FR-922/S3"
   @tag subject: "Lagrange.Hosting.Extension.suite/0"
@@ -17,5 +50,15 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
   @tag subject: "Lagrange.Hosting.Extension.suite/0/non-hosting-extension"
   test "an extension that is not Hosting has no such row" do
     assert Keyword.take(Lagrange.Storage.Extension.suite(), [:reaper, :sweeper]) == []
+  end
+
+  @tag scenario: "testing/FR-922/S3"
+  @tag subject: "testing/FR-922/hooks-follow-the-registered-extension"
+  test "only a product that registers Hosting runs the reaper and the sweeper" do
+    with_hosting = Suite.prepare(WithHosting, migrations: [], deps: nil)
+    without_hosting = Suite.prepare(WithoutHosting, migrations: [], deps: nil)
+
+    assert {with_hosting[:reaper], with_hosting[:sweeper]} == {SandboxReaper, DatabaseSweeper}
+    assert {without_hosting[:reaper], without_hosting[:sweeper]} == {nil, nil}
   end
 end

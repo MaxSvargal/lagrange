@@ -20,8 +20,8 @@ defmodule Lagrange.Platform.Suite do
 
   @doc """
   Writes the suite's config and answers `LagrangeTestKit.start/1`'s options: `repos`,
-  `template`, `build` (the triple `Template.build/3` answers), `storage`, `reaper` and an
-  `after` that starts the application named by `app`, then the sweeper, then the
+  `template`, `build` (the triple `Template.build/3` answers), `storage`, `reaper`, `sweeper`
+  and an `after` that starts the application named by `app`, then the sweeper, then the
   caller's `after`. Options: `app`, `migrations`, `deps`, `repos` (further repos), `oban`,
   `config` (rows), `after`, and `reaper` or `sweeper`, where `false` or a module replaces
   the extension's.
@@ -34,12 +34,19 @@ defmodule Lagrange.Platform.Suite do
     repo = Lagrange.Platform.Config.repo()
     connect(repo, Names.table(product))
 
-    suites = Enum.map(Lagrange.Platform.Application.contributors(product), &Extension.get(&1, :suite))
+    suites =
+      Enum.map(Lagrange.Platform.Application.contributors(product), &Extension.get(&1, :suite))
+
     Enum.each(Enum.flat_map(suites, &Keyword.get(&1, :config, [])), &default/1)
     Enum.each(Keyword.get(opts, :config, []), &override/1)
-    Application.put_env(:lagrange_kernel, __MODULE__, oban: Keyword.merge([testing: :manual], Keyword.get(opts, :oban, [])))
 
-    hooks = Enum.reduce(suites, [], &Keyword.merge(&2, Keyword.take(&1, [:reaper, :sweeper, :storage])))
+    Application.put_env(:lagrange_kernel, __MODULE__,
+      oban: Keyword.merge([testing: :manual], Keyword.get(opts, :oban, []))
+    )
+
+    hooks =
+      Enum.reduce(suites, [], &Keyword.merge(&2, Keyword.take(&1, [:reaper, :sweeper, :storage])))
+
     sweeper = Keyword.get(opts, :sweeper, hooks[:sweeper])
     build = Template.build(opts[:migrations], opts[:deps], repo.config()[:username])
 
@@ -49,6 +56,7 @@ defmodule Lagrange.Platform.Suite do
       build: build,
       storage: Keyword.get(opts, :storage, storage(hooks[:storage])),
       reaper: Keyword.get(opts, :reaper, hooks[:reaper]),
+      sweeper: sweeper,
       after: fn ->
         :ok = start(opts[:app], product)
         if sweeper, do: sweeper.sweep()
@@ -78,7 +86,9 @@ defmodule Lagrange.Platform.Suite do
       [
         username: Lagrange.Env.get("LAGRANGE_TEST_DB_USER") || names.role,
         password: Lagrange.Env.get("LAGRANGE_TEST_DB_PASSWORD") || "app",
-        hostname: Lagrange.Env.get("LAGRANGE_TEST_DB_HOST") || Lagrange.Env.get("LAGRANGE_DB_HOST") || "localhost",
+        hostname:
+          Lagrange.Env.get("LAGRANGE_TEST_DB_HOST") || Lagrange.Env.get("LAGRANGE_DB_HOST") ||
+            "localhost",
         port: String.to_integer(Lagrange.Env.get("LAGRANGE_TEST_DB_PORT") || "5432"),
         database: Lagrange.Env.get("LAGRANGE_TEST_DB_NAME") || names.test_database,
         pool: Ecto.Adapters.SQL.Sandbox,

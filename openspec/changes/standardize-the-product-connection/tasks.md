@@ -21,10 +21,10 @@
 
 ## 4. Entry points
 
-- [ ] 4.1 Add `Lagrange.Platform` as a supervisor with `oban_config/2` as a public read and an `oban:` option, reading the DSL's `leaves_out`, and move the starter to it; verify `platform/FR-086/S1` and `S3`; oracle: a test asserts the start and shutdown order matches `children/3`.
-- [ ] 4.2 Add `Lagrange.Platform.Suite.prepare/2` and the `suite/0` callback, `LagrangeTestKit.start_platform/1` and the `--no-start` finding, and move fakes to options; verify `testing/FR-920/S1`, `S2` and `S3`.
-- [ ] 4.3 Move the guard and watchdog into `lagrange_test_kit`, and the reaper and sweeper into `lagrange_hosting`, as D9 says, with Axonn's tests for them; verify `testing/FR-922/S1`, `S2` and `S3`; oracle: `grep -i axonn` over the moved code finds nothing.
-- [ ] 4.4 Move each package suite's helper to the new entry; verify `mix test` over every package.
+- [x] 4.1 Add `Lagrange.Platform` as a supervisor with `oban_config/2` as a public read and an `oban:` option, reading the DSL's `leaves_out`, and move the starter to it; verify `platform/FR-086/S1` and `S3`; oracle: a test asserts the start and shutdown order matches `children/3`.
+- [x] 4.2 Add `Lagrange.Platform.Suite.prepare/2` and the `suite/0` callback, `LagrangeTestKit.start_platform/1` and the `--no-start` finding, and move fakes to options; verify `testing/FR-920/S1`, `S2` and `S3`.
+- [x] 4.3 Move the guard and watchdog into `lagrange_test_kit`, and the reaper and sweeper into `lagrange_hosting`, as D9 says, with Axonn's tests for them; verify `testing/FR-922/S1`, `S2` and `S3`; oracle: `grep -i axonn` over the moved code finds nothing.
+- [x] 4.4 Move each package suite's helper to the new entry; verify `mix test` over every package.
 - [ ] 4.5 Remove `boot!/0`, `children/3`, the old `oban_config/2` and `start_platform?`; verify `platform/FR-086/S2`.
 
 ## 5. Variables
