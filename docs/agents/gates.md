@@ -166,7 +166,7 @@ On the host, `lagrange-as` runs a command as
 another account (the build account for a checkout and its release), and a
 path the build account does not own fails the rehearsal naming it.
 
-The rehearsal is `molecule test -s push_deploy`, run by hand and not in
+The rehearsal is `mix gatehouse.heavy -- molecule test -s push_deploy`, run by hand and not in
 `precommit` (`deployment/FR-078`). Its data is the sanitized export that
 `<product>-rehearsal-export`, in the `backups` role once
 `lagrange_rehearsal_recipient` is set, leaves as

@@ -48,7 +48,7 @@ repository's `ops/tiers.exs`.
 | Tag | Needs | Turned on by | Runs in |
 | --- | --- | --- | --- |
 | `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `LAGRANGE_MACHINE_GLOBAL=1` | `prepush` package suites |
-| `:integration_docker` | a Docker daemon | probed — `docker info` answers 0 | `prepush` package suites |
+| `:integration_docker` | a Docker daemon | `--only integration_docker`; `mix test.tiers` where `docker info` answers 0 | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
 | `:integration_cli` | the real agent CLI | `LAGRANGE_INTEGRATION_CLI=1` | `mix test.live` on request; the `live` gate |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `LAGRANGE_REQUIRE_BROWSER` | a product's web lane |

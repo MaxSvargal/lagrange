@@ -4,6 +4,20 @@ Read this when choosing which tests to run, when two runs collide, when a
 run hangs, or before recording a speed. The run table is in
 [`testing.md`](testing.md).
 
+## Which run, and when
+
+**Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
+iterating run the failing tests, then `mix test.affected`, then the cheap
+gates. The full suite runs once, on the final head. (unenforced)
+
+**A machine runs one heavy run at a time** (`testing/FR-935`). `mix
+test.lanes`, `mix test.lanes --full`, `mix prepush`, a Molecule scenario and an
+image-building test hold loopback port 47047; a second waits and prints who
+holds it. A dead holder frees it, so nobody kills anything. Run other heavy
+work under `mix gatehouse.heavy -- COMMAND`, never a process that only sleeps
+on the port. Container tests stay out of a plain `mix test` and `mix
+test.affected` (`testing/FR-936`). (check: ops/test/tier_lanes_test.exs)
+
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to

@@ -14,4 +14,4 @@
 
 ## 4. The policy
 
-- [ ] 4.1 State the order of runs in `docs/agents/testing-runs.md`, and the lock and `mix gatehouse.heavy` in `docs/agents/gates.md` and the host-build rehearsal line. Verify: `mix docs.rules` exits 0.
+- [x] 4.1 State the order of runs in `docs/agents/testing-runs.md`, and the lock and `mix gatehouse.heavy` in `docs/agents/gates.md` and the host-build rehearsal line. Verify: `mix docs.rules` exits 0.
