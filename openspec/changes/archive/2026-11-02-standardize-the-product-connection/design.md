@@ -350,7 +350,8 @@ Decisions section 3 took in place of a question.
   job queues of `jobs/0` and to the upgrader's `leaves_out`.
 - `ash_domains/0`, `ash_domains/1` and the gathered keys share one narrowing. An application
   with `default:` or `optional:` extensions stays out when the section registers none of them
-  and it has no `always:` one; a product with no section keeps every application.
+  and it has no `always:` one. A product with no section keeps every application except one
+  with only `optional:` extensions.
 - `Lagrange.Tenancy.Lifecycle` gathers in alphabetical app order with no ranks. Reading every
   participant's callbacks, only `offboarded`, Accounts then Metering, binds an order, and that
   order is inside kernel's own list. `config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
@@ -359,8 +360,8 @@ Decisions section 3 took in place of a question.
   `{module, function, args}`. An env keyword default on `StageRunner` would be wiped by a
   product's override of that key, and removing the marker from its row would then count no
   slots. `holds_connections?` still counts for the product's own `otp_app` entries.
-- `Lagrange.Engine.Config.pubsub/0` defaults to `Lagrange.Platform.PubSub`, the one the
-  platform starts. Its old default, `Lagrange.Engine.PubSub`, was started by nothing.
+- `Lagrange.Engine.Config.pubsub/0` defaults to `Lagrange.Engine.PubSub`, and
+  `Lagrange.Engine.Supervisor` starts it, so the default names a process that runs.
 - Pipeline errors keep their `:*_unconfigured` atoms, which now mean a nonsense value only, so
   no API changes for a word.
 - The upgrader writes no package domain row. S5's derivation now comes from the `.app` env of
@@ -421,7 +422,7 @@ Decisions section 7 took in place of a question.
 - The upgrade's defaults table is each package's `.app` env (`shipped`) plus the extensions' `suite/0` rows (`suite`). `suite` rows go from `config/test.exs` only. `ash_domains` compares as a set.
 - `{:lagrange_resource, :repo}` and `:start_platform?` are former keys the upgrade drops. `username password hostname port database pool pool_size` leave `config/test.exs`'s repo row, since the suite connects as the name table's role.
 - `Lagrange.Platform.TestRepo` becomes the product's repo in its sources, and an adjacent duplicate `Sandbox.checkout` collapses.
-- A helper is rewritten only when its `after:` holds only the hand-built platform tree. A helper with work of its own gets a notice. Axonn's is one, and port task 3.4 handles it.
+- A helper is rewritten only when its `after:` holds only the hand-built platform tree. A helper with work of its own fails the upgrade with its file and line, and leaves that file as it was. Axonn's is one, and port task 3.4 handles it.
 - In a test, `boot!()` becomes `verify!()`. In `lib/` it goes. A `start_platform?` put_env, the way a sub-VM asked for a real boot, becomes `Lagrange.Platform.Suite.prepare(P, app: :x)`, so `prepare/2` without `:migrations` has no `build`.
 - `Lagrange.Platform.DataCase`'s repo is `{Lagrange.Platform.Config, :repo}`, through a new `{module, function}` form in `LagrangeTestKit.DataCase`.
 - A `subject:` string naming `Lagrange.Platform.Application.oban_config/` moves with the call, because `mix prepush` reads it.
@@ -430,11 +431,11 @@ Decisions section 7 took in place of a question.
 - `platform/FR-103` holds no second name, and `platform/FR-079/S2` names `LagrangeTestKit.start_platform/1` in the helper. Both are in this change's delta.
 - 7.1's oracle excludes the product's own `/exports/:token` route. The web kit now mounts it (port task 2.2), so the route is shadowed and its test redirects to sign-in. The upgrade leaves the route in place, since deleting a product's controller is the port's call. The oracle removes those three lines by hand on the copy and runs `mix prepush` there.
 
-- **The test kit and the engine reach the kernel by `Module.concat`.** Neither declares the
-  kernel, and the kernel depends on them, so a literal alias fails the layer check. They name
-  `Lagrange.Platform.Standalone`, `Lagrange.Platform.Suite` and `Lagrange.Platform.PubSub` the
-  way `layout.ex` names a package it does not depend on. The FR-067 check does not see these
-  run-time edges, and the report carries that.
+- **The test kit names the kernel under a `reaches` row.** The kit does not declare the
+  kernel, and the kernel's tests depend on the kit. It names `Lagrange.Platform.Standalone` and
+  `Lagrange.Platform.Suite` by literal alias, and a row in `ops/layers.exs` holds the reason.
+  The engine does not reach the kernel. FR-067 and the layer gate read a literal `Module.concat`
+  as a name, so the edge stays visible to both.
 - **Umbrella globs are written `Path.join(["apps", "*", ...])`.** FR-056/S2 forbids a string
   literal naming `apps/`, and this is the form the package already uses.
 
@@ -461,6 +462,22 @@ Decisions section 7 took in place of a question.
 | `oban_config/2`'s overrides | Adopted as the child's `oban:` option, rather than a new `queues:`. |
 | The kit's `no_warn_undefined` dispatch | Adopted for reaching kernel from the kit. |
 | `packages/lagrange_host/test/old_names_test.exs` and `ops/test/gates/old_names_test.exs` | Adopted as the homes of `FR-123`'s tests. |
+
+### Decisions from the rework
+
+- A deploy holds every name of a rename at one value. Names that differ stop the converge, naming them and no value (`RenameConflict` in `release_env.py`).
+- A generated secret's former file stays for a rollback. The new name adopts its value, and two files that differ stop the converge.
+- `Runtime.config/2` has no fallback to a former name. FR-123/S1 forbids the read, and a converge runs before the deploy.
+- The admin host's default is at its reader, `IdentityUrl.admin_default/0`. `PORT` is not required. A generated app's `AXONN_*` writes stay, since FR-121 requires them.
+- `Lagrange.Platform` takes `:domains`. A product that named its domains keeps them through the upgrade, so an upgrade schedules no new work. An extension's triggers count only when the extension participates.
+- `diagnose/1` adopts defaults as `verify!/0` does. The doctor and the boot give one answer, and a release's setup unit runs the same call.
+- The upgrader changes only what it can prove. `storage:` and `objects:` stay on the kit call, unproven options stay, a `.app` option is pruned at key level only, and a suite-derived row counts as redundant only for a suite on the kit.
+- A moved fact overwrites a differing value on the definition, since config won before the upgrade.
+- `test --no-start` is written only for an app whose helper reaches the kit. Several products resolve through `config :lagrange_kernel, product:`.
+- A suite's database belongs to a run by a mark under the build path, keyed by OS pid, and the sweep takes one only when that pid has exited. It leaves every unmarked database alone.
+- Migrations resolve from the product's apps, not from the working directory. A product with no section migrates the layers of the extensions it runs.
+- The engine always starts its own pubsub. `reaches` lives in `ops/layers.exs` with a reason per row.
+- `Plugs.Health` answers status and body only.
 
 ## Risks / Trade-offs
 
