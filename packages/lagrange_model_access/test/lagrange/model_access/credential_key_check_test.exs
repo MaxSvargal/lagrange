@@ -6,6 +6,7 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
   import LagrangeTestKit.State, only: [global_config: 2]
 
   alias Lagrange.Platform.Application, as: Platform
+  alias Mix.Tasks.Lagrange.Doctor
 
   @check "Lagrange.ModelAccess.Extension.credential_key"
   @short Base.encode64(String.duplicate("k", 35))
@@ -14,8 +15,8 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
 
   defp result, do: Enum.find(Platform.diagnose(), &(&1.check == @check))
 
-  @tag scenario: "platform/FR-073/S4"
-  @tag subject: "platform/FR-073/S4/credential-key-wrong-length"
+  @tag scenario: "platform/FR-073/S5"
+  @tag subject: "platform/FR-073/S5/credential-key-wrong-length"
   test "a key that decodes to the wrong length fails, without printing it" do
     key(@short)
 
@@ -25,8 +26,8 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
     refute fix =~ @short
   end
 
-  @tag scenario: "platform/FR-073/S4"
-  @tag subject: "platform/FR-073/S4/credential-key-not-base64"
+  @tag scenario: "platform/FR-073/S5"
+  @tag subject: "platform/FR-073/S5/credential-key-not-base64"
   test "a key that is not Base64 fails, without printing it" do
     key("not base64 at all")
 
@@ -50,5 +51,28 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
     global_config(:ash_sandbox, [{AshSandbox.EncryptedSecret, []}])
 
     assert %{status: :ok} = result()
+  end
+
+  @tag :tmp_dir
+  @tag scenario: "platform/FR-073/S5"
+  @tag subject: "platform/FR-073/S5/doctor-prints-both-checks"
+  test "mix lagrange.doctor reports the credential key and a removed module in one run",
+       %{tmp_dir: root} do
+    File.mkdir_p!(Path.join(root, "lib"))
+
+    File.write!(
+      Path.join(root, "lib/shop.ex"),
+      "defmodule Shop, do: def(kids, do: [Lagrange.Gone])\n"
+    )
+
+    key(@short)
+    LagrangeTestKit.Shell.capture()
+
+    File.cd!(root, fn ->
+      assert catch_exit(Doctor.run(["--skip", "queues"])) == {:shutdown, 1}
+    end)
+
+    assert_received {:mix_shell, :info, ["fail " <> @check <> _]}
+    assert_received {:mix_shell, :info, ["fail named_modules lib/shop.ex:1" <> _]}
   end
 end

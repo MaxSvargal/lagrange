@@ -220,9 +220,11 @@ accounts/FR-054	5b68033a8698
 	accounts/FR-054/S1	cfdd37e9c2cf
 accounts/FR-055	c214da73f126
 	accounts/FR-055/S1	5b9830c71a89
-admin-console/FR-001	4032bc4ec885
+admin-console/FR-001	82ee926f31a4
 	admin-console/FR-001/S1	3d966b2bf332
 	admin-console/FR-001/S2	26382b4fe569
+	admin-console/FR-001/S3	31909aa39cad
+	admin-console/FR-001/S4	0a9136144e84
 admin-console/FR-002	7093a2b2ed44
 	admin-console/FR-002/S1	454cae7fed2b
 	admin-console/FR-002/S2	a117d433de8f
@@ -338,6 +340,10 @@ admin-console/FR-059	846eefdf5e3a
 	admin-console/FR-059/S3	32369afb8455
 admin-console/FR-060	04c6ce8c37cd
 	admin-console/FR-060/S1	2144a02cc908
+admin-console/FR-061	e03537e562e5
+	admin-console/FR-061/S1	d897f04e5232
+	admin-console/FR-061/S2	f3224bbac354
+	admin-console/FR-061/S3	1fb799248c1b
 agents/FR-489	3726a95e5eae
 	agents/FR-489/S1	887e245a35cc
 	agents/FR-489/S2	83d9211480d5
@@ -1413,11 +1419,12 @@ platform/FR-072	6cdaaa4125bf
 	platform/FR-072/S10	0ead36d7a568
 	platform/FR-072/S11	37c166abd8fc
 	platform/FR-072/S12	01c0bfe8777a
-platform/FR-073	a5b302a73352
+platform/FR-073	1f28ce278d03
 	platform/FR-073/S1	2e4f8b2dc0b8
 	platform/FR-073/S2	26808448c68e
 	platform/FR-073/S3	50af81376efc
-	platform/FR-073/S4	104d26962420
+	platform/FR-073/S4	2f6d4a2c0ae2
+	platform/FR-073/S5	104d26962420
 platform/FR-074	353d79f1e645
 	platform/FR-074/S1	1866713a6581
 	platform/FR-074/S2	aebe69b38be5

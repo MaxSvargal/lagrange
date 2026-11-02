@@ -39,4 +39,36 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
 
     assert_received {:mix_shell, :info, ["skip queues"]}
   end
+
+  @tag :tmp_dir
+  @tag scenario: "platform/FR-073/S4"
+  test "a framework module nothing compiled defines fails the doctor, and --skip leaves it out",
+       %{tmp_dir: root} do
+    File.mkdir_p!(Path.join(root, "lib"))
+
+    File.write!(
+      Path.join(root, "lib/shop.ex"),
+      "defmodule Shop, do: def(kids, do: [Lagrange.Gone])\n"
+    )
+
+    LagrangeTestKit.Shell.capture()
+
+    File.cd!(root, fn ->
+      assert catch_exit(Doctor.run(["--skip", "queues"])) == {:shutdown, 1}
+    end)
+
+    assert_received {:mix_shell, :info,
+                     ["fail named_modules lib/shop.ex:1 names Lagrange.Gone" <> _]}
+
+    File.cd!(root, fn ->
+      try do
+        Doctor.run(["--skip", "queues", "--skip", "named_modules"])
+      catch
+        :exit, {:shutdown, 1} -> :failed
+      end
+    end)
+
+    assert_received {:mix_shell, :info, ["skip named_modules"]}
+    refute_received {:mix_shell, :info, ["fail named_modules" <> _]}
+  end
 end

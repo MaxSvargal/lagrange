@@ -3,7 +3,8 @@ defmodule LagrangeAdminKit.Endpoint do
   The admin endpoint a product mounts (`admin-console/FR-059`):
   `use LagrangeAdminKit.Endpoint` with every option below, in the module
   `config :lagrange_admin_kit, :endpoint` names. A missing option fails the
-  product's compile.
+  product's compile. The mount answers what the platform asks of a served
+  endpoint (`admin-console/FR-061`); a product wires none of it.
 
     * `:otp_app` -- the product's app: its endpoint config, its static files
       and the config the kit reads at run time.
@@ -11,6 +12,11 @@ defmodule LagrangeAdminKit.Endpoint do
     * `:product_admin` -- the product's `LagrangeAdminWeb.ProductAdmin` declaration.
     * `:studio` and `:gallery` -- `{otp_app, endpoint}` of the customer
       endpoints that serve recorded pictures and template previews.
+
+  The endpoint's `:session_options` config is optional: `session_options/2`
+  fills the key and salts from the app's name and holds the cookie to
+  `admin-console/FR-001`. Its `:check_origin` config may narrow the live socket's
+  origin check; turning it off fails the compile.
   """
   @moduledoc tier: :extension
 
@@ -20,6 +26,28 @@ defmodule LagrangeAdminKit.Endpoint do
 
   @options [:otp_app, :router, :product_admin, :studio, :gallery]
 
+  @doc false
+  @spec session_options(atom(), keyword()) :: keyword()
+  def session_options(otp_app, configured) do
+    [
+      key: "_#{otp_app}_admin_key",
+      signing_salt: "#{otp_app} admin signing",
+      encryption_salt: "#{otp_app} admin encryption"
+    ]
+    |> Keyword.merge(Keyword.delete(configured, :domain))
+    |> Keyword.merge(store: :cookie, same_site: "Strict", secure: true, http_only: true)
+  end
+
+  @doc false
+  @spec refuse_open_socket!(module(), term()) :: :ok
+  def refuse_open_socket!(endpoint, false) do
+    raise ArgumentError,
+          "#{inspect(endpoint)} sets `check_origin: false`; the admin's live socket refuses " <>
+            "every origin but its own (admin-console/FR-001)"
+  end
+
+  def refuse_open_socket!(_endpoint, _check_origin), do: :ok
+
   defmacro __using__(opts) do
     [otp_app, router, product_admin, studio, gallery] =
       Enum.map(@options, &Keyword.fetch!(opts, &1))
@@ -28,6 +56,7 @@ defmodule LagrangeAdminKit.Endpoint do
       use Phoenix.Endpoint, otp_app: unquote(otp_app)
 
       plug LagrangeWebKit.Serving
+      plug LagrangeWeb.Plugs.Health
 
       @behaviour LagrangeAdminKit.Endpoint
 
@@ -41,10 +70,21 @@ defmodule LagrangeAdminKit.Endpoint do
       def customer_endpoint(:studio), do: unquote(studio)
       def customer_endpoint(:gallery), do: unquote(gallery)
 
-      # The cookie settings live in `config/config.exs`.
-      @session_options Application.compile_env!(unquote(otp_app), [__MODULE__, :session_options])
+      @session_options LagrangeAdminKit.Endpoint.session_options(
+                         unquote(otp_app),
+                         Application.compile_env(
+                           unquote(otp_app),
+                           [__MODULE__, :session_options],
+                           []
+                         )
+                       )
 
-      # WebSocket only: the origin check (`config/config.exs`) guards it.
+      LagrangeAdminKit.Endpoint.refuse_open_socket!(
+        __MODULE__,
+        Application.compile_env(unquote(otp_app), [__MODULE__, :check_origin], true)
+      )
+
+      # WebSocket only: the origin check guards it.
       socket "/live", Phoenix.LiveView.Socket,
         websocket: [connect_info: [session: @session_options]],
         longpoll: false

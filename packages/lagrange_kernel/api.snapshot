@@ -571,6 +571,7 @@ module Lagrange.Product.Declaration
 module Lagrange.Product.Info
 module Lagrange.Product.Installer
 module Lagrange.Product.Meter
+module Lagrange.Product.NamedModules
 module Lagrange.Product.Names
 module Lagrange.Product.Runtime
 module Lagrange.Product.Upgrade

@@ -21,7 +21,7 @@ configuration value.
 - **WHEN** the doctor runs with `--json`
 - **THEN** it prints a JSON list with each check's name, status and fix, and no configuration value
 
-#### Scenario: a sandbox credential key the boot would refuse {#platform/FR-073/S4}
+#### Scenario: a sandbox credential key the boot would refuse {#platform/FR-073/S5}
 - **WHEN** `SANDBOX_CREDENTIAL_KEY` holds a value that does not decode to 32 bytes
 - **THEN** the doctor prints a failing line naming the key and the command that makes one, with no part of the value, and exits non-zero
 
