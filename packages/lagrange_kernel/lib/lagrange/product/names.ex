@@ -43,7 +43,7 @@ defmodule Lagrange.Product.Names do
           rows: [row()]
         }
 
-  @doc "The names an app derives, each option of `overrides` taking its place."
+  @doc false
   @spec derive(atom(), keyword()) :: names()
   def derive(app, overrides \\ []) do
     %{
@@ -65,11 +65,11 @@ defmodule Lagrange.Product.Names do
     |> Map.put(:rows, rows(product))
   end
 
-  @doc "The application that defines `product`."
+  @doc false
   @spec app(module()) :: atom()
   def app(product), do: Spark.Dsl.Extension.get_persisted(product, :product_app)
 
-  @doc "Each option of a `config_keys/0` schema as the row it is read by."
+  @doc false
   @spec rows(module()) :: [row()]
   def rows(product) do
     for extension <- PlatformApplication.contributors(product),
@@ -85,7 +85,7 @@ defmodule Lagrange.Product.Names do
     end
   end
 
-  @doc "A `config_keys/0` option as `Spark.Options` validates it, the table's own keys dropped."
+  @doc false
   @spec schema(keyword()) :: keyword()
   def schema(spec), do: Keyword.drop(spec, @reads)
 end

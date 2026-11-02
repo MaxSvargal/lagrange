@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Lagrange.Product.Wiring.findings/1` names each place a product departs from
+  the standard shape, and a `departures` section on the definition records the
+  ones it keeps and why (`platform/FR-093`).
 - The Axonn name leaves what people see (`platform/FR-083`, `packages/lagrange_kernel/UPGRADING.md`): `Lagrange.Config.product_slug/0` names the join and challenge DNS labels and the passkey cookie, and `LAGRANGE_DB_SUPERUSER`, `LAGRANGE_DB_SUPERPASS`, `LAGRANGE_DB_AUTOSTART` are read before their `AXONN_` names until 2026-12-31.
 - `Lagrange.Platform.Migrations.migrate_moving/3` reads a contraction's `@moves`
   from its parsed source and takes only module names, so a `@moves` of tuples or
@@ -66,6 +69,15 @@
   there, so a product's config need not name it (`platform/FR-079`).
 
 ### Breaking
+
+- `Lagrange.Mailer.Identity.parse/1` leaves the documented API, with no outside
+  caller; a product reads `LAGRANGE_IDENTITY_FROM` through
+  `Lagrange.Product.Runtime.config/2`.
+
+- `Lagrange.Tenancy.download_export/2` takes `actor:` in place of `user_id:` and
+  answers `{:error, :signed_out}` for no actor and `{:error, :refused}` for an
+  actor it was not mailed to who is not a member (`platform/FR-094`).
+
 
 - `Lagrange.Effects`, `Lagrange.Effects.Outbox` (with `Lagrange.Effects.Outbox.enqueue/2`)
   and `Lagrange.Effects.Workers.RunEffect` are gone: use `Lagrange.Outbox` and

@@ -310,7 +310,7 @@ defmodule Lagrange.Tenancy.ExportTest do
       assert address == to_string(user.email)
       [_, token] = Regex.run(~r{http://localhost:4200/exports/(\S+)}, email.text_body)
 
-      assert {:ok, url} = Tenancy.download_export(token, user_id: user.id, ip: "203.0.113.7")
+      assert {:ok, url} = Tenancy.download_export(token, actor: user, ip: "203.0.113.7")
 
       assert %{status: 200, body: <<"PK", _::binary>>} =
                Req.get!(url, retry: false, decode_body: false)
@@ -329,6 +329,35 @@ defmodule Lagrange.Tenancy.ExportTest do
       )
 
       assert {:error, :expired} = Tenancy.download_export(token)
+    end
+
+    @tag subject: "tenancy/FR-031/download-is-the-owners"
+    test "only an address it was mailed to or a member downloads; each other is refused and unrecorded",
+         %{tenant: tenant, user: user} do
+      assert {:ok, run} = Tenancy.request_export(tenant.id, authorize?: false)
+      on_exit(fn -> Objects.delete_export(tenant.id, run.id) end)
+      assert :ok = perform_job(ExportTenant, %{"export_id" => run.id})
+      [email] = Enum.filter(mailbox(), &(&1.subject =~ "data export"))
+      [_, token] = Regex.run(~r{/exports/(\S+)}, email.text_body)
+
+      {stranger, _} = Generators.Accounts.confirmed_user()
+      {unconfirmed, _} = Generators.Accounts.user(email: "un#{user.email}")
+      {joined_later, _} = Generators.Accounts.confirmed_user()
+      {mailed_only, _} = Generators.Accounts.confirmed_user()
+      Generators.Accounts.membership(joined_later, tenant)
+      Ash.Seed.update!(run, %{recipients: [String.upcase(to_string(mailed_only.email))]})
+
+      assert {:error, :signed_out} = Tenancy.download_export(token)
+      assert {:error, :refused} = Tenancy.download_export(token, actor: stranger)
+      assert {:error, :refused} = Tenancy.download_export(token, actor: unconfirmed)
+
+      assert [] =
+               ExportDownload
+               |> Ash.Query.filter(export_id == ^run.id)
+               |> Ash.read!(authorize?: false)
+
+      assert {:ok, _} = Tenancy.download_export(token, actor: joined_later)
+      assert {:ok, _} = Tenancy.download_export(token, actor: mailed_only)
     end
 
     @tag subject: "Lagrange.Tenancy.Export/removes-archive-past-7-days"

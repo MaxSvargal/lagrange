@@ -8,7 +8,6 @@ dead LagrangeTestKit.Ports.stub_port/2
 dead LagrangeTestKit.Seed.seed!/2
 dead LagrangeTestKit.Shares.capacities/1
 dead LagrangeTestKit.Watchdog.after_suite/1
-dead LagrangeTestKit.migration_paths/0
 dead LagrangeTestKit.surface/0
 own-package LagrangeTestKit.ConnCase.as_owner/2
 own-package LagrangeTestKit.DataCase.errors_on/1
@@ -31,7 +30,6 @@ product LagrangeTestKit.Database.committed/3
 product LagrangeTestKit.Database.dead_run_databases/2
 product LagrangeTestKit.Database.remove_server/1
 product LagrangeTestKit.Database.stale_templates/3
-product LagrangeTestKit.Database.template_name/1
 product LagrangeTestKit.Events.listen/1
 product LagrangeTestKit.Owner.close/1
 product LagrangeTestKit.Owner.open/2

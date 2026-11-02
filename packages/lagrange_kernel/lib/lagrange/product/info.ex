@@ -18,7 +18,7 @@ defmodule Lagrange.Product.Info do
     end)
   end
 
-  @doc "The names the product declares in place of the ones its app derives."
+  @doc false
   @spec names(module()) :: keyword(String.t())
   def names(product) do
     for option <- [:role, :provisioner_role, :database, :test_database],

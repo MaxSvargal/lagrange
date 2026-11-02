@@ -65,6 +65,8 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
+      "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
       "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
         "takes an Ecto query); no Ash resource owns `oban_jobs`",

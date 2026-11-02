@@ -114,6 +114,7 @@ defmodule LagrangeTestKit.Database do
 
       true ->
         ensure_docker!()
+
         template =
           if opts[:build], do: template_name(Keyword.get(opts, :template, []), opts[:role])
 

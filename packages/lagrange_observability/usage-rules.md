@@ -12,6 +12,10 @@ funnel events.
   `Lagrange.Observability.check_names/1` reports one.
 - Hand `Lagrange.Observability.metrics/0` to the reporter; never build
   `Telemetry.Metrics` by hand for a declared event.
+- Mount `live_dashboard "/dashboard", metrics: Lagrange.Observability.Telemetry`;
+  `Telemetry.metrics/0` adds Phoenix, the VM and the repo, and it starts nothing. A module in
+  `config :lagrange_observability, :telemetry_modules` adds its own with
+  `metrics/0`, each naming an event of its `events/0`.
 - Declare an objective on the resource or flow; the alert rules come from
   `Lagrange.Observability.alert_rules/0`. Read them with `alerts/1`,
   `objectives/1` and `health/1`.

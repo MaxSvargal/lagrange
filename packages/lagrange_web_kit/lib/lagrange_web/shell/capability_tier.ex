@@ -139,6 +139,33 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
   end
 
   @doc """
+  The metrics of `events/0`, which `Lagrange.Observability.Telemetry` adds once
+  this module is in `config :lagrange_observability, :telemetry_modules`
+  (`platform/FR-094`).
+  """
+  @spec metrics() :: [Telemetry.Metrics.t()]
+  def metrics do
+    [established, changed] = events()
+
+    [
+      Telemetry.Metrics.counter("lagrange.web.capability_tier.established.count",
+        event_name: established,
+        tags: [:tier],
+        description: "Sessions by the capability tier their viewport admitted at mount"
+      ),
+      Telemetry.Metrics.counter("lagrange.web.capability_tier.changed.count",
+        event_name: changed,
+        tags: [:from, :to],
+        description: "Crossings of the editing threshold, by direction"
+      ),
+      Telemetry.Metrics.summary("lagrange.web.capability_tier.established.width_px",
+        event_name: established,
+        description: "Reported viewport width at mount, in CSS pixels"
+      )
+    ]
+  end
+
+  @doc """
   Reporter plus statement in one place (FR-009). The container always renders:
   it carries the hook and a stable live region.
 

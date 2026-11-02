@@ -92,7 +92,7 @@ defmodule Lagrange.Mailer.UnisenderGo.Credential do
     end
   end
 
-  @doc "The credential's row of the name table (`platform/FR-084`)."
+  @doc false
   @spec config_keys() :: {atom(), module(), keyword()}
   def config_keys do
     {:lagrange_kernel, __MODULE__,

@@ -62,7 +62,7 @@ defmodule LagrangeAdminWeb.Routes do
         backpex_routes()
 
         live_dashboard "/dashboard",
-          metrics: LagrangeAdminWeb.Telemetry,
+          metrics: Lagrange.Observability.Telemetry,
           on_mount: [
             {LagrangeAdminWeb.OperatorAuth, :require_operator},
             {LagrangeAdminWeb.Plugs.IdleTimeout, :check_idle}

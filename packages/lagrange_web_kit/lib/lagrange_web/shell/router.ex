@@ -146,6 +146,7 @@ defmodule LagrangeWeb.Shell.Router do
 
         get "/invitations/:id", InvitationController, :show
         post "/invitations/:id/accept", InvitationController, :accept
+        get "/exports/:token", ExportController, :show
       end
     end
   end

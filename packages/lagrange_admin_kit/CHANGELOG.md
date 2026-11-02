@@ -9,6 +9,10 @@
 
 ### Breaking
 
+- `LagrangeAdminWeb.Telemetry` is gone, with its `metrics/0` and `start_link/1`:
+  `metrics: Lagrange.Observability.Telemetry` replaces it, with no child to start
+  (`platform/FR-094`).
+
 - Operator sign-in and enrollment read `config :lagrange_kernel,
   :operator_password_auth?` and the kernel's identity keys.
 

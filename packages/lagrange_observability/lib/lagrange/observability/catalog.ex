@@ -82,12 +82,16 @@ defmodule Lagrange.Observability.Catalog do
   """
   @spec hand_written() :: [[atom()]]
   def hand_written do
-    for(
-      module <- Lagrange.Config.get_env(:lagrange_observability, :telemetry_modules, []),
-      Code.ensure_loaded?(module),
-      event <- module.events(),
-      do: event
-    ) ++ [[:lagrange, :observability, :reporter]]
+    for(module <- modules(), event <- module.events(), do: event) ++
+      [[:lagrange, :observability, :reporter]]
+  end
+
+  @doc "The loaded `config :lagrange_observability, :telemetry_modules` modules."
+  @spec modules() :: [module()]
+  def modules do
+    :lagrange_observability
+    |> Lagrange.Config.get_env(:telemetry_modules, [])
+    |> Enum.filter(&Code.ensure_loaded?/1)
   end
 
   @doc """

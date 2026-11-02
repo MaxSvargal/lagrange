@@ -1,7 +1,7 @@
 ## 1. Platform parts
 
-- [ ] 1.1 Move telemetry metrics to observability, and the health plug and export controller to web kit; verify `platform/FR-094/S1`, `S2` and `S3`; oracle: the export test passes as a member and is refused as a non-owner.
-- [ ] 1.2 Add the shape findings; verify `platform/FR-093/S1` and `S2`, and that the starter has none.
+- [x] 1.1 Move telemetry metrics to observability, and the health plug and export controller to web kit; verify `platform/FR-094/S1`, `S2` and `S3`; oracle: the export test passes as a member and is refused as a non-owner.
+- [x] 1.2 Add the shape findings; verify `platform/FR-093/S1` and `S2`, and that the starter has none.
 
 ## 2. Reelsberry
 

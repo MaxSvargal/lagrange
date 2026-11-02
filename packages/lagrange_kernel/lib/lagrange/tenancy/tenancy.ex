@@ -186,12 +186,14 @@ defmodule Lagrange.Tenancy do
 
   @doc """
   The archive's short-lived URL for an export link's `token`
-  (`tenancy/FR-031`), recording the download (`:user_id`, `:ip`). A token
-  that names no archive is `:not_found`; one whose link expired or whose
-  archive was removed is `:expired`.
+  (`tenancy/FR-031`), for `:actor` when it was mailed to their address or they
+  are a member of the organization, recording the download (`:actor`, `:ip`).
+  A token that names no archive is `:not_found`; one whose link expired or
+  whose archive was removed is `:expired`; nobody signed in is `:signed_out`,
+  and anyone else `:refused`.
   """
   @spec download_export(String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, :not_found | :expired | term()}
+          {:ok, String.t()} | {:error, :not_found | :expired | :signed_out | :refused | term()}
   defdelegate download_export(token, opts \\ []), to: Lagrange.Tenancy.Export, as: :download
 
   @doc "The Oban crontab of this context's sweeps."
