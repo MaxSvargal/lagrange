@@ -28,7 +28,7 @@ The same run hung. `ansible.builtin.shell` leaves stdin open when its `stdin` is
 
 `lagrange_env_differences` lives beside `lagrange_env_overlap` and reads the same rendered template, `lagrange_env_renames` and current file, through the same `_carried`. The role prints the rows from a task named for it, and `CheckReport` turns them into items. A conflict fails. A difference warns, because rotating a secret is legitimate. A URL compares decoded, because that is how the release reads it.
 
-It stays in the role's position, not `pre_tasks`, because the template reads role scope and an `always` task would refuse tagged runs. A real converge still changes earlier roles before it refuses, so `--check` is the step that sees conflicts before any change. `mix host.converge --check -- --tags release_env` asks only this.
+It stays in the role's position, not `pre_tasks`, because the template reads role scope and an `always` task would refuse tagged runs. A real converge still changes earlier roles before it refuses, so `--check` is the step that sees conflicts before any change. `mix host.converge --check -- --tags release_env` asks this too. The tag is not environment-only, and without `--check` it generates secrets, sets the platform database roles and stops an epmd off loopback.
 
 ### `mix host.status` gains readiness and nothing else
 

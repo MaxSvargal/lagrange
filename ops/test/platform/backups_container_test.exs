@@ -14,7 +14,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
 
   setup_all do
     {out, code} =
-      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+      Gatehouse.HeavyRun.turn("backups scenario", fn ->
         {_built, 0} =
           System.cmd(
             "docker",

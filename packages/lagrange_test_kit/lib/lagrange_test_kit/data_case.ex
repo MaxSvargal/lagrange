@@ -55,6 +55,7 @@ defmodule LagrangeTestKit.DataCase do
   @doc false
   def imports do
     quote do
+      @before_compile LagrangeTestKit.Shares
       import LagrangeTestKit.Config, only: [with_config: 2, without_config: 2]
       import LagrangeTestKit.Env, only: [with_env: 1]
       import LagrangeTestKit.Clock, only: [freeze: 0, freeze: 1, advance: 1]

@@ -1,0 +1,11 @@
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-935/S1
+    test: test/gatehouse/heavy_run_test.exs
+    app: gatehouse

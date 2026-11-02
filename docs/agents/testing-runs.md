@@ -4,6 +4,20 @@ Read this when choosing which tests to run, when two runs collide, when a
 run hangs, or before recording a speed. The run table is in
 [`testing.md`](testing.md).
 
+## Which run, and when
+
+**Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
+iterating run the failing tests, then `mix test.affected`, then the cheap
+gates. The full suite runs once, on the final head. (unenforced)
+
+**A machine runs one heavy run at a time** (`testing/FR-935`). `mix
+test.lanes`, `mix test.lanes --full`, `mix prepush`, a Molecule scenario and an
+image-building test hold loopback port 47047; a second waits and prints who
+holds it. A dead holder frees it, so nobody kills anything. Run other heavy
+work under `mix gatehouse.heavy -- COMMAND`, never a process that only sleeps
+on the port. Container tests stay out of a plain `mix test` and `mix
+test.affected` (`testing/FR-936`). (check: ops/test/tier_lanes_test.exs)
+
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to
@@ -91,8 +105,8 @@ false` would run in no shard at all.
 * **CI jobs declare `timeout-minutes`**, set several times above the
   measurement.
 * **`LagrangeTestKit.Watchdog`** is an ExUnit formatter, a suite's `watchdog:`:
-  a run that stops making progress prints what last
-  started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
+  a run that stops making progress prints what is
+  running and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `LAGRANGE_INTEGRATION_CLI=1`; `LAGRANGE_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 

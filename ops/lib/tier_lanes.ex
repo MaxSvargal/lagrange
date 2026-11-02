@@ -41,6 +41,16 @@ defmodule Ops.TierLanes do
         do: {tier[:tag], lane}
   end
 
+  @doc "Those of `tags` whose tier has a probe that answers no here."
+  @spec off([atom()]) :: [atom()]
+  def off(tags) do
+    for tier <- tiers(),
+        tier[:tag] in tags,
+        probe = tier[:probe],
+        probe.(System.get_env()) != true,
+        do: tier[:tag]
+  end
+
   @doc """
   Each of `tests` (relative to `root`) whose `@moduletag` names a tier with a
   gate lane here, with that tag: the tier lane runs it, and no plain or

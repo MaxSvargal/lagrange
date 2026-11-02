@@ -1,0 +1,75 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-104/S1
+    test: test/lagrange/engine/bound_expired_gate_migration_test.exs
+    app: lagrange_engine
+  - id: testing/FR-922/S2
+    test: test/lagrange_test_kit/watchdog_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-922/S4
+    test: test/lagrange_test_kit/watchdog_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-937/S1
+    test: test/lagrange_test_kit/shares_machine_claim_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-937/S2
+    test: test/lagrange_test_kit/shares_machine_claim_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-937/S3
+    test: test/lagrange_test_kit/shares_machine_claim_test.exs
+    app: lagrange_test_kit
+  - id: deployment/FR-200/S1
+    test: test/host_report_test.exs
+    app: lagrange_host
+  - id: deployment/FR-200/S2
+    test: test/host_report_test.exs
+    app: lagrange_host
+  - id: deployment/FR-200/S3
+    test: test/host_report_test.exs
+    app: lagrange_host
+  - id: deployment/FR-201/S1
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-201/S2
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-201/S3
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-211/S1
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-211/S2
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-211/S3
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-211/S4
+    test: test/restore_passphrases_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S1
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S2
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S3
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S4
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S5
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S6
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host

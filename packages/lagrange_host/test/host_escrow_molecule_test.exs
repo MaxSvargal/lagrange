@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
 
   @moduletag :integration_docker
   @moduletag :tmp_dir
-  @moduletag timeout: :timer.minutes(30)
+  @moduletag timeout: :timer.minutes(90)
 
   @tag subject: "deployment/FR-148/S1"
   test "the escrow scenario captures a declared setting as ciphertext and restores it",
@@ -46,7 +46,7 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
     end
 
     result =
-      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+      Gatehouse.HeavyRun.turn("escrow scenario", fn ->
         LagrangeHost.Molecule.run(config, root, "escrow", runner: runner)
       end)
 

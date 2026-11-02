@@ -12,7 +12,13 @@ defmodule Mix.Tasks.Host.Converge do
   read-back really failed. It names what a task's failure could not prove, because an earlier
   task of its role did not really run, and each name of the release environment a converge
   would change, without a value (`deployment/FR-197`, `deployment/FR-198`). A rename conflict
-  fails it. `mix host.converge --check -- --tags release_env` asks about the environment only.
+  fails it.
+
+  `mix host.converge --check -- --tags release_env` asks about the environment, and its
+  read-backs of the secrets and the release still run. The tag is not environment-only.
+  Without `--check` it also generates a missing secret, writes the file, boots the release,
+  sets the platform database roles and stops an epmd that listens off loopback.
+  `pg-upgrade.sh` relies on that.
 
   `--dry-run` prints the command and the hosts, then
   runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`

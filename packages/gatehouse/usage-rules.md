@@ -13,8 +13,12 @@
   runner: exit 0 when it passes or only reports, 1 when it blocks. Copy that
   runner's config from `deps/gatehouse/priv/runners/` to the project root:
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
-- `mix gatehouse.fix` runs each failed step's fix; a step whose fix is text
-  prints it.
+- `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
+  failed; a step whose fix is text prints it.
+- `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
+  a second one waits and prints who holds it. Wrap another heavy command in
+  `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
+  containers takes `Gatehouse.HeavyRun.turn/2`.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the

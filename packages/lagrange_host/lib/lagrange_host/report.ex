@@ -60,14 +60,29 @@ defmodule LagrangeHost.Report do
   @spec stream(keyword()) :: Enumerable.t() | Collectable.t()
   def stream(opts), do: if(opts[:json], do: IO.stream(:stderr, :line), else: IO.stream())
 
-  @doc "Prints `items` and raises naming the last failing item's next command, if any fails."
-  @spec finish(String.t(), [item()], keyword()) :: :ok
-  def finish(task, items, opts) do
+  @doc """
+  Prints `items` and raises naming the last failing item's next command, if any fails.
+  `failure` may set the raise's `:headline`, printed before the named item, and `:exit_status`.
+  """
+  @spec finish(String.t(), [item()], keyword(), keyword()) :: :ok
+  def finish(task, items, opts, failure \\ []) do
     IO.write(render(items, opts))
 
     case Enum.filter(items, &(&1.status == "fail")) do
-      [] -> :ok
-      failed -> Mix.raise("#{task}: #{List.last(failed).detail}; next: #{List.last(failed).next}")
+      [] ->
+        :ok
+
+      failed ->
+        last = List.last(failed)
+
+        what =
+          if failure[:headline],
+            do: "#{failure[:headline]}: #{last.item} #{last.detail}",
+            else: last.detail
+
+        Mix.raise("#{task}: #{what}; next: #{last.next}",
+          exit_status: Keyword.get(failure, :exit_status, 1)
+        )
     end
   end
 

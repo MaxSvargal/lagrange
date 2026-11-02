@@ -2,19 +2,29 @@
 
 ## Unreleased
 
+### Breaking
+
+- `LagrangeHost.DockerDisk` is gone. `LagrangeHost.Molecule.run/4` takes its turn through `Gatehouse.HeavyRun` where Gatehouse is loaded; another caller wraps its work in `Gatehouse.HeavyRun.turn/2`.
+
+### Changed
+
+- The restore drill compares permanent tables only. A physical restore empties every unlogged table, so a row in one, such as `oban_peers` on any Oban product, no longer fails the drill.
+- `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).
+- A row of `lagrange_generated_secrets` marked `irreplaceable: true` is no longer generated once the release environment exists: a converge stops before generating anything, after renamed files are adopted, names each secret, and points at the escrow and the restore page. A fresh host still generates, and a restore or `--check` does not refuse. A product must mark its own rows: until it does, nothing changes for it (`deployment/FR-212`).
+- A converge refuses to generate a backup passphrase where the file that carries it exists: `pgbackrest.conf` for `PGBACKREST_CIPHER_PASS`, the restic environment for `RESTIC_PASSWORD`, the rclone environment for `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT`. It stops before any secret is generated or any of those files rewritten, names each, and points at the escrow and the restore page. A fresh host still generates, and `--check` does not refuse (`deployment/FR-211`).
+- A restore refuses to generate a backup passphrase. It fails naming each of `PGBACKREST_CIPHER_PASS`, `RESTIC_PASSWORD`, `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` that is missing, before any backup secret is written (`deployment/FR-201`).
+- `mix host.deploy` separates the cutover from the checks after it: a failed cutover exits 1, and a good cutover whose later check failed exits 3 and warns not to deploy again. Both stay non-zero (`deployment/FR-200`).
 - `mix host.escrow_init` creates a product's operator and recovery age keys at mode 0600 outside the repository and writes `.sops.yaml`. It refuses over what exists and prints no private key (`deployment/FR-149`). The `escrow` role creates `ops/secrets` itself.
 - The `escrow` tag captures each name in `lagrange_operator_settings` that the release environment sets, encrypted, so a restore on a new host keeps a setting no converge can regenerate. Its read-back checks that every value under `secrets` is ciphertext (`deployment/FR-148`).
 - A converge that rewrites the release environment keeps the replaced file at `/etc/<product>/<product>.env.previous`, with its mode and owner. The first converge that changes nothing, once the file holds no rename overlap, removes it (`deployment/FR-146`).
 - `release.sh activate` dumps the product's database through `<product>-backup-before-setup.service` before setup. A failed dump stops the deploy with the old release serving; with backups off the backups role removes the unit, and the deploy says it took none. The cutover sudoers gains a line, so converge before deploying this release (`deployment/FR-145`).
 - An in-place restore refuses while any product's slot or single unit is not stopped, naming the unit. `lagrange_backup_platform_units` replaces `lagrange_backup_platform_unit` (`deployment/FR-147`).
-- `mix host.converge --check` exits non-zero when a read-back really failed or a refusal stopped it, and warns of what it could not prove (`deployment/FR-197`). It names every rename conflict at once and each release-environment name a converge would change, with what decides it and no value (`deployment/FR-198`). `mix host.converge --check -- --tags release_env` asks only that.
+- `mix host.converge --check` exits non-zero when a read-back really failed or a refusal stopped it, and warns of what it could not prove (`deployment/FR-197`). It names every rename conflict at once and each release-environment name a converge would change, with what decides it and no value (`deployment/FR-198`). `mix host.converge --check -- --tags release_env` asks that, and that tag without `--check` also generates secrets, sets the platform database roles and stops an epmd off loopback.
 - `mix host.status` reports the product's ready unit (`deployment/FR-198`). A host gets it at its next converge.
 - A check on a fresh host no longer waits forever on an empty crypt secret in `backups` (`deployment/FR-197`).
 - A variable two `roles.exs` manifests set is written once to `extensions.yml`, the later manifest winning, and `Playbook.derive/7` takes the values the name table decides (`deployment/FR-199`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
-- `LagrangeHost.DockerDisk.one_at_a_time/2` runs a disk-heavy container test once no
-  other on the machine is inside; the host's container tests use it (`testing/FR-935`).
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
 - `mix services.outdated` names each `LAGRANGE_*` pin behind
   a newer patch of its series and prints the lines to paste. It reads the

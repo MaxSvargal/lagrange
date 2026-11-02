@@ -3,7 +3,8 @@ defmodule LagrangeTestKit.Watchdog do
   A wall clock over the whole run (`testing/FR-922`), as an ExUnit formatter,
   because `:timeout` does not bound `setup_all` and `trace: true` sets every
   timeout to `:infinity`. A run with no test event for the ceiling prints what
-  last started and halts. A running test's larger `timeout` holds it off.
+  each open module is doing and halts. A running test's larger `timeout` holds
+  it off.
 
   The ceiling is 900 000 ms, or 1 800 000 ms when `:integration_cli` is on.
   `LAGRANGE_TEST_SILENCE_MS` overrides it for one run and `0` turns it off.
@@ -36,14 +37,14 @@ defmodule LagrangeTestKit.Watchdog do
 
   @impl true
   def init(_opts) do
-    state = %{silence_ms: silence_ms(), test_ms: nil, timer: nil, last: "the suite starting"}
+    state = %{silence_ms: silence_ms(), test_ms: nil, timer: nil, running: %{}}
     {:ok, arm(Map.merge(state, %{started: now(), modules: %{}, files: %{}}))}
   end
 
   @impl true
   def handle_cast({:module_started, module}, state) do
     state = %{state | modules: Map.put(state.modules, module.name, now())}
-    {:noreply, arm(%{state | last: "#{inspect(module.name)} (module setup)"})}
+    {:noreply, arm(doing(state, module.name, "(module setup)"))}
   end
 
   def handle_cast({:module_finished, module}, state) do
@@ -56,7 +57,8 @@ defmodule LagrangeTestKit.Watchdog do
         {min(first, started), now(), reason || slow}
       end)
 
-    {:noreply, arm(%{state | modules: modules, files: files})}
+    running = Map.delete(state.running, module.name)
+    {:noreply, arm(%{state | modules: modules, files: files, running: running})}
   end
 
   def handle_cast({:suite_finished, _times}, state) do
@@ -66,10 +68,15 @@ defmodule LagrangeTestKit.Watchdog do
 
   def handle_cast({:test_started, test}, state) do
     test_ms = if is_integer(test.tags[:timeout]), do: test.tags[:timeout]
-    {:noreply, arm(%{state | last: "#{inspect(test.module)} #{test.name}", test_ms: test_ms})}
+    {:noreply, arm(doing(%{state | test_ms: test_ms}, test.module, test.name))}
   end
 
-  def handle_cast({:test_finished, _test}, state), do: {:noreply, arm(%{state | test_ms: nil})}
+  def handle_cast({:test_finished, test}, state) do
+    state =
+      doing(%{state | test_ms: nil}, test.module, "(between tests or in its module on_exit)")
+
+    {:noreply, arm(state)}
+  end
 
   def handle_cast(_event, state), do: {:noreply, arm(state)}
 
@@ -90,7 +97,7 @@ defmodule LagrangeTestKit.Watchdog do
 
     ** (#{inspect(__MODULE__)}) no test event for #{allowed_ms(state.silence_ms, state.test_ms)}ms.
 
-    Last thing to start: #{state.last}
+    #{report(state)}
 
     Nothing has finished since. ExUnit's own `:timeout` does not cover
     `setup_all`, and `--trace` (which `--slowest` implies) disables it
@@ -105,6 +112,17 @@ defmodule LagrangeTestKit.Watchdog do
   end
 
   def handle_info(_message, state), do: {:noreply, state}
+
+  @doc false
+  @spec report(map()) :: String.t()
+  def report(%{running: running}) when map_size(running) == 0, do: "No test module is running."
+
+  def report(%{running: running}),
+    do:
+      "Running:\n" <> (running |> Map.values() |> Enum.sort() |> Enum.map_join("\n", &"  #{&1}"))
+
+  defp doing(state, module, what),
+    do: %{state | running: Map.put(state.running, module, "#{inspect(module)} #{what}")}
 
   @doc false
   @spec timing_path() :: Path.t()
