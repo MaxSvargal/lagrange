@@ -8,6 +8,7 @@ defmodule LagrangeHost.Molecule do
 
   @image "lagrange-molecule-host"
   @user "lima"
+  @heavy_run Gatehouse.HeavyRun
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
@@ -55,8 +56,8 @@ defmodule LagrangeHost.Molecule do
   end
 
   defp in_turn(label, fun) do
-    if Code.ensure_loaded?(Gatehouse.HeavyRun),
-      do: apply(Gatehouse.HeavyRun, :turn, [label, fun]),
+    if Code.ensure_loaded?(@heavy_run),
+      do: apply(@heavy_run, :turn, [label, fun]),
       else: fun.()
   end
 
