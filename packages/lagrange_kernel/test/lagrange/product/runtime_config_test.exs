@@ -2,6 +2,7 @@ defmodule Lagrange.Product.RuntimeConfigTest do
   @moduledoc "One call reads the platform's runtime settings (`platform/FR-087`)."
   use ExUnit.Case, async: true
 
+  import LagrangeTestKit.Config, only: [with_config: 2]
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Product.Runtime
@@ -64,6 +65,22 @@ defmodule Lagrange.Product.RuntimeConfigTest do
       assert config[Settings] == [count: 3]
       assert config[:identity_from] == {"Example", "noreply@example.test"}
       assert config[:token_signing_secret] == "not-a-secret"
+    end
+
+    @tag subject: "platform/FR-087/S1/an-unset-port-leaves-the-listener-to-conf"
+    test "an unset PORT leaves http to config/*.exs, and a set one listens on it" do
+      endpoint = Lagrange.Platform.Kernel
+      with_config(:lagrange_web_kit, endpoint: endpoint)
+
+      with_env([{"PORT", nil}])
+
+      refute Keyword.has_key?(
+               Runtime.config(Product, :dev)[:lagrange_kernel][endpoint] || [],
+               :http
+             )
+
+      with_env([{"PORT", "4100"}])
+      assert Runtime.config(Product, :dev)[:lagrange_kernel][endpoint][:http][:port] == 4100
     end
   end
 
