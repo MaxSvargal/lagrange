@@ -109,8 +109,7 @@ defmodule LagrangeHost.HostProductsTest do
              #!/bin/sh
              # Managed by Ansible (role backups).
              set -eu
-             restic backup --one-file-system /var/lib/axonn/tenants
-             exec restic forget --keep-hourly 48 --keep-daily 35
+             exec restic --retry-lock 6h backup --one-file-system /var/lib/axonn/tenants
              """
     end
   end

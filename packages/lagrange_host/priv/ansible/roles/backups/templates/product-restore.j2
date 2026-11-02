@@ -155,9 +155,9 @@ files)
     install -d "$to"
   fi
   if [ -n "$path" ]; then
-    exec restic restore "$snapshot" --target "$to" --include "$data_root/$path"
+    exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} restore "$snapshot" --target "$to" --include "$data_root/$path"
   fi
-  exec restic restore "$snapshot" --target "$to"
+  exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} restore "$snapshot" --target "$to"
   ;;
 *) usage ;;
 esac
