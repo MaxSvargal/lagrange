@@ -64,3 +64,22 @@ Mix compiles the project when it cannot find a dependency's task, and a definiti
 in a real product. Axonn already declares `billing do payments(...)` and Reelsberry has no payments,
 so nothing on the current upgrade path needs it. Making it work would mean parsing a product source
 before Mix can load the upgrader, for no product.
+
+### The flush's condition holds when its input failed
+
+Ansible evaluates a `meta` task's `when:` in the strategy, not in a worker, so a failure there is
+not a task result the play's `ignore_errors` can catch: the whole run stops. Under `--check` on a
+fresh host the accounts role has created nothing, so `lagrange_uid` is undefined and the `stat`
+before the flush fails with no `stat` key. `| default(false)` is the form the role's handler already
+uses for this same register.
+
+A real converge is unchanged: the `stat` always succeeds there, so the value is what it was.
+`swap_and_oom.yml` holds the only `meta` task in the roles with a `when:`, so no other task has this
+fault. On a fresh container, `--check` against Reelsberry's playbook stopped at task 222 before the
+change and ran all 499 tasks to the recap, exit 0, after it, with its other failures ignored as the
+play intends.
+
+### The rehearsal reads the core from the pin file
+
+`--with ansible-core==<pin>` comes from the file `tools.pin` that the converge already reads, so a
+rehearsal and a converge cannot name two versions. `kernel_only` passes on it.

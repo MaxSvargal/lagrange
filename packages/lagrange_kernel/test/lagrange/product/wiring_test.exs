@@ -599,7 +599,12 @@ defmodule Lagrange.Product.WiringTest do
         "apps/remote/mix.exs" => ~S"def aliases, do: [test: &Own.suite/1]"
       })
 
-      assert ["apps/asking/mix.exs", "apps/elsewhere/mix.exs", "apps/remote/mix.exs", "apps/starting/mix.exs"] =
+      assert [
+               "apps/asking/mix.exs",
+               "apps/elsewhere/mix.exs",
+               "apps/remote/mix.exs",
+               "apps/starting/mix.exs"
+             ] =
                root |> Wiring.findings() |> Enum.map(&elem(&1, 0)) |> Enum.sort()
     end
 

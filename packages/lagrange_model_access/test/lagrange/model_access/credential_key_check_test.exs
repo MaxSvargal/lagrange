@@ -1,20 +1,16 @@
 defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
   @moduledoc "The doctor applies the rule the boot applies to the credential key (`platform/FR-073`)."
-  # Sync: app_env, node_global -- the key is the node's application env and the doctor's
-  # `Declaration.load!/0` writes a persistent term.
+  # Sync: app_env, node_global -- the key is the node's application env, and the doctor writes a persistent term.
   use ExUnit.Case, async: false
+
+  import LagrangeTestKit.State, only: [global_config: 2]
 
   alias Lagrange.Platform.Application, as: Platform
 
   @check "Lagrange.ModelAccess.Extension.credential_key"
   @short Base.encode64(String.duplicate("k", 35))
 
-  setup do
-    held = Application.get_env(:ash_sandbox, AshSandbox.EncryptedSecret)
-    on_exit(fn -> Application.put_env(:ash_sandbox, AshSandbox.EncryptedSecret, held) end)
-  end
-
-  defp key(value), do: Application.put_env(:ash_sandbox, AshSandbox.EncryptedSecret, key: value)
+  defp key(value), do: global_config(:ash_sandbox, [{AshSandbox.EncryptedSecret, key: value}])
 
   defp result, do: Enum.find(Platform.diagnose(), &(&1.check == @check))
 
@@ -51,7 +47,7 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
   @tag scenario: "platform/FR-073/S2"
   @tag subject: "platform/FR-073/S2/credential-key-unset"
   test "a release holding no key has nothing to check, as at boot" do
-    Application.delete_env(:ash_sandbox, AshSandbox.EncryptedSecret)
+    global_config(:ash_sandbox, [{AshSandbox.EncryptedSecret, []}])
 
     assert %{status: :ok} = result()
   end

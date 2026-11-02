@@ -9,5 +9,5 @@
 
 ## 2. Rehearsal
 
-- [ ] 2.1 Let `mix host.converge --check` pass the flush on a fresh host. Verify: test keyed `deployment/FR-096/S4`, and `--check` on a fresh container reaches past `confinement`.
-- [ ] 2.2 Pin `ansible-core` in the Molecule run from `tools.pin`. Verify: test keyed `deployment/FR-096/S5`, and a Molecule run on the pin.
+- [x] 2.1 Let `mix host.converge --check` pass the flush on a fresh host. Verify: test keyed `deployment/FR-096/S4`, and `--check` on a fresh container reaches past `confinement`.
+- [x] 2.2 Pin `ansible-core` in the Molecule run from `tools.pin`. Verify: test keyed `deployment/FR-096/S5`, and a Molecule run on the pin.

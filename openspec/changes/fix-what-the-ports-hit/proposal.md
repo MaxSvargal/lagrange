@@ -29,6 +29,8 @@ finding in a product:
 - `Lagrange.Billing.Payments.provider/0` and `offered/0` take no argument and read currency and
   provider from the running product.
 - `move_payments` and its helpers are gone from the upgrader.
+- The flush's `when:` reads `lagrange_user_runtime.stat.exists | default(false)`.
+- The Molecule run takes `--with ansible-core==<pin>` from `tools.pin`.
 
 ## Non-Goals
 
@@ -37,7 +39,8 @@ finding in a product:
 
 ## Impact
 
-`lagrange_test_kit`, `lagrange_kernel`, `lagrange_model_access` and `lagrange_billing` change. A
+`lagrange_test_kit`, `lagrange_kernel`, `lagrange_model_access`, `lagrange_billing` and
+`lagrange_host` change. A
 single-product release gets the same provider and offer as before.
 
 ## Consumers
