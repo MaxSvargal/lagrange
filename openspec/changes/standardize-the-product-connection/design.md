@@ -427,7 +427,7 @@ Decisions section 7 took in place of a question.
 - A `subject:` string naming `Lagrange.Platform.Application.oban_config/` moves with the call, because `mix prepush` reads it.
 - Sources are included from `apps/*` as well as `Mix.Project.apps_paths/0`, so the step sees an umbrella from whichever project runs it.
 - The step keys to commit `e44ff055`, the plan's base.
-- `platform/FR-069` holds no second name, and `platform/FR-079/S2` names `LagrangeTestKit.start_platform/1` in the helper. Both are in this change's delta.
+- `platform/FR-103` holds no second name, and `platform/FR-079/S2` names `LagrangeTestKit.start_platform/1` in the helper. Both are in this change's delta.
 - 7.1's oracle excludes the product's own `/exports/:token` route. The web kit now mounts it (port task 2.2), so the route is shadowed and its test redirects to sign-in. The upgrade leaves the route in place, since deleting a product's controller is the port's call. The oracle removes those three lines by hand on the copy and runs `mix prepush` there.
 
 - **The test kit and the engine reach the kernel by `Module.concat`.** Neither declares the

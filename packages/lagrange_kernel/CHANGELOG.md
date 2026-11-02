@@ -197,7 +197,7 @@
   so a product that still lists the guard itself boots unchanged.
 - `Lagrange.Platform.Config.product_name/0` defaults to the declared identity
   name instead of `"Lagrange"`; the MCP `serverInfo.name`, the admin root's
-  `data-app` and the identity mail's brand read it (`platform/FR-069`). The
+  `data-app` and the identity mail's brand read it (`platform/FR-103`). The
   sign-in banner shows `product_name:` when it is configured and no text
   otherwise.
 - `boot!/0` also refuses to boot when `identity_base_url`, `identity_from` or

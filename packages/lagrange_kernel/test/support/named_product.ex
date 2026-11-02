@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Test.NamedProduct do
-  @moduledoc "A product that differs from the fixture by its name (`platform/FR-069`)."
+  @moduledoc "A product that differs from the fixture by its name (`platform/FR-103`)."
 
   @spec named(String.t()) :: module()
   def named(name) do

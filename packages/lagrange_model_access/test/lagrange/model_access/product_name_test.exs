@@ -11,13 +11,13 @@ defmodule Lagrange.ModelAccess.ProductNameTest do
 
   @moduletag :tmp_dir
 
-  @tag scenario: "platform/FR-069/S1"
+  @tag scenario: "platform/FR-103/S1"
   test "the declared identity name shows on the passkey prompt, the TOTP issuer and the MCP server",
        %{tmp_dir: tmp_dir} do
     assert surfaces(tmp_dir) == List.duplicate("Fixture", 4)
   end
 
-  @tag scenario: "platform/FR-069/S2"
+  @tag scenario: "platform/FR-103/S2"
   test "the product's declared name holds on every surface", %{tmp_dir: tmp_dir} do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       :product => Lagrange.Platform.Test.NamedProduct.named("Axonn")

@@ -72,7 +72,7 @@ does not use `Lagrange.Product`, and list every failing check in one message
 without git refuses to boot too.
 
 Every name a person reads (page titles, passkey prompts, the TOTP issuer, mail
-and the MCP server) is the product's declared identity name (`platform/FR-069`).
+and the MCP server) is the product's declared identity name (`platform/FR-103`).
 
 `Lagrange.Tenancy.Tenant` and `Lagrange.Assets.Asset` read their keys at compile
 time. The object store, the storage root, the mailer and the token signing

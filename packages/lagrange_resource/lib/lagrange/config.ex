@@ -107,7 +107,7 @@ defmodule Lagrange.Config do
   def product_app, do: :lagrange_kernel |> fetch_env!(:product) |> Application.get_application()
 
   @doc """
-  The name a person reads for the product (`platform/FR-069`): the configured
+  The name a person reads for the product (`platform/FR-103`): the configured
   product's declared identity name.
   """
   @spec product_name() :: String.t()

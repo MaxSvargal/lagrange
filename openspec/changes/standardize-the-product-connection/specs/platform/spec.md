@@ -3,7 +3,7 @@
 ### Requirement: `platform/FR-069` — one product name wherever a person sees one
 
 **Reason**: `product_name:` goes, so the scenario of its override has no subject and a MODIFIED block may not drop it.
-**Migration**: re-added under the same id below, with the declared identity name as the only name.
+**Migration**: `platform/FR-103` holds the declared identity name as the only name.
 
 ## MODIFIED Requirements
 
@@ -76,18 +76,18 @@ sets.
 
 ## ADDED Requirements
 
-### Requirement: `platform/FR-069` — one product name wherever a person sees one
+### Requirement: `platform/FR-103` — one product name wherever a person sees one
 
 Every product name the platform shows a person or a client (page titles,
 the passkey relying-party name, the TOTP issuer, the mail sender name, the
 MCP `serverInfo.name` and the admin root's `data-app`) SHALL be the declared
 identity name. No config key SHALL hold a second name.
 
-#### Scenario: the declared name shows {#platform/FR-069/S1}
+#### Scenario: the declared name shows {#platform/FR-103/S1}
 - **WHEN** a product declares identity name "Reelsberry"
 - **THEN** the sign-in page title, the passkey prompt, the TOTP issuer and the MCP `serverInfo.name` all read "Reelsberry"
 
-#### Scenario: another declared name shows everywhere {#platform/FR-069/S2}
+#### Scenario: another declared name shows everywhere {#platform/FR-103/S2}
 - **WHEN** a product declares identity name "Axonn"
 - **THEN** every surface listed reads "Axonn"
 

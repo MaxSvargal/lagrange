@@ -35,7 +35,7 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
 
   setup do
     suite = Application.get_env(:lagrange_kernel, Suite)
-    on_exit(fn -> Application.put_env(:lagrange_kernel, Suite, suite) end)
+    on_exit(fn -> Application.put_all_env(lagrange_kernel: [{Suite, suite}]) end)
   end
 
   @tag scenario: "testing/FR-922/S3"
