@@ -254,7 +254,9 @@ defmodule LagrangeTestKit do
   the application is still down when its helper calls this. Options: `product:`, every
   `start/1` option, and `config:`, `{app, key, value}` rows that replace a fake. The network
   guard and the watchdog are on unless `guard:` or `watchdog:` replaces one or is `false`.
-  `reaper:` and `sweeper:` default to what the product's extensions name.
+  `reaper:` and `sweeper:` default to what the product's extensions name. `migrations:`
+  defaults to the framework's and those of the apps of the product: its own, the project's and
+  the umbrella's siblings the project depends on, wherever the helper runs from.
   """
   @spec start_platform(keyword()) :: :ok
   def start_platform(opts) do
@@ -263,7 +265,7 @@ defmodule LagrangeTestKit do
 
     migrations =
       Keyword.get_lazy(opts, :migrations, fn ->
-        Enum.uniq(migration_paths() ++ own_migrations())
+        Enum.uniq(migration_paths() ++ product_migrations(product))
       end)
 
     prepared =
@@ -296,9 +298,20 @@ defmodule LagrangeTestKit do
     if level = Application.get_env(:logger, :level), do: Logger.configure(level: level)
   end
 
-  defp own_migrations do
-    path = Path.expand("priv/repo/migrations")
-    if File.dir?(path), do: [path], else: []
+  @doc false
+  @spec product_migrations(module()) :: [Path.t()]
+  def product_migrations(product) do
+    siblings = for dep <- Mix.Dep.cached(), dep.opts[:in_umbrella], do: dep.app
+
+    apps =
+      [Application.get_application(product), Mix.Project.config()[:app] | siblings]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+    for app <- apps,
+        path = Application.app_dir(app, "priv/repo/migrations"),
+        File.dir?(path),
+        do: path
   end
 
   @doc """
