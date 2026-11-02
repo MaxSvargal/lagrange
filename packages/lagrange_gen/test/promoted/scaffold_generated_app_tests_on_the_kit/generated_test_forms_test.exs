@@ -58,7 +58,7 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.GeneratedTestForms
   @hygiene [
     sleep: ~r/Process\.sleep|:timer\.sleep/,
     polls: ~r/\bEventually\b|\bwait_until\b|\beventually\(|monotonic_time\([^)]*\)\s*\+/,
-    put_env: ~r/Application\.(put_env|delete_env)/,
+    put_env: ~r/Application\.(put_env|put_all_env|delete_env)/,
     os_env: ~r/System\.(put_env|delete_env)/,
     process_internals: ~r/:sys\.(get_state|replace_state)|:erlang\.trace|:dbg\./,
     wall_clock:
