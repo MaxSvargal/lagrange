@@ -330,9 +330,17 @@ defmodule Gatehouse.Gates do
   not pass. `precommit` runs scoped by the diff; any other gate runs whole,
   skipping the steps its ledger records as passed on a tree this one cannot
   have changed for them (`run_with_ledger/3`),
-  inside a test-closure snapshot when the project configures `tests:`.
+  inside a test-closure snapshot when the project configures `tests:`. A
+  `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
   """
-  def main(gate, config \\ Config.read()) do
+  def main(gate, config \\ Config.read())
+
+  def main(:prepush, config),
+    do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(:prepush, config) end)
+
+  def main(gate, config), do: run_gate(gate, config)
+
+  defp run_gate(gate, config) do
     Gatehouse.Budget.export_child_env()
     root = Config.root()
     changed = if gate == :precommit, do: :diff, else: nil

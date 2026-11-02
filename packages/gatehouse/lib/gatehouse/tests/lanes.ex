@@ -105,7 +105,8 @@ defmodule Gatehouse.Tests.Lanes do
   `mix gatehouse.lanes`: every base lane, partitioned. `--full` records passes
   and fails on a closure miss; `--set NAME` runs the table's named lanes;
   `--dry-run` prints the lanes and their env and runs nothing. Other args
-  replace every lane's args.
+  replace every lane's args. Every suite, with or without `--full`, is a heavy
+  run (`testing/FR-935`).
   """
   def main(args, opts \\ []) do
     if Enum.any?(args, &(&1 in ["--help", "-h"])), do: usage(), else: lanes_main(args, opts)
@@ -142,9 +143,19 @@ defmodule Gatehouse.Tests.Lanes do
       end
 
     cond do
-      dry_run? -> print(lanes)
-      lanes == [] -> Mix.shell().info("lanes: none to run")
-      true -> run(lanes, selection, Keyword.merge([root: root, table: table], opts))
+      dry_run? ->
+        print(lanes)
+
+      lanes == [] ->
+        Mix.shell().info("lanes: none to run")
+
+      args in [[], ["--full"]] ->
+        Gatehouse.HeavyRun.hold(Enum.join(["mix test.lanes" | args], " "), fn ->
+          run(lanes, selection, Keyword.merge([root: root, table: table], opts))
+        end)
+
+      true ->
+        run(lanes, selection, Keyword.merge([root: root, table: table], opts))
     end
   end
 

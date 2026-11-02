@@ -1,0 +1,157 @@
+defmodule Gatehouse.HeavyRun do
+  @moduledoc """
+  One heavy run at a time on this machine (`testing/FR-935`): a full suite, a
+  push gate, a Molecule scenario or an image build. The lock is a listening
+  loopback port, so the kernel frees it when its holder dies and nothing can
+  outlive the work. A record beside the port says who holds it, for a waiter
+  to print; the port alone decides.
+
+  `hold/2` is a whole run: its OS children are inside it and do not wait on
+  it. `turn/2` is one scenario or image build: inside a run it takes turns with
+  the run's other scenarios on a second port, and alone it takes the machine's
+  port. `GATEHOUSE_HEAVY_PORT` moves both ports, for a test.
+  """
+
+  @port 47_047
+  @port_env "GATEHOUSE_HEAVY_PORT"
+  @inside_env "GATEHOUSE_HEAVY_RUN"
+  @retry_ms 1_000
+  @note_every_ms 60_000
+
+  @doc """
+  Runs `fun` as the machine's one heavy run, waiting for the port, or at once
+  when an ancestor process, or this one, already holds it.
+  """
+  @spec hold(String.t(), (-> result)) :: result when result: term()
+  def hold(label, fun) do
+    if inside?() do
+      fun.()
+    else
+      locked(port(), label, fn token ->
+        System.put_env(@inside_env, token)
+
+        try do
+          fun.()
+        after
+          System.delete_env(@inside_env)
+        end
+      end)
+    end
+  end
+
+  @doc "Runs `fun` once no other scenario of this run, or else no other heavy run, is inside."
+  @spec turn(String.t(), (-> result)) :: result when result: term()
+  def turn(label, fun) do
+    port = if inside?(), do: port() + 1, else: port()
+    locked(port, label, fn _token -> fun.() end)
+  end
+
+  defp locked(port, label, fun) do
+    socket = take(port, label, nil)
+    token = write_record(port, label)
+
+    try do
+      fun.(token)
+    after
+      File.rm(record_path(port))
+      :gen_tcp.close(socket)
+    end
+  end
+
+  defp take(port, label, noted) do
+    case listen(port) do
+      {:ok, socket} ->
+        socket
+
+      {:error, :eaddrinuse} ->
+        noted = note(port, label, noted)
+        Process.sleep(@retry_ms)
+        take(port, label, noted)
+
+      {:error, reason} ->
+        raise "cannot take the heavy run lock on port #{port}: #{:inet.format_error(reason)}"
+    end
+  end
+
+  defp listen(port), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false, backlog: 1)
+
+  defp note(port, label, noted) do
+    now = System.monotonic_time(:millisecond)
+    holder = holder(port)
+
+    case noted do
+      {^holder, at} when now - at < @note_every_ms ->
+        noted
+
+      _ ->
+        IO.puts(:stderr, "heavy run: #{label} is waiting for #{holder}")
+        {holder, now}
+    end
+  end
+
+  defp holder(port) do
+    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- read_record(port),
+         true <- alive?(pid) do
+      "#{label} (pid #{pid}, in #{dir}, since #{since})"
+    else
+      _ -> "a process with no record; find it with: lsof -nP -iTCP:#{port} -sTCP:LISTEN"
+    end
+  end
+
+  defp alive?(pid), do: match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+
+  defp inside? do
+    with token when is_binary(token) <- System.get_env(@inside_env),
+         %{"token" => ^token} <- read_record(port()),
+         {:error, :eaddrinuse} <- listen(port()) do
+      true
+    else
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        false
+
+      _ ->
+        false
+    end
+  end
+
+  defp port do
+    case System.get_env(@port_env) do
+      nil -> @port
+      port -> String.to_integer(port)
+    end
+  end
+
+  defp write_record(port, label) do
+    token = "#{System.pid()}-#{System.os_time()}"
+    path = record_path(port)
+    File.mkdir_p!(Path.dirname(path))
+
+    record = %{
+      token: token,
+      label: label,
+      pid: System.pid(),
+      dir: File.cwd!(),
+      since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    }
+
+    temporary = "#{path}.#{token}"
+    File.write!(temporary, JSON.encode!(record))
+    File.rename!(temporary, path)
+    token
+  end
+
+  defp read_record(port) do
+    with {:ok, text} <- File.read(record_path(port)),
+         {:ok, record} <- JSON.decode(text) do
+      record
+    else
+      _ -> nil
+    end
+  end
+
+  defp record_path(port) do
+    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
+    Path.join(state, "gatehouse/heavy-#{port}")
+  end
+end

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.HeavyRun` is one lock per machine: `mix prepush`, `mix test.lanes` over every suite and `mix gatehouse.heavy -- COMMAND` wait their turn and print who holds it, and a dead holder frees it at once (`testing/FR-935`).
+- `mix gatehouse.fix` exits non-zero when a fix fails, after running the others (`verification/FR-911`).
 - `mix gatehouse.connection` holds a product's framework keys under the ceiling in its Gatehouse config, and a graph's contexts may be inline in that config (`platform/FR-079`).
 - `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
   `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
