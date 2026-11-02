@@ -8,7 +8,7 @@ defmodule Lagrange.Platform.Repo.PoolSize do
 
   @doc """
   Two connections per scheduler for requests, plus one per job slot of the
-  queues Oban runs, `Lagrange.Platform.Application.oban_config/2` over
+  queues Oban runs, `Lagrange.Platform.oban_config/2` over
   `config :<otp_app>, Oban`, one per `concurrency` slot of every `otp_app`
   config entry marked `holds_connections?: true`, and those each package counts
   by the `{module, function, args}` it names under its app env
@@ -39,7 +39,7 @@ defmodule Lagrange.Platform.Repo.PoolSize do
     config = if otp_app, do: Lagrange.Config.get_env(otp_app, Oban, []), else: []
 
     if is_list(Keyword.get(config, :queues, [])),
-      do: Lagrange.Platform.Application.oban_config(nil, config)[:queues],
+      do: Lagrange.Platform.oban_config(nil, config)[:queues],
       else: []
   end
 

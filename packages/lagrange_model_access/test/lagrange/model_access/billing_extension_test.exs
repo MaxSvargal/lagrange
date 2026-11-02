@@ -65,7 +65,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   defp registering(product),
     do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
-  defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
+  defp oban, do: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
 
   defp crontab do
     oban()[:plugins]
@@ -103,7 +103,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   test "the boot logs each default extension the declaration leaves out" do
     registering(Free)
 
-    log = capture_log(fn -> assert :ok = Platform.boot!() end)
+    log = capture_log(fn -> assert :ok = Platform.verify!() end)
 
     assert log =~ "leaves out Lagrange.Billing.Extension"
     assert log =~ "leaves out Lagrange.Storage.Extension"
@@ -114,7 +114,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   test "a default extension the section leaves out on purpose is not warned about" do
     registering(Waived)
 
-    log = capture_log(fn -> assert :ok = Platform.boot!() end)
+    log = capture_log(fn -> assert :ok = Platform.verify!() end)
 
     refute log =~ "leaves out Lagrange.Billing.Extension"
     assert log =~ "leaves out Lagrange.Storage.Extension"

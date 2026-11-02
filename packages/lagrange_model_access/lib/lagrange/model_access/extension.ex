@@ -6,6 +6,9 @@ defmodule Lagrange.ModelAccess.Extension do
   def children(_options), do: [Lagrange.ModelAccess.Supervisor]
 
   @impl Lagrange.Extension
+  def suite, do: [config: [{:lagrange_model_access, :resume_interrupted_steps?, false}]]
+
+  @impl Lagrange.Extension
   def config_keys,
     do: [
       {:lagrange_engine, Lagrange.Engine,

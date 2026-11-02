@@ -140,9 +140,9 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   defp registering(product),
     do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
-  defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
+  defp oban, do: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
 
-  defp children, do: Enum.map(Platform.children(TestRepo, [], oban: oban()), &module/1)
+  defp children, do: Enum.map(Lagrange.Platform.tree(TestRepo, [], oban: oban()), &module/1)
 
   defp queues, do: Keyword.delete(oban()[:queues], :commands)
 
@@ -150,7 +150,7 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   defp module({module, _arg}), do: module
   defp module(module) when is_atom(module), do: module
 
-  defp boot_error, do: assert_raise(ArgumentError, &Platform.boot!/0).message
+  defp boot_error, do: assert_raise(ArgumentError, &Platform.verify!/0).message
 
   @tag scenario: "platform/FR-072/S1/starts-after-core-children"
   test "a registered extension's child and queue start after the core children" do
@@ -244,12 +244,12 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
       lagrange_extensions: [always: [Lifecycle]]
     })
 
-    assert :ok = Platform.boot!()
+    assert :ok = Platform.verify!()
     assert_received {Lifecycle, :booted}
 
     {Lagrange.Platform.Drain, stages: stages} =
       Enum.find(
-        Platform.children(TestRepo, [], oban: oban()),
+        Lagrange.Platform.tree(TestRepo, [], oban: oban()),
         &match?({Lagrange.Platform.Drain, _}, &1)
       )
 
@@ -279,7 +279,7 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
     registering(Configured)
     LagrangeTestKit.Config.with_config(:lagrange_model_access, %{Rates => [rates: "flat"]})
 
-    log = capture_log(fn -> assert :ok = Platform.boot!() end)
+    log = capture_log(fn -> assert :ok = Platform.verify!() end)
 
     assert [_one] =
              Regex.scan(~r/Lagrange.ModelAccess.ExtensionContractTest.Unlisted/, log)
@@ -344,6 +344,6 @@ defmodule Lagrange.ModelAccess.ExtensionContractTest do
   test "a router mounting the webhook route boots" do
     define_router(Routed, ["/sign-in", "/webhooks/:source"])
 
-    assert :ok = Platform.boot!()
+    assert :ok = Platform.verify!()
   end
 end

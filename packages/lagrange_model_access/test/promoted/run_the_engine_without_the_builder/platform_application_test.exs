@@ -18,7 +18,7 @@ defmodule Lagrange.Promoted.RunTheEngineWithoutTheBuilder.PlatformApplicationTes
   @tag scenario: "platform/FR-052/S2"
   test "the default job config runs every package worker, with the product's merged in" do
     config =
-      Lagrange.Platform.Application.oban_config(Lagrange.Platform.TestRepo,
+      Lagrange.Platform.oban_config(Lagrange.Platform.TestRepo,
         queues: [commands: 2, stages: 3]
       )
 
@@ -52,7 +52,7 @@ defmodule Lagrange.Promoted.RunTheEngineWithoutTheBuilder.PlatformApplicationTes
         )
     })
 
-    assert :ok = Lagrange.Platform.Application.boot!()
+    assert :ok = Lagrange.Platform.Application.verify!()
   end
 
   defp worker_queues do

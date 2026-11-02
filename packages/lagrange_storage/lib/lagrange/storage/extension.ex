@@ -39,6 +39,16 @@ defmodule Lagrange.Storage.Extension do
   end
 
   @impl Lagrange.Extension
+  def suite do
+    [
+      config: [
+        {:lagrange_storage, Lagrange.Storage.Filesystem, [root: Path.expand("tmp/storage")]}
+      ],
+      storage: {:lagrange_storage, Lagrange.Storage.Filesystem}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_storage, "priv/repo/migrations")
 
   @impl Lagrange.Extension

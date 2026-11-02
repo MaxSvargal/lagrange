@@ -63,6 +63,24 @@ defmodule Lagrange.Platform.Kernel do
     ] ++ repo_rows() ++ endpoint_rows()
   end
 
+  @impl Lagrange.Extension
+  def suite do
+    [
+      config: [
+        {:bcrypt_elixir, :log_rounds, 1},
+        {:swoosh, :api_client, false},
+        {:opentelemetry, :traces_exporter, :none},
+        {:lagrange_resource, Lagrange.Verification.Runtime, [mode: :assert]},
+        {:lagrange_kernel, Lagrange.Mailer, [adapter: Lagrange.Mailer.CaptureAdapter]},
+        {:lagrange_kernel, :token_signing_secret, "test-only-token-signing-secret-000"},
+        {:lagrange_kernel, :identity_base_url, "http://localhost:4200"},
+        {:lagrange_kernel, :identity_from, {"Lagrange (test)", "noreply@lagrange.test"}},
+        {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
+         [key: "test-only-metering-deidentification-key"]}
+      ]
+    ]
+  end
+
   defp repo_rows do
     case Lagrange.Config.get_env(:lagrange_kernel, :repo) do
       nil ->

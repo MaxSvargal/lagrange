@@ -552,7 +552,7 @@ defmodule Lagrange.Product.WiringTest do
             [Listed.One, Supervisor.child_spec({Spec.Two, []}, id: :two), guarded(Wrapped.Three) | tail()]
           end
 
-          defp tail, do: Lagrange.Platform.Application.children(Repo, [Domain.NotAChild])
+          defp tail, do: Lagrange.Platform.tree(Repo, [Domain.NotAChild])
 
           defp optional do
             if enabled?(), do: [Branch.Four], else: []

@@ -16,11 +16,18 @@ defmodule LagrangeTestKit do
   @compile {:no_warn_undefined,
             [
               @standalone,
+              Lagrange.Platform.Suite,
               Gatehouse.Tests.Recorder,
               Ecto.Adapters.SQL.Sandbox
             ]}
 
   @surface [
+    %{
+      entry: {LagrangeTestKit, :start_platform, 1},
+      practice: "owner-per-test",
+      replaces: [:shared_mode, :hand_tree],
+      example: "test/examples/start_platform_test.exs"
+    },
     %{
       entry: {:use, LagrangeTestKit.DataCase},
       practice: "owner-per-test",
@@ -217,7 +224,7 @@ defmodule LagrangeTestKit do
           excluded: excluded
         )
 
-    formatters = [ExUnit.CLIFormatter | List.wrap(watchdog)]
+    formatters = [ExUnit.CLIFormatter | List.wrap(watchdog || [])]
 
     ExUnit.start(
       Keyword.merge(
@@ -238,6 +245,52 @@ defmodule LagrangeTestKit do
     if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))
     if mutant = env["GATEHOUSE_MUTANT"], do: Code.require_file(mutant)
     :ok
+  end
+
+  @doc """
+  Starts a product's suite with one call (`testing/FR-920`): the database first, then the
+  application with the platform's fakes. A product's `test` alias passes `--no-start`, so
+  the application is still down when its helper calls this. Options: `product:`, every
+  `start/1` option, and `config:`, `{app, key, value}` rows that replace a fake. The network
+  guard and the watchdog are on unless `guard:` or `watchdog:` replaces one or is `false`.
+  `reaper:` and `sweeper:` default to what the product's extensions name.
+  """
+  @spec start_platform(keyword()) :: :ok
+  def start_platform(opts) do
+    {product, opts} = Keyword.pop!(opts, :product)
+
+    migrations =
+      Keyword.get_lazy(opts, :migrations, fn ->
+        Enum.uniq(migration_paths() ++ own_migrations())
+      end)
+
+    prepared =
+      Lagrange.Platform.Suite.prepare(
+        product,
+        Keyword.merge(opts,
+          app: Mix.Project.config()[:app],
+          migrations: migrations,
+          deps: Mix.Project.deps_path()
+        )
+      )
+
+    {build_dir, build_args, build_env} = prepared[:build]
+
+    start(
+      [guard: LagrangeTestKit.NetworkGuard, watchdog: LagrangeTestKit.Watchdog, sandbox: :manual]
+      |> Keyword.merge(opts)
+      |> Keyword.merge(prepared)
+      |> Keyword.merge(
+        migrations: migrations,
+        build: Database.mix_build(build_dir, build_args, build_env),
+        start_repos?: false
+      )
+    )
+  end
+
+  defp own_migrations do
+    path = Path.expand("priv/repo/migrations")
+    if File.dir?(path), do: [path], else: []
   end
 
   @doc """
@@ -359,12 +412,15 @@ defmodule LagrangeTestKit do
         if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
 
         for repo <- repos do
-          if is_nil(Process.whereis(repo)) do
+          running? = is_pid(Process.whereis(repo))
+
+          if not running? do
             _ = repo.__adapter__().storage_up(repo.config())
             {:ok, _} = repo.start_link()
           end
 
           Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
+          if not running? and opts[:start_repos?] == false, do: repo.stop()
         end
 
         nil
@@ -372,7 +428,7 @@ defmodule LagrangeTestKit do
       {:run, run} ->
         for repo <- repos do
           point(repo, run.url)
-          {:ok, _} = repo.start_link()
+          if opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
         end
 
         fn _ ->

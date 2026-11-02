@@ -54,6 +54,13 @@ defmodule Lagrange.Extension do
   @callback boot() :: :ok
   @doc "The ids of the runs whose stages execute on this node, which a drain waits for."
   @callback running() :: [term()]
+  @doc """
+  What a product's suite takes from the extension (`testing/FR-920`, `testing/FR-922`):
+  `config:`, the fakes as `{app, key, value}` rows; `reaper:` and `sweeper:`, modules with
+  `reap_stale!/0` and `sweep/0`; `storage:`, the `{app, key}` whose `root` holds each
+  run's own folder.
+  """
+  @callback suite() :: keyword()
 
   @optional_callbacks children: 1,
                       queues: 0,
@@ -67,7 +74,8 @@ defmodule Lagrange.Extension do
                       boot_checks: 0,
                       config_keys: 0,
                       boot: 0,
-                      running: 0
+                      running: 0,
+                      suite: 0
 
   @empty %{routes: nil, migrations_path: nil, boot: :ok}
 

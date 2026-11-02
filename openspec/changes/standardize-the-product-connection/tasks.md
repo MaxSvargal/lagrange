@@ -13,10 +13,10 @@
 
 ## 3. Defaults in packages
 
-- [ ] 3.1 Move kernel's defaults into its code, and its 4 `compile_env` reads where D3 allows; verify `mix test` in `lagrange_kernel`.
-- [ ] 3.2 Move engine's and resource's defaults, and their 8 `compile_env` reads where D3 allows; verify the engine suite passes and the `engine/FR-546/S1` sweep timing holds.
-- [ ] 3.3 Move storage's and model access's defaults and storage's 2 `compile_env` reads, move package domains to `application/0` `env:`, narrow `Lagrange.Config.ash_domains` to registered extensions, and stop the installer writing defaults; verify `platform/FR-085/S2` and `platform/FR-074/S1`, `S2` and `S3`.
-- [ ] 3.4 Sort the 29 `compile_env` reads left in web kit, hosting, model access, app and admin kit by D3's rule, and move each one that the compiled code does not depend on; verify `mix test` in each package; oracle: each read that stays has a recorded reason.
+- [x] 3.1 Move kernel's defaults into its code, and its 4 `compile_env` reads where D3 allows; verify `mix test` in `lagrange_kernel`.
+- [x] 3.2 Move engine's and resource's defaults, and their 8 `compile_env` reads where D3 allows; verify the engine suite passes and the `engine/FR-546/S1` sweep timing holds.
+- [x] 3.3 Move storage's and model access's defaults and storage's 2 `compile_env` reads, move package domains to `application/0` `env:`, narrow `Lagrange.Config.ash_domains` to registered extensions, and stop the installer writing defaults; verify `platform/FR-085/S2` and `platform/FR-074/S1`, `S2` and `S3`.
+- [x] 3.4 Sort the 29 `compile_env` reads left in web kit, hosting, model access, app and admin kit by D3's rule, and move each one that the compiled code does not depend on; verify `mix test` in each package; oracle: each read that stays has a recorded reason.
 - [ ] 3.5 Shrink the starter templates to product facts; verify the starter check passes and `platform/FR-085/S1`.
 
 ## 4. Entry points

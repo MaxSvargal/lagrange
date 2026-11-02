@@ -72,7 +72,7 @@ defmodule Lagrange.Hosting.Extension do
   end
 
   if Mix.env() == :test do
-    @doc "The suite hooks of a product that registers Hosting (`testing/FR-922`)."
+    @impl Lagrange.Extension
     def suite do
       [
         reaper: Lagrange.Hosting.Suite.SandboxReaper,
