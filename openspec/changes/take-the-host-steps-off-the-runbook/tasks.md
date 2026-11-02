@@ -26,15 +26,17 @@
 
 ## 4. Operator settings in the escrow
 
-- [ ] 4.1 `lagrange_operator_settings` joins `collect.yml`'s selection; verify `deployment/FR-148/S1`, `deployment/FR-148/S2`; oracle: the selection run in a local play over a real file, and the `escrow` molecule scenario's ciphertext check.
+- [x] 4.1 `lagrange_operator_settings` joins `collect.yml`'s selection; verify `deployment/FR-148/S1`, `deployment/FR-148/S2`; oracle: the selection run in a local play over a real file, and the `escrow` molecule scenario's ciphertext check.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/escrow/tasks/collect.yml -- the selection dropped the declared settings
   Caught-by: packages/lagrange_host/test/escrow_settings_test.exs:88 -- "S1: a declared setting is ciphertext in the file and the role prints no value"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/escrow/tasks/main.yml -- the read-back ran with no value to grep for
+  Caught-by: packages/lagrange_host/test/escrow_settings_test.exs:150 -- "S1: a host that holds only settings captures them with no value to grep for"
 
 ## 5. Escrow setup
 
 - [x] 5.1 `mix host.escrow_init`; verify `deployment/FR-149/S1`, `deployment/FR-149/S2`, `deployment/FR-149/S3`; oracle: real `age-keygen` and `sops`, opening with each key alone.
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.escrow_init.ex -- `inside?/2` compared the paths without resolving links, by hand as `mix mutate`'s baseline is red in `packages/lagrange_ai`
   Caught-by: packages/lagrange_host/test/host_escrow_init_test.exs:103 -- "S2: a directory inside the repository stops it, also through a link"
-- [ ] 5.2 The escrow role names the task and creates `ops/secrets`; oracle: a repository with no `ops/secrets` converges in the `escrow` scenario.
+- [x] 5.2 The escrow role names the task and creates `ops/secrets`; oracle: a repository with no `ops/secrets` converges in the `escrow` scenario.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/escrow/tasks/main.yml -- the role no longer created `ops/secrets`
   Caught-by: packages/lagrange_host/test/escrow_settings_test.exs:88 -- "S1: a declared setting is ciphertext in the file and the role prints no value"

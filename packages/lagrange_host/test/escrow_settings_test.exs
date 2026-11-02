@@ -146,6 +146,17 @@ defmodule LagrangeHost.EscrowSettingsTest do
       assert seeded =~ "DEMO_ENDPOINT=https://settings.example/in\n"
     end
 
+    @tag subject: "deployment/FR-148/S1"
+    test "S1: a host that holds only settings captures them with no value to grep for", ctx do
+      File.rm!(Path.join(ctx.tmp_dir, "secrets/SECRET_KEY_BASE"))
+      File.write!(Path.join(ctx.tmp_dir, "demo.env"), "DEMO_REGION=en\n")
+
+      out = capture(ctx)
+
+      assert opened(ctx)["secrets"] == %{"ENV.DEMO_REGION" => "en"}
+      assert out =~ ~r/Read-back, no secret value appears in the file[^\n]*\n+skipping/
+    end
+
     @tag subject: "deployment/FR-148/S2"
 
     test "S2: an undeclared derived empty or absent name holds no key", ctx do

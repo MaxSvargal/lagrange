@@ -28,6 +28,14 @@ Clusters are shared, so an in-place restore of a cluster affects every product o
 
 The read-back greps every secret value as a fixed string in the file. A setting can be `en` or `1`, which the file's ciphertext can hold by chance, so that grep would refuse a correct escrow. A declared setting leaves the grep's input. In its place, every value under `secrets` must start `ENC[` in the document `sops` returned, checked before the file is written, so a rule that leaves values clear writes nothing. `digests` stays clear, so a setting's digest in the tree can be guessed from a short list. That is why the list is for settings, and a real secret keeps a name the pattern matches.
 
+### The read-back skips when there is no value to grep for
+
+A host that holds only settings has an empty pattern list, and `command` with an empty `stdin` leaves the child's stdin open, so `grep -f /dev/stdin` can wait forever over SSH. The task skips instead, as `backups/tasks/objects.yml` does. A local play closes stdin and cannot hang, so the test asserts the skip rather than a timeout.
+
+### The `escrow` scenario holds its own declarations
+
+The wrapper test gives it a repository with no `ops/secrets` and an empty inventory. The required secret, the derived name and the setting are declared in the scenario's vars, and its setting value is long enough that finding it in the drift output means a leak.
+
 ### The tests that need `age` and `sops` fail when the tools are absent
 
 The host package's suite already needs `uvx` and `docker`, with a named `flunk` as the precedent, so a missing tool shows as a failure rather than as a skip that reads as a pass. These tools stay out of `mise.toml`, which holds neither `uvx` nor `docker` either, so pinning two of the suite's four outside tools would not make the suite run where it does not run today. The `escrow` scenario gets a wrapping test so that its oracle reruns from the suite.

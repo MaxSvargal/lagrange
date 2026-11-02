@@ -74,10 +74,13 @@
 - name: Read-back, no secret value appears in the file
   ansible.builtin.command:
     argv: [grep, -c, -F, -f, /dev/stdin, "{{ lagrange_repo_root }}/{{ lagrange_escrow_file }}"]
-    stdin: >-
+    stdin: "{{ lagrange_escrow_values }}"
+  vars:
+    lagrange_escrow_values: >-
       {{ lagrange_escrow_secrets | dict2items
       | rejectattr('key', 'in', lagrange_operator_settings | map('regex_replace', '^', 'ENV.') | list)
       | map(attribute='value') | map('trim') | select | join('\n') }}
+  when: lagrange_escrow_values | length > 0
   register: lagrange_escrow_leak
   delegate_to: localhost
   become: false

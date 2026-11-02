@@ -17,9 +17,24 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
     File.mkdir_p!(Path.join(root, "ops/ansible"))
     File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "reels"}))
 
-    File.cp!(
-      Path.join(LagrangeHost.priv(), "ansible/tools.pin"),
-      Path.join(root, "ops/ansible/tools.pin")
+    ansible = Path.join(root, "ops/ansible")
+
+    for file <- ~w(tools.pin requirements.yml) do
+      File.cp!(Path.join(LagrangeHost.priv(), "ansible/#{file}"), Path.join(ansible, file))
+    end
+
+    File.mkdir_p!(Path.join(ansible, "inventory/group_vars/all"))
+    File.mkdir_p!(Path.join(ansible, "group_vars/all"))
+
+    for file <- ~w(accounts budget product) do
+      File.write!(Path.join(ansible, "inventory/group_vars/all/#{file}.yml"), "---\n")
+    end
+
+    File.write!(Path.join(ansible, "group_vars/all/extensions.yml"), "---\n")
+
+    File.write!(
+      Path.join(ansible, "inventory/group_vars/all/main.yml"),
+      "lagrange_release_name: reels\nlagrange_restart_services: true\n"
     )
 
     System.put_env("SOPS_AGE_KEY_FILE", Path.join(root, "age.key"))

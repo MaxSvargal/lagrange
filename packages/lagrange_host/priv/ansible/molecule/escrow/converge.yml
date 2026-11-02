@@ -79,9 +79,9 @@
         content: |
           PHX_HOST={{ lagrange_product }}.example
           OPERATOR_API_TOKEN=operator-token-for-the-escrow-scenario
-          DEMO_REGION=en
+          DEMO_REGION=demo-region-of-the-escrow-scenario
           DEMO_UNDECLARED=not-escrowed
-          AXONN_SANDBOX_DB_PASSWORD=derived-and-not-escrowed
+          DEMO_SANDBOX_DB_PASSWORD=derived-and-not-escrowed
       no_log: true
 
     - name: The escrow is captured
@@ -89,6 +89,7 @@
         name: escrow
       vars:
         lagrange_operator_settings: [DEMO_REGION]
+        lagrange_escrow_env_derived: [DEMO_SANDBOX_DB_PASSWORD]
 
     - name: The repository the host-side drift check reads
       ansible.builtin.include_tasks: drift_tree.yml
