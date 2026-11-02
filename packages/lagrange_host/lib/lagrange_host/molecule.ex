@@ -61,7 +61,7 @@ defmodule LagrangeHost.Molecule do
         :ok
       end
     after
-      runner.("docker", ["rm", "-f", container], stderr_to_stdout: true)
+      runner.("docker", ["rm", "-f", "-v", container], stderr_to_stdout: true)
     end
   end
 
