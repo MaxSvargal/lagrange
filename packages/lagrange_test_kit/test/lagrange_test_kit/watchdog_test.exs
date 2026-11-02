@@ -27,11 +27,19 @@ defmodule LagrangeTestKit.WatchdogTest do
   @finished_beside_a_hang """
   ExUnit.start(autorun: false, formatters: [LagrangeTestKit.Watchdog])
 
+  rendezvous =
+    spawn(fn ->
+      receive do: (:hanging_test_started -> :ok)
+      receive do: ({:waiting, pid} -> send(pid, :go))
+    end)
+
+  Process.register(rendezvous, :rendezvous)
+
   defmodule HangingTestProbe do
     use ExUnit.Case, async: true
 
     test "hangs" do
-      Process.register(self(), :hanging_test)
+      send(:rendezvous, :hanging_test_started)
 
       receive do
       after
@@ -44,10 +52,8 @@ defmodule LagrangeTestKit.WatchdogTest do
     use ExUnit.Case, async: true
 
     setup_all do
-      Stream.repeatedly(fn -> Process.sleep(10) && Process.whereis(:hanging_test) end)
-      |> Enum.find(& &1)
-
-      :ok
+      send(:rendezvous, {:waiting, self()})
+      receive do: (:go -> :ok)
     end
 
     test "finishes", do: :ok

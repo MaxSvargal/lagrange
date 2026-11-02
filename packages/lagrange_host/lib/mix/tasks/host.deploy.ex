@@ -14,10 +14,9 @@ defmodule Mix.Tasks.Host.Deploy do
   `--dry-run` prints the push, the remote deploy and the status command, and runs none.
   `--json` prints the status items as JSON lines; a failing one names its next command.
 
-  The exit says which half failed (`deployment/FR-200`). `fail cutover` exits 1. A good
-  cutover prints `ok cutover`, and a status item failing after it exits 3 and warns not to
-  deploy again, because a second deploy moves `previous` off the release a rollback needs.
-  `--no-start` starts nothing, so it has no cutover item and exits 1 on a failing item.
+  A failed cutover exits 1. A good cutover whose later check fails exits 3 and warns not to
+  deploy again, since that moves `previous` off the release a rollback needs. `--no-start`
+  has no cutover and exits 1 (`deployment/FR-200`).
   """
   use Mix.Task
 
@@ -90,7 +89,11 @@ defmodule Mix.Tasks.Host.Deploy do
         failed("deploy", "deploy.sh exited #{status}; output in #{log}", opts)
 
       {status, _} ->
-        failed("cutover", "the cutover failed: deploy.sh exited #{status}; output in #{log}", opts)
+        failed(
+          "cutover",
+          "the cutover failed: deploy.sh exited #{status}; output in #{log}",
+          opts
+        )
     end
   end
 

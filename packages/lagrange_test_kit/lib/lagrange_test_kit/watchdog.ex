@@ -72,7 +72,9 @@ defmodule LagrangeTestKit.Watchdog do
   end
 
   def handle_cast({:test_finished, test}, state) do
-    state = doing(%{state | test_ms: nil}, test.module, "(between tests or in its module on_exit)")
+    state =
+      doing(%{state | test_ms: nil}, test.module, "(between tests or in its module on_exit)")
+
     {:noreply, arm(state)}
   end
 
@@ -116,7 +118,8 @@ defmodule LagrangeTestKit.Watchdog do
   def report(%{running: running}) when map_size(running) == 0, do: "No test module is running."
 
   def report(%{running: running}),
-    do: "Running:\n" <> (running |> Map.values() |> Enum.sort() |> Enum.map_join("\n", &"  #{&1}"))
+    do:
+      "Running:\n" <> (running |> Map.values() |> Enum.sort() |> Enum.map_join("\n", &"  #{&1}"))
 
   defp doing(state, module, what),
     do: %{state | running: Map.put(state.running, module, "#{inspect(module)} #{what}")}
