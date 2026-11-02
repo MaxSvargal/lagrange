@@ -138,6 +138,9 @@ defmodule Axonn.Platform.BackupsContainerTest do
       assert f["refusal_#{kind}_exit"] == "1", log
       assert f["refusal_#{kind}"] =~ "demo.service is running", log
     end
+
+    assert f["refusal_slot_exit"] == "1", log
+    assert f["refusal_slot"] =~ "shop@b.service is running", log
   end
 
   @tag subject: "LagrangeHost/restore-drill-under-write-load"

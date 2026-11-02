@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An in-place restore refuses while any product's slot or single unit is not stopped, naming the unit. `lagrange_backup_platform_units` replaces `lagrange_backup_platform_unit` (`deployment/FR-147`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
 - `LagrangeHost.DockerDisk.one_at_a_time/2` runs a disk-heavy container test once no
@@ -29,8 +30,10 @@
   `-v` no longer prints its values.
 - The alerting role names its secrets `LAGRANGE_ALERT_TELEGRAM_TOKEN`,
   `LAGRANGE_ALERT_TELEGRAM_CHAT_ID`, `LAGRANGE_HEALTHCHECKS_PING_KEY` and
-  `LAGRANGE_HEALTHCHECKS_API_KEY`. Files and escrow keys under the `AXONN_`
-  names are read until 2026-12-31, each with one line naming the new key.
+  `LAGRANGE_HEALTHCHECKS_API_KEY`. A file or escrow key under an `AXONN_` name
+  is not read: a converge stops on such a file and names the rename, and the
+  Healthchecks.io task stops on an escrow without the new key. The operator
+  renames each once.
 - `bootstrap.sh` ships the framework's `services.env` at
   `deps/lagrange/services.env` and the product's at `services.env`, and runs
   the playbook with `lagrange_repo_root` and `LAGRANGE_REPO_ROOT` set to the

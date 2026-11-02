@@ -1348,3 +1348,15 @@ name of its variable.
 #### Scenario: a host script reads no old variable {#deployment/FR-099/S3}
 - **WHEN** a host script runs with `AXONN_ROOT` set and `LAGRANGE_ROOT` unset
 - **THEN** it does not take its root from the old name
+
+### Requirement: `deployment/FR-147` — an in-place restore refuses while any product's unit serves
+
+`<host>-restore ... --in-place` SHALL refuse while any unit serving a product on the host is not stopped, the slot units `<product>@a` and `<product>@b` and the single unit `<product>` alike, for every product the host carries, and SHALL name that unit. A draining or starting unit counts as running.
+
+#### Scenario: a slot is serving {#deployment/FR-147/S1}
+- **WHEN** `demo@a.service`, `shop@b.service` or `demo.service` is active or deactivating and `demo-restore cluster tenants --in-place` runs
+- **THEN** it exits 1 naming the unit, and no restore starts
+
+#### Scenario: every unit is stopped {#deployment/FR-147/S2}
+- **WHEN** every product's units are inactive or failed and the cluster is stopped
+- **THEN** the restore runs
