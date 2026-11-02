@@ -35,6 +35,7 @@ fun LagrangeHost.priv/0
 fun LagrangeHost.roles_path/2
 module LagrangeHost
 module LagrangeHost.Deploy
+module LagrangeHost.DockerDisk
 module LagrangeHost.Inventory
 module LagrangeHost.Logs
 module LagrangeHost.Molecule

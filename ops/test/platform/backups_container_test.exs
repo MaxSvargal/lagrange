@@ -13,44 +13,46 @@ defmodule Axonn.Platform.BackupsContainerTest do
   @image "axonn-backups-test"
 
   setup_all do
-    {_built, 0} =
-      System.cmd(
-        "docker",
-        [
-          "build",
-          "-q",
-          "-t",
-          @image,
-          "-f",
-          "packages/lagrange_host/priv/molecule/Dockerfile.backups",
-          "packages/lagrange_host/priv/molecule"
-        ],
-        cd: @root,
-        stderr_to_stdout: true
-      )
-
     {out, code} =
-      System.cmd(
-        "docker",
-        [
-          "run",
-          "--rm",
-          "--network",
-          "none",
-          "--tmpfs",
-          "/drill-small:size=64m",
-          "--tmpfs",
-          "/var/lib/demo/drill:size=1280m",
-          "-v",
-          "#{@root}/packages/lagrange_host/priv/ansible/roles:/roles:ro",
-          "-v",
-          "#{@root}/packages/lagrange_host/priv/molecule/backups-scenario.sh:/scenario.sh:ro",
-          @image,
-          "bash",
-          "/scenario.sh"
-        ],
-        stderr_to_stdout: true
-      )
+      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+        {_built, 0} =
+          System.cmd(
+            "docker",
+            [
+              "build",
+              "-q",
+              "-t",
+              @image,
+              "-f",
+              "packages/lagrange_host/priv/molecule/Dockerfile.backups",
+              "packages/lagrange_host/priv/molecule"
+            ],
+            cd: @root,
+            stderr_to_stdout: true
+          )
+
+        System.cmd(
+          "docker",
+          [
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--tmpfs",
+            "/drill-small:size=64m",
+            "--tmpfs",
+            "/var/lib/demo/drill:size=1280m",
+            "-v",
+            "#{@root}/packages/lagrange_host/priv/ansible/roles:/roles:ro",
+            "-v",
+            "#{@root}/packages/lagrange_host/priv/molecule/backups-scenario.sh:/scenario.sh:ro",
+            @image,
+            "bash",
+            "/scenario.sh"
+          ],
+          stderr_to_stdout: true
+        )
+      end)
 
     facts =
       for "fact " <> fact <- String.split(out, "\n"), into: %{} do
