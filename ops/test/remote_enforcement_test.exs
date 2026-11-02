@@ -13,15 +13,12 @@ defmodule Ops.RemoteEnforcementTest do
   end
 
   @tag subject: "testing/FR-925/S1"
-  test "the workflow runs the push gate on pull requests and pushes to main, and is the only CI" do
+  test "the workflow runs the push gate by hand and is the only GitHub workflow" do
     doc = workflow()
 
     assert "mix prepush" in runs(doc)
-    assert Map.has_key?(triggers(doc), "pull_request")
-    assert triggers(doc)["push"]["branches"] == ["main"]
+    assert Map.keys(triggers(doc)) == ["workflow_dispatch"]
 
-    refute File.exists?(Path.join(@root, ".gitlab-ci.yml"))
-    refute File.exists?(Path.join(@root, "ci"))
     assert Path.wildcard(Path.join(@root, ".github/workflows/*")) == [Path.join(@root, @workflow)]
   end
 end

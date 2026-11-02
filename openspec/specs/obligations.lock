@@ -2073,6 +2073,9 @@ testing/FR-909	10e1c98c3211
 	testing/FR-909/S1	a46b62d22695
 testing/FR-919	3633cc97f986
 	testing/FR-919/S1	d0971aaf0352
+testing/FR-934	7ad4d64fe29a
+	testing/FR-934/S1	3b88df313bb8
+	testing/FR-934/S2	1b59a31cb342
 testing/FR-935	cc784df4cfd4
 	testing/FR-935/S1	8cfe19f169a6
 verification/FR-001	80421b0b491d

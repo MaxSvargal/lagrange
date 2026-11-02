@@ -1,0 +1,23 @@
+# Each checking job runs a gate developers run (`deployment/FR-025`):
+# docs/agents/gates.md lists every step.
+
+include:
+  - local: ci/gate.gitlab-ci.yml
+
+stages:
+  - gate
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+prepush:
+  extends: [.lagrange_gate]
+  timeout: 90m
+  script:
+    - mix deps.get
+    - mix archive.install hex phx_new --force
+    - mix prepush

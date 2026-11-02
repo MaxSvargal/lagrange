@@ -5,10 +5,9 @@
 # same file, so no service here restates a pin.
 name: prepush
 
+# By hand until one run is green (task 3.1 of stop-the-gates-reporting-green).
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read

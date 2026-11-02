@@ -121,7 +121,14 @@ Four are tests that measured the wrong thing. One needs a `claude` on `PATH`, so
 
 Two compared the launch's env by binary names, and MuonTrap's validation turns it into charlists, so the check for `CLAUDE_CODE_BUBBLEWRAP` read nothing and its macOS branch passed on an empty list. Corrected, it failed on macOS as well and showed a defect. A caller's `CLAUDE_CODE_BUBBLEWRAP=1` reached the child, which tells the CLI to skip its own sandboxing where bubblewrap is not confining it. `Env.invocation_env/2` now drops the name from a caller's set, as it does for every name the platform pins.
 
+### D19. The workflow waits for a green run
+
+Run 41393032881 at `0436aba4` passed every step but `affected`, where `delegated_cancellation_test.exs:131` failed and failed its retry. The earlier run passed that test on the same code, and macOS passes it. Its cause is not established.
+
+A workflow that has never been green must not put a failing check on `main`, so it triggers on `workflow_dispatch` only until task 3.1 finishes. `.gitlab-ci.yml` and `ci/gate.gitlab-ci.yml` return, because 3.1 has not met its condition. `testing/FR-925/S1` and `deployment/FR-025/S2` keep the target state in the delta, and their tests assert what holds today until 3.1 restores them.
+
 ## Risks / Trade-offs
+
 
 - [A run that was green turns red everywhere at once] → Task 2 lists every newly failing entry before it blocks. The dead paths known today are `ops/baselines/engine_product_words.tsv` and the `prose` and `studio-surface` globs.
 - [Remote `mix prepush` needs sibling checkouts] → The canary skips with `skipped` when it cannot clone. The workflow's first run decides.

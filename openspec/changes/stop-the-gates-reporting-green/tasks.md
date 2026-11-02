@@ -12,6 +12,7 @@
 ## 3. Remote enforcement
 
 - [ ] 3.1 Add the workflow running `mix prepush`, and delete `.gitlab-ci.yml` once no mirror is found; verify `testing/FR-925/S1` and one green run on a pull request. A mirror that lives goes to the owner with the file left in place.
+  Open: no run has been green. The workflow triggers on `workflow_dispatch` only and `.gitlab-ci.yml` and `ci/` stay, per D19. To finish, get `delegated_cancellation_test.exs:131` passing on the runner, get one green run, restore the `pull_request` and `push` triggers, delete the two GitLab files, and put back the assertions `remote_enforcement_test.exs` and `ci_runs_the_gates_test.exs` hold for them.
 - [x] 3.2 Add `mix gatehouse.githooks --check`; verify `testing/FR-925/S2`; oracle: it flags this machine's absolute path.
 
 ## 4. Async

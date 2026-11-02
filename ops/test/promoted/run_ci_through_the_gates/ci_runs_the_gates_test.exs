@@ -41,10 +41,9 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
   end
 
   @tag scenario: "deployment/FR-025/S2"
-  test "GitHub Actions is the only pipeline" do
+  test "the repository has one GitHub workflow" do
     assert Path.wildcard(Path.join(@root, ".github/workflows/*")) == [Path.join(@root, @workflow)]
 
-    for gone <- [".gitlab-ci.yml", "ci", "ops/ci/successors.yml"],
-        do: refute(File.exists?(Path.join(@root, gone)))
+    refute File.exists?(Path.join(@root, "ops/ci/successors.yml"))
   end
 end
