@@ -363,7 +363,6 @@ fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant_with_scope/0
 fun Lagrange.Platform.TestSupport.Generators.Tenancy.tenant_with_scope/1
 fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
-fun Lagrange.Platform.start_link/1
 fun Lagrange.Poll.until/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0

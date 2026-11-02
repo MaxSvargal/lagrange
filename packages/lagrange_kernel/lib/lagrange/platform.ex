@@ -18,6 +18,7 @@ defmodule Lagrange.Platform do
 
   alias Lagrange.Platform.Application, as: Boot
 
+  @doc false
   @spec start_link(keyword()) :: Supervisor.on_start()
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
 

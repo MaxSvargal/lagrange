@@ -162,11 +162,10 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  @doc """
-  The template a set of files names: `lagrange_tpl_` and the first 16 hex of
-  sha256 over the server image, the role the suite connects as, and each file's name and
-  contents, sorted. A missing file counts as empty.
-  """
+  # The template a set of files names: `lagrange_tpl_` and the first 16 hex of
+  # sha256 over the server image, the role the suite connects as, and each file's name and
+  # contents, sorted. A missing file counts as empty.
+  @doc false
   @spec template_name([Path.t()], String.t() | nil) :: String.t()
   def template_name(files, role \\ nil) do
     digest =

@@ -359,6 +359,8 @@
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/old_names_test.exs" =>
+      "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
