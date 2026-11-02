@@ -38,7 +38,7 @@
 - name: Whether the loaded ruleset is ours
   ansible.builtin.command: nft list ruleset
   register: lagrange_nft_loaded
-  changed_when: "'{{ lagrange_product }}-managed-ruleset' not in lagrange_nft_loaded.stdout"
+  changed_when: (lagrange_product ~ '-managed-ruleset') not in lagrange_nft_loaded.stdout
   failed_when: false
   check_mode: false
 
@@ -75,7 +75,7 @@
 
 - name: Read-back, the loaded ruleset is ours
   ansible.builtin.assert:
-    that: "'{{ lagrange_product }}-managed-ruleset' in lagrange_nft_ruleset.stdout"
+    that: (lagrange_product ~ '-managed-ruleset') in lagrange_nft_ruleset.stdout
     fail_msg: >-
       the loaded ruleset is not ours - ufw's nft backend builds a drop-policy
       inet filter table too, so a drop policy alone proves nothing

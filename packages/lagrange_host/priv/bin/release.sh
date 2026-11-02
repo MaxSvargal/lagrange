@@ -390,6 +390,18 @@ probe_sandbox() {
 	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u $PRODUCT-probe@$idle.service); switching anyway"
 }
 
+backup_before_setup() {
+	local sha="$1" old="$2" unit="$PRODUCT-backup-before-setup.service"
+	if ! systemctl_query cat "$unit" >/dev/null 2>&1; then
+		say "$unit is not installed, so backups are off or this host is fresh; setup runs with no backup"
+		return 0
+	fi
+	say "backing up before setup"
+	systemctl_as_deploy start "$unit" && return 0
+	unit_tail "$unit"
+	die "backup before setup of $sha failed (journalctl -u $unit); ${old:-nothing} is still serving"
+}
+
 switch_to() {
 	local sha="$1" mode="$2" old serving idle other legacy=""
 	mark_deploy
@@ -413,6 +425,7 @@ switch_to() {
 			repoint "$DEPLOYED/slot-$other" "$old"
 		fi
 		probe_sandbox "$idle" "$old" "$other" "$sha"
+		backup_before_setup "$sha" "$old"
 		say "setup from slot $idle"
 		systemctl_as_deploy start "$PRODUCT-setup@$idle.service" || {
 			unit_tail "$PRODUCT-setup@$idle.service"
@@ -454,6 +467,7 @@ activate_in_place() {
 	local sha="$1" old slot
 	mark_deploy
 	old="$(link_target "$CURRENT")"
+	backup_before_setup "$sha" "$old"
 	for slot in "${SLOTS[@]}"; do
 		systemctl_as_deploy stop "$PRODUCT@$slot.service"
 		systemctl_as_deploy disable "$PRODUCT@$slot.service"

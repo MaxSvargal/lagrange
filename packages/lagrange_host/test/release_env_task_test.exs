@@ -7,11 +7,15 @@ defmodule LagrangeHost.ReleaseEnvTaskTest do
   test "the censored write is rescued under the play's check-mode ignore_errors" do
     tasks = YamlElixir.read_from_file!(@tasks)
 
-    assert %{"block" => [write], "rescue" => [render, why]} =
-             Enum.find(tasks, &(is_list(&1["block"]) and &1["block"] |> hd() |> template?()))
+    assert %{"block" => [changes, _names, write], "rescue" => [render, conflict, why]} =
+             Enum.find(tasks, &is_list(&1["block"]))
 
-    assert write["no_log"] == true
-    assert write["ignore_errors"] == false
+    assert template?(write)
+
+    for censored <- [changes, write] do
+      assert censored["no_log"] == true
+      assert censored["ignore_errors"] == false
+    end
 
     valueless = render["vars"]["lagrange_env_valueless"]
     assert render["ansible.builtin.assert"]["that"] =~ "template_vars=lagrange_env_valueless"
@@ -21,6 +25,8 @@ defmodule LagrangeHost.ReleaseEnvTaskTest do
       assert value =~ "dict(#{name} | zip_longest([], fillvalue=''))"
     end
 
+    assert conflict["ignore_errors"] == false
+    assert conflict["when"] =~ "RenameConflict"
     refute why["no_log"]
     assert why["ansible.builtin.fail"]["msg"] =~ "regex_search('^[A-Za-z]+(?=: )')"
   end

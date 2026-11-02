@@ -365,9 +365,13 @@
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
+    "packages/lagrange_host/test/host_escrow_init_test.exs" =>
+      "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/old_names_test.exs" =>
+      "links a host's current release to a sibling slot, never an ancestor",
+    "packages/lagrange_host/test/release_backup_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",

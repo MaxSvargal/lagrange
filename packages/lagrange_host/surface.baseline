@@ -12,5 +12,4 @@ own-package LagrangeHost.Remote.ssh/2
 own-package LagrangeHost.Tools.ensure/3
 own-package LagrangeHost.ansible_core/2
 own-package LagrangeHost.converge/3
-own-package LagrangeHost.priv/0
 own-package LagrangeHost.roles_path/2

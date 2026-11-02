@@ -3,4 +3,5 @@ lagrange_escrow_secrets_dir: "{{ lagrange_secrets_dir | default('/etc/' ~ lagran
 lagrange_escrow_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 lagrange_escrow_file: ops/secrets/platform.sops.yaml
 lagrange_escrow_env_derived: []
+lagrange_operator_settings: []
 lagrange_escrow_env_pattern: (KEY|TOKEN|SECRET|PASSWORD|COOKIE)

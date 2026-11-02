@@ -64,7 +64,10 @@ defmodule Lagrange.Product.Dsl do
     describe: "Departures from the names the app name derives.",
     schema: [
       role: [type: :string, doc: "The database role the product connects as."],
-      provisioner_role: [type: :string, doc: "The role that provisions tenant databases."],
+      provisioner_role: [
+        type: :string,
+        doc: "The role that provisions tenant databases. The host playbook renders this name."
+      ],
       database: [type: :string, doc: "The production database."],
       test_database: [type: :string, doc: "The test database a named server holds."]
     ]

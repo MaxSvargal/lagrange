@@ -8,7 +8,13 @@ defmodule Mix.Tasks.Host.Converge do
 
       mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
 
-  `--check` adds `--check --diff`. `--dry-run` prints the command and the hosts, then
+  `--check` adds `--check --diff` and exits non-zero when a refusal stopped the run or a
+  read-back really failed. It names what a task's failure could not prove, because an earlier
+  task of its role did not really run, and each name of the release environment a converge
+  would change, without a value (`deployment/FR-197`, `deployment/FR-198`). A rename conflict
+  fails it. `mix host.converge --check -- --tags release_env` asks about the environment only.
+
+  `--dry-run` prints the command and the hosts, then
   runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
   limits the run to one inventory host. An inventory whose `lagrange_products` claim one
   port twice is refused before anything runs. Every other argument, and every argument after
@@ -27,6 +33,7 @@ defmodule Mix.Tasks.Host.Converge do
   """
   use Mix.Task
 
+  alias LagrangeHost.CheckReport
   alias LagrangeHost.Report
 
   @impl Mix.Task
@@ -61,8 +68,15 @@ defmodule Mix.Tasks.Host.Converge do
       )
     end
 
+    report = if check, do: CheckReport.path()
+
     {exe, cmd_args, cmd_opts} =
-      LagrangeHost.converge(config, root, check: check, limit: limit, args: args)
+      LagrangeHost.converge(config, root,
+        check: check,
+        limit: limit,
+        args: args,
+        check_report: report
+      )
 
     runner = Keyword.get(deps, :runner, &System.cmd/3)
 
@@ -80,7 +94,7 @@ defmodule Mix.Tasks.Host.Converge do
           )
       end
 
-    Report.finish("host.converge", [item], opts)
+    Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
   end
 
   defp proxy_note(nil), do: []

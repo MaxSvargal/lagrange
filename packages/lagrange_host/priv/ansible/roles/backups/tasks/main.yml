@@ -44,3 +44,10 @@
       tags: [backups, backup_units]
   when: lagrange_backups_enabled | bool
   tags: [backups, backup_units]
+
+- name: The backup a deploy takes before setup
+  ansible.builtin.include_tasks:
+    file: before_setup.yml
+    apply:
+      tags: [backups, backup_units]
+  tags: [backups, backup_units]

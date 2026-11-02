@@ -35,6 +35,7 @@
       {{ dict((lagrange_escrow_env.content | default('') | b64decode).splitlines()
       | select('match', '^[A-Za-z_][A-Za-z0-9_]*=.') | map('split', '=', 1)) }}
     lagrange_escrow_env_names: >-
-      {{ lagrange_escrow_env_pairs.keys() | select('search', lagrange_escrow_env_pattern)
+      {{ lagrange_escrow_env_pairs.keys() | select('search', lagrange_escrow_env_pattern) | list
+      | union(lagrange_operator_settings | select('in', lagrange_escrow_env_pairs) | list)
       | reject('in', lagrange_escrow_env_derived) | list }}
   no_log: true

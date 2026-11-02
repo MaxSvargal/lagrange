@@ -60,7 +60,7 @@
 
 - name: Read-back, the tunnel's opening is loaded
   ansible.builtin.assert:
-    that: "'{{ lagrange_product }}-wireguard' in lagrange_wg_ruleset_loaded.stdout"
+    that: (lagrange_product ~ '-wireguard') in lagrange_wg_ruleset_loaded.stdout
     fail_msg: >-
       the loaded ruleset has no {{ lagrange_product }}-wireguard rule; /etc/nftables.conf must include
       {{ lagrange_wg_nft_dir }}/*.nft in its input chain (apply the firewall role first)

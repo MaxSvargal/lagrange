@@ -47,6 +47,7 @@
   ansible.builtin.fail:
     msg: "Rename {{ lagrange_secrets_dir }}/{{ item | regex_replace('^LAGRANGE_', 'AXONN_') }} to {{ item }}"
   loop: "{{ lagrange_alert_secret_files.stderr_lines }}"
+  ignore_errors: false
   tags: [alerting]
 
 - name: The secrets as values
