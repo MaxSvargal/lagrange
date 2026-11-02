@@ -6,8 +6,31 @@ ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 MARKER = "# lagrange_env_overlap "
 
 
+class RenameConflict(ValueError):
+    """Its text names variables and quotes no value, so the role shows it."""
+
+
 def _values(lines):
     return dict(match.groups() for match in map(ASSIGNMENT.match, lines) if match)
+
+
+def _carried(renames, written, existing):
+    """The one value each new name takes, from every name a rename gives it."""
+    names = {}
+    for rename in renames:
+        names.setdefault(rename["new"], [rename["new"]]).append(rename["old"])
+
+    carried = {}
+    for new, group in names.items():
+        held = {name: written.get(name) or existing.get(name) for name in group}
+        held = {name: value for name, value in held.items() if value}
+        if len(set(held.values())) > 1:
+            raise RenameConflict(
+                f"{' and '.join(held)} hold different values for {new}; "
+                "make them equal or delete the stale line, then converge again"
+            )
+        carried[new] = next(iter(held.values()), "")
+    return carried
 
 
 def lagrange_env_overlap(rendered, renames, current, release):
@@ -26,12 +49,7 @@ def lagrange_env_overlap(rendered, renames, current, release):
     )
     olds = [rename["old"] for rename in renames]
 
-    def value(name):
-        return written.get(name) or existing.get(name) or ""
-
-    carried = {}
-    for rename in renames:
-        carried[rename["new"]] = carried.get(rename["new"]) or value(rename["new"]) or value(rename["old"])
+    carried = _carried(renames, written, existing)
 
     kept = []
     for line in lines:

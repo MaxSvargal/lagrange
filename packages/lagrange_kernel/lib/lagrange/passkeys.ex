@@ -22,7 +22,8 @@ defmodule Lagrange.Passkeys do
 
   @doc """
   The relying party of `kind`: the exact host and origin of the studio's
-  `:identity_base_url` or the admin's `:admin_base_url`, read at call time.
+  `:identity_base_url` or the admin's `:admin_base_url`, read at call time. An unset
+  `:admin_base_url` takes `admin.` on the identity host.
   """
   @spec relying_party(kind()) :: {:ok, relying_party()} | {:error, :unconfigured}
   def relying_party(:studio),
@@ -35,7 +36,8 @@ defmodule Lagrange.Passkeys do
   def relying_party(:admin),
     do:
       from_url(
-        Lagrange.Config.get_env(:lagrange_kernel, :admin_base_url),
+        Lagrange.Config.get_env(:lagrange_kernel, :admin_base_url) ||
+          Lagrange.Accounts.IdentityUrl.admin_default(),
         Lagrange.Platform.Config.product_name() <> " admin"
       )
 

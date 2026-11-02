@@ -9,6 +9,14 @@
   run_once: true
   when: not ansible_check_mode
 
+- name: The escrow holds the Healthchecks.io key
+  ansible.builtin.assert:
+    that: "'LAGRANGE_HEALTHCHECKS_API_KEY' in (lagrange_alert_escrow_values.secrets | default({}))"
+    fail_msg: "{{ lagrange_alert_escrow }} has no LAGRANGE_HEALTHCHECKS_API_KEY under secrets; a key under another name is not read"
+    quiet: true
+  run_once: true
+  when: not ansible_check_mode
+
 - name: The Healthchecks.io checks, one upsert per signal
   ansible.builtin.uri:
     url: "{{ lagrange_alert_hc_api }}/checks/"
