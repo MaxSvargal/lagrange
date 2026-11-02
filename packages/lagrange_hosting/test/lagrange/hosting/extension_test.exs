@@ -170,6 +170,20 @@ defmodule Lagrange.Hosting.ExtensionTest do
     refute Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
   end
 
+  @tag subject: "platform/FR-072/S6/no-section-migrates-each-default-package"
+  test "a product with no section migrates each default package and no optional one" do
+    registering(Sectionless)
+
+    paths = Lagrange.Platform.Migrations.paths(TestRepo)
+
+    for extension <- Platform.default_extensions(),
+        path = Lagrange.Extension.get(extension, :migrations_path),
+        do: assert(path in paths, "#{inspect(extension)} left #{path} out")
+
+    assert Application.app_dir(:lagrange_model_access, "priv/repo/migrations") in paths
+    refute Application.app_dir(:lagrange_hosting, "priv/repo/migrations") in paths
+  end
+
   @tag subject: "platform/FR-086/the-platform-schedules-each-running-package-s-triggers"
   test "AshOban finds every queue and schedules only what the running packages declare" do
     always = [
