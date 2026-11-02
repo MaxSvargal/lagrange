@@ -211,5 +211,5 @@ defmodule Lagrange.Resource do
   @doc "One module of `config :lagrange_resource, :operator_access`, read at call time."
   @spec operator_access(atom()) :: module()
   def operator_access(key),
-    do: :lagrange_resource |> Lagrange.Config.fetch_env!(:operator_access) |> Keyword.fetch!(key)
+    do: :lagrange_resource |> Lagrange.Config.seam!(:operator_access) |> Keyword.fetch!(key)
 end

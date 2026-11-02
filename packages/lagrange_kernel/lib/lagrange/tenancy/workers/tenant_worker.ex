@@ -104,7 +104,7 @@ defmodule Lagrange.Tenancy.Workers.TenantWorker do
   defp resolve(args, :active), do: Lagrange.Scope.from_job_args(args)
 
   defp resolve(args, :system) do
-    source = Lagrange.Config.fetch_env!(:lagrange_resource, :tenant_source)
+    source = Lagrange.Config.seam!(:lagrange_resource, :tenant_source)
 
     with id when is_binary(id) <- args["tenant_id"] || args[:tenant_id],
          {:ok, tenant} <- source.fetch(id) do

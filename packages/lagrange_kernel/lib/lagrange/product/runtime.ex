@@ -31,7 +31,7 @@ defmodule Lagrange.Product.Runtime do
   end
 
   defp read(%{variable: variable, parse: parse}) do
-    case System.get_env(variable) do
+    case Lagrange.Env.get(variable) do
       value when value in [nil, ""] -> nil
       value when is_function(parse, 1) -> parse.(value)
       value -> value
@@ -56,8 +56,11 @@ defmodule Lagrange.Product.Runtime do
     held
     |> Enum.group_by(fn {{_app, key, _option}, _value} -> key end)
     |> Enum.flat_map(fn
-      {nil, options} -> Enum.map(options, fn {{_app, nil, option}, value} -> {option, value} end)
-      {key, options} -> [{key, Enum.map(options, fn {{_, _, option}, value} -> {option, value} end)}]
+      {nil, options} ->
+        Enum.map(options, fn {{_app, nil, option}, value} -> {option, value} end)
+
+      {key, options} ->
+        [{key, Enum.map(options, fn {{_, _, option}, value} -> {option, value} end)}]
     end)
   end
 

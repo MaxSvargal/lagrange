@@ -39,6 +39,10 @@ defmodule Lagrange.Engine.Config do
   @spec of(module()) :: keyword()
   def of(module), do: Lagrange.Config.get_env(@app, module, [])
 
+  @doc "The effort ladders, `config :lagrange_engine, Lagrange.Engine.Roles.Model, efforts:`."
+  @spec efforts() :: keyword([String.t()])
+  def efforts, do: Keyword.get(of(Lagrange.Engine.Roles.Model), :efforts, summarizer: ~w(medium))
+
   @doc "The implementation of the port `key`."
   @spec port(atom()) :: module()
   def port(key), do: fetch!(key)
@@ -49,7 +53,7 @@ defmodule Lagrange.Engine.Config do
 
   @doc "The PubSub the engine broadcasts on."
   @spec pubsub() :: atom()
-  def pubsub, do: get(:pubsub, Lagrange.Engine.PubSub)
+  def pubsub, do: get(:pubsub, Lagrange.Platform.PubSub)
 
   @doc "The task supervisor the engine starts its unlinked work under."
   @spec task_supervisor() :: atom()

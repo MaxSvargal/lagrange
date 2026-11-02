@@ -7,7 +7,10 @@ defmodule Lagrange.Extension do
   defaults to empty. A product registers an extension in its declaration's
   `extensions` section; a package lists its extensions under its app env
   `lagrange_extensions`: `always:` ones run in every product unregistered,
-  `default:` ones run in a product without an `extensions` section.
+  `default:` ones run in a product without an `extensions` section, `optional:`
+  ones run only when registered. A product's `extensions` section leaves out
+  the domains and gathered values of a package whose `default:` and `optional:`
+  extensions it registers none of.
 
   A child, queue or cron entry wrapped as `{:capability, name, entry}` starts
   only when the product holds `name`: the product declares it under

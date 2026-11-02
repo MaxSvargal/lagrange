@@ -28,8 +28,8 @@ defmodule Lagrange.Engine.Pipeline do
   the stage the check names goes again, handed what the check carried. The
   loop ends `:verification_exhausted`.
 
-  ⚠️ `verification_bound/0` refuses when no bound is configured (another spec
-  owns the number), ending the run `:unexpected_fault`. Do not default it here.
+  ⚠️ `verification_bound/0` refuses a bound that is not a positive integer,
+  ending the run `:unexpected_fault`.
 
   ⚠️ `repair_input/2` adds `"prior"`, the repairing role's previous output read
   off the failed stage's recorded input; without it the repair works on code it
@@ -583,33 +583,29 @@ defmodule Lagrange.Engine.Pipeline do
   end
 
   @doc """
-  The repair round-trip bound.
+  The repair round-trip bound, 3 unless
 
-  Refuses rather than defaulting -- see the moduledoc. Configure with
+      config :lagrange_engine, Lagrange.Engine.Pipeline, verification_bound: 5
 
-      config :lagrange_engine, Lagrange.Engine.Pipeline, verification_bound: 3
-
+  sets another. Refuses a value that is not a positive integer.
   """
   @spec verification_bound() :: {:ok, pos_integer()} | {:error, :verification_bound_unconfigured}
   def verification_bound do
     :lagrange_engine
     |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.get(:verification_bound)
+    |> Keyword.get(:verification_bound, 3)
     |> case do
       bound when is_integer(bound) and bound > 0 -> {:ok, bound}
-      _absent_or_nonsense -> {:error, :verification_bound_unconfigured}
+      _nonsense -> {:error, :verification_bound_unconfigured}
     end
   end
 
   @doc """
-  How many times one stage may be continued.
+  How many times one stage may be continued, 10 unless
 
-  Refuses rather than defaulting, for the reason `verification_bound/0` does
-  and the moduledoc states: a bound nobody configured is a bound nobody chose,
-  and guessing one here turns a missing config line into a silent policy.
-  Configure with
+      config :lagrange_engine, Lagrange.Engine.Pipeline, continuation_bound: 20
 
-      config :lagrange_engine, Lagrange.Engine.Pipeline, continuation_bound: 10
+  sets another. Refuses a value that is not a positive integer.
 
   ⚠️ Beside the verification bound and NOT derived from it. They count
   different things: a verification round trip is two roles disagreeing about
@@ -622,10 +618,10 @@ defmodule Lagrange.Engine.Pipeline do
   def continuation_bound do
     :lagrange_engine
     |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.get(:continuation_bound)
+    |> Keyword.get(:continuation_bound, 10)
     |> case do
       bound when is_integer(bound) and bound > 0 -> {:ok, bound}
-      _absent_or_nonsense -> {:error, :continuation_bound_unconfigured}
+      _nonsense -> {:error, :continuation_bound_unconfigured}
     end
   end
 

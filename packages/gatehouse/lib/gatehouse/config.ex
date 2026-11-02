@@ -49,7 +49,10 @@ defmodule Gatehouse.Config do
   end
 
   @doc "The Ash domains `app` names in its env."
-  def ash_domains(app), do: Application.get_env(app, :ash_domains, [])
+  def ash_domains(app) do
+    _ = Application.load(app)
+    Application.get_env(app, :ash_domains, [])
+  end
 
   @doc "The path of `.gatehouse.exs` under `root`."
   def path(root \\ root()), do: Path.join(root, @file_name)

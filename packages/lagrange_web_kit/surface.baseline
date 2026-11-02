@@ -339,7 +339,7 @@ env lib/lagrange_web.ex 3
 env lib/lagrange_web/auth_overrides.ex 2
 env lib/lagrange_web/controllers/asset_controller.ex 1
 env lib/lagrange_web/gettext.ex 1
-env lib/lagrange_web/interaction/telemetry.ex 2
+env lib/lagrange_web/interaction/telemetry.ex 1
 env lib/lagrange_web/shell/hooks.ex 1
 env lib/lagrange_web/shell/live/client_scope.ex 1
 env lib/lagrange_web/shell/live/transcript_pane/host.ex 1

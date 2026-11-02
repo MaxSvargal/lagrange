@@ -542,6 +542,7 @@ fun Lagrange.Engine.Cancellation.cancel_flow_runs/1
 fun Lagrange.Engine.Cancellation.cancel_thread_runs/1
 fun Lagrange.Engine.Cancellation.cancel_thread_runs/2
 fun Lagrange.Engine.Config.all/0
+fun Lagrange.Engine.Config.efforts/0
 fun Lagrange.Engine.Config.fetch!/1
 fun Lagrange.Engine.Config.get/1
 fun Lagrange.Engine.Config.get/2
@@ -1558,6 +1559,7 @@ module Lagrange.Engine.Prompt.Subject
 module Lagrange.Engine.Prompt.Template
 module Lagrange.Engine.Prompt.Versions
 module Lagrange.Engine.PromptSource
+module Lagrange.Engine.PubSubBroadcast
 module Lagrange.Engine.Registry
 module Lagrange.Engine.ReplySuggestion
 module Lagrange.Engine.Restorable

@@ -800,6 +800,7 @@ module Lagrange.Hosting.Project
 module Lagrange.Hosting.ProvenVersion
 module Lagrange.Hosting.Provision
 module Lagrange.Hosting.Provision.Saga
+module Lagrange.Hosting.PubSubBroadcast
 module Lagrange.Hosting.Publish.Candidate
 module Lagrange.Hosting.Publish.Cutover
 module Lagrange.Hosting.Publish.Estimate

@@ -32,7 +32,10 @@ defmodule LagrangeObservability.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [always: [Lagrange.Observability.Kernel]]]
+      env: [
+        ash_domains: [Lagrange.Observability],
+        lagrange_extensions: [always: [Lagrange.Observability.Kernel]]
+      ]
     ]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]

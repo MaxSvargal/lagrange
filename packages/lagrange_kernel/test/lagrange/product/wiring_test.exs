@@ -393,7 +393,7 @@ defmodule Lagrange.Product.WiringTest do
   end
 
   @tag scenario: "platform/FR-079/S5"
-  test "an app reaching observability through model access keeps its domains in test", %{
+  test "an app reaching observability through model access writes no domain row", %{
     product: product
   } do
     write(product, %{
@@ -408,10 +408,7 @@ defmodule Lagrange.Product.WiringTest do
 
     after_ = File.cd!(product, fn -> configs() end)
 
-    assert get_in(after_.test, [:lagrange_observability, :ash_domains]) == [
-             Lagrange.Observability
-           ]
-
+    assert get_in(after_.test, [:lagrange_observability, :ash_domains]) == nil
     assert get_in(after_.prod, [:lagrange_observability, :ash_domains]) == nil
   end
 

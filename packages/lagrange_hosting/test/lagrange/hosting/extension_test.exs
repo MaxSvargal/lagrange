@@ -132,6 +132,17 @@ defmodule Lagrange.Hosting.ExtensionTest do
     refute fix =~ "domain Lagrange.Hosting,"
   end
 
+  @tag subject: "Lagrange.Config.ash_domains/0/hosting-runs-only-when-registered"
+  test "hosting's domains and participant follow its registration" do
+    registering(Builder)
+    assert Lagrange.Hosting.Routing in Lagrange.Config.ash_domains()
+    assert Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
+
+    registering(Storefront)
+    refute Lagrange.Hosting.Routing in Lagrange.Config.ash_domains()
+    refute Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
+  end
+
   @tag scenario: "platform/FR-034/S4"
   test "registering the extension without a product port stops the boot" do
     registering(Portless)

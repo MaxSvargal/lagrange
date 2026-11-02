@@ -35,7 +35,11 @@ defmodule LagrangeBilling.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [default: [Lagrange.Billing.Extension]]]
+      env: [
+        ash_domains: [Lagrange.Billing],
+        lagrange_extensions: [default: [Lagrange.Billing.Extension]],
+        tenant_lifecycle: [Lagrange.Billing.TenantLifecycle]
+      ]
     ]
 
   defp lockfile do

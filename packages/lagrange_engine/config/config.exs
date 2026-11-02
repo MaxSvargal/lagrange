@@ -3,8 +3,6 @@ import Config
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
-config :lagrange_engine, ash_domains: [Lagrange.Engine]
-
 if config_env() != :prod do
   config :lagrange_engine, Lagrange.Engine,
     resources: [consumption: Lagrange.Engine.Standalone.Consumption]

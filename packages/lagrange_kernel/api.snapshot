@@ -44,6 +44,10 @@ dsl Lagrange.Product.Dsl option inbound.source.name
 dsl Lagrange.Product.Dsl option inbound.source.verifier
 dsl Lagrange.Product.Dsl option meters.meter.name
 dsl Lagrange.Product.Dsl option meters.meter.unit
+dsl Lagrange.Product.Dsl option names.database
+dsl Lagrange.Product.Dsl option names.provisioner_role
+dsl Lagrange.Product.Dsl option names.role
+dsl Lagrange.Product.Dsl option names.test_database
 dsl Lagrange.Product.Dsl option notifications.channel.adapter
 dsl Lagrange.Product.Dsl option notifications.channel.name
 dsl Lagrange.Product.Dsl option notifications.subject.default
@@ -56,6 +60,7 @@ dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
 dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
+dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
@@ -170,6 +175,7 @@ fun Lagrange.Http.request/3
 fun Lagrange.Json.decode_object/1
 fun Lagrange.Mailer.Identity.from/0
 fun Lagrange.Mailer.Identity.parse/1
+fun Lagrange.Mailer.UnisenderGo.Credential.config_keys/0
 fun Lagrange.Mailer.UnisenderGo.Credential.configured?/0
 fun Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
 fun Lagrange.Mailer.UnisenderGo.Credential.key/0
@@ -263,8 +269,10 @@ fun Lagrange.Platform.Application.boot!/0
 fun Lagrange.Platform.Application.check!/1
 fun Lagrange.Platform.Application.children/2
 fun Lagrange.Platform.Application.children/3
+fun Lagrange.Platform.Application.contributors/1
 fun Lagrange.Platform.Application.default_extensions/0
 fun Lagrange.Platform.Application.doctor!/0
+fun Lagrange.Platform.Application.extensions/1
 fun Lagrange.Platform.Application.oban_config/1
 fun Lagrange.Platform.Application.oban_config/2
 fun Lagrange.Platform.Config.all/0
@@ -289,6 +297,7 @@ fun Lagrange.Platform.Release.Database.superuser_config/2
 fun Lagrange.Platform.Release.Database.verify/1
 fun Lagrange.Platform.Release.Database.with_conn/2
 fun Lagrange.Platform.Release.Template.build/2
+fun Lagrange.Platform.Release.Template.build/3
 fun Lagrange.Platform.Release.Template.files/0
 fun Lagrange.Platform.Release.commit/0
 fun Lagrange.Platform.Release.commit/1
@@ -367,10 +376,18 @@ fun Lagrange.Product.Info.identity/1
 fun Lagrange.Product.Info.kinds/1
 fun Lagrange.Product.Info.left_out/1
 fun Lagrange.Product.Info.meters/1
+fun Lagrange.Product.Info.names/1
 fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
+fun Lagrange.Product.Names.app/1
+fun Lagrange.Product.Names.derive/1
+fun Lagrange.Product.Names.derive/2
+fun Lagrange.Product.Names.rows/1
+fun Lagrange.Product.Names.schema/1
+fun Lagrange.Product.Names.table/1
+fun Lagrange.Product.Runtime.config/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/1
 fun Lagrange.Product.Upgrade.drop_framework_pins/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/3
@@ -549,6 +566,8 @@ module Lagrange.Product.Declaration
 module Lagrange.Product.Info
 module Lagrange.Product.Installer
 module Lagrange.Product.Meter
+module Lagrange.Product.Names
+module Lagrange.Product.Runtime
 module Lagrange.Product.Upgrade
 module Lagrange.Product.Upgrade.Layout
 module Lagrange.Product.Wiring

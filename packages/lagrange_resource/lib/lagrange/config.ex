@@ -154,33 +154,101 @@ defmodule Lagrange.Config do
   end
 
   @doc """
+  A module the resource kernel reaches a package above it through: `key` under
+  `app` when set, else the default `:lagrange_kernel`'s app env holds. Raises
+  when neither is set.
+  """
+  @spec seam!(atom(), atom()) :: term()
+  def seam!(app, key) do
+    case fetch_env(app, key) do
+      {:ok, value} -> value
+      :error -> fetch_env!(:lagrange_kernel, key)
+    end
+  end
+
+  @doc """
   The Ash domains the running product holds: those of every loaded application
   built on `product_app()`, itself included, or of every loaded application
-  when no application holds the product.
+  when no application holds the product, less those of a package whose
+  extensions the product's `extensions` section leaves out.
   """
   @spec ash_domains() :: [module()]
   def ash_domains do
-    loaded = Enum.map(Application.loaded_applications(), &elem(&1, 0))
-
-    apps =
-      case product_app() do
-        nil -> loaded
-        app -> [app | Enum.filter(loaded, &(app in with_dependencies(&1, [])))]
-      end
-
-    apps
-    |> Enum.flat_map(&ash_domains/1)
+    :ash_domains
+    |> gathered()
     |> Enum.uniq()
   end
 
-  @doc "The Ash domains `app` and every application it depends on name in their `ash_domains`."
+  @doc """
+  The Ash domains `app` and every application it depends on name in their
+  `ash_domains`, by the same narrowing as `ash_domains/0`.
+  """
   @spec ash_domains(atom()) :: [module()]
   def ash_domains(app) do
+    registered = registered_extensions()
+
     app
     |> with_dependencies([])
     |> Enum.reverse()
+    |> Enum.filter(&participating?(&1, registered))
     |> Enum.flat_map(&get_env(&1, :ash_domains, []))
     |> Enum.uniq()
+  end
+
+  @doc """
+  What each application of the running product names under `key`, one after
+  the other, the applications in alphabetical order: the applications
+  `ash_domains/0` reads, by the same narrowing.
+  """
+  @spec gathered(atom()) :: [term()]
+  def gathered(key) do
+    registered = registered_extensions()
+
+    product_apps()
+    |> Enum.filter(&participating?(&1, registered))
+    |> Enum.flat_map(&get_env(&1, key, []))
+  end
+
+  defp product_apps do
+    loaded = Enum.map(Application.loaded_applications(), &elem(&1, 0))
+
+    case get_env(:lagrange_kernel, :product) |> application_of() do
+      nil -> loaded
+      app -> [app | Enum.filter(loaded, &(app in with_dependencies(&1, [])))]
+    end
+    |> Enum.flat_map(&with_dependencies(&1, []))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  defp application_of(nil), do: nil
+  defp application_of(product), do: Application.get_application(product)
+
+  # An application stays out when it lists extensions a product chooses and the
+  # product's `extensions` section registers none of them. A product with no
+  # section keeps every one, as `nil` here says.
+  defp participating?(_app, nil), do: true
+
+  defp participating?(app, registered) do
+    listed = get_env(app, :lagrange_extensions, [])
+
+    case Keyword.get(listed, :default, []) ++ Keyword.get(listed, :optional, []) do
+      [] -> true
+      chosen -> Keyword.has_key?(listed, :always) or Enum.any?(chosen, &(&1 in registered))
+    end
+  end
+
+  defp registered_extensions do
+    product = get_env(:lagrange_kernel, :product)
+
+    if product && declares_extensions?(product) do
+      product |> Spark.Dsl.Extension.get_entities([:extensions]) |> Enum.map(& &1.module)
+    end
+  end
+
+  defp declares_extensions?(product) do
+    Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) and
+      Map.has_key?(product.spark_dsl_config(), [:extensions])
   end
 
   defp with_dependencies(app, seen) do

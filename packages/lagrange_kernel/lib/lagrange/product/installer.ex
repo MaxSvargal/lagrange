@@ -3,9 +3,10 @@ if Code.ensure_loaded?(Igniter) do
     @moduledoc """
     What an extension's `<package>.install` task writes into a product
     (`platform/FR-074`): the extension in the declaration's `extensions`
-    section, each `config_keys/0` option with a default the product does not
-    set into `config/runtime.exs`, and `lagrange_routes()` in a shell router
-    that lacks it when the extension has routes. A second run changes nothing.
+    section and `lagrange_routes()` in a shell router that lacks it when the
+    extension has routes. A default stays in its package; a required key with
+    none that the product does not set is named in a notice. A second run
+    changes nothing.
     """
 
     alias Igniter.Code.Common
@@ -14,12 +15,12 @@ if Code.ensure_loaded?(Igniter) do
 
     @config_files ~w(config.exs runtime.exs dev.exs test.exs prod.exs)
 
-    @doc "Registers `extension` in the product and writes its config keys and routes."
+    @doc "Registers `extension` in the product, mounts its routes and names the keys it requires."
     @spec install(Igniter.t(), module()) :: Igniter.t()
     def install(igniter, extension) do
       igniter
       |> register(extension)
-      |> config_keys(extension)
+      |> required_keys(extension)
       |> routes(extension)
     end
 
@@ -82,15 +83,27 @@ if Code.ensure_loaded?(Igniter) do
       "extensions do\n#{entries}end\n"
     end
 
-    defp config_keys(igniter, extension) do
+    defp required_keys(igniter, extension) do
       for {app, key, schema} <- Lagrange.Extension.get(extension, :config_keys),
           {option, spec} <- schema,
-          Keyword.has_key?(spec, :default),
-          not Enum.any?(@config_files, &Config.configures_key?(igniter, &1, app, [key, option])),
+          required?(spec),
+          path = if(key, do: [key, option], else: [option]),
+          not Enum.any?(@config_files, &Config.configures_key?(igniter, &1, app, path)),
           reduce: igniter do
-        igniter ->
-          Config.configure_new(igniter, "runtime.exs", app, [key, option], spec[:default])
+        igniter -> Igniter.add_notice(igniter, required_notice(app, key, option, spec))
       end
+    end
+
+    defp required?(spec) do
+      not Keyword.has_key?(spec, :default) and
+        (spec[:required] == true or Keyword.get(spec, :required_in, []) != [])
+    end
+
+    defp required_notice(app, key, option, spec) do
+      row = Enum.map_join(List.wrap(key), &"#{inspect(&1)}, ")
+      from = if spec[:variable], do: " or the variable `#{spec[:variable]}`", else: ""
+
+      "#{inspect(app)} requires `config #{inspect(app)}, #{row}#{option}:`#{from}, which this product does not set."
     end
 
     defp routes(igniter, extension) do

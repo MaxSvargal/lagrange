@@ -12,7 +12,14 @@ defmodule Lagrange.Product.InstallerTest do
 
     @impl Lagrange.Extension
     def config_keys,
-      do: [{:keyed_app, Keyed, [rate: [type: :integer, default: 3], url: [type: :string]]}]
+      do: [
+        {:keyed_app, Keyed,
+         [
+           rate: [type: :integer, default: 3],
+           note: [type: :string],
+           url: [type: :string, required: true]
+         ]}
+      ]
   end
 
   defmodule Routed do
@@ -56,23 +63,27 @@ defmodule Lagrange.Product.InstallerTest do
     """)
   end
 
-  @tag subject:
-         "Lagrange.Product.Installer.install/2/writes-each-defaulted-key-the-product-does-not-set"
-  test "writes each config key with a default into runtime.exs, and leaves one the product sets" do
+  @tag scenario: "platform/FR-074/S3"
+  test "a required key with no default is named and left to the product, and no default is written" do
     igniter = Installer.install(project(), Keyed)
 
-    runtime =
-      igniter.rewrite |> Rewrite.source!("config/runtime.exs") |> Rewrite.Source.get(:content)
+    for path <- ~w(config/config.exs config/runtime.exs), do: assert_unchanged(igniter, path)
 
-    assert runtime =~ "config :keyed_app, Lagrange.Product.InstallerTest.Keyed, rate: 3"
-    refute runtime =~ "url"
+    assert_has_notice(igniter, &(&1 =~ "url:"))
+    refute Enum.any?(igniter.notices, &(&1 =~ "rate:" or &1 =~ "note:"))
+  end
 
-    project(%{
-      "config/config.exs" =>
-        "import Config\nconfig :keyed_app, Lagrange.Product.InstallerTest.Keyed, rate: 7\n"
-    })
-    |> Installer.install(Keyed)
-    |> assert_unchanged("config/runtime.exs")
+  @tag subject: "Lagrange.Product.Installer.install/2/names-no-key-the-product-sets"
+  test "a required key the product already sets is not named" do
+    igniter =
+      project(%{
+        "config/config.exs" =>
+          "import Config\nconfig :keyed_app, Lagrange.Product.InstallerTest.Keyed, url: \"x\"\n"
+      })
+      |> Installer.install(Keyed)
+
+    assert_unchanged(igniter, "config/config.exs")
+    assert igniter.notices == []
   end
 
   @tag subject: "Lagrange.Product.Installer.install/2/a-second-run-changes-nothing"

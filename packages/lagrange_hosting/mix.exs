@@ -25,7 +25,15 @@ defmodule LagrangeHosting.MixProject do
   end
 
   def application,
-    do: [extra_applications: [:logger, :crypto, :ssl, :inets], env: given(Mix.env())]
+    do: [
+      extra_applications: [:logger, :crypto, :ssl, :inets],
+      env:
+        [
+          ash_domains: [Lagrange.Hosting, Lagrange.Hosting.Routing],
+          lagrange_extensions: [optional: [Lagrange.Hosting.Extension]],
+          tenant_lifecycle: [Lagrange.Hosting.TenantLifecycle]
+        ] ++ given(Mix.env())
+    ]
 
   defp given(:test) do
     generators = Lagrange.Hosting.Test.Generators

@@ -26,8 +26,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   ## Sampling the local tier
 
   A `:local` interaction fires on every disclosure toggle, so it is sampled at
-  `#{inspect(Application.compile_env(:lagrange_web_kit, :interaction_telemetry_sample_rate, 0.01))}`
-  by default. Configure with `:interaction_telemetry_sample_rate`; the suite
+  `0.01` by default. Configure with `:interaction_telemetry_sample_rate`; the suite
   sets it to `1.0`.
 
   ## Gaps

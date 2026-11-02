@@ -289,7 +289,8 @@ defmodule Lagrange.Platform.Application do
     for {extension, _options} <- contributors(),
         {app, key, schema} <- Extension.get(extension, :config_keys),
         {option, spec} <- schema,
-        message = invalid_key(config_at(app, key, option), option, Lagrange.Product.Names.schema(spec)),
+        message =
+          invalid_key(config_at(app, key, option), option, Lagrange.Product.Names.schema(spec)),
         message != nil do
       {:error, "#{inspect(extension)}: `config :#{app}, #{inspect(key)}, #{option}:` #{message}."}
     end

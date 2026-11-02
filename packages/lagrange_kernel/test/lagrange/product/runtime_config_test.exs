@@ -1,7 +1,8 @@
 defmodule Lagrange.Product.RuntimeConfigTest do
   @moduledoc "One call reads the platform's runtime settings (`platform/FR-087`)."
-  # Sync: os_env -- the rows read the process environment
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Product.Runtime
 
@@ -47,23 +48,15 @@ defmodule Lagrange.Product.RuntimeConfigTest do
   ]
 
   setup do
-    variables = ["FR087_TOP", "FR087_COUNT", "FR087_BLANK" | Enum.map(@base, &elem(&1, 0))]
-    held = for name <- variables, do: {name, System.get_env(name)}
-    on_exit(fn -> for {name, value} <- held, do: put(name, value) end)
-    for name <- variables, do: System.delete_env(name)
-    System.put_env(@base)
-    :ok
+    with_env(@base ++ [{"FR087_TOP", nil}, {"FR087_COUNT", nil}, {"FR087_BLANK", nil}])
   end
-
-  defp put(name, nil), do: System.delete_env(name)
-  defp put(name, value), do: System.put_env(name, value)
 
   describe "platform/FR-087/S1" do
     @describetag scenario: "platform/FR-087/S1"
 
     @tag subject: "platform/FR-087/S1"
     test "each set variable lands at its setting, parsed, and an unset or blank one is left out" do
-      System.put_env([{"FR087_TOP", "here"}, {"FR087_COUNT", "3"}, {"FR087_BLANK", ""}])
+      with_env([{"FR087_TOP", "here"}, {"FR087_COUNT", "3"}, {"FR087_BLANK", ""}])
 
       config = Runtime.config(Product, :prod)[:lagrange_kernel]
 

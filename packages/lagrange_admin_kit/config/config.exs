@@ -2,7 +2,6 @@ import Config
 
 import_config "../../lagrange_model_access/config/config.exs"
 
-config :lagrange_observability, ash_domains: [Lagrange.Observability]
 config :lagrange_admin_kit, endpoint: LagrangeAdminKit.TestEndpoint
 config :lagrange_web_kit, endpoint: LagrangeAdminKit.TestEndpoint
 

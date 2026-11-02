@@ -52,8 +52,7 @@ defmodule Lagrange.Storage.Extension do
       Lagrange.Config.moved_key_checks(:lagrange_storage,
         moved_filesystem: Lagrange.Storage.Filesystem,
         moved_objects: Lagrange.Storage.Objects,
-        moved_guard: Lagrange.Storage.Repository.Guard,
-        moved_asset: Lagrange.Assets.Asset
+        moved_guard: Lagrange.Storage.Repository.Guard
       )
   end
 end

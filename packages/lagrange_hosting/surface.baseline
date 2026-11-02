@@ -580,7 +580,6 @@ env lib/lagrange/hosting/environment.ex 1
 env lib/lagrange/hosting/extension.ex 2
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
-env lib/lagrange/hosting/host_request.ex 2
 env lib/lagrange/hosting/lifecycle.ex 2
 env lib/lagrange/hosting/operation_record.ex 1
 env lib/lagrange/hosting/project.ex 1

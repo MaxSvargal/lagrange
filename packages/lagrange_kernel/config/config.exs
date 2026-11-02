@@ -3,22 +3,6 @@ import Config
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
 
-kernel_domains = [
-  Lagrange.Accounts,
-  Lagrange.Tenancy,
-  Lagrange.Metering,
-  Lagrange.Operators,
-  Lagrange.Verification,
-  Lagrange.Outbox,
-  Lagrange.Webhooks
-]
-
-config :lagrange_kernel, ash_domains: kernel_domains
-
-config :lagrange_kernel, Lagrange.Tenancy.Tenant,
-  member_resource: Lagrange.Accounts.Membership,
-  period_platform_tokens: Lagrange.Metering.Calculations.PeriodPlatformTokens
-
 config :lagrange_kernel, repo: Lagrange.Platform.TestRepo
 
 if config_env() in [:dev, :test], do: config(:swoosh, :api_client, false)
@@ -28,7 +12,6 @@ if config_env() == :test do
   config :bcrypt_elixir, log_rounds: 1
 
   config :lagrange_resource,
-    effects_outbox: Lagrange.Outbox,
     effects_check: [
       external: [
         {Lagrange.Storage.Objects, :put},
@@ -39,21 +22,10 @@ if config_env() == :test do
         {{:variable, :provider}, :credit}
       ],
       after_commit: []
-    ],
-    tenant_source: Lagrange.Tenancy,
-    operator_access: [
-      operator_check: Lagrange.Operators.Checks.ActorIsOperator,
-      step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,
-      audit_change: Lagrange.Operators.Changes.Audit,
-      house_work_validation: Lagrange.Operators.Validations.HouseWorkOnly,
-      operator: Lagrange.Operators.Operator
     ]
 
   config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
   config :lagrange_resource, test_isolation: Lagrange.Platform.TestSupport.Isolation
-
-  config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
-    participants: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle]
 
   config :lagrange_kernel, Lagrange.Webhooks,
     catalogues: [Lagrange.Platform.TestSupport.EventCatalogue],

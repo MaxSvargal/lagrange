@@ -330,6 +330,51 @@ Decisions section 2 took in place of a question.
   package's test repo as `LAGRANGE_TEST_DB_USER`. `LagrangeTestKit.start/1` puts the first
   repo's username in the template's name.
 
+Decisions section 3 took in place of a question.
+
+- **`Invariants after_transition` and `Waiting enabled` now default to off, as the starter
+  holds them.** `sort-axonn-keys.md` marks them as suite values, and Axonn's production relies
+  on `true` today. The Axonn port must add `config :lagrange_engine, Lagrange.Engine.Invariants,
+  after_transition: true` and `config :lagrange_engine, Lagrange.Engine.Waiting, enabled: true`,
+  or it loses both silently. Reelsberry takes the same change to off.
+- `Runtime stop_grace_ms` keeps its code default of 20_000 and departs from the starter's
+  10_000. Model access's graces default to 15_000 together, and `verify_stop_grace!` raises at
+  boot unless `stop_grace_ms` is above them. The starter's row goes in task 3.5, which corrects
+  the value it held.
+- `tenant_source`, `effects_outbox` and `operator_access` live in kernel's `env:` and are read
+  through `Lagrange.Config.seam!/2`, a `:lagrange_resource` value first. Resource names no
+  kernel module in its code, and a product or the resource suite can still set one. The
+  call names the app so the config-keys registry sees a literal read.
+- Hosting lists its extension under a new `optional:` kind in `lagrange_extensions`. It runs
+  only when registered, so `default:` would have added it to `default_extensions`, to the
+  job queues of `jobs/0` and to the upgrader's `leaves_out`.
+- `ash_domains/0`, `ash_domains/1` and the gathered keys share one narrowing. An application
+  with `default:` or `optional:` extensions stays out when the section registers none of them
+  and it has no `always:` one; a product with no section keeps every application.
+- `Lagrange.Tenancy.Lifecycle` gathers in alphabetical app order with no ranks. Reading every
+  participant's callbacks, only `offboarded`, Accounts then Metering, binds an order, and that
+  order is inside kernel's own list. `config :lagrange_kernel, Lagrange.Tenancy.Lifecycle,
+  participants:` replaces the list for a product that needs another.
+- The pool counts a package's holders through a gathered `connection_holders` key of
+  `{module, function, args}`. An env keyword default on `StageRunner` would be wiped by a
+  product's override of that key, and removing the marker from its row would then count no
+  slots. `holds_connections?` still counts for the product's own `otp_app` entries.
+- `Lagrange.Engine.Config.pubsub/0` defaults to `Lagrange.Platform.PubSub`, the one the
+  platform starts. Its old default, `Lagrange.Engine.PubSub`, was started by nothing.
+- Pipeline errors keep their `:*_unconfigured` atoms, which now mean a nonsense value only, so
+  no API changes for a word.
+- The upgrader writes no package domain row. S5's derivation now comes from the `.app` env of
+  whichever packages the environment loads, so `package_domains/1` in `Upgrade.Layout` went.
+- The installer reports a key that is `required: true` or has `required_in:`, and has no
+  default, with an Igniter notice. An unmarked key with no default is optional, as the storage
+  object keys are.
+- `Gatehouse.Config.ash_domains/1` loads the app first, since a task that runs before
+  `app.config` otherwise reads an empty env now that the row left config.
+- `tenancy_names_no_participant` permits `tenancy/tenant.ex` through a row in `ops/seams.exs`.
+  The third-argument defaults of its two compile reads name `Lagrange.Accounts.Membership` and
+  the metering calculation, as atoms. A row in the kernel's own config does not reach a product,
+  and hiding the names behind another module would keep the dependency and lose the check.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

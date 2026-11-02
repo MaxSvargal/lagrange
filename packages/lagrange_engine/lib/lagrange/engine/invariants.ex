@@ -51,9 +51,9 @@ defmodule Lagrange.Engine.Invariants do
   Checks `run_id`'s rules in a task of its own, for a caller that has just
   committed a transition. Always `:ok`, whatever the task does.
 
-  Off when `config :lagrange_engine, #{inspect(__MODULE__)}, after_transition: false`:
-  the test config, so a test's own records are not repaired underneath it
-  by a check it did not ask for. A test of the check turns it on.
+  On when `config :lagrange_engine, #{inspect(__MODULE__)}, after_transition: true`.
+  Off by default, so a test's own records are not repaired underneath it by a
+  check it did not ask for. A test of the check turns it on.
   """
   @spec after_transition(Ecto.UUID.t()) :: :ok
   def after_transition(run_id) when is_binary(run_id) do
@@ -63,7 +63,7 @@ defmodule Lagrange.Engine.Invariants do
   defp after_transition? do
     :lagrange_engine
     |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.get(:after_transition, true)
+    |> Keyword.get(:after_transition, false)
   end
 
   defp start_check(run_id) do

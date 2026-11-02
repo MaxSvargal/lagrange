@@ -35,7 +35,11 @@ defmodule LagrangeStorage.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [ash_domains: [Lagrange.Assets], lagrange_extensions: [default: [Lagrange.Storage.Extension]]]
+      env: [
+        ash_domains: [Lagrange.Assets],
+        lagrange_extensions: [default: [Lagrange.Storage.Extension]],
+        tenant_lifecycle: [Lagrange.Storage.TenantLifecycle]
+      ]
     ]
 
   defp lockfile do

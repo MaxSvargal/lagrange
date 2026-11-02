@@ -188,6 +188,11 @@
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex",
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
   ],
+  "tenancy_names_no_participant" => %{
+    "packages/lagrange_kernel/lib/lagrange/tenancy/tenant.ex" =>
+      "the defaults of two compile reads, as atoms: an Ash relationship and a calculation take " <>
+        "the module at compile time, and a product's config may name another"
+  },
   "no_runtime_atoms" => %{
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
@@ -275,8 +280,6 @@
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
       "a generator: the names an operator types, in a mix run",
-    "packages/lagrange_kernel/lib/lagrange/product/upgrade/layout.ex" =>
-      "an upgrader: names the framework packages of the checkout, in a mix run",
     "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.install.ex" =>
       "an installer: names the config keys of the product's config files, in a mix run",
     "packages/lagrange_model_access/lib/lagrange/model_access/backend.ex" =>

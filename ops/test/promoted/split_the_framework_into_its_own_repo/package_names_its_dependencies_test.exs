@@ -84,6 +84,35 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
     assert bad == [], Enum.join(bad, "\n")
   end
 
+  @tag subject: "platform/FR-067/a-package-s-env-domains-are-its-own"
+  test "a package's application env lists under ash_domains only domains that package defines",
+       %{lib: lib} do
+    bad =
+      for path <- Path.wildcard(Path.join(@root, "packages/*/mix.exs")),
+          package = path |> Path.dirname() |> Path.basename(),
+          domain <- env_domains(path),
+          package not in Map.get(lib, domain, []),
+          do: "#{Path.relative_to(path, @root)}: #{inspect(domain)}"
+
+    assert bad == [], Enum.join(bad, "\n")
+  end
+
+  defp env_domains(mix) do
+    {_ast, domains} =
+      mix
+      |> File.read!()
+      |> Code.string_to_quoted!()
+      |> Macro.prewalk([], fn
+        {:ash_domains, list} = node, found when is_list(list) ->
+          {node, found ++ Enum.map(list, fn {:__aliases__, _, parts} -> Module.concat(parts) end)}
+
+        node, found ->
+          {node, found}
+      end)
+
+    domains
+  end
+
   defp defined(packages, glob) do
     for package <- packages,
         path <- Path.wildcard(Path.join([@root, "packages", package, glob])),

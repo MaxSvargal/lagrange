@@ -122,16 +122,7 @@ defmodule Lagrange.Engine.Message do
   # Topic `"studio:<tenant_id>:conversation:<thread_id>"`, spelled here: the
   # studio's topic builder would be a domain-graph edge.
   pub_sub do
-    module(Phoenix.PubSub)
-
-    name(
-      Application.compile_env(
-        :lagrange_engine,
-        [Lagrange.Engine, :pubsub],
-        Lagrange.Engine.PubSub
-      )
-    )
-
+    module(Lagrange.Engine.PubSubBroadcast)
     prefix("studio")
     transform(&__MODULE__.announcement/1)
 
