@@ -29,7 +29,7 @@ defmodule Lagrange.Hosting.Routing.OldChallengeLabelTest do
   @tag scenario: "deployment/FR-121/S2"
   test "a record at the old challenge label still proves a hostname" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"],
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme"),
       Lagrange.Verification.Resolver => [implementation: Zone]
     })
 
@@ -51,7 +51,7 @@ defmodule Lagrange.Hosting.Routing.OldChallengeLabelTest do
   @tag scenario: "deployment/FR-121/S2"
   test "a record at the new label asks the old one nothing" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"],
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme"),
       Lagrange.Verification.Resolver => [implementation: NewLabelOnly]
     })
 

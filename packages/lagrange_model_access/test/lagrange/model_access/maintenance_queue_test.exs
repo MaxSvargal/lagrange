@@ -15,7 +15,7 @@ defmodule Lagrange.ModelAccess.MaintenanceQueueTest do
     config =
       AshOban.config(
         [Lagrange.Accounts, Lagrange.Assets],
-        Platform.oban_config(Lagrange.Platform.TestRepo)
+        Lagrange.Platform.oban_config(Lagrange.Platform.TestRepo)
       )
 
     queues = Keyword.keys(config[:queues])

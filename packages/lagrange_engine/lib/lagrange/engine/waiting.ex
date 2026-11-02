@@ -92,7 +92,9 @@ defmodule Lagrange.Engine.Waiting do
       json_schema: @schema,
       tools: [],
       model:
-        :lagrange_engine |> Lagrange.Config.get_env(__MODULE__, []) |> Keyword.fetch!(:model),
+        :lagrange_engine
+        |> Lagrange.Config.get_env(__MODULE__, [])
+        |> Keyword.get(:model, "claude-haiku-4-5-20251001"),
       effort: nil,
       fallback_model: nil,
       max_turns: 3,
@@ -136,5 +138,5 @@ defmodule Lagrange.Engine.Waiting do
   end
 
   defp enabled?,
-    do: Keyword.get(Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []), :enabled, true)
+    do: Keyword.get(Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []), :enabled, false)
 end

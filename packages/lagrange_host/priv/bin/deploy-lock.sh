@@ -1,6 +1,4 @@
 # shellcheck shell=bash
-# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 # Sourced by a deploy's host half (deployment/FR-081): one deploy at a time per host,
 # and one line per deploy in deploys.log: SHA OPERATOR START END OUTCOME.
 # The product comes from LAGRANGE_PRODUCT, its `ops/host.exs` release (deployment/FR-093).

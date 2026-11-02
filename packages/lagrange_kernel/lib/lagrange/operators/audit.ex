@@ -40,8 +40,7 @@ defmodule Lagrange.Operators.Audit do
   @spec actions() :: [String.t()]
   def actions do
     actions =
-      for {app, _description, _version} <- Application.loaded_applications(),
-          domain <- Application.get_env(app, :ash_domains, []),
+      for domain <- Lagrange.Config.ash_domains(),
           resource <- Ash.Domain.Info.resources(domain),
           resource == Operator or Lagrange.Resource.OperatorAccess in Spark.extensions(resource),
           %{type: type, name: name} <- Ash.Resource.Info.actions(resource),

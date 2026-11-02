@@ -27,7 +27,32 @@ defmodule LagrangeKernel.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto, :eex]]
+  def application do
+    [
+      extra_applications: [:logger, :crypto, :eex],
+      env: [
+        ash_domains: [
+          Lagrange.Accounts,
+          Lagrange.Tenancy,
+          Lagrange.Metering,
+          Lagrange.Operators,
+          Lagrange.Verification,
+          Lagrange.Outbox,
+          Lagrange.Webhooks
+        ],
+        tenant_lifecycle: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle],
+        tenant_source: Lagrange.Tenancy,
+        effects_outbox: Lagrange.Outbox,
+        operator_access: [
+          operator_check: Lagrange.Operators.Checks.ActorIsOperator,
+          step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,
+          audit_change: Lagrange.Operators.Changes.Audit,
+          house_work_validation: Lagrange.Operators.Validations.HouseWorkOnly,
+          operator: Lagrange.Operators.Operator
+        ]
+      ]
+    ]
+  end
 
   defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
@@ -77,6 +102,7 @@ defmodule LagrangeKernel.MixProject do
 
   defp aliases do
     [
+      test: "test --no-start",
       cheat_sheets: [
         "spark.cheat_sheets --extensions Lagrange.Passkeys.Strategy,Lagrange.Product.Dsl"
       ]

@@ -10,8 +10,6 @@ defmodule Lagrange.Env do
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
-  require Logger
-
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Env) do
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
@@ -52,28 +50,5 @@ defmodule Lagrange.Env do
     @doc "The `env:` a child process is started with so that it sees what `get/1` reads."
     @spec child() :: [{String.t(), String.t() | nil}]
     def child, do: []
-  end
-
-  @doc """
-  The value of `LAGRANGE_<name>`, else of `AXONN_<name>` until 2026-12-31, with
-  one warning, else `default`.
-  """
-  @spec renamed(String.t(), String.t() | nil) :: String.t() | nil
-  def renamed(name, default \\ nil) when is_binary(name) do
-    with nil <- get("LAGRANGE_" <> name),
-         old when is_binary(old) <- get("AXONN_" <> name) do
-      deprecated("AXONN_" <> name, "LAGRANGE_" <> name)
-      old
-    else
-      nil -> default
-      new -> new
-    end
-  end
-
-  defp deprecated(old, new) do
-    unless :persistent_term.get({__MODULE__, old}, false) do
-      :persistent_term.put({__MODULE__, old}, true)
-      Logger.warning("#{old} is read until 2026-12-31; set #{new}")
-    end
   end
 end

@@ -1,5 +1,5 @@
 defmodule Ops.Gates.OldNamesTest do
-  @moduledoc "`testing/FR-309`: the framework tree names no old product outside its allowlist."
+  @moduledoc "`testing/FR-309`, `deployment/FR-123`: the framework tree names no old product outside its allowlist, and no package reads an old variable."
   use ExUnit.Case, async: true
 
   alias Ops.Gates.SourceRules
@@ -111,6 +111,95 @@ defmodule Ops.Gates.OldNamesTest do
 
     assert [%{file: "ops/baselines/old_names.tsv", line: 3}] =
              SourceRules.OldNames.window(dir, ~D[2027-01-01])
+  end
+
+  describe "deployment/FR-123/S1" do
+    @describetag scenario: "deployment/FR-123/S1"
+
+    @tag subject: "deployment/FR-123/S1"
+    test "a read under a row that excuses the old name fails, with its file and line", %{
+      tmp_dir: dir
+    } do
+      SourceRules.load()
+      put(dir, "packages/pkg/lib/pkg.ex", "x = 1\nSystem.get_env(\"AXONN_KNOB\")\n")
+      put(dir, "ops/baselines/old_names.tsv", "packages/**\tAXONN_\twindow: read\n")
+
+      assert [] = SourceRules.findings(dir, "old_names")
+
+      assert [%{file: "packages/pkg/lib/pkg.ex", line: 2, message: message}] =
+               SourceRules.findings(dir, "old_names_read")
+
+      assert message =~ "LAGRANGE_"
+    end
+
+    @tag subject: "deployment/FR-123/S1/a-prefix-a-package-builds-its-reads-from"
+    test "a prefix a package builds its reads from fails too", %{tmp_dir: dir} do
+      SourceRules.load()
+      put(dir, "packages/pkg/priv/bin/run.sh", "echo \"${AXONN_ROOT}\"\n")
+      put(dir, "packages/pkg/config/config.exs", "System.get_env(\"AXONN_\" <> name)\n")
+      put(dir, "packages/pkg/mix.exs", "System.get_env(\"AXONN_COMMIT\")\n")
+
+      assert [
+               "packages/pkg/config/config.exs",
+               "packages/pkg/mix.exs",
+               "packages/pkg/priv/bin/run.sh"
+             ] =
+               dir |> SourceRules.findings("old_names_read") |> Enum.map(& &1.file) |> Enum.sort()
+    end
+
+    @tag subject: "deployment/FR-123/S1/a-hosting-file-a-test-and-a-line-a-row-s"
+    test "a hosting file, a test and a line a row says reads nothing pass", %{tmp_dir: dir} do
+      SourceRules.load()
+      put(dir, "packages/lagrange_hosting/lib/credentials.ex", "AXONN_DB_HOST=1\n")
+      put(dir, "packages/pkg/test/pkg_test.exs", "AXONN_KNOB\n")
+      put(dir, "packages/pkg/lib/upgrade.ex", "~r/^AXONN_/\n")
+
+      put(
+        dir,
+        "ops/baselines/old_names.tsv",
+        "packages/pkg/lib/upgrade.ex\tAXONN_\tnot a read: rewrites a product's old names\n"
+      )
+
+      assert [] = SourceRules.findings(dir, "old_names_read")
+    end
+  end
+
+  @tag subject: "deployment/FR-123/S1/a-row-that-reads-nothing-can-still-end"
+  test "a window row that says it reads nothing covers the line until it ends", %{tmp_dir: dir} do
+    SourceRules.load()
+    put(dir, "packages/pkg/lib/upgrade.ex", "~r/^AXONN_/\n")
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "packages/pkg/lib/upgrade.ex\tAXONN\twindow: not a read: rewrites old names; owner: a-change\n"
+    )
+
+    assert [] = SourceRules.findings(dir, "old_names_read")
+    assert [] = SourceRules.findings(dir, "old_names_window_rows")
+    assert [] = Ops.Gates.SourceRules.OldNames.window(dir, ~D[2026-12-31])
+    assert [%{line: 1}] = Ops.Gates.SourceRules.OldNames.window(dir, ~D[2027-01-01])
+  end
+
+  @tag subject: "Ops.Gates.SourceRules.OldNames/window-rows-name-an-owner-and-no-variable"
+  test "a window row needs an owner and names no variable", %{tmp_dir: dir} do
+    SourceRules.load()
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "# glob\tregex\treason\n" <>
+        "packages/**\t_axonn_x\twindow: read; owner: a-change\n" <>
+        "packages/**\t_axonn_y\twindow: read\n" <>
+        "packages/**\tAXONN_Z\twindow: read; owner: a-change\n" <>
+        "packages/**\tAXONN_Z\tthe contract\n"
+    )
+
+    assert [%{line: 3, message: unowned}, %{line: 4, message: variable}] =
+             dir |> SourceRules.findings("old_names_window_rows") |> Enum.sort_by(& &1.line)
+
+    assert unowned =~ "names no owner"
+    assert variable =~ "names a variable"
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"

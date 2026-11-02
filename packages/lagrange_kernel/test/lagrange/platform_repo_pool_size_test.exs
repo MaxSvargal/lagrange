@@ -14,7 +14,7 @@ defmodule Lagrange.Platform.Repo.PoolSizeTest do
   test "the derived pool counts the gathered queues beside the product's own" do
     LagrangeTestKit.Config.with_config(:pool_size_test_app, [{Oban, queues: [mine: 3]}])
 
-    gathered = Lagrange.Platform.Application.oban_config(nil)[:queues]
+    gathered = Lagrange.Platform.oban_config(nil)[:queues]
     assert gathered != []
 
     gathered_slots =

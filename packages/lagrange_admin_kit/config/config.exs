@@ -2,7 +2,6 @@ import Config
 
 import_config "../../lagrange_model_access/config/config.exs"
 
-config :lagrange_observability, ash_domains: [Lagrange.Observability]
 config :lagrange_admin_kit, endpoint: LagrangeAdminKit.TestEndpoint
 config :lagrange_web_kit, endpoint: LagrangeAdminKit.TestEndpoint
 
@@ -61,7 +60,6 @@ if config_env() == :test and Mix.Project.config()[:app] == :lagrange_admin_kit d
   config :lagrange_kernel, Lagrange.Platform, pubsub: LagrangeAdminKit.TestPubSub
 
   config :lagrange_engine, Lagrange.Engine,
-    pubsub: Lagrange.Platform.PubSub,
     store: Lagrange.Platform.Ports.Store,
     workspace: Lagrange.Platform.Ports.Workspace,
     tenants: Lagrange.Platform.Ports.Tenants,

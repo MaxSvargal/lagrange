@@ -79,7 +79,7 @@ defmodule Lagrange.Engine.Changes.SettleLapsedStage do
   def resume_allowance do
     :lagrange_engine
     |> Lagrange.Config.get_env(Lagrange.Engine.StageRunner, [])
-    |> Keyword.get(:resume_allowance, 2)
+    |> Keyword.get(:resume_allowance, 3)
   end
 
   # Which stage to start again, in order: an unfinished row for the current

@@ -48,7 +48,8 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
   setup %{tmp_dir: dir} do
     start_supervised!(Grants)
 
-    with_config(:lagrange_kernel, %{Lagrange.Platform => [product_name: "Acme"]})
+    with_config(:lagrange_kernel, %{:product => Lagrange.Platform.Test.NamedProduct.named("Acme")})
+
     with_config(:lagrange_engine, [{Mcp, scopes: [variant: PictureTools]}])
 
     with_config(:lagrange_model_access, [

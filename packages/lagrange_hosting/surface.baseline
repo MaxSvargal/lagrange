@@ -549,6 +549,8 @@ test-only Lagrange.Hosting.Routing.PostfixWords.count/0
 test-only Lagrange.Hosting.Script.tail/2
 test-only Lagrange.Hosting.StoreSnapshots.list/1
 test-only Lagrange.Hosting.StoreSnapshots.restore/2
+test-only Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
+test-only Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
 test-only Lagrange.Hosting.Test.Generators.environment/1
 test-only Lagrange.Hosting.Test.Mechanism.calls/0
 test-only Lagrange.Hosting.Test.Mechanism.calls/1
@@ -577,7 +579,6 @@ env lib/lagrange/hosting/environment.ex 1
 env lib/lagrange/hosting/extension.ex 2
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
-env lib/lagrange/hosting/host_request.ex 2
 env lib/lagrange/hosting/lifecycle.ex 2
 env lib/lagrange/hosting/operation_record.ex 1
 env lib/lagrange/hosting/project.ex 1

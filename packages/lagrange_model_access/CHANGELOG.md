@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The extension's `suite/0` names the suite's fakes, and its defaults sit in the package (`platform/FR-079`).
 - The MCP server is named after the product (`model-access/FR-059`); stored `mcp__axonn__say` events still read as narration.
 - `Launch.cgroup_base/0` defaults to `<product>/model_access`;
   `:cgroup_base` still overrides.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Lagrange.Observability.Telemetry` is the metric list a dashboard mounts:
+  Phoenix, the VM, the repo's queries, every derived metric and the `metrics/0`
+  of each `telemetry_modules` module (`platform/FR-094`). A product deletes its
+  own `Telemetry` module and its child.
 - `HostDrift` reads `/var/lib/<product>/drift.json` by default, where the
   `drift` role writes it; `:drift_path` still overrides.
 

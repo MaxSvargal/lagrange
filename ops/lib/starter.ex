@@ -21,15 +21,10 @@ defmodule Ops.Starter do
     {"DATABASE_URL", nil},
     {"LAGRANGE_DB_HOST", nil},
     {"LAGRANGE_DB_PORT", nil},
-    {"AXONN_DB_HOST", nil},
-    {"AXONN_DB_PORT", nil},
-    {"AXONN_TEST_DB_HOST", nil},
-    {"AXONN_TEST_DB_PORT", nil},
-    {"AXONN_TEST_DB_NAME", nil},
     {"LAGRANGE_TEST_DB_HOST", nil},
     {"LAGRANGE_TEST_DB_PORT", nil},
     {"LAGRANGE_TEST_DB_NAME", nil},
-    {"LAGRANGE_TEST_DB_USER", "axonn_app"}
+    {"LAGRANGE_TEST_DB_USER", nil}
   ]
 
   @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
@@ -45,6 +40,7 @@ defmodule Ops.Starter do
 
     for args <- [
           ~w(lagrange_storage.install --yes),
+          ~w(gatehouse.connection --ceiling connection.ceiling),
           ~w(compile --warnings-as-errors),
           ~w(test),
           ~w(lagrange.host.playbook),
@@ -116,7 +112,7 @@ defmodule Ops.Starter do
 
   defp postgres_image(root) do
     case Regex.run(
-           ~r/^(?:LAGRANGE|AXONN)_POSTGRES_IMAGE=(\S+)/m,
+           ~r/^LAGRANGE_POSTGRES_IMAGE=(\S+)/m,
            File.read!(Path.join(root, "services.env"))
          ) do
       [_, image] -> image

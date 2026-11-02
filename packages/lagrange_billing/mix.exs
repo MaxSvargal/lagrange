@@ -12,6 +12,7 @@ defmodule LagrangeBilling.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange billing: plans, subscriptions, credit packs and the payment provider, registered as an extension.",
@@ -35,7 +36,11 @@ defmodule LagrangeBilling.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [default: [Lagrange.Billing.Extension]]]
+      env: [
+        ash_domains: [Lagrange.Billing],
+        lagrange_extensions: [default: [Lagrange.Billing.Extension]],
+        tenant_lifecycle: [Lagrange.Billing.TenantLifecycle]
+      ]
     ]
 
   defp lockfile do

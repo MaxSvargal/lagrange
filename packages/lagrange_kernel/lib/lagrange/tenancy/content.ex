@@ -165,11 +165,7 @@ defmodule Lagrange.Tenancy.Content do
   defp all_resources do
     domains =
       Lagrange.Config.ash_domains() ++
-        Lagrange.Config.get_env(:lagrange_kernel, :tenant_content_domains, []) ++
-        Enum.flat_map(
-          Lagrange.Product.Declaration.extensions() || [],
-          &Lagrange.Extension.get(&1.module, :tenant_content)
-        )
+        Lagrange.Config.get_env(:lagrange_kernel, :tenant_content_domains, [])
 
     domains
     |> Enum.flat_map(&Ash.Domain.Info.resources/1)

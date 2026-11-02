@@ -15,8 +15,8 @@ defmodule Lagrange.Db.PreflightTaskTest do
   end
 
   setup do
-    with_config(:lagrange_resource, repo: ClosedRepo)
-    with_env(LAGRANGE_DB_AUTOSTART: "1", AXONN_DB_AUTOSTART: nil)
+    with_config(:lagrange_kernel, repo: ClosedRepo)
+    with_env(LAGRANGE_DB_AUTOSTART: "1")
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/unset-compose-never-calls-docker"
@@ -32,22 +32,10 @@ defmodule Lagrange.Db.PreflightTaskTest do
   @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/set-compose-names-it-in-the-fix"
   test "with :dev_compose set, the reported fix names that file" do
     with_config(:lagrange_kernel, dev_compose: "docker/not-here.yml")
-    with_env(LAGRANGE_DB_AUTOSTART: nil, AXONN_DB_AUTOSTART: nil)
+    with_env(LAGRANGE_DB_AUTOSTART: nil)
 
     error = assert_raise Mix.Error, fn -> Task.run([]) end
 
     assert error.message =~ "docker compose -f docker/not-here.yml up -d postgres"
-  end
-
-  @tag subject: "Mix.Tasks.Lagrange.Db.Preflight/old-autostart-name-still-read"
-  test "the old autostart variable is read and names the new one" do
-    without_config(:lagrange_kernel, [:dev_compose])
-    with_env(LAGRANGE_DB_AUTOSTART: nil, AXONN_DB_AUTOSTART: "1")
-
-    ExUnit.CaptureIO.capture_io(fn ->
-      error = assert_raise Mix.Error, fn -> Task.run([]) end
-      assert error.message =~ "Nothing is accepting connections"
-    end)
-    |> then(&assert &1 =~ "use LAGRANGE_DB_AUTOSTART")
   end
 end

@@ -1,9 +1,10 @@
 defmodule Lagrange.Platform.ExtensionLayersTest do
-  # Sync: node_global, app_env -- `Declaration.load!/0` writes a persistent term and the product is app env.
-  use ExUnit.Case, async: false
+  @moduledoc "Which migration layers a repo runs (`platform/FR-047`, `platform/FR-072`)."
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Platform.Migrations
-  alias Lagrange.Product.Declaration
 
   defmodule Repo do
     def config,
@@ -16,9 +17,6 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
 
     @impl Lagrange.Extension
     def migrations_path, do: "/extensions/notes/migrations"
-
-    @impl Lagrange.Extension
-    def tenant_content, do: [Lagrange.Platform.TestSupport.Notes]
   end
 
   defmodule Registers do
@@ -34,61 +32,67 @@ defmodule Lagrange.Platform.ExtensionLayersTest do
     end
   end
 
-  setup do
-    on_exit(fn -> Declaration.load!() end)
+  defmodule Silent do
+    use Lagrange.Product
+
+    identity do
+      name("Silent")
+      currency(:usd)
+    end
   end
 
   defp own, do: Application.app_dir(:lagrange_kernel, "priv/repo/migrations")
+  defp resource, do: Application.app_dir(:lagrange_resource, "priv/repo/migrations")
 
-  @tag subject: "Lagrange.Platform.Migrations/old-keys-keep-their-layers"
-  test "a product with only the old keys keeps its migration layers" do
-    assert Migrations.paths(Repo) == [own()]
+  @tag subject: "Lagrange.Platform.Migrations/migration-apps-name-the-layers"
+  test "a repo naming its layers migrates those" do
+    with_config(:lagrange_kernel, product: Registers)
 
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+    with_config(:lagrange_platform,
       layers_test_repo: [
         otp_app: :lagrange_kernel,
         migration_apps: [:lagrange_resource, :lagrange_kernel]
       ]
-    })
+    )
 
-    assert Migrations.paths(Repo) == [
-             Application.app_dir(:lagrange_resource, "priv/repo/migrations"),
-             own()
-           ]
+    assert Migrations.paths(Repo) == [resource(), own()]
   end
 
   @tag subject: "Lagrange.Platform.Migrations/lagrange-platform-stands-for-the-split-layers"
-  test "a product naming :lagrange_platform, absent or present, migrates the split layers it holds" do
-    LagrangeTestKit.Config.with_config(:lagrange_platform, %{
+  test "naming :lagrange_platform migrates the split layers present" do
+    with_config(:lagrange_platform,
       layers_test_repo: [
         otp_app: :lagrange_platform,
         migration_apps: [:lagrange_resource, :lagrange_platform]
       ]
-    })
+    )
 
-    assert Migrations.paths(Repo) == [
-             Application.app_dir(:lagrange_resource, "priv/repo/migrations"),
-             own()
-           ]
+    assert Migrations.paths(Repo) == [resource(), own()]
   end
 
-  @tag subject: "Lagrange.Platform.Migrations/registered-extensions-give-the-layers"
-  test "a product with an extensions section migrates the kernel, each extension, then its own" do
-    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: Registers})
+  @tag subject: "Lagrange.Platform.Migrations/a-repo-with-no-product-migrates-its-own"
+  test "a repo with no product migrates its own layer" do
+    with_config(:lagrange_kernel, product: nil)
 
-    assert Migrations.paths(Repo) == [own(), "/extensions/notes/migrations"]
+    assert Migrations.paths(Repo) == [own()]
   end
 
-  @tag subject: "Lagrange.Tenancy.Content/registered-extension-tenant-content"
-  test "a registered extension's tenant content is removed with the tenant" do
-    LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: Registers})
-    LagrangeTestKit.Config.without_config(:lagrange_kernel, [:tenant_content_domains])
-    Declaration.load!()
+  @tag subject: "platform/FR-072/an-extensions-section-gives-the-layers"
+  test "a product with a section migrates the kernel, each extension, then its own" do
+    with_config(:lagrange_kernel, product: Registers)
+    with_config(:lagrange_platform, layers_test_repo: [otp_app: :lagrange_resource])
 
-    notes = Ash.Domain.Info.resources(Lagrange.Platform.TestSupport.Notes)
+    assert Migrations.paths(Repo) == [own(), "/extensions/notes/migrations", resource()]
+  end
 
-    assert Enum.any?(Lagrange.Tenancy.Content.resources(), fn {resource, _key} ->
-             resource in notes
-           end)
+  @tag subject: "platform/FR-072/S6/no-section-migrates-the-kernel"
+  test "a product with no section still migrates the kernel below its own" do
+    with_config(:lagrange_kernel, product: Silent)
+    with_config(:lagrange_platform, layers_test_repo: [otp_app: :lagrange_resource])
+
+    paths = Migrations.paths(Repo)
+
+    assert hd(paths) == own()
+    assert List.last(paths) == resource()
   end
 end

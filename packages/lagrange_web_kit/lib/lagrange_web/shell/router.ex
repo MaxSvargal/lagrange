@@ -152,7 +152,8 @@ defmodule LagrangeWeb.Shell.Router do
       layout: {opts[:layouts] || LagrangeWeb.Layouts, :auth},
       on_mount_prepend: [{LagrangeWeb.Shell.Hooks, :identity}],
       overrides:
-        List.wrap(opts[:auth_overrides] || LagrangeWeb.AuthOverrides) ++ [@library_overrides]
+        List.wrap(opts[:auth_overrides] || LagrangeWeb.AuthOverrides) ++
+          [LagrangeWeb.AuthBrand, @library_overrides]
     ]
 
     quote do
@@ -194,6 +195,7 @@ defmodule LagrangeWeb.Shell.Router do
 
         get "/invitations/:id", InvitationController, :show
         post "/invitations/:id/accept", InvitationController, :accept
+        get "/exports/:token", ExportController, :show
       end
     end
   end

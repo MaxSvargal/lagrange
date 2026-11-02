@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The hosting extension's rows carry `former:`, and its `AXONN_` window rows are named owners of the old names (`deployment/FR-099`).
+- Under `Mix.env() == :test`, `Lagrange.Hosting.Extension.suite/0` names `Lagrange.Hosting.Suite.SandboxReaper` and `Lagrange.Hosting.Suite.DatabaseSweeper` (`testing/FR-922`). Each removes only what an exited run of the same worktree marked (`Lagrange.Hosting.Suite.RunMark`); `reap_stale!/1` drops `:older_than_seconds`, `:storage_root` and `:exists?`.
+- `DataStore.create/2` emits `[:lagrange, :hosting, :data_store, :creating]` before it asks the server for a database.
 - A generated app gets `LAGRANGE_DB_*`, `LAGRANGE_AI_*`, `LAGRANGE_SECRET_KEY_BASE`, `.lagrange-*.env`, `lagrange.yaml` and `lagrange-slot=`; the old names are written or read beside them (`deployment/FR-121`).
 - `FullstackImage.image/0` names the image `<product_slug>-sandbox-fullstack`.
 - The manifest publishes `lagrange_pgb_socket_dir`, `lagrange_pgb_port` and
@@ -51,6 +54,7 @@
 
 ### Breaking
 
+- `Lagrange.Hosting.Extension.suite/0` exists only under `Mix.env() == :test`.
 - `Lagrange.Hosting.ApplicationSecret.platform_prefix/0` becomes `platform_prefix/1`, which answers which of the platform's prefixes a name begins with, or `nil`, since a stored name may begin with `LAGRANGE_` or the old one.
 
 ## 0.1.0

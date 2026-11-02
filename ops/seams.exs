@@ -65,6 +65,8 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
+      "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
       "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
         "takes an Ecto query); no Ash resource owns `oban_jobs`",
@@ -188,9 +190,20 @@
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex",
     "packages/lagrange_payments/lib/lagrange_payments/http.ex"
   ],
+  "tenancy_names_no_participant" => %{
+    "packages/lagrange_kernel/lib/lagrange/tenancy/tenant.ex" =>
+      "the defaults of two compile reads, as atoms: an Ash relationship and a calculation take " <>
+        "the module at compile time, and a product's config may name another"
+  },
   "no_runtime_atoms" => %{
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>
+      "an upgrader: names modules the product's config spells, in a mix run",
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/defaults.ex" =>
+      "an upgrader: names modules the packages' source declares, in a mix run",
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
+      "an upgrader: names modules the product's test helper spells, in a mix run",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>
@@ -275,8 +288,6 @@
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
       "a generator: the names an operator types, in a mix run",
-    "packages/lagrange_kernel/lib/lagrange/product/upgrade/layout.ex" =>
-      "an upgrader: names the framework packages of the checkout, in a mix run",
     "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.install.ex" =>
       "an installer: names the config keys of the product's config files, in a mix run",
     "packages/lagrange_model_access/lib/lagrange/model_access/backend.ex" =>
@@ -320,10 +331,14 @@
     "packages/lagrange_observability/lib/lagrange/observability/step_cost.ex"
   ],
   "put_env" => %{
+    "packages/lagrange_kernel/test/lagrange/platform_suite_connection_test.exs" =>
+      "`Suite.prepare/2` reads and writes the application's own env, which an overlay cannot show it",
     "packages/lagrange_ai/test/test_helper.exs" =>
       "points the node-wide Req options at the fake before any test starts",
     "packages/lagrange_hosting/test/test_helper.exs" =>
-      "points the sandbox database at the run's own server, known only once the kit started it"
+      "points the sandbox database at the run's own server, known only once the kit started it",
+    "packages/lagrange_test_kit/test/lagrange_test_kit/hold_global_config_test.exs" =>
+      "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
@@ -352,6 +367,8 @@
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/old_names_test.exs" =>
+      "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>

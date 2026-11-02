@@ -1,11 +1,92 @@
 defmodule Lagrange.Platform.Release.TemplateTest do
   @moduledoc "`Lagrange.Platform.Release.Template.build/2`: the migrations a product suite's template build runs."
-  use ExUnit.Case, async: true
+  # Sync: node_global -- it builds templates on the shared server under the role lock
+  use ExUnit.Case, async: false
 
   alias Lagrange.Platform.Release.Template
   alias Lagrange.Platform.RowLevelSecurity
+  alias LagrangeTestKit.Database
 
   @packages Path.expand("../../..", __DIR__)
+
+  describe "testing/FR-921/S1" do
+    @describetag scenario: "testing/FR-921/S1"
+
+    @tag subject: "testing/FR-921/S1"
+    test "the template's build hands the running suite's role to its repo" do
+      {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path(), "shop_app")
+
+      assert {"LAGRANGE_TEST_DB_USER", "shop_app"} in env
+    end
+  end
+
+  describe "testing/FR-921/S2" do
+    @describetag scenario: "testing/FR-921/S2"
+
+    @tag subject: "testing/FR-921/S2"
+    test "two roles on one server name two templates, and neither fails on the other's role" do
+      if System.get_env("DATABASE_URL"), do: flunk("needs the kit's own test server")
+
+      files = Template.files()
+      assert Database.template_name(files, "one_app") != Database.template_name(files, "two_app")
+
+      suffix = System.unique_integer([:positive])
+
+      for role <- ["fr921_a_#{suffix}", "fr921_b_#{suffix}"] do
+        {:run, run} =
+          Database.open(%{}, "fr921",
+            template: files,
+            role: role,
+            build: fn url -> create_with_role(url, role) end
+          )
+
+        try do
+          assert owner(run.url) == role
+        after
+          Database.close(run)
+          drop_template(run, Database.template_name(files, role), role)
+        end
+      end
+    end
+  end
+
+  defp create_with_role(url, role) do
+    uri = URI.parse(url)
+    "/" <> database = uri.path
+    {:ok, conn} = Postgrex.start_link(options(uri, "postgres"))
+    Postgrex.query!(conn, ~s(CREATE ROLE "#{role}"), [])
+    Postgrex.query!(conn, ~s(CREATE DATABASE "#{database}" OWNER "#{role}"), [])
+    GenServer.stop(conn)
+  end
+
+  defp owner(url) do
+    uri = URI.parse(url)
+    "/" <> database = uri.path
+    {:ok, conn} = Postgrex.start_link(options(uri, "postgres"))
+
+    %{rows: [[owner]]} =
+      Postgrex.query!(
+        conn,
+        "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1",
+        [database]
+      )
+
+    GenServer.stop(conn)
+    owner
+  end
+
+  defp drop_template(%{url: url}, template, role) do
+    {:ok, conn} = Postgrex.start_link(options(URI.parse(url), "postgres"))
+    Postgrex.query!(conn, ~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE false), [])
+    Postgrex.query!(conn, ~s(DROP DATABASE IF EXISTS "#{template}" WITH \(FORCE\)), [])
+    Postgrex.query!(conn, ~s(DROP ROLE IF EXISTS "#{role}"), [])
+    GenServer.stop(conn)
+  end
+
+  defp options(%URI{host: host, port: port, userinfo: userinfo}, database) do
+    [user, pass] = String.split(userinfo, ":")
+    [hostname: host, port: port, username: user, password: pass, database: database]
+  end
 
   defp product_paths do
     Enum.map(

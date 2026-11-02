@@ -1,0 +1,120 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-074/S3
+    test: test/lagrange/product/installer_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-079/S7
+    test: test/lagrange/product/upgrade_layout_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-084/S1
+    test: test/lagrange/product/names_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-084/S2
+    test: test/lagrange/product/names_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-085/S1
+    test: test/lagrange/engine/package_defaults_test.exs
+    app: lagrange_engine
+  - id: platform/FR-085/S2
+    test: test/lagrange/storage/package_defaults_test.exs
+    app: lagrange_storage
+  - id: platform/FR-086/S1
+    test: test/lagrange/engine/platform_entry_test.exs
+    app: lagrange_engine
+  - id: platform/FR-086/S2
+    test: test/lagrange/platform/entry_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-086/S3
+    test: test/lagrange/platform/entry_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-087/S1
+    test: test/lagrange/product/runtime_config_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-087/S2
+    test: test/lagrange/product/runtime_config_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-102/S1
+    test: test/lagrange/engine/product_definition_test.exs
+    app: lagrange_engine
+  - id: platform/FR-102/S2
+    test: test/lagrange/product/upgrade_layout_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-089/S1
+    test: test/gatehouse/connection_ceiling_test.exs
+    app: gatehouse
+  - id: platform/FR-089/S2
+    test: test/gatehouse/connection_ceiling_test.exs
+    app: gatehouse
+  - id: platform/FR-090/S1
+    test: test/mix/tasks/lagrange_upgrade_exit_test.exs
+    app: lagrange_gen
+  - id: platform/FR-091/S1
+    test: test/gatehouse/graph_contexts_test.exs
+    app: gatehouse
+  - id: platform/FR-091/S2
+    test: test/gatehouse/graph_contexts_test.exs
+    app: gatehouse
+  - id: testing/FR-920/S1
+    test: test/lagrange/engine/start_platform_test.exs
+    app: lagrange_engine
+  - id: testing/FR-920/S2
+    test: test/lagrange/engine/start_platform_test.exs
+    app: lagrange_engine
+  - id: testing/FR-920/S3
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-921/S1
+    test: test/lagrange/platform_release_template_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-921/S2
+    test: test/lagrange/platform_release_template_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-922/S1
+    test: test/lagrange_test_kit/network_guard_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-922/S2
+    test: test/lagrange_test_kit/watchdog_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-922/S3
+    test: test/lagrange/hosting/suite_hooks_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-122/S1
+    test: test/lagrange/product/playbook_variables_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-122/S2
+    test: test/lagrange/product/playbook_variables_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-122/S3
+    test: test/lagrange/hosting/variable_names_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-123/S1
+    test: test/gates/old_names_test.exs
+    app: lagrange_ops
+  - id: deployment/FR-123/S2
+    test: test/old_names_test.exs
+    app: lagrange_host
+  - id: deployment/FR-099/S1
+    test: test/old_names_test.exs
+    app: lagrange_host
+  - id: deployment/FR-099/S2
+    test: test/product_names_test.exs
+    app: lagrange_host
+  - id: deployment/FR-099/S3
+    test: test/lagrange_status_test.exs
+    app: lagrange_host
+  - id: testing/FR-292/S1
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-292/S2
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-292/S3
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit

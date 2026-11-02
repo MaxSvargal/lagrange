@@ -7,7 +7,7 @@ defmodule Lagrange.Mailer.Identity do
   It raises rather than defaulting, like `Lagrange.Accounts.IdentityUrl`:
   receiving servers judge the `From` domain against its SPF, DKIM and DMARC
   records, so a guessed address is mail that gets rejected. `config/runtime.exs`
-  reads `IDENTITY_FROM`, so only a release never given one reaches the raise.
+  reads `LAGRANGE_IDENTITY_FROM`, so only a release never given one reaches the raise.
 
   The value is read at send time, so a release can change it without a rebuild.
   """
@@ -36,25 +36,14 @@ defmodule Lagrange.Mailer.Identity do
         DKIM and DMARC records do not authorize the sender is what receiving
         servers reject.
 
-        Set it in `config/runtime.exs` from the environment, e.g.
-
-            config :lagrange_kernel,
-              identity_from:
-                Lagrange.Mailer.Identity.parse(
-                  System.get_env("IDENTITY_FROM") ||
-                    raise("Missing environment variable `IDENTITY_FROM`!")
-                )
-
-        `IDENTITY_FROM` is written as `Name <address>`, e.g.
+        Set `LAGRANGE_IDENTITY_FROM`, which `Lagrange.Product.Runtime.config/2` reads in
+        `config/runtime.exs`. It is written as `Name <address>`, e.g.
         `Product <noreply@example.com>`.
         """
     end
   end
 
-  @doc """
-  Parses an `IDENTITY_FROM` value -- `Name <address>`, or a bare address,
-  either one optionally wrapped in the quotes an env file needs for `<`.
-  """
+  @doc false
   @spec parse(String.t()) :: t()
   def parse(value) when is_binary(value) do
     value = unquote_value(String.trim(value))

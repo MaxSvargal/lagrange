@@ -9,7 +9,6 @@ own-package Lagrange.Observability.engine/3
 own-package Lagrange.Observability.evaluate_objectives/1
 product Lagrange.Observability.Catalog.events/0
 product Lagrange.Observability.Health.sweep/1
-product Lagrange.Observability.Names.check/1
 product Lagrange.Observability.QueueDepth.measure/0
 product Lagrange.Observability.StepCost.step/1
 product Lagrange.Observability.alert_rules/0

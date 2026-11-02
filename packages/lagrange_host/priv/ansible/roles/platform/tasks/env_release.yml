@@ -1,0 +1,9 @@
+- name: The link to the serving release
+  ansible.builtin.stat:
+    path: "{{ lagrange_env_current_release }}"
+    follow: false
+  register: lagrange_env_release_link
+
+- name: The serving release's name
+  ansible.builtin.set_fact:
+    lagrange_env_release: "{{ lagrange_env_release_link.stat.lnk_target | default('none') | basename }}"

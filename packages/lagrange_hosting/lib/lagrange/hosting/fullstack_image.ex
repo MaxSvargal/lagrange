@@ -3,9 +3,9 @@ defmodule Lagrange.Hosting.FullstackImage do
   The container image a Docker-backed sandbox runs when the deployment names none,
   and the port its application listens on.
 
-  Without these facts, dev registers `ExSandbox.Mechanism.Docker` from
-  `AXONN_SANDBOX_MECHANISMS=docker` against empty `:sandbox_service_ports` and
-  `:sandbox_images`, so every sandbox runs the image `docker` under
+  Without these facts, a dev host registers `ExSandbox.Mechanism.Docker` against
+  empty `:sandbox_service_ports` and `:sandbox_images`, so every sandbox runs the
+  image `docker` under
   `--network none` and never has an address.
 
   ## The tag is the bake inputs

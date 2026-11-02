@@ -10,6 +10,8 @@ The web framework a Lagrange product mounts:
   panes; the shell names no product module.
 - Sign-in, passkeys, organizations and invitations: the auth, confirmation,
   invitation and organization controllers, the plugs and the live hooks.
+- `LagrangeWeb.Plugs.Health`: `GET /health`, which a product mounts in its endpoint.
+  `LagrangeWeb.ExportController`: the export link `lagrange_routes/1` mounts.
 - `LagrangeWeb.Interaction`: every studio interaction and its responsiveness tier.
 - `LagrangeWeb.InternalEndpoint`: the loopback endpoint; it dispatches to the
   router its `:router` config names.

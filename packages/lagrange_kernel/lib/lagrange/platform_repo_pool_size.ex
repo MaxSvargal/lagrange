@@ -8,10 +8,11 @@ defmodule Lagrange.Platform.Repo.PoolSize do
 
   @doc """
   Two connections per scheduler for requests, plus one per job slot of the
-  queues Oban runs, `Lagrange.Platform.Application.oban_config/2` over
-  `config :<otp_app>, Oban`, and one per `concurrency` slot of every
-  `otp_app` and `:lagrange_engine` config entry marked `holds_connections?:
-  true`. Each option overrides what the node's config says.
+  queues Oban runs, `Lagrange.Platform.oban_config/2` over
+  `config :<otp_app>, Oban`, one per `concurrency` slot of every `otp_app`
+  config entry marked `holds_connections?: true`, and those each package counts
+  by the `{module, function, args}` it names under its app env
+  `connection_holders`. Each option overrides what the node's config says.
   """
   @spec default(keyword()) :: pos_integer()
   def default(opts \\ []) do
@@ -21,11 +22,14 @@ defmodule Lagrange.Platform.Repo.PoolSize do
 
     stages =
       Keyword.get_lazy(opts, :stages, fn ->
-        [otp_app, :lagrange_engine]
-        |> Enum.reject(&is_nil/1)
-        |> Enum.flat_map(&Lagrange.Platform.Config.all_env/1)
-        |> Enum.map(fn {_key, value} -> holder_slots(value) end)
-        |> Enum.sum()
+        marked = if otp_app, do: Lagrange.Platform.Config.all_env(otp_app), else: []
+
+        Enum.sum(Enum.map(marked, fn {_key, value} -> holder_slots(value) end)) +
+          Enum.sum(
+            Enum.map(Lagrange.Config.gathered(:connection_holders), fn {module, function, args} ->
+              apply(module, function, args)
+            end)
+          )
       end)
 
     2 * schedulers + Enum.sum(Enum.map(queues, &slots/1)) + stages
@@ -35,7 +39,7 @@ defmodule Lagrange.Platform.Repo.PoolSize do
     config = if otp_app, do: Lagrange.Config.get_env(otp_app, Oban, []), else: []
 
     if is_list(Keyword.get(config, :queues, [])),
-      do: Lagrange.Platform.Application.oban_config(nil, config)[:queues],
+      do: Lagrange.Platform.oban_config(nil, config)[:queues],
       else: []
   end
 

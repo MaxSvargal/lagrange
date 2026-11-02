@@ -1,4 +1,8 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+# options.ceiling went from 17 to 26 with the product definition, and each option has a reader:
+# `pipelines` and `event_sinks` (engine) and `participants` (tenancy) hold what were config keys (platform/FR-102).
+# `role`, `provisioner_role`, `database` and `test_database` (names) declare a departure from a derived name (platform/FR-084).
+# `subject` and `reason` (departures) record a shape a product keeps and why (platform/FR-093).
 data lib/lagrange/platform_migrations.ex Code.eval_file
 dead Lagrange.Metering.child_spec/1
 dead Lagrange.Operators.OwnActs.passkey_regressed/1
@@ -16,9 +20,12 @@ dead Lagrange.Platform.Test.surface/0
 dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
 dead Mix.Tasks.Lagrange.Host.Playbook.findings/1
 option challenge_resource
+option event_sinks
 option passkey_resource
+option provisioner_role
 option relying_party
 option sender
+option test_database
 option urgent?
 option verifier
 own-package Lagrange.Accounts.Binding.member?/2
@@ -108,6 +115,9 @@ own-package Lagrange.Product.Info.left_out/1
 own-package Lagrange.Product.Info.meters/1
 own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
+own-package Lagrange.Product.Names.table/1
+own-package Lagrange.Product.Upgrade.Connection.migrate/2
+own-package Lagrange.Product.Upgrade.products/1
 own-package Lagrange.Product.Wiring.prose_findings/1
 own-package Lagrange.Product.platform_kinds/0
 own-package Lagrange.Product.platform_subjects/0
@@ -119,7 +129,6 @@ own-package Lagrange.Tenancy.FoundingBound.room_for_one?/1
 own-package Lagrange.Tenancy.FoundingBound.slot_occupying/1
 own-package Lagrange.Tenancy.Lifecycle.collect/2
 own-package Lagrange.Tenancy.Lifecycle.first/2
-own-package Lagrange.Tenancy.Lifecycle.participants/0
 own-package Lagrange.Tenancy.Lifecycle.plan/1
 own-package Lagrange.Tenancy.Lifecycle.run/3
 own-package Lagrange.Tenancy.Stranded.abandoned_provision?/1
@@ -189,17 +198,18 @@ product Lagrange.Operators.studio_account/1
 product Lagrange.Operators.studio_handoff/2
 product Lagrange.Passkeys.Challenges.issue/3
 product Lagrange.Platform.Migrations.migrate/3
-product Lagrange.Platform.Migrations.paths/1
 product Lagrange.Platform.Migrations.splits/0
 product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2
+product Lagrange.Platform.Release.Template.build/3
+product Lagrange.Platform.Release.Template.files/0
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1
 product Lagrange.Platform.Release.operator_command/1
 product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1
 product Lagrange.Platform.Release.steps/0
-product Lagrange.Platform.Repo.PoolSize.default/1
+product Lagrange.Platform.Supervisor.start_link/1
 product Lagrange.Product.Declaration.capabilities/0
 product Lagrange.Product.Declaration.channel_names/0
 product Lagrange.Product.Declaration.urgent_subjects/0
@@ -218,13 +228,13 @@ product Mix.Tasks.Lagrange.Headless.headless/1
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
 test-only Lagrange.Accounts.IdentityMail.deliver_now/1
 test-only Lagrange.Http.Destination.refused_classes/0
-test-only Lagrange.Mailer.Identity.parse/1
 test-only Lagrange.Metering.Bounds.all/0
 test-only Lagrange.Metering.Bounds.retention_ms/0
 test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 test-only Lagrange.Metering.meters/0
 test-only Lagrange.Platform.Drain.start_link/1
 test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
+test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
 test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
@@ -244,25 +254,26 @@ env lib/lagrange/metering/bounds.ex 1
 env lib/lagrange/metering/changes/deidentify_tenant_records.ex 1
 env lib/lagrange/metering/metering.ex 1
 env lib/lagrange/metering/period_sums.ex 1
-env lib/lagrange/operators/audit.ex 1
 env lib/lagrange/operators/checks/password_auth_enabled.ex 1
 env lib/lagrange/operators/commands.ex 1
 env lib/lagrange/operators/passkey/validations/not_last_way_in.ex 1
 env lib/lagrange/operators/totp.ex 1
 env lib/lagrange/outbox/run.ex 1
 env lib/lagrange/passkeys.ex 2
-env lib/lagrange/platform_application.ex 4
+env lib/lagrange/platform.ex 3
+env lib/lagrange/platform_application.ex 5
 env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1
+env lib/lagrange/platform_kernel.ex 2
 env lib/lagrange/platform_migrations.ex 1
 env lib/lagrange/platform_repo_pool_size.ex 1
+env lib/lagrange/platform_suite.ex 4
 env lib/lagrange/product/declaration.ex 1
 env lib/lagrange/secrets.ex 2
 env lib/lagrange/tenancy/content.ex 1
 env lib/lagrange/tenancy/export.ex 2
 env lib/lagrange/tenancy/lifecycle.ex 1
-env lib/lagrange/tenancy/tenant.ex 4
-env lib/lagrange/tenancy/workers/tenant_worker.ex 1
+env lib/lagrange/tenancy/tenant.ex 2
 env lib/lagrange/test_kit/context.ex 2
 env lib/lagrange/verification/resolver.ex 1
 env lib/lagrange/webhooks.ex 1
@@ -270,3 +281,4 @@ env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
 env lib/lagrange/webhooks/inbound.ex 1
 env lib/mix/tasks/lagrange.db.preflight.ex 2
 env lib/mix/tasks/lagrange.headless.ex 1
+env lib/mix/tasks/lagrange.host.playbook.ex 1

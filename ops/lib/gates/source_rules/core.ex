@@ -241,7 +241,10 @@ defmodule Ops.Gates.SourceRules.Core do
             do: %{file: rel, line: nil, message: "names Axonn.#{named} (`tenancy/FR-016`)"}
       end),
       rule("tenancy_names_no_participant", fn root ->
+        permitted = "tenancy_names_no_participant" |> seam() |> Map.new()
+
         for rel <- files(root, ["#{@tenancy}/**/*.ex", "#{@tenancy}.ex"]),
+            not is_map_key(permitted, rel),
             segment <-
               Path.join(root, rel)
               |> Gatehouse.Graph.References.walk(Lagrange)

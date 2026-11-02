@@ -79,8 +79,8 @@ defmodule LagrangeAi.Gateway do
 
   defp options do
     extra = Application.get_env(:lagrange_ai, :req_options, [])
-    token = System.get_env("LAGRANGE_AI_TOKEN") || System.get_env("AXONN_AI_TOKEN")
-    base = System.get_env("LAGRANGE_AI_GATEWAY") || System.get_env("AXONN_AI_GATEWAY")
+    token = System.get_env("LAGRANGE_AI_TOKEN")
+    base = System.get_env("LAGRANGE_AI_GATEWAY")
 
     cond do
       Keyword.has_key?(extra, :plug) ->

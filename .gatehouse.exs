@@ -96,7 +96,8 @@
            :compile_env,
            :compile_env!,
            :get_all_env,
-           :moved_env
+           :moved_env,
+           :seam!
          ]},
         LagrangeApp.Config,
         {LagrangePayments.Config, :lagrange_payments},

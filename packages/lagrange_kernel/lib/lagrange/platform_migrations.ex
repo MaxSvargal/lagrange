@@ -7,11 +7,10 @@ defmodule Lagrange.Platform.Migrations do
   migration before it was split (`platform/FR-047`, `platform/FR-048`).
 
   The layers are the repo config's `migration_apps`, lowest first. Without
-  it, a product that declares an `extensions` section migrates the kernel's
-  layers, each registered extension's `migrations_path/0`, then the repo's
-  `otp_app` (`platform/FR-072`); any other, the repo's `otp_app`. The
-  `:lagrange_platform` compatibility package stands for the kernel, billing
-  and storage layers.
+  it, a product migrates the kernel's layers, the `migrations_path/0` of each
+  extension it runs, then the repo's `otp_app` (`platform/FR-072`); a repo with
+  no product, the `otp_app` alone. The `:lagrange_platform` compatibility
+  package stands for the kernel, billing and storage layers.
   """
   @moduledoc tier: :internal
 
@@ -32,15 +31,16 @@ defmodule Lagrange.Platform.Migrations do
     config = repo.config()
     own = dirs([Keyword.fetch!(config, :otp_app)])
 
-    case {config[:migration_apps], registered()} do
+    case {config[:migration_apps], product()} do
       {nil, nil} ->
         own
 
-      {nil, extensions} ->
-        layers = Enum.map(extensions, &Lagrange.Extension.get(&1.module, :migrations_path))
+      {nil, product} ->
+        running = Lagrange.Platform.Application.extensions(product)
+        layers = for {extension, _options} <- running, do: migrations_path(extension)
         Enum.uniq(dirs(@kernel) ++ Enum.reject(layers, &is_nil/1) ++ own)
 
-      {apps, _extensions} ->
+      {apps, _product} ->
         dirs(apps)
     end
   end
@@ -61,11 +61,13 @@ defmodule Lagrange.Platform.Migrations do
 
   defp present?(app), do: :code.lib_dir(app) != {:error, :bad_name}
 
-  defp registered do
+  defp migrations_path(extension), do: Lagrange.Extension.get(extension, :migrations_path)
+
+  defp product do
     with {:ok, product} <- Lagrange.Config.fetch_env(:lagrange_kernel, :product),
          true <-
            Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0) do
-      Lagrange.Product.Info.extensions(product)
+      product
     else
       _ -> nil
     end

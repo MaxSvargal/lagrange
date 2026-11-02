@@ -23,7 +23,6 @@ engine reaches a model only through them.
 
 ```elixir
 config :lagrange_engine, Lagrange.Engine.Roles.Model,
-  delegated_driver: Lagrange.ModelAccess.Cli,
   operator_credential_env: ["CLAUDE_CODE_OAUTH_TOKEN"]
 
 config :lagrange_model_access, Lagrange.ModelAccess.Api,

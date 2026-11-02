@@ -20,7 +20,7 @@ defmodule LagrangeTestKit.Bucket do
   Sweeps dead runs' buckets and creates this run's. `config` is the object
   store's keyword config (`endpoint`, `region`, `access_key_id`,
   `secret_access_key`); `LAGRANGE_OBJECTS_ADMIN_ENDPOINT` and
-  `LAGRANGE_OBJECTS_ADMIN_TOKEN` (or their `AXONN_` names) in `env` name the admin API.
+  `LAGRANGE_OBJECTS_ADMIN_TOKEN` in `env` name the admin API.
   """
   @spec provision(keyword(), map()) :: {:ok, String.t()} | {:fallback, String.t()}
   def provision(config, env \\ System.get_env()) do
@@ -35,9 +35,9 @@ defmodule LagrangeTestKit.Bucket do
   end
 
   @doc """
-  `config` over the local test object store's connection: `OBJECTS_ENDPOINT`,
-  `OBJECTS_BUCKET`, `OBJECTS_REGION`, `OBJECTS_ACCESS_KEY_ID` and
-  `OBJECTS_SECRET_ACCESS_KEY` (`LAGRANGE_` or `AXONN_`) in `env`, else Garage's
+  `config` over the local test object store's connection: `LAGRANGE_OBJECTS_ENDPOINT`,
+  `LAGRANGE_OBJECTS_BUCKET`, `LAGRANGE_OBJECTS_REGION`, `LAGRANGE_OBJECTS_ACCESS_KEY_ID`
+  and `LAGRANGE_OBJECTS_SECRET_ACCESS_KEY` in `env`, else Garage's
   development defaults.
   """
   @spec connection(keyword(), map()) :: keyword()
@@ -50,8 +50,7 @@ defmodule LagrangeTestKit.Bucket do
       secret_access_key: "axonndevsecretkey"
     ]
     |> Enum.map(fn {key, default} ->
-      {key,
-       LagrangeTestKit.Env.renamed(env, "OBJECTS_#{String.upcase(to_string(key))}") || default}
+      {key, env["LAGRANGE_OBJECTS_#{String.upcase(to_string(key))}"] || default}
     end)
     |> Keyword.merge(config)
   end
@@ -79,10 +78,10 @@ defmodule LagrangeTestKit.Bucket do
     %{
       url:
         String.trim_trailing(
-          LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_ENDPOINT") || @default_admin,
+          env["LAGRANGE_OBJECTS_ADMIN_ENDPOINT"] || @default_admin,
           "/"
         ),
-      token: LagrangeTestKit.Env.renamed(env, "OBJECTS_ADMIN_TOKEN") || @default_token
+      token: env["LAGRANGE_OBJECTS_ADMIN_TOKEN"] || @default_token
     }
   end
 

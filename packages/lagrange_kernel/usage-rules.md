@@ -24,11 +24,15 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 
 ## The host owns the processes and the repo
 
-- Name the host's PubSub, task supervisor and Oban under
-  `config :lagrange_kernel, Lagrange.Platform`, and the repo under
-  `config :lagrange_resource, :repo`. Read them through
+- Name the repo under `config :lagrange_kernel, :repo` and read it through
   `Lagrange.Platform.Config`; never name a product's repo in platform code.
-- Start `Lagrange.Platform.Supervisor` after the repo, PubSub and Oban.
+- Read the platform's variables in `runtime.exs` through
+  `Lagrange.Product.Runtime.config/2`, never `System.get_env` for a platform key.
+- Supervise `{Lagrange.Platform, product: MyApp.Product}`, the one child that runs
+  the boot checks and starts the repo, PubSub, the job queue and every extension.
+- Leave out each key equal to a package's default, and state a fact about the
+  product on its definition, not in config (`platform/FR-079`, `platform/FR-102`).
+- A suite starts the same tree with `LagrangeTestKit.start_platform/1`.
 - A package reads its environment in its `Config` module only.
 
 ## The platform names no product

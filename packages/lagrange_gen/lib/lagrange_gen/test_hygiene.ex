@@ -40,7 +40,9 @@ defmodule LagrangeGen.TestHygiene do
     },
     %{
       name: :put_env,
-      match: {:call, [{Application, :put_env}, {Application, :delete_env}]},
+      match:
+        {:call,
+         [{Application, :put_env}, {Application, :put_all_env}, {Application, :delete_env}]},
       trees: :tests,
       instead: "LagrangeTestKit.Config.with_config/2",
       hint: "or a `config:` tag",

@@ -35,9 +35,6 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   A suite that starts a Postgres of its own does not need this. This is for the
   apps that connect to a server they did not create.
 
-  `AXONN_DB_AUTOSTART` is read when `LAGRANGE_DB_AUTOSTART` is unset, until
-  2026-12-31.
-
       mix lagrange.db.preflight
   """
 
@@ -191,18 +188,7 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   end
 
   defp autostart? do
-    value = Lagrange.Env.get("LAGRANGE_DB_AUTOSTART") || old_autostart()
-    value in ~w(1 true)
-  end
-
-  defp old_autostart do
-    value = Lagrange.Env.get("AXONN_DB_AUTOSTART")
-
-    if value,
-      do:
-        Mix.shell().info("AXONN_DB_AUTOSTART is read until 2026-12-31; use LAGRANGE_DB_AUTOSTART")
-
-    value
+    Lagrange.Env.get("LAGRANGE_DB_AUTOSTART") in ~w(1 true)
   end
 
   defp unreachable_message(host, port, reason) do

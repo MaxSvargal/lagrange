@@ -8,9 +8,12 @@ defmodule MyApp.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
+      aliases: aliases(),
       deps: deps()
     ]
   end
+
+  def cli, do: [preferred_envs: [precommit: :test, prepush: :test]]
 
   def application do
     [
@@ -23,6 +26,14 @@ defmodule MyApp.MixProject do
   defp elixirc_paths(_env), do: ["lib"]
 
   MY_APP_LAGRANGE
+
+  defp aliases do
+    [
+      precommit: ["gatehouse.run precommit"],
+      prepush: ["gatehouse.run prepush"],
+      test: "test --no-start"
+    ]
+  end
 
   defp deps do
     [

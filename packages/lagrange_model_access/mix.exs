@@ -12,6 +12,7 @@ defmodule LagrangeModelAccess.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption.",
@@ -27,7 +28,10 @@ defmodule LagrangeModelAccess.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]]
+      env: [
+        ash_domains: [Lagrange.ModelAccess],
+        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]
+      ]
     ]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]

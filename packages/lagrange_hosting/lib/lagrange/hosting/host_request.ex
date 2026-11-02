@@ -85,20 +85,7 @@ defmodule Lagrange.Hosting.HostRequest do
 
   # `"host_requests:<project_ref>"`, which the settings section subscribes to.
   pub_sub do
-    module(Phoenix.PubSub)
-
-    name(
-      Application.compile_env(
-        :lagrange_kernel,
-        [Lagrange.Platform, :pubsub],
-        Application.compile_env(
-          :lagrange_platform,
-          [Lagrange.Platform, :pubsub],
-          Lagrange.Platform.PubSub
-        )
-      )
-    )
-
+    module(Lagrange.Hosting.PubSubBroadcast)
     prefix("host_requests")
 
     publish_all(:create, [:project_ref])

@@ -127,10 +127,8 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
         raise """
         metering de-identification key is not configured.
 
-        Set it in runtime.exs:
-
-            config :lagrange_kernel, #{inspect(__MODULE__)},
-              key: System.fetch_env!("METERING_DEIDENTIFICATION_KEY")
+        Set `LAGRANGE_DEIDENTIFICATION_KEY`, which `Lagrange.Product.Runtime.config/2` reads in
+        runtime.exs.
 
         Generate one with: Base.encode64(:crypto.strong_rand_bytes(32))
 

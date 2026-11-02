@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Billing.Payments` reads `payments` from the definition's `billing` section (`platform/FR-102`).
 ### Breaking
 
 - `priv/billing/plans.yaml` is now `plans.sample.yaml`, neutral and never a

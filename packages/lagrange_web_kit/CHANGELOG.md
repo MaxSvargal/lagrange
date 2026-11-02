@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
+- `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
+  `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`
+  mounts it at `GET /exports/:token` (`platform/FR-094`). A product deletes its
+  own route and controller.
+- `LagrangeWeb.Shell.CapabilityTier.metrics/0` lists the tier's metrics.
 - `/_lagrange/serving` answers beside `/_axonn/serving`, and the known-browser cookie takes the product's slug and reads the old name (`deployment/FR-121`, `platform/FR-083`).
 - `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
   sign-in, organization and invitation routes and each registered

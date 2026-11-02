@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `mix lagrange.doctor` and `doctor!/0` adopt the defaults the boot adopts first, so a product that sets no key of a default passes as it boots (`platform/FR-068`).
+- `Lagrange.Platform` takes `:domains`, the domains whose triggers the job queue schedules, and the upgrade carries a former `children/3` domains argument onto it (`platform/FR-086`).
+- A product supervises `{Lagrange.Platform, product: MyApp.Product}`, the one child that runs the boot checks and starts the tree (`platform/FR-086`). `Lagrange.Platform.Application.boot!/0`, `children/3`, `oban_config/2` and the `:start_platform?` key are gone; `Lagrange.Platform.oban_config/2` takes the last one's place.
+- `Lagrange.Product.Runtime.config/2` reads the environment under the names `Lagrange.Product.Names.table/1` holds (`platform/FR-087`).
+- `identity` loses `payments`, which moves to `billing`; `engine` holds `pipelines` and `event_sinks`, `tenancy` holds `participants` (`platform/FR-102`). `product_name` and `Lagrange.Extension.tenant_content/0` are gone, so no fact holds two names.
+- `mix lagrange_kernel.upgrade` runs `Lagrange.Product.Upgrade.Connection`: it moves those facts to the definition, removes each key equal to a default, rewrites the `Application`, the test helper, the `test` alias and `runtime.exs`, and names what it cannot rewrite with the replacement (`platform/FR-079`). See `UPGRADING.md`.
+- `Lagrange.Platform.Suite.prepare/2` writes a product suite's config, and a call without `migrations:` has no `build`. The repo takes `LAGRANGE_DB_PORT` beside `LAGRANGE_DB_HOST`, `MIX_TEST_PARTITION` in its database name, and the pool `testing/FR-060` derives.
+- `Lagrange.Product.Wiring.findings/1` names each place a product departs from
+  the standard shape, and a `departures` section on the definition records the
+  ones it keeps and why (`platform/FR-093`).
 - The Axonn name leaves what people see (`platform/FR-083`, `packages/lagrange_kernel/UPGRADING.md`): `Lagrange.Config.product_slug/0` names the join and challenge DNS labels and the passkey cookie, and `LAGRANGE_DB_SUPERUSER`, `LAGRANGE_DB_SUPERPASS`, `LAGRANGE_DB_AUTOSTART` are read before their `AXONN_` names until 2026-12-31.
 - `Lagrange.Platform.Migrations.migrate_moving/3` reads a contraction's `@moves`
   from its parsed source and takes only module names, so a `@moves` of tuples or
@@ -66,6 +76,17 @@
   there, so a product's config need not name it (`platform/FR-079`).
 
 ### Breaking
+
+- `identity.payments` on `Lagrange.Product` moves to `billing.payments`.
+- `Lagrange.Platform.Application.boot!/0`, `children/2`, `children/3`, `oban_config/1` and `oban_config/2` are gone. `{Lagrange.Platform, product: MyApp.Product}` and `Lagrange.Platform.oban_config/2` replace them, and `mix lagrange.upgrade` makes the move.
+- `Lagrange.Mailer.Identity.parse/1` leaves the documented API, with no outside
+  caller; a product reads `LAGRANGE_IDENTITY_FROM` through
+  `Lagrange.Product.Runtime.config/2`.
+
+- `Lagrange.Tenancy.download_export/2` takes `actor:` in place of `user_id:` and
+  answers `{:error, :signed_out}` for no actor and `{:error, :refused}` for an
+  actor it was not mailed to who is not a member (`platform/FR-094`).
+
 
 - `Lagrange.Effects`, `Lagrange.Effects.Outbox` (with `Lagrange.Effects.Outbox.enqueue/2`)
   and `Lagrange.Effects.Workers.RunEffect` are gone: use `Lagrange.Outbox` and
@@ -178,7 +199,7 @@
   so a product that still lists the guard itself boots unchanged.
 - `Lagrange.Platform.Config.product_name/0` defaults to the declared identity
   name instead of `"Lagrange"`; the MCP `serverInfo.name`, the admin root's
-  `data-app` and the identity mail's brand read it (`platform/FR-069`). The
+  `data-app` and the identity mail's brand read it (`platform/FR-103`). The
   sign-in banner shows `product_name:` when it is configured and no text
   otherwise.
 - `boot!/0` also refuses to boot when `identity_base_url`, `identity_from` or

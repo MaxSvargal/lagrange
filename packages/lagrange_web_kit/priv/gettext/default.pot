@@ -90,6 +90,11 @@ msgstr ""
 msgid "A design was chosen"
 msgstr ""
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "A link works for 24 hours. Write to support for a new export."
+msgstr ""
+
 #: lib/lagrange_web/live/new_version_hook.ex
 #, elixir-autogen, elixir-format
 msgid "A new version is ready."
@@ -1415,6 +1420,11 @@ msgstr ""
 msgid "Sign in from the email field, without a password."
 msgstr ""
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign in with the address the export was mailed to."
+msgstr ""
+
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "Some capabilities need a wider window"
@@ -1513,6 +1523,11 @@ msgstr ""
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "That passkey could not sign you in."
+msgstr ""
+
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "The archive cannot be fetched right now"
 msgstr ""
 
 #: lib/lagrange_web/shell/rail/archive.ex
@@ -1665,6 +1680,16 @@ msgstr ""
 msgid "This cannot be undone. An archived chat can be restored."
 msgstr ""
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "This export is not available to you"
+msgstr ""
+
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "This export link has expired"
+msgstr ""
+
 #: lib/lagrange_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation has already been accepted."
@@ -1767,6 +1792,11 @@ msgstr[1] ""
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
 msgid "Transcribing..."
+msgstr ""
+
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "Try the link again in a few minutes."
 msgstr ""
 
 #: lib/lagrange_web/shell/wording.ex

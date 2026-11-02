@@ -49,14 +49,9 @@ defmodule LagrangeTestKit.Tiers do
   def on?(tier, env, probes \\ %{}) do
     cond do
       probe = probes[tier.tag] -> probe.(env) == true
-      tier.switch -> Enum.any?(switches(tier.switch), &(env[&1] in ["1", "true"]))
+      tier.switch -> env[tier.switch] in ["1", "true"]
       tier.probe -> tier.probe.(env) == true
       true -> false
     end
   end
-
-  @doc "A tier switch's names: a `LAGRANGE_` one also reads its `AXONN_` name for one pin (`testing/FR-292`)."
-  @spec switches(String.t()) :: [String.t()]
-  def switches("LAGRANGE_" <> name = switch), do: [switch, "AXONN_" <> name]
-  def switches(switch), do: [switch]
 end

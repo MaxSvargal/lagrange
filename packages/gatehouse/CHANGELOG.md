@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.connection` holds a product's framework keys under the ceiling in its Gatehouse config, and a graph's contexts may be inline in that config (`platform/FR-079`).
 - `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
   `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
   with a recorded file, and `GOLDEN_RECORD=1` records it.

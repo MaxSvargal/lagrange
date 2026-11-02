@@ -26,7 +26,7 @@ defmodule Lagrange.Platform.Release do
   @type step_result ::
           {:ok, String.t() | [String.t()]} | {:skipped, String.t()} | {:error, term()}
 
-  @doc "The product's repo, the one `config :lagrange_resource, :repo` names (`platform/FR-004`)."
+  @doc "The product's repo, the one `config :lagrange_kernel, :repo` names (`platform/FR-004`)."
   @spec repo() :: module()
   defdelegate repo, to: Lagrange.Platform.Config
 

@@ -63,6 +63,11 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierStateTest do
     %{marker: marker, socket: assign(%Phoenix.LiveView.Socket{}, :project_id, marker)}
   end
 
+  @tag subject: "platform/FR-094/capability-tier-metrics-name-its-events"
+  test "each metric names an event of events/0" do
+    assert Enum.uniq(Enum.map(CapabilityTier.metrics(), & &1.event_name)) -- @events == []
+  end
+
   describe "crossing the threshold (SC-016)" do
     @tag subject: "LagrangeWeb.Shell.Live.CapabilityTier/preserves-assign-module-not-own"
     test "preserves every assign the module does not own", %{socket: socket} do

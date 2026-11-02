@@ -11,7 +11,7 @@ defmodule Lagrange.Accounts.VerifyEmailDomainTest do
   @tag scenario: "platform/FR-083/S3"
   test "a record at the old label still proves a domain, and at no other label" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
     assert VerifyEmailDomain.verify(
@@ -34,7 +34,7 @@ defmodule Lagrange.Accounts.VerifyEmailDomainTest do
   @tag subject: "platform/FR-083/a-match-at-the-new-label-asks-no-further"
   test "a match at the new label asks no further, and a refusal is the new label's" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
     only_new = fn

@@ -90,7 +90,7 @@ defmodule LagrangeTestKit.IdleDb do
       for {module, file} <- idle, do: IO.puts("  #{module} #{file}")
     end
 
-    if LagrangeTestKit.Env.renamed(System.get_env(), "TEST_FULL_RUN") == "1" and
+    if System.get_env("LAGRANGE_TEST_FULL_RUN") == "1" and
          is_nil(System.get_env("MIX_TEST_PARTITION")) do
       path = Path.join(app_dir, "_build/test/idle_db.tsv")
       File.mkdir_p!(Path.dirname(path))

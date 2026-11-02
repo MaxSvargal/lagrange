@@ -35,7 +35,7 @@ defmodule Lagrange.Storage.Repository do
   ## And git runs only inside the configured storage root
 
   Every entry point resolves its root through `Lagrange.Storage.Confinement`
-  against `Lagrange.Storage.Filesystem.root/0` before a single argument reaches
+  against the configured root before a single argument reaches
   git. A host with no configured root gets `:storage_root_not_configured` --
   the same refusal `Filesystem.run_path/1` gives: a platform not told where
   tenant files live must not pick somewhere.

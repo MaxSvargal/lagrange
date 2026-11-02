@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
 - `LagrangeHost.DockerDisk.one_at_a_time/2` runs a disk-heavy container test once no
   other on the machine is inside; the host's container tests use it (`testing/FR-935`).
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).

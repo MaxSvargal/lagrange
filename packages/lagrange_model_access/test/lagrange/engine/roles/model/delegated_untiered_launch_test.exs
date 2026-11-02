@@ -34,7 +34,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.UntieredLaunchTest do
 
   # The refusal exists only while the tier is off. With the switch on, a run
   # here would launch the binary this module exists to keep unlaunched.
-  if "1" in [System.get_env("LAGRANGE_INTEGRATION_CLI"), System.get_env("AXONN_INTEGRATION_CLI")] do
+  if System.get_env("LAGRANGE_INTEGRATION_CLI") == "1" do
     @moduletag skip: "LAGRANGE_INTEGRATION_CLI=1: the tier is on and the refusal is lifted"
   end
 

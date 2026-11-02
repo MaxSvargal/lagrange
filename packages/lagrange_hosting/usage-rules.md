@@ -41,3 +41,6 @@
   `Mechanism.calls/1` and `Mechanism.last/1`; drive failures with
   `Mechanism.fail_next/2`, `Mechanism.heal/0` and `Mechanism.set_status/2`,
   and read state with `Mechanism.status_of/1` and `Mechanism.installed?/0`.
+- With `env: Mix.env()` on this dependency, a suite's hooks are
+  `Lagrange.Hosting.Extension.suite/0`: `SandboxReaper.reap_stale!/1` before the
+  run and `DatabaseSweeper.sweep/0` once its database is up (`testing/FR-922`).

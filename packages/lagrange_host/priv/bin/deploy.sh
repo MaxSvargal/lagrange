@@ -13,8 +13,6 @@
 #
 # The product is LAGRANGE_PRODUCT (host.deploy sets it from ops/host.exs).
 set -euo pipefail
-# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"

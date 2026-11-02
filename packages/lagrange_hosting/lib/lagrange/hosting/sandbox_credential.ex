@@ -9,7 +9,7 @@ defmodule Lagrange.Hosting.SandboxCredential do
     extensions: [Lagrange.Resource],
     data_layer: AshPostgres.DataLayer,
     domain: Lagrange.Hosting,
-    repo: Application.compile_env!(:lagrange_resource, :repo),
+    repo: Application.compile_env!(:lagrange_kernel, :repo),
     table: "hosting_credentials",
     sandbox_resource: Lagrange.Hosting.SandboxRecord
 

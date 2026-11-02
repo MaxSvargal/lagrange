@@ -1,13 +1,13 @@
 ## 1. Platform parts
 
-- [ ] 1.1 Move telemetry metrics to observability, and the health plug and export controller to web kit; verify `platform/FR-094/S1`, `S2` and `S3`; oracle: the export test passes as a member and is refused as a non-owner.
-- [ ] 1.2 Add the shape findings; verify `platform/FR-093/S1` and `S2`, and that the starter has none.
+- [x] 1.1 Move telemetry metrics to observability, and the health plug and export controller to web kit; verify `platform/FR-094/S1`, `S2` and `S3`; oracle: the export test passes as a member and is refused as a non-owner.
+- [x] 1.2 Add the shape findings; verify `platform/FR-093/S1` and `S2`, and that the starter has none.
 
 ## 2. Reelsberry
 
-- [ ] 2.1 Upgrade Reelsberry with `mix lagrange.upgrade`, remove `axonn_app` from its dev and test config, and stub or tag each test the guard refuses; verify `mix prepush`, `mix lagrange.host.playbook --check` and `mix lagrange.doctor --env prod`.
-- [ ] 2.2 Replace its telemetry and export controller with the platform's, and mount health; verify its suite and `curl -f` on the health path in dev.
-- [ ] 2.3 Set Reelsberry's ceiling file to its final count; verify the count report; oracle: it holds at most the connection design's target, or a recorded reason for each key above it.
+- [x] 2.1 Upgrade Reelsberry with `mix lagrange.upgrade`, remove `axonn_app` from its dev and test config, and stub or tag each test the guard refuses; verify `mix prepush`, `mix lagrange.host.playbook --check` and `mix lagrange.doctor --env prod`.
+- [x] 2.2 Replace its telemetry and export controller with the platform's, and mount health; verify its suite and `curl -f` on the health path in dev.
+- [x] 2.3 Set Reelsberry's ceiling file to its final count; verify the count report; oracle: it holds at most the connection design's target, or a recorded reason for each key above it.
 - [ ] 2.4 After the first deploy on both names, move `ops/caddy` `health_uri` to `/_lagrange/serving`; verify `curl -f` on that path through Caddy on the host. Then deploy with the old variables gone; verify `deployment/FR-123/S2` on the host and `mix lagrange.doctor --env prod`.
 
 ## 3. Axonn connection
@@ -29,3 +29,5 @@
 - [ ] 4.3 Compare the 19 diverged doc copies and 8 duplicate ADRs, then link or delete each; verify `mix openspec.check` and a recorded table.
 - [ ] 4.4 Read the likely restated specs in D5, and keep, delete or link each requirement; verify `mix openspec.check` in Axonn; oracle: each deleted requirement names the platform id that holds it.
 - [ ] 4.5 Update Axonn's specs that name a renamed variable or a removed function, such as `axonn-deployment`; verify `mix openspec.check` in Axonn.
+- [ ] 4.6 After both products have deployed, retire each `ops/baselines/old_names.tsv` row whose reason names this change as its owner, in Lagrange; verify `old_names_rows` and `old_names_window`; oracle: no window row is left before 2026-12-31, or the date is moved in a change that says why.
+- [ ] 4.7 Once neither product's helpers call them, delete the `product` rows of `Lagrange.Engine.Config.queues/0`, `Lagrange.Platform.Release.Template.build/3`, `Lagrange.Platform.Release.Template.files/0`, `Lagrange.Engine.Supervisor.start_link/1`, `Lagrange.Platform.Supervisor.start_link/1`, `Lagrange.Tracing.enabled?/0` and `Lagrange.Tracing.last_export/0` from their `surface.baseline`, because `Gatehouse.PackageSurface.classes/2` keeps a recorded `product` row until someone removes it, then rewrite those baselines; `LagrangeTestKit.Database.mix_build/3` stays; verify `mix gatehouse.surface`; oracle: a search of both products finds no caller of the seven, and no baseline classes one of them `product`.

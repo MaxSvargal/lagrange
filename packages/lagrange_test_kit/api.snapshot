@@ -31,11 +31,14 @@ fun LagrangeTestKit.Database.remove_server/1
 fun LagrangeTestKit.Database.server_state/1
 fun LagrangeTestKit.Database.stale_templates/3
 fun LagrangeTestKit.Database.template_name/1
+fun LagrangeTestKit.Database.template_name/2
 fun LagrangeTestKit.Database.unavailable/0
 fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
+fun LagrangeTestKit.NetworkGuard.install/0
+fun LagrangeTestKit.NetworkGuard.install/1
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.as/2
@@ -68,10 +71,12 @@ fun LagrangeTestKit.Shares.override/2
 fun LagrangeTestKit.Shares.start_link/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
+fun LagrangeTestKit.Watchdog.after_suite/1
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
 fun LagrangeTestKit.start/1
+fun LagrangeTestKit.start_platform/1
 fun LagrangeTestKit.surface/0
 module LagrangeTestKit
 module LagrangeTestKit.Clock
@@ -81,6 +86,8 @@ module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
+module LagrangeTestKit.NetworkGuard
+module LagrangeTestKit.NetworkGuard.RefusedHost
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Ports
 module LagrangeTestKit.Queries
@@ -88,3 +95,4 @@ module LagrangeTestKit.RowLevelSecurity
 module LagrangeTestKit.Seed
 module LagrangeTestKit.Shares
 module LagrangeTestKit.TenantIsolation
+module LagrangeTestKit.Watchdog

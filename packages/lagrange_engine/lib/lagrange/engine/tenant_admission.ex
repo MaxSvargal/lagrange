@@ -36,9 +36,9 @@ defmodule Lagrange.Engine.TenantAdmission do
   alias Lagrange.Engine.Changes.ReleaseRunSlot
   alias Lagrange.Engine.Changes.ReserveRunSlot
 
-  # ⚠️ `compile_env`, stated in `config/config.exs`: a runtime default invites a
-  # cap that differs between nodes. Changing the platform default is a
-  # deployment; changing a tenant's is `:set_cap`.
+  # ⚠️ `compile_env`: a runtime default invites a cap that differs between nodes.
+  # Changing the platform default is a deployment; changing a tenant's is
+  # `:set_cap`.
   @default_cap Application.compile_env(
                  :lagrange_engine,
                  [__MODULE__, :default_concurrent_run_cap],

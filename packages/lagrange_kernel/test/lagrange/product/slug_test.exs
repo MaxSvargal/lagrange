@@ -4,7 +4,7 @@ defmodule Lagrange.Product.SlugTest do
 
   defp named(name) do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: name]
+      :product => Lagrange.Platform.Test.NamedProduct.named(name)
     })
 
     Lagrange.Config.product_slug()

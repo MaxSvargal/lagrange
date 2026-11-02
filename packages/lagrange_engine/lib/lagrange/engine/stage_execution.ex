@@ -121,10 +121,9 @@ defmodule Lagrange.Engine.StageExecution do
     if out_of_room?(context, harness) do
       case Pipeline.continuation_bound() do
         {:ok, bound} when stage.continuations < bound -> :continue
-        # ⚠️ Unconfigured lands here, not on a default: a bound nobody chose is
-        # not a bound, and the named ending is how an operator finds the missing
-        # config line.
-        _exhausted_or_unconfigured -> :exhausted
+        # ⚠️ A nonsense bound lands here: the named ending is how an operator
+        # finds the wrong config line.
+        _exhausted_or_nonsense -> :exhausted
       end
     else
       :settle
@@ -213,7 +212,7 @@ defmodule Lagrange.Engine.StageExecution do
       :continuations_exhausted,
       %{
         continuations: stage.continuations,
-        # ⚠️ `nil` when the bound is unconfigured: that is what tells a stage that
+        # ⚠️ `nil` when the bound is nonsense: that is what tells a stage that
         # spent its continuations from one never allowed any.
         continuation_bound: configured_continuation_bound(),
         role: stage.role

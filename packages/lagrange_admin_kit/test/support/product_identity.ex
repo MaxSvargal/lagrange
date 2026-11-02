@@ -39,9 +39,21 @@ defmodule LagrangeAdminKit.Test.HeldLive do
   def render(assigns), do: ~H"<p>held</p>"
 end
 
+defmodule LagrangeAdminKit.Test.RoutedProduct do
+  @moduledoc "The product these routers name, since a host compiles them before its own."
+  use Lagrange.Product
+
+  identity do
+    name("Routed")
+    currency(:usd)
+  end
+end
+
 defmodule LagrangeAdminKit.Test.IdentityRouter do
   @moduledoc "A product's router on the given `lagrange_routes/1` options, with a held page."
   defmacro __using__(routes) do
+    routes = [{:product, LagrangeAdminKit.Test.RoutedProduct} | routes]
+
     quote do
       use Phoenix.Router
       use AshAuthentication.Phoenix.Router

@@ -7,6 +7,7 @@ dead LagrangeTestKit.Ports.expect_port/3
 dead LagrangeTestKit.Ports.stub_port/2
 dead LagrangeTestKit.Seed.seed!/2
 dead LagrangeTestKit.Shares.capacities/1
+dead LagrangeTestKit.Watchdog.after_suite/1
 dead LagrangeTestKit.surface/0
 own-package LagrangeTestKit.ConnCase.as_owner/2
 own-package LagrangeTestKit.DataCase.errors_on/1
@@ -27,9 +28,9 @@ product LagrangeTestKit.Bucket.remove/3
 product LagrangeTestKit.DataCase.start_owner/1
 product LagrangeTestKit.Database.committed/3
 product LagrangeTestKit.Database.dead_run_databases/2
+product LagrangeTestKit.Database.mix_build/3
 product LagrangeTestKit.Database.remove_server/1
 product LagrangeTestKit.Database.stale_templates/3
-product LagrangeTestKit.Database.template_name/1
 product LagrangeTestKit.Events.listen/1
 product LagrangeTestKit.Owner.close/1
 product LagrangeTestKit.Owner.open/2
@@ -42,10 +43,11 @@ product LagrangeTestKit.TenantIsolation.assert_isolated/2
 product LagrangeTestKit.migration_paths/0
 product LagrangeTestKit.on?/1
 test-only LagrangeTestKit.Database.url_for/3
-env lib/lagrange_test_kit.ex 3
+test-only LagrangeTestKit.NetworkGuard.install/1
+env lib/lagrange_test_kit.ex 4
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
 env lib/lagrange_test_kit/ports.ex 1
 env lib/lagrange_test_kit/queries.ex 1
-env lib/lagrange_test_kit/state.ex 1
+env lib/lagrange_test_kit/state.ex 3
 env lib/lagrange_test_kit/switch.ex 1

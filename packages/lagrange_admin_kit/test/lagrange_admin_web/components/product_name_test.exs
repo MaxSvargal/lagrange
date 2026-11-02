@@ -3,17 +3,15 @@ defmodule LagrangeAdminWeb.ProductNameTest do
 
   import Phoenix.LiveViewTest
 
-  @tag scenario: "platform/FR-069/S1"
+  @tag scenario: "platform/FR-103/S1"
   test "the studio's page title and the admin root carry the declared identity name" do
     assert names() == %{studio: "Fixture", admin: "Fixture admin", app: "Fixture"}
   end
 
-  @tag scenario: "platform/FR-069/S2"
-  test "a configured product name wins in the page titles and the admin root" do
-    platform = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Platform, [])
-
+  @tag scenario: "platform/FR-103/S2"
+  test "the product's declared name holds in the page titles and the admin root" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => Keyword.put(platform, :product_name, "Axonn")
+      :product => Lagrange.Platform.Test.NamedProduct.named("Axonn")
     })
 
     assert names() == %{studio: "Axonn", admin: "Axonn admin", app: "Axonn"}

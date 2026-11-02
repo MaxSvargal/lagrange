@@ -2,7 +2,7 @@
 
 A package contributes to a product only through `Lagrange.Extension`
 (`platform/FR-072`): its children, queues, crontab, routes, Ash domains,
-migrations, tenant content, capabilities, boot checks and config keys. Every
+migrations, capabilities, boot checks, config keys and suite fakes. Every
 callback is optional. `mix lagrange.gen.extension APP` scaffolds a package.
 
 ```elixir
@@ -63,6 +63,14 @@ end
   env, or `available` jobs on a queue nothing runs, only warns.
 - `options:` reach `children/1`; wire a port through them, never by naming
   another extension.
+- A product starts all of it through one child, `{Lagrange.Platform, product:
+  MyApp.Product}`. An extension's children, queues and crontab reach the tree from
+  here; a product lists none of them.
+- `suite/0` names what a product's suite takes: `config:` rows of fakes, `reaper:`,
+  `sweeper:` and `storage:`. `LagrangeTestKit.start_platform/1` reads them; a product
+  repeats none in `config/test.exs`.
+- A `config_keys/0` key with `default:` holds what a product leaves out, so a product
+  sets only a value of its own. `former:` names the variable's earlier names.
 - The router mounts every route with one call, after the pipelines:
 
   ```elixir
@@ -78,8 +86,8 @@ end
   `:organizations`, `:invitations`). A group left out answers not found, so
   remove the links to it too.
 
-- With a section and no `migration_apps`, the repo migrates the kernel's
-  layers, each extension's `migrations_path/0`, then its own.
+- With no `migration_apps`, the repo migrates the kernel's layers, the
+  `migrations_path/0` of each extension the product runs, then its own.
 
 ## Ask before the deploy
 

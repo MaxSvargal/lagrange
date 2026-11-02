@@ -97,6 +97,7 @@ own-package Lagrange.Engine.Budget.settle_run/4
 own-package Lagrange.Engine.Budget.tenants_at_limit/0
 own-package Lagrange.Engine.Cancellation.cancel_child_runs/1
 own-package Lagrange.Engine.Cancellation.cancel_thread_runs/2
+own-package Lagrange.Engine.Config.efforts/0
 own-package Lagrange.Engine.Config.fetch!/1
 own-package Lagrange.Engine.Config.oban/0
 own-package Lagrange.Engine.Config.pipelines/0
@@ -476,6 +477,7 @@ product Lagrange.Engine.Clock.Fake.bind/1
 product Lagrange.Engine.Clock.Fake.bound?/0
 product Lagrange.Engine.Clock.in_ms/1
 product Lagrange.Engine.Clock.now/0
+product Lagrange.Engine.Config.queues/0
 product Lagrange.Engine.Continuation.continuable?/2
 product Lagrange.Engine.Continuation.continue/2
 product Lagrange.Engine.Conversation.confirmed_brief/1
@@ -751,6 +753,7 @@ product Lagrange.Engine.Suggestions.contract/2
 product Lagrange.Engine.Suggestions.keep/1
 product Lagrange.Engine.Suggestions.on?/1
 product Lagrange.Engine.Suggestions.record/2
+product Lagrange.Engine.Supervisor.start_link/1
 product Lagrange.Engine.Teardown.cancel_open_gate/2
 product Lagrange.Engine.Teardown.reap_invocation/1
 product Lagrange.Engine.Telemetry.events/0
@@ -890,14 +893,12 @@ env lib/lagrange/engine/gates.ex 1
 env lib/lagrange/engine/invariants.ex 2
 env lib/lagrange/engine/kernel.ex 1
 env lib/lagrange/engine/mcp.ex 1
-env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1
 env lib/lagrange/engine/pipeline.ex 2
 env lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex 1
-env lib/lagrange/engine/pipelines/read.ex 1
 env lib/lagrange/engine/port/agent_runs.ex 1
 env lib/lagrange/engine/port/fake.ex 1
-env lib/lagrange/engine/profiles/defaults.ex 2
+env lib/lagrange/engine/profiles/defaults.ex 1
 env lib/lagrange/engine/profiles/subjects.ex 1
 env lib/lagrange/engine/prompt/versions.ex 1
 env lib/lagrange/engine/role_options.ex 1

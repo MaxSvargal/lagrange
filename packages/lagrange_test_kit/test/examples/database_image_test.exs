@@ -44,14 +44,6 @@ defmodule KitTest.Examples.DatabaseImageTest do
     assert Database.image(%{"LAGRANGE_POSTGRES_IMAGE" => "pg:2"}, dir) == "pg:2"
   end
 
-  test "a services.env under the old prefix is read until 2026-12-31", %{tmp_dir: dir} do
-    File.write!(Path.join(dir, "services.env"), "AXONN_POSTGRES_IMAGE=pg:1\n")
-
-    ExUnit.CaptureIO.capture_io(:stderr, fn ->
-      assert Database.image(%{}, dir) == "pg:1"
-    end)
-  end
-
   @tag subject: "LagrangeTestKit.Database.image/names-both-sources"
   test "with neither, it raises naming the variable and the file" do
     error = assert_raise RuntimeError, fn -> Database.image(%{}, "/", nil) end

@@ -31,13 +31,21 @@
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
   is. Call either from an `async: false` test; an `async: true` one is refused.
+- The template a run builds from a set of files and a role is named by
+  `LagrangeTestKit.Database.template_name/2`.
 - The PostgreSQL image a run starts: `LagrangeTestKit.Database.image/3` reads
   `LAGRANGE_POSTGRES_IMAGE`, then the product's `services.env`, then the
   framework's pin (`deployment/FR-053`).
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
-- `test/test_helper.exs` calls `LagrangeTestKit.start/1` instead of
-  `ExUnit.start/1`, naming the suite's tiers with `tiers:`.
+- A product's `test/test_helper.exs` calls `LagrangeTestKit.start_platform/1` under
+  the mix alias `test: "test --no-start"`. A package with no product calls
+  `LagrangeTestKit.start/1`. Both replace `ExUnit.start/1` and name the suite's tiers
+  with `tiers:`.
+- `guard: LagrangeTestKit.NetworkGuard` runs `NetworkGuard.install/1`: a Req
+  request leaving the run is refused, and `LAGRANGE_NETWORK_GUARD=record` lists
+  it instead. `watchdog: LagrangeTestKit.Watchdog` halts a silent run and
+  `Watchdog.after_suite/1` reads its timing (`testing/FR-922`).
 - The framework's migrations come from `LagrangeTestKit.migration_paths/0`,
   never a package's directory by path: `migrations:
   LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`).

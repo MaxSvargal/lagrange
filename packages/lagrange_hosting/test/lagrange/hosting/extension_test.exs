@@ -48,6 +48,15 @@ defmodule Lagrange.Hosting.ExtensionTest do
     end
   end
 
+  defmodule Sectionless do
+    use Lagrange.Product
+
+    identity do
+      name("Sectionless")
+      currency(:usd)
+    end
+  end
+
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_engine, %{
       Lagrange.Engine.Roles.Model =>
@@ -69,9 +78,9 @@ defmodule Lagrange.Hosting.ExtensionTest do
   defp registering(product),
     do: LagrangeTestKit.Config.with_config(:lagrange_kernel, %{product: product})
 
-  defp oban, do: Platform.oban_config(TestRepo, queues: [commands: 1])
+  defp oban, do: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
 
-  defp children, do: Enum.map(Platform.children(TestRepo, [], oban: oban()), &module/1)
+  defp children, do: Enum.map(Lagrange.Platform.tree(TestRepo, [], oban: oban()), &module/1)
 
   defp module(%{start: {module, _fun, _args}}), do: module
   defp module(%{id: id}), do: id
@@ -132,11 +141,86 @@ defmodule Lagrange.Hosting.ExtensionTest do
     refute fix =~ "domain Lagrange.Hosting,"
   end
 
+  @tag subject: "Lagrange.Config.ash_domains/0/hosting-runs-only-when-registered"
+  test "hosting's domains and participant follow its registration" do
+    registering(Builder)
+    assert Lagrange.Hosting.Routing in Lagrange.Config.ash_domains()
+    assert Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
+
+    registering(Storefront)
+    refute Lagrange.Hosting.Routing in Lagrange.Config.ash_domains()
+    refute Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
+  end
+
+  defp scheduled do
+    domains = Lagrange.Config.ash_domains()
+    plain = oban()
+    {_plugin, cron} = List.keyfind(AshOban.config(domains, plain)[:plugins], Oban.Plugins.Cron, 0)
+    {_plugin, gathered} = List.keyfind(plain[:plugins], Oban.Plugins.Cron, 0)
+
+    for {_schedule, worker, _opts} <- cron[:crontab] -- gathered[:crontab], do: worker
+  end
+
+  @tag subject: "platform/FR-072/S6/no-section-leaves-out-an-optional-package-s-domains"
+  test "a product with no section holds no domain of an optional package" do
+    registering(Sectionless)
+
+    refute Lagrange.Hosting.Routing in Lagrange.Config.ash_domains()
+    assert Lagrange.Engine in Lagrange.Config.ash_domains()
+    refute Lagrange.Hosting.TenantLifecycle in Lagrange.Tenancy.Lifecycle.participants()
+  end
+
+  @tag subject: "platform/FR-072/S6/no-section-migrates-each-default-package"
+  test "a product with no section migrates each default package and no optional one" do
+    registering(Sectionless)
+
+    paths = Lagrange.Platform.Migrations.paths(TestRepo)
+
+    for extension <- Platform.default_extensions(),
+        path = Lagrange.Extension.get(extension, :migrations_path),
+        do: assert(path in paths, "#{inspect(extension)} left #{path} out")
+
+    assert Application.app_dir(:lagrange_model_access, "priv/repo/migrations") in paths
+    refute Application.app_dir(:lagrange_hosting, "priv/repo/migrations") in paths
+  end
+
+  @tag subject: "platform/FR-086/the-platform-schedules-each-running-package-s-triggers"
+  test "AshOban finds every queue and schedules only what the running packages declare" do
+    always = [
+      Lagrange.Accounts.ApiIdempotencyKey.AshOban.ActionWorker.Prune,
+      Lagrange.Effects.Run.AshOban.ActionWorker.Prune,
+      Lagrange.Engine.ClientError.AshOban.Scheduler.PurgeStale,
+      Lagrange.Engine.Gate.AshOban.Scheduler.Expire,
+      Lagrange.Engine.Run.AshOban.Scheduler.Abandoned,
+      Lagrange.Engine.Run.AshOban.Scheduler.LapsedStage,
+      Lagrange.Engine.Run.AshOban.Scheduler.Stranded,
+      Lagrange.Observability.Rollup.AshOban.ActionWorker.Prune
+    ]
+
+    model_access = [Lagrange.ModelAccess.MediaJob.AshOban.ActionWorker.Poll]
+    storage = [Lagrange.Assets.Asset.AshOban.ActionWorker.Sweep]
+
+    hosting = [
+      Lagrange.Hosting.Beam.GatewaySample.AshOban.ActionWorker.Prune,
+      Lagrange.Hosting.Beam.SandboxSample.AshOban.ActionWorker.Prune,
+      Lagrange.Hosting.Routing.AuthorizationRecord.AshOban.ActionWorker.Prune
+    ]
+
+    for {product, expected} <- [
+          {Sectionless, always ++ model_access ++ storage},
+          {Storefront, always ++ model_access ++ storage},
+          {Builder, always ++ model_access ++ hosting}
+        ] do
+      registering(product)
+      assert Enum.sort(scheduled()) == Enum.sort(expected)
+    end
+  end
+
   @tag scenario: "platform/FR-034/S4"
   test "registering the extension without a product port stops the boot" do
     registering(Portless)
 
-    message = assert_raise(ArgumentError, &Platform.boot!/0).message
+    message = assert_raise(ArgumentError, &Platform.verify!/0).message
     assert message =~ "Lagrange.Hosting.Extension product_port"
     assert message =~ "`:product` option"
   end

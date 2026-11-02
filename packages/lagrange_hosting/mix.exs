@@ -12,6 +12,7 @@ defmodule LagrangeHosting.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",
@@ -25,7 +26,15 @@ defmodule LagrangeHosting.MixProject do
   end
 
   def application,
-    do: [extra_applications: [:logger, :crypto, :ssl, :inets], env: given(Mix.env())]
+    do: [
+      extra_applications: [:logger, :crypto, :ssl, :inets],
+      env:
+        [
+          ash_domains: [Lagrange.Hosting, Lagrange.Hosting.Routing],
+          lagrange_extensions: [optional: [Lagrange.Hosting.Extension]],
+          tenant_lifecycle: [Lagrange.Hosting.TenantLifecycle]
+        ] ++ given(Mix.env())
+    ]
 
   defp given(:test) do
     generators = Lagrange.Hosting.Test.Generators

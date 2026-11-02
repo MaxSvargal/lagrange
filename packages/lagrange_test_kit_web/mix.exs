@@ -12,6 +12,7 @@ defmodule LagrangeTestKitWeb.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:

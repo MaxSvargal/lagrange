@@ -59,6 +59,37 @@ defmodule Lagrange.Hosting.Extension do
   def provides, do: [:app_hosting]
 
   @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_hosting, :sandbox_database,
+       [
+         hostname: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_HOST",
+           former: ["<APP>_DB_HOST"],
+           parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
+         ],
+         socket_dir: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_HOST",
+           parse: &if(Path.type(&1) == :absolute, do: &1)
+         ],
+         port: [
+           type: :pos_integer,
+           variable: "LAGRANGE_TENANT_DB_PORT",
+           former: ["<APP>_DB_PORT"],
+           parse: &String.to_integer/1
+         ],
+         username: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_USERNAME",
+           former: ["<APP>_SANDBOX_DB_USERNAME"]
+         ]
+       ]}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def boot_checks do
     [
       product_port: &product_port/0,
@@ -69,6 +100,16 @@ defmodule Lagrange.Hosting.Extension do
           else: :ok
       end
     ]
+  end
+
+  if Mix.env() == :test do
+    @impl Lagrange.Extension
+    def suite do
+      [
+        reaper: Lagrange.Hosting.Suite.SandboxReaper,
+        sweeper: Lagrange.Hosting.Suite.DatabaseSweeper
+      ]
+    end
   end
 
   defp product_port do

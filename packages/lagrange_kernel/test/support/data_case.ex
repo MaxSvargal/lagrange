@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.DataCase do
   @moduledoc "The package's data case over the test kit core (`testing/FR-024`, `testing/FR-030`)."
 
   use LagrangeTestKit.DataCase,
-    repo: Lagrange.Platform.TestRepo,
+    repo: {Lagrange.Platform.Config, :repo},
     context: {Lagrange.TestKit.Context, :build},
     imports: false
 

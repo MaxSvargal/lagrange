@@ -118,6 +118,7 @@ fun LagrangeWeb.Shell.CapabilityTier.capability_tier/1
 fun LagrangeWeb.Shell.CapabilityTier.editing_threshold_px/0
 fun LagrangeWeb.Shell.CapabilityTier.events/0
 fun LagrangeWeb.Shell.CapabilityTier.for_width/1
+fun LagrangeWeb.Shell.CapabilityTier.metrics/0
 fun LagrangeWeb.Shell.CapabilityTier.tier_statement/1
 fun LagrangeWeb.Shell.CapabilityTier.unavailable/1
 fun LagrangeWeb.Shell.CapabilityTier.viewport_reporter/1
@@ -346,12 +347,14 @@ module LagrangeWeb.Auth.ResetForm
 module LagrangeWeb.Auth.Throttle
 module LagrangeWeb.Auth.Throttle.Counter
 module LagrangeWeb.Auth.Throttle.Source
+module LagrangeWeb.AuthBrand
 module LagrangeWeb.AuthController
 module LagrangeWeb.AuthOverrides
 module LagrangeWeb.BillingNotificationController
 module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON
+module LagrangeWeb.ExportController
 module LagrangeWeb.Format
 module LagrangeWeb.FrontDoorAuthOverrides
 module LagrangeWeb.Gettext
@@ -367,6 +370,7 @@ module LagrangeWeb.Live.PasskeysLive
 module LagrangeWeb.OrganizationController
 module LagrangeWeb.OrganizationHTML
 module LagrangeWeb.Plugs.BackgroundAnswer
+module LagrangeWeb.Plugs.Health
 module LagrangeWeb.Plugs.RawBody
 module LagrangeWeb.Shell
 module LagrangeWeb.Shell.BudgetGate

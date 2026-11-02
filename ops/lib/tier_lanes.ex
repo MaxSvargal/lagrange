@@ -107,12 +107,7 @@ defmodule Ops.TierLanes do
       {kind, {kind, suites}} ->
         if tier[:lane_os] in [nil, :os.type()] do
           for suite <- suites do
-            switch =
-              case tier[:switch] do
-                nil -> []
-                "LAGRANGE_" <> name = on -> [{on, "1"}, {"AXONN_" <> name, "1"}]
-                on -> [{on, "1"}]
-              end
+            switch = if on = tier[:switch], do: [{on, "1"}], else: []
 
             {name(kind, tag, suite), suite, ["--only", Atom.to_string(tag)],
              switch ++ Keyword.get(tier, :lane_env, []) ++ base(env, suite)}

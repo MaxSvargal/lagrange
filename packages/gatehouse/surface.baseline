@@ -1,9 +1,9 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/gatehouse/bookkeeping.ex Code.eval_file
-data lib/gatehouse/brief.ex Code.eval_file
 data lib/gatehouse/codemap.ex Code.eval_file
 data lib/gatehouse/config.ex Code.eval_file
 data lib/gatehouse/graph.ex Code.eval_file
+data lib/gatehouse/graph/contexts.ex Code.eval_file
 data lib/gatehouse/source_rules.ex Code.eval_file
 data lib/gatehouse/tests/closure.ex Code.eval_file
 data lib/gatehouse/tests/suite_checks.ex Code.eval_file
@@ -311,7 +311,6 @@ product Gatehouse.Tests.Closure.affected/3
 product Gatehouse.Tests.Closure.closure/3
 product Gatehouse.Tests.Closure.key/3
 product Gatehouse.Tests.Closure.unpassed/3
-product Gatehouse.Tests.Speed.after_suite/3
 product Gatehouse.Tests.Store.misses/2
 product Gatehouse.Tests.Store.passed?/2
 product Gatehouse.Tests.Store.record/2

@@ -306,12 +306,9 @@ if Code.ensure_loaded?(Igniter) do
     def leave_out_defaults(igniter, defaults \\ nil) do
       defaults = defaults || installed_defaults()
 
-      {igniter, products} =
-        Igniter.Project.Module.find_all_matching_modules(igniter, fn _module, zipper ->
-          match?({:ok, _}, Igniter.Code.Module.move_to_use(zipper, Lagrange.Product))
-        end)
+      {igniter, products} = products(igniter)
 
-      for product <- products, lib_module?(igniter, product), reduce: igniter do
+      for product <- products, reduce: igniter do
         igniter ->
           with {:found, {:ok, {igniter, _source, _zipper}}} <-
                  {:found, Igniter.Project.Module.find_module(igniter, product)},
@@ -348,6 +345,17 @@ if Code.ensure_loaded?(Igniter) do
               )
           end
       end
+    end
+
+    @doc "Each module a `lib/` source defines that uses `Lagrange.Product`."
+    @spec products(Igniter.t()) :: {Igniter.t(), [module()]}
+    def products(igniter) do
+      {igniter, products} =
+        Igniter.Project.Module.find_all_matching_modules(igniter, fn _module, zipper ->
+          match?({:ok, _}, Igniter.Code.Module.move_to_use(zipper, Lagrange.Product))
+        end)
+
+      {igniter, Enum.filter(products, &lib_module?(igniter, &1))}
     end
 
     defp lib_module?(igniter, module) do
@@ -450,8 +458,9 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp include_sources(igniter) do
-      for app <- Map.values(Mix.Project.apps_paths() || %{}),
-          reduce: Igniter.include_all_elixir_files(igniter) do
+      apps = Map.values(Mix.Project.apps_paths() || %{}) ++ Path.wildcard(Path.join("apps", "*"))
+
+      for app <- Enum.uniq(apps), reduce: Igniter.include_all_elixir_files(igniter) do
         igniter ->
           Igniter.include_glob(igniter, Path.join(app, "{lib,test,config}/**/*.{ex,exs}"))
       end
