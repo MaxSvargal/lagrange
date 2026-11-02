@@ -406,7 +406,6 @@ fun Lagrange.Product.Upgrade.rename_old_names/3
 fun Lagrange.Product.Upgrade.run/4
 fun Lagrange.Product.Upgrade.run/5
 fun Lagrange.Product.Wiring.findings/1
-fun Lagrange.Product.Wiring.no_start?/1
 fun Lagrange.Product.Wiring.prose_findings/1
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0

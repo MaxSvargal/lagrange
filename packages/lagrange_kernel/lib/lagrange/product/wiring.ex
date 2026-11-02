@@ -41,10 +41,9 @@ defmodule Lagrange.Product.Wiring do
   # A helper on plain ExUnit needs its application started, so `--no-start` would break it.
   defp reaches_kit?(helper), do: helper =~ "LagrangeTestKit" or helper =~ "Code.require_file"
 
-  @doc """
-  Whether a `mix.exs` holds a `test` alias passing `--no-start`: in its command, or in the
-  arguments a function the alias names hands to `Mix.Task.run` or `Mix.Task.rerun`.
-  """
+  # A `test` alias passes `--no-start` in its command, or in the arguments a function the alias
+  # names hands to `Mix.Task.run` or `Mix.Task.rerun`.
+  @doc false
   @spec no_start?(String.t()) :: boolean()
   def no_start?(source) do
     case Code.string_to_quoted(source) do

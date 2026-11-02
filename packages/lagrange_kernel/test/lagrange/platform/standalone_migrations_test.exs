@@ -19,7 +19,9 @@ defmodule Lagrange.Platform.StandaloneMigrationsTest do
   @tag scenario: "testing/FR-920/S4"
   @tag subject: "testing/FR-920/S4/standalone-project-keeps-them"
   test "a product whose assets point at the standalone project keeps them, named or by default" do
-    global_config(:lagrange_storage, [{@key, project_resource: Lagrange.Platform.Standalone.Project}])
+    global_config(:lagrange_storage, [
+      {@key, project_resource: Lagrange.Platform.Standalone.Project}
+    ])
 
     assert @standalone.migrations_path() in LagrangeTestKit.migration_paths()
 

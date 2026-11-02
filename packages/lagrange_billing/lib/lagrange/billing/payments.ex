@@ -41,8 +41,8 @@ defmodule Lagrange.Billing.Payments do
         List.wrap(config[:provider])
 
       true ->
-        product = Lagrange.Config.fetch_env!(:lagrange_kernel, :product)
-        currency = Lagrange.Billing.currency(Lagrange.Product.Info.identity(product))
+        identity = %{currency: Lagrange.Config.product_fact([:identity], :currency)}
+        currency = Lagrange.Billing.currency(identity)
         payments = Lagrange.Config.product_fact([:billing], :payments)
 
         declared =
