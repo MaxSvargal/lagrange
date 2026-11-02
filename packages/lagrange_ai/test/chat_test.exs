@@ -83,9 +83,9 @@ defmodule LagrangeAi.ChatTest do
   end
 
   test "an unreadable limit setting is the default" do
-    env = fn value -> fn "AXONN_AI_TEST_LIMIT" -> value end end
-    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.("many")) == 20
-    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.(nil)) == 20
-    assert Limiter.setting("AXONN_AI_TEST_LIMIT", 20, env.("3")) == 3
+    env = fn value -> fn "LAGRANGE_AI_TEST_LIMIT" -> value end end
+    assert Limiter.setting("LAGRANGE_AI_TEST_LIMIT", 20, env.("many")) == 20
+    assert Limiter.setting("LAGRANGE_AI_TEST_LIMIT", 20, env.(nil)) == 20
+    assert Limiter.setting("LAGRANGE_AI_TEST_LIMIT", 20, env.("3")) == 3
   end
 end

@@ -32,13 +32,11 @@
 #   deployed/previous    -> <sha>, the rollback target
 #
 set -euo pipefail
-# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-ops/host/product.env}"
 
 setting() {
-	[ -r "$PRODUCT_ENV" ] && sed -nE "s/^(LAGRANGE|AXONN)_$1=//p" "$PRODUCT_ENV" | tail -n 1
+	[ -r "$PRODUCT_ENV" ] && sed -n "s/^LAGRANGE_$1=//p" "$PRODUCT_ENV" | tail -n 1
 }
 
 ROOT="${LAGRANGE_ROOT:-$(setting ROOT)}"
@@ -240,7 +238,7 @@ cmd_build() {
 	tmp="$RELEASES/.$sha.tmp"
 	rm -rf -- "$tmp"
 
-	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha" AXONN_RELEASE_COMMIT="$sha"
+	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha"
 	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
 		say "$sha is already built at $staged"
 		build_gateway

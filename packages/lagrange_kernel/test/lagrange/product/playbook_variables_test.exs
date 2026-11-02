@@ -1,11 +1,13 @@
 defmodule Lagrange.Product.PlaybookVariablesTest do
   @moduledoc "The generated playbook and the name table agree (`deployment/FR-122`)."
+  # Sync: node_global, app_env -- the doctor's `Declaration.load!/0` writes a persistent term and the product is app env.
   use ExUnit.Case, async: false
 
   import LagrangeTestKit.Config, only: [with_config: 2]
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Platform.Application, as: PlatformApplication
+  alias Lagrange.Product.Declaration
   alias Lagrange.Product.Names
 
   @moduletag :tmp_dir
@@ -83,7 +85,7 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
       end
     end
 
-    @tag subject: "deployment/FR-122/S1"
+    @tag subject: "deployment/FR-122/S1/every-platform-setting-is-lagrange-or-a"
     test "every platform setting is LAGRANGE_ or a name the ecosystem already holds" do
       ecosystem =
         ~w(DATABASE_URL POOL_SIZE ECTO_IPV6 SECRET_KEY_BASE PHX_HOST PORT PHX_SERVER) ++
@@ -95,7 +97,7 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
       end
     end
 
-    @tag subject: "deployment/FR-122/S1"
+    @tag subject: "deployment/FR-122/S1/a-former-name-resolves-against-the-produ"
     test "a former name resolves against the product's app, naming no product in the package",
          %{tmp_dir: root} do
       renames = written(root)["lagrange_env_renames"]
@@ -110,11 +112,13 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
     @describetag scenario: "deployment/FR-122/S2"
 
     setup do
+      on_exit(fn -> Declaration.load!() end)
       with_config(:lagrange_kernel, product: Product)
       :ok
     end
 
-    defp former_names, do: Enum.find(PlatformApplication.diagnose(), &(&1.check == "former_names"))
+    defp former_names,
+      do: Enum.find(PlatformApplication.diagnose(), &(&1.check == "former_names"))
 
     @tag subject: "deployment/FR-122/S2"
     test "the doctor names a former name and its replacement, never its value" do
@@ -125,7 +129,7 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
       refute fix =~ "a-value-to-keep-out-of-the-log"
     end
 
-    @tag subject: "deployment/FR-122/S2"
+    @tag subject: "deployment/FR-122/S2/a-blank-former-name-is-no-stray"
     test "a blank former name is no stray" do
       with_env([{"FR122_OLD", ""}, {"LAGRANGE_KERNEL_FR122_NEEDED", nil}])
       fix = former_names().fix || ""

@@ -21,11 +21,14 @@
   loop: "{{ lagrange_env_stamp_paths }}"
   register: lagrange_env_stamps
 
+- name: The release the host runs now
+  ansible.builtin.import_tasks: env_release.yml
+
 - name: The release environment, whose failure reports no secret
   block:
     - name: The release environment
       ansible.builtin.template:
-        src: "{{ lagrange_release_env_template }}"
+        src: release.env.j2
         dest: /etc/{{ lagrange_product }}/{{ lagrange_product }}.env
         owner: "{{ lagrange_product }}"
         group: "{{ lagrange_product }}"

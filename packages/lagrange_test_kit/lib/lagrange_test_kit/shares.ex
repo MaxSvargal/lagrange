@@ -44,7 +44,7 @@ defmodule LagrangeTestKit.Shares do
   end
 
   defp machine_root do
-    case LagrangeTestKit.Env.renamed(System.get_env(), "TEST_SHARES_ROOT") do
+    case System.get_env("LAGRANGE_TEST_SHARES_ROOT") do
       root when root in [nil, ""] -> :filename.basedir(:user_cache, "lagrange-test-shares")
       root -> root
     end

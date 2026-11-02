@@ -74,9 +74,7 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     if @test_build? and
          Lagrange.ModelAccess.Cli.Provenance.command() ==
            Lagrange.ModelAccess.Cli.Provenance.default_command() and
-         (Lagrange.Env.get("LAGRANGE_INTEGRATION_CLI") ||
-            Lagrange.Env.get("AXONN_INTEGRATION_CLI")) !=
-           "1" do
+         Lagrange.Env.get("LAGRANGE_INTEGRATION_CLI") != "1" do
       raise """
       Refusing to launch the agent CLI: MIX_ENV=test and LAGRANGE_INTEGRATION_CLI \
       is not "1".

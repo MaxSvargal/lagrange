@@ -41,25 +41,4 @@ defmodule LagrangeTestKit.Env do
       :error -> System.get_env(name, default)
     end
   end
-
-  @doc false
-  @spec renamed(map(), String.t()) :: String.t() | nil
-  def renamed(env, name) do
-    with nil <- env["LAGRANGE_" <> name],
-         old when is_binary(old) <- env["AXONN_" <> name] do
-      deprecated("AXONN_" <> name, "LAGRANGE_" <> name)
-      old
-    end
-  end
-
-  defp deprecated(old, new) do
-    unless :persistent_term.get({__MODULE__, old}, false) do
-      :persistent_term.put({__MODULE__, old}, true)
-      IO.puts(:stderr, "#{old} is read until 2026-12-31; set #{new}")
-    end
-  end
-
-  @doc false
-  @spec both(String.t(), String.t()) :: [{String.t(), String.t()}]
-  def both(name, value), do: [{"LAGRANGE_" <> name, value}, {"AXONN_" <> name, value}]
 end

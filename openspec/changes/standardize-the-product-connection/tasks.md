@@ -29,8 +29,8 @@
 
 ## 5. Variables
 
-- [ ] 5.1 Rename platform settings to `LAGRANGE_*` in the playbook and doctor, pass the rows to `LagrangeHost.Playbook.derive`, and give the tenant cluster `LAGRANGE_TENANT_DB_*`; verify `deployment/FR-122/S1`, `S2` and `S3`.
-- [ ] 5.2 Write old and new names for one deploy, and remove `AXONN_*` reads from packages; verify `deployment/FR-123/S1` and `S2`; oracle: `old_names.tsv` holds no window row for a variable, and each other window row left has an owner before 2026-12-31.
+- [x] 5.1 Rename platform settings to `LAGRANGE_*` in the playbook and doctor, pass the rows to `LagrangeHost.Playbook.derive`, and give the tenant cluster `LAGRANGE_TENANT_DB_*`; verify `deployment/FR-122/S1`, `S2` and `S3`.
+- [x] 5.2 Write old and new names for one deploy, and remove `AXONN_*` reads from packages; verify `deployment/FR-123/S1` and `S2`; oracle: `old_names.tsv` holds no window row for a variable, and each other window row left has an owner before 2026-12-31.
 
 ## 6. Gates
 

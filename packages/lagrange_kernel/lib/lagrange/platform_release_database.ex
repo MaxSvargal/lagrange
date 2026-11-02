@@ -40,7 +40,8 @@ defmodule Lagrange.Platform.Release.Database do
         |> Keyword.take([:hostname, :port, :socket_dir, :ssl])
         |> Keyword.merge(
           username: username,
-          password: Lagrange.Env.get(prefix <> "_SUPERPASS", opts[:default_password] || "postgres"),
+          password:
+            Lagrange.Env.get(prefix <> "_SUPERPASS", opts[:default_password] || "postgres"),
           database: "postgres"
         )
     end

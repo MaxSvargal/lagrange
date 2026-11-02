@@ -6,7 +6,7 @@ if Mix.env() == :test do
     overlap registry (`verification/FR-003`, `verification/FR-010`,
     `verification/FR-011`), and each action whose generated base could not be
     built or is not run (`verification/FR-059`). A test key held by two
-    modules fails the run under `LAGRANGE_PREPUSH` or `AXONN_PREPUSH`.
+    modules fails the run under `LAGRANGE_PREPUSH`.
     """
     @moduledoc tier: :internal
     use GenServer
@@ -37,7 +37,7 @@ if Mix.env() == :test do
       IO.puts(unbuildable(Enum.flat_map(suites, & &1.__lagrange_unbuildable__())))
       IO.puts(skipped(Enum.flat_map(suites, & &1.__lagrange_skipped__())))
 
-      if duplicates != [] and Enum.any?(~w(LAGRANGE_PREPUSH AXONN_PREPUSH), &System.get_env/1) do
+      if duplicates != [] and System.get_env("LAGRANGE_PREPUSH") do
         System.at_exit(fn _status -> exit({:shutdown, 1}) end)
       end
 

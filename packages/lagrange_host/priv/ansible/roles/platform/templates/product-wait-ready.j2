@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 {% set offset = 1 if lagrange_slot_ready_ask else 0 %}
-ports="${LAGRANGE_READY_PORTS:-${AXONN_READY_PORTS:-{% for slot, row in lagrange_slot_table | dictsort %}{{ row.port_base + offset }}{{ ' ' if not loop.last else '' }}{% endfor %}}}"
-tries="${LAGRANGE_READY_TRIES:-${AXONN_READY_TRIES:-120}}"
+ports="${LAGRANGE_READY_PORTS:-{% for slot, row in lagrange_slot_table | dictsort %}{{ row.port_base + offset }}{{ ' ' if not loop.last else '' }}{% endfor %}}"
+tries="${LAGRANGE_READY_TRIES:-120}"
 for _ in $(seq 1 "$tries"); do
 	for port in $ports; do
 		for ask in {{ lagrange_slot_ready_ask or '/_lagrange/serving /_axonn/serving' }}; do

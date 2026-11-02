@@ -11,9 +11,8 @@ defmodule LagrangeTestKit.Database do
   process is gone and templates unused for three days.
   `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own, at a sixth
   of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
-  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A
-  `LAGRANGE_TEST_*` variable is read before its `AXONN_TEST_*` name, and
-  role setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
+  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). Role
+  setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
   its template's name (`testing/FR-921`), so two roles on one server get two templates.
   """
 
@@ -40,8 +39,6 @@ defmodule LagrangeTestKit.Database do
   JOIN information_schema.tables t USING (table_schema, table_name)
   WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.column_name = ANY($1)
   """
-
-  import LagrangeTestKit.Env, only: [renamed: 2, both: 2]
 
   @type run :: %{url: String.t(), database: String.t(), server: map()}
 
@@ -72,8 +69,8 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` or
-  `AXONN_POSTGRES_IMAGE` in `env`, else the same keys of the service pin
+  The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` in `env`,
+  else the same key of the service pin
   (`LagrangeTestKit.ServicePin.read/1`). Raises naming both when neither exists.
   """
   @spec image(map(), Path.t(), Path.t() | nil) :: String.t()
@@ -82,14 +79,14 @@ defmodule LagrangeTestKit.Database do
         dir \\ File.cwd!(),
         framework \\ LagrangeTestKit.ServicePin.framework()
       ) do
-    case renamed(env, "POSTGRES_IMAGE") ||
-           renamed(LagrangeTestKit.ServicePin.read(dir, framework), "POSTGRES_IMAGE") do
+    case env["LAGRANGE_POSTGRES_IMAGE"] ||
+           LagrangeTestKit.ServicePin.read(dir, framework)["LAGRANGE_POSTGRES_IMAGE"] do
       image when is_binary(image) ->
         image
 
       nil ->
         raise "no test database image: set LAGRANGE_POSTGRES_IMAGE, or add " <>
-                "LAGRANGE_POSTGRES_IMAGE (or AXONN_POSTGRES_IMAGE) to a services.env " <>
+                "LAGRANGE_POSTGRES_IMAGE to a services.env " <>
                 "at or above #{Path.expand(dir)}"
     end
   end
@@ -109,7 +106,7 @@ defmodule LagrangeTestKit.Database do
       url = env["DATABASE_URL"] ->
         {:named, url}
 
-      host = renamed(env, "DB_HOST") ->
+      host = env["LAGRANGE_DB_HOST"] ->
         {:named, named_url(env, host, name)}
 
       true ->
@@ -119,7 +116,7 @@ defmodule LagrangeTestKit.Database do
           if opts[:build], do: template_name(Keyword.get(opts, :template, []), opts[:role])
 
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
-        own? = Keyword.get(opts, :own, renamed(env, "TEST_FRESH_SERVER") == "1")
+        own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
         server = if own?, do: own_server(), else: shared_server()
         {server, database} = clone_with_retry(server, template, opts[:build], name, own?)
         {:run, %{url: url(server.port, database), database: database, server: server}}
@@ -137,8 +134,7 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   A `build:` that runs `mix args` in `dir` with the template's server and
-  name in `LAGRANGE_DB_*` and `LAGRANGE_TEST_DB_*`, and in their `AXONN_` names,
-  plus `env`.
+  name in `LAGRANGE_DB_*` and `LAGRANGE_TEST_DB_*`, plus `env`.
   """
   @spec mix_build(Path.t(), [String.t()], [{String.t(), String.t()}]) :: (String.t() -> :ok)
   def mix_build(dir, args, env \\ []) do
@@ -150,12 +146,15 @@ defmodule LagrangeTestKit.Database do
         [
           {"MIX_ENV", "test"}
         ] ++
-          both("DB_HOST", "localhost") ++
-          both("DB_PORT", port) ++
-          both("DB_SUPERUSER", "postgres") ++
-          both("DB_SUPERPASS", "postgres") ++
-          both("TEST_DB_HOST", "localhost") ++
-          both("TEST_DB_PORT", port) ++ both("TEST_DB_NAME", database) ++ env
+          [
+            {"LAGRANGE_DB_HOST", "localhost"},
+            {"LAGRANGE_DB_PORT", port},
+            {"LAGRANGE_DB_SUPERUSER", "postgres"},
+            {"LAGRANGE_DB_SUPERPASS", "postgres"},
+            {"LAGRANGE_TEST_DB_HOST", "localhost"},
+            {"LAGRANGE_TEST_DB_PORT", port},
+            {"LAGRANGE_TEST_DB_NAME", database}
+          ] ++ env
 
       {_, status} = System.cmd("mix", args, cd: dir, env: env, into: IO.binstream(:stdio, :line))
       if status != 0, do: Mix.raise("building the test template failed (#{status})")
@@ -319,11 +318,11 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp named_url(env, host, name) do
-    user = renamed(env, "DB_SUPERUSER") || "postgres"
-    pass = renamed(env, "DB_SUPERPASS") || "postgres"
-    port = renamed(env, "TEST_DB_PORT") || renamed(env, "DB_PORT") || "5432"
-    database = renamed(env, "TEST_DB_NAME") || name
-    "ecto://#{user}:#{pass}@#{renamed(env, "TEST_DB_HOST") || host}:#{port}/#{database}"
+    user = env["LAGRANGE_DB_SUPERUSER"] || "postgres"
+    pass = env["LAGRANGE_DB_SUPERPASS"] || "postgres"
+    port = env["LAGRANGE_TEST_DB_PORT"] || env["LAGRANGE_DB_PORT"] || "5432"
+    database = env["LAGRANGE_TEST_DB_NAME"] || name
+    "ecto://#{user}:#{pass}@#{env["LAGRANGE_TEST_DB_HOST"] || host}:#{port}/#{database}"
   end
 
   defp url(port, database), do: "ecto://postgres:postgres@localhost:#{port}/#{database}"

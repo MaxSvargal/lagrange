@@ -1,5 +1,5 @@
 defmodule LagrangeTestKit.RenamedVariablesTest do
-  @moduledoc "`testing/FR-292`: a renamed tooling variable's one-pin window."
+  @moduledoc "`testing/FR-292`: a tooling variable has one name, and role setup holds one lock across suites."
 
   # Sync: node_global -- it holds the server-wide advisory lock every template build takes
   use ExUnit.Case, async: false
@@ -14,9 +14,9 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
     @describetag scenario: "testing/FR-292/S1"
 
     @tag subject: "testing/FR-292/S1"
-    test "the old name alone still names the port" do
-      env = %{"AXONN_DB_HOST" => "db.example", "AXONN_TEST_DB_PORT" => "6001"}
-      assert port(Database.url_for(env, "kit")) == 6001
+    test "the old name alone names no port" do
+      env = %{"LAGRANGE_DB_HOST" => "db.example", "AXONN_TEST_DB_PORT" => "6001"}
+      assert port(Database.url_for(env, "kit")) == 5432
     end
   end
 
@@ -26,7 +26,7 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
     @tag subject: "testing/FR-292/S2"
     test "the new name wins over the old" do
       env = %{
-        "AXONN_DB_HOST" => "db.example",
+        "LAGRANGE_DB_HOST" => "db.example",
         "AXONN_TEST_DB_PORT" => "6001",
         "LAGRANGE_TEST_DB_PORT" => "6002"
       }
@@ -38,13 +38,15 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
   describe "deployment/FR-121/S6" do
     @describetag scenario: "deployment/FR-121/S6"
 
+    @tag subject: "deployment/FR-121/S6"
     test "the new database host wins over the old" do
       env = %{"AXONN_DB_HOST" => "old.example", "LAGRANGE_DB_HOST" => "new.example"}
       assert URI.parse(Database.url_for(env, "kit")).host == "new.example"
     end
 
-    test "the old database host alone is still read" do
-      assert URI.parse(Database.url_for(%{"AXONN_DB_HOST" => "old.example"}, "kit")).host ==
+    @tag subject: "deployment/FR-121/S6/the-old-database-host-alone-is-not-read"
+    test "the old database host alone is not read" do
+      refute URI.parse(Database.url_for(%{"AXONN_DB_HOST" => "old.example"}, "kit")).host ==
                "old.example"
     end
   end

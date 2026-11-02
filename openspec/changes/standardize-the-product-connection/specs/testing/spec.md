@@ -53,3 +53,31 @@ SHALL NOT name a product.
 #### Scenario: hooks follow the extension {#testing/FR-922/S3}
 - **WHEN** a suite starts for a product that registers Hosting, and another for a product that does not
 - **THEN** only the first runs the sandbox reaper and database sweeper
+
+### Requirement: `testing/FR-292` — a tooling variable has one name
+
+A tooling or test variable SHALL be read only under its `LAGRANGE_` name, and
+framework code that sets it for a child process SHALL set that name. The advisory
+lock that serializes test-role setup SHALL be `lagrange_test_roles`.
+
+#### Scenario: the old name is not read {#testing/FR-292/S1}
+
+- **WHEN** a product suite exports only `AXONN_TEST_DB_PORT`
+- **THEN** the test kit does not connect on that port
+
+#### Scenario: the new name wins {#testing/FR-292/S2}
+
+- **WHEN** both `LAGRANGE_TEST_DB_PORT` and `AXONN_TEST_DB_PORT` are set and differ
+- **THEN** the test kit uses `LAGRANGE_TEST_DB_PORT`
+
+#### Scenario: suites on the old and new pin share one Postgres {#testing/FR-292/S3}
+
+- **WHEN** a suite on the old pin and a suite on the renaming pin set up test roles on one Postgres at the same time
+- **THEN** their role setup runs one after the other
+
+## REMOVED Requirements
+
+### Requirement: `testing/FR-292` — a renamed tooling variable has a one-pin window
+
+**Reason**: `deployment/FR-123` ends the old-name read, and a MODIFIED block cannot drop a scenario.
+**Migration**: re-added under the same id above, whose first scenario says the old name is not read.

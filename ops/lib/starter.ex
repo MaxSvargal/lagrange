@@ -21,11 +21,6 @@ defmodule Ops.Starter do
     {"DATABASE_URL", nil},
     {"LAGRANGE_DB_HOST", nil},
     {"LAGRANGE_DB_PORT", nil},
-    {"AXONN_DB_HOST", nil},
-    {"AXONN_DB_PORT", nil},
-    {"AXONN_TEST_DB_HOST", nil},
-    {"AXONN_TEST_DB_PORT", nil},
-    {"AXONN_TEST_DB_NAME", nil},
     {"LAGRANGE_TEST_DB_HOST", nil},
     {"LAGRANGE_TEST_DB_PORT", nil},
     {"LAGRANGE_TEST_DB_NAME", nil},
@@ -117,7 +112,7 @@ defmodule Ops.Starter do
 
   defp postgres_image(root) do
     case Regex.run(
-           ~r/^(?:LAGRANGE|AXONN)_POSTGRES_IMAGE=(\S+)/m,
+           ~r/^LAGRANGE_POSTGRES_IMAGE=(\S+)/m,
            File.read!(Path.join(root, "services.env"))
          ) do
       [_, image] -> image

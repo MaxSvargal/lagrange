@@ -14,8 +14,6 @@
 # ansible.cfg supplies the inventory, limited to NAME, the host's inventory name
 # (default `platform`), which must match exactly one host.
 set -euo pipefail
-# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${LAGRANGE_REPO_ROOT:-}}"
 LIMIT=platform

@@ -9,20 +9,12 @@
   run_once: true
   when: not ansible_check_mode
 
-- name: The escrow's old Healthchecks key name is read until 2026-12-31
-  ansible.builtin.debug:
-    msg: Rename AXONN_HEALTHCHECKS_API_KEY to LAGRANGE_HEALTHCHECKS_API_KEY in the escrow
-  run_once: true
-  when:
-    - not ansible_check_mode
-    - "'LAGRANGE_HEALTHCHECKS_API_KEY' not in lagrange_alert_escrow_values.secrets"
-
 - name: The Healthchecks.io checks, one upsert per signal
   ansible.builtin.uri:
     url: "{{ lagrange_alert_hc_api }}/checks/"
     method: POST
     headers:
-      X-Api-Key: "{{ lagrange_alert_escrow_values.secrets.LAGRANGE_HEALTHCHECKS_API_KEY | default(lagrange_alert_escrow_values.secrets.AXONN_HEALTHCHECKS_API_KEY) }}"
+      X-Api-Key: "{{ lagrange_alert_escrow_values.secrets.LAGRANGE_HEALTHCHECKS_API_KEY }}"
     body_format: json
     body:
       name: "{{ item.signal }}"

@@ -119,7 +119,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     LagrangeTestKit.Config.without_config(:lagrange_kernel, [DeidentifyTenantRecords])
 
     error = assert_raise ArgumentError, &Platform.verify!/0
-    assert error.message =~ "config :lagrange_kernel, #{inspect(DeidentifyTenantRecords)}"
+    assert error.message =~ "LAGRANGE_DEIDENTIFICATION_KEY"
     assert failures(error) == 1
   end
 

@@ -396,6 +396,23 @@ Decisions section 4 took in place of a question.
 - `Wiring.findings/1` reads the `test` alias in the `mix.exs` beside each `test/test_helper.exs`, so
   an umbrella root that shells into its apps is not itself a finding.
 
+Decisions section 5 took in place of a question.
+
+- A row's old name sits beside its new one as `former:` on `config_keys/0`, with `<APP>` standing for the product, so a package names no product and the old-name gate sees no literal.
+- The platform row for the token secret is `LAGRANGE_TOKEN_SIGNING_SECRET`. The generated app's own `TOKEN_SIGNING_SECRET` stays, since it is that app's variable.
+- `LAGRANGE_DEIDENTIFICATION_KEY` and `LAGRANGE_STORAGE_ROOT` keep their shipped names over the sort table's longer ones.
+- Hosting contributes only the tenant cluster's rows. Axonn's `runtime.exs` reads the other `AXONN_SANDBOX_*` names, and their rows land with the Axonn port.
+- The tenant password has no row, since `AXONN_SANDBOX_DB_PASSWORD` stays frozen and the product reads it.
+- `lagrange_env_extra_variables` holds a `LAGRANGE_*` name a host writes outside the table. Its default is the two provisioner names read at bootstrap, `LAGRANGE_DB_SUPERUSER` and `LAGRANGE_DB_SUPERPASS`.
+- The read-back runs only when the playbook passes rows, so a product with no generated rows converges as before.
+- A rename's overlap is a wrapper template and a role filter. A comment in the env file records the serving release the overlap began under, and the old names leave on the first converge after `deployed/current` changes. A rollback past that converge finds only the new names.
+- An inventory's `axonn_*` key is no environment variable, so `base/tasks/old_names.yml` keeps reading it as a window row owned by `port-the-products-to-the-standard-connection`.
+- The escrow's old Healthchecks key and an alerting secret under its old file name are no longer read. The first fails the converge on the missing key, and the second fails naming the file to rename.
+- `old_names_read` fails any `AXONN_` in a package's `lib`, `config`, `priv` or `mix.exs` outside `lagrange_hosting`, whatever row covers it, unless the row's reason starts `not a read:`. That is one regex in place of a list of read forms.
+- `old_names_window_rows` fails a window row that names a variable or no owner, so the oracle of task 5.2 stays true.
+- The unset de-identification key reports `LAGRANGE_DEIDENTIFICATION_KEY` at boot, since that variable is now the key's config name under `platform/FR-070/S2`.
+- `deployment/FR-099` and `testing/FR-292` are removed and re-added under the same id, since a MODIFIED block cannot drop a scenario. `deployment/FR-121` keeps its scenarios and says a variable moves under `deployment/FR-123`.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

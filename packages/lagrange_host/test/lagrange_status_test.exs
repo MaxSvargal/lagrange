@@ -108,18 +108,22 @@ defmodule LagrangeHost.LagrangeStatusTest do
     end
   end
 
-  describe "deployment/FR-099: a host script reads an old framework variable for the window" do
-    test "S3: AXONN_ROOT is read and one line names LAGRANGE_ROOT", ctx do
+  describe "deployment/FR-099/S3" do
+    @describetag scenario: "deployment/FR-099/S3"
+
+    @tag subject: "deployment/FR-099/S3"
+    test "AXONN_ROOT names no root", ctx do
       env = [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"AXONN_ROOT", ctx.root},
+        {"LAGRANGE_ROOT", nil},
         {"LAGRANGE_STATE", ctx.state},
         {"LAGRANGE_PRODUCT", "product"}
       ]
 
-      assert {out, 0} = System.cmd("python3", ["-I", @script], env: env, stderr_to_stdout: true)
-      assert out =~ "ok release serving=aaa111"
-      assert [_] = Regex.scan(~r/set LAGRANGE_ROOT/, out)
+      {out, _} = System.cmd("python3", ["-I", @script], env: env, stderr_to_stdout: true)
+      refute out =~ "serving=aaa111"
+      refute out =~ "AXONN_ROOT"
     end
   end
 end

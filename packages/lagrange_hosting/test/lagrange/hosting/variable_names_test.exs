@@ -27,7 +27,9 @@ defmodule Lagrange.Hosting.VariableNamesTest do
     end
 
     extensions do
-      extension(Lagrange.Hosting.Extension, options: [product: Lagrange.Hosting.VariableNamesTest.Port])
+      extension(Lagrange.Hosting.Extension,
+        options: [product: Lagrange.Hosting.VariableNamesTest.Port]
+      )
     end
   end
 
@@ -75,7 +77,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
     refute inspect(at(config, :lagrange_kernel)) =~ "tenant"
   end
 
-  @tag subject: "deployment/FR-122/S3"
+  @tag subject: "deployment/FR-122/S3/an-absolute-tenant-host-is-a-socket-dire"
   test "an absolute tenant host is a socket directory" do
     with_env(LAGRANGE_TENANT_DB_HOST: "/run/tenant-pgbouncer")
 
@@ -83,7 +85,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
              Product |> Runtime.config(:dev) |> tenant() |> Enum.sort()
   end
 
-  @tag subject: "deployment/FR-122/S3"
+  @tag subject: "deployment/FR-122/S3/no-platform-variable-is-the-tenant-s-or"
   test "no platform variable is the tenant's or a generated app's", %{tmp_dir: workspace} do
     variables = Product |> Names.variables() |> Enum.map(& &1.variable)
     tenant = Enum.filter(variables, &String.starts_with?(&1, "LAGRANGE_TENANT_DB_"))
@@ -94,7 +96,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
     assert MapSet.disjoint?(MapSet.new(variables), MapSet.new(Map.keys(contract(workspace))))
   end
 
-  @tag subject: "deployment/FR-122/S3"
+  @tag subject: "deployment/FR-122/S3/a-generated-app-connects-through-its-con"
   test "a generated app connects through its contract, on the tenant cluster only",
        %{tmp_dir: workspace} do
     env = contract(workspace)
@@ -103,7 +105,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
     refute Enum.any?(Map.values(env), &(&1 =~ "platform"))
   end
 
-  @tag subject: "deployment/FR-122/S3"
+  @tag subject: "deployment/FR-122/S3/the-tenant-cluster-s-former-names-resolv"
   test "the tenant cluster's former names resolve against the product's app" do
     former = Product |> Names.variables() |> Enum.flat_map(& &1.former)
 
@@ -111,7 +113,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
     assert "LAGRANGE_HOSTING_SANDBOX_DB_USERNAME" in former
   end
 
-  @tag subject: "deployment/FR-122/S3"
+  @tag subject: "deployment/FR-122/S3/the-bootstrap-superuser-comes-from-the-v"
   test "the bootstrap superuser comes from the variables of the server its caller names" do
     platform = Database.superuser_config(hostname: "platform.example")
     tenant = Database.superuser_config([hostname: "tenant.example"], prefix: "LAGRANGE_TENANT_DB")

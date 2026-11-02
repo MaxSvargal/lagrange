@@ -130,7 +130,8 @@ defmodule LagrangeHost.Playbook do
     %{
       "site.yml" =>
         site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
-      "group_vars/all/extensions.yml" => parts(sources) <> vars(sources) <> services(pins) <> environment(variables)
+      "group_vars/all/extensions.yml" =>
+        parts(sources) <> vars(sources) <> services(pins) <> environment(variables)
     }
   end
 
@@ -139,7 +140,9 @@ defmodule LagrangeHost.Playbook do
   defp environment(variables) do
     names = Enum.map(variables, & &1.variable)
     required = for %{required: true, variable: name} <- variables, do: name
-    renames = for %{variable: new, former: former} <- variables, old <- former, do: %{old: old, new: new}
+
+    renames =
+      for %{variable: new, former: former} <- variables, old <- former, do: %{old: old, new: new}
 
     """
     lagrange_env_variables: #{JSON.encode!(names)}

@@ -15,9 +15,6 @@ PRODUCT = os.path.basename(__file__).removesuffix("-sandbox-launch")
 
 
 def setting(name, default):
-    if "LAGRANGE_" + name not in os.environ and "AXONN_" + name in os.environ:
-        print(f"AXONN_{name} is read until 2026-12-31; set LAGRANGE_{name}", file=sys.stderr)
-        return os.environ["AXONN_" + name]
     return os.environ.get("LAGRANGE_" + name, default)
 
 

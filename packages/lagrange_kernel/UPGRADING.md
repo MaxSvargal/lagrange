@@ -66,7 +66,7 @@ variables alone, and `mix lagrange_kernel.upgrade` does not rewrite them.
 | Old | New | How the old one stays |
 |---|---|---|
 | `AXONN_DB_*`, `AXONN_SECRET_KEY_BASE` | `LAGRANGE_DB_*`, `LAGRANGE_SECRET_KEY_BASE` | both written |
-| `AXONN_AI_TOKEN`, `AXONN_AI_GATEWAY` | `LAGRANGE_AI_TOKEN`, `LAGRANGE_AI_GATEWAY` | both written; `lagrange_ai` reads new then old |
+| `AXONN_AI_TOKEN`, `AXONN_AI_GATEWAY` | `LAGRANGE_AI_TOKEN`, `LAGRANGE_AI_GATEWAY` | both written; `lagrange_ai` reads the new name |
 | `AXONN_PREVIEW_FRAME_ANCESTORS` | `LAGRANGE_PREVIEW_FRAME_ANCESTORS` | both written; the generator emits the new name, an old app reads its own |
 | `.axonn-db.env`, `.axonn-app.env` | `.lagrange-db.env`, `.lagrange-app.env` | both written; old sourced if new is absent |
 | `refs/axonn/generated` | `refs/lagrange/generated` | old read as a fallback |

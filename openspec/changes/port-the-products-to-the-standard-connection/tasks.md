@@ -29,3 +29,4 @@
 - [ ] 4.3 Compare the 19 diverged doc copies and 8 duplicate ADRs, then link or delete each; verify `mix openspec.check` and a recorded table.
 - [ ] 4.4 Read the likely restated specs in D5, and keep, delete or link each requirement; verify `mix openspec.check` in Axonn; oracle: each deleted requirement names the platform id that holds it.
 - [ ] 4.5 Update Axonn's specs that name a renamed variable or a removed function, such as `axonn-deployment`; verify `mix openspec.check` in Axonn.
+- [ ] 4.6 After both products have deployed, retire each `ops/baselines/old_names.tsv` row whose reason names this change as its owner, in Lagrange; verify `old_names_rows` and `old_names_window`; oracle: no window row is left before 2026-12-31, or the date is moved in a change that says why.

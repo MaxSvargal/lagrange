@@ -1,5 +1,5 @@
 defmodule LagrangeHost.OldNamesTest do
-  @moduledoc "`deployment/FR-099`: the old `axonn` inventory and script names are read until 2026-12-31."
+  @moduledoc "`deployment/FR-099` and `deployment/FR-123`: the old inventory keys, and a variable's rename over one deploy."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -123,23 +123,95 @@ defmodule LagrangeHost.OldNamesTest do
     end
   end
 
-  describe "deployment/FR-099/S3" do
-    @describetag scenario: "deployment/FR-099/S3"
+  describe "deployment/FR-123/S2" do
+    @describetag scenario: "deployment/FR-123/S2"
 
-    @tag subject: "deployment/FR-099/S3"
-    test "a host script reads AXONN_ROOT for the window and names LAGRANGE_ROOT once" do
-      script = Path.join(LagrangeHost.priv(), "bin/old-names.sh")
+    defp render(dir, written) do
+      env_file = Path.join(dir, "product.env")
+      File.write!(Path.join(dir, "env.j2"), written)
 
-      {out, 0} =
-        System.cmd(
-          "bash",
-          ["-c", ". \"$0\" && . \"$0\" && printf 'root=%s\\n' \"$LAGRANGE_ROOT\"", script],
-          env: [{"AXONN_ROOT", "/srv/old"}, {"LAGRANGE_ROOT", nil}],
-          stderr_to_stdout: true
-        )
+      File.write!(Path.join(dir, "play.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        vars:
+          lagrange_env_current_release: #{dir}/current
+          lagrange_release_env_template: #{dir}/env.j2
+          lagrange_env_renames: [{old: OLD_NAME, new: LAGRANGE_NAME}]
+        tasks:
+          - ansible.builtin.slurp:
+              src: #{env_file}
+            register: lagrange_env_current
+            failed_when: false
+          - ansible.builtin.include_role:
+              name: platform
+              tasks_from: env_release.yml
+          - ansible.builtin.template:
+              src: #{LagrangeHost.package_roles()}/platform/templates/release.env.j2
+              dest: #{env_file}
+      """)
 
-      assert out =~ "root=/srv/old\n"
-      assert [_] = Regex.scan(~r/AXONN_ROOT is read until 2026-12-31; set LAGRANGE_ROOT/, out)
+      assert {out, 0} =
+               System.cmd(
+                 "uvx",
+                 [
+                   "--from",
+                   "ansible-core==#{ansible_core()}",
+                   "ansible-playbook",
+                   "-i",
+                   "localhost,",
+                   "-c",
+                   "local",
+                   "play.yml"
+                 ],
+                 cd: dir,
+                 stderr_to_stdout: true,
+                 env: [
+                   {"ANSIBLE_NOCOLOR", "1"},
+                   {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()}
+                 ]
+               )
+
+      assert out =~ "failed=0", out
+      File.read!(env_file)
+    end
+
+    defp serve(dir, release) do
+      link = Path.join(dir, "current")
+      File.rm(link)
+      File.mkdir_p!(Path.join(dir, release))
+      File.ln_s!(Path.join(dir, release), link)
+    end
+
+    @tag subject: "deployment/FR-123/S2"
+    test "the host holds both names until the serving release changes", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "product.env"), "OLD_NAME=value\nOTHER=1\n")
+      serve(dir, "a")
+
+      during = render(dir, "OTHER=1\n")
+      assert during =~ ~r/^LAGRANGE_NAME=value$/m
+      assert during =~ ~r/^OLD_NAME=value$/m
+
+      assert render(dir, "OTHER=1\n") == during
+
+      serve(dir, "b")
+      after_deploy = render(dir, "OTHER=1\n")
+      assert after_deploy == "OTHER=1\nLAGRANGE_NAME=value\n"
+
+      assert render(dir, "OTHER=1\n") == after_deploy
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-template-still-writing-the-old-name-mo"
+    test "a template still writing the old name moves it to the new one", %{tmp_dir: dir} do
+      serve(dir, "a")
+
+      assert render(dir, "OLD_NAME=value\nOTHER=1\n") == "OTHER=1\nLAGRANGE_NAME=value\n"
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-host-with-neither-name-gains-neither"
+    test "a host with neither name gains neither", %{tmp_dir: dir} do
+      serve(dir, "a")
+
+      assert render(dir, "OTHER=1\n") == "OTHER=1\n"
     end
   end
 end
