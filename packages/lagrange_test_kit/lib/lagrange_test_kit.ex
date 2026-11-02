@@ -12,8 +12,8 @@ defmodule LagrangeTestKit do
 
   alias LagrangeTestKit.{Database, Tiers}
 
-  @standalone Module.concat(["Lagrange.Platform.Standalone"])
-  @suite Module.concat(["Lagrange.Platform.Suite"])
+  @standalone Lagrange.Platform.Standalone
+  @suite Lagrange.Platform.Suite
   @compile {:no_warn_undefined,
             [
               @standalone,
