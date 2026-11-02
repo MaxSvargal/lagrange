@@ -855,9 +855,7 @@ product Lagrange.Tracing.Egress.allowed_attributes/0
 product Lagrange.Tracing.active?/0
 product Lagrange.Tracing.attach/0
 product Lagrange.Tracing.detach/0
-product Lagrange.Tracing.enabled?/0
 product Lagrange.Tracing.insert_job/1
-product Lagrange.Tracing.last_export/0
 test-only Lagrange.Engine.Admission.reconcile/2
 test-only Lagrange.Engine.Cancellation.cancel_flow_runs/1
 test-only Lagrange.Engine.EventCatalogue.event_types/0

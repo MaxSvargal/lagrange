@@ -139,30 +139,42 @@ defmodule Lagrange.Tenancy.Export do
   end
 
   @doc """
-  The archive's short-lived URL for a link's `token`, recording the download
-  (`:user_id`, `:ip`). Refuses a token that names no archive, or one whose
-  link expired or whose archive was removed.
+  The archive's short-lived URL for a link's `token`, for `:actor` when it was
+  mailed to their address or they are a member of the organization, recording
+  the download (`:actor`, `:ip`). Refuses a token that names no archive, one
+  whose link expired or whose archive was removed, nobody signed in, and
+  anyone else.
   """
   @spec download(String.t(), keyword()) ::
-          {:ok, String.t()} | {:error, :not_found | :expired | term()}
+          {:ok, String.t()} | {:error, :not_found | :expired | :signed_out | :refused | term()}
   def download(token, opts \\ []) when is_binary(token) do
     with {:ok, run} <- by_token(token),
          :ok <- live(run),
+         {:ok, actor} <- admitted(run, opts[:actor]),
          {:ok, _} <-
            Ash.create(
              ExportDownload,
-             %{
-               export_id: run.id,
-               tenant_id: run.tenant_id,
-               user_id: opts[:user_id],
-               ip: opts[:ip]
-             },
+             %{export_id: run.id, tenant_id: run.tenant_id, user_id: actor.id, ip: opts[:ip]},
              action: :record,
              authorize?: false
            ) do
       store(:export_url, [run.tenant_id, run.id, "archive.zip"])
     end
   end
+
+  defp admitted(_run, nil), do: {:error, :signed_out}
+
+  defp admitted(run, %{email: email, confirmed_at: %DateTime{}} = actor) do
+    current = List.flatten(Lifecycle.collect(:export_recipients, [run.tenant_id]))
+
+    if address(email) in Enum.map(run.recipients ++ current, &address/1),
+      do: {:ok, actor},
+      else: {:error, :refused}
+  end
+
+  defp admitted(_run, _actor), do: {:error, :refused}
+
+  defp address(email), do: email |> to_string() |> String.downcase()
 
   @doc "Removes every archive past its 7 days."
   @spec remove_expired() :: :ok | {:error, term()}

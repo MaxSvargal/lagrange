@@ -6,6 +6,15 @@ defmodule Lagrange.Product.WiringTest do
   alias Lagrange.Product.Upgrade.Layout
   alias Lagrange.Product.Wiring
 
+  defmodule Departing do
+    @moduledoc false
+    use Lagrange.Product
+
+    departures do
+      departure(:contexts, "Kept")
+    end
+  end
+
   @checkout Path.expand("../../../../..", __DIR__)
 
   @lagrange ~S[System.get_env("LAGRANGE_PATH") || Path.join(__DIR__, "deps/lagrange")]
@@ -444,6 +453,186 @@ defmodule Lagrange.Product.WiringTest do
   defp configs do
     for env <- [:dev, :test, :prod], into: %{} do
       {env, Config.Reader.read!("config/config.exs", env: env)}
+    end
+  end
+
+  describe "the product's shape (platform/FR-093)" do
+    setup do
+      root = Path.join(System.tmp_dir!(), "shape_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(root) end)
+
+      write(root, %{
+        "lib/product_app/product.ex" => product(""),
+        "lib/product_app/repo.ex" => """
+        defmodule ProductApp.Repo do
+          use Lagrange.Platform.Repo, otp_app: :product_app
+        end
+        """,
+        "lib/product_app/application.ex" =>
+          application("[{Lagrange.Platform, []}, ProductApp.Endpoint]"),
+        ".gatehouse.exs" => ~s([graph: [contexts: "contexts.exs"]]\n),
+        "CLAUDE.md" => "@AGENTS.md\n",
+        "AGENTS.md" => "# Agents\n"
+      })
+
+      %{root: root}
+    end
+
+    @tag subject: "platform/FR-093/the-standard-shape-has-no-findings"
+    test "the standard shape has no findings", %{root: root} do
+      assert Wiring.findings(root) == []
+    end
+
+    @tag scenario: "platform/FR-093/S1"
+    test "a definition module under another name names it and the standard name", %{root: root} do
+      File.rm!(Path.join(root, "lib/product_app/product.ex"))
+
+      write(root, %{
+        "lib/product_app/build/builder.ex" => """
+        defmodule ProductApp.Builder do
+          use Lagrange.Product
+        end
+        """
+      })
+
+      assert [{"lib/product_app/build/builder.ex", 2, message}] = Wiring.findings(root)
+      assert message =~ "ProductApp.Builder"
+      assert message =~ "ProductApp.Product at lib/product_app/product.ex"
+    end
+
+    @tag subject: "platform/FR-093/the-right-name-at-the-wrong-path"
+    test "the right name at the wrong path is a finding, in an umbrella too", %{root: root} do
+      File.rm_rf!(Path.join(root, "lib"))
+
+      write(root, %{
+        "apps/product_app/lib/product_app/definition/product.ex" => """
+        defmodule ProductApp.Product do
+          use Lagrange.Product
+        end
+        """
+      })
+
+      assert [{"apps/product_app/lib/product_app/definition/product.ex", 2, message}] =
+               Wiring.findings(root)
+
+      assert message =~ "apps/product_app/lib/product_app/product.ex"
+    end
+
+    @tag scenario: "platform/FR-093/S2"
+    test "a child kept with a reason is not named; one without is", %{root: root} do
+      write(root, %{
+        "lib/product_app/application.ex" =>
+          application("[Kept.Cache, {Other.Worker, name: Other}]"),
+        "lib/product_app/product.ex" =>
+          product(
+            ~s[departures do\n    departure Kept.Cache, "Owns the table the jobs fill"\n  end]
+          )
+      })
+
+      assert [{"lib/product_app/application.ex", _line, message}] = Wiring.findings(root)
+      assert message =~ "Other.Worker"
+      refute message =~ "Kept.Cache"
+    end
+
+    @tag subject: "platform/FR-093/every-way-a-child-list-is-written"
+    test "every way a child list is written is read", %{root: root} do
+      write(root, %{
+        "lib/product_app/application.ex" => """
+        defmodule ProductApp.Application do
+          use Application
+
+          def start(_type, _args) do
+            :ok = warn()
+            release_children() |> Supervisor.start_link(strategy: :one_for_one)
+          end
+
+          def release_children, do: children() ++ optional()
+
+          defp children do
+            [Listed.One, Supervisor.child_spec({Spec.Two, []}, id: :two), guarded(Wrapped.Three) | tail()]
+          end
+
+          defp tail, do: Lagrange.Platform.Application.children(Repo, [Domain.NotAChild])
+
+          defp optional do
+            if enabled?(), do: [Branch.Four], else: []
+          end
+        end
+        """
+      })
+
+      names = for {_path, _line, message} <- Wiring.findings(root), do: message
+
+      for child <- ~w(Listed.One Spec.Two Wrapped.Three Branch.Four) do
+        assert Enum.any?(names, &(&1 =~ child)), child
+      end
+
+      assert length(names) == 4
+    end
+
+    @tag subject: "platform/FR-093/contexts-agent-document-repo-options"
+    test "the contexts location, the agent document and the repo's options", %{root: root} do
+      write(root, %{
+        ".gatehouse.exs" => ~s([\n  graph: [contexts: "ops/contexts.exs"]\n]\n),
+        "CLAUDE.md" => "# Its own text\n",
+        "lib/product_app/repo.ex" => """
+        defmodule ProductApp.Repo do
+          use Lagrange.Platform.Repo, otp_app: :product_app, pool_size: 3
+        end
+        """
+      })
+
+      assert [
+               {".gatehouse.exs", 2, contexts},
+               {"CLAUDE.md", 1, agent_doc},
+               {"lib/product_app/repo.ex", 2, repo}
+             ] = Wiring.findings(root)
+
+      assert contexts =~ "ops/contexts.exs"
+      assert agent_doc =~ "@AGENTS.md"
+      assert repo =~ "pool_size"
+
+      write(root, %{
+        "lib/product_app/product.ex" =>
+          product(~s"""
+          departures do
+              departure :contexts, "One hundred and sixty seven lines"
+              departure :agent_doc, "Written for one reader"
+              departure :repo, "Pool sized by the host"
+            end
+          """)
+      })
+
+      assert Wiring.findings(root) == []
+    end
+
+    @tag subject: "platform/FR-093/a-departure-compiles-onto-the-definition"
+    test "a departure compiles onto the definition" do
+      assert [%Lagrange.Product.Departure{subject: :contexts, reason: "Kept"}] =
+               Spark.Dsl.Extension.get_entities(__MODULE__.Departing, [:departures])
+    end
+
+    defp product(body) do
+      """
+      defmodule ProductApp.Product do
+        use Lagrange.Product
+
+        #{body}
+      end
+      """
+    end
+
+    defp application(children) do
+      """
+      defmodule ProductApp.Application do
+        use Application
+
+        def start(_type, _args) do
+          children = #{children}
+          Supervisor.start_link(children, strategy: :one_for_one)
+        end
+      end
+      """
     end
   end
 

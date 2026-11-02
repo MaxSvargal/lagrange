@@ -4,7 +4,8 @@ defmodule Lagrange.Product.Wiring do
   dependencies (`platform/FR-079`): a `lagrange.exs`, an evaluation of it or
   another use of its path in any source file, a config import from outside
   the product's `config/`, and a test helper naming a package's migrations
-  directory.
+  directory. `findings/1` adds the product's departures from the standard
+  shape (`platform/FR-093`).
   """
 
   @skipped ~w(deps _build node_modules)
@@ -18,7 +19,8 @@ defmodule Lagrange.Product.Wiring do
   @spec findings(Path.t()) :: [finding()]
   def findings(root) do
     checkout(root) ++
-      Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1))))
+      Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1)))) ++
+      Lagrange.Product.Shape.findings(root)
   end
 
   @doc """

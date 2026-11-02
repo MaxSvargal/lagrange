@@ -2,11 +2,12 @@ defmodule Lagrange.Product.Dsl do
   @moduledoc """
   The sections of a product declaration (`platform/FR-035`): `identity`,
   `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
-  (`platform/FR-037`), `extensions` (`platform/FR-072`) and `names` (`platform/FR-084`).
+  (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
+  and `departures` (`platform/FR-093`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Product.{Capability, Channel, Extension, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Capability, Channel, Departure, Extension, Kind, Meter, Source, Subject}
   alias Lagrange.Product.{Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
@@ -169,6 +170,29 @@ defmodule Lagrange.Product.Dsl do
     entities: [@extension]
   }
 
+  @departure %Spark.Dsl.Entity{
+    name: :departure,
+    describe: "A departure from the standard shape, and why it stays.",
+    target: Departure,
+    args: [:subject, :reason],
+    schema: [
+      subject: [
+        type: :atom,
+        required: true,
+        doc:
+          "`:product_module`, `:contexts`, `:agent_doc`, `:repo`, or an `Application` child's module, written as the child list writes it."
+      ],
+      reason: [type: :string, required: true, doc: "Why the product keeps it."]
+    ]
+  }
+
+  @departures %Spark.Dsl.Section{
+    name: :departures,
+    describe:
+      "The places the product departs from the standard shape on purpose; `Lagrange.Product.Wiring.findings/1` does not report them.",
+    entities: [@departure]
+  }
+
   use Spark.Dsl.Extension,
     sections: [
       @names,
@@ -178,7 +202,8 @@ defmodule Lagrange.Product.Dsl do
       @meters,
       @inbound,
       @capabilities,
-      @extensions
+      @extensions,
+      @departures
     ],
     transformers: [Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions]

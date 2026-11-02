@@ -50,6 +50,7 @@ defmodule LagrangeWebKit.MixProject do
   defp deps do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},

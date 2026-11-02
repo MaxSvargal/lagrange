@@ -24,6 +24,7 @@ callback Lagrange.Webhooks.Inbound.idempotency_key/1
 callback Lagrange.Webhooks.Inbound.normalize/1
 callback Lagrange.Webhooks.Inbound.verify/3
 dsl Lagrange.Product.Dsl entity capabilities.capability
+dsl Lagrange.Product.Dsl entity departures.departure
 dsl Lagrange.Product.Dsl entity extensions.extension
 dsl Lagrange.Product.Dsl entity guidance.kind
 dsl Lagrange.Product.Dsl entity inbound.source
@@ -31,6 +32,8 @@ dsl Lagrange.Product.Dsl entity meters.meter
 dsl Lagrange.Product.Dsl entity notifications.channel
 dsl Lagrange.Product.Dsl entity notifications.subject
 dsl Lagrange.Product.Dsl option capabilities.capability.name
+dsl Lagrange.Product.Dsl option departures.departure.reason
+dsl Lagrange.Product.Dsl option departures.departure.subject
 dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option extensions.leaves_out
@@ -55,6 +58,7 @@ dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
 dsl Lagrange.Product.Dsl section capabilities
+dsl Lagrange.Product.Dsl section departures
 dsl Lagrange.Product.Dsl section extensions
 dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
@@ -174,8 +178,6 @@ fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
 fun Lagrange.Json.decode_object/1
 fun Lagrange.Mailer.Identity.from/0
-fun Lagrange.Mailer.Identity.parse/1
-fun Lagrange.Mailer.UnisenderGo.Credential.config_keys/0
 fun Lagrange.Mailer.UnisenderGo.Credential.configured?/0
 fun Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
 fun Lagrange.Mailer.UnisenderGo.Credential.key/0
@@ -269,10 +271,8 @@ fun Lagrange.Platform.Application.boot!/0
 fun Lagrange.Platform.Application.check!/1
 fun Lagrange.Platform.Application.children/2
 fun Lagrange.Platform.Application.children/3
-fun Lagrange.Platform.Application.contributors/1
 fun Lagrange.Platform.Application.default_extensions/0
 fun Lagrange.Platform.Application.doctor!/0
-fun Lagrange.Platform.Application.extensions/1
 fun Lagrange.Platform.Application.oban_config/1
 fun Lagrange.Platform.Application.oban_config/2
 fun Lagrange.Platform.Config.all/0
@@ -376,16 +376,10 @@ fun Lagrange.Product.Info.identity/1
 fun Lagrange.Product.Info.kinds/1
 fun Lagrange.Product.Info.left_out/1
 fun Lagrange.Product.Info.meters/1
-fun Lagrange.Product.Info.names/1
 fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
-fun Lagrange.Product.Names.app/1
-fun Lagrange.Product.Names.derive/1
-fun Lagrange.Product.Names.derive/2
-fun Lagrange.Product.Names.rows/1
-fun Lagrange.Product.Names.schema/1
 fun Lagrange.Product.Names.table/1
 fun Lagrange.Product.Runtime.config/2
 fun Lagrange.Product.Upgrade.drop_framework_pins/1

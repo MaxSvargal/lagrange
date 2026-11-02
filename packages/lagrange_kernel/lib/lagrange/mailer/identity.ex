@@ -51,10 +51,7 @@ defmodule Lagrange.Mailer.Identity do
     end
   end
 
-  @doc """
-  Parses an `IDENTITY_FROM` value -- `Name <address>`, or a bare address,
-  either one optionally wrapped in the quotes an env file needs for `<`.
-  """
+  @doc false
   @spec parse(String.t()) :: t()
   def parse(value) when is_binary(value) do
     value = unquote_value(String.trim(value))

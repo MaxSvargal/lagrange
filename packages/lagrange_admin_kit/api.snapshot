@@ -105,8 +105,6 @@ fun LagrangeAdminWeb.StepUp.token/1
 fun LagrangeAdminWeb.StepUp.verify/2
 fun LagrangeAdminWeb.Swimlanes.duration/1
 fun LagrangeAdminWeb.Swimlanes.swimlanes/1
-fun LagrangeAdminWeb.Telemetry.metrics/0
-fun LagrangeAdminWeb.Telemetry.start_link/1
 fun LagrangeAdminWeb.TenantSection.platform/0
 fun LagrangeAdminWeb.channel/0
 fun LagrangeAdminWeb.controller/0
@@ -144,6 +142,5 @@ module LagrangeAdminWeb.RunSection
 module LagrangeAdminWeb.ScreenGuard
 module LagrangeAdminWeb.StepUp
 module LagrangeAdminWeb.Swimlanes
-module LagrangeAdminWeb.Telemetry
 module LagrangeAdminWeb.TenantSection
 module Mix.Tasks.LagrangeAdminKit.Install

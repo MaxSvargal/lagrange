@@ -328,6 +328,7 @@ test-only LagrangeWeb.Interaction.tiers/0
 test-only LagrangeWeb.Shell.CapabilityTier.capabilities/0
 test-only LagrangeWeb.Shell.CapabilityTier.capability_tier/1
 test-only LagrangeWeb.Shell.CapabilityTier.editing_threshold_px/0
+test-only LagrangeWeb.Shell.CapabilityTier.metrics/0
 test-only LagrangeWeb.Shell.State.state_compact/1
 test-only LagrangeWeb.Shell.UI.Checkbox.checkbox/1
 test-only LagrangeWeb.Shell.UI.IllustratedMessage.illustrated_message/1

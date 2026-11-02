@@ -20,7 +20,7 @@ defmodule Lagrange.Platform.Application do
   @spec extensions() :: [{module(), keyword()}]
   def extensions, do: extensions(product())
 
-  @doc "The extensions `product` runs."
+  @doc false
   @spec extensions(module() | nil) :: [{module(), keyword()}]
   def extensions(product) do
     case product && Info.extensions(product) do
@@ -29,7 +29,7 @@ defmodule Lagrange.Platform.Application do
     end
   end
 
-  @doc "Every module whose callbacks `product` gathers: the kernel's, always-on, then registered."
+  @doc false
   @spec contributors(module() | nil) :: [module()]
   def contributors(product) do
     kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
