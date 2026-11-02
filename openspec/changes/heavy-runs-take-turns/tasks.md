@@ -6,7 +6,7 @@
 
 ## 2. The Docker tier
 
-- [ ] 2.1 Exclude `:integration_docker` in `lagrange_host`, `ops` and `lagrange_browser`'s helpers and give the tier its gate lanes. Verify: tests keyed `testing/FR-936/S1` to `S3`; `mix test.affected --dry-run` and `mix test.tiers --dry-run` print the lanes and start nothing.
+- [x] 2.1 Exclude `:integration_docker` in `lagrange_host`, `ops` and `lagrange_browser`'s helpers and give the tier its gate lanes. Verify: tests keyed `testing/FR-936/S1` to `S3`; `mix test.affected --dry-run` and `mix test.tiers --dry-run` print the lanes and start nothing.
 
 ## 3. The fix
 

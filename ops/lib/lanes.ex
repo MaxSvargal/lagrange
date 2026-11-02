@@ -279,7 +279,12 @@ defmodule Ops.Lanes do
 
     store = Store.default(@root)
     graph = Affected.graph(@root, store)
-    Enum.flat_map(Ops.TierLanes.gate(&suite_env/1), &due_tier(elem(&1, 1), graph, store))
+    lanes = Ops.TierLanes.gate(&suite_env/1)
+    off = Ops.TierLanes.off(lanes |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
+
+    for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")
+
+    for {tag, lane} <- lanes, tag not in off, due <- due_tier(lane, graph, store), do: due
   end
 
   defp due_tier({name, dir, ["--only", tag], env}, graph, passes) do
