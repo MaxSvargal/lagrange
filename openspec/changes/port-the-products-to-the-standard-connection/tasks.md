@@ -5,9 +5,9 @@
 
 ## 2. Reelsberry
 
-- [ ] 2.1 Upgrade Reelsberry with `mix lagrange.upgrade`, remove `axonn_app` from its dev and test config, and stub or tag each test the guard refuses; verify `mix prepush`, `mix lagrange.host.playbook --check` and `mix lagrange.doctor --env prod`.
-- [ ] 2.2 Replace its telemetry and export controller with the platform's, and mount health; verify its suite and `curl -f` on the health path in dev.
-- [ ] 2.3 Set Reelsberry's ceiling file to its final count; verify the count report; oracle: it holds at most the connection design's target, or a recorded reason for each key above it.
+- [x] 2.1 Upgrade Reelsberry with `mix lagrange.upgrade`, remove `axonn_app` from its dev and test config, and stub or tag each test the guard refuses; verify `mix prepush`, `mix lagrange.host.playbook --check` and `mix lagrange.doctor --env prod`.
+- [x] 2.2 Replace its telemetry and export controller with the platform's, and mount health; verify its suite and `curl -f` on the health path in dev.
+- [x] 2.3 Set Reelsberry's ceiling file to its final count; verify the count report; oracle: it holds at most the connection design's target, or a recorded reason for each key above it.
 - [ ] 2.4 After the first deploy on both names, move `ops/caddy` `health_uri` to `/_lagrange/serving`; verify `curl -f` on that path through Caddy on the host. Then deploy with the old variables gone; verify `deployment/FR-123/S2` on the host and `mix lagrange.doctor --env prod`.
 
 ## 3. Axonn connection
