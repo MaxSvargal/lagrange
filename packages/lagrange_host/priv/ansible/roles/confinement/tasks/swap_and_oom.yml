@@ -141,4 +141,4 @@
 
 - name: Apply the unit changes before the probe
   ansible.builtin.meta: flush_handlers
-  when: lagrange_user_runtime.stat.exists
+  when: lagrange_user_runtime.stat.exists | default(false)
