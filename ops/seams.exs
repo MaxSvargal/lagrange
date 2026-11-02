@@ -375,6 +375,8 @@
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/serving_link_test.exs" =>
+      "links a host's serving path through its deployed directory to a sibling release, never an ancestor",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
