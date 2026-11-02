@@ -31,14 +31,13 @@ defmodule Lagrange.Platform.Application do
 
   @doc false
   @spec contributors(module() | nil) :: [module()]
-  def contributors(product) do
-    kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
-    kernel ++ Enum.map(extensions(product), &elem(&1, 0))
-  end
+  def contributors(product), do: Enum.map(running(product), &elem(&1, 0))
 
-  defp contributors do
+  defp contributors, do: running(product())
+
+  defp running(product) do
     kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
-    Enum.map(kernel, &{&1, []}) ++ extensions()
+    Enum.map(kernel, &{&1, []}) ++ extensions(product)
   end
 
   defp product do

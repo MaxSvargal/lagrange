@@ -92,12 +92,7 @@ defmodule Lagrange.Platform do
   @spec tree(module(), [module()], keyword()) :: [
           Supervisor.child_spec() | {module(), term()} | module()
         ]
-  def tree(repo, domains, opts \\ []) do
-    oban =
-      Keyword.get_lazy(opts, :oban, fn ->
-        oban_config(repo, Lagrange.Config.get_env(repo.config()[:otp_app], Oban, []))
-      end)
-
+  def tree(repo, domains, oban: oban) do
     extension_children = Boot.gathered(:children, oban)
 
     [

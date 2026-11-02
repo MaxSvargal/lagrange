@@ -71,10 +71,13 @@ defmodule LagrangeWeb.Plugs.HealthTest do
     assert %{halted: false, state: :unset} = health(:post)
   end
 
-  test "the tracing state is on the answer under the framework's own name" do
+  @tag subject: "platform/FR-094/S1/an-anonymous-answer-says-nothing-of-tracing"
+  test "an anonymous answer says nothing of tracing or exports" do
     with_config(:lagrange_kernel, repo: Answering)
 
-    assert [state] = get_resp_header(health(), "x-lagrange-tracing")
-    assert state in ["on", "off"]
+    conn = health()
+
+    assert get_resp_header(conn, "x-lagrange-tracing") == []
+    assert get_resp_header(conn, "x-lagrange-last-export") == []
   end
 end
