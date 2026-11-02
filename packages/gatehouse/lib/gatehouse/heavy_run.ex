@@ -2,8 +2,8 @@ defmodule Gatehouse.HeavyRun do
   @moduledoc """
   One heavy run at a time on this machine (`testing/FR-935`): a full suite, a
   push gate, a Molecule scenario or an image build. The lock is a listening
-  loopback port, so the kernel frees it when its holder dies and nothing can
-  outlive the work. A record beside the port says who holds it, for a waiter
+  loopback port, so the kernel frees it when its holder dies, and no sleeper
+  can keep it past the work. A record beside the port says who holds it, for a waiter
   to print; the port alone decides.
 
   `hold/2` is a whole run, waiting for the port: its OS children are inside it
