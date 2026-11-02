@@ -30,6 +30,9 @@ A product's production host, run from the product's own data:
   `LAGRANGE_HOST_PROXY_FILE` naming a file that holds that URL, it reaches the
   hosts through the proxy, with a control path directory of its own so a direct
   ControlMaster is not reused. The credential stays out of every argument list.
+- `mix host.escrow_init [--keys DIR]`: creates a product's operator and
+  recovery age keys outside the repository and writes `.sops.yaml`, once. Move
+  the keys offline and commit the file before the `escrow` tag runs.
 - The `host.*` tasks report items, `ok|warn|fail ITEM DETAIL`, each failing
   one followed by `next: COMMAND`, the command that moves it forward.
   `--json` prints one `{status, item, detail, next}` object per line, with

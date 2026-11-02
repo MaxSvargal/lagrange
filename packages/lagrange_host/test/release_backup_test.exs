@@ -79,6 +79,7 @@ defmodule LagrangeHost.ReleaseBackupTest do
   end
 
   describe "deployment/FR-145" do
+    @tag subject: "deployment/FR-145/S1"
     test "S1: a failed backup stops the deploy before setup with the old release serving", ctx do
       File.write!(Path.join(ctx.dir, "backup-fails"), "")
 
@@ -90,10 +91,14 @@ defmodule LagrangeHost.ReleaseBackupTest do
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @old
     end
 
+    @tag subject: "deployment/FR-145/S1"
+
     test "S1: a backup that succeeds comes right before setup", ctx do
       assert {_, 0} = activate(ctx)
       assert [@unit, "demo-setup@a.service", "demo@a.service" | _] = starts(ctx)
     end
+
+    @tag subject: "deployment/FR-145/S2"
 
     test "S2: with no unit the deploy proceeds and says no backup was taken", ctx do
       File.write!(Path.join(ctx.dir, "no-backup-unit"), "")
@@ -105,6 +110,8 @@ defmodule LagrangeHost.ReleaseBackupTest do
       assert "demo-setup@a.service" in starts(ctx)
     end
 
+    @tag subject: "deployment/FR-145/S1"
+
     test "S1: --in-place fails closed before it stops a slot", ctx do
       File.write!(Path.join(ctx.dir, "backup-fails"), "")
 
@@ -112,6 +119,8 @@ defmodule LagrangeHost.ReleaseBackupTest do
       assert out =~ "#{@old} is still serving"
       refute calls(ctx) =~ "stop demo@"
     end
+
+    @tag subject: "deployment/FR-145/S1"
 
     test "S1: --no-start and rollback run no setup and take no backup", ctx do
       File.rm!(Path.join(ctx.dir, "active-demo@b.service"))

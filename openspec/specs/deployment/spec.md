@@ -1392,3 +1392,19 @@ A converge that changes `/etc/<product>/<product>.env` SHALL keep the file it re
 #### Scenario: the overlap ends {#deployment/FR-146/S2}
 - **WHEN** a converge changes nothing and the file holds no overlap marker
 - **THEN** `<product>.env.previous` is gone, while a converge over a file that still holds the marker keeps it
+
+### Requirement: `deployment/FR-149` — `mix host.escrow_init` sets up a product's escrow keys once
+
+`mix host.escrow_init` SHALL create an operator and a recovery age key at mode 0600 in a directory outside the repository, and write `.sops.yaml` with their public keys in the form the `escrow` role reads. It SHALL refuse, changing nothing, when `.sops.yaml` or either key exists, or when the directory is inside the repository. It SHALL print the public keys, where the private files are, and the instruction to move them offline, and never a private key.
+
+#### Scenario: a first run {#deployment/FR-149/S1}
+- **WHEN** the task runs in a repository with no `.sops.yaml`
+- **THEN** both key files exist at mode 0600, and a document sops encrypts under the written `.sops.yaml` opens with either key alone, leaving `digests` in clear
+
+#### Scenario: a run over what exists {#deployment/FR-149/S2}
+- **WHEN** `.sops.yaml` or a key file exists, or the key directory resolves inside the repository
+- **THEN** the task fails naming it, and no file changes
+
+#### Scenario: what it prints {#deployment/FR-149/S3}
+- **WHEN** the task succeeds
+- **THEN** the output holds both public keys, both private file paths and the instruction to move them offline, and no `AGE-SECRET-KEY`

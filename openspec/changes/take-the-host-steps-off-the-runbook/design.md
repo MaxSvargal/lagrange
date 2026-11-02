@@ -24,6 +24,14 @@ Clusters are shared, so an in-place restore of a cluster affects every product o
 
 `collect.yml` already turns the environment into `ENV.<NAME>` keys, `restore.yml` already seeds the environment from them, and `drift` already compares them. Adding the declared names to that selection is the smallest form. The whole environment is not captured, because derived values change at each converge and would churn the escrow. `lagrange_escrow_env_derived` still wins, so a name in both lists stays out. Values go under `secrets`, which sops encrypts. `digests` stays in clear, as it does for every key, so a low-entropy setting's value can be guessed from its digest by a reader of the repository. That is accepted for a setting. A real secret is high-entropy, and its name matches the pattern anyway.
 
+### A setting is checked as ciphertext, not by grepping its value
+
+The read-back greps every secret value as a fixed string in the file. A setting can be `en` or `1`, which the file's ciphertext can hold by chance, so that grep would refuse a correct escrow. A declared setting leaves the grep's input. In its place, every value under `secrets` must start `ENC[` in the document `sops` returned, checked before the file is written, so a rule that leaves values clear writes nothing. `digests` stays clear, so a setting's digest in the tree can be guessed from a short list. That is why the list is for settings, and a real secret keeps a name the pattern matches.
+
+### The tests that need `age` and `sops` fail when the tools are absent
+
+The host package's suite already needs `uvx` and `docker`, with a named `flunk` as the precedent, so a missing tool shows as a failure rather than as a skip that reads as a pass. These tools stay out of `mise.toml`, which holds neither `uvx` nor `docker` either, so pinning two of the suite's four outside tools would not make the suite run where it does not run today. The `escrow` scenario gets a wrapping test so that its oracle reruns from the suite.
+
 ### `mix host.escrow_init`, not `host.escrow.init`
 
 Host tasks are flat with an underscore (`host.pg_upgrade`). Keys default to `~/<release>-age`, outside any checkout, and `--keys` chooses another. A key directory that resolves inside the repository is refused, symlinks followed. Every refusal happens before any write. `age-keygen` writes the private files, so they are never in the task's memory, and it takes the public key from each file with `-y`. Mode 0600 is set and read back. The escrow role creates `ops/secrets`, since a fresh repository has none.

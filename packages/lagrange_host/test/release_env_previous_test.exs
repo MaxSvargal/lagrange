@@ -69,6 +69,7 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
   end
 
   describe "deployment/FR-146" do
+    @tag subject: "deployment/FR-146/S1"
     test "S1: a rewrite keeps the replaced bytes at its mode, and prints no value", %{
       tmp_dir: dir
     } do
@@ -87,6 +88,8 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
       refute out =~ "second-value"
     end
 
+    @tag subject: "deployment/FR-146/S2"
+
     test "S2: an unchanged file with no overlap loses the copy", %{tmp_dir: dir} do
       assert {_, 0} = converge(dir, "TOKEN=first-value\n", [], "a")
       assert {_, 0} = converge(dir, "TOKEN=second-value\n", [], "a")
@@ -95,6 +98,8 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
       assert {_, 0} = converge(dir, "TOKEN=second-value\n", [], "a")
       refute File.exists?(previous(dir))
     end
+
+    @tag subject: "deployment/FR-146/S2"
 
     test "S2: the copy stays through the overlap and its contraction, then goes", %{tmp_dir: dir} do
       File.write!(env_file(dir), "OLD_NAME=held-value\n")
@@ -114,6 +119,8 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
       assert {_, 0} = converge(dir, "OTHER=1\n", @renames, "b")
       refute File.exists?(previous(dir))
     end
+
+    @tag subject: "deployment/FR-146/S2"
 
     test "S2: check mode removes nothing and reports no drift", %{tmp_dir: dir} do
       assert {_, 0} = converge(dir, "TOKEN=first-value\n", [], "a")
