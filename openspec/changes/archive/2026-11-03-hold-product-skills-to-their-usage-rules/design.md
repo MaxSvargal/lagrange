@@ -16,9 +16,9 @@ Axonn holds this check locally (`ops/lib/gates.ex`, `ops/lib/gates/runs.ex`). Th
 
 **The paths and the fix match Axonn's.** `mix.{exs,lock}` at the root and `.claude/skills/**`, fix `mix usage_rules.sync --yes`. Axonn's own tests then hold when it adopts the step. Two inputs are outside the paths: an umbrella app's `mix.exs` can change the discovered dependencies, and `AGENTS.md`'s managed part is generated too. A hand edit to the managed part fails `--check`, measured. `precommit` does not see either. `prepush` runs whole and does.
 
-**The fix keeps its plain text.** A shell exporting `MIX_ENV=test` cannot run `mix usage_rules.sync --yes`, by hand or through `mix gatehouse.fix`, and the task-not-found error says what is wrong. Wrapping the fix in `env MIX_ENV=dev` would make the named command unlike what a person types, for a shell setup neither product's hook uses.
+**The fix keeps its plain text.** A shell exporting `MIX_ENV=test` cannot run `mix usage_rules.sync --yes`, by hand or through `mix gatehouse.fix`, and the task-not-found error says what is wrong. Wrapping the fix in `env MIX_ENV=dev` would make the named command unlike what a person types, to serve only a shell that exports a test environment.
 
-**`mix lagrange.upgrade` decides from the text of `mix.exs`.** It looks for a `usage_rules:` key. The task runs in the product's project, but the project's config is the part of it the sync reads, and a text check needs no dev build and holds under a test's stand-in project. A product with no config has nothing to resync.
+**`mix lagrange.upgrade` decides from the text of `mix.exs`.** It looks for a `usage_rules:` key. `Mix.Project.config/0` holds the key only in the product's own project, and the task's tests run under a stand-in. A product with no config has nothing to resync.
 
 **A failed resync fails the task, and the gate still runs.** It is the same shape as the upgrader steps. The person sees every failure of the bump at once.
 
