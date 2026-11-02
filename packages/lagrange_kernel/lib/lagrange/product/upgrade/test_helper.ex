@@ -8,6 +8,7 @@ if Code.ensure_loaded?(Igniter) do
     @moduledoc false
 
     alias Lagrange.Product.Upgrade.ConfigPrune
+    alias Lagrange.Product.Wiring
     alias Sourceror.Zipper
 
     @test_repo Module.concat(["Lagrange.Platform.TestRepo"])
@@ -497,28 +498,32 @@ if Code.ensure_loaded?(Igniter) do
       igniter = Igniter.include_existing_file(igniter, mix_path, required?: false)
 
       if Igniter.exists?(igniter, mix_path) do
-        zipper =
-          igniter.rewrite
-          |> Rewrite.source!(mix_path)
-          |> Rewrite.Source.get(:quoted)
-          |> Zipper.zip()
+        source = Rewrite.source!(igniter.rewrite, mix_path)
 
-        case written_alias(zipper) do
-          {:ok, _written} ->
-            Igniter.update_elixir_file(igniter, mix_path, &written_alias/1)
-
-          :error ->
-            Igniter.add_issue(
-              igniter,
-              "#{mix_path}:#{project_line(zipper)} holds its aliases in a way the upgrade cannot " <>
-                "write. Its `test` alias must run `test --no-start`: add it by hand."
-            )
-        end
+        if Wiring.no_start?(Rewrite.Source.get(source, :content)),
+          do: igniter,
+          else: write_alias(igniter, mix_path, source)
       else
         Igniter.add_issue(
           igniter,
           "#{helper}:1 has no mix.exs beside its test directory to hold `test: \"test --no-start\"`."
         )
+      end
+    end
+
+    defp write_alias(igniter, mix_path, source) do
+      zipper = source |> Rewrite.Source.get(:quoted) |> Zipper.zip()
+
+      case written_alias(zipper) do
+        {:ok, _written} ->
+          Igniter.update_elixir_file(igniter, mix_path, &written_alias/1)
+
+        :error ->
+          Igniter.add_issue(
+            igniter,
+            "#{mix_path}:#{project_line(zipper)} holds its aliases in a way the upgrade cannot " <>
+              "write. Its `test` alias must run `test --no-start`: add it by hand."
+          )
       end
     end
 

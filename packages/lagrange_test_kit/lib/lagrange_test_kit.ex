@@ -13,6 +13,7 @@ defmodule LagrangeTestKit do
   alias LagrangeTestKit.{Database, Tiers}
 
   @standalone Lagrange.Platform.Standalone
+  @standalone_project Lagrange.Platform.Standalone.Project
   @suite Lagrange.Platform.Suite
   @compile {:no_warn_undefined,
             [
@@ -316,8 +317,8 @@ defmodule LagrangeTestKit do
 
   @doc """
   The migrations of each loaded `lagrange_*` application, and the kernel's
-  standalone host's when it is compiled, for `start/1`'s `migrations:`
-  (`platform/FR-079`).
+  standalone host's when it is compiled and the product's assets point at its project,
+  for `start/1`'s `migrations:` (`platform/FR-079`).
   """
   @spec migration_paths() :: [Path.t()]
   def migration_paths do
@@ -329,9 +330,20 @@ defmodule LagrangeTestKit do
           do: path
 
     standalone =
-      if Code.ensure_loaded?(@standalone), do: [@standalone.migrations_path()], else: []
+      if Code.ensure_loaded?(@standalone) and standalone_project?(),
+        do: [@standalone.migrations_path()],
+        else: []
 
     Enum.sort(apps) ++ standalone
+  end
+
+  defp standalone_project? do
+    project =
+      :lagrange_storage
+      |> Application.get_env(Lagrange.Assets.Asset, [])
+      |> Keyword.get(:project_resource, @standalone_project)
+
+    project == @standalone_project
   end
 
   @doc false

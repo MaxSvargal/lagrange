@@ -14,25 +14,24 @@ defmodule Lagrange.Billing.Payments do
 
   alias LagrangePayments.Provider
 
-  @doc "The release's payments provider, or nil when none is set up: the first `offered/1`."
-  @spec provider(map()) :: module() | nil
-  def provider(identity \\ Lagrange.Product.Declaration.identity()) do
+  @doc "The release's payments provider, or nil when none is set up: the first `offered/0`."
+  @spec provider() :: module() | nil
+  def provider do
     case Keyword.fetch(Lagrange.Config.moved_env(:lagrange_billing, __MODULE__, []), :provider) do
       {:ok, provider} -> provider
-      :error -> identity |> offered() |> List.first()
+      :error -> List.first(offered())
     end
   end
 
   @doc """
   The providers a checkout offers, in order (`billing/FR-030`): each one
-  configured that takes the release's currency or has a rate for it, the
-  product's declared provider first. `config :lagrange_billing, Lagrange.Billing.Payments,
+  configured that takes the running product's currency or has a rate for it, its
+  declared provider first. `config :lagrange_billing, Lagrange.Billing.Payments,
   providers:` or `provider:` sets the list outright.
   """
-  @spec offered(map()) :: [module()]
-  def offered(identity \\ Lagrange.Product.Declaration.identity()) do
+  @spec offered() :: [module()]
+  def offered do
     config = Lagrange.Config.moved_env(:lagrange_billing, __MODULE__, [])
-    currency = Lagrange.Billing.currency(identity)
 
     cond do
       Keyword.has_key?(config, :providers) ->
@@ -42,6 +41,8 @@ defmodule Lagrange.Billing.Payments do
         List.wrap(config[:provider])
 
       true ->
+        product = Lagrange.Config.fetch_env!(:lagrange_kernel, :product)
+        currency = Lagrange.Billing.currency(Lagrange.Product.Info.identity(product))
         payments = Lagrange.Config.product_fact([:billing], :payments)
 
         declared =

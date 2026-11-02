@@ -556,6 +556,53 @@ defmodule Lagrange.Product.WiringTest do
       assert message =~ "--no-start"
     end
 
+    @tag subject: "testing/FR-920/S3/function-alias"
+    test "a test alias naming a function is read through that function", %{root: root} do
+      on_kit = "LagrangeTestKit.start_platform(product: Held.Product)\n"
+
+      write(root, %{
+        "apps/run/test/test_helper.exs" => on_kit,
+        "apps/run/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", ["--no-start" | args])
+        """,
+        "apps/rerun/test/test_helper.exs" => on_kit,
+        "apps/rerun/mix.exs" => ~S"""
+        def aliases, do: [test: [&suite/1]]
+
+        defp suite(args) do
+          if "--no-compile" in args, do: Mix.Task.run("loadpaths", ["--no-deps-check"])
+          Mix.Task.rerun("my.container", ["--suite-dir", __DIR__, "--no-start" | args])
+        end
+        """,
+        "apps/starting/test/test_helper.exs" => on_kit,
+        "apps/starting/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", args)
+        """,
+        "apps/asking/test/test_helper.exs" => on_kit,
+        "apps/asking/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+
+        defp suite(args) do
+          if "--no-start" in args, do: IO.puts("not starting")
+          Mix.Task.run("test", args)
+        end
+        """,
+        "apps/elsewhere/test/test_helper.exs" => on_kit,
+        "apps/elsewhere/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", args)
+        defp other(args), do: Mix.Task.run("test", ["--no-start" | args])
+        """,
+        "apps/remote/test/test_helper.exs" => on_kit,
+        "apps/remote/mix.exs" => ~S"def aliases, do: [test: &Own.suite/1]"
+      })
+
+      assert ["apps/asking/mix.exs", "apps/elsewhere/mix.exs", "apps/remote/mix.exs", "apps/starting/mix.exs"] =
+               root |> Wiring.findings() |> Enum.map(&elem(&1, 0)) |> Enum.sort()
+    end
+
     @tag subject: "testing/FR-920/S3/plain-exunit-keeps-its-start"
     test "a suite on plain ExUnit needs no such alias, since its application must start", %{
       root: root

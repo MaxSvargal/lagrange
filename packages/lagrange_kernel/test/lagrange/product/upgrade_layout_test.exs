@@ -23,6 +23,18 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
 
   @kit_helper "LagrangeTestKit.start_platform(product: ProductApp.Product)\n"
 
+  @mix_function """
+  defmodule ProductApp.MixProject do
+    use Mix.Project
+
+    def project do
+      [app: :product_app, version: "0.1.0", deps: [], aliases: [test: [&suite/1]]]
+    end
+
+    defp suite(args), do: Mix.Task.run("my.container", ["--no-start" | args])
+  end
+  """
+
   @product """
   defmodule ProductApp.Product do
     use Lagrange.Product
@@ -30,6 +42,9 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
     identity do
       name("Old name")
       currency(:usd)
+    end
+
+    billing do
       payments(ProductApp.Payments)
     end
   end
@@ -510,19 +525,6 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
     assert product =~ ~r/tenancy do\s+participants\(\[ProductApp.Lifecycle\]\)/
   end
 
-  @tag scenario: "platform/FR-102/S2"
-  @tag subject: "platform/FR-102/S2/payments-leave-identity"
-  test "a provider named in identity moves to billing, so no fact holds two names", %{
-    tmp_dir: tmp
-  } do
-    upgrade(tmp, %{})
-
-    product = read(tmp, "lib/product_app/product.ex")
-    identity = product |> String.split("end") |> hd()
-    refute identity =~ "payments"
-    assert product =~ ~r/billing do\s+payments\(ProductApp.Payments\)/
-  end
-
   @tag scenario: "platform/FR-086/S2"
   @tag subject: "platform/FR-086/S2/upgrade-rewrites-the-application"
   test "an Application on the former calls supervises the one child", %{tmp_dir: tmp} do
@@ -853,6 +855,57 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
   end
 
   @tag scenario: "platform/FR-079/S2"
+  @tag subject: "platform/FR-079/S2/function-alias-stays"
+  test "a function alias passing --no-start is left as it is", %{tmp_dir: tmp} do
+    upgrade(tmp, %{
+      "mix.exs" => @mix_function,
+      "test/test_helper.exs" => "LagrangeTestKit.start(sandbox: :manual)\n"
+    })
+
+    assert read(tmp, "mix.exs") == @mix_function
+    assert Lagrange.Product.Wiring.findings(tmp) == []
+  end
+
+  @tag scenario: "platform/FR-079/S2"
+  @tag subject: "platform/FR-079/S2/function-alias-that-starts-fails"
+  test "a function alias that does not pass --no-start fails the upgrade with its line", %{
+    tmp_dir: tmp
+  } do
+    issues =
+      refused(tmp, %{
+        "mix.exs" => String.replace(@mix_function, ~s("--no-start" | args), "args"),
+        "test/test_helper.exs" => "LagrangeTestKit.start(sandbox: :manual)\n"
+      })
+
+    assert Enum.any?(issues, &(&1 =~ ~r/mix\.exs:\d+/ and &1 =~ "--no-start"))
+  end
+
+  @tag scenario: "platform/FR-102/S2"
+  @tag subject: "platform/FR-102/S2/one-name-for-the-provider"
+  test "identity takes no provider, so the upgrade leaves one there for the compiler to reject",
+       %{tmp_dir: tmp} do
+    source = """
+    defmodule ProductApp.ProviderInIdentity do
+      use Lagrange.Product
+
+      identity do
+        name("Named")
+        currency(:usd)
+        payments(ProductApp.Payments)
+      end
+    end
+    """
+
+    assert_raise CompileError, fn -> Code.compile_string(source) end
+
+    upgrade(tmp, %{"lib/product_app/product.ex" => source})
+
+    product = read(tmp, "lib/product_app/product.ex")
+    assert product |> String.split("end") |> hd() =~ "payments(ProductApp.Payments)"
+    refute product =~ "billing do"
+  end
+
+  @tag scenario: "platform/FR-079/S2"
   @tag subject: "platform/FR-079/S2/alias-joins-a-list"
   test "the alias joins a mix file's aliases", %{tmp_dir: tmp} do
     upgrade(tmp, %{
@@ -955,31 +1008,6 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
     refute read(tmp, "config/dev.exs") =~ "pipelines"
     refute read(tmp, "config/prod.exs") =~ "pipelines"
     assert read(tmp, "lib/product_app/product.ex") =~ "pipelines(ProductApp.Pipelines)"
-  end
-
-  @tag scenario: "platform/FR-102/S2"
-  @tag subject: "platform/FR-102/S2/two-providers-fail"
-  test "a provider in identity against another in billing fails the upgrade", %{tmp_dir: tmp} do
-    issues =
-      refused(tmp, %{
-        "lib/product_app/product.ex" => """
-        defmodule ProductApp.Product do
-          use Lagrange.Product
-
-          identity do
-            name("Old name")
-            currency(:usd)
-            payments(ProductApp.Payments)
-          end
-
-          billing do
-            payments(ProductApp.Other)
-          end
-        end
-        """
-      })
-
-    assert Enum.any?(issues, &(&1 =~ "payments" or &1 =~ "billing"))
   end
 
   @tag scenario: "platform/FR-079/S2"

@@ -34,24 +34,64 @@ defmodule Lagrange.Product.Wiring do
         File.regular?(mix),
         not no_start?(File.read!(mix)) do
       {Path.relative_to(mix, root), 1,
-       ~s(has no `test` alias passing `--no-start`; the database comes up first with `test: "test --no-start"`)}
+       ~s(has no `test` alias passing `--no-start`; the database comes up first with `test: "test --no-start"`, or a function it names handing `--no-start` to `Mix.Task.run` or `Mix.Task.rerun`)}
     end
   end
 
   # A helper on plain ExUnit needs its application started, so `--no-start` would break it.
   defp reaches_kit?(helper), do: helper =~ "LagrangeTestKit" or helper =~ "Code.require_file"
 
-  defp no_start?(source) do
+  @doc """
+  Whether a `mix.exs` holds a `test` alias passing `--no-start`: in its command, or in the
+  arguments a function the alias names hands to `Mix.Task.run` or `Mix.Task.rerun`.
+  """
+  @spec no_start?(String.t()) :: boolean()
+  def no_start?(source) do
     case Code.string_to_quoted(source) do
       {:ok, ast} ->
         Enum.any?(Macro.prewalker(ast), fn
-          {:test, value} -> Macro.to_string(value) =~ "--no-start"
-          _node -> false
+          {:test, value} ->
+            Macro.to_string(value) =~ "--no-start" or
+              Enum.any?(captures(value), &function_passes_no_start?(ast, &1))
+
+          _node ->
+            false
         end)
 
       {:error, _reason} ->
         false
     end
+  end
+
+  defp captures(value) do
+    for {:&, _, [{:/, _, [{name, _, context}, arity]}]} <- List.wrap(value),
+        is_atom(name) and is_atom(context),
+        do: {name, arity}
+  end
+
+  defp function_passes_no_start?(ast, {name, arity}) do
+    Enum.any?(Macro.prewalker(ast), fn
+      {kind, _, [head, [{:do, body} | _]]} when kind in [:def, :defp] ->
+        defines?(head, name, arity) and runs_with_no_start?(body)
+
+      _node ->
+        false
+    end)
+  end
+
+  defp defines?({:when, _, [head, _guard]}, name, arity), do: defines?(head, name, arity)
+  defp defines?({name, _, args}, name, arity) when is_list(args), do: length(args) == arity
+  defp defines?(_head, _name, _arity), do: false
+
+  defp runs_with_no_start?(body) do
+    Enum.any?(Macro.prewalker(body), fn
+      {{:., _, [{:__aliases__, _, [:Mix, :Task]}, run]}, _, [_task, args]}
+      when run in [:run, :rerun] ->
+        Enum.member?(Macro.prewalker(args), "--no-start")
+
+      _node ->
+        false
+    end)
   end
 
   @doc """
