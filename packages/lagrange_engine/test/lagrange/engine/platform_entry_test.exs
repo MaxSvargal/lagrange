@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.PlatformEntryTest do
   describe "platform/FR-086/S1" do
     @describetag scenario: "platform/FR-086/S1"
 
-    @tag subject: "platform/FR-086/one-child-starts-the-platform"
+    @tag subject: "platform/FR-086/S1/one-child-starts-the-platform"
     test "the one child starts every part, and a table ahead of it outlives the job queue" do
       product =
         start_supervised!(

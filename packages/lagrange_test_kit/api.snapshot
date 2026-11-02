@@ -87,7 +87,7 @@ module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.NetworkGuard
-module LagrangeTestKit.NetworkGuard.Refused
+module LagrangeTestKit.NetworkGuard.RefusedHost
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Ports
 module LagrangeTestKit.Queries

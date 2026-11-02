@@ -16,7 +16,7 @@ defmodule Lagrange.Engine.StartPlatformTest do
     @describetag scenario: "testing/FR-920/S1"
     @describetag given: [:tenant, scope: :platform_admin]
 
-    @tag subject: "testing/FR-920/helper-holds-one-call"
+    @tag subject: "testing/FR-920/S1/helper-holds-one-call"
     test "a pipeline runs with no framework key in the suite's config", %{scope: scope} do
       assert @starter |> Path.join("test/test_helper.exs") |> File.read!() |> String.trim() ==
                "LagrangeTestKit.start_platform(product: MyApp.Product)"
@@ -60,7 +60,7 @@ defmodule Lagrange.Engine.StartPlatformTest do
       end)
     end
 
-    @tag subject: "testing/FR-920/suite-passes-its-glue"
+    @tag subject: "testing/FR-920/S2/suite-passes-its-glue"
     test "a suite's own glue is the one the engine's tests use" do
       Suite.prepare(FixtureProduct,
         config: [{:lagrange_engine, Lagrange.Engine.Test, [glue: OwnGlue]}],

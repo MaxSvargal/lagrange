@@ -1058,27 +1058,6 @@ rehearsal SHALL NOT share a container or port with another rehearsal.
 - **WHEN** the backups role runs on a host with two products
 - **THEN** the objects sync copies each product's assets bucket
 
-### Requirement: `deployment/FR-099` — host names carry the framework's or the product's name
-
-Every host role variable, host script variable and host-wide file the
-framework ships SHALL be named `lagrange_*`, `LAGRANGE_*` or `lagrange-*`,
-and every per-product host resource SHALL derive its name from
-`lagrange_product`. Until 2026-12-31 an inventory variable or script
-variable under its old `axonn` name SHALL still be read when its new name
-is unset, with one deprecation line naming the new key.
-
-#### Scenario: an inventory under the old names still converges {#deployment/FR-099/S1}
-- **WHEN** a generated playbook runs over an inventory that sets `axonn_release_name` and no `lagrange_release_name`
-- **THEN** the roles read the product from it and the run prints one line naming `lagrange_release_name` and `mix lagrange.upgrade`
-
-#### Scenario: a second product's host names no other product {#deployment/FR-099/S2}
-- **WHEN** the role defaults and templates render for `lagrange_product: reelsberry`
-- **THEN** no rendered unit, path, account or variable says `axonn`
-
-#### Scenario: a host script reads its old variable for the window {#deployment/FR-099/S3}
-- **WHEN** a host script runs with `AXONN_ROOT` set and `LAGRANGE_ROOT` unset
-- **THEN** it uses that root and prints one line naming `LAGRANGE_ROOT`
-
 ### Requirement: `deployment/FR-053` — the framework states the service pins once
 
 The framework's `services.env` SHALL be the one statement of each service
@@ -1245,8 +1224,9 @@ Each release slot's environment file SHALL be rendered by the host roles from on
 ### Requirement: `deployment/FR-121` — a platform name a host or workspace reads moves with its old value still accepted
 
 A name the platform owns and an operator or a generated application reads SHALL
-be neutral, and its old value SHALL stay accepted where it is read. A host or
-tooling name is read until 2026-12-31. A name held by data that outlives a deploy
+be neutral, and its old value SHALL stay accepted where it is read. A host name
+that is no variable is read until 2026-12-31, and a variable moves under
+`deployment/FR-123`. A name held by data that outlives a deploy
 (a generated application's source, an old commit, a stored row) is read for as
 long as such data exists.
 
@@ -1291,3 +1271,60 @@ stays there. An application's declaration is `lagrange.yaml` with any entry only
 #### Scenario: a repository naming the old schema still resolves {#deployment/FR-121/S8}
 - **WHEN** a repository's `openspec/config.yaml` says `schema: axonn`
 - **THEN** OpenSpec resolves it through the alias and validates against the shipped schema
+
+### Requirement: `deployment/FR-122` — one variable for each platform setting
+
+Each platform setting SHALL have one environment variable, named `LAGRANGE_*` unless
+the ecosystem already names that setting. A product's own variables SHALL be named after
+the product and SHALL NOT carry a platform setting. A platform setting SHALL NOT share a
+variable with the contract of a generated app. The generated playbook SHALL write exactly
+the variables the name table lists.
+
+#### Scenario: the playbook and the table agree {#deployment/FR-122/S1}
+- **WHEN** the playbook is generated for a product
+- **THEN** each platform variable it writes is in the table, and each required one is written
+
+#### Scenario: the doctor names a stray {#deployment/FR-122/S2}
+- **WHEN** a product's host sets a former name for a platform setting
+- **THEN** the doctor reports the former name and its replacement
+
+#### Scenario: the tenant cluster stays apart from the platform's database {#deployment/FR-122/S3}
+- **WHEN** a host holds both the platform's database and the tenant cluster
+- **THEN** the platform connects through its own variables, generated apps through theirs, and neither name resolves to the other's server
+
+### Requirement: `deployment/FR-123` — old names stay only where a deployed app needs them
+
+A package SHALL NOT read an `AXONN_*` variable, except `lagrange_hosting` writing the
+persisted contract of apps it already generated. A rename SHALL write the old and new
+variable for one deploy, then the old one SHALL leave the playbook. The old-name table
+SHALL hold no window row past its date.
+
+#### Scenario: a package reads an old name {#deployment/FR-123/S1}
+- **WHEN** a package outside `lagrange_hosting` reads an `AXONN_*` variable
+- **THEN** the old-name gate fails and names the file and line
+
+#### Scenario: a deploy over a rename {#deployment/FR-123/S2}
+- **WHEN** a product deploys for the first time on a release that renames a variable
+- **THEN** the host holds both names during that deploy, and the next playbook holds only the new one
+
+### Requirement: `deployment/FR-099` — host names and variables carry the framework's or the product's name
+
+Every host role variable, host script variable and host-wide file the
+framework ships SHALL be named `lagrange_*`, `LAGRANGE_*` or `lagrange-*`,
+and every per-product host resource SHALL derive its name from
+`lagrange_product`. Until 2026-12-31 an inventory variable under its old
+`axonn` name SHALL still be read when its new name is unset, with one
+deprecation line naming the new key. A host script SHALL read only the new
+name of its variable.
+
+#### Scenario: an inventory under the old names still converges {#deployment/FR-099/S1}
+- **WHEN** a generated playbook runs over an inventory that sets `axonn_release_name` and no `lagrange_release_name`
+- **THEN** the roles read the product from it and the run prints one line naming `lagrange_release_name` and `mix lagrange.upgrade`
+
+#### Scenario: a second product's host names no other product {#deployment/FR-099/S2}
+- **WHEN** the role defaults and templates render for `lagrange_product: reelsberry`
+- **THEN** no rendered unit, path, account or variable says `axonn`
+
+#### Scenario: a host script reads no old variable {#deployment/FR-099/S3}
+- **WHEN** a host script runs with `AXONN_ROOT` set and `LAGRANGE_ROOT` unset
+- **THEN** it does not take its root from the old name

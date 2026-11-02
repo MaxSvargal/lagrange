@@ -25,7 +25,7 @@ defmodule LagrangeTestKit.WatchdogTest do
   """
 
   @tag scenario: "testing/FR-922/S2"
-  @tag subject: "LagrangeTestKit.Watchdog/setup-all-hanging-past-limit"
+  @tag subject: "testing/FR-922/S2/setup-all-hanging-past-limit"
   test "a setup_all hanging past the limit stops the run, naming it" do
     {output, status} =
       System.cmd(

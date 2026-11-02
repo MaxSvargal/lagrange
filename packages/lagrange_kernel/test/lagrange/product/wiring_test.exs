@@ -473,7 +473,7 @@ defmodule Lagrange.Product.WiringTest do
       {:ok, root: root}
     end
 
-    @tag subject: "testing/FR-920/test-alias-no-start"
+    @tag subject: "testing/FR-920/S3/test-alias-no-start"
     test "a suite with no test alias passing --no-start is named by its file", %{root: root} do
       write(root, %{
         "apps/held/test/test_helper.exs" => "",

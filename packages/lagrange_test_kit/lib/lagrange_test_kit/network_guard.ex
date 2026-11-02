@@ -2,7 +2,7 @@ defmodule LagrangeTestKit.NetworkGuard do
   @moduledoc """
   The default test run's Req adapter (`testing/FR-922`): a request to
   `localhost`, a `.localhost` or `.test` name, a loopback address or a host
-  `install/1` names goes through `Req.Finch`; any other raises `Refused`, naming
+  `install/1` names goes through `Req.Finch`; any other raises `RefusedHost`, naming
   the host. A `Req.Test` plug never reaches it. A suite without Req has nothing
   to guard.
 
@@ -14,7 +14,7 @@ defmodule LagrangeTestKit.NetworkGuard do
 
   @compile {:no_warn_undefined, [Req, Req.Finch]}
 
-  defmodule Refused do
+  defmodule RefusedHost do
     @moduledoc "A test reached a host outside its own run."
     defexception [:host, :url]
 
@@ -72,7 +72,7 @@ defmodule LagrangeTestKit.NetworkGuard do
         Req.Finch.run(request)
 
       true ->
-        raise Refused, host: url.host, url: URI.to_string(%{url | query: nil, userinfo: nil})
+        raise RefusedHost, host: url.host, url: URI.to_string(%{url | query: nil, userinfo: nil})
     end
   end
 

@@ -7,7 +7,7 @@ defmodule LagrangeTestKit.NetworkGuardTest do
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias LagrangeTestKit.NetworkGuard
-  alias LagrangeTestKit.NetworkGuard.Refused
+  alias LagrangeTestKit.NetworkGuard.RefusedHost
 
   @log Path.join(Mix.Project.build_path(), "network_guard.log")
 
@@ -29,20 +29,20 @@ defmodule LagrangeTestKit.NetworkGuardTest do
   end
 
   @tag scenario: "testing/FR-922/S1"
-  @tag subject: "LagrangeTestKit.NetworkGuard.Refused/an-untagged-test-reaching-an-outside-host"
+  @tag subject: "testing/FR-922/S1/an-untagged-test-reaching-an-outside-host"
   test "an untagged test reaching an outside host fails naming it" do
     error =
-      assert_raise Refused, fn ->
+      assert_raise RefusedHost, fn ->
         Req.get!("http://198.51.100.7/", retry: false)
       end
 
     assert Exception.message(error) =~ "198.51.100.7"
   end
 
-  @tag subject: "LagrangeTestKit.NetworkGuard.Refused/message-drops-query-and-userinfo"
+  @tag subject: "LagrangeTestKit.NetworkGuard.RefusedHost/message-drops-query-and-userinfo"
   test "the refusal drops a query and credentials from the URL it shows" do
     error =
-      assert_raise Refused, fn ->
+      assert_raise RefusedHost, fn ->
         Req.get!("http://user:secret@198.51.100.7/path?token=abc", retry: false)
       end
 

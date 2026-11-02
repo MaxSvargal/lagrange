@@ -39,7 +39,7 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
   end
 
   @tag scenario: "testing/FR-922/S3"
-  @tag subject: "Lagrange.Hosting.Extension.suite/0"
+  @tag subject: "testing/FR-922/S3/hosting-names-both-hooks"
   test "Hosting names the reaper and the sweeper, each answering its call" do
     assert Extension.suite() == [reaper: SandboxReaper, sweeper: DatabaseSweeper]
     assert function_exported?(Code.ensure_loaded!(SandboxReaper), :reap_stale!, 0)
@@ -47,13 +47,13 @@ defmodule Lagrange.Hosting.SuiteHooksTest do
   end
 
   @tag scenario: "testing/FR-922/S3"
-  @tag subject: "Lagrange.Hosting.Extension.suite/0/non-hosting-extension"
+  @tag subject: "testing/FR-922/S3/non-hosting-extension"
   test "an extension that is not Hosting has no such row" do
     assert Keyword.take(Lagrange.Storage.Extension.suite(), [:reaper, :sweeper]) == []
   end
 
   @tag scenario: "testing/FR-922/S3"
-  @tag subject: "testing/FR-922/hooks-follow-the-registered-extension"
+  @tag subject: "testing/FR-922/S3/hooks-follow-the-registered-extension"
   test "only a product that registers Hosting runs the reaper and the sweeper" do
     with_hosting = Suite.prepare(WithHosting, migrations: [], deps: nil)
     without_hosting = Suite.prepare(WithoutHosting, migrations: [], deps: nil)

@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.EntryTest do
   describe "platform/FR-086/S3" do
     @describetag scenario: "platform/FR-086/S3"
 
-    @tag subject: "platform/FR-086/names-both-products"
+    @tag subject: "platform/FR-086/S3/names-both-products"
     test "the child naming another product fails naming both" do
       message =
         assert_raise ArgumentError, fn -> Lagrange.Platform.init(product: AnotherProduct) end
@@ -18,7 +18,7 @@ defmodule Lagrange.Platform.EntryTest do
   describe "platform/FR-086/S2" do
     @describetag scenario: "platform/FR-086/S2"
 
-    @tag subject: "platform/FR-086/former-functions-gone"
+    @tag subject: "platform/FR-086/S2/former-functions-gone"
     test "the former boot and children functions leave a warning for the compiler" do
       {_result, diagnostics} =
         Code.with_diagnostics(fn ->
