@@ -28,6 +28,12 @@ lagrange_caddy_reconciler: ""
 lagrange_admin_password_auth: ""
 
 lagrange_release_env_template: ""
+lagrange_release_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
+lagrange_env_current_release: "/opt/{{ lagrange_product }}/deployed/current"
+lagrange_env_variables: []
+lagrange_env_required_variables: []
+lagrange_env_extra_variables: [LAGRANGE_DB_SUPERUSER, LAGRANGE_DB_SUPERPASS]
+lagrange_env_renames: []
 lagrange_env_stamp_paths: []
 lagrange_env_extra_secrets: []
 

@@ -20,15 +20,18 @@ defmodule Lagrange.Platform.Release.Database do
 
   @doc """
   Connection options for the bootstrap superuser on the server `target`
-  addresses, or `nil` when `LAGRANGE_DB_SUPERUSER` is unset and no default is
-  given.
+  addresses, or `nil` when `<prefix>_SUPERUSER` is unset and no default is
+  given. `prefix:` names the server's variables, `LAGRANGE_DB` unless the caller
+  works on another: tenant provisioning passes `LAGRANGE_TENANT_DB`.
 
   The Mix tasks pass `default: "postgres"`, the local and CI identity. The
   release passes none, so production never guesses a superuser.
   """
   @spec superuser_config(conn_opts(), keyword()) :: conn_opts() | nil
   def superuser_config(target, opts \\ []) do
-    case Lagrange.Env.renamed("DB_SUPERUSER") || opts[:default] do
+    prefix = Keyword.get(opts, :prefix, "LAGRANGE_DB")
+
+    case Lagrange.Env.get(prefix <> "_SUPERUSER") || opts[:default] do
       nil ->
         nil
 
@@ -37,7 +40,7 @@ defmodule Lagrange.Platform.Release.Database do
         |> Keyword.take([:hostname, :port, :socket_dir, :ssl])
         |> Keyword.merge(
           username: username,
-          password: Lagrange.Env.renamed("DB_SUPERPASS", opts[:default_password] || "postgres"),
+          password: Lagrange.Env.get(prefix <> "_SUPERPASS", opts[:default_password] || "postgres"),
           database: "postgres"
         )
     end

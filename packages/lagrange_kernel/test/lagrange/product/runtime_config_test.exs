@@ -42,7 +42,7 @@ defmodule Lagrange.Product.RuntimeConfigTest do
   @base [
     {"LAGRANGE_BASE_URL", "https://example.test"},
     {"LAGRANGE_IDENTITY_FROM", "Example <noreply@example.test>"},
-    {"TOKEN_SIGNING_SECRET", "not-a-secret"},
+    {"LAGRANGE_TOKEN_SIGNING_SECRET", "not-a-secret"},
     {"LAGRANGE_DEIDENTIFICATION_KEY", "not-a-key"},
     {"DATABASE_URL", "ecto://u:p@localhost/x"}
   ]

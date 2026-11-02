@@ -25,15 +25,46 @@ defmodule Lagrange.Storage.Extension do
   def config_keys do
     [
       {:lagrange_storage, Lagrange.Storage.Filesystem,
-       [root: [type: :string, variable: "LAGRANGE_STORAGE_ROOT", required_in: [:prod]]]},
+       [
+         root: [
+           type: :string,
+           variable: "LAGRANGE_STORAGE_ROOT",
+           required_in: [:prod],
+           former: ["<APP>_TENANT_STORAGE_ROOT"]
+         ]
+       ]},
       {:lagrange_storage, Lagrange.Storage.Objects,
        [
-         endpoint: [type: :string, variable: "LAGRANGE_OBJECTS_ENDPOINT"],
-         bucket: [type: :string, variable: "LAGRANGE_OBJECTS_BUCKET"],
-         region: [type: :string, variable: "LAGRANGE_OBJECTS_REGION"],
-         access_key_id: [type: :string, variable: "LAGRANGE_OBJECTS_ACCESS_KEY_ID"],
-         secret_access_key: [type: :string, variable: "LAGRANGE_OBJECTS_SECRET_ACCESS_KEY"],
-         browser_endpoint: [type: :string, variable: "LAGRANGE_OBJECTS_BROWSER_ENDPOINT"]
+         endpoint: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_ENDPOINT",
+           former: ["<APP>_OBJECTS_ENDPOINT"]
+         ],
+         bucket: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_BUCKET",
+           former: ["<APP>_OBJECTS_BUCKET"]
+         ],
+         region: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_REGION",
+           former: ["<APP>_OBJECTS_REGION"]
+         ],
+         access_key_id: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_ACCESS_KEY_ID",
+           former: ["<APP>_OBJECTS_ACCESS_KEY_ID"]
+         ],
+         secret_access_key: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_SECRET_ACCESS_KEY",
+           former: ["<APP>_OBJECTS_SECRET_ACCESS_KEY"]
+         ],
+         browser_endpoint: [
+           type: :string,
+           variable: "LAGRANGE_OBJECTS_BROWSER_ENDPOINT",
+           former: ["<APP>_OBJECTS_BROWSER_ENDPOINT"]
+         ]
        ]}
     ]
   end

@@ -1,0 +1,25 @@
+- name: The platform names the file declares (deployment/FR-122)
+  ansible.builtin.command:
+    argv: [grep, -oE, "^[A-Za-z_][A-Za-z0-9_]*=", "{{ lagrange_release_env_file }}"]
+  register: lagrange_env_declared
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the file holds what the name table requires and no platform name it omits
+  ansible.builtin.assert:
+    that:
+      - lagrange_env_unwritten | length == 0
+      - lagrange_env_stray | length == 0
+    fail_msg: >-
+      {{ lagrange_release_env_file }} does not match the name table:
+      unwritten {{ lagrange_env_unwritten | join(' ') }};
+      not in the table {{ lagrange_env_stray | join(' ') }}
+    quiet: true
+  vars:
+    lagrange_env_names: "{{ lagrange_env_declared.stdout_lines | map('regex_replace', '=$', '') | list }}"
+    lagrange_env_unwritten: "{{ lagrange_env_required_variables | difference(lagrange_env_names) }}"
+    lagrange_env_stray: >-
+      {{ lagrange_env_names | select('match', '^LAGRANGE_')
+      | difference(lagrange_env_variables + lagrange_env_extra_variables) }}
+  when: lagrange_env_variables | length > 0 and not ansible_check_mode

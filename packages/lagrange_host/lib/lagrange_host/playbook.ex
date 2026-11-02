@@ -11,6 +11,9 @@ defmodule LagrangeHost.Playbook do
   library's, then the product's own.
   """
 
+  @typedoc "One variable the host environment holds, as the name table lists it."
+  @type variable :: %{variable: String.t(), required: boolean(), former: [String.t()]}
+
   @manifest "roles.exs"
   @products ~S"""
   lagrange_host_products: "{{ lagrange_products | default([{'name': lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name}]) }}"
@@ -28,14 +31,16 @@ defmodule LagrangeHost.Playbook do
 
   @doc """
   The files `mix lagrange.host.playbook` writes for the product at `root`, given the extension
-  modules it registers and the package roles directories, the kernel's first.
+  modules it registers and the package roles directories, the kernel's first. `variables` are
+  the name table's rows (`deployment/FR-122`), handed over as data because this package does
+  not depend on the kernel.
   """
-  @spec derive(LagrangeHost.config(), Path.t(), [module()], [Path.t()], [String.t()]) :: %{
-          String.t() => String.t()
-        }
-  def derive(config, root, registered, dirs \\ package_dirs(), pins \\ []) do
+  @spec derive(LagrangeHost.config(), Path.t(), [module()], [Path.t()], [String.t()], [variable()]) ::
+          %{String.t() => String.t()}
+  def derive(config, root, registered, dirs \\ package_dirs(), pins \\ [], variables \\ []) do
     [kernel | packages] = Enum.map(dirs, &source/1)
-    files(order(kernel, packages, registered, source(Path.expand(config.roles, root))), pins)
+    sources = order(kernel, packages, registered, source(Path.expand(config.roles, root)))
+    files(sources, pins, variables)
   end
 
   @doc """
@@ -121,12 +126,26 @@ defmodule LagrangeHost.Playbook do
     [kernel] ++ extensions ++ libraries ++ List.wrap(product)
   end
 
-  defp files(sources, pins) do
+  defp files(sources, pins, variables) do
     %{
       "site.yml" =>
         site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
-      "group_vars/all/extensions.yml" => parts(sources) <> vars(sources) <> services(pins)
+      "group_vars/all/extensions.yml" => parts(sources) <> vars(sources) <> services(pins) <> environment(variables)
     }
+  end
+
+  defp environment([]), do: ""
+
+  defp environment(variables) do
+    names = Enum.map(variables, & &1.variable)
+    required = for %{required: true, variable: name} <- variables, do: name
+    renames = for %{variable: new, former: former} <- variables, old <- former, do: %{old: old, new: new}
+
+    """
+    lagrange_env_variables: #{JSON.encode!(names)}
+    lagrange_env_required_variables: #{JSON.encode!(required)}
+    lagrange_env_renames: #{JSON.encode!(renames)}
+    """
   end
 
   defp services([]), do: ""

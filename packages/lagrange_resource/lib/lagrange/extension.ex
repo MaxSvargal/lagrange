@@ -47,7 +47,8 @@ defmodule Lagrange.Extension do
   `{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options`
   schema. A `nil` key means an option sits directly under `app`. An option also takes
   `variable:`, the environment variable that sets it, `required_in:`, the environments that
-  fail without it, and `parse:`, a function from the variable's text to the value.
+  fail without it, `parse:`, a function from the variable's text to the value, and `former:`,
+  the names the variable had, where `<APP>` stands for the product's app.
   """
   @callback config_keys() :: [{atom(), atom() | nil, keyword()}]
   @doc "Runs once the boot checks pass, before the product's tree starts."

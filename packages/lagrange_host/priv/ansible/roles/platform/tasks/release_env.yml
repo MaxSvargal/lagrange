@@ -104,6 +104,9 @@
     label: "{{ item.item }}"
   when: not ansible_check_mode
 
+- name: The variables the name table lists
+  ansible.builtin.import_tasks: env_variables.yml
+
 - name: The installed release
   ansible.builtin.stat:
     path: "{{ lagrange_release_bin }}"

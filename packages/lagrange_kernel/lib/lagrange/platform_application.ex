@@ -186,8 +186,26 @@ defmodule Lagrange.Platform.Application do
       ash_domains: fn _declaration -> stale_ash_domains() end,
       config_keys: fn _declaration -> invalid_config_keys() end,
       inbound_routes: &unrouted_sources/1,
-      moved_keys: fn _declaration -> moved_keys() end
+      moved_keys: fn _declaration -> moved_keys() end,
+      former_names: fn _declaration -> former_names() end
     ] ++ extension_checks()
+  end
+
+  defp former_names do
+    held =
+      for %{variable: variable, former: former} <- product_variables(),
+          name <- former,
+          Lagrange.Env.get(name) not in [nil, ""],
+          do: "#{name} is a former name; set #{variable}"
+
+    if held == [], do: :ok, else: {:warn, Enum.join(held, ". ") <> "."}
+  end
+
+  defp product_variables do
+    case product() do
+      nil -> []
+      product -> Lagrange.Product.Names.variables(product)
+    end
   end
 
   defp moved_keys do

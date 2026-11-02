@@ -12,7 +12,7 @@ defmodule Lagrange.Product.Names do
   alias Lagrange.Product.Info
 
   @provisioner_role "lagrange_provisioner"
-  @reads [:variable, :required_in, :not_in, :parse]
+  @reads [:variable, :required_in, :not_in, :parse, :former]
 
   @typedoc "Where a setting lives. A `nil` key is the option directly under the app."
   @type setting :: {app :: atom(), key :: atom() | nil, option :: atom()}
@@ -24,8 +24,12 @@ defmodule Lagrange.Product.Names do
           required_in: [atom()],
           not_in: [atom()],
           default: term(),
-          parse: (String.t() -> term()) | nil
+          parse: (String.t() -> term()) | nil,
+          former: [String.t()]
         }
+
+  @typedoc "One variable a product's host playbook writes (`deployment/FR-122`)."
+  @type variable :: %{variable: String.t(), required: boolean(), former: [String.t()]}
 
   @type names :: %{
           app: atom(),
@@ -73,6 +77,8 @@ defmodule Lagrange.Product.Names do
   @doc false
   @spec rows(module()) :: [row()]
   def rows(product) do
+    prefix = product |> app() |> to_string() |> String.upcase()
+
     for extension <- PlatformApplication.contributors(product),
         {app, key, schema} <- Lagrange.Extension.get(extension, :config_keys),
         {option, spec} <- schema do
@@ -82,9 +88,27 @@ defmodule Lagrange.Product.Names do
         required_in: Keyword.get(spec, :required_in, []),
         not_in: Keyword.get(spec, :not_in, []),
         default: spec[:default],
-        parse: spec[:parse]
+        parse: spec[:parse],
+        former: Enum.map(Keyword.get(spec, :former, []), &String.replace(&1, "<APP>", prefix))
       }
     end
+  end
+
+  @doc "What `product`'s host environment holds: each variable production reads, once."
+  @spec variables(module()) :: [variable()]
+  def variables(product) do
+    product
+    |> rows()
+    |> Enum.filter(&(&1.variable && :prod not in &1.not_in))
+    |> Enum.group_by(& &1.variable)
+    |> Enum.sort()
+    |> Enum.map(fn {variable, rows} ->
+      %{
+        variable: variable,
+        required: Enum.any?(rows, &(:prod in &1.required_in)),
+        former: rows |> Enum.flat_map(& &1.former) |> Enum.uniq()
+      }
+    end)
   end
 
   @doc false

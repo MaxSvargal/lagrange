@@ -27,12 +27,8 @@ defmodule Lagrange.Accounts.IdentityUrl do
         URL, and `:lagrange_kernel` has no Phoenix endpoint to derive one from --
         it must not depend on a web app (see this module's moduledoc).
 
-        Set it in `config/runtime.exs` from the environment, e.g.
-
-            config :lagrange_kernel,
-              identity_base_url:
-                System.get_env("IDENTITY_BASE_URL") ||
-                  raise("Missing environment variable `IDENTITY_BASE_URL`!")
+        Set `LAGRANGE_BASE_URL`, which `Lagrange.Product.Runtime.config/2` reads in
+        `config/runtime.exs`.
         """
     end
   end

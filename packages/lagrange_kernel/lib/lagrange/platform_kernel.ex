@@ -39,26 +39,41 @@ defmodule Lagrange.Platform.Kernel do
     [
       {:lagrange_kernel, nil,
        [
-         identity_base_url: [type: :string, variable: "LAGRANGE_BASE_URL", required_in: [:prod]],
+         identity_base_url: [
+           type: :string,
+           variable: "LAGRANGE_BASE_URL",
+           required_in: [:prod],
+           former: ["IDENTITY_BASE_URL", "<APP>_BASE_URL"]
+         ],
          admin_base_url: [
            type: :string,
            variable: "LAGRANGE_ADMIN_HOST",
+           former: ["<APP>_ADMIN_HOST"],
            parse: &("https://" <> &1)
          ],
          identity_from: [
            type: {:tuple, [:string, :string]},
            variable: "LAGRANGE_IDENTITY_FROM",
+           former: ["IDENTITY_FROM", "<APP>_IDENTITY_FROM"],
            required_in: [:prod],
            parse: &Lagrange.Mailer.Identity.parse/1
          ],
          token_signing_secret: [
            type: :string,
-           variable: "TOKEN_SIGNING_SECRET",
+           variable: "LAGRANGE_TOKEN_SIGNING_SECRET",
+           former: ["TOKEN_SIGNING_SECRET", "<APP>_TOKEN_SIGNING_SECRET"],
            required_in: [:prod]
          ]
        ]},
       {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
-       [key: [type: :string, variable: "LAGRANGE_DEIDENTIFICATION_KEY", required_in: [:prod]]]},
+       [
+         key: [
+           type: :string,
+           variable: "LAGRANGE_DEIDENTIFICATION_KEY",
+           required_in: [:prod],
+           former: ["METERING_DEIDENTIFICATION_KEY", "<APP>_DEIDENTIFICATION_KEY"]
+         ]
+       ]},
       Lagrange.Mailer.UnisenderGo.Credential.config_keys()
     ] ++ repo_rows() ++ endpoint_rows()
   end
