@@ -13,6 +13,8 @@ LagrangeTestKit.start_platform(
   migrations: migrations,
   oban: [queues: [commands: 1] ++ Lagrange.Hosting.Extension.queues()],
   tiers: [:machine_global, :integration_caddy, :integration_cli],
+  reaper: Lagrange.Hosting.Suite.SandboxReaper,
+  sweeper: Lagrange.Hosting.Suite.DatabaseSweeper,
   after: fn ->
     Application.put_env(
       :lagrange_hosting,

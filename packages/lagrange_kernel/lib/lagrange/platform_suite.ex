@@ -21,8 +21,8 @@ defmodule Lagrange.Platform.Suite do
   @doc """
   Writes the suite's config and answers `LagrangeTestKit.start/1`'s options: `repos`,
   `template`, `build` (the triple `Template.build/3` answers), `storage`, `reaper`, `sweeper`
-  and an `after` that starts the application named by `app`, then the sweeper, then the
-  caller's `after`. Without `migrations` there is no `build`, for a VM that only boots the
+  and an `after` that starts the application named by `app`, then the caller's `after`, whose
+  config the sweeper may need, then the sweeper. Without `migrations` there is no `build`, for a VM that only boots the
   application on a database a suite made. Options: `app`, `migrations`, `deps`, `repos` (further repos), `oban`,
   `config` (rows), `after`, and `reaper` or `sweeper`, where `false` or a module replaces
   the extension's.
@@ -63,8 +63,8 @@ defmodule Lagrange.Platform.Suite do
       sweeper: sweeper,
       after: fn ->
         :ok = start(opts[:app], product)
-        if sweeper, do: sweeper.sweep()
         if fun = opts[:after], do: fun.()
+        if sweeper, do: sweeper.sweep()
       end
     ]
   end

@@ -132,8 +132,11 @@ callers from the guarded state, one success, the rest refused naming the state
 the transaction (a `docker` container, whose daemon outlives the beam) needs a
 sweep at suite start as well as an `on_exit`.
 
-* **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
-  developer's sandboxes; use a `System.tmp_dir!/0` mount and an age floor.
+* **Remove only what a run can prove its own.** `ex_sandbox.mechanism=docker`
+  also matches a developer's sandboxes, a concurrent run's and another
+  worktree's. Before creating a thing, write its name under the worktree's
+  build path, keyed by the run's OS pid, and take it only once that pid is gone
+  (`Lagrange.Hosting.Suite.RunMark`). (unenforced)
 * **It must not fail the run:** a red suite is worse than the leak.
   (unenforced)
 

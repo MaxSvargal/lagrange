@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
   @moduledoc """
-  The sweep's guards and its drop (`testing/FR-922`), on a server of the test's
-  own: on the shared one a real sweep would take other runs' sandboxes.
+  The sweep's proof of ownership and its drop (`testing/FR-922`), on a server of the
+  test's own: a sweep's mistake there costs nobody else's sandbox.
   """
   # Sync: node_global -- it points the sandbox database at a server of its own
   use Lagrange.Platform.DataCase, async: false
@@ -10,18 +10,11 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Hosting.DataStore
-  alias Lagrange.Hosting.Suite.DatabaseSweeper
+  alias Lagrange.Hosting.Suite.{DatabaseSweeper, RunMark}
   alias LagrangeTestKit.Database
 
   @moduletag :machine_global
-
-  @own_server [
-    DATABASE_URL: nil,
-    LAGRANGE_DB_HOST: nil,
-    LAGRANGE_TEST_SHARED_SERVER: nil,
-    MIX_TEST_PARTITION: nil,
-    LAGRANGE_TEST_FRESH_SERVER: "1"
-  ]
+  @moduletag :tmp_dir
 
   setup_all do
     {:run, run} = Database.open(%{}, "sweeper", own: true)
@@ -40,7 +33,6 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
       ]
     )
 
-    with_env(@own_server)
     {:ok, %{databases: left}} = DataStore.inventory()
     Enum.each(left, &DataStore.drop_by_identifier/1)
     id = Ash.UUID.generate()
@@ -53,71 +45,50 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
     databases
   end
 
-  @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/drops-leaked"
-  test "drops a leaked database and its role, on a server of its own", %{name: name} do
-    assert name in databases()
-
-    assert DatabaseSweeper.sweep() == 1
-
-    assert {:ok, %{databases: [], roles: []}} = DataStore.inventory()
+  defp mark(dir, pid, names) do
+    path = Path.join(dir, to_string(pid))
+    File.write!(path, Enum.map_join(names, &(&1 <> "\n")))
+    path
   end
 
-  @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/named-server"
-  test "sweeps a server the run names", %{name: name} do
-    with_env(LAGRANGE_TEST_FRESH_SERVER: nil, LAGRANGE_DB_HOST: "localhost")
-
-    assert DatabaseSweeper.sweep() == 1
-    refute name in databases()
+  defp exited_pid do
+    {output, 0} = System.cmd("sh", ["-c", "echo $$"])
+    String.trim(output)
   end
 
-  @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/leaves-other-names"
-  test "leaves a database that only shares the prefix", %{id: id} do
-    :ok = DataStore.destroy(id)
+  describe "a mark of an exited run of this worktree" do
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/drops-leaked"
+    test "drops the database and role it names, and goes", %{name: name, tmp_dir: dir} do
+      path = mark(dir, exited_pid(), [name])
 
-    {:ok, _} =
-      DataStore.Connection.with_connection(:maintenance, fn conn ->
-        Postgrex.query(conn, ~s(CREATE DATABASE "sandbox_things"), [])
-      end)
+      assert DatabaseSweeper.sweep(marks: dir) == 1
 
-    assert DatabaseSweeper.sweep() == 0
-
-    {:ok, %{rows: rows}} =
-      DataStore.Connection.with_connection(:maintenance, fn conn ->
-        Postgrex.query(conn, "SELECT 1 FROM pg_database WHERE datname = 'sandbox_things'", [])
-      end)
-
-    assert rows == [[1]]
-  end
-
-  describe "where it may not sweep" do
-    for {subject, env} <- [
-          partition: [MIX_TEST_PARTITION: "2"],
-          declared_shared_server: [LAGRANGE_TEST_SHARED_SERVER: "1"],
-          the_one_shared_server: [LAGRANGE_TEST_FRESH_SERVER: nil]
-        ] do
-      @env env
-      @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/#{subject}"
-      test "leaves everything: #{subject}", %{name: name} do
-        with_env(@env)
-
-        assert DatabaseSweeper.sweep() == 0
-        assert name in databases()
-      end
-    end
-  end
-
-  describe "when it cannot reach the maintenance role" do
-    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/no-config"
-    @tag capture_log: true
-    test "answers 0 with no sandbox database configured" do
-      without_config(:lagrange_hosting, [:sandbox_database])
-
-      assert DatabaseSweeper.sweep() == 0
+      assert {:ok, %{databases: [], roles: []}} = DataStore.inventory()
+      refute File.exists?(path)
     end
 
-    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/refused"
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/already-gone"
+    test "goes when what it names is already gone", %{tmp_dir: dir} do
+      path = mark(dir, exited_pid(), ["sandbox_gone"])
+
+      assert DatabaseSweeper.sweep(marks: dir) == 0
+      refute File.exists?(path)
+    end
+
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/leaves-other-names"
+    test "takes only what it names", %{name: name, tmp_dir: dir} do
+      other = DataStore.identifier(Ash.UUID.generate())
+      mark(dir, exited_pid(), [other])
+
+      assert DatabaseSweeper.sweep(marks: dir) == 0
+      assert name in databases()
+    end
+
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/refused-keeps-the-mark"
     @tag capture_log: true
-    test "answers 0 when the server refuses", %{port: port} do
+    test "stays when the server cannot be reached", %{name: name, port: port, tmp_dir: dir} do
+      path = mark(dir, exited_pid(), [name])
+
       with_config(:lagrange_hosting,
         sandbox_database: [
           hostname: "localhost",
@@ -128,7 +99,84 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
         ]
       )
 
-      assert DatabaseSweeper.sweep() == 0
+      assert DatabaseSweeper.sweep(marks: dir) == 0
+      assert File.exists?(path)
+    end
+  end
+
+  describe "what no exited run of this worktree marked" do
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/live-run"
+    test "leaves a concurrent run's sandbox", %{name: name, tmp_dir: dir} do
+      path = mark(dir, System.pid(), [name])
+
+      assert DatabaseSweeper.sweep(marks: dir) == 0
+      assert name in databases()
+      assert File.exists?(path)
+    end
+
+    for {subject, env} <- [
+          named_host: [LAGRANGE_DB_HOST: "localhost"],
+          database_url: [DATABASE_URL: "ecto://postgres@localhost/postgres"],
+          fresh_server: [LAGRANGE_TEST_FRESH_SERVER: "1"],
+          partition: [MIX_TEST_PARTITION: "2"],
+          declared_shared_server: [LAGRANGE_TEST_SHARED_SERVER: "1"]
+        ] do
+      @env env
+      @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/unmarked-#{subject}"
+      test "leaves an unmarked sandbox: #{subject}", %{name: name, tmp_dir: dir} do
+        with_env(@env)
+
+        assert DatabaseSweeper.sweep(marks: dir) == 0
+        assert name in databases()
+      end
+    end
+
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/another-worktree"
+    test "leaves another worktree's leftover, whose mark is under its own build path", %{
+      name: name,
+      tmp_dir: dir
+    } do
+      theirs = Path.join(dir, "their_build/sandbox_marks/database")
+      File.mkdir_p!(theirs)
+      mark(theirs, exited_pid(), [name])
+
+      assert DatabaseSweeper.sweep(marks: Path.join(dir, "ours")) == 0
+      assert name in databases()
+    end
+  end
+
+  describe "marking" do
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/marks-before-creating"
+    @tag capture_log: true
+    test "a sandbox is marked before the server is asked for it", %{port: port} do
+      :ok = RunMark.attach()
+      id = Ash.UUID.generate()
+
+      with_config(:lagrange_hosting,
+        sandbox_database: [
+          hostname: "localhost",
+          port: port,
+          username: "postgres",
+          password: "wrong",
+          maintenance_database: "no_such_database"
+        ]
+      )
+
+      assert {:error, _reason} = DataStore.create(id)
+
+      marks = File.read!(Path.join(RunMark.dir(:database), System.pid()))
+      assert DataStore.identifier(id) in String.split(marks, "\n")
+    end
+  end
+
+  describe "when it cannot reach the maintenance role" do
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/no-config"
+    @tag capture_log: true
+    test "answers 0 with no sandbox database configured", %{name: name, tmp_dir: dir} do
+      mark(dir, exited_pid(), [name])
+      without_config(:lagrange_hosting, [:sandbox_database])
+
+      assert DatabaseSweeper.sweep(marks: dir) == 0
     end
   end
 end
