@@ -55,3 +55,21 @@ scenarios:
   - id: deployment/FR-211/S4
     test: test/restore_passphrases_test.exs
     app: lagrange_host
+  - id: deployment/FR-212/S1
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S2
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S3
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S4
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S5
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host
+  - id: deployment/FR-212/S6
+    test: test/generated_secrets_refusal_test.exs
+    app: lagrange_host

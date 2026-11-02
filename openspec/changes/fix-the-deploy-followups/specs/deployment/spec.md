@@ -51,3 +51,31 @@ With backups on, a converge SHALL NOT generate a secret that encrypts stored cop
 #### Scenario: a check {#deployment/FR-211/S4}
 - **WHEN** `--check` reaches the backup secrets with a carrying file present and its secret file missing
 - **THEN** it does not refuse and writes nothing
+
+### Requirement: `deployment/FR-212` — a host that has converged refuses to replace a secret its data or logins depend on
+
+A row of `lagrange_generated_secrets` marked `irreplaceable` holds stored data or a login the host cannot reset by writing its file. When `lagrange_restore_env_file` exists and a marked row has no secret file, a converge that is not a restore SHALL stop before any secret is generated, after renamed files have been adopted, and name each secret and the environment file, the escrow and the restore page. An unmarked row SHALL NOT stop it, a host without that file SHALL still generate, a restore SHALL NOT refuse here, and `--check` SHALL NOT refuse.
+
+#### Scenario: a marked secret is missing {#deployment/FR-212/S1}
+- **WHEN** a converge reaches the generated secrets with the release environment present and a marked row's file missing
+- **THEN** it fails naming that secret, the file, the escrow and the restore page, no secret file is written, and the environment is unchanged
+
+#### Scenario: a renamed file still counts as held {#deployment/FR-212/S2}
+- **WHEN** a marked row's file is missing and its former file under `lagrange_env_renames` exists
+- **THEN** the file is adopted, the converge does not refuse, and the row keeps the former value
+
+#### Scenario: only unmarked rows are missing {#deployment/FR-212/S3}
+- **WHEN** the release environment is present, every marked file is present and an unmarked file is missing
+- **THEN** it does not refuse, the unmarked secret is generated, and each marked secret keeps its value
+
+#### Scenario: a fresh host {#deployment/FR-212/S4}
+- **WHEN** a converge reaches the generated secrets with no release environment and no secret file
+- **THEN** it does not refuse and every secret is generated
+
+#### Scenario: a check {#deployment/FR-212/S5}
+- **WHEN** `--check` reaches the generated secrets with the release environment present and a marked file missing
+- **THEN** it does not refuse and writes nothing
+
+#### Scenario: a restore {#deployment/FR-212/S6}
+- **WHEN** a restore reaches the generated secrets with the environment it seeded present and a marked file the escrow lacks
+- **THEN** this refusal does not fire, and `lagrange_restore_required_secrets` stays the restore's guard

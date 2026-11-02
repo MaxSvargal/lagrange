@@ -29,3 +29,7 @@
 ## 8. Backup passphrases on a plain converge
 
 - [x] 8.1 Refuse before generating where the carrying file exists; verify `deployment/FR-211/S1`, `deployment/FR-211/S2`, `deployment/FR-211/S3`, `deployment/FR-211/S4`; oracle: a local play over the real task file.
+
+## 9. Generated secrets on a plain converge
+
+- [ ] 9.1 Refuse before generating where the release environment exists and a marked row has no file; verify `deployment/FR-212/S1`, `deployment/FR-212/S2`, `deployment/FR-212/S3`, `deployment/FR-212/S4`, `deployment/FR-212/S5`, `deployment/FR-212/S6`; oracle: a local play over the real task file.
