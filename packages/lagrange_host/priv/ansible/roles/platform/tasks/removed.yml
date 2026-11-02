@@ -1,18 +1,9 @@
-- name: The products this host was converged for
-  ansible.builtin.find:
-    paths: /etc
-    patterns: production-host
-    recurse: true
-    depth: 2
-  register: lagrange_marked
-  check_mode: false
+- name: The products this host carries
+  ansible.builtin.import_tasks: marked_products.yml
 
-- name: The products no longer listed
+- name: The products the inventory retires
   ansible.builtin.set_fact:
-    lagrange_removed_products: >-
-      {{ lagrange_marked.files | map(attribute='path') | map('dirname') | map('basename')
-      | reject('in', lagrange_host_products | map(attribute='name') | list + [lagrange_host_marker | dirname | basename])
-      | sort | list }}
+    lagrange_removed_products: "{{ lagrange_unlisted_products | select('in', lagrange_products_removed) | list }}"
 
 - name: Each removed product's units stop and stay disabled
   ansible.builtin.shell:

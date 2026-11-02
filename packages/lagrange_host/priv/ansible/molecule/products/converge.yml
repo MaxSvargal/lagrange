@@ -8,6 +8,24 @@
     lagrange_release_name: demo
     lagrange_caddy_src: "{{ playbook_dir }}/files/Caddyfile"
   tasks:
+    - name: A product neither listed nor retired stops the converge
+      block:
+        - name: The refusal
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: foreign_products.yml
+          vars:
+            lagrange_products_removed: []
+
+        - name: The refusal did not fire
+          ansible.builtin.fail:
+            msg: a converge went on past ghost
+      rescue:
+        - name: The refusal names the product
+          ansible.builtin.assert:
+            that: "'this host carries ghost' in ansible_failed_result.msg"
+            fail_msg: "{{ ansible_failed_result.msg }}"
+
     - name: The firewall, once for the host
       ansible.builtin.include_role:
         name: firewall
@@ -44,7 +62,7 @@
       loop_control:
         loop_var: product
 
-    - name: The products no longer listed stop
+    - name: The product the inventory retires stops
       ansible.builtin.include_role:
         name: platform
         tasks_from: removed.yml

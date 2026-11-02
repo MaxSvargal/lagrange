@@ -1,0 +1,11 @@
+- name: The products this host carries
+  ansible.builtin.import_tasks: marked_products.yml
+
+- name: A product the inventory neither lists nor removes stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_unlisted_products | difference(lagrange_products_removed) | length == 0
+    fail_msg: >-
+      this host carries {{ lagrange_unlisted_products | difference(lagrange_products_removed) | join(', ') }},
+      which this inventory neither lists nor removes. A converge would replace the shared files and stop its units.
+      Check the address, or name the product in lagrange_products_removed to retire it from this host.
+    quiet: true

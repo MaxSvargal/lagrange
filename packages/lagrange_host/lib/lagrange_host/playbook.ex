@@ -212,6 +212,13 @@ defmodule LagrangeHost.Playbook do
               apply:
                 tags: [always]
             tags: [always]
+          - name: A product the inventory neither lists nor removes stops the converge
+            ansible.builtin.include_role:
+              name: platform
+              tasks_from: foreign_products
+              apply:
+                tags: [always]
+            tags: [always]
           - name: The host's memory, which the budgets size against
             ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
             register: lagrange_meminfo
@@ -241,7 +248,7 @@ defmodule LagrangeHost.Playbook do
       Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end) <>
       """
         post_tasks:
-          - name: The units of a product no longer listed stop, and its data stays
+          - name: The units of a product the inventory retires stop, and its data stays
             ansible.builtin.include_role:
               name: platform
               tasks_from: removed

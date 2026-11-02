@@ -229,4 +229,28 @@ defmodule LagrangeHost.HostProductsTest do
       end
     end
   end
+
+  describe "deployment/FR-094/S8" do
+    @describetag scenario: "deployment/FR-094/S8"
+
+    test "the refusal runs before any role", %{tmp_dir: root} do
+      files = LagrangeHost.Playbook.derive(product(root, "{}\n"), root, [])
+      site = files["site.yml"]
+
+      {refusal, _} = :binary.match(site, "tasks_from: foreign_products")
+      {first_role, _} = :binary.match(site, "- name: Role ")
+      assert refusal < first_role
+    end
+
+    test "no role conditional embeds a template, which ansible-core refuses on a lookup's value" do
+      embedded = ~r/^\s*(?:when|that|changed_when|failed_when):\s*"?[^\n]*\{\{/m
+
+      offenders =
+        for file <- Path.wildcard(Path.join(LagrangeHost.priv(), "ansible/roles/*/tasks/*.yml")),
+            Regex.match?(embedded, File.read!(file)),
+            do: Path.relative_to(file, LagrangeHost.priv())
+
+      assert offenders == []
+    end
+  end
 end

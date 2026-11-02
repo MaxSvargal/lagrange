@@ -904,7 +904,10 @@ or dist ports overlap, before any change, naming both products and the
 port. Backups, restore drills and alerts SHALL cover every listed product
 and name the product. One product's database role and OS user SHALL NOT
 read another product's database, env file or state directory. A deploy or
-backup failure of one product SHALL NOT stop or roll back another's.
+backup failure of one product SHALL NOT stop or roll back another's. A
+converge SHALL NOT stop a product on the host's marker alone: retiring one
+is named in the inventory, and a marker the inventory does not name stops
+the converge before any change.
 
 #### Scenario: two products converge side by side {#deployment/FR-094/S1}
 
@@ -941,9 +944,15 @@ backup failure of one product SHALL NOT stop or roll back another's.
 
 #### Scenario: a product removed from the inventory keeps its data {#deployment/FR-094/S7}
 
-- **WHEN** a product is removed from `lagrange_products` and the host converges
+- **WHEN** a product is named in `lagrange_products_removed` and the host converges
 - **THEN** its units stop and are disabled
 - **AND** its database, state directory and backups stay, and the converge prints their paths
+
+#### Scenario: a converge meets a product its inventory does not name {#deployment/FR-094/S8}
+
+- **WHEN** a host carries the production marker of a product the inventory neither lists nor names in `lagrange_products_removed`
+- **THEN** the converge stops before any change and names that product
+- **AND** the product's units, the shared files and the firewall stay as they were
 
 ### Requirement: `deployment/FR-095` — a product's host playbook is derived from its extensions
 

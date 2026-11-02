@@ -1,6 +1,7 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
+lagrange_products_removed: []
 lagrange_release_root: "/opt/{{ lagrange_product }}/current"
 lagrange_release_module: "{{ lagrange_product.split('_') | map('capitalize') | join }}.Release"
 lagrange_release_bin: "{{ lagrange_release_root }}/bin/{{ lagrange_release_name }}"
@@ -47,7 +48,7 @@ lagrange_platform_hardening:
   - ProtectHome=tmpfs
   - "BindPaths=/run/user/{{ lagrange_uid }}"
   - PrivateTmp=true
-  - "ReadWritePaths=/var/lib/{{ lagrange_product }} /run/{{ lagrange_product }}-db /opt/{{ lagrange_product }}"
+  - "ReadWritePaths=/var/lib/{{ lagrange_product }} -/run/{{ lagrange_product }}-db /opt/{{ lagrange_product }}"
   - "Environment=PATH={{ lagrange_agent_cli_prefix }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   - "Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_uid }}"
   - "Environment=RELEASE_TMP={{ lagrange_release_tmp }}"
