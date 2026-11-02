@@ -2,7 +2,7 @@ The lines run in this order, one at a time, because each builds on the last: the
 
 ## 1. Real-kernel probe
 
-- [ ] 1.1 On a throwaway Ubuntu 24.04 VM, never the shared host, load two profiles attaching `/usr/bin/unshare` under `kernel.apparmor_restrict_unprivileged_userns=1` and record what `unshare --user --map-auto --map-root-user` does for each account, with `dmesg`, then record the same with the owner's profile alone and a guest's account; oracle: `design.md`'s "Probe result" holds both outputs, and if the second fails the design moves to a machine-named profile and is revised before line 2.
+- [x] 1.1 On a throwaway Ubuntu 24.04 VM, never the shared host, load two profiles attaching `/usr/bin/unshare` under `kernel.apparmor_restrict_unprivileged_userns=1` and record what `unshare --user --map-auto --map-root-user` does for each account, with `dmesg`, then record the same with the owner's profile alone and a guest's account; oracle: `design.md`'s "Probe result" holds both outputs, and if the second fails the design moves to a machine-named profile and is revised before line 2.
 
 ## 2. The serving link
 

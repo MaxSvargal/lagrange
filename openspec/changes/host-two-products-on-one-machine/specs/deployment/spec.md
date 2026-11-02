@@ -69,7 +69,7 @@ An inventory with `lagrange_host_guests` SHALL make its product the host owner. 
 #### Scenario: a guest loads no profile on a shared binary {#deployment/FR-202/S13}
 
 - **WHEN** `shop` converges as a guest
-- **THEN** it writes no profile under `/etc/apparmor.d`, and `unshare --user --map-auto --map-root-user` as `shop`'s account passes its read-back
+- **THEN** it writes no profile under `/etc/apparmor.d`, and `unshare --user --map-auto --map-root-user setpriv --reuid=1000 --regid=1000 --clear-groups id -u` as `shop`'s account prints `1000`
 
 #### Scenario: two profiles on one binary refuse {#deployment/FR-202/S14}
 

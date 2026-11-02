@@ -94,11 +94,41 @@ Rejected. Each product writing the machine files with merged content needs both 
 
 ### AppArmor: one writer, and a probe first
 
-Every slot starts through `/usr/bin/unshare` (`platform/templates/product@.service.j2:13`), under `kernel.apparmor_restrict_unprivileged_userns=1`, and a slot gets its user namespace from a profile attached by path, `profile <p>-unshare /usr/bin/unshare flags=(unconfined)`. `confinement` runs once per inventory, so same-inventory hosting never loaded two, and `apparmor_profiles.yml:42-47` only checks "loaded". From memory of the kernel's `find_attach`, two equal-length attachments conflict and neither attaches, in which case a guest loading its own profile leaves running BEAMs alive and fails Axonn's next start. That is a recollection, not a result, and Docker cannot show it.
+Every slot starts through `/usr/bin/unshare` (`platform/templates/product@.service.j2:13`), under `kernel.apparmor_restrict_unprivileged_userns=1`, and a slot gets its user namespace from a profile attached by path, `profile <p>-unshare /usr/bin/unshare flags=(unconfined)`. `confinement` runs once per inventory, so same-inventory hosting never loaded two, and `apparmor_profiles.yml:42-47` only checks "loaded". The probe below shows that two equal attachments conflict and neither attaches, and that the fault does not show on `unshare`'s exit code or a unit's state, which is why the read-backs here look at what the namespace can do.
 
-The decision holds whichever way the probe comes out, because it is simpler in both cases. The owner is the only writer of profiles attached to a shared binary, and a guest sets `lagrange_aa_profile_files: []`. The owner's profile holds no product-specific path, so it should serve the guest's account too. A guest's read-back runs `unshare --user --map-auto --map-root-user` as its own account. The owner's read-back fails when more than one file in `/etc/apparmor.d` attaches `/usr/bin/unshare`, naming them (`deployment/FR-202/S14`).
+The owner is the only writer of profiles attached to a shared binary, and a guest sets `lagrange_aa_profile_files: []`. The owner's profile holds no product-specific path and serves the guest's account, so one shared profile stays and no machine-named profile is needed. A guest's read-back runs `unshare --user --map-auto --map-root-user setpriv --reuid=1000 --regid=1000 --clear-groups id -u` as its own account and expects `1000`, the call `confinement/tasks/rootless_sandbox.yml:36-38` already makes. The owner's read-back fails when more than one file in `/etc/apparmor.d` attaches `/usr/bin/unshare`, naming them (`deployment/FR-202/S14`).
 
-**Probe result.** Not run. Task 1.1 runs it on a throwaway Ubuntu 24.04 VM (`ops/host/MEASURED.md:28` records 24.04.5 on the target), never on the shared host. It records (a) what `unshare` does for each account with two attaching profiles under restrict=1, with `dmesg`, and (b) whether the owner's profile alone lets the guest's account pass. If (b) fails, this design moves to a machine-named profile and is revised before line 2 starts. Whatever (a) shows, the single writer stands. The result replaces this paragraph. The target's own check is the Axonn restart in migration step 6.
+**Probe result.** Run on a throwaway x86_64 Ubuntu 24.04.5 VM, QEMU TCG with 2 vCPUs and 3 GB, on kernels `6.8.0-139-generic` (the release Axonn's `ops/host/MEASURED.md:29` records on the target) and `6.8.0-147-generic` (the cloud image's), with AppArmor parser 4.0.1 and the real `product-unshare.j2`. Both kernels gave the same outcome in every state. `probe/run-on-macos.sh` boots it and `probe/apparmor-attachment.sh` makes the observations. `usable` means `setpriv --reuid=1000` printed `1000` and a nested `unshare --net` succeeded inside the namespace. Each row is the same for `axonn` and `shop`, from a shell and from a unit carrying `ProtectSystem=full`, `ProtectHome=tmpfs` and `PrivateTmp=true`.
+
+| Files attaching `/usr/bin/unshare` | Label inside the namespace | `unshare` exit, unit state | `usable` |
+|---|---|---|---|
+| none | `unprivileged_userns (enforce)` | 0, active | no |
+| `axonn-unshare` | `axonn-unshare (unconfined)` | 0, active | yes |
+| `axonn-unshare`, `shop-unshare` | `unprivileged_userns (enforce)` | 0, active | no |
+| `axonn-unshare`, after `apparmor_parser -R` on the other | `axonn-unshare (unconfined)` | 0, active | yes |
+
+With two files, on either account, with the pid left out of `dmesg`:
+
+```
+$ runuser -u axonn -- /usr/bin/unshare --user --map-auto --map-root-user -- /usr/local/bin/probe-slot-body true  rc=0
+  uid=0 label=unprivileged_userns (enforce) usable=no
+  second_uid: setpriv: setresuid failed: Operation not permitted
+  netns: unshare: unshare failed: Operation not permitted
+  dmesg: apparmor="AUDIT" operation="userns_create" class="namespace" info="Userns create - transitioning profile" profile="unconfined" comm="unshare" requested="userns_create" target="unprivileged_userns"
+```
+
+With the owner's profile alone, on the guest's account:
+
+```
+$ runuser -u shop -- /usr/bin/unshare --user --map-auto --map-root-user -- /usr/local/bin/probe-slot-body true  rc=0
+  uid=0 label=axonn-unshare (unconfined) usable=yes
+  second_uid: 1000
+  netns: ok
+```
+
+The conflict is real, and nothing names it: loading the second file returns 0, and `dmesg` holds no conflict line, only the fallback's `userns_create` record. A slot already running through the load keeps its process, its label and `usable=yes`. A slot started afterwards comes up `active` under the fallback, so a bare `unshare --user --map-auto --map-root-user` exits 0 with uid 0 in the broken state and cannot be the read-back. Removing the second profile restores the next start without reloading the first.
+
+A real BEAM was not run under the fallback, so what a release does there is unobserved. The stand-in shows the namespace denying the sandbox launcher's first call. The target's own check is the label read at migration step 6.
 
 `LagrangeHost.Molecule` is Docker. Its `lima` user and `LIMA_SSH_*` settings are filled from the container's port (`molecule.ex:56`, `:209-211`), so the repository holds no real-kernel path and the probe needs its own VM.
 
@@ -360,7 +390,7 @@ Each point the review left unverified, and how this design settles it.
 
 | Point | Settled by |
 |---|---|
-| Whether two attaching profiles conflict on a real kernel | Task 1.1. The single writer stands either way |
+| Whether two attaching profiles conflict on a real kernel | Closed by the probe. They conflict, and the owner's profile serves a guest's account |
 | Whether a glob double-imports a site | Closed. There is no glob |
 | Whether Axonn's production runs the reconciler | Closed from Axonn's repository: off on a fresh host, and the host's existing env value is read at migration step 4. The owner's reload holds with it on |
 | Whether `srv0` moves with a guest's site | Task 8.4 |
@@ -398,7 +428,7 @@ Waits until Axonn is stable on the shared host. Each step uses the standard path
 3. Measure on the target, for each tier: `memory.current` and `memory.peak` under Axonn's normal load, a media job and a cutover peak with both slots, setup and a build. Measure per-database connections, `df` and `pgbackrest info`. Adjust the numbers until each row covers its measurement, before any limit is set. This is the first real data the budget gets.
 4. Read `LAGRANGE_CADDY_RECONCILER` from the host's env file, to know whether the after-reload pass will run.
 5. Operator: DNS for `reelsberry.axonn.io` at the target.
-6. Add Reelsberry's row and `ops/caddy/sites/reelsberry.caddy` to Axonn's repository, moving Reelsberry's Caddyfile there with literal values and Reelsberry's own health path, and setting `memory_high` only. Converge. Check with the probe that Axonn kept serving through it, then restart one Axonn slot through a normal deploy and confirm it starts. A profile fault shows here and not on the next reboot.
+6. Add Reelsberry's row and `ops/caddy/sites/reelsberry.caddy` to Axonn's repository, moving Reelsberry's Caddyfile there with literal values and Reelsberry's own health path, and setting `memory_high` only. Converge. Check with the probe that Axonn kept serving through it, then restart one Axonn slot through a normal deploy, confirm it starts, and read `/proc/<MainPID>/attr/current` as `axonn-unshare (unconfined)`, because a slot under the fallback profile also reports active. A profile fault shows here and not on the next reboot.
 7. Reelsberry moves its pin with `mix lagrange.upgrade`, sets `lagrange_host_owner: axonn`, and runs `mix host.escrow_init` if its repository has none.
 8. Reelsberry converges, stops at the named read-back, runs `mix host.deploy --no-start`, converges to completion, then runs `mix host.deploy`.
 9. Run the `escrow` tag from each repository. Commit each file in its own repository.
