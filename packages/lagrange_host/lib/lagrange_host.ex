@@ -129,6 +129,7 @@ defmodule LagrangeHost do
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
+      {"ANSIBLE_COLLECTIONS_PATH", Path.join(Path.dirname(playbook), ".collections")},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release},

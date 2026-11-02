@@ -83,6 +83,16 @@ The only remote is GitHub. `gh api repos/GravitinoUp/lagrange` says `mirror_url:
 
 The task named two tests. The rule found seven async modules that commit: three in the engine (`agent_run_stranded` too, whose `@tag :committing` sits on one property), hosting's `concurrent_allocation`, two test kit examples, and kernel's `committing_tenant`. All but the last move to `async: false`, since an example teaches what it does. `testing/FR-083/S1` grades a committing test running beside an async sandboxed one, so that file stays async and is the `async_commit` seam's only row, and `testing/FR-926` says so. The rule reads the AST per innermost module, because that file holds two modules and a comment naming a tag is not a tag. It looks at the helpers by name, `@moduletag`/`@tag :committing`, `Sandbox.mode(_, :auto)` and `{:shared, _}`, `Sandbox.checkout(_, sandbox: false)` and `unboxed_run`. A test whose helper lives in its case template is out of its reach.
 
+### D15. What the first remote run found
+
+Run 41357716927 failed at the starter's `host.converge --syntax-check`, with `couldn't resolve module/action 'ansible.posix.mount'`. `LagrangeHost.Tools` installs the pinned collections beside the playbook, and only a product's own `ansible.cfg` told Ansible to read them, so a starter worked only on a laptop whose `~/.ansible/collections` already held them. `LagrangeHost.converge` now sets `ANSIBLE_COLLECTIONS_PATH` to where `Tools` installs. An empty `ANSIBLE_HOME` reproduces the failure locally and passes with the fix.
+
+The same run spent 83 minutes before the test lanes on the runner's four CPUs (`boundary.packages` 4021s, `sobelow` 2315s, `packages compile alone` 2047s, overlapping), so `timeout-minutes` goes from 90 to 350. Each run costs hours of a private repository's Actions minutes, and whether the pull request trigger is worth that is the owner's call. Rejected: a laptop-sized self-hosted runner, since 0 are registered and the point is enforcement that does not need a laptop.
+
+### D16. The volume leak is the starter's database
+
+`Ops.Starter.boot!` ran the Postgres image with `--rm` and removed it with `docker rm -f`, and a removal that beats the exit keeps the volume the image declares at `/var/lib/postgresql`. Of the 57 dangling anonymous volumes on the machine, 55 hold a database named `my_product_dev` and 2 are empty. The starter's database now lives on tmpfs, as the test kit's does, so it has no volume to leak even when the process dies, and the removal says `-v`. `testing/FR-933` holds every `docker rm` to `-v`, so the test kit's shared server and the Molecule container moved too, though neither was the source. Existing volumes stay until their owner removes them.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

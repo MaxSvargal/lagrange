@@ -19,7 +19,7 @@ concurrency:
 jobs:
   prepush:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 350
     env:
       GIT_TERMINAL_PROMPT: "0"
       GIT_SSH_COMMAND: ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new
@@ -43,6 +43,8 @@ jobs:
       - run: mix local.rebar --force --if-missing
       - run: mix deps.get
       - run: mix archive.install hex phx_new --force
+      # Parallel Molecule prereruns race creating this directory on an empty home.
+      - run: mkdir -p ~/.ansible/collections/ansible_collections
       - run: mix prepush
       - name: Keep the catch ledger (verification/FR-078)
         if: always()
