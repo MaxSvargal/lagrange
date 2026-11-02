@@ -19,8 +19,13 @@ defmodule LagrangeTestKit.Database do
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"
   @owner_label "lagrange.test.owner"
+  @old_server_label "axonn.test.server"
+  @old_owner_label "axonn.test.owner"
+  @old_worktree_label "axonn.worktree"
   @run_prefix "lagrange_test_"
+  @old_run_prefix "axonn_test_"
   @template_prefix "lagrange_tpl_"
+  @old_template_prefix "axonn_tpl_"
   @role_lock "lagrange_test_roles"
   @template_idle_seconds 3 * 24 * 3600
   @idle_minutes 30
@@ -610,7 +615,9 @@ defmodule LagrangeTestKit.Database do
   @doc """
   Removes the test servers whose owning run is gone and drops, on the shared
   server, dead runs' databases and the templates `stale_templates/3` names,
-  keeping those `live.()` returns. Never raises.
+  keeping those `live.()` returns. An old pin's servers, databases and templates
+  go the same way under its `axonn` names, and a container under its worktree
+  label once it has exited. Never raises.
   """
   @spec reap((-> MapSet.t())) :: :ok
   def reap(live) do
@@ -635,10 +642,18 @@ defmodule LagrangeTestKit.Database do
     :exit, _ -> :ok
   end
 
-  defp reap_servers do
-    for {id, owner} <- servers("#{@server_label}=own", @owner_label),
+  @doc false
+  def reap_servers(run \\ &System.cmd/3) do
+    for {server, owner} <- [{@server_label, @owner_label}, {@old_server_label, @old_owner_label}],
+        {id, owner} <- servers("#{server}=own", owner, run),
         owner_gone?(owner),
-        do: remove_server(id)
+        do: remove_server(id, run)
+
+    for {id, _worktree} <- servers(@old_worktree_label, @old_worktree_label, run),
+        match?({:exited, _}, server_state(id, run)),
+        do: remove_server(id, run)
+
+    :ok
   end
 
   defp owner_gone?(owner) do
@@ -648,10 +663,10 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp servers(filter, label) do
+  defp servers(filter, label, run) do
     format = "{{.ID}}\t{{.Label \"#{label}\"}}"
 
-    case docker(["ps", "-a", "--filter", "label=#{filter}", "--format", format], &System.cmd/3) do
+    case docker(["ps", "-a", "--filter", "label=#{filter}", "--format", format], run) do
       {:ok, out} ->
         for line <- String.split(out, "\n", trim: true),
             [id, value] <- [String.split(line, "\t")],
@@ -675,15 +690,17 @@ defmodule LagrangeTestKit.Database do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{name}" WITH \(FORCE\)))
     end
 
-    templates =
-      for [name, true, used] <- rows,
-          String.starts_with?(name, @template_prefix),
-          do: {name, used}
-
-    case stale_templates(templates, live, System.os_time(:second)) do
+    case stale_templates(templates(rows), live, System.os_time(:second)) do
       [] -> :ok
       stale -> Enum.each(stale, &drop_template(server, &1))
     end
+  end
+
+  @doc false
+  def templates(rows) do
+    for [name, true, used] <- rows,
+        String.starts_with?(name, [@template_prefix, @old_template_prefix]),
+        do: {name, used}
   end
 
   @doc """
@@ -694,7 +711,7 @@ defmodule LagrangeTestKit.Database do
   def dead_run_databases(names, alive?) do
     for name <- names,
         [_, pid] <- [
-          Regex.run(~r/\A#{@run_prefix}(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
+          Regex.run(~r/\A(?:#{@run_prefix}|#{@old_run_prefix})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
         ],
         not alive?.(String.to_integer(pid)),
         do: name
@@ -747,10 +764,11 @@ defmodule LagrangeTestKit.Database do
   Docker cannot say or the container does not exist.
   """
   def server_state(id) do
-    case docker(
-           ["inspect", "--format", "{{.State.Running}}\t{{.State.FinishedAt}}", id],
-           &System.cmd/3
-         ) do
+    server_state(id, &System.cmd/3)
+  end
+
+  defp server_state(id, run) do
+    case docker(["inspect", "--format", "{{.State.Running}}\t{{.State.FinishedAt}}", id], run) do
       {:ok, out} -> parse_state(String.trim(out))
       :error -> :unknown
     end
@@ -769,9 +787,13 @@ defmodule LagrangeTestKit.Database do
 
   @doc "Removes a test server and any anonymous volume it mounted."
   def remove_server(id) do
-    volumes = anonymous_volumes(id, &System.cmd/3)
-    docker(["rm", "-f", "-v", id], &System.cmd/3)
-    if volumes != [], do: docker(["volume", "rm" | volumes], &System.cmd/3)
+    remove_server(id, &System.cmd/3)
+  end
+
+  defp remove_server(id, run) do
+    volumes = anonymous_volumes(id, run)
+    docker(["rm", "-f", "-v", id], run)
+    if volumes != [], do: docker(["volume", "rm" | volumes], run)
     :ok
   end
 
