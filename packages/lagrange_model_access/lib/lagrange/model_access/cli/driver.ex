@@ -7,10 +7,9 @@ defmodule Lagrange.ModelAccess.Cli.Driver do
   a run. A test double fakes launching a process, not the accounting, so
   `invoke/3` returns events, never a usage map.
 
-  `Lagrange.ModelAccess.Cli` is the real implementation. Wiring it is a
-  deployment decision
-  (`config :lagrange_engine, Lagrange.Engine.Roles.Model, delegated_driver:`);
-  an unwired host gets
+  `Lagrange.ModelAccess.Cli` is the real implementation and the default
+  (`config :lagrange_engine, Lagrange.Engine.Roles.Model, delegated_driver:`
+  names another). A harness with no driver gets
   `{:error, {:backend_not_wired, :delegated_cli}}`, and
   `Lagrange.Engine.Roles.Model.Guard` refuses to boot a host with no driver.
 
