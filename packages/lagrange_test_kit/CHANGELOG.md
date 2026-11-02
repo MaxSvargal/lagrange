@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The watchdog names what each open module is doing instead of what last started, so a finished test is no longer named as the hang (`testing/FR-922`).
 - A whole `:exclusive` claim on a `{:machine, _}` share is refused and names the share: as the module loads under `use LagrangeTestKit.Shares` or a case template's default `using`, and at the claim for every other path. A numeric claim stands (`testing/FR-937`).
 - `LagrangeTestKit.migration_paths/0` includes the standalone migration only for a product whose project resource is the standalone one, so a host product's suite no longer fails with 42P07 on `hosting_projects` (`testing/FR-920`).
 - `LagrangeTestKit.start_platform/1` starts a product's suite from its definition (`testing/FR-920`), and `use LagrangeTestKit.DataCase, repo: {Module, :function}` resolves the repo at run time.
