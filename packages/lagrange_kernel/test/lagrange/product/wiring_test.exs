@@ -301,6 +301,30 @@ defmodule Lagrange.Product.WiringTest do
            )
   end
 
+  @tag subject: "platform/FR-090/own-work-in-a-helper-fails"
+  test "a helper with work of its own exits non-zero, names the line and writes nothing", %{
+    product: product
+  } do
+    helper = """
+    ExUnit.configure(max_cases: 1)
+    LagrangeTestKit.start(after: fn -> ProductApp.Seeds.run() end)
+    """
+
+    write(product, %{
+      "apps/product_app/lib/product_app/product.ex" => @definition,
+      "apps/product_app/test/test_helper.exs" => helper
+    })
+
+    config = File.read!(Path.join(product, "config/config.exs"))
+    {stderr, status} = upgrade_exit(product)
+
+    assert status == {:shutdown, 1}
+    assert stderr =~ "apps/product_app/test/test_helper.exs:2"
+    assert File.read!(Path.join(product, "apps/product_app/test/test_helper.exs")) == helper
+    assert File.read!(Path.join(product, "config/config.exs")) == config
+    assert File.exists?(Path.join(product, "lagrange.exs"))
+  end
+
   @tag subject: "platform/FR-090/an-upgrade-with-nothing-left-returns"
   test "the upgrade returns when no source names lagrange.exs", %{product: product} do
     ExUnit.CaptureIO.capture_io(fn -> upgrade(product) end)
@@ -513,18 +537,35 @@ defmodule Lagrange.Product.WiringTest do
 
     @tag subject: "testing/FR-920/S3/test-alias-no-start"
     test "a suite with no test alias passing --no-start is named by its file", %{root: root} do
+      on_kit = "LagrangeTestKit.start_platform(product: Held.Product)\n"
+
       write(root, %{
-        "apps/held/test/test_helper.exs" => "",
+        "apps/held/test/test_helper.exs" => on_kit,
         "apps/held/mix.exs" => ~S'def aliases, do: [test: "test --no-start"]',
-        "apps/listed/test/test_helper.exs" => "",
+        "apps/listed/test/test_helper.exs" => on_kit,
         "apps/listed/mix.exs" => ~S'def aliases, do: [test: ["ecto.create", "test --no-start"]]',
-        "apps/bare/test/test_helper.exs" => "",
+        "apps/bare/test/test_helper.exs" => on_kit,
         "apps/bare/mix.exs" => ~S'def aliases, do: [precommit: "gatehouse.precommit"]',
+        "apps/requiring/test/test_helper.exs" =>
+          ~S'Code.require_file("../../bare/test/test_helper.exs", __DIR__)',
+        "apps/requiring/mix.exs" => ~S'def aliases, do: [test: "test --no-start"]',
         "mix.exs" => ~S'def aliases, do: [test: &test_each_app/1]'
       })
 
       assert [{"apps/bare/mix.exs", 1, message}] = Wiring.findings(root)
       assert message =~ "--no-start"
+    end
+
+    @tag subject: "testing/FR-920/S3/plain-exunit-keeps-its-start"
+    test "a suite on plain ExUnit needs no such alias, since its application must start", %{
+      root: root
+    } do
+      write(root, %{
+        "test/test_helper.exs" => "ExUnit.start()\n",
+        "mix.exs" => ~S'def aliases, do: [precommit: "gatehouse.precommit"]'
+      })
+
+      assert Wiring.findings(root) == []
     end
   end
 

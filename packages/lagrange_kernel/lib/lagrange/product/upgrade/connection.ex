@@ -4,23 +4,18 @@ if Code.ensure_loaded?(Igniter) do
     Moves a product to the one connection. Its wiring facts move from config to its
     definition (`platform/FR-102`), each key equal to a package's default goes
     (`platform/FR-079`), its `Application` starts `Lagrange.Platform` (`platform/FR-086`), its
-    test helper calls `LagrangeTestKit.start_platform/1` under a `test` alias passing
-    `--no-start` (`testing/FR-920`), and its `runtime.exs` reads the name table
-    (`platform/FR-087`). What it cannot rewrite it names in a notice, with the replacement.
+    test helper moves to the kit's one entry (`testing/FR-920`), and its `runtime.exs` reads the
+    name table (`platform/FR-087`). What it cannot prove redundant stays, and what it cannot
+    rewrite fails the upgrade with its file and line (`platform/FR-090`).
     """
 
+    alias Lagrange.Product.Info
     alias Lagrange.Product.Names
     alias Lagrange.Product.Upgrade
+    alias Lagrange.Product.Upgrade.ConfigPrune
+    alias Lagrange.Product.Upgrade.Defaults
+    alias Lagrange.Product.Upgrade.TestHelper
     alias Sourceror.Zipper
-
-    @typedoc "Where a config value sits: an application key, or one option under it."
-    @type place :: {atom(), term()} | {atom(), term(), atom()}
-
-    @typedoc """
-    What a package answers when a product sets nothing. `suite` holds what only a suite gets, so
-    a value equal to it goes from `config/test.exs` alone.
-    """
-    @type defaults :: %{shipped: %{place() => term()}, suite: %{place() => term()}}
 
     @engine Module.concat(["Lagrange.Engine"])
     @facts %{
@@ -29,146 +24,262 @@ if Code.ensure_loaded?(Igniter) do
       {:lagrange_kernel, Lagrange.Tenancy.Lifecycle, :participants} => [:tenancy, :participants],
       {:lagrange_kernel, Lagrange.Platform, :product_name} => [:identity, :name]
     }
-    @former_keys [{:lagrange_resource, :repo}]
-    @suite_connects ~w(username password hostname port database pool pool_size)a
     @test_repo Module.concat(["Lagrange.Platform.TestRepo"])
     @platform_application [:Lagrange, :Platform, :Application]
     @platform_app_name "Lagrange.Platform.Application"
-    @former_call ~r/Lagrange\.Platform\.Application\.(?:boot!|children|oban_config)\(|\bApplication\.(?:boot!|children|oban_config)\(|\bboot!\(|start_platform\?/
+    @former_functions ~w(boot! children oban_config)a
+    @env_readers ~w(get_env fetch_env!)a
     @application_alias ~r/^\s*alias Lagrange\.Platform\.Application\n/m
     @start_for_real ~r/Application\.put_env\(:(\w+), :start_platform\?, true\)/
-    @hand_tree [
-      Module.concat(["AshOban"]),
-      Module.concat(["Oban"]),
-      Module.concat(["Oban.Plugins.Cron"]),
-      Module.concat(["Phoenix.PubSub"]),
-      Module.concat(["Supervisor"]),
-      Lagrange.Platform.Supervisor,
-      Lagrange.Platform.PubSub,
-      @test_repo,
-      Module.concat(["TestRepo"]),
-      Lagrange.Tenancy.FairEngine,
-      @engine,
-      Module.concat(["Lagrange.Engine.Config"]),
-      Module.concat(["Lagrange.Engine.Supervisor"]),
-      Module.concat(["Lagrange.Engine.TestSupervisor"]),
-      Module.concat(["Lagrange.Storage.Extension"])
-    ]
-    @derived_by_kit ~w(migrations template build after repos sandbox storage)a
 
     @doc """
     Applies the move. `defaults` is what the installed packages answer unless given.
     """
-    @spec migrate(Igniter.t(), defaults() | nil) :: Igniter.t()
+    @spec migrate(Igniter.t(), ConfigPrune.tables() | nil) :: Igniter.t()
     def migrate(igniter, defaults \\ nil) do
       {igniter, products} = Upgrade.products(igniter)
+      named = named_product(igniter)
 
-      case products do
-        [product | _] ->
-          connect(igniter, product, defaults || installed_defaults())
-
-        [] ->
+      case {products, named in products} do
+        {[], _named?} ->
           Igniter.add_notice(
             igniter,
             "No module in lib/ uses `Lagrange.Product`, so the connection stays as it is."
           )
+
+        {[product], _named?} ->
+          connect(igniter, product, defaults || Defaults.installed(product))
+
+        {_many, true} ->
+          connect(igniter, named, defaults || Defaults.installed(named))
+
+        {many, false} ->
+          Igniter.add_issue(igniter, several_products(igniter, many))
       end
+    end
+
+    defp named_product(igniter) do
+      Enum.find_value(rows(igniter), fn
+        %{app: :lagrange_kernel, key: :product, node: node} ->
+          case ConfigPrune.literal(node) do
+            {:ok, product} -> product
+            :error -> nil
+          end
+
+        _row ->
+          nil
+      end)
+    end
+
+    defp several_products(igniter, products) do
+      places = Enum.map(products, &place(igniter, &1))
+
+      "#{Enum.join(places, ", ")} each use `Lagrange.Product`. Name the one this upgrade " <>
+        "connects with `config :lagrange_kernel, product: MyApp.Product`."
     end
 
     defp connect(igniter, product, defaults) do
-      repo = repo(igniter)
+      {igniter, repo} = repo(igniter)
 
-      igniter
+      {helped, on_kit?} =
+        igniter |> report_role(product, repo) |> TestHelper.migrate(product, repo)
+
+      helped
       |> declare_facts(product)
-      |> prune_config(repo, defaults)
+      |> prune_config(product, repo, defaults, on_kit?)
       |> name_repo(repo)
-      |> rewrite_application(product)
-      |> rewrite_helpers(product)
+      |> rewrite_application(product, repo)
       |> rename_test_repo(repo)
       |> runtime_call(product)
-      |> report_role(repo)
     end
 
-    defp config_paths(igniter) do
-      for source <- Rewrite.sources(igniter.rewrite),
-          path = Rewrite.Source.get(source, :path),
-          path =~ ~r{(^|/)config/[^/]+\.exs$},
-          do: path
-    end
+    defp rows(igniter, repo \\ nil), do: igniter |> ConfigPrune.read(repo) |> ConfigPrune.rows()
 
-    defp env_file(path), do: Path.basename(path, ".exs")
-
-    defp quoted(igniter, path),
-      do: igniter.rewrite |> Rewrite.source!(path) |> Rewrite.Source.get(:quoted)
-
-    # `config app, key, value` and `config app, key: value`, as `{app, key, value_node}`.
-    defp config_rows({:config, _, [app, key, value]}),
-      do: with({:ok, app} <- literal(app), {:ok, key} <- literal(key), do: [{app, key, value}])
-
-    defp config_rows({:config, _, [app, pairs]}) do
-      with {:ok, app} <- literal(app),
-           [_ | _] = pairs <- pairs(pairs) do
-        for {key, value} <- pairs, {:ok, key} <- [literal(key)], do: {app, key, value}
-      end
-    end
-
-    defp config_rows(_node), do: []
-
-    defp all_rows(igniter, paths) do
-      for path <- paths,
-          {_quoted, rows} =
-            Macro.prewalk(quoted(igniter, path), [], fn node, acc ->
-              {node, acc ++ List.wrap(rows(node))}
-            end),
-          {app, key, value} <- rows,
-          do: {path, app, key, value}
-    end
-
-    defp rows(node) do
-      case config_rows(node) do
-        rows when is_list(rows) -> rows
-        _not_literal -> []
-      end
-    end
+    defp root_files(igniter), do: igniter |> ConfigPrune.read() |> Map.get("config", %{})
 
     defp declare_facts(igniter, product) do
-      paths = Enum.reject(config_paths(igniter), &(env_file(&1) in ["test", "runtime"]))
+      files = root_files(igniter)
 
-      facts =
-        for {_path, app, key, value} <- all_rows(igniter, paths),
-            {option, node} <- pairs(value),
-            {:ok, option} <- [literal(option)],
-            target = @facts[{app, key, option}],
-            do: {target, node}
+      {moved, unfinished} =
+        files
+        |> Map.drop(["test.exs", "runtime.exs"])
+        |> Enum.flat_map(fn {_file, items} -> for %{app: _} = row <- items, do: row end)
+        |> fact_places()
+        |> Enum.map(&fact(&1, files))
+        |> Enum.split_with(&match?({:move, _place, _node}, &1))
+
+      places = MapSet.new(moved, &elem(&1, 1))
 
       igniter =
-        Enum.reduce(paths, igniter, &prune(&2, &1, fn place, _node -> @facts[place] != nil end))
+        for({:issue, message} <- unfinished, do: message)
+        |> Enum.reduce(igniter, &Igniter.add_issue(&2, &1))
 
-      facts
-      |> Enum.reduce(igniter, fn {target, node}, igniter ->
-        Spark.Igniter.set_option(igniter, product, target, node, &{:ok, Zipper.replace(&1, node)})
+      igniter =
+        files
+        |> Map.drop(["test.exs", "runtime.exs"])
+        |> Map.keys()
+        |> Enum.reduce(igniter, fn file, igniter ->
+          ConfigPrune.remove(igniter, Path.join("config", file), fn _line, place, _node ->
+            MapSet.member?(places, place)
+          end)
+        end)
+
+      moved
+      |> Enum.reduce(igniter, fn {:move, place, node}, igniter ->
+        Spark.Igniter.set_option(
+          igniter,
+          product,
+          @facts[place],
+          node,
+          &{:ok, Zipper.replace(&1, node)}
+        )
       end)
       |> move_payments(product)
     end
 
-    defp move_payments(igniter, product) do
-      {:ok, igniter, _module, stated} = Spark.Igniter.find(igniter, product, &stated_payments/2)
+    defp fact_places(rows) do
+      Enum.uniq(
+        for %{app: app, key: key, node: node} <- rows,
+            {option, _value} <- ConfigPrune.pairs(node),
+            {:ok, option} <- [ConfigPrune.literal(option)],
+            place = {app, key, option},
+            Map.has_key?(@facts, place),
+            do: place
+      )
+    end
 
-      case stated do
-        {:ok, node} ->
-          igniter
-          |> Igniter.Project.Module.find_and_update_module!(product, fn zipper ->
-            {:ok, drop_payments(zipper)}
-          end)
-          |> Spark.Igniter.set_option(product, [:billing, :payments], node)
+    # A fact moves when every environment the definition now answers reads the one literal. A suite
+    # with no row of its own reads the definition, so its silence is no difference.
+    defp fact(place, files) do
+      base = Map.drop(files, ["test.exs", "runtime.exs"])
 
-        :none ->
-          igniter
+      sites =
+        for env <-
+              base
+              |> ConfigPrune.envs()
+              |> Enum.reject(&(&1 == :test and own_test?(files, place))),
+            node = effective(base, env, place),
+            not (env == :test and is_nil(node)),
+            do: node
+
+      case sites |> Enum.map(&value_of/1) |> Enum.uniq() do
+        [{:ok, _value}] -> {:move, place, hd(sites)}
+        _differ -> {:issue, unmoved_fact(files, place)}
       end
     end
 
-    defp stated_payments(_module, zipper) do
-      with {:ok, body} <- identity_body(zipper),
+    defp own_test?(files, place), do: fact_rows(Map.get(files, "test.exs", []), place) != []
+
+    defp effective(base, env, place) do
+      base
+      |> ConfigPrune.sequence(env)
+      |> Enum.flat_map(&if ConfigPrune.active?(&1, env), do: option_nodes(&1, place), else: [])
+      |> List.last()
+    end
+
+    defp fact_rows(items, place) do
+      for %{app: _} = row <- items, _node <- option_nodes(row, place), do: row
+    end
+
+    defp option_nodes(row, {app, key, option} = place) do
+      cond do
+        row.app != app or row.key != key ->
+          []
+
+        :maybe in row.gate ->
+          [{:unknown_gate, place}]
+
+        true ->
+          for {name, node} <- ConfigPrune.pairs(row.node),
+              ConfigPrune.literal(name) == {:ok, option},
+              do: node
+      end
+    end
+
+    defp value_of(nil), do: :unset
+    defp value_of({:unknown_gate, _place}), do: :unreadable
+
+    defp value_of(node) do
+      case ConfigPrune.literal(node) do
+        {:ok, value} -> {:ok, value}
+        :error -> :unreadable
+      end
+    end
+
+    defp unmoved_fact(files, {_app, _key, option} = place) do
+      lines =
+        for {_file, items} <- files,
+            %{path: path, line: line} <-
+              fact_rows(items, place) |> Enum.concat(gated(items, place)),
+            uniq: true,
+            do: "#{path}:#{line}"
+
+      "#{Enum.join(Enum.sort(lines), ", ")} set `#{option}` differently between environments, " <>
+        "or to a value only config can hold, and the product definition holds one value. " <>
+        "Settle it by hand."
+    end
+
+    defp gated(items, {app, key, _option}) do
+      for %{app: ^app, key: ^key, gate: gate} = row <- items, :maybe in gate, do: row
+    end
+
+    defp move_payments(igniter, product) do
+      with {:ok, igniter, _module, stated} <-
+             Spark.Igniter.find(igniter, product, &stated_payments/2),
+           {:ok, igniter, _module, billed} <-
+             Spark.Igniter.find(igniter, product, &billed_payments/2) do
+        settle_payments(igniter, product, stated, billed)
+      else
+        {:error, igniter} ->
+          Igniter.add_issue(
+            igniter,
+            "#{place(igniter, product)} could not be read, so its `identity` was not checked " <>
+              "for `payments`. Move `payments` to `billing` by hand."
+          )
+      end
+    end
+
+    defp settle_payments(igniter, _product, :none, _billed), do: igniter
+
+    defp settle_payments(igniter, product, {:ok, node}, :none) do
+      igniter
+      |> drop_identity_payments(product)
+      |> Spark.Igniter.set_option(product, [:billing, :payments], node)
+    end
+
+    defp settle_payments(igniter, product, {:ok, node}, {:ok, held}) do
+      if Sourceror.to_string(held) == Sourceror.to_string(node) do
+        drop_identity_payments(igniter, product)
+      else
+        Igniter.add_issue(
+          igniter,
+          "#{path_of(igniter, product)}:#{Sourceror.get_line(node, 1)} names one provider in " <>
+            "`identity` and another in `billing`. Keep one in `billing` by hand."
+        )
+      end
+    end
+
+    defp path_of(igniter, module) do
+      {:ok, {_igniter, source, _zipper}} = Igniter.Project.Module.find_module(igniter, module)
+      source.path
+    end
+
+    defp place(igniter, module) do
+      {:ok, {_igniter, source, zipper}} = Igniter.Project.Module.find_module(igniter, module)
+      "#{source.path}:#{Sourceror.get_line(Zipper.node(zipper), 1)}"
+    end
+
+    defp drop_identity_payments(igniter, product) do
+      Igniter.Project.Module.find_and_update_module!(igniter, product, fn zipper ->
+        {:ok, drop_payments(zipper)}
+      end)
+    end
+
+    defp stated_payments(_module, zipper), do: payments_in(zipper, :identity)
+    defp billed_payments(_module, zipper), do: payments_in(zipper, :billing)
+
+    defp payments_in(zipper, section) do
+      with {:ok, body} <- section_body(zipper, section),
            {:ok, call} <-
              Igniter.Code.Function.move_to_function_call_in_current_scope(body, :payments, 1),
            {:ok, argument} <- Igniter.Code.Function.move_to_nth_argument(call, 0) do
@@ -179,7 +290,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp drop_payments(zipper) do
-      with {:ok, body} <- identity_body(zipper),
+      with {:ok, body} <- section_body(zipper, :identity),
            {:ok, call} <-
              Igniter.Code.Function.move_to_function_call_in_current_scope(body, :payments, 1) do
         Zipper.remove(call)
@@ -188,196 +299,126 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp identity_body(zipper) do
+    defp section_body(zipper, section) do
       with {:ok, zipper} <-
-             Igniter.Code.Function.move_to_function_call_in_current_scope(zipper, :identity, 1) do
+             Igniter.Code.Function.move_to_function_call_in_current_scope(zipper, section, 1) do
         Igniter.Code.Common.move_to_do_block(zipper)
       end
     end
 
-    defp prune_config(igniter, repo, defaults) do
-      Enum.reduce(config_paths(igniter), igniter, fn path, igniter ->
-        prune(igniter, path, &default_equal?(&1, &2, env_file(path), repo, defaults))
-      end)
-    end
+    defp prune_config(igniter, product, repo, defaults, on_kit?) do
+      tables = with_suite(defaults, igniter, product, repo, on_kit?)
+      redundant = ConfigPrune.redundant(igniter, tables, repo)
+      {igniter, former} = former_rows(igniter, repo)
 
-    defp default_equal?(place, node, env, repo, defaults) do
-      former?(place) or repo_connection?(place, env, repo) or equal?(place, node, env, defaults)
-    end
-
-    defp former?({_app, :start_platform?}), do: true
-    defp former?({app, key}), do: {app, key} in @former_keys
-    defp former?(_place), do: false
-
-    defp repo_connection?({_app, key, option}, "test", repo)
-         when key == repo and not is_nil(repo),
-         do: option in @suite_connects
-
-    defp repo_connection?(_place, _env, _repo), do: false
-
-    defp equal?(place, node, env, defaults) do
-      case literal(node) do
-        {:ok, value} ->
-          same?(place, Map.fetch(defaults.shipped, place), value) or
-            (env == "test" and same?(place, Map.fetch(defaults.suite, place), value))
-
-        :error ->
-          false
-      end
-    end
-
-    defp same?({_app, :ash_domains}, {:ok, default}, value),
-      do: Enum.sort(default) == Enum.sort(List.wrap(value))
-
-    defp same?(_place, {:ok, default}, value), do: default == value
-    defp same?(_place, :error, _value), do: false
-
-    # Removes each key or option `drop?` answers true for, and any `if` it leaves empty.
-    defp prune(igniter, path, drop?) do
-      Igniter.update_elixir_file(igniter, path, fn zipper ->
-        pruned =
-          zipper
-          |> Zipper.topmost_root()
-          |> Macro.postwalk(&prune_node(&1, drop?))
-          |> Macro.postwalk(&sweep/1)
-
-        {:ok, Zipper.zip(pruned)}
-      end)
-    end
-
-    defp prune_node({:config, meta, [app, key, value]} = node, drop?) do
-      with {:ok, app_name} <- literal(app),
-           {:ok, key_name} <- literal(key) do
-        case prune_value(app_name, key_name, value, drop?) do
-          :gone -> empty()
-          {:kept, ^value} -> node
-          {:kept, kept} -> {:config, meta, [app, key, kept]}
-        end
-      else
-        _not_literal -> node
-      end
-    end
-
-    defp prune_node({:config, meta, [app, pairs]} = node, drop?) do
-      with {:ok, app_name} <- literal(app),
-           [_ | _] = held <- pairs(pairs) do
-        kept =
-          Enum.flat_map(held, fn {key, value} = pair ->
-            case literal(key) do
-              {:ok, key_name} ->
-                case prune_value(app_name, key_name, value, drop?) do
-                  :gone -> []
-                  {:kept, kept} -> [{key, kept}]
-                end
-
-              _not_literal ->
-                [pair]
-            end
-          end)
-
-        cond do
-          kept == held -> node
-          kept == [] -> empty()
-          true -> {:config, meta, [app, kept]}
-        end
-      else
-        _not_literal -> node
-      end
-    end
-
-    defp prune_node(node, _drop?), do: node
-
-    defp prune_value(app, key, value, drop?) do
-      if drop?.({app, key}, value) do
-        :gone
-      else
-        case pairs(value) do
-          [] -> {:kept, value}
-          held -> prune_options(app, key, value, held, drop?)
-        end
-      end
-    end
-
-    defp prune_options(app, key, value, held, drop?) do
-      kept =
-        Enum.reject(held, fn {option, node} ->
-          case literal(option) do
-            {:ok, name} -> drop?.({app, key, name}, node)
-            _not_literal -> false
-          end
+      igniter
+      |> ConfigPrune.read(repo)
+      |> Enum.flat_map(fn {dir, files} -> Enum.map(Map.keys(files), &Path.join(dir, &1)) end)
+      |> Enum.reduce(igniter, fn path, igniter ->
+        ConfigPrune.remove(igniter, path, fn line, place, _node ->
+          MapSet.member?(redundant, {path, line, place}) or
+            MapSet.member?(former, {path, line, place})
         end)
+      end)
+    end
 
-      cond do
-        kept == held -> {:kept, value}
-        kept == [] -> :gone
-        true -> {:kept, rebuild(value, kept)}
+    # What a suite on the kit gets. A suite off the kit gets none of it, so none of it is redundant.
+    defp with_suite(defaults, _igniter, _product, _repo, false), do: %{defaults | suite: %{}}
+
+    defp with_suite(defaults, _igniter, _product, nil, true), do: defaults
+
+    defp with_suite(defaults, igniter, product, repo, true) do
+      case repo_app(rows(igniter), repo) do
+        nil ->
+          defaults
+
+        app ->
+          names = names(product, app)
+
+          connection = [
+            username: names.role,
+            password: "app",
+            hostname: "localhost",
+            port: 5432,
+            database: names.test_database,
+            pool: Module.concat(["Ecto.Adapters.SQL.Sandbox"]),
+            pool_size: {Module.concat(["Lagrange.TestKit.PoolSize"]), :size, []}
+          ]
+
+          %{defaults | suite: Map.put(defaults.suite, {app, repo}, connection)}
       end
     end
 
-    defp rebuild({:__block__, meta, [_list]}, kept), do: {:__block__, meta, [kept]}
-    defp rebuild(_list, kept), do: kept
-
-    defp pairs({:__block__, _, [list]}), do: pairs(list)
-
-    defp pairs([_ | _] = list) do
-      if Enum.all?(list, &match?({{:__block__, _, [key]}, _} when is_atom(key), &1)),
-        do: list,
-        else: []
+    defp names(product, app) do
+      if Code.ensure_loaded?(product) and function_exported?(product, :spark_dsl_config, 0),
+        do: Names.derive(Names.app(product), Info.names(product)),
+        else: Names.derive(app)
     end
 
-    defp pairs(_value), do: []
-
-    defp empty, do: {:__block__, [lagrange_pruned: true], []}
-
-    defp sweep({:__block__, meta, statements}) when is_list(statements) do
-      case Enum.reject(statements, &pruned?/1) do
-        [] when statements != [] -> empty()
-        kept -> {:__block__, meta, kept}
-      end
+    defp repo_app(rows, repo) do
+      Enum.find_value(rows, fn %{app: app, key: key} -> key == repo && app end)
     end
 
-    defp sweep({:if, _, [_condition, [{_do, body}]]} = node),
-      do: if(pruned?(body), do: empty(), else: node)
-
-    defp sweep(node), do: node
-
-    defp pruned?({:__block__, meta, []}), do: meta[:lagrange_pruned] == true
-    defp pruned?(_node), do: false
-
-    defp literal({:__block__, _, [value]}), do: literal(value)
-    defp literal({:__aliases__, _, parts}), do: alias_literal(parts)
-    defp literal({left, right}), do: literal_list([left, right], &List.to_tuple/1)
-    defp literal({:{}, _, items}), do: literal_list(items, &List.to_tuple/1)
-    defp literal({:%{}, _, pairs}), do: literal_list(pairs, &Map.new/1)
-    defp literal({_form, _meta, _args}), do: :error
-    defp literal(list) when is_list(list), do: literal_list(list, & &1)
-    defp literal(value), do: {:ok, value}
-
-    defp alias_literal(parts) do
-      if Enum.all?(parts, &is_atom/1), do: {:ok, Module.concat(parts)}, else: :error
-    end
-
-    defp literal_list(items, build) do
-      items
-      |> Enum.reduce_while([], fn item, acc ->
-        case literal(item) do
-          {:ok, value} -> {:cont, [value | acc]}
-          :error -> {:halt, :error}
+    # The former wiring's rows. `start_platform?` was on everywhere but a suite, so only that goes.
+    defp former_rows(igniter, repo) do
+      Enum.reduce(rows(igniter), {igniter, MapSet.new()}, fn row, {igniter, former} ->
+        case former_row(row, repo) do
+          :none -> {igniter, former}
+          :goes -> {igniter, MapSet.put(former, {row.path, row.line, {row.app, row.key}})}
+          {:issue, message} -> {Igniter.add_issue(igniter, message), former}
         end
       end)
-      |> case do
-        :error -> :error
-        values -> {:ok, build.(Enum.reverse(values))}
+    end
+
+    defp former_row(%{key: :start_platform?} = row, _repo) do
+      case {ConfigPrune.literal(row.node), test_only?(row)} do
+        {{:ok, true}, _test?} ->
+          :goes
+
+        {{:ok, false}, true} ->
+          :goes
+
+        _kept_off ->
+          {:issue,
+           "#{row.path}:#{row.line} turns the platform off outside a suite, or by a value the " <>
+             "upgrade cannot read, and `Lagrange.Platform` has no such switch. Leave it out of " <>
+             "that release's children by hand."}
       end
     end
 
-    defp repo(igniter) do
-      rows = all_rows(igniter, config_paths(igniter))
+    defp former_row(%{app: :lagrange_resource, key: :repo} = row, repo) do
+      if repo && ConfigPrune.literal(row.node) in [{:ok, repo}, {:ok, @test_repo}] do
+        :goes
+      else
+        {:issue,
+         "#{row.path}:#{row.line} names the repo under `:lagrange_resource`, and the upgrade " <>
+           "cannot tell it is the product's. Set `config :lagrange_kernel, repo: MyApp.Repo` by hand."}
+      end
+    end
 
+    defp former_row(_row, _repo), do: :none
+
+    defp test_only?(%{path: path, gate: gate}),
+      do: Path.basename(path) == "test.exs" or {:in, [:test]} in gate
+
+    # The repo the product states: the kernel's row, the former row, or its one `ecto_repos` entry.
+    defp repo(igniter) do
+      rows = rows(igniter)
+
+      case stated_repo(rows, :lagrange_kernel, :repo) ||
+             stated_repo(rows, :lagrange_resource, :repo) do
+        nil -> ecto_repo(igniter, rows)
+        repo -> {igniter, repo}
+      end
+    end
+
+    defp stated_repo(rows, app, key) do
       Enum.find_value(rows, fn
-        {_path, _app, :ecto_repos, node} ->
-          case literal(node) do
-            {:ok, [repo | _]} -> repo
+        %{app: ^app, key: ^key, node: node} = row ->
+          with false <- test_only?(row),
+               {:ok, repo} when repo != @test_repo <- ConfigPrune.literal(node) do
+            repo
+          else
             _other -> nil
           end
 
@@ -386,13 +427,40 @@ if Code.ensure_loaded?(Igniter) do
       end)
     end
 
+    defp ecto_repo(igniter, rows) do
+      lists = for %{key: :ecto_repos} = row <- rows, do: row
+
+      repos =
+        for row <- lists,
+            {:ok, repos} <- [ConfigPrune.literal(row.node)],
+            repo <- List.wrap(repos),
+            repo != @test_repo,
+            uniq: true,
+            do: repo
+
+      unreadable = Enum.filter(lists, &(ConfigPrune.literal(&1.node) == :error))
+
+      case {repos, unreadable, lists} do
+        {_repos, _unreadable, []} ->
+          {igniter, nil}
+
+        {[repo], [], _lists} ->
+          {igniter, repo}
+
+        {_repos, _unreadable, [row | _]} ->
+          {Igniter.add_issue(
+             igniter,
+             "#{row.path}:#{row.line} lists its repos in a way that names no one repo. " <>
+               "Set `config :lagrange_kernel, repo: MyApp.Repo` by hand."
+           ), nil}
+      end
+    end
+
     defp name_repo(igniter, nil), do: igniter
 
     defp name_repo(igniter, repo) do
-      Igniter.Project.Config.configure(igniter, "config.exs", :lagrange_kernel, [:repo], repo)
+      Igniter.Project.Config.configure_new(igniter, "config.exs", :lagrange_kernel, [:repo], repo)
     end
-
-    defp rename_test_repo(igniter, nil), do: igniter
 
     defp rename_test_repo(igniter, repo) do
       naming =
@@ -400,12 +468,31 @@ if Code.ensure_loaded?(Igniter) do
             Rewrite.Source.get(source, :content) =~ inspect(@test_repo),
             do: Rewrite.Source.get(source, :path)
 
-      Enum.reduce(naming, Upgrade.rename(igniter, [{@test_repo, repo}]), fn path, igniter ->
-        Igniter.update_elixir_file(igniter, path, fn zipper ->
-          {:ok,
-           zipper |> Zipper.topmost_root() |> Macro.postwalk(&one_checkout/1) |> Zipper.zip()}
+      if repo do
+        Enum.reduce(naming, Upgrade.rename(igniter, [{@test_repo, repo}]), fn path, igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            {:ok,
+             zipper |> Zipper.topmost_root() |> Macro.postwalk(&one_checkout/1) |> Zipper.zip()}
+          end)
         end)
-      end)
+      else
+        Enum.reduce(naming, igniter, fn path, igniter ->
+          Igniter.add_issue(
+            igniter,
+            "#{path}:#{first_line(igniter, path, inspect(@test_repo))} names " <>
+              "`#{inspect(@test_repo)}`, which names no product repo here. Name the repo by hand."
+          )
+        end)
+      end
+    end
+
+    defp first_line(igniter, path, text) do
+      igniter.rewrite
+      |> Rewrite.source!(path)
+      |> Rewrite.Source.get(:content)
+      |> String.split("\n")
+      |> Enum.find_index(&String.contains?(&1, text))
+      |> Kernel.+(1)
     end
 
     # Two repos were checked out side by side, and now they are one.
@@ -419,13 +506,15 @@ if Code.ensure_loaded?(Igniter) do
       if is_binary(text) and text =~ "Sandbox.checkout(", do: text, else: make_ref()
     end
 
-    defp rewrite_application(igniter, product) do
+    defp rewrite_application(igniter, product, repo) do
       sources =
         for source <- Rewrite.sources(igniter.rewrite),
             path = Rewrite.Source.get(source, :path),
             path =~ ~r{(^|/)(?:lib|test)/.+\.exs?$},
-            Rewrite.Source.get(source, :content) =~ @former_call,
+            former_sites(Rewrite.Source.get(source, :quoted)) != [],
             do: path
+
+      context = %{product: product, repo: repo, domains: domains(igniter)}
 
       sources
       |> Enum.reduce(igniter, fn path, igniter ->
@@ -436,15 +525,14 @@ if Code.ensure_loaded?(Igniter) do
           rewritten =
             zipper
             |> Zipper.topmost_root()
-            |> Macro.postwalk(&former_call(&1, product, where))
-            |> Macro.postwalk(&sweep/1)
+            |> Macro.postwalk(&former_call(&1, Map.put(context, :where, where)))
 
           {:ok, Zipper.zip(rewritten)}
         end)
         |> Igniter.update_file(path, fn source ->
           Rewrite.Source.update(source, :content, fn content ->
             content
-            |> boot_for_real(product)
+            |> boot_for_real(product, where)
             |> String.replace(
               "#{@platform_app_name}.oban_config/",
               "Lagrange.Platform.oban_config/"
@@ -456,9 +544,17 @@ if Code.ensure_loaded?(Igniter) do
       |> name_former_calls(sources, product)
     end
 
+    defp domains(igniter) do
+      for %{key: :ash_domains, node: node} <- rows(igniter),
+          {:ok, domains} <- [ConfigPrune.literal(node)],
+          do: Enum.sort(List.wrap(domains))
+    end
+
     # A test that boots the application in another VM asked for the platform by this key. There
     # the suite's config is what the kit would have written.
-    defp boot_for_real(content, product) do
+    defp boot_for_real(content, _product, :lib), do: content
+
+    defp boot_for_real(content, product, :test) do
       Regex.replace(@start_for_real, content, fn _line, app ->
         "Lagrange.Platform.Suite.prepare(#{inspect(product)}, app: :#{app})"
       end)
@@ -470,29 +566,33 @@ if Code.ensure_loaded?(Igniter) do
         else: String.replace(content, @application_alias, "")
     end
 
-    defp former_call({:if, _, [gate, [{_do, body} | _else]]} = node, _product, _where) do
-      if gates_platform?(gate), do: body, else: node
+    defp former_call({:if, _, [gate, clauses]} = node, _context) do
+      with true <- platform_gate?(gate),
+           {:ok, body} <- taken_branch(clauses) do
+        body
+      else
+        _not_the_gate -> node
+      end
     end
 
-    defp former_call({:=, _, [{:__block__, _, [:ok]}, call]} = node, _product, :lib) do
-      if pruned?(call), do: call, else: node
+    defp former_call({:__block__, meta, [_, _ | _] = statements}, %{where: :lib}) do
+      {leading, last} = Enum.split(statements, -1)
+      {:__block__, meta, Enum.reject(leading, &boot_statement?/1) ++ last}
     end
 
     defp former_call(
            {{:., dot, [{:__aliases__, meta, parts}, name]}, call, args} = node,
-           product,
-           where
+           context
          )
          when parts in [@platform_application, [:Application]] do
-      case {name, args, where} do
-        {:boot!, [], :lib} ->
-          empty()
-
+      case {name, args, context.where} do
         {:boot!, [], :test} ->
           {{:., dot, [{:__aliases__, meta, @platform_application}, :verify!]}, call, []}
 
-        {:children, [_repo, _domains | opts], _where} ->
-          platform_child(product, opts)
+        {:children, [repo, domains | opts], _where} when length(opts) <= 1 ->
+          if own_repo?(repo, context) and own_domains?(domains, context),
+            do: platform_child(context.product, opts),
+            else: node
 
         {:oban_config, _args, _where} ->
           {{:., dot, [{:__aliases__, meta, [:Lagrange, :Platform]}, :oban_config]}, call, args}
@@ -502,338 +602,206 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp former_call(node, _product, _where), do: node
+    defp former_call(node, _context), do: node
 
-    defp gates_platform?(gate) do
-      {_gate, found?} =
-        Macro.prewalk(gate, false, fn
-          {:__block__, _, [:start_platform?]} = node, _found -> {node, true}
-          node, found -> {node, found}
-        end)
+    defp boot_statement?({{:., _, [{:__aliases__, _, parts}, :boot!]}, _, []}),
+      do: parts in [@platform_application, [:Application]]
 
-      found?
+    defp boot_statement?({:=, _, [{:__block__, _, [:ok]}, call]}), do: boot_statement?(call)
+    defp boot_statement?(_statement), do: false
+
+    defp platform_gate?({{:., _, [_module, name]}, _, [_app, key | rest]})
+         when name in @env_readers do
+      ConfigPrune.literal(key) == {:ok, :start_platform?} and
+        (name == :fetch_env! or Enum.map(rest, &ConfigPrune.literal/1) == [{:ok, true}])
+    end
+
+    defp platform_gate?(_gate), do: false
+
+    defp taken_branch([{_do, body}]), do: {:ok, body}
+
+    defp taken_branch([{_do, body}, {_else, other}]) do
+      if ConfigPrune.literal(other) in [{:ok, []}, {:ok, nil}, {:ok, :ok}],
+        do: {:ok, body},
+        else: :error
+    end
+
+    defp own_repo?(node, %{repo: repo}) do
+      repo && ConfigPrune.literal(node) in [{:ok, repo}, {:ok, @test_repo}]
+    end
+
+    defp own_domains?({{:., _, [_module, name]}, _, [_app, key | _rest]}, _context)
+         when name in @env_readers,
+         do: ConfigPrune.literal(key) == {:ok, :ash_domains}
+
+    defp own_domains?(node, %{domains: domains}) do
+      case ConfigPrune.literal(node) do
+        {:ok, list} when is_list(list) -> Enum.sort(list) in domains
+        _other -> false
+      end
     end
 
     defp platform_child(product, opts) do
-      options =
+      product = inspect(product)
+
+      child =
         case opts do
           [] ->
-            ""
+            "product: #{product}"
 
           [keyword] ->
-            ", " <> (keyword |> Sourceror.to_string() |> String.trim("[") |> String.trim("]"))
+            case ConfigPrune.pairs(keyword) do
+              [] -> "[{:product, #{product}} | #{Sourceror.to_string(keyword)}]"
+              pairs -> Enum.join(["product: #{product}" | Enum.map(pairs, &pair_text/1)], ", ")
+            end
         end
 
-      Sourceror.parse_string!("[{Lagrange.Platform, product: #{inspect(product)}#{options}}]")
+      Sourceror.parse_string!("[{Lagrange.Platform, #{child}}]")
+    end
+
+    defp pair_text({key, node}) do
+      {:ok, name} = ConfigPrune.literal(key)
+      "#{name}: #{Sourceror.to_string(node)}"
     end
 
     defp name_former_calls(igniter, paths, product) do
       Enum.reduce(paths, igniter, fn path, igniter ->
-        content = igniter.rewrite |> Rewrite.source!(path) |> Rewrite.Source.get(:content)
+        quoted = igniter.rewrite |> Rewrite.source!(path) |> Rewrite.Source.get(:quoted)
 
-        case Regex.run(@former_call, content) do
-          nil ->
-            igniter
-
-          [call | _] ->
-            Igniter.add_notice(
-              igniter,
-              "#{path} still names `#{call}`. Supervise `{Lagrange.Platform, product: " <>
-                "#{inspect(product)}}` instead: it runs the boot checks and starts the platform."
-            )
-        end
+        Enum.reduce(former_sites(quoted), igniter, fn {line, call}, igniter ->
+          Igniter.add_issue(
+            igniter,
+            "#{path}:#{line} still names `#{call}`. Supervise `{Lagrange.Platform, product: " <>
+              "#{inspect(product)}}` instead: it runs the boot checks and starts the platform."
+          )
+        end)
       end)
     end
 
-    defp rewrite_helpers(igniter, product) do
-      helpers =
-        for source <- Rewrite.sources(igniter.rewrite),
-            path = Rewrite.Source.get(source, :path),
-            path =~ ~r{^(?:apps/[^/]+/)?test/test_helper\.exs$},
-            do: path
+    # Each place a source still reaches the former wiring, by any alias or import of it.
+    defp former_sites(quoted) do
+      names = [[:Application], @platform_application | application_aliases(quoted)]
+      imported? = application_imported?(quoted)
 
-      Enum.reduce(helpers, igniter, fn path, igniter ->
-        igniter
-        |> rewrite_helper(path, product)
-        |> test_alias(
-          path
-          |> Path.dirname()
-          |> Path.dirname()
-          |> Path.join("mix.exs")
-          |> Path.relative_to(".")
-        )
+      quoted
+      |> Macro.prewalker()
+      |> Enum.flat_map(&former_site(&1, names, imported?))
+      |> Enum.uniq()
+    end
+
+    defp former_site({{:., _, [{:__aliases__, _, parts}, name]}, meta, _args}, names, _imported?)
+         when name in @former_functions do
+      if parts in names, do: [{meta[:line], "#{Enum.join(parts, ".")}.#{name}"}], else: []
+    end
+
+    defp former_site({name, meta, args}, _names, true)
+         when name in @former_functions and is_list(args),
+         do: [{meta[:line], "#{name}"}]
+
+    defp former_site({:__block__, meta, [:start_platform?]}, _names, _imported?),
+      do: [{meta[:line], "start_platform?"}]
+
+    defp former_site(_node, _names, _imported?), do: []
+
+    defp application_aliases(quoted) do
+      for {:alias, _, [{:__aliases__, _, @platform_application}, options]} <-
+            Macro.prewalker(quoted),
+          {_as, {:__aliases__, _, short}} <- List.wrap(options),
+          do: short
+    end
+
+    defp application_imported?(quoted) do
+      Enum.any?(Macro.prewalker(quoted), fn
+        {:import, _, [{:__aliases__, _, @platform_application} | _]} -> true
+        _node -> false
       end)
-    end
-
-    defp rewrite_helper(igniter, path, product) do
-      source = Rewrite.source!(igniter.rewrite, path)
-
-      case helper_call(Rewrite.Source.get(source, :quoted)) do
-        nil ->
-          igniter
-
-        call ->
-          case start_options(call) do
-            {:ok, kept} ->
-              text = helper_text(product, kept, Rewrite.Source.get(source, :quoted))
-
-              Igniter.update_file(igniter, path, &Rewrite.Source.update(&1, :content, text))
-              |> Igniter.format([path])
-
-            :own_after ->
-              Igniter.add_notice(
-                igniter,
-                "#{path} starts more than the platform in its `after:`. Move it to " <>
-                  "`LagrangeTestKit.start_platform(product: #{inspect(product)}, after: fun)` by hand."
-              )
-          end
-      end
-    end
-
-    defp helper_call(quoted) do
-      {_quoted, call} =
-        Macro.prewalk(quoted, nil, fn
-          {{:., _, [{:__aliases__, _, [:LagrangeTestKit]}, :start]}, _, _} = node, nil ->
-            {node, node}
-
-          node, found ->
-            {node, found}
-        end)
-
-      call
-    end
-
-    defp start_options({_dot, _meta, args}) do
-      options = args |> List.first([]) |> pairs()
-
-      if hand_tree_only?(options) do
-        {:ok,
-         Enum.reject(options, fn {key, _node} ->
-           literal(key) in Enum.map(@derived_by_kit, &{:ok, &1})
-         end)}
-      else
-        :own_after
-      end
-    end
-
-    defp hand_tree_only?(options) do
-      after_fun =
-        Enum.find_value(options, fn {key, node} -> literal(key) == {:ok, :after} && node end)
-
-      {_node, names} =
-        Macro.prewalk(after_fun, [], fn
-          {:__aliases__, _, parts} = node, acc -> {node, [parts | acc]}
-          node, acc -> {node, acc}
-        end)
-
-      Enum.all?(names, &(Module.concat(&1) in @hand_tree))
-    end
-
-    defp helper_text(product, kept, quoted) do
-      options =
-        for {key, node} <- kept do
-          {:ok, name} = literal(key)
-          "#{name}: #{Sourceror.to_string(node)}"
-        end
-
-      call =
-        "LagrangeTestKit.start_platform(" <>
-          Enum.join(["product: #{inspect(product)}" | options], ", ") <> ")"
-
-      Enum.join(other_statements(quoted) ++ [call], "\n") <> "\n"
-    end
-
-    defp other_statements({:__block__, _, statements}) do
-      for statement <- statements,
-          not match?({:alias, _, _}, statement),
-          not match?({:=, _, _}, statement),
-          helper_call(statement) == nil,
-          do: Sourceror.to_string(statement)
-    end
-
-    defp other_statements(_single), do: []
-
-    defp test_alias(igniter, mix_path) do
-      igniter = Igniter.include_existing_file(igniter, mix_path, required?: false)
-
-      if Igniter.exists?(igniter, mix_path) do
-        Igniter.update_elixir_file(igniter, mix_path, &{:ok, write_alias(&1)})
-      else
-        igniter
-      end
-    end
-
-    defp write_alias(zipper) do
-      case aliases_list(zipper) do
-        {:ok, list} -> put_test(list)
-        :error -> add_aliases(zipper)
-      end
-    end
-
-    defp aliases_list(zipper) do
-      with :error <- defined_aliases(zipper), do: project_aliases(zipper)
-    end
-
-    defp defined_aliases(zipper) do
-      with {:ok, body} <- Igniter.Code.Function.move_to_defp(zipper, :aliases, 0),
-           body = Igniter.Code.Common.rightmost(body),
-           true <- Igniter.Code.List.list?(body) do
-        {:ok, body}
-      else
-        _none -> :error
-      end
-    end
-
-    defp project_aliases(zipper) do
-      with {:ok, list} <- project_list(zipper),
-           {:ok, value} <- Igniter.Code.Keyword.get_key(list, :aliases),
-           true <- Igniter.Code.List.list?(value) do
-        {:ok, value}
-      else
-        _none -> :error
-      end
-    end
-
-    defp project_list(zipper) do
-      with {:ok, body} <- Igniter.Code.Function.move_to_def(zipper, :project, 0),
-           body = Igniter.Code.Common.rightmost(body),
-           true <- Igniter.Code.List.list?(body) do
-        {:ok, body}
-      else
-        _none -> :error
-      end
-    end
-
-    defp add_aliases(zipper) do
-      with {:ok, list} <- project_list(zipper),
-           {:ok, zipper} <-
-             Igniter.Code.Keyword.set_keyword_key(
-               list,
-               :aliases,
-               Sourceror.parse_string!(~s|[test: "test --no-start"]|),
-               &{:ok, &1}
-             ) do
-        zipper
-      else
-        _unreadable -> zipper
-      end
-    end
-
-    defp put_test(list) do
-      {:ok, zipper} =
-        Igniter.Code.Keyword.set_keyword_key(list, :test, "test --no-start", fn value ->
-          {:ok, starting_none(value)}
-        end)
-
-      zipper
-    end
-
-    defp starting_none(zipper) do
-      case Zipper.node(zipper) do
-        {:__block__, meta, ["test" <> _ = command]} ->
-          Zipper.replace(zipper, {:__block__, meta, [no_start(command)]})
-
-        {:__block__, meta, [commands]} when is_list(commands) ->
-          Zipper.replace(zipper, {:__block__, meta, [Enum.map(commands, &no_start_node/1)]})
-
-        _a_function ->
-          zipper
-      end
-    end
-
-    defp no_start_node({:__block__, meta, ["test" <> _ = command]}),
-      do: {:__block__, meta, [no_start(command)]}
-
-    defp no_start_node(node), do: node
-
-    defp no_start(command) do
-      if command =~ "--no-start", do: command, else: command <> " --no-start"
     end
 
     defp runtime_call(igniter, product) do
       path = "config/runtime.exs"
-
-      call =
-        "for {app, opts} <- Lagrange.Product.Runtime.config(#{inspect(product)}, config_env()),
-    do: config(app, opts)"
-
       igniter = Igniter.include_or_create_file(igniter, path, "import Config\n")
+      source = Rewrite.source!(igniter.rewrite, path)
+      quoted = Rewrite.Source.get(source, :quoted)
 
-      Igniter.update_file(igniter, path, fn source ->
-        Rewrite.Source.update(source, :content, fn content ->
-          if content =~ "Lagrange.Product.Runtime.config",
-            do: content,
-            else:
-              String.replace(content, "import Config\n", "import Config\n\n#{call}\n",
-                global: false
-              )
-        end)
-      end)
-    end
+      cond do
+        reads_table?(quoted) ->
+          igniter
 
-    defp report_role(igniter, nil), do: igniter
+        line = import_config_line(quoted) ->
+          call =
+            "for {app, opts} <- Lagrange.Product.Runtime.config(#{inspect(product)}, config_env()),\n" <>
+              "    do: config(app, opts)"
 
-    defp report_role(igniter, repo) do
-      rows = all_rows(igniter, config_paths(igniter))
-      app = Enum.find_value(rows, fn {_path, app, key, _node} -> key == repo && app end)
-      role = app && Names.derive(app).role
+          igniter
+          |> Igniter.update_file(path, fn source ->
+            Rewrite.Source.update(source, :content, &insert_after(&1, line, call))
+          end)
+          |> Igniter.format([path])
 
-      held =
-        for {_path, _app, ^repo, node} <- rows,
-            {option, value} <- pairs(node),
-            literal(option) == {:ok, :username},
-            {:ok, username} <- [literal(value)],
-            username != role,
-            do: username
-
-      Enum.reduce(Enum.uniq(held), igniter, fn username, igniter ->
-        Igniter.add_notice(
-          igniter,
-          "#{inspect(repo)} connects as `#{username}`, and the name table says `#{role}`. " <>
-            "`mix lagrange.db.roles` creates the role. A local database's tables move with " <>
-            "`REASSIGN OWNED BY #{username} TO #{role};`, once per database."
-        )
-      end)
-    end
-
-    defp installed_defaults do
-      apps = for {app, _path} <- Mix.Project.deps_paths(), do: app
-      Enum.each(apps, &Application.load/1)
-
-      %{
-        shipped: places(for app <- apps, {key, value} <- shipped(app), do: {app, key, value}),
-        suite: places(Enum.flat_map(contributors(), &suite_rows/1))
-      }
-    end
-
-    defp contributors do
-      for kind <- [:always, :default, :optional],
-          extension <- Lagrange.Platform.Config.installed_extensions(kind),
-          Code.ensure_loaded?(extension),
-          do: extension
-    end
-
-    defp suite_rows(extension),
-      do: extension |> Lagrange.Extension.get(:suite) |> Keyword.get(:config, [])
-
-    defp shipped(app) do
-      with path when is_list(path) <- :code.where_is_file(~c"#{app}.app"),
-           {:ok, [{:application, ^app, spec}]} <- :file.consult(path) do
-        Keyword.get(spec, :env, [])
-      else
-        _not_found -> []
+        true ->
+          Igniter.add_issue(
+            igniter,
+            "#{path}:1 has no top-level `import Config`, so the upgrade cannot place " <>
+              "`Lagrange.Product.Runtime.config(#{inspect(product)}, config_env())`. Add it by hand."
+          )
       end
     end
 
-    defp places(rows) do
-      for {app, key, value} <- rows, place <- places(app, key, value), into: %{}, do: place
+    defp reads_table?(quoted) do
+      Enum.any?(Macro.prewalker(quoted), fn
+        {{:., _, [{:__aliases__, _, [:Lagrange, :Product, :Runtime]}, :config]}, _, _} -> true
+        _node -> false
+      end)
     end
 
-    defp places(app, key, value) do
-      if Keyword.keyword?(value) and value != [] do
-        [{{app, key}, value} | for({option, held} <- value, do: {{app, key, option}, held})]
-      else
-        [{{app, key}, value}]
+    defp import_config_line(quoted) do
+      statements =
+        case quoted do
+          {:__block__, _, statements} -> statements
+          single -> [single]
+        end
+
+      Enum.find_value(statements, fn
+        {:import, meta, [{:__aliases__, _, [:Config]}]} -> meta[:line]
+        _statement -> nil
+      end)
+    end
+
+    defp insert_after(content, line, text) do
+      {before, rest} = content |> String.split("\n") |> Enum.split(line)
+      Enum.join(before ++ ["", text] ++ rest, "\n")
+    end
+
+    # Reported before pruning, since a row that stays and one that goes both tell this.
+    defp report_role(igniter, _product, nil), do: igniter
+
+    defp report_role(igniter, product, repo) do
+      rows = rows(igniter)
+
+      case repo_app(rows, repo) do
+        nil ->
+          igniter
+
+        app ->
+          role = names(product, app).role
+
+          held =
+            for %{key: ^repo, node: node, path: path, line: line} <- rows,
+                {option, value} <- ConfigPrune.pairs(node),
+                ConfigPrune.literal(option) == {:ok, :username},
+                {:ok, username} <- [ConfigPrune.literal(value)],
+                username != role,
+                do: {path, line, username}
+
+          Enum.reduce(held, igniter, fn {path, line, username}, igniter ->
+            Igniter.add_notice(
+              igniter,
+              "#{path}:#{line} connects #{inspect(repo)} as `#{username}`, and the name table " <>
+                "says `#{role}`. Declare the departure on the product definition, or delete the " <>
+                "row: `mix lagrange.db.roles` creates the role, and a local database's tables " <>
+                "move with `REASSIGN OWNED BY #{username} TO #{role};`, once per database."
+            )
+          end)
       end
     end
   end

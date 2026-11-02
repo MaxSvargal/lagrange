@@ -198,8 +198,6 @@
   "no_runtime_atoms" => %{
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
-    "packages/lagrange_kernel/lib/lagrange/product/upgrade/connection.ex" =>
-      "an upgrader: names modules the product's config spells, in a mix run",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>
       "an upgrader: names modules the product's config spells, in a mix run",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/defaults.ex" =>
