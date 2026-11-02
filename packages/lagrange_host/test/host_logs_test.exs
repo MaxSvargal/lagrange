@@ -65,7 +65,7 @@ defmodule LagrangeHost.HostLogsTest do
              )
 
       [name] = for {"docker", ["run", "-d", "--name", name | _]} <- calls, do: name
-      assert {"docker", ["rm", "-f", name]} in calls
+      assert {"docker", ["rm", "-f", "-v", name]} in calls
       assert {"docker", ["port", name, "22/tcp"]} in calls
       assert Enum.any?(calls, &match?({"ssh", ["-i", _, "-p", "49153" | _]}, &1))
     end
@@ -91,7 +91,7 @@ defmodule LagrangeHost.HostLogsTest do
       assert [{a, rest}, {b, _}] = runs
       assert a != b
       assert "127.0.0.1::22" in rest
-      removed = for {"docker", ["rm", "-f", name]} <- calls, do: name
+      removed = for {"docker", ["rm", "-f", "-v", name]} <- calls, do: name
       assert Enum.sort(removed) == Enum.sort([a, b])
     end
 

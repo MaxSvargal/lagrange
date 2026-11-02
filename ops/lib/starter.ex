@@ -77,7 +77,7 @@ defmodule Ops.Starter do
     {id, 0} =
       System.cmd(
         "docker",
-        ~w(run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres
+        ~w(run -d --rm --tmpfs /var/lib/postgresql -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres
         -e POSTGRES_DB=my_product_dev) ++ [postgres_image(root)]
       )
 
@@ -110,7 +110,7 @@ defmodule Ops.Starter do
 
       :ok
     after
-      System.cmd("docker", ["rm", "-f", id], stderr_to_stdout: true)
+      System.cmd("docker", ["rm", "-f", "-v", id], stderr_to_stdout: true)
     end
   end
 

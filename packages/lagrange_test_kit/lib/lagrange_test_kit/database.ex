@@ -384,7 +384,7 @@ defmodule LagrangeTestKit.Database do
         await_server(@shared_name)
 
       {:exited, _} ->
-        docker(["rm", "-f", @shared_name], &System.cmd/3)
+        docker(["rm", "-f", "-v", @shared_name], &System.cmd/3)
         start_server_container(@shared_name, [{@server_label, "1"}])
 
       :unknown ->
