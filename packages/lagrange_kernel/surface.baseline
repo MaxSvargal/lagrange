@@ -22,7 +22,6 @@ dead Mix.Tasks.Lagrange.Host.Playbook.findings/1
 option challenge_resource
 option event_sinks
 option passkey_resource
-option provisioner_role
 option relying_party
 option sender
 option test_database

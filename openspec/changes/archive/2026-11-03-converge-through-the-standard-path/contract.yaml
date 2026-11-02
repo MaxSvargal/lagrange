@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-196/S1
+    test: test/lagrange/hosting/host_playbook_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-197/S1
+    test: test/check_verdict_test.exs
+    app: lagrange_host
+  - id: deployment/FR-197/S2
+    test: test/check_verdict_test.exs
+    app: lagrange_host
+  - id: deployment/FR-197/S3
+    test: test/check_verdict_test.exs
+    app: lagrange_host
+  - id: deployment/FR-198/S1
+    test: test/release_env_preflight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-198/S2
+    test: test/release_env_preflight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-198/S3
+    test: test/release_env_preflight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-198/S4
+    test: test/lagrange_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-199/S1
+    test: test/lagrange/hosting/host_provisioner_role_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-199/S2
+    test: test/lagrange/hosting/host_provisioner_role_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-199/S3
+    test: test/lagrange/hosting/host_provisioner_role_test.exs
+    app: lagrange_hosting

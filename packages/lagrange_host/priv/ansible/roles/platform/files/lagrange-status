@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
 
-Reads the release links, the failed units, the backup signals in the journal, the drift
+Reads the release links, the failed units, whether the platform is ready, the backup signals in the journal, the drift
 summary and the volumes' free space. It reads no environment or secret file.
 """
 
@@ -56,6 +56,16 @@ def units():
     if code != 0:
         return [("fail", "units", "systemctl could not list the failed units")]
     return [("fail", "units", "failed: " + " ".join(failed))] if failed else [("ok", "units", "none failed")]
+
+
+def ready():
+    _code, out = run("systemctl", "is-active", f"{PRODUCT}-ready.service")
+    state = out.strip()
+    if state == "active":
+        return [("ok", "ready", "the platform answered, so Caddy may serve")]
+    if not state:
+        return [("warn", "ready", f"systemctl named no state for {PRODUCT}-ready")]
+    return [("fail", "ready", f"{PRODUCT}-ready is {state}; Caddy stays stopped until it is active")]
 
 
 def backups():
@@ -119,7 +129,7 @@ def sandbox():
 
 
 def main():
-    lines = release() + units() + backups() + drift() + volumes() + sandbox()
+    lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0

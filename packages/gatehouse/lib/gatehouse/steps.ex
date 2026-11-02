@@ -3,8 +3,8 @@ defmodule Gatehouse.Steps do
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
-  `:tier`, `:connection`, `:ash_codegen`, `:sobelow` and `:source_rules`, plus
-  `{name, check_module}` for a `Gatehouse.Check`.
+  `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules` and
+  `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
   """
 
   alias Gatehouse.Step
@@ -221,6 +221,18 @@ defmodule Gatehouse.Steps do
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}
+    }
+  end
+
+  def step(:usage_rules) do
+    %Step{
+      name: "usage_rules",
+      checks: "the generated skills match the usage rules they come from (`verification/FR-990`)",
+      command: "usage_rules.sync --check",
+      paths: ["mix.{exs,lock}", ".claude/skills/**"],
+      run: fn _argv -> Gatehouse.UsageRules.check() end,
+      needs: [@compile_step],
+      fix: {:run, "mix usage_rules.sync --yes"}
     }
   end
 
