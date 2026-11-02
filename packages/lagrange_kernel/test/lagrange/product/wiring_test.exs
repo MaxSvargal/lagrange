@@ -170,6 +170,42 @@ defmodule Lagrange.Product.WiringTest do
   end
 
   @tag scenario: "platform/FR-079/S2"
+  @tag subject: "platform/FR-079/S2/task-compiles-the-product"
+  test "the task compiles the product it upgrades, from the product's directory", %{
+    tmp_dir: tmp
+  } do
+    product = Path.join(tmp, "compiled")
+
+    write(product, %{
+      "mix.exs" => """
+      defmodule CompiledProduct.MixProject do
+        use Mix.Project
+
+        def project, do: [app: :compiled_product, version: "0.1.0", deps: [], prune_code_paths: false]
+      end
+      """,
+      "lib/compiled_product.ex" => "defmodule CompiledProduct do\nend\n"
+    })
+
+    beam =
+      Path.join(
+        product,
+        "_build/#{Mix.env()}/lib/compiled_product/ebin/Elixir.CompiledProduct.beam"
+      )
+
+    paths = :code.get_path()
+    on_exit(fn -> :code.set_path(paths) end)
+
+    ExUnit.CaptureIO.capture_io(fn ->
+      Mix.Project.in_project(:compiled_product, product, fn _ ->
+        Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"])
+      end)
+    end)
+
+    assert File.exists?(beam)
+  end
+
+  @tag scenario: "platform/FR-079/S2"
   test "the upgrade moves a Reelsberry-shaped product off lagrange.exs, writing only product-owned keys",
        %{product: product} do
     write(product, %{"apps/product_app/lib/product_app/product.ex" => @definition})
@@ -273,8 +309,10 @@ defmodule Lagrange.Product.WiringTest do
     assert Wiring.findings(product) == []
   end
 
-  # The task compiles first. Under `mix test --no-compile` that compile is still to
-  # run, and from the product's directory it prunes this suite's code paths.
+  # The task compiles first, and Mix holds that "already ran" per project. These runs stay
+  # in the suite's project, whose compile from a product's directory would prune the suite's
+  # code paths, so it runs here from the suite's own directory. The product's own compile
+  # has its test below.
   defp upgrade(product) do
     Mix.Task.run("compile")
     File.cd!(product, fn -> Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]) end)
