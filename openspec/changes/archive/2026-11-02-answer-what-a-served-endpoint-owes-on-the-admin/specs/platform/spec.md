@@ -10,6 +10,8 @@ SHALL print the same results as a JSON list. It SHALL never print a
 configuration value. It SHALL also fail on each framework name in the
 product's shipped source that no compiled framework code knows, naming the
 file and line, since such a name compiles without a warning and crashes at boot.
+A branch guarded by `Application.compile_env` or `Mix.env` stays out of that
+scan, since it may name what only that build compiles.
 
 #### Scenario: every failure is reported in one run {#platform/FR-073/S1}
 - **WHEN** a product has no `product:` key and an extension's required key is missing

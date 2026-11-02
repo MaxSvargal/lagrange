@@ -52,6 +52,11 @@ defmodule Lagrange.Product.NamedModules do
   defp framework_names(ast) do
     {_ast, names} =
       Macro.prewalk(ast, [], fn
+        {:if, _, [condition | _rest]} = node, names ->
+          if Enum.any?(Macro.prewalker(condition), &compile_switch?/1),
+            do: {nil, names},
+            else: {node, names}
+
         {{:., _, [{:__aliases__, _, prefix}, :{}]}, _, inner} = node, names ->
           {node, for({:__aliases__, meta, rest} <- inner, do: {meta, prefix ++ rest}) ++ names}
 
@@ -66,6 +71,14 @@ defmodule Lagrange.Product.NamedModules do
       {meta[:line] || 1, Enum.join(parts, ".")}
     end
   end
+
+  # A branch a build switch guards may name code only that build compiles, such
+  # as a route to a test kit's page.
+  defp compile_switch?({{:., _, [{:__aliases__, _, [:Application]}, read]}, _, _args}),
+    do: read in [:compile_env, :compile_env!]
+
+  defp compile_switch?({{:., _, [{:__aliases__, _, [:Mix]}, :env]}, _, _args}), do: true
+  defp compile_switch?(_node), do: false
 
   defp framework?([head | _rest] = parts) do
     Enum.all?(parts, &is_atom/1) and String.starts_with?(Atom.to_string(head), "Lagrange")

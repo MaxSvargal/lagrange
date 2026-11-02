@@ -50,6 +50,24 @@ defmodule Lagrange.Product.NamedModulesTest do
            ]
   end
 
+  @tag subject: "Lagrange.Product.NamedModules/build-switch"
+  test "a branch a build switch guards may name what only that build compiles", %{tmp_dir: root} do
+    write(root, "lib/router.ex", """
+    defmodule Shop.Router do
+      if Application.compile_env(:shop, :test_routes) do
+        def page, do: LagrangeWeb.OnlyInTest
+      end
+
+      if Mix.env() == :test, do: def(other, do: LagrangeWeb.AlsoOnlyInTest)
+
+      if System.get_env("X"), do: def(third, do: Lagrange.Gone)
+    end
+    """)
+
+    assert [{"lib/router.ex", 8, message}] = NamedModules.absent(root, built(root, []))
+    assert message =~ "Lagrange.Gone"
+  end
+
   @tag subject: "Lagrange.Product.NamedModules/config-value"
   test "a config value naming a removed module is found", %{tmp_dir: root} do
     write(root, "config/config.exs", "config :x, telemetry_modules: [Lagrange.Gone]\n")

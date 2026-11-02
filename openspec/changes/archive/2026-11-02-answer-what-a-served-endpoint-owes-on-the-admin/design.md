@@ -41,8 +41,9 @@ A narrower check stays the product's, since a dev listener needs more origins. O
 
 A release holds no source, so it cannot run at boot. The doctor is what a deploy runs first. The known set is the
 atom table of every framework beam in the build, because a bare `Lagrange.TaskSupervisor` in product code is a
-process name, indistinguishable from a module by position. Run over Axonn and Reelsberry at their current pins it
-finds nothing. Over Axonn's `application.ex` before `aca5d1a7d` it finds `LagrangeAdminWeb.Telemetry`. An atom only
+process name, indistinguishable from a module by position. A branch under `Application.compile_env` or `Mix.env`
+is left out, because a route to a test kit's page sits there and that page exists only in a test build. Run over
+Axonn's dev, prod and test builds and Reelsberry's test build it finds nothing. Over Axonn's `application.ex` before `aca5d1a7d` it finds `LagrangeAdminWeb.Telemetry`. An atom only
 in a framework literal is not in the table, and `--skip named_modules` is the way past such a name.
 
 ## Risks / Trade-offs
