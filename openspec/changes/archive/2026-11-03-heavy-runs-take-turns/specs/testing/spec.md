@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: `testing/FR-935` — disk-heavy container tests on one machine take turns`
+- TO: `### Requirement: `testing/FR-935` — heavy runs on one machine take turns`
+
 ## MODIFIED Requirements
 
 ### Requirement: `testing/FR-935` — heavy runs on one machine take turns
@@ -9,7 +14,7 @@ the Docker VM's peak is the largest of them and not their sum, while its lanes s
 side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
 moment that process dies, with nothing left for anyone to kill or clean up.
 
-#### Scenario: a second caller while one runs {#testing/FR-935/S1}
+#### Scenario: a second test while one runs {#testing/FR-935/S1}
 - **WHEN** a caller holds the lock and a second caller asks for it
 - **THEN** the second waits until the first is out, and a first caller that raises still frees it
 
