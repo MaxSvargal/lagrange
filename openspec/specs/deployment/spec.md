@@ -1360,3 +1360,23 @@ name of its variable.
 #### Scenario: every unit is stopped {#deployment/FR-147/S2}
 - **WHEN** every product's units are inactive or failed and the cluster is stopped
 - **THEN** the restore runs
+
+### Requirement: `deployment/FR-145` — a deploy takes the product's backup before setup
+
+`release.sh activate` SHALL dump the product's database, through the unit the backups role installs, before it runs setup. A failed dump SHALL stop the deploy before setup, with the old release still serving. The unit SHALL exist exactly while backups are enabled, and with no unit the deploy SHALL proceed and say so. The dump SHALL cover only the deploying product, so that one product's failed dump stops no other product's deploy. `rollback` and `--no-start` run no setup and take no backup.
+
+#### Scenario: the backup fails {#deployment/FR-145/S1}
+- **WHEN** `release.sh activate` starts `<product>-backup-before-setup.service` and it fails
+- **THEN** setup does not start, no slot starts, `current` still names the old release, and the error names the unit and the old release
+
+#### Scenario: no backup unit on the host {#deployment/FR-145/S2}
+- **WHEN** `release.sh activate` runs where `<product>-backup-before-setup.service` is not installed
+- **THEN** the deploy proceeds through setup and its output says no backup was taken
+
+#### Scenario: the unit follows the setting {#deployment/FR-145/S3}
+- **WHEN** the backups role converges with `lagrange_backups_enabled` true for two products
+- **THEN** each product has a unit whose `ExecStart` dumps that product alone, and the cutover account may start its own; with the setting false the role removes them
+
+#### Scenario: a dump for one product leaves the other {#deployment/FR-145/S4}
+- **WHEN** `<host>-product-dumps demo` runs on a host that also carries `shop`, whose dump would fail
+- **THEN** it exits 0 having dumped only `demo`, while with no argument it dumps both and exits non-zero naming `shop`

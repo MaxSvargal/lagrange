@@ -213,6 +213,11 @@ rc=0
 demo-product-dumps >/dev/null 2>&1 || rc=$?
 fact dumps_broken_exit "$rc"
 fact dumps_broken_files "$(listing)"
+rm -f "$dumps"/*.dump
+rc=0
+demo-product-dumps demo >/dev/null 2>&1 || rc=$?
+fact dumps_one_exit "$rc"
+fact dumps_one_files "$(listing)"
 demo-backup-signal fail-product-dumps
 fact dumps_signal "$(tail -n 1 /tmp/journal)"
 sql 5432 postgres "ALTER DATABASE shop_prod ALLOW_CONNECTIONS true"

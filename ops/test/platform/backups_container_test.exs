@@ -176,6 +176,15 @@ defmodule Axonn.Platform.BackupsContainerTest do
            log
   end
 
+  @tag subject: "deployment/FR-145/S4"
+  test "deployment/FR-145/S4 -- a dump for one product leaves the broken other", %{
+    facts: f,
+    log: log
+  } do
+    assert f["dumps_one_exit"] == "0", log
+    assert f["dumps_one_files"] == "demo_prod.dump", log
+  end
+
   @tag subject: "LagrangeHost/restore-drill-scratch-pushes-nothing"
   test "the drill's scratch clusters push nothing into production's archive", %{
     facts: f,

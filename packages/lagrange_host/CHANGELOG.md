@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `release.sh activate` dumps the product's database through `<product>-backup-before-setup.service` before setup. A failed dump stops the deploy with the old release serving; with backups off the backups role removes the unit, and the deploy says it took none. The cutover sudoers gains a line, so converge before deploying this release (`deployment/FR-145`).
 - An in-place restore refuses while any product's slot or single unit is not stopped, naming the unit. `lagrange_backup_platform_units` replaces `lagrange_backup_platform_unit` (`deployment/FR-147`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).

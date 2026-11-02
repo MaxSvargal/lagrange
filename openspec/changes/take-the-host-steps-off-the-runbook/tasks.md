@@ -6,9 +6,9 @@
 
 ## 2. Backup before setup
 
-- [ ] 2.1 `backup_before_setup` in `release.sh`, for `switch_to` and `activate_in_place`; verify `deployment/FR-145/S1`, `deployment/FR-145/S2`; oracle: with the unit failing, the shim records no setup start, and `current` still names the old release.
-- [ ] 2.2 The per-product unit, its removal with backups off, and the sudoers line; verify `deployment/FR-145/S3`; oracle: a local play installs and removes both units, and the rendered sudoers names the unit.
-- [ ] 2.3 The dump script takes product names; verify `deployment/FR-145/S4`; oracle: `demo` alone exits 0 with `shop` failing, and no name exits 1 naming `shop`.
+- [x] 2.1 `backup_before_setup` in `release.sh`, for `switch_to` and `activate_in_place`; verify `deployment/FR-145/S1`, `deployment/FR-145/S2`; oracle: with the unit failing, the shim records no setup start, and `current` still names the old release.
+- [x] 2.2 The per-product unit, its removal with backups off, and the sudoers line; verify `deployment/FR-145/S3`; oracle: a local play installs and removes both units, and the rendered sudoers names the unit.
+- [x] 2.3 The dump script takes product names; verify `deployment/FR-145/S4`; oracle: `demo` alone exits 0 with `shop` failing, and no name exits 1 naming `shop`.
 
 ## 3. The previous release environment
 

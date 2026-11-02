@@ -31,6 +31,7 @@
       ansible.builtin.assert:
         that:
           - kernel_only_cutover.stdout is search('/usr/bin/systemctl start reels@a.service')
+          - kernel_only_cutover.stdout is search('/usr/bin/systemctl start reels-backup-before-setup.service')
           - kernel_only_cutover.stdout is search('/usr/bin/systemctl reload caddy.service')
         fail_msg: "{{ kernel_only_cutover.stdout }}"
 
