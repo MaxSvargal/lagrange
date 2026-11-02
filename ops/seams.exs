@@ -14,7 +14,11 @@
   ],
   "async_commit" => %{
     "packages/lagrange_kernel/test/promoted/run_the_serial_tests_async/committing_tenant_test.exs" =>
-      "proves testing/FR-083: a committing test beside async sandboxed tests"
+      "proves testing/FR-083: a committing test beside async sandboxed tests",
+    "packages/lagrange_test_kit/test/examples/committing_jobs_test.exs" =>
+      "the kit's example of testing/FR-083, async like every example; nothing in its repo reads across tenants",
+    "packages/lagrange_test_kit/test/examples/committing_tenant_test.exs" =>
+      "the kit's example of testing/FR-083, async like every example; nothing in its repo reads across tenants"
   },
   "http_seam" => %{
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>

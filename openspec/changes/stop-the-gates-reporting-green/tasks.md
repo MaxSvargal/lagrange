@@ -26,3 +26,4 @@
 
 - [x] 6.1 Keep the canary tests clear of an inherited `LAGRANGE_CANARY=0`, which failed `affected` in a push that used the documented skip; verify `LAGRANGE_CANARY=0 mix test test/canary_test.exs`.
 - [x] 6.2 Stop gate runs leaking an anonymous Postgres volume, and fail a `docker rm` without `-v`; verify `testing/FR-933/S1` and a probe of the starter's run showing no volume mount.
+- [x] 6.3 Give the workflow what the suites need, `bwrap`, `pg_dump` 18 and an object store of the pin's, and correct what the second remote run found; verify the storage, model access, gatehouse, test kit and `lagrange_app` suites locally and the run named in 3.1.

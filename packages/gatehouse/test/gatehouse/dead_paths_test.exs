@@ -29,6 +29,13 @@ defmodule Gatehouse.DeadPathsTest do
     assert Enum.any?(messages, &(&1 =~ "bookkeeping.kinds names `**/studio-surface.ceiling`"))
   end
 
+  @tag subject: "testing/FR-924/S3"
+  test "the kinds an installer writes wait for a project to grow into them", %{tmp_dir: root} do
+    project(root, bookkeeping: [kinds: Gatehouse.Bookkeeping.default_kinds()])
+
+    assert DeadPaths.findings(root) == []
+  end
+
   test "an entry that matches is no finding", %{tmp_dir: root} do
     project(
       root,

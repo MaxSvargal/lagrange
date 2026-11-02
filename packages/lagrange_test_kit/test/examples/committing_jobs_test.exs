@@ -1,6 +1,5 @@
 defmodule KitTest.Examples.CommittingJobsTest do
-  # Sync: shared_sandbox -- commits past the sandbox, so a reader across tenants sees its rows
-  use KitTest.DataCase, async: false
+  use KitTest.DataCase, async: true
 
   @moduletag :committing
 

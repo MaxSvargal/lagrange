@@ -227,7 +227,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
         compile: true
       )
 
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
 
     write(tmp, "tmp/canary/shop/mix.exs", "defmodule Shop.MixProject do\nend\n")
 
@@ -237,7 +237,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       "defmodule Shop do\n  def go, do: Fr305F.Pkg.adopted()\nend\n"
     )
 
-    assert PackageSurface.main([], tmp) == :ok
+    assert {:warned, _} = PackageSurface.main([], tmp)
     report = Enum.join(drain([]), "\n")
     assert report =~ "dead Fr305F.Pkg.adopted/0 no longer holds: it is product now"
     assert report =~ "product Fr305F.Pkg.dropped/0 no longer holds: it is dead now"

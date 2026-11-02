@@ -81,7 +81,7 @@ The only remote is GitHub. `gh api repos/GravitinoUp/lagrange` says `mirror_url:
 
 ### D14. The rule's reach, and the one file it leaves async
 
-The task named two tests. The rule found seven async modules that commit: three in the engine (`agent_run_stranded` too, whose `@tag :committing` sits on one property), hosting's `concurrent_allocation`, two test kit examples, and kernel's `committing_tenant`. All but the last move to `async: false`, since an example teaches what it does. `testing/FR-083/S1` grades a committing test running beside an async sandboxed one, so that file stays async and is the `async_commit` seam's only row, and `testing/FR-926` says so. The rule reads the AST per innermost module, because that file holds two modules and a comment naming a tag is not a tag. It looks at the helpers by name, `@moduletag`/`@tag :committing`, `Sandbox.mode(_, :auto)` and `{:shared, _}`, `Sandbox.checkout(_, sandbox: false)` and `unboxed_run`. A test whose helper lives in its case template is out of its reach.
+The task named two tests. The rule found seven async modules that commit: three in the engine (`agent_run_stranded` too, whose `@tag :committing` sits on one property), hosting's `concurrent_allocation`, two test kit examples, and kernel's `committing_tenant`. The engine and hosting tests move to `async: false`. `testing/FR-083/S1` grades a committing test running beside an async sandboxed one, so kernel's file stays async, and the kit's two examples stay async because the kit's promoted rule holds every example async and nothing in its repo reads across tenants. Those three are the `async_commit` seam's rows, and `testing/FR-926` says so. The rule reads the AST per innermost module, because that file holds two modules and a comment naming a tag is not a tag. It looks at the helpers by name, `@moduletag`/`@tag :committing`, `Sandbox.mode(_, :auto)` and `{:shared, _}`, `Sandbox.checkout(_, sandbox: false)` and `unboxed_run`. A test whose helper lives in its case template is out of its reach.
 
 ### D15. What the first remote run found
 
@@ -116,3 +116,13 @@ Land in one wave. The ledger reader accepts old `ok` rows. Rollback is a revert.
 ## Open Questions
 
 - Is a GitLab mirror still alive? Task 3.1 answers, and it does not change what gets built.
+
+### D17. What the second remote run found
+
+Run 41366424474 passed every step but `affected`, and the failures fall in two groups.
+
+Three are this change's. `dead_paths` failed a new project on the kinds the installer writes, whose ratchets the project has yet to grow, so `Bookkeeping.default_kinds/0` is out of its reach and a kind a project wrote itself stays in. Moving the kit's examples off async broke the kit's promoted rule, which D14 now answers. `testing/FR-305/S4` meets D6: what a product checkout holds is reported, and a report is `{:warned, _}`.
+
+The rest are what the runner lacked. `bwrap` and `pg_dump` 18 install from apt, and Ubuntu 24.04 needs its restriction on unprivileged user namespaces lifted for bubblewrap to run. The object store was a hole that no laptop shows, since Lagrange's own tests had been reaching a product's development Garage on 9002. `ops/scripts/test-object-store.sh` starts one from the pin in `services.env`, on ports Docker picks and credentials it makes, and prints the `LAGRANGE_OBJECTS_*` lines that `Lagrange.Storage.Objects`' test configuration and `LagrangeTestKit.Bucket` read. A service row would restate the pin, as in D11.
+
+Two tests are corrected for what they measured. A checkpoint costs 30 KiB on Linux where APFS costs 16, because ext4 and overlay give each new object fan-out directory a block: 452 KiB for the first 15 and 340 KiB for the next 15 after 45 more, on an empty repository under the alpine image, against 29.9 on the runner. `@bound_kib_per_commit` follows it to 36, with the reading in its comment, as the test's own failure message asks. `a step that starts after nothing` gave the held step a 100ms wait against a 100ms `refute_receive`, so a slow runner timed the step out and released the next one; the held step now waits for the test.

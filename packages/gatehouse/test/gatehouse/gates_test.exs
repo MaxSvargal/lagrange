@@ -83,7 +83,7 @@ defmodule Gatehouse.GatesTest do
       pass("a",
         run: fn _ ->
           send(seen, {:held, self()})
-          assert_receive :go
+          assert_receive :go, 5_000
         end
       )
 
