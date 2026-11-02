@@ -67,6 +67,17 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
       refute File.exists?(path)
     end
 
+    @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/reads-this-worktrees-marks"
+    test "reads the marks under this worktree's build path", %{name: name} do
+      File.mkdir_p!(RunMark.dir(:database))
+      path = mark(RunMark.dir(:database), exited_pid(), [name])
+
+      assert DatabaseSweeper.sweep() >= 1
+
+      refute name in databases()
+      refute File.exists?(path)
+    end
+
     @tag subject: "Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0/already-gone"
     test "goes when what it names is already gone", %{tmp_dir: dir} do
       path = mark(dir, exited_pid(), ["sandbox_gone"])

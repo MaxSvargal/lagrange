@@ -11,6 +11,7 @@ if Mix.env() == :test do
     own build path. Names are unique, so a name found on a server is the one the run made
     there.
     """
+    @moduledoc tier: :internal
 
     @typedoc "What a mark names: a sandbox database and role, or a Docker sandbox's id."
     @type kind :: :database | :container

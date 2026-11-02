@@ -19,16 +19,16 @@ if Mix.env() == :test do
     Drops every sandbox an exited run of this worktree left and returns the number of names
     dropped. Answers `0` where it cannot reach the maintenance role: a suite must not fail
     over its hygiene. A mark goes once nothing it names is left on the server.
-
-    Options:
-
-      * `:marks` - the directory of marks, default `RunMark.dir(:database)`.
     """
+    @spec sweep() :: non_neg_integer()
+    def sweep, do: sweep(marks: RunMark.dir(:database))
+
+    @doc false
     @spec sweep(keyword()) :: non_neg_integer()
-    def sweep(opts \\ []) do
+    def sweep(opts) do
       :ok = RunMark.attach()
 
-      case RunMark.abandoned(Keyword.get_lazy(opts, :marks, fn -> RunMark.dir(:database) end)) do
+      case RunMark.abandoned(Keyword.fetch!(opts, :marks)) do
         [] -> 0
         abandoned -> drop_leaked(abandoned)
       end
