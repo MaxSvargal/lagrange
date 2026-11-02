@@ -574,8 +574,6 @@ fun Gatehouse.Tier.framework/1
 fun Gatehouse.Tier.references/2
 fun Gatehouse.Tier.verdict/2
 fun Gatehouse.Tier.verdict/3
-fun Gatehouse.UsageRules.check/0
-fun Gatehouse.UsageRules.check/1
 module Gatehouse
 module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping
@@ -669,7 +667,6 @@ module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Tier
-module Gatehouse.UsageRules
 module Mix.Tasks.Gatehouse.Affected
 module Mix.Tasks.Gatehouse.Api
 module Mix.Tasks.Gatehouse.Boundary.Adopt

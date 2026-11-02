@@ -1,7 +1,6 @@
 defmodule Gatehouse.UsageRulesTest do
   @moduledoc "A product's generated skills that lag their usage rules fail its gate (`verification/FR-990`)."
-  # Sync: node_global -- a test exports MIX_ENV and MIX_BUILD_PATH, which every subprocess inherits.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Gates, Planner, UsageRules}
 
@@ -77,20 +76,16 @@ defmodule Gatehouse.UsageRulesTest do
 
   @tag scenario: "verification/FR-990/S4"
   test "the check runs in dev under a gate whose shell exports another build", %{tmp_dir: dir} do
-    previous = System.get_env()
-    System.put_env("MIX_ENV", "test")
-    System.put_env("MIX_BUILD_PATH", Path.join(dir, "_build/elsewhere"))
+    ebin = :code.which(UsageRules) |> Path.dirname()
 
-    on_exit(fn ->
-      for name <- ~w(MIX_ENV MIX_BUILD_PATH) do
-        case previous[name] do
-          nil -> System.delete_env(name)
-          value -> System.put_env(name, value)
-        end
-      end
-    end)
+    assert {_output, 0} =
+             System.cmd(
+               "elixir",
+               ["-pa", ebin, "-e", "Gatehouse.UsageRules.check(#{inspect(dir)})"],
+               env: [{"MIX_ENV", "test"}, {"MIX_BUILD_PATH", Path.join(dir, "_build/elsewhere")}],
+               stderr_to_stdout: true
+             )
 
-    assert UsageRules.check(dir) == :ok
     assert File.read!(Path.join(dir, "ran_in")) =~ ~r"^dev .*/_build/dev$"
   end
 end

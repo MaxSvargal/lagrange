@@ -5,6 +5,7 @@ defmodule Gatehouse.UsageRules do
   VM when the sync would write, and runs in `dev` whatever the gate's
   environment, since `usage_rules` is a dev-only dependency.
   """
+  @moduledoc tier: :internal
 
   alias Gatehouse.Config
 
