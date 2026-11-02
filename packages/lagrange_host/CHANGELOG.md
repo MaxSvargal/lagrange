@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A converge refuses to generate a backup passphrase where the file that carries it exists: `pgbackrest.conf` for `PGBACKREST_CIPHER_PASS`, the restic environment for `RESTIC_PASSWORD`, the rclone environment for `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT`. It stops before any secret is generated or any of those files rewritten, names each, and points at the escrow and the restore page. A fresh host still generates, and `--check` does not refuse (`deployment/FR-202`).
 - A restore refuses to generate a backup passphrase. It fails naming each of `PGBACKREST_CIPHER_PASS`, `RESTIC_PASSWORD`, `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` that is missing, before any backup secret is written (`deployment/FR-201`).
 - `mix host.deploy` separates the cutover from the checks after it: a failed cutover exits 1, and a good cutover whose later check failed exits 3 and warns not to deploy again. Both stay non-zero (`deployment/FR-200`).
 - `mix host.escrow_init` creates a product's operator and recovery age keys at mode 0600 outside the repository and writes `.sops.yaml`. It refuses over what exists and prints no private key (`deployment/FR-149`). The `escrow` role creates `ops/secrets` itself.
