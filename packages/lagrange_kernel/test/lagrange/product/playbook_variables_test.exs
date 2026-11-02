@@ -105,6 +105,7 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
       assert %{"old" => "FR122_OLD", "new" => "LAGRANGE_FR122_NEEDED"} in renames
 
       assert %{"old" => "LAGRANGE_KERNEL_FR122_NEEDED", "new" => "LAGRANGE_FR122_NEEDED"} in renames
+      assert %{"old" => "LAGRANGE_KERNEL_ADMIN_HOST", "new" => "LAGRANGE_ADMIN_HOST"} in renames
     end
   end
 

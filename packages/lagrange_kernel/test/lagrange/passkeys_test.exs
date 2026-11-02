@@ -34,6 +34,31 @@ defmodule Lagrange.PasskeysTest do
       end)
     end
 
+    @tag subject: "Lagrange.Passkeys/admin-host-defaults-on-identity-host"
+    test "an unset admin base URL takes admin. on the identity host" do
+      with_base_url(:admin_base_url, nil, fn ->
+        with_base_url(:identity_base_url, "https://studio.axonn.example/", fn ->
+          assert {:ok,
+                  %{
+                    id: "admin.studio.axonn.example",
+                    origin: "https://admin.studio.axonn.example"
+                  }} =
+                   Passkeys.relying_party(:admin)
+        end)
+      end)
+    end
+
+    @tag subject: "Lagrange.Passkeys/admin-off-with-no-identity-host"
+    test "with neither base URL the admin's passkeys are off" do
+      capture_log(fn ->
+        with_base_url(:admin_base_url, nil, fn ->
+          with_base_url(:identity_base_url, nil, fn ->
+            assert {:error, :unconfigured} = Passkeys.relying_party(:admin)
+          end)
+        end)
+      end)
+    end
+
     @tag subject: "Lagrange.Passkeys/default-port-left-out-origin"
     test "a default port is left out of the origin" do
       with_base_url(:identity_base_url, "http://localhost:80", fn ->
