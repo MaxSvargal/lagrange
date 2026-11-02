@@ -8,7 +8,7 @@ defmodule LagrangeGen.Accounts do
   """
 
   alias LagrangeGen.Accounts.{OwnerSources, Sources, TeamSources}
-  alias LagrangeGen.{Backend, Plan}
+  alias LagrangeGen.{Backend, Plan, Template}
 
   @client_address_1_1 "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
   @visitor_shaped ~r/def run\(_unknown, _params, _visitor\)|def load\(page, _?visitor_id\b/
@@ -48,11 +48,13 @@ defmodule LagrangeGen.Accounts do
          end) do
       {owner_path, _source} when is_map_key(files, user) ->
         %{
-          "#{lib}/accounts/passwords.ex" => OwnerSources.passwords(),
-          "#{lib}/accounts/notices.ex" => OwnerSources.notices(),
-          "#{web}/controllers/owner_accounts_controller.ex" => OwnerSources.controller(),
-          "#{web}/controllers/owner_accounts_html.ex" => OwnerSources.html(),
-          "test/#{app}_web/owner_accounts_test.exs" => OwnerSources.test()
+          "#{lib}/accounts/passwords.ex" => template("accounts/owner/passwords.ex"),
+          "#{lib}/accounts/notices.ex" => template("accounts/owner/notices.ex"),
+          "#{web}/controllers/owner_accounts_controller.ex" =>
+            template("accounts/owner/controller.ex"),
+          "#{web}/controllers/owner_accounts_html.ex" => template("accounts/owner/html.ex"),
+          "test/#{app}_web/owner_accounts_test.exs" =>
+            template("accounts/owner/owner_accounts_test.exs")
         }
         |> Map.new(fn {path, source} -> {path, spell(source, app)} end)
         |> absent(files)
@@ -76,35 +78,44 @@ defmodule LagrangeGen.Accounts do
 
     accounts = %{
       "#{lib}/accounts.ex" => Sources.domain(resources(organizations?)),
-      "#{lib}/accounts/user.ex" => Sources.user(),
-      "#{lib}/accounts/token.ex" => Sources.token(),
-      "#{lib}/accounts/secrets.ex" => Sources.secrets(),
-      "#{lib}/accounts/limiter.ex" => Sources.limiter(),
+      "#{lib}/accounts/user.ex" => template("accounts/user.ex"),
+      "#{lib}/accounts/token.ex" => template("accounts/token.ex"),
+      "#{lib}/accounts/secrets.ex" => template("accounts/secrets.ex"),
+      "#{lib}/accounts/limiter.ex" => template("accounts/limiter.ex"),
       "#{lib}/accounts/claim.ex" => Sources.claim(followers(plan)),
       "#{lib}/accounts/teams.ex" =>
-        if(organizations?, do: TeamSources.teams(), else: Sources.teams_alone()),
-      "#{web}/who.ex" => Sources.who(organizations?),
-      "#{web}/client_address.ex" => Sources.client_address(),
-      "#{web}/controllers/auth_controller.ex" => Sources.auth_controller(),
-      "#{web}/controllers/auth_html.ex" => Sources.auth_html()
+        if(organizations?,
+          do: template("accounts/organizations/teams.ex"),
+          else: template("accounts/teams_alone.ex")
+        ),
+      "#{web}/who.ex" => template("accounts/who.ex", organizations?: organizations?),
+      "#{web}/client_address.ex" => template("accounts/client_address.ex"),
+      "#{web}/controllers/auth_controller.ex" => template("accounts/auth_controller.ex"),
+      "#{web}/controllers/auth_html.ex" => template("accounts/auth_html.ex")
     }
 
     teams =
       if organizations? do
         %{
-          "#{lib}/accounts/organization.ex" => TeamSources.organization(),
-          "#{lib}/accounts/membership.ex" => TeamSources.membership(),
-          "#{lib}/accounts/invitation.ex" => TeamSources.invitation(),
+          "#{lib}/accounts/organization.ex" => template("accounts/organizations/organization.ex"),
+          "#{lib}/accounts/membership.ex" => template("accounts/organizations/membership.ex"),
+          "#{lib}/accounts/invitation.ex" => template("accounts/organizations/invitation.ex"),
           "#{lib}/accounts/roles.ex" => TeamSources.roles(roles(plan), scoped(plan)),
-          "#{lib}/accounts/checks/member.ex" => TeamSources.member_check(),
-          "#{lib}/accounts/checks/role.ex" => TeamSources.role_check(),
+          "#{lib}/accounts/checks/member.ex" =>
+            template("accounts/organizations/member_check.ex"),
+          "#{lib}/accounts/checks/role.ex" => template("accounts/organizations/role_check.ex"),
           "#{web}/controllers/organization_controller.ex" =>
-            TeamSources.organization_controller(),
-          "#{web}/controllers/organization_html.ex" => TeamSources.organization_html(),
-          "#{web}/controllers/member_controller.ex" => TeamSources.member_controller(),
-          "#{web}/controllers/member_html.ex" => TeamSources.member_html(),
-          "#{web}/controllers/invitation_controller.ex" => TeamSources.invitation_controller(),
-          "#{web}/controllers/invitation_html.ex" => TeamSources.invitation_html()
+            template("accounts/organizations/organization_controller.ex"),
+          "#{web}/controllers/organization_html.ex" =>
+            template("accounts/organizations/organization_html.ex"),
+          "#{web}/controllers/member_controller.ex" =>
+            template("accounts/organizations/member_controller.ex"),
+          "#{web}/controllers/member_html.ex" =>
+            template("accounts/organizations/member_html.ex"),
+          "#{web}/controllers/invitation_controller.ex" =>
+            template("accounts/organizations/invitation_controller.ex"),
+          "#{web}/controllers/invitation_html.ex" =>
+            template("accounts/organizations/invitation_html.ex")
         }
       else
         %{}
@@ -130,8 +141,18 @@ defmodule LagrangeGen.Accounts do
 
   defp upgrade(files, app, true) do
     files
-    |> upgrade_file("lib/#{app}/accounts/teams.ex", "Membership", TeamSources.teams(), app)
-    |> upgrade_file("lib/#{app}_web/who.ex", "Teams.current", Sources.who(true), app)
+    |> upgrade_file(
+      "lib/#{app}/accounts/teams.ex",
+      "Membership",
+      template("accounts/organizations/teams.ex"),
+      app
+    )
+    |> upgrade_file(
+      "lib/#{app}_web/who.ex",
+      "Teams.current",
+      template("accounts/who.ex", organizations?: true),
+      app
+    )
   end
 
   defp upgrade(files, _app, false), do: files
@@ -348,6 +369,8 @@ defmodule LagrangeGen.Accounts do
   rescue
     _unparsed -> nil
   end
+
+  defp template(path, flags \\ []), do: Template.read(:lagrange_gen, path, flags)
 
   @doc "`source`, written for `my_app`, spelled for `app`."
   def spell(source, app), do: LagrangeApp.Naming.spell(source, Macro.camelize(app), app)

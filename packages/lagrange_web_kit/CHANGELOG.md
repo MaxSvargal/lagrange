@@ -11,6 +11,10 @@
 - `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
   sign-in, organization and invitation routes and each registered
   extension's `routes/0` with one call (`web-shell/FR-410`).
+- `lagrange_routes/1` takes `layouts:`, `auth_overrides:` and `except:`, and
+  `shell_pipelines()` derives `otp_app` (`web-shell/FR-411`). With `layouts:`,
+  `/sign-in`, `/register` and `/reset` are pages, and everything that sends a
+  person to sign in goes there.
 
 ### Breaking
 

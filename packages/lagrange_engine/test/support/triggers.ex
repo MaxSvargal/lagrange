@@ -29,12 +29,13 @@ defmodule Lagrange.Engine.Test.Triggers do
   end
 
   @doc """
-  Enqueues one job per matching record and active tenant on `resource`'s
-  `trigger_name`, in the scheduler's order: `for_read/4`, then `set_tenant/2`.
+  Enqueues one job per matching record on `resource`'s `trigger_name`, for each
+  tenant the trigger lists, in the scheduler's order: `for_read/4`, then
+  `set_tenant/2`.
   """
   def fan_out_trigger!(resource, trigger_name, opts \\ []) do
     trigger = AshOban.Info.oban_trigger(resource, trigger_name)
-    {:ok, {list_tenants_mod, list_opts}} = AshOban.Info.oban_list_tenants(resource)
+    {list_tenants_mod, list_opts} = trigger.list_tenants
     tenants = list_tenants_mod.list_tenants(list_opts)
 
     for tenant <- tenants do

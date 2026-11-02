@@ -17,6 +17,7 @@ defmodule LagrangeWeb.AuthController do
   alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.PasswordReset
   alias Lagrange.Accounts.Telemetry
+  alias LagrangeWeb.Auth.Door
   alias LagrangeWeb.Auth.Refusal
   alias LagrangeWeb.Auth.ResetForm
   alias LagrangeWeb.Auth.Throttle
@@ -202,12 +203,11 @@ defmodule LagrangeWeb.AuthController do
   def failure(conn, {:confirm_new_user, :confirm} = activity, reason) do
     Telemetry.session_refused(activity, classify_failure(reason))
 
-    conn
-    |> put_flash(
-      :identity_error,
+    Door.refuse(
+      conn,
+      "sign-in",
       gettext("This link has already been used or has expired. Sign in to continue.")
     )
-    |> redirect(to: ~p"/?identity=sign-in")
   end
 
   def failure(conn, {:passkey, :sign_in} = activity, reason) do
@@ -236,7 +236,22 @@ defmodule LagrangeWeb.AuthController do
     conn
     |> put_session(@pending, address)
     |> carry_confirmation_link(address)
-    |> redirect(to: ~p"/")
+    |> wait_at_door(address)
+  end
+
+  # The front door's panel says the waiting from the session; a sign-in page of
+  # its own has only the flash.
+  defp wait_at_door(conn, address) do
+    if Door.page?(conn, "sign-in") do
+      conn
+      |> put_flash(
+        :info,
+        gettext("Check %{address} for the link that confirms it.", address: address)
+      )
+      |> redirect(to: "/sign-in")
+    else
+      redirect(conn, to: ~p"/")
+    end
   end
 
   # Taken whatever the flag says. The sender is the one gate, and a
@@ -272,9 +287,8 @@ defmodule LagrangeWeb.AuthController do
     address = get_in(conn.params, ["user", "email"])
 
     conn
-    |> put_flash(:identity_error, message)
     |> then(&if(is_binary(address), do: put_flash(&1, :identity_email, address), else: &1))
-    |> redirect(to: ~p"/?identity=#{identity_form(activity)}")
+    |> Door.refuse(identity_form(activity), message)
   end
 
   defp identity_form({_strategy, :register}), do: "register"
@@ -331,13 +345,12 @@ defmodule LagrangeWeb.AuthController do
       :ok ->
         conn
         |> put_flash(:info, ResetForm.outcome_message(:ok))
-        |> redirect(to: ~p"/?identity=sign-in")
+        |> redirect(to: Door.path(conn, "sign-in"))
 
       refused ->
         conn
-        |> put_flash(:identity_error, ResetForm.outcome_message(refused))
         |> put_flash(:identity_email, address)
-        |> redirect(to: ~p"/?identity=reset")
+        |> Door.refuse("reset", ResetForm.outcome_message(refused))
     end
   end
 

@@ -68,9 +68,15 @@ end
   ```elixir
   use AshAuthentication.Phoenix.Router
   import LagrangeWeb.Shell.Router
-  shell_pipelines otp_app: :lagrange_kernel
+  shell_pipelines()
   lagrange_routes()
   ```
+
+  `lagrange_routes/1` takes `layouts:` (a module with `root/1` and `auth/1`,
+  which also gives `/sign-in`, `/register` and `/reset` pages of their own),
+  `auth_overrides:` (in place of the kit's) and `except:` (any of `:auth`,
+  `:organizations`, `:invitations`). A group left out answers not found, so
+  remove the links to it too.
 
 - With a section and no `migration_apps`, the repo migrates the kernel's
   layers, each extension's `migrations_path/0`, then its own.

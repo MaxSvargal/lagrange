@@ -54,6 +54,19 @@ defmodule Ops.SeedBuildsTest do
     refute seeded(root, "packages/d", "jason")
   end
 
+  # A path dependency's optional modules follow the package that built it, as
+  # `Mix.Tasks.Gatehouse.Install` does with Igniter, and its source moves under the clone.
+  test "a path dependency is never seeded, whatever its name", %{tmp_dir: root} do
+    package(root, "packages/a", [{:gatehouse, path: "../gatehouse"}, {:igniter, "~> 0.6"}])
+    package(root, "packages/b", [{:gatehouse, path: "../gatehouse"}])
+    package(root, "packages/gatehouse", [])
+    beam(root, "packages/a", "gatehouse")
+
+    assert :ok = Ops.Lanes.seed_builds(root, ["packages/a", "packages/b"])
+
+    refute seeded(root, "packages/b", "gatehouse")
+  end
+
   test "seeding leaves the node's cwd, Mix project and env to the steps running beside it",
        %{tmp_dir: root} do
     dirs = for n <- 1..6, do: "packages/p#{n}"

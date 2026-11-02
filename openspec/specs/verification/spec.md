@@ -1148,7 +1148,7 @@ test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 - **AND** the release vendors `gatehouse`
 
 #### Scenario: a generated app's gates are the default set {#verification/FR-066/S2}
-- **WHEN** `priv/base/.gatehouse.exs.eex` and `priv/base/mix.exs.eex` in `packages/lagrange_gen` are read
+- **WHEN** `priv/base/.gatehouse.exs` and `priv/base/mix.exs.eex` in `packages/lagrange_gen` are read
 - **THEN** the config names the steps `compile`, `deps.unlock`, `format`, `test_hygiene` and `quarantine` for precommit, and adds `test.affected` for prepush
 - **AND** `mix.exs.eex` holds the `precommit` and `prepush` aliases
 

@@ -211,6 +211,68 @@ defmodule Lagrange.Assets.MaterializationTest do
                )
     end
 
+    @tag subject: "assets/FR-024/S1"
+    test "an asset past the buffered limit reaches the directory without being buffered", ctx do
+      {:ok, asset} = store(ctx, "reel.png", @png)
+      size = 100 * 1024 * 1024
+      asset = Ash.Seed.update!(asset, %{byte_size: size})
+      over_get_limit = Lagrange.Storage.Objects.max_bytes()
+      assert size > over_get_limit
+
+      Agent.update(ctx.store.pid, &Map.put(&1, asset.key, {:sized, size}))
+
+      materializing = Task.async(fn -> materialize(ctx) end)
+      peak = peak_held(materializing.pid, 0)
+
+      assert {:ok, [path]} = Task.await(materializing, 60_000)
+      assert File.stat!(path).size == size
+      assert peak < 16 * 1024 * 1024
+      refute File.exists?(path <> ".part")
+    end
+
+    @tag subject: "assets/FR-024/S2"
+    test "an asset already in the directory is not downloaded again", ctx do
+      {:ok, _} = store(ctx, "photo.png", @png)
+      {:ok, _} = store(ctx, "notes.md", @notes)
+
+      assert {:ok, first} = materialize(ctx)
+      fetched = fetches(ctx)
+      assert fetched == 2
+
+      assert {:ok, second} = materialize(ctx)
+      assert Enum.sort(second) == Enum.sort(first)
+      assert fetches(ctx) == fetched
+    end
+
+    @tag subject: "assets/FR-024/a-short-file-is-fetched-again"
+    test "a file short of the asset's size is fetched again", ctx do
+      {:ok, _} = store(ctx, "notes.md", @notes)
+
+      assert {:ok, [path]} = materialize(ctx)
+      File.write!(path, "# No")
+
+      assert {:ok, [^path]} = materialize(ctx)
+      assert File.read!(path) == @notes
+      assert fetches(ctx) == 2
+    end
+
+    @tag subject: "assets/FR-024/a-broken-stream-leaves-no-file"
+    test "a stream that breaks leaves no file behind", ctx do
+      {:ok, _} = store(ctx, "notes.md", @notes)
+
+      assert {:error, {:object_store_refused, 500}} =
+               Materialization.materialize(ctx.attribution, ctx.project.id,
+                 scope: ctx.scope,
+                 transport: fn %{into: into} ->
+                   Enum.into(["# No"], into)
+                   {:ok, %{status: 500, headers: %{}, body: ""}}
+                 end
+               )
+
+      {:ok, directory} = Materialization.directory(ctx.attribution)
+      assert File.ls!(directory) == []
+    end
+
     @tag subject: "Lagrange.Storage.Filesystem/unconfigured-root-refuses-before-anything"
     test "an unconfigured root refuses before anything is written", ctx do
       {:ok, _} = store(ctx, "notes.md", @notes)
@@ -225,6 +287,20 @@ defmodule Lagrange.Assets.MaterializationTest do
       scope: ctx.scope,
       transport: ctx.store.transport
     )
+  end
+
+  defp fetches(ctx), do: Agent.get(ctx.store.pid, &Map.get(&1, :fetches, 0))
+
+  # The most the process held at once: its own heap and the binaries it refers to.
+  defp peak_held(pid, peak) do
+    case Process.info(pid, [:total_heap_size, :binary]) do
+      nil ->
+        peak
+
+      [total_heap_size: words, binary: binaries] ->
+        held = words * :erlang.system_info(:wordsize) + Enum.sum_by(binaries, &elem(&1, 1))
+        peak_held(pid, max(peak, held))
+    end
   end
 
   defp store(ctx, filename, bytes) do
@@ -247,13 +323,20 @@ defmodule Lagrange.Assets.MaterializationTest do
     {:ok, %{status: 200, headers: %{}, body: ""}}
   end
 
-  defp handle(pid, %{method: :get, key: key}) do
+  defp handle(pid, %{method: :get, key: key, into: into}) do
+    Agent.update(pid, &Map.update(&1, :fetches, 1, fn n -> n + 1 end))
+
     case Agent.get(pid, & &1[key]) do
       nil ->
         {:ok, %{status: 404, headers: %{}, body: ""}}
 
+      {:sized, size} ->
+        chunk = :binary.copy(<<0>>, 1024 * 1024)
+        {:ok, %{status: 200, headers: %{}, body: Enum.into(chunks(chunk, size), into)}}
+
       %{body: body, content_type: content_type} ->
-        {:ok, %{status: 200, headers: %{"content-type" => [content_type]}, body: body}}
+        {:ok,
+         %{status: 200, headers: %{"content-type" => [content_type]}, body: read(body, into)}}
     end
   end
 
@@ -261,4 +344,9 @@ defmodule Lagrange.Assets.MaterializationTest do
     Agent.update(pid, &Map.delete(&1, key))
     {:ok, %{status: 204, headers: %{}, body: ""}}
   end
+
+  defp read(body, nil), do: body
+  defp read(body, into), do: Enum.into([body], into)
+
+  defp chunks(chunk, size), do: Stream.duplicate(chunk, div(size, byte_size(chunk)))
 end

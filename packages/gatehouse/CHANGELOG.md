@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
+  `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
+  with a recorded file, and `GOLDEN_RECORD=1` records it.
 - `package_surface` judges its failing rows from the tree alone: a row only a
   checkout under `products:` contradicts is reported, and `--write` still
   records it (`testing/FR-305`).

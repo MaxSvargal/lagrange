@@ -553,9 +553,7 @@ product Lagrange.Engine.Manifest.digest/1
 product Lagrange.Engine.Manifest.volatile/0
 product Lagrange.Engine.Mcp.failure/1
 product Lagrange.Engine.Mcp.handle/4
-product Lagrange.Engine.Mcp.image/2
 product Lagrange.Engine.Mcp.run_tool/3
-product Lagrange.Engine.Mcp.text/1
 product Lagrange.Engine.Models.bounds/1
 product Lagrange.Engine.Pause.deliver_now/2
 product Lagrange.Engine.Pause.last_delivery!/2

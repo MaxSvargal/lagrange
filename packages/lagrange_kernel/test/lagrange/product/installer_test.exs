@@ -99,11 +99,13 @@ defmodule Lagrange.Product.InstallerTest do
 
   @tag subject: "Lagrange.Product.Installer.install/2/mounts-the-routes-in-a-shell-router"
   test "an extension with routes mounts lagrange_routes in a shell router, and warns without one" do
-    project(%{"lib/test_web/router.ex" => @router})
-    |> Installer.install(Routed)
-    |> assert_has_patch("lib/test_web/router.ex", """
-    + |  lagrange_routes()
-    """)
+    for router <- [@router, String.replace(@router, " otp_app: :lagrange_kernel", "()")] do
+      project(%{"lib/test_web/router.ex" => router})
+      |> Installer.install(Routed)
+      |> assert_has_patch("lib/test_web/router.ex", """
+      + |  lagrange_routes()
+      """)
+    end
 
     bare = "defmodule TestWeb.Router do\n  use Phoenix.Router\nend\n"
 

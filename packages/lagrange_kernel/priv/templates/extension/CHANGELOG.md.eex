@@ -1,8 +1,0 @@
-# Changelog
-
-## Unreleased
-
-- `<%= @module %>.Extension` registers the package with a product
-  (`extensions do extension <%= @module %>.Extension end`).
-- `mix igniter.install <%= @app %>` registers the extension and writes its
-  config keys.

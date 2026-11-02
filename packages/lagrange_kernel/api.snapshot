@@ -200,6 +200,7 @@ fun Lagrange.Metering.child_spec/1
 fun Lagrange.Metering.credits/2
 fun Lagrange.Metering.deidentified_ref/1
 fun Lagrange.Metering.enqueue_unit/1
+fun Lagrange.Metering.enqueue_units/1
 fun Lagrange.Metering.late_rereport?/1
 fun Lagrange.Metering.meters/0
 fun Lagrange.Metering.platform_tokens_by_tenant/1

@@ -23,8 +23,9 @@ provider.
 
 ## The ledger is append-only and survives offboarding
 
-- Record consumption with `Lagrange.Metering.enqueue_unit/1`. It never
-  raises; a unit that cannot be enqueued becomes an accounting gap.
+- Record consumption with `Lagrange.Metering.enqueue_unit/1`, or
+  `Lagrange.Metering.enqueue_units/1` for one call's units in one insert.
+  Neither raises; a unit that cannot be enqueued becomes an accounting gap.
 - A unit is keyed by `source` and `source_event_id`. A re-report of the
   same key is absorbed, so report again rather than guess whether a write
   landed.

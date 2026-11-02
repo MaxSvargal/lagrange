@@ -2,16 +2,24 @@ defmodule LagrangeGen.EntitlementsTest do
   use ExUnit.Case, async: true
 
   alias LagrangeGen.{Accounts, Entitlements, Plan}
-  alias LagrangeGen.Accounts.TeamSources
 
   test "a team's invitation, membership and page all carry the plan's member limit" do
     spell = &Accounts.spell(&1, "tasks")
 
     files = %{
-      "lib/tasks/accounts/membership.ex" => spell.(TeamSources.membership()),
+      "lib/tasks/accounts/membership.ex" =>
+        spell.(LagrangeGen.Template.read(:lagrange_gen, "accounts/organizations/membership.ex")),
       "lib/tasks_web/controllers/invitation_controller.ex" =>
-        spell.(TeamSources.invitation_controller()),
-      "lib/tasks_web/controllers/invitation_html.ex" => spell.(TeamSources.invitation_html())
+        spell.(
+          LagrangeGen.Template.read(
+            :lagrange_gen,
+            "accounts/organizations/invitation_controller.ex"
+          )
+        ),
+      "lib/tasks_web/controllers/invitation_html.ex" =>
+        spell.(
+          LagrangeGen.Template.read(:lagrange_gen, "accounts/organizations/invitation_html.ex")
+        )
     }
 
     wired = Entitlements.wire(files, "tasks", %Plan{items: ["organizations", "subscriptions"]})

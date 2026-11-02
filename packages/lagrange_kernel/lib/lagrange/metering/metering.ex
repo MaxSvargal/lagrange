@@ -227,6 +227,18 @@ defmodule Lagrange.Metering do
     error -> discard_unit(attrs, error)
   end
 
+  @doc """
+  Enqueues one call's units in one insert (`metering/FR-039`); a refused insert
+  makes each of them a gap. A replayed job collapses at the writer's upsert.
+  """
+  @spec enqueue_units([map()]) :: :ok
+  def enqueue_units(units) do
+    units |> Enum.map(&MeteringWriter.new_unit/1) |> Oban.insert_all()
+    :ok
+  rescue
+    error -> Enum.each(units, &discard_unit(&1, error))
+  end
+
   defp discard_unit(attrs, error) do
     Logger.error("""
     [015 FR-021b] a consumption unit could not be enqueued; recording an

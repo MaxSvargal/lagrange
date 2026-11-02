@@ -62,7 +62,8 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorker do
   # run's own tenant, so a run whose tenant row is gone entirely is caught too.
   defp cancel_inactive_tenants do
     with {:ok, tenants} <- live_tenants(),
-         [_ | _] = inactive <- Enum.reject(tenants, &Lagrange.Engine.Tenants.active?/1),
+         active = MapSet.new(Lagrange.Engine.Tenants.active()),
+         [_ | _] = inactive <- Enum.reject(tenants, &MapSet.member?(active, &1)),
          {:ok, runs} <-
            Engine.list_live_runs(
              query: [filter: expr(tenant_id in ^inactive)],

@@ -13,6 +13,9 @@ defmodule Lagrange.Assets.Materialization do
   type; the uploader's filename never reaches the filesystem (see
   `Lagrange.Storage.Objects.key/1`).
 
+  Each asset streams to its file, so the object's size costs no memory, and a
+  file already there at the asset's size is not fetched again (`assets/FR-024`).
+
   Nothing reads these files yet: no role is given the directory.
   """
 
@@ -50,12 +53,12 @@ defmodule Lagrange.Assets.Materialization do
   @doc """
   Writes a project's stored assets into the run's asset directory.
 
-  Returns `{:ok, paths}` with one path per asset written, or `{:error, reason}`
-  — the path refusals of `directory/1`, or `Lagrange.Storage.Objects`' refusals
-  if the bytes cannot be read.
+  Returns `{:ok, paths}` with one path per asset, or `{:error, reason}` — the
+  path refusals of `directory/1`, or `Lagrange.Storage.Objects`' refusals if the
+  bytes cannot be read.
 
-  Options: `:scope` (required), plus anything `Lagrange.Storage.Objects.get/2`
-  takes.
+  Options: `:scope` (required), plus anything
+  `Lagrange.Storage.Objects.stream_to/3` takes.
 
   Fails on the first asset it cannot fetch, so a run never silently works
   from a subset.
@@ -73,19 +76,45 @@ defmodule Lagrange.Assets.Materialization do
 
   defp write_each(assets, directory, object_opts) do
     Enum.reduce_while(assets, {:ok, []}, fn asset, {:ok, written} ->
-      case Objects.get(asset.key, object_opts) do
-        {:ok, %{body: body}} ->
-          path = Path.join(directory, filename(asset))
+      path = Path.join(directory, filename(asset))
 
-          case File.write(path, body) do
-            :ok -> {:cont, {:ok, written ++ [path]}}
-            {:error, reason} -> {:halt, {:error, {:asset_not_written, reason}}}
-          end
-
-        {:error, reason} ->
-          {:halt, {:error, reason}}
+      case ensure_file(asset, path, object_opts) do
+        :ok -> {:cont, {:ok, written ++ [path]}}
+        {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
+  end
+
+  defp ensure_file(%{byte_size: size} = asset, path, object_opts) do
+    case File.stat(path) do
+      {:ok, %{size: ^size}} -> :ok
+      _absent_or_short -> download(asset.key, path, object_opts)
+    end
+  end
+
+  # Through a sibling name, so a stream that breaks leaves no short file for an
+  # agent to read as the asset.
+  defp download(key, path, object_opts) do
+    part = path <> ".part"
+
+    with {:ok, _file} <- stream_part(key, part, object_opts),
+         :ok <- renamed(part, path) do
+      :ok
+    else
+      {:error, reason} ->
+        File.rm(part)
+        {:error, reason}
+    end
+  end
+
+  defp stream_part(key, part, object_opts) do
+    Objects.stream_to(key, File.stream!(part), object_opts)
+  rescue
+    error in File.Error -> {:error, {:asset_not_written, error.reason}}
+  end
+
+  defp renamed(part, path) do
+    with {:error, reason} <- File.rename(part, path), do: {:error, {:asset_not_written, reason}}
   end
 
   defp filename(%{id: id, media_type: media_type}) do

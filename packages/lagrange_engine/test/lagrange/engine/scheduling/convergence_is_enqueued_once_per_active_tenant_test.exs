@@ -2,10 +2,8 @@ defmodule Lagrange.Engine.Scheduling.ConvergenceIsEnqueuedOncePerActiveTenantTes
   @moduledoc """
   S8 -- `agents/schedule-from-the-resource/S8`.
 
-  `Lagrange.Tenancy.ListActiveTenants` (`AshOban.ListTenants`, declared once per
-  resource's `oban do ... end` block) is backed by
-  `Lagrange.Tenancy.list_active_tenants/1`, the source every tenant fan-out
-  uses (task 5b.2).
+  `Lagrange.Engine.Tenants.WithWork` (`AshOban.ListTenants`, declared per trigger)
+  lists the active tenants holding work (`engine/FR-546`).
 
   ## One job per record, from its own tenant's pass
 
@@ -21,8 +19,8 @@ defmodule Lagrange.Engine.Scheduling.ConvergenceIsEnqueuedOncePerActiveTenantTes
   pair, calling every job but the first a harmless `cancelled`. In production
   that shape was a run enqueued and cancelled seven times a minute without
   end, and it contradicted the requirement's own "none of them observes
-  another tenant's rows". So the claim now: every active tenant's pass runs,
-  and a matching record is enqueued exactly once, by its own tenant's pass.
+  another tenant's rows". So the claim now: a matching record is enqueued
+  exactly once, by its own tenant's pass.
 
   on 2026-09-15, unchanged but for its module name and the loss of its
   `scenario:` tag, until `stop-rescheduling-a-run-the-worker-refuses` changed

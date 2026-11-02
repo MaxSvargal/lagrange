@@ -84,13 +84,14 @@ defmodule Lagrange.Engine.Run.Lifecycle do
   # ⚠️ Never `state: :paused`: that option is Oban Pro-only and raises at boot on
   # this umbrella's OSS `oban` (see `Lagrange.Engine.Gate`'s `:expire` trigger).
   oban do
-    # The tenant source shared by every trigger below, set once on the block.
-    list_tenants(Lagrange.Engine.Tenants.ListActive)
-
     triggers do
       trigger :abandoned do
         action(:cancel)
         read_action(:abandoned)
+
+        list_tenants(
+          {Lagrange.Engine.Tenants.WithWork, resource: Lagrange.Engine.Run, read: :abandoned}
+        )
 
         # The run's thread was deleted, so there is no actor left. The cause tells
         # the reader this ending was that backstop, not a person's decision.
@@ -113,6 +114,10 @@ defmodule Lagrange.Engine.Run.Lifecycle do
         action(:strand)
         read_action(:stranded)
 
+        list_tenants(
+          {Lagrange.Engine.Tenants.WithWork, resource: Lagrange.Engine.Run, read: :stranded}
+        )
+
         # No actor: nothing a person did ended this run. The `AshObanInteraction`
         # bypass above keeps this from filtering every run to nothing.
         actor_persister(:none)
@@ -130,6 +135,10 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       trigger :lapsed_stage do
         action(:settle_lapsed_stage)
         read_action(:lapsed_stages)
+
+        list_tenants(
+          {Lagrange.Engine.Tenants.WithWork, resource: Lagrange.Engine.Run, read: :lapsed_stages}
+        )
 
         # No actor: the process that held the lease has exited, and nothing a
         # person did is being acted on.
