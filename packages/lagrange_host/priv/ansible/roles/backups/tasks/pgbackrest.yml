@@ -27,7 +27,7 @@
 - name: The configuration, readable by postgres only
   ansible.builtin.template:
     src: pgbackrest.conf.j2
-    dest: /etc/pgbackrest/pgbackrest.conf
+    dest: "{{ lagrange_backup_pgbackrest_conf }}"
     owner: root
     group: postgres
     mode: "0640"

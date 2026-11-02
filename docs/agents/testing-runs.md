@@ -105,8 +105,8 @@ false` would run in no shard at all.
 * **CI jobs declare `timeout-minutes`**, set several times above the
   measurement.
 * **`LagrangeTestKit.Watchdog`** is an ExUnit formatter, a suite's `watchdog:`:
-  a run that stops making progress prints what last
-  started and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
+  a run that stops making progress prints what is
+  running and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `LAGRANGE_INTEGRATION_CLI=1`; `LAGRANGE_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 

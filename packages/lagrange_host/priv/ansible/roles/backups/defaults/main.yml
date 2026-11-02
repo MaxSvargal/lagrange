@@ -40,6 +40,8 @@ lagrange_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
 lagrange_rehearsal_recipient: ""
 lagrange_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
+lagrange_backup_pgbackrest_conf: /etc/pgbackrest/pgbackrest.conf
+
 lagrange_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
 
 lagrange_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
@@ -66,10 +68,13 @@ lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_p
 
 lagrange_backup_timers: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
 
+# encrypts_copies_via marks a secret whose loss makes stored copies unreadable, and names the file
+# that carries it to the tool that wrote them.
 lagrange_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
   - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}
-  - {name: PGBACKREST_CIPHER_PASS, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RESTIC_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_SALT, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: PGBACKREST_CIPHER_PASS, encrypts_copies_via: "{{ lagrange_backup_pgbackrest_conf }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RESTIC_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_restic_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_SALT, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+lagrange_backup_passphrases: "{{ lagrange_backup_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"
