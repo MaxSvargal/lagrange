@@ -268,24 +268,74 @@ defmodule LagrangeHost.Playbook do
               apply:
                 tags: [always]
             tags: [always]
-        tasks:
-      """ <>
-      Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end) <>
-      """
-        post_tasks:
-          - name: The units of a product the inventory retires stop, and its data stays
+          - name: A converge another product holds stops this one
             ansible.builtin.include_role:
               name: platform
-              tasks_from: removed
+              tasks_from: converge_lock
+              apply:
+                tags: [always]
             tags: [always]
+        tasks:
+          - name: The roles
+            block:
       """ <>
-      each_product(
-        "The host carries the verification marker",
-        "platform",
-        ~w(verification_marker),
-        "marker"
-      )
+      in_block(
+        Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end)
+      ) <>
+      """
+              - name: The handlers these roles notified
+                ansible.builtin.meta: flush_handlers
+                tags: [always]
+              - name: The roles finished
+                ansible.builtin.set_fact:
+                  lagrange_converge_finished: true
+                tags: [always]
+            always:
+              - name: A failed converge gives the lock back
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: converge_lock_release
+                  apply:
+                    tags: [always]
+                when: not (lagrange_converge_finished | default(false))
+                tags: [always]
+        post_tasks:
+          - name: What the host carries after the roles
+            block:
+              - name: The units of a product the inventory retires stop, and its data stays
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: removed
+                tags: [always]
+      """ <>
+      in_block(
+        each_product(
+          "The host carries the verification marker",
+          "platform",
+          ~w(verification_marker),
+          "marker"
+        )
+      ) <>
+      """
+              - name: The ledger a guest reads, last so a failed owner leaves the old one
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: host_ledger_write
+                  apply:
+                    tags: [ledger]
+                tags: [always]
+            always:
+              - name: The converge gives the lock back
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: converge_lock_release
+                  apply:
+                    tags: [always]
+                tags: [always]
+      """
   end
+
+  defp in_block(tasks), do: String.replace(tasks, ~r/^(?=.)/m, "    ")
 
   defp role_task({name, tags}, false) do
     """

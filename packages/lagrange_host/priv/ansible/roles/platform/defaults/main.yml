@@ -4,7 +4,10 @@ lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_produ
 lagrange_products_removed: []
 lagrange_host_guests: []
 lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_host_cohosted: "{{ lagrange_host_guest | bool or lagrange_host_guests | length > 0 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
+lagrange_host_contract: 1
+lagrange_host_db_connections: 22
 lagrange_host_named: "{{ (lagrange_host_ledger_held.products | default({}) | list) if lagrange_host_guest | bool else lagrange_host_guests | map(attribute='name') | list }}"
 lagrange_host_reserved_ports:
   - {port: 80, claimant: "Caddy"}

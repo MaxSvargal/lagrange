@@ -23,16 +23,16 @@ defmodule LagrangeHost.HostCohostTest do
     }
   }
 
-  defp pre_tasks(root) do
+  defp site(root) do
     File.mkdir_p!(Path.join(root, "ops"))
     File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "demo"}))
     site = LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [])["site.yml"]
     [play | _] = YamlElixir.read_from_string!(site)
+    play
+  end
 
-    Enum.filter(
-      play["pre_tasks"],
-      &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) in ~w(host_ledger foreign_products))
-    )
+  defp from(tasks, names) do
+    Enum.filter(tasks, &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) in names))
   end
 
   defp converge(root, vars, opts) do
@@ -45,6 +45,7 @@ defmodule LagrangeHost.HostCohostTest do
 
     ledger = Path.join(root, "host.json")
     if opts[:ledger], do: File.write!(ledger, JSON.encode!(opts[:ledger]))
+    tasks = opts[:tasks] || from(site(root)["pre_tasks"], ~w(host_ledger foreign_products))
 
     File.write!(
       Path.join(root, "play.yml"),
@@ -62,7 +63,7 @@ defmodule LagrangeHost.HostCohostTest do
               },
               vars
             ),
-          tasks: pre_tasks(root)
+          tasks: tasks
         }
       ])
     )
@@ -72,16 +73,45 @@ defmodule LagrangeHost.HostCohostTest do
     System.cmd(
       "uvx",
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
-        ["-c", "local", "play.yml"],
+        ["-c", "local", "play.yml"] ++ (opts[:args] || []),
       cd: root,
       stderr_to_stdout: true,
-      env: [
-        {"ANSIBLE_NOCOLOR", "1"},
-        {"PYTHONDONTWRITEBYTECODE", "1"},
-        {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
-        {"LAGRANGE_PRODUCT", nil}
-      ]
+      env:
+        [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"LAGRANGE_PRODUCT", nil}
+        ] ++ (opts[:env] || [])
     )
+  end
+
+  defp systemd_stubs(root, held) do
+    bin = Path.join(root, "bin")
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "systemd-run"), """
+    #!/bin/sh
+    echo "systemd-run $*" >> #{root}/calls
+    exit #{if held, do: 1, else: 0}
+    """)
+
+    File.write!(Path.join(bin, "systemctl"), """
+    #!/bin/sh
+    echo "systemctl $*" >> #{root}/calls
+    [ "$1" = show ] && echo demo
+    exit 0
+    """)
+
+    for stub <- ~w(systemd-run systemctl), do: File.chmod!(Path.join(bin, stub), 0o755)
+    [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+  end
+
+  defp calls(root) do
+    case File.read(Path.join(root, "calls")) do
+      {:ok, text} -> text
+      {:error, :enoent} -> ""
+    end
   end
 
   defp guest(extra \\ %{}) do
@@ -266,5 +296,98 @@ defmodule LagrangeHost.HostCohostTest do
   test "both variables at once are refused", %{tmp_dir: root} do
     assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
              "owns the host or is its guest"
+  end
+
+  describe "the converge lock" do
+    defp lock(root), do: from(site(root)["pre_tasks"], ~w(converge_lock))
+
+    test "a free lock is taken for the product and expires by itself", %{tmp_dir: root} do
+      passed(root, owner(), tasks: lock(root), env: systemd_stubs(root, false))
+      assert calls(root) =~ "--unit=lagrange-converge --description=demo --collect sleep 7200"
+    end
+
+    test "a held lock names the holder at once and reports no change", %{tmp_dir: root} do
+      out = refused(root, guest(), tasks: lock(root), env: systemd_stubs(root, true))
+      assert out =~ "demo is converging this host"
+      assert out =~ "changed=0"
+    end
+
+    test "a drift check neither takes nor reads the lock", %{tmp_dir: root} do
+      opts = [tasks: lock(root), env: systemd_stubs(root, true), args: ["--check"]]
+      passed(root, owner(), opts)
+      assert calls(root) == ""
+    end
+
+    test "a product with neither variable takes no lock", %{tmp_dir: root} do
+      vars = %{"lagrange_product" => "demo", "lagrange_products" => [%{"name" => "demo"}]}
+      passed(root, vars, tasks: lock(root), env: systemd_stubs(root, true))
+      assert calls(root) == ""
+    end
+
+    test "a role that fails gives the lock back", %{tmp_dir: root} do
+      [roles] = site(root)["tasks"]
+      failing = %{"name" => "A role fails", "ansible.builtin.fail" => %{"msg" => "stops here"}}
+      tasks = [Map.put(roles, "block", [failing | Enum.take(roles["block"], -2)])]
+
+      assert refused(root, owner(), tasks: tasks, env: systemd_stubs(root, false)) =~ "stops here"
+      assert calls(root) =~ "systemctl stop lagrange-converge"
+    end
+
+    test "roles that finish hold the lock through the post-tasks", %{tmp_dir: root} do
+      [roles] = site(root)["tasks"]
+      tasks = [Map.put(roles, "block", Enum.take(roles["block"], -2))]
+
+      passed(root, owner(), tasks: tasks, env: systemd_stubs(root, false))
+      refute calls(root) =~ "stop"
+    end
+  end
+
+  describe "the ledger an owner writes" do
+    defp writer do
+      path = Path.join(LagrangeHost.package_roles(), "platform/tasks/host_ledger_write.yml")
+      [task] = YamlElixir.read_from_file!(path)
+      Map.update!(task, "ansible.builtin.copy", &Map.drop(&1, ~w(owner group)))
+    end
+
+    defp with_filters(root) do
+      plugins = Path.join(LagrangeHost.package_roles(), "platform/filter_plugins")
+      [{"ANSIBLE_FILTER_PLUGINS", plugins} | systemd_stubs(root, false)]
+    end
+
+    defp write_vars(extra) do
+      owner(
+        Map.merge(
+          %{
+            "lagrange_host_contract" => 1,
+            "lagrange_host_db_connections" => 22,
+            "lagrange_host_guests" => [@shop]
+          },
+          extra
+        )
+      )
+      |> Map.put("lagrange_host_products", [%{"name" => "demo", "slots" => @owner_slots}])
+    end
+
+    test "it holds only the design's fields, and the guest it names passes", %{tmp_dir: root} do
+      passed(root, write_vars(%{}), tasks: [writer()], env: with_filters(root))
+
+      assert JSON.decode!(File.read!(Path.join(root, "host.json"))) == @ledger
+      passed(root, guest(), marked: ~w(demo shop))
+    end
+
+    test "an owner with no guest writes none", %{tmp_dir: root} do
+      vars = write_vars(%{"lagrange_host_guests" => []})
+      passed(root, vars, tasks: [writer()], env: with_filters(root))
+      refute File.exists?(Path.join(root, "host.json"))
+    end
+
+    test "it is the last post-task, and the lock's release follows it", %{tmp_dir: root} do
+      [post] = site(root)["post_tasks"]
+
+      assert get_in(List.last(post["block"]), ["ansible.builtin.include_role", "tasks_from"]) ==
+               "host_ledger_write"
+
+      assert from(post["always"], ~w(converge_lock_release)) != []
+    end
   end
 end

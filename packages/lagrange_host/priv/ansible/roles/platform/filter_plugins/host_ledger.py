@@ -70,6 +70,18 @@ def _owner_refusal(ledger, product, rows, guests, table, reserved, path):
     return "; ".join(lagrange_host_port_clashes(rows, [(row["name"], row) for row in guests], table, reserved))
 
 
+def lagrange_host_ledger_rows(rows, table, db_connections):
+    """The ledger's row per product, which holds what another product's converge compares and sums."""
+    return {
+        row["name"]: {
+            "slots": _slots(row, table),
+            "epmd_port": _mapper(row),
+            "db_connections": row.get("db_connections", db_connections),
+        }
+        for row in rows
+    }
+
+
 def lagrange_host_refusal(ledger, product, owner, guests, rows, removed, table, reserved, path):
     """Why this converge stops before any change, or an empty text."""
     if owner and guests:
@@ -89,4 +101,7 @@ def lagrange_host_refusal(ledger, product, owner, guests, rows, removed, table, 
 
 class FilterModule:
     def filters(self):
-        return {"lagrange_host_refusal": lagrange_host_refusal}
+        return {
+            "lagrange_host_ledger_rows": lagrange_host_ledger_rows,
+            "lagrange_host_refusal": lagrange_host_refusal,
+        }

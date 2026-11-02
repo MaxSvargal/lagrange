@@ -28,7 +28,8 @@ defmodule LagrangeHost.CheckVerdictTest do
     {"confinement/tasks/swap_and_oom.yml", "Refuse a soft limit"},
     {"toolchain/tasks/main.yml", "The toolchain pins"},
     {"platform/tasks/foreign_products.yml", "stops the converge"},
-    {"platform/tasks/host_ledger.yml", "stops the converge"}
+    {"platform/tasks/host_ledger.yml", "stops the converge"},
+    {"platform/tasks/converge_lock.yml", "stops this one"}
   ]
 
   defp role(dir, name, tasks) do
