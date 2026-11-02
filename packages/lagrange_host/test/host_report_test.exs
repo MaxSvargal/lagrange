@@ -213,4 +213,98 @@ defmodule LagrangeHost.HostReportTest do
       assert error.message =~ "next: mix host.logs demo-wal.service"
     end
   end
+
+  defp failing_deploy(root, argv, deps) do
+    {error, out} =
+      with_io(fn ->
+        assert_raise Mix.Error, fn -> task(root, Mix.Tasks.Host.Deploy, argv, deps) end
+      end)
+
+    {out, error}
+  end
+
+  describe "deployment/FR-200/S1" do
+    @describetag scenario: "deployment/FR-200/S1"
+
+    @tag subject: "deployment/FR-200/S1"
+    test "a failed cutover says so and exits 1", %{tmp_dir: root} do
+      product(root)
+      write(root, "ops/host/deploy.sh", "#!/bin/sh\nexit 7\n")
+
+      {out, error} = failing_deploy(root, [], runner: recording("", 0), state: root)
+
+      assert out =~ "fail cutover the cutover failed: deploy.sh exited 7"
+      refute out =~ "warn redeploy"
+      assert error.message =~ "the cutover failed"
+      assert error.mix == 1
+      refute_received {:remote, _, _}
+    end
+  end
+
+  describe "deployment/FR-200/S2" do
+    @describetag scenario: "deployment/FR-200/S2"
+
+    @tag subject: "deployment/FR-200/S2"
+    test "a later check failing exits 3 and warns against deploying again", %{tmp_dir: root} do
+      sha = product(root)
+      status = "fail release no serving release\nfail backup:wal 3h old\n"
+      deps = [runner: recording(status, 1), state: root]
+
+      {out, error} = failing_deploy(root, [], deps)
+
+      assert out =~ "ok cutover #{sha}"
+      assert out =~ "warn redeploy do not run mix host.deploy again"
+      assert out =~ "previous"
+      refute out =~ "next: mix host.deploy"
+      assert out =~ "next: mix host.status"
+      assert out |> String.split("\n", trim: true) |> List.last() =~ "next: "
+
+      assert error.message =~ "the cutover succeeded and a later check failed"
+      assert error.message =~ "do not run mix host.deploy again"
+      assert error.mix == 3
+    end
+
+    @tag subject: "deployment/FR-200/S2"
+    test "--json carries the same items", %{tmp_dir: root} do
+      product(root)
+      deps = [runner: recording("fail release no serving release\n", 1), state: root]
+
+      {out, error} = failing_deploy(root, ["--json"], deps)
+      items = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+
+      assert Enum.map(items, &{&1["status"], &1["item"]}) ==
+               [{"ok", "cutover"}, {"fail", "release"}, {"warn", "redeploy"}]
+
+      assert Enum.at(items, 1)["next"] == "mix host.status"
+      assert error.mix == 3
+    end
+  end
+
+  describe "deployment/FR-200/S3" do
+    @describetag scenario: "deployment/FR-200/S3"
+
+    @tag subject: "deployment/FR-200/S3"
+    test "a deploy whose checks pass reports the cutover and returns", %{tmp_dir: root} do
+      sha = product(root)
+      deps = [runner: recording("ok release demo abc\n", 0), state: root]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, [], deps) end)
+
+      assert out =~ "ok cutover #{sha}"
+      refute out =~ "warn redeploy"
+    end
+
+    @tag subject: "deployment/FR-200/S3"
+    test "--no-start has no cutover to report and exits 1", %{tmp_dir: root} do
+      product(root)
+      deps = [runner: recording("fail release no serving release\n", 1), state: root]
+
+      {out, error} = failing_deploy(root, ["--no-start"], deps)
+
+      refute out =~ "ok cutover"
+      refute out =~ "warn redeploy"
+      assert out =~ "next: mix host.deploy"
+      assert error.mix == 1
+    end
+  end
 end
