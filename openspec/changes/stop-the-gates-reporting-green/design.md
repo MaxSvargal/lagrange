@@ -103,6 +103,24 @@ The same run spent 83 minutes before the test lanes on the runner's four CPUs (`
 | `testing/FR-295` | Kept. `warned` is how it reports. |
 | `.gitlab-ci.yml` | Its commands move to the workflow. |
 
+### D17. What the second remote run found
+
+Run 41366424474 passed every step but `affected`, and the failures fall in two groups.
+
+Three are this change's. `dead_paths` failed a new project on the kinds the installer writes, whose ratchets the project has yet to grow, so `Bookkeeping.default_kinds/0` is out of its reach and a kind a project wrote itself stays in. Moving the kit's examples off async broke the kit's promoted rule, which D14 now answers. `testing/FR-305/S4` meets D6: what a product checkout holds is reported, and a report is `{:warned, _}`.
+
+The rest are what the runner lacked. `bwrap` and `pg_dump` 18 install from apt, and Ubuntu 24.04 needs its restriction on unprivileged user namespaces lifted for bubblewrap to run. The object store was a hole that no laptop shows, since Lagrange's own tests had been reaching a product's development Garage on 9002. `ops/scripts/test-object-store.sh` starts one from the pin in `services.env`, on ports Docker picks and credentials it makes, and prints the `LAGRANGE_OBJECTS_*` lines that `Lagrange.Storage.Objects`' test configuration and `LagrangeTestKit.Bucket` read. A service row would restate the pin, as in D11.
+
+Two tests are corrected for what they measured. A checkpoint costs 30 KiB on Linux where APFS costs 16, because ext4 and overlay give each new object fan-out directory a block: 452 KiB for the first 15 and 340 KiB for the next 15 after 45 more, on an empty repository under the alpine image, against 29.9 on the runner. `@bound_kib_per_commit` follows it to 36, with the reading in its comment, as the test's own failure message asks. `a step that starts after nothing` gave the held step a 100ms wait against a 100ms `refute_receive`, so a slow runner timed the step out and released the next one; the held step now waits for the test.
+
+### D18. What the third complete remote run found
+
+Run 41381636904 at `e831a727` passed every step but `affected`, and only `lagrange_model_access` failed there, six tests, all first run on Linux because `bwrap` is now installed. The macOS suite takes `sandbox-exec` paths and has never reached them.
+
+Four are tests that measured the wrong thing. One needs a `claude` on `PATH`, so it now resolves `sh`, which is a link on Debian as well. One expected `/bin/sleep` in the argv where a confined launch carries the file the kernel executes, so it now matches both spellings, as `delegated_confinement_test.exs` already does. One tied `--group` to `cgroups_available?/0`, and the launch emits it when `cgroup_base/0` names a base, which needs delegated controllers as well. The last is `socat`, which the workflow now installs.
+
+Two compared the launch's env by binary names, and MuonTrap's validation turns it into charlists, so the check for `CLAUDE_CODE_BUBBLEWRAP` read nothing and its macOS branch passed on an empty list. Corrected, it failed on macOS as well and showed a defect. A caller's `CLAUDE_CODE_BUBBLEWRAP=1` reached the child, which tells the CLI to skip its own sandboxing where bubblewrap is not confining it. `Env.invocation_env/2` now drops the name from a caller's set, as it does for every name the platform pins.
+
 ## Risks / Trade-offs
 
 - [A run that was green turns red everywhere at once] → Task 2 lists every newly failing entry before it blocks. The dead paths known today are `ops/baselines/engine_product_words.tsv` and the `prose` and `studio-surface` globs.
@@ -116,13 +134,3 @@ Land in one wave. The ledger reader accepts old `ok` rows. Rollback is a revert.
 ## Open Questions
 
 - Is a GitLab mirror still alive? Task 3.1 answers, and it does not change what gets built.
-
-### D17. What the second remote run found
-
-Run 41366424474 passed every step but `affected`, and the failures fall in two groups.
-
-Three are this change's. `dead_paths` failed a new project on the kinds the installer writes, whose ratchets the project has yet to grow, so `Bookkeeping.default_kinds/0` is out of its reach and a kind a project wrote itself stays in. Moving the kit's examples off async broke the kit's promoted rule, which D14 now answers. `testing/FR-305/S4` meets D6: what a product checkout holds is reported, and a report is `{:warned, _}`.
-
-The rest are what the runner lacked. `bwrap` and `pg_dump` 18 install from apt, and Ubuntu 24.04 needs its restriction on unprivileged user namespaces lifted for bubblewrap to run. The object store was a hole that no laptop shows, since Lagrange's own tests had been reaching a product's development Garage on 9002. `ops/scripts/test-object-store.sh` starts one from the pin in `services.env`, on ports Docker picks and credentials it makes, and prints the `LAGRANGE_OBJECTS_*` lines that `Lagrange.Storage.Objects`' test configuration and `LagrangeTestKit.Bucket` read. A service row would restate the pin, as in D11.
-
-Two tests are corrected for what they measured. A checkpoint costs 30 KiB on Linux where APFS costs 16, because ext4 and overlay give each new object fan-out directory a block: 452 KiB for the first 15 and 340 KiB for the next 15 after 45 more, on an empty repository under the alpine image, against 29.9 on the runner. `@bound_kib_per_commit` follows it to 36, with the reading in its comment, as the test's own failure message asks. `a step that starts after nothing` gave the held step a 100ms wait against a 100ms `refute_receive`, so a slow runner timed the step out and released the next one; the held step now waits for the test.

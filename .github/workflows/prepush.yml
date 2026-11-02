@@ -47,7 +47,7 @@ jobs:
       # The runner's own Postgres is 16, and its image leaves no repository for 18.
       - run: sudo apt-get install --yes postgresql-common
       - run: sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-      - run: sudo apt-get install --yes bubblewrap postgresql-client-18
+      - run: sudo apt-get install --yes bubblewrap postgresql-client-18 socat
       # Ubuntu 24.04 refuses the user namespace bubblewrap confines a child in.
       - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
       - run: ops/scripts/test-object-store.sh >> "$GITHUB_ENV"

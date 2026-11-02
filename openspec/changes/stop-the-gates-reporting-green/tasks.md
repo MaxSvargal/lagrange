@@ -29,3 +29,4 @@
 - [x] 6.2 Stop gate runs leaking an anonymous Postgres volume, and fail a `docker rm` without `-v`; verify `testing/FR-933/S1` and a probe of the starter's run showing no volume mount.
 - [x] 6.3 Give the workflow what the suites need, `bwrap`, `pg_dump` 18 and an object store of the pin's, and correct what the second remote run found; verify the storage, model access, gatehouse, test kit and `lagrange_app` suites locally and the run named in 3.1.
 - [x] 6.4 Stop `engine/FR-441/S3` counting a neighbour's ports, which failed `package_repeat` in one cold run; verify the engine's test under three seeds.
+- [x] 6.5 Correct the tests the third complete remote run first exercised on Linux, install `socat`, and drop a caller's `CLAUDE_CODE_BUBBLEWRAP`; verify `lagrange_model_access` passes on macOS and in the next remote run.
