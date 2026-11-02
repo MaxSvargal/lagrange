@@ -82,7 +82,6 @@ defmodule Lagrange.Platform.Application do
   @doc false
   @spec verify!() :: :ok
   def verify! do
-    _ = Lagrange.Platform.Config.adopt_platform_keys()
     :ok = adopt_defaults()
     :ok = check!(checks())
 
@@ -92,6 +91,8 @@ defmodule Lagrange.Platform.Application do
   end
 
   defp adopt_defaults do
+    _ = Lagrange.Platform.Config.adopt_platform_keys()
+
     for {extension, _options} <- contributors(),
         {app, key, schema} <- Extension.get(extension, :config_keys),
         key != nil,
@@ -125,7 +126,10 @@ defmodule Lagrange.Platform.Application do
 
   @doc false
   @spec diagnose([String.t()]) :: [result()]
-  def diagnose(skip \\ []), do: run(checks(), skip)
+  def diagnose(skip \\ []) do
+    :ok = adopt_defaults()
+    run(checks(), skip)
+  end
 
   @doc "Prints the `diagnose/0` lines and halts non-zero when one fails: `bin/<release> eval` runs it."
   @spec doctor!() :: :ok

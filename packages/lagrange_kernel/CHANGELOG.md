@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.doctor` and `doctor!/0` adopt the defaults the boot adopts first, so a product that sets no key of a default passes as it boots (`platform/FR-068`).
 - `Lagrange.Platform` takes `:domains`, the domains whose triggers the job queue schedules, and the upgrade carries a former `children/3` domains argument onto it (`platform/FR-086`).
 - A product supervises `{Lagrange.Platform, product: MyApp.Product}`, the one child that runs the boot checks and starts the tree (`platform/FR-086`). `Lagrange.Platform.Application.boot!/0`, `children/3`, `oban_config/2` and the `:start_platform?` key are gone; `Lagrange.Platform.oban_config/2` takes the last one's place.
 - `Lagrange.Product.Runtime.config/2` reads the environment under the names `Lagrange.Product.Names.table/1` holds (`platform/FR-087`).
