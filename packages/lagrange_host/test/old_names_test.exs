@@ -7,6 +7,8 @@ defmodule LagrangeHost.OldNamesTest do
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @old_names Path.join(LagrangeHost.package_roles(), "base/tasks/old_names.yml")
   @filter Path.join(LagrangeHost.package_roles(), "platform/filter_plugins/release_env.py")
+  @secrets_tasks Path.join(LagrangeHost.package_roles(), "accounts/tasks/secrets.yml")
+  @healthchecks_tasks Path.join(LagrangeHost.package_roles(), "alerting/tasks/healthchecks.yml")
 
   defp ansible_core do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
@@ -374,6 +376,160 @@ defmodule LagrangeHost.OldNamesTest do
       refute out =~ "live-value"
       refute out =~ "withheld"
       assert File.read!(env_file) == held
+    end
+  end
+
+  describe "a generated secret over a rename" do
+    @describetag scenario: "deployment/FR-123/S2"
+
+    @one_rename [%{old: "OLD_SECRET", new: "NEW_SECRET"}]
+    @two_renames [
+      %{old: "GENERIC_SECRET", new: "NEW_SECRET"},
+      %{old: "DEMO_SECRET", new: "NEW_SECRET"}
+    ]
+
+    defp secrets_converge(dir, secret_names, renames) do
+      shims = Path.join(dir, "shims")
+      File.mkdir_p!(shims)
+      File.write!(Path.join(shims, "chown"), "#!/bin/sh\nexit 0\n")
+      File.chmod!(Path.join(shims, "chown"), 0o755)
+
+      tasks =
+        @secrets_tasks
+        |> YamlElixir.read_from_file!()
+        |> Enum.reject(&(&1["ansible.builtin.file"] || &1["name"] =~ ~r/read once|Read-back/))
+
+      File.write!(Path.join(dir, "tasks.yml"), JSON.encode!(tasks))
+
+      generated =
+        for name <- secret_names, do: %{name: name, gen: "printf regenerated", owner: "nobody"}
+
+      File.write!(Path.join(dir, "play.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        vars:
+          lagrange_secrets_dir: #{dir}/secrets
+          lagrange_generated_secrets: #{JSON.encode!(generated)}
+          lagrange_env_renames: #{JSON.encode!(renames)}
+        tasks:
+          - ansible.builtin.include_tasks: tasks.yml
+      """)
+
+      System.cmd(
+        "uvx",
+        ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i localhost, -c local play.yml),
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PATH", shims <> ":" <> System.get_env("PATH")}
+        ]
+      )
+    end
+
+    defp secret(dir, name), do: Path.join([dir, "secrets", name])
+
+    defp hold(dir, name, value) do
+      File.mkdir_p!(Path.join(dir, "secrets"))
+      File.write!(secret(dir, name), value)
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-renamed-secret-keeps-its-value"
+    test "a secret under its former file name keeps its value and stays for a rollback", %{
+      tmp_dir: dir
+    } do
+      hold(dir, "OLD_SECRET", "the-key-in-use")
+
+      assert {out, 0} = secrets_converge(dir, ["NEW_SECRET"], @one_rename)
+
+      assert out =~ "failed=0", out
+      assert File.read!(secret(dir, "NEW_SECRET")) == "the-key-in-use"
+      assert File.read!(secret(dir, "OLD_SECRET")) == "the-key-in-use"
+      assert Bitwise.band(File.stat!(secret(dir, "NEW_SECRET")).mode, 0o777) == 0o600
+    end
+
+    @tag subject: "deployment/FR-123/S2/former-secret-files-that-disagree-stop"
+    test "former secret files that disagree stop, naming both and generating nothing", %{
+      tmp_dir: dir
+    } do
+      hold(dir, "GENERIC_SECRET", "stale-value")
+      hold(dir, "DEMO_SECRET", "live-value")
+
+      {out, status} = secrets_converge(dir, ["NEW_SECRET"], @two_renames)
+
+      assert status != 0
+      assert out =~ "GENERIC_SECRET and DEMO_SECRET hold different values for NEW_SECRET"
+      refute out =~ "stale-value"
+      refute out =~ "live-value"
+      refute File.exists?(secret(dir, "NEW_SECRET"))
+    end
+
+    @tag subject: "deployment/FR-123/S2/a-secret-under-its-new-name-stays-put"
+    test "a secret already under its new name is left as it is", %{tmp_dir: dir} do
+      hold(dir, "NEW_SECRET", "current")
+      hold(dir, "OLD_SECRET", "previous")
+
+      assert {_out, 0} = secrets_converge(dir, ["NEW_SECRET"], @one_rename)
+
+      assert File.read!(secret(dir, "NEW_SECRET")) == "current"
+    end
+
+    test "a secret no rename covers is generated once", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "secrets"))
+
+      assert {_out, 0} = secrets_converge(dir, ["FRESH_SECRET"], @one_rename)
+      assert File.read!(secret(dir, "FRESH_SECRET")) == "regenerated"
+
+      File.write!(secret(dir, "FRESH_SECRET"), "kept")
+      assert {_out, 0} = secrets_converge(dir, ["FRESH_SECRET"], @one_rename)
+      assert File.read!(secret(dir, "FRESH_SECRET")) == "kept"
+    end
+
+    test "with no generated secrets a former file is left alone", %{tmp_dir: dir} do
+      hold(dir, "OLD_SECRET", "the-key-in-use")
+
+      assert {_out, 0} = secrets_converge(dir, [], @one_rename)
+
+      assert File.ls!(Path.join(dir, "secrets")) == ["OLD_SECRET"]
+      assert File.read!(secret(dir, "OLD_SECRET")) == "the-key-in-use"
+    end
+  end
+
+  describe "the Healthchecks key" do
+    @tag subject: "deployment/FR-123/S2/the-old-healthchecks-key-names-the-new"
+    test "an escrow holding only the old key fails naming the new one", %{tmp_dir: dir} do
+      tasks =
+        @healthchecks_tasks
+        |> YamlElixir.read_from_file!()
+        |> Enum.reject(&Map.has_key?(&1, "community.sops.load_vars"))
+
+      File.write!(Path.join(dir, "tasks.yml"), JSON.encode!(tasks))
+
+      File.write!(Path.join(dir, "play.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        vars:
+          lagrange_alert_escrow: ops/secrets/platform.sops.yaml
+          lagrange_alert_escrow_values: {secrets: {OLD_KEY: held-value}}
+          lagrange_alert_hc_api: http://127.0.0.1:9
+          lagrange_alert_fixed_checks: [{signal: a, period: 60, grace: 60}]
+          lagrange_alert_scheduled_units: []
+        tasks:
+          - ansible.builtin.include_tasks: tasks.yml
+      """)
+
+      {out, status} =
+        System.cmd(
+          "uvx",
+          ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i localhost, -c local play.yml),
+          cd: dir,
+          stderr_to_stdout: true,
+          env: [{"ANSIBLE_NOCOLOR", "1"}]
+        )
+
+      assert status != 0
+      assert out =~ "LAGRANGE_HEALTHCHECKS_API_KEY"
+      refute out =~ "held-value"
     end
   end
 end
