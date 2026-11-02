@@ -187,26 +187,30 @@
 - name: The platform database role, database and extension
   ansible.builtin.import_tasks: platform_db.yml
 
-- name: Listeners on the epmd port
-  ansible.builtin.command: ss -Hltnp 'sport = :4369'
+- name: Listeners on this product's epmd port
+  ansible.builtin.command: ss -Hltnp 'sport = :{{ lagrange_epmd_port }}'
   register: lagrange_epmd_before
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: A running epmd that is not bound to loopback stops
-  ansible.builtin.command: pkill -x epmd
+- name: This product's epmd stops if it is not bound to loopback, and no other product's does
+  ansible.builtin.command:
+    argv: "{{ ['kill'] + lagrange_epmd_wide | list }}"
+  vars:
+    lagrange_epmd_wide: >-
+      {{ lagrange_epmd_before.stdout_lines
+         | reject('search', lagrange_epmd_loopback)
+         | select('search', '"epmd"')
+         | map('regex_findall', 'pid=([0-9]+)')
+         | flatten | unique | list }}
   register: lagrange_epmd_kill
   changed_when: lagrange_epmd_kill.rc == 0
   failed_when: lagrange_epmd_kill.rc > 1
-  when: >-
-    not ansible_check_mode and
-    (lagrange_epmd_before.stdout_lines
-    | reject('search', '(127\\.0\\.0\\.1|\\[::1\\]):4369')
-    | list | length) > 0
+  when: not ansible_check_mode and lagrange_epmd_wide | length > 0
 
-- name: Listeners on the epmd port after
-  ansible.builtin.command: ss -Hltnp 'sport = :4369'
+- name: Listeners on this product's epmd port after
+  ansible.builtin.command: ss -Hltnp 'sport = :{{ lagrange_epmd_port }}'
   register: lagrange_epmd
   changed_when: false
   failed_when: false
@@ -215,6 +219,6 @@
 - name: Read-back, no epmd off loopback
   ansible.builtin.assert:
     that: >-
-      lagrange_epmd.stdout_lines | reject('search', '(127\\.0\\.0\\.1|\\[::1\\]):4369') | list | length == 0
-    fail_msg: "an epmd listens on 4369 off loopback; trace its start in the journal, then kill it: {{ lagrange_epmd.stdout }}"
+      lagrange_epmd.stdout_lines | reject('search', lagrange_epmd_loopback) | list | length == 0
+    fail_msg: "an epmd listens on {{ lagrange_epmd_port }} off loopback; trace its start in the journal, then kill it: {{ lagrange_epmd.stdout }}"
     quiet: true

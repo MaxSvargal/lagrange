@@ -10,6 +10,8 @@ defmodule LagrangeHost.Inventory do
   a `group_vars/all` file beside it (`deployment/FR-094`).
   """
 
+  @epmd_port 4369
+
   @type host :: %{name: String.t(), ssh: String.t()}
 
   @doc "The host `name` names, or the only `platform` host when `name` is nil."
@@ -77,26 +79,57 @@ defmodule LagrangeHost.Inventory do
   @doc false
   @spec port_overlap(LagrangeHost.config(), Path.t()) :: :ok | {:error, String.t()}
   def port_overlap(config, root) do
-    path = Path.expand(config.inventory, root)
+    vars = inventory_vars(Path.expand(config.inventory, root))
+
+    table =
+      with %{} = table <- var(vars, "lagrange_default_slot_table"), do: table, else: (_ -> %{})
+
+    guests = var(vars, "lagrange_host_guests") || []
+    products = var(vars, "lagrange_products") || implied_product(guests, config)
 
     claims =
-      for product <- products(path),
-          {_slot, slot} <- Map.get(product, "slots") || %{},
-          {kind, port} <- Map.take(slot, ["port_base", "dist_port"]),
-          do: {port, product["name"], kind}
+      Enum.flat_map(products, &row_claims(&1, table, :shared)) ++
+        Enum.flat_map(guests, &row_claims(&1, table, :own)) ++ reserved_claims(products ++ guests)
 
     claims
-    |> Enum.group_by(&elem(&1, 0))
+    |> Enum.group_by(fn {port, _name, _kind} -> port end)
     |> Enum.sort()
     |> Enum.find_value(:ok, fn {port, claims} ->
-      case claims |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
-        [_one] -> nil
-        names -> {:error, "#{Enum.join(names, " and ")} both claim port #{port}"}
-      end
+      names = claims |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+
+      if match?([_, _ | _], names) and not Enum.all?(claims, &(elem(&1, 2) == :shared)),
+        do: {:error, "#{Enum.join(names, " and ")} both claim port #{port}"}
     end)
   end
 
-  defp products(path) do
+  defp implied_product([], _config), do: []
+  defp implied_product(_guests, config), do: [%{"name" => config.release}]
+
+  defp row_claims(row, table, mapper) do
+    name = row["name"]
+
+    slots =
+      for {_slot, %{"port_base" => base, "dist_port" => dist}} <- Map.get(row, "slots", table),
+          is_integer(base) and is_integer(dist),
+          claim <- [{dist, name, :own} | Enum.map(base..(base + 5), &{&1, name, :own})],
+          do: claim
+
+    [{Map.get(row, "epmd_port", @epmd_port), name, mapper} | slots]
+  end
+
+  defp reserved_claims([]), do: []
+
+  defp reserved_claims(_rows) do
+    defaults = Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+
+    for %{"port" => port, "claimant" => claimant} <-
+          YamlElixir.read_from_file!(defaults)["lagrange_host_reserved_ports"],
+        do: {port, claimant, :own}
+  end
+
+  defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
+
+  defp inventory_vars(path) do
     inventory =
       case read(path) do
         {:ok, inventory} -> [get_in(inventory, ["all", "vars"]) || %{}]
@@ -108,6 +141,6 @@ defmodule LagrangeHost.Inventory do
           {:ok, %{} = vars} <- [YamlElixir.read_from_file(file)],
           do: vars
 
-    Enum.find_value(inventory ++ group_vars, [], &Map.get(&1, "lagrange_products"))
+    inventory ++ group_vars
   end
 end

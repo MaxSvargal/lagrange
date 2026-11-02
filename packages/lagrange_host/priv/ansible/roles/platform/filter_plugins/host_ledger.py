@@ -23,11 +23,11 @@ def _claims(name, row, table, shared):
 def lagrange_host_port_clashes(products, others, table, reserved):
     """Each port two claimants hold, as text naming both. Products of one inventory may share a port mapper."""
     held = {}
-    for row in reserved:
-        held.setdefault(row["port"], []).append((row["claimant"], False))
     for name, row, shared in [(r["name"], r, True) for r in products] + [(n, r, False) for n, r in others]:
         for port, claimant, may_share in _claims(name, row, table, shared):
             held.setdefault(port, []).append((claimant, may_share))
+    for row in reserved:
+        held.setdefault(row["port"], []).append((row["claimant"], False))
 
     clashes = []
     for port, claims in sorted(held.items()):

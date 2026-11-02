@@ -26,7 +26,7 @@ defmodule LagrangeHost.ReleaseEnvTagDocTest do
 
     release_env = tasks("platform", "release_env.yml")
     assert Enum.any?(release_env, &(&1["ansible.builtin.import_tasks"] == "platform_db.yml"))
-    assert Enum.any?(release_env, &(&1["ansible.builtin.command"] == "pkill -x epmd"))
+    assert Enum.any?(release_env, &(&1["name"] =~ "epmd stops if it is not bound to loopback"))
   end
 
   test "the moduledoc says so, and warns of a run without --check" do
