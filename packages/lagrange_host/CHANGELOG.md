@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix host.deploy` separates the cutover from the checks after it: a failed cutover exits 1, and a good cutover whose later check failed exits 3 and warns not to deploy again. Both stay non-zero (`deployment/FR-200`).
 - `mix host.escrow_init` creates a product's operator and recovery age keys at mode 0600 outside the repository and writes `.sops.yaml`. It refuses over what exists and prints no private key (`deployment/FR-149`). The `escrow` role creates `ops/secrets` itself.
 - The `escrow` tag captures each name in `lagrange_operator_settings` that the release environment sets, encrypted, so a restore on a new host keeps a setting no converge can regenerate. Its read-back checks that every value under `secrets` is ciphertext (`deployment/FR-148`).
 - A converge that rewrites the release environment keeps the replaced file at `/etc/<product>/<product>.env.previous`, with its mode and owner. The first converge that changes nothing, once the file holds no rename overlap, removes it (`deployment/FR-146`).

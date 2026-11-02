@@ -261,6 +261,7 @@ defmodule LagrangeHost.HostReportTest do
 
       assert error.message =~ "the cutover succeeded and a later check failed"
       assert error.message =~ "do not run mix host.deploy again"
+      assert error.message =~ "backup:wal 3h old"
       assert error.mix == 3
     end
 
