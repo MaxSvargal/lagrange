@@ -33,6 +33,7 @@ lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690
+lagrange_restore: false
 lagrange_restore_max_connections: 20
 lagrange_backup_rehearsal_database: "{{ lagrange_product }}_prod"
 lagrange_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
