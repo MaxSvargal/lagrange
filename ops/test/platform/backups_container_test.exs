@@ -39,6 +39,8 @@ defmodule Axonn.Platform.BackupsContainerTest do
           "none",
           "--tmpfs",
           "/drill-small:size=64m",
+          "--tmpfs",
+          "/var/lib/demo/drill:size=1280m",
           "-v",
           "#{@root}/packages/lagrange_host/priv/ansible/roles:/roles:ro",
           "-v",
@@ -56,16 +58,12 @@ defmodule Axonn.Platform.BackupsContainerTest do
         {key, String.trim(value)}
       end
 
-    case Regex.run(~r/\d+ bytes free under \/var\/lib\/demo\/drill, \d+ needed/, out) do
-      [numbers] ->
-        flunk(
-          "precondition: the Docker VM's disk is too full to run this test (#{numbers}). " <>
-            "This is not a backups failure: free VM disk (`docker system df`, then remove " <>
-            "unused test images and containers) and rerun."
-        )
-
-      nil ->
-        :ok
+    if out =~ "No space left on device" do
+      flunk(
+        "precondition: the Docker VM's disk is too full to run this test. " <>
+          "This is not a backups failure: free VM disk (`docker system df`, then remove " <>
+          "unused test images and containers) and rerun.\n" <> out
+      )
     end
 
     assert code == 0, out
