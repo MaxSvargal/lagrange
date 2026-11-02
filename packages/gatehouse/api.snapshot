@@ -269,7 +269,6 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
-fun Gatehouse.HeavyRun.hold/2
 fun Gatehouse.HeavyRun.turn/2
 fun Gatehouse.Memory.accepted/0
 fun Gatehouse.Memory.accepted/1

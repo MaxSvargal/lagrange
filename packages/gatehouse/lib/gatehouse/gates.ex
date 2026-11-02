@@ -333,12 +333,11 @@ defmodule Gatehouse.Gates do
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
   """
-  def main(gate, config \\ Config.read())
-
-  def main(:prepush, config),
-    do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(:prepush, config) end)
-
-  def main(gate, config), do: run_gate(gate, config)
+  def main(gate, config \\ Config.read()) do
+    if gate == :prepush,
+      do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(gate, config) end),
+      else: run_gate(gate, config)
+  end
 
   defp run_gate(gate, config) do
     Gatehouse.Budget.export_child_env()

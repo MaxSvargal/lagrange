@@ -6,8 +6,8 @@ defmodule Gatehouse.HeavyRun do
   outlive the work. A record beside the port says who holds it, for a waiter
   to print; the port alone decides.
 
-  `hold/2` is a whole run: its OS children are inside it and do not wait on
-  it. `turn/2` is one scenario or image build: inside a run it takes turns with
+  `hold/2` is a whole run, waiting for the port: its OS children are inside it
+  and do not wait on it. `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
   the run's other scenarios on a second port, and alone it takes the machine's
   port. `GATEHOUSE_HEAVY_PORT` moves both ports, for a test.
   """
@@ -18,10 +18,7 @@ defmodule Gatehouse.HeavyRun do
   @retry_ms 1_000
   @note_every_ms 60_000
 
-  @doc """
-  Runs `fun` as the machine's one heavy run, waiting for the port, or at once
-  when an ancestor process, or this one, already holds it.
-  """
+  @doc false
   @spec hold(String.t(), (-> result)) :: result when result: term()
   def hold(label, fun) do
     if inside?() do
