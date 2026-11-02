@@ -17,7 +17,6 @@ defmodule Lagrange.Workspace.Repo.Migrations.BoundExpiredGateReadAcrossTenants d
     create(
       index(:engine_gates, [:tenant_id, :expires_at],
         name: "engine_gates_open_expiry",
-        concurrently: true,
         where: "state = 'open'"
       )
     )
