@@ -28,16 +28,21 @@
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
          "tests depend on this package, so a dependency back would be a cycle"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/connection.ex" =>
+      {[Lagrange.Engine, Lagrange.Platform.TestRepo],
+       "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
+         "kernel sits below the packages that define them"},
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
       {[
          Lagrange.Engine,
          Lagrange.Engine.Config,
          Lagrange.Engine.Supervisor,
          Lagrange.Engine.TestSupervisor,
          Lagrange.Platform.TestRepo,
-         Lagrange.Storage.Extension
+         Lagrange.Storage.Extension,
+         LagrangeTestKit.Database
        ],
-       "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
-         "kernel sits below the packages that define them"},
+       "an upgrader's tables of what a product's test helpers spell; nothing calls these, " <>
+         "and the kernel sits below the packages that define them"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/layout.ex" =>
       {[
          Lagrange.Assets.Asset,

@@ -1,6 +1,6 @@
 defmodule Lagrange.Platform.SuiteConnectionTest do
   @moduledoc "What `Lagrange.Platform.Suite` connects a product's repo to (`testing/FR-920`, `testing/FR-060`)."
-  # Sync: app_env -- Suite.prepare/2 writes the application's own environment
+  # Sync: app_env -- Suite.prepare/2 writes the application's own env
   use ExUnit.Case, async: false
 
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -110,7 +110,7 @@ defmodule Lagrange.Platform.SuiteConnectionTest do
     end
 
     @tag scenario: "testing/FR-060/S2"
-    @tag subject: "testing/FR-060/S2/the-environment-overrides"
+    @tag subject: "testing/FR-060/S2/the-variable-overrides"
     test "LAGRANGE_TEST_POOL_SIZE overrides the derivation" do
       assert PoolSize.size(%{"LAGRANGE_TEST_POOL_SIZE" => "7"}, ["--max-cases", "6"]) == 7
     end
