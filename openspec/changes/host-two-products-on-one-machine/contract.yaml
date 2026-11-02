@@ -1,0 +1,171 @@
+status: draft
+level: platform
+version: 1
+
+requires: [docker]
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-125/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S6
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S7
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-125/S8
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-126/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-126/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-126/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-126/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-127/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-127/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-127/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-127/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-128/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-128/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-128/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-128/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-128/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S5
+    test: test/host_cohost_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S6
+    test: test/host_cohost_test.exs
+    app: lagrange_host
+  - id: deployment/FR-129/S7
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S6
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-130/S7
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-131/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-131/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-131/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-131/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-131/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-132/S6
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S1
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S2
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S3
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S4
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S5
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S6
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S7
+    test: test/host_cohost_test.exs
+    app: lagrange_host
+  - id: deployment/FR-133/S8
+    test: test/host_cohost_molecule_test.exs
+    app: lagrange_host
