@@ -53,3 +53,13 @@ which has to run beside async sandboxed tests.
 #### Scenario: an async test that commits {#testing/FR-926/S1}
 - **WHEN** a test module with `async: true` uses a known way of committing past the sandbox
 - **THEN** the gate fails and names the module
+
+### Requirement: `testing/FR-933` — a container a gate removes takes its volumes with it
+
+A gate or test harness that removes a container SHALL remove the anonymous
+volumes the container's image declares with it. A Postgres image declares one,
+and a removal that keeps it leaves about 70 MB on the disk for every run.
+
+#### Scenario: a removal that keeps the volumes {#testing/FR-933/S1}
+- **WHEN** framework code or a script runs `docker rm` without `-v`
+- **THEN** the gate fails and names the line

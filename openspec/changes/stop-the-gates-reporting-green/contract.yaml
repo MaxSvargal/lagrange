@@ -34,3 +34,6 @@ scenarios:
   - id: testing/FR-926/S1
     test: test/gates/async_commit_test.exs
     app: lagrange_ops
+  - id: testing/FR-933/S1
+    test: test/gates/docker_volumes_test.exs
+    app: lagrange_ops
