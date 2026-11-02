@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.HostRestoreDrillTablesTest do
   @moduledoc """
-  `deployment/FR-042`: the restore drill compares permanent tables, because a physical restore
-  empties every unlogged one. Runs the drill's own query on a real server.
+  The restore drill compares permanent tables, because a physical restore empties every unlogged
+  one. Runs the drill's own query on a real server.
   """
   use Lagrange.Platform.DataCase, async: true
 
