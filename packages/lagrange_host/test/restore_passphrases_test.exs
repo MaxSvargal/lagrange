@@ -84,8 +84,7 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     {output, status} = converge(dir, true)
 
     refute status == 0, output
-    assert output =~ "no RESTIC_PASSWORD"
-    refute output =~ "PGBACKREST_CIPHER_PASS"
+    assert output =~ "this restore has no RESTIC_PASSWORD. A new value"
     assert Enum.sort(File.ls!(secrets(dir))) == Enum.sort(@passphrases -- ["RESTIC_PASSWORD"])
   end
 

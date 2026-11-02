@@ -69,7 +69,7 @@ lagrange_backup_timers: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_u
 lagrange_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
   - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}
-  - {name: PGBACKREST_CIPHER_PASS, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RESTIC_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_SALT, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: PGBACKREST_CIPHER_PASS, encrypts_copies: true, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RESTIC_PASSWORD, encrypts_copies: true, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_PASSWORD, encrypts_copies: true, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_SALT, encrypts_copies: true, gen: "openssl rand -base64 48 | tr -d '\\n'"}
