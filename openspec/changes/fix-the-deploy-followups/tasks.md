@@ -28,4 +28,4 @@
 
 ## 8. Backup passphrases on a plain converge
 
-- [x] 8.1 Refuse before generating where the carrying file exists; verify `deployment/FR-202/S1`, `deployment/FR-202/S2`, `deployment/FR-202/S3`, `deployment/FR-202/S4`; oracle: a local play over the real task file.
+- [x] 8.1 Refuse before generating where the carrying file exists; verify `deployment/FR-211/S1`, `deployment/FR-211/S2`, `deployment/FR-211/S3`, `deployment/FR-211/S4`; oracle: a local play over the real task file.

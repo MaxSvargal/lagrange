@@ -1,6 +1,6 @@
 defmodule LagrangeHost.RestorePassphrasesTest do
   @moduledoc """
-  `deployment/FR-201` and `deployment/FR-202`: a restore, or a host that holds backups, refuses
+  `deployment/FR-201` and `deployment/FR-211`: a restore, or a host that holds backups, refuses
   to generate a backup passphrase.
   """
   use ExUnit.Case, async: true
@@ -131,8 +131,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
         {"restic.env", ~w(RESTIC_PASSWORD)},
         {"rclone.env", ~w(RCLONE_CRYPT_PASSWORD RCLONE_CRYPT_SALT)}
       ] do
-    @tag scenario: "deployment/FR-202/S1"
-    @tag subject: "deployment/FR-202/S1"
+    @tag scenario: "deployment/FR-211/S1"
+    @tag subject: "deployment/FR-211/S1"
     test "#{file} without its secret refuses and overwrites nothing", %{tmp_dir: dir} do
       held = @passphrases -- unquote(names)
       hold(dir, held)
@@ -142,8 +142,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     end
   end
 
-  @tag scenario: "deployment/FR-202/S1"
-  @tag subject: "deployment/FR-202/S1"
+  @tag scenario: "deployment/FR-211/S1"
+  @tag subject: "deployment/FR-211/S1"
   test "the refusal names only the secret that is missing", %{tmp_dir: dir} do
     held = @passphrases -- ["RCLONE_CRYPT_SALT"]
     hold(dir, held)
@@ -152,8 +152,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     assert_refused(dir, converge(dir, false), "rclone.env", ["RCLONE_CRYPT_SALT"], held)
   end
 
-  @tag scenario: "deployment/FR-202/S2"
-  @tag subject: "deployment/FR-202/S2"
+  @tag scenario: "deployment/FR-211/S2"
+  @tag subject: "deployment/FR-211/S2"
   test "a host holding its passphrases generates the access keys alone", %{tmp_dir: dir} do
     hold(dir, @passphrases)
     for file <- ~w(pgbackrest.conf restic.env rclone.env), do: render(dir, file)
@@ -165,8 +165,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     for name <- @passphrases, do: assert(File.read!(Path.join(secrets(dir), name)) =~ "held-")
   end
 
-  @tag scenario: "deployment/FR-202/S3"
-  @tag subject: "deployment/FR-202/S3"
+  @tag scenario: "deployment/FR-211/S3"
+  @tag subject: "deployment/FR-211/S3"
   test "a fresh host, where neither exists, generates every secret", %{tmp_dir: dir} do
     {output, status} = converge(dir, false)
 
@@ -174,8 +174,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     assert Enum.sort(File.ls!(secrets(dir))) == Enum.sort(@passphrases ++ @access_keys)
   end
 
-  @tag scenario: "deployment/FR-202/S3"
-  @tag subject: "deployment/FR-202/S3"
+  @tag scenario: "deployment/FR-211/S3"
+  @tag subject: "deployment/FR-211/S3"
   test "a secret whose own file is absent generates beside a held one", %{tmp_dir: dir} do
     hold(dir, ["PGBACKREST_CIPHER_PASS"])
     render(dir, "pgbackrest.conf")
@@ -187,8 +187,8 @@ defmodule LagrangeHost.RestorePassphrasesTest do
     assert File.read!(Path.join(secrets(dir), "PGBACKREST_CIPHER_PASS")) =~ "held-"
   end
 
-  @tag scenario: "deployment/FR-202/S4"
-  @tag subject: "deployment/FR-202/S4"
+  @tag scenario: "deployment/FR-211/S4"
+  @tag subject: "deployment/FR-211/S4"
   test "a check does not refuse and writes nothing", %{tmp_dir: dir} do
     render(dir, "restic.env")
 
