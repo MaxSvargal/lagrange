@@ -43,7 +43,7 @@ defmodule LagrangeWeb.LiveUserAuth do
        LagrangeWebKit.LiveAuth.revocable(socket,
          pubsub: Lagrange.Platform.Config.pubsub(),
          topic: Lagrange.Accounts.socket_topic(user.id),
-         to: ~p"/?identity=sign-in"
+         to: LagrangeWeb.Auth.Door.path(socket, "sign-in")
        )}
     else
       # A refusal is an event, not an absence (FR-061). Without this
@@ -56,7 +56,8 @@ defmodule LagrangeWeb.LiveUserAuth do
       # surface that did the refusing.
       Lagrange.Accounts.Telemetry.access_refused(socket.view, :no_authenticated_user)
 
-      {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/?identity=sign-in")}
+      {:halt,
+       Phoenix.LiveView.redirect(socket, to: LagrangeWeb.Auth.Door.path(socket, "sign-in"))}
     end
   end
 

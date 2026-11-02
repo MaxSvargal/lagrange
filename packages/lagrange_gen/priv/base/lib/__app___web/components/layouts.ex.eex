@@ -1,5 +1,0 @@
-defmodule <%= @web %>.Layouts do
-  use <%= @web %>, :html
-
-  embed_templates "layouts/*"
-end

@@ -120,7 +120,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         if LagrangeGen.Accounts.generated_client_address?(content, web, to_string(app)),
           do:
             LagrangeGen.Accounts.spell(
-              LagrangeGen.Accounts.Sources.client_address(),
+              LagrangeGen.Template.read(:lagrange_gen, "accounts/client_address.ex"),
               to_string(app)
             ),
           else: content

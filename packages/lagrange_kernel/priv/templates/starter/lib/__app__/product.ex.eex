@@ -1,9 +1,0 @@
-defmodule <%= @module %>.Product do
-  @moduledoc "<%= @module %>'s product declaration."
-  use Lagrange.Product
-
-  identity do
-    name("<%= @module %>")
-    currency(:usd)
-  end
-end

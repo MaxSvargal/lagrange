@@ -7,11 +7,18 @@ defmodule MyApp.Repo.Migrations.MoveTheOldNodeHostingNames do
   """
   use Ecto.Migration
 
-  @moves [{"Axonn.Routing.", "Lagrange.Hosting.Routing."}, {"Axonn.Hosting.", "Lagrange.Hosting."}]
+  @moves [
+    {"Axonn.Routing.", "Lagrange.Hosting.Routing."},
+    {"Axonn.Hosting.", "Lagrange.Hosting."}
+  ]
 
   def up do
     for {from, to} <- @moves,
-        {table, column} <- [{"oban_jobs", "worker"}, {"effect_runs", "resource"}, {"effect_runs", "effect"}] do
+        {table, column} <- [
+          {"oban_jobs", "worker"},
+          {"effect_runs", "resource"},
+          {"effect_runs", "effect"}
+        ] do
       execute("""
       UPDATE #{table} SET #{column} = '#{to}' || substr(#{column}, #{String.length(from) + 1})
       WHERE starts_with(#{column}, '#{from}')

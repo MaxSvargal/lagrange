@@ -1,7 +1,8 @@
 defmodule Lagrange.ModelAccess.Api.Provider.Anthropic do
   @moduledoc """
   The one module that names Anthropic's Messages endpoint (`model-access/FR-052`,
-  design D4): a streamed call read from its server-sent events.
+  design D4): a streamed call read from its server-sent events. A transient
+  refusal is retried until the stream begins, never after (`model-access/FR-061`).
   """
   @behaviour Lagrange.ModelAccess.Api.Provider
 
@@ -9,26 +10,42 @@ defmodule Lagrange.ModelAccess.Api.Provider.Anthropic do
 
   @endpoint "https://api.anthropic.com/v1/messages"
   @version "2023-06-01"
+  @max_retries 3
+  @first_byte_ms 120_000
 
   @impl true
   def messages(body, opts) do
     on_event = Keyword.get(opts, :on_event, fn _event -> :ok end)
     headers = [{"x-api-key", Keyword.fetch!(opts, :key)}, {"anthropic-version", @version}]
+    stream_begun = :atomics.new(1, [])
 
     into = fn {:data, data}, {req, resp} ->
       acc = Req.Response.get_private(resp, :sse, initial())
 
       acc =
-        if resp.status == 200,
-          do: feed(acc, data, on_event),
-          else: %{acc | raw: acc.raw <> data}
+        if resp.status == 200 do
+          :atomics.put(stream_begun, 1, 1)
+          feed(acc, data, on_event)
+        else
+          %{acc | raw: acc.raw <> data}
+        end
 
       {:cont, {req, Req.Response.put_private(resp, :sse, acc)}}
     end
 
+    retry = fn _request, outcome ->
+      if :atomics.get(stream_begun, 1) == 0, do: transient(outcome), else: false
+    end
+
     request =
-      [json: Map.put(body, "stream", true), headers: headers, into: into, retry: false] ++
-        Keyword.get(opts, :req_options, [])
+      [
+        json: Map.put(body, "stream", true),
+        headers: headers,
+        into: into,
+        retry: retry,
+        max_retries: @max_retries,
+        receive_timeout: @first_byte_ms
+      ] ++ Keyword.get(opts, :req_options, [])
 
     case Req.post(@endpoint, request) do
       {:ok, %{status: 200} = resp} ->
@@ -56,6 +73,25 @@ defmodule Lagrange.ModelAccess.Api.Provider.Anthropic do
   def unauthenticated?({:provider_status, 401}), do: true
   def unauthenticated?({:provider, %{"type" => "authentication_error"}}), do: true
   def unauthenticated?(_reason), do: false
+
+  # Req's `:transient` set plus the provider's overload. Req honours `retry-after`
+  # on its own only for 429 and 503.
+  defp transient(%Req.Response{status: 529} = response) do
+    case Req.Response.get_retry_after(response) do
+      nil -> true
+      delay -> {:delay, delay}
+    end
+  end
+
+  defp transient(%Req.Response{status: status}), do: status in [408, 429, 500, 502, 503, 504]
+
+  defp transient(%Req.TransportError{reason: reason}),
+    do: reason in [:timeout, :econnrefused, :closed]
+
+  defp transient(%Req.HTTPError{protocol: :http2, reason: reason}),
+    do: reason in [:unprocessed, :pool_not_available]
+
+  defp transient(_exception), do: false
 
   defp initial do
     %{

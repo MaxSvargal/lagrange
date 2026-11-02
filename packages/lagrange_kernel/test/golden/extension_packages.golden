@@ -1,0 +1,153 @@
+=== CHANGELOG.md
+# Changelog
+
+## Unreleased
+
+- `LagrangeShop.Extension` registers the package with a product
+  (`extensions do extension LagrangeShop.Extension end`).
+- `mix igniter.install lagrange_shop` registers the extension and writes its
+  config keys.
+
+=== README.md
+# lagrange_shop
+
+A Lagrange extension. Install it into a product, which registers it in the
+product declaration and writes its config keys:
+
+```bash
+mix igniter.install lagrange_shop
+```
+
+The entry it writes:
+
+```elixir
+extensions do
+  extension LagrangeShop.Extension
+end
+```
+
+Spec namespace: `shop` (`openspec/specs/shop/spec.md`).
+
+=== lib/lagrange_shop/extension.ex
+defmodule LagrangeShop.Extension do
+  @moduledoc "LagrangeShop as a product registers it (spec namespace `shop`)."
+  @behaviour Lagrange.Extension
+
+  @impl Lagrange.Extension
+  def children(_options), do: []
+
+  @impl Lagrange.Extension
+  def queues, do: []
+
+  @impl Lagrange.Extension
+  def crontab, do: []
+
+  @impl Lagrange.Extension
+  def ash_domains, do: []
+
+  @impl Lagrange.Extension
+  def provides, do: []
+
+  @impl Lagrange.Extension
+  def requires, do: []
+end
+
+=== lib/mix/tasks/lagrange_shop.install.ex
+if Code.ensure_loaded?(Igniter.Mix.Task) do
+  defmodule Mix.Tasks.LagrangeShop.Install do
+    @example "mix igniter.install lagrange_shop"
+    @moduledoc """
+    Registers `LagrangeShop.Extension` in the product's `extensions` section
+    and writes its config keys the product does not set. A second run changes
+    nothing.
+
+    ```bash
+    #{@example}
+    ```
+    """
+    @shortdoc "Installs lagrange_shop into a Lagrange product"
+
+    use Igniter.Mix.Task
+
+    @impl Igniter.Mix.Task
+    def info(_argv, _composing_task),
+      do: %Igniter.Mix.Task.Info{group: :lagrange, example: @example}
+
+    @impl Igniter.Mix.Task
+    def igniter(igniter), do: Lagrange.Product.Installer.install(igniter, LagrangeShop.Extension)
+  end
+end
+
+=== mix.exs
+defmodule LagrangeShop.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :lagrange_shop,
+      version: "0.1.0",
+      elixir: "~> 1.18",
+      deps: deps(),
+      package: [files: ~w(lib mix.exs README.md CHANGELOG.md usage-rules.md)]
+    ]
+  end
+
+  def application, do: [extra_applications: [:logger]]
+
+  defp deps do
+    [
+      {:lagrange_resource, path: "../lagrange_resource"},
+      {:lagrange_kernel, path: "../lagrange_kernel"},
+      {:igniter, "~> 0.6", optional: true}
+    ]
+  end
+end
+
+=== test/mix/tasks/lagrange_shop_install_test.exs
+defmodule Mix.Tasks.LagrangeShop.InstallTest do
+  use ExUnit.Case, async: false
+
+  import Igniter.Test
+
+  @product """
+  defmodule Test.Product do
+    use Lagrange.Product
+  end
+  """
+
+  test "registers the extension in the product, and a second run changes nothing" do
+    igniter =
+      Igniter.compose_task(
+        test_project(files: %{"lib/test/product.ex" => @product}),
+        "lagrange_shop.install",
+        []
+      )
+
+    assert_has_patch(igniter, "lib/test/product.ex", """
+    + |    extension(LagrangeShop.Extension)
+    """)
+
+    igniter
+    |> apply_igniter!()
+    |> Igniter.compose_task("lagrange_shop.install", [])
+    |> assert_unchanged()
+  end
+end
+
+=== test/test_helper.exs
+ExUnit.start()
+
+=== usage-rules.md
+# lagrange_shop usage rules
+
+- Install the package with `mix igniter.install lagrange_shop`: it registers
+  `extensions do extension LagrangeShop.Extension end` in the product
+  declaration and writes each config key with a default the product does not
+  set. It contributes its
+  children, queues, crontab and Ash domains only through
+  `LagrangeShop.Extension`.
+- Read app env only in the package's config module; map OS env to config in
+  the product's `runtime.exs`.
+- Gate a child, queue or cron entry on a capability as
+  `{:capability, name, entry}`.
+

@@ -1,6 +1,6 @@
 ## 1. Platform
 
-- [ ] 1.1 Record today's route table, add the options, and derive `otp_app` in `shell_pipelines()`; verify `web-shell/FR-411/S1`, `S2` and `S3`; oracle: a sign-in works through the override layout.
+- [x] 1.1 Record today's route table, add the options, and derive `otp_app` in `shell_pipelines()`; verify `web-shell/FR-411/S1`, `S2` and `S3`; oracle: a sign-in works through the override layout.
 
 ## 2. Reelsberry
 

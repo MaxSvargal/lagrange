@@ -20,7 +20,7 @@ defmodule LagrangeWeb.Auth.Throttle do
   use Gettext, backend: LagrangeWeb.Gettext
 
   import Plug.Conn
-  import Phoenix.Controller, only: [put_flash: 3, redirect: 2]
+  import Phoenix.Controller, only: [put_flash: 3]
 
   defmodule Counter do
     @moduledoc "The per-node attempt counter behind `LagrangeWeb.Auth.Throttle`."
@@ -270,9 +270,8 @@ defmodule LagrangeWeb.Auth.Throttle do
       {:limited, seconds} ->
         conn
         |> put_resp_header("retry-after", Integer.to_string(seconds))
-        |> put_flash(:identity_error, message(seconds))
         |> then(&if(is_binary(address), do: put_flash(&1, :identity_email, address), else: &1))
-        |> redirect(to: "/?identity=#{form_param(form)}")
+        |> LagrangeWeb.Auth.Door.refuse(form_param(form), message(seconds))
         |> halt()
     end
   end

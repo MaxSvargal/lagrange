@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.Starter do
   @moduledoc """
   The files of a starter product (`platform/FR-065`): the product
   declaration, the platform boot, a repo, the `Note` resource and the
-  `summarize` pipeline, rendered from `priv/templates/starter`.
+  `summarize` pipeline, spelled from `priv/templates/starter`.
   """
 
   @packages [
@@ -26,19 +26,21 @@ defmodule Lagrange.Platform.Starter do
   @spec files(String.t(), keyword()) :: %{String.t() => String.t()}
   def files(app, opts \\ []) do
     packages = opts[:packages]
-
-    assigns = [
-      app: app,
-      module: Macro.camelize(app),
-      deps: deps(packages),
-      lagrange: lagrange(packages)
-    ]
-
+    module = Macro.camelize(app)
     root = templates()
 
-    for template <- Path.wildcard(Path.join(root, "**/*.eex"), match_dot: true), into: %{} do
-      path = template |> Path.relative_to(root) |> String.replace("__app__", app)
-      {String.replace_suffix(path, ".eex", ""), EEx.eval_file(template, assigns: assigns)}
+    for template <- Path.wildcard(Path.join(root, "**/*"), match_dot: true),
+        File.regular?(template),
+        into: %{} do
+      source =
+        template
+        |> File.read!()
+        |> String.replace("MyApp", module)
+        |> String.replace("my_app", app)
+        |> String.replace("      MY_APP_DEPS", deps(packages))
+        |> String.replace("  MY_APP_LAGRANGE\n\n", lagrange(packages))
+
+      {template |> Path.relative_to(root) |> String.replace("__app__", app), source}
     end
   end
 
@@ -64,7 +66,6 @@ defmodule Lagrange.Platform.Starter do
       do: raise(ArgumentError, "packages: names a checkout's packages directory, got #{packages}")
 
     """
-
       defp lagrange(package),
         do:
           Path.join([
@@ -72,6 +73,7 @@ defmodule Lagrange.Platform.Starter do
             "packages",
             package
           ])
+
     """
   end
 end

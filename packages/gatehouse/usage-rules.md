@@ -68,3 +68,6 @@
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
   on `openspec/internal-framework-references.ceiling`.
+- `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
+  file recorded under a directory, for a generator's output or a route table.
+  `GOLDEN_RECORD=1` records it.

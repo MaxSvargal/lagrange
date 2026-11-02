@@ -28,7 +28,7 @@ defmodule Lagrange.Engine.Run.Reads do
       #
       # ⚠️ Without partial indexes each sweep scans every run ever executed, slowing
       # in proportion to success. These stay the size of the backlog, and lead with
-      # `tenant_id` because each trigger reads them once per tenant.
+      # `tenant_id` because a trigger's pass reads them per tenant holding work.
       index([:tenant_id, :state],
         name: "engine_runs_live",
         where: "state NOT IN ('completed', 'failed', 'cancelled', 'expired')",

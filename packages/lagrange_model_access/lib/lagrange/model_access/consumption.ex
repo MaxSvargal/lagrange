@@ -254,7 +254,7 @@ defmodule Lagrange.ModelAccess.Consumption do
     base = Map.merge(base, %{model_ref: message["model"], measurement: :platform_observed})
     amount = if is_number(message["cost_usd"]), do: Decimal.from_float(message["cost_usd"] * 1.0)
 
-    Metering.enqueue_unit(
+    requests =
       Map.merge(base, %{
         unit: :requests,
         quantity: Decimal.new(1),
@@ -264,23 +264,23 @@ defmodule Lagrange.ModelAccess.Consumption do
           "priced by the platform from the provider's token counts at the catalog's list prices",
         source_event_id: "#{identity}:requests"
       })
-    )
 
-    for {unit, key} <- [
-          input_tokens: "input_tokens",
-          output_tokens: "output_tokens",
-          cached_input_tokens: "cache_read_input_tokens",
-          cache_creation_tokens: "cache_creation_input_tokens"
-        ],
-        is_integer(usage[key]) do
-      Metering.enqueue_unit(
+    tokens =
+      for {unit, key} <- [
+            input_tokens: "input_tokens",
+            output_tokens: "output_tokens",
+            cached_input_tokens: "cache_read_input_tokens",
+            cache_creation_tokens: "cache_creation_input_tokens"
+          ],
+          is_integer(usage[key]) do
         Map.merge(base, %{
           unit: unit,
           quantity: Decimal.new(usage[key]),
           source_event_id: "#{identity}:#{unit}"
         })
-      )
-    end
+      end
+
+    Metering.enqueue_units([requests | tokens])
   end
 
   defp enqueue_api_call(base, session_id, n, raw, outcome) do
@@ -335,7 +335,7 @@ defmodule Lagrange.ModelAccess.Consumption do
       occurred_at: DateTime.utc_now()
     }
 
-    Metering.enqueue_unit(
+    requests =
       Map.merge(base, %{
         unit: :requests,
         quantity: Decimal.new(1),
@@ -345,24 +345,22 @@ defmodule Lagrange.ModelAccess.Consumption do
         measurement_detail: image_detail(usage, model),
         source_event_id: "#{identity}:requests"
       })
-    )
 
-    for {unit, quantity} <- [
-          input_tokens: usage.input,
-          output_tokens: usage.text,
-          reasoning_tokens: usage.thoughts,
-          image_output_tokens: usage.image
-        ] do
-      Metering.enqueue_unit(
+    tokens =
+      for {unit, quantity} <- [
+            input_tokens: usage.input,
+            output_tokens: usage.text,
+            reasoning_tokens: usage.thoughts,
+            image_output_tokens: usage.image
+          ] do
         Map.merge(base, %{
           unit: unit,
           quantity: Decimal.new(quantity),
           source_event_id: "#{identity}:#{unit}"
         })
-      )
-    end
+      end
 
-    :ok
+    Metering.enqueue_units([requests | tokens])
   rescue
     error ->
       Logger.error("metering: recording an image generation raised: #{Exception.message(error)}")
@@ -581,7 +579,7 @@ defmodule Lagrange.ModelAccess.Consumption do
 
   defp enqueue_delegated_units(base, identity, usage, outcome) when is_map(usage) do
     # The invocation itself, carrying the whole call's price (see the doc).
-    Metering.enqueue_unit(
+    requests =
       Map.merge(base, %{
         unit: :requests,
         quantity: Decimal.new(1),
@@ -591,18 +589,18 @@ defmodule Lagrange.ModelAccess.Consumption do
         currency: delegated_currency(usage),
         source_event_id: "#{identity}:requests"
       })
-    )
 
-    Enum.each(delegated_token_units(usage), fn {unit, quantity} ->
-      Metering.enqueue_unit(
+    tokens =
+      for {unit, quantity} <- delegated_token_units(usage) do
         Map.merge(base, %{
           unit: unit,
           quantity: Decimal.new(quantity),
           measurement: usage[:measurement] || :self_reported,
           source_event_id: "#{identity}:#{unit}"
         })
-      )
-    end)
+      end
+
+    Metering.enqueue_units([requests | tokens])
   end
 
   defp enqueue_delegated_units(base, identity, _usage, outcome),

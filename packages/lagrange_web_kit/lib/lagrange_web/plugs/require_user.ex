@@ -24,7 +24,7 @@ defmodule LagrangeWeb.Plugs.RequireUser do
     Lagrange.Accounts.Telemetry.access_refused(__MODULE__, :no_authenticated_user)
 
     conn
-    |> redirect(to: "/?identity=sign-in")
+    |> redirect(to: LagrangeWeb.Auth.Door.path(conn, "sign-in"))
     |> halt()
   end
 end

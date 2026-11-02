@@ -287,6 +287,11 @@ msgstr ""
 msgid "Chat"
 msgstr ""
 
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Check %{address} for the link that confirms it."
+msgstr ""
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Check %{x}"

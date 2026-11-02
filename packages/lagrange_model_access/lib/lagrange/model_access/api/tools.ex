@@ -7,6 +7,9 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   offered as `mcp__<slug>__<name>` and called through `Lagrange.Engine.Mcp`. Every
   file and shell tool runs through `Lagrange.ModelAccess.Api.Shell`, so the
   sandbox, not this module, decides which paths a call reaches.
+
+  An image a platform tool returns goes to the model as an image block
+  (`model-access/FR-062`). The event line keeps the CLI's text-only result.
   """
   @moduledoc tier: :internal
 
@@ -155,10 +158,12 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   end
 
   @doc """
-  Runs one tool call. Answers `{text, error?}`; a failure is a result the
-  model reads, never a raise.
+  Runs one tool call. Answers `{content, error?}`, the content a string, or
+  blocks when it holds an image; a failure is a result the model reads, never a
+  raise.
   """
-  @spec call(String.t(), map(), Shell.place(), String.t() | nil) :: {String.t(), boolean()}
+  @spec call(String.t(), map(), Shell.place(), String.t() | nil) ::
+          {String.t() | [map()], boolean()}
   def call(name, input, place, token) do
     case {platform_tool(name), token} do
       {tool, token} when is_binary(tool) and is_binary(token) -> call_platform(tool, input, token)
@@ -166,16 +171,46 @@ defmodule Lagrange.ModelAccess.Api.Tools do
     end
   end
 
+  @doc "A tool result as its event line carries it: the text, no image's bytes."
+  @spec as_text(map()) :: map()
+  def as_text(%{"content" => blocks} = result) when is_list(blocks),
+    do: %{result | "content" => joined(blocks)}
+
+  def as_text(result), do: result
+
   defp call_platform(name, input, token) do
     case mcp_request(token, "tools/call", %{"name" => name, "arguments" => input}) do
       {:ok, %{"content" => content} = result} ->
-        text = content |> Enum.map_join("\n", &(&1["text"] || "")) |> Shell.text()
-        {text, result["isError"] == true}
+        {platform_content(content), result["isError"] == true}
 
       {:error, reason} ->
         {"the platform tool #{name} failed: #{inspect(reason)}", true}
     end
   end
+
+  defp platform_content(content) do
+    if Enum.any?(content, &(&1["type"] == "image")),
+      do: Enum.flat_map(content, &block/1),
+      else: content |> joined() |> Shell.text()
+  end
+
+  defp joined(blocks) do
+    blocks |> Enum.map(& &1["text"]) |> Enum.reject(&is_nil/1) |> Enum.join("\n")
+  end
+
+  defp block(%{"type" => "image", "data" => data, "mimeType" => media_type}) do
+    [
+      %{
+        "type" => "image",
+        "source" => %{"type" => "base64", "media_type" => media_type, "data" => data}
+      }
+    ]
+  end
+
+  defp block(%{"type" => "text", "text" => text}) when text != "",
+    do: [%{"type" => "text", "text" => Shell.text(text)}]
+
+  defp block(_other), do: []
 
   defp call_builtin(name, input, place) do
     case run(name, input, place) do

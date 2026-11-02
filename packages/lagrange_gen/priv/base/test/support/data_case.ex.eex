@@ -1,3 +1,0 @@
-defmodule <%= @otp %>.DataCase do
-  use LagrangeTestKit.DataCase
-end

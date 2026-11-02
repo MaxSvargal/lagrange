@@ -17,7 +17,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
 
   @tag scenario: "verification/FR-066/S2"
   test "the generated config holds the default set and mix.exs the aliases" do
-    config = File.read!(Path.join(@base, ".gatehouse.exs.eex"))
+    config = File.read!(Path.join(@base, ".gatehouse.exs"))
     precommit = section(config, "precommit")
     prepush = section(config, "prepush")
 
@@ -33,7 +33,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
 
   @tag subject: "LagrangeGen.Lanes.base_lanes/one-lane-runs-the-app-suite"
   test "the generated config names a lane table whose one lane takes every selected test" do
-    {config, _binding} = Code.eval_file(Path.join(@base, ".gatehouse.exs.eex"))
+    {config, _binding} = Code.eval_file(Path.join(@base, ".gatehouse.exs"))
     table = config[:tests][:lanes]
     selection = %{tests: ["test/shop_web/page_test.exs"], machine_global: MapSet.new()}
 

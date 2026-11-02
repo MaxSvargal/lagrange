@@ -55,10 +55,11 @@ defmodule Lagrange.Engine.Gate do
         message: "this run already has an open decision gate"
       )
 
-      # `:expired_and_open`, read once per tenant by the `:expire` trigger.
-      # AshPostgres prefixes `tenant_id`.
+      # `:expired_and_open`, read across every tenant by the `:expire` trigger's
+      # pass (`engine/FR-546`), so no `tenant_id` prefix.
       index([:expires_at],
         name: "engine_gates_open_expiry",
+        all_tenants?: true,
         where: "state = 'open'",
         concurrently: true
       )
@@ -87,13 +88,14 @@ defmodule Lagrange.Engine.Gate do
   # `trigger_convergence`, configured in `config/config.exs`: `AshOban.config/2`
   # refuses to boot with a trigger whose queue is unconfigured.
   oban do
-    # The tenant source for every trigger on this resource.
-    list_tenants(Lagrange.Engine.Tenants.ListActive)
-
     triggers do
       trigger :expire do
         action(:expire)
         read_action(:expired_and_open)
+
+        list_tenants(
+          {Lagrange.Engine.Tenants.WithWork, resource: __MODULE__, read: :expired_and_open}
+        )
 
         # A platform sweep, not a request on anyone's behalf. Set explicitly so
         # a config change elsewhere cannot start persisting an actor here.

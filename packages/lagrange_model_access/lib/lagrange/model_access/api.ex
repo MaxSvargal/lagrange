@@ -10,6 +10,10 @@ defmodule Lagrange.ModelAccess.Api do
   `assistant` line carries the call's measured usage, which
   `Lagrange.ModelAccess.Consumption.record_api/3` meters call by call.
 
+  Each request marks the system prompt and its last message for the provider's
+  prompt cache (`model-access/FR-060`). The marks are the request's alone: the
+  history and the session file do not carry them.
+
   Configured by `config :lagrange_model_access, Lagrange.ModelAccess.Api`:
 
     * `:api_key` -- the platform's key; a launch's `:api_key` (an
@@ -232,12 +236,12 @@ defmodule Lagrange.ModelAccess.Api do
     call =
       background(fn ->
         Enum.map(calls, fn tool ->
-          {text, error?} = Tools.call(tool.name, tool.input, place, token)
+          {content, error?} = Tools.call(tool.name, tool.input, place, token)
 
           %{
             "type" => "tool_result",
             "tool_use_id" => tool.id,
-            "content" => text,
+            "content" => content,
             "is_error" => error?
           }
         end)
@@ -246,9 +250,10 @@ defmodule Lagrange.ModelAccess.Api do
     case await(call, ref, state) do
       {:done, {:ok, results}, state} ->
         message = %{"role" => "user", "content" => results}
+        line = %{message | "content" => Enum.map(results, &Tools.as_text/1)}
 
         state
-        |> emit(%{"type" => "user", "session_id" => state.session_id, "message" => message})
+        |> emit(%{"type" => "user", "session_id" => state.session_id, "message" => line})
         |> Map.update!(:messages, &(&1 ++ [message]))
         |> save()
         |> turn()
@@ -418,13 +423,23 @@ defmodule Lagrange.ModelAccess.Api do
     %{
       "model" => state.model,
       "max_tokens" => Keyword.get(state.opts, :max_tokens, @max_tokens),
-      "system" => state.system,
-      "messages" => state.messages
+      "system" => [cached(%{"type" => "text", "text" => state.system})],
+      "messages" => List.update_at(state.messages, -1, &cached_message/1)
     }
     |> put_unless_empty("tools", state.tools)
     |> put_thinking(Keyword.get(state.opts, :thinking))
     |> put_effort(Keyword.get(state.opts, :effort))
   end
+
+  defp cached(block), do: Map.put(block, "cache_control", %{"type" => "ephemeral"})
+
+  defp cached_message(%{"content" => text} = message) when is_binary(text),
+    do: %{message | "content" => [cached(%{"type" => "text", "text" => text})]}
+
+  defp cached_message(%{"content" => [_ | _] = blocks} = message),
+    do: %{message | "content" => List.update_at(blocks, -1, &cached/1)}
+
+  defp cached_message(message), do: message
 
   defp put_unless_empty(body, _key, []), do: body
   defp put_unless_empty(body, key, value), do: Map.put(body, key, value)

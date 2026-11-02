@@ -5,14 +5,16 @@ defmodule LagrangeGen.Subscriptions do
   changes nothing.
   """
 
-  alias LagrangeGen.{Backend, Plan}
-  alias LagrangeGen.Subscriptions.{Sources, WebSources}
+  alias LagrangeGen.{Backend, Plan, Template}
+  alias LagrangeGen.Subscriptions.WebSources
+
+  defp template(path, flags \\ []), do: Template.read(:lagrange_gen, path, flags)
 
   # An application holding its plan under the old name compiles against that file.
   defp plans(files) do
     if Map.has_key?(files, Plan.path()) or not Map.has_key?(files, Plan.old_path()),
-      do: Sources.plans(),
-      else: String.replace(Sources.plans(), Plan.path(), Plan.old_path())
+      do: template("subscriptions/plans.ex"),
+      else: String.replace(template("subscriptions/plans.ex"), Plan.path(), Plan.old_path())
   end
 
   @doc "`files`, as `path => contents`, with subscriptions added for `plan`."
@@ -33,32 +35,41 @@ defmodule LagrangeGen.Subscriptions do
     billing = "#{lib}/billing"
 
     %{
-      "#{lib}/billing.ex" => Sources.domain(),
+      "#{lib}/billing.ex" => template("subscriptions/domain.ex"),
       "#{billing}/plans.ex" => plans(files),
-      "#{billing}/entitlements.ex" => Sources.entitlements(),
-      "#{billing}/subscriptions.ex" => Sources.subscriptions(organizations?),
-      "#{billing}/subscription.ex" => Sources.subscription(),
-      "#{billing}/renew.ex" => Sources.renew(),
-      "#{billing}/jobs.ex" => Sources.jobs(),
-      "#{billing}/charge.ex" => Sources.charge(),
-      "#{billing}/payment_method.ex" => Sources.payment_method(),
-      "#{billing}/notice.ex" => Sources.notice(),
-      "#{billing}/checks/subscriber.ex" => Sources.subscriber_check(),
-      "#{web}/controllers/pricing_controller.ex" => WebSources.pricing_controller(),
-      "#{web}/controllers/pricing_html.ex" => WebSources.pricing_html(),
-      "#{web}/controllers/billing_controller.ex" => WebSources.billing_controller(),
-      "#{web}/controllers/billing_html.ex" => WebSources.billing_html(),
-      "#{web}/controllers/fake_clock_controller.ex" => WebSources.clock_controller(),
-      "#{web}/controllers/fake_clock_html.ex" => WebSources.clock_html(),
-      "#{web}/controllers/export_controller.ex" => WebSources.export_controller(),
-      "#{web}/controllers/subscribers_controller.ex" => WebSources.subscribers_controller(),
-      "#{web}/controllers/subscribers_html.ex" => WebSources.subscribers_html(),
-      "#{web}/components/billing_notice.ex" => WebSources.notice_component(),
-      "priv/repo/migrations/20000101000000_add_oban_jobs.exs" => Sources.oban_migration(),
+      "#{billing}/entitlements.ex" => template("subscriptions/entitlements.ex"),
+      "#{billing}/subscriptions.ex" =>
+        template("subscriptions/subscriptions.ex", organizations?: organizations?),
+      "#{billing}/subscription.ex" => template("subscriptions/subscription.ex"),
+      "#{billing}/renew.ex" => template("subscriptions/renew.ex"),
+      "#{billing}/jobs.ex" => template("subscriptions/jobs.ex"),
+      "#{billing}/charge.ex" => template("subscriptions/charge.ex"),
+      "#{billing}/payment_method.ex" => template("subscriptions/payment_method.ex"),
+      "#{billing}/notice.ex" => template("subscriptions/notice.ex"),
+      "#{billing}/checks/subscriber.ex" => template("subscriptions/subscriber_check.ex"),
+      "#{web}/controllers/pricing_controller.ex" =>
+        template("subscriptions/web/pricing_controller.ex"),
+      "#{web}/controllers/pricing_html.ex" => template("subscriptions/web/pricing_html.ex"),
+      "#{web}/controllers/billing_controller.ex" =>
+        template("subscriptions/web/billing_controller.ex"),
+      "#{web}/controllers/billing_html.ex" => template("subscriptions/web/billing_html.ex"),
+      "#{web}/controllers/fake_clock_controller.ex" =>
+        template("subscriptions/web/clock_controller.ex"),
+      "#{web}/controllers/fake_clock_html.ex" => template("subscriptions/web/clock_html.ex"),
+      "#{web}/controllers/export_controller.ex" =>
+        template("subscriptions/web/export_controller.ex"),
+      "#{web}/controllers/subscribers_controller.ex" =>
+        template("subscriptions/web/subscribers_controller.ex"),
+      "#{web}/controllers/subscribers_html.ex" =>
+        template("subscriptions/web/subscribers_html.ex"),
+      "#{web}/components/billing_notice.ex" => template("subscriptions/web/notice_component.ex"),
+      "priv/repo/migrations/20000101000000_add_oban_jobs.exs" =>
+        template("subscriptions/oban_migration.exs"),
       "test/#{app}/billing/subscriber_isolation_test.exs" =>
-        Sources.isolation_test(organizations?),
-      "test/#{app}_web/subscribers_test.exs" => WebSources.subscribers_test(),
-      "test/support/entitled.ex" => Sources.entitled()
+        template("subscriptions/isolation_test.exs", organizations?: organizations?),
+      "test/#{app}_web/subscribers_test.exs" =>
+        template("subscriptions/web/subscribers_test.exs"),
+      "test/support/entitled.ex" => template("subscriptions/entitled.ex")
     }
     |> Map.new(fn {path, source} -> {path, spell.(source)} end)
   end
