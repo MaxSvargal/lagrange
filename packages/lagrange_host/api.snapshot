@@ -15,6 +15,7 @@ fun LagrangeHost.Playbook.derive/3
 fun LagrangeHost.Playbook.derive/4
 fun LagrangeHost.Playbook.derive/5
 fun LagrangeHost.Playbook.derive/6
+fun LagrangeHost.Playbook.derive/7
 fun LagrangeHost.Playbook.dir/2
 fun LagrangeHost.Playbook.drift/2
 fun LagrangeHost.Playbook.pin_line/0

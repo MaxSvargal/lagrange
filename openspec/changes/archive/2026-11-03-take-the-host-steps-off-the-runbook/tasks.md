@@ -22,7 +22,7 @@
 
 - [x] 3.1 Keep and remove `<product>.env.previous`; verify `deployment/FR-146/S1`, `deployment/FR-146/S2`; oracle: a local play over a real file.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/release_env.yml -- the template kept no copy of the replaced file
-  Caught-by: packages/lagrange_host/test/release_env_previous_test.exs:73 -- "S1: a rewrite keeps the replaced bytes at its mode, and prints no value"
+  Caught-by: packages/lagrange_host/test/release_env_previous_test.exs:74 -- "S1: a rewrite keeps the replaced bytes at its mode, and prints no value"
 
 ## 4. Operator settings in the escrow
 

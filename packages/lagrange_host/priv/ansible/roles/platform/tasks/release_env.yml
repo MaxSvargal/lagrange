@@ -26,6 +26,20 @@
 
 - name: The release environment, whose failure reports no secret
   block:
+    - name: The names a converge would change in it
+      ansible.builtin.set_fact:
+        lagrange_env_changes: >-
+          {{ lookup('ansible.builtin.template', lagrange_release_env_template)
+          | lagrange_env_differences(lagrange_env_renames, lagrange_env_current.content | default('') | b64decode, lagrange_secret_values) }}
+      no_log: true
+      ignore_errors: false
+
+    - name: Those names, and what decides each
+      ansible.builtin.debug:
+        msg:
+          lagrange_product: "{{ lagrange_product }}"
+          lagrange_env_changes: "{{ lagrange_env_changes }}"
+
     - name: The release environment
       ansible.builtin.template:
         src: release.env.j2
@@ -47,11 +61,18 @@
           lagrange_secret_values: "{{ dict(lagrange_secret_values | zip_longest([], fillvalue='')) }}"
           lagrange_env_existing: "{{ dict(lagrange_env_existing | zip_longest([], fillvalue='')) }}"
 
+    - name: A rename conflict stops a check too
+      ansible.builtin.fail:
+        msg: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written: {{ ansible_failed_result.msg }}"
+      ignore_errors: false
+      when: >-
+        ansible_failed_result.msg is match('RenameConflict: ')
+
     - name: Why the release environment was not written
       ansible.builtin.fail:
         msg: >-
           /etc/{{ lagrange_product }}/{{ lagrange_product }}.env was not written:
-          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result or ansible_failed_result.msg is match('RenameConflict: ')
+          {{ ansible_failed_result.msg if 'invocation' in ansible_failed_result
           else (ansible_failed_result.msg | regex_search('^[A-Za-z]+(?=: )') | default('an error', true))
           ~ ' while rendering with the real values; its text is withheld because it can quote them' }}
 

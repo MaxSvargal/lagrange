@@ -48,6 +48,20 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
   defp names(files), do: files["site.yml"] |> roles() |> Enum.map(&elem(&1, 0))
 
+  describe "deployment/FR-196/S1" do
+    @describetag scenario: "deployment/FR-196/S1"
+
+    @tag subject: "deployment/FR-196/S1"
+    test "no product's playbook carries the retired registry role", %{tmp_dir: root} do
+      config = product(root, nil)
+
+      for registered <- [@axonn, @without_hosting] do
+        files = Playbook.derive(config, root, registered)
+        refute files["site.yml"] =~ "registry"
+      end
+    end
+  end
+
   describe "deployment/FR-095/S1" do
     @describetag scenario: "deployment/FR-095/S1"
 
@@ -60,7 +74,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       assert derived ==
                @kernel ++
                  ~w(agent_cli media_programs builder_storage sandbox_prewarm builder_platform
-                    registry browser runtime)
+                    browser runtime)
 
       today =
         Path.expand("../../fixtures/product_site.yml", __DIR__)

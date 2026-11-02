@@ -13,10 +13,11 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
     tasks = YamlElixir.read_from_file!(@tasks)
     block = Enum.find(tasks, &is_list(&1["block"]))
     index = Enum.find_index(tasks, &(&1 == block))
-    [write] = block["block"]
 
     write =
-      Map.update!(write, "ansible.builtin.template", fn args ->
+      block["block"]
+      |> Enum.find(&Map.has_key?(&1, "ansible.builtin.template"))
+      |> Map.update!("ansible.builtin.template", fn args ->
         args |> Map.drop(~w(owner group)) |> Map.put("src", "#{@role}/templates/release.env.j2")
       end)
 

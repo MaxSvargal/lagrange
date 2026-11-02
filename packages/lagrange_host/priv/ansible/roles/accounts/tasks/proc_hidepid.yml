@@ -29,6 +29,7 @@
     that: lagrange_fstab_proc.rc == 1 or 'hidepid=invisible' in lagrange_fstab_proc.stdout
     fail_msg: /etc/fstab has a /proc line without hidepid -- not editing it, resolve by hand
     quiet: true
+  ignore_errors: false
 
 - name: The /proc mount carries hidepid=invisible
   ansible.builtin.lineinfile:

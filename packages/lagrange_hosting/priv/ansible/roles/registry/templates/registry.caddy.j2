@@ -1,7 +1,0 @@
-# Managed by Ansible (role registry). Imported into the platform site block.
-handle_path /hex/* {
-	@unkeyed not header Authorization "{{ lagrange_registry_read_key }}"
-	respond @unkeyed 401
-	root * {{ lagrange_registry_root }}
-	file_server
-}
