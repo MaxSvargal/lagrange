@@ -38,7 +38,8 @@ defmodule Lagrange.Product.NamedModules do
   # config key that code reads. A namespace an `alias` opens counts through its
   # modules. An atom held only in a literal is not in the table.
   defp known(build_path) do
-    for beam <- Path.wildcard(Path.join([build_path, "lib", "*", "ebin", "Elixir.Lagrange*.beam"])),
+    for beam <-
+          Path.wildcard(Path.join([build_path, "lib", "*", "ebin", "Elixir.Lagrange*.beam"])),
         {:ok, {_module, [atoms: atoms]}} <- [:beam_lib.chunks(String.to_charlist(beam), [:atoms])],
         {_index, atom} <- atoms,
         "Elixir.Lagrange" <> _rest = name <- [Atom.to_string(atom)],

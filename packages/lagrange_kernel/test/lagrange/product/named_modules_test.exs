@@ -76,7 +76,11 @@ defmodule Lagrange.Product.NamedModulesTest do
 
   @tag subject: "Lagrange.Product.NamedModules/a-process-name-the-framework-reads"
   test "a process name or config key framework code holds is known", %{tmp_dir: root} do
-    write(root, "lib/shop.ex", "Task.Supervisor.start_child(Lagrange.NamedFixtureSupervisor, & &1)\n")
+    write(
+      root,
+      "lib/shop.ex",
+      "Task.Supervisor.start_child(Lagrange.NamedFixtureSupervisor, & &1)\n"
+    )
 
     assert NamedModules.absent(
              root,

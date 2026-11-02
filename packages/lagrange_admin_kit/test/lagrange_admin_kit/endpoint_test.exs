@@ -19,7 +19,7 @@ defmodule LagrangeAdminKit.EndpointTest do
            ])
 
   defp mount(module, endpoint_config) do
-    Application.put_env(:lagrange_admin_kit, module, endpoint_config)
+    LagrangeTestKit.State.global_config(:lagrange_admin_kit, [{module, endpoint_config}])
 
     Code.compile_string("""
     defmodule #{inspect(module)} do
@@ -41,12 +41,10 @@ defmodule LagrangeAdminKit.EndpointTest do
     do: Application.fetch_env!(:lagrange_admin_kit, LagrangeAdminKit.TestEndpoint)
 
   defp forced do
-    unless Code.ensure_loaded?(@forced) do
-      mount(
-        @forced,
-        Keyword.put(endpoint_config(), :force_ssl, rewrite_on: [:x_forwarded_proto], hsts: true)
-      )
-    end
+    mount(
+      @forced,
+      Keyword.put(endpoint_config(), :force_ssl, rewrite_on: [:x_forwarded_proto], hsts: true)
+    )
 
     start_supervised!(@forced)
     @forced
@@ -101,7 +99,12 @@ defmodule LagrangeAdminKit.EndpointTest do
       assert over(conn, endpoint, "localhost").status == 200
 
       serving =
-        Phoenix.ConnTest.dispatch(%{conn | host: "127.0.0.1"}, endpoint, :get, "/_lagrange/serving")
+        Phoenix.ConnTest.dispatch(
+          %{conn | host: "127.0.0.1"},
+          endpoint,
+          :get,
+          "/_lagrange/serving"
+        )
 
       assert serving.status == 200
 
