@@ -4,11 +4,12 @@ defmodule Lagrange.Engine.Run.Preparations.OnlyThePassTenant do
   for one.
 
   `Run` is not multitenant, but its `oban` block fans each trigger out once
-  per active tenant, and `Gate` is: a relationship `exists` inside a pass
+  per tenant holding work, and `Gate` is: a relationship `exists` inside a pass
   is filtered to the pass's tenant while the runs around it are not. A run parked
   on an open gate, read by another tenant's `:stranded` pass, would see no open
   gate and be stranded. Scoping runs to the pass's tenant makes the two halves of
-  the filter agree. A read with no tenant (an operator's) is left alone.
+  the filter agree. A read with no tenant (an operator's, or a trigger listing its tenants) is left
+  alone.
 
   The tenant is read in a `before_action` hook, not at preparation: AshOban's
   scheduler calls `set_tenant/2` after `for_read/4` while its worker sets it
