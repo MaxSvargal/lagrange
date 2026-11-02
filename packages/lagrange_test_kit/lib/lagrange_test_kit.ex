@@ -13,7 +13,6 @@ defmodule LagrangeTestKit do
   alias LagrangeTestKit.{Database, Tiers}
 
   @standalone Lagrange.Platform.Standalone
-  @standalone_project Lagrange.Platform.Standalone.Project
   @suite Lagrange.Platform.Suite
   @compile {:no_warn_undefined,
             [
@@ -330,20 +329,11 @@ defmodule LagrangeTestKit do
           do: path
 
     standalone =
-      if Code.ensure_loaded?(@standalone) and standalone_project?(),
+      if Code.ensure_loaded?(@standalone) and @standalone.project_in_use?(),
         do: [@standalone.migrations_path()],
         else: []
 
     Enum.sort(apps) ++ standalone
-  end
-
-  defp standalone_project? do
-    project =
-      :lagrange_storage
-      |> Application.get_env(Lagrange.Assets.Asset, [])
-      |> Keyword.get(:project_resource, @standalone_project)
-
-    project == @standalone_project
   end
 
   @doc false
