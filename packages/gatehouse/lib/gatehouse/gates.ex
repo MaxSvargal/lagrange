@@ -539,31 +539,40 @@ defmodule Gatehouse.Gates do
     if ("--dry-run" not in argv and module) && function_exported?(module, :fixes, 1),
       do: module.fixes(argv)
 
-    apply_fixes(results, dry_run: "--dry-run" in argv)
+    with {:error, failed} <- apply_fixes(results, dry_run: "--dry-run" in argv) do
+      Mix.raise("fix: these failed:\n  " <> Enum.join(failed, "\n  "))
+    end
   end
 
   @doc """
   Runs the `{:run, command}` fix of each failed step in `results` from `cd:`
   (the project root by default) and prints the fixes that need a person.
-  `dry_run: true` prints the commands instead.
+  `dry_run: true` prints the commands instead. Returns `{:error, commands}`
+  naming each that exited non-zero, every other having still run.
   """
+  @spec apply_fixes([Result.t()], keyword()) :: :ok | {:error, [String.t()]}
   def apply_fixes(results, opts \\ []) do
     cd = Keyword.get_lazy(opts, :cd, &Gatehouse.Config.root/0)
     {commands, manual} = fix_plan(results)
 
-    for command <- commands do
-      if opts[:dry_run] do
-        Mix.shell().info("would run: #{command}")
-      else
-        Mix.shell().info([:cyan, "==> #{command}", :reset])
-        {output, status} = System.cmd("/bin/sh", ["-c", command], cd: cd, stderr_to_stdout: true)
-        Mix.shell().info(output)
-        if status != 0, do: Mix.shell().error("#{command} exited #{status}")
-      end
-    end
+    failed =
+      for command <- commands, not fixed?(command, cd, opts[:dry_run]), do: command
 
     for {name, fix} <- manual, do: Mix.shell().info("needs you: #{name}: #{fix_text(fix)}")
     if commands == [] and manual == [], do: Mix.shell().info("fix: nothing to fix")
-    :ok
+    if failed == [], do: :ok, else: {:error, failed}
+  end
+
+  defp fixed?(command, _cd, true) do
+    Mix.shell().info("would run: #{command}")
+    true
+  end
+
+  defp fixed?(command, cd, _dry_run) do
+    Mix.shell().info([:cyan, "==> #{command}", :reset])
+    {output, status} = System.cmd("/bin/sh", ["-c", command], cd: cd, stderr_to_stdout: true)
+    Mix.shell().info(output)
+    if status != 0, do: Mix.shell().error("#{command} exited #{status}")
+    status == 0
   end
 end

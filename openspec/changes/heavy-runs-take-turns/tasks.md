@@ -10,7 +10,7 @@
 
 ## 3. The fix
 
-- [ ] 3.1 `mix gatehouse.fix` raises when a fix fails. Verify: tests keyed `verification/FR-911/S1` and `S2`.
+- [x] 3.1 `mix gatehouse.fix` raises when a fix fails. Verify: tests keyed `verification/FR-911/S1` and `S2`.
 
 ## 4. The policy
 
