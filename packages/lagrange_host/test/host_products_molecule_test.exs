@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostProductsMoleculeTest do
 
   @moduletag :integration_docker
   @moduletag :tmp_dir
-  @moduletag timeout: :timer.minutes(30)
+  @moduletag timeout: :timer.minutes(90)
 
   describe "deployment/FR-094" do
     @tag subject: [
@@ -26,12 +26,8 @@ defmodule LagrangeHost.HostProductsMoleculeTest do
 
       config = LagrangeHost.load(root)
 
-      result =
-        LagrangeHost.DockerDisk.one_at_a_time(fn ->
-          LagrangeHost.Molecule.run(config, root, "products")
-        end)
-
-      with {:error, step, out} <- result, do: flunk("#{step} failed:\n#{out}")
+      with {:error, step, out} <- LagrangeHost.Molecule.run(config, root, "products"),
+           do: flunk("#{step} failed:\n#{out}")
     end
   end
 end

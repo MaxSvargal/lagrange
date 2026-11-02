@@ -105,7 +105,7 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
     release = release(root)
 
     {out, code} =
-      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+      Gatehouse.HeavyRun.turn("pg_upgrade scenario", fn ->
         {out, code} =
           System.cmd(
             "docker",

@@ -193,6 +193,34 @@ defmodule Gatehouse.GatesTest do
     assert_received {:mix_shell, :info, ["needs you: design.lint: edit " <> _]}
   end
 
+  describe "verification/FR-911: a failed fix fails the run" do
+    @describetag :tmp_dir
+
+    @tag subject: "verification/FR-911/S1"
+    test "verification/FR-911/S1 the other fixes still run and the failed one is named", %{
+      tmp_dir: dir
+    } do
+      broken = %{gettext() | name: "broken", fix: {:run, "exit 3"}}
+      good = %{gettext() | fix: {:run, "printf extracted > vocabulary.pot"}}
+      results = Gates.run([pass("compile"), broken, good])
+
+      assert Gates.apply_fixes(results, cd: dir) == {:error, ["exit 3"]}
+      assert File.read!(Path.join(dir, "vocabulary.pot")) == "extracted"
+      assert_received {:mix_shell, :error, ["exit 3 exited 3"]}
+    end
+
+    @tag subject: "verification/FR-911/S2"
+    test "verification/FR-911/S2 every fix succeeding returns normally, and a dry run runs none",
+         %{tmp_dir: dir} do
+      good = %{gettext() | fix: {:run, "printf extracted > vocabulary.pot"}}
+      results = Gates.run([pass("compile"), good])
+
+      assert Gates.apply_fixes(results, cd: dir, dry_run: true) == :ok
+      refute File.exists?(Path.join(dir, "vocabulary.pot"))
+      assert Gates.apply_fixes(results, cd: dir) == :ok
+    end
+  end
+
   @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"
   test "fix_plan runs each mechanical fix once, in order" do
     twice = %{gettext() | name: "gettext again"}

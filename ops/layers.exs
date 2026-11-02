@@ -23,6 +23,10 @@
   mode: :blocking,
   ceiling: 0,
   reaches: %{
+    "packages/lagrange_host/lib/lagrange_host/molecule.ex" =>
+      {[Gatehouse.HeavyRun],
+       "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
+         "in dev and test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>

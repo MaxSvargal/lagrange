@@ -5,7 +5,12 @@ defmodule Ops.Tiers do
   def entries do
     [
       [tag: :machine_global, runs_in: "`prepush` package suites"],
-      [tag: :integration_docker, runs_in: "`prepush` package suites"],
+      [
+        tag: :integration_docker,
+        turned_on: "`--only integration_docker`; `mix test.tiers` where `docker info` answers 0",
+        runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
+        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]}
+      ],
       [
         tag: :integration_cli,
         runs_in: "`mix test.live` on request; the `live` gate",

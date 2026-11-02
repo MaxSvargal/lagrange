@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Breaking
+
+- `LagrangeHost.DockerDisk` is gone. `LagrangeHost.Molecule.run/4` takes its turn through `Gatehouse.HeavyRun` where Gatehouse is loaded; another caller wraps its work in `Gatehouse.HeavyRun.turn/2`.
+
+### Changed
+
+- `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).
 - `mix host.escrow_init` creates a product's operator and recovery age keys at mode 0600 outside the repository and writes `.sops.yaml`. It refuses over what exists and prints no private key (`deployment/FR-149`). The `escrow` role creates `ops/secrets` itself.
 - The `escrow` tag captures each name in `lagrange_operator_settings` that the release environment sets, encrypted, so a restore on a new host keeps a setting no converge can regenerate. Its read-back checks that every value under `secrets` is ciphertext (`deployment/FR-148`).
 - A converge that rewrites the release environment keeps the replaced file at `/etc/<product>/<product>.env.previous`, with its mode and owner. The first converge that changes nothing, once the file holds no rename overlap, removes it (`deployment/FR-146`).
@@ -13,8 +20,6 @@
 - A variable two `roles.exs` manifests set is written once to `extensions.yml`, the later manifest winning, and `Playbook.derive/7` takes the values the name table decides (`deployment/FR-199`).
 - `mix host.converge --check` runs past `confinement` on a host with no serving account yet (`deployment/FR-096`). `mix host.rehearse` runs Molecule on the `ansible-core` that `tools.pin` holds (`deployment/FR-096`).
 - Platform settings are named `LAGRANGE_*`, and `mix lagrange.host.playbook` writes the name table's rows. A release reads both names for one deploy; the next converge drops the old (`deployment/FR-099`, `platform/FR-087`).
-- `LagrangeHost.DockerDisk.one_at_a_time/2` runs a disk-heavy container test once no
-  other on the machine is inside; the host's container tests use it (`testing/FR-935`).
 - Readiness and the Caddy reload guard ask `/_lagrange/serving`; the old path is still asked until 2026-12-31 (`deployment/FR-121`).
 - `mix services.outdated` names each `LAGRANGE_*` pin behind
   a newer patch of its series and prints the lines to paste. It reads the

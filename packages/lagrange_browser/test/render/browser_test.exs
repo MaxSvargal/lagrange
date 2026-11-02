@@ -63,7 +63,7 @@ defmodule LagrangeBrowser.Render.BrowserTest do
 
   describe "the real engine" do
     @describetag :integration_docker
-    @describetag timeout: 600_000
+    @describetag timeout: :timer.minutes(90)
 
     # A web font and a remote image, so the run proves the prefetch reached
     # the sandbox that has no network: without it the font falls back and the
@@ -96,7 +96,11 @@ defmodule LagrangeBrowser.Render.BrowserTest do
     @tag :network
     @tag subject: "LagrangeBrowser.Render.Browser.capture/2"
     test "captures desktop and mobile slices of a document with a web font and a remote image" do
-      {elapsed, result} = :timer.tc(fn -> Browser.capture(@document, destination: PublicDns) end)
+      {elapsed, result} =
+        Gatehouse.HeavyRun.turn("browser render", fn ->
+          :timer.tc(fn -> Browser.capture(@document, destination: PublicDns) end)
+        end)
+
       assert {:ok, shots, notes, _errors} = result
 
       IO.puts("real render: #{div(elapsed, 1000)} ms, notes: #{inspect(notes)}")
