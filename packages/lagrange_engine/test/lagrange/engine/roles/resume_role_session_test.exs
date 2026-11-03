@@ -88,6 +88,29 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert prompt =~ "The report's outline is titled Quarterly."
   end
 
+  @tag subject: "Lagrange.Engine.Roles.Model/sent-back-resume-carries-failures"
+  test "a stage sent back and resumed is sent what was found wrong",
+       %{run: run, earlier: earlier} do
+    failures = ["the report cites no source", %{"page" => 2}]
+
+    assert {:handoff, :shout, input, 2} =
+             Lagrange.Engine.Pipeline.repair(
+               registered(run),
+               earlier,
+               {:shout, nil},
+               %{},
+               failures
+             )
+
+    stage = begin(run, :shout, 2, Map.merge(input, %{"outline" => @outline}))
+    context = %Context{run: run, scope: nil, stage: stage, role_module: nil}
+
+    {prompt, _digests} = PromptSections.build(base(@task), context, :execute)
+
+    assert prompt =~ "- the report cites no source\n- %{\"page\" => 2}"
+    refute prompt =~ @task
+  end
+
   @tag subject: "Lagrange.Engine.Roles.Model/never-resumes-another-role"
   test "a stage of another role finished later is never resumed", %{run: run} do
     finished(run, :say, 1, %{}, "say-1", base("Say it."))
@@ -103,6 +126,8 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert Model.resumable_session(%Context{run: run, scope: nil, stage: stage, role_module: nil}) ==
              nil
   end
+
+  defp registered(run), do: %{run | pipeline: Lagrange.Engine.Test.FixtureProduct}
 
   defp base(task), do: "You shout.\n\n" <> Markers.task(task) <> Markers.runtime()
 
