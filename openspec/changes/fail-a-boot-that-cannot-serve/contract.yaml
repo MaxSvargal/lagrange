@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-302/S1
+    test: test/lagrange/hosting/prewarm_rebuild_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-302/S2
+    test: test/lagrange/hosting/prewarm_rebuild_test.exs
+    app: lagrange_hosting

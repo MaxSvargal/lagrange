@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An application's start copies each prebuilt dependency and build whole, and only where the workspace has none (`sandbox/FR-302`). The file-by-file merge put the prebuilt manifest beside a workspace's older `ebin` after a lock refresh, and Mix stopped on `does not match the requirement ... got` at every start instead of rebuilding. A workspace an older start merged that way rebuilds the dependency at its next start.
 - Hosting names `ex-sandbox-gateway.service` in `lagrange_descriptor_units`, so `mix host.probe` and the host alert watch the gateway's descriptor headroom (`deployment/FR-213`).
 - ex_sandbox moves to `827dbad`. The gateway closes the descriptor of every socket it adopts with `{:fd, fd}`, through a keeper process that closes it when the socket goes down, so a killed relay or acceptor gives its descriptors back too. Its accept loops and its resolver back off on `:emfile` instead of exiting or spinning. The gateway at `d7776fe` leaked one descriptor per forward and refused every forward once it reached its limit.
 - The `gateway` role's ruleset accepts loopback ahead of the conntrack rules, as the product ruleset does (`deployment/FR-215`). Behind them, an idle loopback connection's FIN read as invalid and was dropped. A gateway host takes it at its next converge.
