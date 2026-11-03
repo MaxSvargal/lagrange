@@ -24,6 +24,9 @@ scenarios:
   - id: platform/FR-105/S6
     test: test/mix/tasks/lagrange_upgrade_test.exs
     app: lagrange_gen
+  - id: platform/FR-105/S7
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
   - id: verification/FR-066/S2
     test: test/lagrange_gen/generated_app_gates_test.exs
     app: lagrange_gen
