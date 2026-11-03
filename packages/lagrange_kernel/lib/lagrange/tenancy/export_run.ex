@@ -94,7 +94,18 @@ defmodule Lagrange.Tenancy.ExportRun do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      primary?(true)
+      description("Every export run.")
+
+      pagination(
+        keyset?: true,
+        offset?: true,
+        countable: true,
+        max_page_size: 250,
+        required?: false
+      )
+    end
 
     create :request do
       description("""
@@ -117,11 +128,13 @@ defmodule Lagrange.Tenancy.ExportRun do
     end
 
     read :in_flight do
+      description("The tenant's export that is pending or running, if any.")
       argument(:tenant_id, :uuid, allow_nil?: false)
       filter(expr(tenant_id == ^arg(:tenant_id) and state in [:pending, :running]))
     end
 
     read :latest do
+      description("The tenant's most recent export, of one trigger when given.")
       argument(:tenant_id, :uuid, allow_nil?: false)
       argument(:trigger, :atom, allow_nil?: true)
 
@@ -136,21 +149,25 @@ defmodule Lagrange.Tenancy.ExportRun do
     end
 
     read :by_token_hash do
+      description("The export whose download link carries this token hash.")
       get?(true)
       argument(:token_hash, :string, allow_nil?: false, sensitive?: true)
       filter(expr(token_hash == ^arg(:token_hash)))
     end
 
     read :expired do
+      description("Exports past their expiry whose archive is still stored.")
       filter(expr(not is_nil(expires_at) and expires_at < now() and is_nil(archive_removed_at)))
     end
 
     update :start do
+      description("Marks the export as running.")
       accept([])
       change(set_attribute(:state, :running))
     end
 
     update :record_part do
+      description("Records one exported table and its row count.")
       accept([])
       require_atomic?(false)
       argument(:table, :string, allow_nil?: false)
@@ -167,18 +184,21 @@ defmodule Lagrange.Tenancy.ExportRun do
     end
 
     update :finish do
+      description("Marks the export finished, with its manifest and download link.")
       accept([:manifest, :token_hash, :link_expires_at, :expires_at])
       change(set_attribute(:state, :finished))
       change(set_attribute(:finished_at, &DateTime.utc_now/0))
     end
 
     update :fail do
+      description("Marks the export failed, with the failure.")
       accept([:failure])
       change(set_attribute(:state, :failed))
       change(set_attribute(:finished_at, &DateTime.utc_now/0))
     end
 
     update :remove_archive do
+      description("Records that the export's archive was removed from storage.")
       accept([])
       change(set_attribute(:archive_removed_at, &DateTime.utc_now/0))
     end

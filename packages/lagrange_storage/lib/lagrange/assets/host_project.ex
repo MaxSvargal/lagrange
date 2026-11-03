@@ -40,6 +40,15 @@ defmodule Lagrange.Assets.HostProject do
   end
 
   actions do
-    defaults [:read]
+    read :read do
+      primary? true
+      description "Refused: the host's own resource reads its projects."
+
+      pagination keyset?: true,
+                 offset?: true,
+                 countable: true,
+                 max_page_size: 250,
+                 required?: false
+    end
   end
 end
