@@ -10,6 +10,15 @@
     lagrange_slot_ready_ask: ""
     lagrange_epmd_port: "{{ lagrange_node.epmd_port | default(4369) }}"
 
+- name: The product's slot node flags, as the role renders them
+  ansible.builtin.template:
+    src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/platform/templates/slot.vm.args.j2"
+    dest: "/etc/{{ lagrange_node.name }}/slot-a.vm.args"
+    mode: "0644"
+  vars:
+    lagrange_slot: a
+    lagrange_slot_table: "{{ lagrange_node.slots }}"
+
 - name: The product's port mapper unit, as the role renders it
   ansible.builtin.template:
     src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/platform/templates/product-epmd.service.j2"
