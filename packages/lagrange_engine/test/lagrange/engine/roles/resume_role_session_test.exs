@@ -74,8 +74,8 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert prompt =~ "The report's outline is titled Yearly."
   end
 
-  @tag subject: "Lagrange.Engine.Roles.Model/refused-resume-sends-whole-brief"
-  test "a launch whose resume was refused starts fresh and is sent the whole brief",
+  @tag subject: "Lagrange.Engine.Roles.Model/refused-resume-sends-whole-prompt"
+  test "a launch whose resume was refused starts fresh and is sent the whole prompt",
        %{run: run} do
     context = %{context(run, %{"outline" => @outline}) | fresh?: true}
 
@@ -95,6 +95,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert Model.resumable_session(context(run, %{"outline" => @outline})) == "shout-1"
   end
 
+  @tag subject: "Lagrange.Engine.Roles.Model/undeclared-role-starts-fresh-session"
   test "a role not declaring the option starts a fresh session", %{run: run} do
     finished(run, :say, 1, %{}, "say-1", base("Say it."))
     stage = begin(run, :say, 2, %{})
