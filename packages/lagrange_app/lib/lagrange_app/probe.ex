@@ -39,7 +39,7 @@ defmodule LagrangeApp.Probe do
 
     Code.eval_quoted(
       quote do
-        defmodule LagrangeApp.ProbeTest do
+        defmodule LagrangeApp.Probe.Run do
           use ExUnit.Case
 
           @tag timeout: :infinity
