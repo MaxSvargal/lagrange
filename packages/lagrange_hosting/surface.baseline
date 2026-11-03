@@ -559,6 +559,7 @@ test-only Lagrange.Hosting.Test.Mechanism.fail_next/2
 test-only Lagrange.Hosting.Test.Mechanism.heal/0
 test-only Lagrange.Hosting.Test.Mechanism.installed?/0
 test-only Lagrange.Hosting.Test.Mechanism.last/1
+test-only Lagrange.Hosting.Test.Mechanism.on_execute/1
 test-only Lagrange.Hosting.Test.Mechanism.set_status/2
 test-only Lagrange.Hosting.Test.Mechanism.status_of/1
 test-only Lagrange.Hosting.Workers.DeploymentWorker.cutover/1
