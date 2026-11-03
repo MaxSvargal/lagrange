@@ -14,18 +14,21 @@
     group: root
     mode: "0644"
 
-- name: The host-wide marker directory
-  ansible.builtin.file:
-    path: "{{ lagrange_host_marker | dirname }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
+- name: The host-wide marker, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: The host-wide marker directory
+      ansible.builtin.file:
+        path: "{{ lagrange_host_marker | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-- name: The host has been converged, whichever products it serves
-  ansible.builtin.copy:
-    src: production-host
-    dest: "{{ lagrange_host_marker }}"
-    owner: root
-    group: root
-    mode: "0644"
+    - name: The host has been converged, whichever products it serves
+      ansible.builtin.copy:
+        src: production-host
+        dest: "{{ lagrange_host_marker }}"
+        owner: root
+        group: root
+        mode: "0644"

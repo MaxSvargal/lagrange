@@ -83,7 +83,8 @@ lagrange_slot_ready_ask: ""
 lagrange_descriptor_units: []
 
 lagrange_platform_unit_templates: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
-lagrange_hardening_dropins:
+lagrange_hardening_dropins: "{{ [] if lagrange_host_guest | bool else lagrange_hardening_machine_dropins }}"
+lagrange_hardening_machine_dropins:
   - {src: caddy-hardening.conf, unit: caddy}
   - {src: pgbouncer-hardening.conf, unit: pgbouncer}
   - {src: postgresql-hardening.conf, unit: "postgresql@"}

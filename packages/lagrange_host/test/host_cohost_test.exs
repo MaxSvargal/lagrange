@@ -137,6 +137,28 @@ defmodule LagrangeHost.HostCohostTest do
     )
   end
 
+  defp rendered(root, role, expression, vars) do
+    src = Path.join(root, "rendered.j2")
+    dest = Path.join(root, "rendered")
+    File.write!(src, expression)
+
+    {out, status} =
+      System.cmd(
+        LagrangeHost.priv() <> "/bin/render.sh",
+        [
+          src,
+          dest,
+          "@" <> Path.join([LagrangeHost.package_roles(), role, "defaults/main.yml"]),
+          JSON.encode!(Map.put(vars, "lagrange_release_name", vars["lagrange_product"]))
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
   defp refused(root, vars, opts \\ []) do
     {out, status} = converge(root, vars, opts)
     assert status != 0, out
@@ -358,6 +380,40 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
     end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest marks its own product and leaves the host-wide marker", %{tmp_dir: root} do
+      marker = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "marker.yml"}
+      }
+
+      out = passed(root, guest(), tasks: [marker], args: ["--check"])
+
+      for task <- [
+            "The host-wide marker directory",
+            "The host has been converged, whichever products it serves"
+          ] do
+        assert out =~ ~r/TASK \[platform : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ ~r/TASK \[platform : The host has been converged\] \**\nchanged:/
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest writes no hardening drop-in into the machine's units", %{tmp_dir: root} do
+      units = "{{ lagrange_hardening_dropins | map(attribute='unit') | join(' ') }}"
+
+      assert rendered(root, "platform", units, guest()) == ""
+      assert rendered(root, "platform", units, owner()) == "caddy pgbouncer postgresql@"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest's drift ping rides its own drift unit", %{tmp_dir: root} do
+      units = "{{ lagrange_alert_scheduled_units | map(attribute='unit') | join(' ') }}"
+
+      assert rendered(root, "alerting", units, guest()) == "shop-drift.service"
+      assert rendered(root, "alerting", units, owner()) == "lagrange-drift.service"
+    end
   end
 
   describe "deployment/FR-202/S13" do
@@ -480,32 +536,10 @@ defmodule LagrangeHost.HostCohostTest do
       )
     end
 
-    defp drift_unit(root, vars) do
-      src = Path.join(root, "unit.j2")
-      dest = Path.join(root, "unit")
-      File.write!(src, "{{ lagrange_drift_unit }}")
-
-      {out, status} =
-        System.cmd(
-          LagrangeHost.priv() <> "/bin/render.sh",
-          [
-            src,
-            dest,
-            "@" <> role_file("drift/defaults/main.yml"),
-            JSON.encode!(Map.put(vars, "lagrange_release_name", vars["lagrange_product"]))
-          ],
-          env: [{"LAGRANGE_PRODUCT", nil}],
-          stderr_to_stdout: true
-        )
-
-      assert status == 0, out
-      File.read!(dest)
-    end
-
     @tag subject: "deployment/FR-202/S15"
     test "a guest's drift units carry its name, and the owner's keep theirs", %{tmp_dir: root} do
-      assert drift_unit(root, guest()) == "shop-drift"
-      assert drift_unit(root, owner()) == "lagrange-drift"
+      assert rendered(root, "drift", "{{ lagrange_drift_unit }}", guest()) == "shop-drift"
+      assert rendered(root, "drift", "{{ lagrange_drift_unit }}", owner()) == "lagrange-drift"
     end
 
     @tag subject: "deployment/FR-202/S15"
