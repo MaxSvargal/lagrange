@@ -11,7 +11,7 @@
     - name: It holds the owner's and the guest's rows and nothing else
       ansible.builtin.assert:
         that: (lagrange_verify_ledger.content | b64decode | from_json) == lagrange_verify_expected
-        fail_msg: "{{ lagrange_verify_ledger.content | b64decode }}"
+        fail_msg: "the ledger holds {{ lagrange_verify_ledger.content | b64decode }}"
       vars:
         lagrange_verify_expected:
           owner: demo
@@ -56,7 +56,7 @@
     - name: A product reaches only its own port mapper and dist port
       ansible.builtin.assert:
         that: lagrange_verify_reached == lagrange_verify_owned
-        fail_msg: "{{ lagrange_verify_reached }}"
+        fail_msg: "these connections were accepted: {{ lagrange_verify_reached }}"
       vars:
         lagrange_verify_reached: "{{ lagrange_verify_reach.results | selectattr('rc', 'eq', 0) | map(attribute='item') | list }}"
         lagrange_verify_owned:
@@ -171,7 +171,7 @@
     - name: The probe's grade would have turned red on it
       ansible.builtin.assert:
         that: lagrange_verify_probe_control.stdout_lines | reject('match', '^2[0-9][0-9]$') | list | length > 0
-        fail_msg: "{{ lagrange_verify_probe_control.stdout }}"
+        fail_msg: "the samples across the stop were {{ lagrange_verify_probe_control.stdout }}"
 
     - name: What the guest's converge changed on the machine
       ansible.builtin.command: diff /run/cohost/snapshot-before /run/cohost/snapshot-after
@@ -193,6 +193,19 @@
     - name: The process ids after the last step
       ansible.builtin.script: pids.sh /run/cohost/pids-last
       changed_when: false
+
+    - name: The process ids before the first step
+      ansible.builtin.slurp:
+        src: /run/cohost/pids-before
+      register: lagrange_verify_pids_before
+
+    - name: They name the owner's slot, its port mapper, Caddy and Postgres, each running
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_pid_rows | select('match', '^(caddy|demo-standin|demo-epmd|postgresql@[^ ]+)\\.service [1-9]') | list | length == 4
+        fail_msg: "the rows are {{ lagrange_verify_pid_rows }}"
+      vars:
+        lagrange_verify_pid_rows: "{{ (lagrange_verify_pids_before.content | b64decode).splitlines() }}"
 
     - name: What changed between the first and the last step
       ansible.builtin.command: diff /run/cohost/pids-before /run/cohost/pids-after
@@ -251,6 +264,37 @@
   tasks:
     - name: The lock is still held
       ansible.builtin.command: systemctl is-active lagrange-converge
+      changed_when: false
+
+    - name: The lock goes
+      ansible.builtin.systemd_service:
+        name: lagrange-converge
+        state: stopped
+
+    - name: The guest holds the lock now
+      ansible.builtin.command: systemd-run --unit=lagrange-converge --description=shop --collect sleep 300
+      changed_when: true
+
+- name: A converge of the owner against the guest's lock
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The owner's step
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: owner-while-held, play: owner, vars: owner, tree: demo, refuses: "shop is converging this host"}
+
+- name: The owner's refused run left the guest's lock
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The lock is still held
+      ansible.builtin.command: systemctl is-active lagrange-converge  # noqa command-instead-of-module
       changed_when: false
 
     - name: The lock goes

@@ -15,7 +15,7 @@
 
 - name: "The log of step {{ lagrange_step.name }}"
   ansible.builtin.copy:
-    content: "{{ lagrange_step_run.stdout }}\n"
+    content: "{{ lagrange_step_run.stdout }}\n{{ lagrange_step_run.stderr }}\n"
     dest: "{{ lagrange_cohost_work }}/{{ lagrange_step.name }}.log"
     mode: "0644"
 
@@ -23,7 +23,7 @@
   ansible.builtin.assert:
     that:
       - (lagrange_step_run.rc == 0) == (lagrange_step.refuses is not defined)
-      - lagrange_step.refuses is not defined or lagrange_step_run.stdout is search(lagrange_step.refuses)
+      - lagrange_step.refuses is not defined or lagrange_step_run.stderr is search(lagrange_step.refuses)
       - lagrange_step.unchanged is not defined or lagrange_step_run.stdout is search('changed=0 ')
-    fail_msg: "{{ lagrange_step_run.stdout }}"
+    fail_msg: "{{ lagrange_step_run.stdout }}\n{{ lagrange_step_run.stderr }}"
     quiet: true

@@ -6,23 +6,23 @@ The lines run in this order, one at a time, because each builds on the last: the
 
 ## 2. The serving link
 
-- [ ] 2.1 Find why `storage: The serving link goes through the deployed directory` reports a change on each run, seen in rehearsal logs 41 to 44, and fix it or show the stand-in caused it; oracle: a second converge of one product in the `default` scenario reports `changed=0`.
+- [x] 2.1 Find why `storage: The serving link goes through the deployed directory` reports a change on each run, seen in rehearsal logs 41 to 44, and fix it or show the stand-in caused it; oracle: a second converge of one product in the `cohost` scenario reports `changed=0`, because `default` installs no release.
 
 ## 3. Scenario skeleton and its oracles
 
-- [ ] 3.1 Add `molecule/cohost/` with `converge.yml` running each step by `ansible-playbook` from its own tree, and `test/host_cohost_molecule_test.exs`, whose `LagrangeHost.Molecule.run` takes its turn on the machine; oracle: a single-product step passes from each of two role trees.
-- [ ] 3.2 Add the owner probe as a transient unit, and collect its log after the last step; verify `deployment/FR-209/S1`; oracle: zero non-2xx lines, and a control run with a forced Caddy restart turns it red once.
-- [ ] 3.3 Add the snapshot of `/etc`, `/usr/local/bin`, `/usr/local/sbin`, `/opt/pipx`, `/var/lib/garage/.*`, `dpkg-query -W`, `nft list ruleset` and the loaded profile list; verify `deployment/FR-202/S2`; oracle: a deliberately added guest write to `/usr/local/bin` and to `/etc/garage.toml` each turns it red once.
-- [ ] 3.4 Capture process ids before the first step and compare after the last; verify `deployment/FR-209/S2`; oracle: `MainPID` and `ActiveEnterTimestampMonotonic` for each named unit, and a forced restart turns it red once.
+- [x] 3.1 Add `molecule/cohost/` with `converge.yml` running each step by `ansible-playbook` from its own tree, and `test/host_cohost_molecule_test.exs`, whose `LagrangeHost.Molecule.run` takes its turn on the machine; oracle: a single-product step passes from each of two role trees.
+- [x] 3.2 Add the owner probe as a transient unit, and collect its log after the last step; verify `deployment/FR-209/S1`; oracle: zero non-2xx lines, and a control run with a forced Caddy restart turns it red once.
+- [x] 3.3 Add the snapshot of `/etc`, `/usr/local/bin`, `/usr/local/sbin`, `/opt/pipx`, `/var/lib/garage/.*`, `dpkg-query -W`, `nft list ruleset` and the loaded profile list; verify `deployment/FR-202/S2`; oracle: a deliberately added guest write to `/usr/local/bin` and to `/etc/garage.toml` each turns it red once.
+- [x] 3.4 Capture process ids before the first step and compare after the last; verify `deployment/FR-209/S2`; oracle: `MainPID` and `ActiveEnterTimestampMonotonic` for each named unit, and a forced restart turns it red once.
 
 ## 4. Ledger, guards and lock
 
 - [x] 4.1 Read `lagrange_host_guests` and `lagrange_host_owner`, derive `lagrange_host_guest`, and add both to the manifest's scope; oracle: `role_scope_test.exs` passes.
-- [ ] 4.2 Create the guest's accounts, subordinate ids and slice drop-ins from its row with `accounts/tasks/account.yml`, with `subid_start` on the owner's row and `rootless_sandbox.yml:2-10` gated off for a guest; verify `deployment/FR-202/S1`; oracle: `getent`, `/etc/subuid` and `systemctl show` for the guest before it has run, with no `getent` filter left in the firewall role.
-- [ ] 4.3 Write the ledger atomically as the owner's last post-task, holding only the fields in `design.md`; verify `deployment/FR-202/S1`, `deployment/FR-202/S11`; oracle: the scenario compares each row with the inventory, and a forced failure before the last step leaves the old file and the guest refusing.
+- [x] 4.2 Create the guest's accounts, subordinate ids and slice drop-ins from its row with `accounts/tasks/account.yml`, with `subid_start` on the owner's row and `rootless_sandbox.yml:2-10` gated off for a guest; verify `deployment/FR-202/S1`; oracle: `getent`, `/etc/subuid` and `systemctl show` for the guest before it has run, with no `getent` filter left in the firewall role.
+- [x] 4.3 Write the ledger atomically as the owner's last post-task, holding only the fields in `design.md`; verify `deployment/FR-202/S1`, `deployment/FR-202/S11`; oracle: the scenario compares each row with the inventory, and a forced failure before the last step leaves the old file and the guest refusing.
 - [x] 4.4 Add the guest's pre-task, which reads the ledger and refuses; verify `deployment/FR-202/S3`, `deployment/FR-202/S4`, `deployment/FR-202/S5`; oracle: local `ansible-playbook` refusal tests in `test/host_cohost_test.exs`, each naming the difference.
 - [x] 4.5 Make the owner count only its inventory and the guest count the ledger in `foreign_products.yml`, refuse a retiring owner with a guest, and refuse a guest naming a removal; verify `deployment/FR-202/S6`, `deployment/FR-202/S7`, `deployment/FR-202/S9`, `deployment/FR-202/S10`; oracle: refusal tests in both directions, and `ghost` still refuses from a guest.
-- [ ] 4.6 Take and release the converge lock with either variable set, and skip it under `--check`; verify `deployment/FR-202/S12`; oracle: a second converge refuses at once naming the holder, the task reports no change, and the drift `--check` passes while the lock is held.
+- [x] 4.6 Take and release the converge lock with either variable set, and skip it under `--check`; verify `deployment/FR-202/S12`; oracle: a second converge refuses at once naming the holder, the task reports no change, and the drift `--check` passes while the lock is held.
 
 ## 5. Ports and port mappers
 
@@ -32,8 +32,8 @@ The lines run in this order, one at a time, because each builds on the last: the
 - [x] 5.4 Group the firewall template's port mapper rule by port; verify `deployment/FR-206/S3`, `deployment/FR-206/S9`; oracle: a one-inventory render holds the same bytes as before, and `molecule/products/verify.yml` does not change.
 - [x] 5.5 Widen `port_overlap/2` to slot ranges, dist, epmd and reserved ports including 4009, across `lagrange_products`, `lagrange_host_guests` and a resolved default slot table; verify `deployment/FR-206/S5`, `deployment/FR-206/S6`; oracle: a `stream_data` property in `test/host_cohost_test.exs`, where any generated overlap refuses naming both claimants and disjoint claims pass.
 - [x] 5.6 Repeat the check in the guest's pre-task against the ledger's ports; verify `deployment/FR-206/S10`; oracle: a refusal test naming both claimants.
-- [ ] 5.7 Run a real `erl` node per product under its own cookie from the apt package, with `epmd.socket` disabled, reading each mapper as its product's account because the firewall drops root; verify `deployment/FR-206/S1`, `deployment/FR-206/S2`, `deployment/FR-206/S4`; oracle: `epmd -names` per port and `net_adm:ping` results.
-- [ ] 5.8 Run `rpc` from a stand-in release on the guest's port mapper port; verify `deployment/FR-206/S8`; oracle: the call returns the node's name, and the same call with `ERL_EPMD_PORT` unset fails.
+- [x] 5.7 Run a real `erl` node per product under its own cookie from the apt package, with `epmd.socket` disabled, reading each mapper as its product's account because the firewall drops root; verify `deployment/FR-206/S1`, `deployment/FR-206/S2`, `deployment/FR-206/S4`; oracle: `epmd -names` per port and `net_adm:ping` results.
+- [x] 5.8 Run `rpc` from a stand-in release on the guest's port mapper port; verify `deployment/FR-206/S8`; oracle: the call returns the node's name, and the same call with `ERL_EPMD_PORT` unset fails.
 
 ## 6. Role gating
 

@@ -74,11 +74,30 @@
       loop: [/etc/subuid, /etc/subgid]
       changed_when: false
 
+    - name: A runtime unit for the guest's template, because systemd reads no drop-in of a unit with no file
+      ansible.builtin.copy:
+        content: "[Service]\nExecStart=/bin/true\n"
+        dest: /run/systemd/system/shop@.service
+        mode: "0644"
+
+    - name: Systemd reads the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
     - name: The guest's drop-ins, as systemd reads them
       ansible.builtin.command: systemctl show -P DropInPaths {{ item }}  # noqa command-instead-of-module
       loop: [shop@x.service, shop-workload.slice]
       register: lagrange_guest_dropins
       changed_when: false
+
+    - name: The runtime unit goes
+      ansible.builtin.file:
+        path: /run/systemd/system/shop@.service
+        state: absent
+
+    - name: Systemd forgets it
+      ansible.builtin.systemd_service:
+        daemon_reload: true
 
     - name: Each holds its OOM bias
       ansible.builtin.assert:

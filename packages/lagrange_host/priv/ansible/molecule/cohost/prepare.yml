@@ -61,7 +61,7 @@
         name: "{{ item }}"
         daemon_reload: true
         state: restarted
-      loop: [demo-standin.service, caddy.service]
+      loop: [demo-standin.service, caddy.service, postgresql@16-main.service]
 
     - name: The Erlang the units name through the toolchain's path
       ansible.builtin.file:
