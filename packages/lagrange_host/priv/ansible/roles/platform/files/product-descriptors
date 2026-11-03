@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""The descriptor headroom of the units an extension names (deployment/FR-213).
+
+  (no verb)     print one `ok|warn|fail descriptors:UNIT DETAIL` line per active unit,
+                and exit 1 when one holds FAIL_PERCENT or more of its soft limit
+  record PATH   write the same counts to PATH as JSON, for the alert check
+
+Reads only each unit's MainPID, its /proc fd directory and its limits: counts, never
+an environment or a file's contents.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+
+def setting(name, default):
+    return os.environ.get("LAGRANGE_" + name, default)
+
+
+UNITS = setting("DESCRIPTOR_UNITS", "{{ lagrange_descriptor_units | join(' ') }}").split()
+FAIL_PERCENT = int(setting("DESCRIPTOR_FAIL_PERCENT", "80"))
+PROC = setting("PROC", "/proc")
+
+
+def main_pid(unit):
+    done = subprocess.run(["systemctl", "show", unit, "-p", "ActiveState", "-p", "MainPID"], capture_output=True, text=True)
+    info = dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line)
+    pid = int(info.get("MainPID") or 0)
+    return pid if done.returncode == 0 and info.get("ActiveState") == "active" and pid > 0 else None
+
+
+def soft_limit(pid):
+    with open(os.path.join(PROC, str(pid), "limits"), encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("Max open files"):
+                return int(line.split()[3])
+    raise ValueError("no Max open files line")
+
+
+def measure(unit):
+    pid = main_pid(unit)
+    if pid is None:
+        return None
+    try:
+        return {"unit": unit, "pid": pid, "open": len(os.listdir(os.path.join(PROC, str(pid), "fd"))), "limit": soft_limit(pid)}
+    except (OSError, ValueError, IndexError):
+        return {"unit": unit, "pid": pid, "open": None, "limit": None}
+
+
+def line(row):
+    item = f"descriptors:{row['unit']}"
+    if row["open"] is None:
+        return ("warn", item, f"cannot read the descriptors of pid {row['pid']}")
+    percent = 100 * row["open"] // row["limit"]
+    detail = f"{row['open']} of {row['limit']} open ({percent}%)"
+    if percent >= FAIL_PERCENT:
+        return ("fail", item, f"{detail}, at or above {FAIL_PERCENT}%")
+    return ("ok", item, detail)
+
+
+def rows():
+    return [row for row in map(measure, UNITS) if row is not None]
+
+
+def record(path):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump([row for row in rows() if row["open"] is not None], handle)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+    return 0
+
+
+def main(argv):
+    if argv[:1] == ["record"] and len(argv) == 2:
+        return record(argv[1])
+    if argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    lines = [line(row) for row in rows()]
+    for state, item, detail in lines:
+        print(f"{state} {item} {detail}")
+    return 1 if any(state == "fail" for state, _, _ in lines) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
