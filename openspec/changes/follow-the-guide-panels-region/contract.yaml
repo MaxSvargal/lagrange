@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-412/S1
+    test: test/lagrange_web/shell/ui/guide_panel_motion_test.exs
+    app: lagrange_web_kit

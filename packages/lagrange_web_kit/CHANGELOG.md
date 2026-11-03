@@ -16,6 +16,9 @@
   `shell_pipelines()` derives `otp_app` (`web-shell/FR-411`). With `layouts:`,
   `/sign-in`, `/register` and `/reset` are pages, and everything that sends a
   person to sign in goes there.
+- A guide panel follows its region while an ancestor moves it by a transition
+  or an animation, and decides its sheet from layout widths, so a sliding
+  column neither leaves it behind nor floats it (`web-shell/FR-412`).
 
 ### Breaking
 
