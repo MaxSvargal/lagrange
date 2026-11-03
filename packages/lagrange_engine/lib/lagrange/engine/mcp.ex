@@ -144,11 +144,18 @@ defmodule Lagrange.Engine.Mcp do
             failure("#{name} failed: #{Exception.message(error)}")
         end
 
-      {:over, ceiling} ->
+      {:over, ceiling, left} ->
         failure(
           "#{name} has been used #{ceiling} times in #{@spent_in[grant.scope]}, " <>
-            "which is its ceiling. Carry on with what you have."
+            "which is its ceiling. " <> still_open(left, grant)
         )
+    end
+  end
+
+  defp still_open(left, grant) do
+    case for({_tool, %{"name" => name}} <- tools(grant), left[name], do: name) do
+      [] -> "Carry on with what you have."
+      open -> "Still open: " <> Enum.map_join(open, ", ", &"#{&1} (#{left[&1]} left)") <> "."
     end
   end
 

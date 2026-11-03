@@ -47,7 +47,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   def with_tool_labels(prompt, %Context{profiles: profiles}),
     do: prompt <> "\n\n" <> tool_labels(profiles)
 
-  # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`)
+  # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`,
+  # `fragment.resume.sent_back`)
   # are kept beside `preset_session/2` and asked of the same fact -- with one
   # deliberate narrowing: the `:execute` phase, where the launch's session
   # resumes on any. The out-of-room wording is about running out of room
@@ -188,8 +189,15 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     for %{"message_id" => id} <- directives, is_binary(id), do: id
   end
 
-  defp sent(%Context{stage: %{sent_sections: sent}} = context, :execute) when is_map(sent) do
-    if Model.resumable_session(context), do: sent
+  defp sent(%Context{stage: stage} = context, :execute) do
+    sent =
+      cond do
+        is_nil(Model.resumable_session(context)) -> nil
+        earlier = Model.sent_back_from(context) -> earlier.sent_sections
+        true -> stage.sent_sections
+      end
+
+    if is_map(sent), do: sent
   end
 
   defp sent(_context, _phase), do: nil
@@ -210,6 +218,7 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     cond do
       is_nil(Model.resumable_session(context)) -> nil
       Model.continues_plan?(context) -> :plan
+      Model.sent_back_from(context) -> fragment("fragment.resume.sent_back", %{}, context)
       context.resumed_from == :pause -> fragment("fragment.resume.paused", %{}, context)
       true -> fragment("fragment.resume.out_of_room", %{}, context)
     end

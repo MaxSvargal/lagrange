@@ -123,7 +123,7 @@ end
 - `model`: `role_options(role, tools: [...], escalation: [...], prompt:
   [...], watch: [...])`, each option under its concern: `tools: [subjects:,
   grants:]`, `escalation: [measured_by:, judges:, escalates_to:]`, `prompt:
-  [sections:, draft_keys:, continues_plan:]`, `watch: [suggests_profile:,
+  [sections:, draft_keys:, continues_plan:, resumes_role_session:]`, `watch: [suggests_profile:,
   droughts:]`. A flat option, or one under the wrong concern, fails the
   build naming its concern. `Lagrange.Engine.RoleOptions.all/0` lists every
   option with its concern, default,

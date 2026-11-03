@@ -86,6 +86,16 @@ defmodule Lagrange.Engine.RoleOptions do
       doc: "The execute call continues the session its plan call opened."
     },
     %{
+      name: :resumes_role_session,
+      concern: :prompt,
+      requirement: "engine/FR-428",
+      type: :boolean,
+      default: false,
+      doc:
+        "A new stage of the role resumes the session of the run's latest finished stage " <>
+          "of the same role, and is sent what changed since."
+    },
+    %{
       name: :prompt_sections,
       concern: :prompt,
       requirement: "engine/FR-428",
@@ -146,6 +156,7 @@ defmodule Lagrange.Engine.RoleOptions do
       escalates_to: {Lagrange.Engine.Escalation, :at_send_back, 4},
       draft_keys: {Lagrange.Engine.Pipeline, :escalate, 2},
       continues_plan: {Lagrange.Engine.Roles.Model, :continues_plan?, 1},
+      resumes_role_session: {Lagrange.Engine.Roles.Model, :sent_back_from, 1},
       prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_items, 2},
       suggests_profile: {Lagrange.Engine.Profiles.Defaults, :for, 1},
       droughts: {Lagrange.Engine.Walls.Detect, :new, 1},
