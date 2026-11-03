@@ -3,4 +3,9 @@ defmodule Gatehouse.Config.Section do
 
   @callback key() :: atom()
   @callback validate(keyword()) :: keyword()
+
+  @doc "The keys under `key/0`, as key paths, whose values name files `Gatehouse.DeadPaths` checks."
+  @callback paths() :: [[atom()]]
+
+  @optional_callbacks paths: 0
 end

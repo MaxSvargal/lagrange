@@ -28,7 +28,7 @@ defmodule Gatehouse.ProjectStepsTest do
 
   test "a keyword gate names the three steps" do
     gates = [precommit: [:ash_codegen, :sobelow, :source_rules]]
-    [codegen, sobelow, rules] = Gates.steps(:precommit, gates: gates)
+    [codegen, sobelow, rules, _dead_paths] = Gates.steps(:precommit, gates: gates)
 
     assert {codegen.name, codegen.scope, codegen.needs} ==
              {"ash_codegen", "ash_codegen", ["compile"]}
