@@ -1102,12 +1102,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
         |> Enum.any?()
 
     if rebuilt do
-      Phoenix.LiveView.stream(
-        socket,
-        :transcript_turns,
-        fold |> Presenter.held() |> Enum.map(&whole(&1, socket.assigns[:panes])),
-        reset: true
-      )
+      redraw(socket, Presenter.held(fold), drawn)
     else
       held = Map.new(refolded)
       Enum.reduce(changes, socket, &insert_change(&2, &1, held))
@@ -1120,15 +1115,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   defp insert_change(socket, change, held) do
     item =
       if change.reset? or not pending?(socket, change.dom_id) do
-        body = %{
-          module: TurnBody,
-          rows: change.rows,
-          gone: change.gone,
-          reset?: change.reset?,
-          panes: socket.assigns[:panes]
-        }
-
-        Map.put(change.turn, :body, body)
+        Map.put(change.turn, :body, body(change, socket.assigns[:panes]))
       else
         whole({change.dom_id, Map.fetch!(held, change.dom_id)}, socket.assigns[:panes])
       end
@@ -1148,15 +1135,12 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
 
   # A held turn as a stream item drawing all of its rows afresh.
   defp whole({_dom_id, turn}, panes) do
-    body = %{
-      module: TurnBody,
-      rows: Presenter.turn_rows(turn),
-      gone: [],
-      reset?: true,
-      panes: panes
-    }
-
+    body = body(%{rows: Presenter.turn_rows(turn), gone: [], reset?: true}, panes)
     turn |> Presenter.header() |> Map.put(:body, body)
+  end
+
+  defp body(change, panes) do
+    %{module: TurnBody, rows: change.rows, gone: change.gone, reset?: change.reset?, panes: panes}
   end
 
   # ⚠️ Only changed turns are re-inserted, and that comparison is the
@@ -1164,12 +1148,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   # changed turn has its rows updated in place.
   defp draw(socket, turns, drawn) do
     if rebuilt?(turns, drawn) do
-      Phoenix.LiveView.stream(
-        socket,
-        :transcript_turns,
-        Enum.map(turns, &whole(&1, socket.assigns[:panes])),
-        reset: true
-      )
+      redraw(socket, turns, drawn)
     else
       held = Map.new(turns)
 
@@ -1177,6 +1156,34 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       |> Enum.flat_map(&Presenter.redrawn_turn(&1, drawn))
       |> Enum.reduce(socket, &insert_change(&2, &1, held))
     end
+  end
+
+  # ⚠️ A reset keeps, rows and all, each turn the client holds under a dom id
+  # the reset sends again, so such a turn sends only the rows that differ
+  # from the ones drawn. A turn already sent in this callback has not reached
+  # the client yet and is drawn whole.
+  defp redraw(socket, turns, drawn) do
+    panes = socket.assigns[:panes]
+
+    items =
+      Enum.map(turns, fn {dom_id, turn} = pair ->
+        with true <- Map.has_key?(drawn, dom_id) and not pending?(socket, dom_id),
+             [change] <- Presenter.redrawn_turn(pair, drawn) do
+          Map.put(change.turn, :body, body(change, panes))
+        else
+          [] ->
+            Map.put(
+              Presenter.header(turn),
+              :body,
+              body(%{rows: [], gone: [], reset?: false}, panes)
+            )
+
+          false ->
+            whole(pair, panes)
+        end
+      end)
+
+    Phoenix.LiveView.stream(socket, :transcript_turns, items, reset: true)
   end
 
   # A drawn turn that is now gone means the feed was REBUILT rather than

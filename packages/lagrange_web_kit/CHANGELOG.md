@@ -19,6 +19,9 @@
 - A guide panel follows its region while an ancestor moves it by a transition
   or an animation, and decides its sheet from layout widths, so a sliding
   column neither leaves it behind nor floats it.
+- A tracked transcript draws its rows by function rather than by a
+  `TranscriptRow` component each, and sends a turn only the rows that
+  changed, so the view no longer holds a copy of every row it drew.
 
 ### Breaking
 
