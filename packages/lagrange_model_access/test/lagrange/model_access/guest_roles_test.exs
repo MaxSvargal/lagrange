@@ -1,5 +1,5 @@
-defmodule Lagrange.ModelAccess.MediaProgramsRoleTest do
-  @moduledoc "`deployment/FR-202/S2`: a guest installs no ffmpeg and runs under the owner's."
+defmodule Lagrange.ModelAccess.GuestRolesTest do
+  @moduledoc "`deployment/FR-202/S2`: a guest leaves ffmpeg and the agent CLI's link to the host owner."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -7,7 +7,7 @@ defmodule Lagrange.ModelAccess.MediaProgramsRoleTest do
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @roles Path.expand("../../../priv/ansible/roles", __DIR__)
 
-  defp converge(root, vars) do
+  defp converge(root, vars, role \\ "media_programs", args \\ []) do
     File.write!(
       Path.join(root, "play.yml"),
       JSON.encode!([
@@ -15,7 +15,7 @@ defmodule Lagrange.ModelAccess.MediaProgramsRoleTest do
           hosts: "localhost",
           gather_facts: false,
           vars: vars,
-          tasks: [%{"ansible.builtin.import_role" => %{"name" => "media_programs"}}]
+          tasks: [%{"ansible.builtin.import_role" => %{"name" => role}}]
         }
       ])
     )
@@ -25,11 +25,27 @@ defmodule Lagrange.ModelAccess.MediaProgramsRoleTest do
     System.cmd(
       "uvx",
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
-        ["-c", "local", "play.yml"],
+        ["-c", "local", "play.yml"] ++ args,
       cd: root,
       stderr_to_stdout: true,
       env: [{"ANSIBLE_NOCOLOR", "1"}, {"ANSIBLE_ROLES_PATH", @roles}]
     )
+  end
+
+  @link "A stable path to the CLI for an operator at a prompt"
+
+  defp agent_cli(root) do
+    prefix = Path.join(root, "agent-cli")
+    File.mkdir_p!(Path.join(prefix, "bin"))
+    claude = Path.join(prefix, "bin/claude")
+    File.write!(claude, "#!/bin/sh\necho '2.1.280 (Claude Code)'\n")
+    File.chmod!(claude, 0o755)
+
+    %{
+      "lagrange_host_owner" => "demo",
+      "lagrange_product" => "shop",
+      "lagrange_agent_cli_prefix" => prefix
+    }
   end
 
   defp programs(root, series) do
@@ -65,6 +81,27 @@ defmodule Lagrange.ModelAccess.MediaProgramsRoleTest do
 
       assert status != 0, out
       assert out =~ "register media_programs in the host owner demo"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest links no claude into /usr/local/bin", %{tmp_dir: root} do
+      link = ~r/#{@link}\] \**\n(?:.*\n)*?(changed|ok|skipping|fatal): \[localhost\]/
+
+      {out, status} =
+        converge(root, agent_cli(root), "agent_cli", ["--check", "--start-at-task", @link])
+
+      assert status == 0, out
+      assert [_, "skipping"] = Regex.run(link, out)
+
+      {out, status} =
+        converge(root, Map.delete(agent_cli(root), "lagrange_host_owner"), "agent_cli", [
+          "--check",
+          "--start-at-task",
+          @link
+        ])
+
+      assert status == 0, out
+      assert [_, "changed"] = Regex.run(link, out)
     end
   end
 end
