@@ -34,6 +34,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   alias LagrangeWeb.Shell.Live.TranscriptPane.TurnBody
 
   require Logger
+  require Phoenix.LiveView
 
   @doc "Establishes this module's assigns. Call once, from `mount/3`."
   @spec init(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -94,9 +95,14 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     # from and the fold itself, so a delivery folds only its tail. `nil` until
     # the first fold; `sync_turns/2` owns it.
     |> assign(:transcript_fold, nil)
+    # The conversation `track/2` is reading off this process, until the read
+    # lands. A transcript still being read is not one with nothing in it.
+    |> assign(:transcript_reading, nil)
     |> Phoenix.LiveView.stream(:transcript_turns, [], dom_id: &Presenter.dom_id/1)
+    |> Phoenix.LiveView.attach_hook(:transcript_pane, :handle_async, &landed/3)
   end
 
+  @read :transcript_read
   @recent 3
   @peeked_turns 50
   @page 5
@@ -130,6 +136,12 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
 
   A no-op when the conversation is the one already tracked, so a rename or a
   broadcast-driven refetch does not restart the stream.
+
+  On a connected socket the conversation is read off the view's process and
+  drawn when the read lands, so the run, its feed and the conversation's
+  rows are not yet assigned when this returns. The host's `c:Host.tracked/1`
+  is called once they are. A newer `track/2` or a `retrack/1` supersedes a
+  read still running. A socket not yet connected reads in place.
   """
   @spec track(Phoenix.LiveView.Socket.t(), String.t() | nil) :: Phoenix.LiveView.Socket.t()
   def track(socket, thread_id) do
@@ -137,9 +149,10 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       socket
     else
       socket
+      |> cancel_read()
       |> unsubscribe()
       |> assign(:transcript_thread, thread_id)
-      |> assign(:transcript_template, template_of(socket, thread_id))
+      |> assign(:transcript_template, nil)
       |> assign(:transcript_feed, Feed.new())
       # A different conversation is a different transcript, so the platform's
       # turns go with the events they were said among. The contrast is
@@ -153,19 +166,63 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       # conversation's revisions under this one's title.
       |> assign(:transcript_revisions, [])
       |> assign(:transcript_revision_outcomes, %{})
-      # One conversation's steers -- READ, not cleared, for the reason the
-      # revisions above are cleared: a steer outlives the connection that sent
-      # it. The row holds the sentence and its fate, so a fresh mount draws the
-      # same three states this thread's last connection saw; clearing here would
-      # make a reload look like the sentence was never sent, which is the
-      # failure the row exists to prevent.
-      |> assign(
-        :transcript_directives,
-        read_directives(socket.assigns.scope, thread_id, open: socket.assigns[:open_conversation])
-      )
-      |> subscribe(thread_id)
+      # The steers and the messages go for the same reason, and `read/3`
+      # brings this conversation's back from their rows: a steer outlives the
+      # connection that sent it, so a fresh mount draws the same three states
+      # this thread's last connection saw.
+      |> assign(:transcript_directives, [])
+      |> assign(:transcript_messages, %{})
+      |> assign(:transcript_sends, [])
+      |> start_read(thread_id)
       |> sync_turns()
     end
+  end
+
+  defp start_read(socket, thread_id) when not is_binary(thread_id), do: socket
+
+  defp start_read(socket, thread_id) do
+    if Phoenix.LiveView.connected?(socket) do
+      scope = socket.assigns.scope
+      open = socket.assigns[:open_conversation]
+
+      socket
+      |> assign(:transcript_reading, thread_id)
+      |> Phoenix.LiveView.start_async(@read, fn -> read(scope, open, thread_id) end)
+    else
+      subscribe(socket, thread_id)
+    end
+  end
+
+  # ⚠️ Cancelling does not unsend a result already in the mailbox, so `landed/3`
+  # also drops a read whose conversation is no longer the one being read.
+  defp cancel_read(socket),
+    do: socket |> Phoenix.LiveView.cancel_async(@read) |> assign(:transcript_reading, nil)
+
+  defp landed(@read, {:ok, %{thread: thread_id} = read}, socket) do
+    if thread_id == socket.assigns.transcript_reading,
+      do: {:halt, socket |> land(read) |> sync_turns() |> tracked()},
+      else: {:halt, socket}
+  end
+
+  defp landed(@read, {:exit, reason}, socket) do
+    case socket.assigns.transcript_reading do
+      nil ->
+        {:halt, socket}
+
+      thread_id ->
+        Logger.warning("conversation #{thread_id} was not read: #{inspect(reason)}")
+        {:halt, socket |> assign(:transcript_reading, nil) |> sync_turns()}
+    end
+  end
+
+  defp landed(_name, _result, socket), do: {:cont, socket}
+
+  defp tracked(socket) do
+    host = Host.configured()
+
+    if Code.ensure_loaded?(host) and function_exported?(host, :tracked, 1),
+      do: host.tracked(socket),
+      else: socket
   end
 
   @doc """
@@ -290,8 +347,8 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     thread_id = socket.assigns.transcript_thread
 
     socket
+    |> cancel_read()
     |> unsubscribe()
-    |> assign(:transcript_template, template_of(socket, thread_id))
     |> assign(:transcript_feed, Feed.new())
     # The notes are KEPT: a new run does not unsay what the platform said about
     # the last one, and the sentence a builder is acting on is the one that
@@ -307,17 +364,6 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     |> subscribe(thread_id)
     |> sync_turns()
   end
-
-  # Read on the conversation's arrival and on each new run, never on an event:
-  # which template a conversation started from does not change while its run
-  # streams.
-  defp template_of(socket, thread_id) when is_binary(thread_id),
-    do:
-      Host.configured().template(socket.assigns.scope, thread_id,
-        open: socket.assigns[:open_conversation]
-      )
-
-  defp template_of(_socket, _no_thread), do: nil
 
   @doc """
   Posts a sentence the platform is saying about the run into the transcript.
@@ -444,24 +490,53 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   # which `retrack/1` reads back, and must never reach the port as a thread id.
   defp subscribe(socket, thread_id) when not is_binary(thread_id), do: socket
 
-  defp subscribe(socket, thread_id) do
-    scope = socket.assigns.scope
+  defp subscribe(socket, thread_id),
+    do: land(socket, read(socket.assigns.scope, socket.assigns[:open_conversation], thread_id))
 
-    # ⚠️ Outside the `with` below: that `with` gives up on a conversation with
-    # no run, and such a conversation's only turns may be revisions.
-    #
-    # Their messages are read with them: `prompt/2` below folds, and a revision
-    # folded without its message draws the bubble of a send it belongs to.
-    socket =
-      socket
-      |> assign(:transcript_revisions, read_revisions(scope, thread_id))
-      |> read_messages()
+  # Everything `land/2` draws a conversation from, read through `scope` alone
+  # so it can run off the view's process.
+  defp read(scope, open, thread_id) do
+    revisions = read_revisions(scope, thread_id)
+    directives = read_directives(scope, thread_id, open: open)
+    ids = Enum.flat_map(revisions ++ directives, &List.wrap(Map.get(&1, :message_id)))
 
-    # The conversation, not the latest run: a build that ended does not take
-    # what was said before it off the page. Earlier runs are read once and drawn
-    # above; only the latest is subscribed, from the `seq` this read already
-    # holds, so its events are not fetched twice.
-    with {:ok, [_ | _] = runs} <- thread_history(socket, thread_id),
+    %{
+      thread: thread_id,
+      # Read on the conversation's arrival and on each new run, never on an
+      # event: which template a conversation started from does not change
+      # while its run streams.
+      template: Host.configured().template(scope, thread_id, open: open),
+      directives: directives,
+      revisions: revisions,
+      messages: messages(scope, thread_id, Enum.uniq(ids)),
+      sends: sends(scope, thread_id),
+      history: read_history(scope, open && open.thread, thread_id, recent: @recent)
+    }
+  end
+
+  # ⚠️ The revisions are assigned before the `with` below: it gives up on a
+  # conversation with no run, and such a conversation's only turns may be
+  # revisions. Their messages come with them: `prompt/2` folds, and a
+  # revision folded without its message draws the bubble of a send it
+  # belongs to.
+  defp land(socket, read) do
+    socket
+    |> assign(:transcript_reading, nil)
+    |> assign(:transcript_template, read.template)
+    |> assign(:transcript_directives, read.directives)
+    |> assign(:transcript_revisions, read.revisions)
+    |> assign(:transcript_messages, read.messages)
+    |> assign(:transcript_sends, read.sends)
+    |> follow_latest(read.history)
+  end
+
+  # The conversation, not the latest run: a build that ended does not take
+  # what was said before it off the page. Earlier runs are read once and drawn
+  # above; only the latest is subscribed, from the `seq` the read already
+  # holds, so its events are not fetched twice and none written since is
+  # missed.
+  defp follow_latest(socket, history) do
+    with {:ok, [_ | _] = runs} <- history,
          {earlier, [%{run: run, events: read} = latest]} <- Enum.split(runs, -1) do
       if Map.get(latest, :source?, false) do
         assign(socket, :transcript_history, runs)
@@ -800,7 +875,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     end
   end
 
-  defp thread_history(socket, thread_id, opts \\ [recent: @recent]) do
+  defp thread_history(socket, thread_id, opts) do
     open = socket.assigns[:open_conversation]
     read_history(socket.assigns.scope, open && open.thread, thread_id, opts)
   end
@@ -998,7 +1073,10 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
 
     socket
     |> assign(:transcript_fold, held)
-    |> assign(:transcript_empty?, Presenter.turn_count(fold) == 0)
+    |> assign(
+      :transcript_empty?,
+      Presenter.turn_count(fold) == 0 and is_nil(socket.assigns[:transcript_reading])
+    )
     |> assign(:transcript_run_id, run_id)
     # ⚠️ The `:terminal` event is the authority, not the Stop press: flipping
     # back early would offer a second start on a thread the run still holds.
