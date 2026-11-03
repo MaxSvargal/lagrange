@@ -63,6 +63,8 @@ The first run found three entries, and nothing else:
 
 Axonn's first canary run raised instead of reporting, because a step's `{a,b/c}` is good to `Gatehouse.Glob` and refused by `:filelib`. The check now walks each alternative, and Axonn's six dead entries show as findings for its next pin.
 
+A new project failed on the kinds the installer writes, whose ratchets it has yet to grow. So `Bookkeeping.default_kinds/0` is out of the check's reach, and a kind a project wrote itself stays in.
+
 ### D10. A report-only check may say it could not look
 
 `testing/FR-924` as first written fails any check that could not reach its verdict. That contradicts `testing/FR-295`, where a product that cannot be fetched never blocks, and `testing/FR-297`, where an unreachable advisory feed is reported. So the requirement fails a check that blocks, and holds a report-only check to `warned` or `skipped`. `deps.audit` keeps its reported feed outage, now `warned`.

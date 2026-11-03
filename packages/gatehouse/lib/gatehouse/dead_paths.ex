@@ -8,7 +8,7 @@ defmodule Gatehouse.DeadPaths do
 
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Config, Finding, Gates, SourceCache, SourceRules}
+  alias Gatehouse.{Bookkeeping, Config, Finding, Gates, SourceCache, SourceRules}
 
   @gates [:precommit, :prepush]
   @keys [
@@ -88,9 +88,19 @@ defmodule Gatehouse.DeadPaths do
   def entries(config), do: section_entries(config) ++ step_entries(config)
 
   defp section_entries(config) do
-    for key <- @keys ++ extension_keys(config),
-        entry <- named(get_in(config, key)),
-        do: {Enum.join(key, "."), entry}
+    entries =
+      for key <- @keys ++ extension_keys(config),
+          entry <- named(get_in(config, key)),
+          do: {Enum.join(key, "."), entry}
+
+    Enum.reject(entries, &(&1 in default_kinds()))
+  end
+
+  # The installer writes these for ratchets a new project has yet to grow.
+  defp default_kinds do
+    for {_kind, globs} <- Bookkeeping.default_kinds(),
+        glob <- globs,
+        do: {"bookkeeping.kinds", glob}
   end
 
   defp extension_keys(config) do
