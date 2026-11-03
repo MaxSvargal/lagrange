@@ -17,8 +17,12 @@ defmodule Mix.Tasks.Gatehouse.DepsAudit do
     for line <- report.reported, do: Mix.shell().info([:yellow, "  reported: " <> line])
 
     case report.failing do
-      [] -> Mix.shell().info("deps.audit: clean, #{report.accepted} accepted")
-      failing -> Mix.raise("deps.audit:\n" <> Enum.map_join(failing, "\n", &("  " <> &1)))
+      [] ->
+        Mix.shell().info("deps.audit: clean, #{report.accepted} accepted")
+        Gatehouse.Gates.reported(report.reported)
+
+      failing ->
+        Mix.raise("deps.audit:\n" <> Enum.map_join(failing, "\n", &("  " <> &1)))
     end
   end
 end

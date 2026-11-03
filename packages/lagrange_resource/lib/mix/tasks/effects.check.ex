@@ -49,7 +49,9 @@ defmodule Mix.Tasks.Effects.Check do
     if new == [] and stale == [] do
       Mix.shell().info("effects.check: #{length(findings)} allowed finding(s), none new")
     else
-      Mix.shell().info("reported: " <> message(length(new), length(stale)))
+      text = message(length(new), length(stale))
+      Mix.shell().info("reported: " <> text)
+      {:warned, text}
     end
   end
 

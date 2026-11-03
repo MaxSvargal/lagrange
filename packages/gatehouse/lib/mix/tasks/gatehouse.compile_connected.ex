@@ -48,6 +48,7 @@ defmodule Mix.Tasks.Gatehouse.CompileConnected do
 
           findings ->
             Enum.each(findings, &Mix.shell().info("reported: " <> &1))
+            Gatehouse.Gates.reported(findings)
         end
     end
   end

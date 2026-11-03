@@ -10,6 +10,7 @@ defmodule Gatehouse.Gates do
   alias Gatehouse.{Config, Result, Step}
 
   @compile_step "compile"
+  @note_width 120
 
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
@@ -20,8 +21,14 @@ defmodule Gatehouse.Gates do
   `changed:` the changed paths (a scoped step whose scope they cannot affect
   is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
   starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
-  | {:run, argv})`; `passed:` the step names, or a `(step -> boolean)`, reported `:earlier`
-  without running; `on_result:` called with each result as it lands.
+  | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
+  where a binary is the warning recorded with it, reported `:earlier` without
+  running; `on_result:` called with each result as it lands.
+
+  A step's run function gives its outcome: `{:error, message}` or a raise is
+  `:failed`, `{:warned, detail}` found a problem and does not block,
+  `{:skipped, reason}` did not look, and anything else is `:ok`
+  (`testing/FR-923`).
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
@@ -92,8 +99,11 @@ defmodule Gatehouse.Gates do
   defp settle(step, done, ctx) do
     blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
 
+    earlier = ctx.passed.(step)
+
     cond do
-      ctx.passed.(step) -> %Result{step: step, status: :earlier}
+      is_binary(earlier) -> %Result{step: step, status: :earlier, message: earlier}
+      earlier -> %Result{step: step, status: :earlier}
       blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
       true -> nil
     end
@@ -187,13 +197,15 @@ defmodule Gatehouse.Gates do
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    if message, do: Mix.shell().error(message)
+    if status == :failed and message, do: Mix.shell().error(message)
     %Result{step: step, status: status, seconds: seconds, message: message, peak: peak}
   end
 
   defp attempt(step, argv) do
     case step.run.(argv) do
       {:error, message} -> {:failed, message}
+      {:warned, detail} -> {:warned, detail}
+      {:skipped, reason} -> {:skipped, reason}
       _ -> {:ok, nil}
     end
   rescue
@@ -229,7 +241,7 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "The results as a table: step, result, seconds, peak memory and, for a step that did not pass, its fix."
+  @doc "The results as a table: step, result, seconds, peak memory and, for a step that did not pass, its fix or what it found."
   @spec summary([Result.t()]) :: String.t()
   def summary(results) do
     width = results |> Enum.map(&String.length(&1.step.name)) |> Enum.max(fn -> 4 end)
@@ -247,8 +259,9 @@ defmodule Gatehouse.Gates do
             do: "#{Gatehouse.Capped.mb(result.peak)} MB",
             else: ""
 
-        fix = if result.status == :failed, do: "  " <> fix_text(result.step.fix), else: ""
-        String.trim_trailing("  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{fix}")
+        String.trim_trailing(
+          "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}"
+        )
       end)
 
     "#{rows}\n"
@@ -260,7 +273,22 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
   defp status_text(%Result{status: :failed}), do: "FAILED"
   defp status_text(%Result{status: :ok}), do: "ok"
-  defp status_text(%Result{status: :earlier}), do: "passed earlier"
+  defp status_text(%Result{status: :earlier, message: nil}), do: "passed earlier"
+  defp status_text(%Result{status: :earlier}), do: "warned earlier"
+  defp status_text(%Result{status: :warned}), do: "warned"
+  defp status_text(%Result{status: :skipped}), do: "skipped"
+
+  defp note(%Result{status: :failed, step: step}), do: "  " <> fix_text(step.fix)
+  defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
+  defp note(_result), do: ""
+
+  defp first_line(text) do
+    case String.split(text, "\n", trim: true) do
+      [] -> ""
+      [line] -> String.slice(line, 0, @note_width)
+      [line | rest] -> "#{String.slice(line, 0, @note_width)} (+#{length(rest)} more)"
+    end
+  end
 
   @doc "A fix as text."
   def fix_text({:run, command}), do: "run `#{command}`"
@@ -271,11 +299,16 @@ defmodule Gatehouse.Gates do
   @doc "The steps of `gate` under the project's config."
   @spec steps(atom(), keyword()) :: [Step.t()]
   def steps(gate, config \\ Config.read()) do
-    case Keyword.get(config, :gates) do
-      nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
-      module when is_atom(module) -> module.steps(gate)
-      gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
-    end
+    declared =
+      case Keyword.get(config, :gates) do
+        nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
+        module when is_atom(module) -> module.steps(gate)
+        gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
+      end
+
+    if gate in [:precommit, :prepush],
+      do: declared ++ [Gatehouse.Steps.step(:dead_paths)],
+      else: declared
   end
 
   @doc "The configured `Gatehouse.Gate` module, or `nil` when `gates:` is a keyword."
@@ -307,14 +340,26 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "Prints `run_check/2`'s text, raising with it when the check failed."
-  @spec check!(module(), Path.t()) :: :ok
+  @doc "Prints `run_check/2`'s text, raising with it when the check failed; a reported text is `{:warned, text}`."
+  @spec check!(module(), Path.t()) :: :ok | {:warned, String.t()}
   def check!(module, root) do
     case run_check(module, root) do
-      {:ok, text} -> Mix.shell().info(text)
-      {:failed, text} -> Mix.raise(text)
+      {:ok, ""} ->
+        :ok
+
+      {:ok, text} ->
+        Mix.shell().info(text)
+        {:warned, text}
+
+      {:failed, text} ->
+        Mix.raise(text)
     end
   end
+
+  @doc "A report-only step's outcome over what it printed: `:ok` with no finding, else `{:warned, findings}`."
+  @spec reported([String.t()]) :: :ok | {:warned, String.t()}
+  def reported([]), do: :ok
+  def reported(findings), do: {:warned, Enum.join(findings, "\n")}
 
   @doc "Runs the script at `path` under `root` with `args`, from `root`; prints its output, or raises with it on a non-zero exit."
   @spec script!(Path.t(), [String.t()], Path.t()) :: :ok
@@ -327,22 +372,22 @@ defmodule Gatehouse.Gates do
 
   @doc """
   Runs `gate` and raises naming every failed and skipped step when any did
-  not pass. `precommit` runs scoped by the diff; any other gate runs whole,
-  skipping the steps its ledger records as passed on a tree this one cannot
-  have changed for them (`run_with_ledger/3`),
+  not pass. `precommit` runs scoped by the diff unless `all: true`; any other
+  gate runs whole, skipping the steps its ledger records as passed on a tree
+  this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
   """
-  def main(gate, config \\ Config.read()) do
+  def main(gate, config \\ Config.read(), opts \\ []) do
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(gate, config) end),
-      else: run_gate(gate, config)
+      do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(gate, config, opts) end),
+      else: run_gate(gate, config, opts)
   end
 
-  defp run_gate(gate, config) do
+  defp run_gate(gate, config, opts) do
     Gatehouse.Budget.export_child_env()
     root = Config.root()
-    changed = if gate == :precommit, do: :diff, else: nil
+    changed = scope(gate, opts)
     planner = Gatehouse.Planner.function(config)
     steps = steps(gate, config)
 
@@ -363,7 +408,7 @@ defmodule Gatehouse.Gates do
         do: module.wrap(gate, run),
         else: run.()
 
-    if gate != :precommit and Enum.all?(results, &(&1.status in [:ok, :earlier, :unaffected])),
+    if gate != :precommit and Enum.all?(results, &(&1.status not in [:failed, :blocked])),
       do: File.rm(ledger(gate, root))
 
     Gatehouse.Memory.record(root, results)
@@ -372,14 +417,21 @@ defmodule Gatehouse.Gates do
     report(Atom.to_string(gate), results)
   end
 
+  @doc false
+  def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
+  def scope(_gate, _opts), do: nil
+
   @doc "The steps of `gate` passed since its last fully green run, which a rerun skips."
   def ledger(gate, root \\ Config.root()), do: Path.join(root, "_build/#{gate}.passed")
 
   @doc """
   Runs `steps` as `run/2` does, reporting `:earlier` each step `ledger`
   records as passed on a tree this one cannot have changed for it, and
-  appending `name<TAB>tree` for each step that passes (`verification/FR-061`).
-  `root:` the repository whose tree is hashed; `planner:` as for `run/2`.
+  appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
+  or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
+  the step's current `inputs`, and a warned row keeps its finding in the
+  summary. `root:` the repository whose tree is hashed; `planner:` as for
+  `run/2`.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -387,7 +439,8 @@ defmodule Gatehouse.Gates do
     planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
     tree = tree_hash(root)
     recorded = read_ledger(ledger)
-    passed = &passed_earlier?(&1, recorded, tree, root, planner)
+    inputs = Map.new(steps, &{&1.name, inputs(&1)})
+    passed = &passed_earlier(&1, recorded, inputs[&1.name], tree, root, planner)
     earlier = Enum.count(steps, passed)
 
     if earlier > 0,
@@ -401,9 +454,9 @@ defmodule Gatehouse.Gates do
     run(steps,
       passed: passed,
       on_result: fn
-        %Result{status: :ok, step: %Step{name: name}}
-        when name != @compile_step and tree != nil ->
-          File.write!(ledger, "#{name}\t#{tree}\n", [:append])
+        %Result{status: status, step: %Step{name: name}} = result
+        when status in [:ok, :warned] and name != @compile_step and tree != nil ->
+          record_pass(ledger, name, tree, inputs[name], result.message)
 
         _ ->
           :ok
@@ -439,13 +492,24 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  defp inputs(%Step{inputs: nil}), do: ""
+  defp inputs(%Step{inputs: inputs}), do: inputs.()
+
+  defp record_pass(_ledger, _name, _tree, nil, _message), do: :ok
+
+  defp record_pass(ledger, name, tree, inputs, message) do
+    warning = String.replace(message || "", ~r/\s*[\n\t]\s*/, " ")
+    row = Enum.join([name, tree, inputs, warning], "\t") |> String.trim_trailing("\t")
+    File.write!(ledger, row <> "\n", [:append])
+  end
+
   defp read_ledger(ledger) do
     case File.read(ledger) do
       {:ok, text} ->
         for line <- String.split(text, "\n", trim: true),
-            [name, tree] <- [String.split(line, "\t")],
+            [name, tree | rest] <- [String.split(line, "\t")],
             name != @compile_step and tree != "" do
-          {name, tree}
+          {name, %{tree: tree, inputs: Enum.at(rest, 0, ""), warning: Enum.at(rest, 1)}}
         end
         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
@@ -454,13 +518,18 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp passed_earlier?(%Step{name: name} = step, recorded, tree, root, planner) do
-    trees = Map.get(recorded, name, [])
+  defp passed_earlier(%Step{}, _recorded, nil, _tree, _root, _planner), do: false
+  defp passed_earlier(%Step{}, _recorded, _inputs, nil, _root, _planner), do: false
 
-    tree != nil and
-      (tree in trees or
-         (Gatehouse.Planner.scoped?(step) and
-            Enum.any?(trees, &unaffected?(step, &1, tree, root, planner))))
+  defp passed_earlier(%Step{name: name} = step, recorded, inputs, tree, root, planner) do
+    rows = recorded |> Map.get(name, []) |> Enum.filter(&(&1.inputs == inputs))
+
+    row =
+      Enum.find(rows, &(&1.tree == tree)) ||
+        (Gatehouse.Planner.scoped?(step) &&
+           Enum.find(rows, &unaffected?(step, &1.tree, tree, root, planner)))
+
+    row && (row.warning || true)
   end
 
   defp unaffected?(step, from, to, root, planner) do
@@ -473,7 +542,8 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "Prints the summary of `results`; raises when a step failed or was skipped."
+  @doc "Prints the summary of `results`; raises when a step failed or was blocked; else `{:warned, names}` when a step warned, or `:ok`."
+  @spec report(String.t(), [Result.t()]) :: :ok | {:warned, String.t()}
   def report(gate, results) do
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
 
@@ -498,7 +568,13 @@ defmodule Gatehouse.Gates do
       )
     end
 
-    :ok
+    results
+    |> Enum.filter(&(&1.status == :warned or (&1.status == :earlier and &1.message)))
+    |> Enum.map(& &1.step.name)
+    |> case do
+      [] -> :ok
+      names -> {:warned, Enum.join(names, ", ")}
+    end
   end
 
   @doc """

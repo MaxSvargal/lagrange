@@ -37,6 +37,7 @@ defmodule Mix.Tasks.Gatehouse.Graph do
     failing = Enum.reject(findings, &(&1.rule in @reported))
 
     if check? and failing != [], do: Mix.raise("#{length(failing)} graph finding(s)")
+    Gatehouse.Gates.reported(Enum.map(findings -- failing, &Gatehouse.Finding.describe/1))
   end
 
   defp write_baseline(root, config, edges, raise?) do

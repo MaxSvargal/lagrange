@@ -57,7 +57,8 @@ defmodule Gatehouse.UsageRulesTest do
 
     assert error.message =~ "skill.md would change"
     assert error.message =~ "lag their usage rules"
-    assert [step] = Gates.steps(:precommit, gates: [precommit: [:usage_rules]])
+    assert [step, _dead_paths] = Gates.steps(:precommit, gates: [precommit: [:usage_rules]])
+    assert step.name == "usage_rules"
     assert step.fix == {:run, "mix usage_rules.sync --yes"}
     assert step.command == "usage_rules.sync --check"
     assert step.needs == ["compile"]
