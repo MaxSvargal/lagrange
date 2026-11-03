@@ -22,6 +22,7 @@ dead Lagrange.Engine.Roles.Reply.stated?/3
 dead Lagrange.Engine.Run.Request.Refused.message/1
 dead Lagrange.Engine.Run.thread_slot_states/0
 dead Lagrange.Engine.StageLeases.start_link/1
+dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.TerminalCause.phrase/1
 dead Lagrange.Engine.Test.Generators.finished_stage/1
@@ -103,6 +104,7 @@ own-package Lagrange.Engine.Config.oban/0
 own-package Lagrange.Engine.Config.pipelines/0
 own-package Lagrange.Engine.Config.port/1
 own-package Lagrange.Engine.Config.pubsub/0
+own-package Lagrange.Engine.Config.queues/0
 own-package Lagrange.Engine.Config.task_supervisor/0
 own-package Lagrange.Engine.Conversation.prompt/2
 own-package Lagrange.Engine.Conversation.turn/1
@@ -477,7 +479,6 @@ product Lagrange.Engine.Clock.Fake.bind/1
 product Lagrange.Engine.Clock.Fake.bound?/0
 product Lagrange.Engine.Clock.in_ms/1
 product Lagrange.Engine.Clock.now/0
-product Lagrange.Engine.Config.queues/0
 product Lagrange.Engine.Continuation.continuable?/2
 product Lagrange.Engine.Continuation.continue/2
 product Lagrange.Engine.Conversation.confirmed_brief/1
@@ -753,7 +754,6 @@ product Lagrange.Engine.Suggestions.contract/2
 product Lagrange.Engine.Suggestions.keep/1
 product Lagrange.Engine.Suggestions.on?/1
 product Lagrange.Engine.Suggestions.record/2
-product Lagrange.Engine.Supervisor.start_link/1
 product Lagrange.Engine.Teardown.cancel_open_gate/2
 product Lagrange.Engine.Teardown.reap_invocation/1
 product Lagrange.Engine.Telemetry.events/0
