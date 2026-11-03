@@ -1,0 +1,29 @@
+- name: "Step {{ lagrange_step.name }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python | dirname ~ '/ansible-playbook', '-b', '-i', lagrange_cohost_work ~ '/inventory.yml',
+          '-e', 'lagrange_cohost_vars=' ~ playbook_dir ~ '/vars/' ~ lagrange_step.vars ~ '.yml']
+         + (lagrange_step.args | default([]))
+         + [playbook_dir ~ '/steps/' ~ lagrange_step.play ~ '.yml'] }}
+  environment:
+    ANSIBLE_ROLES_PATH: "{{ lagrange_cohost_work }}/tree-{{ lagrange_step.tree }}"
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+    ANSIBLE_NOCOLOR: "1"
+  register: lagrange_step_run
+  changed_when: false
+  failed_when: false
+
+- name: "The log of step {{ lagrange_step.name }}"
+  ansible.builtin.copy:
+    content: "{{ lagrange_step_run.stdout }}\n{{ lagrange_step_run.stderr }}\n"
+    dest: "{{ lagrange_cohost_work }}/{{ lagrange_step.name }}.log"
+    mode: "0644"
+
+- name: "Step {{ lagrange_step.name }} ends as it should"
+  ansible.builtin.assert:
+    that:
+      - (lagrange_step_run.rc == 0) == (lagrange_step.refuses is not defined)
+      - lagrange_step.refuses is not defined or lagrange_step_run.stderr is search(lagrange_step.refuses)
+      - lagrange_step.unchanged is not defined or lagrange_step_run.stdout is search('changed=0 ')
+    fail_msg: "{{ lagrange_step_run.stdout }}\n{{ lagrange_step_run.stderr }}"
+    quiet: true

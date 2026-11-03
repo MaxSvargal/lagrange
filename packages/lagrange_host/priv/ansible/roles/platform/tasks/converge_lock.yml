@@ -1,0 +1,33 @@
+- name: The lock on this machine's converge
+  when:
+    - lagrange_host_cohosted | bool
+    - not ansible_check_mode
+  block:
+    - name: Take the lock, which expires by itself when a run dies holding it
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=lagrange-converge
+          - "--description={{ lagrange_product }}"
+          - --collect
+          - sleep
+          - "7200"
+      register: lagrange_converge_lock
+      changed_when: false
+      failed_when: false
+
+    - name: Who holds the lock
+      ansible.builtin.command: systemctl show -p Description --value lagrange-converge  # noqa command-instead-of-module
+      register: lagrange_converge_holder
+      changed_when: false
+      failed_when: false
+      when: lagrange_converge_lock.rc != 0
+
+    - name: A converge another product holds stops this one before any change
+      ansible.builtin.assert:
+        that: lagrange_converge_lock.rc == 0
+        fail_msg: >-
+          {{ lagrange_converge_holder.stdout | default('another product') }} is converging this host.
+          Wait for it, or run `systemctl stop lagrange-converge` if it died.
+        quiet: true
+      ignore_errors: false

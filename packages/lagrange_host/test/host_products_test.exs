@@ -45,7 +45,9 @@ defmodule LagrangeHost.HostProductsTest do
       [play] = YamlElixir.read_from_string!(files["site.yml"])
 
       runs =
-        for task <- play["tasks"] do
+        for task <- hd(play["tasks"])["block"],
+            not Map.has_key?(task, "ansible.builtin.meta"),
+            not Map.has_key?(task, "ansible.builtin.set_fact") do
           case task do
             %{"ansible.builtin.include_role" => role, "loop" => loop} -> {role["name"], loop}
             %{"ansible.builtin.import_role" => role} -> {role["name"], :once}

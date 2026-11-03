@@ -9,7 +9,7 @@ Type=exec
 User={{ lagrange_product }}
 Group={{ lagrange_product }}
 Slice={{ lagrange_product }}.slice
-ExecStart={{ lagrange_mise_data }}/installs/erlang/{{ lagrange_erlang_version }}/bin/epmd -address 127.0.0.1,::1
+ExecStart={{ lagrange_mise_data }}/installs/erlang/{{ lagrange_erlang_version }}/bin/epmd -address 127.0.0.1,::1{{ (" -port " ~ lagrange_epmd_port) if lagrange_epmd_port | int != 4369 else "" }}
 Restart=always
 RestartSec=1
 

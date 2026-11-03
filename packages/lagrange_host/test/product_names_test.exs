@@ -101,6 +101,7 @@ defmodule LagrangeHost.ProductNamesTest do
         "lagrange_mise_data=/opt/mise",
         "lagrange_mise_config=/etc/mise.toml",
         "lagrange_erlang_version=28.0",
+        "lagrange_epmd_port=4369",
         @table
       ]
 

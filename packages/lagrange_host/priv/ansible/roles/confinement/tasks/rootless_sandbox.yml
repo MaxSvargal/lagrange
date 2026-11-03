@@ -8,6 +8,7 @@
     group: root
     mode: "0644"
   loop: [/etc/subuid, /etc/subgid]
+  when: not lagrange_host_guest | bool
 
 - name: The serving account lingers, so its user manager and /run/user exist without a login
   ansible.builtin.command:

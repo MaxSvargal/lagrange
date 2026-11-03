@@ -1,0 +1,7 @@
+- name: Give the converge lock back
+  ansible.builtin.command: systemctl stop lagrange-converge  # noqa command-instead-of-module
+  changed_when: false
+  failed_when: false
+  when:
+    - lagrange_host_cohosted | bool
+    - not ansible_check_mode

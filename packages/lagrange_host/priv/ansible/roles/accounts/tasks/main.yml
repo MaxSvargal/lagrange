@@ -9,6 +9,17 @@
     label: "{{ lagrange_account.name }}"
   tags: [service_accounts]
 
+- name: Guests' accounts, once from the owner's first product
+  ansible.builtin.include_tasks:
+    file: guest_accounts.yml
+    apply:
+      tags: [service_accounts]
+  loop: "{{ lagrange_host_guests if lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name else [] }}"
+  loop_control:
+    loop_var: lagrange_guest
+    label: "{{ lagrange_guest.name }}"
+  tags: [service_accounts]
+
 - name: The product's config directory
   ansible.builtin.file:
     path: "/etc/{{ lagrange_product }}"

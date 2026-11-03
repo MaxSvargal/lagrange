@@ -41,7 +41,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     [play | _] = YamlElixir.read_from_string!(site_yml)
 
     for(entry <- play["roles"] || [], do: {entry["role"], entry["tags"] || []}) ++
-      for task <- play["tasks"] || [],
+      for task <- Enum.flat_map(play["tasks"] || [], &(&1["block"] || [&1])),
           role = task["ansible.builtin.import_role"] || task["ansible.builtin.include_role"],
           do: {role["name"], get_in(role, ["apply", "tags"]) || task["tags"] || []}
   end

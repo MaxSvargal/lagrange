@@ -1,0 +1,346 @@
+- name: The ledger, the port mappers, and the guest's reach
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The ledger
+      ansible.builtin.slurp:
+        src: /etc/lagrange/host.json
+      register: lagrange_verify_ledger
+
+    - name: It holds the owner's and the guest's rows and nothing else
+      ansible.builtin.assert:
+        that: (lagrange_verify_ledger.content | b64decode | from_json) == lagrange_verify_expected
+        fail_msg: "the ledger holds {{ lagrange_verify_ledger.content | b64decode }}"
+      vars:
+        lagrange_verify_expected:
+          owner: demo
+          contract: 1
+          products:
+            demo: {slots: {a: {port_base: 4000, dist_port: 4370}}, epmd_port: 4369, db_connections: 22}
+            shop: {slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371, db_connections: 22}
+
+    - name: Each port mapper, read as its product's account
+      ansible.builtin.command: runuser -u {{ item.account }} -- /usr/bin/epmd -port {{ item.port }} -names
+      loop:
+        - {account: demo, port: 4369}
+        - {account: shop, port: 4371}
+      register: lagrange_verify_names
+      changed_when: false
+
+    - name: It lists only its own product's node
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_names.results[0].stdout is search('name demo_a ')
+          - lagrange_verify_names.results[0].stdout is not search('shop_a')
+          - lagrange_verify_names.results[1].stdout is search('name shop_a ')
+          - lagrange_verify_names.results[1].stdout is not search('demo_a')
+        fail_msg: "{{ lagrange_verify_names.results | map(attribute='stdout') | list }}"
+
+    - name: Who reaches what over the firewall
+      ansible.builtin.command:
+        argv: [timeout, "3", runuser, -u, "{{ item.account }}", --, /bin/bash, -c, "</dev/tcp/127.0.0.1/{{ item.port }}"]
+      loop:
+        - {account: demo, port: 4369}
+        - {account: demo, port: 4370}
+        - {account: demo, port: 4371}
+        - {account: demo, port: 4570}
+        - {account: shop, port: 4369}
+        - {account: shop, port: 4370}
+        - {account: shop, port: 4371}
+        - {account: shop, port: 4570}
+      register: lagrange_verify_reach
+      changed_when: false
+      failed_when: false
+
+    - name: A product reaches only its own port mapper and dist port
+      ansible.builtin.assert:
+        that: lagrange_verify_reached == lagrange_verify_owned
+        fail_msg: "these connections were accepted: {{ lagrange_verify_reached }}"
+      vars:
+        lagrange_verify_reached: "{{ lagrange_verify_reach.results | selectattr('rc', 'eq', 0) | map(attribute='item') | list }}"
+        lagrange_verify_owned:
+          - {account: demo, port: 4369}
+          - {account: demo, port: 4370}
+          - {account: shop, port: 4371}
+          - {account: shop, port: 4570}
+
+    - name: Each product's ping of its own node, and the other's cookie on the owner's
+      ansible.builtin.script: "node.sh {{ item.account }} '{{ item.port }}' {{ item.cookie }} {{ item.target }}"
+      loop:
+        - {account: demo, port: "", cookie: demo-cookie, target: demo_a@127.0.0.1}
+        - {account: shop, port: 4371, cookie: shop-cookie, target: shop_a@127.0.0.1}
+        - {account: demo, port: "", cookie: shop-cookie, target: demo_a@127.0.0.1}
+      register: lagrange_verify_ping
+      changed_when: false
+
+    - name: A node answers its own cookie and not another product's
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_ping.results[0].stdout is search('pong')
+          - lagrange_verify_ping.results[1].stdout is search('pong')
+          - lagrange_verify_ping.results[2].stdout is search('pang')
+        fail_msg: "{{ lagrange_verify_ping.results | map(attribute='stdout') | list }}"
+
+    - name: The stand-in release for the guest
+      ansible.builtin.copy:
+        src: standin-release
+        dest: /opt/cohost-standin-release
+        mode: "0755"
+
+    - name: Its call on the slot's environment
+      ansible.builtin.command: runuser -u shop -- /opt/cohost-standin-release
+      register: lagrange_verify_rpc
+      changed_when: false
+
+    - name: Its call without the environment
+      ansible.builtin.command: runuser -u shop -- env LAGRANGE_STANDIN_SKIP_ENV=1 /opt/cohost-standin-release
+      register: lagrange_verify_rpc_bare
+      changed_when: false
+      failed_when: false
+
+    - name: The call reaches the guest's node only with the slot's environment
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_rpc.stdout is search('shop_a@127.0.0.1')
+          - lagrange_verify_rpc_bare.stdout is not search('shop_a@127.0.0.1')
+        fail_msg: "{{ lagrange_verify_rpc.stdout }} / {{ lagrange_verify_rpc_bare.stdout }}"
+
+    - name: The guest's port mapper before the owner's restarts
+      ansible.builtin.command: systemctl show -P MainPID shop-epmd.service
+      register: lagrange_verify_shop_epmd
+      changed_when: false
+
+    - name: The owner's port mapper restarts
+      ansible.builtin.systemd_service:
+        name: demo-epmd.service
+        state: restarted
+
+    - name: The guest's port mapper after
+      ansible.builtin.command: systemctl show -P MainPID shop-epmd.service
+      register: lagrange_verify_shop_epmd_after
+      changed_when: false
+
+    - name: The guest's names after
+      ansible.builtin.command: runuser -u shop -- /usr/bin/epmd -port 4371 -names
+      register: lagrange_verify_shop_names
+      changed_when: false
+
+    - name: The guest's port mapper and its node stayed
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_shop_epmd.stdout == lagrange_verify_shop_epmd_after.stdout
+          - lagrange_verify_shop_names.stdout is search('name shop_a ')
+        fail_msg: "{{ lagrange_verify_shop_epmd.stdout }} {{ lagrange_verify_shop_epmd_after.stdout }} {{ lagrange_verify_shop_names.stdout }}"
+
+- name: The probe, the snapshot and the process ids, each with its control
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The probe stops
+      ansible.builtin.systemd_service:
+        name: cohost-probe.service
+        state: stopped
+
+    - name: The probe's log after the last step
+      ansible.builtin.slurp:
+        src: /var/log/cohost-probe.log
+      register: lagrange_verify_probe
+
+    - name: The owner answered every sample
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_probe_lines | length > 50
+          - lagrange_verify_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length == 0
+        fail_msg: "{{ lagrange_verify_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length }} of {{ lagrange_verify_probe_lines | length }} samples failed"
+      vars:
+        lagrange_verify_probe_lines: "{{ (lagrange_verify_probe.content | b64decode).splitlines() }}"
+
+    - name: The control, samples across a forced Caddy restart
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          systemctl stop caddy
+          curl -s -o /dev/null -m 2 -w '%{http_code}\n' http://127.0.0.1:8088/
+          systemctl start caddy
+      register: lagrange_verify_probe_control
+      changed_when: true
+
+    - name: The probe's grade would have turned red on it
+      ansible.builtin.assert:
+        that: lagrange_verify_probe_control.stdout_lines | reject('match', '^2[0-9][0-9]$') | list | length > 0
+        fail_msg: "the samples across the stop were {{ lagrange_verify_probe_control.stdout }}"
+
+    - name: What the guest's converge changed on the machine
+      ansible.builtin.command: diff /run/cohost/snapshot-before /run/cohost/snapshot-after
+      register: lagrange_verify_snapshot
+      changed_when: false
+      failed_when: false
+
+    - name: Nothing
+      ansible.builtin.assert:
+        that: lagrange_verify_snapshot.rc == 0
+        fail_msg: "{{ lagrange_verify_snapshot.stdout }}"
+
+    - name: Each control turns the snapshot red once
+      ansible.builtin.include_tasks: snapshot_control.yml
+      loop: [/usr/local/bin/cohost-control, /etc/garage.toml]
+      loop_control:
+        loop_var: lagrange_control_file
+
+    - name: The process ids after the last step
+      ansible.builtin.script: pids.sh /run/cohost/pids-last
+      changed_when: false
+
+    - name: The process ids before the first step
+      ansible.builtin.slurp:
+        src: /run/cohost/pids-before
+      register: lagrange_verify_pids_before
+
+    - name: They name the owner's slot, its port mapper, Caddy and Postgres, each running
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_pid_rows | select('match', '^(caddy|demo-standin|demo-epmd|postgresql@[^ ]+)\\.service [1-9]') | list | length == 4
+        fail_msg: "the rows are {{ lagrange_verify_pid_rows }}"
+      vars:
+        lagrange_verify_pid_rows: "{{ (lagrange_verify_pids_before.content | b64decode).splitlines() }}"
+
+    - name: What changed between the first and the last step
+      ansible.builtin.command: diff /run/cohost/pids-before /run/cohost/pids-after
+      register: lagrange_verify_pids
+      changed_when: false
+      failed_when: false
+
+    - name: No unit restarted across the guest's converge
+      ansible.builtin.assert:
+        that: lagrange_verify_pids.rc == 0
+        fail_msg: "{{ lagrange_verify_pids.stdout }}"
+
+    - name: The control's comparison, against the Caddy restart above
+      ansible.builtin.command: diff /run/cohost/pids-after /run/cohost/pids-last
+      register: lagrange_verify_pids_control
+      changed_when: false
+      failed_when: false
+
+    - name: The forced restart turns it red
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_pids_control.rc == 1
+          - lagrange_verify_pids_control.stdout is search('caddy.service')
+        fail_msg: "{{ lagrange_verify_pids_control.stdout }}"
+
+    - name: The lock another run holds
+      ansible.builtin.command: systemd-run --unit=lagrange-converge --description=demo --collect sleep 300
+      changed_when: true
+
+- name: A converge against a held lock, and an owner that fails before its ledger
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The held lock's steps
+      ansible.builtin.include_tasks: step.yml
+      loop:
+        - {name: guest-while-held, play: guest, vars: guest, tree: shop, refuses: "demo is converging this host"}
+        - {name: drift-while-held, play: guest, vars: guest, tree: shop, args: ["--check"]}
+      loop_control:
+        loop_var: lagrange_step
+        label: "{{ lagrange_step.name }}"
+
+    - name: The refused run changed nothing
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', lagrange_cohost_work ~ '/guest-while-held.log') is search('changed=0 ')
+        quiet: true
+
+- name: The refused run left the holder's lock
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The lock is still held
+      ansible.builtin.command: systemctl is-active lagrange-converge
+      changed_when: false
+
+    - name: The lock goes
+      ansible.builtin.systemd_service:
+        name: lagrange-converge
+        state: stopped
+
+    - name: The guest holds the lock now
+      ansible.builtin.command: systemd-run --unit=lagrange-converge --description=shop --collect sleep 300
+      changed_when: true
+
+- name: A converge of the owner against the guest's lock
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The owner's step
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: owner-while-held, play: owner, vars: owner, tree: demo, refuses: "shop is converging this host"}
+
+- name: The owner's refused run left the guest's lock
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The lock is still held
+      ansible.builtin.command: systemctl is-active lagrange-converge  # noqa command-instead-of-module
+      changed_when: false
+
+    - name: The lock goes
+      ansible.builtin.systemd_service:
+        name: lagrange-converge
+        state: stopped
+
+    - name: The ledger before a failed owner
+      ansible.builtin.slurp:
+        src: /etc/lagrange/host.json
+      register: lagrange_verify_ledger_before
+
+- name: A failed owner, then the guest it did not publish
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The steps
+      ansible.builtin.include_tasks: step.yml
+      loop:
+        - {name: owner-fails, play: owner, vars: owner_next, tree: demo, args: ["-e", "lagrange_cohost_fail=true"], refuses: "the owner fails before its last post-task"}
+        - {name: guest-of-failed-owner, play: guest, vars: guest_next, tree: shop, refuses: "no row for next"}
+      loop_control:
+        loop_var: lagrange_step
+        label: "{{ lagrange_step.name }}"
+
+- name: The failed owner left the old ledger and gave the lock back
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The ledger after a failed owner
+      ansible.builtin.slurp:
+        src: /etc/lagrange/host.json
+      register: lagrange_verify_ledger_after
+
+    - name: The bytes are the old file's
+      ansible.builtin.assert:
+        that: lagrange_verify_ledger_after.content == lagrange_verify_ledger_before.content
+        quiet: true
+
+    - name: The lock
+      ansible.builtin.command: systemctl is-active lagrange-converge
+      register: lagrange_verify_lock
+      changed_when: false
+      failed_when: lagrange_verify_lock.rc == 0

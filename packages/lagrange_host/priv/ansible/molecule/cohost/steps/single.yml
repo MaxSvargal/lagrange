@@ -1,0 +1,9 @@
+- name: One product on the host, from the tree this step runs
+  hosts: all
+  gather_facts: false
+  vars_files: ["{{ lagrange_cohost_vars }}"]
+  tasks:
+    - name: Its release layout, over a release the host already serves
+      ansible.builtin.include_role:
+        name: storage
+        tasks_from: release_layout.yml

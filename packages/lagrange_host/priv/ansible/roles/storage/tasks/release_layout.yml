@@ -42,7 +42,7 @@
 
 - name: Whether the link already goes through the deployed directory
   ansible.builtin.set_fact:
-    lagrange_link_migrated: "{{ (lagrange_serving_stat.stat.islnk | default(false)) and lagrange_serving_stat.stat.lnk_source == lagrange_deployed_dir ~ '/current' }}"
+    lagrange_link_migrated: "{{ (lagrange_serving_stat.stat.islnk | default(false)) and lagrange_serving_stat.stat.lnk_target == lagrange_deployed_dir ~ '/current' }}"
 
 - name: The release the host serves now
   ansible.builtin.stat:

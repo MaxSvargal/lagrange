@@ -1,0 +1,56 @@
+- name: Each guest's subordinate ids are its own
+  ansible.builtin.assert:
+    that:
+      - lagrange_guest.subid_start is defined
+      - lagrange_subid_clashes | length == 0
+    fail_msg: >-
+      {{ lagrange_guest.name }}'s row needs a subid_start whose {{ lagrange_subid_count }} ids
+      overlap no other product's on this host.
+    quiet: true
+  vars:
+    lagrange_subid_starts: "{{ [lagrange_subid_start | int] + (lagrange_host_guests | rejectattr('name', 'eq', lagrange_guest.name) | map(attribute='subid_start', default=-lagrange_subid_count | int) | map('int') | list) }}"
+    lagrange_subid_clashes: "{{ lagrange_subid_starts | select('gt', lagrange_guest.subid_start | default(0) | int - lagrange_subid_count | int) | select('lt', lagrange_guest.subid_start | default(0) | int + lagrange_subid_count | int) | list }}"
+  loop: "{{ lagrange_host_guests }}"
+  loop_control:
+    loop_var: lagrange_guest
+    label: "{{ lagrange_guest.name }}"
+
+- name: The subordinate id range for each guest
+  ansible.builtin.lineinfile:
+    path: "{{ item.1 }}"
+    regexp: "^{{ item.0.name }}:"
+    line: "{{ item.0.name }}:{{ item.0.subid_start }}:{{ lagrange_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_guests | product(['/etc/subuid', '/etc/subgid']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} {{ item.1 }}"
+
+- name: Each guest's drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item.0.name }}{{ item.1 }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ lagrange_host_guests | product(['@.service.d', '-workload.slice.d']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}{{ item.1 }}"
+
+- name: Each guest's OOM bias, the same as the owner's
+  ansible.builtin.copy:
+    src: "{{ item.1.src }}"
+    dest: "/etc/systemd/system/{{ item.0.name }}{{ item.1.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_guests | product(lagrange_guest_oom_dropins) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}{{ item.1.dest }}"
+  vars:
+    lagrange_guest_oom_dropins:
+      - {src: product@.service-10-oom.conf, dest: "@.service.d/10-oom.conf"}
+      - {src: product-workload.slice-10-oom.conf, dest: "-workload.slice.d/10-oom.conf"}
+  notify: Reload systemd

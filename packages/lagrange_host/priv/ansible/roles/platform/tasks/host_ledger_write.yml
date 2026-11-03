@@ -1,0 +1,12 @@
+- name: The ledger names the owner and each product's row
+  ansible.builtin.copy:
+    dest: "{{ lagrange_host_ledger }}"
+    content: >-
+      {{ {'owner': lagrange_product, 'contract': lagrange_host_contract,
+          'products': (lagrange_host_products + lagrange_host_guests)
+                      | lagrange_host_ledger_rows(lagrange_default_slot_table | default({}), lagrange_host_db_connections)}
+         | to_nice_json(sort_keys=true) }}
+    owner: root
+    group: root
+    mode: "0644"
+  when: lagrange_host_guests | length > 0

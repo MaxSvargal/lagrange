@@ -1,0 +1,10 @@
+[Unit]
+Description=A real node for %i, on the slot environment the role renders
+
+[Service]
+User=%i
+Group=%i
+Environment=HOME=/tmp
+EnvironmentFile=/etc/%i/slot-a.env
+ExecStart=/usr/bin/erl -noinput -name ${RELEASE_NODE} -setcookie %i-cookie
+Restart=always

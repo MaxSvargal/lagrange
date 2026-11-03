@@ -1,0 +1,26 @@
+- name: A work directory and an inventory for the steps
+  ansible.builtin.file:
+    path: "{{ lagrange_cohost_work }}"
+    state: directory
+    mode: "0755"
+
+- name: Each product's own role tree
+  ansible.builtin.copy:
+    src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/"
+    dest: "{{ lagrange_cohost_work }}/tree-{{ item }}/"
+    mode: preserve
+  loop: [demo, shop]
+
+- name: The inventory
+  ansible.builtin.copy:
+    content: |
+      all:
+        hosts:
+          lagrange-lima:
+            ansible_connection: ssh
+            ansible_host: 127.0.0.1
+            ansible_port: {{ lookup('env', 'LIMA_SSH_PORT') }}
+            ansible_user: {{ lookup('env', 'LIMA_SSH_USER') }}
+            ansible_ssh_private_key_file: {{ lookup('env', 'LIMA_SSH_KEY') }}
+    dest: "{{ lagrange_cohost_work }}/inventory.yml"
+    mode: "0644"
