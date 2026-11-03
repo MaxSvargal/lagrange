@@ -332,8 +332,8 @@ defmodule Lagrange.Accounts.User do
       first. Accepts no attribute: the current password, the new one and its
       confirmation are all arguments, the confirmation must match, the current
       password is checked against the stored hash, and only the hash of the new
-      one is written. Mints no token — the session that called this stays the
-      session it was.
+      one is written. Mints no token, and ends every session the account held,
+      the caller's among them (`log_out_everywhere`).
       """)
 
       require_atomic?(false)
