@@ -278,9 +278,11 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
 
   @doc """
   Counts one call of `tool` against the grant's ceiling. `:ok` while under
-  it, `{:over, ceiling}` once it is spent.
+  it, `{:over, ceiling, left}` once it is spent, `left` mapping each other
+  tool of the scope still under its ceiling to the calls it has left.
   """
-  @spec spend(String.t(), String.t()) :: :ok | {:over, pos_integer()}
+  @spec spend(String.t(), String.t()) ::
+          :ok | {:over, pos_integer(), %{String.t() => pos_integer()}}
   def spend(token, tool) do
     scope =
       case lookup(token) do
@@ -288,9 +290,25 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
         :error -> :variant
       end
 
-    ceiling = Map.fetch!(ceilings(scope), tool)
+    ceilings = ceilings(scope)
+    ceiling = Map.fetch!(ceilings, tool)
     used = :ets.update_counter(@table, {token, tool}, {2, 1}, {{token, tool}, 0})
-    if used <= ceiling, do: :ok, else: {:over, ceiling}
+    if used <= ceiling, do: :ok, else: {:over, ceiling, left(token, Map.delete(ceilings, tool))}
+  end
+
+  defp left(token, ceilings) do
+    for {tool, ceiling} <- ceilings,
+        left = ceiling - used(token, tool),
+        left > 0,
+        into: %{},
+        do: {tool, left}
+  end
+
+  defp used(token, tool) do
+    case :ets.lookup(@table, {token, tool}) do
+      [{_key, used}] -> used
+      [] -> 0
+    end
   end
 
   # Above the proof's 900 s command ceiling, so a cold `compile` or `test`
