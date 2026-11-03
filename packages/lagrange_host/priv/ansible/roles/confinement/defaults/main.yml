@@ -30,6 +30,7 @@ lagrange_confinement_dropin_dirs:
   - "{{ lagrange_product }}.slice.d"
   - "{{ lagrange_product }}-workload.slice.d"
   - "user@{{ lagrange_uid }}.service.d"
+lagrange_confinement_machine_dropin_dirs:
   - postgresql@.service.d
   - "postgresql@{{ lagrange_pg_version }}-platform.service.d"
   - "postgresql@{{ lagrange_pg_version }}-tenants.service.d"
@@ -39,6 +40,7 @@ lagrange_confinement_oom_dropins:
   - {src: product-workload.slice-10-oom.conf, dest: "{{ lagrange_product }}-workload.slice.d/10-oom.conf"}
   - {src: user-10-oom.conf, dest: "user@{{ lagrange_uid }}.service.d/10-oom.conf"}
   - {src: user-20-oomd.conf, dest: "user@{{ lagrange_uid }}.service.d/20-oomd.conf"}
+lagrange_confinement_machine_oom_dropins:
   - {src: postgresql-10-oom.conf, dest: postgresql@.service.d/10-oom.conf}
 lagrange_pg_clusters:
   - {name: platform, memory_high: "{{ lagrange_platform_memory_high_mb }}", memory_max: "{{ lagrange_platform_memory_max_mb }}"}

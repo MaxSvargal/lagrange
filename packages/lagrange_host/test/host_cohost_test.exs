@@ -310,6 +310,28 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert String.to_integer(skipped) > 0
     end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest writes no sysctl, swap, zswap or shared memory drop-in", %{tmp_dir: root} do
+      tasks =
+        for file <- ~w(sysctl_dropins.yml machine_memory.yml),
+            do: %{
+              "ansible.builtin.include_role" => %{"name" => "confinement", "tasks_from" => file}
+            }
+
+      vars = %{
+        "lagrange_uid" => "1001",
+        "lagrange_pg_version" => "18",
+        "lagrange_sysctl_dropins" => ["99-shop.conf", "60-shop-memory.conf"]
+      }
+
+      out = passed(root, guest(vars), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(~r/ok=#{length(tasks)} +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+
+      assert String.to_integer(skipped) > 0
+    end
   end
 
   describe "deployment/FR-202/S13" do
