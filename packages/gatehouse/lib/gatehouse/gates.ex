@@ -543,6 +543,20 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  # The environment `mix gatehouse.fix` reruns in: the one `project`'s `cli/0`
+  # prefers for `precommit` when it is not `current`, else `nil`. Run by name,
+  # the task otherwise takes `dev`, where `deps.unlock --unused` drops the
+  # locks of dependencies that only the test environment resolves.
+  @doc false
+  @spec fix_env(module() | nil, atom()) :: atom() | nil
+  def fix_env(project, current) do
+    declared =
+      if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
+        do: project.cli()[:preferred_envs][:precommit]
+
+    if declared not in [nil, current], do: declared
+  end
+
   @doc """
   Runs the `{:run, command}` fix of each failed step in `results` from `cd:`
   (the project root by default) and prints the fixes that need a person.
@@ -569,7 +583,14 @@ defmodule Gatehouse.Gates do
 
   defp fixed?(command, cd, _dry_run) do
     Mix.shell().info([:cyan, "==> #{command}", :reset])
-    {output, status} = System.cmd("/bin/sh", ["-c", command], cd: cd, stderr_to_stdout: true)
+
+    {output, status} =
+      System.cmd("/bin/sh", ["-c", command],
+        cd: cd,
+        env: [{"MIX_ENV", to_string(Mix.env())}],
+        stderr_to_stdout: true
+      )
+
     Mix.shell().info(output)
     if status != 0, do: Mix.shell().error("#{command} exited #{status}")
     status == 0

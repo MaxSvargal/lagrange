@@ -55,6 +55,20 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
     assert List.last(gates[:gates][:prepush]) == :"test.affected"
   end
 
+  @tag subject: "Mix.Tasks.LagrangeGen.Install/gates-restated-deps"
+  test "the default gates hold the product to the deps Lagrange declares" do
+    igniter = install(test_project())
+
+    {gates, _} =
+      igniter.rewrite
+      |> Rewrite.source!(".gatehouse.exs")
+      |> Rewrite.Source.get(:content)
+      |> Code.eval_string()
+
+    for gate <- [:precommit, :prepush],
+        do: assert({:"restated deps", LagrangeGen.RestatedDeps.Check} in gates[:gates][gate])
+  end
+
   test "a product's own gate config is kept" do
     test_project(
       files: %{

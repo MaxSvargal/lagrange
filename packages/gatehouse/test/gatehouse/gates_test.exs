@@ -221,6 +221,27 @@ defmodule Gatehouse.GatesTest do
     end
   end
 
+  @tag :tmp_dir
+  @tag subject: "Gatehouse.Gates/fixes-run-in-the-gate-env"
+  test "a mechanical fix runs in the environment the gate ran in", %{tmp_dir: dir} do
+    env = %{gettext() | fix: {:run, ~s(printf "$MIX_ENV" > env.txt)}}
+
+    assert Gates.apply_fixes(Gates.run([env]), cd: dir) == :ok
+    assert File.read!(Path.join(dir, "env.txt")) == to_string(Mix.env())
+  end
+
+  defmodule Declared do
+    def cli, do: [preferred_envs: [precommit: :test]]
+  end
+
+  @tag subject: "Gatehouse.Gates/fix-reruns-in-the-declared-env"
+  test "mix gatehouse.fix reruns in the environment the precommit alias declares" do
+    assert Gates.fix_env(Declared, :dev) == :test
+    assert Gates.fix_env(Declared, :test) == nil
+    assert Gates.fix_env(__MODULE__, :dev) == nil
+    assert Gates.fix_env(nil, :dev) == nil
+  end
+
   @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"
   test "fix_plan runs each mechanical fix once, in order" do
     twice = %{gettext() | name: "gettext again"}

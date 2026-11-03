@@ -225,6 +225,7 @@ module LagrangeGen.Recipes
 module LagrangeGen.RecordPages
 module LagrangeGen.Resources
 module LagrangeGen.Resources.Scoped
+module LagrangeGen.RestatedDeps.Check
 module LagrangeGen.Samples
 module LagrangeGen.Seeds
 module LagrangeGen.Source

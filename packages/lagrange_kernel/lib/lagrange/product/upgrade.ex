@@ -272,13 +272,25 @@ if Code.ensure_loaded?(Igniter) do
             igniter |> read(path) |> elem(1) |> String.starts_with?(@generated)
         end)
 
-      if generated? and Igniter.exists?(igniter, ".gatehouse.exs"),
-        do: Igniter.update_elixir_file(igniter, ".gatehouse.exs", &gate_playbook/1),
+      if generated?,
+        do: gate(igniter, ~s|{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}|),
         else: igniter
     end
 
-    defp gate_playbook(zipper) do
-      entry = Sourceror.parse_string!(~s|{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}|)
+    # Adds the restated-deps check to the product's `precommit` gate (`platform/FR-105`).
+    @doc false
+    @spec gate_restated_deps(Igniter.t()) :: Igniter.t()
+    def gate_restated_deps(igniter),
+      do: gate(igniter, ~s|{:"restated deps", LagrangeGen.RestatedDeps.Check}|)
+
+    defp gate(igniter, entry) do
+      if Igniter.exists?(igniter, ".gatehouse.exs"),
+        do: Igniter.update_elixir_file(igniter, ".gatehouse.exs", &gate_step(&1, entry)),
+        else: igniter
+    end
+
+    defp gate_step(zipper, entry) do
+      entry = Sourceror.parse_string!(entry)
 
       with {:ok, gates} <- Igniter.Code.Keyword.get_key(zipper, :gates),
            {:ok, precommit} <- Igniter.Code.Keyword.get_key(gates, :precommit),

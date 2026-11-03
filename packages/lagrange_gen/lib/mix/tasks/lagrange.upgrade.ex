@@ -12,8 +12,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `usage_rules:` config (`platform/FR-075`), then `mix precommit`, and writes the commit message to
   `tmp/lagrange_upgrade_message.txt`: the new ref, `git log --oneline` between
   the refs over the product's packages and the CHANGELOG lines they added.
-  It does not commit, and exits non-zero when a step fails. An upgrader that cannot
-  finish fails, naming each place it left by file and line (`platform/FR-090`). When
+  It does not commit, and exits non-zero when a step fails. Before the pin it reads the new
+  ref's packages and stops, writing nothing, when the product's `mix.exs` restates a pinned
+  dependency one of them declares (`platform/FR-105`); a restated hex range is reported. An
+  upgrader that cannot finish fails, naming each place it left by file and line
+  (`platform/FR-090`). When
   `deps.update` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
   back at the old ref, so running it again applies every step; `--from <ref>` names the ref the
   product's sources were last upgraded from, for a product whose pin moved without
@@ -35,6 +38,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @shortdoc "Moves the product's Lagrange pin to a ref"
 
   use Mix.Task
+
+  alias LagrangeGen.RestatedDeps
 
   @message "tmp/lagrange_upgrade_message.txt"
   @child_env ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE LAGRANGE_PATH)
@@ -88,10 +93,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     if opts[:from] && !commit?(from),
       do: Mix.raise("#{checkout()} has no ref #{from}, so --from cannot start there.")
 
+    restated = restated(ref)
+
     steps =
-      if opts[:dry_run],
-        do: plan(old, from, ref),
-        else: upgrade(mix_exs, old, from, ref, opts[:json])
+      cond do
+        restated.result == "failed" -> [restated]
+        opts[:dry_run] -> plan(old, from, ref)
+        true -> upgrade(mix_exs, old, from, ref, opts[:json])
+      end
+
+    steps = if restated.result == "reported", do: [restated | steps], else: steps
 
     report(steps, opts[:json])
     if Enum.any?(steps, &(&1.result == "failed")), do: exit({:shutdown, 1})
@@ -163,6 +174,26 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       [%{step: "message", path: @message, result: "planned", message: message(from, new)}]
   end
 
+  defp restated(new) do
+    framework =
+      for package <- packages(new),
+          {:ok, source} <- [git(["show", "#{new}:packages/#{package}/mix.exs"])],
+          into: %{},
+          do: {package, source}
+
+    case RestatedDeps.restatements(".", framework) do
+      [] ->
+        %{step: "restated deps", result: "ok"}
+
+      found ->
+        %{
+          step: "restated deps",
+          result: if(Enum.any?(found, &RestatedDeps.blocking?/1), do: "failed", else: "reported"),
+          output: Enum.map_join(found, "\n", &RestatedDeps.describe/1)
+        }
+    end
+  end
+
   defp playbook do
     generated? =
       Enum.any?(Path.wildcard("ops/**/site.yml"), fn path ->
@@ -218,6 +249,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp report(steps, _text) do
     for step <- steps do
       if step[:diff], do: Mix.shell().info("mix.exs\n" <> step.diff)
+      if step[:output], do: Mix.shell().info(step.output)
 
       Mix.shell().info(
         "#{step.step}: #{step.result}" <> if(step[:exit], do: " (exit #{step.exit})", else: "")
@@ -227,6 +259,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     case List.last(steps) do
       %{message: message, path: path} ->
         Mix.shell().info("\nCommit message (#{path}):\n\n" <> message)
+
+      %{step: "restated deps"} ->
+        Mix.shell().info("\nmix.exs is unchanged; delete those lines and run this task again.")
 
       %{step: "restore", to: old} ->
         Mix.shell().info(
