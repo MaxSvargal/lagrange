@@ -44,6 +44,10 @@
   ansible.builtin.import_tasks: units.yml
   tags: [units]
 
+- name: Stale epmd names
+  ansible.builtin.import_tasks: epmd_names.yml
+  tags: [epmd_names]
+
 - name: Unit hardening
   ansible.builtin.import_tasks: unit_hardening.yml
   tags: [unit_hardening]

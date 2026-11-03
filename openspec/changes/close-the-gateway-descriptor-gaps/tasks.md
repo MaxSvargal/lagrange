@@ -33,8 +33,16 @@
 
 ## 6. Stale epmd names
 
-- [ ] 6.1 Add the `platform` role task that joins `epmd -names` with the slots' listening dist ports and runs `ss -K` on each stale registration, reporting `changed` only for a removal (`deployment/FR-217`). Verify with a new `packages/lagrange_host/test/epmd_stale_names_test.exs` over recorded `epmd -names` and `ss` output for S1 to S3.
-- [ ] 6.2 Report the stale names without killing anything on a kernel without socket destroy support. Verify with a case in `epmd_stale_names_test.exs`.
+- [x] 6.1 Add the `platform` role task that joins `epmd -names` with the slots' listening dist ports and runs `ss -K` on each stale registration, reporting `changed` only for a removal (`deployment/FR-217`). Verify with a new `packages/lagrange_host/test/epmd_stale_names_test.exs` over recorded `epmd -names` and `ss` output for S1 to S3.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `and peer not in clients` dropped from the orphan filter, so a serving node's epmd connection is destroyed too
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:193 -- "a serving node's name and connection are left alone"
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `if at not in listening` became `if True`, so every name reads as stale
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:206 -- "every name has a listener, so nothing is destroyed or printed"
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/epmd_names.yml -- `changed_when` became `true`
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:224 -- "the role's task reports unchanged"
+- [x] 6.2 Report the stale names without killing anything on a kernel without socket destroy support. Verify with a case in `epmd_stale_names_test.exs`.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `destroy_supported` returned `True` whatever the kernel config says
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:156 -- "on a kernel without socket destroy the stale name is reported and nothing is killed"
 
 ## 7. Recorded answers
 
