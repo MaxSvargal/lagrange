@@ -97,15 +97,32 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   def request(server), do: GenServer.cast(server, :reconcile)
 
   @spec request() :: :ok
-  def request,
+  def request, do: request(configured_server())
+
+  defp configured_server,
     do:
-      request(
-        Keyword.get(
-          Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []),
-          :server,
-          __MODULE__
-        )
-      )
+      Keyword.get(Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []), :server, __MODULE__)
+
+  @typedoc "The last finished pass (`routing/FR-061`); `nil` before the first."
+  @type status :: %{
+          last: nil | %{result: {:ok, non_neg_integer()} | {:error, term()}, at: DateTime.t()},
+          failing_since: DateTime.t() | nil
+        }
+
+  @doc """
+  The last finished pass and since when passes have been failing, without
+  waiting for a pass. `:no_router` where no reconciler runs.
+  """
+  @spec status() :: status() | :no_router
+  def status, do: status(configured_server())
+
+  @doc false
+  @spec status(GenServer.server()) :: status() | :no_router
+  def status(server) do
+    GenServer.call(server, :status)
+  catch
+    :exit, _reason -> :no_router
+  end
 
   @impl true
   def init(opts) do
@@ -121,7 +138,9 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
       # Callers that asked while a pass ran; the next pass answers them.
       waiting: [],
       # Whether anything asked while a pass ran, callers or not.
-      dirty: false
+      dirty: false,
+      last: nil,
+      failing_since: nil
     }
 
     # `{:continue, ...}` rather than a timer: the first pass starts before this
@@ -135,6 +154,9 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
 
   @impl true
   def handle_call(:reconcile, from, state), do: {:noreply, requested(state, from)}
+
+  def handle_call(:status, _from, state),
+    do: {:reply, Map.take(state, [:last, :failing_since]), state}
 
   @impl true
   def handle_cast(:reconcile, state), do: {:noreply, requested(state, nil)}
@@ -178,9 +200,21 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
 
   defp finished(%{running: %{callers: callers}} = state, result) do
     Enum.each(callers, &GenServer.reply(&1, result))
-    state = %{state | running: nil}
+    state = %{record(state, result) | running: nil}
 
     if state.dirty, do: started(state, state.waiting), else: state
+  end
+
+  defp record(state, result) do
+    at = DateTime.utc_now()
+
+    failing_since =
+      case result do
+        {:ok, _count} -> nil
+        _failed -> state.failing_since || at
+      end
+
+    %{state | last: %{result: result, at: at}, failing_since: failing_since}
   end
 
   defp schedule(%{interval: interval} = state) do

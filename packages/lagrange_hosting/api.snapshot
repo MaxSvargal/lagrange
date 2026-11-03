@@ -430,6 +430,7 @@ fun Lagrange.Hosting.Routing.CaddyReconciler.request/0
 fun Lagrange.Hosting.Routing.CaddyReconciler.request/1
 fun Lagrange.Hosting.Routing.CaddyReconciler.start_link/0
 fun Lagrange.Hosting.Routing.CaddyReconciler.start_link/1
+fun Lagrange.Hosting.Routing.CaddyReconciler.status/0
 fun Lagrange.Hosting.Routing.Changes.MintVerificationToken.mint/0
 fun Lagrange.Hosting.Routing.Changes.NormalizeHostname.normalize/1
 fun Lagrange.Hosting.Routing.Changes.NormalizeHostname.reserved_label?/1

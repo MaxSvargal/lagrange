@@ -7,6 +7,7 @@ dead Lagrange.Hosting.Hosts.output_reads/1
 dead Lagrange.Hosting.OwnerCheck.isolates_on/0
 dead Lagrange.Hosting.RefusalCollector.start_link/1
 dead Lagrange.Hosting.Routing.AuthorizationRecord.prune_arguments/0
+dead Lagrange.Hosting.Routing.CaddyReconciler.status/0
 dead Lagrange.Hosting.Routing.Ensures.attached?/2
 dead Lagrange.Hosting.Routing.Ensures.released?/2
 dead Lagrange.Hosting.Routing.Ensures.verified?/2

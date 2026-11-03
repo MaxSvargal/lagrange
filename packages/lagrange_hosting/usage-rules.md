@@ -44,3 +44,7 @@
 - With `env: Mix.env()` on this dependency, a suite's hooks are
   `Lagrange.Hosting.Extension.suite/0`: `SandboxReaper.reap_stale!/1` before the
   run and `DatabaseSweeper.sweep/0` once its database is up (`testing/FR-922`).
+- Read the edge's routing health with `Routing.CaddyReconciler.status/0`
+  (`routing/FR-061`): the last pass and `failing_since`, or `:no_router` on a
+  node without a reconciler. Ask for a pass with `CaddyReconciler.request/0`;
+  never wait on one from a request.
