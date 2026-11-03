@@ -60,4 +60,11 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
 
     refute placeholder =~ "rehearsal"
   end
+
+  test "the package declares the libraries it encapsulates" do
+    assert Application.get_env(:lagrange_hosting, :lagrange_encapsulates) == [
+             ExSandbox,
+             AshSandbox
+           ]
+  end
 end

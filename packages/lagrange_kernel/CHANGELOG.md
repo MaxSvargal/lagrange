@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` appends `{:"encapsulated libraries", LagrangeGen.Encapsulated.Check}` to the product's `precommit` gate through `Lagrange.Product.Upgrade.gate_encapsulated/1` (`platform/FR-106`). A reference to `ExSandbox` or `AshSandbox` it then reports moves to the `Lagrange.Hosting` call `UPGRADING.md` maps it to.
 - `mix lagrange.host.playbook` writes the `provisioner_role` of the `names` section as `lagrange_provisioner_role` (`deployment/FR-199`). Declare the name, regenerate, and remove any `lagrange_provisioner_role` host variable.
 - `Lagrange.Product.Runtime` treats a blank value as unset (`platform/FR-087`). `Lagrange.Product.Wiring` and the `test` alias upgrader accept an alias written as a local function that hands a literal `--no-start` to `Mix.Task.run` or `Mix.Task.rerun` (`testing/FR-920`). The upgrader no longer moves `payments` out of `identity`: such a definition does not compile (`platform/FR-102`).
 - `mix lagrange.doctor` fails `named_modules` on a framework name in the product's shipped source that no compiled framework code knows, such as a child the pin removed (`platform/FR-073`).

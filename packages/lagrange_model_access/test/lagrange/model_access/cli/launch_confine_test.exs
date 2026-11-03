@@ -26,4 +26,11 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
 
     assert detail =~ "missing"
   end
+
+  test "the package declares the libraries it encapsulates" do
+    assert Application.get_env(:lagrange_model_access, :lagrange_encapsulates) == [
+             ExSandbox,
+             AshSandbox
+           ]
+  end
 end

@@ -21,9 +21,18 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
     precommit = section(config, "precommit")
     prepush = section(config, "prepush")
 
-    names = fn text -> Regex.scan(~r/:"?([a-z_.]+)"?/, text) |> Enum.map(&List.last/1) end
-    assert names.(precommit) -- ~w(compile deps.unlock format test_hygiene quarantine) == []
-    assert ~w(compile deps.unlock format test_hygiene quarantine) -- names.(precommit) == []
+    names = fn text -> Regex.scan(~r/:"?([a-z_. ]+)"?/, text) |> Enum.map(&List.last/1) end
+
+    assert names.(precommit) ==
+             [
+               "compile",
+               "deps.unlock",
+               "format",
+               "test_hygiene",
+               "encapsulated libraries",
+               "quarantine"
+             ]
+
     assert "test.affected" in names.(prepush)
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))

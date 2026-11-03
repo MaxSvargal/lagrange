@@ -116,6 +116,7 @@ own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
 own-package Lagrange.Product.Names.table/1
 own-package Lagrange.Product.Upgrade.Connection.migrate/2
+own-package Lagrange.Product.Upgrade.gate_encapsulated/1
 own-package Lagrange.Product.Upgrade.products/1
 own-package Lagrange.Product.Wiring.prose_findings/1
 own-package Lagrange.Product.platform_kinds/0

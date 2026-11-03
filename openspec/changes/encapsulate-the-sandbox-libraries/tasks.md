@@ -24,10 +24,14 @@
 
 ## 3. The gate (`platform/FR-106`, `testing/FR-938/S1`)
 
-- [ ] 3.1 Declare `lagrange_encapsulates` in the app env of `lagrange_hosting`, `lagrange_model_access` and `lagrange_browser`; verify `Application.spec(app, :env)[:lagrange_encapsulates]` in each package's test.
-- [ ] 3.2 Add `LagrangeGen.Encapsulated` and `LagrangeGen.Encapsulated.Check`; verify `platform/FR-106/S1` to `S5` and `testing/FR-938/S1` in `test/lagrange_gen/encapsulated_test.exs` over a product written into `tmp_dir`; oracle: a `lib` call, a `@behaviour` in a test and a config value each give one blocking finding with file, line, module and package; a string, comment and doc give none; an empty declaration gives none.
-- [ ] 3.3 Add the step to `priv/base/.gatehouse.exs`, `mix lagrange_gen.install`'s template and the goldens, and `Lagrange.Product.Upgrade.gate_encapsulated/1` to the kernel upgrader; verify the golden tests and the upgrader test; oracle: a generated product's `precommit` lists the step once.
-- [ ] 3.4 Fault-inject once: make the walk skip `config/` and watch `S3` fail; record the lines under 3.2.
+- [x] 3.1 Declare `lagrange_encapsulates` in the app env of `lagrange_hosting`, `lagrange_model_access` and `lagrange_browser`; verify `Application.spec(app, :env)[:lagrange_encapsulates]` in each package's test.
+  Verified: `Application.get_env(app, :lagrange_encapsulates)` asserted in `product_questions_test.exs`, `launch_confine_test.exs` and `browser_sandbox_test.exs`. From `lagrange_hosting`'s own dependency tree the check's walk resolved `lagrange_browser` and `lagrange_model_access`, so a product's tree resolves all three.
+- [x] 3.2 Add `LagrangeGen.Encapsulated` and `LagrangeGen.Encapsulated.Check`; verify `platform/FR-106/S1` to `S5` and `testing/FR-938/S1` in `test/lagrange_gen/encapsulated_test.exs` over a product written into `tmp_dir`; oracle: a `lib` call, a `@behaviour` in a test and a config value each give one blocking finding with file, line, module and package; a string, comment and doc give none; an empty declaration gives none.
+  Verified: 6 passed. Fault-injected (3.4): dropping `config/**/*.exs` from the walk fails "a module named in config as a key or a value is refused" (5/6 passed); restored. Run read-only over the products: Reelsberry 2 references in 2 files (`media/command.ex`, `config/runtime.exs`), Axonn 137 in 56 files (130 under `apps`, 7 in 3 config files).
+- [x] 3.3 Add the step to `priv/base/.gatehouse.exs`, `mix lagrange_gen.install`'s template and the goldens, and `Lagrange.Product.Upgrade.gate_encapsulated/1` to the kernel upgrader; verify the golden tests and the upgrader test; oracle: a generated product's `precommit` lists the step once.
+  Verified: the eight goldens re-recorded with the step in both gates; `generated_app_gates_test.exs`, `lagrange_gen_install_test.exs` and `templates_test.exs` green (24 passed); `upgrade_gate_encapsulated_test.exs` appends the entry once and leaves a product without `.gatehouse.exs` unchanged.
+- [x] 3.4 Fault-inject once: make the walk skip `config/` and watch `S3` fail; record the lines under 3.2.
+  Verified: recorded under 3.2.
 
 ## 4. The host tasks (`deployment/FR-219`)
 

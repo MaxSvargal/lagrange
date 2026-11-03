@@ -5,6 +5,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
       :quarantine
     ],
     prepush: [
@@ -12,6 +13,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
       :quarantine,
       :"test.affected"
     ]

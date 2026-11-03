@@ -28,6 +28,8 @@ fun LagrangeGen.Base.visitor_plug/0
 fun LagrangeGen.Build.files/2
 fun LagrangeGen.Build.operation/3
 fun LagrangeGen.Build.test_path/2
+fun LagrangeGen.Encapsulated.message/1
+fun LagrangeGen.Encapsulated.references/2
 fun LagrangeGen.Entitlements.resources/2
 fun LagrangeGen.Entitlements.tests/2
 fun LagrangeGen.Entitlements.wire/3
@@ -209,6 +211,8 @@ module LagrangeGen.Accounts.TeamSources
 module LagrangeGen.Backend
 module LagrangeGen.Base
 module LagrangeGen.Build
+module LagrangeGen.Encapsulated
+module LagrangeGen.Encapsulated.Check
 module LagrangeGen.Entitlements
 module LagrangeGen.Extensions
 module LagrangeGen.Forms
