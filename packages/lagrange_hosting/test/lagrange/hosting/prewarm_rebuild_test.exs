@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.PrewarmRebuildTest do
   @moduledoc """
-  `sandbox/FR-302`: a dependency whose lock entry moved is rebuilt at the
+  `sandbox/FR-303`: a dependency whose lock entry moved is rebuilt at the
   application's start, with the prebuilt set beside it.
   """
   use ExUnit.Case, async: true
@@ -52,7 +52,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
 
   @tag subject: [
          "Lagrange.Hosting.Schema.prewarm_command/0/moved-lock-entry-rebuilds",
-         "sandbox/FR-302/S1"
+         "sandbox/FR-303/S1"
        ]
   test "a dependency whose lock entry moved rebuilds at the start", ctx do
     assert {_output, 0} = boot(ctx)
@@ -61,7 +61,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
 
   @tag subject: [
          "Lagrange.Hosting.Schema.prewarm_command/0/merged-build-rebuilds",
-         "sandbox/FR-302/S2"
+         "sandbox/FR-303/S2"
        ]
   test "a build already merged with the prebuilt one rebuilds at the start", ctx do
     sh!(ctx.app, "cp -an #{ctx.prewarm}/_build/. _build/ || true")
@@ -79,6 +79,55 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
 
     assert File.read!(app_file(ctx.app)) == File.read!(app_file(ctx.prewarm))
     assert File.read!(manifest(ctx.app)) == File.read!(manifest(ctx.prewarm))
+  end
+
+  @tag subject: [
+         "Lagrange.Hosting.MixCommand.command/2/fetched-dependency-parent-rebuilds",
+         "sandbox/FR-303/S3"
+       ]
+  test "a parent of a dependency fetched under an unchanged lock compiles against it", ctx do
+    mid = Path.join(ctx.tmp_dir, "mid")
+    File.mkdir_p!(Path.join(mid, "lib"))
+    git!(mid, ["init", "-q"])
+
+    File.write!(Path.join(mid, "mix.exs"), """
+    defmodule Mid.MixProject do
+      use Mix.Project
+      def project, do: [app: :mid, version: "0.1.0", deps: [{:dep, ">= 0.0.0", git: #{inspect(ctx.dep)}}]]
+    end
+    """)
+
+    File.write!(
+      Path.join(mid, "lib/mid.ex"),
+      "defmodule Mid do\n  require Dep\n  def v, do: Dep.m()\nend\n"
+    )
+
+    git!(mid, ["add", "-A"])
+    git!(mid, ["commit", "-qm", "mid"])
+
+    parent = fn tag ->
+      File.write!(Path.join(ctx.app, "mix.exs"), """
+      defmodule App.MixProject do
+        use Mix.Project
+
+        def project,
+          do: [app: :app, version: "0.1.0", deps: [{:mid, git: #{inspect(mid)}}, {:dep, git: #{inspect(ctx.dep)}, tag: "v#{tag}", override: true}]]
+      end
+      """)
+    end
+
+    parent.(@new)
+    sh!(ctx.app, "mix deps.get")
+    moved = File.read!(Path.join(ctx.app, "mix.lock"))
+    parent.(@old)
+    sh!(ctx.app, "mix deps.get && mix compile")
+    assert {"#{@old}\n", 0} = sh(ctx.app, "mix run --no-compile -e 'IO.puts(Mid.v())'")
+
+    parent.(@new)
+    File.write!(Path.join(ctx.app, "mix.lock"), moved)
+
+    assert {_output, 0} = boot(ctx)
+    assert {"#{@new}\n", 0} = sh(ctx.app, "mix run --no-compile -e 'IO.puts(Mid.v())'")
   end
 
   defp boot(ctx) do
@@ -111,7 +160,12 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
     """)
 
     File.mkdir_p!(Path.join(dep, "lib"))
-    File.write!(Path.join(dep, "lib/dep.ex"), "defmodule Dep do def v, do: \"#{version}\" end\n")
+
+    File.write!(
+      Path.join(dep, "lib/dep.ex"),
+      "defmodule Dep do def v, do: \"#{version}\"\ndefmacro m, do: \"#{version}\" end\n"
+    )
+
     git!(dep, ["add", "-A"])
     git!(dep, ["commit", "-qm", version])
     git!(dep, ["tag", "v#{version}"])

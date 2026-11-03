@@ -168,7 +168,7 @@ defmodule Lagrange.Hosting.GatewayBackend do
   end
 
   # Compute that runs an application the platform settled `failed` for the
-  # tenant's reasons (`sandbox/FR-303`) is a fault, not a missing route.
+  # tenant's reasons (`sandbox/FR-304`) is a fault, not a missing route.
   defp gateway_state(:running, :failed, cause) do
     if cause in ColdStartWorker.host_causes(), do: :running, else: :failed
   end

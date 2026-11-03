@@ -30,6 +30,11 @@ page said "Waking up" to every visitor and no one saw a fault.
   compute whose record settled `failed` for a tenant cause.
 - `MaterializedApp.log_tail/2` reads the end of the serving log, and
   `build_state/1` reads through it.
+- `MixCommand.command/2` restores the manifests `mix deps.get` deleted
+  only when no dependency's `.hex` or git `HEAD` moved, so a parent of a
+  dependency fetched under an unchanged lock is rebuilt.
+- The cause moves to `:application_failed` once `ash_sandbox` adds it to
+  its closed set; until then it is `:resource_cap`.
 
 ## Capabilities
 
@@ -39,16 +44,12 @@ None.
 
 ### Modified Capabilities
 
-- `hosting`: adds `sandbox/FR-302` and `sandbox/FR-303`.
+- `hosting`: adds `sandbox/FR-303` and `sandbox/FR-304`.
 
 ## Non-Goals
 
-- No change to `MixCommand`'s manifest save and restore around
-  `mix deps.get`.
 - No change to how a publish candidate takes the development build
   (`Publish.Phases.from_development`).
-- No new failure cause. `ash_sandbox` closes the set, and `:resource_cap`
-  is already the cause the platform records for the tenant.
 - No log text in the gateway's report. The log is the tenant's, and the
   cold-start page is public.
 - No stop of the compute of a record settled this way.

@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
   @moduledoc """
   Whether a running sandbox's application answers on the address the edge
   dials, starting it until it does (`sandbox/FR-284`, `sandbox/FR-285`), and
-  settling the sandbox `failed` when it cannot (`sandbox/FR-303`).
+  settling the sandbox `failed` when it cannot (`sandbox/FR-304`).
   """
   require Ash.Query
 
@@ -78,7 +78,7 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
 
   @doc """
   Holds until `record`'s application answers, and settles the record
-  `failed` when the application exited or never answered (`sandbox/FR-303`).
+  `failed` when the application exited or never answered (`sandbox/FR-304`).
 
   The cause is `:resource_cap`, the tenant's, so
   `Lagrange.Hosting.Workers.ColdStartWorker` does not relaunch it, and
@@ -96,15 +96,21 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
     |> settle(record, hold_ms)
   end
 
-  defp await(record, deadline, poll_ms) do
+  # The start forks the server before it returns, so a poll finds it. Nothing
+  # running counts as an exit only on two polls in a row, because a stop and
+  # start by another caller, a publish or a restore, leaves a gap between.
+  defp await(record, deadline, poll_ms, missed \\ false) do
     cond do
       answers?(record) -> :ok
-      MaterializedApp.probe(record) == {:ok, :start} -> {:error, :exited}
+      MaterializedApp.probe(record) == {:ok, :start} -> missed(record, deadline, poll_ms, missed)
       MaterializedApp.build_state(record) == :failing -> {:error, :compile_failed}
       System.monotonic_time(:millisecond) >= deadline -> {:error, :not_answering}
-      true -> await_again(record, deadline, poll_ms)
+      true -> await_again(record, deadline, poll_ms, false)
     end
   end
+
+  defp missed(_record, _deadline, _poll_ms, true), do: {:error, :exited}
+  defp missed(record, deadline, poll_ms, false), do: await_again(record, deadline, poll_ms, true)
 
   defp settle({:error, cause} = failed, record, hold_ms)
        when cause in [:exited, :not_answering] do
@@ -134,9 +140,9 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
     end
   end
 
-  defp await_again(record, deadline, poll_ms) do
+  defp await_again(record, deadline, poll_ms, missed) do
     Process.sleep(poll_ms)
-    await(record, deadline, poll_ms)
+    await(record, deadline, poll_ms, missed)
   end
 
   @doc "Whether `sandbox_id`'s last application record found nothing built (`sandbox/FR-286`)."

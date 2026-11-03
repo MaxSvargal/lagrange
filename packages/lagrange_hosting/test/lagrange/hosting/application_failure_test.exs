@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.ApplicationFailureTest do
   @moduledoc """
-  `sandbox/FR-303`: an application that exits after its start, or never
+  `sandbox/FR-304`: an application that exits after its start, or never
   answers, settles its sandbox `failed` for the tenant's reasons with the
   end of its log, and the gateway reports a fault instead of a wait.
   """
@@ -38,7 +38,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     {:ok, environment: environment, record: running(environment)}
   end
 
-  @tag subject: "sandbox/FR-303/S1"
+  @tag subject: "sandbox/FR-304/S1"
   test "an application that exits after its start settles failed with its log", ctx do
     app(nil, @exited_log)
 
@@ -52,7 +52,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     assert settled.failure_detail =~ "Can't continue due to errors on dependencies"
   end
 
-  @tag subject: "sandbox/FR-303/S2"
+  @tag subject: "sandbox/FR-304/S2"
   test "an application that never answers settles failed with its log", ctx do
     app(3_600, @silent_log)
 
@@ -65,7 +65,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     assert settled.failure_detail =~ "0.0.0.0:4001"
   end
 
-  @tag subject: "sandbox/FR-303/S3"
+  @tag subject: "sandbox/FR-304/S3"
   test "the gateway reports a settled application failure as a fault", ctx do
     app(nil, @exited_log)
     perform(StartApplication, ctx.record)
@@ -74,7 +74,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
              GatewayBackend.sandbox_report(ctx.environment.id)
   end
 
-  @tag subject: "sandbox/FR-303/S4"
+  @tag subject: "sandbox/FR-304/S4"
   test "a settled application failure is not started again", ctx do
     app(nil, @exited_log)
     perform(StartApplication, ctx.record)
@@ -83,6 +83,31 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     assert :ok = perform(RestartApplication, ctx.record)
     assert Enum.count(Mechanism.calls(ctx.record), &(&1 == :execute)) == executed
     assert reload(ctx.record).state == :failed
+  end
+
+  @tag subject: "sandbox/FR-304/S5"
+  test "one poll that finds nothing running does not settle a start failed", ctx do
+    [_host, port] = String.split(ctx.record.address, ":")
+    probes = :counters.new(1, [])
+
+    Mechanism.on_execute(fn
+      {"sh", ["-c", script]} ->
+        if script =~ "pgrep" do
+          :counters.add(probes, 1, 1)
+          if :counters.get(probes, 1) == 2, do: listen(String.to_integer(port))
+          %{stdout: "start-it\n"}
+        end
+
+      _other ->
+        nil
+    end)
+
+    assert :ok = perform(StartApplication, ctx.record)
+    assert reload(ctx.record).state == :running
+  end
+
+  defp listen(port) do
+    {:ok, _socket} = :gen_tcp.listen(port, ip: {127, 0, 0, 1}, reuseaddr: true)
   end
 
   defp app(age, log) do

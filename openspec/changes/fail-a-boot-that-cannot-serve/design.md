@@ -45,25 +45,40 @@ read, and stops being restarted.
 - **The transition in `hold/1`.** Both start paths end there, and it is
   the one place that sees the outcome. The record is read again before
   the write, so a sandbox someone stopped during the hold stays stopped.
-- **An exited process is read from `MaterializedApp.probe/1`.** It
+- **An exited process is read from `MaterializedApp.probe/1`, twice.** It
   answers `:start` once nothing runs, which is the same reading the
-  restart acts on. A compile failure in a server that still runs keeps
+  restart acts on. The start script forks the server before it prints
+  `started`, and every argv the server passes through holds the probe's
+  pattern, so the first poll after a start finds it. A stop and start by
+  another caller, a publish or a restore, does leave a gap, so nothing
+  running counts as an exit only on two polls in a row. A compile failure in a server that still runs keeps
   its old outcome: that is the owner's preview, read through
   `build_state/1` (`studio/FR-008`).
-- **`:resource_cap` for the cause.** The set is closed in `ash_sandbox`,
-  `ColdStartWorker` already records it for a sandbox that declines for
-  the tenant's reasons, and it is outside `ColdStartWorker.host_causes/0`,
-  so nothing relaunches the sandbox. Alternative: a new `:application`
-  cause. Rejected: it changes the library's closed set for one caller.
+- **`:application_failed` for the cause, `:resource_cap` until it ships.**
+  `:resource_cap` means a tenant over its own limit, and products show it
+  to owners that way. The set is closed in `ash_sandbox`
+  (`RegistryTemplate` and `OperationRecordTemplate`), so the new cause
+  needs a release of it. Both are outside
+  `ColdStartWorker.host_causes/0`, so nothing relaunches the sandbox
+  either way. The column is text, so the cause needs no migration.
+  Provision's tagged causes are untouched: no mechanism reports an
+  application failure.
 - **The fold in the gateway's report, for non-host causes only.** Axonn's
   plug reads `state` first, and `:running` sends it to the missing-route
   answer. A host-cause record whose compute runs keeps its old report.
 - **The deadline stays in Lagrange.** `hold_ms` already bounds the hold,
   and the plug only reads the record. Nothing in Axonn needs a timer.
-- **Enforcement:** `sandbox/FR-302/S1` and `S2` in
+- **Manifests are restored only when no dependency was fetched.**
+  `MixCommand` restored the manifests `mix deps.get` deleted whenever the
+  lock and vendored sources came out unchanged. Mix also fetches under an
+  unchanged lock, when `deps` holds another checkout, and deletes the
+  fetched dependency's manifest and its parents'. The restored parents
+  then kept code compiled against the old version. The restore's
+  fingerprint now holds each dependency's `.hex` and git `HEAD`.
+- **Enforcement:** `sandbox/FR-303/S1` to `S3` in
   `packages/lagrange_hosting/test/lagrange/hosting/prewarm_rebuild_test.exs`,
   which build a real mix project against a git dependency at two tags.
-  `sandbox/FR-303/S1` to `S4` in
+  `sandbox/FR-304/S1` to `S5` in
   `packages/lagrange_hosting/test/lagrange/hosting/application_failure_test.exs`,
   which run the start workers against `Lagrange.Hosting.Test.Mechanism`.
   Fault-injection records are under tasks.md.
