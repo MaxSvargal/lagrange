@@ -4,7 +4,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @moduledoc """
   Moves the product's Lagrange pin to a ref in one command (`platform/FR-075`):
   rewrites the `ref:` of `{:lagrange, git: ...}` in `mix.exs`, runs
-  `mix deps.update lagrange`, then `mix <package>.upgrade <old> <new> --yes`
+  `mix deps.update lagrange`, then `mix deps.get`, so the lock takes the
+  dependencies the new ref's packages pin (`platform/FR-105`), then
+  `mix <package>.upgrade <old> <new> --yes`
   for each package the product uses that ships one keyed by ref at the new
   ref (not by version, as `lagrange_gen.upgrade` is), then
   `mix lagrange.host.playbook` when the product's `site.yml` is the generated one
@@ -17,7 +19,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   dependency one of them declares (`platform/FR-105`); a restated hex range is reported. An
   upgrader that cannot finish fails, naming each place it left by file and line
   (`platform/FR-090`). When
-  `deps.update` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
+  `deps.update`, `deps.get` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
   back at the old ref, so running it again applies every step; `--from <ref>` names the ref the
   product's sources were last upgraded from, for a product whose pin moved without
   its upgraders.
@@ -113,10 +115,15 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = %{step: "pin", from: old, to: new, result: "ok"}
     env = from_checkout(mix_exs)
-    deps = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
+    update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
+
+    deps =
+      if update.result == "ok",
+        do: [update, step("deps.get", ["deps.get"], quiet?, env)],
+        else: [update]
 
     upgraders =
-      if deps.result == "ok",
+      if Enum.all?(deps, &(&1.result == "ok")),
         do:
           for(
             package <- upgraders(new),
@@ -124,9 +131,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           ),
         else: []
 
-    if Enum.any?([deps | upgraders], &(&1.result == "failed")),
-      do: [pin, deps | upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
-      else: finish([pin, deps | upgraders], from, new, quiet?)
+    if Enum.any?(deps ++ upgraders, &(&1.result == "failed")),
+      do: [pin | deps ++ upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
+      else: finish([pin | deps ++ upgraders], from, new, quiet?)
   end
 
   defp restore(mix_exs, lock, old, new, quiet?, env) do

@@ -15,6 +15,9 @@
   Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- replaced the `restated.result == "failed"` condition with `false`
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs -- a dep the product restates from the new ref's packages stops the bump before the pin
 - [x] 2.2 Report a restated hex range and go on. Verify: the `reports-a-restated-hex-range` test in the same file.
+- [x] 2.3 Refresh the product's lock after `deps.update lagrange`, so an upgrader runs against the pins the new ref's packages moved. Verify: `platform/FR-105/S6` in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs`, oracle the step order and the moved ref in `mix.lock`.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- dropped the `deps.get` step (the code before this task)
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs -- a new ref that moves a package's pin refreshes the product's lock before the upgraders
 
 ## 3. The gates
 

@@ -222,7 +222,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
 
     steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
 
-    assert Enum.drop(steps, 2) == [
+    assert Enum.drop(steps, 3) == [
              {"lagrange_fixture.upgrade", "ok"},
              {"usage_rules.sync", "ok"},
              {"precommit", "ok"},
@@ -421,6 +421,65 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
                "and add :ex_sandbox to extra_applications if the product calls it"
 
     refute printed =~ "pin: "
+  end
+
+  @tag scenario: "platform/FR-105/S6"
+  test "a new ref that moves a package's pin refreshes the product's lock before the upgraders",
+       %{product: product, tmp_dir: tmp} do
+    framework = Path.join(tmp, "framework")
+    sandbox = Path.join(tmp, "sandbox")
+
+    write(sandbox, %{
+      "mix.exs" =>
+        ~s|defmodule SandboxFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :sandbox_fixture, version: "0.1.0"]\nend\n|,
+      "lib/sandbox_fixture.ex" => "defmodule SandboxFixture do\nend\n"
+    })
+
+    first = record(sandbox, "First sandbox")
+
+    write(sandbox, %{
+      "lib/sandbox_fixture.ex" => "defmodule SandboxFixture do\n  def v, do: 2\nend\n"
+    })
+
+    second = record(sandbox, "Second sandbox")
+
+    pin = fn ref ->
+      write(framework, %{
+        "packages/lagrange_fixture/mix.exs" =>
+          ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0", deps: [{:sandbox_fixture, git: #{inspect(sandbox)}, ref: "#{ref}"}]]\nend\n|
+      })
+
+      record(framework, "Pin sandbox_fixture at #{ref}")
+    end
+
+    pinned = pin.(first)
+    moved = pin.(second)
+    mix_exs = Path.join(product, "mix.exs")
+    File.write!(mix_exs, Regex.replace(~r/ref: "\w+"/, File.read!(mix_exs), ~s|ref: "#{pinned}"|))
+
+    for args <- [["deps.update", "lagrange"], ["deps.get"]] do
+      {_out, 0} =
+        System.cmd("mix", args,
+          cd: product,
+          env: Enum.map(@cleared, &{&1, nil}),
+          stderr_to_stdout: true
+        )
+    end
+
+    assert File.read!(Path.join(product, "mix.lock")) =~ first
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([moved, "--json"]) end)
+
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+
+    assert Enum.take(steps, 4) == [
+             {"pin", "ok"},
+             {"deps.update", "ok"},
+             {"deps.get", "ok"},
+             {"lagrange_fixture.upgrade", "ok"}
+           ]
+
+    assert File.read!(Path.join(product, "mix.lock")) =~ second
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"
