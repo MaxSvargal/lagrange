@@ -1,60 +1,9 @@
-- name: The lookup password
-  ansible.builtin.slurp:
-    src: "{{ lagrange_pgb_lookup_secret }}"
-  register: lagrange_pgb_lookup_password
-  no_log: true
-  check_mode: false
-  failed_when: false
-
-- name: The lookup role and the password pgbouncer presents for it
+- name: The lookup role logs in with what pgbouncer presents
+  ansible.builtin.import_tasks: login.yml
   vars:
-    lagrange_pgb_lookup_value: "{{ lagrange_pgb_lookup_password.content | default('') | b64decode | trim }}"
-  no_log: true
-  block:
-    - name: Does the lookup role log in where pgbouncer does, with what it presents
-      community.postgresql.postgresql_ping:
-        login_user: "{{ lagrange_pgb_lookup_role }}"
-        login_password: "{{ lagrange_pgb_lookup_value }}"
-        login_host: "{{ lagrange_pgb_upstream_host }}"
-        port: "{{ lagrange_tenant_pool_port }}"
-        db: postgres
-      register: lagrange_pgb_lookup_login
-      changed_when: not (lagrange_pgb_lookup_login.is_available | default(false))
-      failed_when: false
-      check_mode: false
-
-    - name: The lookup role on the tenant cluster
-      community.postgresql.postgresql_user:
-        name: "{{ lagrange_pgb_lookup_role }}"
-        password: "{{ lagrange_pgb_lookup_value or omit }}"
-        no_password_changes: "{{ not (lagrange_restore | default(false) | bool or lagrange_pgb_lookup_login is changed) }}"
-        role_attr_flags: LOGIN
-        login_unix_socket: "{{ lagrange_db_socket }}"
-        port: "{{ lagrange_tenant_pool_port }}"
-        db: postgres
-      become: true
-      become_user: postgres
-      when: not ansible_check_mode
-
-    - name: The lookup role's login after the converge
-      community.postgresql.postgresql_ping:
-        login_user: "{{ lagrange_pgb_lookup_role }}"
-        login_password: "{{ lagrange_pgb_lookup_value }}"
-        login_host: "{{ lagrange_pgb_upstream_host }}"
-        port: "{{ lagrange_tenant_pool_port }}"
-        db: postgres
-      register: lagrange_pgb_lookup_after
-      changed_when: false
-      when: not ansible_check_mode
-
-- name: Read-back, the lookup role logs in where pgbouncer does, with what it presents
-  ansible.builtin.assert:
-    that: lagrange_pgb_lookup_after.is_available
-    fail_msg: >-
-      {{ lagrange_pgb_lookup_role }} cannot log in at {{ lagrange_pgb_upstream_host }}:{{ lagrange_tenant_pool_port }} with the
-      trimmed value of {{ lagrange_pgb_lookup_secret }}, so pgbouncer can authenticate no sandbox role
-    quiet: true
-  when: not ansible_check_mode
+    lagrange_login_role: "{{ lagrange_pgb_lookup_role }}"
+    lagrange_login_secret: "{{ lagrange_pgb_lookup_secret }}"
+    lagrange_login_flags: LOGIN
 
 - name: What the lookup function grants today
   community.postgresql.postgresql_query:
