@@ -37,7 +37,7 @@ defmodule LagrangeGen.RestatedDeps do
           end)
       end
 
-    for file <- ["mix.exs" | wildcard(root, "apps/*/mix.exs")],
+    for file <- ["mix.exs" | wildcard(root, Path.join(["apps", "*", "mix.exs"]))],
         source = File.read!(Path.join(root, file)),
         {dep, opts} <- declared(source),
         {owners, pinned} <- [owned[dep]] do
