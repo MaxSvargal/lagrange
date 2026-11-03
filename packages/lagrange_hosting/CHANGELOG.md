@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hosting names `ex-sandbox-gateway.service` in `lagrange_descriptor_units`, so `mix host.probe` and the host alert watch the gateway's descriptor headroom (`deployment/FR-213`).
 - ex_sandbox moves to `85ac91c`. The gateway closes the descriptor of every socket it adopts with `{:fd, fd}`, and its accept loops back off on `:emfile` instead of exiting. The gateway at `d7776fe` leaked one descriptor per forward and refused every forward once it reached its limit.
 - The `registry` role is gone. Its Caddy snippet had no import since the private-registry releases retired, and nothing read the package or its key. A product drops it from `site.yml` at `mix lagrange.host.playbook`; a host keeps the inert files until an operator removes them (`deployment/FR-196`).
 - The hosting extension's rows carry `former:`, and its `AXONN_` window rows are named owners of the old names (`deployment/FR-099`).
