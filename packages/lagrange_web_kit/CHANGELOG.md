@@ -22,6 +22,9 @@
 
 ### Breaking
 
+- The phone menu bar is gone, with `Layout.layout/1`'s `:menu` slot and
+  `LagrangeWeb.Shell.Rail.rail_sheet_toggles/1`: the chat and the menu are
+  reached by swipe, and Settings by the account menu (`studio/FR-532`).
 - The shell's auth controller and router read `config :lagrange_kernel`;
   `Lagrange.Platform`'s `pubsub:` and `product_name:` are read there first
   and under `:lagrange_platform` for one more pin.

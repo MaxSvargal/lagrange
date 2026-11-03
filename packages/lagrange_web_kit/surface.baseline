@@ -114,7 +114,6 @@ own-package LagrangeWeb.Shell.Rail.Presenter.project_label/2
 own-package LagrangeWeb.Shell.Rail.rail_collapse_trigger/1
 own-package LagrangeWeb.Shell.Rail.rail_expand_trigger/1
 own-package LagrangeWeb.Shell.Rail.rail_overlay_trigger/1
-own-package LagrangeWeb.Shell.Rail.rail_sheet_toggles/1
 own-package LagrangeWeb.Shell.Rail.sessions_nav/1
 own-package LagrangeWeb.Shell.ResizeHandle.resize_handle/1
 own-package LagrangeWeb.Shell.Settings.Members.member_identity/1

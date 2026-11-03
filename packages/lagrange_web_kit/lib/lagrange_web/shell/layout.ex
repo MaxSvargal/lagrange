@@ -64,13 +64,6 @@ defmodule LagrangeWeb.Shell.Layout do
 
   slot(:overlays, doc: "Fixed overlays mounted outside the panned arrangement.")
 
-  slot(:menu,
-    doc: """
-    The product's items in the phone menu bar, after Chat, History and Edits.
-    Its argument is the bar's item class.
-    """
-  )
-
   def layout(assigns) do
     ~H"""
     <%!-- A row, not a column: the rail reaches the top of the surface and the
@@ -196,20 +189,6 @@ defmodule LagrangeWeb.Shell.Layout do
             {render_slot(@inspector)}
           </.inspector_dock>
         </div>
-        <%!-- Below the column tier the canvas is the phone's top layer; this
-              bar goes back to the chat or the menu beneath it. --%>
-        <nav
-          :if={@arrangement == :project}
-          data-part="bottom-bar"
-          aria-label={gettext("Workspace")}
-          class={[
-            "ax-bottom-bar flex shrink-0 items-start justify-around",
-            Tiers.at(:columns, "hidden")
-          ]}
-        >
-          <Rail.rail_sheet_toggles item_class={menu_item_class()} />
-          {render_slot(@menu, menu_item_class())}
-        </nav>
       </div>
     </div>
 
@@ -234,10 +213,6 @@ defmodule LagrangeWeb.Shell.Layout do
       export default hook;
     </script>
     """
-  end
-
-  defp menu_item_class do
-    "ax-menu-item flex min-w-0 flex-1 flex-col items-center gap-ax-25 rounded-lg py-ax-75 text-muted-foreground ax-focus"
   end
 
   attr(:filled, :boolean, required: true)
