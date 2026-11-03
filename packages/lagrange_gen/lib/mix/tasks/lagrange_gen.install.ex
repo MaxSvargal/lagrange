@@ -33,8 +33,23 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @gatehouse_exs """
     [
       gates: [
-        precommit: [:compile, :"deps.unlock", :format, :quarantine, :usage_rules],
-        prepush: [:compile, :"deps.unlock", :format, :quarantine, :usage_rules, :"test.affected"]
+        precommit: [
+          :compile,
+          :"deps.unlock",
+          :format,
+          {:"restated deps", LagrangeGen.RestatedDeps.Check},
+          :quarantine,
+          :usage_rules
+        ],
+        prepush: [
+          :compile,
+          :"deps.unlock",
+          :format,
+          {:"restated deps", LagrangeGen.RestatedDeps.Check},
+          :quarantine,
+          :usage_rules,
+          :"test.affected"
+        ]
       ],
       extensions: [Gatehouse.OpenSpec],
       openspec: [root: "openspec", trees: ["."]]

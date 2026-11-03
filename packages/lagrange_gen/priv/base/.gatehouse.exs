@@ -5,6 +5,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"restated deps", LagrangeGen.RestatedDeps.Check},
       :quarantine
     ],
     prepush: [
@@ -12,6 +13,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"restated deps", LagrangeGen.RestatedDeps.Check},
       :quarantine,
       :"test.affected"
     ]

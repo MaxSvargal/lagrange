@@ -383,4 +383,68 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert File.read!(Path.join(product, "lib/product.ex")) =~ "LagrangeFixture.New.hello()"
     assert File.read!(Path.join(product, "tmp/lagrange_upgrade_message.txt")) =~ "#{old}..#{new}"
   end
+
+  @tag scenario: "platform/FR-105/S4"
+  test "a dep the product restates from the new ref's packages stops the bump before the pin", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    framework = Path.join(tmp, "framework")
+    sandbox = ~s|{:ex_sandbox, github: "FoundryStack/ex_sandbox", ref: "85ac91c", override: true}|
+
+    write(framework, %{
+      "packages/lagrange_fixture/mix.exs" =>
+        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0", deps: [#{sandbox}]]\nend\n|
+    })
+
+    pinning = record(framework, "Pin ex_sandbox")
+    mix_exs = Path.join(product, "mix.exs")
+
+    restated =
+      ~s|{:ex_sandbox, github: "FoundryStack/ex_sandbox", ref: "d7776fe", override: true}|
+
+    File.write!(
+      mix_exs,
+      String.replace(File.read!(mix_exs), "\n    ]\n", ",\n      #{restated}\n    ]\n")
+    )
+
+    before = tree(product)
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([pinning]) end)) ==
+             {:shutdown, 1}
+
+    assert tree(product) == before
+    printed = output()
+
+    assert printed =~
+             "mix.exs:11: ex_sandbox is declared by lagrange_fixture: delete this line, " <>
+               "and add :ex_sandbox to extra_applications if the product calls it"
+
+    refute printed =~ "pin: "
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"
+  test "a restated hex range is reported and the bump goes on", %{product: product, tmp_dir: tmp} do
+    framework = Path.join(tmp, "framework")
+
+    write(framework, %{
+      "packages/lagrange_fixture/mix.exs" =>
+        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0", deps: [{:jason, "~> 1.2"}]]\nend\n|
+    })
+
+    ranged = record(framework, "Take jason")
+    mix_exs = Path.join(product, "mix.exs")
+
+    File.write!(
+      mix_exs,
+      String.replace(File.read!(mix_exs), "\n    ]\n", ~s|,\n      {:jason, "~> 1.4"}\n    ]\n|)
+    )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ranged, "--dry-run"]) end)
+    printed = output()
+
+    assert printed =~ "mix.exs:11: jason is declared by lagrange_fixture: delete this line"
+    assert printed =~ "restated deps: reported"
+    assert printed =~ "pin: planned"
+  end
 end
