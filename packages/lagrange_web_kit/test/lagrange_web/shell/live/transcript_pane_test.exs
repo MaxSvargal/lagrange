@@ -130,6 +130,25 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPaneTest do
     assert html =~ "The second draft is ready."
   end
 
+  test "a switch never shows zero turns between the old conversation and the new one", ctx do
+    {first, _run} = conversation(ctx, "Said in the first conversation.")
+    {second, _run} = conversation(ctx, "Said in the second conversation.")
+    view = mounted(ctx.scope, %{"hold" => self()})
+    render_hook(view, "track", %{"thread" => first.id})
+    go()
+    assert render_async(view) =~ "Said in the first conversation."
+
+    render_hook(view, "track", %{"thread" => second.id})
+
+    assert has_element?(view, "#studio-transcript-turns > *") or
+             has_element?(view, "#studio-transcript[aria-busy=true]"),
+           "a transcript drawn with no turns says it is still being read"
+
+    go()
+    assert render_async(view) =~ "Said in the second conversation."
+    refute has_element?(view, "#studio-transcript[aria-busy]")
+  end
+
   defp go do
     assert_receive {:held, pid}, 5_000
     send(pid, :go)

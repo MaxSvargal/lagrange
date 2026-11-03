@@ -135,6 +135,11 @@ defmodule LagrangeWeb.Shell.Transcript do
     doc: "`socket.assigns.transcript_empty?`. A stream cannot be asked."
   )
 
+  attr(:reading?, :boolean,
+    default: false,
+    doc: "Whether the conversation is still being read, drawn as `aria-busy`."
+  )
+
   attr(:lanes, :list,
     default: [],
     doc: "The product's lane names, in order, for each turn's tone (`AgentPresence.tone/2`)."
@@ -167,6 +172,7 @@ defmodule LagrangeWeb.Shell.Transcript do
     <section
       id="studio-transcript"
       data-part="transcript"
+      aria-busy={@reading? && "true"}
       data-quote-source="chat"
       phx-hook=".QuoteSource"
     >

@@ -22,6 +22,9 @@
 - A tracked transcript draws its rows by function rather than by a
   `TranscriptRow` component each, and sends a turn only the rows that
   changed, so the view no longer holds a copy of every row it drew.
+- `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
+  `aria-busy` while its conversation is still being read, so a product's
+  copy of the old transcript can stay up until the turns land.
 
 ### Breaking
 
