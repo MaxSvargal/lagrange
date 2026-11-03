@@ -414,6 +414,60 @@ defmodule LagrangeHost.HostCohostTest do
       assert rendered(root, "alerting", units, guest()) == "shop-drift.service"
       assert rendered(root, "alerting", units, owner()) == "lagrange-drift.service"
     end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest stamps Garage under its own name", %{tmp_dir: root} do
+      stamps = "{{ lagrange_objects_stamp }} {{ lagrange_objects_rules_stamp }}"
+
+      assert rendered(root, "objects", stamps, guest()) ==
+               "/var/lib/garage/.provisioned-shop /var/lib/garage/.bucket-rules-shop"
+
+      assert rendered(root, "objects", stamps, owner()) ==
+               "/var/lib/garage/.provisioned /var/lib/garage/.bucket-rules"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest under another Garage installs, configures and starts none", %{tmp_dir: root} do
+      out = passed(root, guest(garage(root, "v2.0.0")), tasks: [objects()], args: ["--check"])
+
+      for task <- [
+            "The Garage binary at the pinned version and digest",
+            "Read-back, Garage is at the pinned version",
+            "The garage service account",
+            "The configuration, loopback only",
+            "The unit",
+            "Garage is enabled and running"
+          ] do
+        assert out =~ ~r/TASK \[objects : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ "NOTICE: garage v2.0.0 is installed by the host owner demo"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest on a host with no Garage names the owner to converge", %{tmp_dir: root} do
+      vars = Map.put(garage(root, "v1.3.0"), "lagrange_garage_bin", Path.join(root, "absent"))
+      out = refused(root, guest(vars), tasks: [objects()], args: ["--check"])
+
+      assert out =~ "garage is not installed on this host; converge the host owner demo first"
+    end
+  end
+
+  defp objects, do: %{"ansible.builtin.import_role" => %{"name" => "objects"}}
+
+  defp garage(root, version) do
+    bin = Path.join(root, "garage")
+    File.write!(bin, "#!/bin/sh\necho 'garage #{version} [features: ...]'\n")
+    File.chmod!(bin, 0o755)
+
+    %{
+      "lagrange_garage_bin" => bin,
+      "lagrange_garage_version" => "v1.3.0",
+      "lagrange_garage_sha256" => String.duplicate("0", 64),
+      "lagrange_garage_home" => Path.join(root, "garage-home"),
+      "lagrange_secrets_dir" => Path.join(root, "secrets"),
+      "lagrange_restart_services" => false
+    }
   end
 
   describe "deployment/FR-202/S13" do
