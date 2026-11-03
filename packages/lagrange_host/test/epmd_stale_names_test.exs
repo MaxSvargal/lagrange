@@ -32,6 +32,25 @@ defmodule LagrangeHost.EpmdStaleNamesTest do
   ESTAB  0      0          127.0.0.1:5432     127.0.0.1:43110
   """
 
+  @with_bridged """
+  epmd: up and running on port 4369 with data:
+  name demo_a at port 4370
+  name demo_b at port 4371
+  name demo_c at port 4372
+  """
+
+  @b_gone_c_bridged """
+  LISTEN 0      4096       127.0.0.1:4369       0.0.0.0:*
+  LISTEN 0      4096               *:4369             *:*
+  LISTEN 0      128          0.0.0.0:4370       0.0.0.0:*
+  LISTEN 0      4096         0.0.0.0:4372       0.0.0.0:*
+  ESTAB  0      0          127.0.0.1:4369     127.0.0.1:41822
+  ESTAB  0      0          127.0.0.1:41822    127.0.0.1:4369
+  ESTAB  0      0          [::ffff:127.0.0.1]:4369 [::ffff:127.0.0.1]:52214
+  ESTAB  0      0          [::ffff:172.17.0.2]:4369 [::ffff:172.17.0.2]:39001
+  ESTAB  0      0          10.0.0.1:4369      10.0.0.7:41000
+  """
+
   @both_serving """
   LISTEN 0      4096       127.0.0.1:4369       0.0.0.0:*
   LISTEN 0      128          0.0.0.0:4370       0.0.0.0:*
@@ -196,6 +215,17 @@ defmodule LagrangeHost.EpmdStaleNamesTest do
       assert {_, 0} = sweep(ctx, "clear")
       refute Enum.any?(destroyed(ctx), &(&1 =~ "41822"))
       assert File.read!(Path.join(ctx.dir, "names.after")) =~ "name demo_a at port 4370"
+    end
+
+    @tag subject: "deployment/FR-217/S2"
+    test "a connection from off loopback is left alone while the loopback orphan goes", ctx do
+      host(ctx, @with_bridged, @b_gone_c_bridged, @a_named)
+
+      assert {"removed demo_b 4371\n", 0} = sweep(ctx, "clear")
+
+      assert destroyed(ctx) == [
+               "-K -Htn src [::ffff:127.0.0.1]:4369 dst [::ffff:127.0.0.1]:52214"
+             ]
     end
   end
 

@@ -5,11 +5,14 @@
   clear   destroy each stale name's epmd connection, then print `removed NAME PORT`
 
 A name is stale when nothing listens on its port. Its registration is an epmd connection
-whose peer has no socket left on this host; a running node's connection always has one,
-so it is never touched. A stale name that stays prints `kept NAME PORT REASON`.
+from loopback whose peer has no socket left here; a running node's loopback connection
+always has one, so it is never touched. A connection from any other address may come from
+another namespace or host whose sockets this table cannot show, so it is left alone. A
+stale name that stays prints `kept NAME PORT REASON`.
 """
 
 import gzip
+import ipaddress
 import os
 import subprocess
 import sys
@@ -41,6 +44,16 @@ def port(endpoint):
     return endpoint.rsplit(":", 1)[-1]
 
 
+def loopback(endpoint):
+    host = endpoint.rsplit(":", 1)[0].strip("[]").split("%", 1)[0]
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    return (mapped or address).is_loopback
+
+
 def sockets():
     rows = (line.split() for line in run(["ss", "-Htan"]).stdout.splitlines())
     return [(row[0], row[3], row[4]) for row in rows if len(row) >= 5]
@@ -65,7 +78,7 @@ def plan():
     orphans = [
         (local, peer)
         for state, local, peer in table
-        if state == "ESTAB" and port(local) == EPMD_PORT and peer not in clients
+        if state == "ESTAB" and port(local) == EPMD_PORT and loopback(peer) and peer not in clients
     ]
     return stale, orphans
 
