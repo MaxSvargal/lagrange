@@ -25,10 +25,12 @@ defmodule LagrangeHost.HostCohostMoleculeTest do
       File.mkdir_p!(Path.join(root, "ops/ansible"))
       File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "demo"}))
 
-      File.cp!(
-        Path.join(LagrangeHost.priv(), "ansible/tools.pin"),
-        Path.join(root, "ops/ansible/tools.pin")
-      )
+      for file <- ~w(tools.pin requirements.yml) do
+        File.cp!(
+          Path.join(LagrangeHost.priv(), "ansible/#{file}"),
+          Path.join(root, "ops/ansible/#{file}")
+        )
+      end
 
       config = LagrangeHost.load(root)
 

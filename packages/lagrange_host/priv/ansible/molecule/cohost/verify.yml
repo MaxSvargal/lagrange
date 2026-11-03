@@ -184,9 +184,38 @@
         that: lagrange_verify_snapshot.rc == 0
         fail_msg: "{{ lagrange_verify_snapshot.stdout }}"
 
+    - name: The snapshot after the last step
+      ansible.builtin.slurp:
+        src: /run/cohost/snapshot-after
+      register: lagrange_verify_snapshot_after
+
+    - name: It holds the owner's playbook runner, its Garage stamps and its toolchain helper
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_snapshot_text is search('(?m)^/usr/local/bin/ansible-playbook -> /opt/pipx/')
+          - lagrange_verify_snapshot_text is search('(?m)^[0-9a-f]{64}  /opt/pipx/venvs/ansible-core/')
+          - lagrange_verify_snapshot_text is search('(?m)^[0-9a-f]{64}  /var/lib/garage/\.provisioned$')
+          - lagrange_verify_snapshot_text is search('(?m)^[0-9a-f]{64}  /var/lib/garage/\.bucket-rules$')
+          - lagrange_verify_snapshot_text is search('(?m)^[0-9a-f]{64}  /usr/local/bin/lagrange-as$')
+        fail_msg: the snapshot misses a file the owner's converge wrote
+        quiet: true
+      vars:
+        lagrange_verify_snapshot_text: "{{ lagrange_verify_snapshot_after.content | b64decode }}"
+
+    - name: The guest's own helpers, its stamps and its drift timer
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - >-
+            test -x /usr/local/bin/shop-as && test -x /usr/local/bin/shop-status
+            && test -f /var/lib/garage/.provisioned-shop && test -f /var/lib/garage/.bucket-rules-shop
+            && systemctl is-enabled shop-drift.timer && systemctl is-active shop-drift.timer
+      changed_when: false
+
     - name: Each control turns the snapshot red once
       ansible.builtin.include_tasks: snapshot_control.yml
-      loop: [/usr/local/bin/cohost-control, /etc/garage.toml]
+      loop: [/usr/local/bin/cohost-control, /opt/pipx/cohost-control, /etc/garage.toml]
       loop_control:
         loop_var: lagrange_control_file
 

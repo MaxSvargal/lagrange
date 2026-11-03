@@ -63,6 +63,8 @@
   hosts: all
   become: true
   gather_facts: false
+  vars:
+    lagrange_cohost_bundle: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost/collections.tar.gz"
   tasks:
     - name: The guest's accounts
       ansible.builtin.command: getent passwd {{ item }}
@@ -107,6 +109,54 @@
     - name: The guest's slice unit
       ansible.builtin.command: systemctl cat shop.slice  # noqa command-instead-of-module
       changed_when: false
+
+    - name: The guest's secrets directory
+      ansible.builtin.file:
+        path: /etc/shop/secrets
+        state: directory
+        owner: root
+        group: shop
+        mode: "0750"
+
+    - name: The guest's own Garage key
+      ansible.builtin.include_tasks: secrets.yml
+      vars:
+        lagrange_cohost_secrets: {account: shop, names: [OBJECTS_ACCESS_KEY_ID, OBJECTS_SECRET_ACCESS_KEY]}
+
+    - name: The collections the wrapper installed, packed once on the controller
+      ansible.builtin.command:  # noqa command-instead-of-module
+        cmd: tar -czf {{ lagrange_cohost_bundle }} -C {{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/.collections ansible_collections
+        creates: "{{ lagrange_cohost_bundle }}"
+      environment:
+        COPYFILE_DISABLE: "1"
+      delegate_to: localhost
+      become: false
+
+    # The container's reach to Galaxy times out, so the guest's drift finds its collections and their list in place
+    # and installs nothing.
+    - name: The guest's collection directory
+      ansible.builtin.file:
+        path: /opt/shop/ansible-collections
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The guest's collections
+      ansible.builtin.unarchive:
+        src: "{{ lagrange_cohost_bundle }}"
+        dest: /opt/shop/ansible-collections
+        owner: root
+        group: root
+        creates: /opt/shop/ansible-collections/ansible_collections
+
+    - name: The list they were installed from
+      ansible.builtin.copy:
+        src: "{{ lookup('env', 'LAGRANGE_REPO_ROOT') }}/ops/ansible/requirements.yml"
+        dest: /opt/shop/ansible-collections/requirements.yml
+        owner: root
+        group: root
+        mode: "0644"
 
     - name: The machine before the guest
       ansible.builtin.script: snapshot.sh /run/cohost/snapshot-before

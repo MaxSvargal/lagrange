@@ -1,7 +1,8 @@
 - name: A guest's converge, in the generated site's order
   hosts: all
-  gather_facts: false
-  vars_files: ["{{ lagrange_cohost_vars }}"]
+  gather_facts: true
+  gather_subset: [min]
+  vars_files: ["{{ lagrange_cohost_vars | dirname }}/host.yml", "{{ lagrange_cohost_vars }}"]
   pre_tasks:
     - name: The ledger's refusals
       ansible.builtin.include_role:
@@ -24,6 +25,10 @@
           ansible.builtin.import_role:
             name: base
 
+        - name: Role toolchain
+          ansible.builtin.import_role:
+            name: toolchain
+
         - name: Role access
           ansible.builtin.import_role:
             name: access
@@ -31,6 +36,10 @@
         - name: Role firewall
           ansible.builtin.import_role:
             name: firewall
+
+        - name: Role confinement
+          ansible.builtin.import_role:
+            name: confinement
 
         - name: Its release layout
           ansible.builtin.include_role:
@@ -40,6 +49,19 @@
         - name: Role databases
           ansible.builtin.import_role:
             name: databases
+
+        - name: Role objects
+          ansible.builtin.import_role:
+            name: objects
+
+        - name: Its status reader
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: status.yml
+
+        - name: Role drift
+          ansible.builtin.import_role:
+            name: drift
 
         - name: The handlers
           ansible.builtin.meta: flush_handlers

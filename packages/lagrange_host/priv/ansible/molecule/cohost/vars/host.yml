@@ -1,0 +1,37 @@
+---
+# What each product's inventory gives the toolchain, confinement, objects and drift roles on this host.
+lagrange_restart_services: true
+lagrange_repo_root: "{{ lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT') }}"
+
+lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+lagrange_mise_config: "/etc/{{ lagrange_product }}/mise.toml"
+lagrange_mise_data: "/opt/{{ lagrange_product }}/mise"
+lagrange_mise_apt: "2026.10.25"
+lagrange_pin_file: mise.toml
+lagrange_toolchain_tools: []
+lagrange_toolchain_pins: {}
+
+lagrange_pg_version: 16
+lagrange_total_mb: 4096
+lagrange_platform_min_mb: 512
+lagrange_platform_low_mb: 512
+lagrange_platform_memory_high_mb: 768
+lagrange_platform_memory_max_mb: 1024
+lagrange_tenants_memory_high_mb: 768
+lagrange_tenants_memory_max_mb: 1024
+lagrange_sandboxes_low_mb: 0
+lagrange_sandboxes_high_mb: 2304
+lagrange_sandboxes_max_mb: 2688
+lagrange_swap_max_mb: 512
+# The container runs on the Docker VM's kernel, whose sysctls the scenario leaves as they are, so no value is read back.
+lagrange_sysctls: {}
+
+lagrange_garage_version: v2.4.1
+lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/{{ ansible_facts.architecture }}-unknown-linux-musl/garage"
+lagrange_garage_sha256: "{{ lagrange_garage_digests[ansible_facts.architecture] }}"
+lagrange_garage_digests:
+  x86_64: ae49f8de4aaee6b5ca305f7cbdccc8cd8a29b2804aac074649f18bfb83d0a2b6
+  aarch64: 004b6081c6e3cccbb80317c69e3c5749fbb3fc889e217cc9b89c215bf0dd7ded
+lagrange_objects_region: garage
+lagrange_phx_host_default: "{{ lagrange_product }}.example"
