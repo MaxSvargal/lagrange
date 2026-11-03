@@ -11,7 +11,11 @@ defmodule <%= @otp %>.MixProject do
       # Without this listener every recompile logs a missing-listener warning.
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
-      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+      aliases: [
+        precommit: "gatehouse.run precommit",
+        prepush: "gatehouse.run prepush",
+        "assets.deploy": ["tailwind <%= @app %> --minify"]
+      ]
     ]
   end
 
@@ -34,8 +38,8 @@ defmodule <%= @otp %>.MixProject do
       {:phoenix_live_reload, "~> 1.7", only: :dev},
       {:bandit, "~> 1.5"},
       {:jason, "~> 1.4"},<%= if @live? do %>
-      {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
-      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},<% end %>
+      {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},<% end %>
+      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},
       {:phoenix_test, "~> 0.12", only: :test, runtime: false},
       {:lazy_html, "~> 0.1", only: [:dev, :test]},
       {:igniter, "~> 0.8", only: [:dev, :test]},
