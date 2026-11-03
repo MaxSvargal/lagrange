@@ -152,7 +152,16 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
             set("height", box.height)
             set("below", window.innerHeight - box.bottom)
             el.removeAttribute("data-sheet")
-            el.toggleAttribute("data-sheet", box.width <= el.offsetWidth)
+            el.toggleAttribute("data-sheet", region.offsetWidth <= el.offsetWidth)
+          }
+          const moving = () => document.getAnimations().some((animation) => animation.effect?.target?.contains(region))
+          this.follow = (event) => {
+            if (this.frame || !event.target.contains(region)) return
+            const tick = () => {
+              this.place()
+              this.frame = moving() ? requestAnimationFrame(tick) : null
+            }
+            this.frame = requestAnimationFrame(tick)
           }
           this.escape = (event) => {
             if (event.key === "Escape" && el.contains(document.activeElement)) el.querySelector("[data-part=guide-close]").click()
@@ -162,6 +171,8 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
           this.sized = new ResizeObserver(this.place)
           this.sized.observe(region)
           window.addEventListener("resize", this.place)
+          document.addEventListener("transitionrun", this.follow)
+          document.addEventListener("animationstart", this.follow)
           document.addEventListener("keydown", this.escape)
           el.addEventListener("pointerover", pointed)
           el.addEventListener("focusin", pointed)
@@ -191,6 +202,9 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
         destroyed() {
           this.sized.disconnect()
           window.removeEventListener("resize", this.place)
+          document.removeEventListener("transitionrun", this.follow)
+          document.removeEventListener("animationstart", this.follow)
+          cancelAnimationFrame(this.frame)
           document.removeEventListener("keydown", this.escape)
           mark()
         }

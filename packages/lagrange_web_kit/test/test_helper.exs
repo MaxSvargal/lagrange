@@ -10,6 +10,8 @@ LagrangeTestKit.start_platform(
   objects: {:lagrange_storage, Lagrange.Storage.Objects},
   migrations: migrations,
   oban: [queues: [commands: 1]],
+  tiers: [:playwright],
+  probes: [playwright: &(LagrangeWebKit.Chromium.path(&1) != nil)],
   after: fn ->
     {:ok, _} =
       Supervisor.start_link(
