@@ -75,6 +75,7 @@
       "packages/lagrange_app/lib/lagrange_app/env.ex",
       "packages/lagrange_resource/lib/lagrange/env.ex",
       "packages/lagrange_engine/lib/lagrange/engine/executor/recording/secrets.ex",
+      "packages/lagrange_hosting/lib/lagrange/hosting/sandbox_settings.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/env.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/credentials/env.ex",

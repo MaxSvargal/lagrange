@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The platform answers what a product asked a sandbox library (`platform/FR-107`): `Lagrange.Hosting.container_runtime_available?/0`, `allowlist_refusal_message/1`, `rehearsal_placeholder/0`, the `sandbox_status` type, `Lagrange.Hosting.Egress.parse/1` and `Lagrange.Hosting.Registry.resolve/1`, so `:sandbox_mechanisms` names a stack's mechanism `:beam`, `:gateway` or `:docker`. The extension's rows carry `LAGRANGE_SANDBOX_MECHANISMS`, `LAGRANGE_SANDBOX_GATEWAY_SOCKET`, `LAGRANGE_SANDBOX_TOOLCHAIN`, `LAGRANGE_SANDBOX_PREWARM` and `LAGRANGE_BROWSER_ROOT` (`Lagrange.Hosting.SandboxSettings`); a product drops its `config :ex_sandbox` lines. The `XDG_RUNTIME_DIR` fallback for the gateway socket is gone: the host playbook writes the variable.
+- `Lagrange.Hosting.SandboxProbe` is the sandbox launch probe (`deployment/FR-218`), and `builder_platform`'s probe unit evaluates `Lagrange.Hosting.SandboxProbe.run()`. `<Product>.Release.probe_sandbox/0` is deprecated: nothing calls it once the playbook is regenerated, and a product deletes it at its next pin.
+- `Lagrange.Hosting.Test.Mechanism.sandbox/1` builds the sandbox a test hands the double, which answers `call/5` in the test's node (`testing/FR-938`).
 - ex_sandbox moves to `85ac91c`. The gateway closes the descriptor of every socket it adopts with `{:fd, fd}`, and its accept loops back off on `:emfile` instead of exiting. The gateway at `d7776fe` leaked one descriptor per forward and refused every forward once it reached its limit.
 - The `registry` role is gone. Its Caddy snippet had no import since the private-registry releases retired, and nothing read the package or its key. A product drops it from `site.yml` at `mix lagrange.host.playbook`; a host keeps the inert files until an operator removes them (`deployment/FR-196`).
 - The hosting extension's rows carry `former:`, and its `AXONN_` window rows are named owners of the old names (`deployment/FR-099`).

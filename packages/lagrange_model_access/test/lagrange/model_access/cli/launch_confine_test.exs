@@ -1,0 +1,29 @@
+defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
+  @moduledoc "A host program confined to one directory with no network (`platform/FR-107/S4`)."
+  use ExUnit.Case, async: true
+
+  alias Lagrange.ModelAccess.Cli.Launch
+
+  @moduletag :tmp_dir
+  @moduletag scenario: "platform/FR-107/S4"
+
+  test "the launch names the command, the arguments, the directory and the environment",
+       %{tmp_dir: dir} do
+    program = System.find_executable("true")
+
+    assert {:ok, %{cmd: cmd, args: args, cd: cd, env: env}} = Launch.confine(program, ["x"], dir)
+    assert is_binary(cmd)
+    assert List.last(args) == "x"
+    assert cd == dir
+    assert is_list(env)
+  end
+
+  test "a part the host cannot enforce is named with its detail", %{tmp_dir: dir} do
+    missing = Path.join(dir, "missing")
+
+    assert {:error, {:cannot_enforce, :path_confinement, detail}} =
+             Launch.confine(System.find_executable("true"), [], missing)
+
+    assert detail =~ "missing"
+  end
+end

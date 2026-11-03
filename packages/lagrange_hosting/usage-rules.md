@@ -16,6 +16,16 @@
   and `:platform_upstreams`, `FullstackImage` `:rebuild`,
   `ReencryptCredentials` `:previous_key`, and `:blueprint_secret_defaults`
   as resolved strings.
+- Ask the platform, never `ExSandbox` or `AshSandbox`, in a product
+  (`platform/FR-106`, `platform/FR-107`): `Lagrange.Hosting.container_runtime_available?/0`,
+  `Lagrange.Hosting.allowlist_refusal_message/1`, `Lagrange.Hosting.rehearsal_placeholder/0`,
+  `Lagrange.Hosting.Egress.parse/1`; name a stack's mechanism `:beam`, `:gateway`
+  or `:docker` under `:sandbox_mechanisms` (`Lagrange.Hosting.Registry.resolve/1`).
+  The sandbox settings arrive through the name table from `LAGRANGE_SANDBOX_*`
+  and `LAGRANGE_BROWSER_ROOT`. The probe unit evaluates
+  `Lagrange.Hosting.SandboxProbe.run/0`; a product ships no `probe_sandbox/0`.
+  A host grader launches one sandbox with `SandboxProbe.probe/2` through
+  `SandboxProbe.mechanism/0` and prints the verdict with `SandboxProbe.report/1`.
 - Hosting resources are tenant-scoped through `Lagrange.Resource`. A
   cross-tenant sweep reads with `authorize?: false` through
   `Lagrange.Resource.PlatformRepo` and stays an idempotent system action.
@@ -37,7 +47,8 @@
 - Stand in for a sandbox mechanism with `Lagrange.Hosting.Test.Mechanism`
   (`Mechanism.install/2`, or `@tag given: [:sandbox]` / `[sandbox: :failing]`)
   rather than a hand-written module: it is owner-scoped, so it runs
-  `async: true`. Read what it was handed with `Mechanism.calls/0`,
+  `async: true`. Build the sandbox it is handed with `Mechanism.sandbox/1`;
+  it answers `Mechanism.call/5` in the test's node. Read what it was handed with `Mechanism.calls/0`,
   `Mechanism.calls/1` and `Mechanism.last/1`; drive failures with
   `Mechanism.fail_next/2`, `Mechanism.heal/0` and `Mechanism.set_status/2`,
   and read state with `Mechanism.status_of/1` and `Mechanism.installed?/0`.

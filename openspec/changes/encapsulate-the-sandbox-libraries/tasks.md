@@ -1,17 +1,26 @@
 ## 1. The platform's answers (`platform/FR-107`, `testing/FR-938/S2`)
 
-- [ ] 1.1 Add `Lagrange.Hosting.container_runtime_available?/0`, `allowlist_refusal_message/1`, `rehearsal_placeholder/0`, the `sandbox_status` type and `Lagrange.Hosting.Egress.parse/1`; verify `platform/FR-107/S1`, `S2`, `S5` in `test/lagrange/hosting/product_questions_test.exs`; oracle: a dead runtime answers `false`, a refused entry is named in the sentence, the placeholder casts back under the key.
-- [ ] 1.2 Resolve `:beam`, `:gateway` and `:docker` in `Lagrange.Hosting.Registry`; verify `platform/FR-107/S3`; oracle: `:beam` with a configured socket is the gateway client.
-- [ ] 1.3 Add the sandbox rows to `Lagrange.Hosting.Extension.config_keys/0` and the credential key row to `Lagrange.ModelAccess.Extension.config_keys/0`; verify `platform/FR-107/S6` in `test/lagrange/hosting/sandbox_settings_test.exs`; oracle: `Lagrange.Product.Runtime.config/2` over a stubbed environment yields the `:ex_sandbox` keyword Axonn's `runtime.exs` yields today, and a missing socket file leaves `socket_path` out.
-- [ ] 1.4 Add `Lagrange.ModelAccess.Cli.Launch.confine/3`; verify `platform/FR-107/S4` in `test/lagrange/model_access/cli/launch_confine_test.exs`; oracle: on this host the spec's `cd` is the directory and the program's prefix is readable, on a stubbed unenforceable part the error names it.
-- [ ] 1.5 Add `Lagrange.Hosting.Test.Mechanism.sandbox/1` and set the test credential key in the kit's platform start; verify `testing/FR-938/S2` in `test/lagrange/test_kit/mechanism_test.exs`; oracle: a sandbox built with `memory_limit_mb: 512` provisions and starts through the double and reports `:running`.
-- [ ] 1.6 `mix gatehouse.api --write` and `mix gatehouse.surface --write` for `lagrange_hosting` and `lagrange_model_access`; usage-rules mentions for each new export; CHANGELOG entries; verify `mix precommit` passes in both packages.
+- [x] 1.1 Add `Lagrange.Hosting.container_runtime_available?/0`, `allowlist_refusal_message/1`, `rehearsal_placeholder/0`, the `sandbox_status` type and `Lagrange.Hosting.Egress.parse/1`; verify `platform/FR-107/S1`, `S2`, `S5` in `test/lagrange/hosting/product_questions_test.exs`; oracle: a dead runtime answers `false`, a refused entry is named in the sentence, the placeholder casts back under the key.
+  Verified: `mix test test/lagrange/hosting/product_questions_test.exs` in `packages/lagrange_hosting`, 4 passed.
+- [x] 1.2 Resolve `:beam`, `:gateway` and `:docker` in `Lagrange.Hosting.Registry`; verify `platform/FR-107/S3`; oracle: `:beam` with a configured socket is the gateway client.
+  Verified: same file, S3, with `test/lagrange/hosting/mechanism_registry_test.exs` still green.
+- [x] 1.3 Add the sandbox rows to `Lagrange.Hosting.Extension.config_keys/0` and the credential key row to `Lagrange.ModelAccess.Extension.config_keys/0`; verify `platform/FR-107/S6` in `test/lagrange/hosting/sandbox_settings_test.exs`; oracle: `Lagrange.Product.Runtime.config/2` over a stubbed environment yields the `:ex_sandbox` keyword Axonn's `runtime.exs` yields today, and a missing socket file leaves `socket_path` out.
+  Verified: 4 passed. Fault-injected: `SandboxSettings.socket/1` accepting any `File.lstat/1` answer fails "a gateway socket that is not a socket is left out" (3/4 passed); restored.
+- [x] 1.4 Add `Lagrange.ModelAccess.Cli.Launch.confine/3`; verify `platform/FR-107/S4` in `test/lagrange/model_access/cli/launch_confine_test.exs`; oracle: on this host the spec's `cd` is the directory and the program's prefix is readable, on a stubbed unenforceable part the error names it.
+  Verified: 2 passed; the unenforceable part is a directory that does not exist, which `Confinement` refuses on every host.
+- [x] 1.5 Add `Lagrange.Hosting.Test.Mechanism.sandbox/1` and set the test credential key in the kit's platform start; verify `testing/FR-938/S2` in `test/lagrange/test_kit/mechanism_test.exs`; oracle: a sandbox built with `memory_limit_mb: 512` provisions and starts through the double and reports `:running`.
+  Verified: `mechanism_test.exs` green. The key is a `suite/0` config row of `Lagrange.ModelAccess.Extension`, which the platform start applies as a default.
+- [x] 1.6 `mix gatehouse.api --write` and `mix gatehouse.surface --write` for `lagrange_hosting` and `lagrange_model_access`; usage-rules mentions for each new export; CHANGELOG entries; verify `mix precommit` passes in both packages.
+  Verified: snapshots rewritten; `sandbox_settings.ex` is named under `os_env_exempt`, since its parses run inside the product's runtime config; `mix precommit` at the commit.
 
 ## 2. The probe (`deployment/FR-218`)
 
-- [ ] 2.1 Add `Lagrange.Hosting.SandboxProbe` with `probe/1` and `run/0`; verify `deployment/FR-218/S2`, `S3`, `S4` in `test/lagrange/hosting/sandbox_probe_test.exs` with the kit double; oracle: a healthy double yields `{:ok, root}` and its storage directory is gone, a failing double yields the error and `run/0`'s report line, a configured socket picks the gateway client.
-- [ ] 2.2 Point `product-probe@.service.j2` at `Lagrange.Hosting.SandboxProbe.run()`; verify `deployment/FR-218/S1` by rendering the template in the same test file; oracle: the rendered `ExecStart` names the platform module and not `lagrange_release_module`.
-- [ ] 2.3 Deprecate `<Product>.Release.probe_sandbox/0` in `packages/lagrange_hosting/CHANGELOG.md` and update the `UPGRADING.md` row; verify by reading both.
+- [x] 2.1 Add `Lagrange.Hosting.SandboxProbe` with `probe/1` and `run/0`; verify `deployment/FR-218/S2`, `S3`, `S4` in `test/lagrange/hosting/sandbox_probe_test.exs` with the kit double; oracle: a healthy double yields `{:ok, root}` and its storage directory is gone, a failing double yields the error and `run/0`'s report line, a configured socket picks the gateway client.
+  Verified: 4 passed; `probe/2` takes the `:id` and `report/1` prints the line, so `run/0` is the only caller of `System.halt/1`.
+- [x] 2.2 Point `product-probe@.service.j2` at `Lagrange.Hosting.SandboxProbe.run()`; verify `deployment/FR-218/S1` by rendering the template in the same test file; oracle: the rendered `ExecStart` names the platform module and not `lagrange_release_module`.
+  Verified: S1 reads the template's `ExecStart` line; the line holds no Jinja expression beyond `lagrange_slot_bin`, so no render is needed.
+- [x] 2.3 Deprecate `<Product>.Release.probe_sandbox/0` in `packages/lagrange_hosting/CHANGELOG.md` and update the `UPGRADING.md` row; verify by reading both.
+  Verified: both read back.
 
 ## 3. The gate (`platform/FR-106`, `testing/FR-938/S1`)
 

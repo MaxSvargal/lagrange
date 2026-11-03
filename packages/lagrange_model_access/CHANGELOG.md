@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.ModelAccess.Cli.Launch.confine/3` confines a host program to one directory with no network (`platform/FR-107/S4`). The extension's rows carry `SANDBOX_CREDENTIAL_KEY`, required of a release, and its `suite/0` sets the suite's credential key; a product drops its `config :ash_sandbox` lines.
 - A `credential_key` boot check fails the doctor on a `SANDBOX_CREDENTIAL_KEY` the boot would refuse, with the boot's own rule and no part of the value (`platform/FR-073`).
 - The extension's `suite/0` names the suite's fakes, and its defaults sit in the package (`platform/FR-079`).
 - The MCP server is named after the product (`model-access/FR-059`); stored `mcp__axonn__say` events still read as narration.

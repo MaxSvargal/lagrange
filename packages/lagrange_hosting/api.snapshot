@@ -171,6 +171,7 @@ fun Lagrange.Hosting.Destroy.destroy_sandbox/2
 fun Lagrange.Hosting.Egress.allowed_for/1
 fun Lagrange.Hosting.Egress.apply/1
 fun Lagrange.Hosting.Egress.enforced?/1
+fun Lagrange.Hosting.Egress.parse/1
 fun Lagrange.Hosting.FullstackImage.Builder.run/0
 fun Lagrange.Hosting.FullstackImage.Builder.run/1
 fun Lagrange.Hosting.FullstackImage.bake_digest/0
@@ -366,8 +367,10 @@ fun Lagrange.Hosting.RefusalCollector.start_link/1
 fun Lagrange.Hosting.Registry.derive_stack/0
 fun Lagrange.Hosting.Registry.fetch!/1
 fun Lagrange.Hosting.Registry.fetch/1
+fun Lagrange.Hosting.Registry.gateway_socket/0
 fun Lagrange.Hosting.Registry.mechanisms/0
 fun Lagrange.Hosting.Registry.required_callbacks/0
+fun Lagrange.Hosting.Registry.resolve/1
 fun Lagrange.Hosting.Registry.stacks/0
 fun Lagrange.Hosting.ReservedAddress.address/1
 fun Lagrange.Hosting.ReservedAddress.class/1
@@ -507,6 +510,16 @@ fun Lagrange.Hosting.Routing.release_environment_domains/1
 fun Lagrange.Hosting.Routing.release_environment_domains/2
 fun Lagrange.Hosting.Routing.tenant_id_from_frame_hostname/1
 fun Lagrange.Hosting.Routing.tenant_id_from_frame_hostname/2
+fun Lagrange.Hosting.SandboxProbe.mechanism/0
+fun Lagrange.Hosting.SandboxProbe.probe/1
+fun Lagrange.Hosting.SandboxProbe.probe/2
+fun Lagrange.Hosting.SandboxProbe.report/1
+fun Lagrange.Hosting.SandboxProbe.run/0
+fun Lagrange.Hosting.SandboxSettings.exec_env/1
+fun Lagrange.Hosting.SandboxSettings.exec_path/1
+fun Lagrange.Hosting.SandboxSettings.extra_ro_binds/1
+fun Lagrange.Hosting.SandboxSettings.mechanisms/1
+fun Lagrange.Hosting.SandboxSettings.socket/1
 fun Lagrange.Hosting.Sandboxes.fail_next_releases/3
 fun Lagrange.Hosting.Sandboxes.release/1
 fun Lagrange.Hosting.Sandboxes.running?/1
@@ -594,6 +607,8 @@ fun Lagrange.Hosting.Test.Generators.environment/0
 fun Lagrange.Hosting.Test.Generators.environment/1
 fun Lagrange.Hosting.Test.Generators.project/0
 fun Lagrange.Hosting.Test.Generators.project/1
+fun Lagrange.Hosting.Test.Mechanism.call/4
+fun Lagrange.Hosting.Test.Mechanism.call/5
 fun Lagrange.Hosting.Test.Mechanism.calls/0
 fun Lagrange.Hosting.Test.Mechanism.calls/1
 fun Lagrange.Hosting.Test.Mechanism.fail_next/1
@@ -604,6 +619,8 @@ fun Lagrange.Hosting.Test.Mechanism.install/1
 fun Lagrange.Hosting.Test.Mechanism.install/2
 fun Lagrange.Hosting.Test.Mechanism.installed?/0
 fun Lagrange.Hosting.Test.Mechanism.last/1
+fun Lagrange.Hosting.Test.Mechanism.sandbox/0
+fun Lagrange.Hosting.Test.Mechanism.sandbox/1
 fun Lagrange.Hosting.Test.Mechanism.set_status/2
 fun Lagrange.Hosting.Test.Mechanism.status_of/1
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
@@ -644,6 +661,7 @@ fun Lagrange.Hosting.Workers.RestartApplication.request/1
 fun Lagrange.Hosting.Workers.RestartSandbox.restart/1
 fun Lagrange.Hosting.Workers.SampleGateways.sample/1
 fun Lagrange.Hosting.Workers.StartApplication.request/2
+fun Lagrange.Hosting.allowlist_refusal_message/1
 fun Lagrange.Hosting.announce_deployment/4
 fun Lagrange.Hosting.attach!/2
 fun Lagrange.Hosting.attach!/3
@@ -658,6 +676,7 @@ fun Lagrange.Hosting.backfill_attachments/2
 fun Lagrange.Hosting.capacity_percent/1
 fun Lagrange.Hosting.capacity_view/0
 fun Lagrange.Hosting.capacity_view/1
+fun Lagrange.Hosting.container_runtime_available?/0
 fun Lagrange.Hosting.default_idle_timeout_seconds/0
 fun Lagrange.Hosting.deployment_topic/2
 fun Lagrange.Hosting.destroy_sandbox/1
@@ -692,6 +711,7 @@ fun Lagrange.Hosting.record_start!/2
 fun Lagrange.Hosting.record_start!/3
 fun Lagrange.Hosting.record_start/2
 fun Lagrange.Hosting.record_start/3
+fun Lagrange.Hosting.rehearsal_placeholder/0
 fun Lagrange.Hosting.repair_sandbox/1
 fun Lagrange.Hosting.repair_sandbox/2
 fun Lagrange.Hosting.reserve/2
@@ -860,7 +880,9 @@ module Lagrange.Hosting.Routing.Verification
 module Lagrange.Hosting.Routing.Verify
 module Lagrange.Hosting.RoutingTargets
 module Lagrange.Hosting.SandboxCredential
+module Lagrange.Hosting.SandboxProbe
 module Lagrange.Hosting.SandboxRecord
+module Lagrange.Hosting.SandboxSettings
 module Lagrange.Hosting.Sandboxes
 module Lagrange.Hosting.Schema
 module Lagrange.Hosting.Script

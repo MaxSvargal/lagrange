@@ -55,8 +55,15 @@ config :lagrange_engine, Lagrange.Engine,
   `false`. `Transcription.OpenAI.provider/0` and `Transcription.OpenAI.opts/0`
   are the provider and the options a call takes.
 
+- `SANDBOX_CREDENTIAL_KEY` reaches `AshSandbox.EncryptedSecret` through the
+  name table, and a suite's key is the extension's; a product writes no
+  `config :ash_sandbox` line.
+
 Read settings through `Lagrange.ModelAccess.Config.of/1`, never
 `Application.get_env/3` in a new module.
+
+Confine a host program with `Lagrange.ModelAccess.Cli.Launch.confine/3`, never
+`ExSandbox.Hardening.Confinement` in a product (`platform/FR-107`).
 
 ## Credentials
 
