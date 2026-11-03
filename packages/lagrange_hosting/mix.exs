@@ -84,7 +84,7 @@ defmodule LagrangeHosting.MixProject do
       {:ash_sandbox, "~> 0.2"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "85ac91cc93ac48b811354e0f1365dc546b479fdf",
+       ref: "827dbad0f302cea0ad5f293270e4ed337ebd5fd5",
        override: true},
       {:oban, "~> 2.19"},
       {:postgrex, ">= 0.0.0"},
