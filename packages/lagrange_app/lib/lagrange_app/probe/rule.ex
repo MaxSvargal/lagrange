@@ -1,6 +1,6 @@
 defmodule LagrangeApp.Probe.Rule do
   @moduledoc """
-  The rule a probe finding broke, in one sentence (`agents/FR-550`).
+  The rule a probe finding broke, in one sentence.
   """
   @moduledoc tier: :internal
 

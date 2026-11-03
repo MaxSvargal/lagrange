@@ -45,6 +45,8 @@ defmodule Lagrange.Engine.Roles.Model do
   says so.
   """
 
+  require Ash.Query
+
   alias Lagrange.Engine
   alias Lagrange.Engine.Budget
   alias Lagrange.Engine.RunWorkspace
@@ -466,11 +468,7 @@ defmodule Lagrange.Engine.Roles.Model do
     end
   end
 
-  @doc """
-  The stage whose session a new stage of a role declaring
-  `resumes_role_session` resumes: the run's latest finished earlier stage
-  of the same role that announced one (`agents/FR-549`), or `nil`.
-  """
+  @doc false
   @spec sent_back_from(Context.t()) :: Stage.t() | nil
   def sent_back_from(
         %Context{
@@ -483,13 +481,18 @@ defmodule Lagrange.Engine.Roles.Model do
       when is_binary(run_id) and continuations in [0, nil] do
     if Pipelines.capability(run, role, :resumes_role_session) == true and
          not continues_plan?(context) do
+      query =
+        Lagrange.Engine.Stage
+        |> Ash.Query.filter(
+          id != ^id and role == ^role and not is_nil(finished_at) and
+            not is_nil(harness_session_id)
+        )
+        |> Ash.Query.sort(finished_at: :desc)
+        |> Ash.Query.limit(1)
+
       run_id
-      |> Engine.list_stages_for_run!(authorize?: false)
-      |> Enum.filter(
-        &(&1.id != id and &1.role == role and &1.finished_at != nil and
-            is_binary(&1.harness_session_id))
-      )
-      |> Enum.max_by(& &1.finished_at, DateTime, fn -> nil end)
+      |> Engine.list_stages_for_run!(authorize?: false, query: query)
+      |> List.first()
     end
   end
 

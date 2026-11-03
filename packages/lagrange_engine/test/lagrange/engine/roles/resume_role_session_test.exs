@@ -2,7 +2,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
   @moduledoc """
   A role declaring `resumes_role_session` starts a new stage in the session of
   the run's latest finished stage of the same role, and is sent only what
-  changed since (`agents/FR-549`); never another role's session (`agents/FR-288`).
+  changed since; never another role's session.
   """
   use Lagrange.Engine.Test.DataCase, async: true
 
@@ -49,7 +49,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     %{run: run, earlier: earlier}
   end
 
-  @tag subject: "agents/FR-549/S1"
+  @tag subject: "Lagrange.Engine.Roles.Model/resumes-earlier-session-sent-what-changed"
   test "a new stage of the role resumes the earlier session and is sent only what changed",
        %{run: run} do
     context = context(run, %{"outline" => @outline, "notes" => [%{"detail" => "cite Q3"}]})
@@ -64,7 +64,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     refute prompt =~ @task
   end
 
-  @tag subject: "agents/FR-549/S2"
+  @tag subject: "Lagrange.Engine.Roles.Model/rewritten-task-reaches-resumed-prompt"
   test "a task rewritten since the earlier stage reaches the resumed prompt", %{run: run} do
     context = context(run, %{"outline" => %{"title" => "Yearly"}})
 
@@ -74,7 +74,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert prompt =~ "The report's outline is titled Yearly."
   end
 
-  @tag subject: "agents/FR-549/S3"
+  @tag subject: "Lagrange.Engine.Roles.Model/refused-resume-sends-whole-brief"
   test "a launch whose resume was refused starts fresh and is sent the whole brief",
        %{run: run} do
     context = %{context(run, %{"outline" => @outline}) | fresh?: true}
@@ -88,7 +88,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
     assert prompt =~ "The report's outline is titled Quarterly."
   end
 
-  @tag subject: "agents/FR-288"
+  @tag subject: "Lagrange.Engine.Roles.Model/never-resumes-another-role"
   test "a stage of another role finished later is never resumed", %{run: run} do
     finished(run, :say, 1, %{}, "say-1", base("Say it."))
 
