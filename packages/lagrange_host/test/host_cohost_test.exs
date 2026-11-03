@@ -312,6 +312,111 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-202/S13" do
+    @describetag scenario: "deployment/FR-202/S13"
+
+    @tag subject: "deployment/FR-202/S13"
+    test "a guest writes and loads no profile", %{tmp_dir: root} do
+      profiles = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "confinement",
+          "tasks_from" => "apparmor_profiles.yml"
+        }
+      }
+
+      dir = Path.join(root, "apparmor.d")
+      out = passed(root, guest(%{"lagrange_aa_dir" => dir}), tasks: [profiles])
+
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+      refute File.exists?(dir)
+    end
+
+    @tag subject: "deployment/FR-202/S13"
+    test "a guest's read-back drops to a second uid as its own account", %{tmp_dir: root} do
+      privsep =
+        role_file("confinement/tasks/rootless_sandbox.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.find(&(&1["name"] =~ "Dropping to a second uid"))
+
+      src = Path.join(root, "privsep.j2")
+      dest = Path.join(root, "privsep")
+      File.write!(src, privsep["ansible.builtin.command"])
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            src,
+            dest,
+            "@" <> role_file("confinement/defaults/main.yml"),
+            JSON.encode!(Map.put(guest(), "lagrange_release_name", "shop"))
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+
+      assert File.read!(dest) =~
+               ~r/-n shop unshare --user --map-auto --map-root-user setpriv --reuid=1000 --regid=1000 --clear-groups id -u$/
+    end
+  end
+
+  describe "deployment/FR-202/S14" do
+    @describetag scenario: "deployment/FR-202/S14"
+
+    defp attachments(root, files) do
+      dir = Path.join(root, "apparmor.d")
+      File.mkdir_p!(dir)
+
+      for {name, attach} <- files do
+        File.write!(Path.join(dir, name), """
+        abi <abi/4.0>,
+        include <tunables/global>
+        profile #{name} #{attach} flags=(unconfined) {
+          userns,
+        }
+        """)
+      end
+
+      check = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "confinement",
+          "tasks_from" => "apparmor_unshare_attachments.yml"
+        }
+      }
+
+      converge(root, owner(%{"lagrange_aa_dir" => dir}), tasks: [check])
+    end
+
+    @tag subject: "deployment/FR-202/S14"
+    test "two files attaching unshare refuse, naming each", %{tmp_dir: root} do
+      {out, status} =
+        attachments(root, [
+          {"demo-unshare", "/usr/bin/unshare"},
+          {"shop-unshare", "/usr/bin/unshare"},
+          {"bwrap", "/usr/bin/bwrap"}
+        ])
+
+      assert status != 0, out
+      assert out =~ "2 profile files attach /usr/bin/unshare"
+      assert out =~ Path.join([root, "apparmor.d", "demo-unshare"])
+      assert out =~ Path.join([root, "apparmor.d", "shop-unshare"])
+      refute out =~ Path.join([root, "apparmor.d", "bwrap"])
+    end
+
+    @tag subject: "deployment/FR-202/S14"
+    test "the owner's own file alone passes", %{tmp_dir: root} do
+      {out, status} =
+        attachments(root, [
+          {"demo-unshare", "/usr/bin/unshare"},
+          {"bwrap", "/usr/bin/bwrap"}
+        ])
+
+      assert status == 0, out
+    end
+  end
+
   test "both variables at once are refused", %{tmp_dir: root} do
     assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
              "owns the host or is its guest"

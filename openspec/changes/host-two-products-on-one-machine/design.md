@@ -382,6 +382,8 @@ Rejected.
 ### Decisions taken while building section 6
 
 - **Where a machine role's gate sits.** The prototype put a `when:` on each machine role's entry in the generated `site.yml`. That changes the file's bytes for every single-product host, which section 6 forbids. Each of `base`, `access`, `firewall` and `databases` instead wraps its own tasks in one block with `when: not lagrange_host_guest | bool`, and carries the manifest's `lagrange_host_guest` as a role default, because the `default` scenario imports a role without the manifest's vars. A guest skips every task of those roles and the site keeps its bytes. The guest's step in `molecule/cohost/steps/` imports the four roles, so the snapshot grades them.
+- **A guest's profiles.** `lagrange_aa_profile_files` defaults to `[]` for a guest, so its read and write of profile files touch nothing. Enabling `apparmor.service`, the load and the loaded read-back name the owner's profiles, so a guest skips them as one block. A guest keeps the read-backs that run as its own account, the bwrap namespace, the composed launch and the `setpriv` drop, and those pass through the owner's profiles.
+- **Where the attachment check runs.** It is the owner's first task in that block, before the load, so a stray file refuses before the owner's profile is loaded beside it. It greps `lagrange_aa_dir`, which defaults to `/etc/apparmor.d`, with the pattern the probe used, and lives in `apparmor_unshare_attachments.yml` so a test can run it on a fixture directory.
 
 ## Config rule
 

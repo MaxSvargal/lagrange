@@ -1,6 +1,6 @@
 - name: What the AppArmor profiles hold now, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (lagrange_aa_profile_files | map('regex_replace', '^', '/etc/apparmor.d/') | list) }}"
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (lagrange_aa_profile_files | map('regex_replace', '^', lagrange_aa_dir ~ '/') | list) }}"
   vars:
     lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
   register: lagrange_aa_files_now
@@ -10,38 +10,44 @@
 - name: The AppArmor profiles
   ansible.builtin.template:
     src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
-    dest: "/etc/apparmor.d/{{ item }}"
+    dest: "{{ lagrange_aa_dir }}/{{ item }}"
     owner: root
     group: root
     mode: "0644"
   loop: "{{ lagrange_aa_profile_files }}"
   when: >-
-    ('644:root:root:' ~ (lookup('ansible.builtin.template', (item | regex_replace('^' ~ lagrange_product, 'product')) ~ '.j2') | hash('sha1')) ~ '  ' ~ '/etc/apparmor.d/' ~ item) not in lagrange_aa_files_now.stdout_lines | default([])
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', (item | regex_replace('^' ~ lagrange_product, 'product')) ~ '.j2') | hash('sha1')) ~ '  ' ~ lagrange_aa_dir ~ '/' ~ item) not in lagrange_aa_files_now.stdout_lines | default([])
 
-- name: Enable apparmor.service so it loads the profiles at boot
-  ansible.builtin.systemd_service:
-    name: apparmor.service
-    enabled: true
-    state: started
+- name: The kernel's profiles, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: One profile attaches unshare
+      ansible.builtin.import_tasks: apparmor_unshare_attachments.yml
 
-- name: A profile file not loaded in the kernel is loaded, then the kernel's profiles read once
-  ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_aa_load, 'sh', 'check' if ansible_check_mode else 'apply', '/etc/apparmor.d/' ~ lagrange_product ~ '-bwrap', 'bwrap', '/etc/apparmor.d/' ~ lagrange_product ~ '-unshare', lagrange_product ~ '-unshare'] }}"
-  vars:
-    lagrange_aa_load: >-
-      p=/sys/kernel/security/apparmor/profiles; mode=$1; shift;
-      while [ $# -gt 0 ]; do
-      if [ "$mode" = apply ] && ! grep -q "^$2 " "$p" 2>/dev/null; then
-      apparmor_parser -r -W "$1" || exit 1; echo "loaded $2"; fi;
-      shift 2; done;
-      sed 's/^/profile /' "$p" 2>/dev/null; true
-  register: lagrange_aa_loaded
-  changed_when: lagrange_aa_loaded.stdout_lines | select('match', '^loaded ') | list | length > 0
-  check_mode: false
+    - name: Enable apparmor.service so it loads the profiles at boot
+      ansible.builtin.systemd_service:
+        name: apparmor.service
+        enabled: true
+        state: started
 
-- name: Read-back, both profiles are loaded in the kernel
-  ansible.builtin.assert:
-    that: lagrange_aa_loaded.stdout_lines | default([]) | select('match', '^profile ' ~ item ~ ' ') | list | length > 0
-    fail_msg: "{{ item }} AppArmor profile is not loaded in the kernel"
-    quiet: true
-  loop: [bwrap, "{{ lagrange_product }}-unshare"]
+    - name: A profile file not loaded in the kernel is loaded, then the kernel's profiles read once
+      ansible.builtin.command:
+        argv: "{{ ['sh', '-c', lagrange_aa_load, 'sh', 'check' if ansible_check_mode else 'apply', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap', 'bwrap', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-unshare', lagrange_product ~ '-unshare'] }}"
+      vars:
+        lagrange_aa_load: >-
+          p=/sys/kernel/security/apparmor/profiles; mode=$1; shift;
+          while [ $# -gt 0 ]; do
+          if [ "$mode" = apply ] && ! grep -q "^$2 " "$p" 2>/dev/null; then
+          apparmor_parser -r -W "$1" || exit 1; echo "loaded $2"; fi;
+          shift 2; done;
+          sed 's/^/profile /' "$p" 2>/dev/null; true
+      register: lagrange_aa_loaded
+      changed_when: lagrange_aa_loaded.stdout_lines | select('match', '^loaded ') | list | length > 0
+      check_mode: false
+
+    - name: Read-back, both profiles are loaded in the kernel
+      ansible.builtin.assert:
+        that: lagrange_aa_loaded.stdout_lines | default([]) | select('match', '^profile ' ~ item ~ ' ') | list | length > 0
+        fail_msg: "{{ item }} AppArmor profile is not loaded in the kernel"
+        quiet: true
+      loop: [bwrap, "{{ lagrange_product }}-unshare"]
