@@ -81,6 +81,75 @@ defmodule Lagrange.Hosting.SandboxProbe do
     :error
   end
 
+  @typedoc "One row of `capabilities/0`."
+  @type capability :: %{
+          name: atom(),
+          available: boolean(),
+          gating: boolean(),
+          detail: String.t()
+        }
+
+  @typedoc "The host's capability table: the gating rows that are not available are `blocking`."
+  @type capability_report :: %{
+          tier: String.t(),
+          capabilities: [capability()],
+          blocking: [atom()]
+        }
+
+  @doc false
+  @spec capabilities() :: capability_report()
+  def capabilities do
+    gating = ExSandbox.Capability.gating_defaults()
+
+    rows =
+      for report <- ExSandbox.Capability.check_all(),
+          do: %{
+            name: report.name,
+            available: report.available?,
+            gating: report.name in gating,
+            detail: report.detail
+          }
+
+    blocking = for row <- rows, row.gating and not row.available, do: row.name
+    %{tier: ExSandbox.Hardening.tier(), capabilities: rows, blocking: blocking}
+  end
+
+  @doc false
+  @spec report_capabilities(capability_report()) :: :ok | :error
+  def report_capabilities(%{tier: tier, capabilities: rows, blocking: blocking}) do
+    IO.puts("tier: #{tier}\n")
+
+    for row <- rows do
+      mark = if row.available, do: "ok ", else: "NO "
+      gate = if row.gating, do: "gating", else: "      "
+      IO.puts("  #{mark} #{gate}  #{row.name}")
+      IO.puts("                 #{row.detail}")
+    end
+
+    IO.puts("")
+
+    if blocking == [] do
+      IO.puts("this host can confine: every gating capability is available")
+    else
+      IO.puts("this host CANNOT confine; missing, and gating: #{Enum.join(blocking, ", ")}")
+      :error
+    end
+  end
+
+  @doc """
+  What the library finds on this host (`deployment/FR-219/S2`), from a release
+  `eval`: the hardening tier, one row per capability marked `ok` or `NO` and
+  `gating` when a mechanism is gated on it by default, then the verdict. Halts
+  1 when a gating capability is missing.
+  """
+  @spec run_capabilities() :: :ok
+  def run_capabilities do
+    case report_capabilities(capabilities()) do
+      :ok -> :ok
+      :error -> System.halt(1)
+    end
+  end
+
   defp storage(sandbox) do
     case Lagrange.Config.get_env(:ex_sandbox, :beam, [])[:storage_root] do
       root when is_binary(root) -> Path.join(root, sandbox.id)

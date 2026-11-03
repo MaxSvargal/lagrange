@@ -62,4 +62,29 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
     with_config(:ex_sandbox, gateway_client: [socket_path: "/run/ex-sandbox/gateway.sock"])
     assert SandboxProbe.mechanism() == ExSandbox.Mechanism.Gateway
   end
+
+  @tag scenario: "deployment/FR-219/S2"
+  test "a missing gating capability prints NO on its row and the verdict is an error" do
+    answer = SandboxProbe.capabilities()
+    assert Enum.map(answer.capabilities, & &1.name) == ExSandbox.Capability.known()
+
+    assert answer.blocking ==
+             for(row <- answer.capabilities, row.gating and not row.available, do: row.name)
+
+    missing = %{
+      answer
+      | capabilities: [
+          %{name: :user_namespaces, available: false, gating: true, detail: "clone refused"},
+          %{name: :landlock, available: true, gating: false, detail: "ABI 4"}
+        ],
+        blocking: [:user_namespaces]
+    }
+
+    {verdict, out} = with_io(fn -> SandboxProbe.report_capabilities(missing) end)
+    assert verdict == :error
+    assert out =~ "tier: #{answer.tier}"
+    assert out =~ "NO  gating  user_namespaces\n                 clone refused"
+    assert out =~ ~r/ok\s+landlock/
+    assert out =~ "this host CANNOT confine; missing, and gating: user_namespaces"
+  end
 end

@@ -26,6 +26,8 @@
   `Lagrange.Hosting.SandboxProbe.run/0`; a product ships no `probe_sandbox/0`.
   A host grader launches one sandbox with `SandboxProbe.probe/2` through
   `SandboxProbe.mechanism/0` and prints the verdict with `SandboxProbe.report/1`.
+  `mix host.probe --capabilities` evaluates `SandboxProbe.run_capabilities/0`
+  on the host as the serving account, which prints the capability table.
 - Hosting resources are tenant-scoped through `Lagrange.Resource`. A
   cross-tenant sweep reads with `authorize?: false` through
   `Lagrange.Resource.PlatformRepo` and stays an idempotent system action.

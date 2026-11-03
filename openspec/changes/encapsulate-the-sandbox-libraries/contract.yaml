@@ -56,8 +56,8 @@ scenarios:
     test: test/host_gateway_test.exs
     app: lagrange_host
   - id: deployment/FR-219/S2
-    test: test/host_probe_capabilities_test.exs
-    app: lagrange_host
+    test: test/lagrange/hosting/sandbox_probe_test.exs
+    app: lagrange_hosting
   - id: testing/FR-938/S1
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen

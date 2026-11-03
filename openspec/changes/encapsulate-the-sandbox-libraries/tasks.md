@@ -35,8 +35,10 @@
 
 ## 4. The host tasks (`deployment/FR-219`)
 
-- [ ] 4.1 Add `packages/lagrange_host/priv/bin/gateway-switch.sh` from Axonn's branch and `mix host.gateway` over `LagrangeHost.Remote`; verify `deployment/FR-219/S1` in `test/host_gateway_test.exs` with a stubbed `systemctl` and sandbox-launch; oracle: a passing probe enables the unit and prints `relaunched N of M`, a failing probe disables it and writes `degraded`.
-- [ ] 4.2 Add `Lagrange.Hosting.SandboxProbe.capabilities/0` and `mix host.probe --capabilities`; verify `deployment/FR-219/S2` in `test/host_probe_capabilities_test.exs`; oracle: a missing gating capability prints `NO` on its row and exits 1.
+- [x] 4.1 Add `packages/lagrange_host/priv/bin/gateway-switch.sh` from Axonn's branch and `mix host.gateway` over `LagrangeHost.Remote`; verify `deployment/FR-219/S1` in `test/host_gateway_test.exs` with a stubbed `systemctl` and sandbox-launch; oracle: a passing probe enables the unit and prints `relaunched N of M`, a failing probe disables it and writes `degraded`.
+  Verified: 3 passed; fault-injected: dropping the `degraded` outcome write fails "a failing probe disables the unit and records degraded" alone (2/3), restored. The script's cgroup root, run root, unit, launch tool and relaunch window are `LAGRANGE_*` variables, so the test runs it against a temporary tree with `systemctl`, `id`, `flock` and the launch tool stubbed on `PATH`.
+- [x] 4.2 Add `Lagrange.Hosting.SandboxProbe.capabilities/0` and `mix host.probe --capabilities`; verify `deployment/FR-219/S2` in `test/host_probe_capabilities_test.exs`; oracle: a missing gating capability prints `NO` on its row and exits 1.
+  Verified: 5 passed in `sandbox_probe_test.exs`. The rows and the verdict are printed by `SandboxProbe.report_capabilities/1`, which `run_capabilities/0` evaluates on the host, so `S2` moved to `lagrange_hosting` (contract updated); fault-injected: a verdict of `:ok` with a missing gating capability fails `S2` alone (4/5), restored; `test/host_probe_capabilities_test.exs` covers the host script's refusal without a release and the serving-account exec, and the task's exit-status mapping.
 
 ## 5. The products, at their next pin (a later lane, from the mapping in `design.md`)
 

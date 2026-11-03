@@ -8,6 +8,7 @@
 
 ### Changed
 
+- `mix host.gateway` switches the host's sandbox gateway to the build's locked ex_sandbox and relaunches the running sandboxes through it, and `mix host.probe --capabilities` prints the capability table the serving account sees (`deployment/FR-219`). Both run `priv/bin/gateway-switch.sh` and `priv/bin/probe-capabilities.sh` from the build's framework checkout, so a product's `ops/host/deploy.sh --gateway` and `ops/host/probe.sh` are unneeded and go at its next pin.
 - A restore drill no longer fires `fail-files-snapshot`. The hourly files snapshot only backs up; `forget` moves to the weekly `files-prune`, which applies the same retention before it prunes. Every restic step that takes a lock waits for it up to `lagrange_backup_restic_lock_wait` (6h), and a lock still held then fails the unit. `files-prune` signals as `files-prune`, so an hourly `ok` no longer clears its failure. Needs restic 0.16 or newer, which Ubuntu 24.04's package is.
 - The restore drill compares permanent tables only. A physical restore empties every unlogged table, so a row in one, such as `oban_peers` on any Oban product, no longer fails the drill.
 - `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).

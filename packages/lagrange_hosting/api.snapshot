@@ -515,6 +515,7 @@ fun Lagrange.Hosting.SandboxProbe.probe/1
 fun Lagrange.Hosting.SandboxProbe.probe/2
 fun Lagrange.Hosting.SandboxProbe.report/1
 fun Lagrange.Hosting.SandboxProbe.run/0
+fun Lagrange.Hosting.SandboxProbe.run_capabilities/0
 fun Lagrange.Hosting.SandboxSettings.exec_env/1
 fun Lagrange.Hosting.SandboxSettings.exec_path/1
 fun Lagrange.Hosting.SandboxSettings.extra_ro_binds/1
