@@ -23,7 +23,11 @@ defmodule Lagrange.Hosting.BootRecovery do
   | `:unknown`, an error, no answer in time | nothing: no repair it cannot reason about |
 
   Before that, whatever a mechanism runs that no live record claims is
-  stopped (`Lagrange.Hosting.Reconcile.stop_unclaimed/1`, `sandbox/FR-295`).
+  stopped (`Lagrange.Hosting.Reconcile.stop_unclaimed/1`, `sandbox/FR-295`),
+  and a `failed` row whose start a host capability refused, recorded under
+  the tenant's cause by an older release, is refiled under the host's
+  (`ColdStartWorker.refile_host_refusals/0`, `sandbox/FR-302`), so a repair
+  pass starts it again.
 
   ⚠️ `mark_starting` first, before anything else: while the row reads
   `running`, the route source hands the edge the dead port.
@@ -74,6 +78,11 @@ defmodule Lagrange.Hosting.BootRecovery do
     :ok = Lagrange.Hosting.Beam.Placements.register_local()
     stopped = Lagrange.Hosting.Reconcile.stop_unclaimed()
     if stopped > 0, do: Logger.warning("boot recovery: stopped #{stopped} unclaimed sandbox(es)")
+    refiled = ColdStartWorker.refile_host_refusals()
+
+    if refiled > 0,
+      do: Logger.warning("boot recovery: refiled #{refiled} host capability refusal(s)")
+
     records = serving()
 
     recovered =
