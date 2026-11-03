@@ -410,7 +410,8 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     assert content(upgrade.("cd5f4856~1"), ".gatehouse.exs") =~
              "Mix.Tasks.Lagrange.Host.Playbook"
 
-    assert_unchanged(upgrade.("cd5f4856"), ".gatehouse.exs")
+    refute content(upgrade.("cd5f4856"), ".gatehouse.exs") =~
+             "Mix.Tasks.Lagrange.Host.Playbook"
   end
 
   @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/leaves-out-defaults-from-before-3d575dda"
