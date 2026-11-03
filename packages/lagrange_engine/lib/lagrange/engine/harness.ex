@@ -49,7 +49,8 @@ defmodule Lagrange.Engine.Harness do
   @callback revoke(String.t() | nil) :: :ok
   @callback revoke_run(String.t()) :: :ok
   @callback lookup(String.t()) :: {:ok, grant()} | :error
-  @callback spend(String.t(), String.t()) :: :ok | {:over, pos_integer()}
+  @callback spend(String.t(), String.t()) ::
+              :ok | {:over, pos_integer(), %{String.t() => pos_integer()}}
 
   @callback decode(binary()) :: {:ok, map()} | {:error, :unparseable}
   @callback event(map()) :: Event.t()

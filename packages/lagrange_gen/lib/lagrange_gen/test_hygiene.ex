@@ -112,6 +112,20 @@ defmodule LagrangeGen.TestHygiene do
       since: "declare-test-setup-once"
     },
     %{
+      name: :sandbox,
+      match:
+        {:call,
+         for(
+           fun <- [:mode, :checkout, :checkin, :allow, :unboxed_run],
+           do: {Ecto.Adapters.SQL.Sandbox, fun}
+         )},
+      trees: :tests,
+      instead: "LagrangeTestKit's `sandbox:` option",
+      hint: "through the product's case template; the test kit owns checkout and mode",
+      anchor: "owner-per-test",
+      since: "cut-coder-rework"
+    },
+    %{
       name: :tmp_dir,
       match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
       trees: :tests,

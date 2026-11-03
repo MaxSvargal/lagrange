@@ -45,6 +45,8 @@ defmodule Lagrange.Engine.Roles.Model do
   says so.
   """
 
+  require Ash.Query
+
   alias Lagrange.Engine
   alias Lagrange.Engine.Budget
   alias Lagrange.Engine.RunWorkspace
@@ -133,7 +135,7 @@ defmodule Lagrange.Engine.Roles.Model do
   defp dispatch(context, :execute, prompt, opts) do
     result = launch_call(context, :execute, prompt, opts)
 
-    if continues_plan?(context) and resume_refused?(result),
+    if (continues_plan?(context) or sent_back_from(context) != nil) and resume_refused?(result),
       do: launch_call(fresh(context), :execute, prompt, opts),
       else: result
   end
@@ -459,8 +461,42 @@ defmodule Lagrange.Engine.Roles.Model do
        do: id
 
   defp own_session(%Context{} = context) do
-    if continues_plan?(context), do: context.stage.harness_session_id
+    cond do
+      continues_plan?(context) -> context.stage.harness_session_id
+      stage = sent_back_from(context) -> stage.harness_session_id
+      true -> nil
+    end
   end
+
+  @doc false
+  @spec sent_back_from(Context.t()) :: Stage.t() | nil
+  def sent_back_from(
+        %Context{
+          fresh?: false,
+          resumed?: false,
+          run: %{id: run_id} = run,
+          stage: %{id: id, role: role, harness_session_id: nil, continuations: continuations}
+        } = context
+      )
+      when is_binary(run_id) and continuations in [0, nil] do
+    if Pipelines.capability(run, role, :resumes_role_session) == true and
+         not continues_plan?(context) do
+      query =
+        Lagrange.Engine.Stage
+        |> Ash.Query.filter(
+          id != ^id and role == ^role and not is_nil(finished_at) and
+            not is_nil(harness_session_id)
+        )
+        |> Ash.Query.sort(finished_at: :desc)
+        |> Ash.Query.limit(1)
+
+      run_id
+      |> Engine.list_stages_for_run!(authorize?: false, query: query)
+      |> List.first()
+    end
+  end
+
+  def sent_back_from(_context), do: nil
 
   @doc """
   Whether this launch is the execute call of a role declaring
@@ -484,7 +520,7 @@ defmodule Lagrange.Engine.Roles.Model do
   defp resume_refused?(_result), do: false
 
   defp fresh(%Context{stage: stage} = context),
-    do: %{context | stage: %{stage | harness_session_id: nil}}
+    do: %{context | fresh?: true, stage: %{stage | harness_session_id: nil}}
 
   # Off for a context with no run: the raw stream is a per-run decision.
   defp capture_raw_stream?(%Context{run: %{capture_raw_stream?: capture?}})

@@ -26,8 +26,12 @@ defmodule Mix.Tasks.Gatehouse.Registries do
       do: Mix.shell().info([:yellow, "registries: reported\n", Enum.join(reported, "\n")])
 
     case failing do
-      [] -> Mix.shell().info("registries: every declared key is used and every used key declared")
-      _ -> Mix.raise("registries:\n" <> Enum.join(failing, "\n"))
+      [] ->
+        Mix.shell().info("registries: every declared key is used and every used key declared")
+        Gatehouse.Gates.reported(reported)
+
+      _ ->
+        Mix.raise("registries:\n" <> Enum.join(failing, "\n"))
     end
   end
 end

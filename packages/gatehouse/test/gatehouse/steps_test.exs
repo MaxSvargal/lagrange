@@ -52,16 +52,18 @@ defmodule Gatehouse.StepsTest do
     steps =
       Gates.steps(:precommit, gates: [precommit: [:compile, :format, :graph, {:hygiene, Advice}]])
 
-    assert Enum.map(steps, & &1.name) == ["compile", "format", "graph", "hygiene"]
+    assert Enum.map(steps, & &1.name) == ["compile", "format", "graph", "hygiene", "dead_paths"]
     assert Enum.at(steps, 2).needs == ["compile"]
     assert Enum.at(steps, 1).scope == "format"
-    assert List.last(steps).checks =~ "Advice"
+    assert Enum.at(steps, 3).checks =~ "Advice"
   end
 
   test "with no gates configured, prepush adds the affected tests to precommit's defaults" do
     names = fn gate -> Enum.map(Gates.steps(gate, []), & &1.name) end
-    assert names.(:precommit) == ["compile", "deps.unlock", "format", "quarantine"]
-    assert names.(:prepush) == names.(:precommit) ++ ["test.affected"]
+    assert names.(:precommit) == ["compile", "deps.unlock", "format", "quarantine", "dead_paths"]
+
+    assert names.(:prepush) ==
+             ["compile", "deps.unlock", "format", "quarantine", "test.affected", "dead_paths"]
   end
 
   test "a gate module's steps and table sections" do
@@ -85,7 +87,7 @@ defmodule Gatehouse.StepsTest do
   end
 
   test "the tier step holds the product's ceiling file" do
-    assert [step] = Gates.steps(:precommit, gates: [precommit: [:tier]])
+    assert [step, _dead_paths] = Gates.steps(:precommit, gates: [precommit: [:tier]])
     assert step.name == "tier"
 
     assert step.command ==
