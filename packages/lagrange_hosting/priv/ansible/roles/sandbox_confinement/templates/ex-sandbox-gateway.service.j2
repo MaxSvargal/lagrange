@@ -13,6 +13,7 @@ Environment=LANG=C.UTF-8
 Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_uid }}/bus
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway start
+LimitNOFILE=65536
 KillSignal=SIGTERM
 Restart=on-failure
 RestartSec=5

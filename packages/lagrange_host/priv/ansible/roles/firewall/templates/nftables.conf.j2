@@ -28,17 +28,22 @@ table inet filter {
 		# *whose* ruleset is in force, not whether any is.
 		counter comment "{{ lagrange_product }}-managed-ruleset"
 
+		# Loopback. Both PostgreSQL clusters, pgbouncer and the Caddy admin
+		# socket are reached this way or over a unix socket, and that is the
+		# reason none of them appears as a dport rule.
+		#
+		# deployment/FR-071: ahead of the conntrack rules. An idle loopback
+		# connection outlives its conntrack entry, and its FIN then reads as
+		# invalid. Dropped, epmd never sees a node exit and refuses that node's
+		# name from then on.
+		iif lo accept
+
 		# Return traffic for connections this host opened. The platform's
 		# outbound calls, apt, and the CI runner's poll all live here - none
 		# of them needs an inbound rule, which is why no rule below mentions
 		# them. Anyone proposing one should be asked why.
 		ct state established,related accept
 		ct state invalid drop
-
-		# Loopback. Both PostgreSQL clusters, pgbouncer and the Caddy admin
-		# socket are reached this way or over a unix socket, and that is the
-		# reason none of them appears as a dport rule.
-		iif lo accept
 
 		# ICMP is not optional. Dropping echo-request is folklore; dropping
 		# fragmentation-needed breaks path MTU discovery and produces hangs
