@@ -23,4 +23,7 @@
 - [x] 2.4 Count nothing running as an exit only on two polls in a row; verify `sandbox/FR-304/S5`; oracle: the start worker against the mechanism double, whose first poll after the start reads no process while the address starts listening.
   Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/application_liveness.ex -- the first missed poll answered `{:error, :exited}`
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/application_failure_test.exs -- "one poll that finds nothing running does not settle a start failed"
-- [ ] 2.5 Record the outcome as `:application_failed` once `ash_sandbox` ships it in its closed set; oracle: S1, S2 and S4 assert the cause.
+- [x] 2.5 Record the outcome as `:application_failed` once `ash_sandbox` ships it in its closed set; oracle: S1, S2 and S4 assert the cause.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/application_liveness.ex -- the settle's `reason: :application_failed` became `:resource_cap`
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/application_failure_test.exs -- "an application that exits after its start settles failed with its log"
+  Result: S1, S2 and S4 failed. With `classify(:not_answering)` in `RestartApplication` put back to `:resource_cap`, S2 failed on its operation record.

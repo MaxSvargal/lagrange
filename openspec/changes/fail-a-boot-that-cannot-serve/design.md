@@ -54,15 +54,18 @@ read, and stops being restarted.
   running counts as an exit only on two polls in a row. A compile failure in a server that still runs keeps
   its old outcome: that is the owner's preview, read through
   `build_state/1` (`studio/FR-008`).
-- **`:application_failed` for the cause, `:resource_cap` until it ships.**
-  `:resource_cap` means a tenant over its own limit, and products show it
-  to owners that way. The set is closed in `ash_sandbox`
-  (`RegistryTemplate` and `OperationRecordTemplate`), so the new cause
-  needs a release of it. Both are outside
-  `ColdStartWorker.host_causes/0`, so nothing relaunches the sandbox
-  either way. The column is text, so the cause needs no migration.
-  Provision's tagged causes are untouched: no mechanism reports an
-  application failure.
+- **`:application_failed` for the cause.** `:resource_cap` means a tenant
+  over its own limit, and products show it to owners that way. The set is
+  closed in `ash_sandbox` (`RegistryTemplate` and
+  `OperationRecordTemplate`), and its `v0.2.1` adds the cause. Lagrange
+  takes `ash_sandbox` by git tag, as it takes `ex_sandbox`, and the git
+  `ex_sandbox` override covers the Hex `~> 1.2` that `ash_sandbox` asks
+  for. The cause is outside `ColdStartWorker.host_causes/0`, so nothing
+  relaunches the sandbox. The column is text, so the cause needs no
+  migration. Provision's tagged causes are untouched: no mechanism
+  reports an application failure. The other `:resource_cap` writes, a
+  repair declined and a start failed on a sandbox the mechanism reports
+  `:unknown`, stay: they read the sandbox, not its application.
 - **The fold in the gateway's report, for non-host causes only.** Axonn's
   plug reads `state` first, and `:running` sends it to the missing-route
   answer. A host-cause record whose compute runs keeps its old report.
