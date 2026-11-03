@@ -17,11 +17,11 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: where a guide panel lies while its region moves.
+None. Where the panel lies while its region moves is layout geometry, which no Lagrange test asserts, so the change states no requirement.
 
 ## Impact
 
-- `lagrange_web_kit`: `LagrangeWeb.Shell.UI.GuidePanel`'s hook; a browser test under the `:playwright` tier that opens the kit's compiled hook in headless Chromium.
+- `lagrange_web_kit`: `LagrangeWeb.Shell.UI.GuidePanel`'s hook. No test.
 - Axonn: the panel follows the canvas on the phone tier at its next pin. No code change.
 - Reelsberry: no code change.
 
@@ -29,7 +29,7 @@ None.
 
 - Following a region that moves for any other reason without resizing: a scroll of an ancestor, or a sibling's layout change that shifts it.
 - Moving the guide panel's placement CSS into the kit. It stays with the product.
-- A browser harness for the whole kit. The test drives one page over the DevTools protocol.
+- A test of the panel's geometry or motion, and a browser harness for one.
 
 ## Consumers
 
