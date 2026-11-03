@@ -43,7 +43,7 @@ product LagrangeTestKit.TenantIsolation.assert_isolated/2
 product LagrangeTestKit.on?/1
 test-only LagrangeTestKit.Database.url_for/3
 test-only LagrangeTestKit.NetworkGuard.install/1
-env lib/lagrange_test_kit.ex 5
+env lib/lagrange_test_kit.ex 4
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
 env lib/lagrange_test_kit/ports.ex 1

@@ -59,6 +59,10 @@ defmodule Gatehouse.OpenSpec do
   @impl true
   def validate(section), do: Keyword.validate!(section, @defaults)
 
+  @impl true
+  def paths,
+    do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
+
   @doc "The `openspec:` section under `root` with its defaults filled in."
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))

@@ -227,7 +227,6 @@ fun LagrangeWeb.Shell.Rail.rail/1
 fun LagrangeWeb.Shell.Rail.rail_collapse_trigger/1
 fun LagrangeWeb.Shell.Rail.rail_expand_trigger/1
 fun LagrangeWeb.Shell.Rail.rail_overlay_trigger/1
-fun LagrangeWeb.Shell.Rail.rail_sheet_toggles/1
 fun LagrangeWeb.Shell.Rail.sessions_nav/1
 fun LagrangeWeb.Shell.Redraw.schedule/3
 fun LagrangeWeb.Shell.ResizeHandle.resize_handle/1

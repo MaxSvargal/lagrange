@@ -7,7 +7,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     a `usage_rules` configuration that builds the `lagrange-framework` skill,
     and `ash-framework` and `phoenix-framework` for a product that depends on
     them directly, from the dependencies' usage rules and syncs the OpenSpec skills of
-    `gatehouse_openspec`; `AGENTS.md`, with a `CLAUDE.md` that imports it; and
+    `gatehouse_openspec`; `AGENTS.md`, which says what the probe checks, with a
+    `CLAUDE.md` that imports it; and
     a `setup` alias that links the OpenSpec schemas and the git hooks of the
     resolved packages; the `precommit`, `prepush` and `openspec.check` aliases
     those hooks run, in the `test` environment; the `gatehouse` and
@@ -55,6 +56,31 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       openspec: [root: "openspec", trees: ["."]]
     ]
     """
+    @agents_md """
+    # Agents
+
+    ## The probe
+
+    The proof drives the application as a visitor would and prints one JSON
+    finding per fault. Its checks:
+
+    - `navigation`: every page is reachable by links from `/`.
+    - `link`: every link opens a page that answers.
+    - `empty`: every page renders without error text before anything is saved.
+    - `form`: every operation has its form, with a control for every required
+      input, on a page the router serves.
+    - `submit`: a correctly filled form saves and the page shows what was saved;
+      `blank` submits it with a required input left blank, which must be
+      refused on the page, keeping what was typed.
+    - `other_visitor`: no one changes, deletes or reads another visitor's rows.
+    - `toggle`: a click on a toggle saves the flipped value, still set after a reload.
+    - `delete`: a click on delete removes the row.
+
+    Every finding says what the probe did and what the rule is: `tried` is the
+    element it acted on and the event (`visit`, `follow`, `click`, `submit`, `read`),
+    with the row and parameters when there were any; `expected` is the rule the
+    result broke, in one sentence. Fix the application until the rule holds.
+    """
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -72,7 +98,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         nil -> {:ok, {:code, Sourceror.parse_string!(config)}}
         zipper -> {:ok, zipper}
       end)
-      |> Igniter.create_new_file("AGENTS.md", "# Agents\n", on_exists: :skip)
+      |> Igniter.create_new_file("AGENTS.md", @agents_md, on_exists: :skip)
       |> Igniter.create_new_file("CLAUDE.md", "@AGENTS.md\n", on_exists: :skip)
       |> Igniter.Project.TaskAliases.add_alias(:setup, ["deps.get"])
       |> then(

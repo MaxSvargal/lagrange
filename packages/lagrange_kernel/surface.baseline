@@ -15,6 +15,7 @@ dead Lagrange.Platform.Release.enable_operator/1
 dead Lagrange.Platform.Release.ensure_house_tenant/0
 dead Lagrange.Platform.Release.grant_role/2
 dead Lagrange.Platform.Release.rollback/2
+dead Lagrange.Platform.Supervisor.start_link/1
 dead Lagrange.Platform.Test.queues/0
 dead Lagrange.Platform.Test.surface/0
 dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
@@ -90,6 +91,7 @@ own-package Lagrange.Platform.Release.Database.own/2
 own-package Lagrange.Platform.Release.Database.revoke_public/1
 own-package Lagrange.Platform.Release.Database.roles/2
 own-package Lagrange.Platform.Release.Database.verify/1
+own-package Lagrange.Platform.Release.Template.build/3
 own-package Lagrange.Platform.Release.grant_role_message/3
 own-package Lagrange.Platform.Release.migrate/0
 own-package Lagrange.Platform.Release.own/0
@@ -200,7 +202,6 @@ product Lagrange.Platform.Migrations.migrate/3
 product Lagrange.Platform.Migrations.splits/0
 product Lagrange.Platform.Release.Database.role/3
 product Lagrange.Platform.Release.Database.with_conn/2
-product Lagrange.Platform.Release.Template.build/3
 product Lagrange.Platform.Release.Template.files/0
 product Lagrange.Platform.Release.commit/1
 product Lagrange.Platform.Release.fmt/1
@@ -208,7 +209,6 @@ product Lagrange.Platform.Release.operator_command/1
 product Lagrange.Platform.Release.roles/0
 product Lagrange.Platform.Release.run_steps/1
 product Lagrange.Platform.Release.steps/0
-product Lagrange.Platform.Supervisor.start_link/1
 product Lagrange.Product.Declaration.capabilities/0
 product Lagrange.Product.Declaration.channel_names/0
 product Lagrange.Product.Declaration.urgent_subjects/0

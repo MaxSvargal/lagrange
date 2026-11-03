@@ -5,12 +5,15 @@ defmodule Gatehouse.OpenSpec.Validity do
   re-implemented, with the schemas in `priv/openspec/schemas/` as the
   CLI's user tier, so a repository's own `openspec/schemas/<name>/`
   overrides them. ERROR level only, no `--strict`. `tolerated_invalid:` is
-  a ratchet: an entry that validates again is itself a finding.
+  a ratchet: an entry that validates again is itself a finding. A command that
+  cannot run is a finding too, since nothing was validated (`testing/FR-924`).
   """
 
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
+
+  @install "npm install -g @fission-ai/openspec"
 
   @impl true
   def findings(root) do
@@ -21,14 +24,11 @@ defmodule Gatehouse.OpenSpec.Validity do
         {:ok, failed} ->
           grade(failed, settings[:tolerated_invalid])
 
-        :no_cli ->
-          Mix.shell().info([
-            :yellow,
-            "note: `#{hd(settings[:validate])}` is not on PATH, so `#{Enum.join(settings[:validate], " ")}` did not run.",
-            :reset
-          ])
+        {:error, reason} ->
+          [%Finding{rule: "openspec validate", message: reason}]
 
-          []
+        :no_cli ->
+          [%Finding{rule: "openspec validate", message: absent(settings[:validate])}]
       end
     else
       []
@@ -37,22 +37,35 @@ defmodule Gatehouse.OpenSpec.Validity do
 
   @doc """
   The names (`change/<id>`, `spec/<capability>`) the validate command
-  rejects in the tree at `root`, or `:no_cli` when it is not on PATH.
+  rejects in the tree at `root`, `:no_cli` when it is not on PATH, or `{:error,
+  reason}` when it exits non-zero without rejecting anything.
   """
-  @spec failed_items(Path.t(), [String.t()]) :: {:ok, [String.t()]} | :no_cli
-  def failed_items(root, [command | args] \\ Gatehouse.OpenSpec.settings()[:validate]) do
+  @spec failed_items(Path.t(), [String.t()]) ::
+          {:ok, [String.t()]} | :no_cli | {:error, String.t()}
+  def failed_items(root, [command | args] = validate \\ Gatehouse.OpenSpec.settings()[:validate]) do
     if System.find_executable(command) do
-      {output, _status} =
+      {output, status} =
         System.cmd(command, args,
           cd: root,
           env: [{"XDG_DATA_HOME", Application.app_dir(:gatehouse_openspec, "priv")}],
           stderr_to_stdout: true
         )
 
-      {:ok, failed(output)}
+      case {failed(output), status} do
+        {[], status} when status != 0 ->
+          {:error, "`#{Enum.join(validate, " ")}` exited #{status}: #{String.trim(output)}"}
+
+        {items, _status} ->
+          {:ok, items}
+      end
     else
       :no_cli
     end
+  end
+
+  defp absent([command | _] = validate) do
+    "`#{command}` is not on PATH, so `#{Enum.join(validate, " ")}` did not run; " <>
+      "install it with `#{@install}`"
   end
 
   @doc false

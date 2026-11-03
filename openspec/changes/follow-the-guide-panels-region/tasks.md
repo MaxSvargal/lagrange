@@ -1,10 +1,6 @@
 ## 1. The hook
 
-- [x] 1.1 Follow the region while an animation targets it or an ancestor, and decide the sheet from layout widths; verify `web-shell/FR-412/S1`; oracle: the region's rect read in headless Chromium after the slide's animations finish.
-      Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/shell/ui/guide_panel.ex -- the `transitionrun` and `animationstart` listeners removed, so only a resize or a patch places the panel
-      Caught-by: packages/lagrange_web_kit/test/lagrange_web/shell/ui/guide_panel_motion_test.exs:73 -- "the panel follows its region when an ancestor slides without resizing"
-      Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/shell/ui/guide_panel.ex -- the sheet decided by `box.width <= el.offsetWidth` again
-      Caught-by: packages/lagrange_web_kit/test/lagrange_web/shell/ui/guide_panel_motion_test.exs:77 -- "the panel follows its region when an ancestor slides without resizing"
+- [x] 1.1 Follow the region while an animation targets it or an ancestor, and decide the sheet from layout widths, in `packages/lagrange_web_kit/lib/lagrange_web/shell/ui/guide_panel.ex`. Verify: `mix test test/lagrange_web/shell/ui/guide_panel_test.exs` in `packages/lagrange_web_kit` passes. The placement itself has no test.
 
 ## 2. Axonn
 

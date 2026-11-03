@@ -48,8 +48,8 @@ defmodule Gatehouse.Report do
       %{
         gate: gate,
         step: step,
-        catches: Enum.count(window, &(&1.status == "failed")),
-        runs: Enum.count(window, &(&1.status != "unaffected")),
+        catches: Enum.count(window, &(&1.status in ["failed", "warned"])),
+        runs: Enum.count(window, &(&1.status not in ["unaffected", "skipped"])),
         seconds: window |> Enum.map(& &1.seconds) |> Enum.sum(),
         first: first
       }

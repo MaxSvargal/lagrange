@@ -1054,39 +1054,5 @@ defmodule LagrangeWeb.Shell.Rail do
     """
   end
 
-  @doc """
-  The menu bar's Chat and History: the chat layer and the menu beneath it.
-  """
-  attr(:item_class, :any, required: true, doc: "The menu bar's item face.")
-
-  def rail_sheet_toggles(assigns) do
-    ~H"""
-    <button
-      id="studio-rail-sheet-toggle"
-      type="button"
-      aria-controls="studio-sidebar"
-      phx-click={show_layer("main")}
-      data-part="rail-sheet-toggle"
-      data-shows="agent"
-      class={@item_class}
-    >
-      <.icon name="lucide-messages-square" class="size-5" />
-      <span>{gettext("Chat")}</span>
-    </button>
-    <button
-      id="studio-rail-history-toggle"
-      type="button"
-      aria-controls="studio-sidebar"
-      phx-click={show_layer("menu")}
-      data-part="rail-history-toggle"
-      data-shows="sessions"
-      class={@item_class}
-    >
-      <.icon name="lucide-clock" class="size-5" />
-      <span>{gettext("History")}</span>
-    </button>
-    """
-  end
-
   defp show_layer(layer), do: JS.dispatch("axonn:layer", detail: %{layer: layer})
 end

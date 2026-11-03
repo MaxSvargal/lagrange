@@ -20,8 +20,12 @@ defmodule Mix.Tasks.Gatehouse.Complexity do
         do: Mix.shell().info("complexity: wrote #{path}")
 
     case Gatehouse.Gates.run_check(Complexity, root) do
-      {:ok, ""} -> Mix.shell().info("complexity: every measure is within its ceiling")
-      {:ok, text} -> Mix.shell().info([:yellow, "complexity: reported\n", text])
+      {:ok, ""} ->
+        Mix.shell().info("complexity: every measure is within its ceiling")
+
+      {:ok, text} ->
+        Mix.shell().info([:yellow, "complexity: reported\n", text])
+        {:warned, text}
     end
   end
 end

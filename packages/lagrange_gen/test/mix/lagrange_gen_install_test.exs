@@ -8,7 +8,15 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
   test "a bare product gets the usage rules, the agent files and the setup steps" do
     test_project()
     |> install()
-    |> assert_creates("AGENTS.md", "# Agents\n")
+    |> assert_creates("AGENTS.md")
+    |> tap(fn igniter ->
+      agents = igniter.rewrite |> Rewrite.source!("AGENTS.md") |> Rewrite.Source.get(:content)
+      assert agents =~ "## The probe"
+
+      for check <-
+            ~w(navigation link empty form submit blank other_visitor toggle delete tried expected),
+          do: assert(agents =~ "`#{check}`", "AGENTS.md does not explain #{check}")
+    end)
     |> assert_creates("CLAUDE.md", "@AGENTS.md\n")
     |> assert_has_patch("mix.exs", """
     + |      {:usage_rules, "~> 1.0", only: [:dev]}
@@ -140,7 +148,7 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
   test "the old name runs lagrange_gen.install and says so" do
     test_project()
     |> Igniter.compose_task("lagrange.install", [])
-    |> assert_creates("AGENTS.md", "# Agents\n")
+    |> assert_creates("AGENTS.md")
     |> assert_has_notice(&(&1 =~ "mix lagrange_gen.install"))
   end
 end

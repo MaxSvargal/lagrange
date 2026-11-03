@@ -18,10 +18,13 @@
   person to sign in goes there.
 - A guide panel follows its region while an ancestor moves it by a transition
   or an animation, and decides its sheet from layout widths, so a sliding
-  column neither leaves it behind nor floats it (`web-shell/FR-412`).
+  column neither leaves it behind nor floats it.
 
 ### Breaking
 
+- The phone menu bar is gone, with `Layout.layout/1`'s `:menu` slot and
+  `LagrangeWeb.Shell.Rail.rail_sheet_toggles/1`: the chat and the menu are
+  reached by swipe, and Settings by the account menu (`studio/FR-532`).
 - The shell's auth controller and router read `config :lagrange_kernel`;
   `Lagrange.Platform`'s `pubsub:` and `product_name:` are read there first
   and under `:lagrange_platform` for one more pin.

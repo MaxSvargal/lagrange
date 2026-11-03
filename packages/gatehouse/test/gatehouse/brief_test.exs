@@ -95,7 +95,7 @@ defmodule Gatehouse.BriefTest do
     assert brief.test_command ==
              "(cd apps/shop && mix test test/shop/orders test/shop/orders_test.exs)"
 
-    assert Enum.map(brief.gates, & &1.step) == ["compile", "format", "orders.lint"]
+    assert Enum.map(brief.gates, & &1.step) == ["compile", "format", "orders.lint", "dead_paths"]
 
     assert Enum.find(brief.gates, &(&1.step == "orders.lint")).fix ==
              "run `mix orders.lint --fix`"

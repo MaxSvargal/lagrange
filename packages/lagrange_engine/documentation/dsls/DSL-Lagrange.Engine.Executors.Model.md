@@ -40,7 +40,7 @@ The options the model executor reads for one role's calls.
 |------|------|---------|------|
 | [`tools`](#model-role_options-tools){: #model-role_options-tools } | `any` | `[]` | `subjects`, `grants` |
 | [`escalation`](#model-role_options-escalation){: #model-role_options-escalation } | `any` | `[]` | `measured_by`, `judges`, `escalates_to` |
-| [`prompt`](#model-role_options-prompt){: #model-role_options-prompt } | `any` | `[]` | `draft_keys`, `continues_plan`, `sections` |
+| [`prompt`](#model-role_options-prompt){: #model-role_options-prompt } | `any` | `[]` | `draft_keys`, `continues_plan`, `resumes_role_session`, `sections` |
 | [`watch`](#model-role_options-watch){: #model-role_options-watch } | `any` | `[]` | `suggests_profile`, `droughts` |
 | [`subjects`](#model-role_options-subjects){: #model-role_options-subjects } | `any` |  | Refused: declared under `tools:`. |
 | [`grants`](#model-role_options-grants){: #model-role_options-grants } | `any` |  | Refused: declared under `tools:`. |
@@ -49,6 +49,7 @@ The options the model executor reads for one role's calls.
 | [`escalates_to`](#model-role_options-escalates_to){: #model-role_options-escalates_to } | `any` |  | Refused: declared under `escalation:`. |
 | [`draft_keys`](#model-role_options-draft_keys){: #model-role_options-draft_keys } | `any` |  | Refused: declared under `prompt:`. |
 | [`continues_plan`](#model-role_options-continues_plan){: #model-role_options-continues_plan } | `any` |  | Refused: declared under `prompt:`. |
+| [`resumes_role_session`](#model-role_options-resumes_role_session){: #model-role_options-resumes_role_session } | `any` |  | Refused: declared under `prompt:`. |
 | [`prompt_sections`](#model-role_options-prompt_sections){: #model-role_options-prompt_sections } | `any` |  | Refused: declared under `prompt:`. |
 | [`suggests_profile`](#model-role_options-suggests_profile){: #model-role_options-suggests_profile } | `any` |  | Refused: declared under `watch:`. |
 | [`droughts`](#model-role_options-droughts){: #model-role_options-droughts } | `any` |  | Refused: declared under `watch:`. |

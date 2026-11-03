@@ -65,7 +65,6 @@ packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	x-axonn-|\baxonn:[a-z-]
 packages/lagrange_web_kit/lib/lagrange_web/shell/resize_handle.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/dialog.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/popover.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/test/lagrange_web/shell/inspector_dock_test.exs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/*/LICENSE	(?i)axonn	copyright
 packages/lagrange_host/priv/ansible/roles/alerting/tasks/main.yml	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	not a read: refuses a secret file still under its old name
 packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables

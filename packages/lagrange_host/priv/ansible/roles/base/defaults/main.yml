@@ -23,7 +23,11 @@ lagrange_base_packages:
   - systemd-oomd
   - python3-psycopg2
 
+# A daemon's timer is masked with it: left running, it fires the masked
+# service, which fails and shows as a failed unit.
 lagrange_masked_services:
+  - fwupd-refresh.timer
+  - fwupd-refresh.service
   - fwupd.service
   - ModemManager.service
   - packagekit.service
