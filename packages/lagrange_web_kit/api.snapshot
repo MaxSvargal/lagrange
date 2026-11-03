@@ -12,6 +12,7 @@ callback LagrangeWeb.Shell.Live.TranscriptPane.Host.label/2
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.revisions/2
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.send_anyway/1
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.template/3
+callback LagrangeWeb.Shell.Live.TranscriptPane.Host.tracked/1
 callback LagrangeWeb.Shell.Live.panes/0
 callback LagrangeWeb.Shell.Pane.label/1
 callback LagrangeWeb.Shell.Pane.render/1

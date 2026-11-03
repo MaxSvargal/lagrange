@@ -19,9 +19,18 @@
 - A guide panel follows its region while an ancestor moves it by a transition
   or an animation, and decides its sheet from layout widths, so a sliding
   column neither leaves it behind nor floats it.
+- A tracked transcript draws its rows by function rather than by a
+  `TranscriptRow` component each, and sends a turn only the rows that
+  changed, so the view no longer holds a copy of every row it drew.
 
 ### Breaking
 
+- `TranscriptPane.track/2` reads the conversation off the view's process
+  on a connected socket. The run, `@feed` and the conversation's rows are
+  assigned when the read lands, and the host's new optional
+  `c:Host.tracked/1` is called then. A product that derives state from
+  them right after `track/2` does that again in `tracked/1`. A newer
+  `track/2` or a `retrack/1` supersedes a read in flight.
 - The phone menu bar is gone, with `Layout.layout/1`'s `:menu` slot and
   `LagrangeWeb.Shell.Rail.rail_sheet_toggles/1`: the chat and the menu are
   reached by swipe, and Settings by the account menu (`studio/FR-532`).
