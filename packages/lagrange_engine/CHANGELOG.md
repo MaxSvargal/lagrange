@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).
+- `Lagrange.Engine.Explain` raises an `ArgumentError` naming the option and the role when an option has no reader, in place of a `MatchError`.
 - The down of `20261101215956_bound_expired_gate_read_across_tenants` runs: it creates the index in the migration's transaction (`platform/FR-104`).
 - `Lagrange.Engine.Config.pipelines/0` and the event catalogue read `engine do` on the product's definition; a suite's `:pipelines` and `:event_sinks` keys replace it (`platform/FR-102`).
 - The engine's defaults sit in the package, and `suite/0` names a suite's fakes (`platform/FR-079`).
