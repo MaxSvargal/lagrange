@@ -12,4 +12,5 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
+ExecStartPre=-+/usr/local/bin/{{ lagrange_product }}-descriptors record {{ lagrange_alert_state_dir }}/descriptors.json
 ExecStart={{ lagrange_alert_script }} check

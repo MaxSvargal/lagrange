@@ -13,6 +13,14 @@
     state: link
     force: true
 
+- name: The descriptor headroom reader
+  ansible.builtin.template:
+    src: "{{ role_path }}/files/product-descriptors"
+    dest: /usr/local/bin/{{ lagrange_product }}-descriptors
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: The sandbox launch record
   ansible.builtin.copy:
     src: product-sandbox-launch

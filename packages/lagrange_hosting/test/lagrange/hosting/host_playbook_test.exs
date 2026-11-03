@@ -158,6 +158,29 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     end
   end
 
+  describe "deployment/FR-213/S3" do
+    @describetag scenario: "deployment/FR-213/S3"
+
+    @tag subject: "deployment/FR-213/S3"
+    test "only a product with hosting has its gateway's descriptors counted", %{tmp_dir: root} do
+      vars = fn registered ->
+        Playbook.derive(product(root, nil), root, registered)["group_vars/all/extensions.yml"]
+        |> YamlElixir.read_from_string!()
+      end
+
+      assert vars.(@axonn)["lagrange_descriptor_units"] == ["ex-sandbox-gateway.service"]
+      refute Map.has_key?(vars.(@without_hosting), "lagrange_descriptor_units")
+
+      unit =
+        Path.expand(
+          "../../../priv/ansible/roles/sandbox_confinement/templates/ex-sandbox-gateway.service.j2",
+          __DIR__
+        )
+
+      assert File.regular?(unit)
+    end
+  end
+
   describe "deployment/FR-095/S4" do
     @describetag scenario: "deployment/FR-095/S4"
 

@@ -27,7 +27,9 @@ defmodule LagrangeHost.Report do
   def item(status, item, detail, next),
     do: %{status: status, item: item, detail: detail, next: next}
 
-  defp parse(output, product) do
+  @doc "The items of a host command's `ok|warn|fail ITEM DETAIL` lines; other lines are dropped."
+  @spec parse(String.t(), String.t()) :: [item()]
+  def parse(output, product) do
     for line <- String.split(output, "\n"),
         [_, status, name, detail] <- [Regex.run(~r/\A(ok|warn|fail) (\S+) ?(.*)\z/, line)],
         do: item(status, name, detail, next(status, name, detail, product))
@@ -128,6 +130,7 @@ defmodule LagrangeHost.Report do
 
   defp next("fail", "drift", _detail, _product), do: "mix host.converge --check"
   defp next("fail", "sandbox-launch", _detail, _product), do: "mix host.probe"
+  defp next("fail", "descriptors:" <> unit, _detail, _product), do: "mix host.logs #{unit}"
 
   defp next("fail", "volume:" <> name, _detail, _product),
     do: "free space on #{name}, then mix host.status"

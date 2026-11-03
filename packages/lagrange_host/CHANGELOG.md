@@ -8,6 +8,8 @@
 
 ### Changed
 
+- `mix host.probe` reports the descriptor headroom of each active unit in `lagrange_descriptor_units`, read by the new `/usr/local/bin/<product>-descriptors`, and fails when one holds 80% of its soft open-files limit or more. The host alert warns at 50% and turns critical at 80%; the watch unit records the counts as root before each check. A host gets both at its next converge, and until then the probe warns that the reader did not run (`deployment/FR-213`).
+
 - A restore drill no longer fires `fail-files-snapshot`. The hourly files snapshot only backs up; `forget` moves to the weekly `files-prune`, which applies the same retention before it prunes. Every restic step that takes a lock waits for it up to `lagrange_backup_restic_lock_wait` (6h), and a lock still held then fails the unit. `files-prune` signals as `files-prune`, so an hourly `ok` no longer clears its failure. Needs restic 0.16 or newer, which Ubuntu 24.04's package is.
 - The restore drill compares permanent tables only. A physical restore empties every unlogged table, so a row in one, such as `oban_peers` on any Oban product, no longer fails the drill.
 - `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).
