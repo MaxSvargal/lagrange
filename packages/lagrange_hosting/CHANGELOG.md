@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The `gateway` role's ruleset accepts loopback ahead of the conntrack rules, as the product ruleset does (`deployment/FR-215`). Behind them, an idle loopback connection's FIN read as invalid and was dropped. A gateway host takes it at its next converge.
 - ex_sandbox moves to `85ac91c`. The gateway closes the descriptor of every socket it adopts with `{:fd, fd}`, and its accept loops back off on `:emfile` instead of exiting. The gateway at `d7776fe` leaked one descriptor per forward and refused every forward once it reached its limit.
 - The `registry` role is gone. Its Caddy snippet had no import since the private-registry releases retired, and nothing read the package or its key. A product drops it from `site.yml` at `mix lagrange.host.playbook`; a host keeps the inert files until an operator removes them (`deployment/FR-196`).
 - The hosting extension's rows carry `former:`, and its `AXONN_` window rows are named owners of the old names (`deployment/FR-099`).

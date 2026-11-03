@@ -19,7 +19,9 @@
 
 ## 4. The gateway host's ruleset
 
-- [ ] 4.1 Move `iif lo accept` above the conntrack rules in `lagrange_hosting`'s `roles/gateway/files/nftables.conf` (`deployment/FR-215` S2). Verify with a new `packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs` that fails on the current order.
+- [x] 4.1 Move `iif lo accept` above the conntrack rules in `lagrange_hosting`'s `roles/gateway/files/nftables.conf` (`deployment/FR-215` S2). Verify with a new `packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs` that fails on the current order.
+      Fault-injection: packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf -- `iif lo accept` back below `ct state invalid drop`, the order before this change
+      Caught-by: packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs:21 -- "loopback is accepted ahead of the conntrack rules"
 - [ ] 4.2 Key `packages/lagrange_host/test/firewall_rule_order_test.exs` to `deployment/FR-215` S1 when the change archives. Verify that `mix openspec.check` reports the scenario linked.
 
 ## 5. The release slot's descriptor limit
