@@ -417,6 +417,72 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-202/S15: a guest's drift" do
+    @describetag scenario: "deployment/FR-202/S15"
+
+    defp runner(root, vars) do
+      check = %{
+        "ansible.builtin.include_role" => %{"name" => "drift", "tasks_from" => "runner.yml"}
+      }
+
+      converge(
+        root,
+        Map.merge(guest(%{"lagrange_drift_ansible_core" => "2.18.6"}), vars),
+        tasks: [check]
+      )
+    end
+
+    defp drift_unit(root, vars) do
+      src = Path.join(root, "unit.j2")
+      dest = Path.join(root, "unit")
+      File.write!(src, "{{ lagrange_drift_unit }}")
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            src,
+            dest,
+            "@" <> role_file("drift/defaults/main.yml"),
+            JSON.encode!(Map.put(vars, "lagrange_release_name", vars["lagrange_product"]))
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.read!(dest)
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's drift units carry its name, and the owner's keep theirs", %{tmp_dir: root} do
+      assert drift_unit(root, guest()) == "shop-drift"
+      assert drift_unit(root, owner()) == "lagrange-drift"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest with another ansible pin installs nothing, and says so", %{tmp_dir: root} do
+      stub = Path.join(root, "ansible-playbook")
+      File.write!(stub, "#!/bin/sh\necho 'ansible-playbook [core 2.17.0]'\n")
+      File.chmod!(stub, 0o755)
+
+      {out, status} = runner(root, %{"lagrange_drift_runner" => stub})
+
+      assert status == 0, out
+      assert out =~ "NOTICE: #{stub} is ansible-core 2.17.0, installed by the host owner demo"
+      assert out =~ "this product pins 2.18.6 and installs nothing"
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest on a host with no runner refuses and names the owner", %{tmp_dir: root} do
+      {out, status} = runner(root, %{"lagrange_drift_runner" => Path.join(root, "absent")})
+
+      assert status != 0, out
+      assert out =~ "does not run; converge the host owner demo first"
+    end
+  end
+
   test "both variables at once are refused", %{tmp_dir: root} do
     assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
              "owns the host or is its guest"
