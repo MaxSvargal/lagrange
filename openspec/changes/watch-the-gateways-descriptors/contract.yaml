@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-213/S1
+    test: test/descriptors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-213/S2
+    test: test/descriptors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-213/S3
+    test: test/lagrange/hosting/host_playbook_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-213/S4
+    test: test/descriptors_test.exs
+    app: lagrange_host
