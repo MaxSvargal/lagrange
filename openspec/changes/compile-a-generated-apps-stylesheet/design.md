@@ -36,10 +36,11 @@ the same utilities. `assets/css/` is written for both renders and
 `assets/js/` for `live` only.
 
 **The alias is the publish step.** `assets.deploy` runs
-`tailwind <app> --minify`, then `esbuild <app> --minify` for `live`.
+`tailwind <app> --minify` and nothing else: the script bundle's build is
+not part of this change.
 
 **Enforcement.** The golden files under `packages/lagrange_gen/test/golden/`
-and the FR-106 tests.
+and `packages/lagrange_gen/test/lagrange_gen/stylesheet_test.exs`.
 
 ## Risks / Trade-offs
 
