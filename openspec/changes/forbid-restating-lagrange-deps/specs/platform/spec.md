@@ -13,7 +13,9 @@ dependency that is `optional: true`, that is limited by `only:` to
 environments other than `:prod`, or that is another Lagrange package SHALL
 NOT count. `mix lagrange.upgrade` SHALL run the same check against the new
 ref's packages before it moves the pin, and SHALL stop with no file written
-when the check fails. The kernel's upgrade SHALL add the step to the
+when the check fails. Once it has moved the pin, it SHALL refresh the
+product's `mix.lock` for the dependencies the new ref's packages pin before
+it runs the upgraders. The kernel's upgrade SHALL add the step to the
 product's `precommit` gate.
 
 #### Scenario: a restated pin fails and names the fix {#platform/FR-105/S1}
@@ -35,3 +37,7 @@ product's `precommit` gate.
 #### Scenario: the bump gates the product {#platform/FR-105/S5}
 - **WHEN** the kernel's upgrade runs on a product whose `.gatehouse.exs` has a `precommit` list
 - **THEN** the list ends with the `restated deps` step, and a second run changes nothing
+
+#### Scenario: a pin move refreshes the product's lock {#platform/FR-105/S6}
+- **WHEN** the new ref's package pins a dependency at a ref other than the one the product's `mix.lock` holds
+- **THEN** `mix lagrange.upgrade` runs `mix deps.get` after `mix deps.update lagrange`, the lock holds the new ref, and the upgraders run against it
