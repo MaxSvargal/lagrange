@@ -125,6 +125,7 @@ defmodule Lagrange.Hosting.Workers.RestartApplication do
     SiteFacts.changed(record)
   end
 
-  defp classify(:not_answering), do: {:timeout, "#{@failed}: not answering after the start"}
+  defp classify(:not_answering), do: {:resource_cap, "#{@failed}: not answering after the start"}
+  defp classify(:exited), do: {:resource_cap, "#{@failed}: exited after the start"}
   defp classify(reason), do: {:mechanism_error, "#{@failed}: #{inspect(reason)}"}
 end

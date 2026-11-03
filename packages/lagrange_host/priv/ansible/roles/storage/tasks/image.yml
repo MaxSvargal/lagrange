@@ -17,13 +17,23 @@
   when: lagrange_image_made is changed
   changed_when: true
 
-- name: Mounted from fstab with the options the mount must carry
+# The line is written apart from the mount, so correcting a line on a host
+# that already mounts it never remounts a filesystem in use. It sets no
+# fsck pass: systemd checks a device, not an image file.
+- name: The fstab line with the options the mount must carry
   ansible.posix.mount:
     path: "{{ lagrange_img.root }}"
     src: "{{ lagrange_img.image }}"
     fstype: ext4
     opts: "{{ lagrange_img.opts }}"
-    passno: "2"
+    state: present
+
+- name: Mounted from that line
+  ansible.posix.mount:
+    path: "{{ lagrange_img.root }}"
+    src: "{{ lagrange_img.image }}"
+    fstype: ext4
+    opts: "{{ lagrange_img.opts }}"
     state: mounted
 
 - name: Owned by the serving account

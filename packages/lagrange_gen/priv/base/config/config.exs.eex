@@ -17,13 +17,13 @@ config :esbuild,
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => System.get_env("MIX_DEPS_PATH", Path.expand("../deps", __DIR__))}
   ]
-
+<% end %>
 config :tailwind,
   version: "4.1.12",
   path: System.get_env("MIX_TAILWIND_PATH"),
   <%= @app %>: [
-    args: ~w(--input=assets/css/app.css --output=priv/static/assets/css/app.css),
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/app.css),
     cd: Path.expand("..", __DIR__)
   ]
-<% end %>
+
 import_config "#{config_env()}.exs"

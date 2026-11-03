@@ -6,7 +6,8 @@ defmodule Lagrange.Hosting.ClassifyByShapePropertyTest do
   wrappers, they must answer as the text-only versions did.
 
   The text-only versions are kept below as the oracle, copied from
-  `provision.ex` before the struct clauses were added.
+  `provision.ex` before the struct clauses were added, with a refused host
+  capability moved to the host's cause since (`sandbox/FR-302`).
   """
   use ExUnit.Case, async: true
   # guards: unstated -- a sandbox failure is classified by struct or tag before its text
@@ -113,8 +114,10 @@ defmodule Lagrange.Hosting.ClassifyByShapePropertyTest do
       String.contains?(flat, "timeout") or String.contains?(flat, "timed out") ->
         {:timeout, flat}
 
-      String.contains?(flat, "capability_unavailable") or
-          String.contains?(flat, "resource_cap") ->
+      String.contains?(flat, "capability_unavailable") or flat == ":no_capacity" ->
+        {:mechanism_error, flat}
+
+      String.contains?(flat, "resource_cap") ->
         {:resource_cap, flat}
 
       String.contains?(flat, "econnrefused") or String.contains?(flat, "host_unreachable") or

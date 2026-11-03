@@ -9,6 +9,7 @@ defmodule Lagrange.ModelAccess.Cli.GrantsSpendTest do
     :ok
   end
 
+  @tag subject: "Lagrange.ModelAccess.Cli.Grants/over-ceiling-answers-calls-left"
   test "a call past its ceiling answers the calls each other tool of the stage has left" do
     token = Grants.grant({:run, "r-1", "e-1"})
     ceilings = Grants.ceilings(:run)

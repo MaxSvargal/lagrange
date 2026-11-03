@@ -9,7 +9,7 @@
 - name: The provisioner role on the tenant cluster, with the privileges the sandbox saga needs
   community.postgresql.postgresql_user:
     name: "{{ lagrange_provisioner_role }}"
-    password: "{{ (lagrange_provisioner_password.content | default('') | b64decode) or omit }}"
+    password: "{{ (lagrange_provisioner_password.content | default('') | b64decode | trim) or omit }}"
     no_password_changes: "{{ not (lagrange_restore | default(false) | bool) }}"
     role_attr_flags: LOGIN,CREATEDB,CREATEROLE
     login_unix_socket: "{{ lagrange_db_socket }}"
