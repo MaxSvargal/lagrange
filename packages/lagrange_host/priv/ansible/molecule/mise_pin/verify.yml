@@ -1,16 +1,30 @@
-- name: Verify a gone mise pin installs the served version and holds it
+- name: Verify a gone mise pin installs the served version and holds it, and a guest's pin changes neither
   hosts: all
   become: true
   gather_facts: false
   tasks:
-    - name: The installed mise and its selection
-      ansible.builtin.command: dpkg-query -W -f='${Version} ${db:Status-Want}' mise
+    - name: The installed mise and its selection, and the version the repository serves first
+      ansible.builtin.shell: dpkg-query -W -f='${Version} ${db:Status-Want}\n' mise; apt-cache madison mise | head -1 | cut -d'|' -f2 | tr -d ' '
       register: lagrange_verify_mise
       changed_when: false
 
     - name: The repository's version is installed, newer than the pin, and held
       ansible.builtin.assert:
         that:
-          - lagrange_verify_mise.stdout.split()[0] is version('2000.1.1', '>')
-          - lagrange_verify_mise.stdout.split()[1] == 'hold'
-        fail_msg: "mise is {{ lagrange_verify_mise.stdout }}"
+          - lagrange_verify_mise.stdout_lines[0].split()[0] is version('2000.1.1', '>')
+          - lagrange_verify_mise.stdout_lines[0].split()[0] == lagrange_verify_mise.stdout_lines[1]
+          - lagrange_verify_mise.stdout_lines[0].split()[1] == 'hold'
+        fail_msg: "mise is {{ lagrange_verify_mise.stdout_lines[0] }}, the repository serves {{ lagrange_verify_mise.stdout_lines[1] }} first"
+
+    - name: Each helper's mise data, and where the old name points
+      ansible.builtin.shell: grep -h '^  "MISE_DATA_DIR=' /usr/local/bin/lagrange-as /usr/local/bin/shop-as; readlink /usr/local/bin/axonn-as
+      register: lagrange_verify_helpers
+      changed_when: false
+
+    - name: The owner's helper keeps its data, the guest has its own, and the old name stays the owner's
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_helpers.stdout_lines[0] is search('=/opt/demo/mise"$')
+          - lagrange_verify_helpers.stdout_lines[1] is search('=/opt/shop/mise"$')
+          - lagrange_verify_helpers.stdout_lines[2] == '/usr/local/bin/lagrange-as'
+        fail_msg: "{{ lagrange_verify_helpers.stdout_lines }}"

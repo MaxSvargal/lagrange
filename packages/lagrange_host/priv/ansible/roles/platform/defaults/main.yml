@@ -7,6 +7,7 @@ lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_host_guests: []
 lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_guest | bool else 'lagrange-status' }}"
 lagrange_host_cohosted: "{{ lagrange_host_guest | bool or lagrange_host_guests | length > 0 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
 lagrange_host_contract: 1

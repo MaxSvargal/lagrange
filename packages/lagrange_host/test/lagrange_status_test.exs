@@ -144,4 +144,95 @@ defmodule LagrangeHost.LagrangeStatusTest do
       refute out =~ "AXONN_ROOT"
     end
   end
+
+  describe "deployment/FR-202/S15" do
+    @describetag scenario: "deployment/FR-202/S15"
+
+    @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+    @guest %{"lagrange_product" => "shop", "lagrange_host_owner" => "demo"}
+
+    defp status_task(dir, vars) do
+      File.write!(
+        Path.join(dir, "play.yml"),
+        JSON.encode!([
+          %{
+            hosts: "localhost",
+            gather_facts: false,
+            vars: Map.put(vars, "lagrange_release_name", vars["lagrange_product"]),
+            tasks: [
+              %{
+                "ansible.builtin.include_role" => %{
+                  "name" => "platform",
+                  "tasks_from" => "status.yml",
+                  "public" => true
+                }
+              },
+              %{"ansible.builtin.debug" => %{"msg" => "READER {{ lagrange_status_reader }}"}}
+            ]
+          }
+        ])
+      )
+
+      [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+      System.cmd(
+        "uvx",
+        ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
+          ["-c", "local", "--check", "play.yml"],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"LAGRANGE_PRODUCT", nil}
+        ]
+      )
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's reader is its own, and the old name stays the owner's", %{dir: dir} do
+      {out, 0} = status_task(dir, @guest)
+      assert out =~ "READER /usr/local/bin/shop-status"
+      assert out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
+
+      {out, 0} = status_task(dir, %{"lagrange_product" => "demo"})
+      assert out =~ "READER /usr/local/bin/lagrange-status"
+      refute out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's reader reads the guest's own units", ctx do
+      reader = Path.join(ctx.dir, "shop-status")
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            @script,
+            reader,
+            "@" <> Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml"),
+            JSON.encode!(Map.put(@guest, "lagrange_release_name", "shop"))
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      stub(ctx.bin, "systemctl", ~s(test "$1" = is-active && echo activating; exit 3))
+
+      {out, 1} =
+        System.cmd("python3", ["-I", reader],
+          env: [
+            {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+            {"LAGRANGE_ROOT", ctx.root},
+            {"LAGRANGE_STATE", ctx.state},
+            {"LAGRANGE_PRODUCT", nil}
+          ],
+          stderr_to_stdout: true
+        )
+
+      assert out =~ "fail ready shop-ready is activating"
+    end
+  end
 end
