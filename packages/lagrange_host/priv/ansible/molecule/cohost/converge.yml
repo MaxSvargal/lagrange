@@ -1,0 +1,146 @@
+- name: Each product's tree, and one product converged from each
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The trees
+      ansible.builtin.import_tasks: trees.yml
+
+    - name: One product, from each of two trees, and a second run changes nothing
+      ansible.builtin.include_tasks: step.yml
+      loop:
+        - {name: single-demo-tree, play: single, vars: demo_single, tree: demo}
+        - {name: single-demo-tree-again, play: single, vars: demo_single, tree: demo, unchanged: true}
+        - {name: single-shop-tree, play: single, vars: demo_single, tree: shop, unchanged: true}
+      loop_control:
+        loop_var: lagrange_step
+        label: "{{ lagrange_step.name }}"
+
+- name: What runs before the owner names its guest
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: A transient unit that curls the owner through Caddy every 200 ms
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=cohost-probe
+          - --collect
+          - /bin/bash
+          - -c
+          - >-
+            while :; do curl -s -o /dev/null -m 2 -w '%{http_code}\n' http://127.0.0.1:8088/ >> /var/log/cohost-probe.log;
+            sleep 0.2; done
+      changed_when: true
+
+    - name: The owner's port mapper and its node
+      ansible.builtin.include_tasks: nodes.yml
+      vars:
+        lagrange_node: {name: demo, slots: {a: {port_base: 4000, dist_port: 4370}}}
+
+    - name: The process ids before the first step
+      ansible.builtin.script: pids.sh /run/cohost/pids-before
+      changed_when: false
+
+- name: The owner names its guest
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The owner's converge from its own tree
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: owner, play: owner, vars: owner, tree: demo}
+
+- name: What exists before the guest has run
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The guest's accounts
+      ansible.builtin.command: getent passwd {{ item }}
+      loop: [shop, shop-ci, shop-deploy]
+      changed_when: false
+
+    - name: The guest's subordinate ids
+      ansible.builtin.command: grep -x shop:265536:65536 {{ item }}
+      loop: [/etc/subuid, /etc/subgid]
+      changed_when: false
+
+    - name: The guest's drop-ins, as systemd reads them
+      ansible.builtin.command: systemctl show -P DropInPaths {{ item }}  # noqa command-instead-of-module
+      loop: [shop@x.service, shop-workload.slice]
+      register: lagrange_guest_dropins
+      changed_when: false
+
+    - name: Each holds its OOM bias
+      ansible.builtin.assert:
+        that: lagrange_guest_dropins.results | map(attribute='stdout') | select('search', '10-oom.conf') | list | length == 2
+        fail_msg: "{{ lagrange_guest_dropins.results | map(attribute='stdout') | list }}"
+
+    - name: The guest's slice unit
+      ansible.builtin.command: systemctl cat shop.slice  # noqa command-instead-of-module
+      changed_when: false
+
+    - name: The machine before the guest
+      ansible.builtin.script: snapshot.sh /run/cohost/snapshot-before
+      changed_when: false
+
+- name: The guest converges from its own tree
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The guest's converge
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: guest, play: guest, vars: guest, tree: shop}
+
+- name: The guest's node
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The guest's port mapper and its node
+      ansible.builtin.include_tasks: nodes.yml
+      vars:
+        lagrange_node: {name: shop, slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371}
+
+- name: A second converge of each changes nothing
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The second converges
+      ansible.builtin.include_tasks: step.yml
+      loop:
+        - {name: owner-again, play: owner, vars: owner, tree: demo, unchanged: true}
+        - {name: guest-again, play: guest, vars: guest, tree: shop, unchanged: true}
+      loop_control:
+        loop_var: lagrange_step
+        label: "{{ lagrange_step.name }}"
+
+- name: The record after the last step
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The machine and the process ids
+      ansible.builtin.script: "{{ item.script }} {{ item.out }}"
+      loop:
+        - {script: snapshot.sh, out: /run/cohost/snapshot-after}
+        - {script: pids.sh, out: /run/cohost/pids-after}
+      changed_when: false

@@ -377,6 +377,7 @@ Rejected.
 - **An inventory that sets both variables.** It refuses. A product owns the host or is its guest.
 - **The archive of `refuse-a-product-the-inventory-does-not-name`.** Its work is on main and this plan does not depend on the move, so it is left for the human act the repo's docs describe.
 - **`mix gatehouse.brief`.** Lagrange's `.gatehouse.exs` has no `brief:` section and no `contexts.exs`, so `docs/agents/codemap.md` and the sources stood in for it.
+- **The scenario's steps are narrow plays.** A guest's full `site.yml` needs section 6's gates, so each step in `molecule/cohost/steps/` runs the site's refusals and lock, the tasks sections 4 and 5 add, and the last post-tasks, in the site's order, each from its own role tree. FR-202/S2's snapshot and FR-209/S2's process ids are written with their controls, and the machine has no Garage yet, so they become the whole oracle once section 6 lets the steps run the generated site. The snapshot runs `nft -s list ruleset`, because a counter in the ruleset would differ between two reads of an untouched host. The stand-in release takes only `ERL_EPMD_PORT` from the slot's environment, because that file's `ERL_FLAGS` names the dist port the running node holds.
 
 ## Config rule
 

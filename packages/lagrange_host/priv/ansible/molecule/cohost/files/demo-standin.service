@@ -1,0 +1,7 @@
+[Unit]
+Description=Stands in for the owner's slot behind Caddy
+
+[Service]
+User=demo
+ExecStart=/usr/bin/python3 -m http.server 4000 --bind 127.0.0.1 --directory /opt/demo/current
+Restart=always

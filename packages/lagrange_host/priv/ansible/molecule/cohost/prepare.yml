@@ -1,0 +1,82 @@
+- name: A host with the owner's accounts, a release it serves, and Caddy in front
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The packages
+      ansible.builtin.apt:
+        name: [postgresql, nftables, acl, caddy, erlang-base]
+        state: present
+        update_cache: true
+
+    - name: No shared port mapper socket, so each product's unit owns its port
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: [epmd.socket, epmd.service]
+      failed_when: false
+
+    - name: The owner's accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+      loop: [demo, demo-ci, demo-deploy]
+
+    - name: The owner's directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/opt/demo, /opt/demo/releases, /opt/demo/releases/rel1, /opt/demo/releases/rel1/bin, /etc/demo]
+
+    - name: A release the owner serves
+      ansible.builtin.copy:
+        content: "#!/bin/sh\n"
+        dest: /opt/demo/releases/rel1/bin/demo
+        mode: "0755"
+
+    - name: The serving link, which the first converge moves under the deployed directory
+      ansible.builtin.file:
+        src: /opt/demo/releases/rel1
+        dest: /opt/demo/current
+        state: link
+
+    - name: The owner's stand-in slot
+      ansible.builtin.copy:
+        src: demo-standin.service
+        dest: /etc/systemd/system/demo-standin.service
+        mode: "0644"
+
+    - name: The Caddyfile in front of it
+      ansible.builtin.copy:
+        src: Caddyfile
+        dest: /etc/caddy/Caddyfile
+        mode: "0644"
+
+    - name: Both run
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        state: restarted
+      loop: [demo-standin.service, caddy.service]
+
+    - name: The Erlang the units name through the toolchain's path
+      ansible.builtin.file:
+        path: /opt/cohost-mise/installs/erlang/apt/bin
+        state: directory
+        mode: "0755"
+
+    - name: Its port mapper
+      ansible.builtin.file:
+        src: /usr/bin/epmd
+        dest: /opt/cohost-mise/installs/erlang/apt/bin/epmd
+        state: link
+
+    - name: The node unit
+      ansible.builtin.copy:
+        src: cohost-node@.service
+        dest: /etc/systemd/system/cohost-node@.service
+        mode: "0644"

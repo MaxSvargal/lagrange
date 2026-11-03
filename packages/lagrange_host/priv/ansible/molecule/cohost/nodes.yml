@@ -1,0 +1,39 @@
+- name: The product's slot environment, as the role renders it
+  ansible.builtin.template:
+    src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/platform/templates/slot.env.j2"
+    dest: "/etc/{{ lagrange_node.name }}/slot-a.env"
+    mode: "0644"
+  vars:
+    lagrange_product: "{{ lagrange_node.name }}"
+    lagrange_slot: a
+    lagrange_slot_table: "{{ lagrange_node.slots }}"
+    lagrange_slot_ready_ask: ""
+    lagrange_epmd_port: "{{ lagrange_node.epmd_port | default(4369) }}"
+
+- name: The product's port mapper unit, as the role renders it
+  ansible.builtin.template:
+    src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/platform/templates/product-epmd.service.j2"
+    dest: "/etc/systemd/system/{{ lagrange_node.name }}-epmd.service"
+    mode: "0644"
+  vars:
+    lagrange_product: "{{ lagrange_node.name }}"
+    lagrange_mise_data: /opt/cohost-mise
+    lagrange_erlang_version: apt
+    lagrange_epmd_port: "{{ lagrange_node.epmd_port | default(4369) }}"
+
+- name: The port mapper and the node run
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: true
+    state: started
+  loop:
+    - "{{ lagrange_node.name }}-epmd.service"
+    - "cohost-node@{{ lagrange_node.name }}.service"
+
+- name: The node registers, read as its account because the firewall drops root
+  ansible.builtin.command: runuser -u {{ lagrange_node.name }} -- /usr/bin/epmd -port {{ lagrange_node.epmd_port | default(4369) }} -names
+  register: lagrange_node_names
+  changed_when: false
+  retries: 10
+  delay: 2
+  until: lagrange_node_names.stdout is search('name ' ~ lagrange_node.name ~ '_a ')

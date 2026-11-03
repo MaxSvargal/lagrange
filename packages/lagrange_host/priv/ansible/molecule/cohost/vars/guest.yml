@@ -1,0 +1,5 @@
+lagrange_product: shop
+lagrange_release_name: shop
+lagrange_host_owner: demo
+lagrange_products:
+  - {name: shop, slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371}

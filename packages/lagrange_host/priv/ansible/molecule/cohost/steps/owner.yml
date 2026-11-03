@@ -1,0 +1,78 @@
+- name: The owner's converge, in the generated site's order
+  hosts: all
+  gather_facts: false
+  vars_files: ["{{ lagrange_cohost_vars }}"]
+  pre_tasks:
+    - name: The ledger's refusals
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: host_ledger.yml
+
+    - name: Unlisted products stop it
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: foreign_products.yml
+
+    - name: The lock
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: converge_lock.yml
+  tasks:
+    - name: The roles
+      block:
+        - name: Each guest's accounts
+          ansible.builtin.include_role:
+            name: accounts
+            tasks_from: guest_accounts.yml
+          loop: "{{ lagrange_host_guests }}"
+          loop_control:
+            loop_var: lagrange_guest
+
+        - name: Each guest's slices
+          ansible.builtin.include_role:
+            name: confinement
+            tasks_from: slices.yml
+
+        - name: Each guest's ids and drop-ins
+          ansible.builtin.include_role:
+            name: confinement
+            tasks_from: guests.yml
+
+        - name: The firewall
+          ansible.builtin.include_role:
+            name: firewall
+
+        - name: A failure before the ledger, when a check asks for one
+          ansible.builtin.fail:
+            msg: the owner fails before its last post-task
+          when: lagrange_cohost_fail | default(false) | bool
+
+        - name: The handlers
+          ansible.builtin.meta: flush_handlers
+
+        - name: The roles finished
+          ansible.builtin.set_fact:
+            lagrange_converge_finished: true
+      always:
+        - name: A failed converge gives the lock back
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: converge_lock_release.yml
+          when: not (lagrange_converge_finished | default(false))
+  post_tasks:
+    - name: What the host carries after the roles
+      block:
+        - name: The marker
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: marker.yml
+
+        - name: The ledger
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: host_ledger_write.yml
+      always:
+        - name: The lock goes back
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: converge_lock_release.yml

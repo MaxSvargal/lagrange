@@ -10,7 +10,7 @@ The lines run in this order, one at a time, because each builds on the last: the
 
 ## 3. Scenario skeleton and its oracles
 
-- [ ] 3.1 Add `molecule/cohost/` with `converge.yml` running each step by `ansible-playbook` from its own tree, and `test/host_cohost_molecule_test.exs` under `DockerDisk.one_at_a_time`; oracle: a single-product step passes from each of two role trees.
+- [ ] 3.1 Add `molecule/cohost/` with `converge.yml` running each step by `ansible-playbook` from its own tree, and `test/host_cohost_molecule_test.exs`, whose `LagrangeHost.Molecule.run` takes its turn on the machine; oracle: a single-product step passes from each of two role trees.
 - [ ] 3.2 Add the owner probe as a transient unit, and collect its log after the last step; verify `deployment/FR-209/S1`; oracle: zero non-2xx lines, and a control run with a forced Caddy restart turns it red once.
 - [ ] 3.3 Add the snapshot of `/etc`, `/usr/local/bin`, `/usr/local/sbin`, `/opt/pipx`, `/var/lib/garage/.*`, `dpkg-query -W`, `nft list ruleset` and the loaded profile list; verify `deployment/FR-202/S2`; oracle: a deliberately added guest write to `/usr/local/bin` and to `/etc/garage.toml` each turns it red once.
 - [ ] 3.4 Capture process ids before the first step and compare after the last; verify `deployment/FR-209/S2`; oracle: `MainPID` and `ActiveEnterTimestampMonotonic` for each named unit, and a forced restart turns it red once.
