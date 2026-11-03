@@ -328,9 +328,35 @@ defmodule LagrangeHost.HostCohostTest do
       out = passed(root, guest(vars), tasks: tasks, args: ["--check"])
 
       assert [_, skipped] =
-               Regex.run(~r/ok=#{length(tasks)} +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+               Regex.run(
+                 ~r/ok=#{length(tasks)} +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/,
+                 out
+               )
 
       assert String.to_integer(skipped) > 0
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest edits neither /etc/fstab, the visibility group nor the /proc mount",
+         %{tmp_dir: root} do
+      hidepid = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "accounts",
+          "tasks_from" => "proc_hidepid.yml"
+        }
+      }
+
+      out = passed(root, guest(), tasks: [hidepid], args: ["--check"])
+
+      for task <- [
+            "Sudo members keep the full process view",
+            "The /proc mount carries hidepid=invisible",
+            "Remount /proc with hidepid"
+          ] do
+        assert out =~ ~r/TASK \[accounts : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
     end
   end
 

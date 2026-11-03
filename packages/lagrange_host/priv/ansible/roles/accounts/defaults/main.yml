@@ -1,5 +1,6 @@
 lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_host_guests: []
+lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
 lagrange_product_accounts: >-
   {{ lagrange_accounts
      if lagrange_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
