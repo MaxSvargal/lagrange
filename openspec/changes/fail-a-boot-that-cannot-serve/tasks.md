@@ -5,3 +5,14 @@
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/prewarm_rebuild_test.exs -- "a build already merged with the prebuilt one rebuilds at the start"
   Result: before the change, both scenarios failed with `does not match the requirement ">= 0.8.4 and < 1.0.0-0", got "0.7.6"`. Putting the old `cp -an` merge back ahead of the loop passed all three tests, because the manifest check heals what the merge leaves.
 - [x] 1.2 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0.
+
+## 2. Settle an application that cannot serve
+
+- [x] 2.1 Settle the record in `ApplicationLiveness.hold/1` on an exited or silent application; verify `sandbox/FR-303/S1`, `sandbox/FR-303/S2`, `sandbox/FR-303/S4`; oracle: the start workers against the mechanism double, whose probe and log read answer as an exited or a silent application.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/application_liveness.ex -- the `{:error, :exited}` clause of `await/3` removed
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/application_failure_test.exs -- "an application that exits after its start settles failed with its log"
+  Result: settling with `:timeout` instead of `:resource_cap` failed S1, S2 and S3.
+- [x] 2.2 Fold a tenant-cause `failed` record over running compute into `state: :failed` in `GatewayBackend`; verify `sandbox/FR-303/S3`; oracle: `sandbox_report/1` after S1's start.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/gateway_backend.ex -- `gateway_state(state, recorded, failure_reason)` became `gateway_state(state)`
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/application_failure_test.exs -- "the gateway reports a settled application failure as a fault"
+- [x] 2.3 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0.

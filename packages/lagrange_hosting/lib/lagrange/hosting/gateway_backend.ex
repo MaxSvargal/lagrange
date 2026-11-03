@@ -26,6 +26,7 @@ defmodule Lagrange.Hosting.GatewayBackend do
 
   alias Lagrange.Hosting
   alias Lagrange.Hosting.Environment
+  alias Lagrange.Hosting.Workers.ColdStartWorker
 
   @typedoc """
   What the gateway consumes: the sandbox's state, the environment's
@@ -157,7 +158,7 @@ defmodule Lagrange.Hosting.GatewayBackend do
       Hosting.environment_sandbox_drift(environment.id)
 
     %{
-      state: gateway_state(state),
+      state: gateway_state(state, recorded, failure_reason),
       availability_mode: environment.availability_mode,
       reported: state,
       recorded: recorded,
@@ -165,6 +166,14 @@ defmodule Lagrange.Hosting.GatewayBackend do
     }
     |> put_address(environment, state)
   end
+
+  # Compute that runs an application the platform settled `failed` for the
+  # tenant's reasons (`sandbox/FR-303`) is a fault, not a missing route.
+  defp gateway_state(:running, :failed, cause) do
+    if cause in ColdStartWorker.host_causes(), do: :running, else: :failed
+  end
+
+  defp gateway_state(state, _recorded, _cause), do: gateway_state(state)
 
   # ⚠️ Maps `ExSandbox.Mechanism.status/1`'s vocabulary onto the gateway's,
   # which tells a person a **wait** from a **fault**:
