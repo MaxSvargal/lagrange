@@ -1,0 +1,33 @@
+## 1. The platform's answers (`platform/FR-107`, `testing/FR-938/S2`)
+
+- [ ] 1.1 Add `Lagrange.Hosting.container_runtime_available?/0`, `allowlist_refusal_message/1`, `rehearsal_placeholder/0`, the `sandbox_status` type and `Lagrange.Hosting.Egress.parse/1`; verify `platform/FR-107/S1`, `S2`, `S5` in `test/lagrange/hosting/product_questions_test.exs`; oracle: a dead runtime answers `false`, a refused entry is named in the sentence, the placeholder casts back under the key.
+- [ ] 1.2 Resolve `:beam`, `:gateway` and `:docker` in `Lagrange.Hosting.Registry`; verify `platform/FR-107/S3`; oracle: `:beam` with a configured socket is the gateway client.
+- [ ] 1.3 Add the sandbox rows to `Lagrange.Hosting.Extension.config_keys/0` and the credential key row to `Lagrange.ModelAccess.Extension.config_keys/0`; verify `platform/FR-107/S6` in `test/lagrange/hosting/sandbox_settings_test.exs`; oracle: `Lagrange.Product.Runtime.config/2` over a stubbed environment yields the `:ex_sandbox` keyword Axonn's `runtime.exs` yields today, and a missing socket file leaves `socket_path` out.
+- [ ] 1.4 Add `Lagrange.ModelAccess.Cli.Launch.confine/3`; verify `platform/FR-107/S4` in `test/lagrange/model_access/cli/launch_confine_test.exs`; oracle: on this host the spec's `cd` is the directory and the program's prefix is readable, on a stubbed unenforceable part the error names it.
+- [ ] 1.5 Add `Lagrange.Hosting.Test.Mechanism.sandbox/1` and set the test credential key in the kit's platform start; verify `testing/FR-938/S2` in `test/lagrange/test_kit/mechanism_test.exs`; oracle: a sandbox built with `memory_limit_mb: 512` provisions and starts through the double and reports `:running`.
+- [ ] 1.6 `mix gatehouse.api --write` and `mix gatehouse.surface --write` for `lagrange_hosting` and `lagrange_model_access`; usage-rules mentions for each new export; CHANGELOG entries; verify `mix precommit` passes in both packages.
+
+## 2. The probe (`deployment/FR-218`)
+
+- [ ] 2.1 Add `Lagrange.Hosting.SandboxProbe` with `probe/1` and `run/0`; verify `deployment/FR-218/S2`, `S3`, `S4` in `test/lagrange/hosting/sandbox_probe_test.exs` with the kit double; oracle: a healthy double yields `{:ok, root}` and its storage directory is gone, a failing double yields the error and `run/0`'s report line, a configured socket picks the gateway client.
+- [ ] 2.2 Point `product-probe@.service.j2` at `Lagrange.Hosting.SandboxProbe.run()`; verify `deployment/FR-218/S1` by rendering the template in the same test file; oracle: the rendered `ExecStart` names the platform module and not `lagrange_release_module`.
+- [ ] 2.3 Deprecate `<Product>.Release.probe_sandbox/0` in `packages/lagrange_hosting/CHANGELOG.md` and update the `UPGRADING.md` row; verify by reading both.
+
+## 3. The gate (`platform/FR-106`, `testing/FR-938/S1`)
+
+- [ ] 3.1 Declare `lagrange_encapsulates` in the app env of `lagrange_hosting`, `lagrange_model_access` and `lagrange_browser`; verify `Application.spec(app, :env)[:lagrange_encapsulates]` in each package's test.
+- [ ] 3.2 Add `LagrangeGen.Encapsulated` and `LagrangeGen.Encapsulated.Check`; verify `platform/FR-106/S1` to `S5` and `testing/FR-938/S1` in `test/lagrange_gen/encapsulated_test.exs` over a product written into `tmp_dir`; oracle: a `lib` call, a `@behaviour` in a test and a config value each give one blocking finding with file, line, module and package; a string, comment and doc give none; an empty declaration gives none.
+- [ ] 3.3 Add the step to `priv/base/.gatehouse.exs`, `mix lagrange_gen.install`'s template and the goldens, and `Lagrange.Product.Upgrade.gate_encapsulated/1` to the kernel upgrader; verify the golden tests and the upgrader test; oracle: a generated product's `precommit` lists the step once.
+- [ ] 3.4 Fault-inject once: make the walk skip `config/` and watch `S3` fail; record the lines under 3.2.
+
+## 4. The host tasks (`deployment/FR-219`)
+
+- [ ] 4.1 Add `packages/lagrange_host/priv/bin/gateway-switch.sh` from Axonn's branch and `mix host.gateway` over `LagrangeHost.Remote`; verify `deployment/FR-219/S1` in `test/host_gateway_test.exs` with a stubbed `systemctl` and sandbox-launch; oracle: a passing probe enables the unit and prints `relaunched N of M`, a failing probe disables it and writes `degraded`.
+- [ ] 4.2 Add `Lagrange.Hosting.SandboxProbe.capabilities/0` and `mix host.probe --capabilities`; verify `deployment/FR-219/S2` in `test/host_probe_capabilities_test.exs`; oracle: a missing gating capability prints `NO` on its row and exits 1.
+
+## 5. The products, at their next pin (a later lane, from the mapping in `design.md`)
+
+- [ ] 5.1 Axonn: apply the `lib`, `config`, ops and test mapping; delete `Axonn.Release.probe_sandbox/0`, `ops/host/deploy.sh --gateway` and `ops/host/probe.sh`; regenerate the host playbook; verify `mix precommit` with the new step and the Molecule `push_deploy` scenario.
+- [ ] 5.2 Reelsberry: apply the mapping; verify `mix precommit` and `command_stage_test.exs`.
+- [ ] 5.3 `ex_sandbox`: take the four library tests and the library asserts the mixed files shed; verify the library's suite.
+- [ ] 5.4 Remove the deprecation note once both products have dropped `probe_sandbox/0`.
