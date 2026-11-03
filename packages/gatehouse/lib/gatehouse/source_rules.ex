@@ -81,7 +81,8 @@ defmodule Gatehouse.SourceRules do
 
   @doc """
   Runs every rule of `modules` over `root`; prints each finding marked
-  `report: true` and raises naming each other one.
+  `report: true`, returning them as `{:warned, text}`, and raises naming each
+  other one.
   """
   def main(modules, root, opts \\ []) do
     found = findings(modules, root, opts)
@@ -93,6 +94,7 @@ defmodule Gatehouse.SourceRules do
     case hard do
       [] ->
         Mix.shell().info("source_rules: #{length(names(modules))} rules hold")
+        Gatehouse.Gates.reported(Enum.map(reported, &describe/1))
 
       hard ->
         Mix.raise(

@@ -2,24 +2,27 @@ defmodule Ops.Canary do
   @moduledoc """
   Builds each product of `ops/canary.exs` against a Lagrange checkout: a
   clone under `tmp/canary/`, then `deps.get`, `compile --warnings-as-errors`
-  and `precommit` with `LAGRANGE_PATH` set, stopping at the first failing
-  step (`testing/FR-295`).
+  and `precommit --all` with `LAGRANGE_PATH` set, stopping at the first
+  failing step (`testing/FR-295`). A failure warns and names the product's
+  failed step; a product that cannot be fetched is skipped (`testing/FR-923`).
   """
 
   @steps [
     {"deps.get", ["deps.get"]},
     {"compile", ["compile", "--warnings-as-errors"]},
-    {"precommit", ["precommit"]}
+    {"precommit", ["precommit", "--all"]}
   ]
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
+  @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
 
   @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]`."
   def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
 
   @doc """
-  One result per product, `%{product:, status: :ok | :fail, step:, commit:, output:}`:
-  the last step run, Lagrange's commit, and the tail of a failing step's output.
+  One result per product, `%{product:, status: :ok | :fail | :skipped, step:,
+  commit:, output:}`: the last step run, Lagrange's commit, and the tail of a
+  failing step's output.
   """
   def run(products, root, dir) do
     commit = commit(root)
@@ -33,7 +36,7 @@ defmodule Ops.Canary do
         {status, step, output} =
           case fetch(source, checkout, root) do
             :ok -> build(checkout, root)
-            {:error, output} -> {:fail, "fetch", output}
+            {:error, output} -> {:skipped, "fetch", output}
           end
 
         %{
@@ -49,24 +52,72 @@ defmodule Ops.Canary do
     |> Enum.map(fn {:ok, result} -> result end)
   end
 
-  @doc "`result` as its `ok|fail PRODUCT STEP` line, a failure followed by its output."
-  def line(%{status: status, product: product, step: step, commit: commit, output: output}) do
-    head = "#{status} #{product} #{step} (lagrange #{commit})"
-    if status == :ok, do: head, else: head <> "\n" <> indent(output)
-  end
+  @doc "`result` as its `ok|fail|skipped PRODUCT STEP` line, a failure followed by its output."
+  def line(%{status: :ok} = result), do: headline(result)
+  def line(result), do: headline(result) <> "\n" <> indent(result.output)
 
-  @doc "The prepush report: every product's line, never a failure; `LAGRANGE_CANARY=0` skips it."
-  def report(root) do
-    if System.get_env("LAGRANGE_CANARY") == "0" do
+  defp headline(%{status: status, product: product, step: step, commit: commit}),
+    do: "#{status} #{product} #{step} (lagrange #{commit})"
+
+  @doc """
+  The prepush report: every product's line, then the step's outcome. A failed
+  product is `{:warned, lines}`, else an unfetched one is `{:skipped, lines}`;
+  `LAGRANGE_CANARY=0` skips it. It never fails the gate.
+  """
+  @spec report(Path.t(), String.t() | nil) :: :ok | {:warned, String.t()} | {:skipped, String.t()}
+  def report(root, switch \\ System.get_env("LAGRANGE_CANARY")) do
+    if switch == "0" do
       Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
+      {:skipped, "LAGRANGE_CANARY=0"}
     else
-      for result <- run(products(root), root, Path.join(root, "tmp/canary")) do
+      results = run(products(root), root, Path.join(root, "tmp/canary"))
+
+      for result <- results do
         color = if result.status == :ok, do: :green, else: :yellow
         Mix.shell().info([color, "canary: " <> line(result)])
       end
-    end
 
-    :ok
+      outcome(results)
+    end
+  end
+
+  defp outcome(results) do
+    fails = for %{status: :fail} = result <- results, do: headline(result)
+    skips = for %{status: :skipped} = result <- results, do: headline(result)
+
+    cond do
+      fails != [] -> {:warned, Enum.join(fails ++ skips, "; ")}
+      skips != [] -> {:skipped, Enum.join(skips, "; ")}
+      true -> :ok
+    end
+  end
+
+  @doc """
+  The commit each product's ref resolves to, as one string for the step's
+  ledger row; `nil` when a product's cannot be read (`testing/FR-923`).
+  """
+  @spec stamp(Path.t()) :: String.t() | nil
+  def stamp(root) do
+    resolved =
+      for {product, source} <- Enum.sort(products(root)) do
+        {product, resolve(source, root)}
+      end
+
+    if Enum.all?(resolved, &elem(&1, 1)),
+      do: Enum.map_join(resolved, ",", fn {product, sha} -> "#{product}=#{sha}" end)
+  end
+
+  defp resolve(source, root) do
+    args = ["ls-remote", location(source[:git], root), Keyword.fetch!(source, :ref)]
+
+    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+      {output, 0} -> output |> String.split() |> List.first()
+      _unreachable -> nil
+    end
+  end
+
+  defp location(source, root) do
+    if File.dir?(Path.expand(source, root)), do: Path.expand(source, root), else: source
   end
 
   defp fetch(source, checkout, root) do
@@ -84,11 +135,7 @@ defmodule Ops.Canary do
       :ok
     else
       File.mkdir_p!(Path.dirname(checkout))
-
-      source =
-        if File.dir?(Path.expand(source, root)), do: Path.expand(source, root), else: source
-
-      git(["clone", "--quiet", "--no-checkout", source, checkout], root)
+      git(["clone", "--quiet", "--no-checkout", location(source, root), checkout], root)
     end
   end
 
@@ -105,9 +152,16 @@ defmodule Ops.Canary do
     Enum.reduce_while(@steps, {:ok, nil, ""}, fn {step, args}, _ ->
       case System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true) do
         {_, 0} -> {:cont, {:ok, step, ""}}
-        {output, _} -> {:halt, {:fail, step, output}}
+        {output, _} -> {:halt, {:fail, named(step, output), output}}
       end
     end)
+  end
+
+  defp named(step, output) do
+    case Regex.run(@gate_failure, output) do
+      [_, failed] -> "#{step}: #{failed}"
+      nil -> step
+    end
   end
 
   defp commit(root) do

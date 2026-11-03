@@ -97,7 +97,7 @@ defmodule Ops.Gates do
       tests ++
       [
         step("test.quarantine", "the quarantined tests (report)",
-          run: task("test.quarantine"),
+          run: fn _argv -> Mix.Task.rerun("gatehouse.quarantine", []) end,
           needs: checked,
           after: Enum.map(tests, & &1.name),
           fix: lane_fix
@@ -107,6 +107,7 @@ defmodule Ops.Gates do
           "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
+          inputs: fn -> Ops.Canary.stamp(@root) end,
           needs: [@compile_step],
           after: ["package_surface"],
           fix:
@@ -216,9 +217,15 @@ defmodule Ops.Gates do
       fix: fix,
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
-          {:ok, ""} -> :ok
-          {:ok, text} -> Mix.shell().info([:yellow, "#{name}: reported\n", text])
-          {:failed, text} -> {:error, text}
+          {:ok, ""} ->
+            :ok
+
+          {:ok, text} ->
+            Mix.shell().info([:yellow, "#{name}: reported\n", text])
+            {:warned, text}
+
+          {:failed, text} ->
+            {:error, text}
         end
       end
     }
@@ -254,7 +261,6 @@ defmodule Ops.Gates do
             "packages/*/{lib,test}/**",
             "packages/*/{mix.exs,usage-rules.md}",
             "packages/*/test.ceiling",
-            "ops/baselines/engine_product_words.tsv",
             "ops/lib/gates/source_rules**",
             "ops/seams.exs",
             ".gatehouse.exs",

@@ -2,6 +2,7 @@
 callback Gatehouse.Check.blocking?/0
 callback Gatehouse.Check.findings/1
 callback Gatehouse.Config.Section.key/0
+callback Gatehouse.Config.Section.paths/0
 callback Gatehouse.Config.Section.validate/1
 callback Gatehouse.Gate.fixes/1
 callback Gatehouse.Gate.steps/1
@@ -211,9 +212,11 @@ fun Gatehouse.Gates.ledger/1
 fun Gatehouse.Gates.ledger/2
 fun Gatehouse.Gates.main/1
 fun Gatehouse.Gates.main/2
+fun Gatehouse.Gates.main/3
 fun Gatehouse.Gates.module/0
 fun Gatehouse.Gates.module/1
 fun Gatehouse.Gates.report/2
+fun Gatehouse.Gates.reported/1
 fun Gatehouse.Gates.run/1
 fun Gatehouse.Gates.run/2
 fun Gatehouse.Gates.run_check/2
@@ -594,6 +597,7 @@ module Gatehouse.Complexity
 module Gatehouse.Config
 module Gatehouse.Config.Section
 module Gatehouse.Connection
+module Gatehouse.DeadPaths
 module Gatehouse.Deprecations
 module Gatehouse.DepsAudit
 module Gatehouse.DocRules
