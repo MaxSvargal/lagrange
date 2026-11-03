@@ -208,7 +208,7 @@ def git(*args):
 
 def check_workspaces(env):
     target = f"{DRILL}/files"
-    run(["restic", "restore", "latest", "--target", target], env=env)
+    run(["restic", "--retry-lock", "{{ lagrange_backup_restic_lock_wait }}", "restore", "latest", "--target", target], env=env)
     root = target + DATA_ROOT
     repos = []
     for base, dirs, _ in os.walk(root):
