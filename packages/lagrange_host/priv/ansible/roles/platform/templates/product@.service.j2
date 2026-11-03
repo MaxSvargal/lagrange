@@ -15,6 +15,7 @@ KillMode=mixed
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec={{ lagrange_slot_stop_timeout }}
+LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target

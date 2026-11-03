@@ -26,7 +26,9 @@
 
 ## 5. The release slot's descriptor limit
 
-- [ ] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
+- [x] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line, as before this change
+      Caught-by: packages/lagrange_host/test/slot_unit_limits_test.exs:33 -- "the slot unit's service section sets a descriptor limit of 65536"
 - [ ] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
 
 ## 6. Stale epmd names
