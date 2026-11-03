@@ -20,10 +20,26 @@
   tasks:
     - name: The roles
       block:
+        - name: Role base
+          ansible.builtin.import_role:
+            name: base
+
+        - name: Role access
+          ansible.builtin.import_role:
+            name: access
+
+        - name: Role firewall
+          ansible.builtin.import_role:
+            name: firewall
+
         - name: Its release layout
           ansible.builtin.include_role:
             name: storage
             tasks_from: release_layout.yml
+
+        - name: Role databases
+          ansible.builtin.import_role:
+            name: databases
 
         - name: The handlers
           ansible.builtin.meta: flush_handlers

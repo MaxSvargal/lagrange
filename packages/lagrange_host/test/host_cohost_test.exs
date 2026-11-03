@@ -294,6 +294,24 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-202/S2" do
+    @describetag scenario: "deployment/FR-202/S2"
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest runs no task of the host's machine roles", %{tmp_dir: root} do
+      tasks =
+        for role <- ~w(base access firewall databases),
+            do: %{"name" => role, "ansible.builtin.import_role" => %{"name" => role}}
+
+      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+
+      assert String.to_integer(skipped) > 0
+    end
+  end
+
   test "both variables at once are refused", %{tmp_dir: root} do
     assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
              "owns the host or is its guest"

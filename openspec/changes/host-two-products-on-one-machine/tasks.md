@@ -39,7 +39,7 @@ The lines run in this order, one at a time, because each builds on the last: the
 
 One role per commit, each with the snapshot from 3.3 as its oracle, and each leaving a regenerated single-product `site.yml` with an empty `git diff`.
 
-- [ ] 6.1 Gate machine roles in generated `site.yml` on `lagrange_host_guest`; verify `deployment/FR-202/S2`; oracle: the snapshot passes for what is gated so far.
+- [ ] 6.1 Gate each machine role's own tasks on `lagrange_host_guest`, so the generated `site.yml` keeps its bytes; verify `deployment/FR-202/S2`; oracle: the snapshot passes for what is gated so far.
 - [ ] 6.2 Set `lagrange_aa_profile_files: []` for a guest with its read-back as its own account, and add the owner's refusal on two attaching files; verify `deployment/FR-202/S13`, `deployment/FR-202/S14`; oracle: the read-back's command in a render test, and a fixture directory with two attaching files refuses naming each.
 - [ ] 6.3 Give a guest `<p>-as` and `<p>-status` under its own names with its own `lagrange_mise_data`, and apply no mise pin or hold from it; verify `deployment/FR-202/S15`; oracle: `lagrange_as_test.exs`, `lagrange_status_test.exs`, an overlay with a different mise pin leaving the installed version, and a guest's own Erlang under its own data directory.
 - [ ] 6.4 Give a guest `<p>-drift` with no `pipx` install of `ansible-core`; verify `deployment/FR-202/S15`; oracle: an overlay with a different ansible pin leaves `/opt/pipx` and `/usr/local/bin/ansible-playbook` unchanged.
