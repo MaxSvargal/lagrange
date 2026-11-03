@@ -14,3 +14,15 @@ scenarios:
   - id: sandbox/FR-305/S3
     test: test/lagrange/hosting/stranded_sandboxes_test.exs
     app: lagrange_hosting
+  - id: deployment/FR-219/S1
+    test: test/gateway_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-219/S2
+    test: test/gateway_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-219/S3
+    test: test/gateway_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-219/S4
+    test: test/lagrange/hosting/host_playbook_test.exs
+    app: lagrange_hosting

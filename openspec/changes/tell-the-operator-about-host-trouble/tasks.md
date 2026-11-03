@@ -5,7 +5,8 @@
 
 ## 2. Gateway health and a missing status reader
 
-- [ ] 2.1 Print the `gateway` item from `lagrange-status`, read it in `mix host.probe`, and name a missing `lagrange-status` in both tasks; verify `deployment/FR-219/S1` to `S3`.
+- [x] 2.1 Print the `gateway` item from `lagrange-status`, read it in `mix host.probe`, and name a missing `lagrange-status` in both tasks; verify `deployment/FR-219/S1` to `S3`; oracle: a stub `systemctl` for the reader and a stub ssh runner answering sudo's "command not found" for the tasks.
+- [x] 2.2 Set `lagrange_gateway_unit` in hosting's `roles.exs`; verify `deployment/FR-219/S4`; oracle: the derived `extensions.yml` with and without hosting.
 
 ## 3. A release slot's descriptors
 
