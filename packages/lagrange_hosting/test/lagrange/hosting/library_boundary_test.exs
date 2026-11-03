@@ -768,7 +768,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
       # (R-12) while `ash_sandbox` still lived in this umbrella and its table
       # lived in the FROZEN `contracts/boundary.md`, which could not be amended
       # to drop them -- so this list carried the withdrawal until the table
-      # could catch up. Now that `ash_sandbox` is a published package, its
+      # could catch up. Now that `ash_sandbox` is a package of its own, its
       # `priv/boundary.md` is not frozen, and the corrected table (written at
       # extraction) simply does not list the four modules at all. There is
       # nothing left for this list to excuse.
