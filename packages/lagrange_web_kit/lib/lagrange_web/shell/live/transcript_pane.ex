@@ -140,8 +140,9 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   On a connected socket the conversation is read off the view's process and
   drawn when the read lands, so the run, its feed and the conversation's
   rows are not yet assigned when this returns. The host's `c:Host.tracked/1`
-  is called once they are. A newer `track/2` or a `retrack/1` supersedes a
-  read still running. A socket not yet connected reads in place.
+  is called once they are, and `@transcript_reading` names the conversation
+  until then. A newer `track/2` or a `retrack/1` supersedes a read still
+  running. A socket not yet connected reads in place.
   """
   @spec track(Phoenix.LiveView.Socket.t(), String.t() | nil) :: Phoenix.LiveView.Socket.t()
   def track(socket, thread_id) do
@@ -178,18 +179,20 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     end
   end
 
+  # ⚠️ Guarded, not matched on `nil`: `transcript_thread` starts at `:none`,
+  # which `retrack/1` reads back, and must never reach the port as a thread id.
   defp start_read(socket, thread_id) when not is_binary(thread_id), do: socket
 
   defp start_read(socket, thread_id) do
-    if Phoenix.LiveView.connected?(socket) do
-      scope = socket.assigns.scope
-      open = socket.assigns[:open_conversation]
+    scope = socket.assigns.scope
+    open = socket.assigns[:open_conversation]
 
+    if Phoenix.LiveView.connected?(socket) do
       socket
       |> assign(:transcript_reading, thread_id)
       |> Phoenix.LiveView.start_async(@read, fn -> read(scope, open, thread_id) end)
     else
-      subscribe(socket, thread_id)
+      land(socket, read(scope, open, thread_id))
     end
   end
 
@@ -290,7 +293,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   question that was not on the page.
 
   Called from the submit so the message appears on the keystroke that sent it,
-  and re-established from `Run`'s `instruction` at `subscribe/2` so a
+  and re-established from `Run`'s `instruction` when a read lands so a
   reload draws the same turn from the row rather than from a socket that is
   gone -- which is the difference between this and a note.
   """
@@ -341,6 +344,10 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   through the port rather than being handed the one that was just started --
   attachment is a function of state, never of what this connection did
   (`FR-027a`, ported from the predecessor's `015-FR-035`).
+
+  The read runs as `track/2`'s does: off the view's process on a connected
+  socket, landing with `c:Host.tracked/1`, and superseded by a newer
+  `track/2` or `retrack/1`.
   """
   @spec retrack(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def retrack(socket) do
@@ -361,7 +368,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
       :transcript_notes,
       Enum.map(socket.assigns.transcript_notes, &%{&1 | after_seq: nil})
     )
-    |> subscribe(thread_id)
+    |> start_read(thread_id)
     |> sync_turns()
   end
 
@@ -486,13 +493,6 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
 
   defp drawn(events), do: Enum.reject(events, &(&1.kind in @undrawn))
 
-  # ⚠️ Guarded, not matched on `nil`: `transcript_thread` starts at `:none`,
-  # which `retrack/1` reads back, and must never reach the port as a thread id.
-  defp subscribe(socket, thread_id) when not is_binary(thread_id), do: socket
-
-  defp subscribe(socket, thread_id),
-    do: land(socket, read(socket.assigns.scope, socket.assigns[:open_conversation], thread_id))
-
   # Everything `land/2` draws a conversation from, read through `scope` alone
   # so it can run off the view's process.
   defp read(scope, open, thread_id) do
@@ -573,7 +573,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   Re-reads the tracked conversation's revisions and redraws.
 
   Called wherever this connection learns a revision changed: the submit that
-  opened one, and the terminal chunk that settled it. `subscribe/2` is what
+  opened one, and the terminal chunk that settled it. `read/3` is what
   reads them at mount; this is the same read on demand, because a row that
   changed after mount is not a row this socket was told about.
 
@@ -661,7 +661,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
     end)
   end
 
-  # For `subscribe/2`'s reason: `transcript_thread` is `:none` before anything is
+  # For `start_read/2`'s reason: `transcript_thread` is `:none` before anything is
   # tracked, and a conversation id is the only thing worth a read.
   defp read_directives(scope, thread_id, opts \\ [])
 
