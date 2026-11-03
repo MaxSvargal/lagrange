@@ -10,4 +10,5 @@
 
 ## 3. A release slot's descriptors
 
-- [ ] 3.1 Count the product's release slots in `product-descriptors`; verify `deployment/FR-220/S1` and `S2`.
+- [x] 3.1 Count the product's release slots in `product-descriptors`; verify `deployment/FR-220/S1` and `S2`; oracle: the reader rendered with `render.sh` for a two-slot product, run against a stub `systemctl` and a fake `/proc`, and the alert's own test fed a slot's record.
+- [x] 3.2 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0.

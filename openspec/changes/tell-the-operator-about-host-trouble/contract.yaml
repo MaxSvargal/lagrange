@@ -26,3 +26,9 @@ scenarios:
   - id: deployment/FR-219/S4
     test: test/lagrange/hosting/host_playbook_test.exs
     app: lagrange_hosting
+  - id: deployment/FR-220/S1
+    test: test/descriptors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-220/S2
+    test: test/descriptors_test.exs
+    app: lagrange_host

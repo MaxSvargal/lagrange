@@ -32,3 +32,22 @@ item that names the reader's path and sends the operator to
 
 - **WHEN** the host playbook is derived with and without the hosting extension
 - **THEN** only the first sets `lagrange_gateway_unit` to `ex-sandbox-gateway.service`
+
+### Requirement: `deployment/FR-220` — the descriptor reader and the host alert count each release slot
+
+`<product>-descriptors` SHALL count, beside the units an extension names,
+each of the product's release slot units, `<product>@<slot>.service`,
+while it is active. A slot at or above 80% of its soft open-files limit
+SHALL fail `mix host.probe`, and the host alert SHALL warn at 50% and turn
+critical at 80% for it as it does for an extension's unit.
+
+#### Scenario: the reader counts each release slot {#deployment/FR-220/S1}
+
+- **WHEN** the reader rendered for product `shop` with slots `a` and `b` runs while `shop@a.service` holds 85 of its 100 descriptors and `shop@b.service` is inactive
+- **THEN** it fails `descriptors:shop@a.service` naming 85 of 100, reports the extension's unit and leaves out the inactive slot
+- **AND** its record for the alert holds `shop@a.service`
+
+#### Scenario: the alert goes critical for a release slot {#deployment/FR-220/S2}
+
+- **WHEN** the record holds a release slot above 80% of its limit for two checks
+- **THEN** the host alert sends one critical message naming the slot's unit and its counts
