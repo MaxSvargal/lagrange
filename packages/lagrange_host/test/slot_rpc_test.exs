@@ -1,5 +1,5 @@
 defmodule LagrangeHost.SlotRpcTest do
-  @moduledoc "An operator's `bin/<product> rpc` reaches a slot started on the slot's rendered files."
+  @moduledoc "`deployment/FR-086/S3`: an operator's `bin/<product> rpc` beside a slot started on its rendered files."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -8,11 +8,16 @@ defmodule LagrangeHost.SlotRpcTest do
   @templates Path.join(LagrangeHost.package_roles(), "platform/templates")
   @defaults "@" <> Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
 
-  test "rpc runs beside the slot node, which keeps its distribution port", %{tmp_dir: dir} do
+  @tag subject: "deployment/FR-086/S3"
+  test "rpc runs beside the slot node and skips the wait its peer costs the node", %{
+    tmp_dir: dir
+  } do
     bin = build_release(dir)
     product = "demo#{System.unique_integer([:positive])}"
     dist = free_port()
     env = Map.put(slot_env(dir, product, dist), "RELEASE_DISTRIBUTION", "name")
+
+    booted = System.monotonic_time(:millisecond)
 
     server =
       Port.open({:spawn_executable, bin}, [
@@ -27,15 +32,24 @@ defmodule LagrangeHost.SlotRpcTest do
     on_exit(fn -> System.cmd("kill", ["-9", "#{pid}"], stderr_to_stdout: true) end)
 
     await_started(server, "")
+    assert System.monotonic_time(:millisecond) - booted >= 2_000
     assert registered_port(dir, "#{product}_a") == dist
 
+    asked = System.monotonic_time(:millisecond)
+
     assert {out, 0} =
-             System.cmd(bin, ["rpc", "IO.puts(node())"],
+             System.cmd(
+               bin,
+               [
+                 "rpc",
+                 "IO.inspect({node(), Application.get_env(:kernel, :sync_nodes_optional)})"
+               ],
                env: Map.to_list(env),
                stderr_to_stdout: true
              )
 
-    assert out =~ "#{product}_a@127.0.0.1"
+    assert System.monotonic_time(:millisecond) - asked < 1_500
+    assert out =~ ~s({:"#{product}_a@127.0.0.1", [:"#{product}_b@127.0.0.1"]})
   end
 
   defp build_release(dir) do

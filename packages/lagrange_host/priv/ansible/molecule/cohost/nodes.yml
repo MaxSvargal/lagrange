@@ -16,6 +16,7 @@
     dest: "/etc/{{ lagrange_node.name }}/slot-a.vm.args"
     mode: "0644"
   vars:
+    lagrange_product: "{{ lagrange_node.name }}"
     lagrange_slot: a
     lagrange_slot_table: "{{ lagrange_node.slots }}"
 
