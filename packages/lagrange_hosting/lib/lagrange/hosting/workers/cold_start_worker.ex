@@ -109,6 +109,26 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
     |> Ash.read!(authorize?: false)
   end
 
+  # A release before `sandbox/FR-302` filed a refused host capability as the
+  # tenant's `:resource_cap`; only its detail still says what happened.
+  @doc false
+  @spec refile_host_refusals() :: non_neg_integer()
+  def refile_host_refusals do
+    SandboxRecord
+    |> Ash.Query.filter(
+      state == :failed and failure_reason == :resource_cap and
+        contains(failure_detail, "capability_unavailable")
+    )
+    |> Ash.read!(authorize?: false)
+    |> Enum.map(fn record ->
+      Ash.update(record, %{reason: :mechanism_error, detail: record.failure_detail},
+        action: :mark_failed,
+        authorize?: false
+      )
+    end)
+    |> Enum.count(&match?({:ok, _record}, &1))
+  end
+
   @doc """
   Lists the host-cause `failed` records whose compute is gone, and with
   `apply?` queues an owed start for each (the product's release task).
