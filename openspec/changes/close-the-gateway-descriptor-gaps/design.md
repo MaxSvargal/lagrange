@@ -15,7 +15,7 @@ The gaps, each with its owner and its state.
 | A killed forward leaks its adopted descriptor | `deployment/FR-214` S2 | ex_sandbox | done in ex_sandbox 827dbad; the Lagrange pin bump is pending |
 | The egress resolver has no backoff at `:emfile` | `deployment/FR-214` S4 | ex_sandbox | done in ex_sandbox 827dbad; the Lagrange pin bump is pending |
 | No headroom check or alert | `deployment/FR-213`, in its own change `watch-the-gateways-descriptors` | `lagrange_host`, `lagrange_hosting` | Lagrange `lane/gw-headroom` |
-| Products restate platform dependencies | `platform/FR-105`; the wider encapsulation is `encapsulate-the-sandbox-libraries` | Lagrange tooling, then each product | Lagrange `lane/upgrade-shared-pins` and `lane/encapsulate-sandbox`; Axonn and Reelsberry `lane/no-platform-pins` |
+| Products restate platform dependencies | `platform/FR-105` in `forbid-restating-lagrange-deps`; the wider encapsulation is `encapsulate-the-sandbox-libraries` | Lagrange tooling, then each product | Lagrange `lane/upgrade-shared-pins` and `lane/encapsulate-sandbox`; Axonn and Reelsberry `lane/no-platform-pins` |
 | Gateway host ruleset drops loopback FINs | `deployment/FR-215` S2 | `lagrange_hosting` | no |
 | Release slots run at a soft limit of 1024 | `deployment/FR-216` | `lagrange_host` | no |
 | Stale epmd names from before the firewall fix | `deployment/FR-217` | `lagrange_host` | no |
@@ -70,12 +70,7 @@ Enforcement: the task reports `changed` only when it removed a name, so a check 
 
 ### D5. The platform owns its dependency declarations, and the gate and the upgrade read the same rule
 
-The user decided that a product does not manage Lagrange's dependencies. The platform owns the ex_sandbox, ash_sandbox and muontrap pins and overrides. The user also decided that the platform fully encapsulates ex_sandbox and ash_sandbox. Products call Lagrange's API only, their tests leave the platform and its libraries alone, and the sandbox probe is the platform's. That rule is the change `encapsulate-the-sandbox-libraries`, and this decision covers only the dependency declarations. One function in `lagrange_kernel` reads the product's `mix.exs` files and the `mix.exs` of each Lagrange package the product resolves, and returns each product declaration `platform/FR-105` forbids. Two callers use it.
-
-- The product gate runs it as a step in the product's `precommit`. The upgrader adds the step to the product's `.gatehouse.exs` at the next pin.
-- `mix lagrange.upgrade` runs it against the packages at the new ref before it moves the pin or fetches dependencies. It reports each finding and exits non-zero.
-
-Alternative: the upgrade deletes the restated lines itself, as the `services.env` upgrader drops lines equal to the framework's (`deployment/FR-053`). Kept as a follow-up. The products remove their lines on `lane/no-platform-pins`, and an automatic removal would change which ex_sandbox a product runs without its author reading the diff.
+The user decided that a product does not manage Lagrange's dependencies. The platform owns the ex_sandbox, ash_sandbox and muontrap pins and overrides. The user also decided that the platform fully encapsulates ex_sandbox and ash_sandbox. Products call Lagrange's API only, their tests leave the platform and its libraries alone, and the sandbox probe is the platform's. That rule is the change `encapsulate-the-sandbox-libraries`, and this decision covers only the dependency declarations. The change `forbid-restating-lagrange-deps` states that rule as `platform/FR-105` and grades it. `LagrangeGen.RestatedDeps` reads the product's `mix.exs` files and each resolved Lagrange package's `mix.exs`. The `restated deps` gate step fails on a restated pin and reports a restated hex range, and `mix lagrange.upgrade` runs the same check against the new ref's packages before it moves the pin. This change specifies none of it.
 
 Alternative: let the product keep its override and teach the upgrade to rewrite the ref. Rejected, because that keeps two places that decide one dependency, which is the defect.
 
@@ -83,7 +78,6 @@ Enforcement: the gate step, and the upgrade's exit status.
 
 ### Reuse record
 
-- `Lagrange.Product.Wiring.findings/1`, the product's checkout and layout findings (`platform/FR-079`). Adopted as the model for D5's finding shape, `{path, line, message}`. Not extended, because it reads source text, and D5 reads dependency declarations from evaluated `mix.exs` projects.
 - `Mix.Project.in_project/4` and `Mix.Project.config/0`. Adopted for D5, to read each package's `deps` without parsing `mix.exs` as text.
 - Gatehouse's `deps.unlock` step. Not adopted, because it reports unused lock entries and knows nothing of who declared a dependency.
 - `Lagrange.Product.Upgrade` and its step list. Adopted as the place D5's preflight runs, ahead of the pin move.

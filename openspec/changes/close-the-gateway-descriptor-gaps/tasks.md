@@ -12,12 +12,10 @@
 
 - [ ] 2.1 Land `watch-the-gateways-descriptors`, which states and grades `deployment/FR-213`. This change specifies nothing of it. Done when that change is on `main` and `mix host.probe` on the host lists the gateway's descriptor item, which task 8.3 reads.
 
-## 3. The platform owns its dependencies (in flight on Lagrange `lane/upgrade-shared-pins`, then the products; the wider encapsulation is `encapsulate-the-sandbox-libraries` on `lane/encapsulate-sandbox`)
+## 3. The platform owns its dependencies (`forbid-restating-lagrange-deps` on Lagrange `lane/upgrade-shared-pins`, then the products; the wider encapsulation is `encapsulate-the-sandbox-libraries` on `lane/encapsulate-sandbox`)
 
-- [ ] 3.1 Add the function in `lagrange_kernel` that returns each product declaration `platform/FR-105` forbids, and the product gate step that reports it (S1 to S3). Verify with `packages/lagrange_kernel/test/lagrange/product/platform_deps_test.exs` over fixture products for each scenario.
-- [ ] 3.2 Run the same function in `mix lagrange.upgrade` against the packages at the new ref, before the pin moves or dependencies are fetched (S4). Verify with `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs`, which asserts the exit status, the named lines, an unchanged pin and `mix.lock`, and no "Dependencies have diverged".
-- [ ] 3.3 Add the gate step to a product's `.gatehouse.exs` through the upgrader. Verify with the upgrader's test over a product without the step.
-- [ ] 3.4 Remove the ex_sandbox and muontrap lines from Axonn's `apps/axonn/mix.exs` and Reelsberry's `apps/reelsberry/mix.exs` on each `lane/no-platform-pins`. Verify that each product's `mix deps.get` and `mix precommit` pass, and that `mix deps.tree` shows ex_sandbox at the platform's ref.
+- [ ] 3.1 Land `forbid-restating-lagrange-deps`, which states and grades `platform/FR-105`. Done when that change is on `main`.
+- [ ] 3.2 Remove the ex_sandbox and muontrap lines from Axonn's `apps/axonn/mix.exs` and Reelsberry's `apps/reelsberry/mix.exs` on each `lane/no-platform-pins`. Verify that each product's `mix deps.get` and `mix precommit` pass, and that `mix deps.tree` shows ex_sandbox at the platform's ref.
 
 ## 4. The gateway host's ruleset
 

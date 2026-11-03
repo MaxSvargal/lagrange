@@ -21,7 +21,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: adds `deployment/FR-214` to `deployment/FR-217`.
-- `platform`: adds `platform/FR-105`.
+- `platform`: none. The dependency rule is `platform/FR-105`, stated and graded by the change `forbid-restating-lagrange-deps`.
 
 ## Non-Goals
 
