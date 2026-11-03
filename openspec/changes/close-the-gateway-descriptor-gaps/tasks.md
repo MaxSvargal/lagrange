@@ -19,18 +19,32 @@
 
 ## 4. The gateway host's ruleset
 
-- [ ] 4.1 Move `iif lo accept` above the conntrack rules in `lagrange_hosting`'s `roles/gateway/files/nftables.conf` (`deployment/FR-215` S2). Verify with a new `packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs` that fails on the current order.
+- [x] 4.1 Move `iif lo accept` above the conntrack rules in `lagrange_hosting`'s `roles/gateway/files/nftables.conf` (`deployment/FR-215` S2). Verify with a new `packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs` that fails on the current order.
+      Fault-injection: packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf -- `iif lo accept` back below `ct state invalid drop`, the order before this change
+      Caught-by: packages/lagrange_hosting/test/lagrange/hosting/gateway_ruleset_test.exs:21 -- "loopback is accepted ahead of the conntrack rules"
 - [ ] 4.2 Key `packages/lagrange_host/test/firewall_rule_order_test.exs` to `deployment/FR-215` S1 when the change archives. Verify that `mix openspec.check` reports the scenario linked.
 
 ## 5. The release slot's descriptor limit
 
-- [ ] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
+- [x] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line, as before this change
+      Caught-by: packages/lagrange_host/test/slot_unit_limits_test.exs:33 -- "the slot unit's service section sets a descriptor limit of 65536"
 - [ ] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
 
 ## 6. Stale epmd names
 
-- [ ] 6.1 Add the `platform` role task that joins `epmd -names` with the slots' listening dist ports and runs `ss -K` on each stale registration, reporting `changed` only for a removal (`deployment/FR-217`). Verify with a new `packages/lagrange_host/test/epmd_stale_names_test.exs` over recorded `epmd -names` and `ss` output for S1 to S3.
-- [ ] 6.2 Report the stale names without killing anything on a kernel without socket destroy support. Verify with a case in `epmd_stale_names_test.exs`.
+- [x] 6.1 Add the `platform` role task that joins `epmd -names` with the slots' listening dist ports and runs `ss -K` on each stale registration, reporting `changed` only for a removal (`deployment/FR-217`). Verify with a new `packages/lagrange_host/test/epmd_stale_names_test.exs` over recorded `epmd -names` and `ss` output for S1 to S3.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `and peer not in clients` dropped from the orphan filter, so a serving node's epmd connection is destroyed too
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:212 -- "a serving node's name and connection are left alone"
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `if at not in listening` became `if True`, so every name reads as stale
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:236 -- "every name has a listener, so nothing is destroyed or printed"
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/epmd_names.yml -- `changed_when` became `true`
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:254 -- "the role's task reports unchanged"
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `and loopback(peer)` dropped from the orphan filter, so a registration from another namespace or host is destroyed
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:221 -- "a connection from off loopback is left alone while the loopback orphan goes"
+- [x] 6.2 Report the stale names without killing anything on a kernel without socket destroy support. Verify with a case in `epmd_stale_names_test.exs`.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/files/product-epmd-names -- `destroy_supported` returned `True` whatever the kernel config says
+      Caught-by: packages/lagrange_host/test/epmd_stale_names_test.exs:175 -- "on a kernel without socket destroy the stale name is reported and nothing is killed"
 
 ## 7. Recorded answers
 

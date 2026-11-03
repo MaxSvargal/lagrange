@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""The names this product's epmd holds for nodes that are gone (deployment/FR-217).
+
+  check   print `pending NAME PORT` for each stale name a clear would remove
+  clear   destroy each stale name's epmd connection, then print `removed NAME PORT`
+
+A name is stale when nothing listens on its port. Its registration is an epmd connection
+from loopback whose peer has no socket left here; a running node's loopback connection
+always has one, so it is never touched. A connection from any other address may come from
+another namespace or host whose sockets this table cannot show, so it is left alone. A
+stale name that stays prints `kept NAME PORT REASON`.
+"""
+
+import gzip
+import ipaddress
+import os
+import subprocess
+import sys
+
+
+def setting(name, default):
+    return os.environ.get("LAGRANGE_" + name, default)
+
+
+PRODUCT = setting("PRODUCT", "{{ lagrange_product }}")
+EPMD = setting("EPMD", "{{ lagrange_mise_data }}/installs/erlang/{{ lagrange_erlang_version }}/bin/epmd")
+EPMD_PORT = setting("EPMD_PORT", "{{ lagrange_epmd_port }}")
+KERNEL_CONFIGS = setting("KERNEL_CONFIGS", f"/boot/config-{os.uname().release} /proc/config.gz").split()
+
+
+def run(argv):
+    return subprocess.run(argv, capture_output=True, text=True)
+
+
+def names():
+    done = run(["runuser", "-u", PRODUCT, "--", EPMD, "-port", EPMD_PORT, "-names"])
+    if done.returncode != 0:
+        return {}
+    words = (line.split() for line in done.stdout.splitlines())
+    return {w[1]: w[4] for w in words if len(w) == 5 and w[0] == "name" and w[2:4] == ["at", "port"]}
+
+
+def port(endpoint):
+    return endpoint.rsplit(":", 1)[-1]
+
+
+def loopback(endpoint):
+    host = endpoint.rsplit(":", 1)[0].strip("[]").split("%", 1)[0]
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    return (mapped or address).is_loopback
+
+
+def sockets():
+    rows = (line.split() for line in run(["ss", "-Htan"]).stdout.splitlines())
+    return [(row[0], row[3], row[4]) for row in rows if len(row) >= 5]
+
+
+def destroy_supported():
+    for path in KERNEL_CONFIGS:
+        try:
+            opener = gzip.open if path.endswith(".gz") else open
+            with opener(path, "rt", encoding="utf-8") as handle:
+                return any(line.strip() == "CONFIG_INET_DIAG_DESTROY=y" for line in handle)
+        except OSError:
+            continue
+    return True
+
+
+def plan():
+    table = sockets()
+    listening = {port(local) for state, local, _ in table if state == "LISTEN"}
+    stale = {name: at for name, at in names().items() if at not in listening}
+    clients = {local for state, local, peer in table if state == "ESTAB" and port(peer) == EPMD_PORT}
+    orphans = [
+        (local, peer)
+        for state, local, peer in table
+        if state == "ESTAB" and port(local) == EPMD_PORT and loopback(peer) and peer not in clients
+    ]
+    return stale, orphans
+
+
+def kept_by_kernel(stale):
+    for name, at in sorted(stale.items()):
+        print(f"kept {name} {at} the kernel cannot destroy sockets (CONFIG_INET_DIAG_DESTROY)")
+    return 0
+
+
+def check():
+    stale, _ = plan()
+    if stale and not destroy_supported():
+        return kept_by_kernel(stale)
+    for name, at in sorted(stale.items()):
+        print(f"pending {name} {at}")
+    return 0
+
+
+def clear():
+    stale, orphans = plan()
+    if not stale:
+        return 0
+    if not destroy_supported():
+        return kept_by_kernel(stale)
+    for local, peer in orphans:
+        run(["ss", "-K", "-Htn", "src", local, "dst", peer])
+    left = names()
+    for name, at in sorted(stale.items()):
+        if name not in left:
+            print(f"removed {name} {at}")
+        elif orphans:
+            print(f"kept {name} {at} epmd still lists it after its connection was destroyed")
+        else:
+            print(f"kept {name} {at} no epmd connection without a peer")
+    return 0
+
+
+def main(argv):
+    verbs = {"check": check, "clear": clear}
+    if len(argv) != 1 or argv[0] not in verbs:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return verbs[argv[0]]()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
