@@ -1,0 +1,37 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-215/S1
+    test: test/firewall_rule_order_test.exs
+    app: lagrange_host
+  - id: deployment/FR-215/S2
+    test: test/lagrange/hosting/gateway_ruleset_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-216/S1
+    test: test/slot_unit_limits_test.exs
+    app: lagrange_host
+  - id: deployment/FR-217/S1
+    test: test/epmd_stale_names_test.exs
+    app: lagrange_host
+  - id: deployment/FR-217/S2
+    test: test/epmd_stale_names_test.exs
+    app: lagrange_host
+  - id: deployment/FR-217/S3
+    test: test/epmd_stale_names_test.exs
+    app: lagrange_host
+  - id: platform/FR-105/S1
+    test: test/lagrange/product/platform_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-105/S2
+    test: test/lagrange/product/platform_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-105/S3
+    test: test/lagrange/product/platform_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-105/S4
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
