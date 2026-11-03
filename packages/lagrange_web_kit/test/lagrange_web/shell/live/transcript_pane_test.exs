@@ -92,15 +92,18 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPaneTest do
   test "a newer track supersedes a read still in flight", ctx do
     {first, _run} = conversation(ctx, "Said in the first conversation.")
     {second, _run} = conversation(ctx, "Said in the second conversation.")
-    view = mounted(ctx.scope, %{"hold" => self()})
+    gate_reads()
+    view = mounted(ctx.scope)
 
     render_hook(view, "track", %{"thread" => first.id})
+    superseded = reading(first.id)
     render_hook(view, "track", %{"thread" => second.id})
-    go()
+    send(reading(second.id), :read)
 
     html = render_async(view)
     assert html =~ "Said in the second conversation."
     refute html =~ "Said in the first conversation."
+    refute Process.alive?(superseded)
   end
 
   test "a transcript still being read does not say it is empty", ctx do
@@ -185,23 +188,36 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPaneTest do
   test "a newer track supersedes a retrack's read still in flight", ctx do
     {first, run} = conversation(ctx, "Said in the first conversation.")
     {second, _run} = conversation(ctx, "Said in the second conversation.")
-    view = mounted(ctx.scope, %{"hold" => self()})
+    view = mounted(ctx.scope)
     render_hook(view, "track", %{"thread" => first.id})
-    go()
     render_async(view)
 
     Ash.Seed.update!(run, %{state: :completed})
     next = Generators.run(scope: ctx.scope, thread: first, instruction: "again")
     say(ctx.scope, next, "Said in the first conversation's next run.")
 
+    gate_reads()
     render_hook(view, "retrack", %{})
+    superseded = reading(first.id)
     render_hook(view, "track", %{"thread" => second.id})
-    go()
+    send(reading(second.id), :read)
 
     html = render_async(view)
     assert html =~ "Said in the second conversation."
     refute html =~ "Said in the first conversation"
-    refute_receive {:held, _pid}, 200
+    refute Process.alive?(superseded)
+  end
+
+  defp gate_reads do
+    LagrangeTestKit.Config.with_config(:lagrange_web_kit, %{
+      LagrangeWeb.Shell => [transcript_host: LagrangeWeb.Shell.Test.GatedHost],
+      LagrangeWeb.Shell.Test.GatedHost => self()
+    })
+  end
+
+  defp reading(thread_id) do
+    assert_receive {:reading, reader, ^thread_id}, 5_000
+    reader
   end
 
   defp go do
