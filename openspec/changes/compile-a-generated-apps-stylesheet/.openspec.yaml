@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-03
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
