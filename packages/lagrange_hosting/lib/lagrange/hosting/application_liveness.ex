@@ -80,7 +80,7 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
   Holds until `record`'s application answers, and settles the record
   `failed` when the application exited or never answered (`sandbox/FR-304`).
 
-  The cause is `:resource_cap`, the tenant's, so
+  The cause is `:application_failed`, the tenant's, so
   `Lagrange.Hosting.Workers.ColdStartWorker` does not relaunch it, and
   `failure_detail` carries the end of the application's log. A compile
   failure in a server that still runs is the owner's preview to read, and
@@ -116,7 +116,7 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
        when cause in [:exited, :not_answering] do
     with {:ok, %{state: :running} = current} <-
            Ash.get(SandboxRecord, record.id, authorize?: false) do
-      Ash.update(current, %{reason: :resource_cap, detail: detail(record, cause, hold_ms)},
+      Ash.update(current, %{reason: :application_failed, detail: detail(record, cause, hold_ms)},
         action: :mark_failed,
         authorize?: false
       )
