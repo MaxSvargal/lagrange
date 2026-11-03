@@ -8,6 +8,7 @@ defmodule LagrangeApp.MixProject do
       app: :lagrange_app,
       version: @version,
       elixir: "~> 1.18",
+      elixirc_paths: if(Mix.env() == :test, do: ["lib", "test/support"], else: ["lib"]),
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),

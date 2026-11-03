@@ -125,7 +125,7 @@ defmodule LagrangeApp.Probe do
         reads(probe, operations) ++
         roles(probe, operations) ++ plans(probe, operations) ++ empty(probe, operations)
 
-    Enum.each(findings, &IO.puts(JSON.encode!(&1)))
+    Enum.each(findings, &IO.puts(JSON.encode!(ruled(&1))))
 
     IO.puts(
       JSON.encode!(%{
@@ -150,8 +150,15 @@ defmodule LagrangeApp.Probe do
       (Enum.flat_map(driven, &elem(&1, 1)) ++
          reads(probe, operations) ++ roles(probe, operations))
       |> Enum.reject(&(&1["check"] == "not_covered"))
+      |> Enum.map(&ruled/1)
 
     {Enum.flat_map(driven, &elem(&1, 0)), findings}
+  end
+
+  defp ruled(finding), do: Map.put(finding, "expected", LagrangeApp.Probe.Rule.expected(finding))
+
+  defp tried(fields) do
+    for {key, value} <- fields, value not in [nil, "", %{}], into: %{}, do: {key, value}
   end
 
   defp started(plan) do
@@ -223,13 +230,28 @@ defmodule LagrangeApp.Probe do
 
     missed =
       for path <- probe.pages -- @leaves, not MapSet.member?(reached, path) do
-        missed_by = for {from, hrefs} <- links, path not in hrefs, do: from
-        %{"check" => "navigation", "page" => path, "missed_by" => Enum.sort(missed_by)}
+        missed_by = Enum.sort(for {from, hrefs} <- links, path not in hrefs, do: from)
+        followed = Enum.join(missed_by, ", ")
+
+        %{
+          "check" => "navigation",
+          "page" => path,
+          "missed_by" => missed_by,
+          "tried" => %{"element" => "every link on #{followed}", "event" => "follow"},
+          "said" =>
+            "no link on #{followed} leads to #{path}, so a visitor starting at / cannot reach it"
+        }
       end
 
     dead =
       for {from, hrefs} <- Enum.sort(links), href <- hrefs, said = broken[href] do
-        %{"check" => "link", "page" => from, "link" => href, "said" => said}
+        %{
+          "check" => "link",
+          "page" => from,
+          "link" => href,
+          "tried" => %{"element" => ~s(a[href="#{href}"]), "event" => "follow"},
+          "said" => "the link to #{href} on #{from} opens a page that #{said}"
+        }
       end
 
     missed ++ dead
@@ -257,7 +279,7 @@ defmodule LagrangeApp.Probe do
               {hrefs(conn.resp_body), broken}
 
             {:raised, said} ->
-              {[], Map.put(broken, path, "answered: #{said}")}
+              {[], Map.put(broken, path, "failed: #{said}")}
           end
 
         walk(probe, start, queue ++ hrefs, {reached, Map.put(links, path, hrefs), broken})
@@ -267,20 +289,25 @@ defmodule LagrangeApp.Probe do
   defp empty(probe, operations) do
     operations |> Enum.map(& &1.entity) |> Enum.uniq() |> Enum.each(&cleared/1)
 
-    for path <- probe.pages -- @leaves,
-        said = empty_page(probe, path),
-        do: %{"check" => "empty", "page" => path, "said" => said}
+    for path <- probe.pages -- @leaves, said = empty_page(probe, path) do
+      %{
+        "check" => "empty",
+        "page" => path,
+        "tried" => %{"element" => path, "event" => "visit"},
+        "said" => "with nothing saved, opening #{path} #{said}"
+      }
+    end
   end
 
   defp empty_page(probe, path) do
     case visit(probe, conn(probe), path) do
       {:raised, said} ->
-        "answered: #{said}"
+        "failed: #{said}"
 
       {:ok, conn} ->
         case Form.framework(conn.resp_body) do
           nil -> nil
-          text -> "shows #{inspect(text)}"
+          text -> "shows the error text #{inspect(text)}"
         end
     end
   end
@@ -330,14 +357,23 @@ defmodule LagrangeApp.Probe do
     [input | _more] = inputs(operation)
     base = %{"check" => "toggle", "operation" => slug, "field" => input}
     own_row(probe, resource)
+    selector = toggle_selector(probe, slug, input)
 
-    case form_page(probe, toggle_selector(probe, slug, input)) do
+    case form_page(probe, selector) do
       nil ->
-        {[], [Map.put(base, "said", "no page of #{inspect(probe.pages)} has its toggle")]}
+        {[],
+         [
+           Map.merge(base, %{
+             "tried" => %{"element" => selector, "event" => "visit"},
+             "said" =>
+               "none of the pages #{Enum.join(probe.pages, ", ")} has a control that toggles #{input}"
+           })
+         ]}
 
       {page, node} ->
-        base = Map.put(base, "page", page)
         id = toggle_id(probe, node)
+        element = %{"element" => toggle_name(probe, page, node, input), "event" => "click"}
+        base = Map.merge(base, %{"page" => page, "tried" => element})
 
         {["toggle"],
          List.wrap(flipped(probe, resource, base, node, id)) ++
@@ -348,10 +384,13 @@ defmodule LagrangeApp.Probe do
   defp flipped(probe, resource, base, node, id) do
     input = base["field"]
     name = key(input)
+    params = toggle_params(probe, input, node, id)
+    base = Map.update!(base, "tried", &tried(Map.merge(&1, %{"params" => params, "row" => id})))
+    clicked = ~s(clicking "#{base["tried"]["element"]}" on row #{id} of #{base["page"]})
 
     with {:ok, row} <- Ash.get(resource, id, opts(resource)),
          was = Map.get(row, name) == true,
-         {:answered, _answer} <- click(probe, base, node, id),
+         {:answered, _answer} <- click(probe, base, node, params),
          {:ok, now} <- Ash.get(resource, id, opts(resource)),
          {:saved, true} <- {:saved, Map.get(now, name) == not was},
          {:ok, landed} <- visit(probe, conn(probe), base["page"]),
@@ -359,24 +398,63 @@ defmodule LagrangeApp.Probe do
       nil
     else
       {:raised, said} ->
-        Map.merge(base, %{"response" => "server error", "said" => said})
+        Map.merge(base, %{"response" => "server error", "said" => "#{clicked} failed: #{said}"})
 
       {:saved, false} ->
         Map.merge(base, %{
           "response" => "not saved",
-          "said" => "clicking #{input} did not save it"
+          "said" => "#{clicked} left #{input} unchanged in the database"
         })
 
       {:shown, false} ->
         Map.merge(base, %{
           "response" => "gone on reload",
-          "said" => "after a reload #{input} shows the value it had before the click"
+          "said" =>
+            "#{clicked} saved #{input}, but after a reload the page shows it as before the click"
         })
 
       _unreadable ->
         nil
     end
   end
+
+  defp toggle_params(%{live?: true}, input, node, id),
+    do: %{"id" => id, input => attribute(node, "phx-value-#{input}")}
+
+  defp toggle_params(_probe, input, node, _id) do
+    pressed =
+      for value <- LazyHTML.attribute(LazyHTML.query(node, ~s(button[name="#{input}"])), "value"),
+          do: {input, value}
+
+    Map.new(Form.pairs(Form.controls(node)) ++ pressed)
+  end
+
+  defp toggle_name(%{live?: true} = probe, page, node, _input) do
+    with id when id != "" <- attribute(node, "id"),
+         {:ok, conn} <- visit(probe, conn(probe), page),
+         label when label != "" <-
+           conn.resp_body
+           |> LazyHTML.from_document()
+           |> LazyHTML.query(~s(label[for="#{id}"]))
+           |> words() do
+      label
+    else
+      _unlabelled -> named(node, ~s([phx-value-id="#{attribute(node, "phx-value-id")}"]))
+    end
+  end
+
+  defp toggle_name(_probe, _page, node, input),
+    do: named(LazyHTML.query(node, ~s(button[name="#{input}"])), ~s(button[name="#{input}"]))
+
+  defp named(node, selector) do
+    Enum.find(
+      [attribute(node, "aria-label"), words(node), attribute(node, "value")],
+      selector,
+      &(&1 != "")
+    )
+  end
+
+  defp words(node), do: node |> LazyHTML.text() |> String.split() |> Enum.join(" ")
 
   defp toggle_selector(%{live?: true}, slug, input),
     do: ~s([phx-click="#{slug}"][phx-value-#{input}])
@@ -398,7 +476,7 @@ defmodule LagrangeApp.Probe do
     do:
       ~s<form[action="#{LagrangeApp.Naming.operation_path(base["operation"])}"]:has(input[name="id"][value="#{id}"])>
 
-  defp click(%{live?: true} = probe, base, _node, id) do
+  defp click(%{live?: true} = probe, base, _node, %{"id" => id}) do
     with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
          {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
       html =
@@ -414,13 +492,7 @@ defmodule LagrangeApp.Probe do
     :exit, reason -> {:raised, exit_message(reason)}
   end
 
-  defp click(probe, base, node, _id) do
-    pressed =
-      for value <-
-            LazyHTML.attribute(LazyHTML.query(node, ~s(button[name="#{base["field"]}"])), "value"),
-          do: {base["field"], value}
-
-    pairs = Form.pairs(Form.controls(node)) ++ pressed
+  defp click(probe, base, node, params) do
     selector = toggle_selector(probe, base["operation"], base["field"])
 
     selector =
@@ -429,7 +501,7 @@ defmodule LagrangeApp.Probe do
         form -> ~s(form[id="#{form}"])
       end
 
-    submit(probe, %{page: base["page"], selector: selector}, pairs, %{})
+    submit(probe, %{page: base["page"], selector: selector}, Map.to_list(params), %{})
   end
 
   defp toggled?(probe, html, base, id) do
@@ -450,6 +522,7 @@ defmodule LagrangeApp.Probe do
       {:ok, row, opts} ->
         params = %{"id" => to_string(row.id), input => to_string(Map.get(row, name) != true)}
         send_event(probe, conn(probe), base["page"], base["operation"], params)
+        tried = Map.merge(base["tried"], foreign(row, params, whose))
 
         case Ash.get(resource, row.id, opts) do
           {:ok, now} when now.__struct__ == row.__struct__ ->
@@ -459,7 +532,9 @@ defmodule LagrangeApp.Probe do
                 Map.merge(base, %{
                   "check" => check,
                   "response" => "changed",
-                  "said" => "#{whose} #{inspect(resource)} #{row.id} was updated"
+                  "tried" => tried,
+                  "said" =>
+                    "clicking it with the id of #{whose} #{inspect(resource)} #{row.id} changed its #{input}"
                 })
 
           _gone ->
@@ -476,6 +551,14 @@ defmodule LagrangeApp.Probe do
       :no_row ->
         nil
     end
+  end
+
+  defp foreign(row, params, whose) do
+    %{
+      "params" => params,
+      "row" => to_string(row.id),
+      "visitor" => String.replace_suffix(whose, "'s", "")
+    }
   end
 
   defp formed(probe, operation) do
@@ -497,14 +580,23 @@ defmodule LagrangeApp.Probe do
            %{
              "check" => "form",
              "operation" => slug,
-             "said" => "no page of #{inspect(probe.pages)} has its form"
+             "tried" => %{"element" => selector, "event" => "visit"},
+             "said" => "none of the pages #{Enum.join(probe.pages, ", ")} has a form for #{slug}"
            }
          ]}
 
-      {page, form} ->
-        controls = Form.controls(form)
+      {page, node} ->
+        controls = Form.controls(node)
         seeded = seeded(resource, inputs)
-        form = %{page: page, selector: selector, event: slug, controls: controls}
+        element = submit_name(node, selector)
+
+        form = %{
+          page: page,
+          selector: selector,
+          event: slug,
+          controls: controls,
+          element: element
+        }
 
         variants =
           Form.variants(controls, &sample(resource, seeded, &1),
@@ -516,7 +608,7 @@ defmodule LagrangeApp.Probe do
           |> Enum.reject(&(operation.kind == :delete and &1.variant == "twice"))
 
         {Enum.map(variants, & &1.variant),
-         unsent(op, resource, controls) ++
+         unsent(op, form, resource) ++
            not_covered(op, page, controls) ++
            Enum.flat_map(variants, &submission(probe, op, resource, form, &1)) ++
            others(probe, op, resource, form)}
@@ -526,14 +618,23 @@ defmodule LagrangeApp.Probe do
   defp clicked(probe, operation) do
     slug = to_string(operation.slug)
     base = %{"check" => "delete", "operation" => slug}
+    selector = ~s([phx-click="#{slug}"][phx-value-id])
 
-    case form_page(probe, ~s([phx-click="#{slug}"][phx-value-id])) do
+    case form_page(probe, selector) do
       nil ->
-        {[], [Map.put(base, "said", "no page of #{inspect(probe.pages)} has its form or button")]}
+        {[],
+         [
+           Map.merge(base, %{
+             "tried" => %{"element" => selector, "event" => "visit"},
+             "said" =>
+               "none of the pages #{Enum.join(probe.pages, ", ")} has a form or button for #{slug}"
+           })
+         ]}
 
       {page, node} ->
-        base = Map.put(base, "page", page)
         id = attribute(node, "phx-value-id")
+        tried = %{"element" => named(node, selector), "event" => "click"}
+        base = Map.merge(base, %{"page" => page, "tried" => tried})
 
         {["click"],
          List.wrap(deleted(probe, operation.entity, base, id)) ++
@@ -542,6 +643,27 @@ defmodule LagrangeApp.Probe do
   end
 
   defp deleted(probe, resource, base, id) do
+    base = Map.update!(base, "tried", &Map.merge(&1, %{"params" => %{"id" => id}, "row" => id}))
+    clicked = ~s(clicking "#{base["tried"]["element"]}" on row #{id} of #{base["page"]})
+
+    try do
+      delete_row(probe, resource, base, id, clicked)
+    rescue
+      error ->
+        Map.merge(base, %{
+          "response" => "server error",
+          "said" => "#{clicked} failed: #{Exception.message(error)}"
+        })
+    catch
+      :exit, reason ->
+        Map.merge(base, %{
+          "response" => "server error",
+          "said" => "#{clicked} failed: #{exit_message(reason)}"
+        })
+    end
+  end
+
+  defp delete_row(probe, resource, base, id, clicked) do
     with {:ok, conn} <- visit(probe, conn(probe), base["page"]),
          {:ok, view, _html} <- Phoenix.LiveViewTest.__live__(conn, nil, on_error: :ignore) do
       view
@@ -554,7 +676,7 @@ defmodule LagrangeApp.Probe do
         {:ok, _kept} ->
           Map.merge(base, %{
             "response" => "not deleted",
-            "said" => "clicking it left #{id} in place"
+            "said" => "#{clicked} left the row in the database"
           })
 
         _gone ->
@@ -563,11 +685,6 @@ defmodule LagrangeApp.Probe do
     else
       _unreadable -> nil
     end
-  rescue
-    error -> Map.merge(base, %{"response" => "server error", "said" => Exception.message(error)})
-  catch
-    :exit, reason ->
-      Map.merge(base, %{"response" => "server error", "said" => exit_message(reason)})
   end
 
   defp delete_other(probe, resource, base) do
@@ -575,9 +692,8 @@ defmodule LagrangeApp.Probe do
 
     case foreign_row(probe, resource) do
       {:ok, row, opts} ->
-        send_event(probe, conn(probe), base["page"], base["operation"], %{
-          "id" => to_string(row.id)
-        })
+        params = %{"id" => to_string(row.id)}
+        send_event(probe, conn(probe), base["page"], base["operation"], params)
 
         case Ash.get(resource, row.id, opts) do
           {:ok, _kept} ->
@@ -587,7 +703,9 @@ defmodule LagrangeApp.Probe do
             Map.merge(base, %{
               "check" => check,
               "response" => "deleted",
-              "said" => "#{whose} #{inspect(resource)} #{row.id} was deleted"
+              "tried" => Map.merge(base["tried"], foreign(row, params, whose)),
+              "said" =>
+                "clicking it with the id of #{whose} #{inspect(resource)} #{row.id} deleted that row"
             })
         end
 
@@ -603,25 +721,43 @@ defmodule LagrangeApp.Probe do
     end
   end
 
-  defp unsent(%{"kind" => "create"} = op, resource, controls) do
-    sent = MapSet.new(controls, & &1.field)
+  defp unsent(%{"kind" => "create"} = op, form, resource) do
+    sent = MapSet.new(form.controls, & &1.field)
 
     for input <- required(resource, op["inputs"]), not MapSet.member?(sent, input) do
       %{
         "check" => "form",
         "operation" => op["slug"],
+        "page" => form.page,
         "field" => input,
-        "said" => "its form renders no control for the required #{input}"
+        "tried" => %{"element" => form.element, "event" => "visit"},
+        "said" =>
+          "the #{op["slug"]} form on #{form.page} has no input for #{input}, which a #{op["slug"]} requires"
       }
     end
   end
 
-  defp unsent(_op, _resource, _controls), do: []
+  defp unsent(_op, _form, _resource), do: []
 
   defp not_covered(op, page, controls) do
     for %{labelled: false, name: name} <- controls do
-      %{"check" => "not_covered", "operation" => op["slug"], "page" => page, "control" => name}
+      %{
+        "check" => "not_covered",
+        "operation" => op["slug"],
+        "page" => page,
+        "control" => name,
+        "tried" => %{"element" => ~s([name="#{name}"]), "event" => "visit"},
+        "said" => "the #{name} input of the #{op["slug"]} form on #{page} has no label"
+      }
     end
+  end
+
+  defp submit_name(form, selector) do
+    form
+    |> LazyHTML.query(~s<button[type="submit"], button:not([type]), input[type="submit"]>)
+    |> Enum.take(1)
+    |> Enum.map(&named(&1, selector))
+    |> List.first(selector)
   end
 
   defp others(probe, %{"kind" => kind} = op, resource, form) when kind in ["update", "delete"] do
@@ -647,19 +783,14 @@ defmodule LagrangeApp.Probe do
     times = if variant.variant == "twice", do: 2, else: 1
     outcome = Enum.reduce(1..times, nil, fn _time, _last -> submit(probe, form, pairs, %{}) end)
     saved? = op["kind"] == "create" and count(resource) > before
-
-    base = %{
-      "check" => "submit",
-      "operation" => op["slug"],
-      "page" => form.page,
-      "variant" => variant.variant,
-      "control" => variant.control,
-      "values" => Map.new(pairs)
-    }
+    base = submitted(op, form, variant, Map.new(pairs))
+    told = "submitting the #{op["slug"]} form on #{form.page} #{filled(variant)}"
 
     case outcome do
       {:raised, said} ->
-        [Map.merge(base, %{"response" => "server error", "said" => said})]
+        [
+          Map.merge(base, %{"response" => "server error", "said" => "#{told}, it failed: #{said}"})
+        ]
 
       {:answered, answer} ->
         typed =
@@ -667,15 +798,49 @@ defmodule LagrangeApp.Probe do
 
         ticked =
           if saved? and is_binary(unticked) and falses(resource, unticked) == falses,
-            do: [{"saved ticked", "#{unticked} was left unticked and saved as true"}],
+            do: [{"saved ticked", "#{unticked} was saved as true"}],
             else: []
 
         for {response, said} <-
               answered(answer, op, variant, typed, saved?) ++
                 ticked ++ reload(probe, answer, op, variant, typed),
-            do: Map.merge(base, %{"response" => response, "said" => said})
+            do: Map.merge(base, %{"response" => response, "said" => "#{told}, #{said}"})
     end
   end
+
+  defp submitted(op, form, variant, values) do
+    %{
+      "check" => "submit",
+      "operation" => op["slug"],
+      "page" => form.page,
+      "variant" => variant.variant,
+      "control" => variant.control,
+      "values" => values,
+      "tried" =>
+        tried(%{
+          "element" => form.element,
+          "event" => "submit",
+          "params" => values,
+          "row" => values["id"]
+        })
+    }
+  end
+
+  defp filled(%{variant: "filled"}), do: "filled in"
+  defp filled(%{variant: "twice"}), do: "filled in, twice in a row"
+  defp filled(%{variant: "unchecked", control: control}), do: "with #{control} unticked"
+  defp filled(%{variant: "blank", control: control}), do: "with #{control} left blank"
+
+  defp filled(%{variant: "too long", control: control}),
+    do: "with #{control} over its length limit"
+
+  defp filled(%{variant: "uncastable", control: control}),
+    do: "with #{control} set to text that is not of its type"
+
+  defp filled(%{variant: "foreign", control: control}),
+    do: "with #{control} set to the id of another visitor's row"
+
+  defp filled(%{variant: variant, control: control}), do: "with the #{variant} of #{control}"
 
   defp unticked(%{"kind" => "create"}, form, %{variant: "unchecked", control: name}) do
     case Enum.find(form.controls, &(&1.name == name)) do
@@ -700,7 +865,7 @@ defmodule LagrangeApp.Probe do
     framework =
       case Form.framework(answer.html) do
         nil -> []
-        text -> [{"framework text", "the page it answered shows #{inspect(text)}"}]
+        text -> [{"framework text", "the page it answered shows the error text #{inspect(text)}"}]
       end
 
     framework ++
@@ -708,15 +873,15 @@ defmodule LagrangeApp.Probe do
         :saved ->
           cond do
             refusal != "" ->
-              [{"refused", refusal}]
+              [{"refused", "it was refused with #{inspect(refusal)}"}]
 
             create? and not saved? ->
-              [{"refused", "nothing was saved"}]
+              [{"refused", "it saved nothing and showed no error"}]
 
             create? and variant.variant == "filled" and not shown?(answer.html, typed) ->
               [
                 {"saved, not shown",
-                 "the page it returned to shows none of #{inspect(Map.values(typed))}"}
+                 "it saved, but the page it returned to shows none of #{inspect(Map.values(typed))}"}
               ]
 
             true ->
@@ -726,14 +891,14 @@ defmodule LagrangeApp.Probe do
         :refused ->
           cond do
             saved? ->
-              [{"saved", "a row was saved with #{variant.control} #{variant.variant}"}]
+              [{"saved", "it saved a row instead of refusing"}]
 
             match?({:left, _to}, answer.where) ->
               {:left, to} = answer.where
-              [{"left the page", "the visitor was sent to #{to}"}]
+              [{"left the page", "it was refused and the visitor was sent to #{to}"}]
 
             refusal == "" ->
-              [{"silent", "the page shows no refusal"}]
+              [{"silent", "it saved nothing and the page shows no message saying why"}]
 
             true ->
               kept(answer.html, typed, variant.control)
@@ -745,7 +910,7 @@ defmodule LagrangeApp.Probe do
               kept(answer.html, typed, variant.control)
 
             create? and not saved? and variant.variant != "twice" ->
-              [{"silent", "nothing was saved and the page shows no refusal"}]
+              [{"silent", "it saved nothing and the page shows no message saying why"}]
 
             true ->
               []
@@ -759,29 +924,35 @@ defmodule LagrangeApp.Probe do
         []
 
       lost ->
-        [{"lost what was typed", "the refused page no longer holds #{Enum.join(lost, ", ")}"}]
+        [
+          {"lost what was typed",
+           "the refused page no longer holds what was typed in #{Enum.join(lost, ", ")}"}
+        ]
     end
   end
 
   defp reload(probe, answer, op, variant, typed) do
     case visit(probe, answer.conn, answer.address) do
       {:raised, said} ->
-        [{"reload failed", "reloading #{answer.address} answered: #{said}"}]
+        [{"reload failed", "reloading #{answer.address} afterwards failed: #{said}"}]
 
       {:ok, %{status: status}} when status in [404, 405] ->
-        [{"reload failed", "reloading #{answer.address} answered #{status}"}]
+        [{"reload failed", "reloading #{answer.address} afterwards answered #{status}"}]
 
       {:ok, landed} ->
         cond do
           text = Form.framework(landed.resp_body) ->
-            [{"framework text", "reloading #{answer.address} shows #{inspect(text)}"}]
+            [
+              {"framework text",
+               "reloading #{answer.address} afterwards shows the error text #{inspect(text)}"}
+            ]
 
           op["kind"] == "create" and variant.variant == "filled" and variant.expect == :saved and
             refusal(answer.html) == "" and shown?(answer.html, typed) and
               not shown?(landed.resp_body, typed) ->
             [
               {"gone on reload",
-               "#{answer.address} reloaded shows none of #{inspect(Map.values(typed))}"}
+               "it saved, but #{answer.address} reloaded shows none of #{inspect(Map.values(typed))}"}
             ]
 
           true ->
@@ -792,36 +963,12 @@ defmodule LagrangeApp.Probe do
 
   defp other_visitor(probe, op, resource, form, values) do
     {check, whose} = other(probe, resource)
-    base = %{"check" => check, "operation" => op["slug"], "page" => form.page}
+    tried = %{"element" => form.element, "event" => "submit"}
+    base = %{"check" => check, "operation" => op["slug"], "page" => form.page, "tried" => tried}
 
     case foreign_row(probe, resource) do
       {:ok, row, opts} ->
-        changed = Map.new(values, fn {name, value} -> {name, changed(value)} end)
-        outcome = submit(probe, form, Enum.to_list(changed), %{"id" => to_string(row.id)})
-        now = Ash.get(resource, row.id, opts)
-
-        untouched? =
-          case {op["kind"], now} do
-            {"delete", {:ok, _still_there}} -> true
-            {"delete", _gone} -> false
-            {"update", {:ok, now}} -> same?(row, now, op["inputs"])
-            {"update", _gone} -> false
-          end
-
-        case outcome do
-          {:raised, said} ->
-            Map.merge(base, %{"values" => changed, "response" => "server error", "said" => said})
-
-          _answered when untouched? ->
-            nil
-
-          _answered ->
-            Map.merge(base, %{
-              "values" => changed,
-              "response" => "changed",
-              "said" => "#{whose} #{inspect(resource)} #{row.id} was #{op["kind"]}d"
-            })
-        end
+        aimed(probe, op, {resource, row, opts}, form, values, base, whose)
 
       :unscoped ->
         Map.merge(base, %{
@@ -832,6 +979,39 @@ defmodule LagrangeApp.Probe do
 
       :no_row ->
         nil
+    end
+  end
+
+  defp aimed(probe, op, {resource, row, opts}, form, values, base, whose) do
+    changed = Map.new(values, fn {name, value} -> {name, changed(value)} end)
+    outcome = submit(probe, form, Enum.to_list(changed), %{"id" => to_string(row.id)})
+    sent = Map.put(changed, "id", to_string(row.id))
+
+    base =
+      Map.merge(base, %{
+        "values" => changed,
+        "tried" => Map.merge(base["tried"], foreign(row, sent, whose))
+      })
+
+    told =
+      "submitting the #{op["slug"]} form with the id of #{whose} #{inspect(resource)} #{row.id}"
+
+    untouched? =
+      case {op["kind"], Ash.get(resource, row.id, opts)} do
+        {"delete", {:ok, _still_there}} -> true
+        {"update", {:ok, now}} -> same?(row, now, op["inputs"])
+        {_kind, _gone} -> false
+      end
+
+    case outcome do
+      {:raised, said} ->
+        Map.merge(base, %{"response" => "server error", "said" => "#{told} failed: #{said}"})
+
+      _answered when untouched? ->
+        nil
+
+      _answered ->
+        Map.merge(base, %{"response" => "changed", "said" => "#{told} #{op["kind"]}d that row"})
     end
   end
 
@@ -1390,7 +1570,13 @@ defmodule LagrangeApp.Probe do
         %{
           "check" => check,
           "read" => to_string(action.name),
-          "said" => "#{inspect(resource)} #{row.id}, #{whose}, was returned"
+          "tried" => %{
+            "element" => "the #{action.name} read of #{inspect(resource)}",
+            "event" => "read",
+            "visitor" => "the first person signed up"
+          },
+          "said" =>
+            "the #{action.name} read of #{inspect(resource)} returned row #{row.id}, which is #{whose}"
         }
       end
     end)
@@ -1473,7 +1659,16 @@ defmodule LagrangeApp.Probe do
           "check" => "role",
           "operation" => slug,
           "role" => role,
-          "said" => "a #{role} ran #{slug}, which the role matrix does not allow a #{role}"
+          "tried" =>
+            tried(%{
+              "element" => slug,
+              "event" => "submit",
+              "params" => params,
+              "row" => params["id"],
+              "visitor" => "a person holding the #{role} role"
+            }),
+          "said" =>
+            "a person holding the #{role} role ran #{slug}, which the role matrix does not allow a #{role}"
         }
       end
     else
@@ -1588,6 +1783,14 @@ defmodule LagrangeApp.Probe do
         "check" => "plan",
         "operation" => slug,
         "plan" => named["name"],
+        "tried" =>
+          tried(%{
+            "element" => slug,
+            "event" => "submit",
+            "params" => params,
+            "row" => params["id"],
+            "visitor" => "a person on the #{named["name"]} plan"
+          }),
         "said" => "#{slug} ran on the #{named["name"]} plan, which does not grant it"
       }
     end
