@@ -6,10 +6,13 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
   """
   use Lagrange.Platform.DataCase, async: true
 
+  require Ash.Query
+
   import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Hosting.ApplicationLiveness
   alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.OperationRecord
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Test.Generators
   alias Lagrange.Hosting.Test.Mechanism
@@ -46,7 +49,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
 
     settled = reload(ctx.record)
     assert settled.state == :failed
-    assert settled.failure_reason == :resource_cap
+    assert settled.failure_reason == :application_failed
     refute settled.failure_reason in ColdStartWorker.host_causes()
     assert settled.failure_detail =~ "exited"
     assert settled.failure_detail =~ "Can't continue due to errors on dependencies"
@@ -60,9 +63,14 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
 
     settled = reload(ctx.record)
     assert settled.state == :failed
-    assert settled.failure_reason == :resource_cap
+    assert settled.failure_reason == :application_failed
     assert settled.failure_detail =~ "did not answer"
     assert settled.failure_detail =~ "0.0.0.0:4001"
+
+    assert [%{failure_reason: :application_failed}] =
+             OperationRecord
+             |> Ash.Query.filter(sandbox_ref == ^ctx.record.id and result == :failure)
+             |> Ash.read!(authorize?: false)
   end
 
   @tag subject: "sandbox/FR-304/S3"
@@ -82,7 +90,7 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
 
     assert :ok = perform(RestartApplication, ctx.record)
     assert Enum.count(Mechanism.calls(ctx.record), &(&1 == :execute)) == executed
-    assert reload(ctx.record).state == :failed
+    assert %{state: :failed, failure_reason: :application_failed} = reload(ctx.record)
   end
 
   @tag subject: "sandbox/FR-304/S5"

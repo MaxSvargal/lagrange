@@ -22,7 +22,7 @@ page said "Waking up" to every visitor and no one saw a fault.
   one while the build's version differs, so a workspace an older start
   already merged rebuilds that dependency.
 - `ApplicationLiveness.hold/1` reads whether the application process
-  still runs, and settles the record `failed` with `:resource_cap` and
+  still runs, and settles the record `failed` with `:application_failed` and
   the end of the application's log when it exited or did not answer by
   the hold's deadline. `RestartApplication` records those two outcomes
   under the same tenant cause instead of `:timeout`.
@@ -33,8 +33,8 @@ page said "Waking up" to every visitor and no one saw a fault.
 - `MixCommand.command/2` restores the manifests `mix deps.get` deleted
   only when no dependency's `.hex` or git `HEAD` moved, so a parent of a
   dependency fetched under an unchanged lock is rebuilt.
-- The cause moves to `:application_failed` once `ash_sandbox` adds it to
-  its closed set; until then it is `:resource_cap`.
+- `ash_sandbox` comes from git at `v0.2.1`, which adds
+  `:application_failed` to its closed set of causes.
 
 ## Capabilities
 

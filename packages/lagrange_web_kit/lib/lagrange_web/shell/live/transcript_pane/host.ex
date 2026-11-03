@@ -25,6 +25,15 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane.Host do
   @callback follow(Phoenix.LiveView.Socket.t(), run_id :: String.t() | nil, delivered :: term()) ::
               Phoenix.LiveView.Socket.t()
 
+  @doc """
+  Called on the view's process once the conversation
+  `LagrangeWeb.Shell.Live.TranscriptPane.track/2` read off it is drawn, so the
+  host can derive again what it reads from `@feed` and the transcript's
+  assigns. Not called when an unconnected socket reads in place.
+  """
+  @callback tracked(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  @optional_callbacks tracked: 1
+
   @doc "The configured host module."
   @spec configured() :: module()
   def configured do
