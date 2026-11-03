@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
 - `Gatehouse.HeavyRun` is one lock per machine: `mix prepush`, `mix test.lanes` over every suite and `mix gatehouse.heavy -- COMMAND` wait their turn and print who holds it, and a dead holder frees it at once (`testing/FR-935`).
 - `mix gatehouse.fix` exits non-zero when a fix fails, after running the others (`verification/FR-911`).
