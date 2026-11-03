@@ -1,0 +1,12 @@
+## 1. Stranded sandboxes alert
+
+- [x] 1.1 Count the `failed` sandboxes and those `starting` past `ApplicationLiveness.hold_ms/0`, and fire, replace or resolve the `sandboxes.stranded:` alert from the minute's `CheckApplications` run; verify `sandbox/FR-305/S1` to `S3`; oracle: records moved through `mark_failed`, `mark_starting` and `mark_destroyed`, counted at now and past the hold.
+- [x] 1.2 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0.
+
+## 2. Gateway health and a missing status reader
+
+- [ ] 2.1 Print the `gateway` item from `lagrange-status`, read it in `mix host.probe`, and name a missing `lagrange-status` in both tasks; verify `deployment/FR-219/S1` to `S3`.
+
+## 3. A release slot's descriptors
+
+- [ ] 3.1 Count the product's release slots in `product-descriptors`; verify `deployment/FR-220/S1` and `S2`.
