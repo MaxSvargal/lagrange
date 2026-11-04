@@ -6,7 +6,7 @@
 
 ## 2. Grading
 
-- [ ] 2.1 Add `--json` to `mix gatehouse.run` over `Gates.run/2`'s `on_result:`, and the gate check running `mix gatehouse.run GATE --base BASE --json` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and the step's fix; verify `coding-loop/FR-003/S1` and `S2`; oracle: a check that reads `fix` from each finding carries none in S1.
+- [ ] 2.1 Add the gate check running `mix gatehouse.run GATE --base BASE --json` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and the step's fix; verify `coding-loop/FR-003/S1` and `S2`; oracle: a check that reads `fix` from each finding carries none in S1.
 - [ ] 2.2 Resume the coder's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
 
 ## 3. People

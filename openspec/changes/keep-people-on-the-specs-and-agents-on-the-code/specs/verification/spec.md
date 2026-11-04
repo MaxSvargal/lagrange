@@ -40,9 +40,8 @@ or `runner`.
 
 ### Requirement: `verification/FR-1009` — an agent's diff cannot approve a change
 
-`GATEHOUSE_ACTOR` SHALL name the actor: `agent` for an agent session's
-diff, `runner` for the loop's own commits, and unset for a person. The
-status check SHALL refuse, for `agent`, a diff against the base that
+`GATEHOUSE_ACTOR` names the actor as `verification/FR-1003` defines it:
+`agent`, `runner`, or unset for a person. The status check SHALL refuse, for `agent`, a diff against the base that
 moves a change's status to approved, naming the change.
 
 #### Scenario: a coder approves its own change {#verification/FR-1009/S1}
