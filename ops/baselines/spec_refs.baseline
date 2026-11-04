@@ -17,6 +17,9 @@ packages/lagrange_engine/lib/lagrange/engine/x.ex
 
 # Planned: arrives with register-billing-as-an-extension.
 
+# Removed: expire-compat-packages-in-one-change deleted it, and its delta drops the name when it archives.
+packages/lagrange_platform
+
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents
 Axonn.Agents.Workers.RunStageWorker

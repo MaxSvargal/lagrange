@@ -52,7 +52,8 @@ None.
 ### Modified Capabilities
 
 - `platform`: adds `platform/FR-125` (a pin bump moves a product off a
-  removed package).
+  removed package) and modifies `platform/FR-008`, which named the deleted
+  package as the home of the `:l1` contexts.
 
 ## Impact
 

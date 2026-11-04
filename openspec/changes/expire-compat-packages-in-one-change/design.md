@@ -111,6 +111,18 @@ the proposal lists:
 - **The other 2026-12-31 deprecations stay out.** It resolves the second
   open question: the existing report covers them, as the proposal's
   Non-Goals say.
+- **Decided while merging: `platform/FR-008` follows the deletion.** The
+  living spec names `packages/lagrange_platform` as the home of the `:l1`
+  contexts, and `spec refs` fails once the directory is gone. The change's
+  delta modifies the requirement to name `lagrange_kernel`,
+  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, and
+  keeps its scenario ids. `spec refs` reads only `openspec/specs`, so
+  until the archive the name takes a row in
+  `ops/baselines/spec_refs.baseline` under this change, as
+  `register-billing-as-an-extension` did for a planned name. The archive
+  syncs the delta, the row turns stale, and the archive removes it.
+  Alternative: a REMOVED delta. The `:l1` contexts still need a home
+  below the engine, so it is rejected.
 - **`lagrange_platform.install` stays.** The task lives in the kernel and
   runs `lagrange_kernel.install`; it needs no `lagrange_platform` package.
   `remove-confusing-names` owns its rename.
