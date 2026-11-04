@@ -63,7 +63,6 @@
       "packages/lagrange_resource/",
       "packages/live_optimistic/",
       "packages/lagrange_site/",
-      "packages/lagrange_fonts/",
       "packages/lagrange_browser/",
       "packages/lagrange_canvas/",
       "packages/lagrange_payments/",
@@ -82,8 +81,7 @@
     platform: [
       "packages/lagrange_kernel/",
       "packages/lagrange_billing/",
-      "packages/lagrange_storage/",
-      "packages/lagrange_platform/"
+      "packages/lagrange_storage/"
     ],
     framework: [
       "packages/lagrange_engine/",
