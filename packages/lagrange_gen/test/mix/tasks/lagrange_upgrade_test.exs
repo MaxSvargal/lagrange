@@ -705,4 +705,118 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert printed =~ "restated deps: reported"
     assert printed =~ "pin: planned"
   end
+
+  @handing_task """
+  defmodule Mix.Tasks.Lagrange.Upgrade do
+    use Mix.Task
+
+    def run(args) do
+      strict = [from: :string, handed_off: :boolean, json: :boolean]
+      {opts, [ref], []} = OptionParser.parse(args, strict: strict)
+      File.write!("handed_off", inspect({ref, opts}))
+      result = if File.exists?("fail_upgrade"), do: "failed", else: "ok"
+
+      steps = [
+        %{step: "lagrange_fixture.upgrade", result: result},
+        %{step: "new ref step", result: "ok"},
+        %{step: "message", result: "ok"}
+      ]
+
+      if opts[:json],
+        do: IO.puts(JSON.encode!(%{steps: steps})),
+        else: Enum.each(steps, &IO.puts("\#{&1.step}: \#{&1.result}"))
+
+      if result == "failed", do: exit({:shutdown, 1})
+    end
+  end
+  """
+
+  defp handing(tmp) do
+    framework = Path.join(tmp, "framework")
+
+    write(framework, %{
+      "packages/lagrange_fixture/lib/mix/tasks/lagrange.upgrade.ex" => @handing_task
+    })
+
+    record(framework, "Hand the bump off to the new ref's task")
+  end
+
+  defp steps(printed) do
+    [line] = printed |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, ~s({"steps")))
+    for step <- JSON.decode!(line)["steps"], do: step["step"]
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/handed-off-leaves-the-restore"
+  test "a handed-off run with a failing upgrader neither pins nor restores", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    mix_exs = Path.join(product, "mix.exs")
+    File.write!(mix_exs, String.replace(File.read!(mix_exs), old, new))
+
+    {_out, 0} =
+      System.cmd("mix", ["deps.update", "lagrange"],
+        cd: product,
+        env: Enum.map(@cleared, &{&1, nil}),
+        stderr_to_stdout: true
+      )
+
+    File.write!(Path.join(product, "fail_upgrade"), "")
+    run = ["--from", old, "--handed-off", "--json"]
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new | run]) end)) ==
+             {:shutdown, 1}
+
+    assert steps(output()) == ["deps.update", "deps.get", "lagrange_fixture.upgrade"]
+    assert File.read!(mix_exs) =~ ~s|ref: "#{new}"|
+  end
+
+  @tag scenario: ["platform/FR-130/S1", "platform/FR-130/S3"]
+  test "a bump hands off to the new ref's task, and one JSON document holds both runs", %{
+    product: product,
+    old: old,
+    tmp_dir: tmp
+  } do
+    hand = handing(tmp)
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([hand, "--json"]) end)
+
+    assert steps(output()) == [
+             "pin",
+             "deps.update",
+             "deps.get",
+             "lagrange_fixture.upgrade",
+             "new ref step",
+             "message"
+           ]
+
+    assert File.read!(Path.join(product, "handed_off")) ==
+             inspect({hand, [from: old, handed_off: true, json: true]})
+  end
+
+  @tag scenario: "platform/FR-130/S2"
+  test "a failure in the new ref's run puts the pin, the lock and the checkout back", %{
+    product: product,
+    old: old,
+    tmp_dir: tmp
+  } do
+    hand = handing(tmp)
+    File.write!(Path.join(product, "fail_upgrade"), "")
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([hand]) end)) ==
+             {:shutdown, 1}
+
+    printed = output()
+    assert File.exists?(Path.join(product, "handed_off"))
+    assert printed =~ "lagrange_fixture.upgrade: failed"
+    assert printed =~ "restore: ok"
+    assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{old}"|
+    assert File.read!(Path.join(product, "mix.lock")) =~ old
+    refute File.read!(Path.join(product, "mix.lock")) =~ hand
+
+    {head, 0} =
+      System.cmd("git", ["-C", Path.join(product, "deps/lagrange"), "rev-parse", "HEAD"])
+
+    assert String.trim(head) == old
+  end
 end

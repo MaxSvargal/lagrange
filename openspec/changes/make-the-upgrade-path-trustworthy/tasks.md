@@ -9,11 +9,12 @@
 
 ## 2. The hand-off
 
-- [ ] 2.1 Add `--handed-off`: the child skips the pin step and leaves the restore to its parent. Verify: the `--from` rerun test in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs` still passes, and a new test runs the task with `--handed-off` and a failing upgrader, oracle `mix.exs` left at the new ref.
-- [ ] 2.2 Hand off from the parent after `deps.get` when the pin moves and the new ref's task accepts the flag, and restore on the child's failure. Verify: `platform/FR-130/S1` and `S2` in the same file, over a fixture framework whose new ref's `lagrange.upgrade` adds a step, oracle that step's result in one run's output and the old ref in `mix.exs`, `mix.lock` and `deps/lagrange` after a failing upgrader.
-- [ ] 2.3 Merge the child's JSON steps into the parent's report. Verify: `platform/FR-130/S3`, oracle one JSON document from `pin` to `message`.
-- [ ] 2.4 Keep a bump to a ref without the flag in one VM. Verify: the existing pin-bump tests, whose fixture framework ships no `lagrange.upgrade`, pass unchanged.
-- [ ] 2.5 Rewrite the moduledoc's sentence about running from the pinned framework (`lagrange.upgrade.ex:32`) to name the hand-off and `platform/FR-130`. Verify: `mix docs.rules` passes and the moduledoc no longer says a fix applies one bump late.
+- [x] 2.1 Add `--handed-off`: the child skips the pin step and leaves the restore to its parent. Verify: the `--from` rerun test in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs` still passes, and a new test runs the task with `--handed-off` and a failing upgrader, oracle `mix.exs` left at the new ref.
+- [x] 2.2 Hand off from the parent after `deps.get` when the pin moves and the new ref's task accepts the flag, and restore on the child's failure. Verify: `platform/FR-130/S1` and `S2` in the same file, over a fixture framework whose new ref's `lagrange.upgrade` adds a step, oracle that step's result in one run's output and the old ref in `mix.exs`, `mix.lock` and `deps/lagrange` after a failing upgrader.
+  Note: the parent restores on any non-zero exit of the handed-off run, `precommit` included, as D1 and the requirement have it; a bump that runs in one VM still keeps the pin when only `precommit` fails.
+- [x] 2.3 Merge the child's JSON steps into the parent's report. Verify: `platform/FR-130/S3`, oracle one JSON document from `pin` to `message`.
+- [x] 2.4 Keep a bump to a ref without the flag in one VM. Verify: the existing pin-bump tests, whose fixture framework ships no `lagrange.upgrade`, pass unchanged.
+- [x] 2.5 Rewrite the moduledoc's sentence about running from the pinned framework (`lagrange.upgrade.ex:32`) to name the hand-off and `platform/FR-130`. Verify: `mix docs.rules` passes and the moduledoc no longer says a fix applies one bump late.
 
 ## 3. The fetch step
 

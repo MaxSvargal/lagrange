@@ -34,8 +34,13 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
   `git:` URL, so a ref that exists only in that checkout works; a `LAGRANGE_PATH`
-  ref must be on one of its branches. The task runs from the pinned framework, so
-  a fix to it applies only after the pin has moved past that fix once.
+  ref must be on one of its branches. Once the pin has moved and `deps.get` has
+  fetched the new ref, the task hands off when the new ref's task accepts
+  `--handed-off` (`platform/FR-130`): it runs that task with `--from` and
+  `--handed-off`, which finishes the bump from the new ref's code and leaves the
+  restore to this run, so a fix to the task applies on the bump that takes it.
+  When that run fails, this one puts `mix.exs`, `mix.lock` and `deps/lagrange`
+  back at the old ref. A bump to a ref whose task lacks the flag runs here.
   `--dry-run` writes nothing: it prints the pin's diff, the upgraders it would
   run and the message. `--json` prints the steps and their results as JSON, a failed
   step with the output it would otherwise have printed.
@@ -63,7 +68,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @impl Mix.Task
   def run(argv) do
     {opts, ref} =
-      case OptionParser.parse(argv, strict: [dry_run: :boolean, json: :boolean, from: :string]) do
+      case OptionParser.parse(argv,
+             strict: [dry_run: :boolean, json: :boolean, from: :string, handed_off: :boolean]
+           ) do
         {opts, [ref], []} ->
           {opts, ref}
 
@@ -110,7 +117,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       cond do
         restated.result == "failed" -> [restated]
         opts[:dry_run] -> plan(old, from, ref)
-        true -> upgrade(mix_exs, old, from, ref, opts[:json])
+        true -> upgrade(mix_exs, old, from, ref, opts)
       end
 
     steps = if restated.result == "reported", do: [restated | steps], else: steps
@@ -119,10 +126,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     if Enum.any?(steps, &(&1.result == "failed")), do: exit({:shutdown, 1})
   end
 
-  defp upgrade(mix_exs, old, from, new, quiet?) do
+  defp upgrade(mix_exs, old, from, new, opts) do
+    quiet? = opts[:json]
     lock = File.read("mix.lock")
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
-    pin = %{step: "pin", from: old, to: new, result: "ok"}
+    pin = if opts[:handed_off], do: [], else: [%{step: "pin", from: old, to: new, result: "ok"}]
     env = from_checkout(mix_exs)
     follow_lock(new)
     update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
@@ -135,18 +143,83 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         [update]
       end
 
-    upgraders =
-      if Enum.all?(deps, &(&1.result == "ok")),
-        do:
-          for(
-            package <- upgraders(new),
-            do: step("#{package}.upgrade", ["#{package}.upgrade", from, new, "--yes"], quiet?)
-          ),
-        else: []
+    {steps, finish?} =
+      cond do
+        failed?(deps) ->
+          {pin ++ deps, false}
 
-    if Enum.any?(deps ++ upgraders, &(&1.result == "failed")),
-      do: [pin | deps ++ upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
-      else: finish([pin | deps ++ upgraders], from, new, quiet?)
+        old != new and hands_off?(new) ->
+          {pin ++ deps ++ hand_off(from, new, quiet?, env), false}
+
+        true ->
+          upgraders =
+            for package <- upgraders(new),
+                do: step("#{package}.upgrade", ["#{package}.upgrade", from, new, "--yes"], quiet?)
+
+          {pin ++ deps ++ upgraders, not failed?(upgraders)}
+      end
+
+    cond do
+      finish? ->
+        finish(steps, from, new, quiet?)
+
+      failed?(steps) and !opts[:handed_off] ->
+        steps ++ [restore(mix_exs, lock, old, new, quiet?, env)]
+
+      true ->
+        steps
+    end
+  end
+
+  defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))
+
+  # The new ref's task accepts `--handed-off` (`platform/FR-130`).
+  defp hands_off?(ref),
+    do:
+      match?(
+        {:ok, _},
+        git([
+          "grep",
+          "-q",
+          "-e",
+          "handed_off",
+          ref,
+          "--",
+          "packages/*/lib/mix/tasks/lagrange.upgrade.ex"
+        ])
+      )
+
+  defp hand_off(from, new, quiet?, env) do
+    args =
+      ["lagrange.upgrade", new, "--from", from, "--handed-off"] ++
+        if(quiet?, do: ["--json"], else: [])
+
+    handed = %{step: "lagrange.upgrade", from: from, to: new}
+
+    case shell(Enum.join(["mix" | args], " "), quiet?, child_env() ++ env) do
+      {nil, 0} ->
+        [Map.put(handed, :result, "ok")]
+
+      {nil, status} ->
+        [Map.merge(handed, %{result: "failed", exit: status})]
+
+      {output, status} ->
+        child_steps(output) ||
+          [Map.merge(handed, %{result: "failed", exit: status, output: output})]
+    end
+  end
+
+  defp child_steps(output) do
+    with [line | _earlier] <-
+           output
+           |> String.split("\n")
+           |> Enum.reverse()
+           |> Enum.filter(&String.starts_with?(&1, ~s({"steps"))),
+         {:ok, %{"steps" => steps}} <- JSON.decode(line) do
+      for step <- steps, do: Map.new(step, fn {key, value} -> {String.to_atom(key), value} end)
+    else
+      _other -> nil
+    end
   end
 
   defp follow_lock(ref) do
@@ -329,6 +402,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         Mix.shell().info(
           "\nmix.exs is back at #{old}; fix the failed step and run this task again."
         )
+
+      # The handed-off run printed the message, or leaves the restore to its parent.
+      _handed_off ->
+        :ok
     end
   end
 
