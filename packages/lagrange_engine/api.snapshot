@@ -469,11 +469,6 @@ fun Lagrange.Deliverables.Naming.placeholders/1
 fun Lagrange.Deliverables.Naming.unique/1
 fun Lagrange.Deliverables.Naming.unique/2
 fun Lagrange.Deliverables.verify!/3
-fun Lagrange.Engine.Admission.claim/2
-fun Lagrange.Engine.Admission.occupy/2
-fun Lagrange.Engine.Admission.open/2
-fun Lagrange.Engine.Admission.reconcile/2
-fun Lagrange.Engine.Admission.release/1
 fun Lagrange.Engine.Artifacts.consumed/2
 fun Lagrange.Engine.Artifacts.declaration/2
 fun Lagrange.Engine.Artifacts.declared_types/1
@@ -650,10 +645,6 @@ fun Lagrange.Engine.Flow.Info.native?/1
 fun Lagrange.Engine.Flow.Info.resolve/2
 fun Lagrange.Engine.Flow.Info.retired/1
 fun Lagrange.Engine.Flow.Info.steps/1
-fun Lagrange.Engine.Flow.Runner.enqueue/2
-fun Lagrange.Engine.Flow.Runner.enqueue/3
-fun Lagrange.Engine.Flow.Runner.perform/1
-fun Lagrange.Engine.Flow.Runner.start/3
 fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.StepRegister.check/3
 fun Lagrange.Engine.Flow.StepRegister.flows/1
@@ -1172,7 +1163,6 @@ fun Lagrange.Engine.Routes.reasons/0
 fun Lagrange.Engine.Routes.start/1
 fun Lagrange.Engine.Routes.start/2
 fun Lagrange.Engine.Run.Kind.kinds/0
-fun Lagrange.Engine.Run.Request.Refused.message/1
 fun Lagrange.Engine.Run.default_stale_before/0
 fun Lagrange.Engine.Run.executing_states/0
 fun Lagrange.Engine.Run.stage_lease_expiry/0
@@ -1338,12 +1328,6 @@ fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/1
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/2
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.retention_days/0
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.sweep_recordings/1
-fun Lagrange.Engine.Workers.StageWorker.enqueue/2
-fun Lagrange.Engine.Workers.StageWorker.enqueue/3
-fun Lagrange.Engine.Workers.StageWorker.enqueue/4
-fun Lagrange.Engine.Workers.StageWorker.queued?/2
-fun Lagrange.Engine.Workers.StageWorker.quiet_cancel?/1
-fun Lagrange.Engine.Workers.StageWorker.settle/2
 fun Lagrange.Engine.Workspace.attach_holder/3
 fun Lagrange.Engine.Workspace.backfill_holders/2
 fun Lagrange.Engine.Workspace.changed_since/2
@@ -1458,7 +1442,6 @@ fun Lagrange.Tracing.with_span/3
 module Lagrange.Deliverables
 module Lagrange.Deliverables.Naming
 module Lagrange.Engine
-module Lagrange.Engine.Admission
 module Lagrange.Engine.Artifact
 module Lagrange.Engine.Artifacts
 module Lagrange.Engine.Atlas
@@ -1497,7 +1480,6 @@ module Lagrange.Engine.Flow
 module Lagrange.Engine.Flow.Context
 module Lagrange.Engine.Flow.Info
 module Lagrange.Engine.Flow.Resume
-module Lagrange.Engine.Flow.Runner
 module Lagrange.Engine.Flow.Step
 module Lagrange.Engine.Flow.StepRegister
 module Lagrange.Engine.Flow.Stranded
@@ -1584,7 +1566,6 @@ module Lagrange.Engine.Roles.Role
 module Lagrange.Engine.Routes
 module Lagrange.Engine.Run
 module Lagrange.Engine.Run.Kind
-module Lagrange.Engine.Run.Request.Refused
 module Lagrange.Engine.RunArchive
 module Lagrange.Engine.RunDirective
 module Lagrange.Engine.RunEvent
@@ -1631,7 +1612,6 @@ module Lagrange.Engine.Workers.BudgetLiftWorker
 module Lagrange.Engine.Workers.CompactRunHistoryWorker
 module Lagrange.Engine.Workers.RawCaptureSweepWorker
 module Lagrange.Engine.Workers.RunReconcileWorker
-module Lagrange.Engine.Workers.StageWorker
 module Lagrange.Engine.Workspace
 module Lagrange.Examples
 module Lagrange.Examples.Literal

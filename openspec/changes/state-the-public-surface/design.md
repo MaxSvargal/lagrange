@@ -51,6 +51,13 @@ What task 3.1 built, 2026-11-05:
 - `Lagrange.Engine.Test.signal/3` goes through the facade and drops a `:run_finished` refusal, so a product test that sends a late webhook keeps passing.
 - `signal/4` has no product caller in the tree until Axonn's request signal moves over (task 3.2), so `surface.baseline` gets a `product` row for it, beside `start_run/3`, and `usage-rules.md` names both.
 
+What task 3.2 built, 2026-11-05:
+
+- The rewrite is a step of `mix lagrange_kernel.upgrade`, keyed to `2917ace1`, not a new `lagrange_engine.upgrade`: the engine reaches `Lagrange.Product.Upgrade` only in its test build, and `mix lagrange.upgrade` already runs the kernel's task. The step is `Upgrade.rename_call/3`, which rewrites `Lagrange.Engine.signal/4` calls, aliased or not, to `Lagrange.Engine.Port.AgentRuns.signal/4` and opens only the files that make one. Igniter's own `rename_function/4` does nothing once every file is included (it returns early on `included_all_elixir_files?`), and rewriting every file would reformat a product's no-parens router calls.
+- The refusal shape of `start_run/3` needs no rewrite in Axonn: both callers hand the reason on to `Destination.hand_back/3`, which logs it and shows one sentence. Axonn's `AxonnWeb.Api.Refusal` implements a protocol for `Run.Request.Refused`, on the JSON:API path that never goes through the facade; it stays and counts as one internal reference.
+- `Admission`, `Flow.Runner`, `Workers.StageWorker` and `Run.Request.Refused` are tagged `tier: :internal` now, as sorted in D6; `Run.Request`, `Flow.Signals` and `Port.Live` already were. `Engine.start_run` and `Engine.request_run` are code interfaces of the public `Lagrange.Engine` domain, so no module tag can hide them; Axonn's two hand-rolled starts stay as D3 records.
+- Verified on a clone of Axonn `13b01a9ef` under the scratchpad, built against this branch with `LAGRANGE_PATH`. The branch's packages need `ash_sandbox` v0.2.1 and `ex_sandbox` `1bd2998`, which Axonn's lock predates; the clone took both lock lines and checkouts from this workspace, with no network. `mix compile --warnings-as-errors` passed in `dev` before the upgrade, and in `dev` and `test` after it. The upgrade changed two files: `apps/axonn/lib/axonn/design/request.ex:192` and one promoted test. Axonn's suite was not run.
+
 ### D4. The ceiling resets once
 
 Each product's `internal-framework-references.ceiling` is rewritten to the measured count in the upgrader's commit, with its reason, and then only falls. The end date for that debt comes from `give-every-ratchet-an-owner-and-an-end`.

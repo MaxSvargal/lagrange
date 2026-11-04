@@ -18,7 +18,9 @@
 - [x] 3.1 Add `Lagrange.Engine.Port.AgentRuns` with `%Refused{}`; verify `engine/FR-547/S1`, `S2` and `S3`; oracle: a refused start leaves no run row.
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex -- flipped `state in RunView.terminal_states()` to `not in` in running/1
   Caught-by: packages/lagrange_engine/test/lagrange/engine/port/agent_runs_test.exs:36 -- "signalling a finished run gives the same refusal, saying the run is over"
-- [ ] 3.2 Add the upgrader rewriting Axonn's run calls to the facade, and tag the old starters internal; verify on a copy of Axonn with `mix compile --warnings-as-errors`.
+- [x] 3.2 Add the upgrader rewriting Axonn's run calls to the facade, and tag the old starters internal; verify on a copy of Axonn with `mix compile --warnings-as-errors`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- dropped the `move_to(zipper, call?) != :error` filter in rename_call/3
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/run_facade_upgrade_test.exs -- "a file that makes no such call keeps its own layout"
 
 ## 4. Flip
 

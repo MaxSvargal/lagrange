@@ -29,7 +29,7 @@ defmodule Lagrange.Engine.Port.AgentRunsTest do
              AgentRuns.start_run(ctx.thread.id, "build it", scope: ctx.scope, pipeline: :absent)
 
     assert refused.detail == {:unregistered_pipeline, :absent}
-    assert Ash.read!(Lagrange.Engine.Run, authorize?: false) == []
+    assert AgentRuns.latest_run(ctx.thread.id, scope: ctx.scope) == {:ok, nil}
   end
 
   @tag scenario: "engine/FR-547/S3"

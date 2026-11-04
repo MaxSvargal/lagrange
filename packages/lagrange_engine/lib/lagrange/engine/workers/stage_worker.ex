@@ -38,6 +38,7 @@ defmodule Lagrange.Engine.Workers.StageWorker do
   `Lagrange.Engine.Stage`'s identity and the handoff guard in
   `Lagrange.Engine.StageSettlement`, three guards stop three duplicates.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :stages,
     max_attempts: 3,

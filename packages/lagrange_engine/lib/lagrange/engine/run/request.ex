@@ -10,6 +10,7 @@ defmodule Lagrange.Engine.Run.Request do
 
   defmodule Refused do
     @moduledoc "A run the request could not start, with the engine's reason."
+    @moduledoc tier: :internal
     use Splode.Error, fields: [:reason], class: :invalid
 
     def message(%{reason: :no_pipeline_registered}),
