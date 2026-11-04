@@ -8,7 +8,8 @@
 
 - [x] 2.1 Move the `ash_oban` lock from 0.8.14 to 0.10.3 and fix what the upgrade breaks across packages, in its own commit; verify with the suites of the packages that use `AshOban` and `mix precommit`.
   Verified: kernel 885 passed, engine 724 (one known flaky stranded-run test, passes on `--failed`), billing 44, storage 213, observability 19, `mix precommit` ok. The `lagrange_hosting` suite does not start in this worktree (its dependency check reports `elixir_make` unavailable before compiling, as the untouched `lagrange_model_access` does); the root compile covers it. The update also moved oban to 2.24.2 and nimble_options to 1.2.0.
-- [ ] 2.2 Add `Lagrange.Outbox.SignalReceipt` with the `(signal_id, listener)` identity, `:record`, `:prune` at the outbox retention, and its migration; verify with `mix ash.codegen --check`.
+- [x] 2.2 Add `Lagrange.Outbox.SignalReceipt` with the `(signal_id, listener)` identity, `:record`, `:prune` at the outbox retention, and its migration; verify with `mix ash.codegen --check`.
+  Verified: `mix ash.codegen --check` over every kernel domain reports nothing pending; the receipt's `:prune` schedule joins the platform's always-scheduled workers in `lagrange_hosting/test/lagrange/hosting/extension_test.exs`.
 - [ ] 2.3 Deliver a durable listener with `{AshOban.Signals, opts}`, its actor stored through `Lagrange.Accounts.ActorPersister`; verify `platform/FR-121/S1` with the FR-022 capture; oracle: emitting the signal after the transaction leaves a job for S1's rolled-back posting.
 - [ ] 2.4 Add `Lagrange.Outbox.Listener`, a generic action implementation running the receipt check, the body and the receipt insert in one repo transaction; verify `platform/FR-121/S2` and `S3`; oracle: inserting the receipt before the body runs, outside its transaction, leaves a receipt for S3's failed listener and the retry skips it.
 

@@ -541,6 +541,7 @@ module Lagrange.Operators.Validations.HouseWorkOnly
 module Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.Outbox
 module Lagrange.Outbox.Run
+module Lagrange.Outbox.SignalReceipt
 module Lagrange.Passkeys
 module Lagrange.Passkeys.Challenges
 module Lagrange.Passkeys.Changes.IssueChallenge

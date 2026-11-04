@@ -189,6 +189,7 @@ defmodule Lagrange.Hosting.ExtensionTest do
     always = [
       Lagrange.Accounts.ApiIdempotencyKey.AshOban.ActionWorker.Prune,
       Lagrange.Effects.Run.AshOban.ActionWorker.Prune,
+      Lagrange.Outbox.SignalReceipt.AshOban.ActionWorker.Prune,
       Lagrange.Engine.ClientError.AshOban.Scheduler.PurgeStale,
       Lagrange.Engine.Gate.AshOban.Scheduler.Expire,
       Lagrange.Engine.Run.AshOban.Scheduler.Abandoned,

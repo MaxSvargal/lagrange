@@ -24,6 +24,8 @@ defmodule Lagrange.Outbox do
       define(:retry_run, action: :retry)
       define(:discard_run, action: :discard)
     end
+
+    resource(Lagrange.Outbox.SignalReceipt)
   end
 
   @impl Lagrange.Resource.Effects.Outbox
