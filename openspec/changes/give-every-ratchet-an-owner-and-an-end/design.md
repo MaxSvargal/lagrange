@@ -21,7 +21,7 @@ A limit is a budget chosen on purpose. A debt row allows a violation of a rule. 
 
 ### D2. One owner is a person or a change id
 
-`owner:` holds a handle or a change id, since `test.ceiling` already uses `# change: id`. A change id's date comes from the row too, so an archived change does not keep debt alive silently. Bookkeeping fails on an archived change id.
+`owner:` holds a handle or a change id, since `test.ceiling` already uses `# change: id`. A change id's date comes from the row too, so the row's end date ends the debt whether or not the change is archived.
 
 ### D3. `old_names.tsv` joins by columns
 
@@ -34,8 +34,7 @@ It adds `owner` and `until` columns, and its 64 free-text dates are parsed once 
 ### D5. Limits get headroom, and every file an owner
 
 The kinds table holds, per file, its kind, its owner (a handle or a change
-id) and, for a limit kind, `headroom:` (a count or a percentage of the
-measure) or `ratchet: :down`. A write that lowers a limit row sets it to
+id) and, for a limit kind, `headroom:` (a count) or `ratchet: :down`. A write that lowers a limit row sets it to
 `min(old row, measure + headroom)`; `ratchet: :down` is headroom zero,
 chosen on purpose and visible in the table. A limit kind that declares
 neither fails the kinds check.
@@ -82,12 +81,22 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
 ## Risks / Trade-offs
 
 - [People bump dates by habit] → A bump is visible in review, and `gatehouse.debt` can list bump counts later if that happens. Not built now.
-- [A surprise failure 90 days out] → `mix gatehouse.run` warns 14 days before a date, through the `warned` outcome.
-- [Date gates make old commits fail] → Dates compare against the clock, so a rerun of an old commit can fail. `git bisect` passes `GATEHOUSE_TODAY`.
+- [A surprise failure 90 days out] → The date is in the row a reviewer reads; an early warning is deferred (below).
+- [Date gates make old commits fail] → Dates compare against the clock, so a rerun of an old commit can fail.
 
 ## Migration Plan
 
 Land the loader, then the tool, then dates in Lagrange. Products get rows when they take the pin. Rollback is a revert, and tails remain harmless comments.
+
+## Deferred
+
+Cut by the owner's simplification review:
+
+- Failing on an owner that is an archived change id (was in D2). Gatehouse
+  knows nothing of OpenSpec, and the row's date already ends the debt.
+- A percentage headroom. One form, a count, covers the limits today.
+- `GATEHOUSE_TODAY` for reruns of old commits, and the 14-day warning
+  before a date (was task 2.4). Neither is needed for a debt to end.
 
 ## Open Questions
 
