@@ -1,10 +1,17 @@
+## Purpose
+
+Run a product's OpenSpec change unattended through the engine, one task at
+a time, on the developer's machine: the runner grades each turn with the
+product's gate, a failed check returns to the same writer, and a task that
+needs a person waits without stopping the rest of the change.
+
 ## ADDED Requirements
 
 ### Requirement: `coding-loop/FR-001` — a change runs in its own worktree and branch
 
 `mix lagrange.loop run --change ID` SHALL create a worktree on a branch
-`loop/<change>/<run>` cut from the named base (default the current `HEAD`),
-prepare it as `testing/FR-1003` prepares a session's checkout, and commit
+`loop/<change>/<run>` cut from `--base`, or else from the base ref
+`verification/FR-1003` resolves, prepare it as `testing/FR-1003` prepares a session's checkout, and commit
 each task whose check passed. `--from RUN` SHALL continue on that run's
 branch.
 
@@ -15,6 +22,10 @@ branch.
 #### Scenario: continuing a run {#coding-loop/FR-001/S2}
 - **WHEN** a person fixes the contract on a run's branch and runs the loop with `--from` that run
 - **THEN** the new run starts from that branch's tip
+
+#### Scenario: the configured base {#coding-loop/FR-001/S3}
+- **WHEN** `.gatehouse.exs` sets `base: "develop"`, `HEAD` is on another branch, and the loop runs a change with no `--base`
+- **THEN** the run's branch is cut from `develop` and its check grades against `develop`
 
 ### Requirement: `coding-loop/FR-002` — each open task is one run with one writer
 

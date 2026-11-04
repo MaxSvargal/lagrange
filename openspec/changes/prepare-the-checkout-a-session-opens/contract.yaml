@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1002/S1
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1002/S2
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1003/S1
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S2
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S3
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S4
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec

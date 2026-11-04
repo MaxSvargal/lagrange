@@ -1,0 +1,27 @@
+## 1. Engine
+
+- [ ] 1.1 Add `on_bound: :park` to flows: a spent bound opens a gate with the last verdict, and deciding it resumes the step with a fresh bound; verify `engine/FR-561/S1` and `S2`; oracle: removing the declaration fails S1's run with `:verification_exhausted`.
+
+## 2. Package
+
+- [ ] 2.1 Create `packages/lagrange_loop` (`only: :dev`) with its own repo and migration for the per-machine database, keyed by repository root and change; verify `mix lagrange.loop status` in two fixture repositories lists only each one's runs.
+- [ ] 2.2 Add the worktree and branch per change from `--base` or the resolved base, prepared as `testing/FR-1003`, committing each passing task; verify `coding-loop/FR-001/S1`, `S2` and `S3`.
+- [ ] 2.3 Add the task picker over `gatehouse_openspec`'s task parser; verify `coding-loop/FR-002/S1`.
+
+## 3. Grading
+
+- [ ] 3.1 Add the gate check running `mix gatehouse.run GATE --base BASE` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and fix; verify `coding-loop/FR-003/S1` and `S2`.
+- [ ] 3.2 Resume the writer's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
+
+## 4. People
+
+- [ ] 4.1 Park a task on a change request with an ask naming its file, and add `mix lagrange.loop answer`; verify `coding-loop/FR-005/S1` and `S2`.
+- [ ] 4.2 Name each loop's outcome, map it to an exit code, and add `mix lagrange.loop log`; verify `coding-loop/FR-006/S1`.
+
+## 5. Tier
+
+- [ ] 5.1 Run the writer through `:delegated_cli` in the worktree and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.

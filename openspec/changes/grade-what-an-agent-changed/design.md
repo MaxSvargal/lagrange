@@ -30,6 +30,20 @@ The rules come from `pawl`, where they ran in bash against `git diff`:
   new test file is never refused by this clause.
 - **The task ledger reads the base ref, not a snapshot.** The base is the
   same ref every other diff rule reads, so a loop and a session agree.
+- **One base ref, set once.** `base:` in `.gatehouse.exs`, then
+  `GATEHOUSE_BASE_REF`, then `main`. `.gatehouse.exs` is evaluated, so a
+  product that already names its base in its own variable reads it there.
+  Alternative: a flag per task. Four checks reading four flags would
+  disagree on the base, which is the failure the `pawl` baseline guarded
+  against, so it is rejected.
+- **The base branch itself is skipped.** When the current branch is the
+  base, a diff against the base is only what is staged, and the person or
+  loop on it is the one merging; the read-only, task-ledger and
+  test-integrity steps end `skipped` with that reason. A detached HEAD
+  equal to the base is the same case.
+- **`tick_requires:` is one list.** Assumption: a product requires the same
+  evidence for every ticked task with behaviour; a per-level list waits for
+  a product that needs it.
 - **Base findings are keyed by step, file, line and message.** A finding on
   both the base and the diff is `at base`. A moved line makes a new key and
   blocks; the cost is a false refusal, not a missed one.
@@ -50,9 +64,15 @@ The rules come from `pawl`, where they ran in bash against `git diff`:
   The finding names the counts; a person commits it, or the agent adds the
   helper's assertions back in place.
 
+## Enforcement
+
+`TestIntegrity` is a `Gatehouse.SourceRules` module, the `:readonly` step
+and `TaskLedger` are gate steps that `precommit` runs, and the actor comes
+from the environment the plugin's `precommit.sh` and a loop's runner set,
+so an agent cannot reach a commit without them. The base resolver is one
+function every one of the four checks calls. A test per scenario drives
+the step over a temporary repository with a base branch.
+
 ## Open Questions
 
-- Should `tick_requires:` be per change level (`level: product` versus
-  `platform`) rather than one list?
-- Does the `at base` report belong in the catch ledger, so a product sees
-  how long a base failure has lived?
+None.

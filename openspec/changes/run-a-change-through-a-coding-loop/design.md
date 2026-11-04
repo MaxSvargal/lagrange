@@ -36,6 +36,25 @@ and its OpenSpec change under the engine, and moves the four grading rules
   writes it where the product's dialect keeps them (`scr/` in the change, or
   a question under `openspec/questions/`). The ask carries its path; the
   answer resumes the writer with the person's words and the file.
+- **The base is the product's configured base.** The branch is cut from,
+  and graded against, the ref `verification/FR-1003` resolves. A product
+  whose people merge into `develop` gets loop branches from `develop`
+  without a flag; `--base` overrides it for one run.
+- **Scope creep is the gate's.** `pawl`'s exit 13 becomes whatever the
+  product's gate already grades: `mix gatehouse.surface` for new public
+  surface and the contract grader's creep exit (`verification/FR-992`). A
+  creep finding is a blocking finding like any other; the loop adds no
+  oracle of its own. Assumption: no product needs a creep rule its gate
+  cannot express.
+- **No task dependencies.** A task does not declare the task it needs. The
+  loop runs open tasks in order and lets a dependent task fail its own
+  check and park (see above). Declaring dependencies would add a field to
+  every product's `tasks.md` for a cost of one failed check.
+- **One loop database per machine.** The engine's runs live in one local
+  Postgres database the loop creates, keyed by repository root and change,
+  so two products on one machine share it without seeing each other's
+  runs in `status`. Alternative: one per product. It would need a database
+  per checkout and gains no isolation a key does not give on one machine.
 - **Local CLI only.** The writer runs through `lagrange_model_access`'s
   `:delegated_cli` with the worktree as its working directory, so the
   product's `.claude/settings.json` and hooks apply.
@@ -59,16 +78,22 @@ and its OpenSpec change under the engine, and moves the four grading rules
 ## Risks / Trade-offs
 
 - **A database on the developer's machine.** The engine stores runs in
-  Postgres; the loop needs one, apart from the product's.
+  Postgres; the loop needs one, apart from the product's. One per machine
+  keeps that to a single setup.
 - **Resuming a session carries a wrong turn forward** inside a task. The
   bound limits it, and parking hands it to a person.
 - **Moving on past a parked task** may waste a run on a task that needed
   it. The cost is one failed check per dependent task.
 
+## Enforcement
+
+The loop's flow is an engine flow, so the runner, not the writer, runs the
+check, holds the bound and opens the gate; the writer has no tool that
+reaches them. The tier is checked at start (`coding-loop/FR-007/S2`). The
+gaming checks are `gatehouse` steps the configured gate runs with
+`GATEHOUSE_ACTOR=agent` set by the runner. A test per scenario runs the
+loop over a fixture repository with a scripted CLI in place of the agent.
+
 ## Open Questions
 
-- Does scope creep (exit 13 in `pawl`) need a product oracle, or is a
-  check on new public surface (`mix gatehouse.surface`) enough?
-- Should a task be able to declare the task it needs, so the loop skips it
-  while that one waits?
-- Is the loop's database one per machine, or one per product?
+None.

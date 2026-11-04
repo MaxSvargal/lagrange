@@ -48,6 +48,11 @@ attended session too.
   steps that fail on the diff once more on `REF` in a scratch worktree,
   caches the findings per commit, and reports a finding present on both as
   `at base` without blocking.
+- **One configurable base.** These checks compare against one base ref:
+  the `base:` setting in `.gatehouse.exs`, overridden by
+  `GATEHOUSE_BASE_REF`, `main` when neither is set. A product whose people
+  merge into another branch (`develop`, say) sets it once. On the base
+  branch itself the comparisons do not run: their steps end `skipped`.
 - `mix gatehouse.install` writes `readonly:` with the gate config itself
   (`.gatehouse.exs`), and the step joins `precommit`.
 
@@ -59,6 +64,11 @@ attended session too.
   commit gets the same findings as reports.
 - Replacing `mix gatehouse.quarantine`: a skip tag a diff adds is already
   refused there.
+- Moving `mix gatehouse.mutate`, `gatehouse.quarantine` and the test
+  repeat onto the `base:` setting. They keep their own `--base` default;
+  a later change may point them at it.
+- Keeping `at base` findings in the catch ledger. The cache serves one
+  comparison; how long a base failure lived is not graded.
 
 ## Capabilities
 
@@ -75,7 +85,8 @@ None.
 
 ## Impact
 
-- `packages/gatehouse`: `source_rules/test_integrity.ex`, a `:readonly` step,
+- `packages/gatehouse`: the `base:` setting and its resolver,
+  `source_rules/test_integrity.ex`, a `:readonly` step,
   `--base` in `Gatehouse.Gates`, the base findings cache under the common
   git directory beside `ledger.tsv`, `gatehouse.install`.
 - `packages/gatehouse_openspec`: `open_spec/task_ledger.ex`, the
@@ -84,8 +95,9 @@ None.
 
 ## Consumers
 
-- RESHER: `readonly:` takes the globs of `config/readonly_paths.txt`, and
-  `tick_requires:` takes `Fault-injection:` and `Caught-by:`. Its
+- RESHER: `readonly:` takes the globs of `config/readonly_paths.txt`,
+  `tick_requires:` takes `Fault-injection:` and `Caught-by:`, and `base:`
+  reads its `RESHER_BASE_REF`, `develop` by default. Its
   `mix resher.lint.readonly` becomes a thin call (its change 151, task 7.2).
   Cost: two settings. Escape hatch: leave `readonly:` and `tick_requires:`
   unset.

@@ -39,10 +39,13 @@ through the local agent CLI.
 
 - **A new package, `lagrange_loop`** (`only: :dev`), with
   `mix lagrange.loop run --change ID`, `status`, `answer` and `log`. It
-  starts the engine on the developer's machine against its own database; it
-  is never part of a product's release.
+  starts the engine on the developer's machine against one loop database
+  per machine, with runs keyed by repository and change; it is never part
+  of a product's release.
 - **A run per task, a worktree per change.** The change gets a worktree and
-  a branch `loop/<change>/<run>` from a named base, prepared as a session
+  a branch `loop/<change>/<run>` from the product's configured base
+  (`verification/FR-1003`: `base:`, then `GATEHOUSE_BASE_REF`, then
+  `main`), prepared as a session
   prepares its checkout (`testing/FR-1003`). Each open task of `tasks.md`
   that waits on no one is one engine run with one writer step.
 - **The runner grades.** After the writer's turn the run's check runs the
@@ -69,8 +72,12 @@ through the local agent CLI.
 ## Non-Goals
 
 - A loop over the model API. The CLI keeps a product's hooks, which a
-  product such as RESHER relies on for its clean room. An API tier is a
-  later change with its own guard.
+  product may rely on to keep an agent out of paths it must not read. An
+  API tier is a later change with its own guard.
+- Declaring that one task needs another. Tasks run in `tasks.md` order; a
+  task that fails because an earlier one is parked parks too.
+- A scope-creep oracle in the loop. New surface is graded by the gate the
+  product names (`mix gatehouse.surface`, the contract grader's creep exit).
 - Stacks other than a Mix project with `gatehouse` and OpenSpec.
 - A hosted loop for other people's repositories, or its billing.
 - Changing `pawl`. It keeps working for products that use it until they

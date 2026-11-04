@@ -44,8 +44,24 @@ empty. The plugin already reads the hook input's `cwd` to find the checkout
   nothing; a product with a different stamp runs `deps.get` twice, which is
   idempotent.
 
+- **The hook reads `gatehouse.githooks --check` once it exists.** When
+  `stop-the-gates-reporting-green` ships `--check` (`testing/FR-925/S2`),
+  the hook runs it after the three steps and puts any finding in the
+  context; before then it tests the hook path itself (`testing/FR-1003/S3`).
+  Either way the session starts.
+- **The timeout is one fixed value.** Five minutes for the three steps
+  together. A setting would let one product hide a slow build behind a
+  long wait; past the limit the session starts with the warning of
+  `testing/FR-1003/S2`. Assumption: no product needs longer for its first
+  `deps.get` and `compile`, and `prepare: false` is the escape hatch.
+
+## Enforcement
+
+The hook is declared in the plugin's `hooks.json`, so every session the
+plugin is enabled for runs it; `mix gatehouse.install` writes the alias
+through Igniter, so a fresh install cannot miss it. The plugin test runs
+the script over a temporary checkout with a fake `mix` on `PATH`.
+
 ## Open Questions
 
-- Should the hook also run `mix gatehouse.githooks --check` and put its
-  finding in the context, once `stop-the-gates-reporting-green` lands?
-- Is the timeout a setting, or one fixed value for all products?
+None.

@@ -30,6 +30,13 @@ changes or deletes a file matching a `readonly:` glob, and SHALL report it for
 any other actor. `mix gatehouse.install` SHALL put `.gatehouse.exs` in
 `readonly:`.
 
+The base ref this step and `verification/FR-1002`, `FR-1004` and
+`FR-1005` compare against SHALL be the `base:` setting, overridden by
+`GATEHOUSE_BASE_REF` when it is set, and `main` when neither is. When the
+current branch is the base branch, or HEAD is the base commit, the
+read-only, task-ledger and test-integrity steps SHALL end `skipped` and
+say why.
+
 #### Scenario: the gate config {#verification/FR-1003/S1}
 - **WHEN** an agent's diff changes `.gatehouse.exs`
 - **THEN** the step blocks and names the path and the glob it matched
@@ -37,6 +44,21 @@ any other actor. `mix gatehouse.install` SHALL put `.gatehouse.exs` in
 #### Scenario: no setting {#verification/FR-1003/S2}
 - **WHEN** `readonly:` is absent and the install has not run
 - **THEN** the step finds nothing
+
+#### Scenario: a configured base branch {#verification/FR-1003/S3}
+- **GIVEN** `base: "develop"`, and a branch cut from `develop` that is behind `main`
+- **WHEN** an agent's diff on that branch changes a `readonly:` file that `develop` and `main` hold differently
+- **THEN** the step compares against `develop`, blocks, and names `develop` as the base
+
+#### Scenario: the environment overrides the setting {#verification/FR-1003/S4}
+- **GIVEN** `base: "develop"` and `GATEHOUSE_BASE_REF=release`
+- **WHEN** the step runs
+- **THEN** it compares against `release`
+
+#### Scenario: the base branch itself {#verification/FR-1003/S5}
+- **GIVEN** `base: "develop"` and the current branch `develop`
+- **WHEN** an agent stages a change to a `readonly:` file and the gate runs
+- **THEN** the read-only, task-ledger and test-integrity steps end `skipped`, each saying the branch is the base
 
 ### Requirement: `verification/FR-1004` — a change's task list keeps its tasks
 
