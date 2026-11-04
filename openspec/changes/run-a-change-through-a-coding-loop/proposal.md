@@ -53,15 +53,13 @@ the archive and the base) and `read-a-loops-sessions-and-report`.
   runs the gates with `MIX_ENV=test`.
 - **A run per task, a worktree per change.** The change gets a worktree and
   a branch `loop/<change>/<run>` from the product's configured base
-  (`verification/FR-1003`: `base:`, then `GATEHOUSE_BASE_REF`, then
-  `main`), prepared as a session
+  (`verification/FR-1003`: `base:`, then `main`), prepared as a session
   prepares its checkout (`testing/FR-1003`). Each open task of `tasks.md`
   that waits on no one is one engine run with one coder step.
 - **The runner grades.** After the coder's turn the run's check runs
   `mix gatehouse.run precommit --base BASE --json` with
   `GATEHOUSE_ACTOR=agent` and the checks of `grade-what-an-agent-changed`,
-  which also adds `--base` (`verification/FR-1005`); `--json` is new
-  here. The coder sees only the findings: file, line, message and the
+  which also adds `--base` and `--json` (`verification/FR-1005`). The coder sees only the findings: file, line, message and the
   step's fix.
 - **A failed check goes back to the same coder.** The repair resumes the
   coder's session with the findings and the coder's own last answer. Past
@@ -128,7 +126,8 @@ None.
 - `packages/gatehouse_openspec`: one public task parser in place of the
   three regexes in `status.ex`, `mutation_recorder.ex` and
   `pending_graders.ex`; the task picker reads it.
-- `packages/gatehouse`: `mix gatehouse.run --json`.
+- `packages/gatehouse`: none; `mix gatehouse.run --json` comes from
+  `grade-what-an-agent-changed`.
 
 ## Consumers
 

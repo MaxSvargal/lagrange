@@ -33,8 +33,9 @@ the rules for parallel work.
 - `Gatehouse.OpenSpec.Tree` and `Gatehouse.OpenSpec.Metadata`
   (`read-a-products-openspec-dialect`, `verification/FR-1024`), which
   reads `depends_on` as a list; today `Tree` keeps the metadata as raw
-  text and `Status` reads only `^status:`, so RESHER's `x-` keys need the
-  dialect first.
+  text and `Status` reads only `^status:`, so a block list needs the
+  parser first. RESHER renames its `x-` keys to these names once
+  (`read-a-products-openspec-dialect`, Deferred).
 - `Gatehouse.OpenSpec.ArchiveIndex` for archived names: archive folders
   are date-prefixed, so a folder name is not a change name.
 - The status check's finding shape and `--fix` path for nothing new: the

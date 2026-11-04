@@ -1,3 +1,5 @@
+Deferred: its only platform consumer, billing, opts out (design D9) and already holds the rule in a check constraint (`lagrange_billing/lib/lagrange/billing/credit_grant.ex:20-24`). Build it when a product declares its first register rule.
+
 ## Why
 
 The framework already has one path for contracts: an action's `ensures`

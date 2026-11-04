@@ -33,7 +33,8 @@ and its OpenSpec change under the engine, and moves the four grading rules
   it for the loop: `on_result:` prints each step's result as a JSON line
   with its findings and the step's fix (`Gatehouse.Finding` has no fix;
   the step has one). No step runs twice, as it would through
-  `mix gatehouse.step`. `--base` comes from `verification/FR-1005`.
+  `mix gatehouse.step`. `--base` and `--json` come from
+  `verification/FR-1005`.
   A coder's work is uncommitted when the check runs, so `precommit`'s
   diff against `HEAD` sees it. A clean tree, such as the base head
   graded before the first turn, would skip every step of a diff-scoped

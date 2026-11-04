@@ -25,13 +25,11 @@ or asks support. Showing the rows is the cheapest support there is.
   explained without code: its source rows are the rows of its path read
   with its filter. A calculation names a module that returns the Ash
   query of its source rows.
-- **Source rows say who, when and through what.** A resource that can be
-  a source declares which of its attributes are its author, its time and
-  its origin (the record that wrote it, such as a document). An explained
-  value over a resource that declares none fails compilation.
-- **The rows are read as the reader reads.** The source query runs with
-  the actor's policies and tenant. Rows the reader may not read are
-  counted and not shown, and none of their values is returned.
+- **The explanation is an Ash query.** The caller reads it with its own
+  actor and tenant, and loads the attributes it shows, such as who wrote
+  a row, when, and through which document.
+- **The rows are read as the reader reads.** Rows the reader may not read
+  are counted and not shown, and none of their values is returned.
 - **A derived test that the rows add up.** For each explained value, the
   test kit checks that the fold of the source rows, read by an actor who
   may read them all, equals the value.
@@ -53,17 +51,18 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-131` (an explained value returns its
-  source rows), `platform/FR-110` (source rows carry author, time and
-  origin) and `platform/FR-111` (hidden rows are counted, never shown).
+- `platform`: adds `platform/FR-131` (an explained value returns the
+  query of its source rows) and `platform/FR-111` (hidden rows are
+  counted, never shown).
 - `testing`: adds `testing/FR-1014` (the rows add up to the value).
 
 ## Impact
 
-`lagrange_resource` gains a small DSL section for sources, an option on
-aggregates and calculations, one read function and a verifier. The test
-kit gains one law (registered as a kit if
-`ship-conformance-kits-with-dsl-packages` lands first). Nothing changes for
+`lagrange_resource` gains one DSL section naming the explained
+aggregates and calculations, one function that returns the source query,
+and one hidden-row count. The test kit gains one law, which sits beside
+the transitions kit in `lagrange_resource`'s `test_kit/`
+(`ship-conformance-kits-with-dsl-packages`). Nothing changes for
 a value nobody explains.
 
 ## Consumers
@@ -75,5 +74,5 @@ RESHER is the consumer: register balances and totals (its changes 17 and
 consumer in the platform is plausible (a billing renewal charge's overage
 line, `billing/FR-004`) but nobody has asked for it.
 
-Cost: one section, one option, one read function, one verifier, one law.
+Cost: one section, one query function, one count, one law.
 Escape hatch: a product writes its own query for the rows behind a number, as today.

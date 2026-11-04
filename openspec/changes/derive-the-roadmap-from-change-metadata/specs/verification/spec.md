@@ -27,10 +27,10 @@ same as JSON, and `--markdown` as a table. The task SHALL write no file.
 - **WHEN** the task runs
 - **THEN** B is in wave 0 and startable, C is in wave 1 and a draft, A is archived, and no file changed
 
-#### Scenario: a dialect's names {#verification/FR-1011/S2}
-- **GIVEN** a product whose dialect maps `depends_on` to `x-depends-on` and `stream` to `x-stream`
+#### Scenario: a block list of dependencies {#verification/FR-1011/S2}
+- **GIVEN** a change whose `depends_on:` is a block list over two lines
 - **WHEN** the task runs with `--json`
-- **THEN** the output uses the platform's names and the same waves as with the platform's own metadata
+- **THEN** the output names both dependencies and the same waves as with the same list written on one line
 
 #### Scenario: a milestone {#verification/FR-1011/S3}
 - **GIVEN** `milestones: [m1: "a company with its warehouses"]`, open change B marked `milestone: m1`, and open change A that B depends on

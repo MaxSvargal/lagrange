@@ -26,9 +26,9 @@ hand, and a setting edited mid-run changes a run that already started.
 - **Declared settings on a flow.** A flow declares a `settings` schema:
   typed keys with defaults, and named choices among coded variants (for
   example `route: [:single, :two_level]`). Steps read the resolved values
-  from their context; a `branch` step may take its arm from a choice
-  (`on: :route`, one step per value). A variant names only steps the
-  flow declares, so the compile-time graph check still holds.
+  from their context, so a `branch` step's `when:` function picks a coded
+  variant from a choice. A variant names only steps the flow declares,
+  so the compile-time graph check still holds.
 - **Tenant rows.** A tenant-scoped, versioned settings row per flow holds
   the company's values. A write is validated against the flow's schema and
   refused with field errors naming the key. The write is an Ash action

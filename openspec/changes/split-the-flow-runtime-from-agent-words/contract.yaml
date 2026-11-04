@@ -75,12 +75,6 @@ scenarios:
   - id: engine/FR-563/S2
     test: test/lagrange/engine/flow/status_in_flow_words_test.exs
     app: lagrange_engine
-  - id: engine/FR-551/S1
-    test: test/lagrange/engine/flow/reactor_boundary_test.exs
-    app: lagrange_engine
-  - id: engine/FR-551/S2
-    test: test/lagrange/engine/flow/reactor_boundary_test.exs
-    app: lagrange_engine
   - id: engine/FR-557/S1
     test: test/lagrange/engine/flow/run_subject_test.exs
     app: lagrange_engine
@@ -98,13 +92,4 @@ scenarios:
     app: lagrange_engine
   - id: engine/FR-559/S2
     test: test/lagrange/engine/flow/transition_signals_test.exs
-    app: lagrange_engine
-  - id: engine/FR-559/S3
-    test: test/lagrange/engine/flow/transition_signals_test.exs
-    app: lagrange_engine
-  - id: engine/FR-560/S1
-    test: test/lagrange/engine/flow/signal_key_test.exs
-    app: lagrange_engine
-  - id: engine/FR-560/S2
-    test: test/lagrange/engine/flow/signal_key_test.exs
     app: lagrange_engine

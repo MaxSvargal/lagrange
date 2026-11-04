@@ -30,12 +30,16 @@ changes or deletes a file matching a `readonly:` glob, and SHALL report it for
 any other actor. `mix gatehouse.install` SHALL put `.gatehouse.exs` in
 `readonly:`.
 
-The base ref this step and `verification/FR-1002`, `FR-1004` and
-`FR-1005` compare against SHALL be the `base:` setting, overridden by
-`GATEHOUSE_BASE_REF` when it is set, and `main` when neither is. When the
-current branch is the base branch, or HEAD is the base commit, the
-read-only, task-ledger and test-integrity steps SHALL end `skipped` and
-say why.
+`GATEHOUSE_ACTOR` SHALL name the actor for every check that asks who is
+committing: `agent` for an agent session's diff, `runner` for the loop's
+own commits, and unset, or any other value, for a person. Other drafts
+read these values from here.
+
+The base ref this step and `verification/FR-1002` and `FR-1004` compare
+against SHALL be `mix gatehouse.run --base REF` when given, else the
+`base:` setting, else `main`. When the current branch is the base branch,
+or HEAD is the base commit, the read-only, task-ledger and test-integrity
+steps SHALL end `skipped` and say why.
 
 #### Scenario: the gate config {#verification/FR-1003/S1}
 - **WHEN** an agent's diff changes `.gatehouse.exs`
@@ -49,11 +53,6 @@ say why.
 - **GIVEN** `base: "develop"`, and a branch cut from `develop` that is behind `main`
 - **WHEN** an agent's diff on that branch changes a `readonly:` file that `develop` and `main` hold differently
 - **THEN** the step compares against `develop`, blocks, and names `develop` as the base
-
-#### Scenario: the environment overrides the setting {#verification/FR-1003/S4}
-- **GIVEN** `base: "develop"` and `GATEHOUSE_BASE_REF=release`
-- **WHEN** the step runs
-- **THEN** it compares against `release`
 
 #### Scenario: the base branch itself {#verification/FR-1003/S5}
 - **GIVEN** `base: "develop"` and the current branch `develop`
@@ -75,20 +74,18 @@ base ref, and a task ticked in the diff without each line
 - **WHEN** `tick_requires:` names `Caught-by:` and an agent's diff ticks a task with no such line
 - **THEN** the check blocks and names the task and the missing line
 
-### Requirement: `verification/FR-1005` — a failure already on the base does not block
+### Requirement: `verification/FR-1005` — a gate run names its base and prints its results
 
-`mix gatehouse.run GATE --base REF` SHALL run each step that failed on the
-diff again on `REF`, cache that run's findings per commit, and report a
-finding present on both as `at base` without blocking.
+`mix gatehouse.run GATE --base REF` SHALL run GATE with REF as the base
+ref of `verification/FR-1003`. `--json` SHALL print one JSON line per step
+result, as each lands, holding the step's name, its status, its findings
+(file, line, message) and the step's fix.
 
-#### Scenario: a failure on both {#verification/FR-1005/S1}
-- **WHEN** a step reports the same file, line and message on the diff and on the base
-- **THEN** the gate passes and the summary lists the finding as `at base`
+#### Scenario: a named base {#verification/FR-1005/S1}
+- **GIVEN** `base: "develop"`
+- **WHEN** `mix gatehouse.run precommit --base release` runs
+- **THEN** the read-only step compares against `release`
 
-#### Scenario: a new failure {#verification/FR-1005/S2}
-- **WHEN** the step reports a finding on the diff that the base lacks
-- **THEN** the gate blocks on that finding
-
-#### Scenario: the cache {#verification/FR-1005/S3}
-- **WHEN** the same gate runs twice with the same `--base` commit
-- **THEN** the base is run once
+#### Scenario: results as JSON {#verification/FR-1005/S2}
+- **WHEN** `mix gatehouse.run precommit --json` runs and `format` fails
+- **THEN** one JSON line names `format` with status `failed`, each finding's file, line and message, and the step's fix

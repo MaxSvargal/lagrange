@@ -1,7 +1,7 @@
 ## Why
 
-Two compatibility packages are still in Lagrange, and the gate cannot see
-either one.
+Two compatibility packages are still in Lagrange, and nothing removes
+them.
 
 - `lagrange_platform` has no code. It depends on `lagrange_kernel`,
   `lagrange_billing`, `lagrange_storage` and `lagrange_resource`
@@ -10,11 +10,7 @@ either one.
   (`packages/lagrange_platform/README.md:3`).
 - `lagrange_fonts` says "Removed after 2026-12-31" in its `mix.exs`
   description (`packages/lagrange_fonts/mix.exs:16`). No product depends on
-  it.
-
-`Gatehouse.Deprecations` reads only `@deprecated`, `@doc deprecated:` and
-`@moduledoc deprecated:` (`packages/gatehouse/lib/gatehouse/deprecations.ex:2`).
-A package-level date is never reported.
+  it, so it is deleted with no upgrader step.
 
 Both canary products name `lagrange_platform` beside the packages it
 re-exports. See axonn `apps/axonn/mix.exs:72` and reelsberry
@@ -28,14 +24,9 @@ Depends on: none.
 
 ## What Changes
 
-- `Gatehouse.Deprecations` also reads each package's `mix.exs`
-  description. A package described as deprecated or as a compatibility
-  package is reported past its `Removed after` date, and also when it has
-  no date.
 - `mix lagrange_kernel.upgrade` rewrites a product's `{:lagrange_platform, ...}`
   into the packages it re-exported that the product does not already list,
-  and drops the line. It rewrites `{:lagrange_fonts, ...}` into
-  `{:lagrange_site, ...}`.
+  and drops the line.
 - In the same change, the canary builds both products on the upgraded
   `mix.exs`, the tenancy export tests move to `lagrange_kernel`'s test tree,
   and both packages are deleted.
@@ -44,6 +35,8 @@ Depends on: none.
 
 - A general package removal framework. Two packages do not justify one
   (ADR 0012, three uses).
+- A package-level removal date in the deprecation report, and an upgrader
+  step for `lagrange_fonts` (design.md, Deferred).
 - Removing the other 2026-12-31 deprecations, such as
   `lagrange_gen/lib/mix/tasks/lagrange.install.ex:6` and
   `lagrange_kernel/lib/lagrange/platform_config.ex:98`. The existing report
@@ -58,13 +51,11 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-947` (a package's removal date is reported).
 - `platform`: adds `platform/FR-125` (a pin bump moves a product off a
   removed package).
 
 ## Impact
 
-- `packages/gatehouse`: `Deprecations` reads `packages/*/mix.exs`.
 - `packages/lagrange_kernel`: its upgrader gains a dependency rewrite.
 - `packages/lagrange_platform` and `packages/lagrange_fonts` are deleted,
   with their rows in `ops/layers.exs:66` and `:86`.
@@ -78,5 +69,5 @@ None.
 - reelsberry: `apps/reelsberry/mix.exs:40`, where the line is dropped and
   `lagrange_billing` is added unless the owner drops billing.
 
-Cost: one upgrader clause and one more input for `Deprecations`. Escape
+Cost: one upgrader clause. Escape
 hatch: a product that does not run the upgrade task keeps its old pin.

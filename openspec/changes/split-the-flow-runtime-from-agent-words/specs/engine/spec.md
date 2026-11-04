@@ -43,24 +43,6 @@ the `stage` and `role` keys they carry today, with the same value.
 - **WHEN** a flow run moves to its next step
 - **THEN** the published payload carries `step`, `stage` and `role` with the same step name
 
-### Requirement: `engine/FR-551` — a flow that waits for nothing is flagged as a Reactor
-
-A flow whose every step is `pure` or runs an `{:action, resource, action}`
-executor, that declares no `ask`, no `wait`, no `:model` step and no `branch`
-step, SHALL compile with a warning that names the flow and its
-steps and says a `Reactor` fits an operation that finishes in one call. A
-flow that declares `reactor_boundary: :accepted` with a reason SHALL compile
-without the warning, and `mix lagrange.flows` SHALL list it with that
-reason.
-
-#### Scenario: a straight chain of actions is flagged {#engine/FR-551/S1}
-- **WHEN** a flow declares three steps, each running an Ash action, with no ask and one `next` each
-- **THEN** compilation warns naming the flow and the three steps
-
-#### Scenario: a flow that waits on a person is not flagged {#engine/FR-551/S2}
-- **WHEN** the same flow adds an `ask` on its second step
-- **THEN** compilation gives no warning
-
 ### Requirement: `engine/FR-557` — a run names its subject
 
 Admission SHALL accept an optional `subject`, a resource module and a
@@ -98,14 +80,12 @@ SHALL fail the step with a named reason.
 - **THEN** the wait fails with a reason naming the function, and the run does not wait forever
 
 
-### Requirement: `engine/FR-559` — gate and run transitions emit signals in their transaction
+### Requirement: `engine/FR-559` — run transitions emit signals in their transaction
 
-`Lagrange.Engine.Gate` SHALL emit a signal in the transaction of `open`,
-`decide`, `reject`, `expire` and `cancel`, and `Lagrange.Engine.Run` SHALL
-emit a signal in the transaction that moves a run to `completed`, `failed`,
-`cancelled` or `expired`, including an expiry that runs after another
-commit. Each signal SHALL carry the run id, the pipeline, the step, the
-gate kind where there is one, the subject where there is one
+`Lagrange.Engine.Run` SHALL emit a signal in the transaction that moves a
+run to `completed`, `failed`, `cancelled` or `expired`, including an
+expiry that runs after another commit. Each signal SHALL carry the run
+id, the pipeline, the step, the subject where there is one
 (`engine/FR-557`), the outcome or reason, and the tenant. A rolled-back
 transition SHALL emit nothing a durable listener receives. A product
 resource SHALL be able to declare a listener on these signals, and
@@ -120,23 +100,3 @@ resource SHALL be able to declare a listener on these signals, and
 - **GIVEN** a run parked on an ask whose gate's expiry passes
 - **WHEN** the engine expires it
 - **THEN** a listener on the run-expired signal receives the subject, in the same transaction as the run's move to `expired`
-
-#### Scenario: a rolled-back decision emits nothing {#engine/FR-559/S3}
-- **WHEN** a gate's `decide` fails after the signal was emitted and its transaction rolls back
-- **THEN** no durable listener receives a gate-decided signal, and the gate stays `open`
-
-### Requirement: `engine/FR-560` — a signal to a run is delivered once per key
-
-`Lagrange.Engine.Flow.Signals.deliver` SHALL accept an optional key. A
-delivery with a run, a name and a key already delivered SHALL answer
-`:duplicate`, record no event and wake no check. A delivery with no key
-SHALL behave as today.
-
-#### Scenario: a retried relay wakes the run once {#engine/FR-560/S1}
-- **GIVEN** a run waiting for the signal `:receipt`
-- **WHEN** a product job delivers `:receipt` with the key `msg-42` twice
-- **THEN** the run records one received signal and continues once, and the second call answers `:duplicate`
-
-#### Scenario: no key keeps today's behaviour {#engine/FR-560/S2}
-- **WHEN** a caller delivers `:receipt` twice with no key
-- **THEN** both deliveries are recorded, as today

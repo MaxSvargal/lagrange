@@ -45,9 +45,8 @@ After each coder turn the run's check SHALL run `mix gatehouse.run GATE
 --base BASE --json` in the worktree with `GATEHOUSE_ACTOR=agent`, where
 GATE is `loop: [gate:]` (default `precommit`) and BASE the run's base,
 and SHALL carry to the coder only each blocking finding's file, line and
-message and its step's fix. `--json`, added by this change, SHALL print
-one JSON line per step result holding its status, its findings and the
-step's fix.
+message and its step's fix, read from the JSON lines `--json` prints
+(`verification/FR-1005`).
 
 #### Scenario: a failing step {#coding-loop/FR-003/S1}
 - **WHEN** the coder's diff fails `mix format --check-formatted`

@@ -51,7 +51,7 @@ approval of intent stays with a person.
 - `Gatehouse.OpenSpec.Status` and `mix gatehouse.openspec.status --fix`,
   which already rewrite metadata (renames, draft to in-progress).
 - `Gatehouse.OpenSpec.Metadata` from `read-a-products-openspec-dialect`
-  (`verification/FR-1024`) to read and write `x-status` and `x-autonomy`.
+  (`verification/FR-1024`) to read and write `status` and `autonomy`.
 - `GATEHOUSE_ACTOR` from `grade-what-an-agent-changed`.
 
 ## Amendment record
