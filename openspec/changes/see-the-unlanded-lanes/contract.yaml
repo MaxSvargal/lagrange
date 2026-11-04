@@ -29,3 +29,42 @@ scenarios:
   - id: testing/FR-1026/S5
     test: test/gatehouse/branches_test.exs
     app: gatehouse
+  - id: testing/FR-1027/S1
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1027/S2
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1027/S3
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1027/S4
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1027/S5
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1028/S1
+    test: test/gatehouse/land_gate_test.exs
+    app: gatehouse
+  - id: testing/FR-1028/S2
+    test: test/gatehouse/land_gate_test.exs
+    app: gatehouse
+  - id: testing/FR-1028/S3
+    test: test/gatehouse/land_gate_test.exs
+    app: gatehouse
+  - id: testing/FR-1028/S4
+    test: test/gatehouse/land_gate_test.exs
+    app: gatehouse
+  - id: testing/FR-1029/S1
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1029/S2
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1029/S3
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
+  - id: testing/FR-1029/S4
+    test: test/gatehouse/land_test.exs
+    app: gatehouse
