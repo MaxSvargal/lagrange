@@ -306,7 +306,7 @@ if Code.ensure_loaded?(Igniter) do
       paths =
         if igniter.assigns[:test_mode?],
           do: Map.keys(igniter.assigns[:test_files]),
-          else: Path.wildcard("mix.exs") ++ Path.wildcard("apps/*/mix.exs")
+          else: Path.wildcard("mix.exs") ++ Path.wildcard(Path.join(["apps", "*", "mix.exs"]))
 
       paths |> Enum.filter(&(&1 =~ ~r{^(apps/[^/]+/)?mix\.exs$})) |> Enum.sort()
     end
