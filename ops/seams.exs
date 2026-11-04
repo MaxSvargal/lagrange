@@ -381,6 +381,8 @@
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_backup_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
+    "packages/lagrange_host/test/release_gateway_wire_test.exs" =>
+      "links a host's slots and gateway release to sibling directories, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/serving_link_test.exs" =>
@@ -417,6 +419,10 @@
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
+  },
+  "internet_host" => %{
+    "packages/lagrange_hosting/test/support/gateway_wire_peer.ex" =>
+      "fetches each ex_sandbox ref the gateway_wire baseline names, the `gateway_wire` tier's one need; plain runs never build it"
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
