@@ -3,9 +3,9 @@ if Mix.env() == :test do
     @moduledoc """
     The `:screen` kind of `LagrangeWeb.Surface.Test` (`testing/FR-1013`):
     each item action every screen of the product's router declares, found on
-    the record's card by its action key, run as an actor the policy allows
-    and asserted to have changed the record, and asserted absent for an actor
-    the policy refuses.
+    the record's card by its action key, asserted absent for an actor the
+    policy refuses, and run as an actor the policy allows and asserted to
+    have changed or removed the record. Delete is one of these actions.
 
     The `:screen` entry names the router as its `renderer` with
     `function: :__screens__`, the `endpoint` serving it, and a
@@ -52,14 +52,18 @@ if Mix.env() == :test do
 
       control = ~s|[phx-value-action-key="#{action}"]|
 
-      with {:ok, view} <- card(entry.endpoint, screen, record, allowed),
-           :ok <- press(view, control, screen, action),
-           :ok <- ran(record, screen, action),
-           {:ok, view} <- card(entry.endpoint, screen, record, refused) do
-        if has_element?(view, control),
-          do: {:error, "#{screen.key}/#{action}: drawn for an actor the policy refuses"},
-          else: :ok
+      with {:ok, view} <- card(entry.endpoint, screen, record, refused),
+           :ok <- absent(view, control, screen, action),
+           {:ok, view} <- card(entry.endpoint, screen, record, allowed),
+           :ok <- press(view, control, screen, action) do
+        ran(record, screen, action)
       end
+    end
+
+    defp absent(view, control, screen, action) do
+      if has_element?(view, control),
+        do: {:error, "#{screen.key}/#{action}: drawn for an actor the policy refuses"},
+        else: :ok
     end
 
     defp card(endpoint, screen, record, actor) do
@@ -88,9 +92,15 @@ if Mix.env() == :test do
     end
 
     defp ran(record, screen, action) do
-      if values(Ash.reload!(record, authorize?: false)) == values(record),
-        do: {:error, "#{screen.key}/#{action}: pressed, but the record did not change"},
-        else: :ok
+      case Ash.reload(record, authorize?: false) do
+        {:ok, reloaded} ->
+          if values(reloaded) == values(record),
+            do: {:error, "#{screen.key}/#{action}: pressed, but the record did not change"},
+            else: :ok
+
+        {:error, _gone} ->
+          :ok
+      end
     end
 
     defp values(record) do

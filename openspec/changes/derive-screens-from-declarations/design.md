@@ -152,6 +152,12 @@ be followed as written (2026-11-05):
   instead, which destroys each record through the resource's destroy
   action as the signed-in actor with `authorize?: true`; a screen that
   strips or declares its own `:delete` keeps its choice.
+- **A `:screen` entry is required only of an app with a screen.**
+  `completeness/2` asks for it when a module of the app answers
+  `__screen__/0`, so a product with no screen is not told to register
+  one. The check runs the refused actor first, then presses as the
+  allowed one; a removed record counts as the action having run, so
+  each screen's delete is checked too.
 - **The kit's fixture screen policies name actions, not action types**,
   so `archive` (an update) is decided by its own policy alone.
 

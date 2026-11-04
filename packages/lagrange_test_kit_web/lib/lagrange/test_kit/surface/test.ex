@@ -25,7 +25,8 @@ if Mix.env() == :test do
 
     The `:refusal` renderer's module also answers `refusals/0`, the refusal
     templates it draws. The `:screen` entry names the product router and
-    more; see `LagrangeWeb.Surface.Test.Screen`. Its checks are keyed
+    more; see `LagrangeWeb.Surface.Test.Screen`. It is required only of an
+    app that declares a `LagrangeWeb.Screen`. Its checks are keyed
     `surface:screen:<key>/<action>`. A kind with no renderer carries `suite: nil` and its
     `reason:`.
     """
@@ -74,19 +75,27 @@ if Mix.env() == :test do
     def kinds, do: @kinds
 
     @doc false
-    @spec completeness([map()]) :: :ok | {:error, [{module() | nil, atom()}]}
-    def completeness(entries) do
+    @spec completeness([map()], boolean()) :: :ok | {:error, [{module() | nil, atom()}]}
+    def completeness(entries, screens? \\ screens?()) do
       silent =
         for entry <- entries,
             is_nil(entry[:suite]) and entry[:reason] in [nil, ""],
             do: {entry.renderer, entry.kind}
 
-      uncovered = for kind <- @kinds, not Enum.any?(entries, &(&1.kind == kind)), do: {nil, kind}
+      required = if screens?, do: @kinds, else: @kinds -- [:screen]
+
+      uncovered =
+        for kind <- required, not Enum.any?(entries, &(&1.kind == kind)), do: {nil, kind}
 
       case silent ++ uncovered do
         [] -> :ok
         missing -> {:error, missing}
       end
+    end
+
+    defp screens? do
+      modules = Application.spec(Mix.Project.config()[:app], :modules) || []
+      Enum.any?(modules, &(Code.ensure_loaded?(&1) and function_exported?(&1, :__screen__, 0)))
     end
 
     @doc false
