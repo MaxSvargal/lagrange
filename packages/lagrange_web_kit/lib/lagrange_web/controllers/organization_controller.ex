@@ -210,6 +210,7 @@ defmodule LagrangeWeb.OrganizationController do
   end
 
   defp announce(user, previous, tenant_id) do
+    Telemetry.binding_ended(user.id, previous, :switch)
     Telemetry.organization_switched(user.id, previous, tenant_id)
   end
 

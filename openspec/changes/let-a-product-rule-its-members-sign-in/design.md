@@ -201,6 +201,12 @@ test per scenario drives the action or the endpoint, not a page.
 - The change judging the password also runs in an atomic update: it
   reads only the argument and the person's memberships.
 
+- `[:lagrange, :accounts, :binding, :ended]` names the organization the
+  session left. A withdrawn membership does not emit it: the session
+  keeps its binding and is refused at each request (`accounts/FR-053`),
+  so there is no single moment it ended; the refusal event already
+  tells it.
+
 ## Open Questions
 
 - Should a failed password attempt for a member appear in an

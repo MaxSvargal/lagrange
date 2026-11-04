@@ -24,7 +24,11 @@
 ## 3. Sessions
 
 - [ ] 3.1 Record the person's last request on the session and end it past `idle_after/1` in the session plug and LiveView mount; verify `accounts/FR-062/S1` and `S2`; oracle: a heartbeat-only LiveView ends after the limit.
+  Deferred: the last request must be kept on the server, not in the session cookie: a LiveView event cannot write the cookie, so a person working only in a LiveView would read as idle at their next request. That store is the one 4.3 adds for listing sessions; 3.1 lands with it. `idle_after/1` is not on the authority until then.
 - [ ] 3.2 Emit `[:lagrange, :accounts, :binding, :ended]` with its reason from `Lagrange.Accounts.Telemetry`; verify `accounts/FR-063/S1`.
+  Deferred: `accounts/FR-063/S1` ends a binding for idleness, which waits for 3.1. The event is emitted for a sign-out, a switch and a product refusal.
+  Fault-injection: the sign-out emits no end; then the switch names the organization it moves to; then the product refusal emits no end; then a non-member's refusal emits one.
+  Caught-by: binding_journal_test.exs "a sign-out ends the binding", "a switch ends the binding it leaves", "a product refusal ends the binding", "a person of another organization ends no binding there".
 
 ## 4. Account rules a product relies on
 

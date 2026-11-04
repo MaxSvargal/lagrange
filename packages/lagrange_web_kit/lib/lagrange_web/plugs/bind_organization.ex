@@ -67,6 +67,8 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
       (reason == :refused_by_product && Binding.refusal_message(user, tenant_id)) ||
         LagrangeWeb.OrganizationHTML.refusal_message(reason)
 
+    Lagrange.Accounts.Telemetry.binding_ended(user.id, tenant_id, reason)
+
     conn
     |> LagrangeWeb.TenantSession.unbind()
     |> Phoenix.Controller.fetch_flash()

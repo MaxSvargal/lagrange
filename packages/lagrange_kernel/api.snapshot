@@ -147,6 +147,7 @@ fun Lagrange.Accounts.PlatformRoles.set/2
 fun Lagrange.Accounts.SignIn.method?/1
 fun Lagrange.Accounts.SignIn.open_registration?/0
 fun Lagrange.Accounts.Telemetry.access_refused/2
+fun Lagrange.Accounts.Telemetry.binding_ended/3
 fun Lagrange.Accounts.Telemetry.binding_established/2
 fun Lagrange.Accounts.Telemetry.binding_refused/3
 fun Lagrange.Accounts.Telemetry.events/0
