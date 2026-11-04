@@ -577,6 +577,74 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert elem(locked[:sandbox_fixture], 0) == :git
   end
 
+  @nimble_options_new ~s|{:hex, :nimble_options, "1.2.0", "73e5c5fecb08e59f390e0f59c2320b585d72470dbdd9230a469e06881b9dd4a8", [:mix], [], "hexpm", "3a784a75ef9e407619c8c9e98239b1acd29216deb737044a8c1063e2671ce6d9"}|
+
+  @prewarm_writer """
+  defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
+    use Mix.Task
+
+    def run(argv), do: File.write!("docker/sandbox-prewarm/writer.args", Enum.join(argv, " "))
+  end
+
+  """
+
+  defp carrying(product, tmp, product_version, ref_version) do
+    LagrangeTestKit.Env.with_env(%{"HEX_OFFLINE" => "1"})
+    framework = Path.join(tmp, "framework")
+    entry = &if(&1 == "1.2.0", do: @nimble_options_new, else: @nimble_options)
+    write(framework, %{"mix.lock" => ~s|%{\n  "nimble_options": #{entry.(ref_version)},\n}\n|})
+    ref = record(framework, "Lock nimble_options #{ref_version}")
+    mix_exs = Path.join(product, "mix.exs")
+    declared = ~s|{:nimble_options, "~> 1.0"}|
+
+    File.write!(
+      mix_exs,
+      @prewarm_writer <>
+        String.replace(File.read!(mix_exs), "\n    ]\n", ",\n      #{declared}\n    ]\n")
+    )
+
+    lock = ~s|  "nimble_options": #{entry.(product_version)},\n|
+    product_lock = Path.join(product, "mix.lock")
+
+    File.write!(
+      product_lock,
+      String.replace(File.read!(product_lock), "\n}", "\n" <> lock <> "}")
+    )
+
+    write(product, %{
+      "docker/sandbox-prewarm/mix.exs" =>
+        ~s|defmodule Prewarm.MixProject do\n  use Mix.Project\n  def project, do: [app: :prewarm, version: "0.1.0", deps: [#{declared}]]\nend\n|,
+      "docker/sandbox-prewarm/mix.lock" => "%{\n" <> lock <> "}\n"
+    })
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ref, "--json"]) end)
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+
+    version = fn path -> elem(Mix.Dep.Lock.read(Path.join(product, path))[:nimble_options], 2) end
+    {steps, version.("mix.lock"), version.("docker/sandbox-prewarm/mix.lock")}
+  end
+
+  @tag subject: ["platform/FR-108/S1", "platform/FR-108/S3"]
+  test "a shared dependency moves up to the new ref's version in both locks, then the prebuilt writer runs",
+       %{product: product, tmp_dir: tmp} do
+    {steps, locked, prebuilt} = carrying(product, tmp, "1.1.1", "1.2.0")
+
+    assert {"deps.get", "ok"} in steps
+    assert {"lagrange_gen.prewarm.lock", "ok"} in steps
+    assert locked == "1.2.0"
+    assert prebuilt == "1.2.0"
+    assert File.read!(Path.join(product, "docker/sandbox-prewarm/writer.args")) == "--write"
+  end
+
+  @tag subject: "platform/FR-108/S2"
+  test "a product ahead of the new ref keeps its version", %{product: product, tmp_dir: tmp} do
+    {steps, locked, prebuilt} = carrying(product, tmp, "1.2.0", "1.1.1")
+
+    assert {"deps.get", "ok"} in steps
+    assert locked == "1.2.0"
+    assert prebuilt == "1.2.0"
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"
   test "a restated hex range is reported and the bump goes on", %{product: product, tmp_dir: tmp} do
     framework = Path.join(tmp, "framework")

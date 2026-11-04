@@ -28,7 +28,7 @@ defmodule LagrangeGen.RestatedDeps do
   def restatements(root, framework) do
     owned =
       for {package, source} <- framework,
-          {dep, opts} <- declared(source),
+          {dep, _requirement, opts} <- declared(source),
           reaches_product?(dep, opts),
           reduce: %{} do
         acc ->
@@ -38,7 +38,7 @@ defmodule LagrangeGen.RestatedDeps do
       end
 
     for {file, source} <- product(root),
-        {dep, opts} <- declared(source),
+        {dep, _requirement, opts} <- declared(source),
         {owners, pinned} <- [owned[dep]] do
       %{
         dep: dep,
@@ -56,9 +56,21 @@ defmodule LagrangeGen.RestatedDeps do
   @spec product_deps(Path.t()) :: [atom()]
   def product_deps(root) do
     for {_file, source} <- product(root),
-        {dep, _opts} <- declared(source),
+        {dep, _requirement, _opts} <- declared(source),
         uniq: true,
         do: dep
+  end
+
+  @doc """
+  The version requirement of each dependency `mix.exs` and `apps/*/mix.exs`
+  under `root` declare, `nil` for one declared without one.
+  """
+  @spec requirements(Path.t()) :: %{atom() => String.t() | nil}
+  def requirements(root) do
+    for {_file, source} <- product(root),
+        {dep, requirement, _opts} <- declared(source),
+        into: %{},
+        do: {dep, requirement}
   end
 
   defp product(root) do
@@ -109,13 +121,13 @@ defmodule LagrangeGen.RestatedDeps do
     {_ast, specs} =
       Macro.prewalk(body, [], fn
         {dep, spec}, acc when is_atom(dep) and dep not in [:do, :else] and is_binary(spec) ->
-          {:ok, [{dep, []} | acc]}
+          {:ok, [{dep, spec, []} | acc]}
 
         {dep, opts}, acc when is_atom(dep) and dep not in [:do, :else] and is_list(opts) ->
-          {:ok, [{dep, opts} | acc]}
+          {:ok, [{dep, nil, opts} | acc]}
 
-        {:{}, _meta, [dep, _requirement, opts]}, acc when is_atom(dep) and is_list(opts) ->
-          {:ok, [{dep, opts} | acc]}
+        {:{}, _meta, [dep, requirement, opts]}, acc when is_atom(dep) and is_list(opts) ->
+          {:ok, [{dep, requirement, opts} | acc]}
 
         node, acc ->
           {node, acc}
