@@ -18,6 +18,7 @@
       {{ lagrange_product }} is a guest of {{ lagrange_host_owner | default('') }} and uses the owner's platform cluster alone;
       its inventory must set neither lagrange_tenant_pool_port nor lagrange_db_extra_clusters
     quiet: true
+  ignore_errors: false
   when: lagrange_host_guest | bool
 
 - name: An inventory the ledger does not fit stops the converge before any change
