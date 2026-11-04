@@ -21,7 +21,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.SignatureTest do
     ]
   end
 
-  @tag subject: "webhooks/FR-001/the-standard-webhooks-vector-signs-to"
+  @tag scenario: "webhooks/FR-001/S1"
   test "the Standard Webhooks vector signs to its published signature and verifies" do
     assert Signature.sign(@secret, @id, @timestamp, @body) == @signature
     assert :ok = Signature.verify(@body, headers(@signature), @secret, now: @timestamp)
@@ -32,7 +32,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.SignatureTest do
              )
   end
 
-  @tag subject: "webhooks/FR-001/a-changed-body-and-a-stale"
+  @tag scenario: "webhooks/FR-001/S2"
   test "a changed body and a stale timestamp are refused, each named" do
     assert {:error, :signature_mismatch} =
              Signature.verify(~s({"test": 1}), headers(@signature), @secret, now: @timestamp)
