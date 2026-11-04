@@ -53,6 +53,9 @@ scenarios:
   - id: web-shell/FR-416/S3
     test: test/lagrange_web/shell/no_product_name_test.exs
     app: lagrange_web_kit
+  - id: web-shell/FR-416/S4
+    test: test/lagrange_web/shell/no_product_name_test.exs
+    app: lagrange_web_kit
   - id: web-shell/FR-417/S1
     test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
     app: lagrange_web_kit
@@ -62,6 +65,12 @@ scenarios:
   - id: web-shell/FR-417/S3
     test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
     app: lagrange_web_kit
+  - id: web-shell/FR-417/S4
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: deployment/FR-221/S1
+    test: test/lagrange/hosting/routing/slot_health_route_test.exs
+    app: lagrange_hosting
   - id: engine/FR-549/S1
     test: test/lagrange/engine/pipeline_records_test.exs
     app: lagrange_engine

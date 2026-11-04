@@ -19,7 +19,7 @@ Measured on `origin/main` at the time of writing:
 | Suggestion actions | `suggestions.ex` `@events`, `label/1` | 4 msgids, 3 event names |
 | Composer examples | `composer.ex` `placeholder_tails/0` | 5 msgids |
 | Capabilities | `capability_tier.ex` table | page previews, canvas, inspector |
-| Settings titles | `settings_layout.ex` `section_title/1` | environments, domains, seo, application-secrets, network, integrations, schedules |
+| Settings titles | `settings_layout.ex` `section_title/1` | environments, domains, seo, connected, application-secrets, network, integrations, schedules |
 | Build words | `waiting/presenter.ex` `build_label/1` | 5 msgids |
 | Slash descriptions | `slash_command_menu.ex` | `new-design`, template save |
 | Poster URL | `transcript.ex` | `/gallery/previews/...` |
@@ -27,6 +27,8 @@ Measured on `origin/main` at the time of writing:
 | Browser events | `layout.ex`, `rail.ex`, `resize_handle.ex`, `ui/dialog.ex`, `ui/popover.ex`, `new_version_hook.ex` | `axonn:client-state`, `show-modal`, `close-dialog`, `show-popover`, `layer`, `new-version` |
 | Response headers | `load_scope.ex`, `bind_organization.ex`, `background_answer.ex`, `organization_controller.ex` | `x-axonn-scope-error`, `binding-error`, `join-error`, `organization-error`, `document` |
 | Engine kinds | `run_event.ex` `@kinds` | `:phase_changed`, `:page_set_bound_raised`, `:dropped_acceptance_test` |
+| Edge health check | `lagrange_hosting` `routing/caddy_client.ex` | asks `/_axonn/serving` |
+| Product health check | Axonn `ops/caddy/Caddyfile:146`, Reelsberry `ops/caddy/Caddyfile:11`, and their serving tests | `health_uri /_axonn/serving` |
 
 The listeners for the kit's browser events live in Axonn
 (`assets/js/ui/events.js`, `studio/layout/client_state.js`,
@@ -58,10 +60,11 @@ Reelsberry uses none of these.
      `run_sentence/3`, and Axonn already answers keys there.
    - The rest are attrs on the component that draws them, filled by the
      product's LiveView. They already reach the component as assigns.
+   - Host and Panes stay two hooks. Both seams already exist, and Axonn
+     already implements both.
    - Alternative: one `c:Host.wording(key)` callback for all of it.
-     Rejected for now. It would move Axonn's working `Panes.label/1`
-     answers for no reader-visible gain, and the freeze intent favours the
-     smallest new surface.
+     Rejected. It would add a behaviour that no caller needs, and move
+     Axonn's working `Panes.label/1` answers for no gain a reader sees.
 
 2. **Stage 1 defaults are today's values.** Each new attr defaults to the
    kit's current words, and `tool_wording/2` and the `{:run_event, ...}`
@@ -106,7 +109,46 @@ Reelsberry uses none of these.
 
 7. **Moved msgids go with their translations.** Axonn's change copies each
    moved msgid's `ru` msgstr from the kit's `priv/gettext/ru` before
-   stage 2 deletes it, so no Russian string regresses.
+   stage 2 deletes it, so no Russian string regresses. Where Axonn already
+   holds a different msgstr for the same msgid, Axonn's wins, because the
+   msgid now lives in the product.
+
+8. **`guidance` is the platform's section, and `connected` is Axonn's.**
+   - `guidance` stays in the kit, with its title. The kernel stores it
+     for any product. `Lagrange.Accounts.muted_guidance/1` and
+     `set_guidance` hold the preference. The product DSL's `guidance`
+     section declares the kinds, and `Lagrange.Product.platform_kinds/0`
+     names the platform's own.
+   - `connected` is Axonn's. It becomes a product section like
+     `application-secrets` and `network`. Its body is drawn only by
+     Axonn's `ConnectedRegion` and `ConnectedPane`, from
+     `Axonn.Studio.project_connected/2`. That function reads a generated
+     application's `Lagrange.Hosting` records: installations, secrets,
+     network grants, settings and the Stripe connection. Only Axonn hosts
+     generated applications. Reelsberry renders no `SettingsLayout`.
+
+9. **This change moves the remaining writers and probes. The old reads
+   keep their window.** The platform already answers `/_lagrange/serving`
+   beside the old path (`deployment/FR-121/S1`). It writes the cookies as
+   `_<slug>_known` and `_<slug>_passkey`, after reading the old name once
+   (`platform/FR-083/S4`). And it offers narration as `mcp__<slug>__say`
+   (`model-access/FR-059`). What is left:
+   - In stage 2, the upgrader moves each product's `health_uri` and tests
+     to `/_lagrange/serving`. The edge route in `caddy_client.ex` checks
+     that path too (`deployment/FR-221`). This is safe once the product's
+     live release answers the new path, which every pin since
+     `standardize-the-product-connection` (2026-11-02) does. A rollback
+     to the stage 1 pin answers both.
+   - The old reads are deleted by
+     `port-the-products-to-the-standard-connection` task 4.6, at the
+     window's end on 2026-12-31. These are the plug's `/_axonn` answer,
+     the second ask in `release.sh`, `caddy.yml` and
+     `product-wait-ready.j2`, and the two cookie reads. That task owns
+     their allowlist rows. A second owner here would split them.
+   - The stored `mcp__axonn__say` read has no date. For Axonn,
+     `narration_tool/0` already equals that name. It can go once no other
+     product stores an event under it. Task 5.3 writes that condition
+     into the rows' reason.
 
 **Enforcement mechanism.**
 - `FR-416` is held by the existing `old_names` rule of `source_rules` in
@@ -147,12 +189,12 @@ Reelsberry uses none of these.
 - [A stored `phase_changed` row is read after the kind leaves the engine
   and before a pipeline declares it] → `DeclaredKind` validates writes,
   not reads, and `Port.EventView` answers `:error` for an unknown kind.
-  Task 5.2 checks that the transcript then draws the row by its name
+  Task 5.4 checks that the transcript then draws the row by its name
   rather than raising. Axonn declares the kinds on the stage 1 pin, so the
   gap does not open in practice.
-- [Two seams for product words, Host and Panes] → Recorded in Decision 1.
-  If a third kind of word appears, fold both into one keyed Host callback
-  then.
+- [A product bumps to stage 2 while its live release predates
+  `/_lagrange/serving`] → The edge would mark the slot down. Both products'
+  current pins answer it. The stage 2 CHANGELOG states the precondition.
 
 ## Migration Plan
 

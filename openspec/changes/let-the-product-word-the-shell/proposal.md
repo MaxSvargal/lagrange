@@ -43,6 +43,11 @@ defaults and the Axonn parts from the kit.
     `x-axonn-*` response headers become `x-lagrange-*`. A new
     `mix lagrange_web_kit.upgrade` rewrites them in the product's sources,
     and `mix lagrange.upgrade` runs it on the pin bump.
+  - The same upgrader moves the product's Caddyfile `health_uri` and
+    tests from `/_axonn/serving` to `/_lagrange/serving`, and the edge
+    route the platform writes checks `/_lagrange/serving`.
+  - The settings section `connected` becomes a product section, titled
+    by the product. `guidance` stays a platform section.
   - The kit's rows in `ops/baselines/old_names.tsv` for those names
     fall.
 
@@ -59,6 +64,8 @@ None.
   upgrader that moves a product onto them.
 - `engine`: adds a pipeline's own declaration of the run-event kinds it
   records outside a check.
+- `deployment`: adds that the edge checks a slot at the platform's
+  serving path.
 
 ## Impact
 
@@ -80,19 +87,29 @@ None.
   - Catalogues: `priv/gettext/*.pot` and `priv/gettext/ru`.
 - `lagrange_engine`: `run_event.ex`, `pipelines/read.ex` and the pipeline
   DSL extension.
-- `ops/baselines/old_names.tsv`: the kit's `x-axonn-|axonn:` rows.
+- `lagrange_hosting`: `routing/caddy_client.ex`, the slot route's health
+  check.
+- `ops/baselines/old_names.tsv`: the kit's `x-axonn-|axonn:` rows, and
+  the reason on the `mcp__axonn__` rows.
 - Axonn: takes the words and the three modules in its own change, before
   stage 2's pin.
-- Reelsberry: no code change. After stage 2 it sees the generic words. Its
-  `/_axonn/serving` health path is out of scope.
+- Reelsberry: no hand edit. Its stage 2 bump runs the upgrader, which
+  rewrites `ops/caddy/Caddyfile` and
+  `apps/reelsberry_web/test/reelsberry_web/serving_test.exs`. After stage
+  2 it sees the generic words.
 
 ## Non-Goals
 
-- `/_axonn/serving`, the `_axonn_known` cookie read and the stored
-  `mcp__axonn__say` tool name. Each is persisted or read by running hosts
-  and keeps its allowlist row.
-- Moving the product wording that already reaches the kit through
-  `Panes.label/2` or `Host.label/2` into one new callback.
+- Deleting the platform's reads of the old names: the `/_axonn/serving`
+  answer, the release and host probes' second ask, and the
+  `_axonn_known` and `_axonn_passkey` reads. They fall at the window's end
+  (2026-12-31) in `port-the-products-to-the-standard-connection` task 4.6,
+  which owns those rows. See design Decision 9.
+- Renaming the cookies again. Each is already written under
+  `_<slug>_known` and `_<slug>_passkey` (`platform/FR-083/S4`), which for
+  Axonn is its own name.
+- One callback for the product wording that reaches the kit through
+  `Panes.label/2` and `Host`. See design Decision 1.
 - New shell features, or changes to the generic words the kit already
   says for engine-owned kinds and harness tools.
 - Translating the generic words into a language the kit does not already
@@ -118,7 +135,8 @@ None.
   builds when it supplies no words.
 
 Cost: one optional Host callback, one `Panes.label/2` key, one pipeline
-`records` option, attrs on six components, one upgrade task. Three
+`records` option, attrs on six components, one upgrade task with two
+rewrite rules, one health check path. Three
 modules and about 80 msgids leave the kit.
 Escape hatch: a product that wants none of the hooks supplies none and
 gets the generic shell. A product that wants other words answers the
