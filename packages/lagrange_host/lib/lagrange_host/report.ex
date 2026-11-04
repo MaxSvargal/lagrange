@@ -27,7 +27,9 @@ defmodule LagrangeHost.Report do
   def item(status, item, detail, next),
     do: %{status: status, item: item, detail: detail, next: next}
 
-  defp parse(output, product) do
+  @doc "The items of a host command's `ok|warn|fail ITEM DETAIL` lines; other lines are dropped."
+  @spec parse(String.t(), String.t()) :: [item()]
+  def parse(output, product) do
     for line <- String.split(output, "\n"),
         [_, status, name, detail] <- [Regex.run(~r/\A(ok|warn|fail) (\S+) ?(.*)\z/, line)],
         do: item(status, name, detail, next(status, name, detail, product))
@@ -45,29 +47,65 @@ defmodule LagrangeHost.Report do
       {:ok, output, status} ->
         items = parse(output, config.release)
 
-        if status != 0 and not Enum.any?(items, &(&1.status == "fail")),
-          do:
+        cond do
+          status == 0 or Enum.any?(items, &(&1.status == "fail")) ->
+            items
+
+          reader_missing?(output) ->
+            items ++ [reader_missing(argv)]
+
+          true ->
             items ++
-              [item("fail", "status", "the status command exited #{status}", "mix host.status")],
-          else: items
+              [item("fail", "status", "the status command exited #{status}", "mix host.status")]
+        end
 
       {:error, message} ->
         Mix.raise(message)
     end
   end
 
+  @doc """
+  Whether a host command's output says the status reader is not on the host,
+  as sudo words it (`deployment/FR-219`).
+  """
+  @spec reader_missing?(String.t()) :: boolean()
+  def reader_missing?(output),
+    do: output =~ ~r/lagrange-status'?: (command )?not found|lagrange-status.*No such file/
+
+  @doc "The item that names the missing status reader `argv` runs."
+  @spec reader_missing([String.t()]) :: item()
+  def reader_missing(argv) do
+    path = Enum.find(argv, &String.ends_with?(&1, "lagrange-status"))
+    item("fail", "lagrange-status", "#{path} is not on the host", "mix host.converge")
+  end
+
   @doc "Where a task's own command output goes: the terminal, or stderr under `--json`."
   @spec stream(keyword()) :: Enumerable.t() | Collectable.t()
   def stream(opts), do: if(opts[:json], do: IO.stream(:stderr, :line), else: IO.stream())
 
-  @doc "Prints `items` and raises naming the last failing item's next command, if any fails."
-  @spec finish(String.t(), [item()], keyword()) :: :ok
-  def finish(task, items, opts) do
+  @doc """
+  Prints `items` and raises naming the last failing item's next command, if any fails.
+  `failure` may set the raise's `:headline`, printed before the named item, and `:exit_status`.
+  """
+  @spec finish(String.t(), [item()], keyword(), keyword()) :: :ok
+  def finish(task, items, opts, failure \\ []) do
     IO.write(render(items, opts))
 
     case Enum.filter(items, &(&1.status == "fail")) do
-      [] -> :ok
-      failed -> Mix.raise("#{task}: #{List.last(failed).detail}; next: #{List.last(failed).next}")
+      [] ->
+        :ok
+
+      failed ->
+        last = List.last(failed)
+
+        what =
+          if failure[:headline],
+            do: "#{failure[:headline]}: #{last.item} #{last.detail}",
+            else: last.detail
+
+        Mix.raise("#{task}: #{what}; next: #{last.next}",
+          exit_status: Keyword.get(failure, :exit_status, 1)
+        )
     end
   end
 
@@ -106,12 +144,18 @@ defmodule LagrangeHost.Report do
     do: units |> String.split() |> Enum.map_join("; ", &"mix host.logs #{&1}")
 
   defp next("fail", "release", _detail, _product), do: "mix host.deploy"
+  defp next("fail", "ready", _detail, product), do: "mix host.logs #{product}-ready.service"
 
   defp next("fail", "backup:" <> signal, _detail, product),
     do: "mix host.logs #{product}-#{signal}.service"
 
   defp next("fail", "drift", _detail, _product), do: "mix host.converge --check"
   defp next("fail", "sandbox-launch", _detail, _product), do: "mix host.probe"
+
+  defp next("fail", "gateway", detail, _product),
+    do: "mix host.logs #{detail |> String.split() |> hd()}"
+
+  defp next("fail", "descriptors:" <> unit, _detail, _product), do: "mix host.logs #{unit}"
 
   defp next("fail", "volume:" <> name, _detail, _product),
     do: "free space on #{name}, then mix host.status"

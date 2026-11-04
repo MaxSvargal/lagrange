@@ -15,6 +15,11 @@ invitations, and the endpoint's security headers.
 - Set `LagrangeWebKit.SecurityHeaders` and a `LagrangeWebKit.CSP` policy on
   every endpoint, and check the live socket's origin with
   `LagrangeWebKit.Origin`.
+- List `LagrangeWeb.Shell.CapabilityTier` in `config :lagrange_observability,
+  :telemetry_modules`; `CapabilityTier.metrics/0` puts its events on the dashboard.
+- Mount `plug LagrangeWeb.Plugs.Health` in the endpoint, ahead of the router
+  and the request logger, rather than writing a health check. Export links are
+  routed by `lagrange_routes/1`.
 - Mount `LagrangeWebKit.LiveAuth` so a revoked session ends its live view.
 - Stream a download through `LagrangeWebKit.Download`; pass the object read
   as a function, never load a whole body into memory.
@@ -24,4 +29,4 @@ invitations, and the endpoint's security headers.
   `LagrangeWeb.Interaction.Telemetry.painted/4`, from the view's handler of
   `live_optimistic`'s `"interaction_painted"` report.
 
-- `LagrangeWeb.Shell.Live.TranscriptPane.peek/2` draws a conversation's last turns as a string, off the LiveView's process, through the scope it is given (`studio/FR-1006`).
+- `LagrangeWeb.Shell.Live.TranscriptPane.peek/2` draws a conversation's last turns as a string, off the LiveView's process, through the scope it is given.

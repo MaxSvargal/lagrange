@@ -3,7 +3,7 @@
   vars:
     lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf"]
 
-- name: Slices that delegate controllers
+- name: The product slices
   ansible.builtin.import_tasks: slices.yml
 
 - name: Apply the sysctl and unit changes before reading them back

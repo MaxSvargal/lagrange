@@ -18,16 +18,26 @@ defmodule Lagrange.Platform.Application do
 
   @doc false
   @spec extensions() :: [{module(), keyword()}]
-  def extensions do
-    case product() && Info.extensions(product()) do
+  def extensions, do: extensions(product())
+
+  @doc false
+  @spec extensions(module() | nil) :: [{module(), keyword()}]
+  def extensions(product) do
+    case product && Info.extensions(product) do
       nil -> Enum.map(default_extensions(), &{&1, []})
       registered -> Enum.map(registered, &{&1.module, &1.options})
     end
   end
 
-  defp contributors do
+  @doc false
+  @spec contributors(module() | nil) :: [module()]
+  def contributors(product), do: Enum.map(running(product), &elem(&1, 0))
+
+  defp contributors, do: running(product())
+
+  defp running(product) do
     kernel = Lagrange.Platform.Config.installed_extensions(:always) ++ [Lagrange.Platform.Kernel]
-    Enum.map(kernel, &{&1, []}) ++ extensions()
+    Enum.map(kernel, &{&1, []}) ++ extensions(product)
   end
 
   defp product do
@@ -45,7 +55,9 @@ defmodule Lagrange.Platform.Application do
     Enum.uniq(declared ++ Enum.flat_map(contributors(), &Extension.get(elem(&1, 0), :provides)))
   end
 
-  defp gathered(callback, oban \\ nil) do
+  @doc false
+  @spec gathered(atom(), keyword() | nil) :: [term()]
+  def gathered(callback, oban \\ nil) do
     held = held()
 
     for {extension, options} <- contributors(),
@@ -67,21 +79,30 @@ defmodule Lagrange.Platform.Application do
   @type check :: (Declaration.t() | nil -> outcome | [outcome])
   @type result :: %{check: String.t(), status: :ok | :warn | :fail | :skip, fix: String.t() | nil}
 
-  @doc """
-  The checks a product runs before its tree starts: the product declaration
-  loaded and every boot check passed over it (`platform/FR-068`), the
-  identity and de-identification keys set (`platform/FR-070`) and each
-  extension's boot checks; then each extension's `boot/0`. Raises on a
-  misconfigured node.
-  """
-  @spec boot!() :: :ok
-  def boot! do
-    _ = Lagrange.Platform.Config.adopt_platform_keys()
+  @doc false
+  @spec verify!() :: :ok
+  def verify! do
+    :ok = adopt_defaults()
     :ok = check!(checks())
 
     Enum.each(contributors(), fn {extension, _options} ->
       :ok = Extension.get(extension, :boot)
     end)
+  end
+
+  defp adopt_defaults do
+    _ = Lagrange.Platform.Config.adopt_platform_keys()
+
+    for {extension, _options} <- contributors(),
+        {app, key, schema} <- Extension.get(extension, :config_keys),
+        key != nil,
+        {option, spec} <- schema,
+        Keyword.has_key?(spec, :default) do
+      held = Application.get_env(app, key, [])
+      Application.put_env(app, key, Keyword.put_new(held, option, spec[:default]))
+    end
+
+    :ok
   end
 
   @doc """
@@ -105,7 +126,10 @@ defmodule Lagrange.Platform.Application do
 
   @doc false
   @spec diagnose([String.t()]) :: [result()]
-  def diagnose(skip \\ []), do: run(checks(), skip)
+  def diagnose(skip \\ []) do
+    :ok = adopt_defaults()
+    run(checks(), skip)
+  end
 
   @doc "Prints the `diagnose/0` lines and halts non-zero when one fails: `bin/<release> eval` runs it."
   @spec doctor!() :: :ok
@@ -165,8 +189,26 @@ defmodule Lagrange.Platform.Application do
       ash_domains: fn _declaration -> stale_ash_domains() end,
       config_keys: fn _declaration -> invalid_config_keys() end,
       inbound_routes: &unrouted_sources/1,
-      moved_keys: fn _declaration -> moved_keys() end
+      moved_keys: fn _declaration -> moved_keys() end,
+      former_names: fn _declaration -> former_names() end
     ] ++ extension_checks()
+  end
+
+  defp former_names do
+    held =
+      for %{variable: variable, former: former} <- product_variables(),
+          name <- former,
+          Lagrange.Env.get(name) not in [nil, ""],
+          do: "#{name} is a former name; set #{variable}"
+
+    if held == [], do: :ok, else: {:warn, Enum.join(held, ". ") <> "."}
+  end
+
+  defp product_variables do
+    case product() do
+      nil -> []
+      product -> Lagrange.Product.Names.variables(product)
+    end
   end
 
   defp moved_keys do
@@ -278,11 +320,21 @@ defmodule Lagrange.Platform.Application do
     for {extension, _options} <- contributors(),
         {app, key, schema} <- Extension.get(extension, :config_keys),
         {option, spec} <- schema,
-        message = invalid_key(Lagrange.Config.get_env(app, key, []), option, spec),
+        message =
+          invalid_key(config_at(app, key, option), option, Lagrange.Product.Names.schema(spec)),
         message != nil do
       {:error, "#{inspect(extension)}: `config :#{app}, #{inspect(key)}, #{option}:` #{message}."}
     end
   end
+
+  defp config_at(app, nil, option) do
+    case Lagrange.Config.fetch_env(app, option) do
+      {:ok, value} -> [{option, value}]
+      :error -> []
+    end
+  end
+
+  defp config_at(app, key, _option), do: Lagrange.Config.get_env(app, key, [])
 
   defp invalid_key(config, option, spec) do
     values = if Keyword.keyword?(config), do: Keyword.take(config, [option]), else: []
@@ -294,6 +346,7 @@ defmodule Lagrange.Platform.Application do
     end
   end
 
+  defp type_name({:or, [type | _resolved_later]}), do: type_name(type)
   defp type_name({:list, type}), do: "a list of #{type_name(type)}"
   defp type_name(:string), do: "a string"
   defp type_name(:atom), do: "an atom"
@@ -374,82 +427,6 @@ defmodule Lagrange.Platform.Application do
            ]}
         end
     end
-  end
-
-  @doc """
-  The Oban config of a product on `repo`: the kernel's and each registered
-  extension's queues and crontab whose capability the product holds, the
-  fair engine, pruning and rescue. `overrides` sets any key; its `queues:`
-  merge into the defaults, so a product adds a queue or changes a limit, and
-  its `crontab:` adds to the packages' schedules.
-  """
-  @spec oban_config(module(), keyword()) :: keyword()
-  def oban_config(repo, overrides \\ []) do
-    {queues, overrides} = Keyword.pop(overrides, :queues, [])
-    {crontab, overrides} = Keyword.pop(overrides, :crontab, [])
-
-    Keyword.merge(
-      [
-        repo: repo,
-        engine: Lagrange.Tenancy.FairEngine,
-        queues: Keyword.merge(Keyword.new(gathered(:queues)), queues),
-        plugins: [
-          {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 3},
-          {Oban.Plugins.Lifeline, rescue_after: :timer.hours(2)},
-          {Oban.Plugins.Cron, crontab: gathered(:crontab) ++ crontab}
-        ]
-      ],
-      overrides
-    )
-  end
-
-  @doc """
-  The children of a product whose repo is `repo` and whose Ash domains are
-  `domains`.
-
-  Options: `:oban`, the Oban config (default `oban_config/2` over
-  `config :<otp_app>, Oban`), and `:otp_app`, the app whose Oban config is
-  read (default the repo's).
-
-  Raises when an extension's work names a queue `:oban` does not run, as a
-  flow step's does (`agents/FR-494`).
-  """
-  @spec children(module(), [module()], keyword()) :: [
-          Supervisor.child_spec() | {module(), term()} | module()
-        ]
-  def children(repo, domains, opts \\ []) do
-    otp_app = Keyword.get_lazy(opts, :otp_app, fn -> repo.config()[:otp_app] end)
-
-    oban =
-      Keyword.get_lazy(opts, :oban, fn ->
-        oban_config(repo, Lagrange.Config.get_env(otp_app, Oban, []))
-      end)
-
-    extension_children = gathered(:children, oban)
-
-    [
-      repo,
-      {Phoenix.PubSub, name: Lagrange.Platform.Config.pubsub()},
-      {Task.Supervisor, name: Lagrange.TaskSupervisor},
-      {Oban, domains |> AshOban.config(oban) |> Lagrange.Platform.Drain.paused()},
-      Supervisor.child_spec({Task, fn -> Lagrange.Platform.Repo.PoolSize.check(repo) end},
-        id: :repo_pool_check,
-        restart: :temporary
-      )
-    ] ++
-      extension_children ++
-      [
-        {Lagrange.Platform.Drain, stages: fn -> gathered(:running) end},
-        {AshAuthentication.Supervisor, [otp_app: :lagrange_kernel]},
-        Supervisor.child_spec(
-          {Task,
-           fn ->
-             if repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox, do: warn_waiting(repo, oban)
-           end},
-          id: :waiting_jobs_check,
-          restart: :temporary
-        )
-      ]
   end
 
   @doc false

@@ -39,15 +39,25 @@ defmodule Lagrange.Engine.Config do
   @spec of(module()) :: keyword()
   def of(module), do: Lagrange.Config.get_env(@app, module, [])
 
+  @doc "The effort ladders, `config :lagrange_engine, Lagrange.Engine.Roles.Model, efforts:`."
+  @spec efforts() :: keyword([String.t()])
+  def efforts, do: Keyword.get(of(Lagrange.Engine.Roles.Model), :efforts, summarizer: ~w(medium))
+
   @doc "The implementation of the port `key`."
   @spec port(atom()) :: module()
   def port(key), do: fetch!(key)
 
-  @doc "The host's pipeline registry (`engine/FR-475`); with none set, one of no pipelines."
+  @doc """
+  The product's pipeline registry (`engine/FR-475`, `platform/FR-102`), with none declared
+  one of no pipelines. A suite's `:pipelines` key replaces it for that suite.
+  """
   @spec pipelines() :: module()
-  def pipelines, do: get(:pipelines, Lagrange.Engine.Registry.Empty)
+  def pipelines do
+    get(:pipelines) || Lagrange.Config.product_fact([:engine], :pipelines) ||
+      Lagrange.Engine.Registry.Empty
+  end
 
-  @doc "The PubSub the engine broadcasts on."
+  @doc "The PubSub the engine broadcasts on: `pubsub:`, else the one its supervisor starts."
   @spec pubsub() :: atom()
   def pubsub, do: get(:pubsub, Lagrange.Engine.PubSub)
 

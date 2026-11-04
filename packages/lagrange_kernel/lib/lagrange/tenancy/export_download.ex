@@ -48,9 +48,21 @@ defmodule Lagrange.Tenancy.ExportDownload do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      primary?(true)
+      description("Every recorded download of an export archive.")
+
+      pagination(
+        keyset?: true,
+        offset?: true,
+        countable: true,
+        max_page_size: 250,
+        required?: false
+      )
+    end
 
     create :record do
+      description("Records who downloaded an export archive, and from where.")
       accept([:export_id, :tenant_id, :user_id, :ip])
     end
   end

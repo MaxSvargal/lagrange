@@ -45,7 +45,9 @@ defmodule LagrangeHost.HostProductsTest do
       [play] = YamlElixir.read_from_string!(files["site.yml"])
 
       runs =
-        for task <- play["tasks"] do
+        for task <- hd(play["tasks"])["block"],
+            not Map.has_key?(task, "ansible.builtin.meta"),
+            not Map.has_key?(task, "ansible.builtin.set_fact") do
           case task do
             %{"ansible.builtin.include_role" => role, "loop" => loop} -> {role["name"], loop}
             %{"ansible.builtin.import_role" => role} -> {role["name"], :once}
@@ -109,8 +111,7 @@ defmodule LagrangeHost.HostProductsTest do
              #!/bin/sh
              # Managed by Ansible (role backups).
              set -eu
-             restic backup --one-file-system /var/lib/axonn/tenants
-             exec restic forget --keep-hourly 48 --keep-daily 35
+             exec restic --retry-lock 6h backup --one-file-system /var/lib/axonn/tenants
              """
     end
   end
@@ -227,6 +228,30 @@ defmodule LagrangeHost.HostProductsTest do
         Port.command(port, "go\n")
         assert_receive {^port, {:exit_status, 0}}, 10_000
       end
+    end
+  end
+
+  describe "deployment/FR-094/S8" do
+    @describetag scenario: "deployment/FR-094/S8"
+
+    test "the refusal runs before any role", %{tmp_dir: root} do
+      files = LagrangeHost.Playbook.derive(product(root, "{}\n"), root, [])
+      site = files["site.yml"]
+
+      {refusal, _} = :binary.match(site, "tasks_from: foreign_products")
+      {first_role, _} = :binary.match(site, "- name: Role ")
+      assert refusal < first_role
+    end
+
+    test "no role conditional embeds a template, which ansible-core refuses on a lookup's value" do
+      embedded = ~r/^\s*(?:when|that|changed_when|failed_when):\s*"?[^\n]*\{\{/m
+
+      offenders =
+        for file <- Path.wildcard(Path.join(LagrangeHost.priv(), "ansible/roles/*/tasks/*.yml")),
+            Regex.match?(embedded, File.read!(file)),
+            do: Path.relative_to(file, LagrangeHost.priv())
+
+      assert offenders == []
     end
   end
 end

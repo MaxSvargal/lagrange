@@ -39,12 +39,9 @@ defmodule Lagrange.Assets.Asset do
   Isolation rests on the multitenancy strategy plus these policies, so the create
   policy reads the **project's** owner rather than trusting the supplied `tenant_id`.
   """
-  @config Keyword.merge(
-            Application.compile_env(:lagrange_platform, __MODULE__, []),
-            Application.compile_env(:lagrange_storage, __MODULE__, [])
-          )
+  @config Application.compile_env(:lagrange_storage, __MODULE__, [])
   @project_table Keyword.get(@config, :project_table, "hosting_projects")
-  @project_resource Keyword.fetch!(@config, :project_resource)
+  @project_resource Keyword.get(@config, :project_resource, Lagrange.Platform.Standalone.Project)
 
   use Ash.Resource,
     domain: Lagrange.Assets,

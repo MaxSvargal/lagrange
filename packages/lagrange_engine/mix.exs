@@ -29,7 +29,16 @@ defmodule LagrangeEngine.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [always: [Lagrange.Engine.Kernel]]] ++ given(Mix.env())
+      env:
+        [
+          ash_domains: [Lagrange.Engine],
+          lagrange_extensions: [always: [Lagrange.Engine.Kernel]],
+          spend_bound_consulters: %{
+            run_budget: [Lagrange.Engine.Budget, Lagrange.Engine.Roles.Model],
+            hard_limit: [Lagrange.Engine.Budget]
+          },
+          connection_holders: [{Lagrange.Engine.StageRunner, :config, [:concurrency]}]
+        ] ++ given(Mix.env())
     ]
 
   defp given(:test) do
@@ -57,6 +66,7 @@ defmodule LagrangeEngine.MixProject do
 
   defp aliases do
     [
+      test: "test --no-start",
       cheat_sheets: [
         "spark.cheat_sheets --extensions Lagrange.Deliverables.Dsl,Lagrange.Engine.Executors.Model.Dsl,Lagrange.Engine.Flow.Dsl.Extension,Lagrange.Engine.Flow.Observability,Lagrange.Engine.Pipeline.Dsl.Extension"
       ]

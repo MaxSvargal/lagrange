@@ -13,9 +13,9 @@ defmodule Lagrange.Product.Verifiers.Modules do
   @impl Spark.Dsl.Verifier
   def verify(dsl) do
     payments =
-      case Verifier.get_option(dsl, [:identity], :payments) do
+      case Verifier.get_option(dsl, [:billing], :payments) do
         nil -> []
-        module -> [{[:identity, :payments], nil, "payments", module}]
+        module -> [{[:billing, :payments], nil, "payments", module}]
       end
 
     senders =

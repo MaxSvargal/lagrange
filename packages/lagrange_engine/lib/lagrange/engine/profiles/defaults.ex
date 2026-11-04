@@ -123,7 +123,11 @@ defmodule Lagrange.Engine.Profiles.Defaults do
     %{
       fast:
         bound_to(
-          Keyword.get(Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []), :fast_model)
+          Keyword.get(
+            Lagrange.Config.get_env(:lagrange_engine, __MODULE__, []),
+            :fast_model,
+            "claude-haiku-4-5-20251001"
+          )
         ),
       balanced: bound_to(Keyword.get(config, :model)),
       reasoning: bound_to(@reasoning_model)
@@ -150,9 +154,7 @@ defmodule Lagrange.Engine.Profiles.Defaults do
     }
 
   defp ladder(role) do
-    :lagrange_engine
-    |> Lagrange.Config.get_env(Lagrange.Engine.Roles.Model, [])
-    |> Keyword.get(:efforts, [])
+    Lagrange.Engine.Config.efforts()
     |> Keyword.get(role, [])
     |> Enum.map(&%{effort: &1, tier: nil})
   end

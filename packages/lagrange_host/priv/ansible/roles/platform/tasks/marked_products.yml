@@ -1,0 +1,15 @@
+- name: The products this host was converged for
+  ansible.builtin.find:
+    paths: "{{ lagrange_marker_root }}"
+    patterns: production-host
+    recurse: true
+    depth: 2
+  register: lagrange_marked
+  check_mode: false
+
+- name: The products this host carries that the inventory does not list
+  ansible.builtin.set_fact:
+    lagrange_unlisted_products: >-
+      {{ lagrange_marked.files | map(attribute='path') | map('dirname') | map('basename')
+      | reject('in', lagrange_host_products | map(attribute='name') | list + lagrange_host_named + [lagrange_host_marker | dirname | basename])
+      | sort | list }}

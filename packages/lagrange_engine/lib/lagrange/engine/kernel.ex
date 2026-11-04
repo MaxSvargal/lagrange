@@ -50,6 +50,28 @@ defmodule Lagrange.Engine.Kernel do
   @impl Lagrange.Extension
   def running, do: StageRunner.running()
 
+  @impl Lagrange.Extension
+  def suite do
+    [
+      config: [
+        {:lagrange_engine, Lagrange.Engine,
+         [
+           harness: Lagrange.Engine.Harness.Fake,
+           models: Lagrange.Engine.Models.Fake,
+           store: Lagrange.Engine.Store.Fake,
+           workspace: Lagrange.Engine.Workspace.Fake,
+           tenants: Lagrange.Engine.Tenants.Fake,
+           meter: Lagrange.Engine.Meter.Fake
+         ]},
+        {:lagrange_engine, Lagrange.Engine.Roles.Model, [verify_at_boot?: false]},
+        {:lagrange_engine, Lagrange.Engine.StageRunner, [await_ms: 1_000]},
+        {:lagrange_engine, Lagrange.Engine.Tenants.ActiveCache, [ttl_ms: 0]},
+        {:lagrange_engine, Lagrange.Engine.Prompt.Versions, [cache: false]},
+        {:lagrange_engine, Lagrange.Tracing, [enabled: false]}
+      ]
+    ]
+  end
+
   defp ok(_result), do: :ok
 
   defp resume_interrupted_steps do

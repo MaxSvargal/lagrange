@@ -7,7 +7,7 @@ defmodule Lagrange.ModelAccess.Api.WholeFileTest do
 
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
   end
 

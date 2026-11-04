@@ -8,8 +8,12 @@ defmodule LagrangeHost.Playbook do
   roles that run once per product of `lagrange_products` (`deployment/FR-094`); `vars`, the
   values the package's extension sets for the kernel's roles, which turn on the checks that
   serve it (`deployment/FR-098`). The manifest is read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
-  library's, then the product's own.
+  library's, then the product's own. A variable two manifests set is written once, with the
+  later manifest's value.
   """
+
+  @typedoc "One variable the host environment holds, as the name table lists it."
+  @type variable :: %{variable: String.t(), required: boolean(), former: [String.t()]}
 
   @manifest "roles.exs"
   @products ~S"""
@@ -28,14 +32,33 @@ defmodule LagrangeHost.Playbook do
 
   @doc """
   The files `mix lagrange.host.playbook` writes for the product at `root`, given the extension
-  modules it registers and the package roles directories, the kernel's first.
+  modules it registers and the package roles directories, the kernel's first. `variables` are
+  the name table's rows (`deployment/FR-122`), handed over as data because this package does
+  not depend on the kernel. `named` holds the variables whose value the table decides
+  (`deployment/FR-199`): it replaces a manifest's value and turns on no variable a registered
+  manifest leaves out.
   """
-  @spec derive(LagrangeHost.config(), Path.t(), [module()], [Path.t()], [String.t()]) :: %{
-          String.t() => String.t()
-        }
-  def derive(config, root, registered, dirs \\ package_dirs(), pins \\ []) do
+  @spec derive(
+          LagrangeHost.config(),
+          Path.t(),
+          [module()],
+          [Path.t()],
+          [String.t()],
+          [variable()],
+          %{String.t() => term()}
+        ) :: %{String.t() => String.t()}
+  def derive(
+        config,
+        root,
+        registered,
+        dirs \\ package_dirs(),
+        pins \\ [],
+        variables \\ [],
+        named \\ %{}
+      ) do
     [kernel | packages] = Enum.map(dirs, &source/1)
-    files(order(kernel, packages, registered, source(Path.expand(config.roles, root))), pins)
+    sources = order(kernel, packages, registered, source(Path.expand(config.roles, root)))
+    files(sources, pins, variables, named)
   end
 
   @doc """
@@ -121,12 +144,29 @@ defmodule LagrangeHost.Playbook do
     [kernel] ++ extensions ++ libraries ++ List.wrap(product)
   end
 
-  defp files(sources, pins) do
+  defp files(sources, pins, variables, named) do
     %{
       "site.yml" =>
         site(Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
-      "group_vars/all/extensions.yml" => parts(sources) <> vars(sources) <> services(pins)
+      "group_vars/all/extensions.yml" =>
+        parts(sources) <> vars(sources, named) <> services(pins) <> environment(variables)
     }
+  end
+
+  defp environment([]), do: ""
+
+  defp environment(variables) do
+    names = Enum.map(variables, & &1.variable)
+    required = for %{required: true, variable: name} <- variables, do: name
+
+    renames =
+      for %{variable: new, former: former} <- variables, old <- former, do: %{old: old, new: new}
+
+    """
+    lagrange_env_variables: #{JSON.encode!(names)}
+    lagrange_env_required_variables: #{JSON.encode!(required)}
+    lagrange_env_renames: #{JSON.encode!(renames)}
+    """
   end
 
   defp services([]), do: ""
@@ -190,6 +230,20 @@ defmodule LagrangeHost.Playbook do
               apply:
                 tags: [always]
             tags: [always]
+          - name: An inventory the host ledger does not fit stops the converge
+            ansible.builtin.include_role:
+              name: platform
+              tasks_from: host_ledger
+              apply:
+                tags: [always]
+            tags: [always]
+          - name: A product the inventory neither lists nor removes stops the converge
+            ansible.builtin.include_role:
+              name: platform
+              tasks_from: foreign_products
+              apply:
+                tags: [always]
+            tags: [always]
           - name: The host's memory, which the budgets size against
             ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
             register: lagrange_meminfo
@@ -214,24 +268,74 @@ defmodule LagrangeHost.Playbook do
               apply:
                 tags: [always]
             tags: [always]
-        tasks:
-      """ <>
-      Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end) <>
-      """
-        post_tasks:
-          - name: The units of a product no longer listed stop, and its data stays
+          - name: A converge another product holds stops this one
             ansible.builtin.include_role:
               name: platform
-              tasks_from: removed
+              tasks_from: converge_lock
+              apply:
+                tags: [always]
             tags: [always]
+        tasks:
+          - name: The roles
+            block:
       """ <>
-      each_product(
-        "The host carries the verification marker",
-        "platform",
-        ~w(verification_marker),
-        "marker"
-      )
+      in_block(
+        Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end)
+      ) <>
+      """
+              - name: The handlers these roles notified
+                ansible.builtin.meta: flush_handlers
+                tags: [always]
+              - name: The roles finished
+                ansible.builtin.set_fact:
+                  lagrange_converge_finished: true
+                tags: [always]
+            always:
+              - name: A failed converge gives the lock back
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: converge_lock_release
+                  apply:
+                    tags: [always]
+                when: not (lagrange_converge_finished | default(false))
+                tags: [always]
+        post_tasks:
+          - name: What the host carries after the roles
+            block:
+              - name: The units of a product the inventory retires stop, and its data stays
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: removed
+                tags: [always]
+      """ <>
+      in_block(
+        each_product(
+          "The host carries the verification marker",
+          "platform",
+          ~w(verification_marker),
+          "marker"
+        )
+      ) <>
+      """
+              - name: The ledger a guest reads, last so a failed owner leaves the old one
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: host_ledger_write
+                  apply:
+                    tags: [ledger]
+                tags: [always]
+            always:
+              - name: The converge gives the lock back
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: converge_lock_release
+                  apply:
+                    tags: [always]
+                tags: [always]
+      """
   end
+
+  defp in_block(tasks), do: String.replace(tasks, ~r/^(?=.)/m, "    ")
 
   defp role_task({name, tags}, false) do
     """
@@ -283,10 +387,12 @@ defmodule LagrangeHost.Playbook do
     @header <> body <> @products
   end
 
-  defp vars(sources) do
+  defp vars(sources, named) do
     sources
-    |> Enum.flat_map(&Enum.to_list(&1.vars))
+    |> Enum.reduce(%{}, &Map.merge(&2, &1.vars))
     |> Enum.sort()
-    |> Enum.map_join(fn {name, value} -> "#{name}: #{JSON.encode!(value)}\n" end)
+    |> Enum.map_join(fn {name, value} ->
+      "#{name}: #{JSON.encode!(Map.get(named, name, value))}\n"
+    end)
   end
 end

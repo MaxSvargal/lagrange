@@ -183,6 +183,23 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
     end
   end
 
+  @tag subject: "admin-console/FR-030/the-page-listens-where-the-guardrail-broadcasts"
+  test "the page subscribes on the engine's PubSub, which the guardrail broadcasts on", ctx do
+    {experiment, _arms} = draft(ctx.writer)
+
+    {:ok, view, _html} =
+      live(sign_in(ctx.conn, ctx.writer), "/agents/experiments/#{experiment.id}")
+
+    listeners = fn pubsub ->
+      pubsub
+      |> Registry.lookup(Lagrange.Engine.Evals.Experiments.topic())
+      |> Enum.map(&elem(&1, 0))
+    end
+
+    assert view.pid in listeners.(Lagrange.Engine.PubSub)
+    refute view.pid in listeners.(Lagrange.Platform.Config.pubsub())
+  end
+
   describe "admin-console/FR-030/S2" do
     @tag subject: "LagrangeAdminWeb.ExperimentLive.Page/a-read-only-operator-sees-a-draft"
     test "a read-only operator sees a draft and no control to start it", ctx do

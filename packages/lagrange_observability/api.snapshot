@@ -4,6 +4,7 @@ fun Lagrange.Observability.HostDrift.evaluate/1
 fun Lagrange.Observability.HostDrift.read/0
 fun Lagrange.Observability.HostDrift.read/1
 fun Lagrange.Observability.Supervisor.start_link/1
+fun Lagrange.Observability.Telemetry.metrics/0
 fun Lagrange.Observability.alert_rules/0
 fun Lagrange.Observability.alerts/0
 fun Lagrange.Observability.alerts/1
@@ -27,5 +28,6 @@ module Lagrange.Observability.FunnelEvent
 module Lagrange.Observability.HostDrift
 module Lagrange.Observability.Kernel
 module Lagrange.Observability.Supervisor
+module Lagrange.Observability.Telemetry
 module Lagrange.Observability.WallRecorder
 module Lagrange.Observability.Workers.EvaluateObjectives

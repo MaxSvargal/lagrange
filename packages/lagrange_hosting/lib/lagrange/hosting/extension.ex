@@ -11,6 +11,8 @@ defmodule Lagrange.Hosting.Extension do
 
   @impl Lagrange.Extension
   def children(_options) do
+    :ok = own_docker_sandboxes()
+
     [
       Hosting.CredentialProbe.Secrets,
       Routing.Pacing,
@@ -20,6 +22,17 @@ defmodule Lagrange.Hosting.Extension do
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
       {Finch, name: Routing.CaddyFinch}
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
+  end
+
+  # Docker lists only the containers stamped with its owner
+  # (`ExSandbox.Mechanism.Docker.owner/0`). The database is what records a
+  # sandbox, so two products, or one product's dev and test, on one daemon
+  # never reconcile each other's, and a product's slots share theirs.
+  defp own_docker_sandboxes do
+    repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()
+    docker = Lagrange.Config.get_env(:ex_sandbox, :docker, [])
+    owner = "#{repo[:otp_app]}/#{repo[:database]}"
+    Application.put_env(:ex_sandbox, :docker, Keyword.put_new(docker, :owner, owner))
   end
 
   @impl Lagrange.Extension
@@ -59,6 +72,37 @@ defmodule Lagrange.Hosting.Extension do
   def provides, do: [:app_hosting]
 
   @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_hosting, :sandbox_database,
+       [
+         hostname: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_HOST",
+           former: ["<APP>_DB_HOST"],
+           parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
+         ],
+         socket_dir: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_HOST",
+           parse: &if(Path.type(&1) == :absolute, do: &1)
+         ],
+         port: [
+           type: :pos_integer,
+           variable: "LAGRANGE_TENANT_DB_PORT",
+           former: ["<APP>_DB_PORT"],
+           parse: &String.to_integer/1
+         ],
+         username: [
+           type: :string,
+           variable: "LAGRANGE_TENANT_DB_USERNAME",
+           former: ["<APP>_SANDBOX_DB_USERNAME"]
+         ]
+       ]}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def boot_checks do
     [
       product_port: &product_port/0,
@@ -69,6 +113,16 @@ defmodule Lagrange.Hosting.Extension do
           else: :ok
       end
     ]
+  end
+
+  if Mix.env() == :test do
+    @impl Lagrange.Extension
+    def suite do
+      [
+        reaper: Lagrange.Hosting.Suite.SandboxReaper,
+        sweeper: Lagrange.Hosting.Suite.DatabaseSweeper
+      ]
+    end
   end
 
   defp product_port do

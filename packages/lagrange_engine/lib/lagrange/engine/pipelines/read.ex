@@ -67,10 +67,6 @@ defmodule Lagrange.Engine.Pipelines.Read do
 
   defp label(module), do: to_string(Info.pipeline_name(module) || inspect(module))
 
-  @configured_ladders :lagrange_engine
-                      |> Application.compile_env([Lagrange.Engine.Roles.Model, :efforts], [])
-                      |> Keyword.keys()
-
   @doc """
   One error per stage of `module` whose `ladder` is neither a configured
   effort ladder nor a declared role (`engine/FR-428`).
@@ -78,10 +74,11 @@ defmodule Lagrange.Engine.Pipelines.Read do
   @spec ladder_errors(module()) :: [Spark.Error.DslError.t()]
   def ladder_errors(module) do
     roles = for role <- Info.all_roles(module), not role.retired?, do: role.name
+    configured_ladders = Keyword.keys(Lagrange.Engine.Config.efforts())
 
     for stage <- Info.stage_entities(module),
         stage.ladder != nil,
-        stage.ladder not in (@configured_ladders ++ roles) do
+        stage.ladder not in (configured_ladders ++ roles) do
       Spark.Error.DslError.exception(
         module: module,
         path: [:pipeline, :stage, stage.role],

@@ -101,7 +101,9 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   metadata}` to the test and detaches at exit; no `:telemetry.detach` in an `on_exit`.
 * A key the per-test override cannot reach (Swoosh, an endpoint, a payments
   SDK) uses `LagrangeTestKit.State.global_config/2` in a serial test; it
-  restores at exit and raises in an async module.
+  restores at exit and raises in an async module. A serial test calling code
+  that writes keys it does not name uses `hold_global_config/0`, which puts back
+  what changed and deletes what was added.
 * An OS variable is `@tag env: %{"NAME" => "value"}` or `with_env/1`
   (`LagrangeTestKit.Env`, `testing/FR-049`); `nil` reads as unset. Code reads it with `Lagrange.Env.get/1`, a child process through
   `env: Lagrange.Env.child()`. The node's environment is never written, so the
@@ -110,7 +112,7 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   [{Lagrange.ModelAccess.Credentials, Lagrange.ModelAccess.Credentials.None}])`,
   whatever the shell exports. (unenforced)
 
-`Ops.TestPutEnv` in `precommit` fails on `Application.put_env` in a touched
+`Ops.TestPutEnv` in `precommit` fails on `Application.put_env` or `put_all_env` in a touched
 test file of an app or package that reads `Lagrange.Config`, and on
 `System.put_env` or `System.delete_env` in a touched test file or support
 module. The only OS env writes left are the run's own setup
@@ -132,8 +134,11 @@ callers from the guarded state, one success, the rest refused naming the state
 the transaction (a `docker` container, whose daemon outlives the beam) needs a
 sweep at suite start as well as an `on_exit`.
 
-* **Narrower than the label.** `ex_sandbox.mechanism=docker` also matches a
-  developer's sandboxes; use a `System.tmp_dir!/0` mount and an age floor.
+* **Remove only what a run can prove its own.** `ex_sandbox.mechanism=docker`
+  also matches a developer's sandboxes, a concurrent run's and another
+  worktree's. Before creating a thing, write its name under the worktree's
+  build path, keyed by the run's OS pid, and take it only once that pid is gone
+  (`Lagrange.Hosting.Suite.RunMark`). (unenforced)
 * **It must not fail the run:** a red suite is worse than the leak.
   (unenforced)
 

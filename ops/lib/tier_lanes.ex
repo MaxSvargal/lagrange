@@ -41,6 +41,16 @@ defmodule Ops.TierLanes do
         do: {tier[:tag], lane}
   end
 
+  @doc "Those of `tags` whose tier has a probe that answers no here."
+  @spec off([atom()]) :: [atom()]
+  def off(tags) do
+    for tier <- tiers(),
+        tier[:tag] in tags,
+        probe = tier[:probe],
+        probe.(System.get_env()) != true,
+        do: tier[:tag]
+  end
+
   @doc """
   Each of `tests` (relative to `root`) whose `@moduletag` names a tier with a
   gate lane here, with that tag: the tier lane runs it, and no plain or
@@ -107,12 +117,7 @@ defmodule Ops.TierLanes do
       {kind, {kind, suites}} ->
         if tier[:lane_os] in [nil, :os.type()] do
           for suite <- suites do
-            switch =
-              case tier[:switch] do
-                nil -> []
-                "LAGRANGE_" <> name = on -> [{on, "1"}, {"AXONN_" <> name, "1"}]
-                on -> [{on, "1"}]
-              end
+            switch = if on = tier[:switch], do: [{on, "1"}], else: []
 
             {name(kind, tag, suite), suite, ["--only", Atom.to_string(tag)],
              switch ++ Keyword.get(tier, :lane_env, []) ++ base(env, suite)}

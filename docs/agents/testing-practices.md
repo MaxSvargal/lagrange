@@ -43,6 +43,7 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `internet_host` | a host outside loopback and reserved names | P9 |
 | `support_require` | `Code.require_file` of support code | P12 |
 | `oban_testing_use` | `use Oban.Testing` | P6 |
+| `sandbox` | `Ecto.Adapters.SQL.Sandbox.mode`, `checkout`, `checkin`, `allow`, `unboxed_run` | P6 |
 | `tmp_dir`, `link` | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 
 A product's `platform_mechanics` rule counts test reaches past a

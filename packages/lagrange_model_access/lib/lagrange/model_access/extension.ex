@@ -6,8 +6,40 @@ defmodule Lagrange.ModelAccess.Extension do
   def children(_options), do: [Lagrange.ModelAccess.Supervisor]
 
   @impl Lagrange.Extension
+  def suite, do: [config: [{:lagrange_model_access, :resume_interrupted_steps?, false}]]
+
+  @impl Lagrange.Extension
+  def config_keys,
+    do: [
+      {:lagrange_engine, Lagrange.Engine,
+       [
+         store: [type: :atom, default: Lagrange.Platform.Ports.Store],
+         workspace: [type: :atom, default: Lagrange.Platform.Ports.Workspace],
+         tenants: [type: :atom, default: Lagrange.Platform.Ports.Tenants],
+         meter: [type: :atom, default: Lagrange.Platform.Ports.Meter],
+         harness: [type: :atom, default: Lagrange.ModelAccess.EngineHarness],
+         models: [type: :atom, default: Lagrange.ModelAccess.EngineModels]
+       ]},
+      {:lagrange_model_access, Lagrange.ModelAccess.Api,
+       [api_key: [type: :string, variable: "ANTHROPIC_API_KEY"]]},
+      {:lagrange_model_access, Lagrange.ModelAccess.Images.Gemini,
+       [api_key: [type: :string, variable: "GEMINI_API_KEY"]]}
+    ]
+
+  @impl Lagrange.Extension
+  def boot_checks, do: [credential_key: &credential_key/0]
+
+  @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.ModelAccess]
 
   @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_model_access, "priv/repo/migrations")
+
+  defp credential_key do
+    AshSandbox.EncryptedSecret.warm()
+  rescue
+    error in ArgumentError ->
+      {:error,
+       "#{Exception.message(error)}. Set SANDBOX_CREDENTIAL_KEY to the output of `openssl rand -base64 32`."}
+  end
 end

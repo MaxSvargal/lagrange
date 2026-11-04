@@ -1,12 +1,13 @@
 defmodule Lagrange.Product.Dsl do
   @moduledoc """
-  The sections of a product declaration (`platform/FR-035`): `identity`,
-  `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
-  (`platform/FR-037`) and `extensions` (`platform/FR-072`).
+  The sections of a product declaration (`platform/FR-035`): `identity`, `engine`,
+  `tenancy` and `billing` (`platform/FR-102`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
+  (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
+  and `departures` (`platform/FR-093`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Product.{Capability, Channel, Extension, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Capability, Channel, Departure, Extension, Kind, Meter, Source, Subject}
   alias Lagrange.Product.{Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
@@ -20,11 +21,55 @@ defmodule Lagrange.Product.Dsl do
         default: "/",
         doc: "Where a person lands after picking, joining or creating an organization."
       ],
-      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."]
+    ]
+  }
+
+  @engine %Spark.Dsl.Section{
+    name: :engine,
+    describe: "What the engine runs for the product.",
+    schema: [
+      pipelines: [type: :module, doc: "The registry of the pipelines a run can take."],
+      event_sinks: [
+        type: {:list, :module},
+        doc: "The modules the engine's outward events are published through."
+      ]
+    ]
+  }
+
+  @tenancy %Spark.Dsl.Section{
+    name: :tenancy,
+    describe: "How the product's tenants live.",
+    schema: [
+      participants: [
+        type: {:list, :module},
+        doc: "The tenant lifecycle's participants, in place of those the packages name."
+      ]
+    ]
+  }
+
+  @billing %Spark.Dsl.Section{
+    name: :billing,
+    describe: "How the product charges.",
+    schema: [
       payments: [
         type: :module,
         doc: "The payment provider module the billing extension charges through."
       ]
+    ]
+  }
+
+  @names %Spark.Dsl.Section{
+    name: :names,
+    describe: "Departures from the names the app name derives.",
+    schema: [
+      role: [type: :string, doc: "The database role the product connects as."],
+      provisioner_role: [
+        type: :string,
+        doc: "The role that provisions tenant databases. The host playbook renders this name."
+      ],
+      database: [type: :string, doc: "The production database."],
+      test_database: [type: :string, doc: "The test database a named server holds."]
     ]
   }
 
@@ -158,15 +203,43 @@ defmodule Lagrange.Product.Dsl do
     entities: [@extension]
   }
 
+  @departure %Spark.Dsl.Entity{
+    name: :departure,
+    describe: "A departure from the standard shape, and why it stays.",
+    target: Departure,
+    args: [:subject, :reason],
+    schema: [
+      subject: [
+        type: :atom,
+        required: true,
+        doc:
+          "`:product_module`, `:contexts`, `:agent_doc`, `:repo`, or an `Application` child's module, written as the child list writes it."
+      ],
+      reason: [type: :string, required: true, doc: "Why the product keeps it."]
+    ]
+  }
+
+  @departures %Spark.Dsl.Section{
+    name: :departures,
+    describe:
+      "The places the product departs from the standard shape on purpose; `Lagrange.Product.Wiring.findings/1` does not report them.",
+    entities: [@departure]
+  }
+
   use Spark.Dsl.Extension,
     sections: [
+      @names,
       @identity,
+      @engine,
+      @tenancy,
+      @billing,
       @notifications,
       @guidance,
       @meters,
       @inbound,
       @capabilities,
-      @extensions
+      @extensions,
+      @departures
     ],
     transformers: [Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions]

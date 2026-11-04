@@ -45,6 +45,8 @@ defmodule LagrangeHost.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:gatehouse, path: "../gatehouse", only: :test},
+      {:stream_data, "~> 1.0", only: :test},
       {:yaml_elixir, "~> 2.11"},
       {:req, "~> 0.5"},
       {:sbom, "~> 0.12", runtime: false},

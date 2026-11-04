@@ -115,7 +115,8 @@ defmodule LagrangeHost do
   The command `host.converge` runs: `{executable, args, opts}` for `System.cmd/3`.
 
   `:check` adds `--check --diff`, `:limit` names the host (`-l`), and `:args` appends further `ansible-playbook` arguments.
-  `:vars` is the environment `LagrangeHost.Proxy` reads, the system's by default.
+  `:vars` is the environment `LagrangeHost.Proxy` reads, the system's by default. `:check_report`
+  is the file the run writes what it proved to (`deployment/FR-197`).
   """
   @spec converge(config(), Path.t(), keyword()) :: {String.t(), [String.t()], keyword()}
   def converge(config, root, opts \\ []) do
@@ -129,7 +130,6 @@ defmodule LagrangeHost do
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
-      {"ANSIBLE_COLLECTIONS_PATH", Path.join(Path.dirname(playbook), ".collections")},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release},
@@ -138,9 +138,20 @@ defmodule LagrangeHost do
          System.get_env("LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
-      | LagrangeHost.Proxy.env(Keyword.get(opts, :vars, System.get_env()))
+      | check_report(opts[:check_report]) ++
+          LagrangeHost.Proxy.env(Keyword.get(opts, :vars, System.get_env()))
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
+  end
+
+  defp check_report(nil), do: []
+
+  defp check_report(path) do
+    [
+      {"ANSIBLE_CALLBACK_PLUGINS", Path.join(priv(), "ansible/callback_plugins")},
+      {"ANSIBLE_CALLBACKS_ENABLED", "lagrange_check"},
+      {"LAGRANGE_CHECK_REPORT", path}
+    ]
   end
 end

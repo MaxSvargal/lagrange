@@ -208,12 +208,11 @@ A product's web app is no shared home: web code two apps share goes to a package
 - Authorization is Ash policies only; no layer reimplements a decision.
 - Reusable changes, validations, preparations and checks live in named modules.
 - Every public action carries a `description` — it is introspectable, so it is how
-  the DSL carries its own prose. Axonn's `mix openspec.ash.sync` lists the public
-  actions missing one (inside a pawl run the runner does it for you). Write
-  it on the action, not as prose in the spec (Principle III). Never hand-edit
-  an `<!-- ash-derived:start -->` region: change the resource and re-sync. (unenforced)
+  the DSL carries its own prose. Write it on the action, not as prose in the
+  spec (Principle III). Never hand-edit an `<!-- ash-derived:start -->`
+  region: change the resource and re-sync. (check: described_actions)
 - Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory — `mix usage_rules.search_docs` exists for this. (unenforced)
+  behavior from memory. (unenforced)
 - Touching a resource, action, policy, calculation, aggregate or migration:
   load the `ash-framework` skill first. Touching LiveView, HEEx, components,
   controllers or forms: load `phoenix-framework`. They hold the upstream usage

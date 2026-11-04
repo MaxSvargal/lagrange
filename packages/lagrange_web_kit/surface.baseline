@@ -114,7 +114,6 @@ own-package LagrangeWeb.Shell.Rail.Presenter.project_label/2
 own-package LagrangeWeb.Shell.Rail.rail_collapse_trigger/1
 own-package LagrangeWeb.Shell.Rail.rail_expand_trigger/1
 own-package LagrangeWeb.Shell.Rail.rail_overlay_trigger/1
-own-package LagrangeWeb.Shell.Rail.rail_sheet_toggles/1
 own-package LagrangeWeb.Shell.Rail.sessions_nav/1
 own-package LagrangeWeb.Shell.ResizeHandle.resize_handle/1
 own-package LagrangeWeb.Shell.Settings.Members.member_identity/1
@@ -328,6 +327,7 @@ test-only LagrangeWeb.Interaction.tiers/0
 test-only LagrangeWeb.Shell.CapabilityTier.capabilities/0
 test-only LagrangeWeb.Shell.CapabilityTier.capability_tier/1
 test-only LagrangeWeb.Shell.CapabilityTier.editing_threshold_px/0
+test-only LagrangeWeb.Shell.CapabilityTier.metrics/0
 test-only LagrangeWeb.Shell.State.state_compact/1
 test-only LagrangeWeb.Shell.UI.Checkbox.checkbox/1
 test-only LagrangeWeb.Shell.UI.IllustratedMessage.illustrated_message/1
@@ -336,10 +336,9 @@ test-only LagrangeWeb.Shell.UI.ProgressCircle.progress_circle/1
 test-only LagrangeWeb.Shell.UI.SegmentedControl.segmented_control/1
 test-only LagrangeWebKit.Origin.same_origin?/2
 env lib/lagrange_web.ex 3
-env lib/lagrange_web/auth_overrides.ex 2
 env lib/lagrange_web/controllers/asset_controller.ex 1
 env lib/lagrange_web/gettext.ex 1
-env lib/lagrange_web/interaction/telemetry.ex 2
+env lib/lagrange_web/interaction/telemetry.ex 1
 env lib/lagrange_web/shell/hooks.ex 1
 env lib/lagrange_web/shell/live/client_scope.ex 1
 env lib/lagrange_web/shell/live/transcript_pane/host.ex 1

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host alerting (deployment/FR-044 to FR-048).
+"""Host alerting (deployment/FR-044 to FR-048, FR-213).
 
   check      every minute: evaluate the host rows, send what is due, ping host-minute
   send       <severity> <key> <text>: one message to the operator chat
@@ -30,6 +30,7 @@ RESTART_LIMIT = 3
 DEPLOY_SILENCE = 600
 DEPLOY_UNITS = (f"{PRODUCT}.service", f"{PRODUCT}-setup.service", f"{PRODUCT}-ready.service")
 GIB = 1024**3
+DESCRIPTORS_FRESH = 180
 
 
 def log(message):
@@ -274,6 +275,16 @@ class Host:
             )
         return rows
 
+    def descriptors(self, now):
+        path = os.path.join(self.config.state_dir, "descriptors.json")
+        try:
+            if now - os.stat(path).st_mtime > DESCRIPTORS_FRESH:
+                return []
+            with open(path, encoding="utf-8") as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return []
+
     def memory_full_avg60(self):
         try:
             with open(self.config.get("LAGRANGE_ALERT_PSI_MEMORY", "/proc/pressure/memory"), encoding="utf-8") as handle:
@@ -306,6 +317,15 @@ def space_level(fs, prior):
     if fs["pct"] >= crit_at or fs["free"] < 3 * GIB:
         return "critical"
     if fs["pct"] >= warn_at:
+        return "warning"
+    return None
+
+
+def descriptor_level(row):
+    percent = 100 * row["open"] / row["limit"]
+    if percent >= 80:
+        return "critical"
+    if percent >= 50:
         return "warning"
     return None
 
@@ -355,6 +375,11 @@ def check_rows(config, host, alerter, meta):
         prior = alerter.state(f"inodes:{label}")
         limit = 87 if prior["firing"] else 90
         alerter.observe(f"inodes:{label}", fs["inode_pct"] >= limit, "warning", f"filesystem {label} has {fs['inode_pct']:.0f}% of its inodes used", f"df -i {label}", hold=2)
+
+    for row in host.descriptors(now):
+        level = descriptor_level(row)
+        text = f"{row['unit']} holds {row['open']} of its {row['limit']} descriptors"
+        alerter.observe(f"descriptors:{row['unit']}", level is not None, level or "warning", text, f"sudo {PRODUCT}-descriptors", hold=2)
 
     pressure = host.memory_full_avg60()
     if pressure is not None:

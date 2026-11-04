@@ -64,7 +64,9 @@ defmodule Lagrange.Hosting.HostPreconditionsTest do
   end
 
   test "with no slice configured, the product's own slice is the one checked", %{tmp_dir: root} do
-    with_config(:lagrange_kernel, %{Lagrange.Platform => [product_name: "Tasks"]})
+    with_config(:lagrange_kernel, %{
+      :product => Lagrange.Platform.Test.NamedProduct.named("Tasks")
+    })
 
     assert [%{precondition: "tasks-sandbox.slice is absent"}] =
              HostPreconditions.failures(cgroup_root: root)

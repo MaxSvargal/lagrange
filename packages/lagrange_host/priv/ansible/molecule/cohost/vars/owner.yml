@@ -1,0 +1,6 @@
+lagrange_product: demo
+lagrange_release_name: demo
+lagrange_products:
+  - {name: demo, slots: {a: {port_base: 4000, dist_port: 4370}}}
+lagrange_host_guests:
+  - {name: shop, slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371, subid_start: 265536}

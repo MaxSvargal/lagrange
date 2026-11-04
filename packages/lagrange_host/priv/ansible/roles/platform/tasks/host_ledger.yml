@@ -1,0 +1,23 @@
+- name: The ledger on this host
+  ansible.builtin.slurp:
+    src: "{{ lagrange_host_ledger }}"
+  register: lagrange_host_ledger_read
+  failed_when: false
+  check_mode: false
+
+- name: What the ledger holds
+  ansible.builtin.set_fact:
+    lagrange_host_ledger_held: "{{ (lagrange_host_ledger_read.content | b64decode | from_json) if lagrange_host_ledger_read.content is defined else {} }}"
+
+- name: An inventory the ledger does not fit stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_host_ledger_refusal | length == 0
+    fail_msg: "{{ lagrange_host_ledger_refusal }}"
+    quiet: true
+  vars:
+    lagrange_host_ledger_refusal: >-
+      {{ lagrange_host_ledger_held | lagrange_host_refusal(
+           lagrange_product, lagrange_host_owner | default(''), lagrange_host_guests, lagrange_host_products,
+           lagrange_products_removed, lagrange_default_slot_table | default({}), lagrange_host_reserved_ports,
+           lagrange_host_ledger) }}
+  ignore_errors: false

@@ -17,8 +17,9 @@ defmodule Lagrange.Hosting.MixCommand do
       default.
     * `:launcher` -- what runs mix, `"mix"` by default.
 
-  `mix deps.get` keeps every dependency's build when the lock and the vendored
-  sources come out of it unchanged and resolves offline first, fetching online
+  `mix deps.get` keeps every dependency's build when the lock, the vendored
+  sources and the fetched dependencies come out of it unchanged
+  (`sandbox/FR-303`) and resolves offline first, fetching online
   only when that fails (`sandbox/FR-290`): mix otherwise rebuilds from scratch every
   package that depends on a path dependency, on every run. Any other command,
   and any other `deps.*` or `hex.*` task, is returned unchanged.
@@ -56,9 +57,12 @@ defmodule Lagrange.Hosting.MixCommand do
 
   def command(command, _opts), do: command
 
+  # A dependency's `.hex` or checked-out git `HEAD` moves when mix fetches it
+  # under an unchanged lock, and mix then rebuilds its parents too.
   defp inputs do
     "{ cat mix.lock; find vendor -type f | LC_ALL=C sort | " <>
-      "while IFS= read -r f; do echo \"$f\"; cat \"$f\"; done; } 2>/dev/null | cksum"
+      "while IFS= read -r f; do echo \"$f\"; cat \"$f\"; done; " <>
+      "for d in deps/*/; do echo \"$d\"; cat \"$d.hex\" \"$d.git/HEAD\"; done; } 2>/dev/null | cksum"
   end
 
   defp fingerprint do

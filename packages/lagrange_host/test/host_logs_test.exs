@@ -31,6 +31,8 @@ defmodule LagrangeHost.HostLogsTest do
       LagrangeHost.load(root)
     end
 
+    @tag scenario: "deployment/FR-096/S5"
+    @tag subject: "deployment/FR-096/S5/molecule-takes-the-pinned-core"
     test "the image is built when missing, and the container is removed at the end", %{
       tmp_dir: root
     } do
@@ -59,7 +61,17 @@ defmodule LagrangeHost.HostLogsTest do
       assert Enum.any?(
                calls,
                &match?(
-                 {"uvx", ["--from", "molecule==25.6.0", "molecule", "test", "-s", "mine"]},
+                 {"uvx",
+                  [
+                    "--from",
+                    "molecule==25.6.0",
+                    "--with",
+                    "ansible-core==2.18.6",
+                    "molecule",
+                    "test",
+                    "-s",
+                    "mine"
+                  ]},
                  &1
                )
              )

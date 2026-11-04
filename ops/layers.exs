@@ -15,9 +15,49 @@
 #
 # A product file may name a package module whose moduledoc tier is public or
 # extension, or one a context exports in `ops/contexts.exs` (`platform/FR-060`).
+#
+# `reaches` holds what a file names that no dependency of its package defines, each
+# with why no dependency can declare it. The `layers` gate and `platform/FR-067`
+# read it, and a row whose file no longer names the module fails `platform/FR-067`.
 %{
   mode: :blocking,
   ceiling: 0,
+  reaches: %{
+    "packages/lagrange_host/lib/lagrange_host/molecule.ex" =>
+      {[Gatehouse.HeavyRun],
+       "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
+         "in dev and test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
+      {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
+       "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
+         "tests depend on this package, so a dependency back would be a cycle"},
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/connection.ex" =>
+      {[Lagrange.Engine, Lagrange.Platform.TestRepo],
+       "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
+         "kernel sits below the packages that define them"},
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
+      {[
+         Lagrange.Engine,
+         Lagrange.Engine.Config,
+         Lagrange.Engine.Supervisor,
+         Lagrange.Engine.TestSupervisor,
+         Lagrange.Platform.TestRepo,
+         Lagrange.Storage.Extension,
+         LagrangeTestKit.Database
+       ],
+       "an upgrader's tables of what a product's test helpers spell; nothing calls these, " <>
+         "and the kernel sits below the packages that define them"},
+    "packages/lagrange_kernel/lib/lagrange/product/upgrade/layout.ex" =>
+      {[
+         Lagrange.Assets.Asset,
+         Lagrange.Engine,
+         Lagrange.Engine.Roles.Model,
+         Lagrange.Engine.Tenants.ActiveCache,
+         Lagrange.Storage.Filesystem
+       ],
+       "an upgrader's table of config keys a product held; nothing calls these, and the " <>
+         "kernel sits below the packages that define them"}
+  },
   layers: [
     library: [
       "packages/lagrange_resource/",

@@ -2343,29 +2343,6 @@ SHALL run with row-level security enabled.
 - **WHEN** `LagrangeTestKit.TenantIsolation.assert_isolated/2` runs
 - **THEN** row-level security is enabled on every tenant table for its duration
 
-### Requirement: `testing/FR-292` — a renamed tooling variable has a one-pin window
-
-A tooling or test variable renamed from `AXONN_X` to `LAGRANGE_X` SHALL be
-read as `LAGRANGE_X`, else `AXONN_X`, for the pin that renames it, and
-framework code that sets it for a child process SHALL set both names in that
-pin. The advisory lock that serializes test-role setup SHALL be
-`lagrange_test_roles`.
-
-#### Scenario: the old name still works for one pin {#testing/FR-292/S1}
-
-- **WHEN** a product suite exports only `AXONN_TEST_DB_PORT`
-- **THEN** the test kit connects on that port
-
-#### Scenario: the new name wins {#testing/FR-292/S2}
-
-- **WHEN** both `LAGRANGE_TEST_DB_PORT` and `AXONN_TEST_DB_PORT` are set and differ
-- **THEN** the test kit uses `LAGRANGE_TEST_DB_PORT`
-
-#### Scenario: suites on the old and new pin share one Postgres {#testing/FR-292/S3}
-
-- **WHEN** a suite on the old pin and a suite on the renaming pin set up test roles on one Postgres at the same time
-- **THEN** their role setup runs one after the other
-
 ### Requirement: `testing/FR-294` — every package ships its usage rules
 
 The gate SHALL fail on a framework package that has a `lib/` directory and
@@ -2668,16 +2645,121 @@ cannot leave a row behind that would excuse its return.
 - **WHEN** a row's glob and pattern match no line
 - **THEN** the step reports that row by its line in the allowlist
 
-### Requirement: `testing/FR-935` — disk-heavy container tests on one machine take turns
+### Requirement: `testing/FR-920` — a product's suite starts the platform with one call
 
-Container tests whose writable layers reach hundreds of megabytes SHALL run
-one at a time across every lane and worktree on the machine, so the Docker VM's
-peak is the largest such test and not their sum. A holder that dies SHALL leave
-nothing that blocks the next one.
+The test kit SHALL give a product's test helper one call that gives the suite its
+database first and then starts the product's application with the platform's fakes.
+A product's `test` command SHALL leave the application unstarted until that call. A
+product's config SHALL NOT need a key to make the platform's suite wiring work. A
+suite SHALL be able to replace any fake through an option to that call. That call SHALL
+accept the suite's own tiers and after-start step.
+
+#### Scenario: a helper with one call {#testing/FR-920/S1}
+- **WHEN** a product's test helper holds only that call and its own repo
+- **THEN** a test running a pipeline passes with no framework key in `config/test.exs`
+
+#### Scenario: a replaced fake {#testing/FR-920/S2}
+- **WHEN** a suite passes its own engine glue to the call
+- **THEN** the engine's tests in that suite use that glue
+
+#### Scenario: a product whose test command starts the application {#testing/FR-920/S3}
+- **WHEN** a product's `mix.exs` has no `test` alias passing `--no-start`, in its text or through a local function it names that hands the flag to `Mix.Task.run` or `Mix.Task.rerun`
+- **THEN** `Lagrange.Product.Wiring.findings/1` names that file
+
+#### Scenario: a host product's suite runs no standalone migration {#testing/FR-920/S4}
+- **WHEN** a product's config names a project resource other than the standalone one and its suite takes `LagrangeTestKit.migration_paths/0`
+- **THEN** those paths leave out the standalone migration, and a product on the standalone project keeps it
+
+### Requirement: `testing/FR-921` — the test template holds the role of the suite that runs
+
+A test template SHALL hold the database role the running suite's repo connects with.
+A package SHALL NOT hardcode a product's role or database name to build that template.
+The template's name SHALL change when that role changes.
+
+#### Scenario: a product's own role {#testing/FR-921/S1}
+- **WHEN** a product whose repo connects as `reelsberry_app` starts its suite
+- **THEN** the suite connects and its tests can write
+
+#### Scenario: two roles on one server {#testing/FR-921/S2}
+- **WHEN** two suites with different roles run against one test server
+- **THEN** each uses its own template and neither fails on the other's role
+
+### Requirement: `testing/FR-922` — a product's suite runs under the platform's safety nets
+
+The test kit's call SHALL install a network guard and a run watchdog unless the suite
+replaces or turns off each one. An extension SHALL contribute the hooks its own concepts
+need, and those hooks SHALL run only in a product that registers that extension. A hook
+SHALL NOT name a product.
+
+#### Scenario: a test reaches an outside host {#testing/FR-922/S1}
+- **WHEN** a test in a suite that passed no guard option makes a request to an outside host, untagged and unstubbed
+- **THEN** the request raises and names the host
+
+#### Scenario: a suite goes silent {#testing/FR-922/S2}
+- **WHEN** a `setup_all` hangs past the silence limit in a suite that passed no watchdog option
+- **THEN** the run stops and names what last started
+
+#### Scenario: hooks follow the extension {#testing/FR-922/S3}
+- **WHEN** a suite starts for a product that registers Hosting, and another for a product that does not
+- **THEN** only the first runs the sandbox reaper and database sweeper
+
+### Requirement: `testing/FR-292` — a tooling variable has one name
+
+A tooling or test variable SHALL be read only under its `LAGRANGE_` name, and
+framework code that sets it for a child process SHALL set that name. The advisory
+lock that serializes test-role setup SHALL be `lagrange_test_roles`.
+
+#### Scenario: the old name is not read {#testing/FR-292/S1}
+
+- **WHEN** a product suite exports only `AXONN_TEST_DB_PORT`
+- **THEN** the test kit does not connect on that port
+
+#### Scenario: the new name wins {#testing/FR-292/S2}
+
+- **WHEN** both `LAGRANGE_TEST_DB_PORT` and `AXONN_TEST_DB_PORT` are set and differ
+- **THEN** the test kit uses `LAGRANGE_TEST_DB_PORT`
+
+#### Scenario: suites on the old and new pin share one Postgres {#testing/FR-292/S3}
+
+- **WHEN** a suite on the old pin and a suite on the renaming pin set up test roles on one Postgres at the same time
+- **THEN** their role setup runs one after the other
+
+### Requirement: `testing/FR-935` — heavy runs on one machine take turns
+
+A full run of the test lanes, a push gate, a Molecule scenario and a test's image build SHALL run
+one at a time across every worktree on the machine, the second waiting and printing who holds the
+lock. Inside a run, its container scenarios and image builds SHALL take turns with each other, so
+the Docker VM's peak is the largest of them and not their sum, while its lanes still run side by
+side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
+moment that process dies, with nothing left for anyone to kill or clean up.
 
 #### Scenario: a second test while one runs {#testing/FR-935/S1}
 - **WHEN** a caller holds the lock and a second caller asks for it
 - **THEN** the second waits until the first is out, and a first caller that raises still frees it
+
+#### Scenario: a waiter says who it waits for {#testing/FR-935/S2}
+- **WHEN** a heavy run asks for the lock another process holds
+- **THEN** it prints the holder's label, pid and directory before the holder is out
+
+#### Scenario: a killed holder frees the lock {#testing/FR-935/S3}
+- **WHEN** a holder running a fake heavy command is killed with `SIGKILL` while that command lives on
+- **THEN** a waiter takes the lock at once, and nothing killed the command or removed a file for it
+
+#### Scenario: a run's children do not wait on the run {#testing/FR-935/S4}
+- **WHEN** a child of a holder asks for a whole run, and two of its children each ask for a turn
+- **THEN** the first runs at once, and the two turns run one after the other
+
+#### Scenario: a child that outlived its holder queues {#testing/FR-935/S5}
+- **WHEN** a holder is dead and a process it started asks for a turn while another run holds the lock
+- **THEN** that process waits for the other run
+
+#### Scenario: the heavy commands take it {#testing/FR-935/S6}
+- **WHEN** `mix gatehouse.heavy`, `mix test.lanes`, `mix test.lanes --full` or `mix prepush` runs while another run holds the lock
+- **THEN** each waits, a `--dry-run` or a lane set does not, and `mix gatehouse.heavy` exits with its command's status
+
+#### Scenario: a Molecule scenario takes a turn and a stub does not {#testing/FR-935/S7}
+- **WHEN** `LagrangeHost.Molecule.run/4` runs while another run holds the lock
+- **THEN** with a fake `docker` on the path it calls nothing until the lock frees, and with a stub `:runner` it does not wait
 
 ### Requirement: `testing/FR-934` — a seeded build is finished and whole
 
@@ -2690,3 +2772,22 @@ The lane runner SHALL seed a package's test build only from a dependency build t
 #### Scenario: a copy that fails {#testing/FR-934/S2}
 - **WHEN** a file of the source cannot be read during the copy
 - **THEN** seeding returns, and the package's build holds neither the dependency nor a partial copy
+
+### Requirement: `testing/FR-936` — container tests run when asked and in the push gate's tier
+
+`:integration_docker` tests SHALL NOT run from a plain `mix test` in `lagrange_host`, `ops` or
+`lagrange_browser`, nor from `mix test.affected`. They SHALL run when named by `--only` or
+`--include`, from `mix test.tiers`, and from `mix prepush` through `mix test.affected --gate`. A
+machine with no Docker daemon SHALL print that the tier did not run.
+
+#### Scenario: a plain run starts no container {#testing/FR-936/S1}
+- **WHEN** `mix test` runs a Molecule test file in `lagrange_host` with a `docker` on the path that records each call
+- **THEN** the test is excluded and `docker` is never called
+
+#### Scenario: affected lanes hold the tier back and the gate runs it {#testing/FR-936/S2}
+- **WHEN** the lanes are built for `mix test.affected` and for `--gate`
+- **THEN** every affected lane excludes `integration_docker` and leaves out a file whose module carries it, and the gate adds a lane per package with `--only integration_docker`
+
+#### Scenario: no daemon, no lane {#testing/FR-936/S3}
+- **WHEN** the tier's probe answers false
+- **THEN** the gate adds no Docker lane and prints that the tier did not run

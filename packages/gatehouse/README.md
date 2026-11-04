@@ -54,6 +54,7 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.table` | writes or checks the gate table in a doc |
 | `mix gatehouse.affected` | runs the tests whose source closure a diff reaches |
 | `mix gatehouse.lanes` | runs test lanes side by side |
+| `mix gatehouse.heavy` | runs a command as the machine's one heavy run |
 | `mix gatehouse.quarantine` | runs quarantined tests and checks their tags |
 | `mix gatehouse.durations` | prints recorded test durations |
 | `mix gatehouse.mutate` | mutates the clauses a diff touches |

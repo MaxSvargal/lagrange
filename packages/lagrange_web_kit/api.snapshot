@@ -12,6 +12,7 @@ callback LagrangeWeb.Shell.Live.TranscriptPane.Host.label/2
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.revisions/2
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.send_anyway/1
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.template/3
+callback LagrangeWeb.Shell.Live.TranscriptPane.Host.tracked/1
 callback LagrangeWeb.Shell.Live.panes/0
 callback LagrangeWeb.Shell.Pane.label/1
 callback LagrangeWeb.Shell.Pane.render/1
@@ -118,6 +119,7 @@ fun LagrangeWeb.Shell.CapabilityTier.capability_tier/1
 fun LagrangeWeb.Shell.CapabilityTier.editing_threshold_px/0
 fun LagrangeWeb.Shell.CapabilityTier.events/0
 fun LagrangeWeb.Shell.CapabilityTier.for_width/1
+fun LagrangeWeb.Shell.CapabilityTier.metrics/0
 fun LagrangeWeb.Shell.CapabilityTier.tier_statement/1
 fun LagrangeWeb.Shell.CapabilityTier.unavailable/1
 fun LagrangeWeb.Shell.CapabilityTier.viewport_reporter/1
@@ -226,7 +228,6 @@ fun LagrangeWeb.Shell.Rail.rail/1
 fun LagrangeWeb.Shell.Rail.rail_collapse_trigger/1
 fun LagrangeWeb.Shell.Rail.rail_expand_trigger/1
 fun LagrangeWeb.Shell.Rail.rail_overlay_trigger/1
-fun LagrangeWeb.Shell.Rail.rail_sheet_toggles/1
 fun LagrangeWeb.Shell.Rail.sessions_nav/1
 fun LagrangeWeb.Shell.Redraw.schedule/3
 fun LagrangeWeb.Shell.ResizeHandle.resize_handle/1
@@ -346,12 +347,14 @@ module LagrangeWeb.Auth.ResetForm
 module LagrangeWeb.Auth.Throttle
 module LagrangeWeb.Auth.Throttle.Counter
 module LagrangeWeb.Auth.Throttle.Source
+module LagrangeWeb.AuthBrand
 module LagrangeWeb.AuthController
 module LagrangeWeb.AuthOverrides
 module LagrangeWeb.BillingNotificationController
 module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON
+module LagrangeWeb.ExportController
 module LagrangeWeb.Format
 module LagrangeWeb.FrontDoorAuthOverrides
 module LagrangeWeb.Gettext
@@ -367,6 +370,7 @@ module LagrangeWeb.Live.PasskeysLive
 module LagrangeWeb.OrganizationController
 module LagrangeWeb.OrganizationHTML
 module LagrangeWeb.Plugs.BackgroundAnswer
+module LagrangeWeb.Plugs.Health
 module LagrangeWeb.Plugs.RawBody
 module LagrangeWeb.Shell
 module LagrangeWeb.Shell.BudgetGate

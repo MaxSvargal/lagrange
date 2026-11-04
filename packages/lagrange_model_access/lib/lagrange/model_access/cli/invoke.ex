@@ -175,12 +175,12 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   end
 
   @doc """
-  The module every launch goes through, or `nil` when this host has not
-  opted in: `config :lagrange_engine, Lagrange.Engine.Roles.Model, delegated_driver:`.
-  The one reader of this key.
+  The module every launch goes through: `Lagrange.ModelAccess.Cli` unless
+  `config :lagrange_engine, Lagrange.Engine.Roles.Model, delegated_driver:`
+  names another (`platform/FR-085`). The one reader of this key.
   """
   @spec driver() :: module() | nil
-  def driver, do: Keyword.get(config(), :delegated_driver)
+  def driver, do: Keyword.get(config(), :delegated_driver, Lagrange.ModelAccess.Cli)
 
   @doc """
   The operator's launch configuration, `config :lagrange_engine,

@@ -10,9 +10,9 @@ defmodule LagrangeTestKit.Tiers.Generic do
         turned_on:
           "on by default; excluded under `MIX_TEST_PARTITION` unless `LAGRANGE_MACHINE_GLOBAL=1`",
         probe: fn env ->
-          (env["LAGRANGE_MACHINE_GLOBAL"] || env["AXONN_MACHINE_GLOBAL"]) == "1" or
+          env["LAGRANGE_MACHINE_GLOBAL"] == "1" or
             (env["MIX_TEST_PARTITION"] in [nil, ""] and
-               (env["LAGRANGE_TEST_SHARED_SERVER"] || env["AXONN_TEST_SHARED_SERVER"]) != "1")
+               env["LAGRANGE_TEST_SHARED_SERVER"] != "1")
         end
       ],
       [

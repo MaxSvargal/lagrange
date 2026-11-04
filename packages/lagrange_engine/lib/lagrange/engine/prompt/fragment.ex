@@ -36,6 +36,7 @@ defmodule Lagrange.Engine.Prompt.Fragment do
     "fragment.task.stands" => %{"text" => []},
     "fragment.resume.out_of_room" => %{"text" => []},
     "fragment.resume.paused" => %{"text" => []},
+    "fragment.resume.sent_back" => %{"text" => []},
     "fragment.section.changed" => %{"text" => []},
     "fragment.section.directives" => %{"text" => [:directives]},
     "fragment.section.conversation" => %{"text" => [:turns]},

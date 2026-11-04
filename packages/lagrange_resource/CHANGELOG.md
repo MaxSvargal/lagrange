@@ -2,11 +2,13 @@
 
 ## Unreleased
 
+- `Lagrange.Extension.tenant_content/0` is gone: the resources' `tenant_content` sections are the one list. `Lagrange.Extension.suite/0` names a suite's fakes, and a `config_keys/0` option takes `variable:`, `required_in:`, `not_in:`, `parse:` and `former:` (`platform/FR-087`).
 - `Lagrange.Env.renamed/2` reads a `LAGRANGE_` name before its `AXONN_` name until 2026-12-31 (`deployment/FR-121`).
 - `Lagrange.Config.product_slug/0`: `product_name/0` as a host path segment.
 
 ### Breaking
 
+- `Lagrange.Extension.tenant_content/0` is gone. `Lagrange.Env.renamed/1` and `renamed/2` are gone, since a row's `former:` holds an old name.
 - `Lagrange.Extension` gains two optional callbacks: `boot/0`, run once the
   boot checks pass, and `running/0`, the run ids a drain waits for.
   `children/1` is given `oban:`, the product's Oban config. A package lists

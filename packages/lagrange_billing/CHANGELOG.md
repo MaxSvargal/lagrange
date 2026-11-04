@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Billing.Payments.provider/1` and `offered/1` become `provider/0` and `offered/0`, reading currency and provider from the running product. A single-product release gets the same answer (`billing/FR-030`).
+- `Lagrange.Billing.Payments` reads `payments` from the definition's `billing` section (`platform/FR-102`).
 ### Breaking
 
 - `priv/billing/plans.yaml` is now `plans.sample.yaml`, neutral and never a

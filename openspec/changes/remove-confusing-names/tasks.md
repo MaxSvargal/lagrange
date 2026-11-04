@@ -21,3 +21,4 @@
 ## 5. Products
 
 - [ ] 5.1 Take the pin in Reelsberry, then Axonn; verify `mix prepush` in each and one deploy dry run. Axonn's production deploy waits for its owner's go-ahead.
+- [ ] 5.2 Rename the dev object store's `axonn-test-assets`, `GKaxonndev`, `axonndevsecretkey` and `axonn-dev-admin-token` in `packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex:13,47,49,50` and `packages/lagrange_storage/config/storage.exs:9,11,12`, in the same step as the seed that creates them, which lives in Axonn's `docker/compose.platform.yml`, `config/dev.exs`, `config/test.exs` and its running `axonn-dev-garage` container; verify the storage suite against the reseeded store; oracle: `ops/baselines/old_names.tsv` loses the rows of both files for these names, and the `axonn` alternative of `bucket.ex:14` stays with its window row.

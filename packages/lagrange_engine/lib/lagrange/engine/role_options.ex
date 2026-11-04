@@ -86,6 +86,16 @@ defmodule Lagrange.Engine.RoleOptions do
       doc: "The execute call continues the session its plan call opened."
     },
     %{
+      name: :resumes_role_session,
+      concern: :prompt,
+      requirement: "engine/FR-428",
+      type: :boolean,
+      default: false,
+      doc:
+        "A new stage of the role resumes the session of the run's latest finished stage " <>
+          "of the same role, and is sent what changed since."
+    },
+    %{
       name: :prompt_sections,
       concern: :prompt,
       requirement: "engine/FR-428",
@@ -130,11 +140,29 @@ defmodule Lagrange.Engine.RoleOptions do
     }
   ]
 
-  @doc "Every role option, in declaration order, with its configured reader."
+  @doc "Every role option, in declaration order, with its reader: the host's `:readers` over the engine's."
   @spec all() :: [option()]
   def all do
-    readers = Lagrange.Config.get_env(:lagrange_engine, :readers, %{})
+    readers = Map.merge(readers(), Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
     for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
+  end
+
+  defp readers do
+    %{
+      subjects: {Lagrange.Engine.Pipelines, :subjects, 1},
+      grants: {Lagrange.Engine.StageTools, :granted, 2},
+      measured_by: {Lagrange.Engine.Escalation, :check, 2},
+      judges: {Lagrange.Engine.Escalation, :at_send_back, 4},
+      escalates_to: {Lagrange.Engine.Escalation, :at_send_back, 4},
+      draft_keys: {Lagrange.Engine.Pipeline, :escalate, 2},
+      continues_plan: {Lagrange.Engine.Roles.Model, :continues_plan?, 1},
+      resumes_role_session: {Lagrange.Engine.Roles.Model, :sent_back_from, 1},
+      prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_items, 2},
+      suggests_profile: {Lagrange.Engine.Profiles.Defaults, :for, 1},
+      droughts: {Lagrange.Engine.Walls.Detect, :new, 1},
+      workspace: {Lagrange.Engine.StageExecution, :execute, 2},
+      run_kind: {Lagrange.Engine.Run.Kind, :expression, 2}
+    }
   end
 
   @doc "The concerns a role's model options are declared under."

@@ -7,7 +7,10 @@ defmodule Lagrange.Extension do
   defaults to empty. A product registers an extension in its declaration's
   `extensions` section; a package lists its extensions under its app env
   `lagrange_extensions`: `always:` ones run in every product unregistered,
-  `default:` ones run in a product without an `extensions` section.
+  `default:` ones run in a product without an `extensions` section, `optional:`
+  ones run only when registered. A product's `extensions` section leaves out
+  the domains and gathered values of a package whose `default:` and `optional:`
+  extensions it registers none of.
 
   A child, queue or cron entry wrapped as `{:capability, name, entry}` starts
   only when the product holds `name`: the product declares it under
@@ -34,18 +37,29 @@ defmodule Lagrange.Extension do
   @callback ash_domains() :: [module()]
   @doc "The directory holding the extension's migrations."
   @callback migrations_path() :: Path.t() | nil
-  @doc "The Ash domains whose resources hold tenant content."
-  @callback tenant_content() :: [module()]
   @callback provides() :: [atom()]
   @callback requires() :: [atom()]
   @doc "Named checks the boot runs before the release starts."
   @callback boot_checks() :: [{atom(), check()}]
-  @doc "`{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options` schema."
-  @callback config_keys() :: [{atom(), atom(), keyword()}]
+  @doc """
+  `{app, key, schema}`: the app-env keys the extension reads, each with a `Spark.Options`
+  schema. A `nil` key means an option sits directly under `app`. An option also takes
+  `variable:`, the environment variable that sets it, `required_in:`, the environments that
+  fail without it, `not_in:`, the environments that leave the variable unread, `parse:`, a function from the variable's text to the value, and `former:`,
+  the names the variable had, where `<APP>` stands for the product's app.
+  """
+  @callback config_keys() :: [{atom(), atom() | nil, keyword()}]
   @doc "Runs once the boot checks pass, before the product's tree starts."
   @callback boot() :: :ok
   @doc "The ids of the runs whose stages execute on this node, which a drain waits for."
   @callback running() :: [term()]
+  @doc """
+  What a product's suite takes from the extension (`testing/FR-920`, `testing/FR-922`):
+  `config:`, the fakes as `{app, key, value}` rows; `reaper:` and `sweeper:`, modules with
+  `reap_stale!/0` and `sweep/0`; `storage:`, the `{app, key}` whose `root` holds each
+  run's own folder.
+  """
+  @callback suite() :: keyword()
 
   @optional_callbacks children: 1,
                       queues: 0,
@@ -53,13 +67,13 @@ defmodule Lagrange.Extension do
                       routes: 0,
                       ash_domains: 0,
                       migrations_path: 0,
-                      tenant_content: 0,
                       provides: 0,
                       requires: 0,
                       boot_checks: 0,
                       config_keys: 0,
                       boot: 0,
-                      running: 0
+                      running: 0,
+                      suite: 0
 
   @empty %{routes: nil, migrations_path: nil, boot: :ok}
 

@@ -8,14 +8,15 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
   """
   use ExUnit.Case, async: true
 
-  alias Lagrange.Platform.Application, as: Platform
   alias Lagrange.Platform.TestRepo
 
   @tag scenario: "platform/FR-052/S1"
   test "the platform's list starts the platform's supervisors and none of the builder's processes" do
     modules =
       TestRepo
-      |> Platform.children([], oban: Platform.oban_config(TestRepo, queues: [commands: 1]))
+      |> Lagrange.Platform.tree([],
+        oban: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
+      )
       |> Enum.map(&module/1)
 
     for supervisor <- [

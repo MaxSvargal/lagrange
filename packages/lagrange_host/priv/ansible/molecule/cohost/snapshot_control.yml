@@ -1,0 +1,25 @@
+- name: "A deliberate write to {{ lagrange_control_file }}"
+  ansible.builtin.copy:
+    content: "control\n"
+    dest: "{{ lagrange_control_file }}"
+    mode: "0644"
+
+- name: "The snapshot with {{ lagrange_control_file }} written"
+  ansible.builtin.script: snapshot.sh /run/cohost/snapshot-control
+  changed_when: false
+
+- name: "The comparison with {{ lagrange_control_file }} written"
+  ansible.builtin.command: diff /run/cohost/snapshot-after /run/cohost/snapshot-control
+  register: lagrange_control_diff
+  changed_when: false
+  failed_when: false
+
+- name: "The snapshot turns red naming {{ lagrange_control_file }}"
+  ansible.builtin.assert:
+    that: lagrange_control_diff.stdout is search(lagrange_control_file)
+    fail_msg: "{{ lagrange_control_diff.stdout }}"
+
+- name: "The control's write to {{ lagrange_control_file }} goes"
+  ansible.builtin.file:
+    path: "{{ lagrange_control_file }}"
+    state: absent

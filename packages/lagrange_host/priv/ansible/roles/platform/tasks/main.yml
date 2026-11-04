@@ -11,6 +11,7 @@
     that: lagrange_serving_id.rc == 0
     fail_msg: the {{ lagrange_product }} account does not exist; run --tags service_accounts first
     quiet: true
+  when: not ansible_check_mode
   tags: [always]
 
 - name: The uid as a fact
@@ -42,6 +43,10 @@
 - name: Systemd units
   ansible.builtin.import_tasks: units.yml
   tags: [units]
+
+- name: Stale epmd names
+  ansible.builtin.import_tasks: epmd_names.yml
+  tags: [epmd_names]
 
 - name: Unit hardening
   ansible.builtin.import_tasks: unit_hardening.yml

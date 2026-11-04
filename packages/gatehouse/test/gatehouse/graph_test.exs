@@ -242,6 +242,36 @@ defmodule Gatehouse.GraphTest do
     end
 
     @tag :tmp_dir
+    @tag subject: "platform/FR-067/a-literal-module-concat-is-a-name"
+    test "a dotted string in Module.concat names the module it spells", %{tmp_dir: dir} do
+      path =
+        put(dir, "a.ex", """
+        defmodule Other.A do
+          @one Module.concat(["Shop.One"])
+          @two Module.concat(["Shop", "Two"])
+          @three Module.concat(~w(Shop.Three Deep))
+          @four Module.safe_concat(["Shop.Four"])
+          @five Module.concat("Shop.Five", "Deep")
+          @six Module.concat(Shop, "Six")
+          @dynamic Module.concat(["Shop.Dynamic", var()])
+          @elsewhere Module.concat(["Elsewhere.One"])
+        end
+        """)
+
+      names = path |> References.walk(Shop) |> References.full_names(Shop)
+
+      assert Enum.sort(names) ==
+               Enum.sort([
+                 Shop.One,
+                 Shop.Two,
+                 Shop.Three.Deep,
+                 Shop.Four,
+                 Shop.Five.Deep,
+                 Shop.Six
+               ])
+    end
+
+    @tag :tmp_dir
     test "defined/1 lists the modules a file defines", %{tmp_dir: dir} do
       path = put(dir, "a.ex", "defmodule Shop.A do\n defmodule B, do: nil\nend\n")
       assert Shop.A in References.defined(path)

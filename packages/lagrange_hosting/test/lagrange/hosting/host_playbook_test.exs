@@ -41,12 +41,26 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     [play | _] = YamlElixir.read_from_string!(site_yml)
 
     for(entry <- play["roles"] || [], do: {entry["role"], entry["tags"] || []}) ++
-      for task <- play["tasks"] || [],
+      for task <- Enum.flat_map(play["tasks"] || [], &(&1["block"] || [&1])),
           role = task["ansible.builtin.import_role"] || task["ansible.builtin.include_role"],
           do: {role["name"], get_in(role, ["apply", "tags"]) || task["tags"] || []}
   end
 
   defp names(files), do: files["site.yml"] |> roles() |> Enum.map(&elem(&1, 0))
+
+  describe "deployment/FR-196/S1" do
+    @describetag scenario: "deployment/FR-196/S1"
+
+    @tag subject: "deployment/FR-196/S1"
+    test "no product's playbook carries the retired registry role", %{tmp_dir: root} do
+      config = product(root, nil)
+
+      for registered <- [@axonn, @without_hosting] do
+        files = Playbook.derive(config, root, registered)
+        refute files["site.yml"] =~ "registry"
+      end
+    end
+  end
 
   describe "deployment/FR-095/S1" do
     @describetag scenario: "deployment/FR-095/S1"
@@ -60,7 +74,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       assert derived ==
                @kernel ++
                  ~w(agent_cli media_programs builder_storage sandbox_prewarm builder_platform
-                    registry browser runtime)
+                    browser runtime)
 
       today =
         Path.expand("../../fixtures/product_site.yml", __DIR__)
@@ -141,6 +155,44 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       assert_raise ArgumentError, ~r/not a literal/, fn ->
         Playbook.derive(config, root, @axonn)
       end
+    end
+  end
+
+  describe "deployment/FR-213/S3" do
+    @describetag scenario: "deployment/FR-213/S3"
+
+    @tag subject: "deployment/FR-213/S3"
+    test "only a product with hosting has its gateway's descriptors counted", %{tmp_dir: root} do
+      vars = fn registered ->
+        Playbook.derive(product(root, nil), root, registered)["group_vars/all/extensions.yml"]
+        |> YamlElixir.read_from_string!()
+      end
+
+      assert vars.(@axonn)["lagrange_descriptor_units"] == ["ex-sandbox-gateway.service"]
+      refute Map.has_key?(vars.(@without_hosting), "lagrange_descriptor_units")
+
+      unit =
+        Path.expand(
+          "../../../priv/ansible/roles/sandbox_confinement/templates/ex-sandbox-gateway.service.j2",
+          __DIR__
+        )
+
+      assert File.regular?(unit)
+    end
+  end
+
+  describe "deployment/FR-219/S4" do
+    @describetag scenario: "deployment/FR-219/S4"
+
+    @tag subject: "deployment/FR-219/S4"
+    test "only a product with hosting has its gateway in the status reader", %{tmp_dir: root} do
+      vars = fn registered ->
+        Playbook.derive(product(root, nil), root, registered)["group_vars/all/extensions.yml"]
+        |> YamlElixir.read_from_string!()
+      end
+
+      assert vars.(@axonn)["lagrange_gateway_unit"] == "ex-sandbox-gateway.service"
+      refute Map.has_key?(vars.(@without_hosting), "lagrange_gateway_unit")
     end
   end
 

@@ -13,8 +13,9 @@ defmodule Gatehouse.Graph.References do
 
     * `{:alias, parts}` -- an alias starting with `namespace`;
     * `{:multi, base, suffixes}` -- `alias Namespace.X.{A, B.C}`;
-    * `{:concat, parts, complete?}` -- `Module.concat/1` over a list or `~w`,
-      with its literal leading parts and whether every part was literal;
+    * `{:concat, parts, complete?}` -- `Module.concat/1,2` or `Module.safe_concat/1,2` over a
+      list, `~w` or two parts, with its literal leading parts, a dotted string read as the name
+      it spells, and whether every part was literal;
     * `{:atom, parts}` -- an `:"Elixir.Namespace..."` atom;
     * `{:via, parts}` -- `A.B` where `A` is a local alias of a `namespace` module.
   """
@@ -72,8 +73,13 @@ defmodule Gatehouse.Graph.References do
         when is_atom(head) and is_atom(next) and is_map_key(aliases, head) ->
           {node, [{:via, Map.fetch!(aliases, head) ++ [next | rest]} | acc]}
 
-        {{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, [parts]} = node, acc ->
+        {{:., _, [{:__aliases__, _, [:Module]}, concat]}, _, [parts]} = node, acc
+        when concat in [:concat, :safe_concat] ->
           {node, concat_item(parts, namespace) ++ acc}
+
+        {{:., _, [{:__aliases__, _, [:Module]}, concat]}, _, [left, right]} = node, acc
+        when concat in [:concat, :safe_concat] ->
+          {node, concat_item([left, right], namespace) ++ acc}
 
         atom, acc when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) ->
           {atom, elixir_atom_item(atom, namespace) ++ acc}
@@ -115,27 +121,12 @@ defmodule Gatehouse.Graph.References do
     Map.delete(aliases, namespace)
   end
 
-  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}, namespace) when is_binary(words) do
-    head = Atom.to_string(namespace)
-
-    case String.split(words) do
-      [^head, _ | _] = parts -> [{:concat, Enum.map(parts, &String.to_atom/1), true}]
-      _ -> []
-    end
-  end
+  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}, namespace) when is_binary(words),
+    do: words |> String.split() |> concat_item(namespace)
 
   defp concat_item(parts, namespace) when is_list(parts) do
-    {literal, rest} =
-      Enum.split_while(parts, fn
-        {:__aliases__, _, names} -> Enum.all?(names, &is_atom/1)
-        part -> is_atom(part)
-      end)
-
-    names =
-      Enum.flat_map(literal, fn
-        {:__aliases__, _, names} -> names
-        atom -> [atom]
-      end)
+    {literal, rest} = Enum.split_while(parts, &literal_part?/1)
+    names = Enum.flat_map(literal, &part_names/1)
 
     case names do
       [^namespace, segment | _] when is_atom(segment) -> [{:concat, names, rest == []}]
@@ -144,6 +135,15 @@ defmodule Gatehouse.Graph.References do
   end
 
   defp concat_item(_parts, _namespace), do: []
+
+  defp literal_part?({:__aliases__, _, names}), do: Enum.all?(names, &is_atom/1)
+  defp literal_part?(part), do: is_atom(part) or is_binary(part)
+
+  defp part_names({:__aliases__, _, names}), do: names
+  defp part_names(part) when is_binary(part), do: part |> String.split(".") |> atoms()
+  defp part_names(atom), do: [atom]
+
+  defp atoms(names), do: Enum.map(names, &String.to_atom/1)
 
   defp elixir_atom_item(atom, namespace) do
     prefix = "Elixir.#{namespace}."

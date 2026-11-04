@@ -13,7 +13,7 @@ defmodule Lagrange.Promoted.ExtractTheResourceKernel.ResourceKernelNamesNoPlatfo
 
   @tag subject: "Lagrange.Accounts.Invitation/adopting-resource-carries-configured-operator"
   test "an adopting resource carries the configured operator check and audit change" do
-    config = Application.fetch_env!(:lagrange_resource, :operator_access)
+    config = Application.fetch_env!(:lagrange_kernel, :operator_access)
     resource = Lagrange.Accounts.Invitation
 
     checks =

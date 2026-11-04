@@ -11,21 +11,22 @@ defmodule LagrangeTestKit.Database do
   process is gone and templates unused for three days.
   `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own, at a sixth
   of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
-  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A
-  `LAGRANGE_TEST_*` variable is read before its `AXONN_TEST_*` name, and
-  role setup holds both role locks (`testing/FR-292`).
+  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). Role
+  setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
+  its template's name (`testing/FR-921`), so two roles on one server get two templates.
   """
 
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"
-  @old_server_label "axonn.test.server"
   @owner_label "lagrange.test.owner"
+  @old_server_label "axonn.test.server"
   @old_owner_label "axonn.test.owner"
-  @legacy_label "axonn.worktree"
+  @old_worktree_label "axonn.worktree"
   @run_prefix "lagrange_test_"
-  @run_prefixes ["lagrange_test_", "axonn_test_"]
+  @old_run_prefix "axonn_test_"
   @template_prefix "lagrange_tpl_"
-  @role_locks ["axonn_test_roles", "lagrange_test_roles"]
+  @old_template_prefix "axonn_tpl_"
+  @role_lock "lagrange_test_roles"
   @template_idle_seconds 3 * 24 * 3600
   @idle_minutes 30
   @gb 1024 * 1024 * 1024
@@ -43,8 +44,6 @@ defmodule LagrangeTestKit.Database do
   JOIN information_schema.tables t USING (table_schema, table_name)
   WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.column_name = ANY($1)
   """
-
-  import LagrangeTestKit.Env, only: [renamed: 2, both: 2]
 
   @type run :: %{url: String.t(), database: String.t(), server: map()}
 
@@ -75,8 +74,8 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` or
-  `AXONN_POSTGRES_IMAGE` in `env`, else the same keys of the service pin
+  The server image a run starts: `LAGRANGE_POSTGRES_IMAGE` in `env`,
+  else the same key of the service pin
   (`LagrangeTestKit.ServicePin.read/1`). Raises naming both when neither exists.
   """
   @spec image(map(), Path.t(), Path.t() | nil) :: String.t()
@@ -85,14 +84,14 @@ defmodule LagrangeTestKit.Database do
         dir \\ File.cwd!(),
         framework \\ LagrangeTestKit.ServicePin.framework()
       ) do
-    case renamed(env, "POSTGRES_IMAGE") ||
-           renamed(LagrangeTestKit.ServicePin.read(dir, framework), "POSTGRES_IMAGE") do
+    case env["LAGRANGE_POSTGRES_IMAGE"] ||
+           LagrangeTestKit.ServicePin.read(dir, framework)["LAGRANGE_POSTGRES_IMAGE"] do
       image when is_binary(image) ->
         image
 
       nil ->
         raise "no test database image: set LAGRANGE_POSTGRES_IMAGE, or add " <>
-                "LAGRANGE_POSTGRES_IMAGE (or AXONN_POSTGRES_IMAGE) to a services.env " <>
+                "LAGRANGE_POSTGRES_IMAGE to a services.env " <>
                 "at or above #{Path.expand(dir)}"
     end
   end
@@ -101,7 +100,8 @@ defmodule LagrangeTestKit.Database do
   `{:named, url}` when `env` names a server, otherwise `{:run, run}`: a
   database cloned for this run on the shared server, or on one of its own
   with `own: true` or `LAGRANGE_TEST_FRESH_SERVER=1`. Options: `template:`, the
-  files whose contents name the template; `build:`, a function given the
+  files whose contents name the template; `role:`, the role the suite connects as, which
+  names it too; `build:`, a function given the
   template's URL that creates and fills it; `live:`, a function returning
   the templates not to drop however old.
   """
@@ -111,14 +111,17 @@ defmodule LagrangeTestKit.Database do
       url = env["DATABASE_URL"] ->
         {:named, url}
 
-      host = renamed(env, "DB_HOST") ->
+      host = env["LAGRANGE_DB_HOST"] ->
         {:named, named_url(env, host, name)}
 
       true ->
         ensure_docker!()
-        template = if opts[:build], do: template_name(Keyword.get(opts, :template, []))
+
+        template =
+          if opts[:build], do: template_name(Keyword.get(opts, :template, []), opts[:role])
+
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
-        own? = Keyword.get(opts, :own, renamed(env, "TEST_FRESH_SERVER") == "1")
+        own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
         server = if own?, do: own_server(), else: shared_server()
         {server, database} = clone_with_retry(server, template, opts[:build], name, own?)
         {:run, %{url: url(server.port, database), database: database, server: server}}
@@ -136,8 +139,7 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   A `build:` that runs `mix args` in `dir` with the template's server and
-  name in `LAGRANGE_DB_*` and `LAGRANGE_TEST_DB_*`, and in their `AXONN_` names,
-  plus `env`.
+  name in `LAGRANGE_DB_*` and `LAGRANGE_TEST_DB_*`, plus `env`.
   """
   @spec mix_build(Path.t(), [String.t()], [{String.t(), String.t()}]) :: (String.t() -> :ok)
   def mix_build(dir, args, env \\ []) do
@@ -149,12 +151,15 @@ defmodule LagrangeTestKit.Database do
         [
           {"MIX_ENV", "test"}
         ] ++
-          both("DB_HOST", "localhost") ++
-          both("DB_PORT", port) ++
-          both("DB_SUPERUSER", "postgres") ++
-          both("DB_SUPERPASS", "postgres") ++
-          both("TEST_DB_HOST", "localhost") ++
-          both("TEST_DB_PORT", port) ++ both("TEST_DB_NAME", database) ++ env
+          [
+            {"LAGRANGE_DB_HOST", "localhost"},
+            {"LAGRANGE_DB_PORT", port},
+            {"LAGRANGE_DB_SUPERUSER", "postgres"},
+            {"LAGRANGE_DB_SUPERPASS", "postgres"},
+            {"LAGRANGE_TEST_DB_HOST", "localhost"},
+            {"LAGRANGE_TEST_DB_PORT", port},
+            {"LAGRANGE_TEST_DB_NAME", database}
+          ] ++ env
 
       {_, status} = System.cmd("mix", args, cd: dir, env: env, into: IO.binstream(:stdio, :line))
       if status != 0, do: Mix.raise("building the test template failed (#{status})")
@@ -164,17 +169,17 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   The template a set of files names: `lagrange_tpl_` and the first 16 hex of
-  sha256 over the server image and each file's name and contents, sorted.
-  A missing file counts as empty.
+  sha256 over the server image, the role the suite connects as, and each file's name and
+  contents, sorted. A missing file counts as empty.
   """
-  @spec template_name([Path.t()]) :: String.t()
-  def template_name(files) do
+  @spec template_name([Path.t()], String.t() | nil) :: String.t()
+  def template_name(files, role \\ nil) do
     digest =
       files
       |> Enum.map(&{Path.basename(&1), read_or_empty(&1)})
       |> Enum.sort()
       |> Enum.map(fn {name, contents} -> [name, 0, contents, 0] end)
-      |> then(&sha256([image(), 0 | &1]))
+      |> then(&sha256([image(), 0, to_string(role), 0 | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
   end
@@ -318,11 +323,11 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp named_url(env, host, name) do
-    user = renamed(env, "DB_SUPERUSER") || "postgres"
-    pass = renamed(env, "DB_SUPERPASS") || "postgres"
-    port = renamed(env, "TEST_DB_PORT") || renamed(env, "DB_PORT") || "5432"
-    database = renamed(env, "TEST_DB_NAME") || name
-    "ecto://#{user}:#{pass}@#{renamed(env, "TEST_DB_HOST") || host}:#{port}/#{database}"
+    user = env["LAGRANGE_DB_SUPERUSER"] || "postgres"
+    pass = env["LAGRANGE_DB_SUPERPASS"] || "postgres"
+    port = env["LAGRANGE_TEST_DB_PORT"] || env["LAGRANGE_DB_PORT"] || "5432"
+    database = env["LAGRANGE_TEST_DB_NAME"] || name
+    "ecto://#{user}:#{pass}@#{env["LAGRANGE_TEST_DB_HOST"] || host}:#{port}/#{database}"
   end
 
   defp url(port, database), do: "ecto://postgres:postgres@localhost:#{port}/#{database}"
@@ -551,7 +556,7 @@ defmodule LagrangeTestKit.Database do
 
   defp build_template(server, template, build) do
     building = template <> "_building"
-    for lock <- @role_locks, do: query!(server, "SELECT pg_advisory_lock(hashtext($1))", [lock])
+    query!(server, "SELECT pg_advisory_lock(hashtext($1))", [@role_lock])
 
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
@@ -571,8 +576,7 @@ defmodule LagrangeTestKit.Database do
         ~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false)
       )
     after
-      for lock <- Enum.reverse(@role_locks),
-          do: query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [lock])
+      query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [@role_lock])
     end
   end
 
@@ -611,7 +615,9 @@ defmodule LagrangeTestKit.Database do
   @doc """
   Removes the test servers whose owning run is gone and drops, on the shared
   server, dead runs' databases and the templates `stale_templates/3` names,
-  keeping those `live.()` returns. Never raises.
+  keeping those `live.()` returns. An old pin's servers, databases and templates
+  go the same way under its `axonn` names, and a container under its worktree
+  label once it has exited. Never raises.
   """
   @spec reap((-> MapSet.t())) :: :ok
   def reap(live) do
@@ -636,15 +642,18 @@ defmodule LagrangeTestKit.Database do
     :exit, _ -> :ok
   end
 
-  defp reap_servers do
+  @doc false
+  def reap_servers(run \\ &System.cmd/3) do
     for {server, owner} <- [{@server_label, @owner_label}, {@old_server_label, @old_owner_label}],
-        {id, owner} <- servers("#{server}=own", owner),
+        {id, owner} <- servers("#{server}=own", owner, run),
         owner_gone?(owner),
-        do: remove_server(id)
+        do: remove_server(id, run)
 
-    for {id, _} <- servers(@legacy_label, @legacy_label),
-        match?({:exited, _}, server_state(id)),
-        do: remove_server(id)
+    for {id, _worktree} <- servers(@old_worktree_label, @old_worktree_label, run),
+        match?({:exited, _}, server_state(id, run)),
+        do: remove_server(id, run)
+
+    :ok
   end
 
   defp owner_gone?(owner) do
@@ -654,10 +663,10 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp servers(filter, label) do
+  defp servers(filter, label, run) do
     format = "{{.ID}}\t{{.Label \"#{label}\"}}"
 
-    case docker(["ps", "-a", "--filter", "label=#{filter}", "--format", format], &System.cmd/3) do
+    case docker(["ps", "-a", "--filter", "label=#{filter}", "--format", format], run) do
       {:ok, out} ->
         for line <- String.split(out, "\n", trim: true),
             [id, value] <- [String.split(line, "\t")],
@@ -681,15 +690,17 @@ defmodule LagrangeTestKit.Database do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{name}" WITH \(FORCE\)))
     end
 
-    templates =
-      for [name, true, used] <- rows,
-          String.starts_with?(name, [@template_prefix, "axonn_tpl_"]),
-          do: {name, used}
-
-    case stale_templates(templates, live, System.os_time(:second)) do
+    case stale_templates(templates(rows), live, System.os_time(:second)) do
       [] -> :ok
       stale -> Enum.each(stale, &drop_template(server, &1))
     end
+  end
+
+  @doc false
+  def templates(rows) do
+    for [name, true, used] <- rows,
+        String.starts_with?(name, [@template_prefix, @old_template_prefix]),
+        do: {name, used}
   end
 
   @doc """
@@ -700,7 +711,7 @@ defmodule LagrangeTestKit.Database do
   def dead_run_databases(names, alive?) do
     for name <- names,
         [_, pid] <- [
-          Regex.run(~r/\A(?:#{Enum.join(@run_prefixes, "|")})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
+          Regex.run(~r/\A(?:#{@run_prefix}|#{@old_run_prefix})(\d+)_[0-9a-f]+(?:_.*)?\z/, name)
         ],
         not alive?.(String.to_integer(pid)),
         do: name
@@ -753,10 +764,11 @@ defmodule LagrangeTestKit.Database do
   Docker cannot say or the container does not exist.
   """
   def server_state(id) do
-    case docker(
-           ["inspect", "--format", "{{.State.Running}}\t{{.State.FinishedAt}}", id],
-           &System.cmd/3
-         ) do
+    server_state(id, &System.cmd/3)
+  end
+
+  defp server_state(id, run) do
+    case docker(["inspect", "--format", "{{.State.Running}}\t{{.State.FinishedAt}}", id], run) do
       {:ok, out} -> parse_state(String.trim(out))
       :error -> :unknown
     end
@@ -775,9 +787,13 @@ defmodule LagrangeTestKit.Database do
 
   @doc "Removes a test server and any anonymous volume it mounted."
   def remove_server(id) do
-    volumes = anonymous_volumes(id, &System.cmd/3)
-    docker(["rm", "-f", "-v", id], &System.cmd/3)
-    if volumes != [], do: docker(["volume", "rm" | volumes], &System.cmd/3)
+    remove_server(id, &System.cmd/3)
+  end
+
+  defp remove_server(id, run) do
+    volumes = anonymous_volumes(id, run)
+    docker(["rm", "-f", "-v", id], run)
+    if volumes != [], do: docker(["volume", "rm" | volumes], run)
     :ok
   end
 

@@ -65,6 +65,20 @@ defmodule Mix.Tasks.ExtensionInstallTest do
     product
   end
 
+  defp no_framework_config(igniter) do
+    for source <- Rewrite.sources(igniter.rewrite),
+        String.starts_with?(Rewrite.Source.get(source, :path), "config/") do
+      refute Rewrite.Source.get(source, :content) =~ "lagrange_"
+    end
+
+    true
+  end
+
+  @tag subject: "Mix.Tasks.LagrangeModelAccess.Install/copies-no-port-default"
+  test "model access installs with its six port defaults left in the package" do
+    assert no_framework_config(install(@no_section, "lagrange_model_access.install"))
+  end
+
   @tag scenario: "platform/FR-074/S1"
   test "storage installs into a product without it, and the doctor passes" do
     igniter = install(@without_storage)
@@ -72,6 +86,8 @@ defmodule Mix.Tasks.ExtensionInstallTest do
     assert_has_patch(igniter, "lib/test/product.ex", """
     + |    extension(Lagrange.Storage.Extension)
     """)
+
+    assert no_framework_config(igniter)
 
     product = compiled(igniter, Installed)
     assert Lagrange.Storage.Extension in Enum.map(Info.extensions(product), & &1.module)

@@ -14,6 +14,8 @@ fun LagrangeHost.Molecule.scenarios/2
 fun LagrangeHost.Playbook.derive/3
 fun LagrangeHost.Playbook.derive/4
 fun LagrangeHost.Playbook.derive/5
+fun LagrangeHost.Playbook.derive/6
+fun LagrangeHost.Playbook.derive/7
 fun LagrangeHost.Playbook.dir/2
 fun LagrangeHost.Playbook.drift/2
 fun LagrangeHost.Playbook.pin_line/0
@@ -35,7 +37,6 @@ fun LagrangeHost.priv/0
 fun LagrangeHost.roles_path/2
 module LagrangeHost
 module LagrangeHost.Deploy
-module LagrangeHost.DockerDisk
 module LagrangeHost.Inventory
 module LagrangeHost.Logs
 module LagrangeHost.Molecule
@@ -46,6 +47,7 @@ module LagrangeHost.Remote
 module LagrangeHost.Tools
 module Mix.Tasks.Host.Converge
 module Mix.Tasks.Host.Deploy
+module Mix.Tasks.Host.EscrowInit
 module Mix.Tasks.Host.Graders
 module Mix.Tasks.Host.Logs
 module Mix.Tasks.Host.PgUpgrade

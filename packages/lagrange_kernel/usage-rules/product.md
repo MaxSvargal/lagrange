@@ -11,6 +11,9 @@ defmodule MyApp.Product do
     name("My App")
     theme(:my_app)
     currency(:usd)
+  end
+
+  billing do
     payments(LagrangePayments.Providers.Stripe)
   end
 
@@ -37,8 +40,9 @@ defmodule MyApp.Product do
 end
 ```
 
-- `identity` needs `name` and `currency`. `payments` names an
-  `LagrangePayments.Provider`; left out, billing takes the first provider offered in the currency. `home` is where a person lands after picking,
+- `identity` needs `name` and `currency`. `billing`'s `payments` names an
+  `LagrangePayments.Provider`; left out, billing takes the first provider offered in the currency. `engine`
+  names `pipelines` and `event_sinks`, and `tenancy` names `participants`. `home` is where a person lands after picking,
   joining or creating an organization (default `"/"`).
 - A meter's unit is one of `Lagrange.Product.units/0` (`:token`, `:request`,
   `:megabyte`).

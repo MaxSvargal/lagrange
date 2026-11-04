@@ -3,7 +3,7 @@ defmodule LagrangeTestKit.DataCase do
   The one data case core (`testing/FR-030`): sandbox taken on the first query
   (`testing/FR-061`), owner record (`testing/FR-029`),
   `:real_schemas` sweep, `:committing` connection outside the sandbox
-  (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:` (without it, the case opens only the owner record),
+  (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:`, a module or a `{module, function}` answering one at run time (without it, the case opens only the owner record),
   `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
   `context:` (a `{module, function}` whose map the test receives). With
   `imports: true`, the default, the case imports the kit's surface into each
@@ -55,6 +55,7 @@ defmodule LagrangeTestKit.DataCase do
   @doc false
   def imports do
     quote do
+      @before_compile LagrangeTestKit.Shares
       import LagrangeTestKit.Config, only: [with_config: 2, without_config: 2]
       import LagrangeTestKit.Env, only: [with_env: 1]
       import LagrangeTestKit.Clock, only: [freeze: 0, freeze: 1, advance: 1]
@@ -72,8 +73,12 @@ defmodule LagrangeTestKit.DataCase do
   def context(nil, _tags), do: %{}
   def context({module, function}, tags), do: apply(module, function, [tags])
 
+  defp repo({module, function}), do: apply(module, function, [])
+  defp repo(repo), do: repo
+
   @doc "The sandbox for one test under a using module's `__data_case__/0`."
   def setup_sandbox(tags, config) do
+    config = Keyword.update!(config, :repo, &repo/1)
     repo = config[:repo]
     call(config[:prepare], tags)
 

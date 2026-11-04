@@ -127,6 +127,14 @@ Run 41393032881 at `0436aba4` passed every step but `affected`, where `delegated
 
 A workflow that has never been green must not put a failing check on `main`, so it triggers on `workflow_dispatch` only until task 3.1 finishes. `.gitlab-ci.yml` and `ci/gate.gitlab-ci.yml` return, because 3.1 has not met its condition. `testing/FR-925/S1` and `deployment/FR-025/S2` keep the target state in the delta, and their tests assert what holds today until 3.1 restores them.
 
+### D20. A stale beam resolves no spec ref
+
+Axonn's `_build` held the beams of about twenty apps it had deleted, and a step that puts every `_build/*/lib/*/ebin` on the code path made them loadable. `spec refs` then called two baseline rows resolved that no source defines. A loaded module now resolves only when its beam belongs to the project, one of its apps or one of its dependencies.
+
+### D21. The canary syncs skills as an upgrade does
+
+`mix lagrange.upgrade` runs `usage_rules.sync --yes` after the pin moves, and the canary did not, so a clone at the product's old skills failed `usage_rules` where an upgraded checkout passed. The canary now runs the same sync before `precommit --all` when `mix.exs` holds a `usage_rules:` config. Its `assets.stale` and `gettext` reds are not answered here: a fresh clone holds no built bundles, and the gettext difference was not traced.
+
 ## Risks / Trade-offs
 
 

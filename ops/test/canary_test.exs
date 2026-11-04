@@ -44,6 +44,27 @@ defmodule Ops.CanaryTest do
   end
   """
 
+  @skills_precommit """
+  defmodule Fixture.MixProject do
+    use Mix.Project
+
+    def project,
+      do: [
+        app: :fixture,
+        version: "0.0.0",
+        usage_rules: [],
+        aliases: ["usage_rules.sync": &sync/1, precommit: &precommit/1]
+      ]
+
+    defp sync(["--yes"]), do: File.write!("skills.synced", "")
+
+    defp precommit(_args) do
+      if !File.exists?("skills.synced"),
+        do: Mix.raise("precommit: 1 failed, 0 skipped: usage_rules")
+    end
+  end
+  """
+
   @lib """
   defmodule Fixture do
     @marker Path.join(System.fetch_env!("LAGRANGE_PATH"), "marker")
@@ -134,6 +155,16 @@ defmodule Ops.CanaryTest do
 
     assert [%{status: :ok}] = Ops.Canary.run(Ops.Canary.products(lagrange), lagrange, dir)
     assert File.read!(Path.join(dir, "fixture/precommit.args")) == ~s(["--all"])
+  end
+
+  @tag subject: "testing/FR-295/canary-syncs-skills"
+  test "the canary syncs a product's skills before its precommit, as an upgrade does", %{
+    tmp_dir: tmp
+  } do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @skills_precommit)
+    results = Ops.Canary.run(Ops.Canary.products(lagrange), lagrange, Path.join(tmp, "canary"))
+
+    assert Enum.map(results, &Ops.Canary.line/1) == ["ok fixture precommit (lagrange #{commit})"]
   end
 
   @tag subject: "testing/FR-295/canary-off"

@@ -57,6 +57,7 @@ defmodule LagrangeTestKit.MixProject do
       {:telemetry, "~> 1.2"},
       {:jason, "~> 1.4"},
       {:mox, "~> 1.2"},
+      {:req, "~> 0.5", optional: true},
       {:picosat_elixir, "~> 0.2", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
       {:oban, "~> 2.19", only: :test},

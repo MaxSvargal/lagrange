@@ -175,6 +175,7 @@ class FakeHost(alert.Host):
         self.units = {}
         self.healthy = True
         self.disks = []
+        self.fds = []
         self.pressure = None
         self.marker = None
         self.logs = {}
@@ -191,6 +192,9 @@ class FakeHost(alert.Host):
 
     def filesystems(self):
         return self.disks
+
+    def descriptors(self, now):
+        return self.fds
 
     def memory_full_avg60(self):
         return self.pressure
@@ -306,6 +310,42 @@ class Check(Base):
         self.assertEqual(1, len(texts))
         self.assertIn("resolved", texts[0])
 
+    def gateway(self, open_):
+        return [{"unit": "ex-sandbox-gateway.service", "pid": 4242, "open": open_, "limit": 1000}]
+
+    def test_a_leaking_gateway_warns_at_half_its_limit_then_goes_critical_then_resolves(self):
+        for open_ in [400, 500, 500, 600, 800, 800, 900]:
+            self.host.fds = self.gateway(open_)
+            self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(2, len(texts), texts)
+        self.assertIn("[warning]", texts[0])
+        self.assertIn("ex-sandbox-gateway.service holds 500 of its 1000 descriptors", texts[0])
+        self.assertIn("sudo product-descriptors", texts[0])
+        self.assertIn("[critical]", texts[1])
+        self.assertIn("escalated", texts[1])
+        self.host.fds = self.gateway(100)
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(3, len(texts), texts)
+        self.assertIn("resolved", texts[2])
+
+    def test_a_release_slot_at_85_percent_of_its_limit_goes_critical(self):
+        slot = [{"unit": "shop@a.service", "pid": 5151, "open": 55706, "limit": 65536}]
+        for _ in range(2):
+            self.host.fds = slot
+            self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("[critical]", texts[0])
+        self.assertIn("shop@a.service holds 55706 of its 65536 descriptors", texts[0])
+
+    def test_a_gateway_below_half_its_limit_never_alerts(self):
+        for open_ in [100, 490, 499, 300] * 5:
+            self.host.fds = self.gateway(open_)
+            self.tick()
+        self.assertEqual([], self.stub.texts())
+
     def test_memory_pressure_needs_five_checks(self):
         self.host.pressure = 12.0
         self.tick(4)
@@ -380,9 +420,26 @@ class RoleTemplates(unittest.TestCase):
     def test_the_ping_drop_in_runs_as_root_so_it_can_read_the_env_file(self):
         self.assertIn("ExecStopPost=+", self.read("templates", "50-alert-ping.conf.j2"))
 
+    def test_the_descriptor_record_is_written_as_root_and_its_failure_does_not_stop_the_check(self):
+        self.assertIn("ExecStartPre=-+/usr/local/bin/{{ lagrange_product }}-descriptors record {{ lagrange_alert_state_dir }}/descriptors.json", self.read("templates", "product-watch.service.j2"))
+
     def test_the_healthchecks_upsert_is_keyed_on_the_check_name(self):
         self.assertIn("unique: [name]", self.read("tasks", "healthchecks.yml"))
 
+
+
+class DescriptorRecord(unittest.TestCase):
+    def test_a_fresh_descriptor_record_is_read_and_a_stale_or_missing_one_is_not(self):
+        with tempfile.TemporaryDirectory() as state:
+            host = alert.Host(alert.Config({"LAGRANGE_ALERT_STATE_DIR": state}))
+            self.assertEqual([], host.descriptors(1000))
+            path = os.path.join(state, "descriptors.json")
+            rows = [{"unit": "ex-sandbox-gateway.service", "pid": 7, "open": 12, "limit": 65536}]
+            with open(path, "w") as handle:
+                json.dump(rows, handle)
+            os.utime(path, (1000, 1000))
+            self.assertEqual(rows, host.descriptors(1060))
+            self.assertEqual([], host.descriptors(1000 + 181))
 
 
 class DeployMarker(unittest.TestCase):

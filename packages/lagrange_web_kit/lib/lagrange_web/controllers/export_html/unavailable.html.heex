@@ -1,0 +1,19 @@
+<main id="export-unavailable" class="mx-auto max-w-xl px-4 py-16">
+  <%= case @reason do %>
+    <% :expired -> %>
+      <h1 class="text-2xl font-bold">{gettext("This export link has expired")}</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        {gettext("A link works for 24 hours. Write to support for a new export.")}
+      </p>
+    <% :refused -> %>
+      <h1 class="text-2xl font-bold">{gettext("This export is not available to you")}</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        {gettext("Sign in with the address the export was mailed to.")}
+      </p>
+    <% :failed -> %>
+      <h1 class="text-2xl font-bold">{gettext("The archive cannot be fetched right now")}</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        {gettext("Try the link again in a few minutes.")}
+      </p>
+  <% end %>
+</main>

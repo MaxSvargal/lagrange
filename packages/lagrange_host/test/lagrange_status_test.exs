@@ -21,7 +21,13 @@ defmodule LagrangeHost.LagrangeStatusTest do
       ~s({"checked_at": "#{now}", "changed": 0, "failed": 0})
     )
 
-    stub(bin, "systemctl", "exit 0")
+    stub(bin, "systemctl", """
+    case "$1" in
+      is-active) echo active ;;
+      show) printf 'LoadState=loaded\\nActiveState=active\\nSubState=running\\nNRestarts=0\\n' ;;
+    esac
+    exit 0
+    """)
 
     stub(
       bin,
@@ -47,7 +53,8 @@ defmodule LagrangeHost.LagrangeStatusTest do
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"LAGRANGE_ROOT", ctx.root},
         {"LAGRANGE_STATE", ctx.state},
-        {"LAGRANGE_PRODUCT", "product"}
+        {"LAGRANGE_PRODUCT", "product"},
+        {"LAGRANGE_GATEWAY_UNIT", "gateway.service"}
       ],
       stderr_to_stdout: true
     )
@@ -58,9 +65,28 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert {out, 0} = status(ctx)
       assert out =~ "ok release serving=aaa111 previous=bbb222"
       assert out =~ "ok units none failed"
+      assert out =~ "ok gateway gateway.service active (running), 0 restarts"
       assert out =~ "ok backup:backup-tenants"
       assert out =~ "ok drift"
       assert out =~ "ok volume:root 60% free"
+    end
+
+    @tag scenario: "deployment/FR-198/S4"
+    @tag subject: "deployment/FR-198/S4/an-inactive-ready-unit-fails-and-names-itself"
+    test "a ready unit that is not active fails and says Caddy stays stopped", ctx do
+      stub(ctx.bin, "systemctl", ~s(test "$1" = is-active && echo activating; exit 3))
+
+      assert {out, 1} = status(ctx)
+
+      assert out =~
+               "fail ready product-ready is activating; Caddy stays stopped until it is active"
+    end
+
+    @tag scenario: "deployment/FR-198/S4"
+    @tag subject: "deployment/FR-198/S4/an-active-ready-unit-is-ok"
+    test "an active ready unit is ok", ctx do
+      assert {out, 0} = status(ctx)
+      assert out =~ "ok ready"
     end
 
     test "S2: a failing backup signal is named with its detail, the last one deciding", ctx do
@@ -108,18 +134,22 @@ defmodule LagrangeHost.LagrangeStatusTest do
     end
   end
 
-  describe "deployment/FR-099: a host script reads an old framework variable for the window" do
-    test "S3: AXONN_ROOT is read and one line names LAGRANGE_ROOT", ctx do
+  describe "deployment/FR-099/S3" do
+    @describetag scenario: "deployment/FR-099/S3"
+
+    @tag subject: "deployment/FR-099/S3"
+    test "AXONN_ROOT names no root", ctx do
       env = [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"AXONN_ROOT", ctx.root},
+        {"LAGRANGE_ROOT", nil},
         {"LAGRANGE_STATE", ctx.state},
         {"LAGRANGE_PRODUCT", "product"}
       ]
 
-      assert {out, 0} = System.cmd("python3", ["-I", @script], env: env, stderr_to_stdout: true)
-      assert out =~ "ok release serving=aaa111"
-      assert [_] = Regex.scan(~r/set LAGRANGE_ROOT/, out)
+      {out, _} = System.cmd("python3", ["-I", @script], env: env, stderr_to_stdout: true)
+      refute out =~ "serving=aaa111"
+      refute out =~ "AXONN_ROOT"
     end
   end
 end

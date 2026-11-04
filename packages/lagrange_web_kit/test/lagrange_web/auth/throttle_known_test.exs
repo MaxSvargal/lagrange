@@ -33,7 +33,7 @@ defmodule LagrangeWeb.Auth.ThrottleKnownTest do
   @tag scenario: "platform/FR-083/S4"
   test "a browser's old cookie is read and written back under the product's name" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      Lagrange.Platform => [product_name: "Acme"]
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
     conn =

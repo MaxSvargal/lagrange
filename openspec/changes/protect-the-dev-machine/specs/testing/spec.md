@@ -1,0 +1,53 @@
+## ADDED Requirements
+
+### Requirement: `testing/FR-945` — a heavy run refuses a full Docker disk before its first step
+
+A heavy run that uses Docker SHALL, once it holds the machine's turn and before its first step, read the Docker VM's free disk, and SHALL refuse to start below the floor, printing the free space, the floor and the command that shows what to clean. The floor SHALL default to 3 GB and SHALL be set by `.gatehouse.exs`. When Docker is not running, the run SHALL skip the check and print that it did.
+
+#### Scenario: a full disk {#testing/FR-945/S1}
+- **GIVEN** a Docker VM with 807 MB free and the default floor
+- **WHEN** `mix prepush` takes its turn
+- **THEN** it exits non-zero naming 807 MB, the 3 GB floor and `docker system df`, and no step has started
+
+#### Scenario: enough disk {#testing/FR-945/S2}
+- **GIVEN** a Docker VM with 5 GB free
+- **WHEN** `mix prepush` takes its turn
+- **THEN** its steps run
+
+#### Scenario: no Docker {#testing/FR-945/S3}
+- **GIVEN** Docker is not running
+- **WHEN** a heavy run that uses Docker takes its turn
+- **THEN** it prints that the disk check was skipped, and the run's own Docker steps report Docker's absence
+
+#### Scenario: a configured floor {#testing/FR-945/S4}
+- **GIVEN** `.gatehouse.exs` sets the floor to 10 GB and the VM has 5 GB free
+- **WHEN** `mix prepush` takes its turn
+- **THEN** it refuses naming the 10 GB floor
+
+### Requirement: `testing/FR-946` — a Sobelow skip names the code it skips
+
+The Sobelow step SHALL skip a finding only when a row of the project's skip table names its check, its file and the trimmed text of its flagged line, with a reason. The step SHALL fail a project whose `.sobelow-skips` is non-empty, naming the table that replaces it.
+
+#### Scenario: lines inserted above {#testing/FR-946/S1}
+- **GIVEN** a skipped `binary_to_term` finding
+- **WHEN** ten lines are inserted above it
+- **THEN** the step still passes
+
+#### Scenario: the flagged line edited {#testing/FR-946/S2}
+- **GIVEN** a skipped finding
+- **WHEN** its flagged line is changed
+- **THEN** the step fails naming the check, the file and the new line number
+
+#### Scenario: another check on the same line {#testing/FR-946/S3}
+- **GIVEN** a row skipping one check on a line
+- **WHEN** a different check flags the same line
+- **THEN** the step fails naming that check
+
+#### Scenario: a row without a reason {#testing/FR-946/S4}
+- **WHEN** a skip row has no reason
+- **THEN** the step fails naming the row
+
+#### Scenario: the old file {#testing/FR-946/S5}
+- **GIVEN** a project with a non-empty `.sobelow-skips`
+- **WHEN** the step runs
+- **THEN** it fails naming `.sobelow-skips.tsv` and `mix gatehouse.sobelow.migrate`

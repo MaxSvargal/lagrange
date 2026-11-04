@@ -1,7 +1,7 @@
 defmodule Lagrange.Resource.PlatformRepo do
   @moduledoc """
   The one repo every persisted resource on the platform writes through, named
-  by `config :lagrange_resource, :repo` (`platform/FR-004`).
+  by `config :lagrange_kernel, :repo` (`platform/FR-004`).
 
   Otherwise `repo(...)` would appear once in each of 26 resource
   files and nowhere else. Twenty-six agreeing lines are not one line -- the
@@ -43,7 +43,7 @@ defmodule Lagrange.Resource.PlatformRepo do
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [AshPostgres.DataLayer]
 
-  @repo Application.compile_env(:lagrange_resource, :repo)
+  @repo Application.compile_env(:lagrange_kernel, :repo)
 
   postgres do
     repo(@repo)

@@ -1,0 +1,79 @@
+defmodule Lagrange.Product.Runtime do
+  @moduledoc """
+  The platform's settings as a product's `runtime.exs` reads them (`platform/FR-087`).
+
+      for {app, opts} <- Lagrange.Product.Runtime.config(MyProduct.Product, config_env()),
+          do: config(app, opts)
+
+  The rows are `Lagrange.Product.Names`'. An empty or whitespace-only variable counts as
+  unset, since a host's environment file writes a variable it has no value for as empty. A row whose variable is
+  unset is left out, so what `config/*.exs` or a package's default says still holds.
+  """
+  @moduledoc tier: :extension
+
+  alias Lagrange.Product.Names
+
+  @doc """
+  What to `config` for `product` in `env`, as `{app, options}`. Raises naming each variable
+  a row requires in `env` and the environment does not hold.
+  """
+  @spec config(module(), atom()) :: [{atom(), keyword()}]
+  def config(product, env) do
+    product |> Names.app() |> load()
+    rows = Enum.filter(Names.rows(product), &(&1.variable && env not in &1.not_in))
+    values = for row <- rows, value = read(row), value != nil, do: {row.setting, value}
+
+    missing!(rows, values, env)
+
+    values
+    |> Enum.group_by(fn {{app, _key, _option}, _value} -> app end)
+    |> Enum.map(fn {app, held} -> {app, nest(held)} end)
+  end
+
+  defp read(%{variable: variable, parse: parse}) do
+    value = Lagrange.Env.get(variable)
+
+    cond do
+      is_nil(value) or String.trim(value) == "" -> nil
+      is_function(parse, 1) -> parse.(value)
+      true -> value
+    end
+  end
+
+  defp missing!(rows, values, env) do
+    set = Enum.map(values, &elem(&1, 0))
+
+    case for(row <- rows, env in row.required_in, row.setting not in set, do: row.variable) do
+      [] ->
+        :ok
+
+      missing ->
+        raise ArgumentError,
+              "environment variable #{Enum.join(Enum.uniq(missing), ", ")} is missing; " <>
+                "#{inspect(env)} requires it."
+    end
+  end
+
+  defp nest(held) do
+    held
+    |> Enum.group_by(fn {{_app, key, _option}, _value} -> key end)
+    |> Enum.flat_map(fn
+      {nil, options} ->
+        Enum.map(options, fn {{_app, nil, option}, value} -> {option, value} end)
+
+      {key, options} ->
+        [{key, Enum.map(options, fn {{_, _, option}, value} -> {option, value} end)}]
+    end)
+  end
+
+  defp load(app, seen \\ MapSet.new()) do
+    _loaded_or_not = Application.load(app)
+
+    app
+    |> Application.spec(:applications)
+    |> List.wrap()
+    |> Enum.reduce(MapSet.put(seen, app), fn dependency, seen ->
+      if dependency in seen, do: seen, else: load(dependency, seen)
+    end)
+  end
+end

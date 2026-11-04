@@ -111,4 +111,26 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     assert text =~ "https://admin.example.com/observability"
     refute text =~ "PermitRootLogin"
   end
+
+  @tag :tmp_dir
+  test "the notification's link stays absolute with no admin host set", %{tmp_dir: dir} do
+    path = Path.join(dir, "drift.json")
+
+    File.write!(path, ~s({"changed": 0, "failed": 0, "findings": []}))
+
+    chat()
+    with_config(:lagrange_observability, drift_path: path)
+
+    with_config(:lagrange_kernel,
+      admin_base_url: nil,
+      identity_base_url: "https://studio.example.com/"
+    )
+
+    alert = fire("host.drift")
+
+    assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
+
+    assert_received {:telegram, %{"text" => text}}
+    assert text =~ "https://admin.studio.example.com/observability"
+  end
 end

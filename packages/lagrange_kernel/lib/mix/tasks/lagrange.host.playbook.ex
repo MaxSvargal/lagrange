@@ -7,7 +7,9 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
   extensions the product registers (`deployment/FR-095`): the kernel's roles, each registered
   extension's, each library's, then the product's own from its `roles.exs`. The variables
   file reads the framework's `services.env` with the product's overrides merged over it
-  (`deployment/FR-053`).
+  (`deployment/FR-053`), and holds the variables the product's name table lists
+  (`deployment/FR-122`). The provisioner role the `names` section declares reaches the
+  playbook as `lagrange_provisioner_role` (`deployment/FR-199`).
 
       mix lagrange.host.playbook [--check]
 
@@ -49,16 +51,31 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
     pins =
       if File.regular?(services), do: LagrangeHost.Playbook.pins(File.read!(services)), else: []
 
+    {variables, named} = named_by_the_table()
+
     files =
       LagrangeHost.Playbook.derive(
         config,
         root,
         registered,
         LagrangeHost.Playbook.package_dirs(),
-        pins
+        pins,
+        variables,
+        named
       )
 
     {LagrangeHost.Playbook.dir(config, root), files}
+  end
+
+  defp named_by_the_table do
+    case Lagrange.Config.fetch_env(:lagrange_kernel, :product) do
+      {:ok, product} ->
+        {Lagrange.Product.Names.variables(product),
+         %{"lagrange_provisioner_role" => Lagrange.Product.Names.table(product).provisioner_role}}
+
+      :error ->
+        {[], %{}}
+    end
   end
 
   defp check(dir, files) do

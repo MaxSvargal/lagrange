@@ -6,6 +6,15 @@ defmodule Lagrange.Product.WiringTest do
   alias Lagrange.Product.Upgrade.Layout
   alias Lagrange.Product.Wiring
 
+  defmodule Departing do
+    @moduledoc false
+    use Lagrange.Product
+
+    departures do
+      departure(:contexts, "Kept")
+    end
+  end
+
   @checkout Path.expand("../../../../..", __DIR__)
 
   @lagrange ~S[System.get_env("LAGRANGE_PATH") || Path.join(__DIR__, "deps/lagrange")]
@@ -32,7 +41,7 @@ defmodule Lagrange.Product.WiringTest do
 
     @lagrange elem(Code.eval_file("../../lagrange.exs", __DIR__), 0)
 
-    def project, do: [app: :product_app, deps: deps()]
+    def project, do: [app: :product_app, deps: deps(), aliases: [test: "test --no-start"]]
 
     defp deps do
       [
@@ -65,7 +74,7 @@ defmodule Lagrange.Product.WiringTest do
 
   for path <- framework_configs, do: import_config(path)
 
-  config :lagrange_resource, repo: ProductApp.Repo
+  config :lagrange_kernel, repo: ProductApp.Repo
 
   import_config "\#{config_env()}.exs"
   """
@@ -108,6 +117,12 @@ defmodule Lagrange.Product.WiringTest do
 
     def framework, do: Path.expand(elem(Code.eval_file("lagrange.exs", @root), 0))
     def copied, do: [".gatehouse.exs", "lagrange.exs"]
+  end
+  """
+
+  @definition """
+  defmodule ProductApp.Product do
+    use Lagrange.Product
   end
   """
 
@@ -155,8 +170,45 @@ defmodule Lagrange.Product.WiringTest do
   end
 
   @tag scenario: "platform/FR-079/S2"
+  @tag subject: "platform/FR-079/S2/task-compiles-the-product"
+  test "the task compiles the product it upgrades, from the product's directory", %{
+    tmp_dir: tmp
+  } do
+    product = Path.join(tmp, "compiled")
+
+    write(product, %{
+      "mix.exs" => """
+      defmodule CompiledProduct.MixProject do
+        use Mix.Project
+
+        def project, do: [app: :compiled_product, version: "0.1.0", deps: [], prune_code_paths: false]
+      end
+      """,
+      "lib/compiled_product.ex" => "defmodule CompiledProduct do\nend\n"
+    })
+
+    beam =
+      Path.join(
+        product,
+        "_build/#{Mix.env()}/lib/compiled_product/ebin/Elixir.CompiledProduct.beam"
+      )
+
+    paths = :code.get_path()
+    on_exit(fn -> :code.set_path(paths) end)
+
+    ExUnit.CaptureIO.capture_io(fn ->
+      Mix.Project.in_project(:compiled_product, product, fn _ ->
+        Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"])
+      end)
+    end)
+
+    assert File.exists?(beam)
+  end
+
+  @tag scenario: "platform/FR-079/S2"
   test "the upgrade moves a Reelsberry-shaped product off lagrange.exs, writing only product-owned keys",
        %{product: product} do
+    write(product, %{"apps/product_app/lib/product_app/product.ex" => @definition})
     before = File.cd!(product, fn -> configs() end)
     refute Wiring.findings(product) == []
 
@@ -176,15 +228,16 @@ defmodule Lagrange.Product.WiringTest do
              ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("../../deps/lagrange", __DIR__)|
 
     helper = File.read!(Path.join(product, "apps/product_app/test/test_helper.exs"))
-    assert helper =~ "LagrangeTestKit.migration_paths()"
+    assert helper =~ "LagrangeTestKit.start_platform(product: ProductApp.Product)"
     refute helper =~ "lagrange ="
+    assert mix =~ ~s|test: "test --no-start"|
 
     gatehouse = File.read!(Path.join(product, ".gatehouse.exs"))
     refute gatehouse =~ "lagrange.exs"
     assert gatehouse =~ ~s|System.get_env("LAGRANGE_PATH") \|\| "deps/lagrange"|
 
     promoted = File.read!(Path.join(product, "apps/product_app/test/promoted/template_test.exs"))
-    assert promoted =~ ~s|Lagrange.Product.framework_root() \|> Path.join("packages")|
+    assert promoted =~ ~r/Lagrange\.Product\.framework_root\(\)\s+\|> Path\.join\("packages"\)/
     assert promoted =~ "~w(.gatehouse.exs)"
 
     release = File.read!(Path.join(product, "apps/product_app/lib/product_app/release.ex"))
@@ -200,7 +253,7 @@ defmodule Lagrange.Product.WiringTest do
           [:lagrange_engine, :ash_domains],
           [:lagrange_kernel, Lagrange.Tenancy.Tenant],
           [:lagrange_storage, Lagrange.Assets.Asset],
-          [:lagrange_resource, :repo],
+          [:lagrange_kernel, :repo],
           [:lagrange_resource, :tenant_source],
           [:lagrange_kernel, Lagrange.Tenancy.Lifecycle],
           [:lagrange_engine, Lagrange.Engine, :store]
@@ -208,7 +261,7 @@ defmodule Lagrange.Product.WiringTest do
       assert get_in(after_[env], key) == get_in(before[env], key), "#{env} #{inspect(key)}"
     end
 
-    assert get_in(after_.test, [:lagrange_resource, :repo]) == ProductApp.Repo
+    assert get_in(after_.test, [:lagrange_kernel, :repo]) == ProductApp.Repo
     assert get_in(after_.test, [:lagrange_kernel, Lagrange.Platform.TestRepo]) == nil
     assert get_in(after_.test, [:lagrange_kernel, Lagrange.Webhooks]) == nil
 
@@ -218,7 +271,7 @@ defmodule Lagrange.Product.WiringTest do
     config = File.read!(Path.join(product, "config/config.exs"))
     refute config =~ ~r/AXONN_|TestRepo|TestSupport|Fixture/
     assert length(String.split(config, "\n")) - length(String.split(@config, "\n")) < 30
-    assert File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
+    refute File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
   end
 
   @tag scenario: "platform/FR-079/S4"
@@ -235,18 +288,72 @@ defmodule Lagrange.Product.WiringTest do
       """
     })
 
-    File.cd!(product, fn ->
-      Igniter.new()
-      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
-      |> Igniter.do_or_dry_run(yes: true)
-    end)
+    config = File.read!(Path.join(product, "config/config.exs"))
+    {stderr, status} = upgrade_exit(product)
 
+    assert status == {:shutdown, 1}
+    assert stderr =~ "#{locator}:2 names lagrange.exs, which the upgrade removes"
     assert File.exists?(Path.join(product, "lagrange.exs"))
+    assert File.read!(Path.join(product, "config/config.exs")) == config
 
-    assert [
-             {"lagrange.exs", 1, _checkout},
-             {^locator, 2, "names lagrange.exs, which the upgrade removes"}
-           ] = Wiring.findings(product)
+    assert {locator, 2, "names lagrange.exs, which the upgrade removes"} in Wiring.findings(
+             product
+           )
+  end
+
+  @tag subject: "platform/FR-090/own-work-in-a-helper-fails"
+  test "a helper with work of its own exits non-zero, names the line and writes nothing", %{
+    product: product
+  } do
+    helper = """
+    ExUnit.configure(max_cases: 1)
+    LagrangeTestKit.start(after: fn -> ProductApp.Seeds.run() end)
+    """
+
+    write(product, %{
+      "apps/product_app/lib/product_app/product.ex" => @definition,
+      "apps/product_app/test/test_helper.exs" => helper
+    })
+
+    config = File.read!(Path.join(product, "config/config.exs"))
+    {stderr, status} = upgrade_exit(product)
+
+    assert status == {:shutdown, 1}
+    assert stderr =~ "apps/product_app/test/test_helper.exs:2"
+    assert File.read!(Path.join(product, "apps/product_app/test/test_helper.exs")) == helper
+    assert File.read!(Path.join(product, "config/config.exs")) == config
+    assert File.exists?(Path.join(product, "lagrange.exs"))
+  end
+
+  @tag subject: "platform/FR-090/an-upgrade-with-nothing-left-returns"
+  test "the upgrade returns when no source names lagrange.exs", %{product: product} do
+    ExUnit.CaptureIO.capture_io(fn -> upgrade(product) end)
+
+    refute File.exists?(Path.join(product, "lagrange.exs"))
+    assert Wiring.findings(product) == []
+  end
+
+  # The task compiles first, and Mix holds that "already ran" per project. These runs stay
+  # in the suite's project, whose compile from a product's directory would prune the suite's
+  # code paths, so it runs here from the suite's own directory. The product's own compile
+  # has its test below.
+  defp upgrade(product) do
+    Mix.Task.run("compile")
+    File.cd!(product, fn -> Mix.Tasks.LagrangeKernel.Upgrade.run(["old", "new", "--yes"]) end)
+  end
+
+  defp upgrade_exit(product) do
+    parent = self()
+
+    stderr =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        ExUnit.CaptureIO.capture_io(fn ->
+          send(parent, {:exit, catch_exit(upgrade(product))})
+        end)
+      end)
+
+    assert_received {:exit, status}
+    {stderr, status}
   end
 
   @forms [
@@ -365,7 +472,7 @@ defmodule Lagrange.Product.WiringTest do
   end
 
   @tag scenario: "platform/FR-079/S5"
-  test "an app reaching observability through model access keeps its domains in test", %{
+  test "an app reaching observability through model access writes no domain row", %{
     product: product
   } do
     write(product, %{
@@ -380,10 +487,7 @@ defmodule Lagrange.Product.WiringTest do
 
     after_ = File.cd!(product, fn -> configs() end)
 
-    assert get_in(after_.test, [:lagrange_observability, :ash_domains]) == [
-             Lagrange.Observability
-           ]
-
+    assert get_in(after_.test, [:lagrange_observability, :ash_domains]) == nil
     assert get_in(after_.prod, [:lagrange_observability, :ash_domains]) == nil
   end
 
@@ -419,6 +523,281 @@ defmodule Lagrange.Product.WiringTest do
   defp configs do
     for env <- [:dev, :test, :prod], into: %{} do
       {env, Config.Reader.read!("config/config.exs", env: env)}
+    end
+  end
+
+  describe "testing/FR-920/S3" do
+    @describetag scenario: "testing/FR-920/S3"
+
+    setup do
+      root = Path.join(System.tmp_dir!(), "wiring-#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(root) end)
+      {:ok, root: root}
+    end
+
+    @tag subject: "testing/FR-920/S3/test-alias-no-start"
+    test "a suite with no test alias passing --no-start is named by its file", %{root: root} do
+      on_kit = "LagrangeTestKit.start_platform(product: Held.Product)\n"
+
+      write(root, %{
+        "apps/held/test/test_helper.exs" => on_kit,
+        "apps/held/mix.exs" => ~S'def aliases, do: [test: "test --no-start"]',
+        "apps/listed/test/test_helper.exs" => on_kit,
+        "apps/listed/mix.exs" => ~S'def aliases, do: [test: ["ecto.create", "test --no-start"]]',
+        "apps/bare/test/test_helper.exs" => on_kit,
+        "apps/bare/mix.exs" => ~S'def aliases, do: [precommit: "gatehouse.precommit"]',
+        "apps/requiring/test/test_helper.exs" =>
+          ~S'Code.require_file("../../bare/test/test_helper.exs", __DIR__)',
+        "apps/requiring/mix.exs" => ~S'def aliases, do: [test: "test --no-start"]',
+        "mix.exs" => ~S'def aliases, do: [test: &test_each_app/1]'
+      })
+
+      assert [{"apps/bare/mix.exs", 1, message}] = Wiring.findings(root)
+      assert message =~ "--no-start"
+    end
+
+    @tag subject: "testing/FR-920/S3/function-alias"
+    test "a test alias naming a function is read through that function", %{root: root} do
+      on_kit = "LagrangeTestKit.start_platform(product: Held.Product)\n"
+
+      write(root, %{
+        "apps/run/test/test_helper.exs" => on_kit,
+        "apps/run/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", ["--no-start" | args])
+        """,
+        "apps/rerun/test/test_helper.exs" => on_kit,
+        "apps/rerun/mix.exs" => ~S"""
+        def aliases, do: [test: [&suite/1]]
+
+        defp suite(args) do
+          if "--no-compile" in args, do: Mix.Task.run("loadpaths", ["--no-deps-check"])
+          Mix.Task.rerun("my.container", ["--suite-dir", __DIR__, "--no-start" | args])
+        end
+        """,
+        "apps/starting/test/test_helper.exs" => on_kit,
+        "apps/starting/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", args)
+        """,
+        "apps/asking/test/test_helper.exs" => on_kit,
+        "apps/asking/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+
+        defp suite(args) do
+          if "--no-start" in args, do: IO.puts("not starting")
+          Mix.Task.run("test", args)
+        end
+        """,
+        "apps/elsewhere/test/test_helper.exs" => on_kit,
+        "apps/elsewhere/mix.exs" => ~S"""
+        def aliases, do: [test: &suite/1]
+        defp suite(args), do: Mix.Task.run("test", args)
+        defp other(args), do: Mix.Task.run("test", ["--no-start" | args])
+        """,
+        "apps/remote/test/test_helper.exs" => on_kit,
+        "apps/remote/mix.exs" => ~S"def aliases, do: [test: &Own.suite/1]"
+      })
+
+      assert [
+               "apps/asking/mix.exs",
+               "apps/elsewhere/mix.exs",
+               "apps/remote/mix.exs",
+               "apps/starting/mix.exs"
+             ] =
+               root |> Wiring.findings() |> Enum.map(&elem(&1, 0)) |> Enum.sort()
+    end
+
+    @tag subject: "testing/FR-920/S3/plain-exunit-keeps-its-start"
+    test "a suite on plain ExUnit needs no such alias, since its application must start", %{
+      root: root
+    } do
+      write(root, %{
+        "test/test_helper.exs" => "ExUnit.start()\n",
+        "mix.exs" => ~S'def aliases, do: [precommit: "gatehouse.precommit"]'
+      })
+
+      assert Wiring.findings(root) == []
+    end
+  end
+
+  describe "the product's shape (platform/FR-093)" do
+    setup do
+      root = Path.join(System.tmp_dir!(), "shape_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(root) end)
+
+      write(root, %{
+        "lib/product_app/product.ex" => product(""),
+        "lib/product_app/repo.ex" => """
+        defmodule ProductApp.Repo do
+          use Lagrange.Platform.Repo, otp_app: :product_app
+        end
+        """,
+        "lib/product_app/application.ex" =>
+          application("[{Lagrange.Platform, []}, ProductApp.Endpoint]"),
+        ".gatehouse.exs" => ~s([graph: [contexts: "contexts.exs"]]\n),
+        "CLAUDE.md" => "@AGENTS.md\n",
+        "AGENTS.md" => "# Agents\n"
+      })
+
+      %{root: root}
+    end
+
+    @tag subject: "platform/FR-093/the-standard-shape-has-no-findings"
+    test "the standard shape has no findings", %{root: root} do
+      assert Wiring.findings(root) == []
+    end
+
+    @tag scenario: "platform/FR-093/S1"
+    test "a definition module under another name names it and the standard name", %{root: root} do
+      File.rm!(Path.join(root, "lib/product_app/product.ex"))
+
+      write(root, %{
+        "lib/product_app/build/builder.ex" => """
+        defmodule ProductApp.Builder do
+          use Lagrange.Product
+        end
+        """
+      })
+
+      assert [{"lib/product_app/build/builder.ex", 2, message}] = Wiring.findings(root)
+      assert message =~ "ProductApp.Builder"
+      assert message =~ "ProductApp.Product at lib/product_app/product.ex"
+    end
+
+    @tag subject: "platform/FR-093/the-right-name-at-the-wrong-path"
+    test "the right name at the wrong path is a finding, in an umbrella too", %{root: root} do
+      File.rm_rf!(Path.join(root, "lib"))
+
+      write(root, %{
+        "apps/product_app/lib/product_app/definition/product.ex" => """
+        defmodule ProductApp.Product do
+          use Lagrange.Product
+        end
+        """
+      })
+
+      assert [{"apps/product_app/lib/product_app/definition/product.ex", 2, message}] =
+               Wiring.findings(root)
+
+      assert message =~ "apps/product_app/lib/product_app/product.ex"
+    end
+
+    @tag scenario: "platform/FR-093/S2"
+    test "a child kept with a reason is not named; one without is", %{root: root} do
+      write(root, %{
+        "lib/product_app/application.ex" =>
+          application("[Kept.Cache, {Other.Worker, name: Other}]"),
+        "lib/product_app/product.ex" =>
+          product(
+            ~s[departures do\n    departure Kept.Cache, "Owns the table the jobs fill"\n  end]
+          )
+      })
+
+      assert [{"lib/product_app/application.ex", _line, message}] = Wiring.findings(root)
+      assert message =~ "Other.Worker"
+      refute message =~ "Kept.Cache"
+    end
+
+    @tag subject: "platform/FR-093/every-way-a-child-list-is-written"
+    test "every way a child list is written is read", %{root: root} do
+      write(root, %{
+        "lib/product_app/application.ex" => """
+        defmodule ProductApp.Application do
+          use Application
+
+          def start(_type, _args) do
+            :ok = warn()
+            release_children() |> Supervisor.start_link(strategy: :one_for_one)
+          end
+
+          def release_children, do: children() ++ optional()
+
+          defp children do
+            [Listed.One, Supervisor.child_spec({Spec.Two, []}, id: :two), guarded(Wrapped.Three) | tail()]
+          end
+
+          defp tail, do: Lagrange.Product.Extra.children(Repo, [Domain.NotAChild])
+
+          defp optional do
+            if enabled?(), do: [Branch.Four], else: []
+          end
+        end
+        """
+      })
+
+      names = for {_path, _line, message} <- Wiring.findings(root), do: message
+
+      for child <- ~w(Listed.One Spec.Two Wrapped.Three Branch.Four) do
+        assert Enum.any?(names, &(&1 =~ child)), child
+      end
+
+      assert length(names) == 4
+    end
+
+    @tag subject: "platform/FR-093/contexts-agent-document-repo-options"
+    test "the contexts location, the agent document and the repo's options", %{root: root} do
+      write(root, %{
+        ".gatehouse.exs" => ~s([\n  graph: [contexts: "ops/contexts.exs"]\n]\n),
+        "CLAUDE.md" => "# Its own text\n",
+        "lib/product_app/repo.ex" => """
+        defmodule ProductApp.Repo do
+          use Lagrange.Platform.Repo, otp_app: :product_app, pool_size: 3
+        end
+        """
+      })
+
+      assert [
+               {".gatehouse.exs", 2, contexts},
+               {"CLAUDE.md", 1, agent_doc},
+               {"lib/product_app/repo.ex", 2, repo}
+             ] = Wiring.findings(root)
+
+      assert contexts =~ "ops/contexts.exs"
+      assert agent_doc =~ "@AGENTS.md"
+      assert repo =~ "pool_size"
+
+      write(root, %{
+        "lib/product_app/product.ex" =>
+          product(~s"""
+          departures do
+              departure :contexts, "One hundred and sixty seven lines"
+              departure :agent_doc, "Written for one reader"
+              departure :repo, "Pool sized by the host"
+            end
+          """)
+      })
+
+      assert Wiring.findings(root) == []
+    end
+
+    @tag subject: "platform/FR-093/a-departure-compiles-onto-the-definition"
+    test "a departure compiles onto the definition" do
+      assert [%Lagrange.Product.Departure{subject: :contexts, reason: "Kept"}] =
+               Spark.Dsl.Extension.get_entities(__MODULE__.Departing, [:departures])
+    end
+
+    defp product(body) do
+      """
+      defmodule ProductApp.Product do
+        use Lagrange.Product
+
+        #{body}
+      end
+      """
+    end
+
+    defp application(children) do
+      """
+      defmodule ProductApp.Application do
+        use Application
+
+        def start(_type, _args) do
+          children = #{children}
+          Supervisor.start_link(children, strategy: :one_for_one)
+        end
+      end
+      """
     end
   end
 

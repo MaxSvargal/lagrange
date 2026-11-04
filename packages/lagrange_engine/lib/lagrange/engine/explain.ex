@@ -86,7 +86,7 @@ defmodule Lagrange.Engine.Explain do
     body =
       if declared == [],
         do: ["Declares no option; every default applies.\n"],
-        else: Enum.map(declared, fn {option, value} -> line(option, value, reads) end)
+        else: Enum.map(declared, fn {option, value} -> line(role, option, value, reads) end)
 
     ["\n## #{role.name}: #{role.label}\n\n", description(role.description), body]
   end
@@ -107,7 +107,13 @@ defmodule Lagrange.Engine.Explain do
         do: {option, value}
   end
 
-  defp line(option, value, reads) do
+  defp line(role, %{reader: nil} = option, _value, _reads) do
+    raise ArgumentError,
+          "`#{option.concern}.#{RoleOptions.key(option)}` of role `#{role.name}` has no reader: " <>
+            "`config :lagrange_engine, :readers` names none for it"
+  end
+
+  defp line(_role, option, value, reads) do
     {module, function, arity} = option.reader
     own = Enum.filter(reads, &(&1.option == option.name))
 

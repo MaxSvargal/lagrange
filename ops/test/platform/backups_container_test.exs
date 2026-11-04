@@ -14,7 +14,7 @@ defmodule Axonn.Platform.BackupsContainerTest do
 
   setup_all do
     {out, code} =
-      LagrangeHost.DockerDisk.one_at_a_time(fn ->
+      Gatehouse.HeavyRun.turn("backups scenario", fn ->
         {_built, 0} =
           System.cmd(
             "docker",
@@ -138,6 +138,9 @@ defmodule Axonn.Platform.BackupsContainerTest do
       assert f["refusal_#{kind}_exit"] == "1", log
       assert f["refusal_#{kind}"] =~ "demo.service is running", log
     end
+
+    assert f["refusal_slot_exit"] == "1", log
+    assert f["refusal_slot"] =~ "shop@b.service is running", log
   end
 
   @tag subject: "LagrangeHost/restore-drill-under-write-load"
@@ -171,6 +174,15 @@ defmodule Axonn.Platform.BackupsContainerTest do
     assert f["dumps_signal"] =~
              "signal=product-dumps state=fail detail=dump failed for shop",
            log
+  end
+
+  @tag subject: "deployment/FR-145/S4"
+  test "deployment/FR-145/S4 -- a dump for one product leaves the broken other", %{
+    facts: f,
+    log: log
+  } do
+    assert f["dumps_one_exit"] == "0", log
+    assert f["dumps_one_files"] == "demo_prod.dump", log
   end
 
   @tag subject: "LagrangeHost/restore-drill-scratch-pushes-nothing"

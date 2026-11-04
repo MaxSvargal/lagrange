@@ -106,16 +106,6 @@ defmodule LagrangeHost.HostInventoryTest do
       assert :counters.get(counter, 1) == 2
     end
 
-    test "the converge reads the collections where they were installed", %{tmp_dir: root} do
-      config = product(root, @one)
-
-      {_exe, _args, opts} = LagrangeHost.converge(config, root)
-
-      assert {"ANSIBLE_COLLECTIONS_PATH", Path.join(root, "ops/ansible/.collections")} in opts[
-               :env
-             ]
-    end
-
     test "a failed install is not stamped", %{tmp_dir: root} do
       config = product(root, @one)
       write(root, "ops/ansible/requirements.yml", "collections: []\n")

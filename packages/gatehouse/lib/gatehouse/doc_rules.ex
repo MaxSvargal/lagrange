@@ -303,15 +303,7 @@ defmodule Gatehouse.DocRules do
     {_problems, count} = findings(docs, known?)
     file = fn key -> settings[key] && Path.join(root, settings[key]) end
 
-    if "--write" in argv do
-      if unenforced = file.(:unenforced),
-        do: File.write!(unenforced, lower_ceiling(File.read!(unenforced), count))
-
-      if bytes = file.(:bytes) do
-        sizes = Map.new(docs, fn {path, text} -> {path, byte_size(text)} end)
-        File.write!(bytes, lower_bytes(File.read!(bytes), sizes))
-      end
-    end
+    if "--write" in argv, do: lower(docs, count, file.(:unenforced), file.(:bytes))
 
     ceiling = if unenforced = file.(:unenforced), do: unenforced |> File.read!() |> read_ceiling()
     recorded = if count_file = file.(:count), do: count_file |> File.read!() |> read_count()
@@ -341,6 +333,15 @@ defmodule Gatehouse.DocRules do
         #{Enum.map_join(lines, "\n", &"  #{&1}")}
         Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`
         """)
+    end
+  end
+
+  defp lower(docs, count, unenforced, bytes) do
+    if unenforced, do: File.write!(unenforced, lower_ceiling(File.read!(unenforced), count))
+
+    if bytes do
+      sizes = Map.new(docs, fn {path, text} -> {path, byte_size(text)} end)
+      File.write!(bytes, lower_bytes(File.read!(bytes), sizes))
     end
   end
 

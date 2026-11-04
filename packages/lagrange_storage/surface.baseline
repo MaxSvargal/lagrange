@@ -44,7 +44,6 @@ product Lagrange.Storage.Confinement.check/2
 product Lagrange.Storage.Confinement.check_all/2
 product Lagrange.Storage.Content.media_type/1
 product Lagrange.Storage.Filesystem.planning_path/1
-product Lagrange.Storage.Filesystem.root/0
 product Lagrange.Storage.Objects.max_bytes/0
 product Lagrange.Storage.Objects.part_bytes/0
 product Lagrange.Storage.Objects.template_key/3
@@ -72,4 +71,4 @@ product Lagrange.Storage.Workspace.Session.whereis/1
 test-only Lagrange.Assets.Asset.origins/0
 test-only Lagrange.Storage.Repository.available?/0
 test-only Lagrange.Storage.Repository.generic_remedy/0
-env lib/lagrange/assets/asset.ex 2
+env lib/lagrange/assets/asset.ex 1

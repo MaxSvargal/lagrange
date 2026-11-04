@@ -25,6 +25,7 @@ if Code.ensure_loaded?(Igniter) do
       {:bcrypt_elixir, :log_rounds},
       {:lagrange_kernel, Lagrange.Tenancy.Tenant},
       {:lagrange_storage, Module.concat(["Lagrange.Assets.Asset"])},
+      {:lagrange_kernel, :repo},
       {:lagrange_resource, :repo},
       {:lagrange_resource, :tenant_source},
       {:lagrange_resource, :effects_outbox},
@@ -109,7 +110,7 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.rm(igniter, "lagrange.exs")
 
         true ->
-          Igniter.add_warning(
+          Igniter.add_issue(
             igniter,
             "lagrange.exs stays until these stop naming it; call Lagrange.Product.framework_root/0 instead:\n" <>
               Enum.join(callers, "\n")
@@ -131,8 +132,8 @@ if Code.ensure_loaded?(Igniter) do
           |> Igniter.format([path])
           |> append(apart)
 
-        {:warning, message} ->
-          Igniter.add_warning(igniter, "#{path}: #{message}")
+        {:unfinished, message} ->
+          Igniter.add_issue(igniter, message)
       end
     end
 
@@ -155,7 +156,7 @@ if Code.ensure_loaded?(Igniter) do
 
     @doc false
     @spec transform(Path.t(), String.t()) ::
-            {:ok, String.t(), %{Path.t() => String.t()}} | {:warning, String.t()}
+            {:ok, String.t(), %{Path.t() => String.t()}} | {:unfinished, String.t()}
     def transform(path, content) do
       with {:ok, content, apart} <- inline_config(path, content) do
         updated =
@@ -417,7 +418,7 @@ if Code.ensure_loaded?(Igniter) do
       with true <- config_file?(path),
            {:ok, ast} <- Sourceror.parse_string(content),
            wiring = wiring(statements(ast)),
-           true <- wiring != [] do
+           [first | _rest] <- wiring do
         own =
           replace_statements(content, fn node, _text ->
             if(node in wiring, do: :remove, else: :keep)
@@ -426,7 +427,6 @@ if Code.ensure_loaded?(Igniter) do
         case owned(path, content, own, wiring) do
           {:ok, per_env} ->
             {shared, apart} = place(per_env, path)
-            [first | _rest] = wiring
 
             content =
               replace_statements(content, fn node, _text ->
@@ -440,10 +440,11 @@ if Code.ensure_loaded?(Igniter) do
             {:ok, content, apart}
 
           {:error, message} ->
-            {:warning, message}
+            {:unfinished, "#{path}:#{Sourceror.get_line(first)} #{message}"}
         end
       else
         false -> {:ok, content, %{}}
+        [] -> {:ok, content, %{}}
         {:error, _parse} -> {:ok, content, %{}}
       end
     end
@@ -502,18 +503,9 @@ if Code.ensure_loaded?(Igniter) do
       try do
         {:ok,
          for env <- @envs do
-           packages = package_domains(env)
-           rows = @product_owned ++ for({app, _domains} <- packages, do: {app, :ash_domains})
-           domains = for {app, [_ | _] = list} <- packages, do: {app, [ash_domains: list]}
-           imported = Config.Reader.read!(probe, env: env)
-
-           framework =
-             if path == "config/config.exs",
-               do: Config.Reader.merge(domains, imported),
-               else: imported
-
+           framework = Config.Reader.read!(probe, env: env)
            product = Config.Reader.read!(own_probe, env: env)
-           {env, Enum.flat_map(rows, &missing(&1, framework, product))}
+           {env, Enum.flat_map(@product_owned, &missing(&1, framework, product))}
          end}
       rescue
         error -> {:error, "could not read its framework config: " <> Exception.message(error)}
@@ -521,58 +513,6 @@ if Code.ensure_loaded?(Igniter) do
         File.rm(probe)
         File.rm(own_probe)
       end
-    end
-
-    defp package_domains(env) do
-      checkout = Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange"
-
-      graph =
-        for mix <- Path.wildcard(Path.join(checkout, "packages/*/mix.exs")),
-            into: %{},
-            do: {mix |> Path.dirname() |> Path.basename(), mix |> File.read!() |> deps(env)}
-
-      named =
-        Enum.flat_map(["mix.exs" | Path.wildcard(Path.join(["apps", "*", "mix.exs"]))], fn mix ->
-          if File.regular?(mix), do: deps(File.read!(mix), env), else: []
-        end)
-
-      for package <- Enum.sort(closure(named, graph, MapSet.new())),
-          do:
-            {String.to_atom(package),
-             own_domains(Path.join([checkout, "packages", package]), package, env)}
-    end
-
-    defp deps(mix, env) do
-      for [_dep, name, opts] <- Regex.scan(~r/\{:(lagrange_\w+)\b([^{}]*)\}/, mix),
-          not (opts =~ ~r/\boptional:\s*true/),
-          only <- [Regex.run(~r/\bonly:\s*(\[[^\]]*\]|:\w+)/, opts, capture: :all_but_first)],
-          only == nil or ":#{env}" in List.flatten(Regex.scan(~r/:\w+/, hd(only))),
-          do: name
-    end
-
-    defp closure([], _graph, seen), do: seen
-
-    defp closure([package | rest], graph, seen) do
-      cond do
-        MapSet.member?(seen, package) ->
-          closure(rest, graph, seen)
-
-        Map.has_key?(graph, package) ->
-          closure(graph[package] ++ rest, graph, MapSet.put(seen, package))
-
-        true ->
-          closure(rest, graph, seen)
-      end
-    end
-
-    defp own_domains(dir, package, env) do
-      config = Path.join(dir, "config/config.exs")
-
-      if File.regular?(config) do
-        get_in(Config.Reader.read!(config, env: env), [String.to_atom(package), :ash_domains])
-      end
-    rescue
-      _unreadable -> nil
     end
 
     defp missing({app, key}, framework, product), do: missing({app, key, []}, framework, product)

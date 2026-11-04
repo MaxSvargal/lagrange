@@ -83,8 +83,6 @@
       tags: [drift]
     - role: alerting
       tags: [alerting]
-    - role: registry
-      tags: [registry]
   post_tasks:
     - name: The host carries the verification marker
       ansible.builtin.include_role:

@@ -125,6 +125,50 @@ defmodule Gatehouse.Tests.ClosureTest do
       assert affected(root, ["lib/shop/hosting/b.ex", "docs/readme.md"]) ==
                [{@a, "lib/shop/hosting/b.ex"}]
     end
+
+    test "a route names its module relative to the router scope's alias", %{root: root} do
+      File.mkdir_p!(Path.join(root, "lib/shop_web"))
+
+      File.write!(Path.join(root, "lib/shop_web/router.ex"), """
+      defmodule ShopWeb.Router do
+        scope "/", ShopWeb do
+          live "/studio", Live.StudioLive, :index
+
+          scope "/admin", Admin, as: :admin do
+            live "/", PanelLive, :index
+          end
+
+          scope "/", alias: false do
+            live "/other", Live.OtherLive, :index
+          end
+        end
+      end
+      """)
+
+      for {file, module} <- [
+            {"live/studio_live.ex", "ShopWeb.Live.StudioLive"},
+            {"live/other_live.ex", "ShopWeb.Live.OtherLive"},
+            {"admin/panel_live.ex", "ShopWeb.Admin.PanelLive"}
+          ] do
+        path = Path.join([root, "lib/shop_web", file])
+        File.mkdir_p!(Path.dirname(path))
+        File.write!(path, "defmodule #{module} do\nend\n")
+      end
+
+      studio = "test/shop_web/studio_test.exs"
+      File.mkdir_p!(Path.join(root, "test/shop_web"))
+
+      File.write!(Path.join(root, studio), """
+      defmodule ShopWeb.StudioTest do
+        use ExUnit.Case
+        test "mounts", do: assert(ShopWeb.Router)
+      end
+      """)
+
+      assert studio in selected(root, ["lib/shop_web/live/studio_live.ex"])
+      assert studio in selected(root, ["lib/shop_web/admin/panel_live.ex"])
+      refute studio in selected(root, ["lib/shop_web/live/other_live.ex"])
+    end
   end
 
   describe "recorded passes" do

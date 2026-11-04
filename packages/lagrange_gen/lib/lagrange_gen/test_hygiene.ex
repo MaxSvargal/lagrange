@@ -40,7 +40,9 @@ defmodule LagrangeGen.TestHygiene do
     },
     %{
       name: :put_env,
-      match: {:call, [{Application, :put_env}, {Application, :delete_env}]},
+      match:
+        {:call,
+         [{Application, :put_env}, {Application, :put_all_env}, {Application, :delete_env}]},
       trees: :tests,
       instead: "LagrangeTestKit.Config.with_config/2",
       hint: "or a `config:` tag",
@@ -108,6 +110,20 @@ defmodule LagrangeGen.TestHygiene do
       hint: "through the product's case template, which declares it",
       anchor: "owner-per-test",
       since: "declare-test-setup-once"
+    },
+    %{
+      name: :sandbox,
+      match:
+        {:call,
+         for(
+           fun <- [:mode, :checkout, :checkin, :allow, :unboxed_run],
+           do: {Ecto.Adapters.SQL.Sandbox, fun}
+         )},
+      trees: :tests,
+      instead: "LagrangeTestKit's `sandbox:` option",
+      hint: "through the product's case template; the test kit owns checkout and mode",
+      anchor: "owner-per-test",
+      since: "cut-coder-rework"
     },
     %{
       name: :tmp_dir,

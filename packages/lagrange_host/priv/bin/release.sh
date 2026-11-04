@@ -32,13 +32,11 @@
 #   deployed/previous    -> <sha>, the rollback target
 #
 set -euo pipefail
-# shellcheck source=packages/lagrange_host/priv/bin/old-names.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/old-names.sh"
 
 PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-ops/host/product.env}"
 
 setting() {
-	[ -r "$PRODUCT_ENV" ] && sed -nE "s/^(LAGRANGE|AXONN)_$1=//p" "$PRODUCT_ENV" | tail -n 1
+	[ -r "$PRODUCT_ENV" ] && sed -n "s/^LAGRANGE_$1=//p" "$PRODUCT_ENV" | tail -n 1
 }
 
 ROOT="${LAGRANGE_ROOT:-$(setting ROOT)}"
@@ -240,7 +238,7 @@ cmd_build() {
 	tmp="$RELEASES/.$sha.tmp"
 	rm -rf -- "$tmp"
 
-	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha" AXONN_RELEASE_COMMIT="$sha"
+	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha"
 	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
 		say "$sha is already built at $staged"
 		build_gateway
@@ -392,6 +390,18 @@ probe_sandbox() {
 	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u $PRODUCT-probe@$idle.service); switching anyway"
 }
 
+backup_before_setup() {
+	local sha="$1" old="$2" unit="$PRODUCT-backup-before-setup.service"
+	if ! systemctl_query cat "$unit" >/dev/null 2>&1; then
+		say "$unit is not installed, so backups are off or this host is fresh; setup runs with no backup"
+		return 0
+	fi
+	say "backing up before setup"
+	systemctl_as_deploy start "$unit" && return 0
+	unit_tail "$unit"
+	die "backup before setup of $sha failed (journalctl -u $unit); ${old:-nothing} is still serving"
+}
+
 switch_to() {
 	local sha="$1" mode="$2" old serving idle other legacy=""
 	mark_deploy
@@ -415,6 +425,7 @@ switch_to() {
 			repoint "$DEPLOYED/slot-$other" "$old"
 		fi
 		probe_sandbox "$idle" "$old" "$other" "$sha"
+		backup_before_setup "$sha" "$old"
 		say "setup from slot $idle"
 		systemctl_as_deploy start "$PRODUCT-setup@$idle.service" || {
 			unit_tail "$PRODUCT-setup@$idle.service"
@@ -456,6 +467,7 @@ activate_in_place() {
 	local sha="$1" old slot
 	mark_deploy
 	old="$(link_target "$CURRENT")"
+	backup_before_setup "$sha" "$old"
 	for slot in "${SLOTS[@]}"; do
 		systemctl_as_deploy stop "$PRODUCT@$slot.service"
 		systemctl_as_deploy disable "$PRODUCT@$slot.service"

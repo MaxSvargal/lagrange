@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
+- The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
+- `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
+- `Gatehouse.HeavyRun` is one lock per machine: `mix prepush`, `mix test.lanes` over every suite and `mix gatehouse.heavy -- COMMAND` wait their turn and print who holds it, and a dead holder frees it at once (`testing/FR-935`).
+- `mix gatehouse.fix` exits non-zero when a fix fails, after running the others (`verification/FR-911`).
+- A keyword `gates:` names `:usage_rules`: `mix usage_rules.sync --check` in a `dev` subprocess, scoped to `mix.{exs,lock}` and `.claude/skills/**`, fixed by `mix usage_rules.sync --yes` (`verification/FR-990`). It needs `:usage_rules` in the project's dependencies, so it is not a default.
+- `mix gatehouse.connection` holds a product's framework keys under the ceiling in its Gatehouse config, and a graph's contexts may be inline in that config (`platform/FR-079`).
 - `Gatehouse.SourceRules.Templates` fails a heredoc in `lib:` that opens
   `defmodule MyApp`. `Gatehouse.Tests.Golden` compares a generator's output
   with a recorded file, and `GOLDEN_RECORD=1` records it.

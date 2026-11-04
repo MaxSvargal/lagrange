@@ -227,39 +227,41 @@ defmodule LagrangeBrowser.EgressRouteTest do
   end
 
   @tag :integration_docker
-  @tag timeout: 600_000
+  @tag timeout: :timer.minutes(90)
   @tag subject: "LagrangeBrowser.BrowserSandbox.workspace/1/docker-sandbox-no-network-relay"
   test "in a Docker sandbox with no network, the relay reaches the fixture and nothing else" do
-    dir = BrowserSandbox.workspace("route-docker")
+    Gatehouse.HeavyRun.turn("browser egress", fn ->
+      dir = BrowserSandbox.workspace("route-docker")
 
-    {:ok, session} =
-      BrowserSandbox.open(dir,
-        mechanism: ExSandbox.Mechanism.Docker,
-        owner_ref: "platform:capture-route-test",
-        egress: egress_opts(fixture())
-      )
-
-    on_exit(fn -> BrowserSandbox.close(session, "test") end)
-    "127.0.0.1:" <> port = BrowserSandbox.egress(session)
-
-    fetch = fn request ->
-      script =
-        "const s=require('net').connect(#{port},'127.0.0.1',()=>s.write(#{inspect(request)}));" <>
-          "s.on('data',d=>process.stdout.write(d));s.on('error',e=>{console.log(e.code)})"
-
-      {:ok, %{stdout: out}} =
-        ExSandbox.execute(session.mechanism, session.sandbox, {"node", ["-e", script]},
-          timeout: 30_000
+      {:ok, session} =
+        BrowserSandbox.open(dir,
+          mechanism: ExSandbox.Mechanism.Docker,
+          owner_ref: "platform:capture-route-test",
+          egress: egress_opts(fixture())
         )
 
-      out
-    end
+      on_exit(fn -> BrowserSandbox.close(session, "test") end)
+      "127.0.0.1:" <> port = BrowserSandbox.egress(session)
 
-    assert fetch.("GET http://site.example/ HTTP/1.1\r\n\r\n") =~ "<h1>fixture</h1>"
+      fetch = fn request ->
+        script =
+          "const s=require('net').connect(#{port},'127.0.0.1',()=>s.write(#{inspect(request)}));" <>
+            "s.on('data',d=>process.stdout.write(d));s.on('error',e=>{console.log(e.code)})"
 
-    capture_log(fn ->
-      assert fetch.("GET http://internal.example/ HTTP/1.1\r\n\r\n") =~
-               "x-axonn-refused: private"
+        {:ok, %{stdout: out}} =
+          ExSandbox.execute(session.mechanism, session.sandbox, {"node", ["-e", script]},
+            timeout: 30_000
+          )
+
+        out
+      end
+
+      assert fetch.("GET http://site.example/ HTTP/1.1\r\n\r\n") =~ "<h1>fixture</h1>"
+
+      capture_log(fn ->
+        assert fetch.("GET http://internal.example/ HTTP/1.1\r\n\r\n") =~
+                 "x-axonn-refused: private"
+      end)
     end)
   end
 end

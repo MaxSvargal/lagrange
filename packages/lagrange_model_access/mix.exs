@@ -12,6 +12,7 @@ defmodule LagrangeModelAccess.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption.",
@@ -27,7 +28,10 @@ defmodule LagrangeModelAccess.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]]
+      env: [
+        ash_domains: [Lagrange.ModelAccess],
+        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]
+      ]
     ]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
@@ -102,10 +106,10 @@ defmodule LagrangeModelAccess.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_sandbox, "~> 0.2"},
+      {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "d7776fe36c15e6b5e781ec3e77c948e5213f27db",
+       ref: "1bd299832fe3426472e60b8de63aa4867dec920a",
        override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},

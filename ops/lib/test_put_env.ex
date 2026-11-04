@@ -1,6 +1,6 @@
 defmodule Ops.TestPutEnv do
   @moduledoc """
-  The `Application.put_env` calls in test files (`testing/FR-039`) and the
+  The `Application.put_env` and `put_all_env` calls in test files (`testing/FR-039`) and the
   `System.put_env/1,2` and `System.delete_env/1` calls in test files and test
   support (`testing/FR-049`), each named with its file, its line and the
   declaration that replaces it. A call on an application no project or
@@ -101,6 +101,11 @@ defmodule Ops.TestPutEnv do
 
   defp reported?({:application, :delete_env}, _file, _args, _attributes, _known), do: false
 
+  defp reported?({:application, :put_all_env}, file, [config | _], _attributes, known) do
+    String.ends_with?(file, "_test.exs") and
+      not (Keyword.keyword?(config) and Enum.all?(Keyword.keys(config), &(&1 not in known)))
+  end
+
   defp reported?({:application, _fun}, file, args, attributes, known) do
     app = app(args, attributes)
     String.ends_with?(file, "_test.exs") and (app == nil or app in known)
@@ -159,6 +164,11 @@ defmodule Ops.TestPutEnv do
   defp detail({:system, fun}, _args, _attributes) do
     "calls System.#{fun}; declare the variable with with_env/1 or an `env:` tag " <>
       "(read through Lagrange.Env), and pass it to a child process as `env:`"
+  end
+
+  defp detail({:application, :put_all_env}, _args, _attributes) do
+    "calls Application.put_all_env; in a serial test declare each key as a `global_config:` " <>
+      "tag, or LagrangeTestKit.State.global_config/2 for a value built in the test"
   end
 
   defp detail({:application, _fun}, args, attributes), do: detail(app(args, attributes), args)

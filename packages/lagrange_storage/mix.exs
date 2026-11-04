@@ -11,6 +11,7 @@ defmodule LagrangeStorage.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange storage: tenant workspaces, object storage and assets, registered as an extension.",
@@ -35,7 +36,11 @@ defmodule LagrangeStorage.MixProject do
   def application,
     do: [
       extra_applications: [:logger],
-      env: [lagrange_extensions: [default: [Lagrange.Storage.Extension]]]
+      env: [
+        ash_domains: [Lagrange.Assets],
+        lagrange_extensions: [default: [Lagrange.Storage.Extension]],
+        tenant_lifecycle: [Lagrange.Storage.TenantLifecycle]
+      ]
     ]
 
   defp lockfile do

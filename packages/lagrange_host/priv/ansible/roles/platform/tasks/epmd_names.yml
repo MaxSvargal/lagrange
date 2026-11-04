@@ -1,0 +1,19 @@
+- name: The stale epmd name sweeper
+  ansible.builtin.template:
+    src: "{{ role_path }}/files/product-epmd-names"
+    dest: "{{ lagrange_epmd_names_bin }}"
+    mode: "0755"
+  register: lagrange_epmd_names_installed
+
+- name: This product's epmd forgets each name whose node is gone
+  ansible.builtin.command:
+    argv: ["{{ lagrange_epmd_names_bin }}", "{{ 'check' if ansible_check_mode else 'clear' }}"]
+  register: lagrange_epmd_names
+  changed_when: lagrange_epmd_names.stdout_lines | select('match', '^(removed|pending) ') | list | length > 0
+  check_mode: false
+  when: not (ansible_check_mode and lagrange_epmd_names_installed is changed)
+
+- name: A stale name this converge kept
+  ansible.builtin.debug:
+    msg: "{{ lagrange_product }}-epmd {{ item }}; a node of that name cannot register until epmd forgets it"
+  loop: "{{ lagrange_epmd_names.stdout_lines | default([]) | select('match', '^kept ') | list }}"

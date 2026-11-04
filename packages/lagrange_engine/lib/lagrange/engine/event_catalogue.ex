@@ -1,8 +1,8 @@
 defmodule Lagrange.Engine.EventCatalogue do
   @moduledoc """
   The engine's outward event types and the run events that carry them
-  (`webhooks/FR-002`), published through the sinks configured under
-  `config :lagrange_engine, Lagrange.Engine, event_sinks:`.
+  (`webhooks/FR-002`), published through the `engine do event_sinks ... end` of the
+  product's definition. A suite's `:event_sinks` key replaces them for that suite.
   """
 
   @spec event_types() :: [String.t()]
@@ -57,6 +57,8 @@ defmodule Lagrange.Engine.EventCatalogue do
   defp sinks do
     :lagrange_engine
     |> Lagrange.Config.get_env(Lagrange.Engine, [])
-    |> Keyword.get(:event_sinks, [])
+    |> Keyword.get_lazy(:event_sinks, fn ->
+      Lagrange.Config.product_fact([:engine], :event_sinks) || []
+    end)
   end
 end

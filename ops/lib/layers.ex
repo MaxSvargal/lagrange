@@ -114,7 +114,7 @@ defmodule Ops.Layers do
     references =
       for {file, _, references, _} <- parsed,
           from = owner(file, declaration),
-          module <- references,
+          module <- references -- reached(declaration, file),
           kind = kind(from, Map.get(defined, module), public?.(module)),
           kind != nil,
           uniq: true do
@@ -130,6 +130,12 @@ defmodule Ops.Layers do
     (references ++ undocumented)
     |> Enum.sort()
     |> tap(fn _ -> Gatehouse.SourceCache.save() end)
+  end
+
+  @doc "The modules `file` names by a `reaches` row, which no dependency of its package defines."
+  def reached(declaration, file) do
+    {modules, _reason} = declaration |> Map.get(:reaches, %{}) |> Map.get(file, {[], nil})
+    modules
   end
 
   @doc "The facade each module under `root`'s lib trees names beside its tier."

@@ -14,6 +14,15 @@ defmodule Lagrange.Product do
   @units [:token, :request, :megabyte]
   @checkout Path.expand("../../../..", __DIR__)
 
+  @impl Spark.Dsl
+  def handle_opts(opts) do
+    app = opts[:otp_app] || Mix.Project.config()[:app]
+
+    quote do
+      @persist {:product_app, unquote(app)}
+    end
+  end
+
   @doc "The notification subjects the platform owns; a product may not declare them."
   @spec platform_subjects() :: [atom()]
   def platform_subjects, do: @platform_subjects

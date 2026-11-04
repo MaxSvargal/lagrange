@@ -5,3 +5,4 @@ lagrange_products:
   - name: shop
     slots: {blue: {port_base: 5000, dist_port: 9200}}
     caddy_site: "{{ playbook_dir }}/files/shop.caddy"
+lagrange_products_removed: [ghost]

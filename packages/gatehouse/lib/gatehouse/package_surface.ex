@@ -37,6 +37,7 @@ defmodule Gatehouse.PackageSurface do
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
+  @baseline_header "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink."
   @evaluators [:eval_string, :eval_quoted, :eval_file]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :get_all_env, :compile_env, :compile_env!]
   @os_env_reads [:get_env, :fetch_env, :fetch_env!]
@@ -965,10 +966,25 @@ defmodule Gatehouse.PackageSurface do
       for {file, count} <- Enum.sort(measured.dsl_errors), do: "dslerror #{file} #{count}"
 
     baseline =
-      "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.\n" <>
-        Enum.map_join(Enum.sort(measured.rows) ++ env ++ dsl_errors, "", &(&1 <> "\n"))
+      Enum.map_join(
+        [@baseline_header | justifications(package_root)] ++
+          Enum.sort(measured.rows) ++ env ++ dsl_errors,
+        "",
+        &(&1 <> "\n")
+      )
 
     {baseline, "options #{measured.options}\n"}
+  end
+
+  defp justifications(package_root) do
+    case File.read(Path.join(package_root, @baseline)) do
+      {:ok, text} ->
+        comments = text |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "#"))
+        comments -- [@baseline_header]
+
+      {:error, _} ->
+        []
+    end
   end
 
   @doc "`mix gatehouse.surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."

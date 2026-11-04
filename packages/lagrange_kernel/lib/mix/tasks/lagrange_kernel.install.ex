@@ -1,7 +1,7 @@
 if Code.ensure_loaded?(Igniter) do
   defmodule Mix.Tasks.LagrangeKernel.Install do
     use Boundary, classify_to: Lagrange.Platform.Release
-    @example "mix igniter.new my_product --install lagrange_platform"
+    @example "mix igniter.new my_product --install lagrange_kernel"
     @moduledoc """
     Makes the project a starter product (`platform/FR-065`, `platform/FR-074`):
     the product declaration, the platform boot, a repo, the `Note` resource
@@ -10,7 +10,8 @@ if Code.ensure_loaded?(Igniter) do
     `Lagrange.Platform.Starter.files/2`.
 
     In an existing project it edits rather than replaces: `mix.exs` gains
-    the missing dependencies, `mod` and `elixirc_paths`; an existing config
+    the missing dependencies, `mod`, `elixirc_paths` and the `precommit` and
+    `prepush` aliases; an existing config
     file gains each key it does not set; `.formatter.exs` imports the Ash
     and Ecto rules; a stock `README.md` or `test/test_helper.exs` is
     replaced; every other file is written only when absent.
@@ -77,7 +78,18 @@ if Code.ensure_loaded?(Igniter) do
       end)
       |> Igniter.update_elixir_file("mix.exs", &elixirc_paths/1)
       |> Igniter.update_elixir_file("mix.exs", &lagrange_function(&1, template))
+      |> gate_alias(:precommit)
+      |> gate_alias(:prepush)
       |> add_deps(template)
+    end
+
+    defp gate_alias(igniter, gate) do
+      igniter
+      |> Igniter.Project.TaskAliases.add_alias(gate, ["gatehouse.run #{gate}"])
+      |> MixProject.update(:cli, [:preferred_envs, gate], fn
+        nil -> {:ok, {:code, :test}}
+        zipper -> {:ok, zipper}
+      end)
     end
 
     defp elixirc_paths(zipper) do

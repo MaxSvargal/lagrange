@@ -10,6 +10,7 @@ defmodule LagrangePlatform.MixProject do
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Compatibility package: depends on lagrange_kernel, lagrange_billing and lagrange_storage.",

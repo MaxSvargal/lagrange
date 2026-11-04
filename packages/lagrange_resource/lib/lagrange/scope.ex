@@ -167,7 +167,7 @@ defmodule Lagrange.Scope do
   @spec tenant_id(t()) :: Ash.UUID.t()
   def tenant_id(%__MODULE__{tenant: %{id: id}}), do: id
 
-  defp tenant_source, do: Lagrange.Config.fetch_env!(:lagrange_resource, :tenant_source)
+  defp tenant_source, do: Lagrange.Config.seam!(:lagrange_resource, :tenant_source)
 
   defp state_error(:provisioning), do: :tenant_provisioning
   defp state_error(:suspended), do: :tenant_suspended

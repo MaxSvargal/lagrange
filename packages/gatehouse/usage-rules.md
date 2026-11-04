@@ -13,8 +13,12 @@
   runner: exit 0 when it passes or only reports, 1 when it blocks. Copy that
   runner's config from `deps/gatehouse/priv/runners/` to the project root:
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
-- `mix gatehouse.fix` runs each failed step's fix; a step whose fix is text
-  prints it.
+- `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
+  failed; a step whose fix is text prints it.
+- `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
+  a second one waits and prints who holds it. Wrap another heavy command in
+  `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
+  containers takes `Gatehouse.HeavyRun.turn/2`.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
@@ -31,13 +35,17 @@
   them.
   Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
   answers with the project dirs to check; the default planner checks them all.
+- `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
+  `usage_rules:` config and the `usage_rules` dependency. It runs
+  `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
 - `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
   dependencies or an umbrella app's. A reviewed false positive goes in that
   project's `.sobelow-skips`.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
-  live, and `contexts:` and `namespace:` default to `graph:`'s.
+  live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
+  under either section is a file or the declaration itself.
 - `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
   and dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
@@ -68,6 +76,11 @@
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
   on `openspec/internal-framework-references.ceiling`.
+- `mix gatehouse.connection --ceiling <file>` holds the framework keys a
+  product's config files set under a committed count. A framework key is a
+  root key of a `config` call on an app that holds an `api.snapshot`, or a key
+  that names a framework module under any other app. A keyword `gates:` entry
+  `:connection` runs it on `connection.ceiling`; it belongs in `prepush`.
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.

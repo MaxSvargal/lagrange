@@ -12,6 +12,7 @@ defmodule LagrangeHosting.MixProject do
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",
@@ -25,7 +26,15 @@ defmodule LagrangeHosting.MixProject do
   end
 
   def application,
-    do: [extra_applications: [:logger, :crypto, :ssl, :inets], env: given(Mix.env())]
+    do: [
+      extra_applications: [:logger, :crypto, :ssl, :inets],
+      env:
+        [
+          ash_domains: [Lagrange.Hosting, Lagrange.Hosting.Routing],
+          lagrange_extensions: [optional: [Lagrange.Hosting.Extension]],
+          tenant_lifecycle: [Lagrange.Hosting.TenantLifecycle]
+        ] ++ given(Mix.env())
+    ]
 
   defp given(:test) do
     generators = Lagrange.Hosting.Test.Generators
@@ -72,10 +81,10 @@ defmodule LagrangeHosting.MixProject do
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
       {:ash_oban, "~> 0.4"},
-      {:ash_sandbox, "~> 0.2"},
+      {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "d7776fe36c15e6b5e781ec3e77c948e5213f27db",
+       ref: "1bd299832fe3426472e60b8de63aa4867dec920a",
        override: true},
       {:oban, "~> 2.19"},
       {:postgrex, ">= 0.0.0"},

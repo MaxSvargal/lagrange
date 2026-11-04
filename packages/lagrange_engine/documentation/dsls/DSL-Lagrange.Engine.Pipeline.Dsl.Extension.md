@@ -78,6 +78,7 @@ A role a stage runs, with the module implementing `Lagrange.Engine.Roles.Role`.
 | [`escalates_to`](#roles-role-escalates_to){: #roles-role-escalates_to } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`draft_keys`](#roles-role-draft_keys){: #roles-role-draft_keys } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`continues_plan`](#roles-role-continues_plan){: #roles-role-continues_plan } | `any` |  | Refused: declared in `model`'s `role_options`. |
+| [`resumes_role_session`](#roles-role-resumes_role_session){: #roles-role-resumes_role_session } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`prompt_sections`](#roles-role-prompt_sections){: #roles-role-prompt_sections } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`suggests_profile`](#roles-role-suggests_profile){: #roles-role-suggests_profile } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`droughts`](#roles-role-droughts){: #roles-role-droughts } | `any` |  | Refused: declared in `model`'s `role_options`. |

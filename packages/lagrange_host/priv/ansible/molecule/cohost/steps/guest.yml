@@ -1,0 +1,51 @@
+- name: A guest's converge, in the generated site's order
+  hosts: all
+  gather_facts: false
+  vars_files: ["{{ lagrange_cohost_vars }}"]
+  pre_tasks:
+    - name: The ledger's refusals
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: host_ledger.yml
+
+    - name: Unlisted products stop it
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: foreign_products.yml
+
+    - name: The lock
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: converge_lock.yml
+  tasks:
+    - name: The roles
+      block:
+        - name: Its release layout
+          ansible.builtin.include_role:
+            name: storage
+            tasks_from: release_layout.yml
+
+        - name: The handlers
+          ansible.builtin.meta: flush_handlers
+
+        - name: The roles finished
+          ansible.builtin.set_fact:
+            lagrange_converge_finished: true
+      always:
+        - name: A failed converge gives the lock back
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: converge_lock_release.yml
+          when: not (lagrange_converge_finished | default(false))
+  post_tasks:
+    - name: What the host carries after the roles
+      block:
+        - name: The marker
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: marker.yml
+      always:
+        - name: The lock goes back
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: converge_lock_release.yml

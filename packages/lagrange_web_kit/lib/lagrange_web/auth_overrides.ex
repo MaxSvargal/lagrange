@@ -122,13 +122,6 @@ defmodule LagrangeWeb.AuthOverrides do
     set :image_class, nil
     set :dark_image_class, nil
     set :text_class, "text-lg font-bold tracking-tight text-foreground"
-
-    set :text,
-        Application.compile_env(
-          :lagrange_kernel,
-          [Lagrange.Platform, :product_name],
-          Application.compile_env(:lagrange_platform, [Lagrange.Platform, :product_name])
-        )
   end
 
   override Components.SignOut do

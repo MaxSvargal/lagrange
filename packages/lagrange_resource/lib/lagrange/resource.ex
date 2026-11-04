@@ -192,9 +192,9 @@ defmodule Lagrange.Resource do
       Lagrange.Resource.Verifiers.TimeOrderedKey
     ]
 
-  @doc "The repo `config :lagrange_resource, :repo` names (`engine/FR-442`)."
+  @doc "The repo `config :lagrange_kernel, :repo` names (`engine/FR-442`)."
   @spec repo() :: module()
-  def repo, do: Lagrange.Config.fetch_env!(:lagrange_resource, :repo)
+  def repo, do: Lagrange.Config.fetch_env!(:lagrange_kernel, :repo)
 
   @doc """
   The repo the named system paths (purge, export) read and write across
@@ -211,5 +211,5 @@ defmodule Lagrange.Resource do
   @doc "One module of `config :lagrange_resource, :operator_access`, read at call time."
   @spec operator_access(atom()) :: module()
   def operator_access(key),
-    do: :lagrange_resource |> Lagrange.Config.fetch_env!(:operator_access) |> Keyword.fetch!(key)
+    do: :lagrange_resource |> Lagrange.Config.seam!(:operator_access) |> Keyword.fetch!(key)
 end

@@ -12,8 +12,10 @@ defmodule LagrangeWebKit.MixProject do
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       start_permanent: false,
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       deps_path: deps_path(),
+      build_path: build_path(),
       gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "The web framework a Lagrange product mounts: studio shell, sign-in, organizations, plugs and live hooks, downloads and the passkey ceremony JS.",
@@ -47,9 +49,16 @@ defmodule LagrangeWebKit.MixProject do
     if File.dir?(umbrella), do: umbrella, else: "deps"
   end
 
+  defp build_path do
+    if File.dir?(Path.expand("../../deps", __DIR__)),
+      do: "_build",
+      else: Path.expand("../../../../_build/lagrange_web_kit", __DIR__)
+  end
+
   defp deps do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},

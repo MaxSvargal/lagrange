@@ -40,6 +40,8 @@ defmodule Lagrange.Engine.Roles.Context do
   # own session again. Set by the worker from its job.
   # `resumed_from` is `:pause` when the job is a pause's relaunch, so the
   # resumed turn is told a person stopped it.
+  # `fresh?` is true when the harness refused the session a launch resumed,
+  # and the launch is made again in a new session with the full brief.
   #
   # `profiles` is the profile registry the stage read once at its start
   # (`Lagrange.Engine.Profiles.Loader.context/2`), and `prompt` the prompt
@@ -53,6 +55,7 @@ defmodule Lagrange.Engine.Roles.Context do
     tools: nil,
     resumed?: false,
     resumed_from: nil,
+    fresh?: false,
     profiles: nil,
     prompt: nil,
     reply: nil
@@ -66,6 +69,7 @@ defmodule Lagrange.Engine.Roles.Context do
           tools: String.t() | nil,
           resumed?: boolean(),
           resumed_from: :pause | nil,
+          fresh?: boolean(),
           profiles: Lagrange.Engine.Profiles.Context.t() | nil,
           prompt: Lagrange.Engine.Prompt.Selected.t() | nil,
           reply: Lagrange.Engine.Pipeline.Stage.reply() | nil

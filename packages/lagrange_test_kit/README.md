@@ -14,8 +14,9 @@ config :lagrange_app, test_kit: true
 config :lagrange_test_kit, ports: [mailer: MyApp.Mailer]
 ```
 
-Start the suite with `LagrangeTestKit.start(repos: [MyApp.Repo], sandbox: :manual)`
-in `test/test_helper.exs`, and declare your cases with
+Start the suite with `LagrangeTestKit.start_platform(product: MyApp.Product)` in
+`test/test_helper.exs`, under the mix alias `test: "test --no-start"`, and declare your
+cases with
 `use LagrangeTestKit.DataCase, repo: MyApp.Repo` and
 `use LagrangeTestKit.ConnCase, repo: MyApp.Repo, endpoint: MyAppWeb.Endpoint`.
 Every test may then run `async: true`: configuration, OS variables, time and
@@ -30,6 +31,7 @@ its example under `test/examples/`. Anything not listed is internal.
 <!-- surface:start -->
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
+| `LagrangeTestKit.start_platform/1` | owner-per-test | `shared_mode`, `hand_tree` | `test/examples/start_platform_test.exs` |
 | `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown` | `test/examples/data_case_test.exs` |
 | `use LagrangeTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
 | `use LagrangeTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |

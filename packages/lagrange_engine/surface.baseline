@@ -22,6 +22,7 @@ dead Lagrange.Engine.Roles.Reply.stated?/3
 dead Lagrange.Engine.Run.Request.Refused.message/1
 dead Lagrange.Engine.Run.thread_slot_states/0
 dead Lagrange.Engine.StageLeases.start_link/1
+dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.TerminalCause.phrase/1
 dead Lagrange.Engine.Test.Generators.finished_stage/1
@@ -97,11 +98,13 @@ own-package Lagrange.Engine.Budget.settle_run/4
 own-package Lagrange.Engine.Budget.tenants_at_limit/0
 own-package Lagrange.Engine.Cancellation.cancel_child_runs/1
 own-package Lagrange.Engine.Cancellation.cancel_thread_runs/2
+own-package Lagrange.Engine.Config.efforts/0
 own-package Lagrange.Engine.Config.fetch!/1
 own-package Lagrange.Engine.Config.oban/0
 own-package Lagrange.Engine.Config.pipelines/0
 own-package Lagrange.Engine.Config.port/1
 own-package Lagrange.Engine.Config.pubsub/0
+own-package Lagrange.Engine.Config.queues/0
 own-package Lagrange.Engine.Config.task_supervisor/0
 own-package Lagrange.Engine.Conversation.prompt/2
 own-package Lagrange.Engine.Conversation.turn/1
@@ -890,14 +893,12 @@ env lib/lagrange/engine/gates.ex 1
 env lib/lagrange/engine/invariants.ex 2
 env lib/lagrange/engine/kernel.ex 1
 env lib/lagrange/engine/mcp.ex 1
-env lib/lagrange/engine/message.ex 1
 env lib/lagrange/engine/meter.ex 1
 env lib/lagrange/engine/pipeline.ex 2
 env lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex 1
-env lib/lagrange/engine/pipelines/read.ex 1
 env lib/lagrange/engine/port/agent_runs.ex 1
 env lib/lagrange/engine/port/fake.ex 1
-env lib/lagrange/engine/profiles/defaults.ex 2
+env lib/lagrange/engine/profiles/defaults.ex 1
 env lib/lagrange/engine/profiles/subjects.ex 1
 env lib/lagrange/engine/prompt/versions.ex 1
 env lib/lagrange/engine/role_options.ex 1

@@ -8,7 +8,15 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
   test "a bare product gets the usage rules, the agent files and the setup steps" do
     test_project()
     |> install()
-    |> assert_creates("AGENTS.md", "# Agents\n")
+    |> assert_creates("AGENTS.md")
+    |> tap(fn igniter ->
+      agents = igniter.rewrite |> Rewrite.source!("AGENTS.md") |> Rewrite.Source.get(:content)
+      assert agents =~ "## The probe"
+
+      for check <-
+            ~w(navigation link empty form submit blank other_visitor toggle delete tried expected),
+          do: assert(agents =~ "`#{check}`", "AGENTS.md does not explain #{check}")
+    end)
     |> assert_creates("CLAUDE.md", "@AGENTS.md\n")
     |> assert_has_patch("mix.exs", """
     + |      {:usage_rules, "~> 1.0", only: [:dev]}
@@ -38,6 +46,35 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
       assert mix =~
                ~r/\{:gatehouse_openspec, "~> 0.1",\s+path:\s+"[^"]*gatehouse_openspec",\s+only: \[:dev, :test\],\s+runtime: false\}/
     end)
+  end
+
+  @tag scenario: "verification/FR-990/S5"
+  test "the default gates hold the skills to their usage rules" do
+    igniter = install(test_project())
+
+    {gates, _} =
+      igniter.rewrite
+      |> Rewrite.source!(".gatehouse.exs")
+      |> Rewrite.Source.get(:content)
+      |> Code.eval_string()
+
+    assert :usage_rules in gates[:gates][:precommit]
+    assert :usage_rules in gates[:gates][:prepush]
+    assert List.last(gates[:gates][:prepush]) == :"test.affected"
+  end
+
+  @tag subject: "Mix.Tasks.LagrangeGen.Install/gates-restated-deps"
+  test "the default gates hold the product to the deps Lagrange declares" do
+    igniter = install(test_project())
+
+    {gates, _} =
+      igniter.rewrite
+      |> Rewrite.source!(".gatehouse.exs")
+      |> Rewrite.Source.get(:content)
+      |> Code.eval_string()
+
+    for gate <- [:precommit, :prepush],
+        do: assert({:"restated deps", LagrangeGen.RestatedDeps.Check} in gates[:gates][gate])
   end
 
   test "a product's own gate config is kept" do
@@ -111,7 +148,7 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
   test "the old name runs lagrange_gen.install and says so" do
     test_project()
     |> Igniter.compose_task("lagrange.install", [])
-    |> assert_creates("AGENTS.md", "# Agents\n")
+    |> assert_creates("AGENTS.md")
     |> assert_has_notice(&(&1 =~ "mix lagrange_gen.install"))
   end
 end

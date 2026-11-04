@@ -47,7 +47,10 @@ defmodule LagrangeAdminKit.MixProject do
   end
 
   defp aliases do
-    [cheat_sheets: ["spark.cheat_sheets --extensions LagrangeAdminWeb.ProductAdmin.Dsl"]]
+    [
+      test: "test --no-start",
+      cheat_sheets: ["spark.cheat_sheets --extensions LagrangeAdminWeb.ProductAdmin.Dsl"]
+    ]
   end
 
   defp deps do
@@ -74,8 +77,6 @@ defmodule LagrangeAdminKit.MixProject do
       {:ash_backpex, "~> 0.2.0"},
       # The enrollment page's QR code, rendered server-side as SVG.
       {:eqrcode, "~> 0.2"},
-      {:telemetry_metrics, "~> 1.0"},
-      {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},

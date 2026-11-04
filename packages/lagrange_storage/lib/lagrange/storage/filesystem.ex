@@ -27,7 +27,7 @@ defmodule Lagrange.Storage.Filesystem do
 
   ## ⚠️ Absent by default, and the refusal is the feature
 
-  `root/0` is unset unless a deployment says otherwise, exactly like
+  The root is unset unless a deployment says otherwise, exactly like
   `sandbox_mechanisms`. A default of
   `System.tmp_dir!()` would make `028`-FR-011 appear to work on a host that is
   segmenting nothing, which is the shape `015`'s refusals exist to prevent: the
@@ -44,13 +44,10 @@ defmodule Lagrange.Storage.Filesystem do
   question; this module does not answer it.
   """
 
-  @doc """
-  The configured root every tenant's storage hangs off, or `nil`.
-
-  `nil` is the honest answer on a host that has not been told where tenant
-  files live, and `run_path/1` turns it into a named refusal rather than a
-  guess.
-  """
+  # `nil` is the honest answer on a host that has not been told where tenant
+  # files live, and `run_path/1` turns it into a named refusal rather than a
+  # guess.
+  @doc false
   @spec root() :: String.t() | nil
   def root do
     Lagrange.Config.moved_env(:lagrange_storage, __MODULE__, [])

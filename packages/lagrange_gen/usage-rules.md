@@ -20,11 +20,11 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 - **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
-- **owner-per-test**: `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants.
+- **owner-per-test**: `test/test_helper.exs` calls `start_platform/1`, never a tree by hand; `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants.
 - **seed-state-directly**: `seed!/2` writes the rows a test starts from, not a chain of actions.
 - **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag :tmp_dir` and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`.
 - **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
-- **declared-tiers**: `test/test_helper.exs` calls `start/1`; a slow or external test carries its tier's tag.
+- **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag.
 
 ## Scoping
 
@@ -68,7 +68,9 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   (`platform/FR-075`). `--dry-run` first prints the diff, the upgraders and
   the message without writing. It fetches the ref from the framework
   checkout (`LAGRANGE_PATH`, else `deps/lagrange`), so an unpushed ref
-  there works; in `LAGRANGE_PATH` it must be on a branch.
+  there works; in `LAGRANGE_PATH` it must be on a branch. It runs
+  `mix usage_rules.sync --yes` before the gate when `mix.exs` holds a
+  `usage_rules:` config, so the skills change with the pin.
 - Review the diff and commit with `git commit -F tmp/lagrange_upgrade_message.txt`;
   the task never commits.
 - A failing `precommit` line after the upgrade is what the upgraders could

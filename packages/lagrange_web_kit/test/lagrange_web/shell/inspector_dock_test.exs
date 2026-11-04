@@ -80,20 +80,4 @@ defmodule LagrangeWeb.Shell.InspectorDockTest do
     assert attribute(doc, grip, "data-collapse-attribute") == "data-dock"
     assert attribute(doc, grip, "data-collapse-value") == "collapsed"
   end
-
-  @tag subject: "LagrangeWeb.Shell.Layout/bottom-bar"
-  test "the project arrangement has a menu bar that brings in the chat and the menu (BUG-045)" do
-    doc = render_layout(false)
-
-    assert attribute(doc, "[data-part=bottom-bar]", "class") =~ "md:hidden"
-    chat = attribute(doc, "[data-part=bottom-bar] #studio-rail-sheet-toggle", "phx-click")
-    assert chat =~ "axonn:layer"
-    assert chat =~ ~s("layer":"main")
-
-    history = attribute(doc, "[data-part=bottom-bar] #studio-rail-history-toggle", "phx-click")
-    assert history =~ ~s("layer":"menu")
-
-    assert doc |> LazyHTML.query("#studio-inspector-sheet-toggle") |> Enum.to_list() == []
-    assert doc |> LazyHTML.query("#studio-rail-overlay-trigger") |> Enum.to_list() == []
-  end
 end

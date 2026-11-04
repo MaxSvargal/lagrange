@@ -36,7 +36,6 @@ fun Lagrange.Storage.Filesystem.ensure_workspace/1
 fun Lagrange.Storage.Filesystem.ensure_workspace_for/2
 fun Lagrange.Storage.Filesystem.planning_path/1
 fun Lagrange.Storage.Filesystem.remove_tenant/1
-fun Lagrange.Storage.Filesystem.root/0
 fun Lagrange.Storage.Filesystem.run_path/1
 fun Lagrange.Storage.Filesystem.workspace_for/2
 fun Lagrange.Storage.Filesystem.workspace_path/1

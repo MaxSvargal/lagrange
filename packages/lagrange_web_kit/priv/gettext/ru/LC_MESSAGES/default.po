@@ -92,6 +92,11 @@ msgstr "Вариант остановился, не закончив работ�
 msgid "A design was chosen"
 msgstr "Дизайн выбран"
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "A link works for 24 hours. Write to support for a new export."
+msgstr "Ссылка действует 24 часа. Напишите в поддержку, чтобы получить новую выгрузку."
+
 #: lib/lagrange_web/live/new_version_hook.ex
 #, elixir-autogen, elixir-format
 msgid "A new version is ready."
@@ -283,11 +288,6 @@ msgstr "Перемещение и масштабирование холста"
 #, elixir-autogen, elixir-format
 msgid "Carried on at the step that replaced a retired one"
 msgstr "Продолжено с шага, заменившего выведенный из употребления"
-
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Chat"
-msgstr "Чат"
 
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
@@ -646,11 +646,6 @@ msgstr "Передать задачу"
 #, elixir-autogen, elixir-format
 msgid "Handed over to %{stage}"
 msgstr "Передано на этап «%{stage}»"
-
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "History"
-msgstr "История"
 
 #: lib/lagrange_web/auth/reset_form.ex
 #, elixir-autogen, elixir-format
@@ -1418,6 +1413,11 @@ msgstr "Показать редактор"
 msgid "Sign in from the email field, without a password."
 msgstr "Войдите из поля электронной почты, без пароля."
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign in with the address the export was mailed to."
+msgstr "Войдите с адресом, на который отправлена выгрузка."
+
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "Some capabilities need a wider window"
@@ -1517,6 +1517,11 @@ msgstr "Не удалось удалить ключ доступа."
 #, elixir-autogen, elixir-format
 msgid "That passkey could not sign you in."
 msgstr "Не удалось войти с этим ключом доступа."
+
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "The archive cannot be fetched right now"
+msgstr "Архив сейчас недоступен"
 
 #: lib/lagrange_web/shell/rail/archive.ex
 #, elixir-autogen, elixir-format
@@ -1668,6 +1673,16 @@ msgstr "Этот браузер не может записывать звук д
 msgid "This cannot be undone. An archived chat can be restored."
 msgstr "Это нельзя отменить. Архивированный чат можно восстановить."
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "This export is not available to you"
+msgstr "Эта выгрузка вам недоступна"
+
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "This export link has expired"
+msgstr "Срок действия этой ссылки истёк"
+
 #: lib/lagrange_web/controllers/invitation_html.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation has already been accepted."
@@ -1774,6 +1789,11 @@ msgstr[2] "Слишком много попыток. Попробуйте сно
 msgid "Transcribing..."
 msgstr "Распознаю…"
 
+#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
+#, elixir-autogen, elixir-format
+msgid "Try the link again in a few minutes."
+msgstr "Попробуйте открыть ссылку через несколько минут."
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Undid a step (%{step})"
@@ -1853,11 +1873,6 @@ msgstr "Что задумали?"
 #, elixir-autogen, elixir-format
 msgid "Who to send it to"
 msgstr "Кому отправить"
-
-#: lib/lagrange_web/shell/layout.ex
-#, elixir-autogen, elixir-format
-msgid "Workspace"
-msgstr "Рабочее пространство"
 
 #: lib/lagrange_web/shell/workspace_views.ex
 #, elixir-autogen, elixir-format

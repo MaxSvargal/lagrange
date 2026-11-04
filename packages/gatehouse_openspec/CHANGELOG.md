@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `spec refs` resolves a loaded module only from a beam of the project, its apps or its dependencies. A beam an app the project no longer has left in `_build` no longer resolves a name, so a baseline row is not called resolved when no source defines it (`verification/FR-073`).
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
 - The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a
   PreToolUse hook runs `mix precommit` before a `git commit` in a project with

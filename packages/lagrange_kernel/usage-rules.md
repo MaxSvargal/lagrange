@@ -1,9 +1,13 @@
-# lagrange_platform usage rules
+# lagrange_kernel usage rules
 
 The services every Lagrange product runs on: tenancy, accounts, billing,
 metering, operators, storage, assets, mail, effects and webhooks. A product
 declares itself with `Lagrange.Product` and reaches the platform through its
 domains' code interfaces.
+
+Lagrange is not on hexdocs: `mix usage_rules.docs <Module>` reads a module's
+docs at the pin, and each package's DSL options are in
+`deps/lagrange/packages/*/documentation/dsls/`.
 
 ## Everything tenant-scoped takes a scope
 
@@ -24,11 +28,15 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
 
 ## The host owns the processes and the repo
 
-- Name the host's PubSub, task supervisor and Oban under
-  `config :lagrange_kernel, Lagrange.Platform`, and the repo under
-  `config :lagrange_resource, :repo`. Read them through
+- Name the repo under `config :lagrange_kernel, :repo` and read it through
   `Lagrange.Platform.Config`; never name a product's repo in platform code.
-- Start `Lagrange.Platform.Supervisor` after the repo, PubSub and Oban.
+- Read the platform's variables in `runtime.exs` through
+  `Lagrange.Product.Runtime.config/2`, never `System.get_env` for a platform key.
+- Supervise `{Lagrange.Platform, product: MyApp.Product}`, the one child that runs
+  the boot checks and starts the repo, PubSub, the job queue and every extension.
+- Leave out each key equal to a package's default, and state a fact about the
+  product on its definition, not in config (`platform/FR-079`, `platform/FR-102`).
+- A suite starts the same tree with `LagrangeTestKit.start_platform/1`.
 - A package reads its environment in its `Config` module only.
 
 ## The platform names no product
@@ -58,10 +66,11 @@ playbook that drifted from the extensions.
 
 ## Sub-rules
 
-- `lagrange_platform:product`: declaring the product.
-- `lagrange_platform:tenancy`: scopes, tenant jobs and the lifecycle.
-- `lagrange_platform:accounts`: users, members, notifications and operators.
-- `lagrange_platform:billing_and_metering`: providers, plans and the ledger.
-- `lagrange_platform:effects_and_webhooks`: the outbox and webhooks.
-- `lagrange_platform:storage_and_http`: assets, object keys, run directories
+- `lagrange_kernel:product`: declaring the product.
+- `lagrange_kernel:tenancy`: scopes, tenant jobs and the lifecycle.
+- `lagrange_kernel:accounts`: users, members, notifications and operators.
+- `lagrange_kernel:billing_and_metering`: providers, plans and the ledger.
+- `lagrange_kernel:effects_and_webhooks`: the outbox and webhooks.
+- `lagrange_kernel:extensions`: an extension's declaration and its installer.
+- `lagrange_kernel:storage_and_http`: assets, object keys, run directories
   and outbound HTTP.

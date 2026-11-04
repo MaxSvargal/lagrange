@@ -15,7 +15,7 @@ if Mix.env() == :test do
     @doc "Where the run's caches live: `$LAGRANGE_GENERATED_DEPS`, or a directory under the system tmp."
     @spec root() :: Path.t()
     def root do
-      case System.get_env("LAGRANGE_GENERATED_DEPS") || System.get_env("AXONN_GENERATED_DEPS") do
+      case System.get_env("LAGRANGE_GENERATED_DEPS") do
         dir when dir in [nil, ""] -> Path.join(System.tmp_dir!(), "lagrange-generated-deps")
         dir -> dir
       end

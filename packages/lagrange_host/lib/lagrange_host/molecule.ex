@@ -8,6 +8,7 @@ defmodule LagrangeHost.Molecule do
 
   @image "lagrange-molecule-host"
   @user "lima"
+  @heavy_run Gatehouse.HeavyRun
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
@@ -40,14 +41,30 @@ defmodule LagrangeHost.Molecule do
   Runs `name` and returns `:ok` or `{:error, step, output}`. `opts`: `:runner` (default
   `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks).
   Each run has a container of its own and removes only that one (`deployment/FR-098/S4`).
+  A real run waits its turn on the machine, where Gatehouse is loaded (`testing/FR-935`).
   """
   @spec run(LagrangeHost.config(), Path.t(), String.t(), keyword()) ::
           :ok | {:error, String.t(), String.t()}
   def run(config, root, name, opts \\ []) do
+    {:ok, project} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
+
+    if Keyword.has_key?(opts, :runner) do
+      converge(config, root, name, project, opts)
+    else
+      in_turn("molecule " <> name, fn -> converge(config, root, name, project, opts) end)
+    end
+  end
+
+  defp in_turn(label, fun) do
+    if Code.ensure_loaded?(@heavy_run),
+      do: apply(@heavy_run, :turn, [label, fun]),
+      else: fun.()
+  end
+
+  defp converge(config, root, name, project, opts) do
     runner = Keyword.get(opts, :runner, &cmd/3)
     state = Keyword.get_lazy(opts, :state, &state_dir/0)
     key = Path.join(state, "rehearse_ed25519")
-    {:ok, project} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
     container = "lagrange-molecule-#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
 
     try do
@@ -197,6 +214,8 @@ defmodule LagrangeHost.Molecule do
     args = [
       "--from",
       "molecule==" <> pin(config, root, "MOLECULE"),
+      "--with",
+      "ansible-core==" <> pin(config, root, "ANSIBLE_CORE"),
       "molecule",
       "test",
       "-s",

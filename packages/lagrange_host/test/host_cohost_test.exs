@@ -1,0 +1,716 @@
+defmodule LagrangeHost.HostCohostTest do
+  @moduledoc "`deployment/FR-202`, `deployment/FR-206`: what an owner and a guest refuse before any change, on a machine they share."
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  @moduletag :tmp_dir
+
+  @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+  @slots %{
+    "a" => %{"port_base" => 4200, "dist_port" => 4570},
+    "b" => %{"port_base" => 4300, "dist_port" => 4670}
+  }
+  @owner_slots %{
+    "a" => %{"port_base" => 4000, "dist_port" => 4370},
+    "b" => %{"port_base" => 4100, "dist_port" => 4470}
+  }
+  @shop %{"name" => "shop", "slots" => @slots, "epmd_port" => 4371}
+  @ledger %{
+    "owner" => "demo",
+    "contract" => 1,
+    "products" => %{
+      "demo" => %{"slots" => @owner_slots, "epmd_port" => 4369, "db_connections" => 22},
+      "shop" => %{"slots" => @slots, "epmd_port" => 4371, "db_connections" => 22}
+    }
+  }
+
+  defp site(root) do
+    File.mkdir_p!(Path.join(root, "ops"))
+    File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "demo"}))
+    site = LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [])["site.yml"]
+    [play | _] = YamlElixir.read_from_string!(site)
+    play
+  end
+
+  defp from(tasks, names) do
+    Enum.filter(tasks, &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) in names))
+  end
+
+  defp converge(root, vars, opts) do
+    etc = Path.join(root, "etc")
+
+    for marked <- opts[:marked] || [] do
+      File.mkdir_p!(Path.join(etc, marked))
+      File.write!(Path.join([etc, marked, "production-host"]), "")
+    end
+
+    ledger = Path.join(root, "host.json")
+    if opts[:ledger], do: File.write!(ledger, JSON.encode!(opts[:ledger]))
+    tasks = opts[:tasks] || from(site(root)["pre_tasks"], ~w(host_ledger foreign_products))
+
+    File.write!(
+      Path.join(root, "play.yml"),
+      JSON.encode!([
+        %{
+          hosts: "localhost",
+          gather_facts: false,
+          vars:
+            Map.merge(
+              %{
+                "lagrange_release_name" => vars["lagrange_product"],
+                "lagrange_host_ledger" => ledger,
+                "lagrange_marker_root" => etc,
+                "lagrange_host_marker" => Path.join(etc, "lagrange/production-host")
+              },
+              vars
+            ),
+          tasks: tasks
+        }
+      ])
+    )
+
+    [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+    System.cmd(
+      "uvx",
+      ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
+        ["-c", "local", "play.yml"] ++ (opts[:args] || []),
+      cd: root,
+      stderr_to_stdout: true,
+      env:
+        [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"LAGRANGE_PRODUCT", nil}
+        ] ++ (opts[:env] || [])
+    )
+  end
+
+  defp systemd_stubs(root, held) do
+    bin = Path.join(root, "bin")
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "systemd-run"), """
+    #!/bin/sh
+    echo "systemd-run $*" >> #{root}/calls
+    exit #{if held, do: 1, else: 0}
+    """)
+
+    File.write!(Path.join(bin, "systemctl"), """
+    #!/bin/sh
+    echo "systemctl $*" >> #{root}/calls
+    [ "$1" = show ] && echo demo
+    exit 0
+    """)
+
+    for stub <- ~w(systemd-run systemctl), do: File.chmod!(Path.join(bin, stub), 0o755)
+    [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+  end
+
+  defp calls(root) do
+    case File.read(Path.join(root, "calls")) do
+      {:ok, text} -> text
+      {:error, :enoent} -> ""
+    end
+  end
+
+  defp guest(extra \\ %{}) do
+    Map.merge(
+      %{
+        "lagrange_product" => "shop",
+        "lagrange_host_owner" => "demo",
+        "lagrange_products" => [@shop]
+      },
+      extra
+    )
+  end
+
+  defp owner(extra \\ %{}) do
+    Map.merge(
+      %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo", "slots" => @owner_slots}],
+        "lagrange_host_guests" => [@shop]
+      },
+      extra
+    )
+  end
+
+  defp refused(root, vars, opts \\ []) do
+    {out, status} = converge(root, vars, opts)
+    assert status != 0, out
+    out
+  end
+
+  defp passed(root, vars, opts) do
+    {out, status} = converge(root, vars, opts)
+    assert status == 0, out
+    out
+  end
+
+  describe "deployment/FR-202/S3" do
+    @describetag scenario: "deployment/FR-202/S3"
+
+    @tag subject: "deployment/FR-202/S3"
+    test "a guest with no ledger names the owner's converge", %{tmp_dir: root} do
+      assert refused(root, guest()) =~ "converge the owner demo"
+    end
+  end
+
+  describe "deployment/FR-202/S4" do
+    @describetag scenario: "deployment/FR-202/S4"
+
+    @tag subject: "deployment/FR-202/S4"
+    test "a guest whose row is absent names the missing row", %{tmp_dir: root} do
+      ledger = update_in(@ledger["products"], &Map.delete(&1, "shop"))
+      assert refused(root, guest(), ledger: ledger) =~ "no row for shop"
+    end
+
+    @tag subject: "deployment/FR-202/S4"
+    test "a guest with other slots names both", %{tmp_dir: root} do
+      other = put_in(@shop["slots"]["a"]["port_base"], 4800)
+      out = refused(root, guest(%{"lagrange_products" => [other]}), ledger: @ledger)
+      assert out =~ "shop's slots here"
+      assert out =~ "4800"
+      assert out =~ "4200"
+    end
+
+    @tag subject: "deployment/FR-202/S4"
+    test "a guest with another port mapper names both", %{tmp_dir: root} do
+      other = Map.put(@shop, "epmd_port", 4373)
+      out = refused(root, guest(%{"lagrange_products" => [other]}), ledger: @ledger)
+      assert out =~ "epmd_port here is 4373"
+      assert out =~ "holds 4371"
+    end
+
+    @tag subject: "deployment/FR-202/S4"
+    test "a guest naming another owner names both", %{tmp_dir: root} do
+      out = refused(root, guest(%{"lagrange_host_owner" => "other"}), ledger: @ledger)
+      assert out =~ "the owner other"
+      assert out =~ "names demo"
+    end
+
+    @tag subject: "deployment/FR-202/S4"
+    test "a guest that fits passes with the owner marker counted from the ledger", %{
+      tmp_dir: root
+    } do
+      passed(root, guest(), ledger: @ledger, marked: ~w(demo shop))
+    end
+  end
+
+  describe "deployment/FR-202/S5" do
+    @describetag scenario: "deployment/FR-202/S5"
+
+    @tag subject: "deployment/FR-202/S5"
+    test "a second owner names the first", %{tmp_dir: root} do
+      vars =
+        owner(%{
+          "lagrange_product" => "shop",
+          "lagrange_products" => [@shop],
+          "lagrange_host_guests" => [
+            %{"name" => "third", "slots" => @owner_slots, "epmd_port" => 4373}
+          ]
+        })
+
+      assert refused(root, vars, ledger: @ledger) =~ "names demo as this host's owner"
+    end
+  end
+
+  describe "deployment/FR-202/S6" do
+    @describetag scenario: "deployment/FR-202/S6"
+
+    @tag subject: "deployment/FR-202/S6"
+    test "an owner retiring itself names the guest it still holds", %{tmp_dir: root} do
+      out =
+        refused(root, owner(%{"lagrange_products_removed" => ["demo"]}), ledger: @ledger)
+
+      assert out =~ "demo owns this host and shop is its guest"
+    end
+
+    @tag subject: "deployment/FR-202/S6"
+    test "an inventory with neither variable retiring the owner names the guest", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_product" => "next",
+        "lagrange_products" => [%{"name" => "next"}],
+        "lagrange_products_removed" => ["demo"]
+      }
+
+      assert refused(root, vars, ledger: @ledger, marked: ~w(demo shop)) =~ "shop is its guest"
+    end
+  end
+
+  describe "deployment/FR-202/S7" do
+    @describetag scenario: "deployment/FR-202/S7"
+
+    @tag subject: "deployment/FR-202/S7"
+    test "a guest stops on a marker neither its inventory nor the ledger names", %{tmp_dir: root} do
+      out = refused(root, guest(), ledger: @ledger, marked: ~w(demo shop ghost))
+      assert out =~ "this host carries ghost"
+      refute out =~ "this host carries demo"
+    end
+  end
+
+  describe "deployment/FR-202/S9" do
+    @describetag scenario: "deployment/FR-202/S9"
+
+    @tag subject: "deployment/FR-202/S9"
+    test "an owner without the guest row stops though the ledger holds it", %{tmp_dir: root} do
+      vars = owner(%{"lagrange_host_guests" => []})
+
+      assert refused(root, vars, ledger: @ledger, marked: ~w(demo shop)) =~
+               "this host carries shop"
+    end
+
+    @tag subject: "deployment/FR-202/S9"
+    test "an owner listing the guest passes, counting only its inventory", %{tmp_dir: root} do
+      passed(root, owner(), ledger: @ledger, marked: ~w(demo shop))
+    end
+  end
+
+  describe "deployment/FR-202/S10" do
+    @describetag scenario: "deployment/FR-202/S10"
+
+    @tag subject: "deployment/FR-202/S10"
+    test "a guest naming a removal names the owner's inventory", %{tmp_dir: root} do
+      out = refused(root, guest(%{"lagrange_products_removed" => ["ghost"]}), ledger: @ledger)
+      assert out =~ "a guest removes nothing"
+      assert out =~ "the owner's inventory (demo's)"
+    end
+  end
+
+  describe "deployment/FR-206/S10" do
+    @describetag scenario: "deployment/FR-206/S10"
+
+    @tag subject: "deployment/FR-206/S10"
+    test "a guest's row on a ledger port names both claimants", %{tmp_dir: root} do
+      ledger =
+        put_in(
+          @ledger["products"]["demo"]["slots"]["a"]["port_base"],
+          @slots["a"]["port_base"] + 3
+        )
+
+      assert refused(root, guest(), ledger: ledger) =~ "shop and demo both claim port 4203"
+    end
+  end
+
+  test "both variables at once are refused", %{tmp_dir: root} do
+    assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
+             "owns the host or is its guest"
+  end
+
+  describe "the converge lock" do
+    defp lock(root), do: from(site(root)["pre_tasks"], ~w(converge_lock))
+
+    test "a free lock is taken for the product and expires by itself", %{tmp_dir: root} do
+      passed(root, owner(), tasks: lock(root), env: systemd_stubs(root, false))
+      assert calls(root) =~ "--unit=lagrange-converge --description=demo --collect sleep 7200"
+    end
+
+    test "a held lock names the holder at once and reports no change", %{tmp_dir: root} do
+      out = refused(root, guest(), tasks: lock(root), env: systemd_stubs(root, true))
+      assert out =~ "demo is converging this host"
+      assert out =~ "changed=0"
+    end
+
+    test "a drift check neither takes nor reads the lock", %{tmp_dir: root} do
+      opts = [tasks: lock(root), env: systemd_stubs(root, true), args: ["--check"]]
+      passed(root, owner(), opts)
+      assert calls(root) == ""
+    end
+
+    test "a product with neither variable takes no lock", %{tmp_dir: root} do
+      vars = %{"lagrange_product" => "demo", "lagrange_products" => [%{"name" => "demo"}]}
+      passed(root, vars, tasks: lock(root), env: systemd_stubs(root, true))
+      assert calls(root) == ""
+    end
+
+    test "a role that fails gives the lock back", %{tmp_dir: root} do
+      [roles] = site(root)["tasks"]
+      failing = %{"name" => "A role fails", "ansible.builtin.fail" => %{"msg" => "stops here"}}
+      tasks = [Map.put(roles, "block", [failing | Enum.take(roles["block"], -2)])]
+
+      assert refused(root, owner(), tasks: tasks, env: systemd_stubs(root, false)) =~ "stops here"
+      assert calls(root) =~ "systemctl stop lagrange-converge"
+    end
+
+    test "roles that finish hold the lock through the post-tasks", %{tmp_dir: root} do
+      [roles] = site(root)["tasks"]
+      tasks = [Map.put(roles, "block", Enum.take(roles["block"], -2))]
+
+      passed(root, owner(), tasks: tasks, env: systemd_stubs(root, false))
+      refute calls(root) =~ "stop"
+    end
+  end
+
+  describe "the ledger an owner writes" do
+    defp writer do
+      path = Path.join(LagrangeHost.package_roles(), "platform/tasks/host_ledger_write.yml")
+      [task] = YamlElixir.read_from_file!(path)
+      Map.update!(task, "ansible.builtin.copy", &Map.drop(&1, ~w(owner group)))
+    end
+
+    defp with_filters(root) do
+      plugins = Path.join(LagrangeHost.package_roles(), "platform/filter_plugins")
+      [{"ANSIBLE_FILTER_PLUGINS", plugins} | systemd_stubs(root, false)]
+    end
+
+    defp write_vars(extra) do
+      owner(
+        Map.merge(
+          %{
+            "lagrange_host_contract" => 1,
+            "lagrange_host_db_connections" => 22,
+            "lagrange_host_guests" => [@shop]
+          },
+          extra
+        )
+      )
+      |> Map.put("lagrange_host_products", [%{"name" => "demo", "slots" => @owner_slots}])
+    end
+
+    test "it holds only the design fields and the guest it names passes", %{tmp_dir: root} do
+      passed(root, write_vars(%{}), tasks: [writer()], env: with_filters(root))
+
+      assert JSON.decode!(File.read!(Path.join(root, "host.json"))) == @ledger
+      passed(root, guest(), marked: ~w(demo shop))
+    end
+
+    test "an owner with no guest writes none", %{tmp_dir: root} do
+      vars = write_vars(%{"lagrange_host_guests" => []})
+      passed(root, vars, tasks: [writer()], env: with_filters(root))
+      refute File.exists?(Path.join(root, "host.json"))
+    end
+
+    test "it is the last post-task, and the lock's release follows it", %{tmp_dir: root} do
+      [post] = site(root)["post_tasks"]
+
+      assert get_in(List.last(post["block"]), ["ansible.builtin.include_role", "tasks_from"]) ==
+               "host_ledger_write"
+
+      assert from(post["always"], ~w(converge_lock_release)) != []
+    end
+  end
+
+  describe "guest accounts and ids" do
+    defp role_file(path), do: Path.join(LagrangeHost.package_roles(), path)
+
+    defp subid_check do
+      [check | _] = YamlElixir.read_from_file!(role_file("confinement/tasks/guests.yml"))
+      check
+    end
+
+    defp subid_vars(guests) do
+      %{
+        "lagrange_product" => "demo",
+        "lagrange_subid_start" => 200_000,
+        "lagrange_subid_count" => 65_536,
+        "lagrange_host_guests" => guests
+      }
+    end
+
+    test "disjoint ranges pass", %{tmp_dir: root} do
+      guests = [
+        %{"name" => "shop", "subid_start" => 265_536},
+        %{"name" => "next", "subid_start" => 331_072}
+      ]
+
+      passed(root, subid_vars(guests), tasks: [subid_check()])
+    end
+
+    test "a row with no subid_start names the guest", %{tmp_dir: root} do
+      out = refused(root, subid_vars([%{"name" => "shop"}]), tasks: [subid_check()])
+      assert out =~ "shop's row needs a subid_start"
+    end
+
+    test "a range on the owner's names the guest", %{tmp_dir: root} do
+      guests = [%{"name" => "shop", "subid_start" => 200_001}]
+      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
+    end
+
+    test "a range on another guest's names the guest", %{tmp_dir: root} do
+      guests = [
+        %{"name" => "shop", "subid_start" => 300_000},
+        %{"name" => "next", "subid_start" => 300_100}
+      ]
+
+      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
+    end
+
+    test "the three accounts come from the row and the ci account leaves the guest group", %{
+      tmp_dir: root
+    } do
+      tasks = Path.join(root, "tasks")
+      File.mkdir_p!(tasks)
+
+      File.cp!(
+        role_file("accounts/tasks/guest_accounts.yml"),
+        Path.join(tasks, "guest_accounts.yml")
+      )
+
+      File.write!(Path.join(tasks, "account.yml"), """
+      - ansible.builtin.debug:
+          msg: "ACCOUNT {{ lagrange_account.name }} {{ lagrange_account.home }} {{ lagrange_ci_forbidden_groups | join(',') }}"
+      """)
+
+      include = %{
+        "ansible.builtin.include_tasks" => %{"file" => Path.join(tasks, "guest_accounts.yml")},
+        "vars" => %{"lagrange_guest" => %{"name" => "shop"}}
+      }
+
+      out = passed(root, %{"lagrange_product" => "demo"}, tasks: [include])
+      assert out =~ "ACCOUNT shop /opt/shop shop,caddy"
+      assert out =~ "ACCOUNT shop-ci /var/lib/shop-ci shop,caddy"
+      assert out =~ "ACCOUNT shop-deploy /var/lib/shop-deploy shop,caddy"
+    end
+  end
+
+  describe "a product's port mapper in its units" do
+    defp render(root, src, vars) do
+      dest = Path.join(root, Path.basename(src, ".j2"))
+      defaults = "@" <> role_file("platform/defaults/main.yml")
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [role_file(src), dest, defaults, JSON.encode!(vars)],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.read!(dest)
+    end
+
+    defp epmd_unit(root, row) do
+      render(root, "platform/templates/product-epmd.service.j2", %{
+        "lagrange_release_name" => "shop",
+        "lagrange_mise_data" => "/opt/mise",
+        "lagrange_erlang_version" => "28.0",
+        "lagrange_product_item" => row
+      })
+    end
+
+    defp slot_env(root, row) do
+      render(root, "platform/templates/slot.env.j2", %{
+        "lagrange_release_name" => "shop",
+        "lagrange_slot" => "a",
+        "lagrange_slot_ready_ask" => "",
+        "lagrange_product_item" => row
+      })
+    end
+
+    test "the default port renders the unit a single product has today", %{tmp_dir: root} do
+      assert epmd_unit(root, Map.delete(@shop, "epmd_port")) =~
+               "bin/epmd -address 127.0.0.1,::1\n"
+    end
+
+    test "a row's port reaches the unit", %{tmp_dir: root} do
+      assert epmd_unit(root, @shop) =~ "bin/epmd -address 127.0.0.1,::1 -port 4371\n"
+    end
+
+    @tag scenario: "deployment/FR-206/S1", subject: "deployment/FR-206/S1"
+    test "a slot on another port mapper carries the variable that finds it", %{tmp_dir: root} do
+      assert slot_env(root, @shop) =~ "\nERL_EPMD_PORT=4371\n"
+    end
+
+    test "a slot on the default port mapper renders no variable", %{tmp_dir: root} do
+      refute slot_env(root, Map.delete(@shop, "epmd_port")) =~ "ERL_EPMD_PORT"
+    end
+
+    @remote_words ~w(
+      ansible/molecule/cohost/files/standin-release
+      ansible/roles/backups/templates/product-restore-drill.j2
+      ansible/roles/objects/tasks/main.yml
+      ansible/roles/objects/templates/garage.toml.j2
+      bin/pg-upgrade.sh
+    )
+
+    # Those files use the words as a Python variable, Garage's secret and a shell variable, and
+    # the stand-in release sets ERL_EPMD_PORT itself.
+    # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
+    test "no role or script makes a release call that would miss the slot's variable", %{
+      tmp_dir: _
+    } do
+      priv = LagrangeHost.priv()
+
+      hits =
+        for path <- Path.wildcard(Path.join(priv, "**")),
+            File.regular?(path),
+            text = File.read!(path),
+            String.valid?(text),
+            Regex.match?(~r/\b(rpc|remote)\b/, text),
+            do: Path.relative_to(path, priv)
+
+      assert Enum.sort(hits) == Enum.sort(@remote_words)
+    end
+  end
+
+  describe "the firewall's port mapper rule" do
+    defp firewall(root, vars) do
+      dest = Path.join(root, "nftables.conf")
+      defaults = "@" <> role_file("firewall/defaults/main.yml")
+
+      table = %{
+        "lagrange_default_slot_table" => @owner_slots,
+        "lagrange_release_name" => "demo",
+        "lagrange_accounts" => %{"serve" => %{"name" => "demo"}},
+        "lagrange_uid" => 1001
+      }
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            role_file("firewall/templates/nftables.conf.j2"),
+            dest,
+            defaults,
+            JSON.encode!(Map.merge(table, vars))
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.read!(dest)
+    end
+
+    @tag scenario: "deployment/FR-206/S9", subject: "deployment/FR-206/S9"
+    test "two products of one inventory share one rule", %{tmp_dir: root} do
+      rendered =
+        firewall(root, %{
+          "lagrange_products" => [
+            %{"name" => "demo", "slots" => @owner_slots},
+            %{"name" => "next", "slots" => @slots}
+          ]
+        })
+
+      assert rendered =~ ~s(oif lo tcp dport 4369 meta skuid != { "demo", "next" } drop\n)
+      assert rendered =~ ~s(oif lo tcp dport { 4370, 4470 } meta skuid != "demo" drop\n)
+      assert rendered =~ ~s(oif lo tcp dport { 4570, 4670 } meta skuid != "next" drop\n)
+    end
+
+    @tag subject: "deployment/FR-206/S3"
+    test "a guest on its own port mapper has its own rule", %{tmp_dir: root} do
+      rendered =
+        firewall(root, %{
+          "lagrange_products" => [%{"name" => "demo"}],
+          "lagrange_host_guests" => [@shop]
+        })
+
+      assert rendered =~ ~s(oif lo tcp dport 4369 meta skuid != { "demo" } drop\n)
+      assert rendered =~ ~s(oif lo tcp dport 4371 meta skuid != { "shop" } drop\n)
+      assert rendered =~ ~s(oif lo tcp dport { 4370, 4470 } meta skuid != "demo" drop\n)
+      assert rendered =~ ~s(oif lo tcp dport { 4570, 4670 } meta skuid != "shop" drop\n)
+    end
+  end
+
+  describe "deployment/FR-206/S5" do
+    @describetag scenario: "deployment/FR-206/S5"
+
+    defp overlap(root, vars) do
+      File.write!(Path.join(root, "inv.yml"), JSON.encode!(%{"all" => %{"vars" => vars}}))
+      LagrangeHost.Inventory.port_overlap(%{inventory: "inv.yml", release: "demo"}, root)
+    end
+
+    defp row(name, base, dist, epmd) do
+      %{
+        "name" => name,
+        "slots" => %{"a" => %{"port_base" => base, "dist_port" => dist}},
+        "epmd_port" => epmd
+      }
+    end
+
+    defp held(%{"slots" => %{"a" => slot}, "epmd_port" => epmd}) do
+      MapSet.new([
+        slot["dist_port"],
+        epmd | Enum.to_list(slot["port_base"]..(slot["port_base"] + 5))
+      ])
+    end
+
+    property "a claim two rows share refuses naming both, and disjoint rows pass", %{
+      tmp_dir: root
+    } do
+      check all(
+              base <- integer(20_000..20_020),
+              dist <- integer(20_000..20_020),
+              epmd <- integer(20_000..20_020),
+              max_runs: 60
+            ) do
+        owner = row("demo", 20_000, 20_006, 20_007)
+        guest = row("shop", base, dist, epmd)
+        vars = %{"lagrange_products" => [owner], "lagrange_host_guests" => [guest]}
+        shared = MapSet.intersection(held(owner), held(guest))
+
+        case Enum.min(shared, fn -> nil end) do
+          nil -> assert overlap(root, vars) == :ok
+          port -> assert overlap(root, vars) == {:error, "demo and shop both claim port #{port}"}
+        end
+      end
+    end
+
+    property "a claim on a machine port names what holds it", %{tmp_dir: root} do
+      check all(
+              {reserved, claimant} <-
+                member_of([
+                  {4009, "the host's ask endpoint"},
+                  {5432, "the platform cluster"},
+                  {443, "Caddy"}
+                ]),
+              offset <- integer(0..5),
+              max_runs: 12
+            ) do
+        guest = row("shop", reserved - offset, 30_000, 30_001)
+        vars = %{"lagrange_host_guests" => [guest]}
+
+        assert overlap(root, vars) == {:error, "shop and #{claimant} both claim port #{reserved}"}
+      end
+    end
+
+    test "an owner with no slots claims from the default slot table", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_default_slot_table" => @owner_slots,
+        "lagrange_products" => [%{"name" => "demo"}],
+        "lagrange_host_guests" => [
+          %{
+            "name" => "shop",
+            "slots" => %{"a" => %{"port_base" => 4103, "dist_port" => 30_000}},
+            "epmd_port" => 30_001
+          }
+        ]
+      }
+
+      assert overlap(root, vars) == {:error, "demo and shop both claim port 4103"}
+    end
+
+    test "a guest and an owner on one port mapper refuse", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_products" => [row("demo", 30_000, 30_010, 4369)],
+        "lagrange_host_guests" => [%{"name" => "shop", "slots" => @slots}]
+      }
+
+      assert overlap(root, vars) == {:error, "demo and shop both claim port 4369"}
+    end
+  end
+
+  describe "deployment/FR-206/S6" do
+    @describetag scenario: "deployment/FR-206/S6"
+
+    @tag subject: "deployment/FR-206/S6"
+    test "two products of one inventory may share a port mapper", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_products" => [
+          row("demo", 30_000, 30_010, 4369),
+          row("next", 30_020, 30_030, 4369)
+        ]
+      }
+
+      assert overlap(root, vars) == :ok
+    end
+
+    @tag subject: "deployment/FR-206/S6"
+    test "an inventory naming no rows has no claims", %{tmp_dir: root} do
+      assert overlap(root, %{"lagrange_default_slot_table" => "{{ lagrange_slots }}"}) == :ok
+    end
+  end
+end

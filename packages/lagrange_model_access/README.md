@@ -75,17 +75,8 @@ config :lagrange_model_access, Lagrange.ModelAccess.Pins,
   fallback_model: nil
 ```
 
-Start `Lagrange.ModelAccess.Supervisor` after the PubSub, Oban,
-`Lagrange.Platform.Supervisor` and `Lagrange.Engine.Supervisor`:
-
-```elixir
-children = [
-  # ...
-  Lagrange.Platform.Supervisor,
-  Lagrange.Engine.Supervisor,
-  Lagrange.ModelAccess.Supervisor
-]
-```
+`{Lagrange.Platform, product: MyApp.Product}` starts `Lagrange.ModelAccess.Supervisor`
+with the extension's other children.
 
 ## Usage
 

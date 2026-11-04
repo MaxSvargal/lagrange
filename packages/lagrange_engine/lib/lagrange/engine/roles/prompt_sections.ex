@@ -16,7 +16,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   `build/3` assembles them. An execute call continuing its plan call's
   session (`agents/FR-323`) is told its task block stands. A resumed
   `:execute` turn continues a session
-  that already holds what it was sent, so it carries the note, then only the
+  that already holds what it was sent, so it carries the note, a sent-back
+  stage's followed by its `"sent_back_failures"`, then only the
   sections whose digest differs from the one recorded on the stage
   (`Stage.sent_sections`), and only the directives not delivered to that
   session before. A stage with no digests recorded is sent
@@ -47,7 +48,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   def with_tool_labels(prompt, %Context{profiles: profiles}),
     do: prompt <> "\n\n" <> tool_labels(profiles)
 
-  # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`)
+  # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`,
+  # `fragment.resume.sent_back`)
   # are kept beside `preset_session/2` and asked of the same fact -- with one
   # deliberate narrowing: the `:execute` phase, where the launch's session
   # resumes on any. The out-of-room wording is about running out of room
@@ -188,8 +190,15 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     for %{"message_id" => id} <- directives, is_binary(id), do: id
   end
 
-  defp sent(%Context{stage: %{sent_sections: sent}} = context, :execute) when is_map(sent) do
-    if Model.resumable_session(context), do: sent
+  defp sent(%Context{stage: stage} = context, :execute) do
+    sent =
+      cond do
+        is_nil(Model.resumable_session(context)) -> nil
+        earlier = Model.sent_back_from(context) -> earlier.sent_sections
+        true -> stage.sent_sections
+      end
+
+    if is_map(sent), do: sent
   end
 
   defp sent(_context, _phase), do: nil
@@ -210,12 +219,25 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     cond do
       is_nil(Model.resumable_session(context)) -> nil
       Model.continues_plan?(context) -> :plan
+      Model.sent_back_from(context) -> sent_back(context)
       context.resumed_from == :pause -> fragment("fragment.resume.paused", %{}, context)
       true -> fragment("fragment.resume.out_of_room", %{}, context)
     end
   end
 
   defp continuation(_context, _phase), do: nil
+
+  defp sent_back(%Context{stage: stage} = context) do
+    note = fragment("fragment.resume.sent_back", %{}, context)
+
+    case stage.input do
+      %{"sent_back_failures" => [_ | _] = failures} ->
+        note <> "\n\n" <> Enum.map_join(failures, "\n", &"- #{&1}")
+
+      _none ->
+        note
+    end
+  end
 
   # A person's sentences, delivered at the boundary this invocation is the
   # other side of.

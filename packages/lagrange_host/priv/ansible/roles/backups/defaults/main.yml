@@ -29,10 +29,11 @@ lagrange_backup_retention_days: 35
 lagrange_backup_slice_memory_max: 1G
 lagrange_backup_state_dir: /var/lib/{{ lagrange_product }}-backup
 lagrange_backup_dump_dir: "{{ lagrange_backup_state_dir }}/dumps"
-lagrange_backup_platform_unit: "{{ lagrange_product }}.service"
+lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name') | product(['.service', '@a.service', '@b.service']) | map('join') | list }}"
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690
+lagrange_restore: false
 lagrange_restore_max_connections: 20
 lagrange_backup_rehearsal_database: "{{ lagrange_product }}_prod"
 lagrange_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
@@ -40,14 +41,17 @@ lagrange_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
 lagrange_rehearsal_recipient: ""
 lagrange_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
+lagrange_backup_pgbackrest_conf: /etc/pgbackrest/pgbackrest.conf
+
 lagrange_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
 
 lagrange_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
+lagrange_backup_restic_lock_wait: 6h
 lagrange_backup_tenant_root: "{{ lagrange_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
 
 lagrange_backup_units:
   - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ lagrange_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}
-  - {name: files-prune, signal: files-snapshot, description: Prune and check the project files repository, env_file: "{{ lagrange_backup_restic_env }}", calendar: "Sun *-*-* 04:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-prune"}
+  - {name: files-prune, signal: files-prune, description: Prune and check the project files repository, env_file: "{{ lagrange_backup_restic_env }}", calendar: "Sun *-*-* 04:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-prune"}
   - {name: objects-sync, signal: objects-sync, description: Sync the assets bucket into the encrypted backup, env_file: "{{ lagrange_backup_rclone_env }}", calendar: "*-*-* *:15:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-objects-sync"}
   - {name: objects-prune, signal: objects-sync, description: Drop object history past retention, env_file: "{{ lagrange_backup_rclone_env }}", calendar: "*-*-* 03:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-objects-prune"}
   - {name: platform-full, signal: backup-platform, description: Full backup of the platform cluster, user: postgres, calendar: "Sun *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=full backup && pgbackrest --stanza=platform expire"}
@@ -66,10 +70,13 @@ lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_p
 
 lagrange_backup_timers: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
 
+# encrypts_copies_via marks a secret whose loss makes stored copies unreadable, and names the file
+# that carries it to the tool that wrote them.
 lagrange_backup_secrets:
   - {name: BACKUP_ACCESS_KEY_ID, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\""}
   - {name: BACKUP_SECRET_ACCESS_KEY, gen: "openssl rand -hex 32 | tr -d '\\n'"}
-  - {name: PGBACKREST_CIPHER_PASS, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RESTIC_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_PASSWORD, gen: "openssl rand -base64 48 | tr -d '\\n'"}
-  - {name: RCLONE_CRYPT_SALT, gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: PGBACKREST_CIPHER_PASS, encrypts_copies_via: "{{ lagrange_backup_pgbackrest_conf }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RESTIC_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_restic_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+  - {name: RCLONE_CRYPT_SALT, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
+lagrange_backup_passphrases: "{{ lagrange_backup_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"

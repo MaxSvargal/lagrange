@@ -8,7 +8,10 @@ defmodule LagrangeTestKit.Shares do
 
   A resource declared `{:machine, n}` holds `n` units across every run on the
   machine (`testing/FR-066`): unit `i` is the directory `<root>/<name>/<i>`
-  holding its run's OS pid, and a unit whose run is gone is free.
+  holding its run's OS pid, and a unit whose run is gone is free. It refuses
+  `:exclusive` (`testing/FR-937`): every unit free at once may never happen while
+  other runs hold them. The kit's hook refuses the declaration as the module
+  loads, whichever tier runs, and the server refuses the claim.
 
   `use LagrangeTestKit.Shares` claims the module's `shares:` moduletag in
   `setup_all`; a case template calls `claim_tags/1` there to do the same.
@@ -24,10 +27,27 @@ defmodule LagrangeTestKit.Shares do
 
   defmacro __using__(_opts) do
     quote do
+      @before_compile LagrangeTestKit.Shares
+
       setup_all tags do
         LagrangeTestKit.Shares.claim_tags(tags)
       end
     end
+  end
+
+  @doc false
+  def __before_compile__(env) do
+    if Process.whereis(__MODULE__) do
+      for tag <- env.module |> Module.get_attribute(:moduletag, []) |> Enum.flat_map(&List.wrap/1),
+          {:shares, claim} <- [tag] do
+        case GenServer.call(__MODULE__, {:check, List.wrap(claim)}) do
+          :ok -> :ok
+          {:error, message} -> raise ArgumentError, "#{inspect(env.module)}: #{message}"
+        end
+      end
+    end
+
+    nil
   end
 
   @doc """
@@ -44,7 +64,7 @@ defmodule LagrangeTestKit.Shares do
   end
 
   defp machine_root do
-    case LagrangeTestKit.Env.renamed(System.get_env(), "TEST_SHARES_ROOT") do
+    case System.get_env("LAGRANGE_TEST_SHARES_ROOT") do
       root when root in [nil, ""] -> :filename.basedir(:user_cache, "lagrange-test-shares")
       root -> root
     end
@@ -140,13 +160,15 @@ defmodule LagrangeTestKit.Shares do
   def handle_call(:capacities, _from, state), do: {:reply, state.capacity, state}
   def handle_call(:free, _from, state), do: {:reply, state.free, state}
 
-  def handle_call({:claim, claim}, {pid, _} = from, state) do
-    case units(claim, state.capacity) do
-      {:ok, units} ->
-        {:noreply, grant(%{state | queue: :queue.in({pid, from, units}, state.queue)})}
+  def handle_call({:check, claim}, _from, state),
+    do: {:reply, machine_whole_claim(claim, state.machine), state}
 
-      {:error, _} = error ->
-        {:reply, error, state}
+  def handle_call({:claim, claim}, {pid, _} = from, state) do
+    with :ok <- machine_whole_claim(claim, state.machine),
+         {:ok, units} <- units(claim, state.capacity) do
+      {:noreply, grant(%{state | queue: :queue.in({pid, from, units}, state.queue)})}
+    else
+      {:error, _} = error -> {:reply, error, state}
     end
   end
 
@@ -299,6 +321,19 @@ defmodule LagrangeTestKit.Shares do
 
   defp add(free, units),
     do: Enum.reduce(units, free, fn {name, n}, acc -> Map.update!(acc, name, &(&1 + n)) end)
+
+  defp machine_whole_claim(claim, machine) do
+    case for {name, :exclusive} <- claim, is_map_key(machine, name), do: name do
+      [] ->
+        :ok
+
+      names ->
+        {:error,
+         "shares: #{Enum.map_join(names, ", ", &"#{&1}: :exclusive")} is refused: " <>
+           "#{Enum.map_join(names, ", ", &inspect/1)} is machine-wide, so a whole claim waits " <>
+           "for every unit on the machine at once and starves. Claim a number of units."}
+    end
+  end
 
   defp units(claim, capacity) do
     units =

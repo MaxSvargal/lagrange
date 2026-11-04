@@ -16,7 +16,7 @@ defmodule Demo.MixProject do
   defp write_commit(release) do
     File.write!(
       Path.join(release.path, "COMMIT"),
-      System.fetch_env!("AXONN_RELEASE_COMMIT") <> "\n"
+      System.fetch_env!("LAGRANGE_RELEASE_COMMIT") <> "\n"
     )
 
     release

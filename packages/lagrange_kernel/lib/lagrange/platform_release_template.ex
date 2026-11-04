@@ -4,11 +4,13 @@ defmodule Lagrange.Platform.Release.Template do
   that builds it, both in this package (`testing/FR-078`).
 
   A test helper passes `files/0` as `LagrangeTestKit.start/1`'s `:template` and
-  the triple from `build/2` to `LagrangeTestKit.Database.mix_build/3` as its
-  `:build`.
+  the triple from `build/3` to `LagrangeTestKit.Database.mix_build/3` as its
+  `:build`. The build runs in this package, under its test repo, so it hands that repo the
+  role the running suite connects as (`testing/FR-921`).
   """
 
   @package Path.expand("../..", __DIR__)
+  @package_role "lagrange_kernel_app"
   @support Path.join(@package, "test/support/migrations")
 
   @spec files() :: [Path.t()]
@@ -24,18 +26,19 @@ defmodule Lagrange.Platform.Release.Template do
   The directory, `mix` arguments and environment that create the roles,
   migrate `migrations` and this package's test-support migrations, whose
   tables its test config declares, and hand ownership to the app role,
-  compiling this package against the caller's `deps`. Raises when two
-  migration files share a version, naming both.
+  compiling this package against the caller's `deps`. `role` is the app role the
+  template holds. Raises when two migration files share a version, naming both.
   """
-  @spec build([Path.t()], Path.t()) :: {Path.t(), [String.t()], [{String.t(), String.t()}]}
-  def build(migrations, deps) do
+  @spec build([Path.t()], Path.t(), String.t()) ::
+          {Path.t(), [String.t()], [{String.t(), String.t()}]}
+  def build(migrations, deps, role \\ @package_role) do
     migrations = Enum.uniq(Enum.map(migrations, &Path.expand/1) ++ [@support])
     unique_versions!(migrations)
     paths = Enum.flat_map(migrations, &["--migrations-path", &1])
 
     {@package,
      ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
-     [{"MIX_DEPS_PATH", deps}]}
+     [{"MIX_DEPS_PATH", deps}, {"LAGRANGE_TEST_DB_USER", role}]}
   end
 
   defp unique_versions!(dirs) do

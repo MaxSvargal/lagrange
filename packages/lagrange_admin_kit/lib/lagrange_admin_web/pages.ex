@@ -158,19 +158,17 @@ defmodule LagrangeAdminWeb.Pages do
     }
   ]
 
-  @test_screens if Application.compile_env(:lagrange_admin_kit, :test_screens, false),
-                  do: [
-                    %{
-                      path: "/test/guarded",
-                      label: "Guarded",
-                      icon: "hero-beaker",
-                      group: nil,
-                      live_resource: TestSupport.GuardedLive,
-                      only: [:index, :show],
-                      nav?: false
-                    }
-                  ],
-                  else: []
+  @test_screens [
+    %{
+      path: "/test/guarded",
+      label: "Guarded",
+      icon: "hero-beaker",
+      group: nil,
+      live_resource: TestSupport.GuardedLive,
+      only: [:index, :show],
+      nav?: false
+    }
+  ]
 
   @doc "The sidebar groups, in order, with their labels."
   @spec groups() :: [{atom(), String.t()}]
@@ -178,7 +176,7 @@ defmodule LagrangeAdminWeb.Pages do
 
   @doc "Every declared page, the platform's then the product's."
   @spec all() :: [page()]
-  def all, do: platform() ++ product() ++ @test_screens
+  def all, do: platform() ++ product() ++ test_screens()
 
   @doc "The platform's own pages."
   @spec platform() :: [page()]
@@ -224,7 +222,7 @@ defmodule LagrangeAdminWeb.Pages do
     ) ++
       for(page <- product(), Map.has_key?(page, :live_resource), do: page.live_resource) ++
       if(root,
-        do: for(page <- @test_screens, do: Module.concat(root, page.live_resource)),
+        do: for(page <- test_screens(), do: Module.concat(root, page.live_resource)),
         else: []
       )
   end
@@ -241,5 +239,11 @@ defmodule LagrangeAdminWeb.Pages do
           {group, label, Enum.filter(pages, &(&1.group == group))}
         end
     }
+  end
+
+  defp test_screens do
+    if Lagrange.Config.get_env(:lagrange_admin_kit, :test_screens, false),
+      do: @test_screens,
+      else: []
   end
 end

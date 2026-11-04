@@ -5,7 +5,7 @@ platform boot, a repo, one resource and one pipeline with one role, with
 tests that run the pipeline against the model-access fake.
 
 ```bash
-mix igniter.new my_product --install lagrange_platform
+mix igniter.new my_product --install lagrange_kernel
 cd my_product
 mix test
 ```
@@ -20,14 +20,16 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 | --- | --- |
 | `mix.exs` | the project, with the Lagrange packages and the test kit |
 | `.formatter.exs` | the formatter, with the Ash and Ecto rules |
+| `.gatehouse.exs` | the gates `mix precommit` and `mix prepush` run, and the contexts |
+| `connection.ceiling` | the framework keys `config/*.exs` may set, which `mix prepush` holds |
 | `README.md` | how to run it and where to go next |
-| `config/config.exs` | the product, its domains and the engine's settings |
+| `config/config.exs` | the product, its repo and its domains |
 | `config/dev.exs` | the dev database and the engine bound to the fakes |
 | `config/prod.exs` | the mailer's HTTP client, `Swoosh.ApiClient.Req` |
 | `config/test.exs` | the test database and the fakes |
 | `config/runtime.exs` | the real model, when `ANTHROPIC_API_KEY` is set |
 | `lib/my_product/product.ex` | the product declaration (`use Lagrange.Product`) |
-| `lib/my_product/application.ex` | the platform boot and its children |
+| `lib/my_product/application.ex` | the platform, the one child of its supervision tree |
 | `lib/my_product/repo.ex` | the repo |
 | `lib/my_product/notes.ex` | the domain holding `Note` |
 | `lib/my_product/notes/note.ex` | a tenant-owned resource |
@@ -60,7 +62,7 @@ from the extensions the product registers; run it again after each install.
 
 Each package's usage rules and DSL cheat sheets say what to declare next:
 
-- `lagrange_platform`: the product declaration, tenancy, accounts, billing.
+- `lagrange_kernel`: the product declaration, tenancy, accounts, billing.
 - `lagrange_engine`: pipelines, roles, checks, tools and flows.
 - `lagrange_resource`: tenant-isolated resources and the scope.
 - `lagrange_model_access`: models, credentials and the engine's ports.

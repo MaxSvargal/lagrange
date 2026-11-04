@@ -77,6 +77,33 @@ defmodule LagrangeTestKit.State do
     ExUnit.Callbacks.on_exit(fn -> saved |> Enum.reverse() |> Enum.each(&restore/1) end)
   end
 
+  @doc """
+  Holds the environment of every loaded application for a serial test that
+  calls code writing keys the test does not name. At exit it puts back each
+  value that changed and deletes each key that was added.
+  """
+  @spec hold_global_config() :: :ok
+  def hold_global_config do
+    if async?(),
+      do:
+        raise(
+          ArgumentError,
+          "hold_global_config restores the node's environment; it needs async: false"
+        )
+
+    held =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          do: {app, Application.get_all_env(app)}
+
+    ExUnit.Callbacks.on_exit(fn -> Enum.each(held, &put_back/1) end)
+  end
+
+  defp put_back({app, held}) do
+    now = Application.get_all_env(app)
+    Enum.each(Keyword.keys(now) -- Keyword.keys(held), &Application.delete_env(app, &1))
+    Enum.each(held -- now, fn {key, value} -> Application.put_env(app, key, value) end)
+  end
+
   defp global(%{global_config: entries} = tags) when entries != [] do
     if tags[:async],
       do:

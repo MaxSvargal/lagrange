@@ -273,16 +273,20 @@ defmodule Lagrange.Metering do
 
   @doc """
   The spend bounds metering states (`metering/FR-005`), each with the write
-  paths that consult it, as the framework registers them in
-  `:spend_bound_consulters`. A bound no write path consults is dormant and
-  is not listed.
+  paths that consult it, as the packages name them under their app env
+  `spend_bound_consulters`, or `config :lagrange_kernel, :spend_bound_consulters`
+  in their place. A bound no write path consults is dormant and is not listed.
   """
   @spec spend_bounds() :: %{atom() => %{consulted_by: [module()]}}
   def spend_bounds do
-    consulters = Lagrange.Config.get_env(:lagrange_kernel, :spend_bound_consulters, %{})
+    consulters =
+      case Lagrange.Config.fetch_env(:lagrange_kernel, :spend_bound_consulters) do
+        {:ok, configured} -> configured
+        :error -> Lagrange.Config.gathered(:spend_bound_consulters)
+      end
 
     for bound <- [:run_budget, :hard_limit],
-        callers = Map.get(consulters, bound, []),
+        callers = Enum.flat_map(consulters, &if(elem(&1, 0) == bound, do: elem(&1, 1), else: [])),
         callers != [],
         into: %{},
         do: {bound, %{consulted_by: callers}}

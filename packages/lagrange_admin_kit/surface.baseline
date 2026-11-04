@@ -11,7 +11,6 @@ dead LagrangeAdminWeb.SessionController.new/2
 dead LagrangeAdminWeb.SessionController.step_up/2
 dead LagrangeAdminWeb.SessionController.touch/2
 dead LagrangeAdminWeb.Swimlanes.swimlanes/1
-dead LagrangeAdminWeb.Telemetry.start_link/1
 dead LagrangeAdminWeb.channel/0
 dead LagrangeAdminWeb.controller/1
 dead LagrangeAdminWeb.html/1
@@ -82,14 +81,13 @@ product LagrangeAdminWeb.StepUp.fresh?/1
 product LagrangeAdminWeb.StepUp.sensitive?/2
 product LagrangeAdminWeb.StepUp.session_key/0
 product LagrangeAdminWeb.StepUp.token/1
-product LagrangeAdminWeb.Telemetry.metrics/0
 product LagrangeAdminWeb.endpoint/0
 test-only LagrangeAdminWeb.ContentSecurityPolicy.policy/0
 test-only LagrangeAdminWeb.ErrorJSON.render/2
 test-only LagrangeAdminWeb.Pages.live_resources/0
 test-only LagrangeAdminWeb.Plugs.IdleTimeout.idle?/2
 test-only LagrangeAdminWeb.ProductAdmin.Validate.errors/1
-env lib/lagrange_admin_kit/endpoint.ex 1
+env lib/lagrange_admin_kit/endpoint.ex 2
 env lib/lagrange_admin_web.ex 2
 env lib/lagrange_admin_web/content_security_policy.ex 1
 env lib/lagrange_admin_web/controllers/session_controller.ex 1

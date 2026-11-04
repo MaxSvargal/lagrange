@@ -6,4 +6,8 @@ defmodule MyApp.Product do
     name("MyApp")
     currency(:usd)
   end
+
+  engine do
+    pipelines(MyApp.Pipelines)
+  end
 end

@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-006/S3
+    test: test/storage_image_fstab_test.exs
+    app: lagrange_host
+  - id: deployment/FR-006/S3
+    test: test/product_slices_test.exs
+    app: lagrange_host

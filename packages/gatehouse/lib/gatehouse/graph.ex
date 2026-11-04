@@ -7,7 +7,8 @@ defmodule Gatehouse.Graph do
 
   `graph:` in `.gatehouse.exs` names the files: `layers:` (a file returning
   the layer map, or a map or keyword list holding it under `:layers`),
-  `contexts:`, `baseline:`, `ceilings:`, `namespace:` and `sources:`.
+  `contexts:` (such a file, or the declaration itself), `baseline:`,
+  `ceilings:`, `namespace:` and `sources:`.
   `root:` adds `Gatehouse.Graph.Tree` to the sources and checks the
   product against `Gatehouse.Graph.Surface`.
   """
@@ -258,7 +259,7 @@ defmodule Gatehouse.Graph do
     [
       namespace: graph[:namespace],
       layers: layers,
-      contexts: eval(root, graph[:contexts]) || [],
+      contexts: Contexts.load(root, graph[:contexts]),
       baseline: rows(root, graph[:baseline]),
       ceilings: ceilings(root, graph[:ceilings]),
       surface: graph[:root] && Surface.modules(Surface.packages()),

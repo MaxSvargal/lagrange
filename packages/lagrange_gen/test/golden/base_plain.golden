@@ -12,6 +12,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"restated deps", LagrangeGen.RestatedDeps.Check},
       :quarantine
     ],
     prepush: [
@@ -19,6 +20,7 @@
       :"deps.unlock",
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
+      {:"restated deps", LagrangeGen.RestatedDeps.Check},
       :quarantine,
       :"test.affected"
     ]
@@ -31,6 +33,10 @@
   ]
 ]
 
+=== assets/css/app.css
+@import "tailwindcss" source(none);
+@source "../../lib";
+
 === config/config.exs
 import Config
 
@@ -41,6 +47,14 @@ config :shop_floor, ShopFloorWeb.Endpoint,
   render_errors: [formats: [html: ShopFloorWeb.ErrorHTML], layout: false]
 
 config :phoenix, :json_library, Jason
+
+config :tailwind,
+  version: "4.1.12",
+  path: System.get_env("MIX_TAILWIND_PATH"),
+  shop_floor: [
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/app.css),
+    cd: Path.expand("..", __DIR__)
+  ]
 
 import_config "#{config_env()}.exs"
 
@@ -53,10 +67,14 @@ config :shop_floor, ShopFloorWeb.Endpoint,
   code_reloader: true,
   debug_errors: false,
   secret_key_base: String.duplicate("a", 64),
+  watchers: [
+    tailwind: {Tailwind, :install_and_run, [:shop_floor, ~w(--watch)]}
+  ],
   live_reload: [
     patterns: [
       ~r"lib/shop_floor_web/(controllers|components|live)/.*(ex|heex)$",
-      ~r"lib/shop_floor_web/(router|endpoint)\.ex$"
+      ~r"lib/shop_floor_web/(router|endpoint)\.ex$",
+      ~r"priv/static/assets/.*css$"
     ]
   ]
 
@@ -297,7 +315,11 @@ defmodule ShopFloor.MixProject do
       # Without this listener every recompile logs a missing-listener warning.
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
-      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+      aliases: [
+        precommit: "gatehouse.run precommit",
+        prepush: "gatehouse.run prepush",
+        "assets.deploy": ["tailwind shop_floor --minify"]
+      ]
     ]
   end
 
@@ -320,6 +342,7 @@ defmodule ShopFloor.MixProject do
       {:phoenix_live_reload, "~> 1.7", only: :dev},
       {:bandit, "~> 1.5"},
       {:jason, "~> 1.4"},
+      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},
       {:phoenix_test, "~> 0.12", only: :test, runtime: false},
       {:lazy_html, "~> 0.1", only: [:dev, :test]},
       {:igniter, "~> 0.8", only: [:dev, :test]},

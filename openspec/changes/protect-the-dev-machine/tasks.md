@@ -1,0 +1,17 @@
+## 1. Disk floor (ship now)
+
+- [ ] 1.1 Add `Gatehouse.HeavyRun.DockerDisk.free_bytes/0` and call it from `hold/2` after the port is held, with the floor from `.gatehouse.exs`; verify `testing/FR-945/S1`–`S4` with an injected probe; oracle: on `main` S1 runs the first step.
+- [ ] 1.2 Pin the `df` parse against output captured from Docker Desktop and a Linux host; verify the parse test.
+
+## 2. Skips keyed by code
+
+- [ ] 2.1 Read sobelow's JSON findings in `Gatehouse.Sobelow` and match them against `.sobelow-skips.tsv`; verify `testing/FR-946/S1`–`S4` over a fixture project; oracle: on `main` S1 fails after the inserted lines.
+- [ ] 2.2 Add `mix gatehouse.sobelow.migrate`, migrate Lagrange's 13 rows with reasons, and fail a non-empty `.sobelow-skips`; verify `testing/FR-946/S5` and `mix precommit`'s sobelow step on the migrated tree.
+
+## 3. Consumers
+
+- [ ] 3.1 Hand Axonn the migration of `apps/axonn/.sobelow-skips` and `SOBELOW-SKIPS.md` as a change in Axonn's tree; verify Axonn's sobelow step after its pin bump.
+
+## 4. Later
+
+- [ ] 4.1 A memory floor and reading a step's exit 137 as out of memory, under a follow-up change once the disk floor has run for a week.

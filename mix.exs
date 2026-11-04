@@ -20,6 +20,7 @@ defmodule Lagrange.Workspace.MixProject do
         "gates.check": :test,
         "docs.rules": :test,
         fix: :test,
+        "gatehouse.heavy": :test,
         "test.lanes": :test,
         "test.affected": :test,
         "test.quarantine": :test,
