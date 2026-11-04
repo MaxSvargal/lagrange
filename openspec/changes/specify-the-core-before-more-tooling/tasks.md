@@ -4,7 +4,9 @@
   Fault-injection: `reset/1` left as the old lower-only `write/1`; the reset test fails on the missing webhooks row.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/spec_bytes_test.exs`.
   Deferred: `mix prepush`, skipped by the owner's time rule for this run.
-- [ ] 1.2 Add the freeze pass, without declaring any capability frozen yet; verify `testing/FR-931/S1` and `S2`.
+- [x] 1.2 Add the freeze pass, without declaring any capability frozen yet; verify `testing/FR-931/S1` and `S2`.
+  Fault-injection: the `length(added) <= removed` clause returning findings for every delta; the removal test fails.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/openspec/freeze_test.exs`.
 
 ## 2. Link
 
