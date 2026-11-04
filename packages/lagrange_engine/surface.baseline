@@ -618,6 +618,7 @@ product Lagrange.Engine.Port.AgentRuns.delete_thread/2
 product Lagrange.Engine.Port.AgentRuns.impl/0
 product Lagrange.Engine.Port.AgentRuns.latest_run/2
 product Lagrange.Engine.Port.AgentRuns.latest_runs/2
+product Lagrange.Engine.Port.AgentRuns.signal/4
 product Lagrange.Engine.Port.AgentRuns.start_run/3
 product Lagrange.Engine.Port.EventView.from_data/1
 product Lagrange.Engine.Port.Fake.terminate/3

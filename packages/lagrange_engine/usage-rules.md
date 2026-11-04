@@ -30,6 +30,15 @@ and behaviours, and the engine that runs them.
   retire it (`retired_role`, `retired_stage reads_as:`,
   `retired_artifact`) so old runs still read.
 
+## Start and steer a run
+
+Start a run with `Lagrange.Engine.Port.AgentRuns.start_run/3` and signal one
+with `Lagrange.Engine.Port.AgentRuns.signal/4`. Both refuse with a
+`Lagrange.Engine.Port.AgentRuns.Refused`: match on its `reason`
+(`:run_finished`, `:unregistered_pipeline`, ...), never on the engine's
+error shape. Never start a run through `Lagrange.Engine.Run.Request` or the
+`Run` start action.
+
 ## Read a declaration
 
 `Lagrange.Engine.Pipeline.Info` (`stages/1`, `artifacts/1`, `tools/1`,

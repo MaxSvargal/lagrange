@@ -44,6 +44,13 @@ Answer of task 1.2, read 2026-11-05:
 - Refusals today: `Run.Request` wraps every reason in `Run.Request.Refused` (Splode, `reason` only), and `Port.Live` unwraps it to the bare reason (`port/live.ex:46-57`). `Engine.signal/4` (`engine.ex:362`) answers `:ok` for a run already over.
 - `Port.AgentRuns` already exists, tagged `:extension`: it is the behaviour adapters implement and the dispatcher products call. The facade is that module. `start_run/3` keeps its callback; the dispatcher turns any `{:error, term}` an adapter returns into `%Refused{}`, and `signal/4` is added beside it.
 
+What task 3.1 built, 2026-11-05:
+
+- `Port.AgentRuns.Refused` turns any refusal shape into one: a bare atom, a `{reason, ...}` tuple, `Run.Request.Refused` and an Ash error that wraps one. Its `from/1` is `@doc false`: products match the struct, they never build one.
+- `signal/4` reads the run with the caller's options, as `Engine.signal/4` does, so Axonn's `authorize?: false` call moves over unchanged. A run in a terminal state refuses with `:run_finished` and the state as `detail`. `Engine.signal/4` keeps its "`:ok` either way" contract; only the facade refuses. The check runs before the engine takes the run's lock, so a run that ends between the two still answers `:ok`: the signal is dropped, which is what the engine did before.
+- `Lagrange.Engine.Test.signal/3` goes through the facade and drops a `:run_finished` refusal, so a product test that sends a late webhook keeps passing.
+- `signal/4` has no product caller in the tree until Axonn's request signal moves over (task 3.2), so `surface.baseline` gets a `product` row for it, beside `start_run/3`, and `usage-rules.md` names both.
+
 ### D4. The ceiling resets once
 
 Each product's `internal-framework-references.ceiling` is rewritten to the measured count in the upgrader's commit, with its reason, and then only falls. The end date for that debt comes from `give-every-ratchet-an-owner-and-an-end`.

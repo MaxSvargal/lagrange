@@ -31,6 +31,12 @@
 
 ### Breaking
 
+- `Lagrange.Engine.Port.AgentRuns.start_run/3` refuses with
+  `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{reason: atom, detail: term}}`
+  in place of the bare reason, and `signal/4` sends a run a signal, refusing
+  a run already over with `:run_finished` (`engine/FR-547`). Match on
+  `%Refused{reason: reason}` where a caller matched the reason.
+
 - The example hooks a domain's examples compile to are `__lagrange_example__/0`,
   `__lagrange_examples__/0`, `__lagrange_suites__/0`, `__lagrange_skipped__/0`,
   `__lagrange_unbuildable__/0` and `__lagrange_domain_suite__/0`, from their

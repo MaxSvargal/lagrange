@@ -931,6 +931,7 @@ fun Lagrange.Engine.Port.AgentRuns.latest_run/1
 fun Lagrange.Engine.Port.AgentRuns.latest_run/2
 fun Lagrange.Engine.Port.AgentRuns.latest_runs/1
 fun Lagrange.Engine.Port.AgentRuns.latest_runs/2
+fun Lagrange.Engine.Port.AgentRuns.signal/4
 fun Lagrange.Engine.Port.AgentRuns.start_run/2
 fun Lagrange.Engine.Port.AgentRuns.start_run/3
 fun Lagrange.Engine.Port.AgentRuns.subscribe/1
@@ -1532,6 +1533,7 @@ module Lagrange.Engine.Pipeline.Info
 module Lagrange.Engine.Pipeline.Stage
 module Lagrange.Engine.Pipelines
 module Lagrange.Engine.Port.AgentRuns
+module Lagrange.Engine.Port.AgentRuns.Refused
 module Lagrange.Engine.Port.EventView
 module Lagrange.Engine.Port.Fake
 module Lagrange.Engine.Port.RunView

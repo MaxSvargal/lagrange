@@ -16,6 +16,7 @@ if Mix.env() == :test do
     alias Lagrange.Engine.Gates
     alias Lagrange.Engine.Pipeline.Info
     alias Lagrange.Engine.Pipelines
+    alias Lagrange.Engine.Port.AgentRuns
     alias Lagrange.Engine.Roles.Role
     alias Lagrange.Engine.Roles.Base
     alias Lagrange.Engine.Roles.Reply
@@ -212,10 +213,14 @@ if Mix.env() == :test do
       Report.read(run.id, scope)
     end
 
-    @doc "Sends the report's run the signal `name` and drives it on (`agents/FR-465`)."
+    @doc "Sends the report's run the signal `name` and drives it on; a run already over drops it (`agents/FR-465`)."
     @spec signal(Report.t(), atom(), map()) :: Report.t()
     def signal(%Report{run: run, scope: scope}, name, payload) do
-      :ok = Engine.signal(run.id, name, payload, scope: scope)
+      case AgentRuns.signal(run.id, name, payload, scope: scope) do
+        :ok -> :ok
+        {:error, %AgentRuns.Refused{reason: :run_finished}} -> :ok
+      end
+
       drive(run, scope)
     end
 
