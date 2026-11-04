@@ -32,4 +32,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate derive-screens-from-declarations --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate derive-screens-from-declarations --strict`.
