@@ -2,9 +2,9 @@
 
 ### Requirement: `testing/FR-1013` — every declared screen action is tested without a hand-written test
 
-The derived surface suites SHALL have a `:screen` kind. For each declared
-screen and each action it declares, the suite SHALL derive a check that
-finds the control by `data-action`, runs it as an actor the policy allows
+The derived surface suites SHALL have a `:screen` kind. For each screen
+and each item action it declares, the suite SHALL derive a check that
+finds the control by its action key, runs it as an actor the policy allows
 and asserts the action ran, and asserts that the control is absent for an
 actor the policy refuses. Each check SHALL be keyed
 `surface:screen:<key>/<action>`. Removing an action's control from the

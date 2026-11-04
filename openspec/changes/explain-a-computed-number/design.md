@@ -19,13 +19,17 @@ functions, `source(record, context) :: Ash.Query.t()` and
 honest. Alternative: tracking every row read during a calculation
 (rejected: costly on every read and blind to rows filtered in SQL).
 
-### D2. Provenance is declared on the source, once
+### D2. The explanation is a query; the caller picks what it shows
 
-`author`, `time` and `origin` belong to the row's resource, not to each
-value that sums it. A posting product already stores all three on each
-movement; the declaration names them. Alternative: a platform-wide audit
-table joined in (rejected: a second write per row, and it duplicates
-`ash_events` where a product uses it).
+The function returns the `Ash.Query` of the source rows and reads
+nothing. The caller reads it with `Ash.read/2` and its own actor and
+tenant, loads the author, time and document it wants to show, and pages
+it like any read. A posting product already stores all three on each
+movement, so a declaration naming them adds nothing a `load` does not.
+Alternatives: a `provenance` section on the source resource with
+verifiers (cut, see Deferred), or a platform-wide audit table joined in
+(rejected: a second write per row, and it duplicates `ash_events` where a
+product uses it).
 
 ### D3. Hidden rows are a count
 
@@ -47,8 +51,7 @@ The proposal says "an option on aggregates and calculations". Spark cannot
 add an option to an entity another extension owns, and Ash's `aggregate`
 and `calculate` entities take a fixed schema. So the extension adds an
 `explanations` section whose `explain` entity names the aggregate or
-calculation, and a `provenance` section (`author`, `time`, `origin`) on the
-source resource. The spec's "SHALL be able to declare `explain`" holds;
+calculation. The spec's "SHALL be able to declare `explain`" holds;
 only the place of the word changes.
 
 ### D6. The source query, from the aggregate's own data
@@ -86,8 +89,9 @@ proposal or its tasks while Consumers reads `one (incubating)`. The
 contract names the package the code is planned for (`lagrange_resource`,
 per the proposal's Impact) and its tests by their `test/` path only; task
 1.1 is the gate that ends incubation before any code lands. The kit sits
-beside the transitions kit in that package's test support until
-`ship-conformance-kits-with-dsl-packages` moves the kits.
+beside the transitions kit in `lagrange_resource`'s `test_kit/`, where
+`ship-conformance-kits-with-dsl-packages` moves that kit
+(`testing/FR-1012`).
 
 Not grounded on 2026-11-05: RESHER's own explain module, which D4 says
 comes first, does not exist yet.
@@ -102,7 +106,7 @@ comes first, does not exist yet.
 - `Lagrange.Resource.Feed`: examined; folds rows live and keeps no link
   back, not reused.
 - `ash_events` and `Lagrange.Accounts.Event`: examined as provenance
-  sources; a product may point `origin` at an event, nothing added.
+  sources; a product may load an event through the query, nothing added.
 - `ash_paper_trail`: not a dependency of any package (absent from
   `mix.lock`); by its documentation it versions one row, not the rows
   behind a value. Not added.
@@ -113,6 +117,18 @@ comes first, does not exist yet.
   keyset pagination like any read.
 - [The count of hidden rows leaks their existence] → see Open Questions;
   the count never carries values.
+
+## Deferred
+
+Cut by the owner's simplification review (2026-11-05).
+
+- **The `provenance` section and its two verifiers.** Was
+  `platform/FR-110` (`S1`: each row carries author, time and origin;
+  `S2`: an `explain` over a source declaring none does not compile) and
+  its task. Reason: the explanation is an Ash query (D2), so the caller
+  loads those attributes itself. Build the section when a platform page
+  draws explanations for resources it does not know, and so needs to be
+  told which attributes are the author, the time and the origin.
 
 ## Open Questions
 

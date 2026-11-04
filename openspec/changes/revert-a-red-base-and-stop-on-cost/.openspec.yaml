@@ -2,5 +2,5 @@ schema: axonn
 created: 2026-11-05
 status: draft
 level: platform
-depends_on: [drive-a-loop-from-a-chat-within-limits, review-and-land-a-finished-change, approve-small-work-by-a-standing-rule, spend-fewer-heavy-runs]
+depends_on: [drive-a-loop-from-a-chat-within-limits]
 blast_radius: coupled

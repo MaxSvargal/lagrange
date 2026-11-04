@@ -16,9 +16,3 @@ scenarios:
   - id: platform/FR-125/S3
     test: test/lagrange/product/upgrade_removed_packages_test.exs
     app: lagrange_kernel
-  - id: testing/FR-947/S1
-    test: test/gatehouse/package_removal_dates_test.exs
-    app: gatehouse
-  - id: testing/FR-947/S2
-    test: test/gatehouse/package_removal_dates_test.exs
-    app: gatehouse

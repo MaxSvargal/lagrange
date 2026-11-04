@@ -88,7 +88,7 @@ changes, if a change in a line does not reach its first turn at least
 - `mix gatehouse.openspec.approve` (`verification/FR-1008`).
 - "Planned" and "maintenance" (`verification/FR-1011`); the locks
   (`verification/FR-1025`).
-- `gatehouse_openspec`'s tree and the dialect mapping
+- `gatehouse_openspec`'s tree and metadata reader
   (`read-a-products-openspec-dialect`); the base ref from
   `verification/FR-1003`.
 

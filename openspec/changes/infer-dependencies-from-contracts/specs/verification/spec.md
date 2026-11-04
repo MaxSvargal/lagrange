@@ -48,50 +48,10 @@ file, and SHALL add nothing that would close a cycle.
 
 `mix gatehouse.openspec.locks [CHANGE...] [--json]` SHALL print, for each
 open change, a shape lock on each resource its contract lists with
-`operation: modified` or `removed`, and a write lock on each module its
-contract lists under the top-level `writes:` key. A resource the contract
-adds SHALL take no lock. The contract grader SHALL accept `writes:` as a
-list of modules and exit 3 naming a module that is neither on the base nor
-added by the same contract. The status check SHALL warn about a `critical`
-change whose contract has no `writes:` key.
+`operation: modified` or `removed`. A resource the contract adds SHALL
+take no lock.
 
 #### Scenario: a shape change {#verification/FR-1025/S1}
 - **GIVEN** a contract that lists the existing `App.Stock.Item` as `modified` with one added attribute, and adds `App.Stock.Lot`
 - **WHEN** `locks` runs for the change
 - **THEN** it prints a shape lock on `App.Stock.Item` and nothing for `App.Stock.Lot`
-
-#### Scenario: writes {#verification/FR-1025/S2}
-- **WHEN** a contract holds `writes: [App.Ledger.Entry]`
-- **THEN** `locks` prints a write lock on `App.Ledger.Entry`
-
-#### Scenario: a write to nothing {#verification/FR-1025/S3}
-- **WHEN** a contract holds `writes: [App.Nowhere]` and no such module is on the base or added
-- **THEN** the grader exits 3 naming `App.Nowhere`
-
-#### Scenario: a critical change without writes {#verification/FR-1025/S4}
-- **WHEN** a `critical` change's contract has no `writes:` key
-- **THEN** the status check warns naming the change, and `writes: []` silences it
-
-### Requirement: `verification/FR-1019` — the owner of a resource approves a change to its shape
-
-`openspec: [owners:]` SHALL map a module prefix to the people who own it,
-by git email. `mix gatehouse.openspec.approve` (`verification/FR-1008`)
-SHALL refuse a change that holds a shape lock (`verification/FR-1025`) on
-a module under an owned prefix unless the approving person's git email is
-one of that prefix's owners, naming the module and its owners; the
-longest matching prefix SHALL decide. Other changes SHALL be approved as
-before.
-
-#### Scenario: the owner approves {#verification/FR-1019/S1}
-- **GIVEN** `owners: ["App.Ledger": ["ann@example.com"]]` and a change that modifies `App.Ledger.Entry`
-- **WHEN** ann@example.com approves it
-- **THEN** it is approved
-
-#### Scenario: someone else approves {#verification/FR-1019/S2}
-- **WHEN** bob@example.com approves the same change
-- **THEN** the command refuses naming `App.Ledger.Entry` and ann@example.com, and the change stays a draft
-
-#### Scenario: a write is not a shape {#verification/FR-1019/S3}
-- **GIVEN** a change whose contract only lists `App.Ledger.Entry` under `writes:`
-- **WHEN** bob@example.com approves it
-- **THEN** it is approved

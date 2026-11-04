@@ -79,8 +79,8 @@ None.
 
 ## Consumers
 
-- RESHER: its `x-autonomy` goes from 82 changes through `--fix` and its
-  dialect; its `openspec/config.yaml` text on autonomy is the owner's to
+- RESHER: its `autonomy` goes from 82 changes through `--fix`, once it
+  renames its `x-*` keys (`read-a-products-openspec-dialect`); its `openspec/config.yaml` text on autonomy is the owner's to
   change. Cost: one owner edit. Escape hatch: none short of dropping the
   status check from the gate; the finding blocks like the others.
 - axonn, Reelsberry: the same `--fix`. Cost: none beyond it.

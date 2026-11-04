@@ -104,8 +104,8 @@ module) holds because `Lagrange.Config` is that module.
 
 `Lagrange.Resource.Test.Invariants` goes in `lagrange_resource`'s test
 support next to `Lagrange.Resource.Test.Transitions`.
-`ship-conformance-kits-with-dsl-packages` moves both to a product-reachable
-home; this change does not pre-empt it. `testing/FR-1009/S1` observes
+`ship-conformance-kits-with-dsl-packages` moves the transitions kit to
+`test_kit/`, a product-reachable home; this kit goes beside it there. `testing/FR-1009/S1` observes
 "deleting the change makes it fail" without a mutant: its test declares a
 fixture resource whose extension list adds a test-only transformer, run
 after the invariants transformer, that removes the attached change, and
@@ -163,6 +163,15 @@ grant-shaped fixture resource in `lagrange_resource`'s tests, on its
   is chosen (`docs/agents/measurements.md`).
 - [Report floods the sink] → one issue per invariant and row key; the sink
   decides how to group them.
+
+## Deferred
+
+The whole draft, by the owner's simplification review (2026-11-05). The
+only platform consumer, billing, does not adopt the declaration (D9), and
+its grant rule already holds as a check constraint
+(`lagrange_billing/lib/lagrange/billing/credit_grant.ex:20-24`). Build it
+when a product, RESHER's registers first, declares a rule it cannot keep
+in one constraint.
 
 ## Open Questions
 

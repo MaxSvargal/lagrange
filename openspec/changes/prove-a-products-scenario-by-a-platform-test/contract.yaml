@@ -16,9 +16,6 @@ scenarios:
   - id: verification/FR-1007/S1
     test: test/gatehouse/open_spec/coverage_map_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1007/S2
-    test: test/gatehouse/open_spec/coverage_map_test.exs
-    app: gatehouse_openspec
   - id: verification/FR-1007/S3
     test: test/gatehouse/open_spec/coverage_map_test.exs
     app: gatehouse_openspec

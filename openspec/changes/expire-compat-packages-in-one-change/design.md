@@ -1,8 +1,8 @@
 ## Context
 
 Each package split left a compatibility package, so that products kept
-compiling. One has a date that the gate does not read. The other has no
-date. Every piece of a clean removal already exists: the upgrader, the pin
+compiling. One has a date and no product that depends on it. The other has
+no date. Every piece of a clean removal already exists: the upgrader, the pin
 bump task and the canary. The change only orders them so that removal
 happens in one change.
 
@@ -42,8 +42,7 @@ the proposal lists:
 - **The step is one function over a replacement table.**
   `Lagrange.Product.Upgrade` gains one step that reads `mix.exs` and
   `apps/*/mix.exs` and maps `lagrange_platform` to `lagrange_kernel`,
-  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, and
-  `lagrange_fonts` to `lagrange_site`. Each package the file does not list
+  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`. Each package the file does not list
   gets a copy of the removed line with the package name replaced in its
   atom and in its `path:` expression. That copy is how a new line takes the
   product's options and path style (`platform/FR-125`): axonn writes
@@ -73,12 +72,6 @@ the proposal lists:
   name the kernel, billing and storage config files directly. Alternative:
   move the file into the kernel. The kernel would then name billing and
   storage paths, which sit beside it and depend on it, so it is rejected.
-- **The description is the date's home.** This keeps it in one place, and
-  `lagrange_fonts` already writes it there. `Gatehouse.Deprecations` reads
-  `packages/*/mix.exs` as an AST, without evaluating it, and takes the
-  `description:` string of `project/0`. A description that starts with
-  `Deprecated:` or `Compatibility package:` is a deprecation of the package;
-  its finding names the `mix.exs` and the line of the description.
 - **reelsberry gets `lagrange_billing`.** It resolves the first open
   question. reelsberry leaves billing out of its product
   (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),
@@ -99,8 +92,6 @@ the proposal lists:
   `--dry-run` path.
 - `Mix.Tasks.Lagrange.Upgrade`: its per-package upgrader dispatch
   (`platform/FR-075`).
-- `Gatehouse.Deprecations`: its date parse, its finding shape and its
-  `fail_after:` rule.
 - `mix lagrange.canary` and `ops/canary.exs`: the proof that both products
   build.
 - `lagrange_web_kit`'s test setup: billing and storage migrations and the
@@ -119,6 +110,21 @@ the proposal lists:
 - **Collision with `remove-confusing-names`.** Its task 1.1 also removes
   `lagrange_fonts`. Whichever change lands first does it; the other drops
   that part of its task.
+
+## Deferred
+
+Cut by the owner's simplification review (2026-11-05).
+
+- **`testing/FR-947`, a package's removal date in the deprecation report.**
+  Only `lagrange_fonts` and `lagrange_platform` carry a deprecated or
+  compatibility description (`packages/*/mix.exs:16`), and this change
+  deletes both, so the report would name only packages already gone.
+  Build it when a package split leaves a new compatibility package that
+  outlives the change that split it.
+- **The `lagrange_fonts` to `lagrange_site` upgrader step.** No product
+  depends on `lagrange_fonts`: neither axonn's nor reelsberry's `mix.exs`
+  names it. The package is deleted in task 3.3 without a rewrite. Build
+  the step if a product that names it turns up before the deletion lands.
 
 ## Open Questions
 
