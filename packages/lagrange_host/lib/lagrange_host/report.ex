@@ -47,15 +47,36 @@ defmodule LagrangeHost.Report do
       {:ok, output, status} ->
         items = parse(output, config.release)
 
-        if status != 0 and not Enum.any?(items, &(&1.status == "fail")),
-          do:
+        cond do
+          status == 0 or Enum.any?(items, &(&1.status == "fail")) ->
+            items
+
+          reader_missing?(output) ->
+            items ++ [reader_missing(argv)]
+
+          true ->
             items ++
-              [item("fail", "status", "the status command exited #{status}", "mix host.status")],
-          else: items
+              [item("fail", "status", "the status command exited #{status}", "mix host.status")]
+        end
 
       {:error, message} ->
         Mix.raise(message)
     end
+  end
+
+  @doc """
+  Whether a host command's output says the status reader is not on the host,
+  as sudo words it (`deployment/FR-219`).
+  """
+  @spec reader_missing?(String.t()) :: boolean()
+  def reader_missing?(output),
+    do: output =~ ~r/lagrange-status'?: (command )?not found|lagrange-status.*No such file/
+
+  @doc "The item that names the missing status reader `argv` runs."
+  @spec reader_missing([String.t()]) :: item()
+  def reader_missing(argv) do
+    path = Enum.find(argv, &String.ends_with?(&1, "lagrange-status"))
+    item("fail", "lagrange-status", "#{path} is not on the host", "mix host.converge")
   end
 
   @doc "Where a task's own command output goes: the terminal, or stderr under `--json`."
@@ -130,6 +151,10 @@ defmodule LagrangeHost.Report do
 
   defp next("fail", "drift", _detail, _product), do: "mix host.converge --check"
   defp next("fail", "sandbox-launch", _detail, _product), do: "mix host.probe"
+
+  defp next("fail", "gateway", detail, _product),
+    do: "mix host.logs #{detail |> String.split() |> hd()}"
+
   defp next("fail", "descriptors:" <> unit, _detail, _product), do: "mix host.logs #{unit}"
 
   defp next("fail", "volume:" <> name, _detail, _product),

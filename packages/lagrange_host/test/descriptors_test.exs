@@ -1,5 +1,5 @@
 defmodule LagrangeHost.DescriptorsTest do
-  @moduledoc "`deployment/FR-213`: the descriptor headroom of the units an extension names."
+  @moduledoc "`deployment/FR-213` and `deployment/FR-220`: the descriptor headroom of the release slots and of the units an extension names."
   # Sync: cwd -- host.probe reads the product from the working directory
   use ExUnit.Case, async: false
 
@@ -144,6 +144,77 @@ defmodule LagrangeHost.DescriptorsTest do
                record |> File.read!() |> JSON.decode!()
 
       assert File.stat!(record).mode |> Bitwise.band(0o777) == 0o644
+    end
+  end
+
+  defp rendered(ctx) do
+    dest = Path.join(ctx.dir, "shop-descriptors")
+    defaults = "@" <> Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+
+    vars = [
+      ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000}, "b": {"port_base": 4100}}}),
+      ~s({"lagrange_descriptor_units": ["#{@gateway}"]}),
+      "lagrange_release_name=shop"
+    ]
+
+    {out, status} =
+      System.cmd(LagrangeHost.priv() <> "/bin/render.sh", [@script, dest, defaults | vars],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    dest
+  end
+
+  defp run_rendered(ctx, script, args) do
+    System.cmd("python3", ["-I", script | args],
+      env: [
+        {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+        {"LAGRANGE_PROC", ctx.proc},
+        {"LAGRANGE_DESCRIPTOR_UNITS", nil}
+      ],
+      stderr_to_stdout: true
+    )
+  end
+
+  describe "deployment/FR-220/S1" do
+    @describetag scenario: "deployment/FR-220/S1"
+
+    @tag subject: "deployment/FR-220/S1"
+    test "the rendered reader counts each release slot and fails one at 85%", ctx do
+      script = rendered(ctx)
+      process(ctx, 5151, 85, 100)
+      process(ctx, 4242, 3, 100)
+      active(ctx, [{"shop@a.service", 5151}, {@gateway, 4242}])
+
+      assert {out, 1} = run_rendered(ctx, script, [])
+
+      assert out ==
+               "fail descriptors:shop@a.service 85 of 100 open (85%), at or above 80%\n" <>
+                 "ok descriptors:#{@gateway} 3 of 100 open (3%)\n"
+
+      record = Path.join(ctx.dir, "descriptors.json")
+      assert {"", 0} = run_rendered(ctx, script, ["record", record])
+
+      assert ["shop@a.service", @gateway] =
+               record |> File.read!() |> JSON.decode!() |> Enum.map(& &1["unit"])
+    end
+  end
+
+  describe "deployment/FR-220/S2" do
+    @describetag scenario: "deployment/FR-220/S2"
+
+    @tag subject: "deployment/FR-220/S2"
+    test "the alert goes critical for a release slot above 80% of its limit" do
+      assert {out, 0} =
+               System.cmd(
+                 "python3",
+                 ["-m", "unittest", "discover", "-s", @alert_tests, "-k", "release_slot"],
+                 stderr_to_stdout: true
+               )
+
+      assert out =~ "Ran 1 test"
     end
   end
 

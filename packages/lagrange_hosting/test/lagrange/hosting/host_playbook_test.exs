@@ -181,6 +181,21 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     end
   end
 
+  describe "deployment/FR-219/S4" do
+    @describetag scenario: "deployment/FR-219/S4"
+
+    @tag subject: "deployment/FR-219/S4"
+    test "only a product with hosting has its gateway in the status reader", %{tmp_dir: root} do
+      vars = fn registered ->
+        Playbook.derive(product(root, nil), root, registered)["group_vars/all/extensions.yml"]
+        |> YamlElixir.read_from_string!()
+      end
+
+      assert vars.(@axonn)["lagrange_gateway_unit"] == "ex-sandbox-gateway.service"
+      refute Map.has_key?(vars.(@without_hosting), "lagrange_gateway_unit")
+    end
+  end
+
   describe "deployment/FR-095/S4" do
     @describetag scenario: "deployment/FR-095/S4"
 

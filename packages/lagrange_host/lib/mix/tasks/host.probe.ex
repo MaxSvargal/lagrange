@@ -3,9 +3,10 @@ defmodule Mix.Tasks.Host.Probe do
   @shortdoc "Starts a sandbox launch probe on the host and prints the launch state"
   @moduledoc """
   Starts the serving slot's probe unit, then prints `ok`, `never`, `stopped SHA UTC` or
-  `unknown`, and fails when the probe did not pass. It then reports the descriptor headroom
-  of each active unit an extension names, and fails when one holds 80% of its soft limit or
-  more (`deployment/FR-213`).
+  `unknown`, and fails when the probe did not pass. It then reports the sandbox gateway's
+  unit state from `lagrange-status`, naming the reader when the host lacks it
+  (`deployment/FR-219`), and the descriptor headroom of each active unit an extension names,
+  failing when one holds 80% of its soft limit or more (`deployment/FR-213`).
 
       mix host.probe [--host NAME]
   """
@@ -47,9 +48,26 @@ defmodule Mix.Tasks.Host.Probe do
           Mix.raise("host.probe: #{message}")
       end
 
+    gateway = remote.(LagrangeHost.host_command(config, :status) ++ ["gateway"], into: "")
     counted = remote.(["sudo", "/usr/local/bin/#{config.release}-descriptors"], into: "")
-    LagrangeHost.Report.finish("host.probe", [item | descriptors(counted, config)], opts)
+
+    LagrangeHost.Report.finish(
+      "host.probe",
+      [item | gateway(gateway, config)] ++ descriptors(counted, config),
+      opts
+    )
   end
+
+  defp gateway({:ok, output, status}, config) do
+    gateway =
+      Enum.filter(LagrangeHost.Report.parse(output, config.release), &(&1.item == "gateway"))
+
+    if gateway == [] and status != 0 and LagrangeHost.Report.reader_missing?(output),
+      do: [LagrangeHost.Report.reader_missing(LagrangeHost.host_command(config, :status))],
+      else: gateway
+  end
+
+  defp gateway({:error, message}, _config), do: Mix.raise("host.probe: #{message}")
 
   defp descriptors({:ok, output, status}, config) do
     case LagrangeHost.Report.parse(output, config.release) do

@@ -24,7 +24,7 @@ defmodule LagrangeHost.SandboxLaunchTest do
     File.chmod!(path, 0o755)
   end
 
-  defp env(ctx, extra \\ []) do
+  defp env(ctx, extra) do
     [
       {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
       {"LAGRANGE_ROOT", ctx.root},
@@ -109,7 +109,12 @@ defmodule LagrangeHost.SandboxLaunchTest do
   describe "deployment/FR-080 and FR-087: status reports the launch state" do
     defp status(ctx, state) do
       stub(ctx.bin, "product-sandbox-launch", "echo '#{state}'")
-      stub(ctx.bin, "systemctl", "exit 0")
+
+      stub(ctx.bin, "systemctl", """
+      test "$1" = show && printf 'LoadState=loaded\\nActiveState=active\\nSubState=running\\n'
+      exit 0
+      """)
+
       stub(ctx.bin, "journalctl", "echo 'signal=x state=ok'")
       stub(ctx.bin, "df", ~s(printf 'h\\nx 100 40 60 40%% /\\n'))
       now = DateTime.utc_now() |> DateTime.to_iso8601()
@@ -119,7 +124,10 @@ defmodule LagrangeHost.SandboxLaunchTest do
         ~s({"checked_at": "#{now}", "changed": 0, "failed": 0})
       )
 
-      System.cmd("python3", ["-I", @status], env: env(ctx), stderr_to_stdout: true)
+      System.cmd("python3", ["-I", @status],
+        env: env(ctx, [{"LAGRANGE_GATEWAY_UNIT", "gateway.service"}]),
+        stderr_to_stdout: true
+      )
     end
 
     test "never and stopped fail, unknown warns, ok passes", ctx do
