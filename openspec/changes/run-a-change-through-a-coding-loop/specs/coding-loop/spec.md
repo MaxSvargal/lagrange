@@ -301,10 +301,15 @@ When the reviewer's verdict passes, the loop SHALL run the product's
 finish gates for the change's radius, archive the change with
 `openspec archive` and `mix gatehouse.openspec.lock --write` in one commit
 on the run's branch, rebase the branch on the base, run the configured
-gate again, and fast-forward the base to it. A rebase conflict or a
-failing gate after the rebase SHALL park the change with an ask naming
-the files or findings, and leave the base unchanged. The loop SHALL push
-only when the product's settings set `push: true`.
+gate again, and fast-forward the base to it. The rebase, the gate after
+it and the fast-forward SHALL hold the repository's merge lock, so
+finishes reach the base one at a time in the order they asked for it.
+A rebase conflict, a failing gate after the rebase, or an archive that
+`openspec archive` refuses SHALL go to a repair run with a fresh coder
+session that holds the conflicting hunks or the findings, graded as any
+task. Past `finish_repairs` (default 1) the change SHALL park with an ask
+naming the files or findings, and leave the base unchanged. The loop
+SHALL push only when the product's settings set `push: true`.
 
 #### Scenario: a finished change {#coding-loop/FR-020/S1}
 - **GIVEN** a change whose reviewer passed and whose base has not moved
@@ -314,12 +319,42 @@ only when the product's settings set `push: true`.
 #### Scenario: the base moved and conflicts {#coding-loop/FR-020/S2}
 - **GIVEN** a commit on the base touching the same lines as the change
 - **WHEN** the finish rebases
-- **THEN** the change parks with an ask naming the conflicting files, and the base is unchanged
+- **THEN** a repair run's coder receives the conflicting hunks, and when its resolution passes the gate the base is fast-forwarded; when it does not, the change parks with an ask naming the files and the base is unchanged
 
 #### Scenario: a finish gate fails {#coding-loop/FR-020/S3}
 - **GIVEN** a `critical` change and a finish gate for `critical` that fails
 - **WHEN** the finish runs
 - **THEN** the failure goes to a repair run as the reviewer's findings do, and nothing is archived
+
+#### Scenario: two finishes at once {#coding-loop/FR-020/S4}
+- **GIVEN** two changes in different streams whose reviewers pass in the same minute
+- **WHEN** both finishes run
+- **THEN** the second rebases on the base the first fast-forwarded, and its gate runs after that rebase
+
+### Requirement: `coding-loop/FR-026` — the runner owns the worktrees and branches it made
+
+After the finish fast-forwards the base, the loop SHALL remove the run's
+worktree and delete its branch. A parked run SHALL keep both, so `--from`
+continues it. `mix lagrange.loop gc` SHALL remove worktrees and branches
+of runs that ended and are merged or abandoned, and of `loop/` branches
+already reachable from the base, and SHALL never touch a parked run, a
+live run, or a branch the loop did not make. `--dry-run` SHALL print what
+it would remove. A run whose runner died SHALL be reported by `gc` as
+interrupted and left in place.
+
+#### Scenario: after the merge {#coding-loop/FR-026/S1}
+- **WHEN** a change's finish fast-forwards the base
+- **THEN** `git worktree list` no longer shows the run's worktree and its `loop/` branch is gone
+
+#### Scenario: gc leaves a parked run {#coding-loop/FR-026/S2}
+- **GIVEN** one merged run, one parked run and a person's branch `fix-x`
+- **WHEN** a person runs `gc`
+- **THEN** only the merged run's worktree and branch are removed
+
+#### Scenario: a runner that died {#coding-loop/FR-026/S3}
+- **GIVEN** a run whose state is running and whose runner process is gone
+- **WHEN** a person runs `gc --dry-run`
+- **THEN** it names the run as interrupted and removes nothing
 
 ### Requirement: `coding-loop/FR-021` — the loop refuses to spend on a start that cannot finish
 

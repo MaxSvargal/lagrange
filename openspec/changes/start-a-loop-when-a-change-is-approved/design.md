@@ -42,12 +42,23 @@ loop does when nothing may start.
   tool, which is not pre-approved, so the person confirms each call.
   Every agent session the loop starts has `GATEHOUSE_ACTOR=agent` and no
   access to the loop's MCP server.
-- **Idle is a report and bounded chores, never invented work.** When
-  nothing can start and no loop is live, the loop has nothing the person
-  approved to do. It tells the person once per base commit what is
-  waiting on them, and runs the product's `on_idle` commands (a mutation
-  sweep, a dependency audit) once per base commit within the limits.
-  Their findings are reports; a person turns one into a change.
+- **Idle is a report, bounded chores and a bounded steward.** When
+  nothing can start and no loop is live, the loop tells the person once
+  per base commit what is waiting on them and runs the product's
+  `on_idle` commands (`mix lagrange.maintain`, a mutation sweep, the loop
+  report's hotspots). A steward turns their findings into maintenance
+  drafts: a proposal and tasks, never a specification, since
+  specifications are the person's. It stops on its own record: three
+  drafts in a row a person closed or a spec review blocked mean its
+  findings are not worth a person's time, so it waits for a person's next
+  commit. A token budget bounds it per day.
+- **A draft is reviewed before it is approved.** A person approves a
+  specification without reading code, so the specification is where an
+  agent's second look pays most: a contradiction with the archive or a
+  scenario nothing can observe costs a whole loop when found after the
+  code. The reviewer's findings are advice to the person, never a block
+  on their approval; on the planner's own files they go back to the
+  planner once.
 
 ## Reuse record
 

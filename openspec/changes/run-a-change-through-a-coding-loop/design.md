@@ -139,6 +139,19 @@ and its OpenSpec change under the engine, and moves the four grading rules
   are one commit; the rebase is graded again before the base moves, so a
   base that moved under the run never turns red. Push stays off unless the
   product turns it on, because publishing is outward-facing.
+- **Archive is a runner step, not the reviewer's or a skill's.** Archiving
+  is mechanical: `openspec archive` and the lock either pass or refuse. The
+  reviewer stays read-only so it can only judge, and a skill would spend a
+  session on a command. An agent is called only when the command refuses,
+  as a repair run holding its error.
+- **One merge lock per repository.** Streams run at once, but finishes
+  reach the base one at a time, each rebased on the last one's result and
+  graded again, so two green branches never make a red base. A conflict
+  gets one repair run before it parks: most conflicts in generated files
+  and lock files are mechanical.
+- **The runner cleans up what it made.** It removes the worktree and branch
+  when the base moves, and `gc` finds what a crash left. It reads its own
+  run table, not branch names, so a person's branch is never removed.
 - **A session is read through a digest.** A coder's raw stream is mostly
   tool output; a person or an agent looking for why a task stalled needs
   the failing call, its count and the denial, not the output. The digest

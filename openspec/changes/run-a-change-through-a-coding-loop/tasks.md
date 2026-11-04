@@ -39,7 +39,8 @@
 ## 8. Finish
 
 - [ ] 8.1 Add the reviewer step after the last task: a fresh session with tools that cannot write, its prompt from the change and the diff, its findings to a repair run, bounded by `review_rounds`, and on another model for `critical`; verify `coding-loop/FR-019/S1`, `S2` and `S3`; oracle: resuming the coder's session as the reviewer passes S1 with the coder grading itself, and S2 must catch a reviewer with write tools.
-- [ ] 8.2 Add the finish: radius finish gates, archive and lock in one commit, rebase, gate again, fast-forward the base, push only with `push: true`; verify `coding-loop/FR-020/S1`, `S2` and `S3`; oracle: merging without the second gate run passes S2's rebase but ships a red base.
+- [ ] 8.2 Add the finish: radius finish gates, archive and lock in one commit, then under the repository merge lock rebase, gate again and fast-forward the base; a conflict, a failing gate or a refused archive goes to a repair run bounded by `finish_repairs`; push only with `push: true`; verify `coding-loop/FR-020/S1`, `S2`, `S3` and `S4`; oracle: taking the lock after the rebase lets S4 fast-forward a base its gate never saw.
+- [ ] 8.5 Remove the worktree and branch after the fast-forward, keep a parked run's, and add `mix lagrange.loop gc` with `--dry-run`; verify `coding-loop/FR-026/S1`, `S2` and `S3`; oracle: matching branches by the `loop/` prefix alone, without the run table, removes S3's interrupted run.
 - [ ] 8.3 Add the checks before the first turn, ported from `pawl`'s preflight; verify `coding-loop/FR-021/S1` and `S2`; oracle: printing the variable's value fails S1.
 - [ ] 8.4 Read the coder's and reviewer's model and effort from the product's settings, refuse an override, and record each turn's usage as a run event; verify `coding-loop/FR-022/S1` and `S2`.
 

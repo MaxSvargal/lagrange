@@ -38,16 +38,21 @@ reasons too. The trigger is the change's status on the base.
   loop's MCP tool calling it. The next watch starts what it approved.
 - **When nothing can start, the loop says so once and does useful idle
   work.** It sends one digest through `on_wait`: open asks and change
-  requests, drafts waiting for approval, and approved changes blocked with
-  their blocker. Then it runs the product's `on_idle` commands within the
-  limits. It never starts a draft's tasks and never writes a change.
+  requests, drafts waiting for approval with their review findings, and
+  approved changes blocked with their blocker. Then it runs the product's
+  `on_idle` commands within the limits, and a steward turns their findings
+  into maintenance drafts without specifications, bounded by how many are
+  open, how many a person closed, and tokens.
+- **An agent reviews each draft's specification before approval**, and its
+  findings reach the person in the digest and in `approve`'s output.
 - Status, dependencies, `stream`, `exclusive` and the marker are read
   through the product's dialect (`verification/FR-999`).
 
 ## Non-Goals
 
 - A trigger on push, a hook in the remote, or a webhook.
-- A planner that writes or edits a proposal or specs, or invents a change.
+- A planner that writes or edits a proposal or specs, or a steward that
+  writes specs.
 - Approving from an agent's judgment: an agent actor cannot approve
   (`verification/FR-1009`).
 - A committed roadmap file. What runs next is derived
@@ -61,8 +66,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018` and
-  `coding-loop/FR-025`.
+- `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`,
+  `coding-loop/FR-025` and `coding-loop/FR-027`.
 
 ## Impact
 

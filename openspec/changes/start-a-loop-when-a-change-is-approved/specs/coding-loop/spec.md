@@ -95,15 +95,25 @@ change on its next read of the base after the approval reaches it.
 - **WHEN** a scripted planner writes `status: approved` in its change's metadata
 - **THEN** the plan's check fails naming the status line, and nothing reaches the base
 
-### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once and runs idle chores
+### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once and a steward drafts maintenance
 
 When the watch finds nothing to start or plan and no loop is live, it
 SHALL run `on_wait` once per base commit with a digest: open asks and
-change requests, drafts waiting for approval, and approved changes that
-wait with the reason. It SHALL then run each of the product's `on_idle`
-commands once per base commit within the machine's limits, recording
-their output as run events. It SHALL NOT start a draft's tasks or create
-a change.
+change requests, drafts waiting for approval with their spec review
+findings, and approved changes that wait with the reason. It SHALL then
+run each of the product's `on_idle` commands once per base commit within
+the machine's limits, recording their output as run events. For an
+`on_idle` entry marked `steward: true`, a steward session SHALL receive
+the command's findings and MAY write maintenance drafts: a proposal and
+tasks, metadata `origin: agent` and `blast_radius: contained`, and no
+`specs/` folder and no contract. The watch SHALL keep at most
+`steward_open` (default 3) agent drafts open, SHALL stop the steward
+until a person's commit reaches the base once the last `steward_misses`
+(default 3) agent drafts were closed by a person or blocked by spec
+review, and SHALL stop it for the day past `steward_tokens`. The steward
+SHALL NOT approve, and SHALL NOT edit a draft it did not write.
+`mix lagrange.loop close CHANGE --note TEXT` SHALL remove a draft from
+the base in one commit naming the person and the note.
 
 #### Scenario: an empty queue {#coding-loop/FR-025/S1}
 - **GIVEN** two drafts waiting for approval, one open ask, and nothing startable
@@ -114,3 +124,45 @@ a change.
 - **GIVEN** the digest was sent for commit A
 - **WHEN** the base moves to commit B and nothing becomes startable
 - **THEN** `on_wait` runs once more with the digest for B
+
+#### Scenario: a steward draft {#coding-loop/FR-025/S3}
+- **GIVEN** a `steward: true` entry whose command reports two surviving mutants in one module
+- **WHEN** the steward runs
+- **THEN** the base gains one draft with `origin: agent`, a proposal and tasks naming the mutants, and no `specs/` folder
+
+#### Scenario: the steward stops when it misses {#coding-loop/FR-025/S4}
+- **GIVEN** a person closed the steward's last three drafts
+- **WHEN** the watch idles on the same base again
+- **THEN** no steward session starts, and the digest says why
+
+#### Scenario: a steward writes a spec {#coding-loop/FR-025/S5}
+- **WHEN** the steward's draft holds a `specs/` folder or a contract
+- **THEN** its check fails naming the file, and nothing reaches the base
+
+### Requirement: `coding-loop/FR-027` — an agent reviews a draft's specification before a person approves it
+
+When a draft that holds its design, tasks and contract reaches the base,
+the watch SHALL start a spec reviewer: a fresh session whose tools cannot
+write, holding the draft, the base's specifications and the other open
+drafts' specs. It SHALL answer with findings shaped as the gate's and
+marked blocking or advisory, for at least: a requirement that contradicts
+an archived one, a scenario with no observable outcome, a requirement
+with no scenario, a contract scenario that names no spec scenario, and
+two open drafts that change one requirement. Blocking findings on the
+design, tasks or contract SHALL go to one plan repair run; the rest SHALL
+be stored with the draft, printed by the approve command before it
+approves, and sent in the digest. A finding SHALL NOT stop a person's
+approval. A new commit to the draft SHALL start a new review.
+
+#### Scenario: a contradiction {#coding-loop/FR-027/S1}
+- **GIVEN** an archived requirement that a draft's requirement contradicts
+- **WHEN** the spec reviewer runs
+- **THEN** a blocking finding names both requirements, and `approve` prints it before approving
+
+#### Scenario: a weak task list {#coding-loop/FR-027/S2}
+- **WHEN** the spec reviewer finds a contract scenario that no task verifies
+- **THEN** one plan repair run receives the finding, and the draft is reviewed again after it
+
+#### Scenario: the reviewer cannot write {#coding-loop/FR-027/S3}
+- **WHEN** the scripted spec reviewer tries to edit a file
+- **THEN** the call is denied and the draft is unchanged
