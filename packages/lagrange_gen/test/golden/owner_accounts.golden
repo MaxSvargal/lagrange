@@ -513,8 +513,9 @@ defmodule ShopFloor.MixProject do
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
       aliases: [
-        precommit: "gatehouse.run precommit",
-        prepush: "gatehouse.run prepush",
+        test: [&fetch_locked/1, "test"],
+        precommit: [&fetch_locked/1, "gatehouse.run precommit"],
+        prepush: [&fetch_locked/1, "gatehouse.run prepush"],
         "assets.deploy": ["tailwind shop_floor --minify"]
       ]
     ]
@@ -529,6 +530,16 @@ defmodule ShopFloor.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
+
+  # A fresh checkout's first run fetches what `mix.lock` names and the deps
+  # directory lacks, in the alias's env (`testing/FR-1009`).
+  defp fetch_locked(_args) do
+    deps = Mix.Project.deps_path()
+    locked = Map.keys(Mix.Dep.Lock.read())
+
+    if Enum.any?(locked, &(not File.dir?(Path.join(deps, Atom.to_string(&1))))),
+      do: Mix.Task.run("deps.get")
+  end
 
   defp deps do
     [
