@@ -1,8 +1,9 @@
 defmodule Lagrange.Hosting.BootRecoveryAlwaysRunningTest do
   @moduledoc """
   An `:always_running` environment whose row reads `stopped` owes a running
-  sandbox, and boot recovery starts it; an `:on_demand` one stays stopped
-  until a request wakes it.
+  sandbox. Switching to `:always_running` starts it, and boot recovery starts
+  one left stopped before that; an `:on_demand` one stays stopped until a
+  request wakes it.
   """
   use Lagrange.Platform.DataCase, async: true
   use Oban.Testing, repo: Lagrange.Platform.TestRepo
@@ -36,13 +37,26 @@ defmodule Lagrange.Hosting.BootRecoveryAlwaysRunningTest do
     assert job.args["owed"] == true
   end
 
+  @tag subject: "Lagrange.Hosting.Changes.DeriveAvailability/always-running-starts-stopped"
+  test "switching a stopped environment to always_running starts its sandbox",
+       %{stack: stack} do
+    environment = environment(:free)
+    record = stopped(stack, environment)
+    Mechanism.set_status(record, :stopped)
+    set_plan!(environment.owner_ref, :pro)
+
+    kept_up = Ash.update!(environment, %{}, action: :rederive_availability, authorize?: false)
+    assert kept_up.availability_mode == :always_running
+
+    assert [job] = all_enqueued(worker: ColdStartWorker)
+    assert job.args["environment_id"] == environment.id
+    assert :ok = perform_job(ColdStartWorker, job.args)
+    assert reload(record).state == :running
+  end
+
   defp environment(plan) do
     tenant = Tenancy.active_tenant()
-
-    Lagrange.Platform.TestRepo.query!("UPDATE tenants SET plan = $1 WHERE id = $2", [
-      to_string(plan),
-      Ecto.UUID.dump!(tenant.id)
-    ])
+    set_plan!(tenant.id, plan)
 
     project =
       Ash.create!(Project, %{owner_ref: tenant.id, name: "site"},
@@ -79,6 +93,13 @@ defmodule Lagrange.Hosting.BootRecoveryAlwaysRunningTest do
     )
     |> Ash.create!()
     |> Ash.update!(%{}, action: :mark_stopped, authorize?: false)
+  end
+
+  defp set_plan!(tenant_id, plan) do
+    Lagrange.Platform.TestRepo.query!("UPDATE tenants SET plan = $1 WHERE id = $2", [
+      to_string(plan),
+      Ecto.UUID.dump!(tenant_id)
+    ])
   end
 
   defp reload(record), do: Ash.get!(SandboxRecord, record.id, authorize?: false)

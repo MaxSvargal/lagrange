@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An environment that becomes `:always_running`, on a plan change or any other re-derivation, queues a start of its sandbox when the sandbox is recorded `stopped`. One the idle sweep stopped while it was `:on_demand` stayed stopped after the switch.
 - Boot recovery, on boot and on each gateway `hello`, starts again a sandbox recorded `stopped` whose environment is `:always_running`. Nothing started one before: `Reconcile` leaves a stop alone, the relaunch takes only `failed` rows, and the request path wakes a stopped row only for an `:on_demand` environment, so the site answered the fault page until someone started it by hand.
 - "sandbox scope peaks cannot be reset on this kernel" logs at info: the fallback to `memory.current` works, so it is not a warning.
 - `sandbox_databases` sets the pooler's lookup role from the trimmed secret file value, the one `userlist.txt` presents, and repairs a role that cannot log in with it at PgBouncer's upstream address (`deployment/FR-218`). A host whose role took the file's trailing newline, so that every sandbox login failed, is repaired at its next converge; `--check` shows it as one pending change, and a host in step sees none. The provisioner role's value is trimmed the same way.
