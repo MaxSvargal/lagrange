@@ -43,10 +43,12 @@ defmodule Lagrange.Storage.Workspace.RepositoryGrowthTest do
   @window 15
   @gap 45
 
-  # 16.23 KiB measured, rounded up for a git whose object layout differs and a
-  # filesystem with a larger block. What this guards is a checkpoint that
-  # started costing megabytes, not one that costs five percent more.
-  @bound_kib_per_commit 24
+  # 16.23 KiB measured on APFS, 30 KiB on ext4 and overlay, where each object's
+  # new fan-out directory takes a block of its own until the 256 exist: at most
+  # eight blocks a checkpoint, and the reflog's growth over that. What this guards
+  # is a checkpoint that started costing megabytes, not one that costs five
+  # percent more.
+  @bound_kib_per_commit 36
 
   # ⚠️ A ratio rather than a second absolute bound: both windows run on the
   # same host in the same run, so whatever makes a checkpoint expensive affects
