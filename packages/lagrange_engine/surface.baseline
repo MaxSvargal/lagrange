@@ -1,6 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/engine/registry.ex Code.eval_quoted
-data lib/lagrange/test_kit/examples/literal.ex Code.eval_quoted
+data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
 dead Lagrange.Engine.Artifacts.StageFields.none/2
 dead Lagrange.Engine.Artifacts.StageFields.output/2
 dead Lagrange.Engine.Artifacts.StageFields.plan/2
@@ -281,10 +281,6 @@ own-package Lagrange.Engine.Pipelines.unnamed_passes/0
 own-package Lagrange.Engine.Pipelines.workspace_precondition/1
 own-package Lagrange.Engine.Pipelines.written_roles/0
 own-package Lagrange.Engine.Port.EventView.from_event/1
-own-package Lagrange.Engine.Port.Fake.emit/4
-own-package Lagrange.Engine.Port.Fake.expire_gate/1
-own-package Lagrange.Engine.Port.Fake.open_gate/2
-own-package Lagrange.Engine.Port.Fake.replay/2
 own-package Lagrange.Engine.Port.RunView.fields/0
 own-package Lagrange.Engine.Profiles.Changes.Validate.platform_tools/0
 own-package Lagrange.Engine.Profiles.Changes.Validate.problems/1
@@ -363,7 +359,6 @@ own-package Lagrange.Engine.RunWorkspace.workspace/1
 own-package Lagrange.Engine.Runtime.Watcher.stopped?/0
 own-package Lagrange.Engine.Runtime.unregister_invocation/1
 own-package Lagrange.Engine.StageRunner.config/1
-own-package Lagrange.Engine.StageRunner.processes/0
 own-package Lagrange.Engine.StageRunner.registry/0
 own-package Lagrange.Engine.StageRunner.run/3
 own-package Lagrange.Engine.StageRunner.supervisor/2
@@ -388,7 +383,6 @@ own-package Lagrange.Engine.Tenants.house_tenant_id/0
 own-package Lagrange.Engine.Tenants.notify_run_failure/1
 own-package Lagrange.Engine.Tenants.operator/1
 own-package Lagrange.Engine.Tenants.operator_by_email/1
-own-package Lagrange.Engine.Test.surface/0
 own-package Lagrange.Engine.Walls.Detect.failure_set/1
 own-package Lagrange.Engine.Walls.Detect.new/1
 own-package Lagrange.Engine.Walls.Detect.step/2
@@ -427,7 +421,6 @@ own-package Lagrange.Engine.Workspace.run_path/1
 own-package Lagrange.Engine.Workspace.status/1
 own-package Lagrange.Engine.Workspace.workspace_path/1
 own-package Lagrange.Engine.stage_products_of/2
-own-package Lagrange.TestKit.GeneratedApp.codegen/2
 own-package Lagrange.Tracing.Egress.last_export/0
 own-package Lagrange.Tracing.Egress.scrub/1
 own-package Lagrange.Tracing.RunIds.ids/1
@@ -868,21 +861,37 @@ test-only Lagrange.Engine.Flow.Conformance.assert_retired/3
 test-only Lagrange.Engine.Ids.bounds/2
 test-only Lagrange.Engine.Meter.usd_per_credit/0
 test-only Lagrange.Engine.Pipelines.role_values/0
+test-only Lagrange.Engine.Port.Fake.emit/4
 test-only Lagrange.Engine.Port.Fake.enabled?/0
+test-only Lagrange.Engine.Port.Fake.expire_gate/1
+test-only Lagrange.Engine.Port.Fake.open_gate/2
+test-only Lagrange.Engine.Port.Fake.replay/2
 test-only Lagrange.Engine.RoleOptions.within_ceiling/1
 test-only Lagrange.Engine.Roles.Model.Delegated.RawStream.close/1
 test-only Lagrange.Engine.Roles.Model.Delegated.RawStream.write/2
 test-only Lagrange.Engine.RunStatus.equivalent_states/0
 test-only Lagrange.Engine.StageLease.renew/2
 test-only Lagrange.Engine.StageRunner.child_spec/1
+test-only Lagrange.Engine.StageRunner.processes/0
 test-only Lagrange.Engine.StageRunner.running/2
 test-only Lagrange.Engine.StageRunner.start/1
 test-only Lagrange.Engine.StageRunner.start_stage/3
+test-only Lagrange.Engine.Steps.state/1
 test-only Lagrange.Engine.TenantAdmission.default_cap/0
 test-only Lagrange.Engine.Test.Generators.created_at/2
+test-only Lagrange.Engine.Test.Race.check/4
+test-only Lagrange.Engine.Test.surface/0
+test-only Lagrange.Examples.Coverage.uncovered/2
+test-only Lagrange.Examples.Domain.run/3
 test-only Lagrange.Examples.Formatter.skipped/1
 test-only Lagrange.Examples.Formatter.unbuildable/1
+test-only Lagrange.Examples.Generator.row/2
+test-only Lagrange.Examples.Info.example/2
+test-only Lagrange.Examples.Info.key/1
+test-only Lagrange.Examples.Report.counts/1
+test-only Lagrange.Examples.Runner.run/3
 test-only Lagrange.Examples.RunsLint.bare/1
+test-only Lagrange.TestKit.GeneratedApp.codegen/2
 env lib/lagrange/engine/atlas.ex 1
 env lib/lagrange/engine/atlas/live.ex 1
 env lib/lagrange/engine/changes/settle_lapsed_stage.ex 1
@@ -897,7 +906,6 @@ env lib/lagrange/engine/meter.ex 1
 env lib/lagrange/engine/pipeline.ex 2
 env lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex 1
 env lib/lagrange/engine/port/agent_runs.ex 1
-env lib/lagrange/engine/port/fake.ex 1
 env lib/lagrange/engine/profiles/defaults.ex 1
 env lib/lagrange/engine/profiles/subjects.ex 1
 env lib/lagrange/engine/prompt/versions.ex 1
@@ -913,11 +921,12 @@ env lib/lagrange/engine/waiting.ex 2
 env lib/lagrange/engine/workers/compact_run_history_worker.ex 1
 env lib/lagrange/engine/workers/raw_capture_sweep_worker.ex 1
 env lib/lagrange/engine/workspace.ex 1
-env lib/lagrange/test_kit/conformance/ports.ex 1
-env lib/lagrange/test_kit/examples/coverage.ex 1
-env lib/lagrange/test_kit/examples/fakes.ex 1
-env lib/lagrange/test_kit/examples/formatter.ex 1
-env lib/lagrange/test_kit/examples/properties.ex 4
-env lib/lagrange/test_kit/generated_app.ex 1
-env lib/lagrange/test_kit/glue.ex 1
 env lib/lagrange/tracing.ex 3
+env test_kit/lagrange/engine/port/fake.ex 1
+env test_kit/lagrange/test_kit/conformance/ports.ex 1
+env test_kit/lagrange/test_kit/examples/coverage.ex 1
+env test_kit/lagrange/test_kit/examples/fakes.ex 1
+env test_kit/lagrange/test_kit/examples/formatter.ex 1
+env test_kit/lagrange/test_kit/examples/properties.ex 4
+env test_kit/lagrange/test_kit/generated_app.ex 1
+env test_kit/lagrange/test_kit/glue.ex 1

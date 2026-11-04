@@ -159,7 +159,6 @@ own-package Gatehouse.PackageSurface.consumer_roots/2
 own-package Gatehouse.PackageSurface.contexts/1
 own-package Gatehouse.PackageSurface.dsl_errors/1
 own-package Gatehouse.PackageSurface.env_reads/1
-own-package Gatehouse.PackageSurface.exports/1
 own-package Gatehouse.PackageSurface.logic_as_data/1
 own-package Gatehouse.PackageSurface.options/1
 own-package Gatehouse.PackageSurface.os_env_exempt/1

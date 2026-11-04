@@ -63,7 +63,6 @@
     "packages/lagrange_engine/lib/lagrange/engine/conversation.ex",
     "packages/lagrange_engine/lib/lagrange/engine/pause.ex",
     "packages/lagrange_engine/lib/lagrange/engine/pipeline.ex",
-    "packages/lagrange_engine/lib/lagrange/engine/port/fake.ex",
     "packages/lagrange_engine/lib/lagrange/engine/profiles/defaults.ex",
     "packages/lagrange_engine/lib/lagrange/engine/profiles/subjects.ex",
     "packages/lagrange_engine/lib/lagrange/engine/prompt.ex",

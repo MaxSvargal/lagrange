@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A package's test code lives under `test_kit/`, beside `lib/`, and
+  `mix gatehouse.api` lists it in `test_kit.snapshot`; a row that moves
+  between a package's two listings is moved, not dropped. The tier, the
+  graph surface, `package_surface`, the test registries and the `openspec`
+  source dirs read both directories, and the source rule
+  `Gatehouse.SourceRules.TestCodeInLib` fails a `lib/` module that compiles
+  only in test (`testing/FR-928`).
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
@@ -37,6 +44,9 @@
 
 ### Breaking
 
+- `Gatehouse.PackageSurface.Api.rows/1` and `Gatehouse.PackageSurface.exports/1`
+  are internal: `rows/2` takes the listing and `exports/2` the directory, and
+  only Gatehouse calls them.
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
   compiles share one budget (`Gatehouse.Budget`) sized from the machine at
   run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`

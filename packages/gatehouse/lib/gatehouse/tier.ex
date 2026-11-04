@@ -20,7 +20,7 @@ defmodule Gatehouse.Tier do
   def framework(packages \\ Surface.packages()) do
     tiers =
       for package <- packages,
-          path <- Path.wildcard(Path.join(package, "lib/**/*.ex")),
+          path <- Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex")),
           {module, tier} <- References.tiers(path),
           into: %{},
           do: {module, tier}
