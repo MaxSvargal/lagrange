@@ -62,9 +62,11 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
   end
 
   test "the package declares the libraries it encapsulates" do
-    assert Application.get_env(:lagrange_hosting, :lagrange_encapsulates) == [
-             ExSandbox,
-             AshSandbox
-           ]
+    declared = Application.get_env(:lagrange_hosting, :lagrange_encapsulates)
+
+    assert Enum.map(declared, &(&1 |> Macro.underscore() |> String.to_atom())) ==
+             [:ex_sandbox, :ash_sandbox]
+
+    assert Enum.all?(declared, &Code.ensure_loaded?/1)
   end
 end

@@ -35,7 +35,7 @@ defmodule Lagrange.Hosting.Egress do
   `Lagrange.Hosting.allowlist_refusal_message/1` reads the refusal.
   """
   @spec parse([ExSandbox.Egress.Allowlist.entry()] | nil) ::
-          {:ok, [ExSandbox.Egress.Policy.destination()]}
+          {:ok, [ExSandbox.Egress.Allowlist.entry()]}
           | {:error, ExSandbox.Egress.Allowlist.error()}
   def parse(entries),
     do: ExSandbox.Egress.Allowlist.parse(entries, ExSandbox.Egress.HostAliases.detect())
