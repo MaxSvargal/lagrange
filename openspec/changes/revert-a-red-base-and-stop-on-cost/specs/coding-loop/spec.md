@@ -8,7 +8,7 @@ start the red-base handling. The loop SHALL first rerun the failing tests
 with `Gatehouse.Tests.Repeat`; a test that passes on a rerun is a flake,
 and the loop SHALL ask a person to tag it for quarantine and revert
 nothing. Otherwise, holding the merge lock, the loop SHALL bisect over the
-base heads recorded by `coding-loop/FR-020` after the last green one,
+base heads recorded by `coding-loop/FR-032` after the last green one,
 running only the failing steps in a scratch worktree. When the first red
 head is a finish the loop made, the loop SHALL revert that change's
 commits in one commit made as `runner` and land it (`coding-loop/FR-032`)

@@ -1,7 +1,8 @@
 ## Context
 
 A loop takes a change whose design, tasks and contract exist, runs its
-tasks, has it reviewed and archives it (`run-a-change-through-a-coding-loop`).
+tasks (`run-a-change-through-a-coding-loop`), has it reviewed and
+archives it (`review-and-land-a-finished-change`).
 People write the proposal and specs and approve the change
 (`keep-people-on-the-specs-and-agents-on-the-code`). This change decides
 what starts a loop, what may run beside what, who plans, and what the
@@ -68,8 +69,10 @@ loop does when nothing may start.
 
 ## Reuse record
 
-- The loop's flow, check, repair, asks, holds, landing, `on_wait` and
-  limits (`run-a-change-through-a-coding-loop`).
+- The loop's flow, check, repair and asks
+  (`run-a-change-through-a-coding-loop`); holds, `on_wait`, limits and
+  the MCP server (`drive-a-loop-from-a-chat-within-limits`); landing
+  (`review-and-land-a-finished-change`).
 - `mix gatehouse.openspec.approve` (`verification/FR-1008`).
 - "Planned" and "maintenance" (`verification/FR-1011`); the locks
   (`verification/FR-1018`).

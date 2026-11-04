@@ -53,7 +53,7 @@ an agent from writing the same line.
   principles stay read-only to an implementing agent, and a Spec Change
   Request stays the way to dispute one.
 - The reviewing agent and the loop's finish: `coding-loop/FR-019` in
-  `run-a-change-through-a-coding-loop`.
+  `review-and-land-a-finished-change`.
 - A web page for approving. The command and the loop's MCP tool cover it.
 
 ## Capabilities

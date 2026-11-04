@@ -29,22 +29,25 @@ run alive (`escalation.ex:112-128`), a gate that parks only its own run
 lacks is the part that knows a product's repository: a worktree per change,
 a run per task from `tasks.md`, and gates from `.gatehouse.exs`. One engine
 default also ends a run where a coding loop must park it: a spent
-verification bound is terminal (`declaration.ex:114`).
+verification bound is terminal (`declaration.ex:114`); the draft
+`park-a-flow-on-a-spent-bound` changes that first.
 
 RESHER's owner asked on 2026-11-04 that the loop be a Lagrange library for
 products on the platform, not a tool for every stack, and that it run only
-through the agent CLI. The same day the owner asked that it run on a server
-too, driven from the owner's own machine and from the owner's agent chat,
-and that the owner's chats be able to pause and limit the loop so its
-coders stay within the owner's agent subscription.
+through the agent CLI. This change runs a change's tasks on a branch.
+What a person needs around it comes after it, in drafts that act on its
+runs: `drive-a-loop-from-a-chat-within-limits` (a server, a chat, holds
+and the subscription), `review-and-land-a-finished-change` (the review,
+the archive and the base) and `read-a-loops-sessions-and-report`.
 
 ## What Changes
 
 - **A new package, `lagrange_loop`** (`only: [:dev, :test]`), with
-  `mix lagrange.loop run CHANGE`, `status`, `answer` and `log`. It
-  starts the engine on the machine that holds the checkout, the
-  developer's or a server, against one loop database per machine, with runs keyed by repository and change; it is never part
-  of a product's release. Its settings are a `loop:` section of
+  `mix lagrange.loop run CHANGE`, `setup`, `status`, `answer` and `log`.
+  It starts the engine on the machine that holds the checkout, the
+  developer's or a server, against one loop database per machine, with
+  runs keyed by repository and change; it is never part of a product's
+  release. Its settings are a `loop:` section of
   `.gatehouse.exs`, declared as a `Gatehouse.Config.Section` under
   `extensions:`; `only: [:dev, :test]` keeps the section loaded when CI
   runs the gates with `MIX_ENV=test`.
@@ -74,40 +77,12 @@ coders stay within the owner's agent subscription.
 - **The coder runs through the agent CLI on the loop's machine** in the
   worktree, with the product's project settings loaded, so its agent
   settings and hooks apply there.
-- **A person drives the loop from elsewhere.** `run --detach` outlives
-  the SSH connection that started it, and `stop` ends it between steps.
-  `mix lagrange.loop mcp` serves the loop's commands over MCP on standard
-  input and output, so a person's agent chat drives it through SSH; a
-  coder's session never reaches it. A run that starts waiting on a person
-  runs the product's `on_wait` command, so the person hears of it
-  without watching.
-- **The loop stays within a subscription.** `pause` and `resume` hold a
-  loop between steps without ending it. `limits` sets how many coder
-  turns run at once on the machine and how many tokens they may spend in
-  a rolling window; a limit holds the next turn, never the current one. A
-  turn the subscription refuses pauses every loop on the machine until
-  the reset time and spends no repair, and `:delegated_cli` learns to read
-  the harness's usage-limit message as that refusal. Several chats may
-  drive one loop at once: the loop's database decides each command, so a
-  second answer to an ask is refused, not applied.
-- **The loop finishes a change itself.** After the last task a reviewing
-  agent, in a fresh session that cannot write and on another model for a
-  `critical` change, judges the whole diff against the proposal,
-  specifications and contract; its findings go back to a coder as a
-  repair. Then the runner runs the radius's finish commands (a mutation
-  run for `critical`), archives the change with its lock, rebases, runs
-  `prepush` on the whole tree and fast-forwards the base.
-  A conflict parks the change with an ask. It pushes only when the
-  product says so. No person reads the code
-  (`keep-people-on-the-specs-and-agents-on-the-code`).
 - **What `pawl` does well moves in.** Checks before the first paid turn,
-  models pinned by the product, a record of every turn's usage, and a
-  report across runs. `transcript` reads a coder's session as a digest
-  (tool calls, failures, denials, files, tokens), so neither a person nor
-  an agent reads raw session logs.
-- Engine: a flow may park on a spent verification bound
-  (`engine/FR-561`). The loop's gate kinds declare `expires?: false`, so a
-  task waits on a person as long as it takes.
+  including a red base graded by the finish gate (`prepush` unless
+  configured) in a scratch worktree, models pinned by the product, and a
+  record of every turn's usage.
+- A task parks through `engine/FR-561`. The loop's gate kinds declare
+  `expires?: false`, so a task waits on a person as long as it takes.
 
 ## Non-Goals
 
@@ -120,12 +95,14 @@ coders stay within the owner's agent subscription.
   product names (`mix gatehouse.surface`, the contract grader's creep exit).
 - Stacks other than a Mix project with `gatehouse` and OpenSpec.
 - A hosted loop for other people's repositories, or its billing.
-- A chat that runs tasks itself. The person's chat drives the loop's
-  commands; scheduling, state, grading and bounds stay in the loop.
+- Running detached, the MCP server, `on_wait`, holds and the machine's
+  limits: `drive-a-loop-from-a-chat-within-limits`.
+- The reviewing agent, the archive and landing on the base:
+  `review-and-land-a-finished-change`. Here a converged loop leaves its
+  branch.
+- Transcripts and the report: `read-a-loops-sessions-and-report`.
 - Starting a loop when a change is approved, and planning a change in the
   loop: the draft `start-a-loop-when-a-change-is-approved`.
-- A web page of runs. `status`, `log` and the MCP server cover it until a
-  second product asks.
 - Changing `pawl`. It keeps working for products that use it until they
   move; once one has moved, `pawl` is not run beside the loop for it.
 
@@ -133,38 +110,31 @@ coders stay within the owner's agent subscription.
 
 ### New Capabilities
 
-- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-014`, and
-  `coding-loop/FR-019` to `coding-loop/FR-024` (`FR-015` to `FR-018` are
-  in `start-a-loop-when-a-change-is-approved`).
+- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-007`,
+  `coding-loop/FR-021` and `coding-loop/FR-022`. Later drafts add the
+  rest.
 
 ### Modified Capabilities
 
-- `engine`: adds `engine/FR-561` (park on a spent verification bound).
-- `model-access`: adds `model-access/FR-066` (the CLI tier reads a spent
-  subscription as a refusal).
+None.
 
 ## Impact
 
 - New `packages/lagrange_loop`: the flow, the coder role, the gate check,
-  the worktree, the task picker, the mix tasks, the MCP server, a
-  migration for its own database.
+  the worktree, the task picker, the checks before the first turn, the
+  mix tasks, a migration for its own database.
 - `packages/lagrange_model_access`: `:delegated_cli` takes a
-  `:setting_sources` option; its default stays `""`. `Cli.Events`
-  classifies the harness's usage-limit result as refused for `:quota`.
-- `packages/lagrange_engine`: `engine/FR-561`.
+  `:setting_sources` option; its default stays `""`.
 - `packages/gatehouse_openspec`: one public task parser in place of the
   three regexes in `status.ex`, `mutation_recorder.ex` and
   `pending_graders.ex`; the task picker reads it.
-- `packages/gatehouse`: `mix gatehouse.run --json`; the moduledoc of
-  `Gatehouse.Mutation` stops saying "never a gate", since a finish
-  command may now be a mutation run.
+- `packages/gatehouse`: `mix gatehouse.run --json`.
 
 ## Consumers
 
-- RESHER: replaces `scripts/pawl.sh` and `pawl.conf.sh` after its change
-  151, and its `docs/agents/` loop instructions point at
-  `mix lagrange.loop`; its ADR 0012 is superseded by a person. Cost: a local database for
-  the loop. Escape hatch: keep running `pawl`.
+- RESHER: may run a change's tasks with it beside `pawl`; it replaces
+  `pawl` with `review-and-land-a-finished-change`. Cost: a local
+  database for the loop. Escape hatch: keep running `pawl`.
 - axonn: its build pipeline is not touched; it may reuse the engine
   requirements. Cost: none.
 - Reelsberry. Cost: none until it adopts the package.

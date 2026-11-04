@@ -1,7 +1,7 @@
 ## Why
 
 The loop finishes and merges changes by itself
-(`run-a-change-through-a-coding-loop`), and some of them are approved by
+(`review-and-land-a-finished-change`), and some of them are approved by
 a person's standing rule (`approve-small-work-by-a-standing-rule`). Two
 failures then have no owner at night:
 

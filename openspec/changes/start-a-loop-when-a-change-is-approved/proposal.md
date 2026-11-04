@@ -1,7 +1,8 @@
 ## Why
 
 `run-a-change-through-a-coding-loop` starts a loop when a person runs
-`mix lagrange.loop run --change ID`, from a terminal or a chat. RESHER's
+`mix lagrange.loop run CHANGE`, from a terminal or a chat
+(`drive-a-loop-from-a-chat-within-limits`). RESHER's
 owner described the work on 2026-11-04 and 2026-11-05: people write and
 approve specifications in sessions, and everything after that, planning,
 code, review and archive, runs by itself. Three things are missing:

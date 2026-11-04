@@ -2,5 +2,5 @@ schema: axonn
 created: 2026-11-04
 status: draft
 level: platform
-depends_on: [keep-people-on-the-specs-and-agents-on-the-code, split-the-flow-runtime-from-agent-words, grade-what-an-agent-changed, prepare-the-checkout-a-session-opens]
+depends_on: [park-a-flow-on-a-spent-bound, split-the-flow-runtime-from-agent-words, grade-what-an-agent-changed, prepare-the-checkout-a-session-opens]
 blast_radius: coupled

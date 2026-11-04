@@ -58,7 +58,7 @@ loop stop that rule when its record turns bad.
   (`verification/FR-1008`, `FR-1009`, `FR-1011`).
 - `.gatehouse.exs` read-only to an agent (`verification/FR-1003`).
 - The steward and the digest (`coding-loop/FR-025`).
-- The finish and its merge lock (`coding-loop/FR-020`); the base check
+- The finish and its merge lock (`coding-loop/FR-020`, `FR-032`); the base check
   (`coding-loop/FR-021`).
 - `mix gatehouse.mutate --base`, `Gatehouse.Tests.Closure`, the ceiling
   step.
