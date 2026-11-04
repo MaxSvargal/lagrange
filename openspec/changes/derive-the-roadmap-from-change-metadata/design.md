@@ -1,0 +1,56 @@
+## Context
+
+`gatehouse_openspec` already reads every change's metadata through the
+product's dialect (`Gatehouse.OpenSpec`, `mix gatehouse.openspec.status
+--list`). A roadmap is a view over the same data: an order, a state and
+the rules for parallel work.
+
+## Decisions
+
+- **The metadata is the one source.** A view that is derived on demand
+  cannot drift; a committed one can, and RESHER's did. Alternative: commit
+  the rendered file and check it in the gate. Rejected: every change's
+  metadata edit would then touch a second file, and merges of parallel
+  changes would conflict on it.
+- **Waves are dependency layers.** Wave 0 holds open changes whose
+  dependencies are all archived; wave n holds those whose latest open
+  dependency is in wave n-1. A hand-assigned wave is a second copy of
+  `depends_on`.
+- **Parallelism is not a field here.** What may run side by side is
+  derived from the contracts (`infer-dependencies-from-contracts`).
+  `stream:` groups related work for the view and for the loop's cost
+  breaker, and `exclusive: true` is a person's override for a change no
+  contract describes. A product may list its streams in
+  `openspec: [streams:]` so a misspelled one is a finding.
+- **"Planned" is defined once.** The approve command, the watch, the
+  planner and the spec reviewer all ask whether a draft is planned; the
+  answer lives in `verification/FR-1011` and in one function.
+- **Findings, not a fix.** A cycle or a dangling dependency is the
+  author's to settle; the task names it and the status check fails on it.
+
+## Reuse record
+
+- `Gatehouse.OpenSpec.Tree` and `Gatehouse.OpenSpec.Metadata`
+  (`read-a-products-openspec-dialect`, `verification/FR-1024`), which
+  reads `depends_on` as a list; today `Tree` keeps the metadata as raw
+  text and `Status` reads only `^status:`, so RESHER's `x-` keys need the
+  dialect first.
+- `Gatehouse.OpenSpec.ArchiveIndex` for archived names: archive folders
+  are date-prefixed, so a folder name is not a change name.
+- The status check's finding shape and `--fix` path for nothing new: the
+  findings here have no automatic fix.
+
+## Risks / Trade-offs
+
+- **Prose with reasons is lost from the roadmap.** It moves to the
+  proposals and specs it explains; the derived view links each change to
+  its proposal.
+
+## Enforcement
+
+The task's output is tested per scenario over fixture trees; the cycle
+and dangling findings are status check findings.
+
+## Open Questions
+
+None.

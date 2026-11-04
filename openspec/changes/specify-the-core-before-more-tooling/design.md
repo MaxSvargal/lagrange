@@ -16,9 +16,9 @@ Requirements, scenarios, KB, unlinked: testing 115/344/150/183, verification 91/
 
 The freeze waits until in-flight changes that add testing ids land or carry reasons. This change set adds ten to `testing` and five to `verification`, so it applies only after them.
 
-### D2. Bytes block with a real row
+### D2. Bytes report against a real row
 
-`--write` once sets each flagged spec's row to its size today, rounded up. Then the row limits growth, and lowering it is a task. Rejected: blocking at today's arbitrary numbers, since 13 specs would fail on day one and nobody would learn anything.
+`--write` once sets each flagged spec's row to its size today, rounded up. Then an overage is a `warned` finding a reviewer reads, and lowering a row is a task. Growth of `testing` and `verification` is held by the freeze (D1), which counts requirements and blocks. Rejected: blocking on bytes, because `testing/FR-059` keeps every ceiling report-only, and the owner kept that rule on 2026-11-04 with one exception, an expired debt row. Rejected: blocking at today's arbitrary numbers, since 13 specs would fail on day one and nobody would learn anything.
 
 ### D3. Where new requirements come from
 

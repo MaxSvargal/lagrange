@@ -31,13 +31,43 @@ It adds `owner` and `until` columns, and its 64 free-text dates are parsed once 
 
 `mix gatehouse.debt.init` writes owner and `until` on each debt row: owner from `git log` on that row's first commit, date `landing + 90 days`. Unlinked rows are grouped by capability with one date per group, so 1,099 rows do not need 1,099 decisions. Rejected: writing them by hand.
 
-### D5. Enforcement
+### D5. Limits get headroom, and every file an owner
+
+The kinds table holds, per file, its kind, its owner (a handle or a change
+id) and, for a limit kind, `headroom:` (a count or a percentage of the
+measure) or `ratchet: :down`. A write that lowers a limit row sets it to
+`min(old row, measure + headroom)`; `ratchet: :down` is headroom zero,
+chosen on purpose and visible in the table. A limit kind that declares
+neither fails the kinds check.
+
+Why: a ceiling written at the exact measured value leaves no room for the
+next small honest change, so the first commit after it overflows. That
+happened to a product's agent docs ceiling, broken by its first new skill.
+Under `testing/FR-059` the overflow is only reported, but a report on
+every commit is noise people learn to skip. Rejected: headroom for every
+file at one global value, because a byte budget and a complexity score do
+not share a scale.
+
+Assumption: the owner's "an owner, an end, and headroom or a ratchet-down
+rule" applies per kind: debt rows carry the owner and the end (D1, D2),
+limit files carry an owner in the table and headroom or `ratchet: :down`.
+A limit gets no end date, as D1 decides.
+
+### D6. Report-only ends `warned`
+
+A ceiling overflow ends its step `warned` (the outcome of
+`stop-the-gates-reporting-green`), so the summary shows it, and the gate
+does not fail for it. An expired or ownerless debt row ends `failed`.
+
+### D7. Enforcement
 
 | Rule | Mechanism |
 |---|---|
 | Debt ends | Date check in `Bookkeeping`, run by every debt gate |
 | Every debt file has the shape | The kinds table. A file absent from it fails in `FR-924`'s dead path check. |
 | Writes keep tails | `FR-930/S2` |
+| Writes leave headroom | `FR-930/S3`, the kinds table's `headroom:` |
+| Report-only is visible | `FR-059/S1`, `S2`, `S4`: the step ends `warned` |
 
 ### Reuse record (Principle XI)
 

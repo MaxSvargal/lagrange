@@ -1,0 +1,110 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Engine.Run
+    domain: Lagrange.Engine
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        Isolated by policy through `tenant_isolation isolated?(true)` on
+        `tenant_id`, as today; this change adds no Ash multitenancy.
+    attributes:
+      - name: subject_resource
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: subject_id
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: admit_flow
+        operation: modified
+        type: create
+        arguments:
+          - name: subject
+            type: :map
+            allow_nil?: true
+      - name: for_subject
+        operation: added
+        type: read
+        arguments:
+          - name: subject_resource
+            type: :string
+            allow_nil?: false
+          - name: subject_id
+            type: :string
+            allow_nil?: false
+
+  - module: Lagrange.Engine.RunEvent
+    domain: Lagrange.Engine
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        Isolated by policy through `tenant_isolation isolated?(true)` and
+        `tenant_content from(:run)`, as today.
+    attributes:
+      - name: signal_name
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: signal_key
+        operation: added
+        type: :string
+        allow_nil?: true
+
+scenarios:
+  - id: engine/FR-562/S1
+    test: test/lagrange/engine/flow/process_defaults_test.exs
+    app: lagrange_engine
+  - id: engine/FR-562/S2
+    test: test/lagrange/engine/flow/process_defaults_test.exs
+    app: lagrange_engine
+  - id: engine/FR-562/S3
+    test: test/lagrange/engine/flow/process_defaults_test.exs
+    app: lagrange_engine
+  - id: engine/FR-563/S1
+    test: test/lagrange/engine/flow/status_in_flow_words_test.exs
+    app: lagrange_engine
+  - id: engine/FR-563/S2
+    test: test/lagrange/engine/flow/status_in_flow_words_test.exs
+    app: lagrange_engine
+  - id: engine/FR-551/S1
+    test: test/lagrange/engine/flow/reactor_boundary_test.exs
+    app: lagrange_engine
+  - id: engine/FR-551/S2
+    test: test/lagrange/engine/flow/reactor_boundary_test.exs
+    app: lagrange_engine
+  - id: engine/FR-557/S1
+    test: test/lagrange/engine/flow/run_subject_test.exs
+    app: lagrange_engine
+  - id: engine/FR-557/S2
+    test: test/lagrange/engine/flow/run_subject_test.exs
+    app: lagrange_engine
+  - id: engine/FR-558/S1
+    test: test/lagrange/engine/flow/deadline_moment_test.exs
+    app: lagrange_engine
+  - id: engine/FR-558/S2
+    test: test/lagrange/engine/flow/deadline_moment_test.exs
+    app: lagrange_engine
+  - id: engine/FR-559/S1
+    test: test/lagrange/engine/flow/transition_signals_test.exs
+    app: lagrange_engine
+  - id: engine/FR-559/S2
+    test: test/lagrange/engine/flow/transition_signals_test.exs
+    app: lagrange_engine
+  - id: engine/FR-559/S3
+    test: test/lagrange/engine/flow/transition_signals_test.exs
+    app: lagrange_engine
+  - id: engine/FR-560/S1
+    test: test/lagrange/engine/flow/signal_key_test.exs
+    app: lagrange_engine
+  - id: engine/FR-560/S2
+    test: test/lagrange/engine/flow/signal_key_test.exs
+    app: lagrange_engine

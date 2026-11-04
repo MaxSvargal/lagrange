@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-04
+status: draft
+level: platform
+depends_on: [route-effects-by-commit-point]
+blast_radius: coupled
+autonomy: attended

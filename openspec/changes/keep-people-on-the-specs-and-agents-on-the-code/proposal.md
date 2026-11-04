@@ -1,0 +1,86 @@
+## Why
+
+RESHER's owner stated on 2026-11-05 how work is divided: a person works
+with specifications only, and never writes or reviews code. Tools, gates,
+the coding loop and its reviewing agent do the rest, archiving included.
+
+The process text says otherwise in three places, and they disagree with
+each other:
+
+- Principle X says critical areas "remain human-authored" and that an
+  agent "may implement them under review". `docs/agents/triage-labels.md`
+  maps `critical` to `human-authored`, and `ready-for-human` to "Requires
+  a human in the loop". Read literally, a person writes or reviews the
+  code of every critical change. RESHER marks 61 of its 82 open changes
+  `critical`.
+- `openspec/config.yaml` says "Archive is the commit point of the spec,
+  and is a human act", while the Development Workflow section of the
+  principles gives archiving to "the runner or a human, never to the
+  implementing agent".
+- `autonomy:` is derived from `blast_radius:` (`openspec/config.yaml`,
+  "not advisory"), yet every change stores both. RESHER's 82 changes hold
+  the pair one to one (1 contained/agent, 20 coupled/agent+review, 61
+  critical/human): a second copy of one fact, with its own vocabulary in
+  each product.
+
+And approving a change is a hand edit of its metadata. A person who
+approves a wave of twenty changes edits twenty files, and nothing stops
+an agent from writing the same line.
+
+## What Changes
+
+- **Principle X is amended** (text in `design.md`). A person's acts are
+  approving a change, answering an ask or a Spec Change Request, and
+  amending the principles. Code is written by an implementing agent and
+  judged by the gates and an independent reviewing agent; the runner
+  archives. Blast radius decides how much judging a change gets before it
+  is archived, not who writes or reads its code.
+- **`mix gatehouse.openspec.approve`** approves the changes a person names
+  in one run and one commit, prints each one's spec review first, and
+  refuses an agent or runner actor.
+- **Three actors.** `GATEHOUSE_ACTOR` is `agent` for an agent session,
+  `runner` for the loop's own commits, unset for a person. The status
+  check refuses an agent's diff that moves a change to `approved`.
+- **`autonomy:` goes.** `blast_radius:` is the only stored fact; the
+  status check reports an `autonomy:` key, and `--fix` removes it.
+- `openspec/config.yaml`, `docs/agents/triage-labels.md` and
+  `docs/agents/conventions.md` follow: archive belongs to the runner after
+  its finish checks, and "ready for an agent" is `status: approved`.
+
+## Non-Goals
+
+- Changing what an agent may write: specifications, contracts and the
+  principles stay read-only to an implementing agent, and a Spec Change
+  Request stays the way to dispute one.
+- The reviewing agent and the loop's finish: `coding-loop/FR-019` in
+  `review-and-land-a-finished-change`.
+- A web page for approving. The command and the loop's MCP tool cover it.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `verification`: adds `verification/FR-1008` to `verification/FR-1010`.
+
+## Impact
+
+- `packages/gatehouse_openspec`: `mix gatehouse.openspec.approve`; the
+  status check's agent rule and the `autonomy:` finding. Not in the
+  package yet: `GATEHOUSE_ACTOR` (`grade-what-an-agent-changed`) and the
+  metadata writer (`read-a-products-openspec-dialect`).
+- `packages/gatehouse_openspec/priv/openspec/principles.md`: Principle X,
+  applied by a person (Governance).
+- `openspec/config.yaml`, `docs/agents/triage-labels.md`,
+  `docs/agents/conventions.md`.
+
+## Consumers
+
+- RESHER: its `x-autonomy` goes from 82 changes through `--fix` and its
+  dialect; its `openspec/config.yaml` text on autonomy is the owner's to
+  change. Cost: one owner edit. Escape hatch: none short of dropping the
+  status check from the gate; the finding blocks like the others.
+- axonn, Reelsberry: the same `--fix`. Cost: none beyond it.

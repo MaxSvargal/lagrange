@@ -1,0 +1,6 @@
+schema: axonn
+created: 2026-11-05
+status: draft
+level: platform
+depends_on: [approve-small-work-by-a-standing-rule]
+blast_radius: coupled

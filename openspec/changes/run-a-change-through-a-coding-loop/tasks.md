@@ -1,0 +1,28 @@
+## 1. Package
+
+- [ ] 1.1 Create `packages/lagrange_loop` (`only: [:dev, :test]`) with its own repo and migration for the per-machine database, keyed by repository root and change, and the `loop:` section as `Lagrange.Loop.Config` under `extensions:`; verify `mix gatehouse.run precommit` with `MIX_ENV=test` loads the section, and `mix lagrange.loop status` in two fixture repositories lists only each one's runs.
+- [ ] 1.2 Add the worktree and branch per change from `--base` or the resolved base, prepared as `testing/FR-1003`, committing each passing task; verify `coding-loop/FR-001/S1`, `S2` and `S3`.
+- [ ] 1.3 Extract one public task parser in `gatehouse_openspec` from the private one in `status.ex` and the regexes in `mutation_recorder.ex` and `pending_graders.ex` (which also reads `[~]`), and add the task picker over it; verify `coding-loop/FR-002/S1`; oracle: the three callers' tests pass unchanged.
+
+## 2. Grading
+
+- [ ] 2.1 Add `--json` to `mix gatehouse.run` over `Gates.run/2`'s `on_result:`, and the gate check running `mix gatehouse.run GATE --base BASE --json` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and the step's fix; verify `coding-loop/FR-003/S1` and `S2`; oracle: a check that reads `fix` from each finding carries none in S1.
+- [ ] 2.2 Resume the coder's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
+
+## 3. People
+
+- [ ] 3.1 Park a task on a change request with an ask naming its file, and add `mix lagrange.loop answer`; verify `coding-loop/FR-005/S1` and `S2`.
+- [ ] 3.2 Name each loop's outcome, map it to an exit code, and add `mix lagrange.loop log`; verify `coding-loop/FR-006/S1`.
+
+## 4. Tier
+
+- [ ] 4.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
+
+## 5. Start
+
+- [ ] 5.1 Add the checks before the first turn, ported from `pawl`'s preflight, with the base graded by `finish_gate` in a scratch worktree; verify `coding-loop/FR-021/S1` and `S2`; oracle: printing the variable's value fails S1, and grading the base with the diff-scoped `gate` passes S2's red base.
+- [ ] 5.2 Read the coder's model and effort from the product's settings, refuse an override, and record each turn's usage as a run event; verify `coding-loop/FR-022/S1` and `S2`.
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.

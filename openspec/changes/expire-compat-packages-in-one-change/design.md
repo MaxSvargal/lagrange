@@ -1,0 +1,125 @@
+## Context
+
+Each package split left a compatibility package, so that products kept
+compiling. One has a date that the gate does not read. The other has no
+date. Every piece of a clean removal already exists: the upgrader, the pin
+bump task and the canary. The change only orders them so that removal
+happens in one change.
+
+Grounding against the code found more that reads `lagrange_platform` than
+the proposal lists:
+
+- Four package configs import `../../lagrange_platform/config/config.exs`:
+  `lagrange_engine/config/test_with_platform.exs`,
+  `lagrange_model_access/config/config.exs`,
+  `lagrange_observability/config/config.exs` and
+  `lagrange_web_kit/config/config.exs`. That file holds three
+  `import_config` lines, for the kernel, billing and storage configs.
+  `lagrange_kernel/test/lagrange/product/wiring_test.exs:69` names the same
+  path in a fixture.
+- `ops/lib/package_tests.ex`, the `@dirs` of
+  `ops/test/promoted/quarantine_seed_flips_and_key_the_studio_world/quarantine_rows_test.exs`
+  and the `lagrange_platform` row of `ops/baselines/boundary_opt_outs.tsv`
+  name the package directory.
+- `otp_app: :lagrange_platform` on billing and tenancy resources, every
+  `config :lagrange_platform` key, `:lagrange_platform` in
+  `ops/lib/test_put_env.ex` and `Lagrange.PlatformMigrations` name the
+  configuration application, not the Mix package. They stay.
+
+## Decisions
+
+- **One change removes the package.** Ship the rewrite, upgrade the
+  canary products, run the canary, then delete. Alternative: ship the
+  upgrader now and delete after the date. That keeps a second release on
+  the compatibility path, and nobody owns the follow-up, so it is
+  rejected.
+- **The rewrite lives in `lagrange_kernel.upgrade`.** That upgrader
+  already moves products across the kernel's renames, and its moduledoc
+  already covers a `config :lagrange_platform` key it drops
+  (`lagrange_kernel.upgrade.ex:8`). Alternative: a new
+  `lagrange_platform.upgrade`. It would be deleted together with its
+  package, which breaks an upgrade across that ref, so it is rejected.
+- **The step is one function over a replacement table.**
+  `Lagrange.Product.Upgrade` gains one step that reads `mix.exs` and
+  `apps/*/mix.exs` and maps `lagrange_platform` to `lagrange_kernel`,
+  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, and
+  `lagrange_fonts` to `lagrange_site`. Each package the file does not list
+  gets a copy of the removed line with the package name replaced in its
+  atom and in its `path:` expression. That copy is how a new line takes the
+  product's options and path style (`platform/FR-125`): axonn writes
+  `"#{@lagrange}/packages/<name>"` and reelsberry `lagrange("<name>")`, and
+  both keep their form. Igniter's own `--dry-run` prints the diff and
+  writes nothing (`platform/FR-125/S3`).
+- **The step is keyed to the commit that lands the rewrite.** The table in
+  `Mix.Tasks.LagrangeKernel.Upgrade` keys each step to a framework commit,
+  added once that commit exists, as the earlier steps were. Every product
+  pinned before it crosses it on its next upgrade. The rewrite names only
+  packages that exist before and after the deletion, so an upgraded product
+  builds on either side.
+- **Add only what is missing.** A product that lists a package keeps its
+  line and options.
+- **The tests move to `lagrange_web_kit`, not to the kernel.** Grounding
+  corrected the first draft here. `lagrange_billing` and `lagrange_storage`
+  depend on `lagrange_kernel`, so the kernel cannot name them even
+  `only: :test`: Mix refuses to load the root project a second time as a
+  dependency of its own dependency (checked on two scratch Mix projects,
+  `a` test-depending on `b` that depends on `a`). `lagrange_web_kit`
+  already depends on all three, its `test_helper.exs` already starts
+  object storage and loads the billing and storage migrations, and it
+  already tests the export download
+  (`test/lagrange_web/controllers/export_controller_test.exs`). The files
+  keep their paths under `test/`.
+- **Each config import becomes the three it held.** The four importers
+  name the kernel, billing and storage config files directly. Alternative:
+  move the file into the kernel. The kernel would then name billing and
+  storage paths, which sit beside it and depend on it, so it is rejected.
+- **The description is the date's home.** This keeps it in one place, and
+  `lagrange_fonts` already writes it there. `Gatehouse.Deprecations` reads
+  `packages/*/mix.exs` as an AST, without evaluating it, and takes the
+  `description:` string of `project/0`. A description that starts with
+  `Deprecated:` or `Compatibility package:` is a deprecation of the package;
+  its finding names the `mix.exs` and the line of the description.
+- **reelsberry gets `lagrange_billing`.** It resolves the first open
+  question. reelsberry leaves billing out of its product
+  (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),
+  so it compiles billing today through `lagrange_platform` and does not run
+  it. The rule adds what the product reached before, so it keeps
+  compiling. Dropping the line is the owner's call afterwards.
+- **The other 2026-12-31 deprecations stay out.** It resolves the second
+  open question: the existing report covers them, as the proposal's
+  Non-Goals say.
+- **`lagrange_platform.install` stays.** The task lives in the kernel and
+  runs `lagrange_kernel.install`; it needs no `lagrange_platform` package.
+  `remove-confusing-names` owns its rename.
+
+## Reuse record
+
+- `Mix.Tasks.LagrangeKernel.Upgrade` and `Lagrange.Product.Upgrade`: an
+  Igniter rewrite over `mix.exs`, its `run/5` step table and the
+  `--dry-run` path.
+- `Mix.Tasks.Lagrange.Upgrade`: its per-package upgrader dispatch
+  (`platform/FR-075`).
+- `Gatehouse.Deprecations`: its date parse, its finding shape and its
+  `fail_after:` rule.
+- `mix lagrange.canary` and `ops/canary.exs`: the proof that both products
+  build.
+- `lagrange_web_kit`'s test setup: billing and storage migrations and the
+  object store, already started.
+- `forbid-restating-lagrange-deps`: after the rewrite, its check sees no
+  restated kernel line, because the product names the kernel directly.
+
+## Risks / Trade-offs
+
+- **A product not in the canary.** It finds out at its next bump.
+  Mitigation: the upgrader does the edit, and a hand bump fails to resolve
+  `lagrange_platform` with a clear Mix error.
+- **The canary reads each product's `main`.** The products' upgraded
+  `mix.exs` must reach their `main` before the deletion lands, so the
+  product step is attended and sits between the upgrader and the deletion.
+- **Collision with `remove-confusing-names`.** Its task 1.1 also removes
+  `lagrange_fonts`. Whichever change lands first does it; the other drops
+  that part of its task.
+
+## Open Questions
+
+None. Both draft questions are resolved under Decisions.
