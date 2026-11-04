@@ -46,6 +46,24 @@ scenarios:
   - id: coding-loop/FR-007/S2
     test: test/lagrange/loop/cli_tier_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-008/S1
+    test: test/lagrange/loop/detach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-008/S2
+    test: test/lagrange/loop/detach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-009/S1
+    test: test/lagrange/loop/mcp_server_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-009/S2
+    test: test/lagrange/loop/mcp_server_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-010/S1
+    test: test/lagrange/loop/on_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-010/S2
+    test: test/lagrange/loop/on_wait_test.exs
+    app: lagrange_loop
   - id: engine/FR-561/S1
     test: test/lagrange/engine/park_on_bound_test.exs
     app: lagrange_engine

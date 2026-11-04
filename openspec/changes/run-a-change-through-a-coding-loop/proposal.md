@@ -33,38 +33,47 @@ verification bound is terminal (`declaration.ex:114`).
 
 RESHER's owner asked on 2026-11-04 that the loop be a Lagrange library for
 products on the platform, not a tool for every stack, and that it run only
-through the local agent CLI.
+through the agent CLI. The same day the owner asked that it run on a server
+too, driven from the owner's own machine and from the owner's agent chat.
 
 ## What Changes
 
 - **A new package, `lagrange_loop`** (`only: :dev`), with
   `mix lagrange.loop run --change ID`, `status`, `answer` and `log`. It
-  starts the engine on the developer's machine against one loop database
-  per machine, with runs keyed by repository and change; it is never part
+  starts the engine on the machine that holds the checkout, the
+  developer's or a server, against one loop database per machine, with runs keyed by repository and change; it is never part
   of a product's release.
 - **A run per task, a worktree per change.** The change gets a worktree and
   a branch `loop/<change>/<run>` from the product's configured base
   (`verification/FR-1003`: `base:`, then `GATEHOUSE_BASE_REF`, then
   `main`), prepared as a session
   prepares its checkout (`testing/FR-1003`). Each open task of `tasks.md`
-  that waits on no one is one engine run with one writer step.
-- **The runner grades.** After the writer's turn the run's check runs the
+  that waits on no one is one engine run with one coder step.
+- **The runner grades.** After the coder's turn the run's check runs the
   product's gate (`precommit` unless configured) with `GATEHOUSE_ACTOR=agent`
-  and the checks of `grade-what-an-agent-changed`. The writer sees only the
+  and the checks of `grade-what-an-agent-changed`. The coder sees only the
   findings: file, line, message and fix.
-- **A failed check goes back to the same writer.** The repair resumes the
-  writer's session with the findings and the writer's own last answer. Past
+- **A failed check goes back to the same coder.** The repair resumes the
+  coder's session with the findings and the coder's own last answer. Past
   the bound the task parks with an ask to a person; the run is not failed.
-- **A disputed contract parks a task, not the change.** The writer files a
+- **A disputed contract parks a task, not the change.** The coder files a
   change request; the task waits with an ask, and the loop goes on with the
   next open task. A person answers with `mix lagrange.loop answer`,
   optionally after fixing the contract on the run's branch, and the same
-  writer session resumes with the answer.
+  coder session resumes with the answer.
 - **Every run ends with a named outcome**: converged, waiting on a person,
   stalled, refused for gaming, over budget, or harness fault. Each step and
   verdict is a run event; `log` prints them and the run feed shows them.
-- **The agent runs through the local CLI** in the worktree, so the product's
-  agent settings and hooks apply there.
+- **The coder runs through the agent CLI on the loop's machine** in the
+  worktree, with the product's project settings loaded, so its agent
+  settings and hooks apply there.
+- **A person drives the loop from elsewhere.** `run --detach` outlives
+  the SSH connection that started it, and `stop` ends it between steps.
+  `mix lagrange.loop mcp` serves the loop's commands over MCP on standard
+  input and output, so a person's agent chat drives it through SSH; a
+  coder's session never reaches it. A run that starts waiting on a person
+  runs the product's `on_wait` command, so the person hears of it
+  without watching.
 - Engine: a flow may park on a spent verification bound
   (`engine/FR-561`). The loop's gate kinds declare `expires?: false`, so a
   task waits on a person as long as it takes.
@@ -80,6 +89,10 @@ through the local agent CLI.
   product names (`mix gatehouse.surface`, the contract grader's creep exit).
 - Stacks other than a Mix project with `gatehouse` and OpenSpec.
 - A hosted loop for other people's repositories, or its billing.
+- A chat that runs tasks itself. The person's chat drives the loop's
+  commands; scheduling, state, grading and bounds stay in the loop.
+- A web page of runs. `status`, `log` and the MCP server cover it until a
+  second product asks.
 - Changing `pawl`. It keeps working for products that use it until they
   move.
 
@@ -87,7 +100,7 @@ through the local agent CLI.
 
 ### New Capabilities
 
-- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-007`.
+- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-010`.
 
 ### Modified Capabilities
 
@@ -95,9 +108,11 @@ through the local agent CLI.
 
 ## Impact
 
-- New `packages/lagrange_loop`: the flow, the writer role, the gate check,
-  the worktree, the task picker, the mix tasks, a migration for its own
-  database.
+- New `packages/lagrange_loop`: the flow, the coder role, the gate check,
+  the worktree, the task picker, the mix tasks, the MCP server, a
+  migration for its own database.
+- `packages/lagrange_model_access`: `:delegated_cli` takes a
+  `:setting_sources` option; its default stays `""`.
 - `packages/lagrange_engine`: `engine/FR-561`.
 - `packages/gatehouse_openspec`: the task picker reads its tree.
 

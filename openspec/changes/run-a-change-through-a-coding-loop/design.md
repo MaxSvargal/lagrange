@@ -3,7 +3,7 @@
 `pawl` grades in bash: it picks a task, runs a fresh agent in a worktree,
 runs the gate table after the agent exits and maps the result to an exit
 code. The engine grades the same way in Elixir for axonn's build pipeline:
-a writer step, a check the runner judges, a bound on repairs, escalation
+a coder step, a check the runner judges, a bound on repairs, escalation
 and gates that wait on a person. This change puts a product's repository
 and its OpenSpec change under the engine, and moves the four grading rules
 `pawl` keeps in bash to `gatehouse` (`grade-what-an-agent-changed`).
@@ -22,9 +22,9 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **A parked task does not hold the next.** The loop moves on to the next
   open task. If that task fails because of the parked one, it fails its own
   check and parks too, and the run's outcome says both wait on a person.
-- **The writer's session is resumed inside a task, fresh across tasks.**
+- **The coder's session is resumed inside a task, fresh across tasks.**
   Inside a task the repair resumes the session (`resumes_role_session` on,
-  by default for the loop's writer), with the findings carried. A new task
+  by default for the loop's coder), with the findings carried. A new task
   starts a fresh session, as `pawl` does for every iteration, so one task's
   wrong turn does not leak into the next.
 - **The gate is a command, the check is one module.** The loop's check runs
@@ -32,10 +32,10 @@ and its OpenSpec change under the engine, and moves the four grading rules
   from `verification/FR-1005`), reads each failed step's findings with
   `mix gatehouse.step NAME --format json` and answers the verdict. A
   product names the gate in config; it writes no check module.
-- **A change request is an OpenSpec file, the ask points at it.** The writer
+- **A change request is an OpenSpec file, the ask points at it.** The coder
   writes it where the product's dialect keeps them (`scr/` in the change, or
   a question under `openspec/questions/`). The ask carries its path; the
-  answer resumes the writer with the person's words and the file.
+  answer resumes the coder with the person's words and the file.
 - **The base is the product's configured base.** The branch is cut from,
   and graded against, the ref `verification/FR-1003` resolves. A product
   whose people merge into `develop` gets loop branches from `develop`
@@ -55,9 +55,43 @@ and its OpenSpec change under the engine, and moves the four grading rules
   so two products on one machine share it without seeing each other's
   runs in `status`. Alternative: one per product. It would need a database
   per checkout and gains no isolation a key does not give on one machine.
-- **Local CLI only.** The writer runs through `lagrange_model_access`'s
-  `:delegated_cli` with the worktree as its working directory, so the
-  product's `.claude/settings.json` and hooks apply.
+- **The agent CLI, on the loop's machine.** The coder runs through
+  `lagrange_model_access`'s `:delegated_cli` with the worktree as its
+  working directory. "Local" means local to the loop, not to the person:
+  the loop may run on a server. `:delegated_cli` loads no settings today
+  (`--setting-sources ""`, `cli/args.ex`), so the product's hooks would
+  not apply; the loop passes a new `:setting_sources` option with
+  `project`, and every other caller keeps the empty default.
+- **Everything of a run on one machine.** The loop, its worktrees, its
+  database and its coder sit together, and a person drives them over SSH
+  (`coding-loop/FR-008`). Alternative: the loop on the person's machine
+  and the coder on a server. Rejected: the coder edits the worktree and
+  the runner grades the same worktree, so either the worktree or the gate
+  would run on two machines, with two copies of the branch and the hooks.
+- **The loop is code; the person's chat is a dispatcher.** Scheduling,
+  state, grading and bounds stay in the engine, because a model that
+  holds them loses them when its context is compacted or its process
+  ends, cannot replay why it skipped a task, and drifts over a long run.
+  The person's agent chat drives the loop's commands through
+  `mix lagrange.loop mcp` and helps read a failure; it starts nothing on
+  its own. Alternative: the chat spawns and watches coder sessions
+  itself. Rejected for those reasons; it stays fine for one-off parallel
+  work outside the loop.
+- **MCP over standard input and output.** The chat names a command such
+  as `ssh server 'cd /srv/product && mix lagrange.loop mcp'`, so the
+  server opens no port and the person's SSH key is the only credential.
+  The answer tool is the person's act: a product's agent settings should
+  not pre-approve it, so the chat asks before it answers. A coder cannot
+  reach the server because `:delegated_cli` already starts every agent
+  with `--strict-mcp-config` and only the servers its caller names
+  (`cli/args.ex`); the loop names none (`coding-loop/FR-009/S2`).
+- **A command, not a channel, tells the person.** `on_wait` is a shell
+  command the product configures, fed JSON on standard input. A loop is a
+  dev tool with no members, so the platform's member notifications have
+  nobody to address; a command reaches a Telegram bot, a desktop
+  notification or mail with the secret in the server's environment.
+  Alternative: send through `lagrange_kernel` notifications. Rejected:
+  it would need a person record in a dev database.
 
 ## Reuse record
 
@@ -68,7 +102,10 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - `Flow.status/2` and `Flow.runs_for/2` from
   `split-the-flow-runtime-from-agent-words` for `status` and `log`; this is
   why the change depends on it.
-- `lagrange_model_access` `:delegated_cli` and its confinement.
+- `lagrange_model_access` `:delegated_cli` and its confinement, including
+  `--strict-mcp-config`, which keeps the loop's server from its coders.
+- `Lagrange.Engine.Mcp`, the MCP protocol as one pure function, for
+  `mix lagrange.loop mcp`; the loop's tools are declared as engine tools.
 - `gatehouse` runs and JSON findings; `gatehouse_openspec`'s tree and task
   parser; `testing/FR-1003` for preparing the worktree.
 - From `pawl`: the outcome names behind exits 0, 10, 12, 13, 14, 16 and 20+,
@@ -84,12 +121,21 @@ and its OpenSpec change under the engine, and moves the four grading rules
   bound limits it, and parking hands it to a person.
 - **Moving on past a parked task** may waste a run on a task that needed
   it. The cost is one failed check per dependent task.
+- **A chat answers an ask the person did not give.** The answer tool is
+  not pre-approved, so the person sees each answer before it goes; the
+  answer is a run event with the words sent, and `log` shows it.
+- **A server holds the product's code and the agent's credentials.** The
+  product's own rules decide what may be on it; the loop adds no copy of
+  either to the person's machine.
 
 ## Enforcement
 
-The loop's flow is an engine flow, so the runner, not the writer, runs the
-check, holds the bound and opens the gate; the writer has no tool that
-reaches them. The tier is checked at start (`coding-loop/FR-007/S2`). The
+The loop's flow is an engine flow, so the runner, not the coder, runs the
+check, holds the bound and opens the gate; the coder has no tool that
+reaches them. The tier is checked at start (`coding-loop/FR-007/S2`). The MCP server
+calls the same functions as the command line, so it can do nothing the
+command line cannot; the coder's lack of it is checked by
+`coding-loop/FR-009/S2`. The
 gaming checks are `gatehouse` steps the configured gate runs with
 `GATEHOUSE_ACTOR=agent` set by the runner. A test per scenario runs the
 loop over a fixture repository with a scripted CLI in place of the agent.

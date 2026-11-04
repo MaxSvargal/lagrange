@@ -11,7 +11,7 @@
 ## 3. Grading
 
 - [ ] 3.1 Add the gate check running `mix gatehouse.run GATE --base BASE` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and fix; verify `coding-loop/FR-003/S1` and `S2`.
-- [ ] 3.2 Resume the writer's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
+- [ ] 3.2 Resume the coder's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
 
 ## 4. People
 
@@ -20,8 +20,14 @@
 
 ## 5. Tier
 
-- [ ] 5.1 Run the writer through `:delegated_cli` in the worktree and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
+- [ ] 5.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
 
-## 6. Gates
+## 6. Remote
 
-- [ ] 6.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.
+- [ ] 6.1 Add `run --detach` and `stop`, with the stop taking effect between steps; verify `coding-loop/FR-008/S1` and `S2`; oracle: a stop that kills the process mid-turn leaves the run unresumable and fails S2.
+- [ ] 6.2 Add `mix lagrange.loop mcp` over `Lagrange.Engine.Mcp`, its tools calling the same functions as the commands; verify `coding-loop/FR-009/S1` and `S2`; oracle: naming the product's project MCP settings in the coder's `:mcp_config` lets the coder list the answer tool and fails S2.
+- [ ] 6.3 Run `on_wait` with the waiting run as JSON on standard input, logging a failure as a run event; verify `coding-loop/FR-010/S1` and `S2`; oracle: raising on a non-zero exit stops the loop and fails S2.
+
+## 7. Gates
+
+- [ ] 7.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.
