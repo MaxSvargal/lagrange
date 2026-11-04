@@ -1,6 +1,15 @@
 --- a/packages/gatehouse_openspec/priv/openspec/principles.md
 +++ b/packages/gatehouse_openspec/priv/openspec/principles.md
-@@ -189,11 +189,20 @@
+@@ -44,7 +44,7 @@
+ **Mechanism**: `mix openspec.ash.sync --check` runs in `mix precommit` and fails when a derived
+ section is stale or a public action lacks a description; `pawl hook derived-zone` refuses edits
+ landing inside a derived region. Both exist, so this clause is mechanically enforced rather than
+-review-enforced. What the sync check cannot see is still a human reading a diff.
++review-enforced. What the sync check cannot see is the reviewing agent's to read (Principle X).
+ 
+ **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
+ verify applications need a domain model they can inspect and reason about, and policies that
+@@ -189,11 +189,23 @@
  means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
  strengthening one side's prompt.
  
@@ -18,11 +27,25 @@
 +who writes or reads it: a change to tenant context propagation, sandbox boundaries, credential
 +handling, billing and metering, or data offboarding is archived only after a review on a model
 +other than the implementer's and a mutation run over its diff. An agent may draft such a
-+change's specification under Principles I and II. A person approves one by one every change
-+that holds a specification or a contract, or whose blast radius is above `contained`; other
-+maintenance may be approved by a standing rule a person wrote, and the runner pauses a rule when
-+its record turns bad. Approval is a permission boundary: an agent neither approves nor writes a
-+rule, and the approve command and the status check refuse an agent actor.
++change's specification under Principles I and II. A person approves by name every change that
++holds a specification or a contract, or whose blast radius is above `contained`. Other
++maintenance may be approved by the runner under a standing rule a person wrote; the approval
++commit names the rule and its author, and the runner pauses a rule when its record turns bad.
++Approval is a permission boundary: an agent neither approves nor edits a rule. The approve
++command refuses an agent actor and lets the runner approve only by a rule, and the status check
++refuses an agent's diff that approves a change. One gap stays: a person's agent chat that calls
++the approve command for the person is trusted to have asked the person first.
  
  **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
  hits a question only a human can settle MUST record it — a Spec Change Request in the change
+@@ -445,7 +457,9 @@
+ mechanism — a permission boundary, a hook, a compiler or linter failure, a gate that reads an
+ artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
+ rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the
+-rule as enforced. No such gap is currently recorded; resolved markers are listed in
++rule as enforced. One gap is recorded: Principle X's standing rules, reviewing agent and runner
++archive are drafts (`approve-small-work-by-a-standing-rule`, the coding-loop changes) until
++they land, and until then a person archives a change after its gates. Resolved markers are listed in
+ the repository's amendment records, without their tokens, so `git grep` for a
+ marker stays a working check. This rule is placed in Governance rather than among the
+ principles because it governs all of them.

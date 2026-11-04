@@ -40,21 +40,26 @@ coders stay within the owner's agent subscription.
 
 ## What Changes
 
-- **A new package, `lagrange_loop`** (`only: :dev`), with
+- **A new package, `lagrange_loop`** (`only: [:dev, :test]`), with
   `mix lagrange.loop run --change ID`, `status`, `answer` and `log`. It
   starts the engine on the machine that holds the checkout, the
   developer's or a server, against one loop database per machine, with runs keyed by repository and change; it is never part
-  of a product's release.
+  of a product's release. Its settings are a `loop:` section of
+  `.gatehouse.exs`, declared as a `Gatehouse.Config.Section` under
+  `extensions:`; `only: [:dev, :test]` keeps the section loaded when CI
+  runs the gates with `MIX_ENV=test`.
 - **A run per task, a worktree per change.** The change gets a worktree and
   a branch `loop/<change>/<run>` from the product's configured base
   (`verification/FR-1003`: `base:`, then `GATEHOUSE_BASE_REF`, then
   `main`), prepared as a session
   prepares its checkout (`testing/FR-1003`). Each open task of `tasks.md`
   that waits on no one is one engine run with one coder step.
-- **The runner grades.** After the coder's turn the run's check runs the
-  product's gate (`precommit` unless configured) with `GATEHOUSE_ACTOR=agent`
-  and the checks of `grade-what-an-agent-changed`. The coder sees only the
-  findings: file, line, message and fix.
+- **The runner grades.** After the coder's turn the run's check runs
+  `mix gatehouse.run precommit --base BASE --json` with
+  `GATEHOUSE_ACTOR=agent` and the checks of `grade-what-an-agent-changed`,
+  which also adds `--base` (`verification/FR-1005`); `--json` is new
+  here. The coder sees only the findings: file, line, message and the
+  step's fix.
 - **A failed check goes back to the same coder.** The repair resumes the
   coder's session with the findings and the coder's own last answer. Past
   the bound the task parks with an ask to a person; the run is not failed.
@@ -64,7 +69,7 @@ coders stay within the owner's agent subscription.
   optionally after fixing the contract on the run's branch, and the same
   coder session resumes with the answer.
 - **Every run ends with a named outcome**: converged, waiting on a person,
-  stalled, refused for gaming, over budget, or harness fault. Each step and
+  stalled, refused for gaming, or harness fault. Each step and
   verdict is a run event; `log` prints them and the run feed shows them.
 - **The coder runs through the agent CLI on the loop's machine** in the
   worktree, with the product's project settings loaded, so its agent
@@ -89,8 +94,9 @@ coders stay within the owner's agent subscription.
   agent, in a fresh session that cannot write and on another model for a
   `critical` change, judges the whole diff against the proposal,
   specifications and contract; its findings go back to a coder as a
-  repair. Then the runner runs the radius's finish gates, archives the
-  change with its lock, rebases, grades again and fast-forwards the base.
+  repair. Then the runner runs the radius's finish commands (a mutation
+  run for `critical`), archives the change with its lock, rebases, runs
+  `prepush` on the whole tree and fast-forwards the base.
   A conflict parks the change with an ask. It pushes only when the
   product says so. No person reads the code
   (`keep-people-on-the-specs-and-agents-on-the-code`).
@@ -146,7 +152,12 @@ coders stay within the owner's agent subscription.
   `:setting_sources` option; its default stays `""`. `Cli.Events`
   classifies the harness's usage-limit result as refused for `:quota`.
 - `packages/lagrange_engine`: `engine/FR-561`.
-- `packages/gatehouse_openspec`: the task picker reads its tree.
+- `packages/gatehouse_openspec`: one public task parser in place of the
+  three regexes in `status.ex`, `mutation_recorder.ex` and
+  `pending_graders.ex`; the task picker reads it.
+- `packages/gatehouse`: `mix gatehouse.run --json`; the moduledoc of
+  `Gatehouse.Mutation` stops saying "never a gate", since a finish
+  command may now be a mutation run.
 
 ## Consumers
 

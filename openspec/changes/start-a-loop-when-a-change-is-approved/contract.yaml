@@ -17,13 +17,22 @@ scenarios:
     test: test/lagrange/loop/watch_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-016/S1
-    test: test/lagrange/loop/streams_test.exs
+    test: test/lagrange/loop/locks_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-016/S2
-    test: test/lagrange/loop/streams_test.exs
+    test: test/lagrange/loop/locks_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-016/S3
-    test: test/lagrange/loop/streams_test.exs
+    test: test/lagrange/loop/locks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-016/S4
+    test: test/lagrange/loop/locks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-016/S5
+    test: test/lagrange/loop/locks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-016/S6
+    test: test/lagrange/loop/locks_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-017/S1
     test: test/lagrange/loop/plan_test.exs
@@ -46,6 +55,9 @@ scenarios:
   - id: coding-loop/FR-025/S2
     test: test/lagrange/loop/idle_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-025/S6
+    test: test/lagrange/loop/idle_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-025/S3
     test: test/lagrange/loop/steward_test.exs
     app: lagrange_loop
@@ -62,5 +74,8 @@ scenarios:
     test: test/lagrange/loop/spec_review_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-027/S3
+    test: test/lagrange/loop/spec_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-027/S4
     test: test/lagrange/loop/spec_review_test.exs
     app: lagrange_loop

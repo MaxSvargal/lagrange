@@ -35,11 +35,12 @@ an agent from writing the same line.
   judged by the gates and an independent reviewing agent; the runner
   archives. Blast radius decides how much judging a change gets before it
   is archived, not who writes or reads its code.
-- **`mix gatehouse.openspec.approve`** approves the changes a person names,
-  or every draft that is ready, in one run and one commit, and refuses an
-  agent actor.
-- **An agent cannot approve.** The status check refuses an agent's diff
-  that moves a change to `approved`.
+- **`mix gatehouse.openspec.approve`** approves the changes a person names
+  in one run and one commit, prints each one's spec review first, and
+  refuses an agent or runner actor.
+- **Three actors.** `GATEHOUSE_ACTOR` is `agent` for an agent session,
+  `runner` for the loop's own commits, unset for a person. The status
+  check refuses an agent's diff that moves a change to `approved`.
 - **`autonomy:` goes.** `blast_radius:` is the only stored fact; the
   status check reports an `autonomy:` key, and `--fix` removes it.
 - `openspec/config.yaml`, `docs/agents/triage-labels.md` and
@@ -68,7 +69,9 @@ None.
 ## Impact
 
 - `packages/gatehouse_openspec`: `mix gatehouse.openspec.approve`; the
-  status check's agent rule and the `autonomy:` finding.
+  status check's agent rule and the `autonomy:` finding. Not in the
+  package yet: `GATEHOUSE_ACTOR` (`grade-what-an-agent-changed`) and the
+  metadata writer (`read-a-products-openspec-dialect`).
 - `packages/gatehouse_openspec/priv/openspec/principles.md`: Principle X,
   applied by a person (Governance).
 - `openspec/config.yaml`, `docs/agents/triage-labels.md`,
@@ -78,6 +81,6 @@ None.
 
 - RESHER: its `x-autonomy` goes from 82 changes through `--fix` and its
   dialect; its `openspec/config.yaml` text on autonomy is the owner's to
-  change. Cost: one owner edit. Escape hatch: keep the key; the finding
-  is a report until the product turns it on.
+  change. Cost: one owner edit. Escape hatch: none short of dropping the
+  status check from the gate; the finding blocks like the others.
 - axonn, Reelsberry: the same `--fix`. Cost: none beyond it.

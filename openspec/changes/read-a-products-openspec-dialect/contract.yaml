@@ -25,3 +25,9 @@ scenarios:
   - id: verification/FR-1001/S2
     test: test/gatehouse/doc_rules_test.exs
     app: gatehouse
+  - id: verification/FR-1017/S1
+    test: test/gatehouse/open_spec/metadata_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1017/S2
+    test: test/gatehouse/open_spec/metadata_test.exs
+    app: gatehouse_openspec

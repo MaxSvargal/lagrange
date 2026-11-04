@@ -27,11 +27,26 @@ and its OpenSpec change under the engine, and moves the four grading rules
   by default for the loop's coder), with the findings carried. A new task
   starts a fresh session, as `pawl` does for every iteration, so one task's
   wrong turn does not leak into the next.
-- **The gate is a command, the check is one module.** The loop's check runs
-  `mix gatehouse.run GATE --base BASE` in the worktree (`--base` comes
-  from `verification/FR-1005`), reads each failed step's findings with
-  `mix gatehouse.step NAME --format json` and answers the verdict. A
-  product names the gate in config; it writes no check module.
+- **The gate is a command, the check is one module.** The product's gate
+  runs as its own OS process, so the loop cannot pass `Gates.run/2` an
+  `on_result:` callback. `mix gatehouse.run GATE --base BASE --json` does
+  it for the loop: `on_result:` prints each step's result as a JSON line
+  with its findings and the step's fix (`Gatehouse.Finding` has no fix;
+  the step has one). No step runs twice, as it would through
+  `mix gatehouse.step`. `--base` comes from `verification/FR-1005`.
+  A coder's work is uncommitted when the check runs, so `precommit`'s
+  diff against `HEAD` sees it; after the finish's rebase the tree is
+  clean and a diff-scoped gate would skip every step, so the finish runs
+  `prepush`, which grades the whole tree, keeps its `_build/prepush.passed`
+  ledger keyed by `Gates.tree_hash/1`, and holds `Gatehouse.HeavyRun`.
+  A product names the gates in config; it writes no check module.
+- **Settings are a `loop:` section.** `.gatehouse.exs` raises on an
+  unknown top-level key, so the loop declares `loop:` as a
+  `Gatehouse.Config.Section` under `extensions:`: `gate`, `finish_gate`,
+  `finish`, `on_wait`, `limit_wait`, `review_rounds`, `finish_repairs`,
+  `push`, `forbidden_env` and `models`. `Gatehouse.Config` raises when a
+  listed extension is not loaded, and CI runs the gates with
+  `MIX_ENV=test`, so the package is `only: [:dev, :test]`, not `:dev`.
 - **A change request is an OpenSpec file, the ask points at it.** The coder
   writes it where the product's dialect keeps them (`scr/` in the change, or
   a question under `openspec/questions/`). The ask carries its path; the
@@ -186,15 +201,16 @@ frozen `.loop/` directory (the loop's settings live in `.gatehouse.exs`).
   why the change depends on it.
 - `lagrange_model_access` `:delegated_cli` and its confinement, including
   `--strict-mcp-config`, which keeps the loop's server from its coders.
-- `Lagrange.Engine.Admission`'s `concurrent_run_cap` for the turn limit,
-  if a run waiting on a gate gives its slot back (task 7.2 checks);
-  otherwise the loop counts its own turns.
+- Not `concurrent_run_cap` for the turn limit: it is a per-tenant column
+  of `TenantAdmission`, and `Admission.occupy` skips the cap for a
+  resuming run, so a repair would pass it. The loop counts its own turns.
 - `Lagrange.ModelAccess.Backend.Refusal` with `:rate_limit`, `:quota` and
   `retry_after_ms`, already the shape of a provider's refusal.
 - `Lagrange.Engine.Mcp`, the MCP protocol as one pure function, for
   `mix lagrange.loop mcp`; the loop's tools are declared as engine tools.
-- `gatehouse` runs and JSON findings; `gatehouse_openspec`'s tree and task
-  parser; `testing/FR-1003` for preparing the worktree.
+- `Gatehouse.Gates.run/2`'s `on_result:`, `Gates.tree_hash/1` and the
+  `.passed` ledger; `gatehouse_openspec`'s tree; `testing/FR-1003`
+  (`prepare-the-checkout-a-session-opens`) for preparing the worktree.
 - From `pawl`: the outcome names behind exits 0, 10, 12, 13, 14, 16 and 20+,
   and the stall rules (no line moved; the same criterion failing three
   times).

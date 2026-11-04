@@ -5,8 +5,8 @@ The loop finishes and merges changes by itself
 a person's standing rule (`approve-small-work-by-a-standing-rule`). Two
 failures then have no owner at night:
 
-- **A red base.** Every finish grades the rebased branch, yet a base can
-  still turn red: a flaky step, a time-dependent test, or two changes
+- **A red base.** Every finish grades the rebased tree, yet a base can
+  still turn red: a flaky test, a time-dependent test, or two changes
   whose combination no single gate run saw. Today every next start
   refuses on the red base (`coding-loop/FR-021/S2`) and the loop stops
   until a person reads logs, which is the code reading a person no
@@ -17,18 +17,22 @@ failures then have no owner at night:
 
 ## What Changes
 
-- **The loop repairs a red base it caused.** It reruns the failing steps
-  once: a step that passes is a flake for the quarantine, not a reason to
-  revert. Otherwise it bisects from the last base commit it saw green,
-  and when the first red commit is a merge it made, it reverts that
-  change in one commit, grades the revert and fast-forwards the base.
-  The reverted change is approved again with the failure as its repair,
-  so the watch runs it again. A second revert parks it. A red commit the
-  loop did not make is never reverted; the loop asks.
-- **Numbers pause a stream.** Over its last converged tasks, a stream
-  whose median tokens per converged task passes `cost_ceiling`, or whose
-  share of parked tasks passes `park_ceiling`, is paused with the number.
-  A person resumes it.
+- **The watch grades each new base head** with the base check of
+  `coding-loop/FR-021`, so a red base is found when it happens, not at
+  the next start.
+- **The loop repairs a red base it caused.** It reruns the failing tests:
+  one that passes is a flake, and a person is asked to tag it for
+  quarantine. Otherwise it bisects over the base heads its finishes
+  recorded, and when the first red head is a finish it made, it reverts
+  that change as `runner`, grades the revert and fast-forwards the base.
+  A person-approved change comes back approved with the failure as its
+  next run's findings; a rule-approved change comes back a draft for a
+  person, and its rule is paused. A conflict, a second revert or a
+  person's commit parks with an ask.
+- **Numbers pause a stream.** Over its last tasks, a stream whose median
+  tokens per converged task passes `cost_ceiling`, or whose share of
+  parked tasks passes `park_ceiling`, is paused with the number. A person
+  resumes it.
 
 ## Non-Goals
 
@@ -48,8 +52,9 @@ None.
 
 ## Impact
 
-- `packages/lagrange_loop`: the green-commit record, the bisect and
-  revert under the merge lock, the stream breaker.
+- `packages/lagrange_loop`: the base check on each new head, the bisect
+  and revert under the merge lock, the revert-of-revert at a run's start,
+  the stream breaker.
 
 ## Consumers
 

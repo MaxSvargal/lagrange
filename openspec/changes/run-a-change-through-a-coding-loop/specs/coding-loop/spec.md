@@ -41,10 +41,13 @@ they ran.
 
 ### Requirement: `coding-loop/FR-003` — the runner grades the coder's work
 
-After each coder turn the run's check SHALL run the configured gate in
-the worktree with `GATEHOUSE_ACTOR=agent` and the run's base, and SHALL
-carry to the coder only each blocking finding's file, line, message and
-fix.
+After each coder turn the run's check SHALL run `mix gatehouse.run GATE
+--base BASE --json` in the worktree with `GATEHOUSE_ACTOR=agent`, where
+GATE is `loop: [gate:]` (default `precommit`) and BASE the run's base,
+and SHALL carry to the coder only each blocking finding's file, line and
+message and its step's fix. `--json`, added by this change, SHALL print
+one JSON line per step result holding its status, its findings and the
+step's fix.
 
 #### Scenario: a failing step {#coding-loop/FR-003/S1}
 - **WHEN** the coder's diff fails `mix format --check-formatted`
@@ -88,7 +91,7 @@ same coder session with the answer and the request's file.
 
 A loop SHALL end as converged (every task ticked and the gate passes at the
 end), waiting on a person, stalled (a turn moved no line, or one finding
-failed three times), refused for gaming, over budget, or harness fault, and
+failed three times), refused for gaming, or harness fault, and
 `mix lagrange.loop run` SHALL exit with that outcome's code. Each step and
 verdict SHALL be a run event that `mix lagrange.loop log` prints.
 
@@ -135,11 +138,9 @@ nothing of a run SHALL live on the machine a person drives it from.
 
 `mix lagrange.loop mcp` SHALL serve the loop over MCP on standard input
 and output, so a person's agent chat can start it over SSH without an
-open port. Its tools SHALL be the loop's commands and no more: start a
-change, list loops and runs, read a run's log, answer an ask, pause and
-resume, show and set the limits, and stop a loop; each SHALL do what the
-command line does. A coder's session SHALL
-NOT reach this server.
+open port. Its tools SHALL be every `mix lagrange.loop` subcommand except
+`mcp` and `setup`, each doing what the command line does. A coder's
+session SHALL NOT reach this server.
 
 #### Scenario: a chat answers an ask {#coding-loop/FR-009/S1}
 - **GIVEN** a run waiting on an ask, and a chat connected to `mix lagrange.loop mcp` through SSH
@@ -269,9 +270,9 @@ command line or the MCP server.
 
 When every task of a change has converged, the loop SHALL start a
 reviewer: a fresh agent session, not the coder's, whose tools cannot
-change the worktree, and whose prompt holds the change's proposal,
-specifications, contract and the diff against the base, and not the
-coder's sessions. The reviewer SHALL answer with findings shaped as the
+change the worktree, and whose prompt holds the change's proposal and
+tasks, the specifications and contract it has, and the diff against the
+base, and not the coder's sessions. The reviewer SHALL answer with findings shaped as the
 gate's (file, line, message, fix) and a verdict. Blocking findings SHALL
 go to a repair run with a fresh coder session that holds them, graded by
 the gate as any task, and the reviewer SHALL judge again. Past
@@ -297,13 +298,17 @@ both.
 
 ### Requirement: `coding-loop/FR-020` — the runner archives and merges a finished change
 
-When the reviewer's verdict passes, the loop SHALL run the product's
-finish gates for the change's radius, archive the change with
+When the reviewer's verdict passes, the loop SHALL run the commands
+`loop: [finish:]` names for the change's radius, archive the change with
 `openspec archive` and `mix gatehouse.openspec.lock --write` in one commit
-on the run's branch, rebase the branch on the base, run the configured
-gate again, and fast-forward the base to it. The rebase, the gate after
-it and the fast-forward SHALL hold the repository's merge lock, so
-finishes reach the base one at a time in the order they asked for it.
+on the run's branch made with `GATEHOUSE_ACTOR=runner`, rebase the branch
+on the base, run `mix gatehouse.run FINISH_GATE` on it, where FINISH_GATE
+is `loop: [finish_gate:]` (default `prepush`, which grades the whole tree
+and not a diff), and fast-forward the base to it. The loop SHALL record
+each base head it fast-forwarded with the tree hash its finish gate
+passed on. The rebase, the gate after it and the fast-forward SHALL hold
+the repository's merge lock, so finishes reach the base one at a time in
+the order they asked for it.
 A rebase conflict, a failing gate after the rebase, or an archive that
 `openspec archive` refuses SHALL go to a repair run with a fresh coder
 session that holds the conflicting hunks or the findings, graded as any
@@ -327,7 +332,7 @@ SHALL push only when the product's settings set `push: true`.
 - **THEN** the failure goes to a repair run as the reviewer's findings do, and nothing is archived
 
 #### Scenario: two finishes at once {#coding-loop/FR-020/S4}
-- **GIVEN** two changes in different streams whose reviewers pass in the same minute
+- **GIVEN** two changes whose reviewers pass in the same minute
 - **WHEN** both finishes run
 - **THEN** the second rebases on the base the first fast-forwarded, and its gate runs after that rebase
 
@@ -362,9 +367,12 @@ Before the first coder turn of a change, the loop SHALL check and refuse,
 naming each failed check: the change fails `openspec validate --strict`;
 the base ref is missing; a tool the product's settings name is missing;
 the coder's environment holds a variable matching the product's
-`forbidden_env` patterns; the loop's database is unreachable; the product
-gate fails on the base itself. A refusal SHALL spend no coder turn and
-SHALL be a run event.
+`forbidden_env` patterns; the loop's database is unreachable; a
+`critical` change whose `finish: [critical:]` names no
+`mix gatehouse.mutate` command; the base is red. The base SHALL count as
+green when the loop recorded its head (`coding-loop/FR-020`), and
+otherwise when the finish gate passes on the head in a scratch worktree.
+A refusal SHALL spend no coder turn and SHALL be a run event.
 
 #### Scenario: a credential in the environment {#coding-loop/FR-021/S1}
 - **GIVEN** `forbidden_env: ["PROD_*"]` and `PROD_DATABASE_URL` set
@@ -372,8 +380,13 @@ SHALL be a run event.
 - **THEN** the loop refuses naming the variable, not its value, and no coder turn ran
 
 #### Scenario: a red base {#coding-loop/FR-021/S2}
-- **WHEN** the configured gate fails on the base before any task
+- **WHEN** the base head is not recorded and the finish gate fails on it before any task
 - **THEN** the loop refuses naming the gate's findings, so no coder repairs what it did not break
+
+#### Scenario: a critical change without mutants {#coding-loop/FR-021/S3}
+- **GIVEN** `finish: [critical: ["mix gatehouse.openspec.check"]]`
+- **WHEN** a person runs a `critical` change
+- **THEN** the loop refuses naming `finish: [critical:]`, and no coder turn ran
 
 ### Requirement: `coding-loop/FR-022` — the product pins the models
 

@@ -37,6 +37,10 @@ read nothing.
 - `openspec: [metadata: [status: "x-status", ...]]` maps the metadata keys a
   check reads to the keys a product writes. Without it, the keys stay as
   today.
+- `Gatehouse.OpenSpec.Metadata` reads change metadata with a YAML parser
+  and writes one key in the product's dialect, for the commands that
+  change metadata (approve, `--fix`). `openspec: [proposed_contract:]`
+  names where a draft keeps its contract before approval.
 - `tests: [key_tags: [:criterion]]` names the tags that key a test. The
   default stays `[:scenario, :subject]`.
 - `gatehouse.openspec.schemas` links each shipped schema under
@@ -51,7 +55,8 @@ read nothing.
 
 - A product-specific vocabulary in the package. Every setting is generic: a
   key map, a tag list, a word pattern.
-- Rewriting a product's tree, or a codemod for it.
+- Rewriting a product's tree, or a codemod for it. A command writes one
+  key at a time and leaves the rest of the file as it was.
 - A product's own process rules, such as a punctuation ban or a source
   provenance check. They stay `source_rules:` modules and product steps.
 - Moving a product's UI reachability gate into `gatehouse`. It is generic
@@ -71,13 +76,15 @@ None.
 ### Modified Capabilities
 
 - `verification`: adds `verification/FR-999` (a product's dialect is read),
-  `verification/FR-1000` (the schema link keeps a product's schemas) and
-  `verification/FR-1001` (a check that read nothing is not green).
+  `verification/FR-1000` (the schema link keeps a product's schemas),
+  `verification/FR-1001` (a check that read nothing is not green) and
+  `verification/FR-1017` (metadata is written in the dialect).
 
 ## Impact
 
 - `packages/gatehouse_openspec`: `ids.ex`, `scenario_links.ex`, `status.ex`,
-  `schemas.ex`, the `openspec:` settings.
+  `schemas.ex`, a new `metadata.ex` and a `yaml_elixir` dependency, the
+  `openspec:` settings.
 - `packages/gatehouse`: `tests/suite_checks.ex`, `doc_rules.ex`, the `tests:`
   and `docs:` settings, the step outcome for an empty input.
 - Products: axonn and Reelsberry set none of the new settings and see no

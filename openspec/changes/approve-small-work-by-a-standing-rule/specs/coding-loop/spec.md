@@ -1,19 +1,41 @@
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-018` — an agent never approves, and the loop starts what was approved
+
+The loop SHALL change a change's status to approved only by a standing
+rule (`coding-loop/FR-028`). Its MCP server SHALL offer an `approve` tool
+that runs `mix gatehouse.openspec.approve` with the names given and
+`--commit`, as the person driving the chat. Every agent session the loop
+starts SHALL run with `GATEHOUSE_ACTOR=agent` and without the loop's MCP
+server, and every commit the loop makes itself SHALL be made with
+`GATEHOUSE_ACTOR=runner`. The watch SHALL start an approved change on its
+next read of the base after the approval reaches it, whoever approved it.
+
+#### Scenario: approved from a chat {#coding-loop/FR-018/S1}
+- **GIVEN** three planned drafts on the base with no open dependency among them
+- **WHEN** a person's chat calls `approve` with the three
+- **THEN** the base gains one approval commit, and the next watch starts the loops the locks and limits allow
+
+#### Scenario: a planner tries to approve {#coding-loop/FR-018/S2}
+- **WHEN** a scripted planner writes `status: approved` in its change's metadata
+- **THEN** the plan's check fails naming the status line, and nothing reaches the base
+
 ## ADDED Requirements
 
 ### Requirement: `coding-loop/FR-028` — the loop approves by a standing rule and checks the result before the merge
 
-When a draft on the base has no blocking spec review finding and a rule
-covers it (`verification/FR-1013`), the watch SHALL, for a rule in mode
-`on` and under its `per_day`, approve it with `--by-rule`, and for a rule
-in mode `shadow`, write "would approve under the rule" in the digest and
-record the person's later approve or close as agreement or disagreement.
-Before taking the merge lock, the finish of a change approved by a rule
-SHALL run `--check-rule` (`verification/FR-1014`); a failure, or any
-reviewer finding, SHALL park the change with an ask for a person's
-approval and leave the base unchanged.
+When a rule covers a maintenance draft on the base
+(`verification/FR-1013`), the watch SHALL, for a rule in mode `on` and
+under its `per_day`, approve it with `--by-rule` as `runner`, and for a
+rule in mode `shadow`, record "would approve under the rule" and the
+person's later approve or close as agreement or disagreement. Before
+taking the merge lock, the finish of a change a rule approved SHALL run
+`mix gatehouse.openspec.rule check` (`verification/FR-1014`) in place of
+any spec review; a failure, or any reviewer finding, SHALL park the
+change with an ask for a person's approval and leave the base unchanged.
 
 #### Scenario: a rule on {#coding-loop/FR-028/S1}
-- **GIVEN** a rule in mode `on` covering a steward draft with no review findings
+- **GIVEN** a rule in mode `on` covering a steward's maintenance draft
 - **WHEN** the watch reads the base
 - **THEN** the draft is approved by the rule, and the next watch starts its loop
 
@@ -29,29 +51,36 @@ approval and leave the base unchanged.
 
 ### Requirement: `coding-loop/FR-029` — numbers pause a rule, and only a person resumes it
 
-The loop SHALL pause a rule, naming the signal, when: the base gate
-fails on a merge the rule approved; a person reverts a change the rule
-approved; a person closes a draft the rule in shadow would approve; one
-file was changed by more than `churn` (default 3) changes the rule
-approved within 7 days; or changes the rule approved that no person
-marked seen exceed `unseen_max` (default 20). A paused rule SHALL approve
-nothing. `mix lagrange.loop rules` SHALL print each rule's mode, pause and
-signal, agreements and disagreements in shadow, approvals, merges and
-reverts, and SHALL suggest `on` for a shadow rule past `promote_after`
-(default 20) agreements and no disagreement. `rules resume NAME` SHALL
-refuse an agent actor. `mix lagrange.loop seen` SHALL mark the approved
-changes in the last digest as seen by the person.
+The loop SHALL pause a rule, naming the signal, when: the base check
+(`coding-loop/FR-021`) fails on a head a merge the rule approved
+produced; a change the rule approved is reverted, by a person or by the
+loop; a person closes a draft the rule in shadow would approve; one file
+was changed by more than `churn` (default 3) changes the rule approved
+within 7 days; or rule approvals and shadow verdicts no person has seen
+exceed `unseen_max` (default 20). A paused rule SHALL approve nothing.
+Each rule approval and shadow verdict SHALL be sent through `on_wait` when
+it happens. `mix lagrange.loop rules` SHALL print each rule's mode, pause
+and signal, agreements and disagreements in shadow, approvals, merges,
+reverts and unseen items, and SHALL suggest `on` for a shadow rule past
+`promote_after` (default 20) agreements and no disagreement.
+`rules resume NAME` SHALL refuse an agent actor. `mix lagrange.loop seen`
+SHALL mark every rule approval and shadow verdict up to the time it runs
+as seen.
 
 #### Scenario: a red base {#coding-loop/FR-029/S1}
-- **GIVEN** a merge approved by rule `deps` after which the base gate fails
+- **GIVEN** a merge approved by rule `deps` after which the base check fails
 - **WHEN** the watch reads the base
 - **THEN** `deps` is paused naming the commit, and no further draft is approved by it until a person resumes it
 
 #### Scenario: nobody watching {#coding-loop/FR-029/S2}
-- **GIVEN** `unseen_max: 2` and two approved changes no person marked seen
+- **GIVEN** `unseen_max: 2` and two rule approvals no person has seen
 - **WHEN** a third draft is covered by the rule
 - **THEN** the rule is paused naming the signal, and after `seen` and `rules resume` it approves again
 
 #### Scenario: an agent resumes {#coding-loop/FR-029/S3}
 - **WHEN** `rules resume deps` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** it refuses and the rule stays paused
+
+#### Scenario: a reverted change {#coding-loop/FR-029/S4}
+- **WHEN** a person reverts on the base a change rule `deps` approved
+- **THEN** `deps` is paused naming the revert commit

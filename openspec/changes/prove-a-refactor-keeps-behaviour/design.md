@@ -6,41 +6,61 @@ the cheapest inputs are the ones the test suite already produces.
 
 ## Decisions
 
-- **Golden master from the suite's own calls.** Writing property
-  generators for every public function is work no maintenance draft
-  will do. Tracing the suite on the base gives real arguments for free,
-  and replaying them on the new build compares results by value.
-- **Trace with `:erlang.trace_pattern` and return traces**, started by
-  the test kit's ExUnit hook when `GATEHOUSE_BEHAVIOUR_RECORD` names an
-  output file, limited to the public functions of modules the diff
-  touches, and to `max_calls` per function (default 200). The record
-  lives outside the tree and is never committed.
-- **Drop what cannot replay.** Values holding processes, references,
-  functions or ports cannot be compared across VMs. A call during which
-  the product's repo emitted a query depends on data the replay does
-  not have. A call whose result differs between two base recordings is
-  non-deterministic. Each drop is counted, and `compare` prints the
-  share of calls kept, so a refactor proven on 3% of its calls is
-  visible as such.
-- **The rule must ask for it.** A rule that covers source directories
-  without `behaviour: unchanged` would approve an unproven refactor;
-  the status check reports such a rule, since only a person edits rules.
+- **Golden master from the suite's own calls, on both sides.** Writing
+  property generators for every public function is work no maintenance
+  draft will do. Replaying recorded calls in a bare VM would run them
+  outside their test's setup (sandbox, fixtures, Mox, app env), and both
+  base recordings would agree on the same wrong value. So the same tests
+  run on the base and on the diff, and the traces are compared.
+- **Scope from the mutation runner.** `Gatehouse.Mutation.Scope.select/2`
+  already finds the clauses the diff touches in `mutation: [sources:]`;
+  their `:def` functions are traced. `Gatehouse.Tests.Closure` and
+  `Affected --since` pick the tests that reach those modules. The default
+  `source_dirs` of `gatehouse_openspec` holds `test/support`, so a rule's
+  production paths are read from the mutation sources, not from it.
+- **Deterministic order.** A fixed `--seed` and `--max-cases 1` make the
+  same tests run in the same order; calls are keyed by test, function
+  and call index, so which calls are kept does not depend on scheduling.
+- **Tracing per session.** `:trace.session_create/3` with
+  `:trace.function/4` and `:trace.process/4` (OTP 27 and later) keeps the
+  trace to this run, unlike the global `:erlang.trace_pattern`. Match
+  specs `{:return_trace}` and `{:exception_trace}` give results and
+  raised errors. `Gatehouse.Tests.Tracer` sits beside
+  `Gatehouse.Tests.Recorder`, runs with `message_queue_data: :off_heap`,
+  enforces `max_calls` itself by switching a function's pattern off, and
+  flushes with `:trace.delivered` at each test's end. The kit only
+  attaches it on `GATEHOUSE_TRACE`, since it does not depend on
+  `gatehouse`.
+- **Drop what cannot compare.** Values holding processes, references,
+  functions or ports differ across VMs. A call whose result differs
+  between two base runs is non-deterministic. Each drop is counted, so a
+  refactor proven on 3% of its calls is visible as such.
+- **Queries are printed, not graded.** `LagrangeTestKit.Queries` counts
+  queries per test; a refactor that adds one is worth a person's look,
+  but the same results mean the behaviour held.
 
 ## Reuse record
 
-- `lagrange_test_kit`'s ExUnit integration for the hook.
-- `--check-rule` (`verification/FR-1014`) for where the comparison runs.
+- `Gatehouse.Mutation.Scope`, `Gatehouse.Tests.Closure`, `Affected`,
+  `Gatehouse.Tests.Recorder`'s place and attach pattern,
+  `LagrangeTestKit.Queries`.
+- `mix gatehouse.openspec.rule check` (`verification/FR-1014`).
 
 ## Risks / Trade-offs
 
+- **Return tracing disables tail-call optimisation** for the traced
+  functions, so deep recursion grows the stack. Only touched functions
+  are traced, under `max_calls`.
+- **State outside the trace** (ETS, a GenServer's state, a query through
+  a proxy process) is not compared. The results of the traced calls are.
 - **A changed error message is a changed result.** That is correct for
   a refactor; a draft that means to change it is not a refactor.
-- **Two base runs cost time.** Only checked refactors pay it, and only
-  for the touched modules.
+- **Three test runs cost time.** Only checked refactors pay it, and only
+  for the tests that reach the touched modules.
 
 ## Enforcement
 
-`compare` exits non-zero on a changed result; the rule finding is a
+The task exits non-zero on a changed result; the rule finding is a
 status check finding. Both tested per scenario.
 
 ## Open Questions

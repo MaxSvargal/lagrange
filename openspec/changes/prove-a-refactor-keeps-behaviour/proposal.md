@@ -12,26 +12,25 @@ the product actually exercises.
 
 ## What Changes
 
-- **Recorded calls, replayed.** `mix gatehouse.behaviour record` runs
-  the test suite on the base with the touched modules' public functions
-  traced, and keeps each call's arguments and result. `compare` replays
-  the calls on the working tree's build and names each function whose
-  result changed, with its arguments and both results.
-- **Only what replays honestly is kept.** A call is dropped when its
-  arguments or result hold a pid, reference, function or port, when a
-  database query ran inside it, or when two recordings on the base
-  disagree (time, randomness, generated ids).
+- **The suite's calls, traced on both sides.** `mix gatehouse.behaviour
+  --base REF` runs the tests that reach the touched functions twice on the
+  base and once on the diff, with a fixed seed, traces those functions'
+  calls inside each test, and names each function whose result or error
+  changed, with its arguments and both outcomes.
+- **Only what compares honestly is kept.** A call is dropped when its two
+  base runs disagree (time, randomness, generated ids), or when it holds a
+  pid, reference, function or port. Query counts are printed, not graded.
 - **A rule over production code needs it.** A standing rule whose paths
-  cover the product's source directories must require `behaviour:
-  unchanged`, or the status check reports the rule; `--check-rule` then
-  records on the base and compares on the diff.
+  cover the mutation sources must name the `behaviour` check, or the
+  status check reports the rule.
 
 ## Non-Goals
 
 - Proving equivalence. The record is the product's own test traffic,
   so a path no test reaches is still unproven; the mutation score and
   the reviewer cover the rest.
-- Replaying database work: data-dependent calls are dropped, not mocked.
+- Replaying calls outside the tests: a call depends on its test's setup,
+  so both sides rerun the tests instead.
 
 ## Capabilities
 
@@ -46,14 +45,16 @@ None.
 
 ## Impact
 
-- `packages/gatehouse`: `mix gatehouse.behaviour record` and `compare`.
-- `packages/lagrange_test_kit`: the ExUnit hook that traces during a
-  recording run.
-- `packages/gatehouse_openspec`: the rule finding and the check in
-  `--check-rule`.
+- `packages/gatehouse`: `mix gatehouse.behaviour` and
+  `Gatehouse.Tests.Tracer` beside `Gatehouse.Tests.Recorder`.
+- `packages/lagrange_test_kit`: `start/1` attaches the tracer when
+  `GATEHOUSE_TRACE` is set, as it loads a mutant on `GATEHOUSE_MUTANT`.
+- `packages/gatehouse_openspec`: the rule finding and the `behaviour`
+  check in `mix gatehouse.openspec.rule check`.
 
 ## Consumers
 
 - RESHER: a rule for refactors becomes possible; until one exists,
-  nothing runs. Cost: two test runs on the base per checked refactor.
+  nothing runs. Cost: three runs of the reaching tests per checked
+  refactor.
 - axonn, Reelsberry. Cost: none until a rule asks for it.

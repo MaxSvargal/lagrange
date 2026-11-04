@@ -15,20 +15,21 @@ who decides that, and what numbers turn it off.
 ## What Changes
 
 - **A standing approval rule.** A person writes rules in `.gatehouse.exs`
-  under `approval_rules:`: which paths a change may touch, its size, the
-  checks its diff must pass, a daily cap, and a mode, `shadow` or `on`.
-  The loop approves a draft a rule covers, and the approval commit names
-  the rule and the commit that last changed it, so every approval traces
-  to a person.
-- **What no rule covers, whatever it says.** A draft with a `specs/`
-  folder or a contract, any radius other than `contained`, and a diff
-  touching the principles, `.gatehouse.exs`, migrations, or raising a
-  ceiling. These are a person's, always.
+  under `openspec: [approval_rules:]`: which paths a change may touch, its
+  size, the checks its diff must pass, a daily cap, and a mode, `shadow`
+  or `on`. The runner approves a draft a rule covers, and the approval
+  commit's trailers name the rule and the person who last changed it.
+  An agent never approves, and `.gatehouse.exs` is read-only to an agent
+  (`verification/FR-1003`).
+- **Only maintenance drafts.** A rule covers only the maintenance shape of
+  `verification/FR-1011`: proposal and tasks, no specs, no contract,
+  `contained`. Everything else is a person's, always.
 - **The diff is judged again at the finish.** A rule covers a draft before
-  any code exists, so before the merge the loop checks the real diff
-  against the rule: paths, size, mutation score and test count not lower,
-  ceilings not raised, no reviewer finding. A diff that fails waits for a
-  person's approval.
+  any code exists, so before the merge the loop checks the real diff:
+  paths, size, no principles, `.gatehouse.exs`, migration or ceiling, and
+  the rule's checks (test count, per-module mutation score). This takes
+  the place of a spec review, which a maintenance draft does not get. A
+  diff that fails waits for a person.
 - **A rule earns its mode.** In `shadow` the loop only says it would
   approve, and the person's own approval or close counts as agreement or
   disagreement. The rules report says when a rule has enough agreements
@@ -36,15 +37,14 @@ who decides that, and what numbers turn it off.
 - **Numbers stop a rule.** The loop pauses a rule on: a red base after a
   change it approved, a revert of such a change, a disagreement in
   shadow, one file changed too often by approved changes, or too many
-  approved changes no person has looked at. Only a person resumes it.
+  rule approvals no person has seen. Only a person resumes it.
 
 ## Non-Goals
 
 - Approving a change to a specification, a contract or the principles by
   rule.
-- A rule an agent writes or edits: the status check refuses an agent's
-  diff of `approval_rules:`.
-- Reverting automatically on a red base: the loop pauses and asks.
+- Reverting a red base by itself: `revert-a-red-base-and-stop-on-cost`,
+  which also returns a rule-approved change to a draft.
 
 ## Capabilities
 
@@ -54,17 +54,18 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1013` and `verification/FR-1014`.
-- `coding-loop`: adds `coding-loop/FR-028` and `coding-loop/FR-029`.
+- `verification`: modifies `verification/FR-1008`; adds
+  `verification/FR-1013` and `verification/FR-1014`.
+- `coding-loop`: modifies `coding-loop/FR-018`; adds `coding-loop/FR-028`
+  and `coding-loop/FR-029`.
 
 ## Impact
 
-- `packages/gatehouse_openspec`: the rule format, the rule check in the
-  approve command and the status check.
+- `packages/gatehouse_openspec`: `approval_rules:` in the `openspec:`
+  defaults, `approve --by-rule`, `mix gatehouse.openspec.rule check`.
+- `packages/gatehouse`: none; the check calls `mix gatehouse.mutate` twice.
 - `packages/lagrange_loop`: approval by rule in the watch, the check at
   the finish, the breakers, `rules` and `seen` commands.
-- Principle X's amended text names standing rules
-  (`keep-people-on-the-specs-and-agents-on-the-code`, `principle-x.patch`).
 
 ## Consumers
 

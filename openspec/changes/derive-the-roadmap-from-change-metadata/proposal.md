@@ -13,27 +13,30 @@ other then drifts unseen.
 
 - **`mix gatehouse.openspec.roadmap`** derives the roadmap from the
   metadata of every change on the tree: waves as layers of `depends_on`,
-  each change's state (draft to plan, draft to approve, approved and
-  waiting with the reason, archived), radius, `stream:` and `exclusive:`,
-  and what may start now. `--json` serves tools, `--markdown` renders a
+  each change's state (draft to plan, planned draft to approve, approved
+  and waiting with the reason, archived), radius, `stream:` and
+  `exclusive:`, and what may start now. "Planned draft" and "maintenance
+  draft" are defined here, once, for every command that needs them. `--json` serves tools, `--markdown` renders a
   page on demand. Nothing is committed.
-- **Two metadata fields** carry the parallelism rules a roadmap writes in
-  prose: `stream:` (work that must not run side by side) and
-  `exclusive: true` (a change that runs alone), mapped by the dialect.
-- **Milestones** replace a roadmap's milestone table: `.gatehouse.exs`
-  names each milestone and what a person sees when it is reached, and a
+- **Metadata fields** a roadmap writes in prose today, mapped by the
+  dialect: `stream:` (a group of related work), `exclusive: true` (a
+  person's override: this change runs alone), `milestone:`, and the
+  loop's `plan: ready` and `origin: agent`.
+- **Milestones** replace a roadmap's milestone table: `openspec:
+  [milestones:]` names each milestone and what a person sees when it is reached, and a
   change carries `milestone:`. The roadmap prints what each milestone
   still waits on.
 - **Findings the status check reports**: a cycle in `depends_on`, a
   dependency that names no change on the tree or in the archive, and an
-  unknown `stream:` when the product lists its streams.
+  unknown `stream:` when the product lists its streams in
+  `openspec: [streams:]`.
 
 ## Non-Goals
 
 - A committed roadmap file, or checking a hand-written one against the
   metadata: the hand-written file goes.
-- Milestones, coverage of a product's legacy system, or other product
-  columns. A product renders those from the JSON with its own task.
+- Coverage of a product's legacy system, or other product columns. A
+  product renders those from the JSON with its own task.
 - Priorities beyond waves and change ids.
 
 ## Capabilities
@@ -48,15 +51,18 @@ None.
 
 ## Impact
 
-- `packages/gatehouse_openspec`: the roadmap task, the two fields in the
-  metadata schema and the dialect, the status check's findings.
+- `packages/gatehouse_openspec`: the roadmap task, the `streams:` and
+  `milestones:` keys in `Gatehouse.OpenSpec`'s `@defaults`, the status
+  check's findings; `docs/agents/conventions.md`'s metadata block gains
+  the five fields.
 
 ## Consumers
 
 - RESHER: `docs/roadmap.md` becomes the derived view; its prose moves to
   where each part belongs (why a change exists to its proposal,
-  cross-cutting requirements to specs or principles, the stream and
-  register rules to `stream:` and `exclusive:`), and its coverage table
+  cross-cutting requirements to specs or principles, the stream names to
+  `stream:`, and the register rules to the contracts' locks of
+  `infer-dependencies-from-contracts`), and its coverage table
   to a RESHER mix task over the JSON, replacing `scripts/roadmap_coverage.py`.
   The 14 dependency differences are the owner's to settle first. Cost:
   one pass over 82 changes. Escape hatch: keep the file and ignore the

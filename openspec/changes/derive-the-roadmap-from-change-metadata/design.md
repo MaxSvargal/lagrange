@@ -16,17 +16,27 @@ the rules for parallel work.
   dependencies are all archived; wave n holds those whose latest open
   dependency is in wave n-1. A hand-assigned wave is a second copy of
   `depends_on`.
-- **Parallelism is two fields, not prose.** `stream:` covers "one writer
-  of this register at a time" and "these run one after another";
-  `exclusive: true` covers "this change goes alone". A product may list
-  its streams in `.gatehouse.exs` so a misspelled one is a finding.
+- **Parallelism is not a field here.** What may run side by side is
+  derived from the contracts (`infer-dependencies-from-contracts`).
+  `stream:` groups related work for the view and for the loop's cost
+  breaker, and `exclusive: true` is a person's override for a change no
+  contract describes. A product may list its streams in
+  `openspec: [streams:]` so a misspelled one is a finding.
+- **"Planned" is defined once.** The approve command, the watch, the
+  planner and the spec reviewer all ask whether a draft is planned; the
+  answer lives in `verification/FR-1011` and in one function.
 - **Findings, not a fix.** A cycle or a dangling dependency is the
   author's to settle; the task names it and the status check fails on it.
 
 ## Reuse record
 
-- `Gatehouse.OpenSpec`'s change tree, metadata reader and dialect
-  (`read-a-products-openspec-dialect`).
+- `Gatehouse.OpenSpec.Tree` and `Gatehouse.OpenSpec.Metadata`
+  (`read-a-products-openspec-dialect`, `verification/FR-1017`), which
+  reads `depends_on` as a list; today `Tree` keeps the metadata as raw
+  text and `Status` reads only `^status:`, so RESHER's `x-` keys need the
+  dialect first.
+- `Gatehouse.OpenSpec.ArchiveIndex` for archived names: archive folders
+  are date-prefixed, so a folder name is not a change name.
 - The status check's finding shape and `--fix` path for nothing new: the
   findings here have no automatic fix.
 

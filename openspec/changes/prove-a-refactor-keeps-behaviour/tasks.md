@@ -1,10 +1,11 @@
-## 1. Record and compare
+## 1. Trace and compare
 
-- [ ] 1.1 Add the test kit's tracing hook under `GATEHOUSE_BEHAVIOUR_RECORD`, `mix gatehouse.behaviour record` running the suite twice on the base, the drops by reason, and `compare` replaying on the working tree; verify `testing/FR-1004/S1`, `S2`, `S3` and `S4`; oracle: recording once instead of twice keeps S3's calls and fails S1 on a clock.
+- [ ] 1.1 Add `Gatehouse.Tests.Tracer` over a `:trace` session with return and exception traces, `max_calls` and `:off_heap`, and its attach call in `LagrangeTestKit.start/1` on `GATEHOUSE_TRACE`; verify `testing/FR-1004/S5`; oracle: attaching without checking the variable traces in S5's second run.
+- [ ] 1.2 Add `mix gatehouse.behaviour --base REF`: touched `:def` functions from `Gatehouse.Mutation.Scope.select/2`, the reaching tests from `Closure` and `Affected --since`, two base runs in a scratch worktree and one on the working tree with a fixed seed and `--max-cases 1`, calls keyed by test, function and index, the drops by reason, and the query counts; verify `testing/FR-1004/S1`, `S2`, `S3`, `S4` and `S6`; oracle: running the base once instead of twice keeps S3's calls and fails S3.
 
 ## 2. Rule
 
-- [ ] 2.1 Report a rule over source directories without `behaviour: unchanged`, and run record and compare in `--check-rule` for such a rule; verify `verification/FR-1016/S1` and `S2`; oracle: matching the rule's paths literally against `lib` instead of the source directories misses S1's `lib/**`.
+- [ ] 2.1 Report a rule whose paths match `mutation: [sources:]` without the `behaviour` check, and run the task in `mix gatehouse.openspec.rule check` for a rule with it; verify `verification/FR-1016/S1` and `S2`; oracle: reading production paths from `source_dirs` reports S1's `test/**` rule.
 
 ## 3. Gates
 

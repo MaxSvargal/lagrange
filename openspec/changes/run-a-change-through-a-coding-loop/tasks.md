@@ -4,13 +4,13 @@
 
 ## 2. Package
 
-- [ ] 2.1 Create `packages/lagrange_loop` (`only: :dev`) with its own repo and migration for the per-machine database, keyed by repository root and change; verify `mix lagrange.loop status` in two fixture repositories lists only each one's runs.
+- [ ] 2.1 Create `packages/lagrange_loop` (`only: [:dev, :test]`) with its own repo and migration for the per-machine database, keyed by repository root and change, and the `loop:` section as `Lagrange.Loop.Config` under `extensions:`; verify `mix gatehouse.run precommit` with `MIX_ENV=test` loads the section, and `mix lagrange.loop status` in two fixture repositories lists only each one's runs.
 - [ ] 2.2 Add the worktree and branch per change from `--base` or the resolved base, prepared as `testing/FR-1003`, committing each passing task; verify `coding-loop/FR-001/S1`, `S2` and `S3`.
-- [ ] 2.3 Add the task picker over `gatehouse_openspec`'s task parser; verify `coding-loop/FR-002/S1`.
+- [ ] 2.3 Extract one public task parser in `gatehouse_openspec` from the private one in `status.ex` and the regexes in `mutation_recorder.ex` and `pending_graders.ex` (which also reads `[~]`), and add the task picker over it; verify `coding-loop/FR-002/S1`; oracle: the three callers' tests pass unchanged.
 
 ## 3. Grading
 
-- [ ] 3.1 Add the gate check running `mix gatehouse.run GATE --base BASE` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and fix; verify `coding-loop/FR-003/S1` and `S2`.
+- [ ] 3.1 Add `--json` to `mix gatehouse.run` over `Gates.run/2`'s `on_result:`, and the gate check running `mix gatehouse.run GATE --base BASE --json` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and the step's fix; verify `coding-loop/FR-003/S1` and `S2`; oracle: a check that reads `fix` from each finding carries none in S1.
 - [ ] 3.2 Resume the coder's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
 
 ## 4. People
@@ -32,16 +32,16 @@
 ## 7. Limits
 
 - [ ] 7.1 Add `pause`, `resume` and `--all`, taking effect between steps like `stop` and keeping the loop's process; verify `coding-loop/FR-011/S1`, `S2` and `S3`.
-- [ ] 7.2 Add `limits` with the turns-at-once limit and the token window, counted from each coder turn's reported usage; first check whether an engine run waiting on a gate gives back its admission slot, and ride on `concurrent_run_cap` only if it does; verify `coding-loop/FR-012/S1`, `S2` and `S3`; oracle: checking the limits inside a turn cuts it short and fails S3.
+- [ ] 7.2 Add `limits` with the turns-at-once limit and the token window, counted from each coder turn's reported usage; counted by the loop itself, not by `concurrent_run_cap`; verify `coding-loop/FR-012/S1`, `S2` and `S3`; oracle: checking the limits inside a turn cuts it short and fails S3.
 - [ ] 7.3 Turn a `:rate_limit` or `:quota` refusal into a machine-wide wait until the reset time or `limit_wait`, outside the repair bound, then resume the refused session; verify `coding-loop/FR-013/S1`, `S2` and `S3`; oracle: treating the refusal as a failed check spends a repair and fails S1.
 - [ ] 7.4 Decide commands one at a time per run in the loop's database, refuse a late answer and a second start, and log each command's source; verify `coding-loop/FR-014/S1` and `S2`; oracle: deciding an answer without the row lock resumes the coder twice and fails S1.
 
 ## 8. Finish
 
 - [ ] 8.1 Add the reviewer step after the last task: a fresh session with tools that cannot write, its prompt from the change and the diff, its findings to a repair run, bounded by `review_rounds`, and on another model for `critical`; verify `coding-loop/FR-019/S1`, `S2` and `S3`; oracle: resuming the coder's session as the reviewer passes S1 with the coder grading itself, and S2 must catch a reviewer with write tools.
-- [ ] 8.2 Add the finish: radius finish gates, archive and lock in one commit, then under the repository merge lock rebase, gate again and fast-forward the base; a conflict, a failing gate or a refused archive goes to a repair run bounded by `finish_repairs`; push only with `push: true`; verify `coding-loop/FR-020/S1`, `S2`, `S3` and `S4`; oracle: taking the lock after the rebase lets S4 fast-forward a base its gate never saw.
+- [ ] 8.2 Add the finish: the radius's `finish:` commands, archive and lock in one runner commit, then under the repository merge lock rebase, run `finish_gate` and fast-forward the base, recording the head with its tree hash; update `Gatehouse.Mutation`'s moduledoc; a conflict, a failing gate or a refused archive goes to a repair run bounded by `finish_repairs`; push only with `push: true`; verify `coding-loop/FR-020/S1`, `S2`, `S3` and `S4`; oracle: taking the lock after the rebase lets S4 fast-forward a base its gate never saw.
 - [ ] 8.5 Remove the worktree and branch after the fast-forward, keep a parked run's, and add `mix lagrange.loop gc` with `--dry-run`; verify `coding-loop/FR-026/S1`, `S2` and `S3`; oracle: matching branches by the `loop/` prefix alone, without the run table, removes S3's interrupted run.
-- [ ] 8.3 Add the checks before the first turn, ported from `pawl`'s preflight; verify `coding-loop/FR-021/S1` and `S2`; oracle: printing the variable's value fails S1.
+- [ ] 8.3 Add the checks before the first turn, ported from `pawl`'s preflight, with the base green when its head is recorded and otherwise graded in a scratch worktree; verify `coding-loop/FR-021/S1`, `S2` and `S3`; oracle: printing the variable's value fails S1.
 - [ ] 8.4 Read the coder's and reviewer's model and effort from the product's settings, refuse an override, and record each turn's usage as a run event; verify `coding-loop/FR-022/S1` and `S2`.
 
 ## 9. Reading
