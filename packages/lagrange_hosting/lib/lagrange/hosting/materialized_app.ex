@@ -38,6 +38,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   and "nobody knows" is a disclosure -- so a surface must not fold it into
   "building".
   """
+  @moduledoc tier: :public
 
   @typedoc """
   What the application's own output says about its last compile.

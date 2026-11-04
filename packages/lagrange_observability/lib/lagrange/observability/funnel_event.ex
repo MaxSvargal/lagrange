@@ -3,6 +3,7 @@ defmodule Lagrange.Observability.FunnelEvent do
   One funnel step reached (`observability/FR-008`), written in the
   transaction of the action that reached it: identifiers only, no content.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Observability,
     data_layer: AshPostgres.DataLayer,

@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.SandboxRecord do
   `status/1`; this records what the platform believes. When the two disagree,
   reconciliation is what notices.
   """
+  @moduledoc tier: :public
   use AshSandbox.RegistryTemplate,
     data_layer: AshPostgres.DataLayer,
     domain: Lagrange.Hosting,

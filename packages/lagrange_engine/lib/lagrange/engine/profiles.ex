@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.Profiles do
   the residency keeps the binding inside the jurisdictions the classes the
   call sends may go to (`Lagrange.Engine.Profiles.Residency`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Profiles.Context
   alias Lagrange.Engine.Profiles.Defaults

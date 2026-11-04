@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.RestartApplication do
   attempt (`sandbox/FR-284`). A sandbox a repair or a publish holds, and an
   application younger than 15 minutes, are left for a later attempt.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_app_start,
     priority: 2,

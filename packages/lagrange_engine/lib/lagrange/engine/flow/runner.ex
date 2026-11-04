@@ -10,6 +10,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   asks which to keep (`agents/FR-479`); a submitted provider job waits for
   its signal or the next poll (`agents/FR-480`).
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 

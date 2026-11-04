@@ -15,6 +15,7 @@ defmodule LagrangeTestKit.Database do
   setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
   its template's name (`testing/FR-921`), so two roles on one server get two templates.
   """
+  @moduledoc tier: :public
 
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"

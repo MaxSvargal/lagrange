@@ -6,6 +6,7 @@ if Mix.env() == :test do
     `alt`, that holds a Latin word of three letters or more outside code,
     URLs, paths, identifiers and the allowed names, the product's among them.
     """
+    @moduledoc tier: :public
 
     @code_tags ~w(code pre kbd samp script style template svg)
     @read_attributes ~w(aria-label title placeholder alt)

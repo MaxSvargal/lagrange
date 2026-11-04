@@ -5,6 +5,7 @@ defmodule Lagrange.Tracing.RunIds do
   span gets the run's UUID as its trace id and the UUID's low 64 bits as its
   span id; everywhere else it delegates to `otel_id_generator`.
   """
+  @moduledoc tier: :public
   @behaviour :otel_id_generator
 
   @key {__MODULE__, :root}

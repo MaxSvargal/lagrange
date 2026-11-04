@@ -3,6 +3,7 @@ defmodule Lagrange.Engine.Flow.Stranded do
   Flow runs a deploy left `running` with no stage job to move them
   (`agents/FR-543`), and their ending with `:flow_changed`.
   """
+  @moduledoc tier: :public
 
   import Ecto.Query
 

@@ -25,6 +25,7 @@ if Mix.env() == :test do
     and `:report_signer` ends it. Route `:report` runs both roles, `:signing`
     starts at the signer, and `:imported` is parked.
     """
+    @moduledoc tier: :public
     use Lagrange.Engine.Flow
 
     pipeline_name(:fixture)

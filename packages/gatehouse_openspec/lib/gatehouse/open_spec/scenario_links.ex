@@ -7,6 +7,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   no test keys yet may take a row in the `unlinked:` baseline. Reading no
   scenario, or no keyed test, is an advisory finding (`verification/FR-1001`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

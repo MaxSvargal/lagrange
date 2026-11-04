@@ -4,6 +4,7 @@ defmodule Lagrange.Platform.Repo.PoolSize do
   boot check that the server has room for it (`deployment/FR-030`,
   `platform/FR-052`).
   """
+  @moduledoc tier: :public
   require Logger
 
   @doc """

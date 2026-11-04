@@ -31,6 +31,7 @@ defmodule LagrangeWeb.Shell.Live.CapabilityTier do
   ⚠️ Never on the dead mount: it has no width, so every session would count
   twice.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, connected?: 1, get_connect_params: 1]
 

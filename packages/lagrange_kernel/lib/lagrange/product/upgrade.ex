@@ -42,6 +42,35 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.Refactors.Rename.rename_module(acc, old, new)
         end)
 
+    @doc false
+    @spec rename_call(Igniter.t(), {module(), atom(), arity()}, {module(), atom()}) ::
+            Igniter.t()
+    def rename_call(igniter, {module, function, arity}, {new_module, new_function}) do
+      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
+
+      retarget = fn zipper ->
+        case {call?.(zipper), zipper.node} do
+          {true, {{:., dot, [_module, ^function]}, meta, args}} ->
+            Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
+
+          _other ->
+            zipper
+        end
+      end
+
+      igniter = include_sources(igniter)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          zipper = source |> Rewrite.Source.get(:quoted) |> Zipper.zip(),
+          Igniter.Code.Common.move_to(zipper, call?) != :error,
+          reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, &{:ok, Zipper.traverse(&1, retarget)})
+      end
+    end
+
     @host_variables ~w(ROOT RELEASE PRODUCT_ENV ASSET_APPS DEPLOY_MARKER KEEP_RELEASES KEEP_STAGED
                        SLOT_ENV HEALTH_WINDOW EDGE_SETTLE EDGE_ASK SYSTEMCTL JOURNALCTL SLOT_HEALTH
                        CGROUP_ROOT SELF_CGROUP DEPLOY_LOCK DEPLOY_LOG DEPLOY_OUTCOME ACCOUNTS_ENV

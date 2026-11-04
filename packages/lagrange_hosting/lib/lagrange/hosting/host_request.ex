@@ -42,6 +42,7 @@ defmodule Lagrange.Hosting.HostRequest do
   It is data wherever it is shown. Surfaces act on the row's id, never on the
   string.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

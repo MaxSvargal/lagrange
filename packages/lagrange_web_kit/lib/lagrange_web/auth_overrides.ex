@@ -43,6 +43,7 @@ defmodule LagrangeWeb.AuthOverrides do
   step outside what that suite covers, which is the second reason these are
   roles and not shades.
   """
+  @moduledoc tier: :public
   use AshAuthentication.Phoenix.Overrides
 
   alias AshAuthentication.Phoenix.{

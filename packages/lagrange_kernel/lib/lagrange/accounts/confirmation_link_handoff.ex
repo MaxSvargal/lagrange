@@ -22,6 +22,7 @@ defmodule Lagrange.Accounts.ConfirmationLinkHandoff do
   proves nothing about owning it. A deployment can turn it off at runtime, so
   readers call `Application.get_env/3` at call time.
   """
+  @moduledoc tier: :public
   use GenServer
 
   @table __MODULE__

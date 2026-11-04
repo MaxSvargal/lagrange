@@ -30,6 +30,7 @@ defmodule Lagrange.Hosting.Routing.RouteSource do
   context by construction, and exposes only a hostname and a loopback
   address.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

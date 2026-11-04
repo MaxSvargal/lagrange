@@ -14,6 +14,7 @@ defmodule Gatehouse.SourceRules.Telemetry do
   The files of its `telemetry_derived` row emit families derived at run time
   and are skipped.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

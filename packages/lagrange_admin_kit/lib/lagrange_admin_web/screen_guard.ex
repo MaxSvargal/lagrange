@@ -13,6 +13,7 @@ defmodule LagrangeAdminWeb.ScreenGuard do
     * It records every show page of a tenant's record as the operator's read
       (`operators/FR-020`), so a screen cannot forget to.
   """
+  @moduledoc tier: :public
 
   require Logger
 

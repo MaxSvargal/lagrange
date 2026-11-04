@@ -5,6 +5,7 @@ defmodule LagrangeWebKit.SecurityHeaders do
   `{module, function, args}` answering the policy per request; `:headers`
   are further `{name, value}` pairs.
   """
+  @moduledoc tier: :public
   @behaviour Plug
 
   import Plug.Conn

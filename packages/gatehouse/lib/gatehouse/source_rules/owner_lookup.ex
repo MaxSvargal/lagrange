@@ -7,6 +7,7 @@ defmodule Gatehouse.SourceRules.OwnerLookup do
   module and file and the key a carrier puts the owner under; without
   `owner:` the rules check nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

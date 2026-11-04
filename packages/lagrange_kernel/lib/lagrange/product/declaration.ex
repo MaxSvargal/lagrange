@@ -5,6 +5,7 @@ defmodule Lagrange.Product.Declaration do
   (`platform/FR-035/S4`). Platform services read it here, never by naming
   the product.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Product.Info
 

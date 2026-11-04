@@ -7,6 +7,7 @@ defmodule LagrangeWeb.AuthController do
   installer's, transplanted; only the module's location and the resource it
   names (`Lagrange.Accounts.User`, owned by `:lagrange_kernel`) are ours.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :controller
   use AshAuthentication.Phoenix.Controller
 

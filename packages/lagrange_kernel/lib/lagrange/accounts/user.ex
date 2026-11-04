@@ -1,5 +1,6 @@
 defmodule Lagrange.Accounts.User do
   @moduledoc "A person who signs in, with their identity and preferences (`accounts`)."
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

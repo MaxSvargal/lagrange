@@ -10,6 +10,7 @@ defmodule Lagrange.Engine.Atlas.Mermaid do
   `tint(--color-…)`, which the admin's hook resolves against the page's
   theme before drawing.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Atlas
 

@@ -31,6 +31,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
   A sandbox that outgrows its reservation is re-reserved by `grow`, never
   stopped; the cap stays the limit the kernel enforces.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

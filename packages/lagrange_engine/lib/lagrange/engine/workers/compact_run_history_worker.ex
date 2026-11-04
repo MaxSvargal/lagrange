@@ -6,6 +6,7 @@ defmodule Lagrange.Engine.Workers.CompactRunHistoryWorker do
   A no-op unless `enabled?`. One run's failure leaves that run hot for the
   next pass, and the pass goes on.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :stages, max_attempts: 3
 
   alias Lagrange.Engine

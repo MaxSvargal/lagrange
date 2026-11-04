@@ -6,6 +6,7 @@ defmodule Lagrange.Engine.Check.Context do
   by type (a type never recorded is absent), and this run's earlier
   verdicts of the same check. `run` and `stage` are the engine's rows.
   """
+  @moduledoc tier: :public
   defstruct [:run, :stage, :step, :scope, artifacts: %{}, prior: []]
 
   @type t :: %__MODULE__{

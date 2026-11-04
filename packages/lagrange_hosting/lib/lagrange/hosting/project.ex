@@ -17,6 +17,7 @@ defmodule Lagrange.Hosting.Project do
   so tenant isolation for them rests on policy rather than on placement,
   which is why the policies here are load-bearing rather than defensive.
   """
+  @moduledoc tier: :public
   use AshSandbox.ProjectTemplate,
     extensions: [Lagrange.Resource],
     data_layer: AshPostgres.DataLayer,

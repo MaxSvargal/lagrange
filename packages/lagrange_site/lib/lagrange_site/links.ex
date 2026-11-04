@@ -15,6 +15,7 @@ defmodule LagrangeSite.Links do
   a `:reason` and no file -- the designer is told which link it does not
   have, and the run goes on.
   """
+  @moduledoc tier: :public
 
   require Logger
 

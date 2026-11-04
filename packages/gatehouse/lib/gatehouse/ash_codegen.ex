@@ -5,6 +5,7 @@ defmodule Gatehouse.AshCodegen do
   `.gatehouse.exs`, each `{dir, app}` or `{dir, [app]}`; none checks nothing.
   A domain two projects name is left to neither.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Config
 

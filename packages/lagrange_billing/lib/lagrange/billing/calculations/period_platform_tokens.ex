@@ -6,6 +6,7 @@ defmodule Lagrange.Billing.Calculations.PeriodPlatformTokens do
   Batched: two queries per page of tenants (`Lagrange.Billing.current_periods/1`,
   then `Lagrange.Metering.platform_tokens_by_tenant/1`), not two per row.
   """
+  @moduledoc tier: :public
   use Ash.Resource.Calculation
 
   @impl true

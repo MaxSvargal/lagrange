@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.AiToken do
   with, bound to the project's `chat` install: removing the item revokes it
   (`metering/FR-028`).
   """
+  @moduledoc tier: :public
   require Logger
 
   alias Lagrange.Hosting

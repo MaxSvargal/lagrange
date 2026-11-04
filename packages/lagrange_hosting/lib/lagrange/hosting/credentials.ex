@@ -34,6 +34,7 @@ defmodule Lagrange.Hosting.Credentials do
   written and read. The tenant's application can read its own credential,
   which it needs to connect to its own database.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.DataStore
   alias Lagrange.Hosting.EnvFile

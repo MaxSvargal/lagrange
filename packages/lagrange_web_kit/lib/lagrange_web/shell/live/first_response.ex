@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Live.FirstResponse do
   the first response is the frame, the regions the live page
   fills, drawn loading, with nothing read, subscribed or watched for it.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
 
   alias Phoenix.LiveView.AsyncResult

@@ -21,6 +21,7 @@ defmodule Lagrange.Engine.Profiles.Subjects do
       `tool.<name>`), which carry only the `prompt` field, read from
       `config :lagrange_engine, Lagrange.Engine.Profiles.Subjects, prompt_subjects:`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines

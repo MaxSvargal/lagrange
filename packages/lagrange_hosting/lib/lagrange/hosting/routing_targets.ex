@@ -1,5 +1,6 @@
 defmodule Lagrange.Hosting.RoutingTargets do
   @moduledoc "Hosting's answers to `Lagrange.Hosting.Routing.Targets` (`platform/FR-012`)."
+  @moduledoc tier: :public
   @behaviour Lagrange.Hosting.Routing.Targets
 
   require Ash.Query

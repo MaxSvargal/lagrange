@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.RunDirective do
   ⚠️ **Nothing here delivers into an invocation in flight**: the harness gets
   its prompt at `exec`; a sentence reaches the run at its next boundary.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

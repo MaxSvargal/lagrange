@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Destroy do
   last and only when every other step succeeded (see `remove_record/2`) —
   while the row exists, reconciliation can still find and finish the job.
   """
+  @moduledoc tier: :public
 
   require Logger
 

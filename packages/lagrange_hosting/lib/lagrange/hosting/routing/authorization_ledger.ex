@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.Routing.AuthorizationLedger do
   sandboxed connection. The hostname-scoped form lets an `async: true`
   test flush without writing another test's pending decisions.
   """
+  @moduledoc tier: :public
   use GenServer
 
   require Logger

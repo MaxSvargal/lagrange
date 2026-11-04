@@ -4,6 +4,7 @@ defmodule LagrangeGen.Recipes do
   `priv/recipes/` is a plan of entities, traits, operations and items that
   the Planner lays under the plan it writes for the brief.
   """
+  @moduledoc tier: :public
 
   alias LagrangeGen.Plan
   alias LagrangeGen.Traits

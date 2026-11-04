@@ -14,6 +14,7 @@ defmodule Lagrange.Platform do
   `config :<otp_app>, Oban`; `:domains`, the domains whose triggers the job queue
   schedules, by default every running package's and the product's.
   """
+  @moduledoc tier: :public
 
   use Supervisor
 

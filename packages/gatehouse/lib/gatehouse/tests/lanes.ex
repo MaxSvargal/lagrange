@@ -8,6 +8,7 @@ defmodule Gatehouse.Tests.Lanes do
   A lane is `{name, dir, args, env}`, `args` a `mix test` argument list or
   `{:script, path}`.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Settings
@@ -20,6 +21,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   defmodule Table do
     @moduledoc "The lane table of a project: its base lanes and how each splits."
+    @moduledoc tier: :extension
 
     @doc "One lane or more per suite, before partitioning."
     @callback base_lanes() :: [Gatehouse.Tests.Lanes.lane()]

@@ -5,6 +5,7 @@ defmodule Lagrange.Outbox do
   the worker that attempts it, and the operator's retry and discard. It is
   the platform's `Lagrange.Resource.Effects.Outbox`.
   """
+  @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]

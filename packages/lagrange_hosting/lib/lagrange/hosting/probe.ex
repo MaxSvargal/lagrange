@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.Probe do
   same answer; the gate that decides "generation is finished" is
   the product port's `completion/2`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Poll
 

@@ -13,6 +13,7 @@ defmodule LagrangeWeb.Shell.Composer do
   The docked composer takes focus once, when the LiveView pushes
   `studio:focus-composer`; focusing on mount would steal focus on every load.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

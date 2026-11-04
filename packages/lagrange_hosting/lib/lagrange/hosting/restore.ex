@@ -6,6 +6,7 @@ defmodule Lagrange.Hosting.Restore do
   added, reverts every non-person commit since the start in one platform
   commit, then restarts the preview so it serves the restored code.
   """
+  @moduledoc tier: :public
 
   require Logger
 

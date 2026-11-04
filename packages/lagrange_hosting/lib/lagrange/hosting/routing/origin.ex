@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.Routing.Origin do
   unregistered origin spend a pooled connection per handshake. The
   configured list is a boot-time keyword list of a handful of hostnames.
   """
+  @moduledoc tier: :public
   alias Lagrange.Hosting.Routing
 
   @doc """

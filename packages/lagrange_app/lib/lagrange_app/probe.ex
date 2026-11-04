@@ -12,6 +12,7 @@ defmodule LagrangeApp.Probe do
   `{"probed": slugs, "required": %{slug => inputs}, "pages": paths}` line.
   Every write runs in a sandboxed transaction that is rolled back.
   """
+  @moduledoc tier: :public
 
   @compile {:no_warn_undefined,
             [

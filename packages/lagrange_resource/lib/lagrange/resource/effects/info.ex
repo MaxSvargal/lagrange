@@ -1,5 +1,6 @@
 defmodule Lagrange.Resource.Effects.Info do
   @moduledoc "Reads a resource's `effects` section (`platform/FR-021`)."
+  @moduledoc tier: :public
 
   alias Lagrange.Resource.Effects.Declared
 

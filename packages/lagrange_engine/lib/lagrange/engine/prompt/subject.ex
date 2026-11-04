@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.Prompt.Subject do
   A version is set on a role or a named method, never on one of its passes
   or calls: every call of a stage reads one version and one identity.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Prompt

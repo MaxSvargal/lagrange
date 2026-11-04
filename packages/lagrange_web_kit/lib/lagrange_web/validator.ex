@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Validator do
   would get (`assets/FR-010`). `*` matches nothing: callers
   may ask before they know the representation exists.
   """
+  @moduledoc tier: :public
 
   @doc "Whether `if-none-match` lists `etag`, compared weakly."
   @spec fresh?(Plug.Conn.t(), String.t()) :: boolean()

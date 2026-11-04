@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Runtime.Watcher do
   ⚠️ `watch/2` answers once subscribed, so a stop published before the
   caller's next read of the run's state is either read or heard.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Runtime
   alias Lagrange.Engine.Harness

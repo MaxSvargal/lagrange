@@ -9,6 +9,7 @@ defmodule Lagrange.Accounts.MailLayout do
   option, which `Lagrange.Mailer.UnisenderGo` sends as the message's
   `global_language`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Accounts.Locale
   alias Swoosh.Email

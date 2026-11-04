@@ -47,6 +47,7 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   Tenant context: none. A platform sweep reads `DomainRegistration` rows
   across tenants with `authorize?: false`.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_idle, max_attempts: 3
 
   import Ecto.Query, only: [from: 2]

@@ -1,5 +1,6 @@
 defmodule Lagrange.ModelAccess.Extension do
   @moduledoc "Model access as a product registers it (`platform/FR-072`)."
+  @moduledoc tier: :public
   @behaviour Lagrange.Extension
 
   @impl Lagrange.Extension

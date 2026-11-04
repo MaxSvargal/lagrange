@@ -4,6 +4,7 @@ defmodule Lagrange.Observability.Supervisor do
   the rollup reporter, the queue-depth poller and the step-cost handler.
   `config :lagrange_observability, Lagrange.Observability.Supervisor` turns each off.
   """
+  @moduledoc tier: :public
   use Supervisor
 
   @doc "Starts the supervisor, or answers `:ignore` when the node already runs it."

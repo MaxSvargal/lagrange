@@ -6,6 +6,7 @@ defmodule Lagrange.Operators.AuditEvent do
   `operator_audit_events` refuses `UPDATE` and `DELETE`, so no code path,
   console or bulk action rewrites history.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Operators,

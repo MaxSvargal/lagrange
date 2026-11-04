@@ -16,6 +16,7 @@ defmodule LagrangeWeb.Plugs.BackgroundAnswer do
   `:error` flash is the answer and is not kept; any other flash is written to
   the session here, so the page the script goes to next shows it.
   """
+  @moduledoc tier: :public
   @behaviour Plug
 
   import Plug.Conn

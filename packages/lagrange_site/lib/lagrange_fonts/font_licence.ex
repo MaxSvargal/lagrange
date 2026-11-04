@@ -18,6 +18,7 @@ defmodule LagrangeFonts.FontLicence do
   carry one and no licence text, and a reader that required text would call
   a real open face unstated.
   """
+  @moduledoc tier: :public
 
   import Bitwise
 

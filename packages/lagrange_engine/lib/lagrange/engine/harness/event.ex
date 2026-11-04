@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.Harness.Event do
   a decoder that refused one would turn the vendor adding an event type into a
   run failure.
   """
+  @moduledoc tier: :public
 
   @type kind :: :init | :system | :result | :stream | :assistant | :user | :other
 

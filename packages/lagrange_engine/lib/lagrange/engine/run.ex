@@ -39,6 +39,7 @@ defmodule Lagrange.Engine.Run do
   ⚠️ `scope_snapshot` is every stage's tenant source: a resumed stage has no ambient
   scope, so deriving the tenant elsewhere passes in-process and fails on resume.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

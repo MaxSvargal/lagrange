@@ -3,6 +3,7 @@ defmodule LagrangeAdminWeb.ErrorHTML do
   Renders HTML error pages as plain status text ("404.html" becomes
   "Not Found").
   """
+  @moduledoc tier: :public
   use LagrangeAdminWeb, :html
 
   def render(template, _assigns) do

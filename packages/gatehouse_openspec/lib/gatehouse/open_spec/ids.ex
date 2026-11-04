@@ -21,6 +21,7 @@ defmodule Gatehouse.OpenSpec.Ids do
   `mix gatehouse.openspec.id_next` does. A tree with no id at all is an
   advisory finding, read 0 requirements (`verification/FR-1001`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

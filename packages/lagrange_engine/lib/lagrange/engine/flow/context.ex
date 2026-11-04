@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Flow.Context do
   step, attempt and map item, the run's scope, and the engine clock's `now`
   and the stage's `started_at`.
   """
+  @moduledoc tier: :public
   defstruct [:run_id, :step, :item, :scope, :now, :started_at, attempt: 1]
 
   @type t :: %__MODULE__{

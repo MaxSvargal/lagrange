@@ -4,6 +4,7 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   row per archived contract test (`testing/FR-080`). Its rows whose live test
   is gone, and their repair through git's recorded renames (`testing/FR-023`).
   """
+  @moduledoc tier: :public
 
   @type row :: %{change: String.t(), test: String.t(), live: String.t(), line: pos_integer()}
 

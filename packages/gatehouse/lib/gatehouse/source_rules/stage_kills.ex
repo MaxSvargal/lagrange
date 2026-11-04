@@ -6,6 +6,7 @@ defmodule Gatehouse.SourceRules.StageKills do
   `processes/0` lists every stage, the stage supervisor, and the call a test
   makes instead; without `stages:` the rule checks nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

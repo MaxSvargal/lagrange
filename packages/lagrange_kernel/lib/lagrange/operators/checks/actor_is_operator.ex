@@ -8,6 +8,7 @@ defmodule Lagrange.Operators.Checks.ActorIsOperator do
   operator from its own session. The row is read again here, so a struct
   loaded before a disable passes nothing after it (`operators/FR-017`).
   """
+  @moduledoc tier: :public
   use Ash.Policy.SimpleCheck
 
   require Ash.Query

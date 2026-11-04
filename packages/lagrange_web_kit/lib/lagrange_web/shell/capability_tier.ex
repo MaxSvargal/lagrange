@@ -31,6 +31,7 @@ defmodule LagrangeWeb.Shell.CapabilityTier do
   ⚠️ Disabled-with-reason rendering is unexercised: FR-040 canvas has no gated
   control yet (recorded in `tasks.md`).
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

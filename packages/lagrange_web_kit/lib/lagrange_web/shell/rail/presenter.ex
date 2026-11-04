@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Rail.Presenter do
   Pure mapping behind `LagrangeWeb.Shell.Rail`: activity order and the words it
   names projects and sessions with.
   """
+  @moduledoc tier: :public
 
   use Gettext, backend: LagrangeWeb.Gettext
 

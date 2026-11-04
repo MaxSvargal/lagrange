@@ -15,6 +15,7 @@ if Mix.env() == :test do
     act is a run of its own. A run that needs no browser goes through
     LiveView's test client and opens no browser session.
     """
+    @moduledoc tier: :public
     import Phoenix.LiveViewTest
 
     require Logger

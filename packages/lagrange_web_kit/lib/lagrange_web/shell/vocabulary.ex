@@ -7,6 +7,7 @@ defmodule LagrangeWeb.Shell.Vocabulary do
   `VocabularyMessages` holds each label as a literal
   `mix gettext.extract` finds.
   """
+  @moduledoc tier: :public
   use Gettext, backend: LagrangeWeb.Gettext
 
   alias Lagrange.Engine.GateKind

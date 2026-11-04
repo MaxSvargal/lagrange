@@ -31,6 +31,21 @@
 
 ### Breaking
 
+- `Lagrange.Engine.Port.AgentRuns.start_run/3` refuses with
+  `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{reason: atom, detail: term}}`
+  in place of the bare reason, and `signal/4` sends a run a signal, refusing
+  a run already over with `:run_finished` (`engine/FR-547`). Match on
+  `%Refused{reason: reason}` where a caller matched the reason.
+- `Lagrange.Engine.Admission` (`claim/2`, `occupy/2`, `open/2`,
+  `reconcile/2`, `release/1`), `Lagrange.Engine.Flow.Runner` (`enqueue/2`,
+  `enqueue/3`, `perform/1`, `start/3`), `Lagrange.Engine.Workers.StageWorker`
+  (`enqueue/2`, `enqueue/3`, `enqueue/4`, `queued?/2`, `quiet_cancel?/1`,
+  `settle/2`) and `Lagrange.Engine.Run.Request.Refused` (`message/1`) are
+  internal: a run starts and is signalled through
+  `Lagrange.Engine.Port.AgentRuns` (`engine/FR-547`).
+  `mix lagrange_kernel.upgrade` moves a product's `Lagrange.Engine.signal/4`
+  calls there.
+
 - The example hooks a domain's examples compile to are `__lagrange_example__/0`,
   `__lagrange_examples__/0`, `__lagrange_suites__/0`, `__lagrange_skipped__/0`,
   `__lagrange_unbuildable__/0` and `__lagrange_domain_suite__/0`, from their

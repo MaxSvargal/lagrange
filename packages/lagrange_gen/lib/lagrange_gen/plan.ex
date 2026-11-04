@@ -9,6 +9,7 @@ defmodule LagrangeGen.Plan do
   alone. An entity marked `record_page` gets a page per
   record; its `list` is searched, sorted and paged.
   """
+  @moduledoc tier: :public
 
   @path ".lagrange/plan.json"
   @old_path ".axonn/plan.json"

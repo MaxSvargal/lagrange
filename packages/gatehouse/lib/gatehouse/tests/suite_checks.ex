@@ -8,6 +8,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
   (`testing/FR-303`). A tree is `dir/test`; one that holds no test is a
   reported finding of `:overlap`, not a pass (`verification/FR-1001`).
   """
+  @moduledoc tier: :public
 
   @checks [:overlap, :sync, :private, :stale]
   @ceiling_keys ~w(lines sync unkeyed quarantine wall polls)

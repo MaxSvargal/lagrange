@@ -50,6 +50,7 @@ defmodule Lagrange.Storage.Repository do
   ⚠️ Git is missing precisely when `PATH` is untrustworthy, so `remedy/0`
   probes package managers at absolute locations and reads `/etc/os-release`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Storage.Author
   alias Lagrange.Storage.Confinement

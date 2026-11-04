@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Budget do
   its period's allowance parks the same way, with the hard limit named, and
   only a plan change or the renewal lifts it.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

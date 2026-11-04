@@ -8,6 +8,7 @@ defmodule LagrangeWeb.Shell.ResizeHandle do
   of them may reference. What differs between them -- hit area, margins, the
   tier that shows them -- is each caller's `class`.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   @doc """

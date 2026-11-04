@@ -9,6 +9,7 @@ defmodule Lagrange.Engine.StageExecution do
   ⚠️ **Names no job-queue module.** Queueing and retries belong to
   `Lagrange.Engine.Workers.StageWorker`; this is what a stage does once it runs.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Directives

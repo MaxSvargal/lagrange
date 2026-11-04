@@ -11,6 +11,7 @@ defmodule LagrangePayments.Fake.Checkout do
   delivers `checkout.session.completed` behind it
   (`LagrangePayments.Fake.deliver/2`); Back returns to its `cancel_url`.
   """
+  @moduledoc tier: :public
 
   @behaviour Plug
 

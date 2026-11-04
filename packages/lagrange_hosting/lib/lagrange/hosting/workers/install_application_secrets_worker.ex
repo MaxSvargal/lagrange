@@ -13,6 +13,7 @@ defmodule Lagrange.Hosting.Workers.InstallApplicationSecretsWorker do
   A rewrite that fails is retried here; one that never succeeds still left
   the secret stored, and the next generation writes the file anyway.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_reconcile,
     max_attempts: 5,

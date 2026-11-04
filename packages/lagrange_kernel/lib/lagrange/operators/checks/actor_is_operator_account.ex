@@ -8,6 +8,7 @@ defmodule Lagrange.Operators.Checks.ActorIsOperatorAccount do
   with `operator_id` set, and that operator must be enabled and link the
   scope's tenant as its house.
   """
+  @moduledoc tier: :public
   use Ash.Policy.SimpleCheck
 
   require Ash.Query

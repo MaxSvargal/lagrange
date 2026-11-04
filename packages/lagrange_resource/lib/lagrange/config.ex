@@ -7,6 +7,7 @@ defmodule Lagrange.Config do
   any other environment, the application environment alone. A `:lagrange_kernel` key
   falls back to the same key under `:lagrange_platform` for one pin.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 

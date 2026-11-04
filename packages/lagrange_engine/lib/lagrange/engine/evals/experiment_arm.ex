@@ -10,6 +10,7 @@ defmodule Lagrange.Engine.Evals.ExperimentArm do
 
   Platform configuration, written and read by operators as its experiment is.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_engine,
     domain: Lagrange.Engine,

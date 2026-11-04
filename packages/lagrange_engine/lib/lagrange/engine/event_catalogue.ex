@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.EventCatalogue do
   (`webhooks/FR-002`), published through the `engine do event_sinks ... end` of the
   product's definition. A suite's `:event_sinks` key replaces them for that suite.
   """
+  @moduledoc tier: :public
 
   @spec event_types() :: [String.t()]
   def event_types, do: ~w(run.completed run.failed gate.opened gate.decided artifact.recorded)

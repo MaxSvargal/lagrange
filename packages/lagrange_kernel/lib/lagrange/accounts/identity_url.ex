@@ -11,6 +11,7 @@ defmodule Lagrange.Accounts.IdentityUrl do
   the wrong host. Dev and test configs set a value, so only a release can
   reach the raise.
   """
+  @moduledoc tier: :public
 
   @doc false
   @spec base_url() :: String.t()

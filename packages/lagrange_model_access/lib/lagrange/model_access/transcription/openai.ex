@@ -4,6 +4,7 @@ defmodule Lagrange.ModelAccess.Transcription.OpenAI do
   the credential is `config :lagrange_model_access, __MODULE__, api_key:`, and
   every call goes through `Lagrange.Http` under the `:transcription` port.
   """
+  @moduledoc tier: :public
 
   alias LagrangeMedia.Providers.OpenAI
 

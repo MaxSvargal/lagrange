@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.GatewayBackend do
   an environment's lifecycle state and the address of its sandbox, nothing
   of the tenant's own data, and nothing a caller supplies is echoed back.
   """
+  @moduledoc tier: :public
 
   require Logger
 

@@ -6,6 +6,7 @@ defmodule LagrangeWeb.Shell.Redraw do
   `RedrawTest.fire/2` instead; a `:prod` build holds no manual mode.
   A test build emits `[:lagrange, :web, :redraw, :scheduled]` with the message.
   """
+  @moduledoc tier: :public
 
   @doc false
   @spec events() :: [[atom()]]

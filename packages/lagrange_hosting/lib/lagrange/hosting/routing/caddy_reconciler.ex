@@ -40,6 +40,7 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   unset keeps the default. A new host's first boot sets it to `0` and lets the static
   Caddyfile serve.
   """
+  @moduledoc tier: :public
   use GenServer
 
   require Logger

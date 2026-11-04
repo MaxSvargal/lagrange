@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.Workers.CheckApplications do
   `sandbox_id` checks one sandbox, for the edge's fallback
   (`routing/FR-058`), and leaves the alerts alone.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_reconcile,
     max_attempts: 1,

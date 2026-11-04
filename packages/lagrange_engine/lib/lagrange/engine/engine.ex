@@ -24,6 +24,7 @@ defmodule Lagrange.Engine do
   The code interfaces below are the whole public surface; a caller reaching for
   `Ash.Changeset.for_create/3` here has put business logic outside an action.
   """
+  @moduledoc tier: :public
 
   use Lagrange.Domain,
     ash: [extensions: [AshJsonApi.Domain]],

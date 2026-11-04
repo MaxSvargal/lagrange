@@ -18,6 +18,7 @@ defmodule LagrangeWeb.TenantSession do
   ⚠️ Writes only: each reader matches the value its own way, so only the key's
   spelling and the single write are shared.
   """
+  @moduledoc tier: :public
 
   # ⚠️ A string, not an atom: the readers look up `"tenant_id"`, and a value
   # written under `:tenant_id` is invisible to them.

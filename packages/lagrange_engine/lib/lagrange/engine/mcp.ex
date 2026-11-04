@@ -27,6 +27,7 @@ defmodule Lagrange.Engine.Mcp do
   ⚠️ A tool's failure is a result (`isError: true`), never a JSON-RPC error: the CLI reads
   that as a broken server and drops the tool for the rest of the turn.
   """
+  @moduledoc tier: :public
 
   require Logger
 

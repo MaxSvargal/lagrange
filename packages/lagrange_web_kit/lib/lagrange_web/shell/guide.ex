@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Shell.Guide do
   and the live region that announces the open guide's title. What each panel
   says is the product's.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   alias LagrangeWeb.Shell.UI.GuidePanel

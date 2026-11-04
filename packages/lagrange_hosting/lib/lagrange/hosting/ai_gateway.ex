@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.AiGateway do
   streams the reply back and records what the provider reported as the
   tenant's consumption as the `:api` backend (`metering/FR-028`, `model-access/FR-052`).
   """
+  @moduledoc tier: :public
   require Logger
 
   alias Lagrange.Metering

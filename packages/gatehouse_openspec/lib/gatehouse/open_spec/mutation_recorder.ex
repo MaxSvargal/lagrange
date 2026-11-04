@@ -6,6 +6,7 @@ defmodule Gatehouse.OpenSpec.MutationRecorder do
   survivor (`--accept CHANGE/TASK --mutant ID --reason TEXT`), or each
   survivor as an open task (`--to-task CHANGE`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Mutation.Recorder
 

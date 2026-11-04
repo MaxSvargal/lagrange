@@ -5,6 +5,7 @@ defmodule Gatehouse.Graph.Layers do
   directory and any other path one file; the longest matching prefix
   decides, and a file none covers is `:unassigned` (`verification/FR-067`).
   """
+  @moduledoc tier: :public
 
   @doc "The layer of `file` under `layers`."
   def layer(file, layers), do: file |> owner(layers) |> elem(0)

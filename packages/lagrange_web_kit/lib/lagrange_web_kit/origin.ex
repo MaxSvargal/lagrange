@@ -3,6 +3,7 @@ defmodule LagrangeWebKit.Origin do
   An endpoint's origin, `scheme://host[:port]`: read from its configuration,
   printed without a default port, and compared for a socket's `check_origin`.
   """
+  @moduledoc tier: :public
 
   @doc """
   The `scheme://host:port` an endpoint configuration describes, or `nil`

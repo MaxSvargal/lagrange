@@ -45,6 +45,7 @@ defmodule LagrangeBrowser.EgressProxy do
     request for `/mcp/<token>` on the proxy's own port is answered by it
     before the address check, which would refuse it as loopback.
   """
+  @moduledoc tier: :public
 
   @doc false
   def child_spec(opts) do

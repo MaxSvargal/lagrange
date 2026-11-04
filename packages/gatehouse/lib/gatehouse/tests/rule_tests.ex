@@ -6,6 +6,7 @@ defmodule Gatehouse.Tests.RuleTests do
   or scans syntax, and enumerates the tree's modules or files. A verifier's
   fixture test enumerates nothing, so it does not count.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

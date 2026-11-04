@@ -6,5 +6,6 @@ defmodule LagrangeWeb.Shell do
   routes, paths, account data and product panes reach it as assigns, slots
   and registered modules.
   """
+  @moduledoc tier: :public
   use Boundary, deps: [LagrangeWeb], exports: :all
 end

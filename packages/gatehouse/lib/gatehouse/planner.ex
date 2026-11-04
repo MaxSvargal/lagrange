@@ -5,6 +5,7 @@ defmodule Gatehouse.Planner do
   `planner:` in `.gatehouse.exs`; `Gatehouse.Planner.Whole` runs every step
   whole.
   """
+  @moduledoc tier: :extension
 
   @callback plan(scope :: String.t(), changed :: [Path.t()]) :: :skip | {:run, [String.t()]}
 

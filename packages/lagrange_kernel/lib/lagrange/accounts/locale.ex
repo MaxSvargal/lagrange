@@ -7,6 +7,7 @@ defmodule Lagrange.Accounts.Locale do
   name in itself. A new language needs its catalogue in the
   product's gettext too.
   """
+  @moduledoc tier: :public
   use Ash.Type.Enum,
     values: [
       en: [

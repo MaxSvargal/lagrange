@@ -1,5 +1,6 @@
 defmodule LagrangeAdminWeb.ProductAdmin.Info do
   @moduledoc "Reads a product's admin declaration (`admin-console/FR-059`)."
+  @moduledoc tier: :public
 
   alias LagrangeAdminWeb.ProductAdmin.{Page, Preview, Section}
   alias Spark.Dsl.Extension

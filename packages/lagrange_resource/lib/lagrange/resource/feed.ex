@@ -6,6 +6,7 @@ defmodule Lagrange.Resource.Feed do
   equal one, or one of another resource, changes nothing. The version of
   every row seen is kept, dropped ones included.
   """
+  @moduledoc tier: :public
 
   @enforce_keys [:keep, :version]
   defstruct [:resource, :keep, :version, rows: %{}, versions: %{}]

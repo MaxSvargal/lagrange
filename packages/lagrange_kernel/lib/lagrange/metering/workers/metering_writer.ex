@@ -10,6 +10,7 @@ defmodule Lagrange.Metering.Workers.MeteringWriter do
   On the final attempt a failure writes an `AccountingGap`, the sole
   detection mechanism for an under-recorded account, instead of vanishing.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :metering_write, max_attempts: 5
 
   require Logger

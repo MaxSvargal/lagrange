@@ -4,6 +4,7 @@ if Mix.env() == :test do
     A test repo's pool size (`testing/FR-060`): the run's `max_cases` plus a
     reserve, unless `LAGRANGE_TEST_POOL_SIZE` sets it.
     """
+    @moduledoc tier: :public
 
     use Boundary, top_level?: true, check: [in: false, out: false]
 

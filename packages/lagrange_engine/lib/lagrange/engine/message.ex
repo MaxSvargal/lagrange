@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Message do
   `Lagrange.Engine.Thread`. A create is checked against the thread's owner
   (`Lagrange.Scope.Checks.OwnsParent`), not the supplied `tenant_id`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

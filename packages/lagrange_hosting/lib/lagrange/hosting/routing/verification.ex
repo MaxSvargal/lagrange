@@ -9,6 +9,7 @@ defmodule Lagrange.Hosting.Routing.Verification do
   and is checked again. Every read and write is the platform's, with
   `authorize?: false`, so the guards are the actions' own validations.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

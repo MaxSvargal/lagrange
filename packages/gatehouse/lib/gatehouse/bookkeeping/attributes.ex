@@ -4,6 +4,7 @@ defmodule Gatehouse.Bookkeeping.Attributes do
   (`verification/FR-051`): `git check-attr merge` reads `bookkeeping` for
   each file a `bookkeeping: [kinds:]` glob selects.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.RunWall do
   writes to a terminated run does not apply, and `rerun_after_end` is
   recorded against a run that already ended.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

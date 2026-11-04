@@ -8,6 +8,7 @@ defmodule Lagrange.Engine.Explain do
   in a private function counts for the public functions of its module that
   reach it. Pages live under `docs/reference/pipelines/`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Executors.Model.Info, as: Model
   alias Lagrange.Engine.Pipeline.Dsl.Role

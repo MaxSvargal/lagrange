@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.RunStatus do
   `:unknown` answers a port error, an unrecognised state, or no runs at all.
   Nothing raises.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Port.RunView
 

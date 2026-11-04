@@ -4,6 +4,7 @@ defmodule LagrangeAdminWeb.Filters.OneOf do
   constraint, read from the page's resource at runtime
   (`admin-console/FR-057`).
   """
+  @moduledoc tier: :public
   use AshBackpex.Filters.Select
 
   alias Backpex.Filters.Select, as: SelectFilter
