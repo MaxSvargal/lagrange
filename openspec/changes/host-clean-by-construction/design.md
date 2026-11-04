@@ -31,6 +31,12 @@ A source rule fails a `fire_alert!` call or a `fire` action call whose arguments
 
 After `host.status` passes, `mix host.deploy` reads the journal of the product's release unit and the platform's units (`ex-sandbox-gateway`, the gateway and the backup units the hosting record lists) from cutover to cutover plus the settle window, through `LagrangeHost.Logs`. A line counts when journald priority is warning or worse, or when it matches the Elixir logger's `[warning]` or `[error]` prefix. The product's accepted rows live in `ops/host_accepted_logs.tsv` with `unit`, `pattern` and `reason`; a row without a reason fails before the push. Exit 3 is reused so a caller that already treats it as "cut over, do not redeploy" needs no change.
 
+### D2a. Sandboxes and alerts after cutover
+
+At the end of the settle window, `mix host.deploy` asks the serving release one question through `LagrangeHost.host_command/2`, the way `host.status` reaches the host. The release answers three counts. The first two are what `Lagrange.Hosting.StrandedSandboxes.count/1` already counts (`stranded_sandboxes.ex:25`): records `failed` with a reason in `ColdStartWorker.host_causes/0`, and records `starting` for longer than `ApplicationLiveness.hold_ms/0`. The third is the number of firing operator alerts, read through the `Alert` resource. Any count above zero is a finding in the same exit 3 summary as the journal lines, each with its count and the command that lists the records or alerts. A tenant cause is not a finding, because a tenant over its own cap is not the host's fault. A host without the hosting extension reports the two sandbox counts as not read and checks the alerts alone.
+
+Alternative: a fixed list of SQL queries run over ssh, as the operator ran them on 2026-11-04 and 11-05. Rejected, because the query would restate what `StrandedSandboxes` already decides and drift from it.
+
 ### D3. Reconciliation sees only hosting's sandboxes
 
 `Lagrange.Hosting.Provision` stays the only platform builder of a listed sandbox. The source rule fails any `%ExSandbox.Sandbox{}` literal or `ExSandbox.Sandbox.new/1` call outside `provision.ex` whose fields do not set `listed: false`. Reconcile additionally filters its listing by the product's owner stamp, which ex_sandbox's Docker driver already applies; S3 proves the filter rather than adding one. Flipping ex_sandbox's default to unlisted is upstream work and is out of scope.
@@ -49,7 +55,7 @@ An Ash change, `Lagrange.Engine.Changes.ReplaceNul`, walks the listed map attrib
 
 ### Enforcement
 
-FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test; web-shell/FR-412 by a RunFeed test whose run writes between the read and the subscription.
+FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 and FR-223 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test; web-shell/FR-412 by a RunFeed test whose run writes between the read and the subscription.
 
 ### Reuse record (Principle XI)
 

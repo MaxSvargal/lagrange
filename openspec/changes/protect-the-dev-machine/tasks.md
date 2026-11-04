@@ -3,6 +3,8 @@
 - [ ] 1.1 Add `Gatehouse.HeavyRun.DockerDisk.free_bytes/0` and call it from `hold/2` after the port is held, with the floor from `.gatehouse.exs`; verify `testing/FR-945/S1`–`S4` with an injected probe; oracle: on `main` S1 runs the first step.
 - [ ] 1.2 Pin the `df` parse against output captured from Docker Desktop and a Linux host; verify the parse test.
 
+- [ ] 1.3 Wrap the fixture path of `mix host.rehearse` in `Gatehouse.HeavyRun.turn/2` behind `Code.ensure_loaded?/1`; verify `testing/FR-1008/S1` and `S2` with `GATEHOUSE_HEAVY_PORT` set and a stub release script; oracle: on `main` S1's stub build runs while the lock is held.
+
 ## 2. Skips keyed by code
 
 - [ ] 2.1 Read sobelow's JSON findings in `Gatehouse.Sobelow` and match them against `.sobelow-skips.tsv`; verify `testing/FR-946/S1`–`S4` over a fixture project; oracle: on `main` S1 fails after the inserted lines.

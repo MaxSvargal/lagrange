@@ -58,3 +58,22 @@ The dependency audit SHALL read every git-tracked `mix.lock` in the repository, 
 - **GIVEN** the same advisory in the root lock, an app's lock and the prebuilt lock
 - **WHEN** `deps.audit` runs
 - **THEN** one run names all three locks, each with its own writer
+
+### Requirement: `testing/FR-1007` — a hand edit to a generated file fails the gate
+
+Each generated file a project registers SHALL name one writer command. When a diff touches a registered file, a gate step SHALL run the writer on a scratch copy of the tree and SHALL fail when the writer's output differs from the committed file, naming the file and the writer as the fix.
+
+#### Scenario: a hand-edited prebuilt lock {#testing/FR-1007/S1}
+- **GIVEN** `docker/sandbox-prewarm/mix.lock` edited by hand so it differs from `mix lagrange_gen.prewarm.lock --write`
+- **WHEN** the gate runs
+- **THEN** it fails naming the lock and `mix lagrange_gen.prewarm.lock --write`
+
+#### Scenario: a file its writer wrote {#testing/FR-1007/S2}
+- **GIVEN** a registered file the writer rewrote and nothing else touched
+- **WHEN** the gate runs
+- **THEN** the step passes
+
+#### Scenario: an untouched file {#testing/FR-1007/S3}
+- **WHEN** a diff touches no registered file
+- **THEN** the step runs no writer and reports nothing to check
+

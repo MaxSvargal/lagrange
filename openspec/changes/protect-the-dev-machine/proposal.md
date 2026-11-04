@@ -2,9 +2,12 @@
 
 Two dev-machine failures cost a run each and named the wrong cause. A prepush ran for minutes inside the shared heavy-run queue (`testing/FR-935`) and then failed `ops/test/platform/backups_container_test.exs` with its own disk precondition, because the Docker VM had 807 MB free; nothing checked the disk before the first step. Separately, `.sobelow-skips` rows are fingerprinted by sobelow's `Finding.fingerprint/1` over `[type, vuln_source, filename, vuln_line_no]`, so inserting a line above a reviewed `binary_to_term` call turns it back into a finding, and the fix is to re-mark a line number nobody reviewed.
 
+A third gap is in the lock itself. `testing/FR-935` makes `mix prepush` (`gates.ex:383`), the test lanes (`lanes.ex:153`) and a Molecule scenario (`molecule.ex:58`) take one machine lock. A fixture rehearsal through `mix host.rehearse` runs `release.sh build`, which builds the product's release and the gateway's (`rehearse.ex:47`, `release.sh:244`), and takes no turn.
+
 ## What Changes
 
 - **A heavy run refuses a full Docker disk up front.** Once it holds the machine's turn, a heavy run that uses Docker reads the Docker VM's free disk and refuses below a floor (3 GB, configurable), naming the free space, the floor and the cleanup command, before any step starts.
+- **A host rehearsal takes the machine's turn.** `mix host.rehearse` holds the heavy-run lock for a fixture rehearsal, as a Molecule scenario already does, and a second heavy run waits and prints its label, pid and directory.
 - **A Sobelow skip names the code it skips.** `mix sobelow` through Gatehouse reads skips from a table keyed by check, file and the flagged line's text, each with a reason. Moving the code keeps the skip; editing the flagged line ends it. The 13 rows in `packages/*/.sobelow-skips` move to the table, and a non-empty `.sobelow-skips` fails the step.
 
 ## Capabilities
@@ -15,11 +18,12 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: the heavy run's disk precondition and how a Sobelow finding is skipped.
+- `testing`: the heavy run's disk precondition, the host rehearsal's turn, and how a Sobelow finding is skipped.
 
 ## Impact
 
 - `packages/gatehouse/lib/gatehouse/heavy_run.ex`: the disk probe after the lock is held.
+- `packages/lagrange_host/lib/mix/tasks/host.rehearse.ex`: the fixture path takes `Gatehouse.HeavyRun.turn/2` when Gatehouse is loaded.
 - `packages/gatehouse/lib/gatehouse/sobelow.ex`: reads sobelow's JSON findings and filters them against the skip table.
 - `packages/*/.sobelow-skips`: replaced by `.sobelow-skips.tsv` per project.
 - `.gatehouse.exs`: `heavy_run: [docker_free_floor: ...]`.

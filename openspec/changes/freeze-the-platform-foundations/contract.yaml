@@ -14,6 +14,18 @@ scenarios:
   - id: platform/FR-109/S3
     test: test/gatehouse/git_pins_test.exs
     app: gatehouse
+  - id: platform/FR-129/S1
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S2
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S3
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S4
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
   - id: testing/FR-942/S1
     test: test/gatehouse/changelog_merge_test.exs
     app: gatehouse

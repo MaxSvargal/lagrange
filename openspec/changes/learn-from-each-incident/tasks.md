@@ -1,0 +1,16 @@
+## 1. The journal (ship now)
+
+- [ ] 1.1 Add `Gatehouse.Lessons` with D1's journal and D2's scrub, and keep a failed step's first error line on its result; verify `verification/FR-1013/S1` to `S4` with fixture outputs holding an environment value, a key-shaped token and a temporary path; oracle: with the scrub removed, S2's row holds the value.
+- [ ] 1.2 Call it beside `Gatehouse.Catches.record/3`; verify `verification/FR-1013/S5` and `S6` with a fixture checkout; oracle: a failed step leaves `git status` clean.
+- [ ] 1.3 Append the deploy outcome row from `mix host.deploy` and add `mix lagrange.lessons add`; verify `verification/FR-1014/S1` to `S3` with a stub deploy runner; oracle: an `ok` deploy appends nothing.
+- [ ] 1.4 Commit an empty `openspec/lessons.tsv` and add `openspec/lessons.tsv merge=union` to `.gitattributes`; verify by `bookkeeping.attributes` passing and a fixture merge of two sides keeping both rows.
+
+## 2. Promotion and drafts
+
+- [ ] 2.1 Add `mix lagrange.lessons` promotion, grouping and drafts; verify `verification/FR-1015/S1` to `S5` and `verification/FR-1017/S1` and `S2` with fixture journals and ledgers; oracle: with the cap removed, S4 prints three drafts.
+
+## 3. Guards and citations
+
+- [ ] 3.1 Add `Gatehouse.OpenSpec.Lessons` and the archive step's `guarded` rows; verify `verification/FR-1016/S1` to `S4` with a fixture tree; oracle: S2's change, guarded by `AGENTS.md`, passes on `main`.
+- [ ] 3.2 Add `Gatehouse.OpenSpec.Citations`; verify `verification/FR-1018/S1` to `S4` with a fixture tree; oracle: S1's citation past a file's end passes on `main`.
+- [ ] 3.3 List both checks under `openspec_check`; verify by `mix openspec.check` passing over the tree with every change before this one exempt.
