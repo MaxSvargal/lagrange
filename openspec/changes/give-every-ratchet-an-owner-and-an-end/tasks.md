@@ -7,7 +7,9 @@
 - [x] 1.3 Move the write path into `Bookkeeping`; verify `testing/FR-930/S2`.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping.ex -- made `lower_line/4` rebuild the line from its key and count, dropping the tail
   Caught-by: packages/gatehouse/test/gatehouse/complexity_test.exs -- "a lowered row keeps its owner and end date"
-- [ ] 1.4 Give the kinds table an owner per file and `headroom:` or `ratchet: :down` per limit kind, and make a lowering write keep the headroom; verify `testing/FR-930/S3`; oracle: a limit kind with neither fails, and a write never raises a row.
+- [x] 1.4 Give the kinds table an owner per file and `headroom:` or `ratchet: :down` per limit kind, and make a lowering write keep the headroom; verify `testing/FR-930/S3`; oracle: a limit kind with neither fails, and a write never raises a row.
+  Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping.ex -- dropped `target < count` from `lower_line/4`, so a write sets the row to the measure plus headroom even above the old row
+  Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_test.exs -- "a lowered limit keeps its headroom and is never raised"
 - [ ] 1.5 End a reported overflow's step `warned`, and fail an expired or ownerless debt row; verify `testing/FR-059/S1`, `S2`, `S4` and `S6`; oracle: a limit overflow alone leaves the gate passing.
 
 ## 2. Migrate

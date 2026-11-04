@@ -45,29 +45,33 @@ defmodule Gatehouse.Complexity do
   end
 
   @doc """
-  Writes each package's `complexity.ceiling`: a row above its measure is
-  lowered to it, a missing row is added at it, and no row is raised.
+  Writes each package's `complexity.ceiling`: a row above its measure plus
+  the `headroom:` of its `bookkeeping: [ratchets:]` entry is lowered to
+  that, a missing row is added at the measure, and no row is raised.
   """
   @spec write(Path.t()) :: [Path.t()]
   def write(root) do
+    settings = Bookkeeping.settings(root)
+
     for {dir, measures} <- measure(root),
         path = Path.join([root, dir, @file_name]),
         text = if(File.regular?(path), do: File.read!(path), else: ""),
-        written = lower(text, measures),
+        entry = Bookkeeping.ratchet(Path.join(dir, @file_name), settings) || [],
+        written = lower(text, measures, Keyword.get(entry, :headroom, 0)),
         written != text do
       File.write!(path, written)
       Path.join(dir, @file_name)
     end
   end
 
-  defp lower(text, measures) do
+  defp lower(text, measures, headroom) do
     lines = text |> String.trim_trailing("\n") |> String.split("\n") |> Enum.reject(&(&1 == ""))
 
     kept =
       Enum.map(lines, fn line ->
         with %{key: key} = row <- row(line),
              {count, _} <- Map.get(measures, key) do
-          Bookkeeping.lower_line(:keyed, row, count)
+          Bookkeeping.lower_line(:keyed, row, count, headroom)
         else
           _ -> line
         end

@@ -19,8 +19,8 @@ defmodule Gatehouse.BookkeepingDebtTest do
   ]
   """
 
-  defp project(root, files) do
-    for {rel, body} <- [{".gatehouse.exs", @config} | files] do
+  defp project(root, files, config \\ @config) do
+    for {rel, body} <- [{".gatehouse.exs", config} | files] do
       path = Path.join(root, rel)
       File.mkdir_p!(Path.dirname(path))
       File.write!(path, body)
@@ -98,5 +98,21 @@ defmodule Gatehouse.BookkeepingDebtTest do
 
     assert {:ok, limit} = Gates.run_check(Complexity, root)
     assert limit =~ "modules_over_400 1 > 0"
+  end
+
+  @tag subject: "testing/FR-930/S3"
+  test "a limit entry with neither headroom nor ratchet: :down fails", %{tmp_dir: root} do
+    project(root, [{"packages/p/complexity.ceiling", "modules_over_400 1\n"}], """
+    [
+      bookkeeping: [
+        kinds: [keyed: ["**/complexity.ceiling"]],
+        ratchets: [{"**/complexity.ceiling", owner: "@ana"}]
+      ]
+    ]
+    """)
+
+    assert [finding] = Debt.findings(root, @today)
+    assert finding.blocking
+    assert finding.message =~ "neither `headroom:` nor `ratchet: :down`"
   end
 end
