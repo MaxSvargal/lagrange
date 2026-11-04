@@ -2,6 +2,15 @@
 
 See proposal.md, Why. `Gatehouse.Graph.References` decides the tier in a `cond` (`references.ex:226-236`): `@moduledoc false` is internal, a `tier:` tag wins, a text moduledoc is `:public`, otherwise `:undocumented`. `tier.ex` counts `:public` and `:extension` as published. An earlier draft of the connection change said an untagged module already counts as internal, and that was wrong. Full reference counts are in `refs-by-module.txt` from the audit, and task 1.1 regenerates them, because that file is not in the repository.
 
+Measured 2026-11-05 by task 1.1, `Gatehouse.Tier.consumers/2` over Lagrange's packages, per product; the lists are in `named.tsv`:
+
+| Product | Framework modules named | From `apps/*/lib` | Untagged | Untagged from `apps/*/lib` | Internal today |
+|---|---|---|---|---|---|
+| Reelsberry `d44c8ec` | 48 | 25 | 36 | 16 | - |
+| Axonn `13b01a9ef` | 879 | 405 | 643 | 359 | 167 |
+
+Reelsberry's 25 is the audit's 24 plus one named since. Axonn's 359 is the audit's 375 less what has been tagged since; its 167 is its ceiling. The whole-tree counts include tests, config, `ops/` and `.gatehouse.exs`, which `mix gatehouse.tier` also reads.
+
 ## Goals / Non-Goals
 
 **Goals:** the snapshot, the tier check and a person all agree on what is public.
@@ -26,6 +35,14 @@ Lagrange.Engine.Port.AgentRuns.signal(run, :name, payload, opts) # :ok | {:error
 ```
 
 `%Refused{reason: atom, detail: term}` is a Splode error of class `:invalid`, matching Ash's errors. It lives only on the facade, so no other package changes. Task 1.2 reads whether `AgentRuns.start_run/3` and `Engine.start_run` differ in being sync or async, which is unverified. If they differ, the facade takes `async:` and the old difference becomes one option. Reads that Axonn uses from `Pipeline` and `Pipelines` get tagged where they stand.
+
+Answer of task 1.2, read 2026-11-05:
+
+- `Port.AgentRuns.start_run/3` (`lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:225`) dispatches to `Port.Live.start_run/3` (`port/live.ex:35`), which calls `Engine.request_run` (`engine.ex:62`), the `Run.:request` create (`run/lifecycle.ex:246`) run by `Run.Request.create/3` (`run/request.ex`). It admits the run, enqueues the first stage through Oban and returns once the run is durable: **async**.
+- `Engine.start_run` (`engine.ex:94`) is the `Run.:start` transition (`run/lifecycle.ex:359`), admitted to running, taken by the stage worker: **sync**, and not a way to start a run from a thread. Two Axonn modules call it after admitting a run by hand: `apps/axonn/lib/axonn/design/capture/runs.ex:51` (a house run with no tenant slot) and `apps/axonn/lib/axonn/studio/parked_run.ex:33` (a run parked at a gate). Reelsberry calls it in one test (`apps/reelsberry/test/reelsberry/deliverables_test.exs:29`).
+- So the facade takes no `async:` option: it starts the way `start_run/3` does today. The two hand-rolled starts are named here and left as they are; they reach code interfaces on `Lagrange.Engine`, which stays public, and covering them is a later change.
+- Refusals today: `Run.Request` wraps every reason in `Run.Request.Refused` (Splode, `reason` only), and `Port.Live` unwraps it to the bare reason (`port/live.ex:46-57`). `Engine.signal/4` (`engine.ex:362`) answers `:ok` for a run already over.
+- `Port.AgentRuns` already exists, tagged `:extension`: it is the behaviour adapters implement and the dispatcher products call. The facade is that module. `start_run/3` keeps its callback; the dispatcher turns any `{:error, term}` an adapter returns into `%Refused{}`, and `signal/4` is added beside it.
 
 ### D4. The ceiling resets once
 
@@ -64,4 +81,4 @@ Rollback before step 4 is a revert. After step 4, a revert restores the old defa
 
 ## Open Questions
 
-- Are `AgentRuns.start_run/3` and `Engine.start_run` sync or async? Task 1.2 answers. D3 holds both outcomes.
+- Answered by task 1.2 (D3): `AgentRuns.start_run/3` is async and `Engine.start_run` is a sync state transition, not a second starter.

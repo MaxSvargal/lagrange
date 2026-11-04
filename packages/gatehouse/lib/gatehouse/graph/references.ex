@@ -188,11 +188,14 @@ defmodule Gatehouse.Graph.References do
   `tier: :extension`, `:public` for any other moduledoc, `:undocumented` for
   none.
   """
-  def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _}} -> {module, tier} end)
+  def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _, _}} -> {module, tier} end)
 
   @doc "The `facade:` each module of `path` names beside its tier: the module to use instead."
   def facades(path),
-    do: for({module, {_, facade}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
+    do: for({module, {_, facade, _}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
+
+  @doc false
+  def untagged(path), do: for({module, {_, _, false}} <- moduledocs(path), do: module)
 
   defp moduledocs(path) do
     SourceCache.fetch(
@@ -235,7 +238,7 @@ defmodule Gatehouse.Graph.References do
         true -> :undocumented
       end
 
-    {tier, alias_name(meta[:facade])}
+    {tier, alias_name(meta[:facade]), false in docs or meta[:tier] != nil}
   end
 
   defp alias_name({:__aliases__, _, parts}), do: Module.concat(parts)

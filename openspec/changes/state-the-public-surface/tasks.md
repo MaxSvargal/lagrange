@@ -1,7 +1,10 @@
 ## 1. Measure
 
-- [ ] 1.1 Generate the per-product list of named modules with `mix gatehouse.tier --consumers` in both products; verify `platform/FR-092/S1`; oracle: Reelsberry's list holds the 24 modules found by alias expansion.
-- [ ] 1.2 Read both run starters and their callers, and record sync or async in D3; verify by the recorded answer with file and line.
+- [x] 1.1 Generate the per-product list of named modules with `mix gatehouse.tier --consumers` in both products; verify `platform/FR-092/S1`; oracle: Reelsberry's list holds the 24 modules found by alias expansion.
+  Fault-injection: packages/gatehouse/lib/gatehouse/graph/references.ex -- dropped `false in docs or` from the tagged flag in tier/1
+  Caught-by: packages/gatehouse/test/gatehouse/tier_consumers_test.exs -- "a product naming an untagged module gets the module and each file, and nothing changes"
+- [x] 1.2 Read both run starters and their callers, and record sync or async in D3; verify by the recorded answer with file and line.
+  {no-behavior: a reading recorded in design.md D3}
 
 ## 2. Tag
 
