@@ -32,3 +32,9 @@ scenarios:
   - id: testing/FR-946/S5
     test: test/gatehouse/sobelow_skips_test.exs
     app: gatehouse
+  - id: testing/FR-1008/S1
+    test: test/host_rehearse_lock_test.exs
+    app: lagrange_host
+  - id: testing/FR-1008/S2
+    test: test/host_rehearse_lock_test.exs
+    app: lagrange_host

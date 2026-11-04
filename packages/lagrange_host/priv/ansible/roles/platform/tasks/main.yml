@@ -56,6 +56,7 @@
   ansible.builtin.import_tasks: status.yml
   tags: [status]
 
-- name: The edge
+- name: The edge, which the host owner alone writes and reloads
   ansible.builtin.import_tasks: caddy.yml
+  when: not lagrange_host_guest | bool
   tags: [caddy]

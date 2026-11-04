@@ -1,0 +1,28 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-224/S1
+    test: test/alerting_deploy_degraded_test.exs
+    app: lagrange_host
+  - id: deployment/FR-224/S2
+    test: test/alerting_deploy_degraded_test.exs
+    app: lagrange_host
+  - id: deployment/FR-224/S3
+    test: test/alerting_deploy_degraded_test.exs
+    app: lagrange_host
+  - id: deployment/FR-224/S4
+    test: test/alerting_deploy_degraded_test.exs
+    app: lagrange_host
+  - id: deployment/FR-225/S1
+    test: test/lagrange/hosting/gateway_adopt_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-225/S2
+    test: test/lagrange/hosting/gateway_adopt_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-225/S3
+    test: test/gateway_adopt_script_test.exs
+    app: lagrange_host

@@ -2,10 +2,11 @@
   ansible.builtin.apt:
     name: ffmpeg
     state: present
+  when: not lagrange_host_guest | bool
 
 - name: The installed ffmpeg series
   ansible.builtin.shell:
-    cmd: set -o pipefail && /usr/bin/ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3
+    cmd: set -o pipefail && {{ lagrange_ffmpeg }} -version 2>/dev/null | head -1 | cut -d' ' -f3
     executable: /bin/bash
   register: lagrange_ffmpeg_installed
   changed_when: false
@@ -19,16 +20,40 @@
       or lagrange_ffmpeg_installed.stdout is match(lagrange_ffmpeg_series ~ '[.-]')
     fail_msg: ffmpeg {{ lagrange_ffmpeg_installed.stdout | default('absent', true) }} is not in the pinned {{ lagrange_ffmpeg_series }} series
     quiet: true
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - not lagrange_host_guest | bool
+
+- name: Read-back, the owner's ffmpeg is installed
+  ansible.builtin.assert:
+    that: lagrange_ffmpeg_installed.stdout | length > 0
+    fail_msg: >-
+      ffmpeg is not installed on this host; register media_programs in the host owner
+      {{ lagrange_host_owner }} and converge it first, which installs it
+    quiet: true
+  when:
+    - not ansible_check_mode
+    - lagrange_host_guest | bool
+
+- name: A guest's ffmpeg series that differs from the installed ffmpeg is a notice
+  ansible.builtin.debug:
+    msg: >-
+      NOTICE: ffmpeg {{ lagrange_ffmpeg_installed.stdout }} is installed by the host owner
+      {{ lagrange_host_owner }}; this product pins the {{ lagrange_ffmpeg_series }} series and installs nothing
+  when:
+    - lagrange_host_guest | bool
+    - lagrange_ffmpeg_installed.stdout | length > 0
+    - lagrange_ffmpeg_installed.stdout != lagrange_ffmpeg_series
+    - lagrange_ffmpeg_installed.stdout is not match(lagrange_ffmpeg_series ~ '[.-]')
 
 - name: Find ffprobe at the path media work names
   ansible.builtin.stat:
-    path: /usr/bin/ffprobe
+    path: "{{ lagrange_ffprobe }}"
   register: lagrange_ffprobe
 
 - name: Read-back, ffprobe is executable
   ansible.builtin.assert:
     that: lagrange_ffprobe.stat.exists and lagrange_ffprobe.stat.executable
-    fail_msg: ffprobe is not at /usr/bin/ffprobe
+    fail_msg: ffprobe is not at {{ lagrange_ffprobe }}
     quiet: true
   when: not ansible_check_mode

@@ -19,6 +19,10 @@ See proposal.md, Why. Facts read for this design:
 
 `ops/baselines/git_pins.tsv` holds `<dependency><TAB><branch>[<TAB><owner><TAB><end>]`. The `git_pins` step reads each git dep's locked ref from `mix.lock`, runs `git ls-remote` and `git fetch --depth` into a cache under `_build/`, and asks `git branch -r --contains`. A row without owner and end must name the release branch. The step runs in prepush, where the network is already needed to push. Alternative: read `deps/<dep>/.git`. Rejected: Mix fetches the ref, not the branches.
 
+### D1a. The ref must also sit in a release tag
+
+The same step asks `git tag --contains <ref>` in the cache and keeps tags matching `v<major>.<minor>.<patch>`. A ref that no such tag holds fails, naming the dependency, the ref and the newest tag on the row's branch. A row may carry `tag: none` with an owner and an end date, which ex_sandbox's row does until its release from `main` is tagged. Reachability is ancestry, so a tag cut from a branch without the pinned commit, as `v1.10.0` and `v1.11.0` were, never satisfies the check. Alternative: check that the tag holds a named module. Rejected, because ancestry already implies it and needs no list of modules.
+
 ### D2. ex_sandbox's merge is upstream work
 
 The merge of `sandbox-gateway` into ex_sandbox's `main` and a release tag land in FoundryStack/ex_sandbox, through its own review. Lagrange then pins the tag's commit in the three package `mix.exs` files and its row names `main`. The interim row names `sandbox-gateway` with the owner and an end date of 2026-12-01.
@@ -37,7 +41,7 @@ As `adopt-the-hosting-requirements` did for four ids, the 46 requirements move i
 
 ### Enforcement
 
-FR-109 by the `git_pins` prepush step; FR-942 by a test merging two scratch branches with the repository's `.gitattributes`; FR-943 by `PromotedPointers` and `ScenarioLinks` in `mix openspec.check`; FR-944 by `CitedIds` in `mix openspec.check`.
+FR-109 and FR-129 by the `git_pins` prepush step; FR-942 by a test merging two scratch branches with the repository's `.gitattributes`; FR-943 by `PromotedPointers` and `ScenarioLinks` in `mix openspec.check`; FR-944 by `CitedIds` in `mix openspec.check`.
 
 ### Reuse record (Principle XI)
 

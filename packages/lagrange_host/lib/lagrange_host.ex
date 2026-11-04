@@ -11,6 +11,7 @@ defmodule LagrangeHost do
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
   * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
+  * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
   product's roles first, then the package's, then those of every other package that keeps a
@@ -26,7 +27,8 @@ defmodule LagrangeHost do
     playbook: "ops/ansible/site.yml",
     roles: "ops/ansible/roles",
     pin: "ops/ansible/tools.pin",
-    push_tags: []
+    push_tags: [],
+    status: "/usr/local/bin/lagrange-status"
   }
 
   @type config :: %{
@@ -35,7 +37,8 @@ defmodule LagrangeHost do
           playbook: String.t(),
           roles: String.t(),
           pin: String.t(),
-          push_tags: [String.t()]
+          push_tags: [String.t()],
+          status: String.t()
         }
 
   @doc "The product's `ops/host.exs` under `root`, with the defaults filled in."
@@ -67,7 +70,7 @@ defmodule LagrangeHost do
 
   @doc false
   @spec host_command(config(), :status) :: [String.t()]
-  def host_command(_config, :status), do: ["sudo", "/usr/local/bin/lagrange-status"]
+  def host_command(config, :status), do: ["sudo", config.status]
 
   @doc false
   @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]

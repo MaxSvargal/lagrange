@@ -209,3 +209,116 @@ deployments, and fixed shares when there are too few to take a median.
 
 - **WHEN** fewer than five deployments have gone live
 - **THEN** the estimate is the fixed shares
+
+### Requirement: `sandbox/FR-302` — a start refused for a host capability is the host's failure
+
+A start or provision that the sandbox library refuses because the host lacks a capability the mechanism needs, or because no gateway has room, SHALL be recorded under a host cause, with the refusal's own words as its detail. Only a tenant over its own limit SHALL be recorded as the tenant's cap. A record an earlier release filed under the tenant's cap for a refused host capability SHALL be refiled under a host cause at the next boot, keeping its detail.
+
+#### Scenario: a host capability that returns brings the sandbox back {#sandbox/FR-302/S1}
+
+- **GIVEN** one sandbox whose start was refused because a host capability was unavailable, and one that failed over its own memory cap
+- **WHEN** the capability is available again and the next repair pass runs
+- **THEN** the pass starts the first sandbox again
+- **AND** it does not start the second
+
+#### Scenario: a refusal an earlier release misfiled is refiled at boot {#sandbox/FR-302/S2}
+
+- **GIVEN** a `failed` record whose detail is a refused host capability and whose cause reads the tenant's cap
+- **WHEN** the platform boots
+- **THEN** the record reads a host cause with the same detail, and the repair passes start it again
+- **AND** a record over its own cap still reads the tenant's cap
+
+### Requirement: `sandbox/FR-303` — a dependency whose lock entry moved is rebuilt at the application's start
+
+When a workspace's lock names a different version of a dependency than the
+workspace last compiled, the application's start SHALL rebuild that
+dependency, with the prebuilt dependency set present. Taking files from
+the prebuilt set SHALL NOT make the workspace's older build pass as one
+compiled from the current lock.
+
+#### Scenario: a dependency whose lock entry moved rebuilds at the start {#sandbox/FR-303/S1}
+
+- **WHEN** a workspace compiled a dependency at one version, its lock then moved to another version, and the prebuilt set holds a build of the new version
+- **THEN** the application's start compiles
+- **AND** the dependency it built is the version the lock names
+
+#### Scenario: a build already merged with the prebuilt one rebuilds at the start {#sandbox/FR-303/S2}
+
+- **WHEN** an earlier start merged the prebuilt build's files into that workspace's older build
+- **THEN** the application's start compiles
+- **AND** the dependency it built is the version the lock names
+
+#### Scenario: a parent of a dependency fetched under an unchanged lock compiles against it {#sandbox/FR-303/S3}
+
+- **WHEN** a workspace's lock already names a dependency's new version while the workspace holds the old one, and another dependency uses a macro of it
+- **THEN** the application's start compiles
+- **AND** the other dependency's compiled code holds the new version's expansion
+
+### Requirement: `sandbox/FR-304` — an application that exits or never answers settles its sandbox as failed for the tenant
+
+When a sandbox's application exits after the platform started it, or does
+not answer on the address the edge dials before the start's deadline, the
+platform SHALL record the sandbox `failed` with a cause the tenant owns,
+not one the host owns, and SHALL record the end of the application's log
+beside it. The gateway's report SHALL name that sandbox a fault while its
+compute still runs. The platform SHALL NOT start that application again
+until something moves the sandbox out of `failed`.
+
+#### Scenario: an application that exits after its start settles failed with its log {#sandbox/FR-304/S1}
+
+- **WHEN** a visitor's wake starts a running sandbox's application and the application process exits
+- **THEN** the sandbox is recorded `failed` with a cause that is not a host cause
+- **AND** its failure detail says the application exited and holds the end of the application's log
+
+#### Scenario: an application that never answers settles failed with its log {#sandbox/FR-304/S2}
+
+- **WHEN** a restart starts an application that keeps running and does not answer before the deadline
+- **THEN** the sandbox is recorded `failed` with a cause that is not a host cause
+- **AND** its failure detail says the application did not answer and holds the end of the application's log
+
+#### Scenario: the gateway reports a settled application failure as a fault {#sandbox/FR-304/S3}
+
+- **WHEN** the gateway reports on an environment whose sandbox settled `failed` this way while its compute runs
+- **THEN** the report's state is `failed`
+
+#### Scenario: a settled application failure is not started again {#sandbox/FR-304/S4}
+
+- **WHEN** a restart is due for a sandbox that settled `failed` this way
+- **THEN** nothing runs in the sandbox
+- **AND** the sandbox stays `failed`
+
+#### Scenario: one poll that finds nothing running does not settle a start failed {#sandbox/FR-304/S5}
+
+- **WHEN** one poll during the start's hold finds no application process and the next finds the application answering
+- **THEN** the start succeeds
+- **AND** the sandbox stays `running`
+
+### Requirement: `sandbox/FR-305` — a failed sandbox or one stuck starting alerts the operators
+
+Each minute the platform SHALL count the sandboxes recorded `failed` by a
+host cause and those recorded `starting` for longer than the start's
+hold, and SHALL keep one operator alert firing while either count is
+above zero. A sandbox recorded `failed` by the tenant's cause, such as
+`:application_failed`, SHALL NOT be counted. The alert SHALL name both
+counts. A change in the counts SHALL resolve the alert and fire one that
+names the new counts, and counts of zero SHALL resolve it.
+
+#### Scenario: a failed sandbox and one starting past the hold are counted {#sandbox/FR-305/S1}
+
+- **WHEN** one sandbox is recorded `failed` by a host cause, one `failed` with `:application_failed`, and another has been `starting` for longer than the hold
+- **THEN** the count names one failed and one stuck sandbox
+- **AND** a sandbox that began starting within the hold is not counted
+
+#### Scenario: a stranded count fires an operator alert and none resolves it {#sandbox/FR-305/S2}
+
+- **WHEN** a sandbox is recorded `failed` with `:application_failed`, then another is recorded `failed` by a host cause, then another stays `starting` past the hold, then the host-cause one is destroyed and the other is within the hold
+- **THEN** the first count fires no alert
+- **AND** the second fires one naming one failed sandbox
+- **AND** the third resolves it and fires one naming one failed and one starting
+- **AND** the fourth, with nothing stranded, resolves it and fires none
+
+#### Scenario: the minute's application check moves the alert {#sandbox/FR-305/S3}
+
+- **WHEN** the minute's application check runs while a sandbox is recorded `failed`
+- **THEN** the stranded alert fires
+- **AND** a check of one sandbox, for the edge's fallback, leaves the alert alone

@@ -1,10 +1,14 @@
 # Managed by Ansible (role platform).
 [Unit]
+{% if not lagrange_host_cohosted | bool %}
 After={{ lagrange_product }}-ready.service
 Wants={{ lagrange_product }}-ready.service
+{% endif %}
 
 [Service]
+{% if not lagrange_host_cohosted | bool %}
 ExecStartPre=/usr/local/sbin/{{ lagrange_product }}-wait-ready
+{% endif %}
 TimeoutStartSec=150
 EnvironmentFile=/etc/caddy/caddy.env
 StateDirectory=caddy

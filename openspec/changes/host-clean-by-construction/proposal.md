@@ -6,6 +6,7 @@ The host gets dirty in ways no step notices until someone reads the logs. `site.
 
 - **An alert declares how it resolves.** Firing takes `resolves: :condition` (the firing code resolves it) or `:notice` (the platform resolves it once its notification has gone out). A gate fails a fire that declares neither. `OutageNotice.settle/1` becomes the platform's notice sweep.
 - **A deploy reads its own logs.** After a good cutover, `mix host.deploy` reads the journal of the product's and the platform's units over a settle window and exits 3 on any error or warning line, unless an accepted-log row with a reason names it.
+- **A deploy reads its sandboxes and alerts.** At the end of the same window, `mix host.deploy` exits 3 when a sandbox record is `failed` by a host cause, when one is `starting` past the start's hold, or when an operator alert is open. On 2026-11-04 and 11-05 the operator ran these checks after each deploy as ad hoc ssh and psql queries.
 - **Reconciliation destroys only what hosting provisioned.** A sandbox another platform part starts is unlisted, a gate fails a sandbox built outside hosting's provisioning without `listed: false`, and two products on one host never reconcile each other's sandboxes.
 - **A bulk write's failure names its cause.** Platform bulk operations ask for their errors, and a gate fails one that does not.
 - **NUL bytes no longer drop a row.** Run events and stage manifests replace NUL with U+FFFD at every depth before they are stored.
@@ -20,7 +21,7 @@ None.
 ### Modified Capabilities
 
 - `observability`: how an alert resolves.
-- `deployment`: what `mix host.deploy` checks after a cutover.
+- `deployment`: what `mix host.deploy` checks after a cutover: the journal, the sandbox records and the open alerts.
 - `hosting`: which sandboxes reconciliation may destroy.
 - `engine`: bulk write errors, and NUL bytes in run events and stage manifests.
 - `web-shell`: what the hosting view is handed when the shell starts following a run.
@@ -55,5 +56,5 @@ None.
 - Axonn: its `tracked/1` re-read of the run (Axonn 897448d92) can go once its pin carries `web-shell/FR-412`.
 - Reelsberry: joins the same host and takes every rule through its pin, and hosts the same transcript pane.
 
-Cost: one attribute and one sweep worker in observability, a log read in `host.deploy`, three source rules, one Ash change shared by two actions, one `handle_feed/2` call in `RunFeed.start/3`.
+Cost: one attribute and one sweep worker in observability, a log read and one release query in `host.deploy`, three source rules, one Ash change shared by two actions, one `handle_feed/2` call in `RunFeed.start/3`.
 Escape hatch: an accepted-log row per known line; `listed: false` stated at the call site; `return_errors?: true` is the only form the bulk rule accepts.

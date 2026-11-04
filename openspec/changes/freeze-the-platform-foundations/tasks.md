@@ -1,12 +1,13 @@
 ## 1. Changelogs merge (ship now)
 
-- [ ] 1.1 Add `merge=union` for every package changelog and the kit template's to `.gitattributes`; verify `testing/FR-942/S1` and `S2` in a test that merges two scratch branches; oracle: the same merge without the line conflicts.
+- [x] 1.1 Add `merge=union` for every package changelog and the kit template's to `.gitattributes`; verify `testing/FR-942/S1` and `S2` in a test that merges two scratch branches; oracle: the same merge without the line conflicts.
 
 ## 2. The pin table
 
 - [ ] 2.1 Add `ops/baselines/git_pins.tsv` with ex_sandbox's debt row (owner, end 2026-12-01) and the `git_pins` prepush step; verify `platform/FR-109/S1`–`S3` against a scratch remote; oracle: the row edited to name `main` fails today's pin.
-- [ ] 2.2 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
-- [ ] 2.3 Pin the release's commit in the three package `mix.exs` files and set the row to `main`; verify `git_pins` passes and the hosting and browser suites pass.
+- [ ] 2.2 Read release tags in the `git_pins` step and give ex_sandbox's row a tag waiver with the branch debt's owner and end; verify `platform/FR-129/S1` to `S4` against a scratch remote with a tag cut from a branch that lacks the ref; oracle: the waiver removed fails today's pin.
+- [ ] 2.3 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
+- [ ] 2.4 Pin the release's commit in the three package `mix.exs` files, set the row to `main` and drop its tag waiver; verify `git_pins` passes and the hosting and browser suites pass.
 
 ## 3. The cited namespace's home
 

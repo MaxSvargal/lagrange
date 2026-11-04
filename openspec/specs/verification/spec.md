@@ -1137,7 +1137,8 @@ packages. A generated app SHALL get a `.gatehouse.exs` and the aliases
 `precommit: "gatehouse.run precommit"` and
 `prepush: "gatehouse.run prepush"`. Its precommit SHALL run, in order:
 compile with warnings as errors, unused-dependency check, format check,
-the test-hygiene check and quarantine. Its prepush SHALL run the same steps
+the test-hygiene check, the restated-dependencies check
+(`platform/FR-105`) and quarantine. Its prepush SHALL run the same steps
 over the whole tree, then the affected tests. In a generated app the
 test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 (`testing/FR-054`: a generated app gets advice, never a refusal).
@@ -1149,7 +1150,7 @@ test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 
 #### Scenario: a generated app's gates are the default set {#verification/FR-066/S2}
 - **WHEN** `priv/base/.gatehouse.exs` and `priv/base/mix.exs.eex` in `packages/lagrange_gen` are read
-- **THEN** the config names the steps `compile`, `deps.unlock`, `format`, `test_hygiene` and `quarantine` for precommit, and adds `test.affected` for prepush
+- **THEN** the config names the steps `compile`, `deps.unlock`, `format`, `test_hygiene`, `restated deps` and `quarantine`, in that order, for precommit, and adds `test.affected` for prepush
 - **AND** `mix.exs.eex` holds the `precommit` and `prepush` aliases
 
 #### Scenario: a hygiene finding in a generated app is advice {#verification/FR-066/S3}

@@ -33,6 +33,10 @@ Alternative: sobelow's `# sobelow_skip ["Check"]` comment above the function. Re
 
 `mix gatehouse.sobelow.migrate` reads each `.sobelow-skips`, takes the file and line number from each row, writes the line's text into the table with `reason` taken from the project's `SOBELOW-SKIPS.md` row when one exists and empty otherwise, and deletes the old file. Empty reasons then fail the step until a person writes them, which is the review the old file never asked for.
 
+### D5. The rehearsal holds the lock the way Molecule does
+
+`mix host.rehearse` wraps its fixture path in `Gatehouse.HeavyRun.turn/2` behind the same `Code.ensure_loaded?/1` guard `LagrangeHost.Molecule.in_turn/2` uses (`molecule.ex:58`), so `lagrange_host` keeps no compile-time dependency on Gatehouse. Alone, `turn/2` takes the machine's port; `hold/2` stays internal to Gatehouse (b80f4a2a). The scenario path already takes a turn inside `Molecule.run/4` and is unchanged. The lock stays the loopback port of `testing/FR-935`. A `flock` under the user's cache directory was considered and rejected, because the port already frees itself when its holder dies and a second lock would split the queue in two.
+
 ### Enforcement
 
 FR-945 by `HeavyRun.hold/2` itself, so every heavy entry point gets it; FR-946 by `Gatehouse.Sobelow` in precommit.

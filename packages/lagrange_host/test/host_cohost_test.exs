@@ -137,6 +137,28 @@ defmodule LagrangeHost.HostCohostTest do
     )
   end
 
+  defp rendered(root, role, expression, vars) do
+    src = Path.join(root, "rendered.j2")
+    dest = Path.join(root, "rendered")
+    File.write!(src, expression)
+
+    {out, status} =
+      System.cmd(
+        LagrangeHost.priv() <> "/bin/render.sh",
+        [
+          src,
+          dest,
+          "@" <> Path.join([LagrangeHost.package_roles(), role, "defaults/main.yml"]),
+          JSON.encode!(Map.put(vars, "lagrange_release_name", vars["lagrange_product"]))
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
   defp refused(root, vars, opts \\ []) do
     {out, status} = converge(root, vars, opts)
     assert status != 0, out
@@ -291,6 +313,309 @@ defmodule LagrangeHost.HostCohostTest do
         )
 
       assert refused(root, guest(), ledger: ledger) =~ "shop and demo both claim port 4203"
+    end
+  end
+
+  describe "deployment/FR-202/S2" do
+    @describetag scenario: "deployment/FR-202/S2"
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest runs no task of the host's machine roles", %{tmp_dir: root} do
+      tasks =
+        for role <- ~w(base access firewall databases),
+            do: %{"name" => role, "ansible.builtin.import_role" => %{"name" => role}}
+
+      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+
+      assert String.to_integer(skipped) > 0
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest writes no sysctl, swap, zswap or shared memory drop-in", %{tmp_dir: root} do
+      tasks =
+        for file <- ~w(sysctl_dropins.yml machine_memory.yml),
+            do: %{
+              "ansible.builtin.include_role" => %{"name" => "confinement", "tasks_from" => file}
+            }
+
+      vars = %{
+        "lagrange_uid" => "1001",
+        "lagrange_pg_version" => "18",
+        "lagrange_sysctl_dropins" => ["99-shop.conf", "60-shop-memory.conf"]
+      }
+
+      out = passed(root, guest(vars), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(
+                 ~r/ok=#{length(tasks)} +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/,
+                 out
+               )
+
+      assert String.to_integer(skipped) > 0
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest edits neither /etc/fstab, the visibility group nor the /proc mount",
+         %{tmp_dir: root} do
+      hidepid = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "accounts",
+          "tasks_from" => "proc_hidepid.yml"
+        }
+      }
+
+      out = passed(root, guest(), tasks: [hidepid], args: ["--check"])
+
+      for task <- [
+            "Sudo members keep the full process view",
+            "The /proc mount carries hidepid=invisible",
+            "Remount /proc with hidepid"
+          ] do
+        assert out =~ ~r/TASK \[accounts : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest marks its own product and leaves the host-wide marker", %{tmp_dir: root} do
+      marker = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "marker.yml"}
+      }
+
+      out = passed(root, guest(), tasks: [marker], args: ["--check"])
+
+      for task <- [
+            "The host-wide marker directory",
+            "The host has been converged, whichever products it serves"
+          ] do
+        assert out =~ ~r/TASK \[platform : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ ~r/TASK \[platform : The host has been converged\] \**\nchanged:/
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest writes no hardening drop-in into the machine's units", %{tmp_dir: root} do
+      units = "{{ lagrange_hardening_dropins | map(attribute='unit') | join(' ') }}"
+
+      assert rendered(root, "platform", units, guest()) == ""
+      assert rendered(root, "platform", units, owner()) == "caddy pgbouncer postgresql@"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest's drift ping rides its own drift unit", %{tmp_dir: root} do
+      units = "{{ lagrange_alert_scheduled_units | map(attribute='unit') | join(' ') }}"
+
+      assert rendered(root, "alerting", units, guest()) == "shop-drift.service"
+      assert rendered(root, "alerting", units, owner()) == "lagrange-drift.service"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest stamps Garage under its own name", %{tmp_dir: root} do
+      stamps = "{{ lagrange_objects_stamp }} {{ lagrange_objects_rules_stamp }}"
+
+      assert rendered(root, "objects", stamps, guest()) ==
+               "/var/lib/garage/.provisioned-shop /var/lib/garage/.bucket-rules-shop"
+
+      assert rendered(root, "objects", stamps, owner()) ==
+               "/var/lib/garage/.provisioned /var/lib/garage/.bucket-rules"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest under another Garage installs, configures and starts none", %{tmp_dir: root} do
+      out = passed(root, guest(garage(root, "v2.0.0")), tasks: [objects()], args: ["--check"])
+
+      for task <- [
+            "The Garage binary at the pinned version and digest",
+            "Read-back, Garage is at the pinned version",
+            "The garage service account",
+            "The configuration, loopback only",
+            "The unit",
+            "Garage is enabled and running"
+          ] do
+        assert out =~ ~r/TASK \[objects : #{Regex.escape(task)}\] \**\nskipping:/, task
+      end
+
+      assert out =~ "NOTICE: garage v2.0.0 is installed by the host owner demo"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest on a host with no Garage names the owner to converge", %{tmp_dir: root} do
+      vars = Map.put(garage(root, "v1.3.0"), "lagrange_garage_bin", Path.join(root, "absent"))
+      out = refused(root, guest(vars), tasks: [objects()], args: ["--check"])
+
+      assert out =~ "garage is not installed on this host; converge the host owner demo first"
+    end
+  end
+
+  defp objects, do: %{"ansible.builtin.import_role" => %{"name" => "objects"}}
+
+  defp garage(root, version) do
+    bin = Path.join(root, "garage")
+    File.write!(bin, "#!/bin/sh\necho 'garage #{version} [features: ...]'\n")
+    File.chmod!(bin, 0o755)
+
+    %{
+      "lagrange_garage_bin" => bin,
+      "lagrange_garage_version" => "v1.3.0",
+      "lagrange_garage_sha256" => String.duplicate("0", 64),
+      "lagrange_garage_home" => Path.join(root, "garage-home"),
+      "lagrange_secrets_dir" => Path.join(root, "secrets"),
+      "lagrange_restart_services" => false
+    }
+  end
+
+  describe "deployment/FR-202/S13" do
+    @describetag scenario: "deployment/FR-202/S13"
+
+    @tag subject: "deployment/FR-202/S13"
+    test "a guest writes and loads no profile", %{tmp_dir: root} do
+      profiles = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "confinement",
+          "tasks_from" => "apparmor_profiles.yml"
+        }
+      }
+
+      dir = Path.join(root, "apparmor.d")
+      out = passed(root, guest(%{"lagrange_aa_dir" => dir}), tasks: [profiles])
+
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+      refute File.exists?(dir)
+    end
+
+    @tag subject: "deployment/FR-202/S13"
+    test "a guest's read-back drops to a second uid as its own account", %{tmp_dir: root} do
+      privsep =
+        role_file("confinement/tasks/rootless_sandbox.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.find(&(&1["name"] =~ "Dropping to a second uid"))
+
+      src = Path.join(root, "privsep.j2")
+      dest = Path.join(root, "privsep")
+      File.write!(src, privsep["ansible.builtin.command"])
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            src,
+            dest,
+            "@" <> role_file("confinement/defaults/main.yml"),
+            JSON.encode!(Map.put(guest(), "lagrange_release_name", "shop"))
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+
+      assert File.read!(dest) =~
+               ~r/-n shop unshare --user --map-auto --map-root-user setpriv --reuid=1000 --regid=1000 --clear-groups id -u$/
+    end
+  end
+
+  describe "deployment/FR-202/S14" do
+    @describetag scenario: "deployment/FR-202/S14"
+
+    defp attachments(root, files) do
+      dir = Path.join(root, "apparmor.d")
+      File.mkdir_p!(dir)
+
+      for {name, attach} <- files do
+        File.write!(Path.join(dir, name), """
+        abi <abi/4.0>,
+        include <tunables/global>
+        profile #{name} #{attach} flags=(unconfined) {
+          userns,
+        }
+        """)
+      end
+
+      check = %{
+        "ansible.builtin.include_role" => %{
+          "name" => "confinement",
+          "tasks_from" => "apparmor_unshare_attachments.yml"
+        }
+      }
+
+      converge(root, owner(%{"lagrange_aa_dir" => dir}), tasks: [check])
+    end
+
+    @tag subject: "deployment/FR-202/S14"
+    test "two files attaching unshare refuse, naming each", %{tmp_dir: root} do
+      {out, status} =
+        attachments(root, [
+          {"demo-unshare", "/usr/bin/unshare"},
+          {"shop-unshare", "/usr/bin/unshare"},
+          {"bwrap", "/usr/bin/bwrap"}
+        ])
+
+      assert status != 0, out
+      assert out =~ "2 profile files attach /usr/bin/unshare"
+      assert out =~ Path.join([root, "apparmor.d", "demo-unshare"])
+      assert out =~ Path.join([root, "apparmor.d", "shop-unshare"])
+      refute out =~ Path.join([root, "apparmor.d", "bwrap"])
+    end
+
+    @tag subject: "deployment/FR-202/S14"
+    test "the owner's own file alone passes", %{tmp_dir: root} do
+      {out, status} =
+        attachments(root, [
+          {"demo-unshare", "/usr/bin/unshare"},
+          {"bwrap", "/usr/bin/bwrap"}
+        ])
+
+      assert status == 0, out
+    end
+  end
+
+  describe "deployment/FR-202/S15: a guest's drift" do
+    @describetag scenario: "deployment/FR-202/S15"
+
+    defp runner(root, vars) do
+      check = %{
+        "ansible.builtin.include_role" => %{"name" => "drift", "tasks_from" => "runner.yml"}
+      }
+
+      converge(
+        root,
+        Map.merge(guest(%{"lagrange_drift_ansible_core" => "2.18.6"}), vars),
+        tasks: [check]
+      )
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's drift units carry its name, and the owner's keep theirs", %{tmp_dir: root} do
+      assert rendered(root, "drift", "{{ lagrange_drift_unit }}", guest()) == "shop-drift"
+      assert rendered(root, "drift", "{{ lagrange_drift_unit }}", owner()) == "lagrange-drift"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest with another ansible pin installs nothing, and says so", %{tmp_dir: root} do
+      stub = Path.join(root, "ansible-playbook")
+      File.write!(stub, "#!/bin/sh\necho 'ansible-playbook [core 2.17.0]'\n")
+      File.chmod!(stub, 0o755)
+
+      {out, status} = runner(root, %{"lagrange_drift_runner" => stub})
+
+      assert status == 0, out
+      assert out =~ "NOTICE: #{stub} is ansible-core 2.17.0, installed by the host owner demo"
+      assert out =~ "this product pins 2.18.6 and installs nothing"
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest on a host with no runner refuses and names the owner", %{tmp_dir: root} do
+      {out, status} = runner(root, %{"lagrange_drift_runner" => Path.join(root, "absent")})
+
+      assert status != 0, out
+      assert out =~ "does not run; converge the host owner demo first"
     end
   end
 
@@ -711,6 +1036,167 @@ defmodule LagrangeHost.HostCohostTest do
     @tag subject: "deployment/FR-206/S6"
     test "an inventory naming no rows has no claims", %{tmp_dir: root} do
       assert overlap(root, %{"lagrange_default_slot_table" => "{{ lagrange_slots }}"}) == :ok
+    end
+  end
+
+  describe "deployment/FR-203/S1" do
+    @describetag scenario: "deployment/FR-203/S1"
+
+    @tag subject: "deployment/FR-203/S1"
+    test "the owner's Caddyfile imports the guest's site file", %{tmp_dir: root} do
+      for name <- ~w(demo shop),
+          do: File.write!(Path.join(root, name <> ".site"), "#{name}.example {\n}\n")
+
+      File.write!(Path.join(root, "Caddyfile.src"), "{\n}\n")
+
+      vars =
+        owner(%{
+          "lagrange_products" => [
+            %{
+              "name" => "demo",
+              "slots" => @owner_slots,
+              "caddy_site" => Path.join(root, "demo.site")
+            }
+          ],
+          "lagrange_host_guests" => [Map.put(@shop, "caddy_site", Path.join(root, "shop.site"))],
+          "lagrange_caddy_sites" => Path.join(root, "sites"),
+          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
+          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
+        })
+
+      tasks = [
+        %{
+          "ansible.builtin.include_role" => %{
+            "name" => "platform",
+            "tasks_from" => "caddy_sites.yml"
+          }
+        }
+      ]
+
+      out = passed(root, vars, tasks: tasks, args: ["--check", "--diff"])
+
+      assert out =~ ~r/changed: \[localhost\] => \(item=shop\)/
+      assert out =~ "+import #{root}/sites/demo.caddy\n+import #{root}/sites/shop.caddy\n"
+    end
+  end
+
+  describe "deployment/FR-203/S3" do
+    @describetag scenario: "deployment/FR-203/S3"
+
+    @tag subject: "deployment/FR-203/S3"
+    test "a guest's cutover account may not reload Caddy; the owner's may", %{tmp_dir: root} do
+      template =
+        Path.join([LagrangeHost.package_roles(), "accounts/templates/cutover.sudoers.j2"])
+
+      expression = "{{ lookup('ansible.builtin.template', '#{template}') }}"
+
+      guest = rendered(root, "accounts", expression, guest())
+      assert guest =~ "shop-deploy ALL=(root) NOPASSWD:"
+      assert guest =~ "/usr/bin/systemctl restart shop-ready.service"
+      refute guest =~ "reload caddy.service"
+
+      owner = rendered(root, "accounts", expression, owner())
+      assert owner =~ "/usr/bin/systemctl reload caddy.service"
+    end
+  end
+
+  describe "deployment/FR-203/S4" do
+    @describetag scenario: "deployment/FR-203/S4"
+
+    @tag subject: "deployment/FR-203/S4"
+    test "Caddy's drop-in waits for no product once the host is shared", %{tmp_dir: root} do
+      template =
+        Path.join([LagrangeHost.package_roles(), "platform/templates/caddy-product.conf.j2"])
+
+      expression = "{{ lookup('ansible.builtin.template', '#{template}') }}"
+
+      shared = rendered(root, "platform", expression, owner())
+      refute shared =~ "ready.service"
+      refute shared =~ "ExecStartPre"
+      assert shared =~ "TimeoutStartSec=150"
+
+      single = %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo", "slots" => @owner_slots}]
+      }
+
+      assert rendered(root, "platform", expression, single) == """
+             # Managed by Ansible (role platform).
+             [Unit]
+             After=demo-ready.service
+             Wants=demo-ready.service
+
+             [Service]
+             ExecStartPre=/usr/local/sbin/demo-wait-ready
+             TimeoutStartSec=150
+             EnvironmentFile=/etc/caddy/caddy.env
+             StateDirectory=caddy
+             StateDirectoryMode=0700
+             RuntimeDirectory=caddy-admin
+             RuntimeDirectoryMode=0750
+             RuntimeDirectoryPreserve=yes
+             """
+    end
+  end
+
+  describe "deployment/FR-204/S4" do
+    @describetag scenario: "deployment/FR-204/S4"
+
+    @tag subject: "deployment/FR-204/S4"
+    test "a guest naming a pooler port or a second cluster is refused by name", %{tmp_dir: root} do
+      out =
+        refused(root, guest(%{"lagrange_tenant_pool_port" => 6433}),
+          ledger: @ledger,
+          args: ["--check"]
+        )
+
+      assert out =~ "shop is a guest of demo"
+      assert out =~ "lagrange_tenant_pool_port"
+      assert out =~ ~r/ok=\d+ +changed=0 .*failed=1/
+
+      out =
+        refused(
+          root,
+          guest(%{"lagrange_db_extra_clusters" => [%{"name" => "tenants", "port" => 5433}]}),
+          ledger: @ledger,
+          args: ["--check"]
+        )
+
+      assert out =~ "lagrange_db_extra_clusters"
+    end
+
+    @tag subject: "deployment/FR-204/S4"
+    test "the owner keeps its pooler", %{tmp_dir: root} do
+      passed(root, owner(%{"lagrange_tenant_pool_port" => 6433}),
+        ledger: @ledger,
+        args: ["--check"]
+      )
+    end
+  end
+
+  describe "deployment/FR-202/S2: the edge and the backups" do
+    @describetag scenario: "deployment/FR-202/S2"
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest runs no task of the backups role", %{tmp_dir: root} do
+      tasks = [%{"name" => "backups", "ansible.builtin.import_role" => %{"name" => "backups"}}]
+      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+
+      assert String.to_integer(skipped) > 0
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "the platform role imports the edge for the owner alone" do
+      main =
+        YamlElixir.read_from_file!(
+          Path.join(LagrangeHost.package_roles(), "platform/tasks/main.yml")
+        )
+
+      [edge] = Enum.filter(main, &(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
+      assert edge["when"] == "not lagrange_host_guest | bool"
     end
   end
 end

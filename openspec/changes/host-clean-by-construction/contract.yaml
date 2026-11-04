@@ -44,6 +44,18 @@ scenarios:
   - id: deployment/FR-221/S4
     test: test/host_deploy_logs_test.exs
     app: lagrange_host
+  - id: deployment/FR-223/S1
+    test: test/host_deploy_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-223/S2
+    test: test/host_deploy_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-223/S3
+    test: test/host_deploy_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-223/S4
+    test: test/host_deploy_health_test.exs
+    app: lagrange_host
   - id: hosting/FR-001/S1
     test: test/lagrange/hosting/reconcile_test.exs
     app: lagrange_hosting

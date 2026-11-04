@@ -51,3 +51,18 @@ The Sobelow step SHALL skip a finding only when a row of the project's skip tabl
 - **GIVEN** a project with a non-empty `.sobelow-skips`
 - **WHEN** the step runs
 - **THEN** it fails naming `.sobelow-skips.tsv` and `mix gatehouse.sobelow.migrate`
+
+### Requirement: `testing/FR-1008` — a host rehearsal takes the machine's turn
+
+`mix host.rehearse` SHALL hold the machine's heavy-run lock for a fixture rehearsal, from before its release build until its report, when Gatehouse is loaded. A second heavy run SHALL wait and print the rehearsal's label, pid and directory, as for any other holder.
+
+#### Scenario: a rehearsal while prepush runs {#testing/FR-1008/S1}
+- **GIVEN** another process holds the heavy-run lock
+- **WHEN** `mix host.rehearse demo` starts
+- **THEN** it runs no build step until the lock frees, and prints the holder's label
+
+#### Scenario: a prepush while a rehearsal runs {#testing/FR-1008/S2}
+- **GIVEN** `mix host.rehearse demo` holds the lock
+- **WHEN** `mix prepush` starts
+- **THEN** it waits and prints `mix host.rehearse demo` as the holder
+

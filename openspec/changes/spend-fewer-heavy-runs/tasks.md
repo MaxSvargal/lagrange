@@ -1,0 +1,15 @@
+## 1. Ship now
+
+- [ ] 1.1 Ship `priv/demo` and make `mix host.rehearse NAME` use it with no `ops/host.exs` in the working directory; verify `deployment/FR-226/S1` to `S3` with a stub runner; oracle: on `main` S1 runs the fixture path and fails on a missing fixture.
+- [ ] 1.2 Move the package's scenario tests onto `priv/demo`; verify by `mix test --only integration_docker` listing the same tests, not by running them.
+- [ ] 1.3 Replace the lane's single retry with D4's reruns and verdicts; verify `testing/FR-1006/S1` to `S4` with fixture test files that fail always, fail under load, and pass; oracle: on `main` S1's always failing file reported once as passing on retry fails, and S2's prints `flaky`.
+
+## 2. Render
+
+- [ ] 2.1 Add the render helper beside `priv/bin/render.sh` and `mix host.scenarios render`; verify `testing/FR-1004/S1` to `S4` with a fixture role and scenario; oracle: S1's fixture, a name used outside its loop, passes `ansible_lint` and `--syntax-check` on `main`.
+- [ ] 2.2 Run `mix host.scenarios render` over every scenario on `main`; fix or list each name it reports; verify the run exits 0 and each listed name has a reason.
+- [ ] 2.3 Add the `role_render` step to `ops/lib/gates.ex`; verify by `mix precommit` naming it; oracle: a fixture undefined name fails it.
+
+## 3. Map
+
+- [ ] 3.1 Add `LagrangeHost.Molecule.reaches/3` and `mix host.scenarios affected RANGE`; verify `testing/FR-1005/S1` to `S3` with a fixture tree and a two-commit range; oracle: a role added to `converge.yml` by `include_role` only is still reached.

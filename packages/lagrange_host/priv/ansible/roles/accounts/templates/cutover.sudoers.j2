@@ -4,5 +4,5 @@
 {% for slot in ['a', 'b'] %}
 {% set _ = ops.extend(['start ' ~ p ~ '-setup@' ~ slot ~ '.service', 'start ' ~ p ~ '@' ~ slot ~ '.service', 'stop ' ~ p ~ '@' ~ slot ~ '.service', 'stop --no-block ' ~ p ~ '@' ~ slot ~ '.service', 'enable ' ~ p ~ '@' ~ slot ~ '.service', 'disable ' ~ p ~ '@' ~ slot ~ '.service']) %}
 {% endfor %}
-{% set _ = ops.extend(['start ' ~ p ~ '-backup-before-setup.service', 'stop --no-block ' ~ p ~ '.service', 'disable ' ~ p ~ '.service', 'enable ' ~ p ~ '.service', 'restart ' ~ p ~ '-setup.service', 'restart ' ~ p ~ '.service', 'restart ' ~ p ~ '-ready.service', 'reload caddy.service']) %}
+{% set _ = ops.extend(['start ' ~ p ~ '-backup-before-setup.service', 'stop --no-block ' ~ p ~ '.service', 'disable ' ~ p ~ '.service', 'enable ' ~ p ~ '.service', 'restart ' ~ p ~ '-setup.service', 'restart ' ~ p ~ '.service', 'restart ' ~ p ~ '-ready.service'] + ([] if lagrange_host_guest | bool else ['reload caddy.service'])) %}
 {{ lagrange_product_accounts.cutover.name }} ALL=(root) NOPASSWD: {{ ops | map('regex_replace', '^', '/usr/bin/systemctl ') | join(', ') }}

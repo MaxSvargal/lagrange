@@ -107,4 +107,140 @@ defmodule LagrangeHost.LagrangeAsTest do
       end
     end
   end
+
+  describe "deployment/FR-202/S15" do
+    @describetag scenario: "deployment/FR-202/S15"
+
+    @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+    @guest %{"lagrange_product" => "shop", "lagrange_host_owner" => "demo"}
+    @owner %{"lagrange_product" => "demo"}
+
+    defp toolchain(dir, tasks_from, vars) do
+      vars =
+        Map.merge(
+          %{
+            "lagrange_release_name" => vars["lagrange_product"],
+            "lagrange_mise_data" => "/opt/#{vars["lagrange_product"]}/mise",
+            "lagrange_mise_config" => "/etc/#{vars["lagrange_product"]}/mise.toml",
+            "lagrange_mise_apt" => "2026.1.0"
+          },
+          vars
+        )
+
+      File.write!(
+        Path.join(dir, "play.yml"),
+        JSON.encode!([
+          %{
+            hosts: "localhost",
+            gather_facts: false,
+            vars: vars,
+            tasks: [
+              %{
+                "ansible.builtin.include_role" => %{
+                  "name" => "toolchain",
+                  "tasks_from" => tasks_from,
+                  "public" => true
+                }
+              },
+              %{"ansible.builtin.debug" => %{"msg" => "AS {{ lagrange_toolchain_as }}"}}
+            ]
+          }
+        ])
+      )
+
+      [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+      System.cmd(
+        "uvx",
+        ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
+          ["-c", "local", "--check", "play.yml"],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"LAGRANGE_PRODUCT", nil}
+        ]
+      )
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's helper is its own, and the old name stays the owner's", %{tmp_dir: dir} do
+      {out, 0} = toolchain(dir, "as.yml", @guest)
+      assert out =~ "AS /usr/local/bin/shop-as"
+      assert out =~ ~r/The helper's old name, for one pin\] \**\nskipping/
+
+      {out, 0} = toolchain(dir, "as.yml", @owner)
+      assert out =~ "AS /usr/local/bin/lagrange-as"
+      refute out =~ ~r/The helper's old name, for one pin\] \**\nskipping/
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest's helper runs under its own mise data", ctx do
+      dest = Path.join(ctx.tmp_dir, "shop-as")
+
+      {out, status} =
+        System.cmd(
+          LagrangeHost.priv() <> "/bin/render.sh",
+          [
+            @template,
+            dest,
+            "@" <> Path.join(LagrangeHost.package_roles(), "toolchain/defaults/main.yml"),
+            JSON.encode!(
+              Map.merge(@guest, %{
+                "lagrange_release_name" => "shop",
+                "lagrange_mise_data" => "/opt/shop/mise",
+                "lagrange_mise_config" => "/etc/shop/mise.toml"
+              })
+            )
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.chmod!(dest, 0o755)
+      {user, 0} = System.cmd("id", ["-un"])
+
+      {out, 0} =
+        System.cmd(dest, [String.trim(user), "env"],
+          env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"ACCOUNT_HOME", ctx.home}],
+          stderr_to_stdout: true
+        )
+
+      assert out =~ "MISE_DATA_DIR=/opt/shop/mise\n"
+      assert out =~ "MISE_GLOBAL_CONFIG_FILE=/etc/shop/mise.toml\n"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest with another mise pin installs and holds nothing, and says so", %{
+      tmp_dir: dir
+    } do
+      {out, 0} =
+        toolchain(dir, "mise.yml", Map.put(@guest, "lagrange_mise_before", ["2025.6.0", "hold"]))
+
+      assert out =~ "NOTICE: mise 2025.6.0 is installed, held by the host owner demo"
+      assert out =~ "this product pins 2026.1.0 and installs nothing"
+      assert out =~ ~r/changed=0 +unreachable=0 +failed=0/
+      refute out =~ ~r/TASK \[toolchain : Install mise\] \**\n(changed|ok)/
+      refute out =~ ~r/TASK \[toolchain : Hold mise at the installed version\] \**\n(changed|ok)/
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest at the installed version prints no notice", %{tmp_dir: dir} do
+      {out, 0} =
+        toolchain(dir, "mise.yml", Map.put(@guest, "lagrange_mise_before", ["2026.1.0", "hold"]))
+
+      refute out =~ "NOTICE"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a guest on a host with no mise refuses and names the owner", %{tmp_dir: dir} do
+      {out, status} = toolchain(dir, "mise.yml", Map.put(@guest, "lagrange_mise_before", []))
+
+      assert status != 0, out
+      assert out =~ "mise is not installed on this host; converge the host owner demo first"
+    end
+  end
 end

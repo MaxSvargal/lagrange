@@ -109,6 +109,23 @@ defmodule LagrangeHost.GatewayStatusTest do
       assert_received {:raised, message}
       assert message =~ "next: mix host.converge"
     end
+
+    @tag subject: "deployment/FR-219/S2"
+    test "a guest's host.status names the guest's own missing reader", ctx do
+      reader = "/usr/local/bin/shop-status"
+
+      File.write!(
+        Path.join(ctx.root, "ops/host.exs"),
+        inspect(%{release: "shop", status: reader})
+      )
+
+      answer = "sudo: #{reader}: command not found\n"
+      out = task(ctx, Mix.Tasks.Host.Status, fn "ssh", _args, _opts -> {answer, 1} end)
+
+      assert [missing] = items(out)
+      assert missing["item"] == "shop-status"
+      assert missing["detail"] == "#{reader} is not on the host"
+    end
   end
 
   describe "deployment/FR-219/S3" do
