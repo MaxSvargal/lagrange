@@ -101,4 +101,38 @@ defmodule Lagrange.Product.UpgradeRemovedPackagesTest do
     |> Upgrade.replace_removed_packages()
     |> assert_unchanged()
   end
+
+  @tag :tmp_dir
+  @tag scenario: "platform/FR-125/S3"
+  test "a dry run of the kernel upgrade prints the dependency edit and writes no file", %{
+    tmp_dir: tmp
+  } do
+    mix = Path.join(tmp, "apps/studio/mix.exs")
+    File.mkdir_p!(Path.dirname(mix))
+    File.write!(mix, @function_style)
+    LagrangeTestKit.Shell.capture()
+
+    # Off a terminal the task's own `--dry-run` implies `--yes`, which hides the diff.
+    File.cd!(tmp, fn ->
+      Igniter.new()
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ["0000000", "ffffffff"])
+      |> Igniter.do_or_dry_run(dry_run: true)
+    end)
+
+    assert File.read!(mix) == @function_style
+
+    printed =
+      Stream.repeatedly(fn ->
+        receive do
+          {:mix_shell, _kind, message} -> IO.ANSI.format(message, false) |> IO.iodata_to_binary()
+        after
+          0 -> nil
+        end
+      end)
+      |> Enum.take_while(& &1)
+      |> Enum.join("\n")
+
+    assert printed =~ ~r/-.*\{:lagrange_platform, path: lagrange\("lagrange_platform"\)/
+    assert printed =~ ~r/\+.*\{:lagrange_billing, path: lagrange\("lagrange_billing"\)/
+  end
 end

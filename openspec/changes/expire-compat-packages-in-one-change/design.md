@@ -55,6 +55,14 @@ the proposal lists:
   pinned before it crosses it on its next upgrade. The rewrite names only
   packages that exist before and after the deletion, so an upgraded product
   builds on either side.
+- **Decided while implementing: the step is `@doc false`.** Its sibling
+  `gate_restated_deps/1` is too; the task's moduledoc describes it, and a
+  documented function only the task calls trips the surface check.
+- **Decided while implementing: S3 is tested through Igniter's dry run.**
+  Off a terminal, Igniter turns `--dry-run` into `--yes`, which writes
+  nothing and also prints no diff. The test composes `lagrange_kernel.upgrade`
+  and calls `Igniter.do_or_dry_run/2` with `dry_run: true`, as a terminal
+  run does.
 - **Add only what is missing.** A product that lists a package keeps its
   line and options.
 - **The tests move to `lagrange_web_kit`, not to the kernel.** Grounding
