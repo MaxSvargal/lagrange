@@ -13,6 +13,9 @@ scenarios:
   - id: verification/FR-1011/S2
     test: test/gatehouse/open_spec/roadmap_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1011/S3
+    test: test/gatehouse/open_spec/roadmap_test.exs
+    app: gatehouse_openspec
   - id: verification/FR-1012/S1
     test: test/gatehouse/open_spec/roadmap_test.exs
     app: gatehouse_openspec

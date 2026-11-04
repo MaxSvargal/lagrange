@@ -20,6 +20,10 @@ other then drifts unseen.
 - **Two metadata fields** carry the parallelism rules a roadmap writes in
   prose: `stream:` (work that must not run side by side) and
   `exclusive: true` (a change that runs alone), mapped by the dialect.
+- **Milestones** replace a roadmap's milestone table: `.gatehouse.exs`
+  names each milestone and what a person sees when it is reached, and a
+  change carries `milestone:`. The roadmap prints what each milestone
+  still waits on.
 - **Findings the status check reports**: a cycle in `depends_on`, a
   dependency that names no change on the tree or in the archive, and an
   unknown `stream:` when the product lists its streams.
