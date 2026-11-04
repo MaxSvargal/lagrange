@@ -46,6 +46,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
       "mix.exs" =>
         ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|,
       "CHANGELOG.md" => "# Changelog\n\n## Unreleased\n",
+      "api.snapshot" => "module LagrangeFixture.Old\n",
       "lib/lagrange_fixture/old.ex" => @old
     })
 
@@ -464,6 +465,41 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
                "and add :ex_sandbox to extra_applications if the product calls it"
 
     refute printed =~ "pin: "
+  end
+
+  @tag subject: "platform/FR-131/S1"
+  test "a package named only in a comment adds none of its dependencies to the pre-check", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    framework = Path.join(tmp, "framework")
+
+    dashboard =
+      ~s|{:phoenix_live_dashboard, github: "phoenixframework/phoenix_live_dashboard", ref: "1"}|
+
+    write(framework, %{
+      "packages/lagrange_admin_kit/api.snapshot" => "",
+      "packages/lagrange_admin_kit/mix.exs" =>
+        ~s|defmodule LagrangeAdminKit.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_admin_kit, version: "0.1.0", deps: [#{dashboard}]]\nend\n|
+    })
+
+    kit = record(framework, "Add the admin kit")
+    mix_exs = Path.join(product, "mix.exs")
+
+    declared =
+      "# Only `lagrange_admin_kit` declares it, and this app does not depend on that kit.\n" <>
+        ~s|      {:phoenix_live_dashboard, "~> 0.9"}|
+
+    File.write!(
+      mix_exs,
+      String.replace(File.read!(mix_exs), "\n    ]\n", ",\n      #{declared}\n    ]\n")
+    )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([kit, "--dry-run"]) end)
+    printed = output()
+
+    refute printed =~ "phoenix_live_dashboard"
+    assert printed =~ "pin: planned"
   end
 
   @tag scenario: "platform/FR-105/S6"

@@ -1,8 +1,11 @@
 ## 1. One package set
 
-- [ ] 1.1 Add `LagrangeGen.RestatedDeps.framework/2` with its reader, seeded from parsed declarations. Verify: `platform/FR-131/S1` and `S2` in `packages/lagrange_gen/test/lagrange_gen/restated_deps_test.exs`, oracle no finding for the comment-only `lagrange_admin_kit` and a blocking finding owned by `live_optimistic`.
-- [ ] 1.2 Move the gate step and the upgrade's pre-check onto it, and make `packages/1` in the task `Map.keys/1` of the same map, deleting the regex. Verify: `platform/FR-131/S3` as a `stream_data` property over generated product and package dependency tables, materialized as a fixture git repo and its resolved directories, oracle equal findings from `LagrangeGen.RestatedDeps.Check.findings/1` and the task's pre-check.
-- [ ] 1.3 Run the new rule read-only over Reelsberry's and Axonn's current trees. Verify: Reelsberry has no `phoenix_live_dashboard` finding, and every other finding matches what the gate step prints today.
+- [x] 1.1 Add `LagrangeGen.RestatedDeps.framework/2` with its reader, seeded from parsed declarations. Verify: `platform/FR-131/S1` and `S2` in `packages/lagrange_gen/test/lagrange_gen/restated_deps_test.exs`, oracle no finding for the comment-only `lagrange_admin_kit` and a blocking finding owned by `live_optimistic`.
+  Done: `framework/2`, with the readers `resolved/1` and `at_ref/2`, follows a package's dependencies the product's build fetches (not `optional:`, `only:` absent or holding `:prod`).
+- [x] 1.2 Move the gate step and the upgrade's pre-check onto it, and make `packages/1` in the task `Map.keys/1` of the same map, deleting the regex. Verify: `platform/FR-131/S3` as a `stream_data` property over generated product and package dependency tables, materialized as a fixture git repo and its resolved directories, oracle equal findings from `LagrangeGen.RestatedDeps.Check.findings/1` and the task's pre-check.
+  Note: `stream_data` is not a `lagrange_gen` dependency, so the oracle is an example: a fixture framework repo and its package directories, read by both readers, give equal packages and findings; the task's `--dry-run` over a comment-only `lagrange_admin_kit` reports nothing.
+- [x] 1.3 Run the new rule read-only over Reelsberry's and Axonn's current trees. Verify: Reelsberry has no `phoenix_live_dashboard` finding, and every other finding matches what the gate step prints today.
+  Recorded 2026-11-05, read-only over `main`'s `mix.exs` files, at the pinned `deps/lagrange` and at this branch's HEAD (both readers agree): Reelsberry, no finding (the per-package rule of today reports `apps/reelsberry_web/mix.exs:42: phoenix_live_dashboard`); Axonn, `apps/axonn/mix.exs:67` `phoenix_live_view` and `apps/axonn_web/mix.exs:57` `phoenix_live_dashboard`, both reported, the same two findings as today.
 
 ## 2. The hand-off
 
@@ -14,6 +17,7 @@
 
 ## 3. The fetch step
 
-- [ ] 3.1 Confirm on a fixture product that a dependency's Mix task cannot run before Mix's dependency check when a locked dependency is missing. Verify: the recorded command and its output under this task. If it can run, move D3's step into a `gatehouse` task and update design.md before 3.2.
+- [x] 3.1 Confirm on a fixture product that a dependency's Mix task cannot run before Mix's dependency check when a locked dependency is missing. Verify: the recorded command and its output under this task. If it can run, move D3's step into a `gatehouse` task and update design.md before 3.2.
+  Recorded: with `deps/nimble_options` removed, `mix tool.fetch` (a dependency's task) printed `Unchecked dependencies for environment dev: * nimble_options (Hex package) the dependency is not available, run "mix deps.get"` and exited 1; the alias `check: [&fetch_locked/1, "tool.fetch"]` fetched and compiled `nimble_options`, then printed `tool.fetch ran`; on a complete checkout it printed only `tool.fetch ran`. So the step stays in `mix.exs`, as D3 has it.
 - [ ] 3.2 Add `fetch_locked/1` and the three alias entries to `packages/lagrange_gen/priv/base/mix.exs.eex`. Verify: `testing/FR-1009/S1` and `S2` in `packages/lagrange_gen/test/lagrange_gen/fetch_locked_test.exs`, over a fixture product whose only `lazy_html` is a path package's `only: :test` dependency, oracle a passing first `mix test` after a `dev` fetch, and no `deps.get` line on a complete checkout. Re-record the generator's goldens.
 - [ ] 3.3 Add the kernel's upgrade step that writes the function and prefixes the aliases, keyed to the commit of 3.2. Verify: `testing/FR-1009/S3` in `packages/lagrange_kernel/test/lagrange/product/upgrade_gate_test.exs`, oracle each alias starting with the step and a second run with no diff.

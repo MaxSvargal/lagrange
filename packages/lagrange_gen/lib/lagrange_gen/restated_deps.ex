@@ -73,6 +73,59 @@ defmodule LagrangeGen.RestatedDeps do
         do: {dep, requirement}
   end
 
+  @doc """
+  The Lagrange packages the product under `root` reaches, each name mapped to
+  its `mix.exs` source (`platform/FR-131`): each dependency `mix.exs` and
+  `apps/*/mix.exs` declare that `read` returns a source for, and each one
+  those declare for the product's build, transitively. A package's name
+  outside a dependency declaration does not count.
+  """
+  @spec framework(Path.t(), (atom() -> String.t() | nil)) :: %{String.t() => String.t()}
+  def framework(root, read), do: reach(product_deps(root), read, %{})
+
+  @doc "A `framework/2` reader over resolved dependency paths: a package holds an `api.snapshot`."
+  @spec resolved(%{atom() => Path.t()}) :: (atom() -> String.t() | nil)
+  def resolved(paths) do
+    fn dep ->
+      with path when is_binary(path) <- paths[dep],
+           true <- File.regular?(Path.join(path, "api.snapshot")) do
+        File.read!(Path.join(path, "mix.exs"))
+      else
+        _other -> nil
+      end
+    end
+  end
+
+  @doc "A `framework/2` reader over `packages/` of the git `checkout` at `ref`, holding an `api.snapshot` there."
+  @spec at_ref(Path.t(), String.t()) :: (atom() -> String.t() | nil)
+  def at_ref(checkout, ref) do
+    git = &System.cmd("git", ["-C", checkout | &1], stderr_to_stdout: true)
+
+    fn dep ->
+      with {_out, 0} <- git.(["cat-file", "-e", "#{ref}:packages/#{dep}/api.snapshot"]),
+           {source, 0} <- git.(["show", "#{ref}:packages/#{dep}/mix.exs"]) do
+        source
+      else
+        _other -> nil
+      end
+    end
+  end
+
+  defp reach([], _read, found), do: found
+
+  defp reach([dep | rest], read, found) do
+    name = Atom.to_string(dep)
+
+    case if(Map.has_key?(found, name), do: nil, else: read.(dep)) do
+      nil ->
+        reach(rest, read, found)
+
+      source ->
+        next = for {child, _requirement, opts} <- declared(source), built?(opts), do: child
+        reach(next ++ rest, read, Map.put(found, name, source))
+    end
+  end
+
   defp product(root) do
     for file <- ["mix.exs" | wildcard(root, Path.join(["apps", "*", "mix.exs"]))],
         do: {file, File.read!(Path.join(root, file))}
@@ -136,11 +189,11 @@ defmodule LagrangeGen.RestatedDeps do
     Enum.reverse(specs)
   end
 
-  defp reaches_product?(dep, opts) do
-    only = option(opts, :only)
+  defp reaches_product?(dep, opts), do: built?(opts) and not sibling?(dep, option(opts, :path))
 
-    option(opts, :optional) != true and (only == nil or :prod in List.wrap(only)) and
-      not sibling?(dep, option(opts, :path))
+  defp built?(opts) do
+    only = option(opts, :only)
+    option(opts, :optional) != true and (only == nil or :prod in List.wrap(only))
   end
 
   defp sibling?(dep, path) when is_binary(path),

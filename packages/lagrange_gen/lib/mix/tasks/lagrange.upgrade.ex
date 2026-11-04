@@ -21,7 +21,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   the refs over the product's packages and the CHANGELOG lines they added.
   It does not commit, and exits non-zero when a step fails. Before the pin it reads the new
   ref's packages and stops, writing nothing, when the product's `mix.exs` restates a pinned
-  dependency one of them declares (`platform/FR-105`); a restated hex range is reported. An
+  dependency one of them declares (`platform/FR-105`); a restated hex range is reported. The
+  packages are `LagrangeGen.RestatedDeps.framework/2` at the new ref, the set the gate's
+  `restated deps` step reads (`platform/FR-131`). An
   upgrader that cannot finish fails, naming each place it left by file and line
   (`platform/FR-090`). When
   `deps.update`, `deps.get` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
@@ -241,13 +243,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp restated(new) do
-    framework =
-      for package <- packages(new),
-          {:ok, source} <- [git(["show", "#{new}:packages/#{package}/mix.exs"])],
-          into: %{},
-          do: {package, source}
-
-    case RestatedDeps.restatements(".", framework) do
+    case RestatedDeps.restatements(".", framework(new)) do
       [] ->
         %{step: "restated deps", result: "ok"}
 
@@ -345,31 +341,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         do: package
   end
 
-  defp packages(ref) do
-    umbrella = for {_app, path} <- Mix.Project.apps_paths() || %{}, do: Path.join(path, "mix.exs")
+  defp packages(ref), do: ref |> framework() |> Map.keys() |> Enum.sort()
 
-    named =
-      for path <- ["mix.exs" | umbrella],
-          name <- names(File.read!(path)),
-          do: name
-
-    closure(Enum.uniq(named), ref, MapSet.new())
-  end
-
-  defp closure([], _ref, seen), do: Enum.sort(seen)
-
-  defp closure([package | rest], ref, seen) do
-    if MapSet.member?(seen, package) do
-      closure(rest, ref, seen)
-    else
-      case git(["show", "#{ref}:packages/#{package}/mix.exs"]) do
-        {:ok, source} -> closure(names(source) ++ rest, ref, MapSet.put(seen, package))
-        :error -> closure(rest, ref, seen)
-      end
-    end
-  end
-
-  defp names(source), do: ~r/\blagrange_[a-z0-9_]+\b/ |> Regex.scan(source) |> List.flatten()
+  defp framework(ref), do: RestatedDeps.framework(".", RestatedDeps.at_ref(checkout(), ref))
 
   defp message(old, new) do
     paths = Enum.map(packages(new), &"packages/#{&1}")
