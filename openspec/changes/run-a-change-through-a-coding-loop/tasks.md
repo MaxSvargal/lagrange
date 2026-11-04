@@ -21,6 +21,7 @@
 ## 5. Tier
 
 - [ ] 5.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
+- [ ] 5.2 Record the harness's usage-limit and rate-limit `result` events from a real run as fixtures, and classify them in `Cli.Events` as refused for `:quota` and `:rate_limit` with the reset time; verify `model-access/FR-066/S1` and `S2`; check on the recording whether the harness retries a usage limit past `no_output_deadline_ms/0`, and if it does, read the limit from the stream before the deadline; oracle: matching only `API Error: NNN`, as `result_refusal/1` does now, classifies S1 as a success.
 
 ## 6. Remote
 
@@ -28,6 +29,13 @@
 - [ ] 6.2 Add `mix lagrange.loop mcp` over `Lagrange.Engine.Mcp`, its tools calling the same functions as the commands; verify `coding-loop/FR-009/S1` and `S2`; oracle: naming the product's project MCP settings in the coder's `:mcp_config` lets the coder list the answer tool and fails S2.
 - [ ] 6.3 Run `on_wait` with the waiting run as JSON on standard input, logging a failure as a run event; verify `coding-loop/FR-010/S1` and `S2`; oracle: raising on a non-zero exit stops the loop and fails S2.
 
-## 7. Gates
+## 7. Limits
 
-- [ ] 7.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.
+- [ ] 7.1 Add `pause`, `resume` and `--all`, taking effect between steps like `stop` and keeping the loop's process; verify `coding-loop/FR-011/S1`, `S2` and `S3`.
+- [ ] 7.2 Add `limits` with the turns-at-once limit and the token window, counted from each coder turn's reported usage; first check whether an engine run waiting on a gate gives back its admission slot, and ride on `concurrent_run_cap` only if it does; verify `coding-loop/FR-012/S1`, `S2` and `S3`; oracle: checking the limits inside a turn cuts it short and fails S3.
+- [ ] 7.3 Turn a `:rate_limit` or `:quota` refusal into a machine-wide wait until the reset time or `limit_wait`, outside the repair bound, then resume the refused session; verify `coding-loop/FR-013/S1`, `S2` and `S3`; oracle: treating the refusal as a failed check spends a repair and fails S1.
+- [ ] 7.4 Decide commands one at a time per run in the loop's database, refuse a late answer and a second start, and log each command's source; verify `coding-loop/FR-014/S1` and `S2`; oracle: deciding an answer without the row lock resumes the coder twice and fails S1.
+
+## 8. Gates
+
+- [ ] 8.1 Run `mix precommit` and `openspec validate run-a-change-through-a-coding-loop --strict`.

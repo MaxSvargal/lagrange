@@ -136,8 +136,9 @@ nothing of a run SHALL live on the machine a person drives it from.
 `mix lagrange.loop mcp` SHALL serve the loop over MCP on standard input
 and output, so a person's agent chat can start it over SSH without an
 open port. Its tools SHALL be the loop's commands and no more: start a
-change, list loops and runs, read a run's log, answer an ask, and stop a
-loop; each SHALL do what the command line does. A coder's session SHALL
+change, list loops and runs, read a run's log, answer an ask, pause and
+resume, show and set the limits, and stop a loop; each SHALL do what the
+command line does. A coder's session SHALL
 NOT reach this server.
 
 #### Scenario: a chat answers an ask {#coding-loop/FR-009/S1}
@@ -166,3 +167,100 @@ missing command SHALL be a run event and SHALL NOT stop the loop.
 - **GIVEN** `on_wait` set to a command that exits non-zero
 - **WHEN** a task parks on a spent bound
 - **THEN** the log holds the failure as a run event, and the next open task's run starts
+
+### Requirement: `coding-loop/FR-011` — a paused loop finishes its turn and starts nothing
+
+`mix lagrange.loop pause LOOP` SHALL let the step in progress and its
+check complete and start no next step until `mix lagrange.loop resume
+LOOP`; `pause --all` and `resume --all` SHALL do the same for every loop
+on the machine. A paused loop SHALL stay running in `status`, marked
+paused with who paused it and when, keep its runs, worktrees and coder
+sessions, and go on where it stopped without `--from`. Pausing a paused
+loop and resuming a running one SHALL change nothing.
+
+#### Scenario: a pause mid-turn {#coding-loop/FR-011/S1}
+- **GIVEN** a detached loop whose task 1.2 is in a coder turn and whose task 1.3 is open
+- **WHEN** a person pauses that loop
+- **THEN** the turn and its check complete, no run starts for 1.3, and `status` shows the loop paused by that person
+
+#### Scenario: a resume {#coding-loop/FR-011/S2}
+- **GIVEN** the loop paused after task 1.2 passed
+- **WHEN** a person resumes it
+- **THEN** the run for task 1.3 starts on the same branch, with no `--from`
+
+#### Scenario: every loop at once {#coding-loop/FR-011/S3}
+- **GIVEN** two loops on two products on one machine, both running
+- **WHEN** a person runs `pause --all` and then `pause --all` again
+- **THEN** both loops are paused once, and `log` holds one pause event for each
+
+### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
+
+`mix lagrange.loop limits` SHALL show and set the machine's limits: the
+most coder turns that run at once, and the most tokens the machine's
+coder turns may spend in a rolling window of a set length. The loop SHALL
+start a coder turn only when every limit leaves room, and otherwise wait,
+marked in `status` with the limit that holds it. A limit SHALL never cut
+short a turn in progress. Tokens SHALL be counted from the usage each
+coder turn reports; a turn that reports none SHALL be a run event, and
+`status` SHALL show that window's count as incomplete. An unset limit
+SHALL show as none, not as a number.
+
+#### Scenario: one turn at a time {#coding-loop/FR-012/S1}
+- **GIVEN** the limit of turns at once set to 1, and two loops on two changes
+- **WHEN** both have an open task
+- **THEN** one coder turn runs, the other loop's `status` names the turn limit, and its turn starts when the first turn ends
+
+#### Scenario: the window spent {#coding-loop/FR-012/S2}
+- **GIVEN** a token limit of 100000 per 5 hours, and coder turns in the last 5 hours that reported 100000 tokens
+- **WHEN** a task's check fails and its repair is next
+- **THEN** the repair waits, `status` names the token limit and when the window next has room, and the repair starts then in the same coder session
+
+#### Scenario: a turn in progress {#coding-loop/FR-012/S3}
+- **WHEN** the window's count crosses the token limit while a coder turn runs
+- **THEN** the turn and its check complete, and only the next turn waits
+
+### Requirement: `coding-loop/FR-013` — a spent subscription pauses the machine, it does not fail the task
+
+When a coder turn ends refused for `:rate_limit` or `:quota`
+(`model-access/FR-066`), the loop SHALL NOT count the turn against the
+task's repair bound and SHALL NOT end as harness fault. It SHALL pause
+every loop on the machine until the refusal's reset time, or for the
+configured `limit_wait` when the refusal names none, run `on_wait` with
+the reason and the time it resumes, and then resume the refused turn's
+coder session.
+
+#### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
+- **GIVEN** a task whose first check failed
+- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
+- **THEN** the loop waits until 18:00 with the task's repair count unchanged, `on_wait` received the reason and 18:00, and at 18:00 the repair resumes the same coder session
+
+#### Scenario: the other loops on the machine {#coding-loop/FR-013/S2}
+- **GIVEN** two loops on one machine
+- **WHEN** a coder turn of the first is refused for `:quota`
+- **THEN** the second starts no coder turn until the same reset time, and its turn in progress completes
+
+#### Scenario: no reset time {#coding-loop/FR-013/S3}
+- **GIVEN** `limit_wait` set to 30 minutes
+- **WHEN** a coder turn is refused for `:rate_limit` with no reset time
+- **THEN** the loops wait 30 minutes and then resume the refused session
+
+### Requirement: `coding-loop/FR-014` — several chats drive one loop without a race
+
+Commands from several chats and terminals at once SHALL be decided
+against the loop's database, one at a time per run. The first answer to
+an ask SHALL resume the run, and each later answer SHALL be refused
+naming the answer that won. A `run` of a change that has a live loop SHALL
+be refused naming that loop. `pause`, `resume`, `stop` and `limits` SHALL
+leave the same state however many times and from however many chats they
+arrive. Each command SHALL be a run event naming whether it came from the
+command line or the MCP server.
+
+#### Scenario: two answers at once {#coding-loop/FR-014/S1}
+- **GIVEN** a run waiting on an ask, and two chats connected to `mix lagrange.loop mcp`
+- **WHEN** both call the answer tool for that run at the same moment
+- **THEN** the coder resumes once with one answer, the other call is refused naming it, and `log` holds one answer
+
+#### Scenario: a second start {#coding-loop/FR-014/S2}
+- **GIVEN** a live loop on change C
+- **WHEN** another chat starts change C
+- **THEN** the start is refused naming the live loop, and no second worktree exists

@@ -34,7 +34,9 @@ verification bound is terminal (`declaration.ex:114`).
 RESHER's owner asked on 2026-11-04 that the loop be a Lagrange library for
 products on the platform, not a tool for every stack, and that it run only
 through the agent CLI. The same day the owner asked that it run on a server
-too, driven from the owner's own machine and from the owner's agent chat.
+too, driven from the owner's own machine and from the owner's agent chat,
+and that the owner's chats be able to pause and limit the loop so its
+coders stay within the owner's agent subscription.
 
 ## What Changes
 
@@ -74,6 +76,15 @@ too, driven from the owner's own machine and from the owner's agent chat.
   coder's session never reaches it. A run that starts waiting on a person
   runs the product's `on_wait` command, so the person hears of it
   without watching.
+- **The loop stays within a subscription.** `pause` and `resume` hold a
+  loop between steps without ending it. `limits` sets how many coder
+  turns run at once on the machine and how many tokens they may spend in
+  a rolling window; a limit holds the next turn, never the current one. A
+  turn the subscription refuses pauses every loop on the machine until
+  the reset time and spends no repair, and `:delegated_cli` learns to read
+  the harness's usage-limit message as that refusal. Several chats may
+  drive one loop at once: the loop's database decides each command, so a
+  second answer to an ask is refused, not applied.
 - Engine: a flow may park on a spent verification bound
   (`engine/FR-561`). The loop's gate kinds declare `expires?: false`, so a
   task waits on a person as long as it takes.
@@ -91,6 +102,8 @@ too, driven from the owner's own machine and from the owner's agent chat.
 - A hosted loop for other people's repositories, or its billing.
 - A chat that runs tasks itself. The person's chat drives the loop's
   commands; scheduling, state, grading and bounds stay in the loop.
+- Starting a loop when a change is approved, and planning a change in the
+  loop: the draft `start-a-loop-when-a-change-is-approved`.
 - A web page of runs. `status`, `log` and the MCP server cover it until a
   second product asks.
 - Changing `pawl`. It keeps working for products that use it until they
@@ -100,11 +113,13 @@ too, driven from the owner's own machine and from the owner's agent chat.
 
 ### New Capabilities
 
-- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-010`.
+- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-014`.
 
 ### Modified Capabilities
 
 - `engine`: adds `engine/FR-561` (park on a spent verification bound).
+- `model-access`: adds `model-access/FR-066` (the CLI tier reads a spent
+  subscription as a refusal).
 
 ## Impact
 
@@ -112,7 +127,8 @@ too, driven from the owner's own machine and from the owner's agent chat.
   the worktree, the task picker, the mix tasks, the MCP server, a
   migration for its own database.
 - `packages/lagrange_model_access`: `:delegated_cli` takes a
-  `:setting_sources` option; its default stays `""`.
+  `:setting_sources` option; its default stays `""`. `Cli.Events`
+  classifies the harness's usage-limit result as refused for `:quota`.
 - `packages/lagrange_engine`: `engine/FR-561`.
 - `packages/gatehouse_openspec`: the task picker reads its tree.
 

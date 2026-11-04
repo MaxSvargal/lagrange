@@ -92,6 +92,33 @@ and its OpenSpec change under the engine, and moves the four grading rules
   notification or mail with the secret in the server's environment.
   Alternative: send through `lagrange_kernel` notifications. Rejected:
   it would need a person record in a dev database.
+- **Pause is not stop.** `stop` ends the loop's process and leaves runs
+  for `--from`; `pause` keeps the process and its place, so `resume`
+  needs no run id. Both take effect between steps, for the reason `stop`
+  does: a turn cut in half leaves a worktree no check graded.
+- **Limits are the machine's, not a loop's.** A subscription belongs to
+  the account the coder's CLI is signed in with, and every loop on the
+  machine draws on it, so the turn limit and the token window live in the
+  loop database, one row per machine. A limit is checked before a turn
+  starts: the runner cannot stop a CLI turn halfway without losing it.
+  Tokens come from `Cli.Events.extract_usage/1`, the harness's own count
+  (`:self_reported`), because the subscription's own meter is not
+  readable; the window is a guard set below the real limit, and the
+  refusal below catches what it misses. An unset limit is shown as none,
+  as `metering/FR-005` asks of a cap nobody enforces.
+- **A spent subscription is a wait, not a failure.** Today `result_refusal/1`
+  (`cli/events.ex:724`) reads a refusal only from `API Error: NNN`, so a
+  usage-limit message with `is_error: true` and `subtype: "success"`
+  classifies as `{:ok, :success}`, and the check that follows fails on
+  an unchanged diff and spends a repair. `model-access/FR-066` reads it as
+  `:quota` with the reset time in `retry_after_ms`, and the loop waits the
+  whole machine, since every other turn would be refused the same way.
+- **The loop's database is the one place a command is decided.** Several
+  chats are several MCP servers over several SSH connections, all
+  writing to one database. Each command takes the run's row lock, reads
+  the state and acts or refuses, as `Lagrange.Engine.Cancellation`
+  already does for two cancels (`cancellation.ex`). No chat holds state
+  the loop needs; a chat that closes loses nothing.
 
 ## Reuse record
 
@@ -104,6 +131,11 @@ and its OpenSpec change under the engine, and moves the four grading rules
   why the change depends on it.
 - `lagrange_model_access` `:delegated_cli` and its confinement, including
   `--strict-mcp-config`, which keeps the loop's server from its coders.
+- `Lagrange.Engine.Admission`'s `concurrent_run_cap` for the turn limit,
+  if a run waiting on a gate gives its slot back (task 7.2 checks);
+  otherwise the loop counts its own turns.
+- `Lagrange.ModelAccess.Backend.Refusal` with `:rate_limit`, `:quota` and
+  `retry_after_ms`, already the shape of a provider's refusal.
 - `Lagrange.Engine.Mcp`, the MCP protocol as one pure function, for
   `mix lagrange.loop mcp`; the loop's tools are declared as engine tools.
 - `gatehouse` runs and JSON findings; `gatehouse_openspec`'s tree and task
@@ -124,6 +156,13 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **A chat answers an ask the person did not give.** The answer tool is
   not pre-approved, so the person sees each answer before it goes; the
   answer is a run event with the words sent, and `log` shows it.
+- **The usage-limit message is the harness's wording, not an API.** A new
+  harness version may change it, and the turn would read as a success
+  again. The fixture is recorded from a real run, and a result with
+  `is_error: true` that matches nothing is a run event the person sees.
+- **The token window is an estimate.** The harness's count is not the
+  subscription's meter; a window set too high meets the refusal, which
+  still pauses the machine correctly, only later.
 - **A server holds the product's code and the agent's credentials.** The
   product's own rules decide what may be on it; the loop adds no copy of
   either to the person's machine.
