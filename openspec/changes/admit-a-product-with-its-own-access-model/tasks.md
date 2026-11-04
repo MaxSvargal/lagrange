@@ -21,4 +21,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate admit-a-product-with-its-own-access-model --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate admit-a-product-with-its-own-access-model --strict`.
+  Both pass; package_tests warns that two tests hold `accounts/FR-056/S1` (the second is the other-tenant refusal).
