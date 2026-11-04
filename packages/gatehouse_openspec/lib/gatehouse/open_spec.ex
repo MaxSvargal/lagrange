@@ -27,6 +27,9 @@ defmodule Gatehouse.OpenSpec do
     are checked; `misfiled_contracts` and `tolerated_contracts` -- globs
     of contract tests filed outside their change, and those let stand.
   * `mutate` -- the command a survivor's task names.
+  * `proposed_contract` -- the path, relative to a change folder, where a
+    draft keeps its contract before approval; `nil`, a draft has none
+    (`verification/FR-1024`).
   """
 
   @behaviour Gatehouse.Config.Section
@@ -50,7 +53,8 @@ defmodule Gatehouse.OpenSpec do
     graders: nil,
     misfiled_contracts: [],
     tolerated_contracts: [],
-    mutate: "mix gatehouse.mutate"
+    mutate: "mix gatehouse.mutate",
+    proposed_contract: nil
   ]
 
   @impl true

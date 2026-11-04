@@ -12,10 +12,9 @@ defmodule Gatehouse.OpenSpec.Status do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.Tree
+  alias Gatehouse.OpenSpec.{Metadata, Tree}
 
   @task_line ~r/^\s*- \[(?<box>[ xX])\]/
-  @status_line ~r/^status:[ \t]*(?<status>\S+)[ \t]*$/m
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
   @impl true
@@ -99,30 +98,21 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc "Each change of `tree` with its status, ticked flag and verdict."
   def rows(%Tree{} = tree, settings \\ Gatehouse.OpenSpec.settings()) do
     for change <- tree.changes do
-      status = status_of(change.yaml)
+      status = Metadata.text(change.metadata, "status")
       ticked? = ticked?(change.tasks)
 
-      %{
-        id: change.id,
-        file: change.yaml_path,
-        status: status,
-        ticked?: ticked?,
-        verdict: verdict(status, ticked?, settings)
-      }
+      verdict =
+        if change.metadata_error,
+          do: {:unreadable, change.metadata_error},
+          else: verdict(status, ticked?, settings)
+
+      %{id: change.id, file: change.yaml_path, status: status, ticked?: ticked?, verdict: verdict}
     end
   end
 
   @doc "The rows of `tree` whose verdict is not `:ok`."
   def offenders(tree, settings \\ Gatehouse.OpenSpec.settings()),
     do: Enum.reject(rows(tree, settings), &(&1.verdict == :ok))
-
-  @doc "The `status:` a `.openspec.yaml` body states, or `nil` when it states none."
-  def status_of(body) do
-    case Regex.named_captures(@status_line, body) do
-      nil -> nil
-      %{"status" => status} -> status |> String.trim() |> String.trim(~s("))
-    end
-  end
 
   defp ticked?(nil), do: false
 
@@ -166,8 +156,7 @@ defmodule Gatehouse.OpenSpec.Status do
           [row]
 
         status ->
-          path = Path.join(root, row.file)
-          File.write!(path, String.replace(File.read!(path), @status_line, "status: #{status}"))
+          Metadata.put!(Path.join(root, row.file), "status", status)
           []
       end
     end)
@@ -189,6 +178,9 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc "Why `row` fails, in words."
   def reason(row, settings \\ Gatehouse.OpenSpec.settings())
   def reason(%{verdict: :missing}, _settings), do: "no `status:` field"
+
+  def reason(%{verdict: {:unreadable, why}}, _settings),
+    do: "`.openspec.yaml` does not parse as YAML: #{why}"
 
   def reason(%{verdict: :off_vocabulary, status: s}, settings),
     do: "`#{s}` is not a state (was it #{Map.fetch!(settings[:renames], s)}?)"

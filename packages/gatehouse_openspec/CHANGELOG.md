@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Breaking
+
+- `Gatehouse.OpenSpec.Status.status_of/1` is removed: a change's
+  `.openspec.yaml` is read once by the tree with a YAML parser
+  (`Gatehouse.OpenSpec.Metadata`), and each change carries its parsed keys
+  as `metadata` (`verification/FR-1024`).
+
+### Changes
+
+- A requirement id at the start of a heading's title reads with or without
+  backticks (`verification/FR-999`).
+- `tests: [key_tags:]` names the tags a test is keyed by; unset, `subject`
+  then `scenario` (`verification/FR-999`).
+- `.openspec.yaml` is read with a YAML parser, so a block list reads as a
+  list; the status fix writes one key and leaves every other line as it
+  was. `openspec: [proposed_contract:]` names where a draft keeps its
+  contract (`verification/FR-1024`).
+
 - `spec refs` resolves a loaded module only from a beam of the project, its apps or its dependencies. A beam an app the project no longer has left in `_build` no longer resolves a name, so a baseline row is not called resolved when no source defines it (`verification/FR-073`).
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
 - The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a

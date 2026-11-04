@@ -6,7 +6,9 @@
 - [x] 1.2 Add `tests: [key_tags:]` to `Gatehouse.Tests.SuiteChecks`; verify `verification/FR-999/S3`; oracle: the default stays `[:scenario, :subject]`.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/settings.ex -- added `:criterion` to the default `key_tags:`
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_dialect_test.exs -- "without the setting a criterion tag keys nothing"
-- [ ] 1.3 Add `Gatehouse.OpenSpec.Metadata` over `yaml_elixir` (already in `mix.lock`), reading every key and writing one key in place, and `openspec: [proposed_contract:]`; move `Status` and `Tree` onto it; verify `verification/FR-1024/S1` and `S2`; oracle: writing the file back from the parsed map drops S1's comment.
+- [x] 1.3 Add `Gatehouse.OpenSpec.Metadata` over `yaml_elixir` (already in `mix.lock`), reading every key and writing one key in place, and `openspec: [proposed_contract:]`; move `Status` and `Tree` onto it; verify `verification/FR-1024/S1` and `S2`; oracle: writing the file back from the parsed map drops S1's comment.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex -- wrote `put/3` as a dump of the parsed map with the key set
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_test.exs -- "sets the key and leaves the comment and the other keys byte for byte"
 
 ## 2. Schemas
 
