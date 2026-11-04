@@ -8,6 +8,8 @@
 - [ ] 2.1 Run the prebuilt writer after `Gatehouse.Maintain`'s `deps.update`; verify `testing/FR-938/S2`; oracle: the maintenance commit's tree passes `prewarm_lock`.
 - [ ] 2.2 Carry shared versions in `mix lagrange.upgrade`, then rewrite the prebuilt lock; verify `platform/FR-108/S1`–`S3`; oracle: a fixture product at ecto 3.14.2 upgraded to a fixture ref at 3.14.3.
 
+- [ ] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
+
 ## 3. Static steps stay independent
 
 - [ ] 3.1 Add the edge check to `mix gates.check`; verify `testing/FR-939/S2`, then `testing/FR-939/S1` over Lagrange's own prepush list with two injected static failures; oracle: the check fails on a list with one added `needs:` edge.

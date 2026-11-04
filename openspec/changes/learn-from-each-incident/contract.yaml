@@ -1,0 +1,79 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1013/S1
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1013/S2
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1013/S3
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1013/S4
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1013/S5
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1013/S6
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1014/S1
+    test: test/host_deploy_lessons_test.exs
+    app: lagrange_host
+  - id: verification/FR-1014/S2
+    test: test/host_deploy_lessons_test.exs
+    app: lagrange_host
+  - id: verification/FR-1014/S3
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1015/S1
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1015/S2
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1015/S3
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1015/S4
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1015/S5
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1016/S1
+    test: test/gatehouse/open_spec/lessons_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1016/S2
+    test: test/gatehouse/open_spec/lessons_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1016/S3
+    test: test/gatehouse/open_spec/lessons_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1016/S4
+    test: test/gatehouse/lessons_test.exs
+    app: gatehouse
+  - id: verification/FR-1017/S1
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1017/S2
+    test: test/mix/tasks/lagrange_lessons_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1018/S1
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1018/S2
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1018/S3
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1018/S4
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec

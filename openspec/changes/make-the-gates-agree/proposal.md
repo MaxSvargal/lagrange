@@ -5,6 +5,7 @@ The gates disagree about who writes a lock. Axonn's prewarm audit told an agent 
 ## What Changes
 
 - **A lock has one writer, and every printed fix names it.** The dependency audit's fix for an advisory in the prewarm lock is the prewarm lock writer, which gains `--update <package>`. `mix lagrange.maintain`'s `deps.update` step regenerates the prewarm lock with it.
+- **A generated file has one writer too.** A gate step reruns the writer of each generated file a diff touches and fails when its output differs from the committed file, naming the writer. The prebuilt lock's `prewarm_lock` and the codemap's check become rows of one table, and a product registers its own generated files there.
 - **One dependency audit over every lock.** `deps.audit` reads every git-tracked `mix.lock`, the prewarm template's included, and names the lock with each finding. Axonn's `mix sandbox.prewarm_audit` becomes redundant.
 - **A pin bump carries the platform's versions.** `mix lagrange.upgrade` moves a dependency the product shares with the new ref up to the ref's version when the product's requirement allows it, then regenerates the product's prewarm lock.
 - **Cheap checks never wait on each other.** A push gate's static steps need only `compile`; a check over the gate list fails an edge between two static steps. Only test stages wait on the static steps.
@@ -18,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: lock writers in printed fixes, the audit's lock coverage, static step independence, and the push hook's recorded pass.
+- `testing`: lock writers in printed fixes, a hand edit to any generated file, the audit's lock coverage, static step independence, and the push hook's recorded pass.
 - `platform`: what `mix lagrange.upgrade` carries into a product's locks.
 
 ## Impact

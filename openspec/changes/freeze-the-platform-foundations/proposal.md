@@ -1,10 +1,11 @@
 ## Why
 
-Four things the platform stands on move under it. Lagrange pins ex_sandbox at `1bd29983`, a commit on the `sandbox-gateway` branch only; a release cut from ex_sandbox's `main` dropped `ExSandbox.Mechanism.Gateway`, and the `v1.10.0` and `v1.11.0` tags there go unused. Thirteen of the last 60 merges into Lagrange's `main` touched a package `CHANGELOG.md`, and this week's landings resolved its `## Unreleased` conflicts by hand. Axonn's promotion ledger names Lagrange test files by path, so a platform cleanup that deleted them broke the product. And 119 citations of the `sandbox` namespace in package code point at requirements no Lagrange spec holds, so the cited-ids ceiling keeps a row for them.
+Four things the platform stands on move under it. Lagrange pins ex_sandbox at `1bd29983`, a commit on the `sandbox-gateway` branch only; a release cut from ex_sandbox's `main` dropped `ExSandbox.Mechanism.Gateway`, and two tags cut there, `v1.10.0` and `v1.11.0`, lacked the gateway entirely and were deleted. The pinned ref sits in no release tag (`git tag --contains 1bd29983` in a fresh fetch of ex_sandbox prints nothing; its tags run `v1.0.0` to `v1.9.0`). Thirteen of the last 60 merges into Lagrange's `main` touched a package `CHANGELOG.md`, and this week's landings resolved its `## Unreleased` conflicts by hand. Axonn's promotion ledger names Lagrange test files by path, so a platform cleanup that deleted them broke the product. And 119 citations of the `sandbox` namespace in package code point at requirements no Lagrange spec holds, so the cited-ids ceiling keeps a row for them.
 
 ## What Changes
 
 - **A git pin sits on its release line.** A gate reads each git-pinned dependency's ref and fails when no branch the pin's row names holds it. ex_sandbox's row names `sandbox-gateway` as debt with an owner and an end date until ex_sandbox's `main` holds the gateway mechanism, then names `main`.
+- **A git pin sits in a release tag.** The same gate fails a ref that no release tag of the dependency holds, so a pin cannot rest on an untagged commit and a tag that lacks the pinned code does not count. ex_sandbox's row carries this as debt with the branch debt, until its release is tagged.
 - **ex_sandbox merges `sandbox-gateway` into `main`** and cuts a release from it. That work lands in FoundryStack/ex_sandbox; this change states the consumer's requirement and moves the pin.
 - **Changelog entries merge without a hand edit.** A package changelog's unreleased entries from two branches merge, both kept, and the changelog's readers see the result unchanged.
 - **A promotion ledger row that points outside its repository names a scenario id**, not a path. Lagrange checks that each id its specs hold is keyed by a live test, so a moved or renamed test file breaks no product.
@@ -18,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: where a git-pinned dependency's ref must live.
+- `platform`: where a git-pinned dependency's ref must live, on a branch and in a release tag.
 - `testing`: changelog merges, promotion ledger references and the cited-ids ceiling.
 
 Task 3.1 adds a `hosting` delta holding the adopted requirements, and lists `hosting` here when it does.
@@ -50,4 +51,4 @@ Task 3.1 adds a `hosting` delta holding the adopted requirements, and lists `hos
 - Reelsberry: takes the ex_sandbox ref and the changelog readers through its Lagrange pin.
 
 Cost: one gate step and its TSV, an id form for ledger rows, a `.gitattributes` line.
-Escape hatch: a pin row may name any branch with an owner and an end date; a ledger row inside its own repository may keep a path.
+Escape hatch: a pin row may name any branch, or waive the tag, with an owner and an end date; a ledger row inside its own repository may keep a path.
