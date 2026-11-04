@@ -231,7 +231,7 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   end
 
   @doc """
-  Sends the run `run_id` the signal `name` with `payload` (`agents/FR-465`).
+  Sends the run `run_id` the signal `name` with `payload` (`engine/FR-547`).
   A run already over refuses it with `:run_finished` and its state
   (`engine/FR-547`).
   """

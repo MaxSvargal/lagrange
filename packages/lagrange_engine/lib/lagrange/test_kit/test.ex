@@ -213,7 +213,7 @@ if Mix.env() == :test do
       Report.read(run.id, scope)
     end
 
-    @doc "Sends the report's run the signal `name` and drives it on; a run already over drops it (`agents/FR-465`)."
+    @doc "Sends the report's run the signal `name` and drives it on; a run already over drops it (`engine/FR-547`)."
     @spec signal(Report.t(), atom(), map()) :: Report.t()
     def signal(%Report{run: run, scope: scope}, name, payload) do
       case AgentRuns.signal(run.id, name, payload, scope: scope) do
