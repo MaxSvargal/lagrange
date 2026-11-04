@@ -81,7 +81,10 @@ defmodule Lagrange.Engine.Profiles.Context do
             run_id: nil,
             attempt: 1,
             first_reader?: false,
-            registry: :ok
+            registry: :ok,
+            sends: [],
+            residency: nil,
+            candidates: nil
 
   @type t :: %__MODULE__{
           layers: [Lagrange.Engine.Profiles.LoadedLayer.t()],
@@ -94,7 +97,10 @@ defmodule Lagrange.Engine.Profiles.Context do
           run_id: String.t() | nil,
           attempt: pos_integer(),
           first_reader?: boolean(),
-          registry: :ok | :unavailable
+          registry: :ok | :unavailable,
+          sends: [atom()],
+          residency: %{atom() => [atom()]} | nil,
+          candidates: %{atom() => [map()]} | nil
         }
 
   @doc "A context with no registry: every value is the shipped default."
@@ -115,7 +121,9 @@ defmodule Lagrange.Engine.Profiles.Resolved do
       plan's cap, else the shipped default;
     * `provenance` -- field name => `%Source{}`;
     * `registry` -- the context's, so the manifest can say it was
-      unavailable.
+      unavailable;
+    * `refusal` -- `{:no_resident_provider, details}` when no binding in
+      the residency is left (`model-access/FR-064`), else `nil`.
   """
   @moduledoc tier: :internal
 
@@ -137,7 +145,8 @@ defmodule Lagrange.Engine.Profiles.Resolved do
     attempt: 1,
     backend: :delegated_cli,
     provenance: %{},
-    registry: :ok
+    registry: :ok,
+    refusal: nil
   ]
 
   @type t :: %__MODULE__{}

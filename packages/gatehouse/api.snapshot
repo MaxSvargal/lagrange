@@ -86,9 +86,6 @@ fun Gatehouse.BoundaryOptOuts.app_dirs/1
 fun Gatehouse.BoundaryOptOuts.baseline_path/0
 fun Gatehouse.BoundaryOptOuts.baseline_path/1
 fun Gatehouse.BoundaryOptOuts.counts/2
-fun Gatehouse.BoundaryOptOuts.lowered/2
-fun Gatehouse.BoundaryOptOuts.main/1
-fun Gatehouse.BoundaryOptOuts.main/2
 fun Gatehouse.BoundaryOptOuts.measure/1
 fun Gatehouse.BoundaryOptOuts.measure_at/2
 fun Gatehouse.BoundaryOptOuts.read/1
@@ -177,6 +174,7 @@ fun Gatehouse.DocRules.citation/1
 fun Gatehouse.DocRules.docs/0
 fun Gatehouse.DocRules.docs/1
 fun Gatehouse.DocRules.findings/2
+fun Gatehouse.DocRules.findings/3
 fun Gatehouse.DocRules.forbidden/0
 fun Gatehouse.DocRules.forbidden/1
 fun Gatehouse.DocRules.guard/2
@@ -199,6 +197,7 @@ fun Gatehouse.DocRules.rule_count/1
 fun Gatehouse.DocRules.rules/1
 fun Gatehouse.DocRules.settings/0
 fun Gatehouse.DocRules.settings/1
+fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
@@ -279,7 +278,6 @@ fun Gatehouse.Memory.baseline/0
 fun Gatehouse.Memory.baseline/1
 fun Gatehouse.Memory.last/0
 fun Gatehouse.Memory.last/1
-fun Gatehouse.Memory.merged/2
 fun Gatehouse.Memory.over/2
 fun Gatehouse.Memory.record/2
 fun Gatehouse.Memory.record_unit/3
@@ -583,6 +581,8 @@ module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
+module Gatehouse.Bookkeeping.Debt
+module Gatehouse.Bookkeeping.DebtInit
 module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryCoverage
 module Gatehouse.BoundaryOptOuts
@@ -611,6 +611,7 @@ module Gatehouse.Graph.Baseline
 module Gatehouse.Graph.Contexts
 module Gatehouse.Graph.Layers
 module Gatehouse.Graph.Migrations
+module Gatehouse.Graph.Ranks
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Graph.Surface
@@ -683,6 +684,7 @@ module Mix.Tasks.Gatehouse.Codemap
 module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.Complexity
 module Mix.Tasks.Gatehouse.Connection
+module Mix.Tasks.Gatehouse.Debt.Init
 module Mix.Tasks.Gatehouse.Deprecations
 module Mix.Tasks.Gatehouse.DepsAudit
 module Mix.Tasks.Gatehouse.DocRules

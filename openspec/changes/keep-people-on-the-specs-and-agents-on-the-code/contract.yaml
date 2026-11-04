@@ -19,9 +19,6 @@ scenarios:
   - id: verification/FR-1008/S4
     test: test/gatehouse/open_spec/approve_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1008/S5
-    test: test/gatehouse/open_spec/approve_test.exs
-    app: gatehouse_openspec
   - id: verification/FR-1009/S1
     test: test/gatehouse/open_spec/status_agent_test.exs
     app: gatehouse_openspec

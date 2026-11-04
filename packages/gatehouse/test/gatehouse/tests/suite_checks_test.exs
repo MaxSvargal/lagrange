@@ -93,6 +93,24 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
       assert detail =~ ~s|a_test.exs:4 "one"|
     end
 
+    @tag scenario: "verification/FR-1001/S1"
+    test "a tree with no test is reported as read 0 tests, not passed", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "test"))
+
+      assert [%{report: true, detail: detail}] = SuiteChecks.findings(dir, :overlap)
+      assert detail =~ "read 0 tests under test/"
+
+      put(dir, "test/a_test.exs", """
+      defmodule A.ATest do
+        use ExUnit.Case
+        @tag subject: "one"
+        test "one", do: :ok
+      end
+      """)
+
+      assert SuiteChecks.findings(dir, :overlap) == []
+    end
+
     test "a local path, a private address and a credential are each named", %{tmp_dir: dir} do
       put(dir, "test/leak_test.exs", """
       # /Users/someone/project

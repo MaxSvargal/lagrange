@@ -33,12 +33,6 @@ design over its limit ends with.
   `mix gatehouse_openspec.install` writes `design_bytes: 49_152` (48 KB), a quarter
   above Lagrange's largest open design, so the first new design does not
   overflow a limit set at today's measure.
-- Bytes inside a generated region do not count toward the limit.
-- A design may hold `<!-- inventory:start source=<name> -->` regions.
-  `mix gatehouse.openspec.inventory` fills each region from a source module
-  the product names, and `--check` reports a region that is out of date.
-- The obligation lock and the rule check already skip generated regions.
-  `inventory` joins `gates` and `ash-derived` in their region pattern.
 
 ## Non-Goals
 
@@ -58,24 +52,19 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-994` (design bytes reported),
-  `verification/FR-995` (generated regions do not count) and
-  `verification/FR-996` (inventory regions are generated and checked).
+- `verification`: adds `verification/FR-994` (design bytes reported).
 
 ## Impact
 
-- `packages/gatehouse_openspec`: `SpecBytes` gains designs, and one new task
-  and a source behaviour are added.
-- `packages/gatehouse`: `DocRules` adds `inventory` to its region pattern.
+- `packages/gatehouse_openspec`: `SpecBytes` gains designs.
 - Products: a product with no `design_bytes:` setting sees nothing new.
 
 ## Consumers
 
-- RESHER: `openspec/changes/*/design.md`, whose resource and action tables
-  become inventory regions filled from its Ash domains.
+- RESHER: `openspec/changes/*/design.md`, whose size is reported against
+  the limit.
 - axonn: `apps/axonn/dev/mix_tasks/openspec.ash.sync.ex` already fills
-  `ash-derived` regions. It can register its renderer as an inventory
-  source.
+  `ash-derived` regions in its living specs, where the inventories belong.
 
-Cost: one setting, one task and one behaviour with a single callback.
-Escape hatch: without `design_bytes:` and without a region, nothing runs.
+Cost: one setting.
+Escape hatch: without `design_bytes:`, nothing runs.

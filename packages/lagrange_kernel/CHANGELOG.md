@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Port.AgentRuns.signal/4`, touching only the files that make one (`engine/FR-547`). A signal to a run already over now answers `{:error, %Refused{reason: :run_finished}}` where it answered `:ok`.
+- The `lagrange_platform` and `lagrange_fonts` packages are gone. The upgrade replaces a product's `lagrange_platform` dependency with `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, each it does not list yet, in the line's own options and path style (`platform/FR-125`). A product that bumps its pin by hand makes that edit itself.
 - `ash_authentication` is 4.15.1, closing EEF-CVE-2026-110826: a password change through `change_password`, or any other non-atomic update, now ends every session the account held, the caller's among them (`accounts/FR-026`). A reset already did.
 - The upgrade adds `{:"restated deps", LagrangeGen.RestatedDeps.Check}` to the product's `precommit` gate (`platform/FR-105`). It fails on a dependency the product's `mix.exs` pins that a Lagrange package declares: delete the line, and add the app to `extra_applications` if the product calls it.
 - `mix lagrange.host.playbook` writes the `provisioner_role` of the `names` section as `lagrange_provisioner_role` (`deployment/FR-199`). Declare the name, regenerate, and remove any `lagrange_provisioner_role` host variable.

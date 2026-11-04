@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix igniter.install gatehouse_openspec"
     @moduledoc """
     Adds the OpenSpec process to a project with an `openspec/` tree: the gates of `mix gatehouse.install`, the
-    `openspec:` section, an `openspec` step on `prepush`, the `openspec.check`
+    `openspec:` section with a `design_bytes:` limit, an `openspec` step on `prepush`, the `openspec.check`
     alias and the schema link on `mix setup`. Without a tree it changes nothing.
 
     ```bash
@@ -60,6 +60,13 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
                zipper,
                [:openspec],
                [root: "openspec", trees: ["."]],
+               &{:ok, &1}
+             ),
+           {:ok, zipper} <-
+             Keyword.put_in_keyword(
+               zipper,
+               [:openspec, :design_bytes],
+               Sourceror.parse_string!("49_152"),
                &{:ok, &1}
              ) do
         prepush_step(zipper)

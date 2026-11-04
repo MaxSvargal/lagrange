@@ -238,6 +238,8 @@
       "a gate tool: names modules the specs cite, in a mix run",
     "packages/lagrange_admin_kit/lib/lagrange_admin_web/pages.ex" =>
       "names the admin's compiled live resources, a closed set",
+    "packages/lagrange_web_kit/lib/lagrange_web/shell/router/screens.ex" =>
+      "names the screen modules the project's source declares, as the router compiles",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex" =>
       "a generator: names the app's own modules, in a mix run",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex" =>

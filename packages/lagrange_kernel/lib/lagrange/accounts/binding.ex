@@ -16,6 +16,9 @@ defmodule Lagrange.Accounts.Binding do
     * `:not_bound` — nothing in the session named an organization
     * `:tenant_not_found` / `:tenant_suspended` / `:tenant_provisioning` /
       `:tenant_offboarding` — `Lagrange.Scope`'s own, passed through unchanged
+    * `:refused_by_product` / `:password_change_required` — the product's
+      authority answered `admit/2` so (`accounts/FR-060`); asked only after
+      the membership check, and never for an operator
 
   Membership decides only whether a scope may be built; nothing here filters
   data. Every read fails toward refusing, and is authorized as the user, so a
@@ -26,6 +29,7 @@ defmodule Lagrange.Accounts.Binding do
   require Ash.Query
 
   alias Lagrange.Accounts
+  alias Lagrange.Accounts.Authority
   alias Lagrange.Accounts.Telemetry
   alias Lagrange.Accounts.User
   alias Lagrange.Scope
@@ -36,6 +40,8 @@ defmodule Lagrange.Accounts.Binding do
           | :no_memberships
           | :organization_not_chosen
           | :not_bound
+          | :refused_by_product
+          | :password_change_required
           | Scope.scope_error()
 
   @type organization :: %{tenant_id: Ash.UUID.t(), name: String.t(), state: atom()}
@@ -100,7 +106,7 @@ defmodule Lagrange.Accounts.Binding do
   @spec verify(User.t() | nil, Ash.UUID.t() | nil) :: :ok | {:error, refusal()}
   def verify(%User{} = user, tenant_id) when is_binary(tenant_id) do
     if member?(user, tenant_id) do
-      :ok
+      admitted(user, tenant_id)
     else
       refuse(user.id, tenant_id, :not_a_member)
     end
@@ -120,7 +126,7 @@ defmodule Lagrange.Accounts.Binding do
     memberships = memberships(user)
 
     if Enum.any?(memberships, &(&1.tenant_id == tenant_id)) do
-      {:ok, name(memberships)}
+      with :ok <- admitted(user, tenant_id), do: {:ok, name(memberships)}
     else
       refuse(user.id, tenant_id, :not_a_member)
     end
@@ -128,6 +134,19 @@ defmodule Lagrange.Accounts.Binding do
 
   def verify_organizations(user, tenant_id) do
     with :ok <- verify(user, tenant_id), do: {:ok, []}
+  end
+
+  @doc """
+  The message the product's authority refused `user`'s binding to
+  `tenant_id` with (`accounts/FR-060`), or `nil` when it gave none or no
+  longer refuses. Asks `admit/2` again, so the refusal reasons stay atoms.
+  """
+  @spec refusal_message(User.t(), Ash.UUID.t()) :: String.t() | nil
+  def refusal_message(%User{} = user, tenant_id) when is_binary(tenant_id) do
+    case Authority.admit(user, tenant_id) do
+      {:refuse, message} -> message
+      _admitted -> nil
+    end
   end
 
   @doc """
@@ -199,6 +218,18 @@ defmodule Lagrange.Accounts.Binding do
     |> case do
       {:ok, tenants} -> Map.new(tenants, &{&1.id, &1})
       {:error, _reason} -> %{}
+    end
+  end
+
+  # The product's authority, for a member who is not an operator.
+  defp admitted(%User{operator_id: operator_id}, _tenant_id) when not is_nil(operator_id),
+    do: :ok
+
+  defp admitted(user, tenant_id) do
+    case Authority.admit(user, tenant_id) do
+      :admit -> :ok
+      :change_password -> refuse(user.id, tenant_id, :password_change_required)
+      {:refuse, _message} -> refuse(user.id, tenant_id, :refused_by_product)
     end
   end
 

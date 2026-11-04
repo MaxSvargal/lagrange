@@ -531,6 +531,11 @@ msgstr ""
 msgid "Don't show again"
 msgstr ""
 
+#: lib/lagrange_web/screen/action.ex
+#, elixir-autogen, elixir-format
+msgid "Done."
+msgstr ""
+
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
 msgid "Drop the file to attach it to the message"
@@ -1668,6 +1673,11 @@ msgstr ""
 #: lib/lagrange_web/shell/rail/archive.ex
 #, elixir-autogen, elixir-format
 msgid "This cannot be undone. An archived chat can be restored."
+msgstr ""
+
+#: lib/lagrange_web/screen/action.ex
+#, elixir-autogen, elixir-format
+msgid "This could not be done."
 msgstr ""
 
 #: lib/lagrange_web/controllers/export_html/unavailable.html.heex

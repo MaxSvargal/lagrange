@@ -687,7 +687,6 @@ product Lagrange.Engine.Roles.Model.SubAgents.payload/4
 product Lagrange.Engine.Roles.Model.ToolCalls.absorb/3
 product Lagrange.Engine.Roles.Model.Transcript.stream/4
 product Lagrange.Engine.Roles.Model.Transcript.streaming/4
-product Lagrange.Engine.Roles.Model.complete/4
 product Lagrange.Engine.Roles.Model.delegated_attribution/2
 product Lagrange.Engine.Roles.Model.interaction_ref/2
 product Lagrange.Engine.Roles.OutputContract.Key.type/1

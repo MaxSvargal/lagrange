@@ -42,6 +42,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../gatehouse"},
+      {:yaml_elixir, "~> 2.11"},
       {:stream_data, "~> 1.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]

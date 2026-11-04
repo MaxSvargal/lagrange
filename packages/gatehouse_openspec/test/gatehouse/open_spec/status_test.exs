@@ -15,6 +15,8 @@ defmodule Gatehouse.OpenSpec.StatusTest do
             id: "a-change",
             yaml_path: "c/.openspec.yaml",
             yaml: "status: in-progress\n",
+            metadata: %{"status" => "in-progress"},
+            metadata_error: nil,
             tasks_path: "c/tasks.md",
             tasks: tasks
           }
@@ -60,9 +62,14 @@ defmodule Gatehouse.OpenSpec.StatusTest do
     end
   end
 
+  defp status_of(body) do
+    {:ok, metadata} = Gatehouse.OpenSpec.Metadata.parse(body)
+    Gatehouse.OpenSpec.Metadata.text(metadata, "status")
+  end
+
   describe "the field is present" do
     test "a body with no status: line states none" do
-      assert Status.status_of("id: narrate-the-wait\nblast_radius: small\n") == nil
+      assert status_of("id: narrate-the-wait\nblast_radius: small\n") == nil
     end
 
     test "a missing field is its own verdict, not a default" do
@@ -71,11 +78,11 @@ defmodule Gatehouse.OpenSpec.StatusTest do
     end
 
     test "the quotes a YAML author may write around it are not part of it" do
-      assert Status.status_of(~s(status: "in-progress"\n)) == "in-progress"
+      assert status_of(~s(status: "in-progress"\n)) == "in-progress"
     end
 
     test "a later line does not hide it, nor a leading one shadow a later field" do
-      assert Status.status_of("id: x\nstatus: verified\nautonomy: high\n") == "verified"
+      assert status_of("id: x\nstatus: verified\nautonomy: high\n") == "verified"
     end
   end
 

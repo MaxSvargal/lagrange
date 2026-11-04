@@ -17,6 +17,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     it in `mix precommit`. An `extensions` section names the default
     extensions it omits in `leaves_out` (`platform/FR-072`). The product moves to the one
     connection: `Lagrange.Product.Upgrade.Connection` holds what that rewrites.
+    A dependency on the removed `lagrange_platform` becomes one on each package it
+    re-exported that the `mix.exs` does not list yet (`platform/FR-125`).
     A run signal goes through `Lagrange.Engine.Port.AgentRuns.signal/4`
     (`engine/FR-547`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
@@ -76,6 +78,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"3d575dda", &Upgrade.leave_out_defaults/1},
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
+          {"63757e74", &Upgrade.replace_removed_packages/1},
           {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal)}
         ],
         checkout

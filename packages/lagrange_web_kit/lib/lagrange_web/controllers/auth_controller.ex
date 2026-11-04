@@ -97,7 +97,12 @@ defmodule LagrangeWeb.AuthController do
   end
 
   # only a password sign-in leads to the passkey offer.
-  defp offer_passkey(conn, {:password, :sign_in}), do: put_session(conn, "offer_passkey", true)
+  defp offer_passkey(conn, {:password, :sign_in}) do
+    if Lagrange.Accounts.SignIn.method?(:passkey),
+      do: put_session(conn, "offer_passkey", true),
+      else: delete_session(conn, "offer_passkey")
+  end
+
   defp offer_passkey(conn, _activity), do: delete_session(conn, "offer_passkey")
 
   # The two arrivals that admit a visit a tab may be waiting for -- a confirmed
@@ -362,6 +367,7 @@ defmodule LagrangeWeb.AuthController do
     # Emitted before `clear_session/2`, which is what takes the user
     # off the connection.
     Telemetry.session_ended(user && user.id)
+    ended_binding(user, get_session(conn, "tenant_id"))
 
     conn
     # ⚠️ `:lagrange_kernel`, the app whose `ash_domains` hold `Lagrange.Accounts`.
@@ -377,6 +383,10 @@ defmodule LagrangeWeb.AuthController do
     |> put_flash(:info, "You are now signed out")
     |> redirect(to: return_to)
   end
+
+  defp ended_binding(nil, _tenant_id), do: :ok
+  defp ended_binding(_user, nil), do: :ok
+  defp ended_binding(user, tenant_id), do: Telemetry.binding_ended(user.id, tenant_id, :sign_out)
 
   # Whether a refusal was for an unconfirmed address, at any depth. Searched
   # rather than matched for the reason the register clause gives.

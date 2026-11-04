@@ -75,6 +75,26 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     ])
   end
 
+  # The names of the archived changes: the `change` column of the index,
+  # or, with no index, the archive's folder names less their date prefix.
+  @doc false
+  @spec changes(Path.t()) :: [String.t()]
+  def changes(root) do
+    full = Path.join(root, path(root))
+
+    cond do
+      File.exists?(full) -> full |> File.read!() |> names()
+      File.dir?(Path.dirname(full)) -> root |> render() |> names()
+      true -> []
+    end
+  end
+
+  defp names(text) do
+    for line <- text |> String.split("\n", trim: true) |> Enum.drop(1),
+        [_date, change | _] = String.split(line, "\t"),
+        do: change
+  end
+
   @doc "Writes the index from the archive."
   @spec write(Path.t()) :: :ok
   def write(root), do: File.write!(Path.join(root, path(root)), render(root))

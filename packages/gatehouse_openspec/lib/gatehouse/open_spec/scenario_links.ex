@@ -2,8 +2,10 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   @moduledoc """
   Which spec scenarios a live test links, which test keys name nothing
   (`testing/FR-016`, `testing/FR-017`). Reads specs, the `trees:` test
-  trees and their `source_dirs:` as text; nothing is compiled. A scenario
-  no test keys yet may take a row in the `unlinked:` baseline.
+  trees and their `source_dirs:` as text; nothing is compiled. A test's key
+  is the first of the `tests: [key_tags:]` it holds (`verification/FR-999`). A scenario
+  no test keys yet may take a row in the `unlinked:` baseline. Reading no
+  scenario, or no keyed test, is an advisory finding (`verification/FR-1001`).
   """
   @moduledoc tier: :public
 
@@ -12,7 +14,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   alias Gatehouse.Finding
 
   @anchor ~r/\{#([^}\s]+)\}/
-  @requirement ~r/^#+\s*Requirement:\s*`([^`]+)`/
+  @requirement ~r/^#+\s*Requirement:\s*(?:`([^`]+)`|(\S.*))/
   @scenario_heading ~r/^#+\s*Scenario:/
   @scenario_suffix ~r{/S\d+$}
   @id_shape ~r{^(?:[a-z0-9][a-z0-9-]*/)+(?:FR-\d+[a-z]?|[a-z0-9-]+/S\d+)(?:/|$)|^\d+-FR-\d+}
@@ -74,7 +76,23 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
     keyed = key_findings(tests, known, defs)
     if cache?, do: Gatehouse.SourceCache.save()
-    unlinked ++ stale ++ baselined_linked ++ keyed
+    read_none(settings, known, tests, unlinked) ++ unlinked ++ stale ++ baselined_linked ++ keyed
+  end
+
+  # An unlinked finding already says no test keys its scenario, and fails.
+  defp read_none(settings, known, tests, unlinked) do
+    trees = Enum.join(settings[:trees], ", ")
+
+    none =
+      [
+        {MapSet.size(known.scenarios) == 0, Path.join(settings[:root], "specs"),
+         "read 0 scenarios: no spec holds a scenario anchor"},
+        {unlinked == [] and Enum.all?(tests, &(&1.keys == nil)), nil,
+         "read 0 keyed tests under #{trees}"}
+      ]
+
+    for {true, file, message} <- none,
+        do: %{finding(:read_none, file, nil, message) | advisory: true}
   end
 
   @doc """
@@ -297,13 +315,22 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   defp requirement_row({:requirement, id}), do: {:requirement, id}
 
+  defp heading_requirement([_, quoted]), do: [{:requirement, quoted}]
+
+  defp heading_requirement([_, "", title]) do
+    case Gatehouse.OpenSpec.Ids.leading_id(title) do
+      nil -> []
+      id -> [{:requirement, id}]
+    end
+  end
+
   defp heading_ids(text, file, line) do
     cond do
       Regex.match?(@scenario_heading, text) ->
         for [_, id] <- Regex.scan(@anchor, text), do: {:scenario, id, file, line}
 
       match = Regex.run(@requirement, text) ->
-        [{:requirement, Enum.at(match, 1)}]
+        heading_requirement(match)
 
       true ->
         []
@@ -486,8 +513,14 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   # -- test trees ------------------------------------------------------------
 
   defp tests(root, settings, cache?) do
+    key_tags = Gatehouse.Tests.Settings.get(root).key_tags
+
     for dir <- app_dirs(root, settings),
-        test <- Gatehouse.Tests.SuiteChecks.tests(Path.join(root, dir), cache: cache?),
+        test <-
+          Gatehouse.Tests.SuiteChecks.tests(Path.join(root, dir),
+            cache: cache?,
+            key_tags: key_tags
+          ),
         do: %{test | file: if(dir == ".", do: test.file, else: Path.join(dir, test.file))}
   end
 end

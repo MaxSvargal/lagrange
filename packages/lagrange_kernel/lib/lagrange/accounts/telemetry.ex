@@ -13,6 +13,7 @@ defmodule Lagrange.Accounts.Telemetry do
   | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
+  | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason` |
   | `[:lagrange, :accounts, :organization, :created]` | an account **founded** an organization | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :existing]` | a re-submission returned one already founded | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :refused]` | a creation was refused, with a reason | `user_id`, `reason` |
@@ -111,6 +112,21 @@ defmodule Lagrange.Accounts.Telemetry do
   end
 
   @doc """
+  A bound session left its organization (`accounts/FR-063`).
+
+  `reason` is `:sign_out`, `:switch` (the session moved to another
+  organization), `:refused_by_product` or `:password_change_required` (the
+  product's authority stopped admitting the person). A product keeps its
+  journal by attaching a handler here.
+  """
+  @type ended_reason :: :sign_out | :switch | :refused_by_product | :password_change_required
+  @spec binding_ended(term(), term(), ended_reason()) :: :ok
+  def binding_ended(user_id, tenant_id, reason)
+      when reason in [:sign_out, :switch, :refused_by_product, :password_change_required] do
+    emit([:binding, :ended], %{user_id: user_id, tenant_id: tenant_id, reason: reason})
+  end
+
+  @doc """
   An account founded an organization and became its member.
 
   Counts organizations, never attempts: an idempotent re-submission emits
@@ -182,6 +198,7 @@ defmodule Lagrange.Accounts.Telemetry do
       @prefix ++ [:binding, :established],
       @prefix ++ [:binding, :switched],
       @prefix ++ [:binding, :refused],
+      @prefix ++ [:binding, :ended],
       @prefix ++ [:organization, :created],
       @prefix ++ [:organization, :existing],
       @prefix ++ [:organization, :refused],

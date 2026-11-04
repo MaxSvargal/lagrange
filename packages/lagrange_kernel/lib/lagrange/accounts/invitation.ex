@@ -61,7 +61,10 @@ defmodule Lagrange.Accounts.Invitation do
     # Scoped to this one action: it admits a member to their organization's
     # outstanding invitations only; anyone else falls through to the policy below.
     bypass action(:pending_for_tenant) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action_type(:read) do
@@ -75,7 +78,10 @@ defmodule Lagrange.Accounts.Invitation do
     end
 
     policy action(:invite) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action(:accept) do

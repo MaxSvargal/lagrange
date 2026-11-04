@@ -12,10 +12,14 @@ approval of intent stays with a person.
 
 - **Amend the principle rather than read around it.** `principle-x.patch`
   replaces Principle X's paragraph "Unattended work is bounded by blast
-  radius", says where the sync check's blind spot now goes (line 47), and
-  records the mechanisms that are still drafts under the Mechanism Rule.
-  The arbitration table keeps "Approach within an approved contract: an
-  independent agent, logged", which already says the same thing.
+  radius", adds one on the reviewing agent deciding a Spec Change
+  Request, amends the arbitration table's row "Requirement scope, or any
+  behavior change" and the Authority gate (which forbade an unattended
+  run on a critical area), says where the sync check's blind spot now
+  goes (line 47), and records the mechanisms that are still drafts under
+  the Mechanism Rule. The arbitration table keeps "Approach within an
+  approved contract: an independent agent, logged", which already says
+  the same thing.
   Trade, stated as the Governance section asks: the person's code review
   is gone as a last layer for the critical areas. What replaces it is the
   approved specification and contract (oracles independent of the code,
@@ -29,19 +33,25 @@ approval of intent stays with a person.
   does not hold the others. There is no "approve everything ready": the
   person names what they read, from the derived roadmap's list of drafts
   waiting for approval (`verification/FR-1011`).
-- **Three actors.** `GATEHOUSE_ACTOR=agent` marks an agent session's diff
-  (`grade-what-an-agent-changed` sets it in the plugin's `precommit.sh`),
-  `runner` marks the loop's own commits (archive, revert, approval by a
-  rule), and unset is a person. The approve command refuses both named
-  actors; `approve-small-work-by-a-standing-rule` lets the runner approve
-  by a rule and nothing else. The status check refuses an agent's diff
-  that sets `approved`, so a coder or planner cannot approve its own work
-  even with write access to the metadata.
-- **A review on file.** The spec reviewer
-  (`start-a-loop-when-a-change-is-approved`) writes its findings to the
-  change's `review.md`; approve prints that file before it approves, so
-  the person reads the findings where they act, and `gatehouse_openspec`
-  needs nothing from the loop's database.
+- **Three actors.** `GATEHOUSE_ACTOR` takes the values
+  `verification/FR-1003` defines: `agent` marks an agent session's diff,
+  `runner` the loop's own commits (an archive, an accepted change
+  request), and unset is a person. The approve command refuses both named
+  actors. The status check refuses an agent's diff that sets `approved`,
+  so a coder cannot approve its own work even with write access to the
+  metadata.
+- **The reviewing agent decides most change requests.** The owner's
+  review (2026-11-05) made a person the last step of the loop's ladder,
+  not the first: repairs, one restart, a change request, the reviewer
+  (`coding-loop/FR-035` in `review-and-land-a-finished-change`). The
+  principle names the limits so the loop cannot widen them: the
+  deterministic checks first, the other model, and the exceptions that
+  stay a person's (two rejections or no decision, a file outside the
+  change, an archived requirement, a principle, a `critical` change,
+  tenant isolation, money, security, lost data, a breaker). Trade: a
+  person no longer reads every behavior change of a draft before code is
+  written to it; each accepted request is one runner commit a person can
+  read and revert, and reverts trip the breaker.
 - **One stored fact, not two.** `autonomy:` is removed, not checked
   against the radius: a derived field that is checked is still a second
   place to edit. Tools that need "how much judging" read the radius.
@@ -57,9 +67,11 @@ approval of intent stays with a person.
 ## Amendment record
 
 - **Principle affected:** X, the paragraph "Unattended work is bounded by
-  blast radius", plus one sentence of Principle III's Mechanism and one
-  of Governance's Mechanism Rule. `principle-x.patch` in this folder holds
-  all three; a person applies it with `git apply`.
+  blast radius" and a new paragraph on deciding a Spec Change Request,
+  the arbitration table's behavior-change row and the Authority gate,
+  plus one sentence of Principle III's Mechanism and one of Governance's
+  Mechanism Rule. `principle-x.patch` in this folder holds them all; a
+  person applies it with `git apply`.
 - **What disqualified the old choice:** a person writes no code and reviews
   none, so "human-authored" and "a person reviews the result" named acts
   nobody performs. The real permission boundary is approval.
@@ -72,7 +84,7 @@ approval of intent stays with a person.
 
 | Artifact | Update |
 |---|---|
-| `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, line 47, the Mechanism Rule's gap |
+| `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, the arbitration row, the Authority gate, line 47, the Mechanism Rule's gap |
 | `principles.md` "human-authored means ratified" (lines 198-210) | none: ratifying an amendment is approving it, still a person's act |
 | `principles.md` Development Workflow, "Archive ... belongs to the runner or a human" | none: it already says so |
 | `openspec/config.yaml` ("Archive ... is a human act", the autonomy rules) | archive belongs to the runner after its finish checks; `critical` reads "a person approves the contract" |
@@ -80,8 +92,9 @@ approval of intent stays with a person.
 | `docs/agents/conventions.md` | the metadata block has no `autonomy:` |
 | `docs/agents/issue-tracker.md`, `skills.md`, `domain.md`, `baseline-and-collisions.md` | each line that names `autonomy` or a person's code review |
 | a product's methodology document | the review step after the gates is the reviewing agent |
-| coding-loop FR-019, FR-020 | already written against the new text |
-| `approve-small-work-by-a-standing-rule` | the standing rules the new text names |
+| `packages/gatehouse_openspec/priv/openspec/templates/scr.md`, "Behavior change?" | "If YES: a human must decide" becomes "If YES: the reviewing agent or a person decides, as Principle X says" |
+| coding-loop FR-019, FR-020, FR-035, FR-036 | already written against the new text |
+| `approve-small-work-by-a-standing-rule` | none: deferred, and the new text names no standing rule |
 
 ## Risks / Trade-offs
 
@@ -100,6 +113,18 @@ The approve command refuses an agent and a runner actor; the status check
 refuses an agent's diff that sets `approved`; the `autonomy:` finding is a
 status check finding. The principle text is applied by a person under the
 amendment procedure; the agent drafts it here.
+
+## Deferred
+
+- **Printing the spec review on approval** (`verification/FR-1008/S5`,
+  the id stays reserved). It read the `review.md` of the spec reviewer,
+  which is deferred (`start-a-loop-when-a-change-is-approved`). Build it
+  with that reviewer.
+- **Standing approval rules in the principle.** The earlier patch let
+  the runner approve maintenance by a person's rule; that draft
+  (`approve-small-work-by-a-standing-rule`) is deferred, so the new text
+  says a person approves every change by name. Add the clause back with
+  that draft.
 
 ## Open Questions
 

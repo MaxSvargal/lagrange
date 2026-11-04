@@ -4,6 +4,11 @@ defmodule Gatehouse.OpenSpec.Status do
   `statuses:` vocabulary, and not `draft` beside a ticked task. `fix/2`
   makes the mechanical moves only: each `renames:` entry, and `draft` ->
   `in-progress` where a box is ticked. A missing `status:` needs a person.
+  A tree with no change, open or archived, is an advisory finding
+  (`verification/FR-1001`). A `depends_on` cycle, a dependency that names
+  no change on the tree or in the archive index, and, when `openspec:
+  [streams:]` is set, a `stream:` it does not list are findings
+  (`verification/FR-1012`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -13,10 +18,9 @@ defmodule Gatehouse.OpenSpec.Status do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.Tree
+  alias Gatehouse.OpenSpec.{ArchiveIndex, Metadata, Roadmap, Tree}
 
   @task_line ~r/^\s*- \[(?<box>[ xX])\]/
-  @status_line ~r/^status:[ \t]*(?<status>\S+)[ \t]*$/m
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
   @impl true
@@ -32,7 +36,68 @@ defmodule Gatehouse.OpenSpec.Status do
       for row <- offenders(tree, settings),
           do: %Finding{rule: "change status", file: row.file, message: reason(row, settings)}
 
-    status ++ marker_findings(tree)
+    read_none(tree) ++ status ++ graph_findings(tree, settings) ++ marker_findings(tree)
+  end
+
+  defp graph_findings(tree, settings) do
+    graph = Roadmap.graph(tree, ArchiveIndex.changes(tree.root))
+    yaml = Map.new(tree.changes, &{&1.id, &1.yaml_path})
+
+    cycles =
+      for [first | _] = cycle <- Roadmap.cycles(graph) do
+        steps =
+          Enum.zip_with(cycle, tl(cycle) ++ [first], &"#{&1} depends on #{&2}")
+
+        %Finding{
+          rule: "change dependencies",
+          file: yaml[first],
+          message: "a dependency cycle: " <> Enum.join(steps, ", ")
+        }
+      end
+
+    dangling =
+      for {id, dep} <- graph.dangling do
+        %Finding{
+          rule: "change dependencies",
+          file: yaml[id],
+          message:
+            "#{id} depends on #{dep}, which names no change on the tree or in the archive index"
+        }
+      end
+
+    cycles ++ dangling ++ stream_findings(tree, settings[:streams], yaml)
+  end
+
+  defp stream_findings(_tree, nil, _yaml), do: []
+
+  defp stream_findings(tree, streams, yaml) do
+    streams = Enum.map(streams, &to_string/1)
+
+    for change <- tree.changes,
+        stream = Metadata.text(change.metadata, "stream"),
+        stream not in streams do
+      %Finding{
+        rule: "change stream",
+        file: yaml[change.id],
+        message:
+          "#{change.id}: stream #{stream} is not one of #{Enum.join(streams, ", ")} (openspec: [streams:])"
+      }
+    end
+  end
+
+  defp read_none(tree) do
+    archive = Path.join([tree.root, Tree.changes_dir(tree.dir), "archive", "*"])
+
+    if tree.entries == [] and Path.wildcard(archive) == [],
+      do: [
+        %Finding{
+          rule: "change status",
+          file: Tree.changes_dir(tree.dir),
+          advisory: true,
+          message: "read 0 changes: none open and none archived"
+        }
+      ],
+      else: []
   end
 
   @doc false
@@ -100,30 +165,21 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc "Each change of `tree` with its status, ticked flag and verdict."
   def rows(%Tree{} = tree, settings \\ Gatehouse.OpenSpec.settings()) do
     for change <- tree.changes do
-      status = status_of(change.yaml)
+      status = Metadata.text(change.metadata, "status")
       ticked? = ticked?(change.tasks)
 
-      %{
-        id: change.id,
-        file: change.yaml_path,
-        status: status,
-        ticked?: ticked?,
-        verdict: verdict(status, ticked?, settings)
-      }
+      verdict =
+        if change.metadata_error,
+          do: {:unreadable, change.metadata_error},
+          else: verdict(status, ticked?, settings)
+
+      %{id: change.id, file: change.yaml_path, status: status, ticked?: ticked?, verdict: verdict}
     end
   end
 
   @doc "The rows of `tree` whose verdict is not `:ok`."
   def offenders(tree, settings \\ Gatehouse.OpenSpec.settings()),
     do: Enum.reject(rows(tree, settings), &(&1.verdict == :ok))
-
-  @doc "The `status:` a `.openspec.yaml` body states, or `nil` when it states none."
-  def status_of(body) do
-    case Regex.named_captures(@status_line, body) do
-      nil -> nil
-      %{"status" => status} -> status |> String.trim() |> String.trim(~s("))
-    end
-  end
 
   defp ticked?(nil), do: false
 
@@ -167,8 +223,7 @@ defmodule Gatehouse.OpenSpec.Status do
           [row]
 
         status ->
-          path = Path.join(root, row.file)
-          File.write!(path, String.replace(File.read!(path), @status_line, "status: #{status}"))
+          Metadata.put!(Path.join(root, row.file), "status", status)
           []
       end
     end)
@@ -190,6 +245,9 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc "Why `row` fails, in words."
   def reason(row, settings \\ Gatehouse.OpenSpec.settings())
   def reason(%{verdict: :missing}, _settings), do: "no `status:` field"
+
+  def reason(%{verdict: {:unreadable, why}}, _settings),
+    do: "`.openspec.yaml` does not parse as YAML: #{why}"
 
   def reason(%{verdict: :off_vocabulary, status: s}, settings),
     do: "`#{s}` is not a state (was it #{Map.fetch!(settings[:renames], s)}?)"

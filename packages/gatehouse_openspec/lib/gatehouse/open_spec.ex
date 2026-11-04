@@ -11,7 +11,8 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
-  * `bytes` -- the byte ceiling of each living `spec.md`.
+  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
+    -- the limit, in bytes, of each open change's `design.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
   * `cited` -- the ceiling, per namespace, of requirement ids the source
@@ -27,6 +28,13 @@ defmodule Gatehouse.OpenSpec do
     are checked; `misfiled_contracts` and `tolerated_contracts` -- globs
     of contract tests filed outside their change, and those let stand.
   * `mutate` -- the command a survivor's task names.
+  * `proposed_contract` -- the path, relative to a change folder, where a
+    draft keeps its contract before approval; `nil`, a draft has none
+    (`verification/FR-1024`).
+  * `streams` -- the `stream:` names a change may carry; `nil`, any.
+  * `milestones` -- each milestone's name and what a person sees when it
+    is reached, as `[m1: "a company with its warehouses"]`
+    (`verification/FR-1011`).
   """
   @moduledoc tier: :public
 
@@ -40,6 +48,7 @@ defmodule Gatehouse.OpenSpec do
     sources: [],
     unlinked: nil,
     bytes: nil,
+    design_bytes: nil,
     lock: nil,
     refs: nil,
     cited: nil,
@@ -51,7 +60,10 @@ defmodule Gatehouse.OpenSpec do
     graders: nil,
     misfiled_contracts: [],
     tolerated_contracts: [],
-    mutate: "mix gatehouse.mutate"
+    mutate: "mix gatehouse.mutate",
+    proposed_contract: nil,
+    streams: nil,
+    milestones: []
   ]
 
   @impl true
@@ -79,7 +91,9 @@ defmodule Gatehouse.OpenSpec do
   def findings(root) do
     Enum.flat_map(checks(), fn check ->
       blocks = Gatehouse.Check.blocking?(check)
-      for finding <- check.findings(root), do: %{finding | blocking: blocks or finding.blocking}
+
+      for finding <- check.findings(root),
+          do: %{finding | blocking: Gatehouse.Finding.blocks?(finding, blocks)}
     end)
   end
 
@@ -97,6 +111,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
+      Gatehouse.OpenSpec.DesignBytes,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,

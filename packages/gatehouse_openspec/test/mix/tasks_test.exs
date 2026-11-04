@@ -52,6 +52,17 @@ defmodule Gatehouse.OpenSpec.MixTasksTest do
              "status: in-progress\n"
   end
 
+  @tag scenario: "verification/FR-1011/S3"
+  test "roadmap prints text, JSON and markdown and writes no file", %{tmp_dir: root} do
+    assert mix("gatehouse.openspec.roadmap", []) =~ "wave 0\n  basket  proposed, startable"
+
+    assert %{"changes" => [%{"id" => "basket"}]} =
+             JSON.decode!(mix("gatehouse.openspec.roadmap", ["--json"]))
+
+    assert mix("gatehouse.openspec.roadmap", ["--markdown"]) =~ "| 0 | [basket]"
+    assert {"", 0} = System.cmd("git", ["status", "--porcelain"], cd: root)
+  end
+
   test "id_next prints the next free ids" do
     assert mix("gatehouse.openspec.id_next", ["shop", "--count", "2"]) ==
              "shop/FR-002\nshop/FR-003\n"

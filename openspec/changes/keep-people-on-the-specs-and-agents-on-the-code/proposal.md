@@ -30,16 +30,17 @@ an agent from writing the same line.
 ## What Changes
 
 - **Principle X is amended** (text in `design.md`). A person's acts are
-  approving a change, answering an ask or a Spec Change Request, and
-  amending the principles. Code is written by an implementing agent and
-  judged by the gates and an independent reviewing agent; the runner
-  archives. Blast radius decides how much judging a change gets before it
+  approving a change, answering an ask, deciding a Spec Change Request
+  the reviewing agent may not decide, and amending the principles. Code
+  is written by an implementing agent and judged by the gates and an
+  independent reviewing agent; the runner archives. The reviewing agent
+  decides other Spec Change Requests within limits the principle names. Blast radius decides how much judging a change gets before it
   is archived, not who writes or reads its code.
 - **`mix gatehouse.openspec.approve`** approves the changes a person names
-  in one run and one commit, prints each one's spec review first, and
-  refuses an agent or runner actor.
+  in one run and one commit, and refuses an agent or runner actor.
 - **Three actors.** `GATEHOUSE_ACTOR` is `agent` for an agent session,
-  `runner` for the loop's own commits, unset for a person. The status
+  `runner` for the loop's own commits, unset for a person
+  (`verification/FR-1003`). The status
   check refuses an agent's diff that moves a change to `approved`.
 - **`autonomy:` goes.** `blast_radius:` is the only stored fact; the
   status check reports an `autonomy:` key, and `--fix` removes it.
@@ -73,7 +74,8 @@ None.
   package yet: `GATEHOUSE_ACTOR` (`grade-what-an-agent-changed`) and the
   metadata writer (`read-a-products-openspec-dialect`).
 - `packages/gatehouse_openspec/priv/openspec/principles.md`: Principle X,
-  applied by a person (Governance).
+  applied by a person (Governance); `templates/scr.md`'s "Behavior
+  change?" line follows it.
 - `openspec/config.yaml`, `docs/agents/triage-labels.md`,
   `docs/agents/conventions.md`.
 

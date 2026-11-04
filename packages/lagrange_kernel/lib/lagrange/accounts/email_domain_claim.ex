@@ -50,12 +50,12 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
     # The organization is input on both: an attribute on the create, the
     # argument on the read.
     policy action([:claim, :for_tenant]) do
-      authorize_if(Checks.ActorIsOrganizationMember)
+      authorize_if({Checks.ProductAllows, member: Checks.ActorIsOrganizationMember})
     end
 
     # The organization is a property of the persisted row, not of the input.
     policy action([:set_joining, :release]) do
-      authorize_if(Checks.ActorIsMemberOfClaimsOrganization)
+      authorize_if({Checks.ProductAllows, member: Checks.ActorIsMemberOfClaimsOrganization})
     end
 
     # Platform-side only. The sweeps and `Lagrange.Accounts.DomainJoining` run

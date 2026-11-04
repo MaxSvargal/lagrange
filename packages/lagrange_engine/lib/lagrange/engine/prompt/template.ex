@@ -51,6 +51,30 @@ defmodule Lagrange.Engine.Prompt.Template do
     tree |> collect([]) |> Enum.reverse() |> Enum.uniq()
   end
 
+  @doc false
+  @spec paths(t()) :: [{String.t(), [String.t() | integer() | :dynamic]}]
+  def paths(%Solid.Template{parsed_template: tree}) do
+    tree |> collect_paths([]) |> Enum.reverse() |> Enum.uniq()
+  end
+
+  defp collect_paths(%Solid.Variable{identifier: identifier} = variable, acc)
+       when is_binary(identifier) do
+    path = [identifier | Enum.map(variable.accesses, &access/1)]
+    collect_paths(Map.from_struct(variable), [{variable.original_name, path} | acc])
+  end
+
+  defp collect_paths(%_{} = struct, acc), do: collect_paths(Map.from_struct(struct), acc)
+  defp collect_paths(map, acc) when is_map(map), do: map |> Map.values() |> collect_paths(acc)
+  defp collect_paths(list, acc) when is_list(list), do: Enum.reduce(list, acc, &collect_paths/2)
+
+  defp collect_paths(tuple, acc) when is_tuple(tuple),
+    do: tuple |> Tuple.to_list() |> collect_paths(acc)
+
+  defp collect_paths(_leaf, acc), do: acc
+
+  defp access(%Solid.AccessLiteral{value: value}), do: value
+  defp access(_variable), do: :dynamic
+
   defp collect(%Solid.Variable{identifier: identifier} = variable, acc),
     do: collect(Map.from_struct(variable), [identifier | acc])
 

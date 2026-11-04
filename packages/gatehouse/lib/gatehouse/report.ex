@@ -193,7 +193,12 @@ defmodule Gatehouse.Report do
   defp since(time), do: time |> DateTime.to_date() |> Date.to_iso8601()
 
   defp unenforced(root) do
-    {_problems, count} = DocRules.findings(DocRules.docs(root), DocRules.repo_known(root))
+    {_problems, count} =
+      DocRules.findings(
+        DocRules.docs(root),
+        DocRules.repo_known(root),
+        DocRules.rule_pattern_of(root)
+      )
 
     case DocRules.settings(root)[:unenforced] do
       nil ->

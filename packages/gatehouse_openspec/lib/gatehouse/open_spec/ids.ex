@@ -2,7 +2,9 @@ defmodule Gatehouse.OpenSpec.Ids do
   @moduledoc """
   A requirement id claimed twice across the tree. `openspec validate` grades
   one change at a time and matches by title, so two changes can ADD one id
-  under different titles and both validate clean. The five shapes:
+  under different titles and both validate clean. A heading's id is read in
+  backticks anywhere in its title, or bare at its start
+  (`verification/FR-999`). The five shapes:
 
   * claimed by more than one in-flight change;
   * ADDED by a change under an id a spec already holds (a MODIFIED block is
@@ -16,7 +18,8 @@ defmodule Gatehouse.OpenSpec.Ids do
   changes contest it, the earliest `created:` keeps it. The finding for an
   ADDED collision names the next free id of its namespace, counting every
   heading in the specs, the open changes and the archive, as
-  `mix gatehouse.openspec.id_next` does.
+  `mix gatehouse.openspec.id_next` does. A tree with no id at all is an
+  advisory finding, read 0 requirements (`verification/FR-1001`).
   """
   @moduledoc tier: :public
 
@@ -27,7 +30,9 @@ defmodule Gatehouse.OpenSpec.Ids do
 
   @section ~r/^\#\#\s+(?<verb>ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/
   @requirement ~r/^\#\#\#\s+Requirement:\s+(?<title>.+?)\s*$/
-  @id ~r/`(?<id>[A-Za-z0-9-]+\/FR-[0-9a-z]+|[0-9]{3}-FR-[0-9a-z]+)`/
+  @id_source "[A-Za-z0-9-]+/FR-[0-9a-z]+|[0-9]{3}-FR-[0-9a-z]+"
+  @id ~r/`(?<id>#{@id_source})`/
+  @leading ~r/\A(?<id>#{@id_source})(?=\s|\z)/
 
   @impl true
   def findings(root), do: root |> Tree.load() |> tree_findings()
@@ -35,6 +40,23 @@ defmodule Gatehouse.OpenSpec.Ids do
   @doc "The collisions of an already read `tree`, as findings."
   @spec tree_findings(Tree.t()) :: [Finding.t()]
   def tree_findings(%Tree{} = tree) do
+    read_none(tree) ++ collision_findings(tree)
+  end
+
+  defp read_none(tree) do
+    if map_size(held_ids(tree)) == 0 and map_size(claimed_ids(tree)) == 0,
+      do: [
+        %Finding{
+          rule: "requirement ids",
+          file: Path.join(tree.dir, "specs"),
+          advisory: true,
+          message: "read 0 requirements: no spec or change heading holds an id"
+        }
+      ],
+      else: []
+  end
+
+  defp collision_findings(tree) do
     tree
     |> collisions()
     |> Enum.map_reduce(%{}, fn collision, next ->
@@ -201,7 +223,19 @@ defmodule Gatehouse.OpenSpec.Ids do
     end)
   end
 
-  defp ids(title), do: Regex.scan(@id, title) |> Enum.map(fn [_, id] -> id end)
+  defp ids(title) do
+    quoted = Regex.scan(@id, title) |> Enum.map(fn [_, id] -> id end)
+    if id = leading_id(title), do: Enum.uniq([id | quoted]), else: quoted
+  end
+
+  @doc false
+  @spec leading_id(String.t()) :: String.t() | nil
+  def leading_id(title) do
+    case Regex.run(@leading, title, capture: :all_names) do
+      [id] -> id
+      nil -> nil
+    end
+  end
 
   @doc "One collision as a line."
   def describe({id, :two_changes, changes}), do: "#{id}  claimed by #{Enum.join(changes, ", ")}"

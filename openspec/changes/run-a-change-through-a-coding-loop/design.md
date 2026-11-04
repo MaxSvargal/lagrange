@@ -25,8 +25,65 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **The coder's session is resumed inside a task, fresh across tasks.**
   Inside a task the repair resumes the session (`resumes_role_session` on,
   by default for the loop's coder), with the findings carried. A new task
-  starts a fresh session, as `pawl` does for every iteration, so one task's
-  wrong turn does not leak into the next.
+  starts a fresh session, so one task's wrong turn does not leak into the
+  next. The owner's review (2026-11-05) first asked for one session per
+  change, forked on a park and refreshed past a share of the window
+  (`fresh_after`), to keep the prompt cache; its evidence pass replaced
+  that with this rule, for two reasons. Long contexts degrade and
+  repeated debugging in one context decays (Debugging Decay Index,
+  arXiv 2506.18403; Anthropic, "Effective context engineering",
+  2025-09-29), so a per-change session gets worse as the change grows.
+  And the cache does not need the session: a prefix that is byte-identical
+  per role (system prompt, tools, model) is cached across fresh sessions
+  as well as across resumed ones (Claude Code prompt-caching and costs
+  docs, accessed 2026-11-05). Resuming is kept where it carries a
+  correction: the repair rounds and the answer to a parked task.
+- **State lives in files and git; the loop writes the handoff.** A new
+  task's first prompt is built by the loop, not summarised by a model:
+  the change's files, `git log` of the branch since the base, ticked and
+  open tasks, the findings of a check run on the current tree before the
+  first turn, and the previous task's closing note (`coding-loop/FR-033`).
+  This is the shape Anthropic's harness notes recommend for long-running
+  agents (a progress file and git history read at the start of each
+  session, a check of the current state before new work: "Effective
+  harnesses for long-running agents", 2025-11-26; "Harness design for
+  long-running apps", 2026-03-24). The note is the session's final JSON
+  answer (`--json-schema`, `structured_output` on the `result` event,
+  `cli/args.ex:306`), so the loop validates it and no agent needs a tool
+  to hand it back. The invocation stays `--output-format stream-json`,
+  which carries the same `result`, because the run events and the digest
+  read the stream.
+- **The ladder before a person.** Repairs resume the coder's session up
+  to `repairs` (default 2), since feedback-driven repair gains little past
+  two or three rounds (FeedbackEval, arXiv 2504.06939; Debugging Decay
+  Index). Then one restart: a fresh session on `models: [fallback:]` with
+  a failure summary, not the transcript, so the second model does not
+  inherit the first one's framing. Then a change request or a park. The
+  CLI's own `--fallback-model` switches only on an overloaded or missing
+  model, so the loop does this itself. In the engine the restart is a
+  second coder step with the same prompt prefix and tools and the
+  fallback model, which therefore starts with no session to resume
+  (`resumes_role_session` is per role, `role_options.ex:89`); the gate
+  check's `send_back:` reads the run's repair count and answers the
+  restart step once the repairs are spent (`checks.ex:340-341`). A spent
+  restart parks (`engine/FR-561`). Assumption encoded: a second model
+  fixes what the first could not often enough to pay for a turn; the
+  removal rule below tests it.
+- **A parked task leaves a clean tip.** The task's uncommitted diff is
+  kept under `refs/loop/<run>/<task>` and the worktree reset to the
+  branch tip, so the next task's start check grades its own tree; the
+  answer restores the diff before the parked session resumes. Without it,
+  the next task's first check would carry the parked task's red diff.
+- **Cache discipline per role.** A role has one model, one tool set and
+  one system prompt, byte-identical across sessions
+  (`coding-loop/FR-033/S4`); a session never changes model. Each session
+  carries `--max-turns` and `--max-budget-usd` (`cli.ex:46`) set with
+  headroom in the role's model entry, and a session that hits either ends
+  as a failed check. When the task's last check ran longer than five
+  minutes, the resumed session gets `CLAUDE_CODE_PROMPT_CACHE_TTL=1h`, so
+  a repair after a long gate run still reads the cache. The loop does not
+  pass `--bare`: it skips hooks, and the product's hooks are part of the
+  boundary (`coding-loop/FR-007/S1`).
 - **The gate is a command, the check is one module.** The product's gate
   runs as its own OS process, so the loop cannot pass `Gates.run/2` an
   `on_result:` callback. `mix gatehouse.run GATE --base BASE --json` does
@@ -44,8 +101,9 @@ and its OpenSpec change under the engine, and moves the four grading rules
   it writes no check module.
 - **Settings are a `loop:` section.** `.gatehouse.exs` raises on an
   unknown top-level key, so the loop declares `loop:` as a
-  `Gatehouse.Config.Section` under `extensions:`: `gate`, `finish_gate`,
-  `forbidden_env` and `models` here, and the keys later drafts add.
+  `Gatehouse.Config.Section` under `extensions:`: `gate`,
+  `finish_gate`, `repairs`, `forbidden_env` and `models` (`coder:` and
+  `fallback:`) here, and the keys later drafts add.
   `Gatehouse.Config` raises when a
   listed extension is not loaded, and CI runs the gates with
   `MIX_ENV=test`, so the package is `only: [:dev, :test]`, not `:dev`.
@@ -125,13 +183,46 @@ frozen `.loop/` directory (the loop's settings live in `.gatehouse.exs`).
   and the stall rules (no line moved; the same criterion failing three
   times).
 
+## Metrics and removal rules
+
+Each turn's run event carries input, cache-read and output tokens, the
+harness's `total_cost_usd`, wall time and tool calls
+(`coding-loop/FR-022`); each task's events say how many repair rounds ran,
+whether the restart ran and whether its first check passed. `status`
+shows tokens per closed task and the figures over the last 20 closed
+tasks (`coding-loop/FR-034`). Each role names the assumption it encodes,
+and the figures say when it stopped holding:
+
+| Step | Assumption | Removal rule (last 20 closed tasks) |
+|---|---|---|
+| repair | the same coder fixes its findings within `repairs` rounds | none: it is the core; tune `repairs` from the rounds per task |
+| restart | a second model fixes what the first could not | under 20% of restarts converge: go straight to a change request or a park, and drop the restart |
+| reviewer (`review-and-land-a-finished-change`) | a read-only second model finds what the gates miss | see that draft |
+
+`status` names a tripped rule (`coding-loop/FR-034/S2`); removing a step
+is a person's change to the loop. Every rule is checked again on a model
+upgrade, since a stronger model moves each figure.
+
+## Deferred
+
+- **One session per change, the fork on a park, and `fresh_after`.**
+  Replaced by a fresh session per task with a loop-built handoff (see
+  Decisions). Build again only if the figures show the handoff costs more
+  cache-creation tokens per task than a resumed session would save, with
+  first-pass rates no worse.
+
 ## Risks / Trade-offs
 
 - **A database on the developer's machine.** The engine stores runs in
   Postgres; the loop needs one, apart from the product's. One per machine
   keeps that to a single setup.
 - **Resuming a session carries a wrong turn forward** inside a task. The
-  bound limits it, and parking hands it to a person.
+  bound limits it, the restart starts clean, and parking hands it to a
+  person.
+- **A handoff can miss what a transcript held.** What the coder knew and
+  did not write in its closing note or a commit is lost at the task
+  boundary. The start check catches a broken tree, and the note's schema
+  asks for what is fragile.
 - **Moving on past a parked task** may waste a run on a task that needed
   it. The cost is one failed check per dependent task.
 
