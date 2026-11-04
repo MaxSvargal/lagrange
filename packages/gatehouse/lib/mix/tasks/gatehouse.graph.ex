@@ -8,10 +8,13 @@ defmodule Mix.Tasks.Gatehouse.Graph do
       mix gatehouse.graph                                  # prints the findings
       mix gatehouse.graph --check                          # also fails on a finding
       mix gatehouse.graph --write-baseline [--allow-raise] # rewrites the baseline
+      mix gatehouse.graph --seed-ranks                     # prints proposed ranks
 
   `--check` reports a `baseline` or `ceiling` finding without failing on it.
   `--write-baseline` lowers each edge of `graph: [baseline:]` to its measured
   count and drops vanished ones; with `--allow-raise` it writes the measure.
+  `--seed-ranks` prints a `rank:` for each unranked context and each edge
+  that breaks the proposed order (`verification/FR-997`); it writes no file.
   """
   use Mix.Task
 
@@ -26,9 +29,16 @@ defmodule Mix.Tasks.Gatehouse.Graph do
     config = Gatehouse.Graph.config(root)
     edges = Gatehouse.Graph.edges(root, config)
 
-    if "--write-baseline" in args,
-      do: write_baseline(root, config, edges, "--allow-raise" in args),
-      else: check(edges, config, "--check" in args)
+    cond do
+      "--write-baseline" in args ->
+        write_baseline(root, config, edges, "--allow-raise" in args)
+
+      "--seed-ranks" in args ->
+        Enum.each(Gatehouse.Graph.Ranks.report(edges, config), &Mix.shell().info/1)
+
+      true ->
+        check(edges, config, "--check" in args)
+    end
   end
 
   defp check(edges, config, check?) do

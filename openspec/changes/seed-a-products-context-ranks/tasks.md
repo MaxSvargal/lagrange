@@ -6,7 +6,9 @@
 
 ## 2. Flag
 
-- [ ] 2.1 Add `--seed-ranks` to `mix gatehouse.graph`, printing each proposed rank as a `rank:` line to paste and each breaking edge, writing no file; verify `verification/FR-997/S1`, `S2` and `S3` end to end over fixture projects; oracle: the contexts file is byte for byte unchanged after the run.
+- [x] 2.1 Add `--seed-ranks` to `mix gatehouse.graph`, printing each proposed rank as a `rank:` line to paste and each breaking edge, writing no file; verify `verification/FR-997/S1`, `S2` and `S3` end to end over fixture projects; oracle: the contexts file is byte for byte unchanged after the run.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.graph.ex -- made `--seed-ranks` append a line to the contexts file after printing
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_graph_seed_ranks_test.exs -- "an acyclic graph prints a rank line per context and no breaking edge"
 - [ ] 2.2 (attended) Run `mix gatehouse.graph --seed-ranks` in axonn and reelsberry and paste the ranks the owner accepts; verify `mix gatehouse.graph --check` passes in both.
 
 ## 3. Install

@@ -35,6 +35,35 @@ defmodule Gatehouse.Graph.Ranks do
     {proposed, breaking}
   end
 
+  # What `mix gatehouse.graph --seed-ranks` prints for `edges` under the
+  # graph `config`: a `rank:` line per proposed rank, lowest first, then each
+  # edge that breaks the order.
+  @doc false
+  @spec report([{name(), term(), pos_integer()}], keyword()) :: [String.t()]
+  def report(edges, config) do
+    contexts = config[:contexts] || []
+    names = Contexts.normalize(contexts)
+
+    counts =
+      for {from, to, n} <- edges,
+          is_map_key(names, from) and is_map_key(names, to),
+          reduce: %{} do
+        acc -> Map.update(acc, {from, to}, n, &(&1 + n))
+      end
+
+    {proposed, breaking} = seed(contexts, counts)
+
+    ranks =
+      for {name, rank} <- Enum.sort_by(proposed, fn {name, rank} -> {rank, inspect(name)} end),
+          do: "#{inspect(name)}: rank: #{rank}"
+
+    edges =
+      for {from, to, n} <- breaking,
+          do: "breaking: #{inspect(from)} -> #{inspect(to)} (#{n})"
+
+    ["Proposed ranks: add each `rank:` to its context's entry" | ranks] ++ edges
+  end
+
   defp layer(names, counts, hand) do
     members = MapSet.new(names)
     open = Enum.reject(names, &is_map_key(hand, &1))
