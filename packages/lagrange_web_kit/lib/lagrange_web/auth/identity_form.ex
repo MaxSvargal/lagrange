@@ -302,7 +302,11 @@ defmodule LagrangeWeb.Auth.IdentityForm do
   defp autocomplete(:sign_in, :password, _passkey?), do: "current-password"
   defp autocomplete(:register, _password, _passkey?), do: "new-password"
 
-  defp passkey?(:sign_in), do: match?({:ok, _rp}, Lagrange.Passkeys.relying_party(:studio))
+  defp passkey?(:sign_in),
+    do:
+      Lagrange.Accounts.SignIn.method?(:passkey) and
+        match?({:ok, _rp}, Lagrange.Passkeys.relying_party(:studio))
+
   defp passkey?(_register), do: false
 
   defp form_component(:sign_in), do: Password.SignInForm
