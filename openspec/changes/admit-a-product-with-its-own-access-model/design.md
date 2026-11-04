@@ -35,12 +35,21 @@ existing path (`accounts/FR-050`) and the authority never sees one.
 A broadcast after commit (`BroadcastMembershipChange`) is optional and
 per user. A product role row written later leaves a window where a member
 has no role; written in the transaction, there is none. The cost is that
-a slow product callback slows the grant; the callback has a time budget.
+a slow product callback slows the grant. Neither callback has a time
+budget: enforcing one needs a second process on another database
+connection, which would take `granted/3` out of the grant's transaction.
 
 ### D4. Fail closed
 
 This is the access path, the one place the user rule lets the platform
 refuse. Anything but `true` refuses.
+
+### D9. The declaration types the option, no verifier
+
+The `authority` option is typed `{:behaviour, Lagrange.Accounts.Authority}`,
+Spark's own option type. Spark checks only that the value is a module; a
+module missing `allow?/4` raises at the call, which refuses (D4), and a
+missing `granted/3` raises inside the grant, which rolls it back.
 
 ## Reuse record
 
