@@ -3,8 +3,9 @@ defmodule Lagrange.Hosting.Workers.CheckApplications do
   Every minute, connects to the address the edge dials for each running
   sandbox and queues a `RestartApplication` for each one that does not
   answer (`sandbox/FR-284`), then moves the stranded sandboxes' alert
-  (`sandbox/FR-305`). `sandbox_id` checks one sandbox, for the edge's
-  fallback (`routing/FR-058`), and leaves the alert alone.
+  (`sandbox/FR-305`) and resolves the sent back notices (`sandbox/FR-291`).
+  `sandbox_id` checks one sandbox, for the edge's fallback
+  (`routing/FR-058`), and leaves the alerts alone.
   """
   use Oban.Worker,
     queue: :hosting_reconcile,
@@ -34,7 +35,11 @@ defmodule Lagrange.Hosting.Workers.CheckApplications do
     )
     |> Enum.each(fn {:ok, {record, answers?}} -> checked(record, answers?) end)
 
-    unless args["sandbox_id"], do: StrandedSandboxes.evaluate()
+    unless args["sandbox_id"] do
+      StrandedSandboxes.evaluate()
+      OutageNotice.settle(DateTime.utc_now())
+    end
+
     :ok
   end
 
