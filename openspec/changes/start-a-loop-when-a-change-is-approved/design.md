@@ -1,70 +1,80 @@
 ## Context
 
-A loop takes a change whose design, tasks and contract exist and runs its
-tasks (`run-a-change-through-a-coding-loop`). People write the proposal
-and specs in attended sessions. Between the two sit planning and the
-approval, and the question of what starts the loop.
+A loop takes a change whose design, tasks and contract exist, runs its
+tasks, has it reviewed and archives it (`run-a-change-through-a-coding-loop`).
+People write the proposal and specs and approve the change
+(`keep-people-on-the-specs-and-agents-on-the-code`). This change decides
+what starts a loop, what may run beside what, who plans, and what the
+loop does when nothing may start.
 
 ## Decisions
 
 - **The trigger is the status on the base, not a push.** The watch reads
-  the base ref, so only what a person merged counts, and a draft on a
-  feature branch starts nothing. `status: approved` plus `autonomy:
-  unattended` is already the repository's "ready for an agent"; the watch
-  adds no new meaning to it. Alternative: a git hook or a webhook on push.
-  Rejected: it fires on every push, needs the remote's configuration, and
-  cannot tell a finished draft from a half-written one.
-- **Autonomy decides who may start.** `autonomy` is derived from blast
-  radius (`openspec/config.yaml`). An `attended` or `human-authored`
-  change is never started by the watch, because those are the changes
-  where a person must be present at the start. A person's `run` still
-  starts them.
-- **Planning is its own flow with its own branch.** A plan run writes
-  `design.md`, `tasks.md` and the contract on `plan/<change>/<run>`, and
-  its check fails on any edit to `proposal.md` or `specs/`, so the
-  planner cannot rewrite what the person asked for. The check is the
-  product's process gate (`grade-a-products-process-in-gatehouse-openspec`)
-  plus `openspec validate --strict`. Repairs resume the planner's session
-  as the coder's do.
-- **Approval is a commit a person causes, on the plan branch.** Answering
-  the plan's ask with approval writes `status: approved` there, with the
-  person's name in the commit. The loop does not merge: a product's
-  merges into its base are its people's, and some products protect the
-  base. Merging the branch is the person's act that starts the watch.
-- **A marker, not a guess, asks for planning.** A draft with a proposal
-  and specs is not necessarily finished. `plan: ready` is set by the
-  session that wrote the specs, so the watch never plans a draft someone
-  is still writing. Alternative: plan every draft whose specs validate.
-  Rejected: a valid draft is not a finished one.
-- **The watch is a loop like the others.** It is paused by `pause --all`,
-  starts no turn past the machine's limits, and each start it makes is a
-  run event naming the ref and the commit it read.
+  the base after a fetch, so only what reached the base counts. Each start
+  is a run event naming the commit it read.
+- **Start when the dependencies are archived.** `depends_on` is already
+  each change's own statement of order; "archived on the base" is the
+  only state that means the dependency's code and specs are in. A
+  dependency that names no change on the base is a finding of the derived
+  roadmap, and the dependent change waits.
+- **Radius decides the finish, not the start.** Under the amended
+  Principle X a person approves every change before it starts; a
+  `critical` change then gets a reviewer on another model and the radius's
+  finish gates. A watch that refused `critical` would leave 61 of RESHER's
+  82 changes to hand starts.
+- **Two fields carry the parallelism rules.** `stream:` names work that
+  must not run side by side (one writer of a register, one area of the
+  schema); `exclusive: true` names a change that runs alone. Rules
+  written as prose in a roadmap become these two fields, so the watch and
+  the derived roadmap read the same thing. Among startable changes the
+  watch takes the earliest wave of the derived roadmap, then the change
+  id.
+- **Planning runs on drafts, and approval follows planning.** A person
+  approves a change once, with its design, tasks and contract present.
+  So the loop plans before approval: the plan run writes the three files
+  on `plan/<change>/<run>`, its check is `openspec validate --strict` plus
+  the product's process gate and fails on any other file, and the graded
+  plan reaches the base the way a finished change does (rebase, gate,
+  fast-forward), still a draft. `plan: ready` asks for a new plan of a
+  change that already has one; the merge clears it.
+- **Approval is a command.** The loop never approves. The person runs
+  `mix gatehouse.openspec.approve`, or the chat calls the loop's `approve`
+  tool, which is not pre-approved, so the person confirms each call.
+  Every agent session the loop starts has `GATEHOUSE_ACTOR=agent` and no
+  access to the loop's MCP server.
+- **Idle is a report and bounded chores, never invented work.** When
+  nothing can start and no loop is live, the loop has nothing the person
+  approved to do. It tells the person once per base commit what is
+  waiting on them, and runs the product's `on_idle` commands (a mutation
+  sweep, a dependency audit) once per base commit within the limits.
+  Their findings are reports; a person turns one into a change.
 
 ## Reuse record
 
-- The loop's flow, check, repair, asks and `on_wait`
+- The loop's flow, check, repair, asks, finish, `on_wait` and limits
   (`run-a-change-through-a-coding-loop`).
+- `mix gatehouse.openspec.approve` (`verification/FR-1008`).
+- The derived waves and findings (`derive-the-roadmap-from-change-metadata`).
 - `gatehouse_openspec`'s tree and the dialect mapping
-  (`read-a-products-openspec-dialect`).
-- The base ref from `verification/FR-1003`.
+  (`read-a-products-openspec-dialect`); the base ref from
+  `verification/FR-1003`.
 
 ## Risks / Trade-offs
 
-- **A merged approval starts work at once.** A person who merges an
-  approved unattended change at night gets a loop at night. That is the
-  point; `pause --all` holds it.
-- **The interval delays a start.** A watch every five minutes starts a
-  change up to five minutes after the merge.
-- **A planner writes tasks the person would not.** The plan waits for a
-  person, who reads the branch before approving.
+- **An approval starts work at once.** That is the point; `pause --all`
+  holds it.
+- **A planner writes tasks the person would not.** The person reads the
+  plan before approving; the approve command prints what it approves.
+- **A wrong `depends_on` starts a change too early.** The derived roadmap
+  shows the order before approval, and the change's own gate fails on a
+  missing dependency's code.
 
 ## Enforcement
 
-The watch's start rule is one function over the change's metadata and
-the live loops, tested per scenario. The planner's limit to design, tasks
-and contract is its check, which the runner runs; the planner has no tool
-that reaches it. Approval goes through the ask, which only a person's
-`answer` decides, as in `coding-loop/FR-009`.
+The start rule is one function over the base's metadata and the live
+loops, tested per scenario. The planner's limit to three files is its
+check, which the runner runs. Approval is refused to an agent actor by
+the command and the status check (`verification/FR-1008`, `FR-1009`).
 
 ## Open Questions
 

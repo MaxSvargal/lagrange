@@ -2,57 +2,56 @@
 
 `run-a-change-through-a-coding-loop` starts a loop when a person runs
 `mix lagrange.loop run --change ID`, from a terminal or a chat. RESHER's
-owner described the work on 2026-11-04 as: specifications are written in
-attended sessions, they reach the repository, and that starts planning and
-then the unattended work. Two things are missing for that:
+owner described the work on 2026-11-04 and 2026-11-05: people write and
+approve specifications in sessions, and everything after that, planning,
+code, review and archive, runs by itself. Three things are missing:
 
-- **Nothing starts a loop by itself.** A person who merged an approved
-  change still has to open a chat and start it, and a change approved at
+- **Nothing starts a loop by itself.** A person who approved a wave still
+  has to open a chat and start each change, and a change approved at
   night waits for the morning.
-- **Planning has no runner.** A change with a written proposal and specs
-  still needs `design.md`, `tasks.md` and a contract before a loop can
-  take it, and today a person writes those in a session too.
+- **Planning has no runner.** A draft with a proposal and specs still
+  needs `design.md`, `tasks.md` and a contract before a loop can take it.
+- **Nothing says what may run next, or what to do when nothing may.** The
+  order lives in each change's `depends_on`, and RESHER also keeps it in a
+  hand-written roadmap with its own parallelism rules, which already
+  disagrees with the metadata for 14 changes (2026-11-05).
 
-A push must not be the trigger. A push is a person's act for other
-reasons too, and a loop started by every push of a half-written draft
-spends the subscription on work nobody asked for and is hard to stop. The
-repository already holds the right trigger: a change's lifecycle status,
-with `status: approved` and `autonomy: unattended` meaning "ready for an
-agent" (`docs/agents/triage-labels.md`).
+A push must not be the trigger: a push is a person's act for other
+reasons too. The trigger is the change's status on the base.
 
 ## What Changes
 
-- **`mix lagrange.loop watch`** reads the product's base ref at an
-  interval and starts a loop for each change on it that is approved and
-  unattended and has no loop yet. A change that is `attended` or
-  `human-authored` is never started by the watch, only by a person's
-  `run`. The watch obeys the machine's pause and limits.
-- **`mix lagrange.loop plan --change ID`** runs a planner in a worktree on
-  a branch `plan/<change>/<run>`. The planner writes the change's design,
-  tasks and contract around the proposal and specs a person wrote, and
-  the runner grades them with `openspec validate --strict` and the
-  product's process gate. A failed check goes back to the same planner
-  session. A graded plan waits on a person.
-- **Approval stays a person's act.** Answering the plan's ask with
-  approval commits `status: approved` on the plan branch and nothing
-  else. The loop never merges into the base and never pushes; once a
-  person merges the plan, the watch starts its loop.
-- **A draft asks for planning by a marker.** The watch starts one plan
-  run for a draft whose metadata says `plan: ready`, which the session
-  that wrote the specs sets when it is done. A draft without it is left
-  alone.
-- Status, autonomy and the marker are read through the product's
-  OpenSpec dialect (`verification/FR-999`), so RESHER's `x-status` and
-  `x-autonomy` work unchanged.
+- **`mix lagrange.loop watch`** reads the base at an interval and starts a
+  loop for each approved change whose every `depends_on` is archived on
+  the base. Blast radius does not decide whether the watch starts a
+  change, only how it is finished (`coding-loop/FR-019`, `FR-020`).
+- **Parallel work follows two metadata fields.** At most one live loop per
+  `stream:`; a change with `exclusive: true` runs alone. With neither, the
+  machine's limits are the only bound.
+- **The loop plans drafts.** The watch starts a plan run for a draft on the
+  base that has a proposal and specs but lacks design, tasks or contract,
+  or that carries `plan: ready`. The planner writes only those three
+  files; the runner grades them and fast-forwards the base. The change
+  stays a draft.
+- **Approval is one person's act for many changes**:
+  `mix gatehouse.openspec.approve --ready` (`verification/FR-1008`), or the
+  loop's MCP tool calling it. The next watch starts what it approved.
+- **When nothing can start, the loop says so once and does useful idle
+  work.** It sends one digest through `on_wait`: open asks and change
+  requests, drafts waiting for approval, and approved changes blocked with
+  their blocker. Then it runs the product's `on_idle` commands within the
+  limits. It never starts a draft's tasks and never writes a change.
+- Status, dependencies, `stream`, `exclusive` and the marker are read
+  through the product's dialect (`verification/FR-999`).
 
 ## Non-Goals
 
-- A trigger on push, a hook in the remote, or a webhook. The watch reads
-  the base ref; it needs no open port and no remote configuration.
-- Merging, pushing or opening a pull request from the loop.
-- A planner that writes or edits a change's proposal or specs. Those are
-  the attended session's.
-- Approving a plan from the loop's own judgment, or from a coder.
+- A trigger on push, a hook in the remote, or a webhook.
+- A planner that writes or edits a proposal or specs, or invents a change.
+- Approving from an agent's judgment: an agent actor cannot approve
+  (`verification/FR-1009`).
+- A committed roadmap file. What runs next is derived
+  (`derive-the-roadmap-from-change-metadata`).
 
 ## Capabilities
 
@@ -62,20 +61,23 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`.
+- `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018` and
+  `coding-loop/FR-025`.
 
 ## Impact
 
 - `packages/lagrange_loop`: the watch, the planner role and its flow, the
-  plan check, `plan` and `watch` mix tasks, two MCP tools (`plan`,
-  `watch status`).
-- `packages/gatehouse_openspec`: the change's metadata read through the
-  dialect, already its job.
+  idle digest, `plan` and `watch` mix tasks, MCP tools `plan`, `approve`
+  and `watch status`.
+- `packages/gatehouse_openspec`: none; `stream:` and `exclusive:` come from
+  `derive-the-roadmap-from-change-metadata`.
 
 ## Consumers
 
-- RESHER: its changes declare `x-autonomy`, and most of wave 1 is
-  `human`, so the watch starts only its contained changes; the rest keep
-  a person's `run`. Cost: the `plan: ready` marker in its dialect
-  mapping. Escape hatch: do not run the watch.
+- RESHER: its 82 drafts already hold design, tasks and contract, so the
+  watch plans none until a new draft lands; its owner approves a wave with
+  one command, and its roadmap's stream and register rules become
+  `stream:` and `exclusive:` on the changes. Cost: one metadata pass over
+  82 files, done by `--fix` from a mapping the owner approves. Escape
+  hatch: do not run the watch.
 - axonn, Reelsberry. Cost: none until they adopt the package.
