@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-127/S1
+    test: test/lagrange/resource/invariants_test.exs
+    app: lagrange_resource
+  - id: platform/FR-127/S2
+    test: test/lagrange/resource/invariants_test.exs
+    app: lagrange_resource
+  - id: platform/FR-127/S3
+    test: test/lagrange/resource/invariants_test.exs
+    app: lagrange_resource
+  - id: platform/FR-128/S1
+    test: test/lagrange/resource/invariants_enforcement_test.exs
+    app: lagrange_resource
+  - id: platform/FR-128/S2
+    test: test/lagrange/platform/invariant_sink_boot_check_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-108/S1
+    test: test/lagrange/resource/invariants_reconcile_test.exs
+    app: lagrange_resource
+  - id: testing/FR-938/S1
+    test: test/lagrange/resource/invariants_kit_test.exs
+    app: lagrange_resource
