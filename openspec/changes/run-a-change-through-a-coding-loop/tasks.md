@@ -7,7 +7,8 @@
 ## 2. Grading
 
 - [ ] 2.1 Add the gate check running `mix gatehouse.run GATE --base BASE --json` with `GATEHOUSE_ACTOR=agent` and carrying only file, line, message and the step's fix; verify `coding-loop/FR-003/S1` and `S2`; oracle: a check that reads `fix` from each finding carries none in S1.
-- [ ] 2.2 Resume the coder's session on repair and park on a spent bound; verify `coding-loop/FR-004/S1` and `S2`; oracle: with `resumes_role_session` off, S1 sees two sessions.
+- [ ] 2.2 Resume the coder's session on repair up to `repairs` (default 2), then restart once on `models: [fallback:]` as a second coder step with the same prompt prefix and tools and a failure summary, chosen by the gate check's `send_back:`, and park when the restart fails; verify `coding-loop/FR-004/S1`, `S2` and `S3`; oracle: with `resumes_role_session` off, S1 sees two sessions, and resuming the coder's session for the restart puts the earlier turns in S3's prompt.
+- [ ] 2.3 Start each task in a new session whose first prompt is the loop-built handoff (change files, branch log since the base, task list, the start check's findings, the previous closing note), run the task's check before its first turn, read the closing note from the session's final JSON (`:json_schema`), keep one system prompt and tool set per role, and keep a parked task's diff under `refs/loop/<run>/<task>` with the tree reset to the tip; verify `coding-loop/FR-033/S1` to `S4`; oracle: building the handoff from the previous transcript instead of git fails S1's log check, and moving on without the reset puts 2.1's diff in S3's 2.2 tree.
 
 ## 3. People
 
@@ -21,7 +22,8 @@
 ## 5. Start
 
 - [ ] 5.1 Add the checks before the first turn, ported from `pawl`'s preflight, with the base graded by `finish_gate` in a scratch worktree; verify `coding-loop/FR-021/S1` and `S2`; oracle: printing the variable's value fails S1, and grading the base with the diff-scoped `gate` passes S2's red base.
-- [ ] 5.2 Read the coder's model and effort from the product's settings, refuse an override, and record each turn's usage as a run event; verify `coding-loop/FR-022/S1` and `S2`.
+- [ ] 5.2 Read the coder's and the fallback's model and effort from the product's settings, refuse an override, and record each turn's usage (input, cache-read and output tokens, `total_cost_usd`, wall time, tool calls) as a run event; verify `coding-loop/FR-022/S1` and `S2`.
+- [ ] 5.3 Show per change tokens, cost and wall time per closed task in `status`, and over the last 20 closed tasks the first-pass rate, repair rounds and restarts run and converged, naming the "restart rarely pays" rule under 20%; verify `coding-loop/FR-034/S1` and `S2`; oracle: dividing by all tasks instead of closed ones changes S1's figure, and counting restarts that ran instead of those that converged never trips S2.
 
 ## 6. Gates
 
