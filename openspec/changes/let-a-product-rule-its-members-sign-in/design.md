@@ -146,6 +146,32 @@ test per scenario drives the action or the endpoint, not a page.
   rescues its own errors (D7), so the platform has no call to guard. Cut
   by the owner's simplification review.
 
+## Choices made while building
+
+- The `sign_in` section's defaults live in `Lagrange.Accounts.SignIn`:
+  Spark applies a section's defaults only when the section is written,
+  so a product with no section reads `nil` and `SignIn` answers every
+  method on and registration open.
+- An unlisted method is gated by `LagrangeWeb.Auth.MethodGate` in the
+  `:identity_throttle` pipeline rather than by leaving routes out at
+  compile time: the product is read at runtime, so a test can switch it
+  and the golden route table stays the same. The gate raises
+  `Phoenix.Router.NoRouteError`, which is what an unknown path raises.
+  Password off also closes the reset pages and the registration page.
+- Each method's action refuses through a preparation with
+  `AshAuthentication.Errors.AuthenticationFailed`, the strategy's own
+  refusal. `sign_in_with_token` counts as the password method.
+  Remember-me is not gated: it renews a session one of the listed
+  methods started.
+- Registration by invitation admits an address any pending invitation
+  names, read without a tenant; the invitation is still accepted per
+  organization afterwards. The registration panel of the product's
+  front door stays reachable from `/?identity=register`, and the
+  registration refuses there with "registration is by invitation only"
+  on the email field.
+- With the passkey off, the sign-in form drops its passkey autofill and
+  a password sign-in leaves no passkey offer.
+
 ## Open Questions
 
 - Should a failed password attempt for a member appear in an

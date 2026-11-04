@@ -473,6 +473,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       # validates the provided email and password and generates a token
@@ -497,6 +498,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :passkey})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       filter(expr(not is_nil(confirmed_at)))
@@ -525,6 +527,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       # validates the provided sign in token and generates a token
@@ -566,6 +569,9 @@ defmodule Lagrange.Accounts.User do
 
       # The studio accounts' domain is nobody's to register.
       validate({Lagrange.Accounts.User.Validations.NotOperatorAccount, check: :address})
+
+      # Registration by invitation only admits an invited address (`accounts/FR-059`).
+      validate(Lagrange.Accounts.User.Validations.RegistrationOpen)
 
       # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)

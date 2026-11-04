@@ -96,7 +96,12 @@ defmodule LagrangeWeb.AuthController do
   end
 
   # only a password sign-in leads to the passkey offer.
-  defp offer_passkey(conn, {:password, :sign_in}), do: put_session(conn, "offer_passkey", true)
+  defp offer_passkey(conn, {:password, :sign_in}) do
+    if Lagrange.Accounts.SignIn.method?(:passkey),
+      do: put_session(conn, "offer_passkey", true),
+      else: delete_session(conn, "offer_passkey")
+  end
+
   defp offer_passkey(conn, _activity), do: delete_session(conn, "offer_passkey")
 
   # The two arrivals that admit a visit a tab may be waiting for -- a confirmed

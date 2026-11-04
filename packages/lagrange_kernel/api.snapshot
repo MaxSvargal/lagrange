@@ -62,6 +62,8 @@ dsl Lagrange.Product.Dsl option notifications.subject.default
 dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
+dsl Lagrange.Product.Dsl option sign_in.methods
+dsl Lagrange.Product.Dsl option sign_in.registration
 dsl Lagrange.Product.Dsl option tenancy.participants
 dsl Lagrange.Product.Dsl section billing
 dsl Lagrange.Product.Dsl section capabilities
@@ -74,6 +76,7 @@ dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
+dsl Lagrange.Product.Dsl section sign_in
 dsl Lagrange.Product.Dsl section tenancy
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
@@ -138,6 +141,8 @@ fun Lagrange.Accounts.PasswordReset.request/1
 fun Lagrange.Accounts.PasswordReset.request/2
 fun Lagrange.Accounts.PlatformRoles.role_names/0
 fun Lagrange.Accounts.PlatformRoles.set/2
+fun Lagrange.Accounts.SignIn.method?/1
+fun Lagrange.Accounts.SignIn.open_registration?/0
 fun Lagrange.Accounts.Telemetry.access_refused/2
 fun Lagrange.Accounts.Telemetry.binding_established/2
 fun Lagrange.Accounts.Telemetry.binding_refused/3
@@ -505,6 +510,7 @@ module Lagrange.Accounts.Organization
 module Lagrange.Accounts.OrganizationCreation
 module Lagrange.Accounts.PasswordReset
 module Lagrange.Accounts.PlatformRoles
+module Lagrange.Accounts.SignIn
 module Lagrange.Accounts.Telemetry
 module Lagrange.Accounts.TenantLifecycle
 module Lagrange.Accounts.User

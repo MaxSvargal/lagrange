@@ -1,7 +1,11 @@
 ## 1. Declaration
 
-- [ ] 1.1 Add the `sign_in` section (`methods`, `registration`) to `Lagrange.Product.Dsl`, with defaults equal to today and Spark option types in place of a verifier; verify `accounts/FR-059/S2`; oracle: a product with no section passes every existing accounts test.
-- [ ] 1.2 Leave unlisted methods' routes out of the router and refuse their actions; verify `accounts/FR-059/S1` and `S3`; oracle: listing only `:password` makes the passkey route answer as an unknown path.
+- [x] 1.1 Add the `sign_in` section (`methods`, `registration`) to `Lagrange.Product.Dsl`, with defaults equal to today and Spark option types in place of a verifier; verify `accounts/FR-059/S2`; oracle: a product with no section passes every existing accounts test.
+  Fault-injection: `Lagrange.Accounts.SignIn`'s default list leaves out the passkey and the magic link.
+  Caught-by: sign_in_declaration_test.exs "a product with no sign-in section keeps every method and open registration".
+- [x] 1.2 Leave unlisted methods' routes out of the router and refuse their actions; verify `accounts/FR-059/S1` and `S3`; oracle: listing only `:password` makes the passkey route answer as an unknown path.
+  Fault-injection: `MethodGate` lets the passkey routes through; then `RefuseUnlistedMethod` removed from `:sign_in_with_passkey`; then `RegistrationOpen` removed.
+  Caught-by: sign_in_methods_test.exs "an unlisted passkey cannot start a session, by route or by action" (first two), "closed registration hides the page and still admits an invited person" (third).
 
 ## 2. Policy
 
