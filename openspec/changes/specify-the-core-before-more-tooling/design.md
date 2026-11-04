@@ -42,6 +42,11 @@ For engine, web shell and hosting, a task reads the public surface from `state-t
 | `openspec.scenario.skeleton` | Adopted for linking billing and webhooks. |
 | `mix openspec.id.next` | Adopted for ids. |
 
+### Implementation notes
+
+- 1.1: rows round up to the next 1,000 bytes, through `mix gatehouse.openspec.bytes --reset`. `--write` still only lowers. The step already ended `warned` through `Gatehouse.Gates.check!/2`; the mix task now returns `{:warned, text}` too. The tests live in `gatehouse_openspec`, where `spec_bytes.ex` is, not in `gatehouse` as `contract.yaml` names.
+- 1.2: the freeze list is a `freeze:` key of the `openspec:` section in `.gatehouse.exs`, where every other check setting lives, not `openspec/config.yaml`. A delta states its reason with a line `Freeze reason: <text>` in the capability's delta `spec.md`. A passing reason prints as an advisory finding, so the step reads `warned` and a reviewer sees it.
+
 ## Risks / Trade-offs
 
 - [The freeze blocks a real need] → A stated reason passes.

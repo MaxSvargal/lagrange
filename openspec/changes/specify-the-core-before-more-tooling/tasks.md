@@ -1,6 +1,9 @@
 ## 1. Gates
 
-- [ ] 1.1 Set every spec's row to its size today, rounded up, and make `spec_bytes` end `warned` on an overage or a missing row; verify `testing/FR-932/S1` and `S2`, and `mix prepush`.
+- [x] 1.1 Set every spec's row to its size today, rounded up, and make `spec_bytes` end `warned` on an overage or a missing row; verify `testing/FR-932/S1` and `S2`, and `mix prepush`.
+  Fault-injection: `reset/1` left as the old lower-only `write/1`; the reset test fails on the missing webhooks row.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/spec_bytes_test.exs`.
+  Deferred: `mix prepush`, skipped by the owner's time rule for this run.
 - [ ] 1.2 Add the freeze pass, without declaring any capability frozen yet; verify `testing/FR-931/S1` and `S2`.
 
 ## 2. Link
