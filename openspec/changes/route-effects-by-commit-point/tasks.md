@@ -20,7 +20,9 @@
 
 ## 3. Commit points
 
-- [ ] 3.1 Add `mix lagrange.signals`, one row per listener with its emitter, domain, delivery and commit point (`AshOban.Signals` after commit); verify `platform/FR-122/S2`; oracle: classing every non-inline delivery as the same commit shows S2's listener at the same commit.
+- [x] 3.1 Add `mix lagrange.signals`, one row per listener with its emitter, domain, delivery and commit point (`AshOban.Signals` after commit); verify `platform/FR-122/S2`; oracle: classing every non-inline delivery as the same commit shows S2's listener at the same commit.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/outbox/signal_listing.ex -- `commit_point/1` answering `:same_commit` for every delivery
+  Caught-by: packages/lagrange_kernel/test/lagrange/outbox/signal_listing_test.exs -- "the same listener with the durable delivery passes"
 - [ ] 3.2 Add the listener check reporting an inline listener whose domain differs from its emitter's, with the allowance `ops/baselines/signal_listeners.tsv` and a precommit step in `Ops.Gates`; verify `platform/FR-122/S1`; oracle: comparing the listener's domain with the signal module's instead of the emitting resource's passes S1's `Ledgers` listener.
 
 ## 4. PubSub readers

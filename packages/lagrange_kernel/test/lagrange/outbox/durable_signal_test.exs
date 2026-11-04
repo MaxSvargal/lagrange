@@ -52,7 +52,7 @@ defmodule Lagrange.Outbox.DurableSignalTest do
     refute_received {:recalculated, ^document_id, _tenant, _actor}
   end
 
-  @tag scenario: "platform/FR-121/S1"
+  @tag subject: "platform/FR-121/a-committed-posting-runs-its-listener-as-its-tenant-and-person"
   test "a committed posting recalculates after the commit as its tenant and person", ctx do
     document_id = Ash.UUID.generate()
 

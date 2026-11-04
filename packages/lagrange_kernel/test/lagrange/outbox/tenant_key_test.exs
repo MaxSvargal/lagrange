@@ -76,7 +76,7 @@ defmodule Lagrange.Outbox.TenantKeyTest do
     assert length(runs()) == 1
   end
 
-  @tag scenario: "platform/FR-126/S2"
+  @tag subject: "platform/FR-126/a-platform-entry-stays-unique-by-effect-and-key"
   test "a platform entry with no tenant stays unique by effect and key" do
     assert {:ok, :recorded} = record(nil)
     assert {:ok, :duplicate} = record(nil)

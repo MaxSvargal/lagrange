@@ -19,11 +19,12 @@ defmodule Lagrange.Platform.TestSupport.Postings.Sales do
 end
 
 defmodule Lagrange.Platform.TestSupport.Postings.Ledgers do
-  @moduledoc "Test-only domain of the ledger that listens to `:document_posted`."
+  @moduledoc "Test-only domain of the ledgers that listen to `:document_posted`."
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
     resource(Lagrange.Platform.TestSupport.Postings.Ledger)
+    resource(Lagrange.Platform.TestSupport.Postings.InlineLedger)
   end
 end
 
@@ -86,6 +87,32 @@ defmodule Lagrange.Platform.TestSupport.Postings.Ledger do
       )
 
       run(Lagrange.Platform.TestSupport.Postings.Recalculate)
+    end
+  end
+end
+
+defmodule Lagrange.Platform.TestSupport.Postings.InlineLedger do
+  @moduledoc """
+  A test-only ledger in `Ledgers` that listens to a `Sales` posting with
+  the inline delivery, in the posting's commit (`platform/FR-122/S1`).
+  """
+  use Ash.Resource, domain: Lagrange.Platform.TestSupport.Postings.Ledgers
+
+  signals_in do
+    from Lagrange.Platform.TestSupport.Postings.Signals do
+      on(:document_posted, :recalculate)
+    end
+  end
+
+  actions do
+    action :recalculate do
+      description("Recalculates nothing; its listener is what the check reads.")
+
+      argument(:signal, Lagrange.Platform.TestSupport.Postings.Signals.DocumentPosted,
+        allow_nil?: false
+      )
+
+      run(fn _input, _context -> :ok end)
     end
   end
 end

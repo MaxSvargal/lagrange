@@ -617,6 +617,7 @@ module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable
 module Mix.Tasks.Lagrange.Operators.Enable
 module Mix.Tasks.Lagrange.Rls
+module Mix.Tasks.Lagrange.Signals
 module Mix.Tasks.Lagrange.Tenancy.Export
 module Mix.Tasks.Lagrange.Tenancy.Purge
 module Mix.Tasks.LagrangeKernel.Install
