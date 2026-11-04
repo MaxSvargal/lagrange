@@ -1,9 +1,12 @@
 defmodule Lagrange.Hosting.StrandedSandboxes do
   @moduledoc """
-  Counts the sandboxes recorded `failed` and those still `starting` past the
-  start's hold, and keeps one operator alert firing while either count is
-  above zero (`sandbox/FR-305`). The alert's rule names both counts, so a
-  change in them fires a new alert and the operators hear of it.
+  Counts the sandboxes recorded `failed` by a host cause and those still
+  `starting` past the start's hold, and keeps one operator alert firing
+  while either count is above zero (`sandbox/FR-305`). The alert's rule
+  names both counts, so a change in them fires a new alert and the
+  operators hear of it. A failure the tenant caused, such as
+  `:application_failed`, is not counted: no repair pass starts it again,
+  so the alert would fire until the tenant fixed its application.
   """
   @moduledoc tier: :internal
 
@@ -11,18 +14,23 @@ defmodule Lagrange.Hosting.StrandedSandboxes do
 
   alias Lagrange.Hosting.ApplicationLiveness
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.Workers.ColdStartWorker
 
   @prefix "sandboxes.stranded: "
 
   @type counts :: %{failed: non_neg_integer(), stuck: non_neg_integer()}
 
-  @doc "The failed sandboxes, and those `starting` for longer than the hold at `now`."
+  @doc "The host-cause failed sandboxes, and those `starting` past the hold at `now`."
   @spec count(DateTime.t()) :: counts()
   def count(now) do
     cutoff = DateTime.add(now, -ApplicationLiveness.hold_ms(), :millisecond)
+    host_causes = ColdStartWorker.host_causes()
 
     %{
-      failed: count_where(Ash.Query.filter(SandboxRecord, state == :failed)),
+      failed:
+        count_where(
+          Ash.Query.filter(SandboxRecord, state == :failed and failure_reason in ^host_causes)
+        ),
       stuck:
         count_where(
           Ash.Query.filter(SandboxRecord, state == :starting and state_changed_at < ^cutoff)
