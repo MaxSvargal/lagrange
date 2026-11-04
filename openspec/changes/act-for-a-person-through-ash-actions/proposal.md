@@ -70,8 +70,9 @@ None.
 ## Impact
 
 `lagrange_engine`: admission writes the actor reference; `scope_for/1`
-reloads it; the action executor and MCP tool calls pass it; a transformer
-puts an ask on model-callable write tools; one field on the step. Runs
+reloads it through a configured actor source; the action executor and MCP
+tool calls pass it; a verifier requires an ask on a flow with model-callable
+write tools; two fields on the step, `actor_ref` and `action_ref`. Runs
 admitted before the change keep a `nil` actor and behave as today. No
 product change is required; a product that wants person policies inside
 flows starts admitting runs with an actor.
@@ -81,5 +82,5 @@ flows starts admitting runs with an actor.
 - Axonn: `apps/axonn/lib/axonn/studio/parked_run.ex` has the person's scope at admission and keeps only the tenant and the locale, so a design run cannot act as its owner.
 - RESHER: approval routes and document chains run posting and approval actions whose policies depend on the person; an assistant may draft a document but never post it.
 
-Cost: one actor reference on the run, one reload, two call sites passing the actor, one transformer for write tools, one step field.
+Cost: one actor reference on the run, one reload, two call sites passing the actor, one verifier for write tools, two step fields.
 Escape hatch: a product admits a run with `actor: :platform` and keeps today's tenant-only behaviour for that flow.
