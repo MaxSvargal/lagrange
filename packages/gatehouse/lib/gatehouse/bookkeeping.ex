@@ -277,12 +277,19 @@ defmodule Gatehouse.Bookkeeping do
 
     case values |> List.first("") |> integer_or_number() do
       count when is_number(count) and target < count ->
-        String.replace(line, count_at(kind), "\\g{1}#{render_number(target)}", global: false)
+        put_count(kind, line, target)
 
       _ ->
         line
     end
   end
+
+  # `line`, a data line of `kind`, with its count set to `count` and every
+  # other byte kept.
+  @doc false
+  @spec put_count(kind(), String.t(), number()) :: String.t()
+  def put_count(kind, line, count),
+    do: String.replace(line, count_at(kind), "\\g{1}#{render_number(count)}", global: false)
 
   defp count_at(:scalar), do: ~r/^(\s*)-?\d+(?:\.\d+)?/
   defp count_at(:baseline), do: ~r/^(.*\t)-?\d+(?=\s*(?:#.*)?$)/

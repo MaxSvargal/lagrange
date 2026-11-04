@@ -62,16 +62,15 @@ defmodule Gatehouse.BoundaryOptOutsTest do
   end
 
   test "writing after an opt-out is removed lowers its row and raises none", %{tmp_dir: dir} do
-    root = tree(dir, %{"apps/web/lib/web/kept.ex" => @kept})
-    counts = BoundaryOptOuts.counts(root, BoundaryOptOuts.measure(root))
+    core = String.replace(@kept, "Web.Kept", "Core.Kept")
+    root = tree(dir, %{"apps/web/lib/web/kept.ex" => @kept, "apps/core/lib/core/kept.ex" => core})
+    path = Path.join(root, "baselines/opt_outs.tsv")
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, BoundaryOptOuts.render(%{"web" => 2, "core" => 0}))
 
-    written =
-      %{"web" => 2, "core" => 0}
-      |> BoundaryOptOuts.lowered(Map.put(counts, "core", 3))
-      |> BoundaryOptOuts.render()
-      |> BoundaryOptOuts.read()
+    capture_io(fn -> BoundaryOptOuts.main(["--write"], root) end)
 
-    assert written == %{"web" => 1, "core" => 0}
+    assert BoundaryOptOuts.read(File.read!(path)) == %{"web" => 1, "core" => 0}
   end
 
   test "a single project is one app, named by its directory", %{tmp_dir: dir} do
@@ -104,6 +103,34 @@ defmodule Gatehouse.BoundaryOptOutsTest do
 
     capture_io(fn -> BoundaryOptOuts.main(["--write"], root) end)
     assert root |> Path.join("baselines/opt_outs.tsv") |> File.read!() =~ "web\t1\n"
+  end
+
+  @tag scenario: "testing/FR-930/S1"
+  test "a row for an app that is gone fails, and --write drops it keeping the others' notes",
+       %{tmp_dir: dir} do
+    root = tree(dir, %{"apps/web/lib/web/kept.ex" => @kept})
+    File.mkdir_p!(Path.join(root, "baselines"))
+
+    File.write!(
+      Path.join(root, "baselines/opt_outs.tsv"),
+      "web\t3  # owner: @ana until: 2027-01-01\ncore\t0\ngone\t2\n"
+    )
+
+    for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
+    {_, 0} = System.cmd("git", ~w(-c user.name=t -c user.email=t@t commit -q -m tree), cd: root)
+
+    assert BoundaryOptOuts.read(File.read!(Path.join(root, "baselines/opt_outs.tsv"))) ==
+             %{"web" => 3, "core" => 0, "gone" => 2}
+
+    error = assert_raise Mix.Error, fn -> capture_io(fn -> BoundaryOptOuts.main([], root) end) end
+    assert error.message =~ "gone is no app under apps/*"
+
+    capture_io(fn -> BoundaryOptOuts.main(["--write"], root) end)
+
+    assert File.read!(Path.join(root, "baselines/opt_outs.tsv")) ==
+             "web\t1  # owner: @ana until: 2027-01-01\ncore\t0\n"
+
+    assert capture_io(fn -> BoundaryOptOuts.main([], root) end) =~ "none over"
   end
 
   @wrapped """

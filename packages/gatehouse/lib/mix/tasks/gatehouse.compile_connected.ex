@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.CompileConnected do
   `compile_connected:` baseline (`platform/FR-064`), from the repository
   root:
 
-      mix gatehouse.compile_connected                         # reports, exits 0
+      mix gatehouse.compile_connected                         # reports; a gone edge fails
       mix gatehouse.compile_connected --write                 # drops gone edges
       mix gatehouse.compile_connected --write --allow-raise   # accepts new ones
   """
@@ -20,25 +20,20 @@ defmodule Mix.Tasks.Gatehouse.CompileConnected do
     root = Gatehouse.Config.root()
     path = Path.join(root, CompileConnected.baseline(root))
 
-    accepted =
-      case File.read(path) do
-        {:ok, text} -> CompileConnected.read(text)
-        {:error, _} -> %{}
-      end
-
+    text = if File.regular?(path), do: File.read!(path), else: ""
+    accepted = CompileConnected.read(text)
     measured = CompileConnected.measure(root)
+    {stale, kept} = CompileConnected.stale(text, measured)
 
     cond do
       "--write" in argv and "--allow-raise" in argv ->
         File.write!(path, CompileConnected.render(measured))
 
       "--write" in argv ->
-        kept =
-          Map.new(accepted, fn {project, edges} ->
-            {project, edges -- (edges -- Map.get(measured, project, []))}
-          end)
+        File.write!(path, kept)
 
-        File.write!(path, CompileConnected.render(kept))
+      stale != [] ->
+        Mix.raise(Enum.join(stale, "\n"))
 
       true ->
         case CompileConnected.findings(root, accepted, measured) do

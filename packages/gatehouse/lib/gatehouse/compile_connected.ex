@@ -3,7 +3,8 @@ defmodule Gatehouse.CompileConnected do
   The compile-connected edges of each project (`platform/FR-064`), from
   `mix xref graph --label compile-connected`, against the accepted edges in a
   baseline. A project with more edges than its rows is a reported finding
-  naming the new ones; the rows only go down.
+  naming the new ones; the rows only go down, and a row whose edge is gone
+  fails.
 
   The `compile_connected:` section of `.gatehouse.exs`: `baseline:` (the
   `project<TAB>source<TAB>sink` file) and `projects:` (a glob of the project
@@ -93,12 +94,34 @@ defmodule Gatehouse.CompileConnected do
   @spec read(String.t()) :: %{String.t() => [edge()]}
   def read(text) do
     rows =
-      for line <- String.split(text, "\n"),
-          [project, source, sink] <- [String.split(line, "\t")],
-          not String.starts_with?(project, "#"),
+      for {_n, %{key: key}} <- Gatehouse.Bookkeeping.numbered(:baseline, text),
+          [project, source, sink] <- [String.split(key, "\t")],
           do: {project, {source, sink}}
 
     Enum.group_by(rows, &elem(&1, 0), &elem(&1, 1))
+  end
+
+  # A line naming each row of the baseline `text` whose edge `measured` no
+  # longer holds (`testing/FR-930`), and `text` without those rows, every
+  # other byte kept.
+  @doc false
+  @spec stale(String.t(), %{String.t() => [edge()]}) :: {[String.t()], String.t()}
+  def stale(text, measured) do
+    held =
+      for {project, edges} <- measured,
+          {source, sink} <- edges,
+          into: MapSet.new(),
+          do: Enum.join([project, source, sink], "\t")
+
+    {rows, kept} = Gatehouse.Bookkeeping.stale(:baseline, text, held)
+
+    lines =
+      for %{key: key} <- rows,
+          [project, source, sink] <- [String.split(key, "\t")],
+          do:
+            "#{project} #{source} -> #{sink} is no longer a compile-connected edge; `mix gatehouse.compile_connected --write` drops it"
+
+    {lines, kept}
   end
 
   @doc "The baseline text holding `edges`."

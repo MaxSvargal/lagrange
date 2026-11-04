@@ -36,7 +36,6 @@ own-package Gatehouse.BoundaryAdopt.unclassified/2
 own-package Gatehouse.BoundaryOptOuts.app_dirs/1
 own-package Gatehouse.BoundaryOptOuts.baseline_path/1
 own-package Gatehouse.BoundaryOptOuts.counts/2
-own-package Gatehouse.BoundaryOptOuts.lowered/2
 own-package Gatehouse.BoundaryOptOuts.measure/1
 own-package Gatehouse.BoundaryOptOuts.measure_at/2
 own-package Gatehouse.BoundaryOptOuts.read/1
@@ -130,7 +129,6 @@ own-package Gatehouse.Graph.Surface.packages/1
 own-package Gatehouse.Memory.accepted/1
 own-package Gatehouse.Memory.baseline/1
 own-package Gatehouse.Memory.last/1
-own-package Gatehouse.Memory.merged/2
 own-package Gatehouse.Memory.over/2
 own-package Gatehouse.Memory.record/2
 own-package Gatehouse.Memory.record_unit/3
@@ -315,7 +313,6 @@ product Gatehouse.Tests.SuiteChecks.differing/1
 product Gatehouse.Tests.SuiteChecks.pool_line/1
 product Gatehouse.Tests.SuiteChecks.repeat/3
 test-only Gatehouse.Bookkeeping.ceiling?/2
-test-only Gatehouse.BoundaryOptOuts.main/2
 test-only Gatehouse.DocRules.byte_ceilings/1
 test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.recorded_count/1

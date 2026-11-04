@@ -97,6 +97,19 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
   the old file-wide 2026-12-31. A row with an `until` date fails after that
   date whether or not it is a window row. That covers the one test-fixture
   row whose reason carried a date; it takes the window's owner.
+- The memory, compile-connected and opt-out baselines read their rows with
+  `Bookkeeping.numbered/2` and drop stale rows with `Bookkeeping.stale/3`,
+  so a row's owner and date survive both reads and writes.
+  - A memory row is stale when it names neither a `unit:` nor a step of
+    either gate. It fails in the dead path check, because that check
+    already reads every gate's steps and runs in `precommit`.
+  - A compile-connected row is stale when its edge is no longer measured.
+    It fails in `mix gatehouse.compile_connected`, which the `layers` step
+    runs.
+  - An opt-out row is stale when its app is gone. It fails in
+    `mix gatehouse.boundary_opt_outs`.
+  - Each `--write` drops the stale rows. Running them here dropped one
+    gone edge and three gone apps from the Lagrange baselines.
 
 ### Reuse record (Principle XI)
 

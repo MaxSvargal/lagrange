@@ -86,9 +86,6 @@ fun Gatehouse.BoundaryOptOuts.app_dirs/1
 fun Gatehouse.BoundaryOptOuts.baseline_path/0
 fun Gatehouse.BoundaryOptOuts.baseline_path/1
 fun Gatehouse.BoundaryOptOuts.counts/2
-fun Gatehouse.BoundaryOptOuts.lowered/2
-fun Gatehouse.BoundaryOptOuts.main/1
-fun Gatehouse.BoundaryOptOuts.main/2
 fun Gatehouse.BoundaryOptOuts.measure/1
 fun Gatehouse.BoundaryOptOuts.measure_at/2
 fun Gatehouse.BoundaryOptOuts.read/1
@@ -279,7 +276,6 @@ fun Gatehouse.Memory.baseline/0
 fun Gatehouse.Memory.baseline/1
 fun Gatehouse.Memory.last/0
 fun Gatehouse.Memory.last/1
-fun Gatehouse.Memory.merged/2
 fun Gatehouse.Memory.over/2
 fun Gatehouse.Memory.record/2
 fun Gatehouse.Memory.record_unit/3

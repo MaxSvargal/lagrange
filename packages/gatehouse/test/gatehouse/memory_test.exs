@@ -25,7 +25,25 @@ defmodule Gatehouse.MemoryTest do
 
   @tag scenario: "verification/FR-905/S2"
   test "--write keeps the rows the last run did not measure" do
-    accepted = Memory.read(Memory.render(%{"lint" => 50, "compile" => 300}))
-    assert Memory.merged(accepted, %{"lint" => 80}) == %{"lint" => 80, "compile" => 300}
+    text = Memory.render(%{"lint" => 50, "compile" => 300})
+
+    assert text |> Memory.rewrite(%{"lint" => 80}, ["lint", "compile"]) |> Memory.read() ==
+             %{"lint" => 80, "compile" => 300}
+  end
+
+  @tag scenario: "testing/FR-930/S1"
+  test "a row naming no gate step is stale, and a unit row never is" do
+    text = "# peaks\nlint\t50  # owner: @ana until: 2027-01-01\ngone\t10\nunit:case\t5\n"
+
+    assert Memory.read(text) == %{"lint" => 50, "gone" => 10, "unit:case" => 5}
+    assert Memory.stale(text, ["lint"]) == [{3, "gone"}]
+  end
+
+  @tag scenario: "testing/FR-930/S2"
+  test "--write drops a stale row and keeps each kept row's owner and date" do
+    text = "# peaks\nlint\t50  # owner: @ana until: 2027-01-01\ngone\t10\nunit:case\t5\n"
+
+    assert Memory.rewrite(text, %{"lint" => 80, "new" => 20}, ["lint", "new"]) ==
+             "# peaks\nlint\t80  # owner: @ana until: 2027-01-01\nunit:case\t5\nnew\t20\n"
   end
 end

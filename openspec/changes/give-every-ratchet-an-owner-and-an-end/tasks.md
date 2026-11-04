@@ -3,8 +3,14 @@
 - [x] 1.1 Give `Bookkeeping` the row parser with owner and until, and the kinds table; verify `testing/FR-929/S1`, `S2` and `S3`; oracle: a row dated yesterday fails, and one dated tomorrow passes.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping/debt.ex -- moved the end-date comparison one day late (`Date.before?(date, today)` to `Date.before?(Date.add(date, 1), today)`)
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_debt_test.exs -- "a debt row dated yesterday fails naming its owner; one dated tomorrow passes"
-- [ ] 1.2 Move `memory`, `compile_connected`, `boundary_opt_outs` and `old_names` onto it; verify `testing/FR-930/S1` over each, and `mix prepush`.
-  Deferred: needs `mix prepush`, which this lane does not run; only `Complexity` and the `DocRules` byte rows were moved onto `Bookkeeping.lower_line/4` (1.3).
+- [x] 1.2 Move `memory`, `compile_connected`, `boundary_opt_outs` and `old_names` onto it; verify `testing/FR-930/S1` over each, and `mix prepush`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/memory.ex -- held every memory row (`held?/2` always true), so no row was stale
+  Caught-by: packages/gatehouse/test/gatehouse/dead_paths_test.exs -- "a memory row naming no gate step fails, naming the row"
+  Fault-injection: packages/gatehouse/lib/gatehouse/compile_connected.ex -- held every edge in `stale/2`
+  Caught-by: packages/gatehouse/test/gatehouse/compile_connected_test.exs -- "an accepted edge no longer measured is stale, and dropping it keeps the other rows' notes"
+  Fault-injection: packages/gatehouse/lib/gatehouse/boundary_opt_outs.ex -- held every app in `stale/2`
+  Caught-by: packages/gatehouse/test/gatehouse/boundary_opt_outs_test.exs -- "a row for an app that is gone fails, and --write drops it keeping the others' notes"
+  Checked instead of `mix prepush`: the gatehouse package suite, `mix gatehouse.step layers` and `mix gatehouse.step dead_paths` (both passed), `mix gatehouse.boundary_opt_outs` (no step runs it) and `ops/test`. `old_names` already fails a stale row (`old_names_rows`, `testing/FR-919`, `ops/test/gates/old_names_test.exs`), and 2.3 gave it owner and until columns.
 - [x] 1.3 Move the write path into `Bookkeeping`; verify `testing/FR-930/S2`.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping.ex -- made `lower_line/4` rebuild the line from its key and count, dropping the tail
   Caught-by: packages/gatehouse/test/gatehouse/complexity_test.exs -- "a lowered row keeps its owner and end date"

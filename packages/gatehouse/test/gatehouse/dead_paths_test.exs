@@ -84,6 +84,17 @@ defmodule Gatehouse.DeadPathsTest do
     assert [%{message: "shell.scripts names `lib/{a,d/e}.ex`" <> _}] = DeadPaths.findings(root)
   end
 
+  @tag scenario: "testing/FR-930/S1"
+  test "a memory row naming no gate step fails, naming the row", %{tmp_dir: root} do
+    project(root, [memory: [baseline: "memory.tsv"], gates: Stepped], ~w(ops/baselines/gone.tsv))
+    File.write!(Path.join(root, "memory.tsv"), "stale\t10\ngone\t20\nunit:case\t5\n")
+
+    assert [%{rule: "stale_row", file: "memory.tsv", line: 2, message: message}] =
+             DeadPaths.findings(root)
+
+    assert message =~ "`gone` names no gate step"
+  end
+
   test "a gate step's paths count" do
     assert {"step stale", "ops/baselines/gone.tsv"} in DeadPaths.entries(gates: Stepped)
   end

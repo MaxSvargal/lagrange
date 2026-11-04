@@ -7,7 +7,7 @@ defmodule Gatehouse.Memory do
   (`testing/FR-901`).
   """
 
-  alias Gatehouse.{Capped, Config, Result}
+  alias Gatehouse.{Bookkeeping, Capped, Config, Result}
 
   @slack_mb 100
   @last "_build/gatehouse/memory.last.tsv"
@@ -18,13 +18,59 @@ defmodule Gatehouse.Memory do
   @doc false
   @spec read(String.t()) :: %{String.t() => non_neg_integer()}
   def read(text) do
-    for line <- String.split(text, "\n"),
-        not String.starts_with?(line, "#"),
-        [name, mb] <- [String.split(line, "\t")],
-        {mb, ""} <- [Integer.parse(String.trim(mb))],
+    for {_n, %{key: name, values: [mb]}} <- Bookkeeping.numbered(:baseline, text),
+        {mb, ""} <- [Integer.parse(mb)],
         into: %{},
         do: {name, mb}
   end
+
+  # Each row of the baseline `text` naming neither a `unit:` nor one of
+  # `steps`, with its line number (`testing/FR-930`).
+  @doc false
+  @spec stale(String.t(), [String.t()]) :: [{pos_integer(), String.t()}]
+  def stale(text, steps) do
+    for {n, %{key: name}} <- Bookkeeping.numbered(:baseline, text),
+        not held?(name, steps),
+        do: {n, name}
+  end
+
+  # The baseline `text` with `last`'s peaks written in, its stale rows
+  # dropped, and every kept row's owner and date kept.
+  @doc false
+  @spec rewrite(String.t(), %{String.t() => non_neg_integer()}, [String.t()]) :: String.t()
+  def rewrite(text, last, steps) do
+    {_gone, kept} = Bookkeeping.stale(:baseline, text, &held?(&1, steps))
+    rows = Map.new(Bookkeeping.numbered(:baseline, kept))
+
+    lines =
+      for {line, n} <-
+            kept |> String.trim_trailing("\n") |> String.split("\n") |> Enum.with_index(1) do
+        case rows[n] do
+          %{key: name} when is_map_key(last, name) ->
+            Bookkeeping.put_count(:baseline, line, last[name])
+
+          _ ->
+            line
+        end
+      end
+
+    known = MapSet.new(Map.values(rows), & &1.key)
+    added = for {name, mb} <- Enum.sort(last), name not in known, do: "#{name}\t#{mb}"
+    Enum.map_join(lines ++ added, "", &(&1 <> "\n"))
+  end
+
+  # The step names of every gate `config` declares.
+  @doc false
+  @spec steps(keyword()) :: [String.t()]
+  def steps(config) do
+    for gate <- [:precommit, :prepush],
+        step <- Gatehouse.Gates.steps(gate, config),
+        uniq: true,
+        do: step.name
+  end
+
+  defp held?("unit:" <> _, _steps), do: true
+  defp held?(name, steps), do: name in steps
 
   @doc "`rows` as baseline text, sorted by name."
   def render(rows) do
@@ -77,9 +123,6 @@ defmodule Gatehouse.Memory do
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, render(rows))
   end
-
-  @doc "The baseline with the last run's rows in place of `accepted`'s, the rest kept."
-  def merged(accepted, last), do: Map.merge(accepted, last)
 
   @doc "The last run's rows under `root`."
   def last(root \\ Config.root()) do

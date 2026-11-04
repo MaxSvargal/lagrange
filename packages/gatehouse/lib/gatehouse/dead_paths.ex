@@ -8,7 +8,7 @@ defmodule Gatehouse.DeadPaths do
 
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Bookkeeping, Config, Finding, Gates, SourceCache, SourceRules}
+  alias Gatehouse.{Bookkeeping, Config, Finding, Gates, Memory, SourceCache, SourceRules}
 
   @gates [:precommit, :prepush]
   @keys [
@@ -66,7 +66,23 @@ defmodule Gatehouse.DeadPaths do
           message: "#{owner} names `#{entry}`, which matches nothing; fix the entry or remove it"
         }
       end
-    end)
+    end) ++ stale_memory(root, config)
+  end
+
+  # A `memory:` row naming no gate step is a stale row (`testing/FR-930`).
+  defp stale_memory(root, config) do
+    with path when is_binary(path) <- get_in(config, [:memory, :baseline]),
+         {:ok, text} <- File.read(Path.join(root, path)) do
+      for {line, name} <- Memory.stale(text, Memory.steps(config)),
+          do: %Finding{
+            rule: "stale_row",
+            file: path,
+            line: line,
+            message: "`#{name}` names no gate step; `mix gatehouse.memory --write` drops it"
+          }
+    else
+      _ -> []
+    end
   end
 
   defp live?(root, entry) do
