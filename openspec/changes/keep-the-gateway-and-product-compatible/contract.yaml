@@ -1,0 +1,34 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: hosting/FR-002/S1
+    test: test/lagrange/hosting/gateway_wire_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-002/S2
+    test: test/lagrange/hosting/gateway_wire_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-002/S3
+    test: test/lagrange/hosting/gateway_wire_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-002/S4
+    test: test/lagrange/hosting/gateway_wire_versions_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-002/S5
+    test: test/lagrange/hosting/gateway_wire_versions_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-222/S1
+    test: test/release_gateway_wire_test.exs
+    app: lagrange_host
+  - id: deployment/FR-222/S2
+    test: test/release_gateway_wire_test.exs
+    app: lagrange_host
+  - id: deployment/FR-222/S3
+    test: test/release_gateway_wire_test.exs
+    app: lagrange_host
+  - id: deployment/FR-222/S4
+    test: test/release_gateway_wire_test.exs
+    app: lagrange_host
