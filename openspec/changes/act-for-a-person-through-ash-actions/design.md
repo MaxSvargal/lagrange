@@ -126,6 +126,10 @@ runner fails the run; scenario tests pin it.
 - The action executor runs generic actions only and takes arguments by
   name from the state. A flow that needs an update action wraps it in a
   generic action; widening the executor is a later change.
+- A tool call on a run's grant whose person no longer loads answers the
+  model a tool failure and does not run the tool, the same rule a step
+  follows (`engine/FR-554`). A stage body's `run_tool/3` uses the step's
+  own scope when its context carries one.
 - An action's arguments are the ones it declares, taken by name from the
   run's input and then from the outputs of the steps it reads (`inputs:`),
   in order, a later read winning. Keys the action does not declare are

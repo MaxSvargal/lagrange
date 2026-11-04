@@ -18,7 +18,9 @@
 - [x] 2.2 Return each step's `actor_ref` and `action_ref` from `Flow.status/2`; verify `engine/FR-555/S2`; oracle: reading the actor from the run's snapshot instead of the stage names the run's starter when a later step ran as someone else.
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/flow.ex -- `status/2` read each step's `actor_ref` from the run's `scope_snapshot`
   Caught-by: packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs -- "each step names the person it ran as, not the run's current one"
-- [ ] 2.3 Pass `scope:` from `scope_for/1` in the opts of every MCP `call/3` and in `run_tool/3`; verify with an MCP test whose tool reads the scope it is handed; oracle: passing `[]` as `run_tool/3` does today hands the tool no actor.
+- [x] 2.3 Pass `scope:` from `scope_for/1` in the opts of every MCP `call/3` and in `run_tool/3`; verify with an MCP test whose tool reads the scope it is handed; oracle: passing `[]` as `run_tool/3` does today hands the tool no actor.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/mcp.ex -- `run_tool/3` called the tool with `[]` instead of the run's scope
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/mcp_scope_test.exs -- "a tool run as a stage body is handed the run's person"
 
 ## 3. Gates
 
