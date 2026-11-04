@@ -81,7 +81,7 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
   test "a beam left in _build by an app the project no longer has resolves nothing",
        %{tmp_dir: root} do
-    ebin = Path.join(root, "_build/test/lib/axonn_engine/ebin")
+    ebin = Path.join(root, "_build/test/lib/gone_engine/ebin")
     stale_beam(ebin, Axonn.Engine.StaleGates)
     on_exit(fn -> Code.delete_path(ebin) end)
 
