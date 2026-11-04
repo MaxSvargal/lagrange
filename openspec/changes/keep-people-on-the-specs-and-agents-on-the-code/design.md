@@ -58,6 +58,29 @@ approval of intent stays with a person.
   `x-status` and `x-autonomy`.
 - `GATEHOUSE_ACTOR` from `grade-what-an-agent-changed`.
 
+## Amendment record
+
+- **Principle affected:** X, the paragraph "Unattended work is bounded by
+  blast radius". `principle-x.patch` in this folder replaces it; a person
+  applies it with `git apply`.
+- **What disqualified the old choice:** a person writes no code and reviews
+  none, so "human-authored" and "a person reviews the result" named acts
+  nobody performs. The real permission boundary is approval.
+- **Version:** MAJOR, a redefinition. The file states no version line, so the
+  bump is recorded here and in the commit that applies the patch.
+- **Where this record lives:** the shipped defaults have no records folder;
+  this design is the record and the archive keeps it.
+
+### Sync Impact Report
+
+| Artifact | Update |
+|---|---|
+| `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch |
+| a product's `openspec/config.yaml` autonomy rules | `critical` reads "a person approves the contract"; no person review of the result |
+| a product's methodology document | the review step after the gates is the reviewing agent |
+| a product's roadmap or its reading notes | the radius line drops "the result before archiving" |
+| coding-loop FR-019, FR-020 | already written against the new text |
+
 ## Risks / Trade-offs
 
 - **The critical areas lose a person's eyes on the code.** See the trade

@@ -9,7 +9,7 @@
 
 ## 3. Text
 
-- [ ] 3.1 {operator: apply the Principle X text from `design.md` under the amendment procedure} Draft the amendment record and its Sync Impact Report next to the principles.
+- [ ] 3.1 {operator: apply `principle-x.patch` under the amendment procedure} The amendment record and its Sync Impact Report are in `design.md`.
 - [ ] 3.2 Update `openspec/config.yaml` (archive belongs to the runner after its finish checks, or a person), `docs/agents/triage-labels.md` (`ready-for-agent` is `status: approved`; `ready-for-human` names an open ask) and `docs/agents/conventions.md` (no `autonomy:`); verify with `rg -n "autonomy|human-authored|human act" openspec/config.yaml docs/agents`.
 
 ## 4. Gates
