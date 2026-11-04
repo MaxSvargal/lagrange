@@ -41,6 +41,57 @@ One consumer. The code lands where the owner decides once the incubating
 period ends; until then RESHER builds the same shape behind its own
 module and this change records the contract it will move down to.
 
+### D5. `explain` is an entity of its own section (grounded 2026-11-05)
+
+The proposal says "an option on aggregates and calculations". Spark cannot
+add an option to an entity another extension owns, and Ash's `aggregate`
+and `calculate` entities take a fixed schema. So the extension adds an
+`explanations` section whose `explain` entity names the aggregate or
+calculation, and a `provenance` section (`author`, `time`, `origin`) on the
+source resource. The spec's "SHALL be able to declare `explain`" holds;
+only the place of the word changes.
+
+### D6. The source query, from the aggregate's own data
+
+In Ash 3.37 an aggregate carries `relationship_path`, `filter` and
+`join_filters`, and defaults to `authorize?: true`. The source query starts
+at the last resource of the path, filters to rows reachable from the record
+through the path with each join filter applied at its hop, and applies the
+aggregate's `filter`, through the aggregate's `read_action` when it names
+one. An aggregate with `related?: false` (declared with `resource:`, an
+unrelated aggregate) has a filter that refers to `parent`; this change
+refuses `explain` on it at compile time rather than rebuild that
+reference, and a product explains it through a calculation module.
+
+The requirement's sentence that changing an aggregate's filter without its
+source query fails the test cannot happen for an aggregate under D1: the
+query is built from the filter. Only a calculation can drift, which is
+what `testing/FR-943/S1` observes. No wording is changed.
+
+### D7. Hidden rows against the value the reader sees
+
+The hidden count is the source query counted with `authorize?: false`
+inside the actor's tenant, minus the rows the actor's read returns. With
+the aggregate's default `authorize?: true`, the value the restricted actor
+reads already leaves the hidden rows out, so the visible rows add up to it
+and the count says there are more. With `authorize?: false` the value
+includes them and the count explains the gap. Both reads run in one
+transaction where the data layer has one, so a concurrent write does not
+skew the count.
+
+### D8. Where the tests sit while incubating
+
+`verification/FR-058` forbids naming a package's `lib` path in this
+proposal or its tasks while Consumers reads `one (incubating)`. The
+contract names the package the code is planned for (`lagrange_resource`,
+per the proposal's Impact) and its tests by their `test/` path only; task
+1.1 is the gate that ends incubation before any code lands. The kit sits
+beside the transitions kit in that package's test support until
+`ship-conformance-kits-with-dsl-packages` moves the kits.
+
+Not grounded on 2026-11-05: RESHER's own explain module, which D4 says
+comes first, does not exist yet.
+
 ## Reuse record
 
 - Ash aggregates (`Ash.Resource.Aggregate`): path and filter reused to
@@ -52,8 +103,9 @@ module and this change records the contract it will move down to.
   back, not reused.
 - `ash_events` and `Lagrange.Accounts.Event`: examined as provenance
   sources; a product may point `origin` at an event, nothing added.
-- `ash_paper_trail`: examined; versions of one row, not the rows behind
-  a value.
+- `ash_paper_trail`: not a dependency of any package (absent from
+  `mix.lock`); by its documentation it versions one row, not the rows
+  behind a value. Not added.
 
 ## Risks / Trade-offs
 
