@@ -1,6 +1,8 @@
 ## 1. Process defaults
 
-- [ ] 1.1 Add a transformer after `BuildSteps` in `Flow.Dsl.Extension` that, for a flow with no `:model` executor and no `model` section, sets `conversation: false`, `capacity: [holds_tenant_slot?: false]` and a `pipeline_name` from the module where the author wrote none; verify `engine/FR-562/S1`, `S2` and `S3`; oracle: setting the defaults whatever the author wrote makes S3's `conversation(true)` flow start with no thread.
+- [x] 1.1 Add a transformer after `BuildSteps` in `Flow.Dsl.Extension` that, for a flow with no `:model` executor and no `model` section, sets `conversation: false`, `capacity: [holds_tenant_slot?: false]` and a `pipeline_name` from the module where the author wrote none; verify `engine/FR-562/S1`, `S2` and `S3`; oracle: setting the defaults whatever the author wrote makes S3's `conversation(true)` flow start with no thread.
+  Fault-injection: `ProcessDefaults` set `conversation: false` over a declared value.
+  Caught-by: `test/lagrange/engine/flow/process_defaults_test.exs` S3 (1 of 3 failed).
 - [ ] 1.2 Make the registry's duplicate `pipeline_name` error name both modules (`registry.ex:74-77`); verify with a registry test that compiles two flows `A.Capture` and `B.Capture`; oracle: a message that names only the pipeline leaves both module names out of the raised text.
 - [ ] 1.3 Drop `pipeline_name`, `conversation(false)` and `capacity(holds_tenant_slot?: false)` from the model-free examples in `packages/lagrange_engine/usage-rules/flows.md`, and keep the test fixtures that declare them, which now grade that an explicit option still wins; verify with `mix test` in `lagrange_engine`.
 

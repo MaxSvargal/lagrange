@@ -207,6 +207,10 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
 
   use Spark.Dsl.Extension,
     sections: [@flow, @start_form],
-    transformers: [Dsl.Transformers.BuildSteps, Dsl.Transformers.Check],
+    transformers: [
+      Dsl.Transformers.BuildSteps,
+      Dsl.Transformers.ProcessDefaults,
+      Dsl.Transformers.Check
+    ],
     verifiers: [Dsl.Verifiers.StepsResolve]
 end
