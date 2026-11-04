@@ -1,17 +1,21 @@
 defmodule Ops.Canary do
   @moduledoc """
   Builds each product of `ops/canary.exs` against a Lagrange checkout: a
-  clone under `tmp/canary/`, then `deps.get`, `compile --warnings-as-errors`
-  and `precommit --all` with `LAGRANGE_PATH` set, stopping at the first
-  failing step (`testing/FR-295`). A failure warns and names the product's
+  clone under `tmp/canary/`, then `deps.get`, `compile --warnings-as-errors`,
+  `usage_rules.sync --yes` when `mix.exs` holds a `usage_rules:` config, as
+  `mix lagrange.upgrade` runs it after the pin moves, and `precommit --all`,
+  with `LAGRANGE_PATH` set, stopping at the first failing step
+  (`testing/FR-295`). A failure warns and names the product's
   failed step; a product that cannot be fetched is skipped (`testing/FR-923`).
   """
 
   @steps [
     {"deps.get", ["deps.get"]},
     {"compile", ["compile", "--warnings-as-errors"]},
+    {"usage_rules.sync", ["usage_rules.sync", "--yes"]},
     {"precommit", ["precommit", "--all"]}
   ]
+  @skills_config ~r/\busage_rules:/
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
@@ -148,8 +152,10 @@ defmodule Ops.Canary do
 
   defp build(checkout, root) do
     env = [{"LAGRANGE_PATH", root} | Enum.map(@unset, &{&1, nil})]
+    skills? = checkout |> Path.join("mix.exs") |> File.read!() |> String.match?(@skills_config)
+    steps = Enum.reject(@steps, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
 
-    Enum.reduce_while(@steps, {:ok, nil, ""}, fn {step, args}, _ ->
+    Enum.reduce_while(steps, {:ok, nil, ""}, fn {step, args}, _ ->
       case System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true) do
         {_, 0} -> {:cont, {:ok, step, ""}}
         {output, _} -> {:halt, {:fail, named(step, output), output}}

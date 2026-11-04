@@ -140,10 +140,10 @@ defmodule Lagrange.Engine.RoleOptions do
     }
   ]
 
-  @doc "Every role option, in declaration order, with its configured reader."
+  @doc "Every role option, in declaration order, with its reader: the host's `:readers` over the engine's."
   @spec all() :: [option()]
   def all do
-    readers = Lagrange.Config.get_env(:lagrange_engine, :readers, readers())
+    readers = Map.merge(readers(), Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
     for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
   end
 

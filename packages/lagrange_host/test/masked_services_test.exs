@@ -2,7 +2,8 @@ defmodule LagrangeHost.MaskedServicesTest do
   @moduledoc """
   The base role's desktop daemons end masked with none of them failed, and a second converge
   changes nothing (`deployment/FR-033`). `systemctl` is a stub that keeps each unit's state in a
-  file; the `systemd_service` task needs a running systemd, so each host here starts masked.
+  file. The `systemd_service` task needs a running systemd, so `systemctl mask --now` stands in for
+  it, and a unit's third field is the state its stop leaves it in.
   """
   use ExUnit.Case, async: true
 
@@ -21,7 +22,18 @@ defmodule LagrangeHost.MaskedServicesTest do
     @role
     |> Path.join("tasks/masked_services.yml")
     |> YamlElixir.read_from_file!()
-    |> Enum.reject(& &1["ansible.builtin.systemd_service"])
+    |> Enum.map(fn
+      %{"ansible.builtin.systemd_service" => _} = task ->
+        task
+        |> Map.delete("ansible.builtin.systemd_service")
+        |> Map.put("ansible.builtin.command", %{
+          "argv" => ["systemctl", "mask", "--now", "{{ item }}"]
+        })
+        |> Map.put("changed_when", "lagrange_masked_result.stdout == 'changed'")
+
+      task ->
+        task
+    end)
     |> JSON.encode!()
   end
 
@@ -31,11 +43,15 @@ defmodule LagrangeHost.MaskedServicesTest do
     File.mkdir_p!(units)
     File.mkdir_p!(bin)
 
+    states = Keyword.get(opts, :states, %{})
+
     for unit <- masked_services(),
         do:
           File.write!(
             Path.join(units, unit),
-            "masked #{if unit in failed, do: "failed", else: "inactive"}\n"
+            Map.get_lazy(states, unit, fn ->
+              "masked #{if unit in failed, do: "failed", else: "inactive"}\n"
+            end)
           )
 
     reset =
@@ -48,11 +64,17 @@ defmodule LagrangeHost.MaskedServicesTest do
     cmd=$1; shift
     echo "$cmd $*" >> #{log(dir)}
     for u; do
+      case $u in -*) continue ;; esac
       f=#{units}/$u
       case $cmd in
         is-enabled) cut -d' ' -f1 "$f" ;;
         is-active) cut -d' ' -f2 "$f" ;;
         reset-failed) #{reset} ;;
+        mask)
+          read e a s < "$f"
+          n=$a; [ "$a" = active ] && n=${s:-inactive}
+          echo "masked $n" > "$f"
+          [ "$e $a" = "masked $n" ] || echo changed ;;
       esac
     done
     """)
@@ -122,6 +144,29 @@ defmodule LagrangeHost.MaskedServicesTest do
     assert resets(dir) == ["reset-failed fwupd-refresh.service upower.service"]
     assert state(dir, "fwupd-refresh.service") == "masked inactive\n"
     assert changed(out) == 1
+
+    {out, status} = converge(dir)
+
+    assert status == 0, out
+    assert length(resets(dir)) == 1
+    assert changed(out) == 0
+  end
+
+  test "a timer its stop leaves failed is reset with the service that failed before",
+       %{tmp_dir: dir} do
+    host(dir, [],
+      states: %{
+        "fwupd-refresh.timer" => "enabled active failed\n",
+        "fwupd-refresh.service" => "static failed\n"
+      }
+    )
+
+    {out, status} = converge(dir)
+
+    assert status == 0, out
+    assert resets(dir) == ["reset-failed fwupd-refresh.timer fwupd-refresh.service"]
+    assert state(dir, "fwupd-refresh.timer") == "masked inactive\n"
+    assert changed(out) == 2
 
     {out, status} = converge(dir)
 

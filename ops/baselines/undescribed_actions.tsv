@@ -1,0 +1,16 @@
+# Public actions a dependency generates with no `description`, so no
+# declaration here can carry one: action<TAB>generator. A row only falls:
+# describe the action at its generator, take the new pin, delete the row.
+Lagrange.Accounts.Event.create	AshEvents.EventLog.Transformers.AddActions
+Lagrange.Accounts.Event.replay	AshEvents.EventLog.Transformers.AddActions
+Lagrange.Hosting.Environment.destroy	AshSandbox.EnvironmentTemplate defaults
+Lagrange.Hosting.Environment.read	AshSandbox.EnvironmentTemplate defaults
+Lagrange.Hosting.OperationRecord.read	AshSandbox.OperationRecordTemplate defaults
+Lagrange.Hosting.Project.destroy	AshSandbox.ProjectTemplate defaults
+Lagrange.Hosting.Project.read	AshSandbox.ProjectTemplate defaults
+Lagrange.Hosting.SandboxCredential.destroy	AshSandbox.SandboxCredentialTemplate defaults
+Lagrange.Hosting.SandboxCredential.read	AshSandbox.SandboxCredentialTemplate defaults
+Lagrange.Hosting.SandboxRecord.destroy	AshSandbox.RegistryTemplate defaults
+Lagrange.Hosting.SandboxRecord.read	AshSandbox.RegistryTemplate defaults
+Lagrange.Hosting.Template.destroy	AshSandbox.TemplateTemplate defaults
+Lagrange.Hosting.Template.read	AshSandbox.TemplateTemplate defaults
