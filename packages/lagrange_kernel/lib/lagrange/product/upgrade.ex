@@ -283,6 +283,15 @@ if Code.ensure_loaded?(Igniter) do
     def gate_restated_deps(igniter),
       do: gate(igniter, ~s|{:"restated deps", LagrangeGen.RestatedDeps.Check}|)
 
+    @doc """
+    Adds the encapsulated-libraries check to the product's `mix precommit`
+    gate, so a reference to `ExSandbox` or `AshSandbox` outside the platform
+    fails it (`platform/FR-106`).
+    """
+    @spec gate_encapsulated(Igniter.t()) :: Igniter.t()
+    def gate_encapsulated(igniter),
+      do: gate(igniter, ~s|{:"encapsulated libraries", LagrangeGen.Encapsulated.Check}|)
+
     defp gate(igniter, entry) do
       if Igniter.exists?(igniter, ".gatehouse.exs"),
         do: Igniter.update_elixir_file(igniter, ".gatehouse.exs", &gate_step(&1, entry)),

@@ -32,6 +32,7 @@ defmodule LagrangeHosting.MixProject do
         [
           ash_domains: [Lagrange.Hosting, Lagrange.Hosting.Routing],
           lagrange_extensions: [optional: [Lagrange.Hosting.Extension]],
+          lagrange_encapsulates: [ExSandbox, AshSandbox],
           tenant_lifecycle: [Lagrange.Hosting.TenantLifecycle]
         ] ++ given(Mix.env())
     ]

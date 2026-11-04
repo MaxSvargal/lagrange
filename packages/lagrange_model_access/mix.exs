@@ -30,7 +30,8 @@ defmodule LagrangeModelAccess.MixProject do
       extra_applications: [:logger],
       env: [
         ash_domains: [Lagrange.ModelAccess],
-        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]
+        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]],
+        lagrange_encapsulates: [ExSandbox, AshSandbox]
       ]
     ]
 

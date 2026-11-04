@@ -20,7 +20,8 @@ defmodule LagrangeHost do
 
   @config_file "ops/host.exs"
   @own_deploy "ops/host/deploy.sh"
-  @lagrange_deploy "deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh"
+  @lagrange_bin "deps/lagrange/packages/lagrange_host/priv/bin/"
+  @lagrange_deploy @lagrange_bin <> "deploy.sh"
   @defaults %{
     release: nil,
     inventory: "ops/ansible/inventory/hosts.yml",
@@ -69,8 +70,20 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status) :: [String.t()]
+  @spec host_command(config(), :status | :gateway | :capabilities) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
+
+  def host_command(config, action) when action in [:gateway, :capabilities] do
+    script = if action == :gateway, do: "gateway-switch.sh", else: "probe-capabilities.sh"
+
+    [
+      "sudo",
+      "-n",
+      "env",
+      "LAGRANGE_PRODUCT=#{config.release}",
+      "/opt/#{config.release}/build/" <> @lagrange_bin <> script
+    ]
+  end
 
   @doc false
   @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]

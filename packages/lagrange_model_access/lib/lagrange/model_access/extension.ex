@@ -5,12 +5,24 @@ defmodule Lagrange.ModelAccess.Extension do
   @impl Lagrange.Extension
   def children(_options), do: [Lagrange.ModelAccess.Supervisor]
 
+  # A suite's credential key: fixed so every developer's fixtures decrypt, and
+  # never a host's, since a release reads SANDBOX_CREDENTIAL_KEY.
+  @suite_credential_key "i6Sg1FnEGhBjbEhsbJeNTwnKJdFIab25N8B1g3bpYnI="
+
   @impl Lagrange.Extension
-  def suite, do: [config: [{:lagrange_model_access, :resume_interrupted_steps?, false}]]
+  def suite,
+    do: [
+      config: [
+        {:lagrange_model_access, :resume_interrupted_steps?, false},
+        {:ash_sandbox, AshSandbox.EncryptedSecret, [key: @suite_credential_key]}
+      ]
+    ]
 
   @impl Lagrange.Extension
   def config_keys,
     do: [
+      {:ash_sandbox, AshSandbox.EncryptedSecret,
+       [key: [type: :string, variable: "SANDBOX_CREDENTIAL_KEY", required_in: [:prod]]]},
       {:lagrange_engine, Lagrange.Engine,
        [
          store: [type: :atom, default: Lagrange.Platform.Ports.Store],
