@@ -150,6 +150,49 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert message =~ "- `LagrangeFixture.Old` is `LagrangeFixture.New`."
   end
 
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/message-wraps-at-68"
+  test "the message wraps a long CHANGELOG line at 68 columns, keeping each span whole", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    entry =
+      "- `mix lagrange.upgrade` wraps the body of the message it writes, so a CHANGELOG line " <>
+        "this long reaches the commit as is, keeping `a backticked span with spaces` and " <>
+        "https://example.com/a/rather/long/path/that/should/stay/on/one/line whole (`platform/FR-075`)."
+
+    changelog = Path.join(tmp, "framework/packages/lagrange_fixture/CHANGELOG.md")
+    File.write!(changelog, File.read!(changelog) <> entry <> "\n")
+
+    long =
+      record(
+        Path.join(tmp, "framework"),
+        "Wrap " <> String.trim(String.duplicate("each long body line ", 4))
+      )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([long]) end)
+
+    [subject, "" | body] =
+      product
+      |> Path.join("tmp/lagrange_upgrade_message.txt")
+      |> File.read!()
+      |> String.split("\n")
+
+    assert subject == "Move the Lagrange pin to #{long}"
+
+    for line <- body do
+      assert String.length(line) <= 68 or length(String.split(line)) == 1, line
+      assert rem(length(String.split(line, "`")), 2) == 1, line
+    end
+
+    [first | rest] = Enum.drop_while(body, &(not String.starts_with?(&1, "- `mix lagrange")))
+    continued = Enum.take_while(rest, &String.starts_with?(&1, "  "))
+
+    assert continued != []
+    assert Enum.join([first | Enum.map(continued, &String.trim_leading/1)], " ") == entry
+    assert Enum.any?(continued, &(&1 =~ "`a backticked span with spaces`"))
+    assert Enum.any?(body, &(&1 =~ ~r/^\w+ Wrap each long/))
+  end
+
   @tag scenario: "platform/FR-075/S2"
   test "a dry run prints the diff and the message, and writes nothing", %{
     product: product,
