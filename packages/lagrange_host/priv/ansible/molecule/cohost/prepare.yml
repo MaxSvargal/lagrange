@@ -32,6 +32,19 @@
         mode: "0755"
       loop: [/opt/demo, /opt/demo/releases, /opt/demo/releases/rel1, /opt/demo/releases/rel1/bin, /etc/demo]
 
+    - name: The owner's secrets directory
+      ansible.builtin.file:
+        path: /etc/demo/secrets
+        state: directory
+        owner: root
+        group: demo
+        mode: "0750"
+
+    - name: The secrets Garage and the owner's key share
+      ansible.builtin.include_tasks: secrets.yml
+      vars:
+        lagrange_cohost_secrets: {account: demo, names: [GARAGE_RPC_SECRET, OBJECTS_ACCESS_KEY_ID, OBJECTS_SECRET_ACCESS_KEY]}
+
     - name: A release the owner serves
       ansible.builtin.copy:
         content: "#!/bin/sh\n"

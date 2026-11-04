@@ -24,27 +24,8 @@
   ansible.builtin.import_tasks: units.yml
   tags: [drift]
 
-- name: The installer for the pinned playbook runner
-  ansible.builtin.apt:
-    name: pipx
-    state: present
-  tags: [drift]
-
-- name: Read the installed playbook runner version
-  ansible.builtin.command: /usr/local/bin/ansible-playbook --version
-  register: lagrange_drift_runner
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  tags: [drift]
-
-- name: The playbook runner at the version tools.pin names
-  ansible.builtin.command: pipx install --force ansible-core=={{ lagrange_drift_ansible_core }}
-  environment:
-    PIPX_HOME: /opt/pipx
-    PIPX_BIN_DIR: /usr/local/bin
-  when: ("[core " ~ lagrange_drift_ansible_core ~ "]") not in lagrange_drift_runner.stdout | default('')
-  changed_when: true
+- name: The playbook runner
+  ansible.builtin.import_tasks: runner.yml
   tags: [drift]
 
 - name: The collection directory
@@ -75,7 +56,8 @@
   tags: [drift]
 
 - name: Read the runner after install
-  ansible.builtin.command: /usr/local/bin/ansible-playbook --version
+  ansible.builtin.command:
+    argv: ["{{ lagrange_drift_runner }}", --version]
   register: lagrange_drift_runner_after
   changed_when: false
   failed_when: false
@@ -85,7 +67,9 @@
 - name: Read-back, the host can run the playbook it is graded by
   ansible.builtin.assert:
     that: ("[core " ~ lagrange_drift_ansible_core ~ "]") in lagrange_drift_runner_after.stdout | default('')
-    fail_msg: ansible-playbook is not ansible-core {{ lagrange_drift_ansible_core }}; lagrange-drift.service cannot compare the host with its roles
+    fail_msg: ansible-playbook is not ansible-core {{ lagrange_drift_ansible_core }}; {{ lagrange_drift_unit }}.service cannot compare the host with its roles
     quiet: true
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - not lagrange_host_guest | bool
   tags: [drift]

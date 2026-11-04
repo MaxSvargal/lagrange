@@ -1,57 +1,60 @@
-- name: The sudo group's members
-  ansible.builtin.getent:
-    database: group
-    key: sudo
-    fail_key: false
-  register: lagrange_sudo_group
+- name: The /proc mount and the group that keeps the full view, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: The sudo group's members
+      ansible.builtin.getent:
+        database: group
+        key: sudo
+        fail_key: false
+      register: lagrange_sudo_group
 
-- name: Sudo members keep the full process view
-  ansible.builtin.user:
-    name: "{{ item }}"
-    groups: "{{ lagrange_hidepid_group }}"
-    append: true
-  loop: "{{ (lagrange_sudo_group.ansible_facts.getent_group.sudo[2] | default('', true)).split(',') | select | list }}"
+    - name: Sudo members keep the full process view
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: "{{ lagrange_hidepid_group }}"
+        append: true
+      loop: "{{ (lagrange_sudo_group.ansible_facts.getent_group.sudo[2] | default('', true)).split(',') | select | list }}"
 
-- name: The group that keeps process visibility
-  ansible.builtin.getent:
-    database: group
-    key: "{{ lagrange_hidepid_group }}"
+    - name: The group that keeps process visibility
+      ansible.builtin.getent:
+        database: group
+        key: "{{ lagrange_hidepid_group }}"
 
-- name: The fstab line for /proc
-  ansible.builtin.command: grep -E '^proc[[:space:]]+/proc[[:space:]]' /etc/fstab
-  register: lagrange_fstab_proc
-  changed_when: false
-  failed_when: lagrange_fstab_proc.rc > 1
-  check_mode: false
+    - name: The fstab line for /proc
+      ansible.builtin.command: grep -E '^proc[[:space:]]+/proc[[:space:]]' /etc/fstab
+      register: lagrange_fstab_proc
+      changed_when: false
+      failed_when: lagrange_fstab_proc.rc > 1
+      check_mode: false
 
-- name: An existing /proc line without hidepid is resolved by hand
-  ansible.builtin.assert:
-    that: lagrange_fstab_proc.rc == 1 or 'hidepid=invisible' in lagrange_fstab_proc.stdout
-    fail_msg: /etc/fstab has a /proc line without hidepid -- not editing it, resolve by hand
-    quiet: true
-  ignore_errors: false
+    - name: An existing /proc line without hidepid is resolved by hand
+      ansible.builtin.assert:
+        that: lagrange_fstab_proc.rc == 1 or 'hidepid=invisible' in lagrange_fstab_proc.stdout
+        fail_msg: /etc/fstab has a /proc line without hidepid -- not editing it, resolve by hand
+        quiet: true
+      ignore_errors: false
 
-- name: The /proc mount carries hidepid=invisible
-  ansible.builtin.lineinfile:
-    path: /etc/fstab
-    line: "proc /proc proc {{ lagrange_proc_opts }} 0 0"
-    state: present
-  when: lagrange_fstab_proc.rc == 1
+    - name: The /proc mount carries hidepid=invisible
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "proc /proc proc {{ lagrange_proc_opts }} 0 0"
+        state: present
+      when: lagrange_fstab_proc.rc == 1
 
-- name: How /proc is mounted now
-  ansible.builtin.command: findmnt -no OPTIONS /proc
-  register: lagrange_proc_live
-  changed_when: "'hidepid=invisible' not in lagrange_proc_live.stdout and 'hidepid=2' not in lagrange_proc_live.stdout"
-  check_mode: false
+    - name: How /proc is mounted now
+      ansible.builtin.command: findmnt -no OPTIONS /proc
+      register: lagrange_proc_live
+      changed_when: "'hidepid=invisible' not in lagrange_proc_live.stdout and 'hidepid=2' not in lagrange_proc_live.stdout"
+      check_mode: false
 
-- name: Remount /proc with hidepid
-  ansible.posix.mount:
-    path: /proc
-    src: proc
-    fstype: proc
-    opts: "{{ lagrange_proc_opts }}"
-    state: remounted
-  when: lagrange_proc_live is changed
+    - name: Remount /proc with hidepid
+      ansible.posix.mount:
+        path: /proc
+        src: proc
+        fstype: proc
+        opts: "{{ lagrange_proc_opts }}"
+        state: remounted
+      when: lagrange_proc_live is changed
 
 - name: The platform's main PID
   ansible.builtin.systemd_service:

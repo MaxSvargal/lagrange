@@ -10,8 +10,9 @@ defmodule LagrangeHost.ProductPathsTest do
     @tag subject: "deployment/FR-093/S2"
     @tag :tmp_dir
     test "a rollback for reelsberry runs reelsberry's deploy script", %{tmp_dir: root} do
-      config = %{release: "reelsberry"}
       File.mkdir_p!(Path.join(root, "ops/host"))
+      File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "reelsberry"}))
+      config = LagrangeHost.load(root)
       File.touch!(Path.join(root, "ops/host/deploy.sh"))
 
       assert LagrangeHost.host_command(config, :rollback, root) ==

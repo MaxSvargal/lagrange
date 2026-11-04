@@ -1,26 +1,29 @@
-- name: PostgreSQL packages and clusters
-  ansible.builtin.import_tasks: packages.yml
-  tags: [databases]
-
-- name: The platform and tenant clusters
-  ansible.builtin.include_tasks:
-    file: cluster.yml
-    apply:
+- name: The host's clusters, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: PostgreSQL packages and clusters
+      ansible.builtin.import_tasks: packages.yml
       tags: [databases]
-  loop: "{{ lagrange_db_clusters }}"
-  loop_control:
-    loop_var: lagrange_dbc
-    label: "{{ lagrange_dbc.name }}"
-  tags: [databases]
 
-- name: The registered extensions' database parts
-  ansible.builtin.include_role:
-    name: "{{ item }}"
-    apply:
+    - name: The platform and tenant clusters
+      ansible.builtin.include_tasks:
+        file: cluster.yml
+        apply:
+          tags: [databases]
+      loop: "{{ lagrange_db_clusters }}"
+      loop_control:
+        loop_var: lagrange_dbc
+        label: "{{ lagrange_dbc.name }}"
       tags: [databases]
-  loop: "{{ lagrange_role_parts.databases | default([]) }}"
-  tags: [always]
 
-- name: No CI role on the production clusters
-  ansible.builtin.import_tasks: ci_role_absent.yml
-  tags: [ci_database]
+    - name: The registered extensions' database parts
+      ansible.builtin.include_role:
+        name: "{{ item }}"
+        apply:
+          tags: [databases]
+      loop: "{{ lagrange_role_parts.databases | default([]) }}"
+      tags: [always]
+
+    - name: No CI role on the production clusters
+      ansible.builtin.import_tasks: ci_role_absent.yml
+      tags: [ci_database]

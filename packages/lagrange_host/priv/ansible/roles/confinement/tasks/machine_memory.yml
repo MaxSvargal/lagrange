@@ -1,0 +1,73 @@
+- name: The machine's swap, zswap, shared drop-ins and oomd, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: Swap
+      ansible.builtin.import_tasks: swap.yml
+
+    - name: Compressed swap in memory, ahead of the swap file
+      ansible.builtin.template:
+        src: product-zswap.conf.j2
+        dest: /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Apply zswap parameters
+      when: >-
+        ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-zswap.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf') not in lagrange_oom_files_now.stdout_lines | default([])
+
+    - name: Drop-in directories of the machine's units
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: "{{ lagrange_confinement_machine_dropin_dirs }}"
+      when: >-
+        ('755:root:root:dir  ' ~ '/etc/systemd/system/' ~ item) not in lagrange_oom_files_now.stdout_lines | default([])
+
+    - name: OOM bias drop-ins of the machine's units
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/etc/systemd/system/{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ lagrange_confinement_machine_oom_dropins }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      notify: [Reload systemd, Reload the serve account's user manager]
+      when: >-
+        ('644:root:root:' ~ (lookup('ansible.builtin.file', item.src, rstrip=false) | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ item.dest) not in lagrange_oom_files_now.stdout_lines | default([])
+
+    - name: Each cluster bounded inside its own cgroup
+      ansible.builtin.template:
+        src: postgresql-memory.conf.j2
+        dest: "/etc/systemd/system/postgresql@{{ lagrange_pg_version }}-{{ lagrange_cluster.name }}.service.d/10-memory.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ lagrange_pg_clusters }}"
+      loop_control:
+        loop_var: lagrange_cluster
+        label: "{{ lagrange_cluster.name }}"
+      notify: [Reload systemd, Reload the serve account's user manager]
+      when: >-
+        ('644:root:root:' ~ (lookup('ansible.builtin.template', 'postgresql-memory.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-' ~ lagrange_cluster.name ~ '.service.d/10-memory.conf') not in lagrange_oom_files_now.stdout_lines | default([])
+
+    - name: The slice that carries the sum of the floors
+      ansible.builtin.template:
+        src: system.slice-10-memory.conf.j2
+        dest: /etc/systemd/system/system.slice.d/10-memory.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: [Reload systemd, Reload the serve account's user manager]
+      when: >-
+        ('644:root:root:' ~ (lookup('ansible.builtin.template', 'system.slice-10-memory.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/system.slice.d/10-memory.conf') not in lagrange_oom_files_now.stdout_lines | default([])
+
+    - name: Enable systemd-oomd for memory pressure
+      ansible.builtin.systemd_service:
+        name: systemd-oomd
+        enabled: true
+        state: started

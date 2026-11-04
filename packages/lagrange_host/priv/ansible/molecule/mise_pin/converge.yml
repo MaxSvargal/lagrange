@@ -20,3 +20,35 @@
         system: true
   roles:
     - role: toolchain
+
+- name: Converge a guest whose mise pin names another served version
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    lagrange_product: shop
+    lagrange_host_owner: demo
+    lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+    lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+    lagrange_mise_config: /etc/shop/mise.toml
+    lagrange_mise_data: /opt/shop/mise
+    lagrange_pin_file: mise.toml
+    lagrange_toolchain_tools: []
+    lagrange_toolchain_pins: {}
+  pre_tasks:
+    - name: The guest's account
+      ansible.builtin.user:
+        name: shop
+        home: /opt/shop
+        system: true
+
+    - name: The installed mise and the versions the repository serves
+      ansible.builtin.shell: dpkg-query -W -f='${Version}\n' mise; apt-cache madison mise | cut -d'|' -f2 | tr -d ' '
+      register: lagrange_mise_versions
+      changed_when: false
+
+    - name: The guest pins a served version other than the installed one, which an owner would install
+      ansible.builtin.set_fact:
+        lagrange_mise_apt: "{{ lagrange_mise_versions.stdout_lines[1:] | reject('eq', lagrange_mise_versions.stdout_lines[0]) | first }}"
+  roles:
+    - role: toolchain

@@ -1,7 +1,8 @@
 - name: The owner's converge, in the generated site's order
   hosts: all
-  gather_facts: false
-  vars_files: ["{{ lagrange_cohost_vars }}"]
+  gather_facts: true
+  gather_subset: [min]
+  vars_files: ["{{ lagrange_cohost_vars | dirname }}/host.yml", "{{ lagrange_cohost_vars }}"]
   pre_tasks:
     - name: The ledger's refusals
       ansible.builtin.include_role:
@@ -28,6 +29,10 @@
           loop_control:
             loop_var: lagrange_guest
 
+        - name: The toolchain, which installs and holds mise
+          ansible.builtin.import_role:
+            name: toolchain
+
         - name: Each guest's slices
           ansible.builtin.include_role:
             name: confinement
@@ -41,6 +46,15 @@
         - name: The firewall
           ansible.builtin.include_role:
             name: firewall
+
+        - name: Garage, its layout and the owner's bucket
+          ansible.builtin.import_role:
+            name: objects
+
+        - name: The playbook runner every product's drift check runs
+          ansible.builtin.include_role:
+            name: drift
+            tasks_from: runner.yml
 
         - name: A failure before the ledger, when a check asks for one
           ansible.builtin.fail:
