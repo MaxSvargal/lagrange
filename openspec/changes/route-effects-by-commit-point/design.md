@@ -21,20 +21,17 @@ code on 2026-11-05:
   in a job".
 - Ash's guides point at-most-once messages after commit to notifiers, not
   signals. A reaction that must happen needs a durable delivery.
-- `AshOban.Signals` (ash_oban 0.10.2, read in RESHER's deps) inserts an
-  Oban job in the emitting transaction, unique by `signal_id` by default.
-  Its `job/4` hard-codes `AshOban.Signals.Worker` (or a Pro chunk worker),
-  and that worker reads delivery options only for a listener whose
-  delivery is `{AshOban.Signals, opts}`. A receipt therefore cannot wrap
-  it without forking the worker. Lagrange locks ash_oban 0.8.14; every
-  package requires `~> 0.8` (`~> 0.4` in `lagrange_hosting`), which
-  already admits 0.10 in a product's lock, and RESHER locks 0.10.2.
-- `AshOban.store_actor/3` and `AshOban.lookup_actor/3` exist in 0.8.14
-  and take an `AshOban.ActorPersister`. No package configures one; the
+- `AshOban.Signals` (ash_oban 0.10.3, in the hex cache) inserts an Oban
+  job in the emitting transaction, unique by `signal_id` by default, and
+  its worker runs the listener through `Ash.Signals.run_listener/3`, which
+  calls a generic listener action with the signal struct as its argument.
+  Lagrange locks ash_oban 0.8.14; every package requires `~> 0.8` (`~>
+  0.4` in `lagrange_hosting`), which admits 0.10, and RESHER locks 0.10.2.
+- `AshOban.store_actor/3` and `AshOban.lookup_actor/3` take an
+  `AshOban.ActorPersister`. `act-for-a-person-through-ash-actions`
+  configures the kernel's `Lagrange.Accounts.ActorPersister`; the
   engine's triggers set `actor_persister(:none)`.
-- Listeners run with the emitter's actor and tenant. A stored actor must be
-  a reference, reloaded through `Lagrange.Scope.ActorSource`, the seam
-  `act-for-a-person-through-ash-actions` D1 adds.
+- Listeners run with the emitter's actor and tenant.
 - The source checks live in `lagrange_resource`: `Lagrange.Resource.
   Effects.Check` and `mix effects.check` (`platform/FR-023`), with the
   allowance `ops/baselines/effects_check.tsv`. Precommit steps are data in
@@ -53,37 +50,47 @@ guarantee across listeners; a listener that needs order reads its state.
 
 ## Decisions
 
-### D1. A kernel delivery on Ash's delivery API, with a receipt
+### D1. `AshOban.Signals` delivers; a kernel listener wrapper keeps the receipt
 
-The kernel adds `Lagrange.Outbox.SignalDelivery`, an
-`Ash.Signals.Delivery`. `deliver/4` dumps the signals and inserts one Oban
-job per listener and signal in the emitting transaction, with the signal
-path, the tenant and the actor stored by `Lagrange.Outbox.ActorPersister`
-(an `AshOban.ActorPersister` over `Lagrange.Scope.ActorSource`). The job
-is unique by listener and `signal_id` while incomplete, as
-`AshOban.Signals` does. Its worker, `Lagrange.Outbox.SignalWorker`, opens
-one repo transaction: it looks for a `Lagrange.Outbox.SignalReceipt` of
-`(signal_id, listener)`, and with none it loads the signals, reloads the
-actor, runs `Ash.Signals.run_listener/3` and inserts the receipt. A
-receipt found completes the job with no write; a listener error rolls the
-receipt back with it, and Oban retries under the same stored tenant and
-actor. Options are `queue`, `priority`, `max_attempts` and `tags`; no
-chunks.
+Lagrange moves to ash_oban 0.10.3, the latest 0.10 in the hex cache, in
+its own commit before the signal work. A durable listener declares
+`delivery: {AshOban.Signals, opts}`: the job is inserted in the emitting
+transaction, unique by `signal_id` while incomplete, with the signal
+path, the tenant and the actor stored through `AshOban.store_actor/3`.
+The actor persister is the one `act-for-a-person-through-ash-actions`
+configures, `Lagrange.Accounts.ActorPersister`; there is no second one. A
+durable listener's stored actor carries no tenant, since the job keeps
+the tenant apart, so its lookup reloads the user without the membership
+check.
 
-The first draft adopted `AshOban.Signals` and moved the repo to ash_oban
-0.10. The worker it hard-codes leaves no place for the receipt, so this
-change builds on the public API instead and leaves the ash_oban upgrade
-out; when ash_oban takes a worker option or a run hook, the delivery can
-delegate to it. A listener that calls outside the repo is a declared
-effect, not a listener (FR-023). External effects keep their own section
-because FR-023 checks their targets.
+The receipt lives in the listener, not the delivery. A listener is a
+generic action whose implementation is `use Lagrange.Outbox.Listener`. Its
+`run/3` opens one repo transaction: it looks for a
+`Lagrange.Outbox.SignalReceipt` of `(signal_id, listener)` and answers
+`:ok` if one exists; otherwise it runs the body and inserts the receipt. A
+body error rolls the receipt back with the body's writes, the action
+answers the error, and Oban retries the job under the same stored tenant
+and actor. The listener's name in the receipt is its resource and action.
 
-Alternatives: `AshOban.Signals` as it is (rejected: no receipt, so every
-listener re-solves its repeat, as RESHER's change 155 does per handler);
-a delivery over `Lagrange.Outbox` (rejected: the outbox runs the effect
-and marks it done in a second step, so it has the same repeat); extend
-`effects` to call Ash actions (rejected: duplicates signal declarations
-and loses the listener graph).
+Why: the first draft built its own `SignalDelivery` and `SignalWorker`
+because `AshOban.Signals` hard-codes its worker. The receipt does not need
+the worker: the worker runs the listener's action, and the action can
+hold the receipt. Putting it there is less code we own, and keeps
+ash_oban's uniqueness, its Pro chunk workers, its telemetry and its
+upgrades (decided by the owner on 2026-11-05). A listener that calls
+outside the repo is a declared effect, not a listener (FR-023). External
+effects keep their own section because FR-023 checks their targets.
+
+The fallback, keeping 0.8.14 and a kernel worker, applies only if the
+upgrade is blocked by a failing compile or test; it was not.
+
+Alternatives: a kernel delivery and worker on Ash's delivery API (the
+first draft; rejected as above); `AshOban.Signals` with no receipt
+(rejected: every listener re-solves its repeat, as RESHER's change 155
+does per handler); a delivery over `Lagrange.Outbox` (rejected: the outbox
+runs the effect and marks it done in a second step, so it has the same
+repeat); extend `effects` to call Ash actions (rejected: duplicates signal
+declarations and loses the listener graph).
 
 ### D2. Same commit across domains is a Reactor
 
@@ -96,8 +103,8 @@ reports an inline pair that differs. It lives in the kernel beside the
 delivery, with `mix lagrange.signals`, and runs as a precommit step in
 `Ops.Gates` with the allowance `ops/baselines/signal_listeners.tsv`.
 The listing shows each listener's emitter, domain, delivery and commit
-point: Ash's inline delivery is the same commit, the kernel's delivery
-and `AshOban.Signals` are after commit, any other is listed as unknown.
+point: Ash's inline delivery is the same commit, `AshOban.Signals` is
+after commit, any other is listed as unknown.
 
 Alternatives: allow it with a warning (rejected: the posting rule in
 accounting is exactly the case where hidden writes give wrong balances);
@@ -132,30 +139,30 @@ and S2 grade this.
 
 - `Lagrange.Outbox` and its `RunEffect` worker: reused for effects; its
   identity gains the tenant.
-- `Ash.Signals` (Ash 3.37.2, in `mix.lock`): reused, its delivery API
-  included.
-- `AshOban.store_actor/3` and `lookup_actor/3`: reused for the actor.
-- `AshOban.Signals` (ash_oban 0.10): considered and not adopted (D1); its
-  uniqueness rule is copied.
-- `Lagrange.Scope.ActorSource`: reused from
-  `act-for-a-person-through-ash-actions`.
+- `Ash.Signals` (Ash 3.37.2, in `mix.lock`): reused.
+- `AshOban.Signals` (ash_oban 0.10.3): reused as the durable delivery,
+  with its worker, uniqueness and telemetry (D1).
+- `Lagrange.Accounts.ActorPersister`: reused from
+  `act-for-a-person-through-ash-actions`; no second persister.
 - Ash notifiers: kept for PubSub to views; not a candidate for durable
   reactions.
 - `Reactor`: reused for same-commit cross-domain work.
 - `Effects.Check` and its allowance: reused as the shape of the two new
   checks.
 
-Enforcement: the delivery is the only way to get after-commit listener
-runs; the two checks fail precommit outside their allowances; the listing
+Enforcement: `AshOban.Signals` with `Lagrange.Outbox.Listener` is the
+only way to get after-commit listener runs; the two checks fail precommit outside their allowances; the listing
 makes every commit point visible in review.
 
 ## Risks / Trade-offs
 
 - `Ash.Signals` is new in Ash. A breaking change upstream lands in one
   module. The pin in `mix.lock` and the delivery's tests catch it.
-- The kernel's worker repeats about forty lines of `AshOban.Signals.
-  Worker` (fetch the listener, load, run). A change upstream is not
-  picked up until the delegation lands.
+- A durable listener that forgets `use Lagrange.Outbox.Listener` runs
+  without a receipt. The listing shows each durable listener's
+  implementation, so review sees it.
+- The ash_oban upgrade moves every package from 0.8.14 to 0.10.3 at once.
+  The package suites run on it before the signal work starts.
 - Two things called signals (Ash's and the engine's flow signals). The
   guides and `mix lagrange.signals` name only Ash's.
 - A job and a receipt per durable listener add two rows per emission. The
@@ -167,9 +174,9 @@ makes every commit point visible in review.
 Settled here:
 
 - No batching: each signal runs its listener in its own job and
-  transaction. Batching needs Oban Pro chunks and a receipt per signal in
-  a batch; it waits for a listener that needs it.
-- The receipt stays in the kernel. A worker option or run hook in
-  ash_oban, proposed upstream, would let the delivery delegate.
+  transaction. A `batch?: true` listener with Pro chunks needs a receipt
+  per signal in the batch; it waits for a listener that needs it.
+- The receipt stays in the kernel, in the listener's action, so the
+  delivery is ash_oban's unchanged.
 - `mix lagrange.signals` is a separate listing that reads
   `Ash.Resource.Info`, one row per listener with its commit point.

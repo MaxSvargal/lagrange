@@ -4,14 +4,14 @@
 
 ## 2. Durable delivery
 
-- [ ] 2.1 Add `Lagrange.Outbox.ActorPersister` over `Lagrange.Scope.ActorSource`; verify with a unit test that stores a user and looks it up again; oracle: storing the user struct instead of its reference returns a map a policy cannot match.
+- [ ] 2.1 Move the `ash_oban` lock from 0.8.14 to 0.10.3 and fix what the upgrade breaks across packages, in its own commit; verify with the suites of the packages that use `AshOban` and `mix precommit`.
 - [ ] 2.2 Add `Lagrange.Outbox.SignalReceipt` with the `(signal_id, listener)` identity, `:record`, `:prune` at the outbox retention, and its migration; verify with `mix ash.codegen --check`.
-- [ ] 2.3 Add `Lagrange.Outbox.SignalDelivery` inserting one job per listener and signal in the emitting transaction, unique by listener and `signal_id`, with the signal path, tenant and stored actor; verify `platform/FR-121/S1` with the FR-022 capture; oracle: inserting the job after commit leaves a job for S1's rolled-back posting.
-- [ ] 2.4 Add `Lagrange.Outbox.SignalWorker` running the receipt check, `Ash.Signals.run_listener/3` and the receipt insert in one transaction; verify `platform/FR-121/S2` and `S3`; oracle: inserting the receipt before the listener runs, outside its transaction, leaves a receipt for S3's failed listener and the retry skips it.
+- [ ] 2.3 Deliver a durable listener with `{AshOban.Signals, opts}`, its actor stored through `Lagrange.Accounts.ActorPersister`; verify `platform/FR-121/S1` with the FR-022 capture; oracle: emitting the signal after the transaction leaves a job for S1's rolled-back posting.
+- [ ] 2.4 Add `Lagrange.Outbox.Listener`, a generic action implementation running the receipt check, the body and the receipt insert in one repo transaction; verify `platform/FR-121/S2` and `S3`; oracle: inserting the receipt before the body runs, outside its transaction, leaves a receipt for S3's failed listener and the retry skips it.
 
 ## 3. Commit points
 
-- [ ] 3.1 Add `mix lagrange.signals`, one row per listener with its emitter, domain, delivery and commit point; verify `platform/FR-122/S2`; oracle: classing every non-inline delivery as the same commit shows S2's listener at the same commit.
+- [ ] 3.1 Add `mix lagrange.signals`, one row per listener with its emitter, domain, delivery and commit point (`AshOban.Signals` after commit); verify `platform/FR-122/S2`; oracle: classing every non-inline delivery as the same commit shows S2's listener at the same commit.
 - [ ] 3.2 Add the listener check reporting an inline listener whose domain differs from its emitter's, with the allowance `ops/baselines/signal_listeners.tsv` and a precommit step in `Ops.Gates`; verify `platform/FR-122/S1`; oracle: comparing the listener's domain with the signal module's instead of the emitting resource's passes S1's `Ledgers` listener.
 
 ## 4. PubSub readers
