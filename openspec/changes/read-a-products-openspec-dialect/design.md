@@ -122,6 +122,13 @@ runs the check over a fixture tree in the other dialect.
   `findings/3` takes it publicly; `main/2` reads the setting and calls
   private arities, so `check/2`, `guard/3` and `rules/1` keep their
   signatures and are test-only rows in `surface.baseline` now.
+- **Decided while merging: the `orders` row in `cited_ids.tsv` rises to
+  21.** The bare-id and scenario-link tests build fixture trees whose ids
+  are `orders/FR-001` and `orders/FR-002`, which no spec holds. The
+  ratchet absorbs fixture citations in its row, as it did for the 4 in its
+  own test when `testing/FR-298` landed, so
+  `mix gatehouse.openspec.cited --write` rewrote the row. Every other row
+  was already at its count.
 
 ## Deferred
 
