@@ -6,7 +6,7 @@ archived `merge-the-flow-dsls` change kept it that way. Its defaults still
 assume a model conversation:
 
 - A flow with no model step must switch the agent parts off by hand. Axonn's
-  `apps/axonn/lib/axonn/design/reference_capture.ex:81-83` declares
+  `apps/axonn/lib/axonn/design/reference_capture.ex:85-87` declares
   `pipeline_name`, `conversation(false)` and
   `capacity(holds_tenant_slot?: false)` to fetch one page.
   `conversation` defaults to `true` and `holds_tenant_slot?` to `true`
