@@ -17,7 +17,7 @@ defmodule Gatehouse.DocRules do
   regex `pattern` fails, naming the file and line).
   """
 
-  alias Gatehouse.Config
+  alias Gatehouse.{Bookkeeping, Config}
 
   @settings [
     paths: ["AGENTS.md", "CLAUDE.md"],
@@ -258,10 +258,7 @@ defmodule Gatehouse.DocRules do
   @doc "The rows of a bytes ceiling as `%{path => bytes}`."
   @spec read_bytes(String.t()) :: %{String.t() => non_neg_integer()}
   def read_bytes(text) do
-    for line <- String.split(text, "\n"),
-        line = String.trim(line),
-        line != "" and not String.starts_with?(line, "#"),
-        [path, bytes] = String.split(line),
+    for {_n, %{key: path, values: [bytes]}} <- Bookkeeping.numbered(:bytes, text),
         into: %{},
         do: {path, String.to_integer(bytes)}
   end
@@ -275,20 +272,18 @@ defmodule Gatehouse.DocRules do
     text
     |> String.split("\n")
     |> Enum.flat_map(fn line ->
-      case String.split(line) do
-        [path, bytes] when binary_part(path, 0, 1) != "#" ->
-          lower_row(line, path, String.to_integer(bytes), Map.fetch(sizes, path))
-
-        _ ->
-          [line]
+      with [word | _] <- String.split(line),
+           false <- String.starts_with?(word, "#"),
+           row = Bookkeeping.row(:bytes, line),
+           {:ok, size} <- Map.fetch(sizes, row.key) do
+        [Bookkeeping.lower_line(:bytes, row, size)]
+      else
+        :error -> []
+        _ -> [line]
       end
     end)
     |> Enum.join("\n")
   end
-
-  defp lower_row(_line, _path, _bytes, :error), do: []
-  defp lower_row(_line, path, bytes, {:ok, size}) when size < bytes, do: ["#{path} #{size}"]
-  defp lower_row(line, _path, _bytes, {:ok, _size}), do: [line]
 
   @doc """
   `mix gatehouse.doc_rules`: checks the docs against the gate steps, the

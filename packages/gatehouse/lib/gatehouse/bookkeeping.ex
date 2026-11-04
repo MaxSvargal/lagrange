@@ -267,6 +267,27 @@ defmodule Gatehouse.Bookkeeping do
       else: {body, []}
   end
 
+  # The line of `row`, a row of `kind`, with its count lowered to `measure`
+  # plus `headroom` when that is below it, and never raised; every other
+  # byte, its owner and date among them, kept (`testing/FR-930`).
+  @doc false
+  @spec lower_line(kind(), row(), number(), non_neg_integer()) :: String.t()
+  def lower_line(kind, %{values: values, line: line}, measure, headroom \\ 0) do
+    target = measure + headroom
+
+    case values |> List.first("") |> integer_or_number() do
+      count when is_number(count) and target < count ->
+        String.replace(line, count_at(kind), "\\g{1}#{render_number(target)}", global: false)
+
+      _ ->
+        line
+    end
+  end
+
+  defp count_at(:scalar), do: ~r/^(\s*)-?\d+(?:\.\d+)?/
+  defp count_at(:baseline), do: ~r/^(.*\t)-?\d+(?=\s*(?:#.*)?$)/
+  defp count_at(_kind), do: ~r/^(\s*\S+\s+)-?\d+(?:\.\d+)?/
+
   # Each data row of `text`, a file of `kind`, with its line number.
   @doc false
   @spec numbered(kind(), String.t()) :: [{pos_integer(), row()}]

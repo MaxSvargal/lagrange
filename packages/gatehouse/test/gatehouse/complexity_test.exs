@@ -116,4 +116,21 @@ defmodule Gatehouse.ComplexityTest do
              "single_impl_behaviours" => 1
            }
   end
+
+  @tag subject: "testing/FR-930/S2"
+  @tag :tmp_dir
+  test "a lowered row keeps its owner and end date", %{tmp_dir: dir} do
+    put(dir, "packages/p/lib/small.ex", module("Small", 10))
+
+    put(
+      dir,
+      "packages/p/complexity.ceiling",
+      "modules_over_400 4  # owner: @ana until: 2027-01-01\n"
+    )
+
+    Complexity.write(dir)
+
+    assert File.read!(Path.join(dir, "packages/p/complexity.ceiling")) =~
+             ~r/\Amodules_over_400 0  # owner: @ana until: 2027-01-01\n/
+  end
 end

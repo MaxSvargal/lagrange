@@ -162,6 +162,16 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.lower_ceiling("# comment\n68\n", 70) == "# comment\n68\n"
   end
 
+  @tag subject: "testing/FR-930/S2"
+  test "--write lowers a byte row and keeps its owner and end date" do
+    text = "CLAUDE.md 500  # owner: @ana until: 2027-01-01\n"
+
+    assert DocRules.lower_bytes(text, %{"CLAUDE.md" => 420}) ==
+             "CLAUDE.md 420  # owner: @ana until: 2027-01-01\n"
+
+    assert DocRules.read_bytes(text) == %{"CLAUDE.md" => 500}
+  end
+
   @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
   test "a byte row for a missing doc fails, naming it, and --write drops it", %{root: root} do
     DocRules.main(["--write"], root)

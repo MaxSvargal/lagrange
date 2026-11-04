@@ -68,6 +68,21 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
 | Writes leave headroom | `FR-930/S3`, the kinds table's `headroom:` |
 | Report-only is visible | `FR-059/S1`, `S2`, `S4`: the step ends `warned` |
 
+### D8. Choices made while building
+
+- The kinds table is `bookkeeping: [ratchets:]`, a list of `{globs,
+  options}` beside `kinds:`, first match wins. A tracked ratchet file with
+  no entry fails in the new `bookkeeping.debt` check, not in `FR-924`'s
+  dead path check (D7): the check that reads the table is the one that
+  knows a file is missing from it.
+- Owner and end date are a tail, `# owner: <handle> until: <date>`, read
+  by `Bookkeeping.row/2` the way `# change:` already is.
+- One lowering function, `Bookkeeping.lower_line/4`, rewrites only the
+  count and keeps every other byte of the line. `Complexity.write` and the
+  byte rows of `DocRules` use it.
+- A missing row is added at the measure, without headroom: headroom only
+  bounds how far a write lowers an existing row.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

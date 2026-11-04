@@ -65,10 +65,9 @@ defmodule Gatehouse.Complexity do
 
     kept =
       Enum.map(lines, fn line ->
-        with %{key: key, values: [n | _]} <- row(line),
-             {count, _} <- Map.get(measures, key),
-             {held, ""} when count < held <- Integer.parse(n) do
-          String.replace(line, ~r/^(\s*\S+\s+)\d+/, "\\g{1}#{count}")
+        with %{key: key} = row <- row(line),
+             {count, _} <- Map.get(measures, key) do
+          Bookkeeping.lower_line(:keyed, row, count)
         else
           _ -> line
         end
