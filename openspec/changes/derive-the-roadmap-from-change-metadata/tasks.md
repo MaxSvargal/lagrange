@@ -1,6 +1,8 @@
 ## 1. Fields
 
-- [ ] 1.1 Add `stream:`, `exclusive:`, `milestone:`, `plan:` and `origin:` to the metadata block of `docs/agents/conventions.md`, and `streams:` and `milestones:` to `Gatehouse.OpenSpec`'s `@defaults`; add the planned and maintenance predicates; verify `verification/FR-1011/S4`; oracle: requiring a contract for every planned draft leaves S4 a draft to plan.
+- [x] 1.1 Add `stream:`, `exclusive:`, `milestone:`, `plan:` and `origin:` to the metadata block of `docs/agents/conventions.md`, and `streams:` and `milestones:` to `Gatehouse.OpenSpec`'s `@defaults`; add the planned and maintenance predicates; verify `verification/FR-1011/S4`; oracle: requiring a contract for every planned draft leaves S4 a draft to plan.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex -- required a contract in the `skip_specs:` branch of `planned?/3`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_test.exs -- "with skip_specs, origin agent, a proposal and tasks it is planned and maintenance"
 
 ## 2. Roadmap
 

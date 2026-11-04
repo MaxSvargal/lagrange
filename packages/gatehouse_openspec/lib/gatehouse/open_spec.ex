@@ -30,6 +30,10 @@ defmodule Gatehouse.OpenSpec do
   * `proposed_contract` -- the path, relative to a change folder, where a
     draft keeps its contract before approval; `nil`, a draft has none
     (`verification/FR-1024`).
+  * `streams` -- the `stream:` names a change may carry; `nil`, any.
+  * `milestones` -- each milestone's name and what a person sees when it
+    is reached, as `[m1: "a company with its warehouses"]`
+    (`verification/FR-1011`).
   """
 
   @behaviour Gatehouse.Config.Section
@@ -54,7 +58,9 @@ defmodule Gatehouse.OpenSpec do
     misfiled_contracts: [],
     tolerated_contracts: [],
     mutate: "mix gatehouse.mutate",
-    proposed_contract: nil
+    proposed_contract: nil,
+    streams: nil,
+    milestones: []
   ]
 
   @impl true

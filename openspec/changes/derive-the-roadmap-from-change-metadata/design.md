@@ -52,6 +52,23 @@ the rules for parallel work.
 The task's output is tested per scenario over fixture trees; the cycle
 and dangling findings are status check findings.
 
+## Implementation decisions
+
+- **`plan: ready` means "plan again"** (1.1). FR-1011 says a draft is
+  planned when it holds its artifacts "and its metadata does not read
+  `plan: ready`". `coding-loop/FR-017` gives the reason: `plan: ready`
+  asks the watch for a new plan, and the merge of that plan clears it. So
+  a draft that reads it is not planned yet, whatever files it holds.
+- **The contract is `contract.yaml`** in the change folder, or the
+  `proposed_contract:` path when set. A maintenance draft holds neither.
+- **The predicates live in `Gatehouse.OpenSpec.Roadmap`**, as
+  `planned?/3` and `maintenance?/3` over a tree change. S4's fixture sets
+  `blast_radius: contained`, which the maintenance definition requires
+  and its GIVEN leaves out.
+  The module is `tier: :internal` until a package outside
+  `gatehouse_openspec` (the approve command, the loop's watch) calls the
+  predicates; `usage-rules.md` names them for those consumers.
+
 ## Open Questions
 
 None.

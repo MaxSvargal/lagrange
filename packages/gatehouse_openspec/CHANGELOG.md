@@ -22,6 +22,9 @@
 - `Ids`, `Status` and `ScenarioLinks` report `warned` with an advisory
   finding when they read no requirement, no change, no scenario or no
   keyed test (`verification/FR-1001`).
+- `Gatehouse.OpenSpec.Roadmap.planned?/3` and `maintenance?/3` say whether
+  a draft is planned and whether it is maintenance; `openspec:` gains
+  `streams:` and `milestones:` (`verification/FR-1011`).
 - `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
   directory: it links each shipped schema the directory lacks inside it
   and removes nothing (`verification/FR-1000`).
