@@ -1,6 +1,8 @@
 ## 1. Upgrade
 
-- [ ] 1.1 Add one step to `Lagrange.Product.Upgrade` over a replacement table (`lagrange_platform` to `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_resource`) that reads `mix.exs` and `apps/*/mix.exs`, adds each replacement the file does not list as a copy of the removed line with the name replaced in its atom and its `path:` expression, and drops the removed line; verify `platform/FR-125/S1` and `S2` over fixtures in axonn's `"#{@lagrange}/packages/<name>"` style and reelsberry's `lagrange("<name>")` style; oracle: adding every replacement without checking the list writes `lagrange_kernel` twice in S1.
+- [x] 1.1 Add one step to `Lagrange.Product.Upgrade` over a replacement table (`lagrange_platform` to `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_resource`) that reads `mix.exs` and `apps/*/mix.exs`, adds each replacement the file does not list as a copy of the removed line with the name replaced in its atom and its `path:` expression, and drops the removed line; verify `platform/FR-125/S1` and `S2` over fixtures in axonn's `"#{@lagrange}/packages/<name>"` style and reelsberry's `lagrange("<name>")` style; oracle: adding every replacement without checking the list writes `lagrange_kernel` twice in S1.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- dropped the `package not in listed` filter in replace_dep/2
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/upgrade_removed_packages_test.exs:58 -- "a product that lists the re-exported packages keeps one line of each and drops the removed one"
 - [ ] 1.2 Register the step in `Mix.Tasks.LagrangeKernel.Upgrade`'s table, keyed to the commit that lands 1.1, and describe it in the moduledoc; verify `platform/FR-125/S3`; oracle: a step that calls `File.write!` instead of returning the Igniter writes the file under `--dry-run`.
 
 ## 2. Products (attended)
