@@ -15,10 +15,6 @@ report for specs.
 - **Report, never fail.** This matches `testing/FR-059`. Alternative: block
   over the limit. A large but correct design would then stop a commit,
   which is worse for the person writing it.
-- **Inventory sources are registered modules.** A source implements
-  `render(opts) :: String.t()` and runs in `dev`. Alternative: a fixed set
-  of renderers inside the package (resources, actions). That would make the
-  package depend on every product's DSL, so it is rejected.
 - **The default limit is 48 KB.** 40 KB sits 6% above Lagrange's largest
   open design (38,662 bytes); a limit that close to a measure is the
   zero-headroom ceiling that `give-every-ratchet-an-owner-and-an-end`
@@ -26,15 +22,6 @@ report for specs.
   quarter. The limit is one value in `.gatehouse.exs`, owned by whoever
   owns that file, and no gate writes it, so it neither ratchets nor needs
   a kinds row.
-- **The inventory task lives in `gatehouse_openspec`.** Its only consumer
-  is a change's design, its markers sit in OpenSpec files, and its
-  sources render from a product's Ash DSL, which `gatehouse_openspec`
-  already depends on and `gatehouse` does not. If agent docs ever want
-  inventories, the marker flow can move down beside `Gatehouse.Table`.
-- **The region pattern is shared.** `DocRules` and `ObligationLock` each
-  hold their own region regex today (`doc_rules.ex:33`,
-  `obligation_lock.ex:23`). Both gain `inventory`. A shared constant is a
-  candidate if a third region kind appears.
 
 ## Reuse record
 
@@ -42,25 +29,27 @@ report for specs.
   added as a second input.
 - `Gatehouse.Bookkeeping`: not used here, because a single limit has no
   stale rows.
-- `Gatehouse.Table` and `Gatehouse.Codemap`: their marker, replace and
-  check flow, which `inventory` copies.
-- axonn `openspec.ash.sync.ex`: a renderer that can register as a source.
 
 ## Risks / Trade-offs
 
-- **Designs move tables into regions to pass the report.** Mitigation: a
-  region is generated, so it cannot be hand-edited without `--check`
-  catching it.
-- **The source runs product code in `dev`.** It runs in the same env as
-  `openspec.ash.sync`.
+- **A design over the limit stays.** The report names it on every run; a
+  person decides whether to trim it.
 
 ## Enforcement
 
 The design measure is part of the `bytes:` step that
 `mix openspec.check` and `precommit` already run, ending `warned` over the
-limit. `mix gatehouse.openspec.inventory --check` is a step in
-`mix openspec.check`, so a stale region is reported where a person reads
-the other OpenSpec findings.
+limit.
+
+## Deferred
+
+Cut by the owner's simplification review: `verification/FR-995`
+(generated regions excluded from the measure) and `verification/FR-996`
+(inventory regions, `mix gatehouse.openspec.inventory --check`, the
+`inventory` marker in `DocRules` and `ObligationLock`). The Ash inventory
+already lives in `openspec/specs/<cap>/contract.md` (`verification/FR-074`),
+and `ash-derived` regions are already skipped (`doc_rules.ex:33`,
+`obligation_lock.ex:23`).
 
 ## Open Questions
 
