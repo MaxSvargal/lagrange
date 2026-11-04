@@ -24,7 +24,11 @@
 
 ## 3. Derived suite
 
-- [ ] 3.1 Add the `:screen` kind to `LagrangeWeb.Surface.Test` in `lagrange_test_kit_web`: for each screen and each item action it declares, one check keyed `surface:screen:<key>/<action>` that finds the control by its action key, runs it as an actor the policy allows and asserts the action ran, and asserts the control is absent for an actor the policy refuses; register a fixture screen declaring `archive` in the kit's fixture app; verify `testing/FR-1013/S1`; oracle: a fixture renderer that drops the `archive` control fails the allowed-actor check, and one that draws it for every actor fails the refused-actor check.
+- [x] 3.1 Add the `:screen` kind to `LagrangeWeb.Surface.Test` in `lagrange_test_kit_web`: for each screen and each item action it declares, one check keyed `surface:screen:<key>/<action>` that finds the control by its action key, runs it as an actor the policy allows and asserts the action ran, and asserts the control is absent for an actor the policy refuses; register a fixture screen declaring `archive` in the kit's fixture app; verify `testing/FR-1013/S1`; oracle: a fixture renderer that drops the `archive` control fails the allowed-actor check, and one that draws it for every actor fails the refused-actor check.
+  Fault-injection: packages/lagrange_test_kit_web/test/support/fixture/stock.ex -- the archive policy forbade everyone, so the card drew no archive control
+  Caught-by: packages/lagrange_test_kit_web/test/fixture/screen_test.exs:2 -- "surface:screen:crates/archive"
+  Fault-injection: packages/lagrange_test_kit_web/test/support/fixture/stock.ex -- the archive policy allowed everyone, so the card drew the control for every actor
+  Caught-by: packages/lagrange_test_kit_web/test/fixture/screen_test.exs:2 -- "surface:screen:crates/archive"
 
 ## 4. Gates
 

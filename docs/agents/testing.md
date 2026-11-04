@@ -70,11 +70,16 @@ hand (`verification/FR-029` to `FR-037`).
 
 - **The registry.** `LagrangeWeb.Surface.Test` lists each generic renderer by
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
-  `:refusal`, `:action_form`, `:wall`) with its
+  `:refusal`, `:action_form`, `:wall`, `:screen`) with its
   suite or the reason it has none. A suite is one line, `use LagrangeWeb.Surface.Test, kind: kind`, in
   a product's `test/<app>_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
+- **The screen check.** The `:screen` kind presses each item action a
+  product screen declares on a seeded record's card as an actor its policy
+  allows, asserts the record changed, and asserts the control is absent for
+  an actor the policy refuses; it is keyed `surface:screen:<key>/<action>`
+  (`testing/FR-1013`).
 - **The four gate checks.** Every declared gate ask is drawn and checked:
   `renders` (its presentation), `fields` (every input, option and action,
   with defaults), `refusals` (each refused value is shown beside its field

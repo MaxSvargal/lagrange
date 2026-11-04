@@ -135,6 +135,17 @@ be followed as written (2026-11-05):
 - **A navigation entry is a plain link** (`href`), because each screen
   is its own Backpex live session; the entry at or above the current
   path is the current one.
+- **The `:screen` suite takes its record and actors from the product.**
+  A generic suite cannot know who a policy allows, so the `:screen`
+  entry names a `fixture: {module, function}` that seeds a record and
+  returns it with an allowed and a refused actor, beside the router
+  (`renderer`, `function: :__screens__`) and the `endpoint`. The check
+  opens the record's card, presses the control by its action key,
+  confirms when Backpex asks, and reads "the action ran" as "the record,
+  reloaded, changed". The suite's tests are keyed `surface:screen:`,
+  not by the renderer module, as the spec asks.
+- **The kit's fixture screen policies name actions, not action types**,
+  so `archive` (an update) is decided by its own policy alone.
 
 ## Reuse record
 

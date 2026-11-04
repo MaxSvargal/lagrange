@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule LagrangeWeb.Surface.Test do
     use Boundary, check: [in: false, out: false]
+
     @moduledoc """
     The derived surface suites (`verification/FR-029`): a registry of the
     generic renderers, each with the declarations it draws and the suite
@@ -23,13 +24,25 @@ if Mix.env() == :test do
           ]
 
     The `:refusal` renderer's module also answers `refusals/0`, the refusal
-    templates it draws. A kind with no renderer carries `suite: nil` and its
+    templates it draws. The `:screen` entry names the product router and
+    more; see `LagrangeWeb.Surface.Test.Screen`. Its checks are keyed
+    `surface:screen:<key>/<action>`. A kind with no renderer carries `suite: nil` and its
     `reason:`.
     """
 
     alias LagrangeWeb.Surface.Test.Gate
+    alias LagrangeWeb.Surface.Test.Screen
 
-    @kinds [:gate_ask, :run_progress, :role_word, :terminal_cause, :refusal, :action_form, :wall]
+    @kinds [
+      :gate_ask,
+      :run_progress,
+      :role_word,
+      :terminal_cause,
+      :refusal,
+      :action_form,
+      :wall,
+      :screen
+    ]
 
     @type kind ::
             :gate_ask
@@ -39,6 +52,7 @@ if Mix.env() == :test do
             | :refusal
             | :action_form
             | :wall
+            | :screen
     @type entry :: %{
             kind: kind(),
             renderer: module(),
@@ -94,6 +108,10 @@ if Mix.env() == :test do
       {entry.renderer, entry.function}
     end
 
+    @doc false
+    @spec entry(kind()) :: map()
+    def entry(kind), do: Enum.find(entries(), &(&1.kind == kind))
+
     defp entries, do: option!(:renderers)
 
     defp option!(key) do
@@ -125,6 +143,7 @@ if Mix.env() == :test do
     @doc false
     @spec declarations(kind()) :: [{String.t(), term()}]
     def declarations(:gate_ask), do: Gate.declarations()
+    def declarations(:screen), do: Screen.declarations()
     def declarations(kind), do: LagrangeWeb.Surface.Test.Words.declarations(kind)
 
     @doc false
@@ -137,6 +156,7 @@ if Mix.env() == :test do
     def check(kind, key, check, opts \\ []), do: check_kind(kind, key, check, opts)
 
     defp check_kind(:gate_ask, key, check, opts), do: Gate.check(key, check, opts)
+    defp check_kind(:screen, key, action, opts), do: Screen.check(key, action, opts)
 
     defp check_kind(kind, key, check, opts),
       do: LagrangeWeb.Surface.Test.Words.check(kind, key, check, opts)
@@ -156,8 +176,8 @@ if Mix.env() == :test do
     @doc false
     @spec tests(kind()) :: [{String.t(), String.t(), atom()}]
     def tests(kind) do
-      entry = Enum.find(entries(), &(&1.kind == kind))
-      renderer = inspect(entry.renderer)
+      entry = entry(kind)
+      renderer = if kind == :screen, do: "screen", else: inspect(entry.renderer)
 
       for {key, check} <- planned(kind) do
         {"surface:#{renderer}:#{key}/#{check}", key, check}
@@ -165,6 +185,7 @@ if Mix.env() == :test do
     end
 
     defp planned(:gate_ask), do: Gate.planned()
+    defp planned(:screen), do: Screen.planned()
     defp planned(kind), do: LagrangeWeb.Surface.Test.Words.planned(kind)
 
     defmacro __using__(opts) do
@@ -208,14 +229,17 @@ if Mix.env() == :test do
     @doc false
     def run(kind, key, check, test_key, _context) do
       opts =
-        if check == :answers do
+        if kind != :screen and check == :answers do
           {_tenant, scope} = Lagrange.Engine.Test.Glue.impl().tenant()
           [scope: scope]
         else
           []
         end
 
-      locales = if check == :refusals, do: Gettext.known_locales(gettext()), else: [nil]
+      locales =
+        if kind != :screen and check == :refusals,
+          do: Gettext.known_locales(gettext()),
+          else: [nil]
 
       for locale <- locales do
         opts = if locale, do: Keyword.put(opts, :locale, locale), else: opts

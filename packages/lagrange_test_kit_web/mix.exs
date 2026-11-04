@@ -58,6 +58,8 @@ defmodule LagrangeTestKitWeb.MixProject do
        path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
       {:lagrange_storage,
        path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_web_kit,
+       path: "../lagrange_web_kit", env: Mix.env(), only: :test, optional: true},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_live_view, "~> 1.2"},
       {:lazy_html, ">= 0.1.0"},

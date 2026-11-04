@@ -23,5 +23,6 @@ module LagrangeWeb.Journey.Runner
 module LagrangeWeb.Surface.Test
 module LagrangeWeb.Surface.Test.Gate
 module LagrangeWeb.Surface.Test.Generators
+module LagrangeWeb.Surface.Test.Screen
 module LagrangeWeb.Surface.Test.Untranslated
 module LagrangeWeb.Surface.Test.Words
