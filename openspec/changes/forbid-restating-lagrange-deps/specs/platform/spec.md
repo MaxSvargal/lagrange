@@ -15,7 +15,9 @@ NOT count. `mix lagrange.upgrade` SHALL run the same check against the new
 ref's packages before it moves the pin, and SHALL stop with no file written
 when the check fails. Once it has moved the pin, it SHALL refresh the
 product's `mix.lock` for the dependencies the new ref's packages pin before
-it runs the upgraders. The kernel's upgrade SHALL add the step to the
+it runs the upgraders, and each entry of that lock for a dependency the
+product's `mix.exs` files do not declare SHALL take the new ref's `mix.lock`
+entry before `mix deps.update lagrange` and again before `mix deps.get`. The kernel's upgrade SHALL add the step to the
 product's `precommit` gate.
 
 #### Scenario: a restated pin fails and names the fix {#platform/FR-105/S1}
@@ -41,3 +43,7 @@ product's `precommit` gate.
 #### Scenario: a pin move refreshes the product's lock {#platform/FR-105/S6}
 - **WHEN** the new ref's package pins a dependency at a ref other than the one the product's `mix.lock` holds
 - **THEN** `mix lagrange.upgrade` runs `mix deps.get` after `mix deps.update lagrange`, the lock holds the new ref, and the upgraders run against it
+
+#### Scenario: a dependency moved from hex to git keeps its children at Lagrange's versions {#platform/FR-105/S7}
+- **WHEN** the new ref's package takes a dependency by `git:` that the product's `mix.lock` holds from hex, and a hex child of it has a newer release than the one the new ref's `mix.lock` holds
+- **THEN** after `mix lagrange.upgrade` the product's `mix.lock` holds the dependency from git and the child at the new ref's version

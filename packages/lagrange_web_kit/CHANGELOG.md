@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
 - The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
 - `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
   `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`

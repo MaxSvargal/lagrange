@@ -5,7 +5,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   Moves the product's Lagrange pin to a ref in one command (`platform/FR-075`):
   rewrites the `ref:` of `{:lagrange, git: ...}` in `mix.exs`, runs
   `mix deps.update lagrange`, then `mix deps.get`, so the lock takes the
-  dependencies the new ref's packages pin (`platform/FR-105`), then
+  dependencies the new ref's packages pin (`platform/FR-105`); before each, an entry
+  of the product's `mix.lock` takes the new ref's `mix.lock` entry for a dependency
+  the product's `mix.exs` files do not declare, then
   `mix <package>.upgrade <old> <new> --yes`
   for each package the product uses that ships one keyed by ref at the new
   ref (not by version, as `lagrange_gen.upgrade` is), then
@@ -116,12 +118,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = %{step: "pin", from: old, to: new, result: "ok"}
     env = from_checkout(mix_exs)
+    follow_lock(new)
     update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
 
     deps =
-      if update.result == "ok",
-        do: [update, step("deps.get", ["deps.get"], quiet?, env)],
-        else: [update]
+      if update.result == "ok" do
+        follow_lock(new)
+        [update, step("deps.get", ["deps.get"], quiet?, env)]
+      else
+        [update]
+      end
 
     upgraders =
       if Enum.all?(deps, &(&1.result == "ok")),
@@ -135,6 +141,18 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     if Enum.any?(deps ++ upgraders, &(&1.result == "failed")),
       do: [pin | deps ++ upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
       else: finish([pin | deps ++ upgraders], from, new, quiet?)
+  end
+
+  defp follow_lock(ref) do
+    with {:ok, source} <- git(["show", "#{ref}:mix.lock"]) do
+      path = Path.join(System.tmp_dir!(), "lagrange-#{ref}.lock")
+      File.write!(path, source)
+
+      framework = Map.drop(Mix.Dep.Lock.read(path), RestatedDeps.product_deps("."))
+      File.rm(path)
+      lock = Mix.Dep.Lock.read("mix.lock")
+      Mix.Dep.Lock.write(Map.merge(lock, Map.take(framework, Map.keys(lock))), file: "mix.lock")
+    end
   end
 
   defp restore(mix_exs, lock, old, new, quiet?, env) do
