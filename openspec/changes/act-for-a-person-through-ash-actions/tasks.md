@@ -6,7 +6,9 @@
 - [x] 1.2 Add a change on `Run`'s `:admit_flow` and `:admit` writing `scope_snapshot["actor"]` through `AshOban.store_actor/3` from the action's actor, or `"platform"` for `actor: :platform`; verify with an admission test of the three cases; oracle: writing the snapshot only in `Flow.Runner.start/3` leaves a conversation run admitted through `:admit` with no reference.
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/run/lifecycle.ex -- `change(Lagrange.Engine.Run.Changes.RecordActor)` removed from `:admit`
   Caught-by: packages/lagrange_engine/test/lagrange/engine/run/record_actor_test.exs -- "a conversation run admitted through :admit names them too"
-- [ ] 1.3 Make `RoleContext.scope_for/1` reload the actor through `AshOban.lookup_actor/3` and answer `{:error, :actor_unavailable}` for a reference that no longer loads, and fail the step before its executor runs; verify `engine/FR-554/S1` and `S2`; oracle: falling back to a tenant-only scope on a failed load runs S2's executor with a `nil` actor.
+- [x] 1.3 Make `RoleContext.scope_for/1` reload the actor through `AshOban.lookup_actor/3` and answer `{:error, :actor_unavailable}` for a reference that no longer loads, and fail the step before its executor runs; verify `engine/FR-554/S1` and `S2`; oracle: falling back to a tenant-only scope on a failed load runs S2's executor with a `nil` actor.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/roles/context.ex -- a reference that fails to load answered `{:ok, nil}` instead of `{:error, :actor_unavailable}`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs -- "a removed person stops the run, not a stranger"
 
 ## 2. Actions and tools under the actor
 

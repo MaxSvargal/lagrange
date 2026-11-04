@@ -71,6 +71,14 @@ keeps the one it is handed. `actor: :platform` writes `"platform"`,
 which is kept. An actor the persister does not store, such as an
 operator, leaves no reference and keeps today's `nil` actor.
 
+`RoleContext.step_scope/1` is the step's entry: on
+`{:error, :actor_unavailable}` it fails the run with `:execution_failed`
+and the detail reason `"actor_unavailable"` under a tenant-only scope, and
+cancels the job, so no executor runs. It does not run the flow's
+compensations: undoing a step is a write too, and the person it would act
+for is gone. The flow runner and the stage worker both enter through it,
+so a conversation run stops the same way.
+
 `AshOban.ActorPersister.store/1` gets the actor only, so the engine adds
 the tenant to the stored map. A durable listener's job keeps its tenant
 apart, so its stored actor carries no tenant and its lookup loads the user

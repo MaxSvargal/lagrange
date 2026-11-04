@@ -161,7 +161,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   def perform(%Oban.Job{args: args}) do
     with {:ok, run} <- fetch(args["run_id"]),
          :due <- due(args),
-         {:ok, scope} <- RoleContext.scope_for(run),
+         {:ok, scope} <- RoleContext.step_scope(run),
          {:ok, module, step} <- resolve(run, args["role"], scope),
          {:ok, run} <- ensure_running(run, step.name, scope) do
       patch = args["patch"] || %{}
