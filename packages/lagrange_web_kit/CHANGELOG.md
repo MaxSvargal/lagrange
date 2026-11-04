@@ -23,6 +23,9 @@
 - A tracked transcript draws its rows by function rather than by a
   `TranscriptRow` component each, and sends a turn only the rows that
   changed, so the view no longer holds a copy of every row it drew.
+- `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
+  `aria-busy` while its conversation is still being read, so a product's
+  copy of the old transcript can stay up until the turns land.
 
 ### Breaking
 
@@ -32,6 +35,9 @@
   `c:Host.tracked/1` is called then. A product that derives state from
   them right after `track/2` does that again in `tracked/1`. A newer
   `track/2` or a `retrack/1` supersedes a read in flight.
+- `TranscriptPane.retrack/1` reads the same way. The new run, `@feed` and
+  the rows are assigned when its read lands, and `c:Host.tracked/1` is
+  called then.
 - The phone menu bar is gone, with `Layout.layout/1`'s `:menu` slot and
   `LagrangeWeb.Shell.Rail.rail_sheet_toggles/1`: the chat and the menu are
   reached by swipe, and Settings by the account menu (`studio/FR-532`).

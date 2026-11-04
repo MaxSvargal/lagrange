@@ -43,7 +43,11 @@ defmodule LagrangeWeb.Shell.Test.TranscriptLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Transcript.transcript turns={@streams.transcript_turns} empty?={@transcript_empty?} />
+    <Transcript.transcript
+      turns={@streams.transcript_turns}
+      empty?={@transcript_empty?}
+      reading?={not is_nil(@transcript_reading)}
+    />
     """
   end
 end
