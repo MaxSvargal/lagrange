@@ -23,48 +23,48 @@ refuse. With no list, all three methods and registration SHALL stay on.
 - **WHEN** a person opens the registration route, and another person accepts an invitation as a new account
 - **THEN** the registration route answers as an unknown path, and the invited person's account is created
 
-### Requirement: `accounts/FR-060` — binding to an organization asks the product's sign-in policy
+### Requirement: `accounts/FR-060` — binding to an organization asks the product's authority
 
-When the product names a sign-in policy, binding a session to an
-organization SHALL ask it whether to admit, to require a password change
-first, or to refuse with the product's message. A refused binding SHALL
+When the product's authority (`accounts/FR-056`) answers `admit/2`,
+binding a session to an organization SHALL ask it whether to admit, to
+require a password change first, or to refuse with the product's message. A refused binding SHALL
 leave the person signed in and unbound, with the message shown. A
 password change required SHALL complete the binding only after a new
-password the policy accepts. The operator bypass SHALL NOT ask the
-policy. When the policy refuses an organization, a session already bound
+password the authority accepts. The operator bypass SHALL NOT ask the
+authority. When the authority refuses an organization, a session already bound
 to it SHALL end at its next request.
 
 #### Scenario: a closed organization refuses a member and admits an operator {#accounts/FR-060/S1}
-- **GIVEN** a policy that refuses organization O with the message "Closed for maintenance"
+- **GIVEN** an authority that refuses organization O with the message "Closed for maintenance"
 - **WHEN** a member of O binds to O, and then an operator binds to O
 - **THEN** the member is unbound and sees the message, and the operator is bound
 
 #### Scenario: an aged password is changed before the binding completes {#accounts/FR-060/S2}
-- **GIVEN** a policy that answers `:change_password` for member M of O
+- **GIVEN** an authority that answers `:change_password` for member M of O
 - **WHEN** M binds to O
 - **THEN** M is shown the password change, is not bound to O until a new password passes, and is bound to O after it does
 
 #### Scenario: closing ends a bound session {#accounts/FR-060/S3}
-- **GIVEN** member M's session bound to O, and the policy starts refusing O
+- **GIVEN** member M's session bound to O, and the authority starts refusing O
 - **WHEN** M's session sends its next request
-- **THEN** the session is no longer bound to O, and M sees the policy's message
+- **THEN** the session is no longer bound to O, and M sees the authority's message
 
 ### Requirement: `accounts/FR-061` — a new password is judged by the product for each organization
 
-When the product names a sign-in policy, a new password set by
-registration, reset or change SHALL be judged by the policy for each
+When the product's authority answers `judge_password/2`, a new password
+set by registration, reset or change SHALL be judged by it for each
 organization the person belongs to. The first refusal SHALL refuse the
 password and SHALL be shown as a message on the password field, and the
 stored password SHALL be unchanged.
 
 #### Scenario: a password one organization refuses is not set {#accounts/FR-061/S1}
-- **GIVEN** person P in organizations O1 and O2, and a policy that refuses passwords under 12 characters for O2 only
+- **GIVEN** person P in organizations O1 and O2, and an authority that refuses passwords under 12 characters for O2 only
 - **WHEN** P changes the password to a 10-character one
-- **THEN** the change is refused with the policy's message on the password field, and P's old password still signs in
+- **THEN** the change is refused with the authority's message on the password field, and P's old password still signs in
 
 ### Requirement: `accounts/FR-062` — a bound session ends after the organization's idle limit
 
-When the product's sign-in policy gives an organization an idle limit, a
+When the product's authority gives an organization an idle limit, a
 session bound to it SHALL end once no request from the person has
 arrived for that long. A request or a LiveView event the person sends
 SHALL count; a heartbeat or a server push SHALL NOT. The next request
@@ -80,24 +80,19 @@ SHALL go to sign-in and, after it, return to the requested page.
 - **WHEN** 16 minutes pass
 - **THEN** the session has ended
 
-### Requirement: `accounts/FR-063` — the product is told of each binding and how it ended
+### Requirement: `accounts/FR-063` — each binding and how it ended is told through telemetry
 
-When the product names a sign-in policy, the platform SHALL call it after
-each binding, each refused binding and each ended binding, with the
-organization, the person and the reason (sign-out, idle, refused by the
-policy, withdrawn membership, switch). A binding that ends SHALL emit
-`[:lagrange, :accounts, :binding, :ended]` with its reason. A failure in
-the call SHALL be logged for operators and SHALL NOT undo the binding.
+The platform SHALL emit a telemetry event for each binding, each refused
+binding and each ended binding, with the organization, the person and,
+for a refusal or an end, the reason (sign-out, idle, refused by the
+product, withdrawn membership, switch). A binding that ends SHALL emit
+`[:lagrange, :accounts, :binding, :ended]` with its reason. A product
+keeps its journal by attaching a handler to these events.
 
 #### Scenario: an idle end reaches the journal {#accounts/FR-063/S1}
-- **GIVEN** a policy that keeps every event it is told of
+- **GIVEN** a handler that keeps every binding event it is told of
 - **WHEN** member M binds to O and the session ends for idleness
-- **THEN** the policy was told of the binding and of its end with reason `idle`, both naming M and O
-
-#### Scenario: a raising journal does not block the binding {#accounts/FR-063/S2}
-- **GIVEN** a policy whose journal call raises
-- **WHEN** member M binds to O
-- **THEN** M is bound to O, and the operator log names the failure
+- **THEN** the handler was told of the binding and of its end with reason `idle`, both naming M and O
 
 ### Requirement: `accounts/FR-064` — a refused sign-in says nothing about whether the account exists
 
@@ -132,19 +127,18 @@ every session as they were.
 ### Requirement: `accounts/FR-066` — an organization's bound sessions are listed to it and ended one at a time
 
 The platform SHALL record for each session bound to an organization its
-person, its start, the time of the person's last request, its address
-and its device. A member whom the product's access model lets manage
+person, its start and the time of the person's last request. A member whom the product's access model lets manage
 sessions SHALL see and end the sessions bound to their organization;
 every member SHALL see and end their own sessions bound to it. No member
 SHALL see or end a session bound to another organization. An ended
 session SHALL close its open live pages at once, its next request SHALL
-go to sign-in, and the product's sign-in policy SHALL be told with the
-reason `ended_by_member` and the member who ended it (`accounts/FR-063`).
+go to sign-in, and its end SHALL be told with the reason
+`ended_by_member` and the member who ended it (`accounts/FR-063`).
 
 #### Scenario: a manager ends a member's session {#accounts/FR-066/S1}
 - **GIVEN** member K with a live page open in a session bound to O, and member A of O whom the access model lets manage sessions
 - **WHEN** A ends K's session
-- **THEN** K's live page closes without K acting, K's next request goes to sign-in, and the policy is told of the end with reason `ended_by_member` naming A
+- **THEN** K's live page closes without K acting, K's next request goes to sign-in, and the end is told with reason `ended_by_member` naming A
 
 #### Scenario: a member sees only their own sessions {#accounts/FR-066/S2}
 - **GIVEN** member K of O, not allowed to manage sessions, with sessions on two devices, and another member's session bound to O

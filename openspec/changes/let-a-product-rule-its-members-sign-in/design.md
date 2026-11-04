@@ -17,7 +17,7 @@ Non-goal: the platform storing or drawing any of those rules.
 
 ### D1. Rules apply at binding, not at sign-in
 
-The organization is known only at binding, so the policy is asked there
+The organization is known only at binding, so the authority is asked there
 (`accounts/FR-060`). A refused binding leaves the person signed in and
 unbound, on the organization picker, with the product's message; a person
 with another organization can still reach it. Alternative: refuse the
@@ -25,16 +25,20 @@ sign-in itself (rejected: it would need an organization before the
 person chose one, and would lock a person out of every organization for
 one organization's rule).
 
-### D2. One policy behaviour with four callbacks
+### D2. Three optional callbacks on the product's one authority
 
+The sign-in rules are optional callbacks on `Lagrange.Accounts.Authority`
+(`admit-a-product-with-its-own-access-model`), the product's one access
+port, named by the one `identity` `authority` option.
 `admit(user, organization)` returns `:admit`, `:change_password` or
 `{:refuse, message}`; `judge_password(password, organization)` returns
 `:ok` or `{:error, message}`; `idle_after(organization)` returns a
-duration or `:never`; `record(event)` takes a binding event. One module
-keeps a product's sign-in rules in one place. Alternatives: options with
-fixed values in the declaration (rejected: the owner sets them per
-organization, so they are data); telemetry handlers for the journal
-(rejected for `record/1` because a raising handler is silently detached).
+duration or `:never`. An authority that leaves a callback out keeps
+today's behaviour for it: admit, accept the password, never idle.
+Alternatives: options with fixed values in the declaration (rejected: the
+owner sets them per organization, so they are data); a second behaviour
+and a second declaration option (rejected by the owner's simplification
+review: two access ports for one product).
 
 ### D3. A new password is judged for every organization the person belongs to
 
@@ -68,13 +72,15 @@ its actions refuse with an actor, so a hand-built request cannot reach
 it. With no `sign_in` section the default list is all three methods and
 registration open, which is today's behaviour.
 
-### D7. The journal call does not refuse a sign-in
+### D7. The journal is the binding telemetry
 
-`record/1` runs after the binding event; a raise or a timeout is logged
-for operators and does not undo the binding. Assumption: a lost journal
-row is a smaller harm than a person locked out by a journal fault. A
-product that needs a complete journal writes the row in `admit/2`, which
-fails closed.
+The platform tells of bindings only through `Lagrange.Accounts.Telemetry`
+(`binding` established, refused, and the new `ended` with its reason). A
+product keeps its journal by attaching a handler, and the handler rescues
+its own errors: `:telemetry` detaches a handler that raises. A lost
+journal row is a smaller harm than a person locked out by a journal
+fault. A product that needs a complete journal writes the row in
+`admit/2`, which fails closed.
 
 ### D8. Three account rules the consumer stated
 
@@ -95,22 +101,23 @@ list would not end anything).
 
 ## Reuse record
 
-- `Lagrange.Accounts.Binding.bind/2`: the single place the policy is
-  asked; unchanged for products without a policy.
+- `Lagrange.Accounts.Binding.bind/2`: the single place `admit/2` is
+  asked; unchanged for products whose authority does not answer it.
 - `Lagrange.Accounts.Telemetry`: `binding` events reused; one event,
   `[:lagrange, :accounts, :binding, :ended]` with `reason`, added.
 - The session end of `accounts/FR-053`: reused for closure.
 - `accounts/FR-025` field messages: reused for password refusals.
 - The operator bypass in `Lagrange.Resource.OperatorAccess`: unchanged,
-  never asks the policy.
+  never asks `admit/2`.
 - `Lagrange.Product.Dsl`: one section added beside `identity`.
-- `admit-a-product-with-its-own-access-model`: examined; its authority
-  answers who may run member actions, this policy answers who may enter.
-  Kept separate because a product may want one without the other.
+- `admit-a-product-with-its-own-access-model`: its authority behaviour
+  gains the optional sign-in callbacks, so a product names one module
+  for who may act and who may enter. A product may answer one without
+  the other, since the sign-in callbacks are optional.
 
 ## Enforcement
 
-The policy is called from `Binding.bind/2`, the only function that binds
+`admit/2` is called from `Binding.bind/2`, the only function that binds
 a session (`accounts/FR-050` already requires every path to go through
 it), and from a change on each password action. Unlisted methods are
 enforced by router generation and by a policy on each method's action. A
@@ -118,13 +125,26 @@ test per scenario drives the action or the endpoint, not a page.
 
 ## Risks / Trade-offs
 
-- [A policy that refuses every binding locks an organization] → operators
+- [An authority that refuses every binding locks an organization] → operators
   are never asked and can bind to repair it.
 - [Judging a password for every organization is slow for a person in many]
   → `judge_password/2` is called once per organization, which is a handful
   in practice; no cache.
 - [Idle end mid-form loses typing] → the return path is kept; unsent form
   state is the page's own concern.
+
+## Deferred
+
+- Recording the address and device of each bound session
+  (`accounts/FR-066`, in part): no scenario checks them, and they add
+  stored personal data for a list nobody has asked to read yet. A bound
+  session records its person, start and last request; address and device
+  wait for a scenario that reads them. Cut by the owner's simplification
+  review.
+- The journal channel `record/1` and its scenario `accounts/FR-063/S2`
+  (a raising journal does not block the binding): the telemetry handler
+  rescues its own errors (D7), so the platform has no call to guard. Cut
+  by the owner's simplification review.
 
 ## Open Questions
 

@@ -2,6 +2,6 @@ schema: axonn
 created: 2026-11-04
 status: in-progress
 level: platform
-depends_on: []
+depends_on: [admit-a-product-with-its-own-access-model]
 blast_radius: critical
 autonomy: attended
