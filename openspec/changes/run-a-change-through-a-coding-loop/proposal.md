@@ -1,0 +1,104 @@
+## Why
+
+Products on Lagrange are built by agents working through OpenSpec changes,
+and the loop that runs them unattended is `pawl`, a bash tool outside the
+platform. Its unattended runs on RESHER found two failures of shape, not of
+detail:
+
+- **A coder that meets a wrong contract loses its work.** Each iteration is
+  a fresh `claude -p` with no resumed session (`pawl` `lib/main.sh:91-95`),
+  and the next one gets 40 lines of gate output (`lib/main.sh:173`). Every
+  way the coder can say "the contract is wrong" ends the run: a change
+  request (exit 10), an edit to the contract (11), a rewritten test (16) or
+  the same failure three times (12). A rerun starts from the caller's
+  `HEAD`. What the owner asked for is to pass the correction to the same
+  coder.
+- **An escalation ends the whole change.** Exit 10 ends the change's run,
+  with every independent task after the escalated one (`lib/main.sh:138`).
+  The fleet does not park the change: it spawns it again from `HEAD`
+  without the change request, and spends the budget again
+  (`libexec/fleet.sh:550, 580, 625`).
+
+The engine already holds most of what these need: checks the runner judges
+with only `carried/1` reaching the agent (`check.ex:27`), send-back to
+any step (`checks.ex:340-343`), resuming the same role's session
+(`resumes_role_session`, `role_options.ex:89`), escalation that keeps the
+run alive (`escalation.ex:112-128`), a gate that parks only its own run
+(`pause.ex:10-15`), gate kinds that never expire (`expires?: false`,
+`pipeline/dsl/extension.ex:324`), confinement and the run feed. What it
+lacks is the part that knows a product's repository: a worktree per change,
+a run per task from `tasks.md`, and gates from `.gatehouse.exs`. One engine
+default also ends a run where a coding loop must park it: a spent
+verification bound is terminal (`declaration.ex:114`).
+
+RESHER's owner asked on 2026-11-04 that the loop be a Lagrange library for
+products on the platform, not a tool for every stack, and that it run only
+through the local agent CLI.
+
+## What Changes
+
+- **A new package, `lagrange_loop`** (`only: :dev`), with
+  `mix lagrange.loop run --change ID`, `status`, `answer` and `log`. It
+  starts the engine on the developer's machine against its own database; it
+  is never part of a product's release.
+- **A run per task, a worktree per change.** The change gets a worktree and
+  a branch `loop/<change>/<run>` from a named base, prepared as a session
+  prepares its checkout (`testing/FR-1003`). Each open task of `tasks.md`
+  that waits on no one is one engine run with one writer step.
+- **The runner grades.** After the writer's turn the run's check runs the
+  product's gate (`precommit` unless configured) with `GATEHOUSE_ACTOR=agent`
+  and the checks of `grade-what-an-agent-changed`. The writer sees only the
+  findings: file, line, message and fix.
+- **A failed check goes back to the same writer.** The repair resumes the
+  writer's session with the findings and the writer's own last answer. Past
+  the bound the task parks with an ask to a person; the run is not failed.
+- **A disputed contract parks a task, not the change.** The writer files a
+  change request; the task waits with an ask, and the loop goes on with the
+  next open task. A person answers with `mix lagrange.loop answer`,
+  optionally after fixing the contract on the run's branch, and the same
+  writer session resumes with the answer.
+- **Every run ends with a named outcome**: converged, waiting on a person,
+  stalled, refused for gaming, over budget, or harness fault. Each step and
+  verdict is a run event; `log` prints them and the run feed shows them.
+- **The agent runs through the local CLI** in the worktree, so the product's
+  agent settings and hooks apply there.
+- Engine: a flow may park on a spent verification bound
+  (`engine/FR-561`). The loop's gate kinds declare `expires?: false`, so a
+  task waits on a person as long as it takes.
+
+## Non-Goals
+
+- A loop over the model API. The CLI keeps a product's hooks, which a
+  product such as RESHER relies on for its clean room. An API tier is a
+  later change with its own guard.
+- Stacks other than a Mix project with `gatehouse` and OpenSpec.
+- A hosted loop for other people's repositories, or its billing.
+- Changing `pawl`. It keeps working for products that use it until they
+  move.
+
+## Capabilities
+
+### New Capabilities
+
+- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-007`.
+
+### Modified Capabilities
+
+- `engine`: adds `engine/FR-561` (park on a spent verification bound).
+
+## Impact
+
+- New `packages/lagrange_loop`: the flow, the writer role, the gate check,
+  the worktree, the task picker, the mix tasks, a migration for its own
+  database.
+- `packages/lagrange_engine`: `engine/FR-561`.
+- `packages/gatehouse_openspec`: the task picker reads its tree.
+
+## Consumers
+
+- RESHER: replaces `scripts/pawl.sh` and `pawl.conf.sh` after its change
+  151; its ADR 0012 is superseded by a person. Cost: a local database for
+  the loop. Escape hatch: keep running `pawl`.
+- axonn: its build pipeline is not touched; it may reuse the engine
+  requirements. Cost: none.
+- Reelsberry. Cost: none until it adopts the package.
