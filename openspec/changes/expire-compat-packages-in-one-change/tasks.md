@@ -23,4 +23,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate expire-compat-packages-in-one-change --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate expire-compat-packages-in-one-change --strict`.
