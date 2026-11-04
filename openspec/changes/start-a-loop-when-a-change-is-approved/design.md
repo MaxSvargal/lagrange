@@ -23,7 +23,7 @@ loop does when nothing may start.
 - **Locks, not streams, bound parallel work.** Two loops collide when both
   change one resource's shape (a migration, a posting branch) or when two
   critical changes write one register. Both facts are in the contracts, so
-  the locks are derived there (`verification/FR-1018`) and a person writes
+  the locks are derived there (`verification/FR-1025`) and a person writes
   no parallelism rule. A `stream:` that blocked starts would serialize
   work that touches different resources. A shared write lock with a small
   cap keeps critical reconciliation tractable without serializing it. A
@@ -75,7 +75,7 @@ loop does when nothing may start.
   (`review-and-land-a-finished-change`).
 - `mix gatehouse.openspec.approve` (`verification/FR-1008`).
 - "Planned" and "maintenance" (`verification/FR-1011`); the locks
-  (`verification/FR-1018`).
+  (`verification/FR-1025`).
 - `gatehouse_openspec`'s tree and the dialect mapping
   (`read-a-products-openspec-dialect`); the base ref from
   `verification/FR-1003`.
@@ -96,6 +96,17 @@ The start rule is one function over the base's metadata, the locks and the
 live loops, tested per scenario. The planner's and steward's file limits
 are their checks, which the runner runs. Approval is refused to an agent
 by the command and the status check (`verification/FR-1008`, `FR-1009`).
+
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `learn-from-each-incident` (`verification/FR-1015`) promotes a
+  recurring or costly failure and prints a capped draft from it; that
+  change owns promotion and the weekly cap, so a product that wants
+  lesson drafts lists `mix lagrange.lessons` as a `steward: true`
+  `on_idle` command and the steward writes what it prints.
 
 ## Open Questions
 

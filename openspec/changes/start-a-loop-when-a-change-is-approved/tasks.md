@@ -1,7 +1,7 @@
 ## 1. Watch
 
 - [ ] 1.1 Add `mix lagrange.loop watch` reading the base after a fetch and the change metadata through the dialect, starting one loop per approved change whose dependencies are archived; verify `coding-loop/FR-015/S1`, `S2` and `S3`; oracle: reading `blast_radius` in the start rule leaves S3's change unstarted.
-- [ ] 1.2 Hold the locks of `verification/FR-1018` per live loop, cap shared write locks by `critical_writers`, honour `exclusive:`, start in change-id order, obey pause and limits, name each waiting change's lock and holder in `status`, and run `finish: [shape:]` for a change that held a shape lock; verify `coding-loop/FR-016/S1` to `S6`; oracle: checking locks against queued changes instead of live loops starts both of S1's changes.
+- [ ] 1.2 Hold the locks of `verification/FR-1025` per live loop, cap shared write locks by `critical_writers`, honour `exclusive:`, start in change-id order, obey pause and limits, name each waiting change's lock and holder in `status`, and run `finish: [shape:]` for a change that held a shape lock; verify `coding-loop/FR-016/S1` to `S6`; oracle: checking locks against queued changes instead of live loops starts both of S1's changes.
 
 ## 2. Plan
 

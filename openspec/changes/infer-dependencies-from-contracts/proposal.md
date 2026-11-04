@@ -40,7 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1015`, `verification/FR-1018` and
+- `verification`: adds `verification/FR-1022`, `verification/FR-1025` and
   `verification/FR-1019`.
 
 ## Impact

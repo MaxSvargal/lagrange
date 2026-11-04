@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `engine/FR-549` — a flow with no model step takes process defaults
+### Requirement: `engine/FR-562` — a flow with no model step takes process defaults
 
 A flow that declares no step with the `:model` executor and no `model`
 section SHALL compile as if it declared `conversation(false)` and
@@ -11,20 +11,20 @@ default. A flow with a model step SHALL keep the defaults it has today. Two
 flows that resolve to the same pipeline name SHALL fail compilation naming
 both modules.
 
-#### Scenario: a model-free flow needs no agent options {#engine/FR-549/S1}
+#### Scenario: a model-free flow needs no agent options {#engine/FR-562/S1}
 - **GIVEN** a flow module `Shop.ReferenceCapture` with one step whose `run` is a module and no `pipeline_name`, `conversation` or `capacity`
 - **WHEN** a run of it is admitted
 - **THEN** the run belongs to no thread, takes no tenant model slot, and records the pipeline `:reference_capture`
 
-#### Scenario: a flow with a model step keeps the conversation {#engine/FR-549/S2}
+#### Scenario: a flow with a model step keeps the conversation {#engine/FR-562/S2}
 - **WHEN** a flow declares one step with the `:model` executor and no `conversation`
 - **THEN** its runs belong to a thread and take a tenant slot, as before
 
-#### Scenario: an explicit option wins {#engine/FR-549/S3}
+#### Scenario: an explicit option wins {#engine/FR-562/S3}
 - **WHEN** a model-free flow declares `conversation(true)`
 - **THEN** its runs belong to a thread
 
-### Requirement: `engine/FR-550` — a flow's run reads in flow words
+### Requirement: `engine/FR-563` — a flow's run reads in flow words
 
 `Lagrange.Engine.Flow.status/2` SHALL return, for a run of a flow that the
 caller's scope can read, its
@@ -34,12 +34,12 @@ payload a flow run publishes SHALL carry a `step` key with the step name.
 For one release after this change lands, those payloads SHALL also carry
 the `stage` and `role` keys they carry today, with the same value.
 
-#### Scenario: a person sees the step, not the stage {#engine/FR-550/S1}
+#### Scenario: a person sees the step, not the stage {#engine/FR-563/S1}
 - **GIVEN** a run of a flow paused on the `:approved` step's ask
 - **WHEN** `Flow.status/2` reads it
 - **THEN** it answers `step: :approved` and one open ask on `:approved`, and names no stage or role
 
-#### Scenario: old subscribers keep working for one release {#engine/FR-550/S2}
+#### Scenario: old subscribers keep working for one release {#engine/FR-563/S2}
 - **WHEN** a flow run moves to its next step
 - **THEN** the published payload carries `step`, `stage` and `role` with the same step name
 

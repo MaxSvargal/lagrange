@@ -27,7 +27,7 @@ reasons too. The trigger is the change's status on the base.
   the base. Blast radius does not decide whether the watch starts a
   change, only how it is finished (`coding-loop/FR-019`, `FR-020`).
 - **Parallel work follows locks derived from the contracts**
-  (`verification/FR-1018`): one loop at a time changes a resource's shape,
+  (`verification/FR-1025`): one loop at a time changes a resource's shape,
   and at most two `critical` loops write the same resource. `stream:` only
   groups; `exclusive: true` stays as a person's override. `status` names
   the lock each waiting change waits on.

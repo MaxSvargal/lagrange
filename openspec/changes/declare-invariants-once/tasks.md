@@ -10,12 +10,12 @@
 
 ## 3. Reconciliation
 
-- [ ] 3.1 Add the reconciliation for one resource and tenant: every row of `on` filtered to `not holds`, plus the `scan` module's `violations(invariant, tenant, :all)`, each issue keyed by invariant and row key, skipping an invariant that resolves to `:off`; verify `platform/FR-108/S1`; oracle: keying an issue by the read's position instead of its row key hands S1's second run a different key.
+- [ ] 3.1 Add the reconciliation for one resource and tenant: every row of `on` filtered to `not holds`, plus the `scan` module's `violations(invariant, tenant, :all)`, each issue keyed by invariant and row key, skipping an invariant that resolves to `:off`; verify `platform/FR-130/S1`; oracle: keying an issue by the read's position instead of its row key hands S1's second run a different key.
 - [ ] 3.2 Add the reconciliation worker to `lagrange_kernel` on the `:maintenance` queue with a row in `Lagrange.Platform.Kernel.crontab/0`, one pass per tenant over every resource declaring an invariant; verify a case added to `test/lagrange/platform/maintenance_queue_test.exs` in `lagrange_kernel`; oracle: a worker declared on `:tenant_work` fails the queue assertion.
 
 ## 4. Derived test
 
-- [ ] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-938/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
+- [ ] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-1009/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
 
 ## 5. Gates
 

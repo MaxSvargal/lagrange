@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: web-shell/FR-412/S1
+  - id: web-shell/FR-417/S1
     test: test/lagrange_web/screen/declaration_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-412/S2
+  - id: web-shell/FR-417/S2
     test: test/lagrange_web/screen/declaration_test.exs
     app: lagrange_web_kit
   - id: web-shell/FR-413/S1
@@ -28,6 +28,6 @@ scenarios:
   - id: web-shell/FR-416/S1
     test: test/lagrange_web/screen/own_live_view_test.exs
     app: lagrange_web_kit
-  - id: testing/FR-942/S1
+  - id: testing/FR-1013/S1
     test: test/lagrange/test_kit/surface/screen_test.exs
     app: lagrange_test_kit_web

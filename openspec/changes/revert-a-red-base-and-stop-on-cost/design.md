@@ -63,6 +63,21 @@ the loop's to undo.
 The bisect and the revert are runner code tested per scenario; the
 revert is graded by the finish gate before the base moves.
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `spend-fewer-heavy-runs` (`testing/FR-1006`) reruns a failed test
+  alone and calls it `fails alone` or `passes alone`; that change owns
+  the classification, so the red-base rerun takes its verdict instead of
+  its own `Gatehouse.Tests.Repeat` pass, and the ask names a `passes
+  alone` test, not a flake.
+- `learn-from-each-incident` (`verification/FR-1013`) journals every
+  failed gate step; that change owns the failure record, so a red base
+  reaches the journal through the base check's gate and this change
+  keeps no failure log of its own.
+
 ## Open Questions
 
 None.

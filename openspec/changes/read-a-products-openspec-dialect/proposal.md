@@ -78,7 +78,7 @@ None.
 - `verification`: adds `verification/FR-999` (a product's dialect is read),
   `verification/FR-1000` (the schema link keeps a product's schemas),
   `verification/FR-1001` (a check that read nothing is not green) and
-  `verification/FR-1017` (metadata is written in the dialect).
+  `verification/FR-1024` (metadata is written in the dialect).
 
 ## Impact
 

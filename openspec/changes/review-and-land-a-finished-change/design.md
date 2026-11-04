@@ -69,6 +69,17 @@ commit is made with `GATEHOUSE_ACTOR=runner`. The lock is taken before the
 rebase (`coding-loop/FR-032/S1`). `gc` reads the run table, not branch
 names (`coding-loop/FR-026/S3`).
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `review-each-diff` (`verification/FR-906`) builds one report per diff
+  (blast radius, surviving mutants, affected tests, scope) and the
+  plug-in for an outside model judge; that change owns the report and
+  the judge, so the reviewer's prompt holds that report beside the diff,
+  and this change owns only the blocking verdict and the repair rounds.
+
 ## Open Questions
 
 None.

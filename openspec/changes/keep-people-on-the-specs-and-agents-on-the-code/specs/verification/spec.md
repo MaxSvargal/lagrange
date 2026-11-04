@@ -4,7 +4,7 @@
 
 `mix gatehouse.openspec.approve CHANGE...` SHALL set the status of each
 named change to approved, written through the product's dialect
-(`verification/FR-1017`), after `openspec validate --strict` and the
+(`verification/FR-1024`), after `openspec validate --strict` and the
 status check pass for it, and SHALL first print the change's `review.md`
 when the change holds one. A change that fails SHALL be named with its
 reason and left a draft, and the rest SHALL be approved. `--commit` SHALL

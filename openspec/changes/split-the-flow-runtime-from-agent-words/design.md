@@ -209,7 +209,7 @@ unchanged.
 
 - A flow that later gains a model step silently gains a conversation. The
   compile output and `mix lagrange.flows` show the change; the scenario in
-  `engine/FR-549` S2 pins it.
+  `engine/FR-562` S2 pins it.
 - Two keys on payloads for one release. The removal is written in the
   engine `CHANGELOG.md` with the release that drops it.
 - `engine/FR-559/S1` needs the durable delivery, so this change lands

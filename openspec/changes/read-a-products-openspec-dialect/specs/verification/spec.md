@@ -47,7 +47,7 @@ SHALL find rule paragraphs by the `docs: [rule_words:]` pattern when set.
 - **WHEN** `rule_words` matches `нельзя` and a configured doc holds a paragraph «Секреты нельзя хранить в репозитории.» with no `(check: ...)`
 - **THEN** `DocRules` reports it as a rule paragraph with neither `(check: ...)` nor `(unenforced)`
 
-### Requirement: `verification/FR-1017` — change metadata is written in the product's dialect
+### Requirement: `verification/FR-1024` — change metadata is written in the product's dialect
 
 `Gatehouse.OpenSpec.Metadata` SHALL read a change's `.openspec.yaml` with
 a YAML parser and return each key under the platform's name, mapped back
@@ -57,11 +57,11 @@ of the file byte for byte unchanged. `openspec: [proposed_contract:]`
 SHALL name the path, relative to a change folder, where a draft keeps its
 contract before approval; unset, a draft has none.
 
-#### Scenario: a mapped key written {#verification/FR-1017/S1}
+#### Scenario: a mapped key written {#verification/FR-1024/S1}
 - **GIVEN** `metadata: [status: "x-status"]` and a file holding a comment line, `x-status: draft` and `x-depends-on: ["12"]`
 - **WHEN** the status is set to approved
 - **THEN** the file holds `x-status: approved`, the comment and `x-depends-on` line are unchanged, and no `status:` key was added
 
-#### Scenario: a list read {#verification/FR-1017/S2}
+#### Scenario: a list read {#verification/FR-1024/S2}
 - **WHEN** a file holds `depends_on:` as a block list over two lines
 - **THEN** the reader returns both names

@@ -55,7 +55,7 @@ None.
 ### Modified Capabilities
 
 - `verification`: modifies `verification/FR-1008`; adds
-  `verification/FR-1013` and `verification/FR-1014`.
+  `verification/FR-1020` and `verification/FR-1021`.
 - `coding-loop`: modifies `coding-loop/FR-018`; adds `coding-loop/FR-028`
   and `coding-loop/FR-029`.
 

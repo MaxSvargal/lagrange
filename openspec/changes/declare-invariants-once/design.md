@@ -105,7 +105,7 @@ module) holds because `Lagrange.Config` is that module.
 `Lagrange.Resource.Test.Invariants` goes in `lagrange_resource`'s test
 support next to `Lagrange.Resource.Test.Transitions`.
 `ship-conformance-kits-with-dsl-packages` moves both to a product-reachable
-home; this change does not pre-empt it. `testing/FR-938/S1` observes
+home; this change does not pre-empt it. `testing/FR-1009/S1` observes
 "deleting the change makes it fail" without a mutant: its test declares a
 fixture resource whose extension list adds a test-only transformer, run
 after the invariants transformer, that removes the attached change, and
@@ -156,7 +156,7 @@ grant-shaped fixture resource in `lagrange_resource`'s tests, on its
 ## Risks / Trade-offs
 
 - [A wrong `keys` callback hides a break] → the derived test of
-  `testing/FR-938` compares it with a full scan on every run, and
+  `testing/FR-1009` compares it with a full scan on every run, and
   reconciliation catches the rest in production.
 - [Reconciliation cost on large tenants] → a `scan` is the product's code
   and can use windows; the sweep's duration is measured before a schedule
