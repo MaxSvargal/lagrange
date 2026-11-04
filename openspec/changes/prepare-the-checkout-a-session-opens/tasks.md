@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate prepare-the-checkout-a-session-opens --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate prepare-the-checkout-a-session-opens --strict`.
