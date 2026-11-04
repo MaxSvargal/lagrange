@@ -383,6 +383,21 @@ defmodule Ops.Gates do
           {:edit,
            "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}
       ),
+      step(
+        "signal_listeners",
+        "no inline signal listener runs in the commit of an emitter in another domain (`platform/FR-122`)",
+        command: "lagrange.signals --check",
+        paths: [
+          "packages/*/lib/**/*.ex",
+          "mix.lock",
+          "ops/baselines/signal_listeners.tsv"
+        ],
+        needs: [@compile_step],
+        run: task("lagrange.signals", ["--check"]),
+        fix:
+          {:edit,
+           "each listener above: deliver it with AshOban.Signals, or make the operation a Reactor"}
+      ),
       step("described_actions", "every public action of a package resource has a `description`",
         paths: [
           "packages/*/lib/**/*.ex",

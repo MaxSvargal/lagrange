@@ -4,7 +4,8 @@ defmodule Lagrange.Outbox.SignalListing do
   commit point (`platform/FR-122`), as `mix lagrange.signals` lists and
   checks them. The inline delivery runs a listener in its emitter's
   commit; `AshOban.Signals` runs it after the commit; any other delivery
-  is listed as unknown.
+  is listed as unknown. An inline listener in a domain other than its
+  emitter's is a finding: same-commit work across domains is a Reactor.
   """
   @moduledoc tier: :internal
 
@@ -42,6 +43,38 @@ defmodule Lagrange.Outbox.SignalListing do
         commit_point: commit_point(delivery)
       }
     end
+  end
+
+  @doc "The rows whose listener runs in the commit of an emitter in another domain."
+  @spec cross_domain([row()]) :: [row()]
+  def cross_domain(rows) do
+    Enum.filter(rows, fn row ->
+      row.commit_point == :same_commit and row.emitter_domain not in [nil, row.listener_domain]
+    end)
+  end
+
+  @doc """
+  Checks `rows` against `allowed`, a set of `{listener, emitter}`: `:ok`,
+  or `{:error, lines}` naming each new finding and each allowance entry no
+  finding matches, so the allowance only shrinks.
+  """
+  @spec check([row()], MapSet.t({String.t(), String.t()})) :: :ok | {:error, [String.t()]}
+  def check(rows, allowed) do
+    findings = cross_domain(rows)
+    found = MapSet.new(findings, &{&1.listener, &1.emitter})
+
+    new =
+      for row <- findings, not MapSet.member?(allowed, {row.listener, row.emitter}) do
+        "#{row.listener} (#{inspect(row.listener_domain)}) runs inline in the commit of " <>
+          "#{row.emitter} (#{inspect(row.emitter_domain)}): deliver it with AshOban.Signals, " <>
+          "or make the operation a Reactor"
+      end
+
+    stale =
+      for {listener, emitter} <- allowed |> MapSet.difference(found) |> Enum.sort(),
+          do: "no longer found, drop the line: #{listener}\t#{emitter}"
+
+    if new == [] and stale == [], do: :ok, else: {:error, new ++ stale}
   end
 
   @doc "The rows as tab-separated lines under a header, sorted by listener."
