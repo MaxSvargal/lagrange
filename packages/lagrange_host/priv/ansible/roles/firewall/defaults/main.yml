@@ -8,3 +8,4 @@ lagrange_host_guests: []
 lagrange_nft_conf: /etc/nftables.conf
 lagrange_nft_source: "{{ role_path }}/templates/nftables.conf.j2"
 lagrange_nft_deadman: "{{ lagrange_product }}-nft-deadman"
+lagrange_host_guest: "{{ lagrange_host_owner is defined }}"

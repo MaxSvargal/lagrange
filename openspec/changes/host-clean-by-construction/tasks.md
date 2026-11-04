@@ -1,0 +1,34 @@
+## 1. Causes and rows (ship now)
+
+- [ ] 1.1 Pass `return_errors?: true` in `StageLease.bulk_records/3` and return the bulk result's errors; verify `engine/FR-549/S1`; oracle: on `main` the same test's warning reads "no errors were produced".
+- [ ] 1.2 Add `Lagrange.Engine.Changes.ReplaceNul` to `RunEvent.emit` and the manifest action; verify `engine/FR-550/S1`, `S2` and the property `S3`; oracle: on `main` S1 fails with Postgres `22P05`.
+
+- [ ] 1.3 Send `RunFeed.start/3`'s catch-up events through `deliver/2`; verify `web-shell/FR-412/S1`–`S3` with a run that writes between the read and the subscription; oracle: on `main` S1's `handle_feed/2` never receives events 8 and 9.
+
+## 2. Alerts resolve by declaration
+
+- [ ] 2.1 Add `resolves` to `Alert` with its migration and backfill, and declare it at the three `fire_alert!` callers; verify `observability/FR-012/S3`; oracle: a fire without `resolves` raises.
+- [ ] 2.2 Add the notice sweep worker and delete `OutageNotice.settle/1`; verify `observability/FR-012/S1`, `S2` and `outage_notice_test.exs`; oracle: with the sweep disabled S1 fails.
+
+## 3. Reconciliation scope
+
+- [ ] 3.1 Cover the browser sandbox, the real orphan and the two-product host in `reconcile_test.exs`; verify `hosting/FR-001/S1`–`S3`; oracle: with `BrowserSandbox` set back to listed, S1 fails.
+
+## 4. The deploy reads its logs
+
+- [ ] 4.1 Read the journal after `host.status` in `mix host.deploy` and exit 3 on unaccepted lines; verify `deployment/FR-221/S1`–`S3` against a recorded journal fixture; oracle: the fixture with the latin1 line exits 3.
+- [ ] 4.2 Load `ops/host_accepted_logs.tsv` and refuse a row without a reason; verify `deployment/FR-221/S4`.
+- [ ] 4.3 Add the release query that answers the stranded counts and the firing alerts, and read it at the end of the window in `mix host.deploy`; verify `deployment/FR-223/S1` to `S4` against a stub release answer; oracle: on `main` the S1 fixture exits 0.
+
+## 5. Gate rules
+
+- [ ] 5.1 Add the bulk-errors source rule; verify `engine/FR-549/S2`; oracle: it fails on `main`'s `stage_lease.ex`.
+- [ ] 5.2 Add the alert-resolution source rule; verify `observability/FR-012/S4`; oracle: it fails on a fixture `fire_alert!` with no `resolves:`.
+- [ ] 5.3 Add the unlisted-sandbox source rule; verify `hosting/FR-001/S4`; oracle: it fails on `browser_sandbox.ex` with `listed: false` removed.
+
+## 6. Later
+
+- [ ] 6.3 Hand Axonn the removal of its `tracked/1` run re-read as a change in Axonn's tree after its pin carries 1.3; verify the addressee scenario of Axonn 897448d92 still passes.
+
+- [ ] 6.1 Read the host's traces after cutover once a host trace store is named, under a follow-up change.
+- [ ] 6.2 Propose `listed: false` as ex_sandbox's default to FoundryStack/ex_sandbox; when it lands, the unlisted-sandbox rule checks for `listed: true` outside `provision.ex` instead.

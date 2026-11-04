@@ -33,3 +33,4 @@ lagrange_masked_services:
   - packagekit.service
   - udisks2.service
   - upower.service
+lagrange_host_guest: "{{ lagrange_host_owner is defined }}"

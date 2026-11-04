@@ -62,9 +62,10 @@ defmodule Mix.Tasks.Host.Probe do
     gateway =
       Enum.filter(LagrangeHost.Report.parse(output, config.release), &(&1.item == "gateway"))
 
-    if gateway == [] and status != 0 and LagrangeHost.Report.reader_missing?(output),
-      do: [LagrangeHost.Report.reader_missing(LagrangeHost.host_command(config, :status))],
-      else: gateway
+    if gateway == [] and status != 0 and
+         LagrangeHost.Report.reader_missing?(output, config.status),
+       do: [LagrangeHost.Report.reader_missing(config.status)],
+       else: gateway
   end
 
   defp gateway({:error, message}, _config), do: Mix.raise("host.probe: #{message}")

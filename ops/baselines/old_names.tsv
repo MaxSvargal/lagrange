@@ -1,6 +1,8 @@
 # Lines that may still say `axonn` (`testing/FR-309`, `testing/FR-919`): glob<TAB>regex<TAB>reason. A reason says who reads the name and why it stays.
 # A row only falls: rename the name and delete the row. A `window` row names its owner and no variable, and goes on 2026-12-31: `old_names_window` fails any left after it. Only a `not a read:` row covers `AXONN_` in a package outside `lagrange_hosting` (`deployment/FR-123`).
 packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	asserts an upgraded product names no old variable
+packages/lagrange_gen/test/lagrange_gen/package_split_test.exs	(?i)axonn	asserts the split packages depend on and name no Axonn module
+packages/lagrange_host/test/release_script_test.exs	(?i)axonn	asserts release.sh names no product but the old serving probe
 ops/test/gates/old_names_test.exs	(?i)axonn	test fixture: what the rule reads
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
 packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables

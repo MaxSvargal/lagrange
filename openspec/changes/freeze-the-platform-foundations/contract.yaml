@@ -1,0 +1,49 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-109/S1
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-109/S2
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-109/S3
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S1
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S2
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S3
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: platform/FR-129/S4
+    test: test/gatehouse/git_pins_test.exs
+    app: gatehouse
+  - id: testing/FR-942/S1
+    test: test/gatehouse/changelog_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-942/S2
+    test: test/gatehouse/changelog_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-943/S1
+    test: test/gatehouse/open_spec/promoted_pointers_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-943/S2
+    test: test/gatehouse/open_spec/promoted_pointers_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-943/S3
+    test: test/gatehouse/open_spec/scenario_links_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-944/S1
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-944/S2
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec

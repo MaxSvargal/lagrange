@@ -151,9 +151,6 @@ own-package Gatehouse.Mutation.plan/2
 own-package Gatehouse.Mutation.run/2
 own-package Gatehouse.Mutation.settings/1
 own-package Gatehouse.Mutation.survivors/1
-own-package Gatehouse.PackageSurface.Api.problems/2
-own-package Gatehouse.PackageSurface.Api.render/1
-own-package Gatehouse.PackageSurface.Api.rows/1
 own-package Gatehouse.PackageSurface.Callers.callback?/5
 own-package Gatehouse.PackageSurface.Callers.ebin/1
 own-package Gatehouse.PackageSurface.Callers.read/1

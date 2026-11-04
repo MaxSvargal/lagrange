@@ -1,3 +1,8 @@
+- name: "What {{ lagrange_control_file }} holds before the control"
+  ansible.builtin.command: cp -a {{ lagrange_control_file }} /run/cohost/control-saved
+  args:
+    removes: "{{ lagrange_control_file }}"
+
 - name: "A deliberate write to {{ lagrange_control_file }}"
   ansible.builtin.copy:
     content: "control\n"
@@ -23,3 +28,8 @@
   ansible.builtin.file:
     path: "{{ lagrange_control_file }}"
     state: absent
+
+- name: "{{ lagrange_control_file }} as it was"
+  ansible.builtin.command: mv /run/cohost/control-saved {{ lagrange_control_file }}
+  args:
+    removes: /run/cohost/control-saved

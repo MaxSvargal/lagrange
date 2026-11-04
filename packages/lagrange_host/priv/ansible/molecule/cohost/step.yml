@@ -9,6 +9,9 @@
     ANSIBLE_ROLES_PATH: "{{ lagrange_cohost_work }}/tree-{{ lagrange_step.tree }}"
     ANSIBLE_HOST_KEY_CHECKING: "False"
     ANSIBLE_NOCOLOR: "1"
+    # The container's kernel has no AppArmor and no user manager per account, so confinement's
+    # bwrap and rootless sandbox probes cannot pass here; the rest of the role runs.
+    ANSIBLE_SKIP_TAGS: apparmor_bwrap,rootless_sandbox
   register: lagrange_step_run
   changed_when: false
   failed_when: false

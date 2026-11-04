@@ -4,6 +4,8 @@
 
 - The molecule converge writes the platform's `LAGRANGE_*` names (`deployment/FR-099`).
 - Sandbox names, the recorder image and capture workspaces say `lagrange` (`deployment/FR-121`).
+- A browser sandbox is provisioned `listed: false`, so it stays out of
+  `list_running/0` and a reconcile pass neither terminates nor stops it.
 ### Breaking
 
 - The template recorder's page globals are `window.__lagrange*`, and the

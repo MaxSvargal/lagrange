@@ -12,3 +12,4 @@
     dest: /usr/local/bin/axonn-as
     state: link
     force: true
+  when: not lagrange_host_guest | bool

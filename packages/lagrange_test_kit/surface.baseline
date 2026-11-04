@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead LagrangeTestKit.Clock.advance/1
-dead LagrangeTestKit.Clock.freeze/1
 dead LagrangeTestKit.Owner.as/2
 dead LagrangeTestKit.Owner.carry/0
 dead LagrangeTestKit.Ports.expect_port/3

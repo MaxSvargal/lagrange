@@ -1,0 +1,40 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-945/S1
+    test: test/gatehouse/heavy_run_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-945/S2
+    test: test/gatehouse/heavy_run_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-945/S3
+    test: test/gatehouse/heavy_run_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-945/S4
+    test: test/gatehouse/heavy_run_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S1
+    test: test/gatehouse/sobelow_skips_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S2
+    test: test/gatehouse/sobelow_skips_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S3
+    test: test/gatehouse/sobelow_skips_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S4
+    test: test/gatehouse/sobelow_skips_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S5
+    test: test/gatehouse/sobelow_skips_test.exs
+    app: gatehouse
+  - id: testing/FR-1008/S1
+    test: test/host_rehearse_lock_test.exs
+    app: lagrange_host
+  - id: testing/FR-1008/S2
+    test: test/host_rehearse_lock_test.exs
+    app: lagrange_host
