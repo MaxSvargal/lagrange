@@ -2,7 +2,7 @@ lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default=
 lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_products_removed: []
-lagrange_epmd_port: "{{ (lagrange_product_item | default({})).epmd_port | default(4369) }}"
+lagrange_epmd_port: "{{ (lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
 lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_host_guests: []
