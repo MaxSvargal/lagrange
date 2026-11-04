@@ -26,12 +26,13 @@ None.
 - `lagrange_hosting`, `lagrange_browser`, `lagrange_model_access` `mix.exs`: the ex_sandbox ref.
 - `lagrange_host`: `priv/bin/release.sh` (`build`, `build_gateway`, `activate`, `rollback`) and `priv/bin/gateway.sh` (`gateway_wire`, `gateway_compatible`).
 - `lagrange_hosting` tests and `ops/baselines/gateway_wire.tsv` (new), the ex_sandbox refs a host may still run.
-- Products: Axonn's `ops/host/deploy.sh --gateway` calls `gateway_compatible` before it restarts the gateway.
+- `lagrange_host` `priv/bin/gateway-switch.sh`, from `encapsulate-the-sandbox-libraries`: calls `gateway_compatible` before it restarts the gateway.
+- `ops/tiers.exs`: the `gateway_wire` tier and its `prepush` lane.
 
 ## Non-Goals
 
 - Restarting the gateway inside a product deploy. `deployment/FR-091` keeps their lifecycles apart, and design D3 says why it stays so.
-- Lifting `--gateway` into the platform's deploy script. `keep-one-copy-of-the-tooling` gives `host.deploy` that hook.
+- Lifting the gateway step into the platform. `encapsulate-the-sandbox-libraries` adds `gateway-switch.sh` and `mix host.gateway` and deletes Axonn's `--gateway`; this change adds the check to that script.
 - Merging `sandbox-gateway` into ex_sandbox's `main`. `freeze-the-platform-foundations` owns that.
 - Replacing the external term format or the `{packet, 4}` framing. Only the sandbox inside a frame changes form.
 - The hardening listed under tasks section 4.
@@ -44,7 +45,7 @@ None.
 
 ## Consumers
 
-- Axonn: `ops/host/deploy.sh` runs the `--gateway` step and `apps/axonn/lib/axonn/release.ex` probes a sandbox launch through the gateway client; both meet the mismatch today.
+- Axonn: its `ops/host/deploy.sh --gateway` step and `apps/axonn/lib/axonn/release.ex`'s sandbox probe meet the mismatch today. After `encapsulate-the-sandbox-libraries` it runs the gateway step as `mix host.gateway`, which carries the check.
 - Reelsberry: takes the wire form and the cutover check through its Lagrange pin when it joins the shared host.
 
 Cost: one wire module and a protocol version in ex_sandbox, two shell functions and a recorded file per release in `lagrange_host`, one peer-node test and its baseline row.
