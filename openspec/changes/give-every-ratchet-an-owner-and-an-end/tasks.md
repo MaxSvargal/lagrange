@@ -21,8 +21,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_debt_init_test.exs -- "each debt row gains its owner and end date, and limit rows stay"
 - [ ] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
   Deferred: needs the Lagrange `ratchets:` table, owner decisions per capability and `mix prepush`.
-- [ ] 2.3 Move `old_names.tsv`'s 64 dates to the column; verify the old-name gate; oracle: a window row past its date fails.
-  Deferred: time; it changes the ops old-name gate and its 64 free-text dates, and needs `mix prepush`.
+- [x] 2.3 Move `old_names.tsv`'s 64 dates to the column; verify the old-name gate; oracle: a window row past its date fails.
+  Fault-injection: ops/lib/gates/source_rules/old_names.ex -- moved each row's end one day late (`Date.after?(today, ends)` to `Date.after?(today, Date.add(ends, 1))`)
+  Caught-by: ops/test/gates/old_names_test.exs -- "a window row fails the gate once its own end date has passed"
+  Checked instead of `mix prepush`: `ops/test` (one canary test fails on the base commit too) and the five `old_names*` source rules over this tree, each with 0 findings.
 
 ## 3. Products
 

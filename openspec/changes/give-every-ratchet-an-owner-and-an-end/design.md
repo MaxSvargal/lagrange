@@ -90,6 +90,13 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
   dates per capability in 2.2. It was verified on fixture repositories:
   Lagrange has no `ratchets:` table until 2.2, so the task writes nothing
   there.
+- `old_names.tsv` rows that end take two more tab columns, `owner` and
+  `until`. The migration moved 27 rows, so the count no longer matches the
+  64 the proposal measured. Each window row's `owner:` came out of its
+  reason, and its date came from `until <date>` in the reason, or else from
+  the old file-wide 2026-12-31. A row with an `until` date fails after that
+  date whether or not it is a window row. That covers the one test-fixture
+  row whose reason carried a date; it takes the window's owner.
 
 ### Reuse record (Principle XI)
 
