@@ -15,17 +15,20 @@ approval of intent stays with a person.
 
   > **People own the specification; agents own the code.** A person's
   > acts are approving a change (its proposal, specifications and
-  > contract), answering an ask or a Spec Change Request, and amending
-  > these principles. A person neither writes nor reviews code. Code is
-  > written by an implementing agent and judged by the gates and by an
-  > independent reviewing agent, and the runner archives a change whose
+  > contract), answering an ask or a Spec Change Request, amending these
+  > principles, and writing a standing approval rule. A person neither
+  > writes nor reviews code. Code is written by an implementing agent and
+  > judged by the gates and by an independent reviewing agent, and the runner archives a change whose
   > gates and review passed. Blast radius sets how much judging a change
   > gets before it is archived, not who writes or reads it: a change to
   > tenant context propagation, sandbox boundaries, credential handling,
   > billing and metering, or data offboarding is archived only after a
   > review on a model other than the implementer's and a mutation run over
-  > its diff. An agent may draft such a change's specification; a person
-  > approves it, as every change.
+  > its diff. An agent may draft such a change's specification. A person
+  > approves one by one every change that holds a specification or a
+  > contract, or whose radius is above `contained`; other maintenance may
+  > be approved by a standing rule a person wrote, which the runner pauses
+  > when its record turns bad (`approve-small-work-by-a-standing-rule`).
 
   The arbitration table keeps "Approach within an approved contract: an
   independent agent, logged", which already says the same thing.
@@ -80,6 +83,7 @@ approval of intent stays with a person.
 | a product's methodology document | the review step after the gates is the reviewing agent |
 | a product's roadmap or its reading notes | the radius line drops "the result before archiving" |
 | coding-loop FR-019, FR-020 | already written against the new text |
+| `approve-small-work-by-a-standing-rule` | the standing rules the new text names |
 
 ## Risks / Trade-offs
 
