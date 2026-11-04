@@ -1,6 +1,6 @@
 ## 1. Changelogs merge (ship now)
 
-- [ ] 1.1 Add `merge=union` for every package changelog and the kit template's to `.gitattributes`; verify `testing/FR-942/S1` and `S2` in a test that merges two scratch branches; oracle: the same merge without the line conflicts.
+- [x] 1.1 Add `merge=union` for every package changelog and the kit template's to `.gitattributes`; verify `testing/FR-942/S1` and `S2` in a test that merges two scratch branches; oracle: the same merge without the line conflicts.
 
 ## 2. The pin table
 
