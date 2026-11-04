@@ -283,6 +283,81 @@ if Code.ensure_loaded?(Igniter) do
     def gate_restated_deps(igniter),
       do: gate(igniter, ~s|{:"restated deps", LagrangeGen.RestatedDeps.Check}|)
 
+    @removed %{
+      lagrange_platform: ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_resource)a
+    }
+
+    # Replaces each dependency on a removed compatibility package in `mix.exs` and
+    # `apps/*/mix.exs` with the packages it re-exported that the file does not list,
+    # each a copy of the removed line under its own name (`platform/FR-125`).
+    @doc false
+    @spec replace_removed_packages(Igniter.t()) :: Igniter.t()
+    def replace_removed_packages(igniter) do
+      for path <- mix_files(igniter), reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            listed = listed_deps(Zipper.node(zipper))
+            {:ok, Zipper.traverse(zipper, &replace_dep(&1, listed))}
+          end)
+      end
+    end
+
+    defp mix_files(igniter) do
+      paths =
+        if igniter.assigns[:test_mode?],
+          do: Map.keys(igniter.assigns[:test_files]),
+          else: Path.wildcard("mix.exs") ++ Path.wildcard(Path.join(["apps", "*", "mix.exs"]))
+
+      paths |> Enum.filter(&(&1 =~ ~r{^(apps/[^/]+/)?mix\.exs$})) |> Enum.sort()
+    end
+
+    defp listed_deps(ast) do
+      {_ast, listed} = Macro.prewalk(ast, [], &{&1, [dep_name(&1) | &2]})
+      listed
+    end
+
+    defp replace_dep(zipper, listed) do
+      node = Zipper.node(zipper)
+
+      case Map.fetch(@removed, dep_name(node)) do
+        {:ok, packages} ->
+          copies = for package <- packages, package not in listed, do: rename_dep(node, package)
+          place_copies(zipper, copies)
+
+        :error ->
+          zipper
+      end
+    end
+
+    defp place_copies(zipper, []), do: Zipper.remove(zipper)
+
+    defp place_copies(zipper, [first | rest]),
+      do:
+        rest
+        |> Enum.reverse()
+        |> Enum.reduce(Zipper.replace(zipper, first), &Zipper.insert_right(&2, &1))
+
+    defp rename_dep(node, package) do
+      old = dep_name(node)
+
+      Macro.prewalk(node, fn
+        ^old ->
+          package
+
+        text when is_binary(text) ->
+          String.replace(text, Atom.to_string(old), Atom.to_string(package))
+
+        other ->
+          other
+      end)
+    end
+
+    defp dep_name({:__block__, _meta, [{{:__block__, _, [name]}, _opts}]}) when is_atom(name),
+      do: name
+
+    defp dep_name({:{}, _meta, [{:__block__, _, [name]} | _]}) when is_atom(name), do: name
+    defp dep_name(_node), do: nil
+
     defp gate(igniter, entry) do
       if Igniter.exists?(igniter, ".gatehouse.exs"),
         do: Igniter.update_elixir_file(igniter, ".gatehouse.exs", &gate_step(&1, entry)),
