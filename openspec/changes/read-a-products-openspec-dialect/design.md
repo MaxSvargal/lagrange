@@ -99,6 +99,21 @@ runs the check over a fixture tree in the other dialect.
   file at `openspec/schemas` is still refused. The old test "a real
   directory is refused, not replaced" contradicted `verification/FR-1000`
   and now states the new behaviour.
+- **An empty read is an advisory finding** (3.1). A blocking check has no
+  way to warn, so `Gatehouse.Finding` gains `advisory: true`, and
+  `Gatehouse.Finding.blocks?/2` is the one rule `run_check/2`, `StepRun`
+  and the `Gatehouse.OpenSpec` aggregate use. What counts as read nothing:
+  `Ids`, no id in a spec or a change; `Status`, no change open or archived
+  (a mature tree with every change archived is not empty); `ScenarioLinks`,
+  no scenario anchor, or no keyed test while no scenario is unlinked (an
+  unlinked finding already fails and says so); `SuiteChecks`, no test
+  under `test/` (a reported row of `:overlap`); `DocRules`, no rule
+  paragraph in the configured docs (a reported note). An absent tree is
+  read as empty, so `checks_test.exs`'s "every check passes" on a project
+  with no tree now asserts that no check fails and each says what it read
+  none of: a wrong `root:` is the case this requirement is for. The
+  `SuiteChecks` and `DocRules` tests sit with their package, `gatehouse`,
+  not in `ids_dialect_test.exs`.
 
 ## Deferred
 

@@ -18,7 +18,8 @@ defmodule Gatehouse.OpenSpec.Ids do
   changes contest it, the earliest `created:` keeps it. The finding for an
   ADDED collision names the next free id of its namespace, counting every
   heading in the specs, the open changes and the archive, as
-  `mix gatehouse.openspec.id_next` does.
+  `mix gatehouse.openspec.id_next` does. A tree with no id at all is an
+  advisory finding, read 0 requirements (`verification/FR-1001`).
   """
 
   @behaviour Gatehouse.Check
@@ -38,6 +39,23 @@ defmodule Gatehouse.OpenSpec.Ids do
   @doc "The collisions of an already read `tree`, as findings."
   @spec tree_findings(Tree.t()) :: [Finding.t()]
   def tree_findings(%Tree{} = tree) do
+    read_none(tree) ++ collision_findings(tree)
+  end
+
+  defp read_none(tree) do
+    if map_size(held_ids(tree)) == 0 and map_size(claimed_ids(tree)) == 0,
+      do: [
+        %Finding{
+          rule: "requirement ids",
+          file: Path.join(tree.dir, "specs"),
+          advisory: true,
+          message: "read 0 requirements: no spec or change heading holds an id"
+        }
+      ],
+      else: []
+  end
+
+  defp collision_findings(tree) do
     tree
     |> collisions()
     |> Enum.map_reduce(%{}, fn collision, next ->

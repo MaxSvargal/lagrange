@@ -5,7 +5,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   (`testing/FR-081`), a key two tests hold, a private path, address or
   credential, the rows of `dir/test.ceiling` (`lines N`, `sync N`,
   `unkeyed N`, `quarantine N`) and a row there no check reads
-  (`testing/FR-303`). A tree is `dir/test`.
+  (`testing/FR-303`). A tree is `dir/test`; one that holds no test is a
+  reported finding of `:overlap`, not a pass (`verification/FR-1001`).
   """
 
   @checks [:overlap, :sync, :private, :stale]
@@ -90,8 +91,16 @@ defmodule Gatehouse.Tests.SuiteChecks do
         }
       end
 
-    duplicates ++ unkeyed_findings(dir, unkeyed(tests), opts)
+    read_none(dir, tests) ++ duplicates ++ unkeyed_findings(dir, unkeyed(tests), opts)
   end
+
+  defp read_none(dir, []) do
+    if File.dir?(Path.join(dir, "test")),
+      do: [%{file: "test", line: nil, report: true, detail: "read 0 tests under test/"}],
+      else: [%{file: nil, line: nil, report: true, detail: "read 0 tests: no test/ directory"}]
+  end
+
+  defp read_none(_dir, _tests), do: []
 
   defp unkeyed_findings(dir, unkeyed, opts) do
     case Map.fetch(ceilings(dir), "unkeyed") do

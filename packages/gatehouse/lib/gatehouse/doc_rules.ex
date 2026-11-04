@@ -14,7 +14,8 @@ defmodule Gatehouse.DocRules do
   the byte ceilings and the `(unenforced)` ceiling; each optional),
   `known:` (refs that count as checks beside the gate steps) and
   `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
-  regex `pattern` fails, naming the file and line).
+  regex `pattern` fails, naming the file and line). Docs that hold no rule
+  paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
   """
 
   alias Gatehouse.Config
@@ -314,7 +315,7 @@ defmodule Gatehouse.DocRules do
         else: []
       ) ++
         if(recorded, do: guard(docs, recorded, settings[:count]), else: []) ++
-        ceiling_notes(count, ceiling, settings[:unenforced])
+        ceiling_notes(count, ceiling, settings[:unenforced]) ++ read_none(docs)
 
     for note <- notes, do: Mix.shell().info([:yellow, "reported: doc_rules: #{note}"])
 
@@ -334,6 +335,12 @@ defmodule Gatehouse.DocRules do
         Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`
         """)
     end
+  end
+
+  defp read_none(docs) do
+    if rule_count(docs) == 0,
+      do: ["read 0 rule paragraphs in #{length(docs)} docs (`docs: [paths:]`)"],
+      else: []
   end
 
   defp lower(docs, count, unenforced, bytes) do

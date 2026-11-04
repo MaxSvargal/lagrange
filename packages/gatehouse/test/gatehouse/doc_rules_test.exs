@@ -187,4 +187,12 @@ defmodule Gatehouse.DocRulesTest do
       DocRules.main([], root)
     end
   end
+
+  @tag scenario: "verification/FR-1001/S1"
+  test "docs that hold no rule paragraph are warned, read 0 rule paragraphs", %{root: root} do
+    for path <- DocRules.paths(root), do: File.write!(Path.join(root, path), "Plain prose.\n")
+
+    assert {:warned, text} = DocRules.main([], root)
+    assert text =~ "read 0 rule paragraphs"
+  end
 end

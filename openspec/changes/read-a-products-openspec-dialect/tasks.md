@@ -18,7 +18,9 @@
 
 ## 3. Empty input
 
-- [ ] 3.1 Report `warned` with a count when a configured check reads nothing, in `Ids`, `Status`, `ScenarioLinks`, `SuiteChecks` and `DocRules`; verify `verification/FR-1001/S1`; oracle: an empty spec tree no longer prints `ok`.
+- [x] 3.1 Report `warned` with a count when a configured check reads nothing, in `Ids`, `Status`, `ScenarioLinks`, `SuiteChecks` and `DocRules`; verify `verification/FR-1001/S1`; oracle: an empty spec tree no longer prints `ok`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ids.ex -- dropped the read-none finding from `tree_findings/1`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ids_dialect_test.exs -- "Ids over no requirement is warned and says it read 0 requirements"
 - [ ] 3.2 Add `docs: [rule_words:]` to `Gatehouse.DocRules`; verify `verification/FR-1001/S2`.
 
 ## 4. Gates

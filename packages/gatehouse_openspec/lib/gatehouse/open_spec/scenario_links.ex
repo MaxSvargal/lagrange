@@ -4,7 +4,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   (`testing/FR-016`, `testing/FR-017`). Reads specs, the `trees:` test
   trees and their `source_dirs:` as text; nothing is compiled. A test's key
   is the first of the `tests: [key_tags:]` it holds (`verification/FR-999`). A scenario
-  no test keys yet may take a row in the `unlinked:` baseline.
+  no test keys yet may take a row in the `unlinked:` baseline. Reading no
+  scenario, or no keyed test, is an advisory finding (`verification/FR-1001`).
   """
 
   @behaviour Gatehouse.Check
@@ -74,7 +75,23 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
     keyed = key_findings(tests, known, defs)
     if cache?, do: Gatehouse.SourceCache.save()
-    unlinked ++ stale ++ baselined_linked ++ keyed
+    read_none(settings, known, tests, unlinked) ++ unlinked ++ stale ++ baselined_linked ++ keyed
+  end
+
+  # An unlinked finding already says no test keys its scenario, and fails.
+  defp read_none(settings, known, tests, unlinked) do
+    trees = Enum.join(settings[:trees], ", ")
+
+    none =
+      [
+        {MapSet.size(known.scenarios) == 0, Path.join(settings[:root], "specs"),
+         "read 0 scenarios: no spec holds a scenario anchor"},
+        {unlinked == [] and Enum.all?(tests, &(&1.keys == nil)), nil,
+         "read 0 keyed tests under #{trees}"}
+      ]
+
+    for {true, file, message} <- none,
+        do: %{finding(:read_none, file, nil, message) | advisory: true}
   end
 
   @doc """

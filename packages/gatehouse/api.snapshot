@@ -199,6 +199,7 @@ fun Gatehouse.DocRules.rule_count/1
 fun Gatehouse.DocRules.rules/1
 fun Gatehouse.DocRules.settings/0
 fun Gatehouse.DocRules.settings/1
+fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2

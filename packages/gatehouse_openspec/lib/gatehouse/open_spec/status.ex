@@ -4,6 +4,8 @@ defmodule Gatehouse.OpenSpec.Status do
   `statuses:` vocabulary, and not `draft` beside a ticked task. `fix/2`
   makes the mechanical moves only: each `renames:` entry, and `draft` ->
   `in-progress` where a box is ticked. A missing `status:` needs a person.
+  A tree with no change, open or archived, is an advisory finding
+  (`verification/FR-1001`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -30,7 +32,22 @@ defmodule Gatehouse.OpenSpec.Status do
       for row <- offenders(tree, settings),
           do: %Finding{rule: "change status", file: row.file, message: reason(row, settings)}
 
-    status ++ marker_findings(tree)
+    read_none(tree) ++ status ++ marker_findings(tree)
+  end
+
+  defp read_none(tree) do
+    archive = Path.join([tree.root, Tree.changes_dir(tree.dir), "archive", "*"])
+
+    if tree.entries == [] and Path.wildcard(archive) == [],
+      do: [
+        %Finding{
+          rule: "change status",
+          file: Tree.changes_dir(tree.dir),
+          advisory: true,
+          message: "read 0 changes: none open and none archived"
+        }
+      ],
+      else: []
   end
 
   @doc false

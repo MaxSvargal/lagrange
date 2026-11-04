@@ -82,7 +82,9 @@ defmodule Gatehouse.OpenSpec do
   def findings(root) do
     Enum.flat_map(checks(), fn check ->
       blocks = Gatehouse.Check.blocking?(check)
-      for finding <- check.findings(root), do: %{finding | blocking: blocks or finding.blocking}
+
+      for finding <- check.findings(root),
+          do: %{finding | blocking: Gatehouse.Finding.blocks?(finding, blocks)}
     end)
   end
 

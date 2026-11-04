@@ -19,6 +19,9 @@
   list; the status fix writes one key and leaves every other line as it
   was. `openspec: [proposed_contract:]` names where a draft keeps its
   contract (`verification/FR-1024`).
+- `Ids`, `Status` and `ScenarioLinks` report `warned` with an advisory
+  finding when they read no requirement, no change, no scenario or no
+  keyed test (`verification/FR-1001`).
 - `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
   directory: it links each shipped schema the directory lacks inside it
   and removes nothing (`verification/FR-1000`).
