@@ -35,12 +35,42 @@ existing path (`accounts/FR-050`) and the authority never sees one.
 A broadcast after commit (`BroadcastMembershipChange`) is optional and
 per user. A product role row written later leaves a window where a member
 has no role; written in the transaction, there is none. The cost is that
-a slow product callback slows the grant; the callback has a time budget.
+a slow product callback slows the grant. Neither callback has a time
+budget: enforcing one needs a second process on another database
+connection, which would take `granted/3` out of the grant's transaction.
 
 ### D4. Fail closed
 
 This is the access path, the one place the user rule lets the platform
 refuse. Anything but `true` refuses.
+
+### D9. The declaration types the option, no verifier
+
+The `authority` option is typed `{:behaviour, Lagrange.Accounts.Authority}`,
+Spark's own option type. Spark checks only that the value is a module; a
+module missing `allow?/4` raises at the call, which refuses (D4), and a
+missing `granted/3` raises inside the grant, which rolls it back.
+
+### D10. Choices made while building
+
+- The authority is read with `Lagrange.Config.product_fact/2` on each
+  call, not from the cached declaration, so the configured product
+  answers and a test can switch it.
+- `target` is the row for a row action (the `Membership` for `:withdraw`,
+  the `EmailDomainClaim` for `:set_joining` and `:release`) and the
+  resource module for a create or a read. The module tells `:for_tenant`
+  on `Event` apart from `:for_tenant` on `EmailDomainClaim`.
+- A read the authority refuses falls through to the resource's existing
+  filters (a person still reads their own rows), and a refused member sees
+  nothing of the organization's side.
+- `:grant` upserts, so `granted/3` may be called again for a membership
+  that already exists; the product writes its role as an upsert.
+- How a grant came is passed in the action context as `granted_via`
+  (`:creation`, `:invitation`, `:domain`); a grant without it, such as an
+  operator's, is `:platform`.
+- A failing `granted/3` during organization creation rolls the grant back
+  and leaves the organization `:provisioning`, which the existing
+  creation flow already repairs or reports.
 
 ## Reuse record
 

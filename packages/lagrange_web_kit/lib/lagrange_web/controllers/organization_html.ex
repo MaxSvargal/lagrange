@@ -38,6 +38,12 @@ defmodule LagrangeWeb.OrganizationHTML do
 
   def refusal_message(:not_bound), do: "No organization was named."
 
+  def refusal_message(:refused_by_product),
+    do: "This organization is not admitting you at the moment."
+
+  def refusal_message(:password_change_required),
+    do: "This organization asks you to set a new password before you continue."
+
   def refusal_message(:join_failed),
     do: "Joining did not complete, and nothing was changed. Try again from your organizations."
 

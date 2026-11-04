@@ -87,7 +87,7 @@ defmodule LagrangeWeb.OrganizationController do
         conn
         |> put_resp_header("x-axonn-join-error", to_string(reason))
         |> put_status(if(reason == :not_offered, do: 403, else: 500))
-        |> render(:refused, reason: reason, creation_form: creation_form())
+        |> render(:refused, reason: reason, message: nil, creation_form: creation_form())
     end
   end
 
@@ -192,7 +192,11 @@ defmodule LagrangeWeb.OrganizationController do
         conn
         |> put_resp_header("x-axonn-binding-error", to_string(reason))
         |> put_status(status_for(reason))
-        |> render(:refused, reason: reason, creation_form: creation_form())
+        |> render(:refused,
+          reason: reason,
+          message: product_message(user, tenant_id, reason),
+          creation_form: creation_form()
+        )
     end
   end
 
@@ -206,8 +210,15 @@ defmodule LagrangeWeb.OrganizationController do
   end
 
   defp announce(user, previous, tenant_id) do
+    Telemetry.binding_ended(user.id, previous, :switch)
     Telemetry.organization_switched(user.id, previous, tenant_id)
   end
+
+  # The product's own words for its refusal (`accounts/FR-060`).
+  defp product_message(user, tenant_id, :refused_by_product),
+    do: Binding.refusal_message(user, tenant_id)
+
+  defp product_message(_user, _tenant_id, _reason), do: nil
 
   # The same statuses `LagrangeWeb.Plugs.LoadScope` uses.
   defp status_for(:not_a_member), do: 403
