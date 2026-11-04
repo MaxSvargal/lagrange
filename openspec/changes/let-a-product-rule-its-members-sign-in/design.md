@@ -180,6 +180,17 @@ test per scenario drives the action or the endpoint, not a page.
 - With the passkey off, the sign-in form drops its passkey autofill and
   a password sign-in leaves no passkey offer.
 
+- A product refusal ends a bound session the way a lost membership
+  does (`accounts/FR-053`), with one difference: the session is unbound
+  and the person goes to `/organizations` with the authority's message
+  as a flash, instead of a bare 403, so they can pick another
+  organization. `Binding.refusal_message/2` asks `admit/2` again for the
+  words, so `Binding` keeps atom reasons; the second call is cheap and
+  only made on a refusal.
+- The platform has no password change page, so `:change_password`
+  renders the refusal page with a link to the reset page, which sets a
+  new password through the same rules; the binding then completes.
+
 ## Open Questions
 
 - Should a failed password attempt for a member appear in an

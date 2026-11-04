@@ -11,6 +11,9 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
       served an empty organization-scoped surface.
     * Session names an organization the user is not a member of -- `403` with
       a stated reason, distinct from the unbound case.
+    * The product's authority no longer admits the person to it
+      (`accounts/FR-060`) -- the session is unbound, the person stays signed
+      in, and is sent to `/organizations` with the authority's message.
 
   It re-checks on every request, since a membership can end inside a session.
   The same memberships read answers `:organizations`, the header switcher's
@@ -20,9 +23,11 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   @behaviour Plug
 
   import Plug.Conn
-  import Phoenix.Controller, only: [redirect: 2]
+  import Phoenix.Controller, only: [redirect: 2, put_flash: 3]
 
   alias Lagrange.Accounts.Binding
+
+  @product_refusals [:refused_by_product, :password_change_required]
 
   @impl Plug
   def init(opts), do: opts
@@ -38,8 +43,14 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
 
       tenant_id ->
         case Binding.verify_organizations(user, tenant_id) do
-          {:ok, organizations} -> assign(conn, :organizations, organizations)
-          {:error, reason} -> refuse(conn, reason)
+          {:ok, organizations} ->
+            assign(conn, :organizations, organizations)
+
+          {:error, reason} when reason in @product_refusals ->
+            unbind(conn, user, tenant_id, reason)
+
+          {:error, reason} ->
+            refuse(conn, reason)
         end
     end
   end
@@ -50,6 +61,19 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
     do: put_session(conn, :return_to, Phoenix.Controller.current_path(conn))
 
   defp remember_path(conn), do: conn
+
+  defp unbind(conn, user, tenant_id, reason) do
+    message =
+      (reason == :refused_by_product && Binding.refusal_message(user, tenant_id)) ||
+        LagrangeWeb.OrganizationHTML.refusal_message(reason)
+
+    conn
+    |> LagrangeWeb.TenantSession.unbind()
+    |> Phoenix.Controller.fetch_flash()
+    |> put_flash(:error, message)
+    |> redirect(to: "/organizations")
+    |> halt()
+  end
 
   # Mirrors `LagrangeWeb.Plugs.LoadScope`'s refusal: a status plus a header
   # naming the reason.

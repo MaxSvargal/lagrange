@@ -13,7 +13,9 @@
   `judge_password/2` lands with 2.3, which asks it; `idle_after/1` waits for 3.1.
   Fault-injection: `Binding.verify/2` binds a member without asking `admit/2`; then the operator clause asks operators too; then a raising `admit/2` reads as `:admit`.
   Caught-by: sign_in_policy_test.exs "a closed organization refuses a member and admits an operator" (first two), "a raising authority refuses the binding" (third).
-- [ ] 2.2 End sessions bound to an organization the policy refuses, through the `accounts/FR-053` path; verify `accounts/FR-060/S3`.
+- [x] 2.2 End sessions bound to an organization the policy refuses, through the `accounts/FR-053` path; verify `accounts/FR-060/S3`.
+  Fault-injection: the refusal keeps the session bound; then the flash drops the authority's message; then the bind page drops it; then the reset link is hidden; then a non-member takes the product's path.
+  Caught-by: sign_in_closure_test.exs "closing ends a bound session" (first two), "a closed organization shows its message to a member who binds" (third), "an aged password is offered a new one before the binding completes" (fourth), "a person of another organization gets the platform's refusal, not the product's" (fifth).
 - [ ] 2.3 Judge new passwords per organization on registration, reset and change; verify `accounts/FR-061/S1`; oracle: the old password still signs in after a refusal.
 
 ## 3. Sessions

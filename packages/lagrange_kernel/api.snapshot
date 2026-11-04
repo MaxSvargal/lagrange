@@ -83,6 +83,7 @@ fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
 fun Lagrange.Accounts.Binding.organizations/1
+fun Lagrange.Accounts.Binding.refusal_message/2
 fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2

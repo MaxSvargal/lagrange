@@ -136,6 +136,19 @@ defmodule Lagrange.Accounts.Binding do
   end
 
   @doc """
+  The message the product's authority refused `user`'s binding to
+  `tenant_id` with (`accounts/FR-060`), or `nil` when it gave none or no
+  longer refuses. Asks `admit/2` again, so the refusal reasons stay atoms.
+  """
+  @spec refusal_message(User.t(), Ash.UUID.t()) :: String.t() | nil
+  def refusal_message(%User{} = user, tenant_id) when is_binary(tenant_id) do
+    case Authority.admit(user, tenant_id) do
+      {:refuse, message} -> message
+      _admitted -> nil
+    end
+  end
+
+  @doc """
   Rebuilds a session's binding from the session map.
 
   Called at mount and on every reconnect, so a membership withdrawn while a
