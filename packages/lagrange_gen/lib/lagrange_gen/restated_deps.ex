@@ -50,7 +50,9 @@ defmodule LagrangeGen.RestatedDeps do
     end
   end
 
-  @doc "The dependencies `mix.exs` and `apps/*/mix.exs` under `root` declare."
+  @doc """
+  The dependencies `mix.exs` and `apps/*/mix.exs` under `root` declare.
+  """
   @spec product_deps(Path.t()) :: [atom()]
   def product_deps(root) do
     for {_file, source} <- product(root),
