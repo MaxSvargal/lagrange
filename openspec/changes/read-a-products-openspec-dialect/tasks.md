@@ -21,7 +21,9 @@
 - [x] 3.1 Report `warned` with a count when a configured check reads nothing, in `Ids`, `Status`, `ScenarioLinks`, `SuiteChecks` and `DocRules`; verify `verification/FR-1001/S1`; oracle: an empty spec tree no longer prints `ok`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ids.ex -- dropped the read-none finding from `tree_findings/1`
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ids_dialect_test.exs -- "Ids over no requirement is warned and says it read 0 requirements"
-- [ ] 3.2 Add `docs: [rule_words:]` to `Gatehouse.DocRules`; verify `verification/FR-1001/S2`.
+- [x] 3.2 Add `docs: [rule_words:]` to `Gatehouse.DocRules`; verify `verification/FR-1001/S2`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/doc_rules.ex -- `main/2` read the default pattern instead of `rule_words:`
+  Caught-by: packages/gatehouse/test/gatehouse/doc_rules_test.exs -- "a paragraph with a configured word and no citation is an uncited rule"
 
 ## 4. Gates
 

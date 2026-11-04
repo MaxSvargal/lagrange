@@ -7,6 +7,9 @@
   (`Gatehouse.Finding.blocks?/2`). `SuiteChecks` reports a test tree with
   no test, and `DocRules` docs with no rule paragraph, as read 0
   (`verification/FR-1001`).
+- `docs: [rule_words:]` names the words that make a paragraph a rule, as
+  a regex alternation matched as whole Unicode words, or a `Regex`; unset,
+  the English words (`verification/FR-1001`).
 - `tests: [key_tags:]` names the tags that key a test, the first present
   winning; unset, `[:subject, :scenario]` (`verification/FR-999`).
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.

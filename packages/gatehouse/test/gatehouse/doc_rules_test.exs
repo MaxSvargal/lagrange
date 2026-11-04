@@ -195,4 +195,41 @@ defmodule Gatehouse.DocRulesTest do
     assert {:warned, text} = DocRules.main([], root)
     assert text =~ "read 0 rule paragraphs"
   end
+
+  describe "rule words in another language" do
+    @secret "Секреты нельзя хранить в репозитории."
+
+    defp with_rule_words(root, rule_words) do
+      config = root |> Path.join(".gatehouse.exs") |> File.read!()
+
+      File.write!(
+        Path.join(root, ".gatehouse.exs"),
+        String.replace(config, "docs: [", "docs: [rule_words: #{inspect(rule_words)}, ")
+      )
+    end
+
+    @tag scenario: "verification/FR-1001/S2"
+    test "a paragraph with a configured word and no citation is an uncited rule", %{root: root} do
+      with_rule_words(root, "нельзя|запрещено")
+      File.write!(Path.join(root, "docs/ru.md"), "# Правила\n\n#{@secret}\n")
+
+      assert_raise Mix.Error,
+                   ~r/docs\/ru.md:3: a rule with neither `\(check: .*` nor `\(unenforced\)`/,
+                   fn ->
+                     DocRules.main([], root)
+                   end
+    end
+
+    @tag scenario: "verification/FR-1001/S2"
+    test "without the setting the paragraph is prose" do
+      assert DocRules.rules(@secret) == []
+
+      assert {[{:uncited, "ru.md", 1}], 0} =
+               DocRules.findings(
+                 [{"ru.md", @secret}],
+                 &is_binary/1,
+                 DocRules.rule_pattern("нельзя")
+               )
+    end
+  end
 end

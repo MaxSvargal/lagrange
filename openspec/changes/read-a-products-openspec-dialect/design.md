@@ -114,6 +114,14 @@ runs the check over a fixture tree in the other dialect.
   none of: a wrong `root:` is the case this requirement is for. The
   `SuiteChecks` and `DocRules` tests sit with their package, `gatehouse`,
   not in `ids_dialect_test.exs`.
+- **`rule_words:` is a regex alternation of whole words** (3.2). A string
+  is compiled as `\b(?:<words>)\b` with `iu`, since `\b` without the
+  Unicode flag sees no word in Cyrillic; a `Regex` is taken as written.
+  The pattern reaches every count of rules (`findings`, `check`,
+  `rule_count`, `guard`, the report's `(unenforced)` count). Only
+  `findings/3` takes it publicly; `main/2` reads the setting and calls
+  private arities, so `check/2`, `guard/3` and `rules/1` keep their
+  signatures and are test-only rows in `surface.baseline` now.
 
 ## Deferred
 

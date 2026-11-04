@@ -177,6 +177,7 @@ fun Gatehouse.DocRules.citation/1
 fun Gatehouse.DocRules.docs/0
 fun Gatehouse.DocRules.docs/1
 fun Gatehouse.DocRules.findings/2
+fun Gatehouse.DocRules.findings/3
 fun Gatehouse.DocRules.forbidden/0
 fun Gatehouse.DocRules.forbidden/1
 fun Gatehouse.DocRules.guard/2
