@@ -88,6 +88,13 @@ the proposal lists:
   name the kernel, billing and storage config files directly. Alternative:
   move the file into the kernel. The kernel would then name billing and
   storage paths, which sit beside it and depend on it, so it is rejected.
+- **Decided while implementing: task 3.2's oracle does not hold either.**
+  `LagrangeTestKit.start_platform/1`'s `objects:` option fills the object
+  store's connection from its own defaults, so `lagrange_web_kit`'s whole
+  suite (317 tests) stays green without the storage import. The imports
+  stay as the design states, three for the one they replace. Dropping the
+  kernel import instead stops every web kit test with `:repo under
+  :lagrange_kernel is not set`.
 - **reelsberry gets `lagrange_billing`.** It resolves the first open
   question. reelsberry leaves billing out of its product
   (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),
