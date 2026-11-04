@@ -32,11 +32,16 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
       assert [{"2026-01-01-old", _, "old"}] = tree.archived_deltas
     end
 
-    test "a project with no OpenSpec tree is absent, and every check passes", %{tmp_dir: root} do
+    @tag scenario: "verification/FR-1001/S1"
+    test "a project with no OpenSpec tree is absent, and no check fails: each says what it read none of",
+         %{tmp_dir: root} do
       refute Tree.load(root).present?
 
-      for check <- Gatehouse.OpenSpec.checks() -- [Gatehouse.OpenSpec.GraderRefs],
-          do: assert(check.findings(root) == [], inspect(check))
+      for check <- Gatehouse.OpenSpec.checks() -- [Gatehouse.OpenSpec.GraderRefs] do
+        assert {:ok, text} = Gatehouse.Gates.run_check(check, root), inspect(check)
+        assert Enum.all?(check.findings(root), & &1.advisory), inspect(check)
+        assert text == "" or text =~ "read 0 ", inspect(check)
+      end
     end
 
     test "the root comes from the openspec: section", %{tmp_dir: root} do

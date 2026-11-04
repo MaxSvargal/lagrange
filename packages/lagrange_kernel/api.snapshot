@@ -1,4 +1,8 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Accounts.Authority.admit/2
+callback Lagrange.Accounts.Authority.allow?/4
+callback Lagrange.Accounts.Authority.granted/3
+callback Lagrange.Accounts.Authority.judge_password/2
 callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Outbox.Listener.listen/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
@@ -42,6 +46,7 @@ dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option extensions.leaves_out
 dsl Lagrange.Product.Dsl option guidance.kind.name
+dsl Lagrange.Product.Dsl option identity.authority
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
 dsl Lagrange.Product.Dsl option identity.name
@@ -60,6 +65,8 @@ dsl Lagrange.Product.Dsl option notifications.subject.default
 dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
+dsl Lagrange.Product.Dsl option sign_in.methods
+dsl Lagrange.Product.Dsl option sign_in.registration
 dsl Lagrange.Product.Dsl option tenancy.participants
 dsl Lagrange.Product.Dsl section billing
 dsl Lagrange.Product.Dsl section capabilities
@@ -72,11 +79,13 @@ dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
+dsl Lagrange.Product.Dsl section sign_in
 dsl Lagrange.Product.Dsl section tenancy
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
 fun Lagrange.Accounts.Binding.organizations/1
+fun Lagrange.Accounts.Binding.refusal_message/2
 fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2
@@ -136,7 +145,10 @@ fun Lagrange.Accounts.PasswordReset.request/1
 fun Lagrange.Accounts.PasswordReset.request/2
 fun Lagrange.Accounts.PlatformRoles.role_names/0
 fun Lagrange.Accounts.PlatformRoles.set/2
+fun Lagrange.Accounts.SignIn.method?/1
+fun Lagrange.Accounts.SignIn.open_registration?/0
 fun Lagrange.Accounts.Telemetry.access_refused/2
+fun Lagrange.Accounts.Telemetry.binding_ended/3
 fun Lagrange.Accounts.Telemetry.binding_established/2
 fun Lagrange.Accounts.Telemetry.binding_refused/3
 fun Lagrange.Accounts.Telemetry.events/0
@@ -480,6 +492,7 @@ fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
 module Lagrange.Accounts.ActorPersister
 module Lagrange.Accounts.ApiToken
+module Lagrange.Accounts.Authority
 module Lagrange.Accounts.Binding
 module Lagrange.Accounts.ConfirmationLinkHandoff
 module Lagrange.Accounts.ConfirmationResend
@@ -503,6 +516,7 @@ module Lagrange.Accounts.Organization
 module Lagrange.Accounts.OrganizationCreation
 module Lagrange.Accounts.PasswordReset
 module Lagrange.Accounts.PlatformRoles
+module Lagrange.Accounts.SignIn
 module Lagrange.Accounts.Telemetry
 module Lagrange.Accounts.TenantLifecycle
 module Lagrange.Accounts.User

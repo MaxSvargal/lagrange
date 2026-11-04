@@ -91,6 +91,7 @@ A step not listed is in an earlier table, run whole.
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
+| bookkeeping.debt | edit each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]` |
 
 `mix gatehouse.run live`:
 

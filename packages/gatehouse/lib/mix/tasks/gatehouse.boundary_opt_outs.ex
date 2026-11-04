@@ -11,41 +11,14 @@ defmodule Mix.Tasks.Gatehouse.BoundaryOptOuts do
 
   With no flag it lists each opt-out and reports (exit 0) when an app counts
   more than its row in the `boundary:` baseline, naming the
-  opt-outs `HEAD` does not hold. `--write` lowers rows and never raises one;
-  a raise is a hand edit.
+  opt-outs `HEAD` does not hold, and fails on the row of an app that is
+  gone. `--write` lowers rows, never raises one, and drops the rows of gone
+  apps; a raise is a hand edit.
   """
   use Mix.Task
-
-  alias Gatehouse.BoundaryOptOuts
 
   @requirements ["app.config"]
 
   @impl Mix.Task
-  def run(argv) do
-    root = Gatehouse.Config.root()
-    relative = BoundaryOptOuts.baseline_path(root)
-    path = Path.join(root, relative)
-    opt_outs = BoundaryOptOuts.measure(root)
-    counts = BoundaryOptOuts.counts(root, opt_outs)
-
-    baseline =
-      case File.read(path) do
-        {:ok, text} -> BoundaryOptOuts.read(text)
-        {:error, _} -> %{}
-      end
-
-    for {_app, module, file} <- opt_outs, do: IO.puts("#{file}  #{module}")
-
-    if "--write" in argv do
-      File.write!(path, BoundaryOptOuts.render(BoundaryOptOuts.lowered(baseline, counts)))
-      IO.puts("wrote #{relative}, lowered")
-    else
-      previous = BoundaryOptOuts.measure_at(root, "HEAD")
-
-      case BoundaryOptOuts.verdict(baseline, opt_outs, previous, counts, relative) do
-        {:ok, report} -> IO.puts(report)
-        {:error, report} -> IO.puts("reported: " <> report)
-      end
-    end
-  end
+  def run(argv), do: Gatehouse.BoundaryOptOuts.main(argv, Gatehouse.Config.root())
 end

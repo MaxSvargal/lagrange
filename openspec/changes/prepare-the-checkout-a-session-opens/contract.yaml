@@ -19,9 +19,6 @@ scenarios:
   - id: testing/FR-1003/S2
     test: test/claude_plugin_session_start_test.exs
     app: gatehouse_openspec
-  - id: testing/FR-1003/S3
-    test: test/claude_plugin_session_start_test.exs
-    app: gatehouse_openspec
   - id: testing/FR-1003/S4
     test: test/claude_plugin_session_start_test.exs
     app: gatehouse_openspec

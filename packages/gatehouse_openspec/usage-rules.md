@@ -17,3 +17,6 @@
   behaviour, and the change's `contract/` directory is deleted.
 - Key a test by its scenario id (`@tag scenario: "cap/FR-001/S1"`) or give
   the scenario a row in the `unlinked:` baseline.
+- Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
+  `Gatehouse.OpenSpec.Roadmap.maintenance?/3` whether a draft is planned or
+  a maintenance draft; never restate the rule.

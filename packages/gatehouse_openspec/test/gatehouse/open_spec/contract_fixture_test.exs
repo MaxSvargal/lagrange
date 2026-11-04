@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
 
   @moduletag :tmp_dir
 
-  test "the package names no product and depends at runtime only on gatehouse" do
+  test "the package names no product and depends at runtime only on gatehouse and a YAML parser" do
     package = Path.expand("../../..", __DIR__)
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
@@ -27,7 +27,8 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
       )
 
     assert Enum.map(deps, &List.last/1) -- ["boundary", "ex_doc", "igniter", "stream_data"] == [
-             "gatehouse"
+             "gatehouse",
+             "yaml_elixir"
            ]
   end
 

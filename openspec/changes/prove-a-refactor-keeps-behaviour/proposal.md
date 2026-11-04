@@ -1,3 +1,5 @@
+Deferred: it builds on `approve-small-work-by-a-standing-rule`, which is deferred and unbuilt, so no rule would read the check. Build it when standing rules exist and a product writes one over production code.
+
 ## Why
 
 A standing rule may approve maintenance no person reads
@@ -40,8 +42,8 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1004`.
-- `verification`: adds `verification/FR-1016`.
+- `testing`: adds `testing/FR-1017`.
+- `verification`: adds `verification/FR-1023`.
 
 ## Impact
 

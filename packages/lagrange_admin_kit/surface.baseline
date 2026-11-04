@@ -17,7 +17,6 @@ dead LagrangeAdminWeb.html/1
 dead LagrangeAdminWeb.live_component/1
 dead LagrangeAdminWeb.live_view/1
 dead LagrangeAdminWeb.router/0
-option live_resource
 option nav?
 own-package LagrangeAdminWeb.AdminLayout.step_up_prompt/1
 own-package LagrangeAdminWeb.AtlasLive.Feed.checkout/1

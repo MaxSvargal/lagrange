@@ -75,6 +75,7 @@ callback Lagrange.Engine.Meter.usd_per_credit/0
 callback Lagrange.Engine.Models.accepts_effort?/2
 callback Lagrange.Engine.Models.bounds/1
 callback Lagrange.Engine.Models.builtin_tools/0
+callback Lagrange.Engine.Models.candidates/1
 callback Lagrange.Engine.Models.check/2
 callback Lagrange.Engine.Models.current_image_models/1
 callback Lagrange.Engine.Models.current_plan_caps!/1
@@ -88,6 +89,7 @@ callback Lagrange.Engine.Models.max_tokens_per_turn/1
 callback Lagrange.Engine.Models.pinned/0
 callback Lagrange.Engine.Models.problems/1
 callback Lagrange.Engine.Models.provider_id/2
+callback Lagrange.Engine.Models.residency/0
 callback Lagrange.Engine.Models.rollback/3
 callback Lagrange.Engine.Models.selection/1
 callback Lagrange.Engine.Models.tier/1

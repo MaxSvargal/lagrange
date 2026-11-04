@@ -26,15 +26,13 @@ Depends on: none.
 
 ## What Changes
 
-- `mix gatehouse.graph --seed-ranks` gives each context without a `rank:`
-  a rank taken from today's edges. Each context ranks above the contexts it
-  names. Contexts on a cycle share a rank. A rank written by hand is never
-  changed.
-- The same run writes the edges that break the seeded order into the
-  baseline, so the gate passes on day one and the baseline only falls.
-- `mix gatehouse.install` writes a `graph:` section with `root:`,
-  `namespace:` and a contexts file. The file holds one entry per directory
-  under the product's `lib/<app>`, seeded as above.
+- `mix gatehouse.graph --seed-ranks` prints a rank for each context without
+  a `rank:`, taken from today's edges, for the owner to paste. Each context
+  ranks above the contexts it names. Contexts on a cycle share a rank. A
+  rank written by hand is never changed. The run also prints the edges that
+  break the proposed order, and writes no file.
+- `mix gatehouse.install` writes a `graph:` section with `root:` and
+  `namespace:`, and lists `:graph` in `precommit`.
 
 ## Non-Goals
 
@@ -52,8 +50,8 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-997` (ranks seeded from today's
-  edges) and `verification/FR-998` (install writes a seeded graph).
+- `verification`: adds `verification/FR-997` (ranks proposed from today's
+  edges) and `verification/FR-998` (install writes a graph step).
 
 ## Impact
 
@@ -65,9 +63,8 @@ None.
 
 ## Consumers
 
-- axonn: `ops/contexts.exs`, whose 7 contexts gain seeded ranks, with
-  `ops/baselines/domain_graph.tsv` as the baseline.
-- reelsberry: `contexts.exs`, whose 3 contexts gain ranks. Its graph
+- axonn: `ops/contexts.exs`, whose 7 contexts can take the proposed ranks.
+- reelsberry: `contexts.exs`, whose 3 contexts can take the proposed ranks. Its graph
   section is at `.gatehouse.exs:43`.
 
 Cost: one flag and one install section, over the existing graph code.

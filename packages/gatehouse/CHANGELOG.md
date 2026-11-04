@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `Gatehouse.Finding` has `advisory:`: such a finding never fails its step,
+  so a blocking check that read no input reports `warned`
+  (`Gatehouse.Finding.blocks?/2`). `SuiteChecks` reports a test tree with
+  no test, and `DocRules` docs with no rule paragraph, as read 0
+  (`verification/FR-1001`).
+- `docs: [rule_words:]` names the words that make a paragraph a rule, as
+  a regex alternation matched as whole Unicode words, or a `Regex`; unset,
+  the English words (`verification/FR-1001`).
+- `tests: [key_tags:]` names the tags that key a test, the first present
+  winning; unset, `[:subject, :scenario]` (`verification/FR-999`).
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
@@ -37,6 +47,11 @@
 
 ### Breaking
 
+- `Gatehouse.BoundaryOptOuts.lowered/2` and `Gatehouse.Memory.merged/2`
+  are removed: `--write` rewrites each baseline in place, lowering or
+  replacing counts, dropping stale rows and keeping each row's owner and
+  end date (`testing/FR-930`). `Gatehouse.BoundaryOptOuts.main/1` and
+  `main/2` are internal; `mix gatehouse.boundary_opt_outs` runs them.
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
   compiles share one budget (`Gatehouse.Budget`) sized from the machine at
   run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`

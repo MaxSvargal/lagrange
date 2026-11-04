@@ -116,4 +116,37 @@ defmodule Gatehouse.ComplexityTest do
              "single_impl_behaviours" => 1
            }
   end
+
+  @tag subject: "testing/FR-930/S2"
+  @tag :tmp_dir
+  test "a lowered row keeps its owner and end date", %{tmp_dir: dir} do
+    put(dir, "packages/p/lib/small.ex", module("Small", 10))
+
+    put(
+      dir,
+      "packages/p/complexity.ceiling",
+      "modules_over_400 4  # owner: @ana until: 2027-01-01\n"
+    )
+
+    Complexity.write(dir)
+
+    assert File.read!(Path.join(dir, "packages/p/complexity.ceiling")) =~
+             ~r/\Amodules_over_400 0  # owner: @ana until: 2027-01-01\n/
+  end
+
+  @tag subject: "testing/FR-930/S3"
+  @tag :tmp_dir
+  test "a write lowers a row to the measure plus its entry's headroom", %{tmp_dir: dir} do
+    put(dir, "packages/p/lib/big.ex", module("Big", 410))
+    put(dir, "packages/p/complexity.ceiling", "modules_over_400 5\n")
+
+    put(dir, ".gatehouse.exs", """
+    [bookkeeping: [ratchets: [{"**/complexity.ceiling", owner: "@ana", headroom: 2}]]]
+    """)
+
+    Complexity.write(dir)
+
+    assert File.read!(Path.join(dir, "packages/p/complexity.ceiling")) =~
+             ~r/\Amodules_over_400 3\n/
+  end
 end

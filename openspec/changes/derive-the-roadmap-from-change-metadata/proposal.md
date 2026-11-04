@@ -61,8 +61,8 @@ None.
 - RESHER: `docs/roadmap.md` becomes the derived view; its prose moves to
   where each part belongs (why a change exists to its proposal,
   cross-cutting requirements to specs or principles, the stream names to
-  `stream:`, and the register rules to the contracts' locks of
-  `infer-dependencies-from-contracts`), and its coverage table
+  `stream:`, and the register rules to the contracts' shape locks of
+  `infer-dependencies-from-contracts` or to `exclusive:`), and its coverage table
   to a RESHER mix task over the JSON, replacing `scripts/roadmap_coverage.py`.
   The 14 dependency differences are the owner's to settle first. Cost:
   one pass over 82 changes. Escape hatch: keep the file and ignore the

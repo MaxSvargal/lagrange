@@ -29,14 +29,13 @@ Depends on: `keep-one-copy-of-the-tooling`.
 
 ## What Changes
 
-- The moved grader takes product keys. Each key names a module that grades
-  it. A key that no module grades still exits 3.
+- The moved grader takes product keys. Each key names the DSL section that
+  holds it, and one generic Spark reader grades them all. A key that no
+  setting names still exits 3.
 - With no `.baseline.json`, creep is graded against the derived snapshot at
   the base ref. This lets a gate grade creep, not only a runner.
 - A gate mode passes exit 1 (remaining work) and still blocks exits 2 and 3.
   `precommit` runs this mode, and `prepush` runs the strict one.
-- The base-ref snapshot's path is a setting, so either snapshot layout in
-  use today is read.
 - A product's own process rules, such as a punctuation ban or restricted
   paths, stay `source_rules:` modules. Nothing new is needed for them.
 - A product's fault-injection records move to the
@@ -48,8 +47,8 @@ Depends on: `keep-one-copy-of-the-tooling`.
 - Moving axonn's tasks. `keep-one-copy-of-the-tooling` owns that.
 - A grader with no Ash dependency. The grader stays in `gatehouse_openspec`,
   as that change's design says (line 51).
-- Choosing one derived snapshot layout for every product. The path is a
-  setting until a product needs the other one gone.
+- A per-key grader module, and a `snapshot:` path setting (design.md,
+  Deferred).
 - Grading a product's coverage registry. It stays a product step.
 
 ## Capabilities
@@ -67,8 +66,7 @@ None.
 ## Impact
 
 - `packages/gatehouse_openspec`: the moved verify task gains a `keys:`
-  setting, a `snapshot:` setting, a base-ref fallback and
-  `--allow-remaining`.
+  setting, a base-ref fallback and `--allow-remaining`.
 - Products: the second product deletes its copy of the grader once it
   runs on Lagrange (see Why). axonn sees no behaviour change.
 
@@ -78,8 +76,10 @@ None.
   the package and keeps its vocabulary.
 - RESHER: `tools/mix/tasks/resher.contract.verify.ex` and
   `tools/gates/contract_verify.ex`, replaced by the package task with
-  `keys: [paper_trail: ..., archival: ...]`.
+  `keys: [paper_trail: [:paper_trail], archival: [:archive]]`. Its derived
+  snapshot moves to the `contract.md` sidecars of `verification/FR-074`.
 
 Cost: one setting, one fallback and one flag on a task that is being moved
-anyway. Escape hatch: a product that sets no `keys:` and passes no flag gets
+anyway; for RESHER, also one move of its per-domain snapshot to the
+sidecars. Escape hatch: a product that sets no `keys:` and passes no flag gets
 axonn's behaviour unchanged.

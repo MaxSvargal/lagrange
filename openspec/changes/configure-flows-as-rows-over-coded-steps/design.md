@@ -40,12 +40,12 @@ product draws it from the schema.
 A `settings` section on the flow declares `setting :threshold, :decimal,
 default: 0` and `choice :route, [:single, :two_level], default: :single`.
 A key's type is an Ash type, so a decimal casts to `Decimal` and a write
-error reads as an Ash field error. A `branch` step takes `on: :route` and
-`to: [single: :approve, two_level: :approve_first]` in place of `when:`
-and `else:`, which stop being required; the `Check` transformer requires
-exactly one of the two forms. `StepsResolve` checks that `to:` maps every
-value of the choice and names declared steps, and a `Check` error names
-the flow and the choice when a choice has no default. The compile-time
+error reads as an Ash field error. A variant is picked by the `branch`
+step the engine already has: `when: [approve_first: {Route, :two_level?}]`,
+`else: :approve`, where the function reads `settings` from the context it
+is given (`flow/dsl/extension.ex:149-160`, `flow/runner.ex:640-645`).
+`StepsResolve` already checks that every arm names a declared step. A
+`Check` error names the flow and the choice when a choice has no default. The compile-time
 graph check is unchanged, which is the reason ADR 0007 gave for keeping
 order in code.
 
@@ -81,7 +81,7 @@ run" is these two. The values come from the change, not from the caller,
 so a caller cannot pass a setting the row does not hold. A child run is
 admitted through the same action and pins its own flow's settings.
 `Flow.Context` gains `settings`, filled from the run, so no step can
-observe an edit; a branch with `on:` reads it. `Flow.status/2` from
+observe an edit; a branch's `when:` function reads it. `Flow.status/2` from
 `split-the-flow-runtime-from-agent-words` returns both attributes. A
 person who needs the new setting on an old run cancels it and starts
 again, which is what they see on screen.
@@ -115,6 +115,18 @@ port's check here; nothing in this resource changes.
 Enforcement: the verifier rejects branches to undeclared steps at compile
 time; the Ash action validates writes against the schema; the run stores
 the pin, so the runner never reads the row after admission.
+
+## Deferred
+
+By the owner's simplification review (2026-11-05):
+
+- **Cut: `branch on: <choice>, to: [value: step]`** (was
+  `engine/FR-552/S3` and task 1.2). `when: [step: {m, f}]` already picks
+  an arm with a function given the run's state and context
+  (`flow/runner.ex:640-645`), and the context gains `settings` here. A
+  `to:` map would only add a check that every value of a choice is
+  mapped. Build it if a product ships a flow whose choice gained a value
+  no arm handles.
 
 ## Risks / Trade-offs
 

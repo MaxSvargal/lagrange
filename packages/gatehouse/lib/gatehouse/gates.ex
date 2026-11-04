@@ -324,18 +324,20 @@ defmodule Gatehouse.Gates do
   end
 
   @doc """
-  `{:failed, text}` when `module`'s findings under `root` exist and it is
-  blocking, else `{:ok, text}`; the text lists the findings.
+  `{:failed, text}` when a finding of `module` under `root` blocks
+  (`Gatehouse.Finding.blocks?/2`), else `{:ok, text}`; the text lists the
+  findings, so an advisory finding alone reads as `warned`.
   """
   @spec run_check(module(), Path.t()) :: {:ok | :failed, String.t()}
   def run_check(module, root) do
     findings = module.findings(root)
     text = Enum.map_join(findings, "\n", &("  " <> Gatehouse.Finding.describe(&1)))
 
+    blocks? = Gatehouse.Check.blocking?(module)
+
     cond do
       findings == [] -> {:ok, ""}
-      Gatehouse.Check.blocking?(module) -> {:failed, text}
-      Enum.any?(findings, &Map.get(&1, :blocking, false)) -> {:failed, text}
+      Enum.any?(findings, &Gatehouse.Finding.blocks?(&1, blocks?)) -> {:failed, text}
       true -> {:ok, text}
     end
   end

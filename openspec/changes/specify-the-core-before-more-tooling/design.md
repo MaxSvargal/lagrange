@@ -29,7 +29,7 @@ For engine, web shell and hosting, a task reads the public surface from `state-t
 | Rule | Mechanism |
 |---|---|
 | Frozen stays frozen | `mix openspec.check` |
-| Bytes bind | `spec_bytes` step blocking |
+| Bytes are read | `spec_bytes` step ending `warned` (D2) |
 | New requirements are real | Each scenario links to a test, with `testing/FR-016` holding the baseline |
 
 ### Reuse record (Principle XI)
@@ -37,7 +37,7 @@ For engine, web shell and hosting, a task reads the public surface from `state-t
 | Candidate | Verdict |
 |---|---|
 | `Gatehouse.Openspec` check pipeline | Extended with the freeze pass. |
-| `spec_bytes.ex` | Extended to block. |
+| `spec_bytes.ex` | Extended to end `warned` on an overage or a missing row (D2). |
 | `obligations.lock` | Considered for the freeze, rejected because it locks text, not count. |
 | `openspec.scenario.skeleton` | Adopted for linking billing and webhooks. |
 | `mix openspec.id.next` | Adopted for ids. |

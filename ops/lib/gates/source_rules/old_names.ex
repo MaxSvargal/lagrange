@@ -3,7 +3,9 @@ defmodule Ops.Gates.SourceRules.OldNames do
   No tracked line says `axonn` unless it is in a CHANGELOG, an OpenSpec change, or a row of
   `ops/baselines/old_names.tsv` covers it (`testing/FR-309`), and every row covers a line
   (`testing/FR-919`). A package outside `lagrange_hosting` names `AXONN_` only under a
-  `not a read:` row, and a window row names its owner and no variable (`deployment/FR-123`).
+  `not a read:` row, and a window row names no variable and, in its `owner` and `until`
+  columns, its owner and end date; past that date it fails (`deployment/FR-123`,
+  `testing/FR-929`).
   """
 
   @behaviour Gatehouse.SourceRules
@@ -15,7 +17,6 @@ defmodule Ops.Gates.SourceRules.OldNames do
   @skip ~r{(^|/)(_build|deps|node_modules|tmp|cover)/|(^|/)CHANGELOG[^/]*$|^openspec/changes/}
   @old ~r/axonn/i
   @starter ~r{/priv/templates/starter/}
-  @window_ends ~D[2026-12-31]
   @package_code ~r{^packages/(?!lagrange_hosting/)[^/]+/((lib|config|priv)/|mix\.exs$)}
   @variable ~r/AXONN_/
   @not_a_read "not a read:"
@@ -35,32 +36,34 @@ defmodule Ops.Gates.SourceRules.OldNames do
     ]
   end
 
-  @doc "The rows a rename window holds open, once `today` is past its end."
+  @doc "The rows a rename window holds open, once `today` is past each row's end date."
   def window(root, today \\ Date.utc_today()) do
-    for %{line: line, glob: glob, reason: reason} <- rows(root),
-        Date.after?(today, @window_ends),
-        String.starts_with?(reason, "window"),
+    for %{line: line, glob: glob, owner: owner, until: until} <- rows(root),
+        {:ok, ends} <- [Date.from_iso8601(until || "")],
+        Date.after?(today, ends),
         do: %{
           file: @allowlist,
           line: line,
           message:
-            "the window for `#{glob}` ended on #{@window_ends}: drop the old name and this row"
+            "the window for `#{glob}` of #{owner} ended on #{ends}: drop the old name and this row"
         }
   end
 
   defp window_rows(root) do
-    for %{line: line, glob: glob, pattern: pattern, reason: reason} <- rows(root),
+    for %{line: line, glob: glob, reason: reason} = row <- rows(root),
         String.starts_with?(reason, "window"),
-        problem <- window_row_problems(pattern, reason),
+        problem <- window_row_problems(row),
         do: %{file: @allowlist, line: line, message: "the window row for `#{glob}` #{problem}"}
   end
 
-  defp window_row_problems(pattern, reason) do
+  defp window_row_problems(%{pattern: pattern, owner: owner, until: until}) do
     [
       Regex.match?(@variable, pattern.source) &&
         "names a variable: a rename holds both names for one deploy, not a window (`deployment/FR-123`)",
-      not String.contains?(reason, "owner:") &&
-        "names no owner: add `owner: <change>` to its reason"
+      owner == nil && "names no owner: put its change or handle in the `owner` column",
+      until == nil && "names no end date: put it in the `until` column",
+      (until != nil and match?({:error, _}, Date.from_iso8601(until))) &&
+        "ends on `#{until}`, which is not a date"
     ]
     |> Enum.filter(& &1)
   end
@@ -131,19 +134,25 @@ defmodule Ops.Gates.SourceRules.OldNames do
         for {line, n} <- text |> String.split("\n") |> Enum.with_index(1),
             line != "",
             not String.starts_with?(line, "#"),
-            [glob, pattern, reason] <- [String.split(line, "\t", parts: 3)],
+            [glob, pattern, reason | dates] <- [String.split(line, "\t", parts: 5)],
+            [owner, until] = Enum.map(dates ++ [nil, nil], &blank/1) |> Enum.take(2),
             do: %{
               line: n,
               glob: glob,
               paths: Gatehouse.Glob.to_regex(glob),
               pattern: Regex.compile!(pattern),
-              reason: reason
+              reason: reason,
+              owner: owner,
+              until: until
             }
 
       {:error, _} ->
         []
     end
   end
+
+  defp blank(nil), do: nil
+  defp blank(text), do: if(String.trim(text) == "", do: nil, else: String.trim(text))
 
   defp said(source) do
     if String.valid?(source),

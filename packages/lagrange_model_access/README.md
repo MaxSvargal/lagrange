@@ -44,8 +44,8 @@ Its host roles, `agent_cli` (the pinned agent CLI under `/opt/<product>`)
 and `media_programs` (ffmpeg), run when the product registers
 `Lagrange.ModelAccess.Extension` (`deployment/FR-095`).
 
-It depends on `lagrange_engine`, `lagrange_platform` and `lagrange_resource`, and on
-no umbrella app.
+It depends on `lagrange_engine`, `lagrange_kernel`, `lagrange_billing`,
+`lagrange_storage` and `lagrange_resource`, and on no umbrella app.
 
 ## Adding it to a product
 

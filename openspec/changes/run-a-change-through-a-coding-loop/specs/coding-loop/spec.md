@@ -31,9 +31,9 @@ branch.
 
 The loop SHALL take a change's tasks in `tasks.md` order and start one
 engine run for each task that is not ticked and waits on no one. The
-coder's prompt SHALL hold the task's text and the brief of the contexts
-it names, and SHALL NOT hold the gate's commands or their output before
-they ran.
+coder's prompt SHALL hold the task's text, the brief of the contexts it
+names and the handoff of `coding-loop/FR-033`, and SHALL NOT hold the
+gate's commands or their output before they ran.
 
 #### Scenario: a waiting task is skipped {#coding-loop/FR-002/S1}
 - **WHEN** task 1.2 carries `{operator: ...}` and task 1.3 is open
@@ -45,9 +45,8 @@ After each coder turn the run's check SHALL run `mix gatehouse.run GATE
 --base BASE --json` in the worktree with `GATEHOUSE_ACTOR=agent`, where
 GATE is `loop: [gate:]` (default `precommit`) and BASE the run's base,
 and SHALL carry to the coder only each blocking finding's file, line and
-message and its step's fix. `--json`, added by this change, SHALL print
-one JSON line per step result holding its status, its findings and the
-step's fix.
+message and its step's fix, read from the JSON lines `--json` prints
+(`verification/FR-1005`).
 
 #### Scenario: a failing step {#coding-loop/FR-003/S1}
 - **WHEN** the coder's diff fails `mix format --check-formatted`
@@ -57,27 +56,41 @@ step's fix.
 - **WHEN** the coder's diff removes assertions (`verification/FR-1002`)
 - **THEN** the check fails and the run's outcome, if it ends there, is refused for gaming
 
-### Requirement: `coding-loop/FR-004` — a failed check goes back to the same coder session
+### Requirement: `coding-loop/FR-004` — a failed check goes back to the same coder, then to one restart
 
 A repair SHALL resume the coder's session of the same task with the
-carried findings and the coder's last answer. When the repair bound is
-spent the task SHALL park on a gate (`engine/FR-561`), and
-the loop SHALL go on with the next open task.
+carried findings and the coder's last answer, up to `loop: [repairs:]`
+rounds (default 2). When those are spent, the loop SHALL restart the
+task once: a fresh session on the model `loop: [models: [fallback:]]`
+names, with the coder's prompt prefix and tools, whose prompt holds the
+handoff (`coding-loop/FR-033`) and a failure summary (the open findings,
+the diff's file list and the last gate output's failing steps), and not
+the earlier transcript. When the restart's check fails too, the task
+SHALL park on a gate (`engine/FR-561`) unless its coder filed a change
+request (`coding-loop/FR-005`), and the loop SHALL go on with the next
+open task.
 
 #### Scenario: a repair {#coding-loop/FR-004/S1}
 - **WHEN** the first check of a task fails and the second passes
 - **THEN** both coder turns ran in one harness session
 
 #### Scenario: the bound spent {#coding-loop/FR-004/S2}
-- **WHEN** the check fails as many times as the bound allows
+- **WHEN** the check fails after every repair and after the restart
 - **THEN** the task's run waits on a person, and the next open task's run starts
+
+#### Scenario: the restart {#coding-loop/FR-004/S3}
+- **GIVEN** `repairs: 2` and a task whose first check and both repairs fail
+- **WHEN** the loop restarts the task
+- **THEN** the fourth turn runs in a new session on the fallback model, its prompt holds the failure summary and none of the earlier turns, and when its check passes the task is committed
 
 ### Requirement: `coding-loop/FR-005` — a disputed contract parks its task, not the change
 
-When the coder files a change request, the task's run SHALL wait with an
-ask naming the request's file, and the loop SHALL go on with the next open
-task. `mix lagrange.loop answer RUN` SHALL decide the ask and resume the
-same coder session with the answer and the request's file.
+When the coder, or the restart's coder, files a change request as a file
+under the change's `scr/`, with its evidence (a failing compile or test,
+or a measured gain), the task's run SHALL wait with an ask naming the
+request's file, and the loop SHALL go on with the next open task. `mix
+lagrange.loop answer RUN` SHALL decide the ask and resume the same coder
+session with the answer and the request's file.
 
 #### Scenario: a change request {#coding-loop/FR-005/S1}
 - **WHEN** the coder of task 2.1 files a change request and task 2.2 is open
@@ -137,11 +150,12 @@ A refusal SHALL spend no coder turn and SHALL be a run event.
 
 ### Requirement: `coding-loop/FR-022` — the product pins the models
 
-The product's loop settings SHALL name the model and effort of the coder,
-and a start that names another SHALL be refused. Each
-turn SHALL be a run event recording the model, effort, input and output
-tokens, cost when the harness reports it, duration and number of tool
-calls.
+The product's loop settings SHALL name the model and effort of the coder
+and of the fallback (`loop: [models: [coder:, fallback:]]`), and a start
+that names another SHALL be refused. A session SHALL keep one model from
+its first turn to its last. Each turn SHALL be a run event recording the
+model, effort, input, cache-read and output tokens, the cost the harness
+reports (`total_cost_usd`), wall time and number of tool calls.
 
 #### Scenario: an override {#coding-loop/FR-022/S1}
 - **WHEN** a person runs a change with `--model` naming a model the settings do not
@@ -149,4 +163,60 @@ calls.
 
 #### Scenario: a turn recorded {#coding-loop/FR-022/S2}
 - **WHEN** a coder turn completes
-- **THEN** `log` shows its model, effort, tokens, duration and tool calls
+- **THEN** `log` shows its model, effort, input, cache-read and output tokens, cost, wall time and tool calls
+
+### Requirement: `coding-loop/FR-033` — each task starts a fresh session from a handoff the loop builds
+
+Each task SHALL start a new coder session; only the repairs of
+`coding-loop/FR-004` and the answer of `coding-loop/FR-005` SHALL resume
+one. Before the task's first turn the runner SHALL run the task's check
+on the current tree, and its first prompt SHALL hold a handoff the loop
+builds from files and git, not from a transcript: the change's files,
+`git log` of the run's branch since the base, the ticked and open tasks,
+that check's findings, and the previous task's closing note. Each coder
+session SHALL end its task with a final JSON answer, validated against
+the loop's schema, holding a closing note (what was done, what is
+fragile, what is next), stored as a run event. Every session of one role
+SHALL start with the same system prompt and tool set. A task that parks
+SHALL leave the worktree at the branch tip, with its diff kept under a
+ref of its run that the answer restores before its session resumes.
+
+#### Scenario: the next task's handoff {#coding-loop/FR-033/S1}
+- **GIVEN** task 1.1 converged with a closing note
+- **WHEN** task 1.2's run starts
+- **THEN** its coder runs in a new session in the same worktree and branch, and its first prompt holds the branch's log since the base and 1.1's closing note
+
+#### Scenario: a red tree at the start {#coding-loop/FR-033/S2}
+- **GIVEN** a tree whose check fails before task 1.2's first turn
+- **WHEN** task 1.2 starts
+- **THEN** its first prompt holds that check's findings, and the task is committed only after a check passes on the whole tree
+
+#### Scenario: a parked task's diff {#coding-loop/FR-033/S3}
+- **GIVEN** task 2.1 parks with an uncommitted diff and task 2.2 is open
+- **WHEN** task 2.2 starts and a person later answers 2.1
+- **THEN** 2.2 starts on the branch tip without 2.1's diff, and 2.1's session resumes on a tree holding its diff again
+
+#### Scenario: one prefix per role {#coding-loop/FR-033/S4}
+- **WHEN** the coders of tasks 1.1 and 1.2 start
+- **THEN** both invocations carry the same system prompt and tool set, and differ only in the prompt
+
+### Requirement: `coding-loop/FR-034` — `status` says what each closed task cost and whether the loop's steps pay
+
+`mix lagrange.loop status` SHALL show, per change, the input, cache-read
+and output tokens, the cost and the wall time per closed task, and, over
+the last 20 closed tasks on the machine: the share whose first check
+passed, the repair rounds per task, how many restarts ran and how many of
+them converged. When fewer than 20% of the restarts among those tasks
+converged, `status` SHALL name the removal rule "restart rarely pays"
+with its figures. A figure from turns that reported no usage SHALL be
+marked incomplete.
+
+#### Scenario: tokens per closed task {#coding-loop/FR-034/S1}
+- **GIVEN** a change with two closed tasks whose turns reported 30000 and 50000 tokens
+- **WHEN** a person runs `status`
+- **THEN** it shows 40000 tokens per closed task with the input, cache-read and output split, and the cost
+
+#### Scenario: a restart that rarely pays {#coding-loop/FR-034/S2}
+- **GIVEN** 20 closed tasks with ten restarts, one of which converged
+- **WHEN** a person runs `status`
+- **THEN** it names the removal rule "restart rarely pays" with one of ten restarts converged

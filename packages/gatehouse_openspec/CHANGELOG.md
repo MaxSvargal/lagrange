@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Breaking
+
+- `Gatehouse.OpenSpec.Status.status_of/1` is removed: a change's
+  `.openspec.yaml` is read once by the tree with a YAML parser
+  (`Gatehouse.OpenSpec.Metadata`), and each change carries its parsed keys
+  as `metadata` (`verification/FR-1024`).
+
+### Changes
+
+- A requirement id at the start of a heading's title reads with or without
+  backticks (`verification/FR-999`).
+- `tests: [key_tags:]` names the tags a test is keyed by; unset, `subject`
+  then `scenario` (`verification/FR-999`).
+- `.openspec.yaml` is read with a YAML parser, so a block list reads as a
+  list; the status fix writes one key and leaves every other line as it
+  was. `openspec: [proposed_contract:]` names where a draft keeps its
+  contract (`verification/FR-1024`).
+- `Ids`, `Status` and `ScenarioLinks` report `warned` with an advisory
+  finding when they read no requirement, no change, no scenario or no
+  keyed test (`verification/FR-1001`).
+- `Gatehouse.OpenSpec.Roadmap.planned?/3` and `maintenance?/3` say whether
+  a draft is planned and whether it is maintenance; `openspec:` gains
+  `streams:` and `milestones:` (`verification/FR-1011`).
+- `mix gatehouse.openspec.roadmap` prints each open change in its wave
+  with its state, the archived changes and each milestone, as text,
+  `--json` or `--markdown`, and writes no file (`verification/FR-1011`).
+- `Status` reports a `depends_on` cycle, a dependency that names no open
+  or archived change, and a `stream:` that `openspec: [streams:]` does
+  not list (`verification/FR-1012`).
+- `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
+  directory: it links each shipped schema the directory lacks inside it
+  and removes nothing (`verification/FR-1000`).
+
 - `spec refs` resolves a loaded module only from a beam of the project, its apps or its dependencies. A beam an app the project no longer has left in `_build` no longer resolves a name, so a baseline row is not called resolved when no source defines it (`verification/FR-073`).
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
 - The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a

@@ -95,9 +95,19 @@ depends_on: [add-build-pipeline]
 blast_radius: contained | coupled | critical
 autonomy: unattended | attended | human-authored
 level: platform | product | structure | process   # a draft must declare it
+stream: deploy             # a group of related work; `openspec: [streams:]` lists them
+exclusive: true            # a person's override: this change runs alone
+milestone: m1              # a name from `openspec: [milestones:]`
+plan: ready                # asks the loop to plan the draft again
+origin: agent              # set when an agent proposed the change
 ```
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
+`mix gatehouse.openspec.roadmap` derives waves, states and milestones from
+these fields and writes no file. A draft is planned when it holds
+`design.md`, `tasks.md` and a contract, or sets `skip_specs: true` and
+holds `tasks.md`, and does not read `plan: ready`
+(`Gatehouse.OpenSpec.Roadmap.planned?/3`).
 
 ### Package code is extracted, not invented
 

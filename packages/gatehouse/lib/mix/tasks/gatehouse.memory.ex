@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Gatehouse.Memory do
   (`verification/FR-905`):
 
       mix gatehouse.memory           # prints last run and baseline
-      mix gatehouse.memory --write   # records the last run, keeps unmeasured rows
+      mix gatehouse.memory --write   # records the last run, keeps unmeasured rows, drops stale ones
   """
   use Mix.Task
 
@@ -23,7 +23,9 @@ defmodule Mix.Tasks.Gatehouse.Memory do
         Mix.raise("gatehouse.memory: .gatehouse.exs names no memory: [baseline: ...]")
 
       {true, path} ->
-        File.write!(Path.join(root, path), Memory.render(Memory.merged(accepted, last)))
+        file = Path.join(root, path)
+        text = if File.regular?(file), do: File.read!(file), else: Memory.render(%{})
+        File.write!(file, Memory.rewrite(text, last, Memory.steps(Config.read(root))))
         Mix.shell().info("gatehouse.memory: #{map_size(last)} rows recorded in #{path}")
 
       {false, _} ->

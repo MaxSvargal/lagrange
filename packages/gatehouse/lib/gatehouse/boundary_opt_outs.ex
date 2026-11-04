@@ -11,7 +11,7 @@ defmodule Gatehouse.BoundaryOptOuts do
   directory's name.
   """
 
-  alias Gatehouse.Config
+  alias Gatehouse.{Bookkeeping, Config}
 
   @settings [
     baseline: "boundary_opt_outs.tsv",
@@ -165,27 +165,49 @@ defmodule Gatehouse.BoundaryOptOuts do
   @doc "The baseline's rows, `app => count`."
   @spec read(String.t()) :: %{String.t() => non_neg_integer()}
   def read(text) do
-    for line <- String.split(text, "\n"),
-        line = String.trim(line),
-        line != "" and not String.starts_with?(line, "#"),
-        [app, count | _] = String.split(line, "\t"),
+    for {_n, %{key: app, values: [count]}} <- Bookkeeping.numbered(:baseline, text),
         into: %{},
-        do: {app, String.to_integer(String.trim(count))}
+        do: {app, String.to_integer(count)}
+  end
+
+  # A line naming each row of the baseline `text` whose app is gone from
+  # `root` (`testing/FR-930`), and `text` without those rows, every other
+  # byte kept.
+  @doc false
+  @spec stale(String.t(), String.t()) :: {[String.t()], String.t()}
+  def stale(root, text) do
+    apps = root |> app_dirs() |> MapSet.new(&Path.basename/1)
+    {rows, kept} = Bookkeeping.stale(:baseline, text, &MapSet.member?(apps, &1))
+
+    lines =
+      for %{key: app} <- rows,
+          do:
+            "#{app} is no app under #{settings(root)[:apps]}; `mix gatehouse.boundary_opt_outs --write` drops its row"
+
+    {lines, kept}
+  end
+
+  # The baseline `text` with its stale rows dropped and each row lowered to
+  # `counts`, never raised, its owner and date kept.
+  defp rewrite(root, text, counts) do
+    {_stale, kept} = stale(root, text)
+    rows = Map.new(Bookkeeping.numbered(:baseline, kept))
+
+    kept
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.map_join("\n", fn {line, n} ->
+      case rows[n] do
+        nil -> line
+        row -> Bookkeeping.lower_line(:baseline, row, Map.get(counts, row.key, 0))
+      end
+    end)
   end
 
   @doc "The baseline file for `rows`."
   @spec render(%{String.t() => non_neg_integer()}) :: String.t()
   def render(rows) do
     @header <> Enum.map_join(Enum.sort(rows), "", fn {app, count} -> "#{app}\t#{count}\n" end)
-  end
-
-  @doc """
-  `baseline` lowered to `counts` wherever the count is lower: no row rises,
-  and an app with no row gets none.
-  """
-  @spec lowered(map(), map()) :: map()
-  def lowered(baseline, counts) do
-    Map.new(baseline, fn {app, row} -> {app, min(row, Map.get(counts, app, 0))} end)
   end
 
   @doc """
@@ -220,33 +242,34 @@ defmodule Gatehouse.BoundaryOptOuts do
     end
   end
 
-  @doc """
-  Lists each opt-out under `root` and reports an app over its row, naming
-  the opt-outs `HEAD` does not hold; `--write` lowers rows and never raises
-  one. A report never fails.
-  """
+  # Lists each opt-out under `root` and reports an app over its row, naming
+  # the opt-outs `HEAD` does not hold; `--write` lowers rows, never raises
+  # one, and drops the row of an app that is gone. A report never fails; a
+  # row for a gone app does. `mix gatehouse.boundary_opt_outs` is its door.
+  @doc false
   def main(argv, root \\ Config.root()) do
     relative = baseline_path(root)
     path = Path.join(root, relative)
     opt_outs = measure(root)
     counts = counts(root, opt_outs)
-
-    baseline =
-      case File.read(path) do
-        {:ok, text} -> read(text)
-        {:error, _} -> %{}
-      end
+    text = if File.regular?(path), do: File.read!(path), else: render(%{})
+    baseline = read(text)
 
     for {_app, module, file} <- opt_outs, do: IO.puts("#{file}  #{module}")
 
-    if "--write" in argv do
-      File.write!(path, render(lowered(baseline, counts)))
-      IO.puts("wrote #{relative}, lowered")
-    else
-      case verdict(baseline, opt_outs, measure_at(root, "HEAD"), counts, relative) do
-        {:ok, report} -> IO.puts(report)
-        {:error, report} -> IO.puts("reported: " <> report)
-      end
+    case {"--write" in argv, stale(root, text)} do
+      {true, _} ->
+        File.write!(path, rewrite(root, text, counts))
+        IO.puts("wrote #{relative}, lowered")
+
+      {false, {[_ | _] = lines, _kept}} ->
+        Mix.raise("#{relative}: " <> Enum.join(lines, "\n"))
+
+      {false, _} ->
+        case verdict(baseline, opt_outs, measure_at(root, "HEAD"), counts, relative) do
+          {:ok, report} -> IO.puts(report)
+          {:error, report} -> IO.puts("reported: " <> report)
+        end
     end
   end
 end

@@ -19,3 +19,20 @@ its path style from the product's other Lagrange lines.
 #### Scenario: a dry run {#platform/FR-125/S3}
 - **WHEN** the upgrade runs with `--dry-run`
 - **THEN** it prints the dependency edit and writes no file
+
+## MODIFIED Requirements
+
+### Requirement: `platform/FR-008` — the platform is a package below the engine and the products
+
+Every context `ops/contexts.exs` places at layer `:l1` SHALL be compiled
+from `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` or
+`lagrange_resource`. None of those applications SHALL depend on an umbrella
+app or on `:lagrange_engine`.
+
+#### Scenario: the platform's modules belong to its package {#platform/FR-008/S1}
+- **WHEN** the modules of the applications `:lagrange_kernel` and `:lagrange_billing` are listed
+- **THEN** they include `Lagrange.Tenancy.Tenant`, `Lagrange.Accounts.User` and `Lagrange.Billing`, and the application `:axonn` lists none of them
+
+#### Scenario: the package depends on nothing above it {#platform/FR-008/S2}
+- **WHEN** the applications `:lagrange_kernel`, `:lagrange_billing`, `:lagrange_storage` and `:lagrange_resource` depend on are read
+- **THEN** none of `:axonn`, `:axonn_web`, `:axonn_admin` or `:lagrange_engine` is among them

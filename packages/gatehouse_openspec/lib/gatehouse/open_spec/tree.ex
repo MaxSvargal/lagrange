@@ -5,8 +5,10 @@ defmodule Gatehouse.OpenSpec.Tree do
 
   * `entries` -- every directory under `changes/` except `archive`,
     whether or not it holds a `.openspec.yaml`.
-  * `changes` -- the entries that do, each with its `.openspec.yaml` body, its
-    `tasks.md` body (or `nil`) and its delta specs.
+  * `changes` -- the entries that do, each with its `.openspec.yaml` body and
+    its keys as `Gatehouse.OpenSpec.Metadata` parses them (`%{}` with the
+    reason in `metadata_error` when it does not parse), its `tasks.md` body
+    (or `nil`) and its delta specs.
   * `specs` -- `specs/*/spec.md`, as `{capability, path, body}`.
   * `archived_deltas` -- `changes/archive/*/specs/*/spec.md`, as
     `{change, path, body}`, oldest first.
@@ -25,6 +27,8 @@ defmodule Gatehouse.OpenSpec.Tree do
           dir: String.t(),
           yaml_path: String.t(),
           yaml: String.t(),
+          metadata: Gatehouse.OpenSpec.Metadata.t(),
+          metadata_error: String.t() | nil,
           tasks_path: String.t(),
           tasks: String.t() | nil,
           deltas: [{String.t(), String.t(), String.t()}]
@@ -78,11 +82,21 @@ defmodule Gatehouse.OpenSpec.Tree do
     tasks_path = Path.join(dir, "tasks.md")
 
     if File.exists?(Path.join(root, yaml_path)) do
+      yaml = File.read!(Path.join(root, yaml_path))
+
+      {metadata, error} =
+        case Gatehouse.OpenSpec.Metadata.parse(yaml) do
+          {:ok, metadata} -> {metadata, nil}
+          {:error, reason} -> {%{}, reason}
+        end
+
       %{
         id: id,
         dir: dir,
         yaml_path: yaml_path,
-        yaml: File.read!(Path.join(root, yaml_path)),
+        yaml: yaml,
+        metadata: metadata,
+        metadata_error: error,
         tasks_path: tasks_path,
         tasks: read(root, tasks_path),
         deltas: read_all(root, Path.join(dir, "specs/*/spec.md"), -2)

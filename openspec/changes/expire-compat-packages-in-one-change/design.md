@@ -1,8 +1,8 @@
 ## Context
 
 Each package split left a compatibility package, so that products kept
-compiling. One has a date that the gate does not read. The other has no
-date. Every piece of a clean removal already exists: the upgrader, the pin
+compiling. One has a date and no product that depends on it. The other has
+no date. Every piece of a clean removal already exists: the upgrader, the pin
 bump task and the canary. The change only orders them so that removal
 happens in one change.
 
@@ -42,8 +42,7 @@ the proposal lists:
 - **The step is one function over a replacement table.**
   `Lagrange.Product.Upgrade` gains one step that reads `mix.exs` and
   `apps/*/mix.exs` and maps `lagrange_platform` to `lagrange_kernel`,
-  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, and
-  `lagrange_fonts` to `lagrange_site`. Each package the file does not list
+  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`. Each package the file does not list
   gets a copy of the removed line with the package name replaced in its
   atom and in its `path:` expression. That copy is how a new line takes the
   product's options and path style (`platform/FR-125`): axonn writes
@@ -56,6 +55,14 @@ the proposal lists:
   pinned before it crosses it on its next upgrade. The rewrite names only
   packages that exist before and after the deletion, so an upgraded product
   builds on either side.
+- **Decided while implementing: the step is `@doc false`.** Its sibling
+  `gate_restated_deps/1` is too; the task's moduledoc describes it, and a
+  documented function only the task calls trips the surface check.
+- **Decided while implementing: S3 is tested through Igniter's dry run.**
+  Off a terminal, Igniter turns `--dry-run` into `--yes`, which writes
+  nothing and also prints no diff. The test composes `lagrange_kernel.upgrade`
+  and calls `Igniter.do_or_dry_run/2` with `dry_run: true`, as a terminal
+  run does.
 - **Add only what is missing.** A product that lists a package keeps its
   line and options.
 - **The tests move to `lagrange_web_kit`, not to the kernel.** Grounding
@@ -69,16 +76,32 @@ the proposal lists:
   already tests the export download
   (`test/lagrange_web/controllers/export_controller_test.exs`). The files
   keep their paths under `test/`.
+- **Decided while implementing: task 3.1's oracle does not hold.**
+  Every billing resource is `kept` (`tenancy/FR-014`), so none is in the
+  export, and `Lagrange.Billing.TenantLifecycle` implements only `plan` and
+  `offboarding`. Dropping it from the moved test's participants leaves all
+  13 export tests green. The move changes no behaviour, so the task carries
+  a `no-behavior` marker. Dropping `Lagrange.Storage.TenantLifecycle`
+  instead fails `tenancy/FR-031/S3` and `S4` in `lagrange_web_kit`, which
+  shows the moved tests still reach storage there.
 - **Each config import becomes the three it held.** The four importers
   name the kernel, billing and storage config files directly. Alternative:
   move the file into the kernel. The kernel would then name billing and
   storage paths, which sit beside it and depend on it, so it is rejected.
-- **The description is the date's home.** This keeps it in one place, and
-  `lagrange_fonts` already writes it there. `Gatehouse.Deprecations` reads
-  `packages/*/mix.exs` as an AST, without evaluating it, and takes the
-  `description:` string of `project/0`. A description that starts with
-  `Deprecated:` or `Compatibility package:` is a deprecation of the package;
-  its finding names the `mix.exs` and the line of the description.
+- **Decided while implementing: task 3.2's oracle does not hold either.**
+  `LagrangeTestKit.start_platform/1`'s `objects:` option fills the object
+  store's connection from its own defaults, so `lagrange_web_kit`'s whole
+  suite (317 tests) stays green without the storage import. The imports
+  stay as the design states, three for the one they replace. Dropping the
+  kernel import instead stops every web kit test with `:repo under
+  :lagrange_kernel is not set`.
+- **Decided while implementing: three grep hits stay after the deletion.**
+  Task 3.3's `git grep` still finds the upgrader's test fixture, which
+  must name the removed line to rewrite it, the kernel's CHANGELOG entry
+  announcing the removal, and `lagrange_site`'s CHANGELOG, which records
+  where `LagrangeFonts.*` came from. A CHANGELOG is history and is not
+  rewritten. The kernel's and model access's READMEs no longer name
+  `lagrange_platform`.
 - **reelsberry gets `lagrange_billing`.** It resolves the first open
   question. reelsberry leaves billing out of its product
   (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),
@@ -88,6 +111,18 @@ the proposal lists:
 - **The other 2026-12-31 deprecations stay out.** It resolves the second
   open question: the existing report covers them, as the proposal's
   Non-Goals say.
+- **Decided while merging: `platform/FR-008` follows the deletion.** The
+  living spec names `packages/lagrange_platform` as the home of the `:l1`
+  contexts, and `spec refs` fails once the directory is gone. The change's
+  delta modifies the requirement to name `lagrange_kernel`,
+  `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, and
+  keeps its scenario ids. `spec refs` reads only `openspec/specs`, so
+  until the archive the name takes a row in
+  `ops/baselines/spec_refs.baseline` under this change, as
+  `register-billing-as-an-extension` did for a planned name. The archive
+  syncs the delta, the row turns stale, and the archive removes it.
+  Alternative: a REMOVED delta. The `:l1` contexts still need a home
+  below the engine, so it is rejected.
 - **`lagrange_platform.install` stays.** The task lives in the kernel and
   runs `lagrange_kernel.install`; it needs no `lagrange_platform` package.
   `remove-confusing-names` owns its rename.
@@ -99,8 +134,6 @@ the proposal lists:
   `--dry-run` path.
 - `Mix.Tasks.Lagrange.Upgrade`: its per-package upgrader dispatch
   (`platform/FR-075`).
-- `Gatehouse.Deprecations`: its date parse, its finding shape and its
-  `fail_after:` rule.
 - `mix lagrange.canary` and `ops/canary.exs`: the proof that both products
   build.
 - `lagrange_web_kit`'s test setup: billing and storage migrations and the
@@ -119,6 +152,21 @@ the proposal lists:
 - **Collision with `remove-confusing-names`.** Its task 1.1 also removes
   `lagrange_fonts`. Whichever change lands first does it; the other drops
   that part of its task.
+
+## Deferred
+
+Cut by the owner's simplification review (2026-11-05).
+
+- **`testing/FR-947`, a package's removal date in the deprecation report.**
+  Only `lagrange_fonts` and `lagrange_platform` carry a deprecated or
+  compatibility description (`packages/*/mix.exs:16`), and this change
+  deletes both, so the report would name only packages already gone.
+  Build it when a package split leaves a new compatibility package that
+  outlives the change that split it.
+- **The `lagrange_fonts` to `lagrange_site` upgrader step.** No product
+  depends on `lagrange_fonts`: neither axonn's nor reelsberry's `mix.exs`
+  names it. The package is deleted in task 3.3 without a rewrite. Build
+  the step if a product that names it turns up before the deletion lands.
 
 ## Open Questions
 

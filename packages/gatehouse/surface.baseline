@@ -36,7 +36,6 @@ own-package Gatehouse.BoundaryAdopt.unclassified/2
 own-package Gatehouse.BoundaryOptOuts.app_dirs/1
 own-package Gatehouse.BoundaryOptOuts.baseline_path/1
 own-package Gatehouse.BoundaryOptOuts.counts/2
-own-package Gatehouse.BoundaryOptOuts.lowered/2
 own-package Gatehouse.BoundaryOptOuts.measure/1
 own-package Gatehouse.BoundaryOptOuts.measure_at/2
 own-package Gatehouse.BoundaryOptOuts.read/1
@@ -82,12 +81,10 @@ own-package Gatehouse.DepsAudit.run/1
 own-package Gatehouse.DocRules.blocks/1
 own-package Gatehouse.DocRules.byte_notes/3
 own-package Gatehouse.DocRules.ceiling_note/3
-own-package Gatehouse.DocRules.check/2
 own-package Gatehouse.DocRules.citation/1
 own-package Gatehouse.DocRules.docs/1
-own-package Gatehouse.DocRules.findings/2
+own-package Gatehouse.DocRules.findings/3
 own-package Gatehouse.DocRules.forbidden/1
-own-package Gatehouse.DocRules.guard/3
 own-package Gatehouse.DocRules.known/2
 own-package Gatehouse.DocRules.lower_ceiling/2
 own-package Gatehouse.DocRules.main/2
@@ -96,7 +93,6 @@ own-package Gatehouse.DocRules.read_ceiling/1
 own-package Gatehouse.DocRules.read_count/1
 own-package Gatehouse.DocRules.repo_known/1
 own-package Gatehouse.DocRules.rule_count/1
-own-package Gatehouse.DocRules.rules/1
 own-package Gatehouse.DocRules.settings/1
 own-package Gatehouse.Gates.apply_fixes/2
 own-package Gatehouse.Gates.changed/0
@@ -130,7 +126,6 @@ own-package Gatehouse.Graph.Surface.packages/1
 own-package Gatehouse.Memory.accepted/1
 own-package Gatehouse.Memory.baseline/1
 own-package Gatehouse.Memory.last/1
-own-package Gatehouse.Memory.merged/2
 own-package Gatehouse.Memory.over/2
 own-package Gatehouse.Memory.record/2
 own-package Gatehouse.Memory.record_unit/3
@@ -260,7 +255,6 @@ own-package Gatehouse.Tests.Repeat.selection/4
 own-package Gatehouse.Tests.RuleTests.census/1
 own-package Gatehouse.Tests.Settings.app_dir/2
 own-package Gatehouse.Tests.Settings.build/2
-own-package Gatehouse.Tests.Settings.get/1
 own-package Gatehouse.Tests.Settings.global?/2
 own-package Gatehouse.Tests.Settings.in_app/2
 own-package Gatehouse.Tests.Settings.source?/2
@@ -315,10 +309,12 @@ product Gatehouse.Tests.SuiteChecks.differing/1
 product Gatehouse.Tests.SuiteChecks.pool_line/1
 product Gatehouse.Tests.SuiteChecks.repeat/3
 test-only Gatehouse.Bookkeeping.ceiling?/2
-test-only Gatehouse.BoundaryOptOuts.main/2
 test-only Gatehouse.DocRules.byte_ceilings/1
 test-only Gatehouse.DocRules.ceiling/1
+test-only Gatehouse.DocRules.check/2
+test-only Gatehouse.DocRules.guard/3
 test-only Gatehouse.DocRules.recorded_count/1
+test-only Gatehouse.DocRules.rules/1
 test-only Gatehouse.Graph.Migrations.parse/1
 test-only Gatehouse.Graph.Migrations.sql_tables/1
 test-only Gatehouse.PackageSurface.check/3
