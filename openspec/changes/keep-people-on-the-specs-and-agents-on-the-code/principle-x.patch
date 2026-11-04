@@ -1,0 +1,25 @@
+--- a/packages/gatehouse_openspec/priv/openspec/principles.md
++++ b/packages/gatehouse_openspec/priv/openspec/principles.md
+@@ -189,11 +189,17 @@
+ means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
+ strengthening one side's prompt.
+ 
+-**Unattended work is bounded by blast radius.** An agent running without a human in the loop
+-MUST NOT author changes to tenant context propagation, sandbox boundaries, credential handling,
+-billing and metering, or data offboarding. Those remain human-authored under Principles I and
+-II; an agent may implement them under review, but may not specify them. This promotes the
+-Isolation review gate from review-enforced to a permission boundary.
++**People own the specification; agents own the code.** *(Amended 2026-11-05.)* A person's
++acts are approving a change (its proposal, specifications and contract), answering an ask or a
++Spec Change Request, and amending these principles. A person neither writes nor reviews code.
++Code is written by an implementing agent and judged by the gates and by an independent reviewing
++agent, and the runner archives a change whose gates and review passed. Blast radius sets how much
++judging a change gets before it is archived, not who writes or reads it: a change to tenant
++context propagation, sandbox boundaries, credential handling, billing and metering, or data
++offboarding is archived only after a review on a model other than the implementer's and a
++mutation run over its diff. An agent may draft such a change's specification under Principles I
++and II; a person approves it, as every change. Approval is a permission boundary: the approve
++command and the status check refuse an agent actor.
+ 
+ **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
+ hits a question only a human can settle MUST record it — a Spec Change Request in the change
