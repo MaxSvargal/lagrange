@@ -933,10 +933,8 @@ defmodule LagrangeHost.HostCohostTest do
   describe "deployment/FR-206/S5" do
     @describetag scenario: "deployment/FR-206/S5"
 
-    defp overlap(root, vars) do
-      File.write!(Path.join(root, "inv.yml"), JSON.encode!(%{"all" => %{"vars" => vars}}))
-      LagrangeHost.Inventory.port_overlap(%{inventory: "inv.yml", release: "demo"}, root)
-    end
+    defp overlap(rows, reserved \\ LagrangeHost.Inventory.reserved_ports()),
+      do: LagrangeHost.Inventory.port_overlap(rows, reserved)
 
     defp row(name, base, dist, epmd) do
       %{
@@ -953,28 +951,28 @@ defmodule LagrangeHost.HostCohostTest do
       ])
     end
 
-    property "a claim two rows share refuses naming both, and disjoint rows pass", %{
-      tmp_dir: root
-    } do
+    property "a claim two rows share refuses naming both, and disjoint rows pass" do
       check all(
               base <- integer(20_000..20_020),
               dist <- integer(20_000..20_020),
               epmd <- integer(20_000..20_020),
               max_runs: 60
             ) do
-        owner = row("demo", 20_000, 20_006, 20_007)
-        guest = row("shop", base, dist, epmd)
-        vars = %{"lagrange_products" => [owner], "lagrange_host_guests" => [guest]}
-        shared = MapSet.intersection(held(owner), held(guest))
+        demo = row("demo", 20_000, 20_006, 20_007)
+        shop = row("shop", base, dist, epmd)
+        shared = MapSet.intersection(held(demo), held(shop))
 
         case Enum.min(shared, fn -> nil end) do
-          nil -> assert overlap(root, vars) == :ok
-          port -> assert overlap(root, vars) == {:error, "demo and shop both claim port #{port}"}
+          nil ->
+            assert overlap([demo, shop]) == :ok
+
+          port ->
+            assert overlap([demo, shop]) == {:error, "demo and shop both claim port #{port}"}
         end
       end
     end
 
-    property "a claim on a machine port names what holds it", %{tmp_dir: root} do
+    property "a claim on a machine port names what holds it" do
       check all(
               {reserved, claimant} <-
                 member_of([
@@ -985,36 +983,33 @@ defmodule LagrangeHost.HostCohostTest do
               offset <- integer(0..5),
               max_runs: 12
             ) do
-        guest = row("shop", reserved - offset, 30_000, 30_001)
-        vars = %{"lagrange_host_guests" => [guest]}
+        shop = row("shop", reserved - offset, 30_000, 30_001)
 
-        assert overlap(root, vars) == {:error, "shop and #{claimant} both claim port #{reserved}"}
+        assert overlap([shop]) == {:error, "shop and #{claimant} both claim port #{reserved}"}
       end
     end
 
-    test "an owner with no slots claims from the default slot table", %{tmp_dir: root} do
-      vars = %{
-        "lagrange_default_slot_table" => @owner_slots,
-        "lagrange_products" => [%{"name" => "demo"}],
-        "lagrange_host_guests" => [
-          %{
-            "name" => "shop",
-            "slots" => %{"a" => %{"port_base" => 4103, "dist_port" => 30_000}},
-            "epmd_port" => 30_001
-          }
-        ]
-      }
+    @tag subject: "deployment/FR-206/S5"
+    test "a reserved port added inside an allocated range names both claimants" do
+      {:ok, rows} =
+        LagrangeHost.Allocation.rows([
+          %{"name" => "demo", "index" => 0},
+          %{"name" => "shop", "index" => 1}
+        ])
 
-      assert overlap(root, vars) == {:error, "demo and shop both claim port 4103"}
+      reserved =
+        LagrangeHost.Inventory.reserved_ports() ++ [%{"port" => 4302, "claimant" => "a probe"}]
+
+      assert overlap(rows, reserved) == {:error, "shop and a probe both claim port 4302"}
     end
 
-    test "a guest and an owner on one port mapper refuse", %{tmp_dir: root} do
-      vars = %{
-        "lagrange_products" => [row("demo", 30_000, 30_010, 4369)],
-        "lagrange_host_guests" => [%{"name" => "shop", "slots" => @slots}]
-      }
+    test "two rows on one port mapper refuse" do
+      rows = [
+        row("demo", 30_000, 30_010, 4369),
+        %{"name" => "shop", "slots" => @slots, "epmd_port" => 4369}
+      ]
 
-      assert overlap(root, vars) == {:error, "demo and shop both claim port 4369"}
+      assert overlap(rows) == {:error, "demo and shop both claim port 4369"}
     end
   end
 
@@ -1022,20 +1017,16 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-206/S6"
 
     @tag subject: "deployment/FR-206/S6"
-    test "two products of one inventory may share a port mapper", %{tmp_dir: root} do
-      vars = %{
-        "lagrange_products" => [
-          row("demo", 30_000, 30_010, 4369),
-          row("next", 30_020, 30_030, 4369)
-        ]
-      }
+    test "every allocated row beside the reserved ports passes" do
+      {:ok, rows} =
+        LagrangeHost.Allocation.rows(for i <- 0..15, do: %{"name" => "t#{i}", "index" => i})
 
-      assert overlap(root, vars) == :ok
+      assert overlap(rows) == :ok
     end
 
     @tag subject: "deployment/FR-206/S6"
-    test "an inventory naming no rows has no claims", %{tmp_dir: root} do
-      assert overlap(root, %{"lagrange_default_slot_table" => "{{ lagrange_slots }}"}) == :ok
+    test "no rows have no claims" do
+      assert overlap([]) == :ok
     end
   end
 

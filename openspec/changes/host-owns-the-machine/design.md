@@ -67,8 +67,8 @@ Rejected: a third gate value for "alone" (a product alone is the host and a tena
 
 ```elixir
 %{
-  slots: %{"a" => %{port_base: 4000 + 200 * i, dist_port: 4070 + 200 * i},
-           "b" => %{port_base: 4100 + 200 * i, dist_port: 4170 + 200 * i}},
+  slots: %{"a" => %{port_base: 4000 + 200 * i, dist_port: 4370 + 200 * i},
+           "b" => %{port_base: 4100 + 200 * i, dist_port: 4470 + 200 * i}},
   epmd_port: 4369 + 2 * i,
   subid_start: 200_000 + 65_536 * i,
   subid_count: 65_536,
@@ -76,7 +76,7 @@ Rejected: a third gate value for "alone" (a product alone is the host and a tena
 }
 ```
 
-Index 0 and 1 reproduce the live machine, which is why the constants are those and not rounder ones. Slot ranges are six wide and sit at the bottom of each hundred; dist ports sit at 70 of each hundred; the port mapper ports are odd numbers from `4369` up to `4399`, so none is a slot or a dist port. Sixteen indexes take `4000` to `7199`, below `9000` and clear of every reserved port, and the test proves it for every index rather than by inspection. Sixteen is a ceiling, not a target. A machine of 7 GB holds two.
+Index 0 and 1 reproduce the live machine, which is why the constants are those and not rounder ones. Slot ranges are six wide and sit at the bottom of each hundred; a dist port sits 370 above its slot's base, at 70 of a hundred; the port mapper ports are odd numbers from `4369` up to `4399`, so none is a slot or a dist port. Sixteen indexes take `4000` to `7470`, below `9000` and clear of every reserved port, and the test proves it for every index rather than by inspection. Sixteen is a ceiling, not a target. A machine of 7 GB holds two.
 
 Why an explicit `index` and not the list position: removing a tenant would shift every later one, which moves ports under serving slots. Why not a ledger-recorded index assigned on first converge: the host repo's controller then cannot compute the table without the machine, a review cannot read it in git, and two machines built from one declaration would allocate differently. An explicit index is a number a reviewer sees in the diff, and the retirement rule, that an index is never reused while a tenant retires, is a line in the declaration's comment and a check against the ledger's rows.
 

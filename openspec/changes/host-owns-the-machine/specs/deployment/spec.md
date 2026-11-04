@@ -38,8 +38,8 @@ host's converge leaves on the machine. The host's pin SHALL move with
 ### Requirement: `deployment/FR-228` — Lagrange allocates a tenant's ports and ids from its index
 
 Lagrange SHALL allocate, for a tenant with index `i` from 0 to 15, slot `a`
-at port base `4000 + 200 i` with dist port `4070 + 200 i`, slot `b` at
-`4100 + 200 i` with dist port `4170 + 200 i`, port mapper port `4369 + 2 i`,
+at port base `4000 + 200 i` with dist port `4370 + 200 i`, slot `b` at
+`4100 + 200 i` with dist port `4470 + 200 i`, port mapper port `4369 + 2 i`,
 and subordinate ids from `200000 + 65536 i`. The allocation SHALL be
 written by `mix lagrange.host.playbook` to a committed `allocation.yml`
 beside the declaration, and a converge whose file does not match its

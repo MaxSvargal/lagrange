@@ -54,8 +54,12 @@ defmodule Mix.Tasks.Host.Converge do
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
 
-    with {:error, message} <- LagrangeHost.Inventory.port_overlap(config, root),
-         do: Mix.raise("host.converge: #{message}; give each product its own ports")
+    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root),
+         :ok <- LagrangeHost.Inventory.port_overlap(rows, LagrangeHost.Inventory.reserved_ports()) do
+      :ok
+    else
+      {:error, message} -> Mix.raise("host.converge: #{message}")
+    end
 
     LagrangeHost.Tools.ensure(config, root)
     args = forwarded ++ Enum.drop(extra, 1)

@@ -2,9 +2,32 @@ Groups marked *independent* touch disjoint files and can run in parallel after g
 
 ## 1. Allocation
 
-- [ ] 1.1 Add `LagrangeHost.Allocation.row/1` and `rows/1` with the formula from `design.md`, refusing a reused or oversized index naming the rows; verify `deployment/FR-228/S1`, `deployment/FR-228/S6`; oracle: `test/host_allocation_test.exs` asserts index 0 and 1 equal the live numbers byte for byte, and both refusals name both rows.
-- [ ] 1.2 Prove no two allocations collide and no allocation lands on a reserved port, with removal leaving the others fixed; verify `deployment/FR-228/S2`, `deployment/FR-228/S3`, `deployment/FR-094/S2`; oracle: a `stream_data` property over subsets of 0..15 in `test/host_allocation_test.exs`, plus a case that a reserved port inside a slot range fails it.
-- [ ] 1.3 Move the claim arithmetic of `LagrangeHost.Inventory.port_overlap/2` onto allocated rows and `lagrange_host_reserved_ports`, keeping its name and its property; verify `deployment/FR-206/S5`, `deployment/FR-206/S6`; oracle: the existing property in `test/host_cohost_test.exs` passes over rows from `Allocation.rows/1`, and a reserved port added inside a range refuses naming both claimants.
+- [x] 1.1 Add `LagrangeHost.Allocation.row/1` and `rows/1` with the formula from `design.md`, refusing a reused or oversized index naming the rows; verify `deployment/FR-228/S1`, `deployment/FR-228/S6`; oracle: `test/host_allocation_test.exs` asserts index 0 and 1 equal the live numbers byte for byte, and both refusals name both rows.
+- [x] 1.2 Prove no two allocations collide and no allocation lands on a reserved port, with removal leaving the others fixed; verify `deployment/FR-228/S2`, `deployment/FR-228/S3`, `deployment/FR-094/S2`; oracle: a `stream_data` property over subsets of 0..15 in `test/host_allocation_test.exs`, plus a case that a reserved port inside a slot range fails it.
+- [x] 1.3 Move the claim arithmetic of `LagrangeHost.Inventory.port_overlap/2` onto allocated rows and `lagrange_host_reserved_ports`, keeping its name and its property; verify `deployment/FR-206/S5`, `deployment/FR-206/S6`; oracle: the existing property in `test/host_cohost_test.exs` passes over rows from `Allocation.rows/1`, and a reserved port added inside a range refuses naming both claimants.
+
+Group 1 landed this interface for groups 2 to 6 to build on:
+
+- `LagrangeHost.Allocation.rows/1` takes `lagrange_tenants` and returns `{:ok, rows}` ordered by index, each row the tenant row with its numbers added (the private `row/1` holds the formula), or `{:error, text}` for a missing name, a name listed twice, an index outside 0 to 15 (it names every such row) or a reused index (it names both rows). `ports/1` lists every port a row holds.
+- `LagrangeHost.Inventory.allocation/2` reads `lagrange_tenants` from the inventory and its `group_vars/all` and returns `Allocation.rows/1`'s result, or `{:ok, []}` when the list is absent. `reserved_ports/0` reads `lagrange_host_reserved_ports` from the platform role's defaults. `port_overlap(rows, reserved)` returns `:ok` or `{:error, "A and B both claim port N"}`. `mix host.converge` runs all three before anything else. 2.2 swaps the source to `allocation.yml` and 9.1 adds the index 0 default row.
+- An allocated row uses string keys only. It is the `lagrange_host_allocation` entry in `allocation.yml` and the ledger's tenant row, byte for byte. The declared keys (`domains`, `extensions`, `serving_path`) pass through unchanged. The numbers always win over anything the row sets.
+
+```yaml
+# group_vars/all/allocation.yml, written by 2.2 under site.yml's header
+lagrange_host_allocation:            # a list ordered by index
+  - name: reelsberry
+    index: 1
+    domains: [reelsberry.example, www.reelsberry.example]
+    slots:
+      a: {port_base: 4200, dist_port: 4570}
+      b: {port_base: 4300, dist_port: 4670}
+    epmd_port: 4371
+    subid_start: 265536
+    subid_count: 65536
+    db_connections: 22
+```
+
+The design and the `FR-228` delta first gave dist ports as `4070 + 200 i`. That misses the live `4370`, so both now read `4370 + 200 i` and `4470 + 200 i`, which spans `4000` to `7470`.
 
 ## 2. The declaration and the generated files (*independent* of 3 to 6)
 
