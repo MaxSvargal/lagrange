@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Artifact do
   (`engine/FR-401`, `engine/FR-402`). The row is an envelope: what a type
   means is the pipeline's, never a column here.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

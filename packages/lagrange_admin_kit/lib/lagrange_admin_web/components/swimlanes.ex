@@ -1,5 +1,6 @@
 defmodule LagrangeAdminWeb.Swimlanes do
   @moduledoc "A run's timeline as SVG swimlanes (`admin-console/FR-028`, `FR-060`)."
+  @moduledoc tier: :public
   use LagrangeAdminWeb, :html
 
   @typedoc "Offsets are seconds from the run's first moment."

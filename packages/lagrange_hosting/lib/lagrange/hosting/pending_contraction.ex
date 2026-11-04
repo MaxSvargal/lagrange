@@ -30,6 +30,7 @@ defmodule Lagrange.Hosting.PendingContraction do
 
   As `Lagrange.Hosting.Artifact` and every other sibling in this domain.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

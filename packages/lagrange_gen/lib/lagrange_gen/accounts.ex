@@ -6,6 +6,7 @@ defmodule LagrangeGen.Accounts do
   `mix lagrange_gen.gen.organizations` to an existing one; applying them again
   changes nothing.
   """
+  @moduledoc tier: :public
 
   alias LagrangeGen.Accounts.{OwnerSources, Sources, TeamSources}
   alias LagrangeGen.{Backend, Plan, Template}

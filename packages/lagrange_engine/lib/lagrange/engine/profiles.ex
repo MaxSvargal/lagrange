@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.Profiles do
   Then the attempt picks its rung of the ladder (`agents/FR-276`), and the
   plan's cap clamps the tier and the effort last (`model-access/FR-029`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Profiles.Context
   alias Lagrange.Engine.Profiles.Defaults

@@ -33,6 +33,7 @@ defmodule Lagrange.Engine.RunEvent do
   (`LagrangeWeb.Shell.Transcript`); each emission still gets its own
   `seq`. A re-emission without the id appends.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

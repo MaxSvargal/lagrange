@@ -7,6 +7,7 @@ defmodule Gatehouse.OpenSpec.ChangeShape do
   constant path after the change was archived; anything else is a change
   someone started and did not finish, so look before deleting it.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

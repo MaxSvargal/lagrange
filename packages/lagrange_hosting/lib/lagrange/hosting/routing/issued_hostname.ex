@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.Routing.IssuedHostname do
   Platform code reads and writes it with `authorize?: false`; no policy opens
   it to anyone.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

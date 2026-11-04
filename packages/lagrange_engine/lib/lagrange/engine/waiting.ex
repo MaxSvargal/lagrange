@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Waiting do
   beside the Planner's one call (`agents/FR-325`). Nothing here fails or
   delays the stage.
   """
+  @moduledoc tier: :public
 
   require Logger
 

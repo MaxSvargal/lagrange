@@ -1,5 +1,6 @@
 defmodule Lagrange.Accounts do
   @moduledoc "The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`)."
+  @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]

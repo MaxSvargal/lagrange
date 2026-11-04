@@ -7,6 +7,7 @@ defmodule LagrangeTestKit.Owner do
   a test's overlay along the same chain. `as/2` runs one call of a process
   the application started as the test that made it.
   """
+  @moduledoc tier: :public
 
   require Logger
 

@@ -18,6 +18,7 @@ defmodule Gatehouse.OpenSpec.Ids do
   heading in the specs, the open changes and the archive, as
   `mix gatehouse.openspec.id_next` does.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

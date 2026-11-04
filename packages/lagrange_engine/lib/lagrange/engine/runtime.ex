@@ -29,6 +29,7 @@ defmodule Lagrange.Engine.Runtime do
   A run's durable state is `Lagrange.Engine.Run`; a parked run holds no
   process, and resumption starts a fresh one from the row.
   """
+  @moduledoc tier: :public
   require Logger
 
   @doc """

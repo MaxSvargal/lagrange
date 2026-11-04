@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.EmailDomainClaim do
   The token is minted by `Lagrange.ChallengeToken`, and is readable because the
   member has to publish it.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

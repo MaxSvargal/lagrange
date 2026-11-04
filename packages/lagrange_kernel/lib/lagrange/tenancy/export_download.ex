@@ -3,6 +3,7 @@ defmodule Lagrange.Tenancy.ExportDownload do
   One download of an export's archive: who, when, from which address
   (`tenancy/FR-031`).
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Tenancy,

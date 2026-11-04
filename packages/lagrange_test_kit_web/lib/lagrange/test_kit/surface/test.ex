@@ -26,6 +26,7 @@ if Mix.env() == :test do
     templates it draws. A kind with no renderer carries `suite: nil` and its
     `reason:`.
     """
+    @moduledoc tier: :extension
 
     alias LagrangeWeb.Surface.Test.Gate
 

@@ -6,6 +6,7 @@ defmodule Gatehouse.SourceRules.OutsideCalls do
   `seams:` file whose `req_through_http` row lists the exceptions; without
   `http:` the rules check nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

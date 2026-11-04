@@ -26,6 +26,7 @@ defmodule Lagrange.Hosting.Routing.Label do
   The cost is accepted, not hidden: a six-character hexadecimal word cannot be
   a label's trailing segment. `facade` is claimable; `my-facade` is not.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Checksum
 

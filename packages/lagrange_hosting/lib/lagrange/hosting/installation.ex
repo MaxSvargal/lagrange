@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Installation do
   who installed it last (`sandbox/FR-243`). Owner-scoped like
   `Lagrange.Hosting.ApplicationSecret`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

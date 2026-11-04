@@ -17,6 +17,7 @@ defmodule Lagrange.Platform.Release do
   No function here takes a password: a credential passed in would leak through
   env files, deploy logs and `ps`.
   """
+  @moduledoc tier: :public
 
   require Logger
 

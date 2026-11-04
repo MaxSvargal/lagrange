@@ -16,6 +16,7 @@ defmodule Lagrange.ModelAccess.Seed do
   a seeded row would freeze that binding against a later configuration
   change.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

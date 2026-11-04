@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `gate_pane:` live component. Mounted in isolation with a session scope, or
     routed (test only) with the scope the workspace hooks assign.
     """
+    @moduledoc tier: :public
     use Phoenix.LiveView
 
     @impl true

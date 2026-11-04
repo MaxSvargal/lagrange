@@ -4,6 +4,7 @@ defmodule Lagrange.Webhooks.Delivery do
   publisher's transaction, attempted by the `:deliver_webhook` effect, and
   replayable under its `webhook-id`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Webhooks,

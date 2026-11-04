@@ -6,6 +6,7 @@ defmodule LagrangeWeb.Format do
   Day before a named month, so it cannot be misread as month/day, and the
   month's name goes through `gettext` so a translation carries it.
   """
+  @moduledoc tier: :public
   use Gettext, backend: LagrangeWeb.Gettext
 
   @doc "A day: `26 September 2026`."

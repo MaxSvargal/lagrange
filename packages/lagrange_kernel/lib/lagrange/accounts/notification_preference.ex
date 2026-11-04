@@ -23,6 +23,7 @@ defmodule Lagrange.Accounts.NotificationPreference do
   No operator bypass, on purpose: nobody reads or writes another person's
   preferences.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

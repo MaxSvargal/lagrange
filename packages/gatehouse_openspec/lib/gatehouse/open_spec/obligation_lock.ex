@@ -10,6 +10,7 @@ defmodule Gatehouse.OpenSpec.ObligationLock do
   A requirement is keyed by its backticked id, else its `{#...}` anchor,
   else `<capability>: <title>`; a scenario by its anchor, else its title.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

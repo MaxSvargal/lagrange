@@ -12,6 +12,7 @@ defmodule Gatehouse.Graph do
   `root:` adds `Gatehouse.Graph.Tree` to the sources and checks the
   product against `Gatehouse.Graph.Surface`.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Graph.{Baseline, Contexts, References, Surface}
 

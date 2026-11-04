@@ -6,6 +6,7 @@ if Mix.env() == :test do
     engine declares, resolved against a sample run, and the four checks over
     what the person sees: `renders`, `fields`, `refusals` and `answers`.
     """
+    @moduledoc tier: :public
 
     import Phoenix.LiveViewTest, only: [render_component: 2]
 

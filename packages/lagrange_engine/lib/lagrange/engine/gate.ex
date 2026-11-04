@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.Gate do
   `rejection_disposition` records which of two things a rejection did (retry or
   terminate); it is `nil` for every gate that was not rejected.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

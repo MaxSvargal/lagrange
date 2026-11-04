@@ -7,6 +7,7 @@ defmodule Lagrange.Engine.RunArchive do
   one event per line in `seq` order. It is written and read back by size before
   any row changes; a run whose archive cannot be written stays as it was.
   """
+  @moduledoc tier: :public
   alias Lagrange.Engine
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunArchive.Lines

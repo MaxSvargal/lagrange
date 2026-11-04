@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.Transitions do
   failure as "this gate is not open" while the gate was open, so this returns
   `false` for anything it does not recognise.
   """
+  @moduledoc tier: :public
 
   @doc """
   True when `reason` is a transition refused because the row had already moved.

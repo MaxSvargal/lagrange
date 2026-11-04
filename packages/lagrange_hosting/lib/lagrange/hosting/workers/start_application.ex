@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
   ends (`sandbox/FR-285`). A visitor's wake runs at priority 1, a boot
   recovery's at 3.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_app_start,
     max_attempts: 1,

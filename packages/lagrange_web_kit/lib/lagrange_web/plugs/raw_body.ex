@@ -5,6 +5,7 @@ defmodule LagrangeWeb.Plugs.RawBody do
   request's idempotency fingerprint covers. The raw body is kept in
   `conn.assigns.raw_body` for those paths only.
   """
+  @moduledoc tier: :public
   @webhook_prefix "/billing/webhooks/"
   @api_prefix "/api/v1/"
   @inbound_prefix "/webhooks/"

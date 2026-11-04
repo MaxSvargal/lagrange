@@ -16,6 +16,7 @@ defmodule Lagrange.Extension do
   only when the product holds `name`: the product declares it under
   `capabilities`, or a registered extension `provides/0` it.
   """
+  @moduledoc tier: :extension
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   @type gated(entry) :: entry | {:capability, atom(), entry}

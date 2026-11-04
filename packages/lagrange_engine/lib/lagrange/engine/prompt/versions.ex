@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Prompt.Versions do
   `{:error, reason}`, and the caller launches on the shipped text and
   records why (`agents/FR-280`).
   """
+  @moduledoc tier: :public
   use GenServer
 
   alias Lagrange.Engine.Prompt.Template

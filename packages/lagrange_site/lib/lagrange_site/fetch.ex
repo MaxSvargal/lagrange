@@ -14,6 +14,7 @@ defmodule LagrangeSite.Fetch do
   `get/2` takes an injectable `:transport`, so a refused destination can be
   attempted directly rather than only observed as unreached.
   """
+  @moduledoc tier: :public
 
   alias LagrangeSite.Address
 

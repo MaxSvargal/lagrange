@@ -9,6 +9,7 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     * `with_provider/2` -- turns a launch's `:provider` into its environment.
     * `invoke_metered/5` -- launches through a driver and meters the call.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.ModelAccess.Api
   alias Lagrange.ModelAccess.Api.TenantKey

@@ -38,6 +38,7 @@ defmodule Lagrange.Resource.Changes.RequireState do
   `transition_state`, which gives the sequential error, nor Ash's `filter/1`,
   whose `atomic/3` answers `{:ok, _}`.
   """
+  @moduledoc tier: :public
   use Ash.Resource.Change
 
   @compile {:no_warn_undefined, AshStateMachine.Info}

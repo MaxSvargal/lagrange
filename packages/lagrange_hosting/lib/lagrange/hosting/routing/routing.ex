@@ -30,6 +30,7 @@ defmodule Lagrange.Hosting.Routing do
   from the proxy's actual store with no way to correct it, since the platform
   does not control issuance.
   """
+  @moduledoc tier: :public
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do

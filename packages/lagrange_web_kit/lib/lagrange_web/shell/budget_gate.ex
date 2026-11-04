@@ -7,6 +7,7 @@ defmodule LagrangeWeb.Shell.BudgetGate do
   left that limit (`limit: :limit_left`) it offers the continue again. The paths and the moment's
   wording come from the product.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

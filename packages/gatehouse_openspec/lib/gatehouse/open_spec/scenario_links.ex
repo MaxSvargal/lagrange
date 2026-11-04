@@ -5,6 +5,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   trees and their `source_dirs:` as text; nothing is compiled. A scenario
   no test keys yet may take a row in the `unlinked:` baseline.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

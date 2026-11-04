@@ -8,6 +8,7 @@ defmodule Lagrange.Billing.Subscription do
   `subscription_ref`. The row has no foreign key to its tenant and remains
   after the tenant is removed (`tenancy/FR-014`).
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Billing,

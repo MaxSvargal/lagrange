@@ -44,6 +44,7 @@ defmodule Lagrange.Engine.Roles.Model do
   repeating); with an unreadable registry it is the same, and the manifest
   says so.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

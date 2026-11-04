@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.Routing.ProjectLabel do
   hostname and keeps the label, so recreating it reclaims the address a
   builder already shared. The label is released with the project.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

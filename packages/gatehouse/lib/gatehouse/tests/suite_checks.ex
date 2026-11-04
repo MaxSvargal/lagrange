@@ -7,6 +7,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
   `unkeyed N`, `quarantine N`) and a row there no check reads
   (`testing/FR-303`). A tree is `dir/test`.
   """
+  @moduledoc tier: :public
 
   @checks [:overlap, :sync, :private, :stale]
   @ceiling_keys ~w(lines sync unkeyed quarantine wall polls)

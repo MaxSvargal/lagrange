@@ -4,6 +4,7 @@ defmodule Lagrange.ModelAccess.Images.Gemini do
   the credential is `config :lagrange_model_access, __MODULE__, api_key:`, and
   every call goes through `Lagrange.Http` under the `:image_generation` port.
   """
+  @moduledoc tier: :public
 
   alias LagrangeMedia.Providers.Gemini
 

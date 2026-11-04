@@ -9,6 +9,7 @@ defmodule Lagrange.Operators.Validations.HouseWorkOnly do
   `field:` names the attribute holding the tenant: `tenant_id` on an agent
   run, `owner_ref` (the tenant id as a string) on a deployment.
   """
+  @moduledoc tier: :public
   use Ash.Resource.Validation
 
   alias Lagrange.Operators.Operator

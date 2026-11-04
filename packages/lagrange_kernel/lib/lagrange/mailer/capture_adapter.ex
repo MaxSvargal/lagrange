@@ -17,6 +17,7 @@ defmodule Lagrange.Mailer.CaptureAdapter do
   It lives under `lib/` because a product's web tests deliver identity mail
   too, and its core app's `test/support` is not on that app's load path.
   """
+  @moduledoc tier: :public
 
   use Swoosh.Adapter, required_config: []
 

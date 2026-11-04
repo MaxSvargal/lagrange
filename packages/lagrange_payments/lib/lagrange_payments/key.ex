@@ -5,6 +5,7 @@ defmodule LagrangePayments.Key do
   `rk_test_` are test, and anything else is not a secret key: never used to
   call Stripe, and never shown as live or as test.
   """
+  @moduledoc tier: :public
 
   @type mode :: :live | :test | :not_a_secret_key
   @type looks_like :: :publishable_key | :webhook_secret | :unknown

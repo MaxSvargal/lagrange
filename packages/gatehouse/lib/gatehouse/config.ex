@@ -5,6 +5,7 @@ defmodule Gatehouse.Config do
   module under `extensions:` implements `Gatehouse.Config.Section`, adds its
   key and validates its own section.
   """
+  @moduledoc tier: :public
 
   @file_name ".gatehouse.exs"
   @keys [

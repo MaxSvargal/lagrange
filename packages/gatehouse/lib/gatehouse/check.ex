@@ -4,6 +4,7 @@ defmodule Gatehouse.Check do
   the root. A check whose `blocking?/0` is `false` only advises: its findings
   print and its step passes, unless a finding is `blocking: true`.
   """
+  @moduledoc tier: :extension
 
   @callback findings(root :: Path.t()) :: [Gatehouse.Finding.t()]
   @callback blocking?() :: boolean()
@@ -19,6 +20,7 @@ end
 
 defmodule Gatehouse.Finding do
   @moduledoc "One finding of a check: its rule, file, line and message."
+  @moduledoc tier: :public
   defstruct [:rule, :file, :line, :message, blocking: false]
 
   @type t :: %__MODULE__{

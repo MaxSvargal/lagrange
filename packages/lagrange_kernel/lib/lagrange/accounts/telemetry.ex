@@ -30,6 +30,7 @@ defmodule Lagrange.Accounts.Telemetry do
   `Lagrange.Accounts.Binding.bind/2`, which reruns on every mount and reconnect;
   binding refusals do fire from `bind/2`.
   """
+  @moduledoc tier: :public
 
   @prefix [:lagrange, :accounts]
 

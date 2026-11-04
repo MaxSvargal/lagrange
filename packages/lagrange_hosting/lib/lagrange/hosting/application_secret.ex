@@ -44,6 +44,7 @@ defmodule Lagrange.Hosting.ApplicationSecret do
   weaker guarantee, which is why its tests assert the refusal
   directly.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

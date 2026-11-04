@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Shell.Suggestions do
   engine's actions, each firing its own control's event, then the agent's
   sentences, each with an edit control. A model's words are text only.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

@@ -23,6 +23,7 @@ defmodule Lagrange.Scope do
   Omitting it raises `Ash.Error.Invalid` because the resource requires a
   tenant; that raise is the enforcement.
   """
+  @moduledoc tier: :public
 
   use Boundary, check: [in: false, out: false]
 

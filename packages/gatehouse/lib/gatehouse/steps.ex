@@ -6,6 +6,7 @@ defmodule Gatehouse.Steps do
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules` and
   `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Step
 

@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Shell.Live.Routes do
   product writes. A message is looked up by its tag: a tuple's first element,
   a struct's module, or the atom itself.
   """
+  @moduledoc tier: :public
 
   @doc "The module `routes` names for the press `event`."
   @spec event(map(), String.t()) :: {:ok, module()} | :error

@@ -10,7 +10,8 @@
 
 - [x] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
   {no-behavior: a table, sort.tsv, and its rules in design.md D6}
-- [ ] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
+- [x] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
+  {no-behavior: `tag.exs` adds 546 tags to 542 files and checks each promoted module reads at its tier; every tier it writes is the one the module had, so the 25 snapshots match unchanged}
 
 ## 3. Facade
 

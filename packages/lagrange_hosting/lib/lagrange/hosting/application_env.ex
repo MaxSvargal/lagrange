@@ -20,6 +20,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   world-readable argv, where a transcript can capture it. Every log line below
   names the project or the environment, never a secret.
   """
+  @moduledoc tier: :public
   require Ash.Query
   require Logger
 

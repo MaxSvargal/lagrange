@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Cancellation do
   Four members of a closed set, so a Studio view can tell *you stopped this*
   from *your account was suspended*.
   """
+  @moduledoc tier: :public
 
   require Logger
 

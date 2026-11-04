@@ -9,6 +9,7 @@ defmodule Gatehouse.Tests.Repeat do
   free values for) and `:env` (added to each run and to the reruns that
   settle a differing test).
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.{Affected, Closure, Lanes, Store, SuiteChecks}
 

@@ -7,6 +7,7 @@ if Mix.env() == :test do
     `:gate`, waits on a `:signal` or a `:timer`, or reached the bound role of
     `{:until, role}` (nil when it was not driven).
     """
+    @moduledoc tier: :public
 
     alias Lagrange.Engine
     alias Lagrange.Engine.Check.Verdict

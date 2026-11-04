@@ -44,6 +44,7 @@ defmodule LagrangeWeb.AssetController do
   streamed from the store; a range past the end is `416`. Every answer is
   streamed, so an object of any size is served without holding it.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :controller
 
   alias Lagrange.Assets

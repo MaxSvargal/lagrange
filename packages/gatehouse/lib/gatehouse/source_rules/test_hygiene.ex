@@ -14,6 +14,7 @@ defmodule Gatehouse.SourceRules.TestHygiene do
   `practices:`, the doc each refusal links; and `since:`, the change a seeded
   ceiling row names. Without `hygiene:` the rules check nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

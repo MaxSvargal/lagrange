@@ -5,6 +5,7 @@ defmodule LagrangeGen.Mounts do
   per-row form inside the element that renders each row, a create directly
   before the list, and at the end of the page when the page lists none.
   """
+  @moduledoc tier: :public
 
   alias LagrangeGen.Forms
   alias LagrangeApp.Naming

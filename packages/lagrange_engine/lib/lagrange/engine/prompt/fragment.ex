@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.Prompt.Fragment do
   and skeleton (handed in as `{{ keys }}`), the tools' names and input
   schemas, and which variables a template may read.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles

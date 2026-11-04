@@ -22,6 +22,7 @@ defmodule LagrangeWeb.Shell.Type do
   pins size and weight, never colour, which the surface chooses.
   `font-semibold` compiles to nothing.
   """
+  @moduledoc tier: :public
 
   @typedoc "A rank in the Studio type hierarchy."
   @type step ::

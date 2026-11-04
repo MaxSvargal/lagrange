@@ -7,6 +7,7 @@ defmodule Lagrange.Storage.Extension do
   migrations, the repository guard as a boot check (`platform/FR-068`), and a
   warning per config key still under `:lagrange_platform`.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Extension
 
   @impl Lagrange.Extension

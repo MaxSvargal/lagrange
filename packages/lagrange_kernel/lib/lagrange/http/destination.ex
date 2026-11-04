@@ -19,6 +19,7 @@ defmodule Lagrange.Http.Destination do
   `config :lagrange_kernel, Lagrange.Http.Destination, resolver:`, so a refused address can
   be attempted directly rather than only observed as absent.
   """
+  @moduledoc tier: :public
 
   # Guard-safe `band/2` for the IPv6 prefix masks below.
   import Bitwise, only: [band: 2]

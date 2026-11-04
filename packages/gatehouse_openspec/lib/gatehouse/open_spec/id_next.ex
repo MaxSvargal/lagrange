@@ -8,6 +8,7 @@ defmodule Gatehouse.OpenSpec.IdNext do
   two authors asking at once get the same answer, and
   `Gatehouse.OpenSpec.Ids` catches that.
   """
+  @moduledoc tier: :public
 
   @heading_id ~r/^\#\#\#\s+Requirement:.*?`(?<ns>[a-z][a-z0-9-]*)\/FR-[0-9]/m
 

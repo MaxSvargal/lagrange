@@ -7,6 +7,7 @@ defmodule Lagrange.Operators.Checks.RecentSecondFactor do
   `Lagrange.Operators.confirm_second_factor/2` put in the operator's metadata,
   which the admin restores from its session on each mount.
   """
+  @moduledoc tier: :public
   use Ash.Policy.SimpleCheck
 
   alias Lagrange.Operators.Operator

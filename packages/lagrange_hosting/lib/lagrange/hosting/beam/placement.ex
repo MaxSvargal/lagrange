@@ -39,6 +39,7 @@ defmodule Lagrange.Hosting.Beam.Placement do
   This is a stronger isolation than the cookie alone: a node that
   never starts distribution cannot connect to anything whatever cookie it holds.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

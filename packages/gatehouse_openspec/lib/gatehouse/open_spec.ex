@@ -28,6 +28,7 @@ defmodule Gatehouse.OpenSpec do
     of contract tests filed outside their change, and those let stand.
   * `mutate` -- the command a survivor's task names.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Config.Section
   @behaviour Gatehouse.Check

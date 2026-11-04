@@ -14,6 +14,7 @@ defmodule Lagrange.ModelAccess.Images do
       what is made;
     * `:objects` -- options for `Lagrange.Storage.Objects`.
   """
+  @moduledoc tier: :public
 
   require Logger
 

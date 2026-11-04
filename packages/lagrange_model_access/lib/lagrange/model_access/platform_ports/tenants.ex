@@ -5,6 +5,7 @@ defmodule Lagrange.Platform.Ports.Tenants do
   to the product's `hooks: [run_failure: module]`, whose `notify/1` queues
   the message; with none it is logged.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Lagrange.Engine.Tenants

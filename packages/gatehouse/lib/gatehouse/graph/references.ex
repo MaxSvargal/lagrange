@@ -4,6 +4,7 @@ defmodule Gatehouse.Graph.References do
   AST so docs, comments and strings never count (`verification/FR-067`),
   and the modules a file defines.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.SourceCache
 

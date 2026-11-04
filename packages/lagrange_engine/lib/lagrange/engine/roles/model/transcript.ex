@@ -36,6 +36,7 @@ defmodule Lagrange.Engine.Roles.Model.Transcript do
   Their warnings are tagged with the run here, once per event and on the
   `after` flush, since `Logger.metadata/1` is process-local.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Roles.Model.Harness

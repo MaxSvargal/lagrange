@@ -15,6 +15,7 @@ defmodule Lagrange.Mailer.UnisenderGo.Credential do
   why a send failed: a transport error carries the request headers, and an
   unredacted one in `oban_jobs` would leak the key.
   """
+  @moduledoc tier: :public
 
   @typedoc "What a caller may hold: the key, or the fact that there is none."
   @type t :: {:ok, String.t()} | :error

@@ -8,6 +8,7 @@ defmodule LagrangeWeb.Shell.Declarations do
   `DeclarationMessages` holds each as a literal
   `mix gettext.extract` finds; a label with no translation reads as declared.
   """
+  @moduledoc tier: :public
   use Gettext, backend: LagrangeWeb.Gettext
 
   alias Lagrange.Engine.Pipeline.Info

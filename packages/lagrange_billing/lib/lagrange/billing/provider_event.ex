@@ -6,6 +6,7 @@ defmodule Lagrange.Billing.ProviderEvent do
   Not tenant-scoped: it was stored before its customer was resolved to a
   tenant. `tenant_id` is a column the admin filters on.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Billing,

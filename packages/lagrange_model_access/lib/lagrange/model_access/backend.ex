@@ -17,6 +17,7 @@ defmodule Lagrange.ModelAccess.Backend do
   `unavailable/3` return an `Availability`, a provider's mid-run refusal a
   `Refusal`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Provenance

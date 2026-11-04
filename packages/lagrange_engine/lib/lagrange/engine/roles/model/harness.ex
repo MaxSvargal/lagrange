@@ -29,6 +29,7 @@ defmodule Lagrange.Engine.Roles.Model.Harness do
   `Lagrange.ModelAccess.Cli.Stream.emit/2` reaps the child of a raising callback,
   so every path here ends `:ok` and logs.
   """
+  @moduledoc tier: :public
 
   require Logger
 

@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.ClientError do
   canvas item it placed, never from the report's body
   (`LagrangeWeb.Shell.Live.ErrorPane`).
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

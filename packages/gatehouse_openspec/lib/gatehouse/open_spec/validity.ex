@@ -8,6 +8,7 @@ defmodule Gatehouse.OpenSpec.Validity do
   a ratchet: an entry that validates again is itself a finding. A command that
   cannot run is a finding too, since nothing was validated (`testing/FR-924`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

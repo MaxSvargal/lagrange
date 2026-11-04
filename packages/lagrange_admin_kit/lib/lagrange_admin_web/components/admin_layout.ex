@@ -4,6 +4,7 @@ defmodule LagrangeAdminWeb.AdminLayout do
   `LagrangeAdminWeb.Pages`, and the step-up prompt. It holds no route
   references, so a screen using it does not recompile with the router.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   import LagrangeAdminWeb.CoreComponents

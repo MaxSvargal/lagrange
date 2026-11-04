@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.Declaration do
   entry, becomes a finding naming its line; the well-formed entries are
   returned beside them. `reconcile/3` makes the project match the file.
   """
+  @moduledoc tier: :public
   require Logger
 
   alias Lagrange.Hosting

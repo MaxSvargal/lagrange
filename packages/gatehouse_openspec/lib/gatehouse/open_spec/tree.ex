@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec.Tree do
   * `archived_deltas` -- `changes/archive/*/specs/*/spec.md`, as
     `{change, path, body}`, oldest first.
   """
+  @moduledoc tier: :public
 
   defstruct root: ".",
             dir: "openspec",

@@ -8,6 +8,7 @@ defmodule Lagrange.Owner do
   environment, the chain is the calling process and its `$callers`, and
   there is no owner.
   """
+  @moduledoc tier: :public
 
   use Boundary, check: [in: false, out: false]
 

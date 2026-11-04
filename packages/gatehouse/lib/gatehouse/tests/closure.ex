@@ -14,6 +14,7 @@ defmodule Gatehouse.Tests.Closure do
   place of reading the ports file and the test configuration, and
   `settings:` in place of reading `.gatehouse.exs`.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.Settings
 

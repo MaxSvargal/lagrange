@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Profiles.Loader do
   `context/2` is the one read a launch makes: the current layers that may
   apply to its subject, the tier bindings, and its plan's cap.
   """
+  @moduledoc tier: :public
 
   require Logger
 

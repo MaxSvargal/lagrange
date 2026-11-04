@@ -13,6 +13,7 @@ defmodule LagrangeWeb.FrontDoorAuthOverrides do
   sit on the submit's line. `ml-auto` keeps the submit at the end when the
   slot is empty.
   """
+  @moduledoc tier: :public
   use AshAuthentication.Phoenix.Overrides
 
   alias AshAuthentication.Phoenix.Components

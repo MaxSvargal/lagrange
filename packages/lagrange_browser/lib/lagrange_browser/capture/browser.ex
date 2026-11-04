@@ -30,6 +30,7 @@ defmodule LagrangeBrowser.Capture.Browser do
   past which it writes the page with what it holds; `cut_short` in the
   snapshot names the steps it stopped, and is logged.
   """
+  @moduledoc tier: :extension
 
   require Logger
 

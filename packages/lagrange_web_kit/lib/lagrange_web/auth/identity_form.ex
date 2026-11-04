@@ -18,6 +18,7 @@ defmodule LagrangeWeb.Auth.IdentityForm do
   A sign-in or registration is counted by `LagrangeWeb.Auth.Throttle` first,
   against the `client` source the parent passes.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :live_component
 
   alias AshAuthentication.Phoenix.Components.Password

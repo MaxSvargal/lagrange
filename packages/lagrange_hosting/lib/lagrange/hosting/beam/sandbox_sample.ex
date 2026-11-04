@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Beam.SandboxSample do
   `Lagrange.Hosting.Beam.Placements` reserves from the last seven. Platform-only,
   like `Gateway`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

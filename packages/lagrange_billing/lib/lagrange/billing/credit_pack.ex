@@ -7,6 +7,7 @@ defmodule Lagrange.Billing.CreditPack do
   The seed writes a pack only when its key is new, so an operator's edit
   outlives a deploy.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Billing,

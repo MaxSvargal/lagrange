@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.StageTools do
 
   A worker killed outright leaves a grant the run's next stage clears before its own.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles.Resolved

@@ -6,6 +6,7 @@ defmodule Gatehouse.OpenSpec.SpecBytes do
   `Gatehouse.DocRules.read_bytes/1` reads them; with no `bytes:` setting
   the check finds nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

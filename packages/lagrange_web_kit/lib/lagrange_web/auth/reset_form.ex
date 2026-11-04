@@ -16,6 +16,7 @@ defmodule LagrangeWeb.Auth.ResetForm do
   holds back, counted by address and the `client` source the parent passes, or one
   that could not be queued, is answered differently.
   """
+  @moduledoc tier: :public
 
   use LagrangeWeb, :live_component
 

@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.Membership do
   the one caller that asks it about a session. Reads are self-only; actions
   with no policy are refused except to the platform-operator bypass.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

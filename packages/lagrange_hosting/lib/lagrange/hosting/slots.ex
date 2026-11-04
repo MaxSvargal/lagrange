@@ -24,6 +24,7 @@ defmodule Lagrange.Hosting.Slots do
   of a development sandbox and of any environment never published through
   this mechanism.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Storage.Workspace.Session
 

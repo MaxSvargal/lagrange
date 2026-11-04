@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.Registry do
   ⚠️ An empty registry refuses every sandbox, which at the log looks the
   same as a mechanism correctly refusing on a host that cannot confine.
   """
+  @moduledoc tier: :public
 
   @doc """
   The mechanism module backing `target_stack`.

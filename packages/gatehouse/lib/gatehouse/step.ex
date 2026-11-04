@@ -13,6 +13,7 @@ defmodule Gatehouse.Step do
   gatehouse.fix` runs; `{:command, command}`, one a person decides to run; or
   `{:edit, text}`, where to edit and what to put there.
   """
+  @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
   defstruct [
     :name,

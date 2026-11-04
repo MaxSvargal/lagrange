@@ -1,5 +1,6 @@
 defmodule Lagrange.Billing.OrderNumbers do
   @moduledoc "`LagrangePayments.OrderNumbers` over `Lagrange.Billing.OrderNumber`."
+  @moduledoc tier: :public
 
   @behaviour LagrangePayments.OrderNumbers
 

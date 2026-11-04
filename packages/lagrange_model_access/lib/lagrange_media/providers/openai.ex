@@ -13,6 +13,7 @@ defmodule LagrangeMedia.Providers.OpenAI do
   taking those options and answering `{:ok, response}` for a 2xx, or
   `{:error, %{kind:, status:}}`.
   """
+  @moduledoc tier: :public
 
   @behaviour LagrangeMedia.Provider
 

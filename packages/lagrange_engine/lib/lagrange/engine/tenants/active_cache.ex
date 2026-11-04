@@ -8,6 +8,7 @@ defmodule Lagrange.Engine.Tenants.ActiveCache do
   `config :lagrange_engine, Lagrange.Engine.Tenants.ActiveCache, ttl_ms: 0` reads
   on every call; so does a node that does not start the table.
   """
+  @moduledoc tier: :public
   use GenServer
 
   @table __MODULE__

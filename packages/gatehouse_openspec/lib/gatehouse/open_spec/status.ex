@@ -8,6 +8,7 @@ defmodule Gatehouse.OpenSpec.Status do
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

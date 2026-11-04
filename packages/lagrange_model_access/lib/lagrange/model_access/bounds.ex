@@ -18,6 +18,7 @@ defmodule Lagrange.ModelAccess.Bounds do
   on it, `Lagrange.Engine.Run.default_stale_before/0` among them; give a build
   room via the ceiling.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Role
 

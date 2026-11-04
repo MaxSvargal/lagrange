@@ -3,6 +3,7 @@ defmodule Lagrange.ModelAccess.EngineModels do
   `Lagrange.Engine.Models` over the model catalogue, the environment's pins and
   the published tier bindings and plan caps (`engine/FR-441`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Engine.Models
 
   alias Lagrange.ModelAccess.Bounds

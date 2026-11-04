@@ -28,6 +28,7 @@ defmodule LagrangeWeb.Shell.Tiers do
   no warning. So `@utilities` holds finished strings, and `at/2` raises on an
   unknown pair.
   """
+  @moduledoc tier: :public
 
   @typedoc "A width tier on the Studio surface."
   @type tier :: :columns | :inspector

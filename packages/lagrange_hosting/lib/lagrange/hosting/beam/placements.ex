@@ -19,6 +19,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   `admit/2` places it on the local gateway only, waiting there for room
   (`sandbox/FR-283`).
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

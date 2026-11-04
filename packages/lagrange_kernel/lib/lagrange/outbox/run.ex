@@ -6,6 +6,7 @@ defmodule Lagrange.Outbox.Run do
   days, 30 by default (`platform/FR-026`); discarded runs stay until an
   operator acts on them.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Outbox,
     data_layer: AshPostgres.DataLayer,

@@ -20,6 +20,7 @@ defmodule LagrangeWeb.Shell.Router do
   extension the product registers, at the paths its `routes/0` declares
   (`web-shell/FR-410`).
   """
+  @moduledoc tier: :public
 
   @groups [:auth, :organizations, :invitations]
   @library_overrides AshAuthentication.Phoenix.Overrides.Default

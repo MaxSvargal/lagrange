@@ -12,6 +12,7 @@ defmodule Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail do
   It takes values, not a registry row;
   `Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker` reads the row.
   """
+  @moduledoc tier: :public
   import Swoosh.Email
 
   alias Lagrange.Accounts.MailLayout

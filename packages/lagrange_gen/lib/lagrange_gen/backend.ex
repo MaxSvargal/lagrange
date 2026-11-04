@@ -6,6 +6,7 @@ defmodule LagrangeGen.Backend do
   materializer applies them to a fresh tree and `mix lagrange_gen.gen.backend`
   to an existing one, so both write the same bytes.
   """
+  @moduledoc tier: :public
 
   @type edit ::
           {:insert, Path.t(), String.t(), String.t() | Regex.t(), String.t()}

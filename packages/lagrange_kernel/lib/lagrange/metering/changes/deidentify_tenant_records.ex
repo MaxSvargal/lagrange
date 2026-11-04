@@ -26,6 +26,7 @@ defmodule Lagrange.Metering.Changes.DeidentifyTenantRecords do
   rewrite runs once the transaction has committed, for a unit that landed
   between the first rewrite and the commit.
   """
+  @moduledoc tier: :public
   require Ash.Query
 
   alias Lagrange.Metering.AccountingGap

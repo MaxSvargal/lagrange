@@ -43,6 +43,7 @@ defmodule Lagrange.Hosting.ReapStorage do
   database is still a credential, so it is its own kind on the same grace
   period. A database with no role grants nothing: it is reported, never ledgered.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 3
 
   import Ecto.Query, only: [from: 2]

@@ -7,6 +7,7 @@ defmodule Lagrange.Verification.Runtime do
   `[:lagrange, :verification, :violated]` and hands the violation to the
   configured recorder, and the caller's work goes on.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 

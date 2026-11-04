@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Escalation do
   its trigger in words. An entry marked `"suppressed"` was written before
   the planner's switch was retired and is read as not escalated.
   """
+  @moduledoc tier: :public
 
   require Logger
 

@@ -6,6 +6,7 @@ defmodule Gatehouse.Gates do
   come from `gates:` in `.gatehouse.exs`, a `Gatehouse.Gate` module or a
   keyword of built-in steps (`Gatehouse.Steps`).
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.{Config, Result, Step}
 

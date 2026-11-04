@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
   Executor recordings older than the window go too (`agents/FR-422`), except
   those of a `record` replay's runs, which a golden set version names.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :stages, max_attempts: 3
 
   import Ecto.Query

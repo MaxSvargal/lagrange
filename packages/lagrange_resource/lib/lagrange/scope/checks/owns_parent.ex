@@ -21,6 +21,7 @@ defmodule Lagrange.Scope.Checks.OwnsParent do
   ⚠️ Load-bearing: rows are policy-isolated, so this keeps one tenant's rows
   off another tenant's parent.
   """
+  @moduledoc tier: :public
   use Ash.Policy.SimpleCheck
 
   alias Lagrange.Scope.Checks

@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.Publish.Steps do
   it. A step reads its run from `load/1` and leaves `snapshot/1`, so each
   can run in its own job.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting
   alias Lagrange.Hosting.Credentials
