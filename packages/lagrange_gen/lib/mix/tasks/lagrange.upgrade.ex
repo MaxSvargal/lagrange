@@ -216,10 +216,17 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
            |> Enum.reverse()
            |> Enum.filter(&String.starts_with?(&1, ~s({"steps"))),
          {:ok, %{"steps" => steps}} <- JSON.decode(line) do
-      for step <- steps, do: Map.new(step, fn {key, value} -> {String.to_atom(key), value} end)
+      for step <- steps, do: Map.new(step, fn {key, value} -> {known(key), value} end)
     else
       _other -> nil
     end
+  end
+
+  # A key the child's report adds that this task does not know stays a string.
+  defp known(key) do
+    String.to_existing_atom(key)
+  rescue
+    ArgumentError -> key
   end
 
   defp follow_lock(ref) do
