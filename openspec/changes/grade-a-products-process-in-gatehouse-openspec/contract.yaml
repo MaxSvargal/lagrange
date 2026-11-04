@@ -16,9 +16,6 @@ scenarios:
   - id: verification/FR-992/S1
     test: test/gatehouse/open_spec/contract_base_snapshot_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-992/S2
-    test: test/gatehouse/open_spec/contract_base_snapshot_test.exs
-    app: gatehouse_openspec
   - id: verification/FR-993/S1
     test: test/gatehouse/open_spec/contract_gate_mode_test.exs
     app: gatehouse_openspec

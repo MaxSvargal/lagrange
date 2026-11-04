@@ -26,35 +26,36 @@ reasons too. The trigger is the change's status on the base.
   loop for each approved change whose every `depends_on` is archived on
   the base. Blast radius does not decide whether the watch starts a
   change, only how it is finished (`coding-loop/FR-019`, `FR-020`).
+- **Small changes in one package run as a line**: one worktree, one
+  `deps` and `_build`, each change on its own branch with its own
+  sessions, review and landing (`coding-loop/FR-038`).
 - **Parallel work follows locks derived from the contracts**
-  (`verification/FR-1018`): one loop at a time changes a resource's shape,
-  and at most two `critical` loops write the same resource. `stream:` only
+  (`verification/FR-1025`): one loop at a time changes a resource's shape.
+  `stream:` only
   groups; `exclusive: true` stays as a person's override. `status` names
   the lock each waiting change waits on.
 - **The loop plans drafts.** The watch starts a plan run for a draft on the
   base that is not planned (`verification/FR-1011`), or that carries
-  `plan: ready`. The planner writes only design, tasks and contract; the
-  runner grades them and brings them to the base. The change stays a
-  draft.
+  `plan: ready`. The plan run is a coder run whose check allows only
+  design, tasks and contract; the runner grades them and brings them to
+  the base. The change stays a draft.
 - **A person approves by name** with `mix gatehouse.openspec.approve`
   (`verification/FR-1008`), or through the loop's MCP tool calling it. The
   next watch starts what was approved.
-- **When nothing can start, the loop says so once and does useful idle
-  work.** It sends one digest through `on_wait`: open asks and change
-  requests, drafts waiting for approval with their `review.md`, and
-  approved changes that wait with the reason. Then it runs the product's
-  `on_idle` commands, each in its own worktree, and a steward turns their
-  findings into maintenance drafts: a proposal and tasks, no specs, no
-  contract, bounded by how many are open, how many a person closed, and
-  tokens.
-- **An agent reviews each planned draft's specification before
-  approval**, and its findings land in the change's `review.md`.
+- **When nothing can start, the loop says so once.** It sends one digest
+  per base commit through `on_wait`, holding what `status`'s inbox holds:
+  open asks and change requests, drafts waiting for approval, and
+  approved changes that wait with the reason.
+- **`roadmap`** passes `mix gatehouse.openspec.roadmap --json` through to
+  a chat (`coding-loop/FR-039`).
+- **Deferred:** `on_idle` chores and the steward, the spec review before
+  approval (`coding-loop/FR-027`), and shared write locks for `critical`
+  changes; see the design's Deferred section.
 
 ## Non-Goals
 
 - A trigger on push, a hook in the remote, or a webhook.
-- A planner that writes or edits a proposal or specs, or a steward that
-  writes specs.
+- A plan run that writes or edits a proposal or specs.
 - Approving from an agent's judgment (`verification/FR-1009`). Approval of
   maintenance by a person's standing rule is
   `approve-small-work-by-a-standing-rule`.
@@ -69,15 +70,14 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`,
-  `coding-loop/FR-025` and `coding-loop/FR-027`.
+  `coding-loop/FR-025`, `coding-loop/FR-038` and `coding-loop/FR-039`.
 
 ## Impact
 
-- `packages/lagrange_loop`: the watch and its lock table, the planner role
-  and its flow, the idle digest, the steward, the spec reviewer, `plan`,
-  `close` and `watch` mix tasks, MCP tools `plan`, `approve` and
-  `watch status`; `loop:` keys `critical_writers`, `minimal_schema`,
-  `steward_open`, `steward_misses`, `steward_tokens` and `finish: [shape:]`.
+- `packages/lagrange_loop`: the watch and its lock table, lines, the
+  plan run, the waiting digest, `plan`, `watch` and `roadmap` mix tasks,
+  MCP tools `plan`, `approve`, `roadmap` and `watch status`; `loop:` keys
+  `line_tasks` and `finish: [shape:]`.
 - `packages/gatehouse_openspec`: none here; the locks come from
   `infer-dependencies-from-contracts`.
 
@@ -85,7 +85,8 @@ None.
 
 - RESHER: its 82 drafts already hold design, tasks and contract, so the
   watch plans none until a new draft lands; its owner approves a wave with
-  one command, and its roadmap's register rules become locks read from the
-  contracts. Cost: `writes:` added to the contracts of the critical
-  changes. Escape hatch: do not run the watch.
+  one command, and its roadmap's shape rules become locks read from the
+  contracts; its register rules stay as a person's `exclusive:` until
+  shared write locks are built. Cost: none beyond accurate `resources:`
+  operations. Escape hatch: do not run the watch.
 - axonn, Reelsberry. Cost: none until they adopt the package.

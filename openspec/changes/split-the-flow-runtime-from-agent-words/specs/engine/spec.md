@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `engine/FR-549` — a flow with no model step takes process defaults
+### Requirement: `engine/FR-562` — a flow with no model step takes process defaults
 
 A flow that declares no step with the `:model` executor and no `model`
 section SHALL compile as if it declared `conversation(false)` and
@@ -11,20 +11,20 @@ default. A flow with a model step SHALL keep the defaults it has today. Two
 flows that resolve to the same pipeline name SHALL fail compilation naming
 both modules.
 
-#### Scenario: a model-free flow needs no agent options {#engine/FR-549/S1}
+#### Scenario: a model-free flow needs no agent options {#engine/FR-562/S1}
 - **GIVEN** a flow module `Shop.ReferenceCapture` with one step whose `run` is a module and no `pipeline_name`, `conversation` or `capacity`
 - **WHEN** a run of it is admitted
 - **THEN** the run belongs to no thread, takes no tenant model slot, and records the pipeline `:reference_capture`
 
-#### Scenario: a flow with a model step keeps the conversation {#engine/FR-549/S2}
+#### Scenario: a flow with a model step keeps the conversation {#engine/FR-562/S2}
 - **WHEN** a flow declares one step with the `:model` executor and no `conversation`
 - **THEN** its runs belong to a thread and take a tenant slot, as before
 
-#### Scenario: an explicit option wins {#engine/FR-549/S3}
+#### Scenario: an explicit option wins {#engine/FR-562/S3}
 - **WHEN** a model-free flow declares `conversation(true)`
 - **THEN** its runs belong to a thread
 
-### Requirement: `engine/FR-550` — a flow's run reads in flow words
+### Requirement: `engine/FR-563` — a flow's run reads in flow words
 
 `Lagrange.Engine.Flow.status/2` SHALL return, for a run of a flow that the
 caller's scope can read, its
@@ -34,32 +34,14 @@ payload a flow run publishes SHALL carry a `step` key with the step name.
 For one release after this change lands, those payloads SHALL also carry
 the `stage` and `role` keys they carry today, with the same value.
 
-#### Scenario: a person sees the step, not the stage {#engine/FR-550/S1}
+#### Scenario: a person sees the step, not the stage {#engine/FR-563/S1}
 - **GIVEN** a run of a flow paused on the `:approved` step's ask
 - **WHEN** `Flow.status/2` reads it
 - **THEN** it answers `step: :approved` and one open ask on `:approved`, and names no stage or role
 
-#### Scenario: old subscribers keep working for one release {#engine/FR-550/S2}
+#### Scenario: old subscribers keep working for one release {#engine/FR-563/S2}
 - **WHEN** a flow run moves to its next step
 - **THEN** the published payload carries `step`, `stage` and `role` with the same step name
-
-### Requirement: `engine/FR-551` — a flow that waits for nothing is flagged as a Reactor
-
-A flow whose every step is `pure` or runs an `{:action, resource, action}`
-executor, that declares no `ask`, no `wait`, no `:model` step and no `branch`
-step, SHALL compile with a warning that names the flow and its
-steps and says a `Reactor` fits an operation that finishes in one call. A
-flow that declares `reactor_boundary: :accepted` with a reason SHALL compile
-without the warning, and `mix lagrange.flows` SHALL list it with that
-reason.
-
-#### Scenario: a straight chain of actions is flagged {#engine/FR-551/S1}
-- **WHEN** a flow declares three steps, each running an Ash action, with no ask and one `next` each
-- **THEN** compilation warns naming the flow and the three steps
-
-#### Scenario: a flow that waits on a person is not flagged {#engine/FR-551/S2}
-- **WHEN** the same flow adds an `ask` on its second step
-- **THEN** compilation gives no warning
 
 ### Requirement: `engine/FR-557` — a run names its subject
 
@@ -98,14 +80,12 @@ SHALL fail the step with a named reason.
 - **THEN** the wait fails with a reason naming the function, and the run does not wait forever
 
 
-### Requirement: `engine/FR-559` — gate and run transitions emit signals in their transaction
+### Requirement: `engine/FR-559` — run transitions emit signals in their transaction
 
-`Lagrange.Engine.Gate` SHALL emit a signal in the transaction of `open`,
-`decide`, `reject`, `expire` and `cancel`, and `Lagrange.Engine.Run` SHALL
-emit a signal in the transaction that moves a run to `completed`, `failed`,
-`cancelled` or `expired`, including an expiry that runs after another
-commit. Each signal SHALL carry the run id, the pipeline, the step, the
-gate kind where there is one, the subject where there is one
+`Lagrange.Engine.Run` SHALL emit a signal in the transaction that moves a
+run to `completed`, `failed`, `cancelled` or `expired`, including an
+expiry that runs after another commit. Each signal SHALL carry the run
+id, the pipeline, the step, the subject where there is one
 (`engine/FR-557`), the outcome or reason, and the tenant. A rolled-back
 transition SHALL emit nothing a durable listener receives. A product
 resource SHALL be able to declare a listener on these signals, and
@@ -120,23 +100,3 @@ resource SHALL be able to declare a listener on these signals, and
 - **GIVEN** a run parked on an ask whose gate's expiry passes
 - **WHEN** the engine expires it
 - **THEN** a listener on the run-expired signal receives the subject, in the same transaction as the run's move to `expired`
-
-#### Scenario: a rolled-back decision emits nothing {#engine/FR-559/S3}
-- **WHEN** a gate's `decide` fails after the signal was emitted and its transaction rolls back
-- **THEN** no durable listener receives a gate-decided signal, and the gate stays `open`
-
-### Requirement: `engine/FR-560` — a signal to a run is delivered once per key
-
-`Lagrange.Engine.Flow.Signals.deliver` SHALL accept an optional key. A
-delivery with a run, a name and a key already delivered SHALL answer
-`:duplicate`, record no event and wake no check. A delivery with no key
-SHALL behave as today.
-
-#### Scenario: a retried relay wakes the run once {#engine/FR-560/S1}
-- **GIVEN** a run waiting for the signal `:receipt`
-- **WHEN** a product job delivers `:receipt` with the key `msg-42` twice
-- **THEN** the run records one received signal and continues once, and the second call answers `:duplicate`
-
-#### Scenario: no key keeps today's behaviour {#engine/FR-560/S2}
-- **WHEN** a caller delivers `:receipt` twice with no key
-- **THEN** both deliveries are recorded, as today

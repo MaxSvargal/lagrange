@@ -8,10 +8,16 @@ only those three additions, so that product can delete its copy.
 ## Decisions
 
 - **Product keys are settings, not forks.** A product names
-  `keys: [paper_trail: Mod]`. `Mod` reads the DSL value for one resource.
-  Alternative: put every product's keys into the package vocabulary. That
-  would make one product's extension a framework term (ADR 0012), so it is
-  rejected.
+  `keys: [paper_trail: [:paper_trail]]`, the DSL section path of the key.
+  One reader in the package grades every product key: `true` is graded by
+  `Spark.extensions/1` holding an extension that defines the section, and
+  any other value option by option through
+  `Spark.Dsl.Extension.get_opt/3` and entity by entity through
+  `get_entities/2` (`deps/spark/lib/spark/dsl/extension.ex:270,322`).
+  Alternatives: a grader module per key, or every product's keys in the
+  package vocabulary. A module per key repeats the same Spark read in each
+  product; the vocabulary would make one product's extension a framework
+  term (ADR 0012). Both are rejected.
 - **The base-ref snapshot is the fallback, not a replacement.** A runner
   that takes `.baseline.json` keeps it. A gate has no runner, so it reads
   `git show <base>:<snapshot>`. Alternative: always snapshot at branch
@@ -20,11 +26,11 @@ only those three additions, so that product can delete its copy.
   `--allow-remaining`, and its `prepush` does not. Alternative: map exit
   codes in each product's alias. The second product did that first, and it
   put the rule in two files, so it is rejected.
-- **The snapshot path is a setting.** `snapshot:` names where the derived
-  snapshot lives, defaulting to the moved grader's `contract.md` sidecar.
-  Alternative: pick one layout now. Both layouts are in use and neither
-  product's gate needs the other gone, so the choice is left to the owner
-  without blocking this change.
+- **The snapshot is the `contract.md` sidecar.** `verification/FR-074`
+  already fixes the layout: one `openspec/specs/<cap>/contract.md` per
+  capability, written by the package's `mix openspec.ash.sync`. A product
+  that runs the package's sync has that layout, so the base ref is read
+  there and nothing else.
 - **A coverage registry stays a product step.** A registry of coverage
   keys is one product's bookkeeping, not a contract key; it does not grade
   a resource's DSL. Cross-repository coverage rows are
@@ -48,21 +54,29 @@ only those three additions, so that product can delete its copy.
 
 ## Risks / Trade-offs
 
-- **Two snapshot layouts.** axonn renders into `contract.md` sidecars, and
-  the second product renders one file per domain. Mitigation: the
-  `snapshot:` setting (`verification/FR-992/S2`).
-- **Product key modules call Ash introspection.** They run in the product's
-  `dev` env, as the grader does.
+- **The second product renders one file per domain today.** It moves to
+  the sidecars when it replaces its sync with the package's; until then its
+  base ref holds no sidecar and the grader falls back to `.baseline.json`
+  or grades no creep.
+- **A product key whose value is not in one section** cannot be graded by
+  the generic reader. Such a key stays ungraded (exit 3) until it is.
 
 ## Enforcement
 
 The grader is a mix task in `gatehouse_openspec`; `precommit` and
 `prepush` run it as gate steps, and its exit code is the step's outcome
 through `stop-the-gates-reporting-green`'s outcome type. A product key
-module is called only through the `keys:` setting, so a key with content
-and no module cannot pass.
+is read only through the `keys:` setting, so a key with content and no
+section cannot pass.
 
-## Open Questions
+## Deferred
 
-- Which snapshot layout is canonical: the `contract.md` sidecar per
-  capability, or one file per domain? Deferrable: `snapshot:` reads either.
+Cut by the owner's simplification review (2026-11-05).
+
+- **A grader module per product key.** Replaced by the one Spark reader
+  (Decisions). Build a module hook when a product key's value spans more
+  than one DSL section, which no key in axonn or RESHER does.
+- **The `snapshot:` setting** and `verification/FR-992/S2` (a per-domain
+  snapshot path). `verification/FR-074` fixes the sidecar layout. Build the
+  setting when a product must keep another layout and cannot run the
+  package's sync.

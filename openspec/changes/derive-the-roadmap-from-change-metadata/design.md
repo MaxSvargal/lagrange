@@ -18,9 +18,10 @@ the rules for parallel work.
   `depends_on`.
 - **Parallelism is not a field here.** What may run side by side is
   derived from the contracts (`infer-dependencies-from-contracts`).
-  `stream:` groups related work for the view and for the loop's cost
-  breaker, and `exclusive: true` is a person's override for a change no
-  contract describes. A product may list its streams in
+  `stream:` groups related work for the view (a cost breaker per stream
+  is deferred with `revert-a-red-base-and-stop-on-cost`), and
+  `exclusive: true` is a person's override for a change no contract
+  describes. A product may list its streams in
   `openspec: [streams:]` so a misspelled one is a finding.
 - **"Planned" is defined once.** The approve command, the watch, the
   planner and the spec reviewer all ask whether a draft is planned; the
@@ -31,10 +32,11 @@ the rules for parallel work.
 ## Reuse record
 
 - `Gatehouse.OpenSpec.Tree` and `Gatehouse.OpenSpec.Metadata`
-  (`read-a-products-openspec-dialect`, `verification/FR-1017`), which
+  (`read-a-products-openspec-dialect`, `verification/FR-1024`), which
   reads `depends_on` as a list; today `Tree` keeps the metadata as raw
-  text and `Status` reads only `^status:`, so RESHER's `x-` keys need the
-  dialect first.
+  text and `Status` reads only `^status:`, so a block list needs the
+  parser first. RESHER renames its `x-` keys to these names once
+  (`read-a-products-openspec-dialect`, Deferred).
 - `Gatehouse.OpenSpec.ArchiveIndex` for archived names: archive folders
   are date-prefixed, so a folder name is not a change name.
 - The status check's finding shape and `--fix` path for nothing new: the

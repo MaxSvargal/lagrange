@@ -20,13 +20,15 @@ deletes the proving test goes unnoticed.
 
 - **A coverage map.** `openspec: [coverage:]` names a file whose rows each
   say: this product scenario is proven by this platform requirement or
-  scenario, in this test file under an `upstream:` root.
-- **ScenarioLinks counts a row as a link** when the test file exists under
-  the upstream root (the checkout the product pins), the test carries the
-  row's platform key, and the platform's living specs hold that key.
+  scenario.
+- **ScenarioLinks counts a row as a link** when the living specs of an
+  `upstream:` root (the checkout the product pins) hold the row's platform
+  id. The platform's own gate already fails when a scenario its specs hold
+  is keyed by no test (`testing/FR-943/S3`), so the product does not read
+  the platform's tests.
 - **A row that no longer holds fails.** When a bump of the pinned version
-  deletes the test, drops its key or retires the platform requirement,
-  the product's gate fails on that bump and names the row.
+  retires the platform id, or the product retires its scenario, the
+  product's gate fails and names the row.
 
 ## Non-Goals
 

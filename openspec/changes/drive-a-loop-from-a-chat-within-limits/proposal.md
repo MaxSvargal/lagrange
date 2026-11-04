@@ -9,8 +9,8 @@ started it: a dropped SSH connection ends it, nobody hears that a task
 waits, and a spent subscription reads as a success
 (`cli/events.ex:724`), so the next check fails on an unchanged diff and
 spends a repair. This change comes after the core because every command
-here acts on the core's runs, and before the drafts that hold rules,
-streams and the steward, which add targets to its holds.
+here acts on the core's runs, and before the drafts that add targets to
+its holds, such as the change-request breaker.
 
 ## What Changes
 
@@ -21,13 +21,17 @@ streams and the steward, which add targets to its holds.
   commands over MCP on standard input and output, so a person's agent
   chat drives it through SSH; a coder's session never reaches it.
 - **A waiting run tells a person.** A run that starts waiting runs the
-  product's `on_wait` command with the run as JSON on standard input.
-- **Holds.** `pause` and `resume` take `LOOP`, `--all`, `--rule NAME` or
-  `--stream NAME`; a hold names its target, reason, setter and what lifts
-  it, and lets the step in progress finish. `resume` refuses an agent.
+  product's `on_wait` command with the run as JSON on standard input, and
+  `status` shows an inbox of what waits on a person, each item with its
+  reason and evidence (`coding-loop/FR-037`).
+- **Holds.** `pause` and `resume` take `LOOP` or `--all`; a hold names its
+  target, reason, setter and what lifts it, and lets the step in progress
+  finish. `resume` refuses an agent.
 - **The machine's limits.** `limits` sets how many coder turns run at
-  once on the machine and how many tokens they may spend in a rolling
-  window; a limit holds the next turn, never the current one.
+  once on the machine; a limit holds the next turn, never the current
+  one.
+- **Deferred:** `--rule` and `--stream` holds and the token window; see
+  the design's Deferred section.
 - **A spent subscription is a wait.** `:delegated_cli` reads the harness's
   usage-limit message as refused for `:quota` (`model-access/FR-066`),
   and the loop holds every loop on the machine until the reset time
@@ -52,15 +56,16 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-008` to `coding-loop/FR-014`.
+- `coding-loop`: adds `coding-loop/FR-008` to `coding-loop/FR-014` and
+  `coding-loop/FR-037`.
 - `model-access`: adds `model-access/FR-066` (the CLI tier reads a spent
   subscription as a refusal).
 
 ## Impact
 
 - `packages/lagrange_loop`: `run --detach`, `stop`, `mcp`, `on_wait`,
-  `pause`, `resume`, `limits`, the holds and limits tables; `loop:` keys
-  `on_wait` and `limit_wait`.
+  `pause`, `resume`, `limits`, the inbox, the holds and limits tables;
+  `loop:` keys `on_wait` and `limit_wait`.
 - `packages/lagrange_model_access`: `Cli.Events` classifies the harness's
   usage-limit result as refused for `:quota`.
 

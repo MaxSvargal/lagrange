@@ -66,7 +66,9 @@ defmodule Lagrange.Product.WiringTest do
     for file <-
           if(config_env() == :test,
             do: ~w(lagrange_engine/config/config.exs lagrange_engine/config/test_with_platform.exs),
-            else: ~w(lagrange_platform/config/config.exs lagrange_engine/config/config.exs)
+            else:
+              ~w(lagrange_kernel/config/config.exs lagrange_billing/config/billing.exs
+                 lagrange_storage/config/storage.exs lagrange_engine/config/config.exs)
           ),
         path = Path.join(lagrange, "packages/\#{file}"),
         File.exists?(path),

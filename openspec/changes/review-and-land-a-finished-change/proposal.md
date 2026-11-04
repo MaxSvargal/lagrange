@@ -5,26 +5,36 @@ converged; someone still has to judge the change and merge it. Since
 2026-11-05 nobody reads the code
 (`keep-people-on-the-specs-and-agents-on-the-code`), so the loop must have
 the whole change judged by another agent and land it on the base itself,
-and two changes that finish together must not turn the base red. This
+and two changes that finish together must not turn the base red. A
+change request the core parks on a person can mostly be decided by the
+same reviewer within limits, so a person sees only the exceptions. This
 change comes after the core, whose runs it finishes, and after
 `keep-people-on-the-specs-and-agents-on-the-code`, whose runner actor
 and amended principle let a runner merge what no person read.
 
 ## What Changes
 
-- **A reviewing agent judges the whole change.** After the last task a
-  fresh session that cannot write, on another model for a `critical`
-  change, judges the diff against the proposal, tasks, specifications and
-  contract; its findings go back to a coder as a repair.
+- **A reviewing agent judges the whole change.** After the last task
+  and the radius's finish commands, a fresh session on the fallback
+  model with only Read, Grep and Glob judges the diff against the
+  proposal, tasks, specifications and contract, and answers `pass`,
+  `block` or `unknown` as JSON; its findings go back to a coder as a
+  repair. `status` shows whether its findings get acted on.
+- **The reviewer decides a change request.** Deterministic checks first,
+  then the reviewer on the model that did not write it; an accepted
+  request is applied in one runner commit with a `Reviewed-by:` trailer
+  and the task resumes. A person decides the listed exceptions, and
+  breakers send every request to a person (`coding-loop/FR-035`,
+  `coding-loop/FR-036`), with `scr list` and `scr revert`.
 - **The runner archives.** It runs the radius's `finish:` commands (a
   mutation run for `critical`), then archives the change with its lock in
   one runner commit.
-- **Branches land one at a time.** Under the repository's merge lock the
-  runner rebases the branch, runs the finish gate, fast-forwards the base
-  and records the head with its tree hash (`coding-loop/FR-032`). A
-  conflict or a red gate goes to a repair, then parks with an ask. It
-  pushes only when the product says so. Later drafts land plans, a
-  steward's drafts and reverts the same way.
+- **Branches land one at a time.** The runner rebases the branch, runs
+  the finish gate and moves the base in one compare-and-swap, so a base
+  that moved since the rebase is rebased on and graded again; it records
+  the landed head with its tree hash (`coding-loop/FR-032`). A conflict
+  or a red gate goes to a repair, then parks with an ask. It pushes only
+  when the product says so. A plan lands the same way.
 - **The start knows a landed base.** `coding-loop/FR-021` reads a
   recorded head as a green base and refuses a `critical` change whose
   finish runs no mutants.
@@ -47,14 +57,15 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-019`, `coding-loop/FR-020`,
-  `coding-loop/FR-026` and `coding-loop/FR-032`; modifies
-  `coding-loop/FR-021`.
+  `coding-loop/FR-026`, `coding-loop/FR-032`, `coding-loop/FR-035` and
+  `coding-loop/FR-036`; modifies `coding-loop/FR-021`.
 
 ## Impact
 
-- `packages/lagrange_loop`: the reviewer role, the finish, the merge lock
-  and recorded heads, `gc`; `loop:` keys `finish`, `review_rounds`,
-  `finish_repairs` and `push`.
+- `packages/lagrange_loop`: the reviewer role, the finish, the landing
+  swap and recorded heads, the change-request review and breakers, `gc`,
+  `scr list` and `scr revert`; `loop:` keys `finish`, `review_rounds`,
+  `finish_repairs`, `push` and `scr_daily`.
 - `packages/gatehouse`: the moduledoc of `Gatehouse.Mutation` stops saying
   "never a gate", since a finish command may now be a mutation run.
 
