@@ -1,6 +1,6 @@
 ## Why
 
-Four things the platform stands on move under it. Lagrange pins ex_sandbox at `1bd29983`, a commit on the `sandbox-gateway` branch only; a release cut from ex_sandbox's `main` dropped `ExSandbox.Mechanism.Gateway`, and the `v1.10.0` and `v1.11.0` tags there go unused. Thirteen of the last 60 merges into Lagrange's `main` carried a hand-resolved `CHANGELOG.md` hunk. Axonn's promotion ledger names Lagrange test files by path, so a platform cleanup that deleted them broke the product. And 119 citations of the `sandbox` namespace in package code point at requirements no Lagrange spec holds, so the cited-ids ceiling keeps a row for them.
+Four things the platform stands on move under it. Lagrange pins ex_sandbox at `1bd29983`, a commit on the `sandbox-gateway` branch only; a release cut from ex_sandbox's `main` dropped `ExSandbox.Mechanism.Gateway`, and the `v1.10.0` and `v1.11.0` tags there go unused. Thirteen of the last 60 merges into Lagrange's `main` touched a package `CHANGELOG.md`, and this week's landings resolved its `## Unreleased` conflicts by hand. Axonn's promotion ledger names Lagrange test files by path, so a platform cleanup that deleted them broke the product. And 119 citations of the `sandbox` namespace in package code point at requirements no Lagrange spec holds, so the cited-ids ceiling keeps a row for them.
 
 ## What Changes
 

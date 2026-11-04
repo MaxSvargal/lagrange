@@ -3,7 +3,7 @@
 See proposal.md, Why. The facts the design rests on, read on `main` at ca0233f7:
 
 - `Gatehouse.HeavyRun` (`testing/FR-935`) is already the machine-wide queue: a loopback port at 47047, held by `hold/2` for a whole run and `turn/2` for one scenario or image build. `mix prepush` (`Gatehouse.Gates.main/3`), `mix test.lanes` and `mix gatehouse.heavy` go through it. It checks nothing about the machine.
-- `ops/test/platform/backups_container_test.exs:65` fails on "No space left on device"; the run had spent its minutes before that test.
+- `ops/test/platform/backups_container_test.exs:65` refuses in `setup_all` because the Docker VM had 807 MB free and the test needs 1.17 GB; the run had spent about 25 minutes before that test.
 - `Gatehouse.Sobelow.run/2` runs `mix sobelow --skip --exit medium --threshold medium --root <dir>` per project. sobelow 0.15.0's `Finding.fingerprint/1` hashes `[type, vuln_source, filename, vuln_line_no]`, so a `.sobelow-skips` row is tied to a line number.
 - 13 rows across `packages/*/.sobelow-skips`: eight `Misc.BinToTerm`, two `XSS.SendResp`, one `XSS.ContentType`, one `Config.CSP` and one `Config.Secrets` on `config/config.exs`. Two are not inside a function.
 

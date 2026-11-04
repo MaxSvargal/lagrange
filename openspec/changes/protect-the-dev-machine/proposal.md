@@ -1,6 +1,6 @@
 ## Why
 
-Two dev-machine failures cost a run each and named the wrong cause. A prepush ran for minutes inside the shared heavy-run queue (`testing/FR-935`) and then failed `ops/test/platform/backups_container_test.exs` with "No space left on device", because the Docker VM had 807 MB free; nothing checked the disk before the first step. Separately, `.sobelow-skips` rows are fingerprinted by sobelow's `Finding.fingerprint/1` over `[type, vuln_source, filename, vuln_line_no]`, so inserting a line above a reviewed `binary_to_term` call turns it back into a finding, and the fix is to re-mark a line number nobody reviewed.
+Two dev-machine failures cost a run each and named the wrong cause. A prepush ran for minutes inside the shared heavy-run queue (`testing/FR-935`) and then failed `ops/test/platform/backups_container_test.exs` with its own disk precondition, because the Docker VM had 807 MB free; nothing checked the disk before the first step. Separately, `.sobelow-skips` rows are fingerprinted by sobelow's `Finding.fingerprint/1` over `[type, vuln_source, filename, vuln_line_no]`, so inserting a line above a reviewed `binary_to_term` call turns it back into a finding, and the fix is to re-mark a line number nobody reviewed.
 
 ## What Changes
 
