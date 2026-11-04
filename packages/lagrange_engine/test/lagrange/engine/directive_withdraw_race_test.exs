@@ -6,7 +6,8 @@ defmodule Lagrange.Engine.DirectiveWithdrawRaceTest do
   `:real_schemas` for `Lagrange.Engine.DirectiveExactlyOnceTest`'s reason: a
   row lock is only contended across two connections.
   """
-  use Lagrange.Engine.Test.DataCase, async: true
+  # Sync: shared_sandbox -- commits past the sandbox, so a reader across tenants sees its rows
+  use Lagrange.Engine.Test.DataCase, async: false
 
   import Lagrange.TestKit.Context, only: [tenant_opts: 1]
 

@@ -139,6 +139,7 @@
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
+      Ops.Gates.SourceRules.AsyncCommit,
       Ops.Gates.SourceRules.DockerVolumes
     ],
     exclude: [
