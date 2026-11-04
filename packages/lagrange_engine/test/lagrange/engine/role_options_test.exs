@@ -33,6 +33,18 @@ defmodule Lagrange.Engine.RoleOptionsTest do
     end
   end
 
+  @tag subject: "Lagrange.Engine.RoleOptions.all/0#host-readers-merge"
+  test "a host's readers override only the options they name" do
+    defaults = Map.new(RoleOptions.all(), &{&1.name, &1.reader})
+    host = {__MODULE__, :subjects, 1}
+
+    LagrangeTestKit.Config.with_config(:lagrange_engine, %{readers: %{subjects: host}})
+    readers = Map.new(RoleOptions.all(), &{&1.name, &1.reader})
+
+    assert readers.subjects == host
+    assert readers == %{defaults | subjects: host}
+  end
+
   @tag subject: "Lagrange.Engine.Explain.reads/0#listed"
   test "no engine code reads an option the list does not hold", %{reads: reads} do
     listed = Enum.map(RoleOptions.all(), & &1.name)

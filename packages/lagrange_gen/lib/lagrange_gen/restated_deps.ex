@@ -37,8 +37,7 @@ defmodule LagrangeGen.RestatedDeps do
           end)
       end
 
-    for file <- ["mix.exs" | wildcard(root, Path.join(["apps", "*", "mix.exs"]))],
-        source = File.read!(Path.join(root, file)),
+    for {file, source} <- product(root),
         {dep, opts} <- declared(source),
         {owners, pinned} <- [owned[dep]] do
       %{
@@ -49,6 +48,22 @@ defmodule LagrangeGen.RestatedDeps do
         pinned: pinned or pinned?(opts)
       }
     end
+  end
+
+  @doc """
+  The dependencies `mix.exs` and `apps/*/mix.exs` under `root` declare.
+  """
+  @spec product_deps(Path.t()) :: [atom()]
+  def product_deps(root) do
+    for {_file, source} <- product(root),
+        {dep, _opts} <- declared(source),
+        uniq: true,
+        do: dep
+  end
+
+  defp product(root) do
+    for file <- ["mix.exs" | wildcard(root, Path.join(["apps", "*", "mix.exs"]))],
+        do: {file, File.read!(Path.join(root, file))}
   end
 
   @doc "Whether `restatement` fails the gate."

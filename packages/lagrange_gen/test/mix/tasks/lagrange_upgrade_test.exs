@@ -150,6 +150,49 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert message =~ "- `LagrangeFixture.Old` is `LagrangeFixture.New`."
   end
 
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/message-wraps-at-68"
+  test "the message wraps a long CHANGELOG line at 68 columns, keeping each span whole", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    entry =
+      "- `mix lagrange.upgrade` wraps the body of the message it writes, so a CHANGELOG line " <>
+        "this long reaches the commit as is, keeping `a backticked span with spaces` and " <>
+        "https://example.com/a/rather/long/path/that/should/stay/on/one/line whole (`platform/FR-075`)."
+
+    changelog = Path.join(tmp, "framework/packages/lagrange_fixture/CHANGELOG.md")
+    File.write!(changelog, File.read!(changelog) <> entry <> "\n")
+
+    long =
+      record(
+        Path.join(tmp, "framework"),
+        "Wrap " <> String.trim(String.duplicate("each long body line ", 4))
+      )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([long]) end)
+
+    [subject, "" | body] =
+      product
+      |> Path.join("tmp/lagrange_upgrade_message.txt")
+      |> File.read!()
+      |> String.split("\n")
+
+    assert subject == "Move the Lagrange pin to #{long}"
+
+    for line <- body do
+      assert String.length(line) <= 68 or length(String.split(line)) == 1, line
+      assert rem(length(String.split(line, "`")), 2) == 1, line
+    end
+
+    [first | rest] = Enum.drop_while(body, &(not String.starts_with?(&1, "- `mix lagrange")))
+    continued = Enum.take_while(rest, &String.starts_with?(&1, "  "))
+
+    assert continued != []
+    assert Enum.join([first | Enum.map(continued, &String.trim_leading/1)], " ") == entry
+    assert Enum.any?(continued, &(&1 =~ "`a backticked span with spaces`"))
+    assert Enum.any?(body, &(&1 =~ ~r/^\w+ Wrap each long/))
+  end
+
   @tag scenario: "platform/FR-075/S2"
   test "a dry run prints the diff and the message, and writes nothing", %{
     product: product,
@@ -480,6 +523,58 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
            ]
 
     assert File.read!(Path.join(product, "mix.lock")) =~ second
+  end
+
+  @nimble_options ~s|{:hex, :nimble_options, "1.1.1", "e3a492d54d85fc3fd7c5baf411d9d2852922f66e69476317787a7b2bb000a61b", [:mix], [], "hexpm", "821b2470ca9442c4b6984882fe9bb0389371b8ddec4d45a9504f00a66f650b44"}|
+
+  @tag scenario: "platform/FR-105/S7"
+  test "a package dep moved from hex to git keeps its children at the framework lock's versions",
+       %{product: product, tmp_dir: tmp} do
+    LagrangeTestKit.Env.with_env(%{"HEX_OFFLINE" => "1"})
+    framework = Path.join(tmp, "framework")
+    sandbox = Path.join(tmp, "sandbox")
+
+    write(sandbox, %{
+      "mix.exs" =>
+        ~s|defmodule SandboxFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :sandbox_fixture, version: "0.1.0", deps: [{:nimble_options, "~> 1.0"}]]\nend\n|,
+      "lib/sandbox_fixture.ex" => "defmodule SandboxFixture do\nend\n"
+    })
+
+    tagged = record(sandbox, "Sandbox on git")
+
+    write(framework, %{
+      "packages/lagrange_fixture/mix.exs" =>
+        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0", deps: [{:sandbox_fixture, git: #{inspect(sandbox)}, ref: "#{tagged}"}]]\nend\n|,
+      "mix.lock" => """
+      %{
+        "nimble_options": #{@nimble_options},
+        "sandbox_fixture": {:git, #{inspect(sandbox)}, "#{tagged}", [ref: "#{tagged}"]},
+      }
+      """
+    })
+
+    moved = record(framework, "Take sandbox_fixture from git")
+    lock = Path.join(product, "mix.lock")
+
+    hexed =
+      ~s|{:hex, :sandbox_fixture, "0.1.0", "00", [:mix], [{:nimble_options, "~> 1.0", [hex: :nimble_options, repo: "hexpm", optional: false]}], "hexpm", "00"}|
+
+    File.write!(
+      lock,
+      String.replace(
+        File.read!(lock),
+        "\n}",
+        ~s|\n  "nimble_options": #{@nimble_options},\n  "sandbox_fixture": #{hexed},\n}|
+      )
+    )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([moved, "--json"]) end)
+
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+    assert {"deps.get", "ok"} in steps
+    locked = Mix.Dep.Lock.read(lock)
+    assert elem(locked[:nimble_options], 2) == "1.1.1"
+    assert elem(locked[:sandbox_fixture], 0) == :git
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"

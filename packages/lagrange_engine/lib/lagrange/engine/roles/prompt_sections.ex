@@ -16,7 +16,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   `build/3` assembles them. An execute call continuing its plan call's
   session (`agents/FR-323`) is told its task block stands. A resumed
   `:execute` turn continues a session
-  that already holds what it was sent, so it carries the note, then only the
+  that already holds what it was sent, so it carries the note, a sent-back
+  stage's followed by its `"sent_back_failures"`, then only the
   sections whose digest differs from the one recorded on the stage
   (`Stage.sent_sections`), and only the directives not delivered to that
   session before. A stage with no digests recorded is sent
@@ -218,13 +219,25 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     cond do
       is_nil(Model.resumable_session(context)) -> nil
       Model.continues_plan?(context) -> :plan
-      Model.sent_back_from(context) -> fragment("fragment.resume.sent_back", %{}, context)
+      Model.sent_back_from(context) -> sent_back(context)
       context.resumed_from == :pause -> fragment("fragment.resume.paused", %{}, context)
       true -> fragment("fragment.resume.out_of_room", %{}, context)
     end
   end
 
   defp continuation(_context, _phase), do: nil
+
+  defp sent_back(%Context{stage: stage} = context) do
+    note = fragment("fragment.resume.sent_back", %{}, context)
+
+    case stage.input do
+      %{"sent_back_failures" => [_ | _] = failures} ->
+        note <> "\n\n" <> Enum.map_join(failures, "\n", &"- #{&1}")
+
+      _none ->
+        note
+    end
+  end
 
   # A person's sentences, delivered at the boundary this invocation is the
   # other side of.

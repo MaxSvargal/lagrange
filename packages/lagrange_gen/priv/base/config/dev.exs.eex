@@ -5,12 +5,16 @@ config :<%= @app %>, <%= @web %>.Endpoint,
   check_origin: false,
   code_reloader: true,
   debug_errors: false,
-  secret_key_base: String.duplicate("a", 64),<%= if @live? do %>
-  watchers: [esbuild: {Esbuild, :install_and_run, [:<%= @app %>, ~w(--sourcemap=inline --watch)]}],<% end %>
+  secret_key_base: String.duplicate("a", 64),
+  watchers: [<%= if @live? do %>
+    esbuild: {Esbuild, :install_and_run, [:<%= @app %>, ~w(--sourcemap=inline --watch)]},<% end %>
+    tailwind: {Tailwind, :install_and_run, [:<%= @app %>, ~w(--watch)]}
+  ],
   live_reload: [
     patterns: [
       ~r"lib/<%= @app %>_web/(controllers|components|live)/.*(ex|heex)$",
-      ~r"lib/<%= @app %>_web/(router|endpoint)\.ex$"<%= if @live? do %>,
+      ~r"lib/<%= @app %>_web/(router|endpoint)\.ex$",
+      ~r"priv/static/assets/.*css$"<%= if @live? do %>,
       ~r"priv/static/assets/js/.*js$"<% end %>
     ]
   ]

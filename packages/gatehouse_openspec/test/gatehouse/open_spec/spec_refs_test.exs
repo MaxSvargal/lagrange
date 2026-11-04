@@ -79,6 +79,28 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
            ]
   end
 
+  test "a beam left in _build by an app the project no longer has resolves nothing",
+       %{tmp_dir: root} do
+    ebin = Path.join(root, "_build/test/lib/gone_engine/ebin")
+    stale_beam(ebin, Axonn.Engine.StaleGates)
+    on_exit(fn -> Code.delete_path(ebin) end)
+
+    spec(root, "Runs `Axonn.Engine.StaleGates`.\n")
+    put(root, @baseline, "Axonn.Engine.StaleGates\n")
+
+    assert Code.ensure_loaded?(Axonn.Engine.StaleGates)
+    assert SpecRefs.findings(root) == []
+  end
+
+  defp stale_beam(ebin, module) do
+    [{^module, binary}] = Code.compile_string("defmodule #{inspect(module)} do\nend\n")
+    :code.purge(module)
+    :code.delete(module)
+    File.mkdir_p!(ebin)
+    File.write!(Path.join(ebin, "#{module}.beam"), binary)
+    Code.prepend_path(ebin)
+  end
+
   test "with no refs setting the check finds nothing", %{tmp_dir: root} do
     config(root, [])
     spec(root, "`Axonn.Nowhere.Thing`\n")

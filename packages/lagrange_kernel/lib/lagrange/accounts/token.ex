@@ -142,5 +142,24 @@ defmodule Lagrange.Accounts.Token do
       argument(:subject, :string, allow_nil?: false, sensitive?: true)
       change(AshAuthentication.TokenResource.RevokeAllStoredForSubjectChange)
     end
+
+    read :read_expired do
+      description("Look up all expired tokens, for the expunger.")
+      filter(expr(expires_at < now()))
+    end
+
+    create :store_confirmation_changes do
+      description("Stores the changes a confirmation token holds until it is confirmed.")
+      accept([:extra_data, :purpose])
+      argument(:token, :string, allow_nil?: false, sensitive?: true)
+      change(AshAuthentication.TokenResource.StoreConfirmationChangesChange)
+    end
+
+    read :get_confirmation_changes do
+      description("Looks up the changes a confirmation token holds, by its JTI.")
+      get?(true)
+      argument(:jti, :string, allow_nil?: false, sensitive?: true)
+      prepare(AshAuthentication.TokenResource.GetConfirmationChangesPreparation)
+    end
   end
 end

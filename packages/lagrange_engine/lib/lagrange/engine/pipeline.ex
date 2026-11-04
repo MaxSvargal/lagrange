@@ -634,7 +634,8 @@ defmodule Lagrange.Engine.Pipeline do
   # stage rows. A repair from the producer's own stage is the same counter.
   @doc """
   The repair of `step`: the producer handed `carried` beside the failed
-  stage's own input, one round trip counted, until the bound is spent.
+  stage's own input, and `failures` as text under `"sent_back_failures"`,
+  one round trip counted, until the bound is spent.
   """
   @spec repair(Run.t(), Engine.Stage.t(), {atom(), atom() | nil}, map(), [term()]) :: next()
   def repair(run, %Engine.Stage{} = stage, {role, _pass}, carried, failures) do
@@ -649,6 +650,7 @@ defmodule Lagrange.Engine.Pipeline do
           |> Map.merge(Map.take(stage.input || %{}, check_keys()))
           |> Map.merge(carried)
           |> put_healed(healed)
+          |> put_sent_back(failures)
 
         {role, input} =
           send_back_to(run, stage, stage.attempt - healed - escalated, role, carried, input)
@@ -666,6 +668,14 @@ defmodule Lagrange.Engine.Pipeline do
         {:fail, :unexpected_fault, %{reason: reason, owner: "008-FR-030"}}
     end
   end
+
+  defp put_sent_back(input, []), do: input
+
+  defp put_sent_back(input, failures),
+    do: Map.put(input, "sent_back_failures", Enum.map(failures, &failure_text/1))
+
+  defp failure_text(failure) when is_binary(failure), do: failure
+  defp failure_text(failure), do: inspect(failure)
 
   defp check_keys do
     for check <- Lagrange.Engine.Pipeline.Info.checks(Lagrange.Engine.Pipelines.configured()),

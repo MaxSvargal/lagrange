@@ -290,6 +290,20 @@ defmodule Lagrange.Accounts.User do
       )
     end
 
+    action :log_out_everywhere do
+      description("Revokes every token the user holds, signing them out on every device.")
+
+      argument :user, :struct do
+        allow_nil?(false)
+        description("The user to log out")
+        public?(true)
+        constraints(instance_of: __MODULE__)
+      end
+
+      run(AshAuthentication.AddOn.LogOutEverywhere.Action)
+      touches_resources([__MODULE__, Lagrange.Accounts.Token])
+    end
+
     # The accounts behind one organization's grants, for a roster. A member
     # can read a fellow member's email, so the filter is the named
     # organization only. `exists/2`, so an account appears once.
@@ -318,8 +332,8 @@ defmodule Lagrange.Accounts.User do
       first. Accepts no attribute: the current password, the new one and its
       confirmation are all arguments, the confirmation must match, the current
       password is checked against the stored hash, and only the hash of the new
-      one is written. Mints no token — the session that called this stays the
-      session it was.
+      one is written. Mints no token, and ends every session the account held,
+      the caller's among them (`log_out_everywhere`).
       """)
 
       require_atomic?(false)

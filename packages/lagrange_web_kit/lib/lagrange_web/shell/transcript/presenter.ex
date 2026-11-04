@@ -160,8 +160,9 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   Row by row, what the last step changed in each turn it refolded, for a pane
   that holds each turn's rows as a stream:
 
-    * `rows` -- the rows to (re)draw: from `refolded_at/1` in the first turn,
-      all of every other;
+    * `rows` -- the rows to (re)draw: those that differ from the rows drawn
+      under the same dom id, looked at from `refolded_at/1` in the first
+      turn and in full in every other;
     * `gone` -- the row dom ids those rows no longer include;
     * `reset?` -- the rows cannot be appended in order (a new row sits above
       one already drawn, or the turn is new), so draw them all afresh;
@@ -221,7 +222,9 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
         []
 
       in_order? ->
-        [%{dom_id: dom_id, turn: header, rows: rows, gone: old -- new, reset?: false}]
+        was = Map.new(rows_was, &{row_dom_id(&1), &1})
+        changed = Enum.reject(rows, &(Map.get(was, row_dom_id(&1)) == &1))
+        [%{dom_id: dom_id, turn: header, rows: changed, gone: old -- new, reset?: false}]
 
       true ->
         [afresh(dom_id, turn)]

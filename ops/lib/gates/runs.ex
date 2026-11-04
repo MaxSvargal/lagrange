@@ -85,6 +85,53 @@ defmodule Ops.Gates.Runs do
     |> Enum.map_join("\n", &("  " <> &1))
   end
 
+  @doc """
+  Fails unless each package's committed catalogue under `priv/gettext` is
+  what `mix gettext.extract --merge` there writes: its `.pot` files are
+  fresh, and merging them into a copy changes no `.po`.
+  """
+  def catalogues(root \\ @root) do
+    projects =
+      for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
+          do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
+
+    Ops.Lanes.seed_builds(root, projects)
+
+    case Enum.flat_map(projects, &stale_catalogue(root, &1)) do
+      [] -> Mix.shell().info("gettext: #{length(projects)} catalogues fresh")
+      problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
+    end
+  end
+
+  defp stale_catalogue(root, project) do
+    dir = Path.join(root, project)
+    catalogue = Path.join(dir, "priv/gettext")
+    copy = Path.join(System.tmp_dir!(), "gettext-#{System.unique_integer([:positive])}")
+    File.cp_r!(catalogue, copy)
+
+    try do
+      case System.cmd(
+             "mix",
+             ["do", "gettext.extract", "--check-up-to-date", "+", "gettext.merge", copy],
+             cd: dir,
+             env: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}],
+             stderr_to_stdout: true
+           ) do
+        {_output, 0} -> unmerged(project, dir, copy)
+        {output, _status} -> ["#{project}: a fresh extract differs\n" <> tail(output)]
+      end
+    after
+      File.rm_rf!(copy)
+    end
+  end
+
+  defp unmerged(project, dir, copy) do
+    for po <- Path.wildcard(Path.join(copy, "*/LC_MESSAGES/*.po")),
+        committed = Path.join([dir, "priv/gettext", Path.relative_to(po, copy)]),
+        File.read(committed) != {:ok, File.read!(po)},
+        do: "#{project}: #{Path.relative_to(committed, dir)} is unmerged"
+  end
+
   def packages_compile_alone do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
 

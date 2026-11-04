@@ -4,9 +4,10 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   something that exists (`verification/FR-073`). A module resolves when it
   is a run of segments of a module the source directories define, as
   `ScenarioLinks.definitions/3` reads them (the module, a namespace over it,
-  or an alias of it), or when it is loaded beside the check (a
-  dependency's); a path when it is a tracked file, a directory holding one,
-  or a glob matching one. Fenced code and `ash-derived` regions are skipped.
+  or an alias of it), or when it is loaded beside the check from a beam of
+  the project, its apps or its dependencies; a beam an app the project no
+  longer has left in `_build` resolves nothing. A path resolves when it is
+  a tracked file, a directory holding one, or a glob matching one. Fenced code and `ash-derived` regions are skipped.
   A ref in the `refs:` baseline passes, and a row that resolves, or that no
   living spec or active change's spec names, is stale. With no `refs:` setting the check finds nothing.
   """
@@ -132,11 +133,12 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
 
     tracked = tracked(root)
     tops = MapSet.new(tracked, &(&1 |> Path.split() |> hd()))
+    apps = project_apps()
 
     fn ref ->
       case kind(ref) do
         {:module, module} ->
-          MapSet.member?(modules, module) or loaded?(module)
+          MapSet.member?(modules, module) or loaded?(module, apps)
 
         {:path, path} ->
           not MapSet.member?(tops, path |> Path.split() |> hd()) or path?(root, path, tracked)
@@ -156,7 +158,29 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
     end
   end
 
-  defp loaded?(module), do: Code.ensure_loaded?(Module.concat([module]))
+  defp loaded?(module, apps) do
+    module = Module.concat([module])
+    Code.ensure_loaded?(module) and project_beam?(:code.which(module), apps)
+  end
+
+  defp project_beam?(beam, apps) when is_list(beam) do
+    case beam |> List.to_string() |> Path.split() |> Enum.reverse() do
+      [_file, "ebin", app, "lib", _env, "_build" | _] -> app in apps
+      _ -> true
+    end
+  end
+
+  defp project_beam?(_beam, _apps), do: true
+
+  defp project_apps do
+    project = Mix.Project.config()
+
+    [
+      project[:app]
+      | Map.keys(Mix.Project.deps_paths()) ++ Map.keys(Mix.Project.apps_paths() || %{})
+    ]
+    |> MapSet.new(&to_string/1)
+  end
 
   defp path?(root, path, tracked) do
     if String.contains?(path, ["*", "{", "?"]) do

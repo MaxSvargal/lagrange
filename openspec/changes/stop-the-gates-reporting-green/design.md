@@ -69,6 +69,14 @@ A new project failed on the kinds the installer writes, whose ratchets it has ye
 
 `testing/FR-924` as first written fails any check that could not reach its verdict. That contradicts `testing/FR-295`, where a product that cannot be fetched never blocks, and `testing/FR-297`, where an unreachable advisory feed is reported. So the requirement fails a check that blocks, and holds a report-only check to `warned` or `skipped`. `deps.audit` keeps its reported feed outage, now `warned`.
 
+### D11. A stale beam resolves no spec ref
+
+Axonn's `_build` held the beams of about twenty apps it had deleted, and a step that puts every `_build/*/lib/*/ebin` on the code path made them loadable. `spec refs` then called two baseline rows resolved that no source defines. A loaded module now resolves only when its beam belongs to the project, one of its apps or one of its dependencies.
+
+### D12. The canary syncs skills as an upgrade does
+
+`mix lagrange.upgrade` runs `usage_rules.sync --yes` after the pin moves, and the canary did not, so a clone at the product's old skills failed `usage_rules` where an upgraded checkout passed. The canary now runs the same sync before `precommit --all` when `mix.exs` holds a `usage_rules:` config. Its `assets.stale` and `gettext` reds are not answered here: a fresh clone holds no built bundles, and the gettext difference was not traced.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |

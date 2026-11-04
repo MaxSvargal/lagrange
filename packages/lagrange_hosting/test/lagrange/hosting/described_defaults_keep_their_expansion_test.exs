@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.DescribedDefaultsKeepTheirExpansionTest do
   @moduledoc """
-  Fifteen actions are written out by hand ONLY so they can carry a description.
+  Twenty actions are written out by hand ONLY so they can carry a description.
 
   Ash has no syntax for describing an action `defaults([...])` generates, and
   Principle III rests on that description: it is the reason no prose in
@@ -25,6 +25,9 @@ defmodule Lagrange.Hosting.DescribedDefaultsKeepTheirExpansionTest do
   # guards: unstated -- a described default action keeps the pagination and flags defaults set
 
   @described_reads [
+    Lagrange.Assets.HostProject,
+    Lagrange.Engine.HostConsumption,
+    Lagrange.Engine.HostProject,
     Lagrange.Accounts.Event,
     Lagrange.Accounts.Invitation,
     Lagrange.Accounts.Membership,
@@ -36,6 +39,8 @@ defmodule Lagrange.Hosting.DescribedDefaultsKeepTheirExpansionTest do
     Lagrange.Hosting.Routing.DomainRegistration,
     Lagrange.Hosting.Beam.Gateway,
     Lagrange.Hosting.Beam.Placement,
+    Lagrange.Tenancy.ExportDownload,
+    Lagrange.Tenancy.ExportRun,
     Lagrange.Tenancy.Tenant
   ]
 

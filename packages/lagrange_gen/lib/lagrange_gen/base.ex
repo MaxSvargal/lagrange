@@ -5,7 +5,7 @@ defmodule LagrangeGen.Base do
 
   A file ending `.eex` branches on the assigns, so it is rendered and written
   without the suffix. Any other file is spelled for the application. `__app__`
-  in a path is the application's name. `assets/` is written only for `live`.
+  in a path is the application's name. `assets/js/` is written only for `live`.
   """
 
   @root Path.expand("../../priv/base", __DIR__)
@@ -90,7 +90,9 @@ defmodule LagrangeGen.Base do
       |> Keyword.merge(assigns)
       |> Keyword.merge(app: app, otp: otp, web: otp <> "Web", live?: live?)
 
-    for relative <- @listing, live? or not String.starts_with?(relative, "assets/"), into: %{} do
+    for relative <- @listing,
+        live? or not String.starts_with?(relative, "assets/js/"),
+        into: %{} do
       {relative |> String.replace_suffix(".eex", "") |> String.replace("__app__", app),
        render_file(relative, assigns)}
     end

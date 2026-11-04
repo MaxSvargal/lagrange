@@ -66,6 +66,15 @@ defmodule LagrangeWeb.Shell.Chat do
     doc: "Whether that feed has nothing in it. A stream cannot be asked."
   )
 
+  attr(:transcript_reading?, :boolean,
+    default: false,
+    doc: """
+    Whether `TranscriptPane` is still reading the conversation
+    (`@transcript_reading != nil`). The transcript is drawn `aria-busy`
+    until the read lands.
+    """
+  )
+
   attr(:transcript_earlier?, :boolean,
     default: false,
     doc: "Whether earlier runs' replies are still unread (`agents/FR-431/S5`)."
@@ -176,6 +185,7 @@ defmodule LagrangeWeb.Shell.Chat do
                 turns={@transcript_turns}
                 lanes={@lanes}
                 empty?={@transcript_empty?}
+                reading?={@transcript_reading?}
                 template={@transcript_template}
               />
               <Waiting.waiting
