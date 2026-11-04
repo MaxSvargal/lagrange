@@ -583,6 +583,7 @@ module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
+module Gatehouse.Bookkeeping.Debt
 module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryCoverage
 module Gatehouse.BoundaryOptOuts

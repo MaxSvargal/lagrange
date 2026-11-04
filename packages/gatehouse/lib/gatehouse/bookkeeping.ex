@@ -19,18 +19,23 @@ defmodule Gatehouse.Bookkeeping do
   | `:ledger` | the first two tab-separated columns |
   | `:lock` | the tab-separated columns before the digest |
 
-  A data row may end in `# change: <id>`, naming the change that wrote it.
-  The merge driver runs under plain `elixir`, so the section is read from
-  the file without validating the rest of it.
+  A data row may end in `# change: <id>`, naming the change that wrote it,
+  and a debt row in `# owner: <handle or change id> until: <date>`
+  (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
+  wins: each file's `owner:`, and `debt: true`, a `headroom:` (a count) or `ratchet: :down` (`testing/FR-930`). The merge
+  driver runs under plain `elixir`, so the section is read from the file
+  without validating the rest of it.
   """
 
-  @annotation ~r/\s+#\s*change:\s*(\S+)\s*$/
+  @annotation ~r/\s+#\s*((?:(?:change|owner|until):\s*\S+\s*)+)$/
+  @note ~r/(change|owner|until):\s*(\S+)/
   @integer ~r/\A-?\d+\z/
   @ceilings [:surface, :bytes, :prose, :keyed, :scalar]
   @history [:register, :ledger]
   @defaults [
     kinds: [keyed: ["**/test.ceiling", "**/complexity.ceiling"], scalar: ["**/*.ceiling"]],
-    hints: %{}
+    hints: %{},
+    ratchets: []
   ]
 
   @type kind ::
@@ -44,11 +49,18 @@ defmodule Gatehouse.Bookkeeping do
           | :ledger
           | :lock
           | :package_surface
-  @type settings :: %{kinds: [{kind(), Regex.t()}], globs: [String.t()], hints: map()}
+  @type settings :: %{
+          kinds: [{kind(), Regex.t()}],
+          globs: [String.t()],
+          hints: map(),
+          ratchets: [{Regex.t(), [String.t()], keyword()}]
+        }
   @type row :: %{
           key: String.t(),
           values: [String.t()],
           change: String.t() | nil,
+          owner: String.t() | nil,
+          until: String.t() | nil,
           line: String.t()
         }
   @type doc :: %{
@@ -94,8 +106,21 @@ defmodule Gatehouse.Bookkeeping do
     %{
       kinds: Enum.map(kinds, fn {kind, globs} -> {kind, Gatehouse.Glob.to_regex(globs)} end),
       globs: kinds |> Enum.flat_map(&List.wrap(elem(&1, 1))) |> Enum.filter(&is_binary/1),
-      hints: Keyword.fetch!(section, :hints)
+      hints: Keyword.fetch!(section, :hints),
+      ratchets:
+        Enum.map(Keyword.fetch!(section, :ratchets), fn {globs, options} ->
+          {Gatehouse.Glob.to_regex(globs), List.wrap(globs), options}
+        end)
     }
+  end
+
+  # The `ratchets:` options of the first entry whose globs select `path`, or `nil`.
+  @doc false
+  @spec ratchet(String.t(), settings()) :: keyword() | nil
+  def ratchet(path, settings \\ settings()) do
+    Enum.find_value(settings.ratchets, fn {regex, _globs, options} ->
+      Regex.match?(regex, path) && options
+    end)
   end
 
   @doc "The git pathspecs that select every ceiling and baseline."
@@ -173,14 +198,28 @@ defmodule Gatehouse.Bookkeeping do
   @doc "One data line as a row of `kind`."
   @spec row(kind(), String.t()) :: row()
   def row(kind, line) do
-    {body, change} =
+    {body, notes} =
       case Regex.run(@annotation, line, return: :index) do
-        [{at, _}, {id_at, id_len}] -> {binary_part(line, 0, at), binary_part(line, id_at, id_len)}
-        nil -> {String.trim_trailing(line), nil}
+        [{at, _}, {notes_at, notes_len}] ->
+          notes = binary_part(line, notes_at, notes_len)
+
+          {binary_part(line, 0, at),
+           Map.new(Regex.scan(@note, notes, capture: :all_but_first), &List.to_tuple/1)}
+
+        nil ->
+          {String.trim_trailing(line), %{}}
       end
 
     {key, values} = key_values(kind, String.trim(body))
-    %{key: key, values: values, change: change, line: line}
+
+    %{
+      key: key,
+      values: values,
+      change: notes["change"],
+      owner: notes["owner"],
+      until: notes["until"],
+      line: line
+    }
   end
 
   defp key_values(kind, body) when kind in [:surface, :bytes, :keyed] do
@@ -226,6 +265,15 @@ defmodule Gatehouse.Bookkeeping do
     if length(parts) > 1 and Regex.match?(@integer, List.last(parts)),
       do: {Enum.join(Enum.drop(parts, -1), "\t"), [List.last(parts)]},
       else: {body, []}
+  end
+
+  # Each data row of `text`, a file of `kind`, with its line number.
+  @doc false
+  @spec numbered(kind(), String.t()) :: [{pos_integer(), row()}]
+  def numbered(kind, text) do
+    for {line, n} <- text |> String.split("\n") |> Enum.with_index(1),
+        data?(line),
+        do: {n, row(kind, line)}
   end
 
   defp data?(line) do
@@ -329,7 +377,9 @@ defmodule Gatehouse.Bookkeeping do
   defp same?(nil, nil), do: true
   defp same?(nil, _), do: false
   defp same?(_, nil), do: false
-  defp same?(a, b), do: a.values == b.values and a.change == b.change
+  defp same?(a, b), do: a.values == b.values and notes(a) == notes(b)
+
+  defp notes(row), do: Map.take(row, [:owner, :until, :change])
 
   defp count?(:scalar, _row), do: true
   defp count?(:keyed, row), do: row.key != "wall"
@@ -356,7 +406,7 @@ defmodule Gatehouse.Bookkeeping do
 
     if values == higher.values,
       do: higher,
-      else: %{higher | values: values, line: line(kind, higher.key, values, higher.change)}
+      else: %{higher | values: values, line: line(kind, higher.key, values, higher)}
   end
 
   defp first_number(values), do: Enum.find_value(values, 0, &integer_or_number/1)
@@ -385,16 +435,22 @@ defmodule Gatehouse.Bookkeeping do
         end
       end)
 
-    change = ours.change || theirs.change
+    notes = Map.merge(notes(theirs), notes(ours), fn _key, other, mine -> mine || other end)
 
     cond do
-      values == ours.values and change == ours.change -> ours
-      values == theirs.values and change == theirs.change -> theirs
-      true -> %{ours | values: values, change: change, line: line(kind, ours.key, values, change)}
+      values == ours.values and notes == notes(ours) ->
+        ours
+
+      values == theirs.values and notes == notes(theirs) ->
+        theirs
+
+      true ->
+        row = Map.merge(%{ours | values: values}, notes)
+        %{row | line: line(kind, ours.key, values, row)}
     end
   end
 
-  defp line(kind, key, values, change) do
+  defp line(kind, key, values, row) do
     body =
       case kind do
         :surface -> Enum.join([key | values], " ")
@@ -404,7 +460,14 @@ defmodule Gatehouse.Bookkeeping do
         :scalar -> Enum.join(values)
       end
 
-    if change, do: "#{body}  # change: #{change}", else: body
+    body <> annotation(row)
+  end
+
+  defp annotation(row) do
+    case for key <- [:owner, :until, :change], value = row[key], do: "#{key}: #{value}" do
+      [] -> ""
+      notes -> "  # " <> Enum.join(notes, " ")
+    end
   end
 
   defp conflict({ours, theirs}, marker, path, hints) do
