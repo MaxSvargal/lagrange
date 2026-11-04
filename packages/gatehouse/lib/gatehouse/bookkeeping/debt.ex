@@ -1,0 +1,113 @@
+defmodule Gatehouse.Bookkeeping.Debt do
+  @moduledoc """
+  The `ratchets:` table of the `bookkeeping:` section held to its rows
+  (`testing/FR-929`, `testing/FR-930`): each tracked ratchet file has an
+  entry naming its owner, a limit entry names `headroom:` (a count) or
+  `ratchet: :down`, and each row of a `debt: true` file names an owner and
+  an end date. A row past its date or without either fails. A project with
+  no `ratchets:` table is not checked.
+  """
+
+  @behaviour Gatehouse.Check
+
+  alias Gatehouse.{Bookkeeping, Finding}
+
+  @impl true
+  def blocking?, do: false
+
+  @impl true
+  def findings(root), do: findings(root, Date.utc_today())
+
+  @doc false
+  @spec findings(Path.t(), Date.t()) :: [Finding.t()]
+  def findings(root, today) do
+    settings = Bookkeeping.settings(root)
+
+    if settings.ratchets == [] do
+      []
+    else
+      for path <- tracked(root, settings),
+          finding <- file(root, path, Bookkeeping.ratchet(path, settings), settings, today),
+          do: finding
+    end
+  end
+
+  defp entry_problems(options) do
+    headroom = options[:headroom]
+
+    [
+      not is_binary(options[:owner]) && "names no `owner:`",
+      (options[:debt] != true and headroom == nil and options[:ratchet] != :down) &&
+        "is a limit with neither `headroom:` nor `ratchet: :down`",
+      (headroom != nil and not (is_integer(headroom) and headroom >= 0)) &&
+        "has a `headroom:` that is not a count"
+    ]
+    |> Enum.filter(& &1)
+  end
+
+  defp file(_root, path, nil, _settings, _today) do
+    [blocking(path, nil, "no `bookkeeping: [ratchets:]` entry names its owner and kind")]
+  end
+
+  defp file(root, path, options, settings, today) do
+    problems =
+      for problem <- entry_problems(options), do: blocking(path, nil, "its entry #{problem}")
+
+    problems ++ if(options[:debt], do: rows(root, path, settings, today), else: [])
+  end
+
+  defp rows(root, path, settings, today) do
+    kind = Bookkeeping.kind(path, settings) || :register
+
+    case File.read(Path.join(root, path)) do
+      {:ok, text} ->
+        for {n, row} <- Bookkeeping.numbered(kind, text),
+            message <- row(row, today),
+            do: blocking(path, n, message)
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp row(%{key: key, owner: owner, until: until}, today) do
+    name = "`#{key}`"
+
+    case {owner, until && Date.from_iso8601(until)} do
+      {owner, date} when owner == nil or date == nil ->
+        [
+          "debt row #{name} names no #{missing(owner, until)}: end it with `# owner: <handle or change> until: <date>`"
+        ]
+
+      {owner, {:error, _}} ->
+        ["debt row #{name} of #{owner} ends on `#{until}`, which is not a date"]
+
+      {owner, {:ok, date}} ->
+        if Date.before?(date, today),
+          do: [
+            "debt row #{name} of #{owner} ended on #{until}: pay it, or move the date in a commit"
+          ],
+          else: []
+    end
+  end
+
+  defp missing(nil, nil), do: "owner and no end date"
+  defp missing(nil, _), do: "owner"
+  defp missing(_, nil), do: "end date"
+
+  defp blocking(path, line, message),
+    do: %Finding{rule: "debt", file: path, line: line, message: message, blocking: true}
+
+  # Each git-tracked file the `kinds:` or `ratchets:` globs select.
+  @doc false
+  @spec tracked(Path.t(), Bookkeeping.settings()) :: [String.t()]
+  def tracked(root, settings) do
+    globs = settings.globs ++ Enum.flat_map(settings.ratchets, &elem(&1, 1))
+    specs = globs |> Enum.uniq() |> Enum.map(&(":(glob)" <> &1))
+
+    case System.cmd("git", ["ls-files", "-z", "--" | specs], cd: root, stderr_to_stdout: true) do
+      {listing, 0} -> listing |> String.split(<<0>>, trim: true) |> Enum.sort()
+      _ -> []
+    end
+  end
+end

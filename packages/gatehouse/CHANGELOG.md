@@ -37,6 +37,11 @@
 
 ### Breaking
 
+- `Gatehouse.BoundaryOptOuts.lowered/2` and `Gatehouse.Memory.merged/2`
+  are removed: `--write` rewrites each baseline in place, lowering or
+  replacing counts, dropping stale rows and keeping each row's owner and
+  end date (`testing/FR-930`). `Gatehouse.BoundaryOptOuts.main/1` and
+  `main/2` are internal; `mix gatehouse.boundary_opt_outs` runs them.
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
   compiles share one budget (`Gatehouse.Budget`) sized from the machine at
   run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`

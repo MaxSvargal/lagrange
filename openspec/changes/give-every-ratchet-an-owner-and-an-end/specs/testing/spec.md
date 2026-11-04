@@ -22,7 +22,7 @@ A row allowing a violation SHALL name an owner and an end date. The gate SHALL f
 
 ### Requirement: `testing/FR-930` — every ratchet falls the same way
 
-A count below its row SHALL pass and print the lower row. A row whose subject no longer exists SHALL fail. Rewriting a row SHALL keep its owner and date. Each ratchet file's kind SHALL name an owner and, for a limit kind, a headroom or `ratchet: :down`; a limit kind with neither SHALL fail. A write that lowers a limit row SHALL set it to the measure plus its kind's headroom, and never above the old row.
+A count below its row SHALL pass and print the lower row. A row whose subject no longer exists SHALL fail. Rewriting a row SHALL keep its owner and date. Each ratchet file's kind SHALL name an owner and, for a limit kind, a headroom count or `ratchet: :down`; a limit kind with neither SHALL fail. A write that lowers a limit row SHALL set it to the measure plus its kind's headroom, and never above the old row.
 
 #### Scenario: a stale row {#testing/FR-930/S1}
 - **WHEN** a row names a key that no longer exists, in any ratchet file
@@ -33,7 +33,7 @@ A count below its row SHALL pass and print the lower row. A row whose subject no
 - **THEN** the row's owner and end date are unchanged
 
 #### Scenario: a lowered limit keeps its headroom {#testing/FR-930/S3}
-- **GIVEN** a limit kind with `headroom: 10%`, a row of 1000 and a measure of 800
+- **GIVEN** a limit kind with `headroom: 80`, a row of 1000 and a measure of 800
 - **WHEN** a write lowers the row
 - **THEN** the row reads 880, and with a measure of 950 the same write leaves it at 1000
 

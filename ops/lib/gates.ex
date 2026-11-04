@@ -207,6 +207,11 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "`.gitattributes`: give each file printed above the `merge=bookkeeping` attribute"}
+      ),
+      spec_check("bookkeeping.debt", Gatehouse.Bookkeeping.Debt,
+        fix:
+          {:edit,
+           "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
       )
     ]
   end

@@ -5,7 +5,7 @@ the layer gate. The gate already ranks. What is missing is a way to start
 using ranks: both products that declare contexts have none, and a fresh
 install declares no graph.
 
-Grounding against the code corrected the first draft in four places:
+Grounding against the code corrected the first draft in three places:
 
 - **The rank check is `rank/2` over `Contexts.upward/2`, not `reverse/2`.**
   `Gatehouse.Graph.reverse/2` filters references by a rank function for
@@ -13,21 +13,12 @@ Grounding against the code corrected the first draft in four places:
   `Gatehouse.Graph.violations/2`. It flags an edge between two ranked
   contexts of the same layer, a missing layer counting as one layer, when
   the source's rank is at most the target's.
-- **The baseline does not exempt a rank finding today.** `--check` fails
-  on every finding except `baseline` and `ceiling`, and `rank/2` never
-  reads the baseline. FR-997 says the seed writes each breaking edge "into
-  the baseline, so that the next `--check` reports no `rank` finding". That
-  is only true if the rank check skips an edge the baseline marks, so this
-  change adds that one exemption (D3). It corrects the proposal's Non-Goal
-  "Changing what `rank` checks": the rule is unchanged, a baseline mark is
-  the only new input.
 - **`Gatehouse.Graph.Contexts` has no writer.** It reads a declaration
-  with `Code.eval_file/1`. Writing ranks back is new code (D4).
+  with `Code.eval_file/1`, so the seed prints ranks for the owner to paste.
 - **Install writes no graph and its gates omit the graph step.**
   `Gatehouse.Steps.defaults(:precommit)` is `[:compile, :"deps.unlock",
   :format, :quarantine]`, so a `graph:` section alone would never run in
-  the gate. FR-998's `--check` also runs the export rule, which flags any
-  module one context names in another unless it is exported.
+  the gate.
 
 ## Decisions
 
@@ -49,71 +40,60 @@ Grounding against the code corrected the first draft in four places:
   that `Contexts.upward/2` still flags is a breaking edge: an edge inside
   a cycle (FR-997/S2) or an edge into a hand rank at or above its source
   (FR-997/S3).
-- **D3. A baseline row marked `rank` exempts that edge from the rank
-  check.** The mark is the fourth tab-separated column, which
-  `Gatehouse.Graph.Baseline.read/1` already accepts and ignores.
-  `Baseline` gains a reader for the marked edges, `Graph.config/1` passes
-  them under `rank_exempt:`, and `rank/2` skips them. `Baseline.write/2`
-  writes the mark back, so `--write-baseline` keeps it on every edge that
-  still carries references, and drops it with the row when the edge
-  vanishes. Alternative: a separate exemptions file. It would be a second
-  list of the same edges that only-falls must keep in step, so it is
-  rejected.
-- **D4. Write back with the standard library, keeping comments.**
-  `--seed-ranks` rewrites the contexts file through
-  `Code.string_to_quoted_with_comments/2` and `Code.quoted_to_algebra/2`,
-  adding `rank: n` to each unranked context's options, so axonn's header
-  comment survives. Alternative: Sourceror or Igniter. Gatehouse lists
-  Igniter as optional and has no Sourceror dependency, and
-  `mix gatehouse.graph` runs without either, so they are rejected.
-- **D5. The baseline absorbs the rest.** With a baseline configured, each
-  breaking edge is written or kept at its measured count with the `rank`
-  mark; other rows are untouched. With no baseline and at least one
-  breaking edge, the seed creates `graph_baseline.tsv` beside the contexts
-  file holding every measured context edge, marks the breaking ones, and
-  adds `baseline:` to the `graph:` section of `.gatehouse.exs` by the same
-  write-back. With no breaking edge and no baseline, it writes no
-  baseline. A seeded product then follows the same only-falls rule as an
-  adopted one.
-- **D6. Install seeds only on a fresh project.** This keeps
-  `gatehouse.install`'s rule that an existing `.gatehouse.exs` stays. On a
-  fresh one, it writes `graph: [root: "lib/<app>", namespace: <App>,
-  contexts: "contexts.exs"]`, writes `contexts.exs` with one context per
-  directory under the root, seeded by D1, and lists under each context's
-  `exports:` the modules other contexts name today. It adds `:graph` to
-  the `precommit` list it writes. A baseline is written only as in D5.
-  Without the seeded exports, FR-998/S1's `--check` fails on the export
-  rule for any module Sales names under Catalog.
+- **D3. The flag prints and writes nothing.** `--seed-ranks` prints one
+  `rank:` line per unranked context and each breaking edge. The owner pastes
+  the ranks they accept. A breaking edge stays a `rank` finding until the
+  owner reorders or removes it, so pasting a rank never hides a reversed
+  dependency. `Contexts.upward/2` already skips an edge with an unranked end,
+  so the owner can paste ranks one context at a time.
+- **D4. Install writes a bare graph step.** On a fresh project, install
+  writes `graph: [root: "lib/<app>", namespace: <App>]` and adds `:graph` to
+  the `precommit` list it writes. With no contexts declared, the step checks
+  nothing until the owner declares them. An existing `.gatehouse.exs` stays.
 - **reelsberry needs no layer.** It resolves the first open question: the
   rank check treats a missing layer as one layer, so its 3 contexts rank
   among themselves as they are.
 - **RESHER's target order is the owner's.** It resolves the second open
-  question: the seed records today's order, and the owner writes ranks by
+  question: the seed proposes today's order, and the owner writes ranks by
   hand afterwards, which a later seed never changes (FR-997/S3).
+- **Choices made while building.** The seed and the printing live in one
+  module, `Gatehouse.Graph.Ranks`: `seed/2` ranks, `report/2` sums the
+  measured edges between declared contexts and renders the lines, and the
+  task only prints them. Proposed ranks print lowest first, ties by name.
+  Contexts of different layers rank apart, each layer from 1.
 
 ## Reuse record
 
 - `Gatehouse.Graph.Contexts.upward/2`: the test of a breaking edge, used by
   both the check and the seed.
-- `Gatehouse.Graph.violations/2`: the rank check, with one exemption.
-- `Gatehouse.Graph.Tree`: the measured context edges, and the module
-  references install turns into exports.
-- `Gatehouse.Graph.Baseline` and `mix gatehouse.graph --write-baseline`:
-  the row format and writer, extended to keep a mark.
+- `Gatehouse.Graph.violations/2`: the rank check, unchanged.
+- `Gatehouse.Graph.edges/2`: the measured context edges.
 - `Mix.Tasks.Gatehouse.Install`: the fresh-project branch that already
   writes `.gatehouse.exs`.
 
 ## Risks / Trade-offs
 
 - **Today's order may be wrong.** A seeded rank can encode a dependency
-  that should be reversed. Mitigation: the baseline lists those edges by
-  name with the `rank` mark, and the owner fixes ranks by hand.
+  that should be reversed. Mitigation: the owner reads the proposal before
+  pasting it, and the breaking edges are printed by name.
 - **A context with no edges ranks lowest.** That is correct for a leaf, and
   harmless for an unused one.
-- **The write-back reformats the file it touches.** `Code.quoted_to_algebra`
-  prints with the formatter's defaults, so a hand-aligned contexts file
-  changes layout once. Both products already run `mix format` on their
-  `.exs` files.
+- **A project with no `lib/<app>` fails the graph step.** Install names
+  `lib/<app>` as the root, and the step raises when that directory is
+  missing, as in a bare `mix new` without `--sup`. Phoenix and `--sup`
+  projects have it. The raise is guarded by a test, so it stays; the owner
+  creates the directory or edits `root:`.
+
+## Deferred
+
+Cut by the owner's simplification review:
+
+- A `rank` mark in the baseline that exempts an edge from the rank check,
+  and `--write-baseline` keeping it. `Contexts.upward/2` already skips
+  unranked ends (`contexts.ex:36-39`), so ranks can be adopted gradually.
+- Writing ranks back into the contexts file with its comments kept.
+- Creating a baseline and adding `baseline:` to `.gatehouse.exs`.
+- Install seeding a contexts file with `exports:` per directory.
 
 ## Open Questions
 
