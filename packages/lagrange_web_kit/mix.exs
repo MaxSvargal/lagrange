@@ -15,6 +15,7 @@ defmodule LagrangeWebKit.MixProject do
       aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       deps_path: deps_path(),
+      build_path: build_path(),
       gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "The web framework a Lagrange product mounts: studio shell, sign-in, organizations, plugs and live hooks, downloads and the passkey ceremony JS.",
@@ -46,6 +47,12 @@ defmodule LagrangeWebKit.MixProject do
   defp deps_path do
     umbrella = Path.expand("../../deps", __DIR__)
     if File.dir?(umbrella), do: umbrella, else: "deps"
+  end
+
+  defp build_path do
+    if File.dir?(Path.expand("../../deps", __DIR__)),
+      do: "_build",
+      else: Path.expand("../../../../_build/lagrange_web_kit", __DIR__)
   end
 
   defp deps do

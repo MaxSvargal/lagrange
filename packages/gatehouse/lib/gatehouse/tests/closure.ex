@@ -3,8 +3,10 @@ defmodule Gatehouse.Tests.Closure do
   Each test file's closure: the project files whose change can change its
   outcome, the tests a diff selects and the content key a pass is recorded
   under. A string literal naming a project file, or a glob without `**`, is
-  an edge to the files it names. A test that declares `@moduletag closure:
-  :tree` scans the source tree, so its closure holds every source file.
+  an edge to the files it names. A module named inside a router `scope`
+  is also an edge to it under the scope's alias. A test that declares
+  `@moduletag closure: :tree` scans the source tree, so its closure holds
+  every source file.
   Which files are sources, tests and globals comes from `tests:` in
   `.gatehouse.exs` (`Gatehouse.Tests.Settings`).
 
@@ -15,7 +17,7 @@ defmodule Gatehouse.Tests.Closure do
 
   alias Gatehouse.Tests.Settings
 
-  @scan 2
+  @scan 3
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -247,7 +249,10 @@ defmodule Gatehouse.Tests.Closure do
   def defined(source) do
     case Code.string_to_quoted(source, emit_warnings: false) do
       {:ok, ast} ->
-        ast |> walk(%{module: nil, aliases: %{}}, empty()) |> elem(1) |> Map.fetch!(:defs)
+        ast
+        |> walk(%{module: nil, aliases: %{}, scope: []}, empty())
+        |> elem(1)
+        |> Map.fetch!(:defs)
 
       _ ->
         []
@@ -428,7 +433,7 @@ defmodule Gatehouse.Tests.Closure do
   defp parse(full) do
     with {:ok, source} <- File.read(full),
          {:ok, ast} <- Code.string_to_quoted(source, emit_warnings: false) do
-      {_env, acc} = walk(ast, %{module: nil, aliases: %{}}, empty())
+      {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
       Map.new(acc, fn {field, values} -> {field, Enum.uniq(values)} end)
     else
       _ -> empty()
@@ -576,10 +581,23 @@ defmodule Gatehouse.Tests.Closure do
     walk_children(args, env, acc)
   end
 
+  defp walk({:scope, _, [_ | _] = args}, env, acc) do
+    case Enum.split(args, -1) do
+      {head, [[do: body]]} ->
+        {_env, acc} = walk_children(head, env, acc)
+        {_inner, acc} = walk(body, %{env | scope: scope_alias(head, env)}, acc)
+        {env, acc}
+
+      _ ->
+        walk_children(args, env, acc)
+    end
+  end
+
   defp walk({:__aliases__, _, _} = node, env, acc) do
     case expand_ast(node, env) do
       nil -> {env, acc}
-      full -> {env, add(acc, :refs, full)}
+      full when env.scope == [] -> {env, add(acc, :refs, full)}
+      full -> {env, acc |> add(:refs, full) |> add(:refs, env.scope ++ full)}
     end
   end
 
@@ -626,6 +644,18 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp walk_children(_args, env, acc), do: {env, acc}
+
+  defp scope_alias(args, env) do
+    Enum.reduce(args, env.scope, fn
+      {:__aliases__, _, _} = ast, scope -> scope ++ (expand_ast(ast, env) || [])
+      opts, scope when is_list(opts) -> scope_option(Keyword.get(opts, :alias), scope, env)
+      _arg, scope -> scope
+    end)
+  end
+
+  defp scope_option(nil, scope, _env), do: scope
+  defp scope_option(false, _scope, _env), do: []
+  defp scope_option(ast, scope, env), do: scope ++ (expand_ast(ast, env) || [])
 
   defp put_alias(env, name, full), do: %{env | aliases: Map.put(env.aliases, name, full)}
 

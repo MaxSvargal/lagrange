@@ -268,8 +268,13 @@ defmodule Lagrange.Hosting.Provision do
       String.contains?(flat, "timeout") or String.contains?(flat, "timed out") ->
         {:timeout, flat}
 
-      String.contains?(flat, "capability_unavailable") or
-        String.contains?(flat, "resource_cap") or flat == ":no_capacity" ->
+      # A host capability the mechanism cannot use, and a host with no room,
+      # are the host's: `:resource_cap` names a tenant over its own limit, and
+      # the repair passes start again only a host cause (`sandbox/FR-302`).
+      String.contains?(flat, "capability_unavailable") or flat == ":no_capacity" ->
+        {:mechanism_error, flat}
+
+      String.contains?(flat, "resource_cap") ->
         {:resource_cap, flat}
 
       String.contains?(flat, "econnrefused") or String.contains?(flat, "host_unreachable") or
@@ -407,7 +412,7 @@ defmodule Lagrange.Hosting.Provision do
   @tagged_causes %{
     template_missing: :template_missing,
     timeout: :timeout,
-    capability_unavailable: :resource_cap,
+    capability_unavailable: :mechanism_error,
     resource_cap: :resource_cap,
     econnrefused: :host_unreachable,
     host_unreachable: :host_unreachable,

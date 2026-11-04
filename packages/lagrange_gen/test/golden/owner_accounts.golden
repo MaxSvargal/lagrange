@@ -73,7 +73,7 @@ config :tailwind,
   version: "4.1.12",
   path: System.get_env("MIX_TAILWIND_PATH"),
   shop_floor: [
-    args: ~w(--input=assets/css/app.css --output=priv/static/assets/css/app.css),
+    args: ~w(--input=assets/css/app.css --output=priv/static/assets/app.css),
     cd: Path.expand("..", __DIR__)
   ]
 
@@ -88,11 +88,15 @@ config :shop_floor, ShopFloorWeb.Endpoint,
   code_reloader: true,
   debug_errors: false,
   secret_key_base: String.duplicate("a", 64),
-  watchers: [esbuild: {Esbuild, :install_and_run, [:shop_floor, ~w(--sourcemap=inline --watch)]}],
+  watchers: [
+    esbuild: {Esbuild, :install_and_run, [:shop_floor, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:shop_floor, ~w(--watch)]}
+  ],
   live_reload: [
     patterns: [
       ~r"lib/shop_floor_web/(controllers|components|live)/.*(ex|heex)$",
       ~r"lib/shop_floor_web/(router|endpoint)\.ex$",
+      ~r"priv/static/assets/.*css$",
       ~r"priv/static/assets/js/.*js$"
     ]
   ]
@@ -508,7 +512,11 @@ defmodule ShopFloor.MixProject do
       # Without this listener every recompile logs a missing-listener warning.
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
-      aliases: [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
+      aliases: [
+        precommit: "gatehouse.run precommit",
+        prepush: "gatehouse.run prepush",
+        "assets.deploy": ["tailwind shop_floor --minify"]
+      ]
     ]
   end
 

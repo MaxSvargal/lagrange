@@ -303,6 +303,65 @@ defmodule Gatehouse.Mutation.RunTest do
   end
 end
 
+defmodule Gatehouse.Mutation.NestedAppTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.MutationFixture, as: Fixture
+
+  @moduletag timeout: 300_000
+  @moduletag slow: "two runs of a nested app's suite"
+
+  @inner "apps/inner/lib/inner.ex"
+
+  test "an app with no deps of its own runs on the root's, whatever MIX_DEPS_PATH says" do
+    root = Fixture.write!("nested")
+    on_exit(fn -> File.rm_rf!(root) end)
+    File.mkdir_p!(Path.join(root, "deps"))
+    File.write!(Path.join(root, "deps/.root"), "")
+
+    files = %{
+      ".gatehouse.exs" => """
+      [
+        tests: [sources: ["apps/*/lib/**/*.ex"], tests: ["apps/*/test/**/*_test.exs"],
+                globals: ["mix.lock"], app_depth: 2],
+        mutation: [sources: ["apps/*/lib/**/*.ex"]]
+      ]
+      """,
+      "apps/inner/mix.exs" => """
+      defmodule Inner.MixProject do
+        use Mix.Project
+        def project, do: [app: :inner, version: "0.1.0", deps: []]
+      end
+      """,
+      @inner => "defmodule Inner do\n  def answer, do: 42\nend\n",
+      "apps/inner/test/test_helper.exs" => """
+      ExUnit.start()
+      if mutant = System.get_env("GATEHOUSE_MUTANT"), do: Code.require_file(mutant)
+      """,
+      "apps/inner/test/inner_test.exs" => """
+      defmodule InnerTest do
+        use ExUnit.Case
+        test "answers", do: assert(Inner.answer() == 42)
+        test "resolves deps at the root",
+          do: assert(File.regular?(Path.join(Mix.Project.deps_path(), ".root")))
+      end
+      """
+    }
+
+    for {path, body} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(root, path)))
+      File.write!(Path.join(root, path), body)
+    end
+
+    for env <- [[], [{"MIX_DEPS_PATH", Path.join(root, "elsewhere")}]] do
+      mutants = Gatehouse.Mutation.run(root, Fixture.opts(file: @inner, env: env))
+
+      assert mutants != []
+      assert Enum.all?(mutants, &(&1.outcome == :killed)), inspect(Enum.map(mutants, & &1.log))
+    end
+  end
+end
+
 defmodule Gatehouse.Mutation.RecorderTest do
   use ExUnit.Case, async: true
 

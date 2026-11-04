@@ -28,6 +28,7 @@ defmodule Lagrange.Engine.McpTest do
     :ok
   end
 
+  @tag subject: "Lagrange.Engine.Mcp/spent-call-names-tools-still-open"
   test "a call past its ceiling says the tool is spent and names the tools still open" do
     body = Jason.encode!(%{"id" => 1, "method" => "tools/call", "params" => %{"name" => "check"}})
 

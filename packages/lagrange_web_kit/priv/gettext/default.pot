@@ -287,11 +287,6 @@ msgstr ""
 msgid "Carried on at the step that replaced a retired one"
 msgstr ""
 
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Chat"
-msgstr ""
-
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Check %{address} for the link that confirms it."
@@ -648,11 +643,6 @@ msgstr ""
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Handed over to %{stage}"
-msgstr ""
-
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "History"
 msgstr ""
 
 #: lib/lagrange_web/auth/reset_form.ex
@@ -1877,11 +1867,6 @@ msgstr ""
 #: lib/lagrange_web/shell/mention_menu.ex
 #, elixir-autogen, elixir-format
 msgid "Who to send it to"
-msgstr ""
-
-#: lib/lagrange_web/shell/layout.ex
-#, elixir-autogen, elixir-format
-msgid "Workspace"
 msgstr ""
 
 #: lib/lagrange_web/shell/workspace_views.ex

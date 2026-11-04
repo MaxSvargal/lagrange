@@ -330,6 +330,16 @@ class Check(Base):
         self.assertEqual(3, len(texts), texts)
         self.assertIn("resolved", texts[2])
 
+    def test_a_release_slot_at_85_percent_of_its_limit_goes_critical(self):
+        slot = [{"unit": "shop@a.service", "pid": 5151, "open": 55706, "limit": 65536}]
+        for _ in range(2):
+            self.host.fds = slot
+            self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("[critical]", texts[0])
+        self.assertIn("shop@a.service holds 55706 of its 65536 descriptors", texts[0])
+
     def test_a_gateway_below_half_its_limit_never_alerts(self):
         for open_ in [100, 490, 499, 300] * 5:
             self.host.fds = self.gateway(open_)

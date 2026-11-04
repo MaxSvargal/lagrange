@@ -522,26 +522,36 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec build_state(struct()) :: t()
   def build_state(record) do
-    command = "#{read_log(serving(record))}; tail -n #{@tail_lines} \"$log\" 2>/dev/null"
-
-    # ⚠️ `repair: false`, the only such caller: this is a polled *read*, and a
-    # read that healed would put a restart on a polling loop and fight
-    # `Lagrange.Hosting.Workers.IdleSandboxSweepWorker` over reclaimed sandboxes.
-    #
     # The preview panel polls it through
     # `Lagrange.Hosting.environment_sandbox_build_reading/2`. A log nobody can tail
     # reads `:unknown`, which the surface already renders for a sandbox that is down.
+    case log_tail(record, @tail_lines) do
+      nil -> :unknown
+      output -> classify(output)
+    end
+  end
+
+  # The last `lines` lines of the serving slot's log, or `nil` when the
+  # sandbox cannot be read.
+  @doc false
+  @spec log_tail(struct(), pos_integer()) :: String.t() | nil
+  def log_tail(record, lines) do
+    command = "#{read_log(serving(record))}; tail -n #{lines} \"$log\" 2>/dev/null"
+
+    # ⚠️ `repair: false`: this is a polled *read*, and a read that healed
+    # would put a restart on a polling loop and fight
+    # `Lagrange.Hosting.Workers.IdleSandboxSweepWorker` over reclaimed sandboxes.
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", command]},
            timeout: @read_timeout_ms,
            repair: false
          ) do
-      {:ok, %{exit_status: 0, stdout: output}} -> classify(output)
-      _unreadable -> :unknown
+      {:ok, %{exit_status: 0, stdout: output}} -> output
+      _unreadable -> nil
     end
   catch
     # A mechanism that raises rather than answering is still just a sandbox
     # nobody can read.
-    _kind, _reason -> :unknown
+    _kind, _reason -> nil
   end
 
   @doc "Whether the root's server is still compiling, by the end of its log (`agents/FR-491`)."

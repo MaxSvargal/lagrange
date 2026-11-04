@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
 - The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
 - `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
   `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`
@@ -19,9 +20,24 @@
 - A guide panel follows its region while an ancestor moves it by a transition
   or an animation, and decides its sheet from layout widths, so a sliding
   column neither leaves it behind nor floats it.
+- A tracked transcript draws its rows by function rather than by a
+  `TranscriptRow` component each, and sends a turn only the rows that
+  changed, so the view no longer holds a copy of every row it drew.
+- `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
+  `aria-busy` while its conversation is still being read, so a product's
+  copy of the old transcript can stay up until the turns land.
 
 ### Breaking
 
+- `TranscriptPane.track/2` reads the conversation off the view's process
+  on a connected socket. The run, `@feed` and the conversation's rows are
+  assigned when the read lands, and the host's new optional
+  `c:Host.tracked/1` is called then. A product that derives state from
+  them right after `track/2` does that again in `tracked/1`. A newer
+  `track/2` or a `retrack/1` supersedes a read in flight.
+- `TranscriptPane.retrack/1` reads the same way. The new run, `@feed` and
+  the rows are assigned when its read lands, and `c:Host.tracked/1` is
+  called then.
 - The phone menu bar is gone, with `Layout.layout/1`'s `:menu` slot and
   `LagrangeWeb.Shell.Rail.rail_sheet_toggles/1`: the chat and the menu are
   reached by swipe, and Settings by the account menu (`studio/FR-532`).

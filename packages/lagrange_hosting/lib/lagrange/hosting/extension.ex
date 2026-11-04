@@ -11,6 +11,8 @@ defmodule Lagrange.Hosting.Extension do
 
   @impl Lagrange.Extension
   def children(_options) do
+    :ok = own_docker_sandboxes()
+
     [
       Hosting.CredentialProbe.Secrets,
       Routing.Pacing,
@@ -20,6 +22,17 @@ defmodule Lagrange.Hosting.Extension do
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
       {Finch, name: Routing.CaddyFinch}
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
+  end
+
+  # Docker lists only the containers stamped with its owner
+  # (`ExSandbox.Mechanism.Docker.owner/0`). The database is what records a
+  # sandbox, so two products, or one product's dev and test, on one daemon
+  # never reconcile each other's, and a product's slots share theirs.
+  defp own_docker_sandboxes do
+    repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()
+    docker = Lagrange.Config.get_env(:ex_sandbox, :docker, [])
+    owner = "#{repo[:otp_app]}/#{repo[:database]}"
+    Application.put_env(:ex_sandbox, :docker, Keyword.put_new(docker, :owner, owner))
   end
 
   @impl Lagrange.Extension

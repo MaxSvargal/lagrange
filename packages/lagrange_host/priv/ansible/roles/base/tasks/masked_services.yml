@@ -19,10 +19,16 @@
   register: lagrange_masked_result
   failed_when: lagrange_masked_result.failed | default(false) and 'Could not find' not in (lagrange_masked_result.msg | default(''))
 
-- name: A daemon that failed before its mask no longer shows as failed
+# A stop can leave a unit failed: a timer stopped after its service is
+# masked. Each unit the mask changed is reset with those failed before.
+- name: A daemon that failed before or at its mask no longer shows as failed
   ansible.builtin.command:
-    argv: "{{ ['systemctl', 'reset-failed'] + (lagrange_masked_now.stdout_lines | select('search', ':failed$') | map('split') | map('first') | list) }}"
-  when: lagrange_masked_now.stdout is search(':failed$', multiline=True)
+    argv: "{{ ['systemctl', 'reset-failed'] + lagrange_reset | list }}"
+  vars:
+    lagrange_failed_before: "{{ lagrange_masked_now.stdout_lines | select('search', ':failed$') | map('split') | map('first') | list }}"
+    lagrange_masked_changed: "{{ lagrange_masked_result.results | selectattr('changed') | map(attribute='item') | list }}"
+    lagrange_reset: "{{ lagrange_masked_services | select('in', lagrange_failed_before + lagrange_masked_changed) | list }}"
+  when: lagrange_reset | length > 0
   changed_when: true
 
 - name: Read-back, each is masked and none is failed

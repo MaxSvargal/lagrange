@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.ProvisionPlanTest do
   # guards: unstated -- a refused provision leaves no registry row
 
   alias Lagrange.Hosting.Provision
+  alias Lagrange.Hosting.Workers.ColdStartWorker
 
   require Ash.Query
 
@@ -46,5 +47,36 @@ defmodule Lagrange.Hosting.ProvisionPlanTest do
       assert detail =~ entry,
              "the detail dropped the entry it refused: #{detail}"
     end
+  end
+
+  @tag subject: "Lagrange.Hosting.Provision/refused-host-capability-host-cause"
+  test "a host capability the mechanism cannot use is the host's cause, with its detail" do
+    refusal =
+      {:capability_unavailable,
+       [
+         %ExSandbox.Capability{
+           name: :filesystem_confinement,
+           available?: false,
+           detail: "bubblewrap is present but cannot create a namespace"
+         }
+       ]}
+
+    for reason <- [refusal, {:error, refusal}, inspect(refusal)] do
+      {cause, detail} = Provision.classify(reason)
+
+      assert cause in ColdStartWorker.host_causes(),
+             "#{inspect(reason)} was filed under #{cause}, a tenant's cause"
+
+      assert detail =~ "bubblewrap is present but cannot create a namespace"
+    end
+  end
+
+  @tag subject: "Lagrange.Hosting.Provision/tenant-cap-tenant-no-room-host"
+  test "the tenant's own cap stays the tenant's, and no room on the host is the host's" do
+    assert {:resource_cap, _detail} = Provision.classify(:resource_cap)
+    refute :resource_cap in ColdStartWorker.host_causes()
+
+    assert {cause, ":no_capacity"} = Provision.classify(:no_capacity)
+    assert cause in ColdStartWorker.host_causes()
   end
 end

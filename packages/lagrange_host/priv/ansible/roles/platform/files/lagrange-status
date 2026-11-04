@@ -2,7 +2,10 @@
 """Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
 
 Reads the release links, the failed units, whether the platform is ready, the backup signals in the journal, the drift
-summary and the volumes' free space. It reads no environment or secret file.
+summary, the volumes' free space and the sandbox gateway's unit. It reads no environment or secret file.
+
+  (no verb)  every item
+  gateway    the gateway item only (deployment/FR-219)
 """
 
 import json
@@ -23,6 +26,7 @@ ROOT = setting("ROOT", f"/opt/{PRODUCT}")
 STATE = setting("STATE", f"/var/lib/{PRODUCT}")
 FREE_PERCENT = int(setting("STATUS_FREE_PERCENT", "15"))
 DRIFT_HOURS = int(setting("STATUS_DRIFT_HOURS", "26"))
+GATEWAY_UNIT = setting("GATEWAY_UNIT", "{{ lagrange_gateway_unit }}")
 VOLUMES = {
     "root": "/",
     "tenants": setting("TENANT_ROOT", f"/var/lib/{PRODUCT}/tenants"),
@@ -128,12 +132,34 @@ def sandbox():
     return [("warn", "sandbox-launch", "unknown; no probe of the serving release is recorded")]
 
 
-def main():
-    lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox()
+def gateway():
+    if not GATEWAY_UNIT:
+        return []
+    code, out = run("systemctl", "show", GATEWAY_UNIT, "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "NRestarts")
+    info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    if code != 0:
+        return [("warn", "gateway", f"{GATEWAY_UNIT}: systemctl could not read its state")]
+    if info.get("LoadState") == "not-found":
+        return [("fail", "gateway", f"{GATEWAY_UNIT} is not installed; no sandbox starts")]
+    state = f"{info.get('ActiveState', 'unknown')} ({info.get('SubState', 'unknown')})"
+    restarts = f"{info.get('NRestarts') or 0} restarts"
+    if info.get("ActiveState") == "active":
+        return [("ok", "gateway", f"{GATEWAY_UNIT} {state}, {restarts}")]
+    return [("fail", "gateway", f"{GATEWAY_UNIT} {state}, {restarts}; no sandbox starts")]
+
+
+def main(argv):
+    if argv == ["gateway"]:
+        lines = gateway()
+    elif argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    else:
+        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

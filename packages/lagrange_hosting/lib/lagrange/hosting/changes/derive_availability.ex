@@ -69,6 +69,7 @@ defmodule Lagrange.Hosting.Changes.DeriveAvailability do
     changeset
     |> Changeset.force_change_attribute(:availability_mode, :always_running)
     |> Changeset.force_change_attribute(:idle_timeout_seconds, nil)
+    |> start_when_kept_up()
   end
 
   defp apply_mode(changeset, :on_demand) do
@@ -115,6 +116,23 @@ defmodule Lagrange.Hosting.Changes.DeriveAvailability do
       _ -> nil
     end
   end
+
+  # ⚠️ An environment the idle sweep stopped while `:on_demand` stays stopped
+  # when it becomes `:always_running`: the sweep no longer touches it and the
+  # request path does not wake it. The switch owes the start.
+  defp start_when_kept_up(%Changeset{action_type: :update, data: data} = changeset)
+       when data.availability_mode != :always_running do
+    Changeset.after_action(changeset, fn _changeset, environment ->
+      with {:ok, %{state: :stopped}} <-
+             Lagrange.Hosting.Interface.sandbox_for_environment(environment.id) do
+        Lagrange.Hosting.Workers.ColdStartWorker.request(environment.id, priority: 2)
+      end
+
+      {:ok, environment}
+    end)
+  end
+
+  defp start_when_kept_up(changeset), do: changeset
 
   defp tenant_plan(nil), do: :free
 

@@ -605,6 +605,7 @@ fun Lagrange.Hosting.Test.Mechanism.install/1
 fun Lagrange.Hosting.Test.Mechanism.install/2
 fun Lagrange.Hosting.Test.Mechanism.installed?/0
 fun Lagrange.Hosting.Test.Mechanism.last/1
+fun Lagrange.Hosting.Test.Mechanism.on_execute/1
 fun Lagrange.Hosting.Test.Mechanism.set_status/2
 fun Lagrange.Hosting.Test.Mechanism.status_of/1
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1

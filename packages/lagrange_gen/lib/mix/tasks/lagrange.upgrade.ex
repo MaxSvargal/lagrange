@@ -5,7 +5,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   Moves the product's Lagrange pin to a ref in one command (`platform/FR-075`):
   rewrites the `ref:` of `{:lagrange, git: ...}` in `mix.exs`, runs
   `mix deps.update lagrange`, then `mix deps.get`, so the lock takes the
-  dependencies the new ref's packages pin (`platform/FR-105`), then
+  dependencies the new ref's packages pin (`platform/FR-105`); before each, an entry
+  of the product's `mix.lock` takes the new ref's `mix.lock` entry for a dependency
+  the product's `mix.exs` files do not declare, then
   `mix <package>.upgrade <old> <new> --yes`
   for each package the product uses that ships one keyed by ref at the new
   ref (not by version, as `lagrange_gen.upgrade` is), then
@@ -44,6 +46,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   alias LagrangeGen.RestatedDeps
 
   @message "tmp/lagrange_upgrade_message.txt"
+  @width 68
   @child_env ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE LAGRANGE_PATH)
   @pin ~r/(\{:lagrange,[^}]*?\bref:\s*")([^"]+)(")/s
   @url ~r/\{:lagrange,[^}]*?\b(git|github):\s*"([^"]+)"/s
@@ -115,12 +118,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = %{step: "pin", from: old, to: new, result: "ok"}
     env = from_checkout(mix_exs)
+    follow_lock(new)
     update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
 
     deps =
-      if update.result == "ok",
-        do: [update, step("deps.get", ["deps.get"], quiet?, env)],
-        else: [update]
+      if update.result == "ok" do
+        follow_lock(new)
+        [update, step("deps.get", ["deps.get"], quiet?, env)]
+      else
+        [update]
+      end
 
     upgraders =
       if Enum.all?(deps, &(&1.result == "ok")),
@@ -134,6 +141,18 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     if Enum.any?(deps ++ upgraders, &(&1.result == "failed")),
       do: [pin | deps ++ upgraders] ++ [restore(mix_exs, lock, old, new, quiet?, env)],
       else: finish([pin | deps ++ upgraders], from, new, quiet?)
+  end
+
+  defp follow_lock(ref) do
+    with {:ok, source} <- git(["show", "#{ref}:mix.lock"]) do
+      path = Path.join(System.tmp_dir!(), "lagrange-#{ref}.lock")
+      File.write!(path, source)
+
+      framework = Map.drop(Mix.Dep.Lock.read(path), RestatedDeps.product_deps("."))
+      File.rm(path)
+      lock = Mix.Dep.Lock.read("mix.lock")
+      Mix.Dep.Lock.write(Map.merge(lock, Map.take(framework, Map.keys(lock))), file: "mix.lock")
+    end
   end
 
   defp restore(mix_exs, lock, old, new, quiet?, env) do
@@ -328,14 +347,38 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           Enum.any?(lines, &(String.trim(&1) != "")),
           do: "#{Path.basename(path)}:\n" <> Enum.join(lines, "\n")
 
-    Enum.join(
-      [
-        "Move the Lagrange pin to #{new}",
-        "#{old}..#{new}:\n" <> String.trim_trailing(log) | changes
-      ],
-      "\n\n"
-    ) <>
-      "\n"
+    body =
+      ["#{old}..#{new}:\n" <> String.trim_trailing(log) | changes]
+      |> Enum.join("\n\n")
+      |> String.split("\n")
+      |> Enum.map_join("\n", &wrap/1)
+
+    "Move the Lagrange pin to #{new}\n\n" <> body <> "\n"
+  end
+
+  defp wrap(line) do
+    if String.length(String.trim_trailing(line)) <= @width do
+      line
+    else
+      [marker, space] = Regex.run(~r/^(\s*)(?:- )?/, line)
+      indent = space <> "  "
+      rest = String.replace_prefix(line, marker, "")
+
+      [first | words] =
+        for span <- ~r/(?:`[^`]*`|\S)+/ |> Regex.scan(rest) |> List.flatten(),
+            word <-
+              if(String.length(indent <> span) > @width, do: String.split(span), else: [span]),
+            do: word
+
+      {done, last} =
+        Enum.reduce(words, {[], marker <> first}, fn word, {done, current} ->
+          if String.length(current <> " " <> word) <= @width,
+            do: {done, current <> " " <> word},
+            else: {[current | done], indent <> word}
+        end)
+
+      Enum.join(Enum.reverse([last | done]), "\n")
+    end
   end
 
   defp checkout, do: LagrangeApp.Env.get("LAGRANGE_PATH") || "deps/lagrange"

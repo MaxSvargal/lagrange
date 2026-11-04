@@ -23,7 +23,7 @@
     name: confinement
     tasks_from: apparmor_profiles
 
-- name: Slices that delegate controllers
+- name: The product slices
   ansible.builtin.import_role:
     name: confinement
     tasks_from: slices

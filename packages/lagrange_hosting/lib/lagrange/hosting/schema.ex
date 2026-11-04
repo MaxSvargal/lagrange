@@ -117,9 +117,13 @@ defmodule Lagrange.Hosting.Schema do
   # ⚠️ The step succeeds on an image with no bake; it fails only when
   # `Lagrange.Hosting.execute_in_sandbox/3` cannot run a command at all.
   #
-  # ⚠️ `cp -n` keeps the files the workspace holds; `cp -a` keeps the mtimes
-  # Mix compares to decide a dependency is stale. The bake saves the compile,
-  # and the image bakes at `/workspace` because Mix records absolute paths.
+  # ⚠️ **Whole dependencies, never a file-by-file merge.** A refresh deletes
+  # a dependency's `.mix/compile.elixir_scm`; merging the prebuilt one in
+  # beside the workspace's older `ebin` makes Mix trust a build that does
+  # not match the lock, and it stops on the version instead of rebuilding.
+  # A workspace merged that way by an older boot loses that manifest here.
+  # `cp -a` keeps the mtimes Mix compares, and the image bakes at
+  # `/workspace` because Mix records absolute paths.
   #
   # `@timeout` stays high: lowered, it fails every slow generation.
   @prewarm "/opt/prewarm"
@@ -156,12 +160,18 @@ defmodule Lagrange.Hosting.Schema do
   @spec prewarm_command() :: String.t()
   def prewarm_command do
     dir = prewarm_dir()
+    vsn = ~S{grep -o 'vsn, *"[^"]*"'}
 
     "if [ -d #{dir}/deps ]; then " <>
       "cp -n #{dir}/mix.lock . 2>/dev/null; " <>
       "mkdir -p deps _build; " <>
-      "cp -an #{dir}/deps/. deps/ 2>/dev/null; " <>
-      "cp -an #{dir}/_build/. _build/ 2>/dev/null; " <>
+      "for f in #{dir}/deps/* #{dir}/_build/*/lib/*; do t=${f#\"#{dir}/\"}; " <>
+      "[ -e \"$t\" ] || { mkdir -p \"${t%/*}\" && rm -rf \"$t.prewarm\" && " <>
+      "cp -a \"$f\" \"$t.prewarm\" && mv \"$t.prewarm\" \"$t\"; } 2>/dev/null; done; " <>
+      "for m in _build/*/lib/*/.mix/compile.elixir_scm; do l=${m%/.mix/*}; " <>
+      "a=$l/ebin/${l##*/}.app; cmp -s \"$m\" \"#{dir}/$m\" && " <>
+      "[ \"$(#{vsn} \"$a\" 2>/dev/null)\" != \"$(#{vsn} \"#{dir}/$a\" 2>/dev/null)\" ] && " <>
+      "rm -f \"$m\" || :; done; " <>
       "fi"
   end
 

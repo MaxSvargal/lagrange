@@ -2,8 +2,5 @@
 Description={{ item | regex_replace("\\.slice$", "") }}
 Before=slices.target
 
-[Slice]
-Delegate=cpu cpuset io memory pids
-
 [Install]
 WantedBy=slices.target

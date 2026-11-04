@@ -30,7 +30,14 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
       do: %{id: __MODULE__, start: {Agent, :start_link, [fn -> initial(mode) end]}}
 
     defp initial(mode),
-      do: %{mode: mode, status: %{}, calls: [], next: %{}, failed_once: MapSet.new()}
+      do: %{
+        mode: mode,
+        status: %{},
+        calls: [],
+        next: %{},
+        failed_once: MapSet.new(),
+        respond: nil
+      }
 
     @doc """
     Registers the double under `stack:` (default `:elixir`) for the calling
@@ -137,14 +144,23 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
     @impl true
     def usage(sandbox), do: answer(sandbox, :usage, nil, {:ok, %{}})
 
+    @doc """
+    Makes a successful `execute/3` answer with what `respond` returns for
+    the command, `{cmd, args}`: the completion's fields to set, or `nil`
+    for the empty success.
+    """
+    @spec on_execute(({String.t(), [String.t()]} -> map() | nil)) :: :ok
+    def on_execute(respond) when is_function(respond, 1),
+      do: Agent.update(agent!(), &%{&1 | respond: respond})
+
     @impl true
-    def execute(sandbox, {_cmd, _args}, _opts \\ []) do
-      answer(
-        sandbox,
-        :execute,
-        nil,
-        {:ok, %{exit_status: 0, stdout: "", stderr: "", truncated?: false}}
-      )
+    def execute(sandbox, {_cmd, _args} = command, _opts \\ []) do
+      empty = %{exit_status: 0, stdout: "", stderr: "", truncated?: false}
+
+      with {:ok, completion} <- answer(sandbox, :execute, nil, {:ok, empty}) do
+        respond = Agent.get(agent!(), & &1.respond)
+        {:ok, Map.merge(completion, (respond && respond.(command)) || %{})}
+      end
     end
 
     @impl true

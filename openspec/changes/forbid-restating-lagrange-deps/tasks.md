@@ -30,3 +30,9 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- the fix's `System.cmd` without `env:` (the code before this task)
   Caught-by: packages/gatehouse/test/gatehouse/gates_test.exs -- a mechanical fix runs in the environment the gate ran in
 - [x] 4.2 Settle whether a product may name `live_optimistic` to get its skill. Verify: `platform/FR-105/S3` holds a product declaring it, with no finding.
+
+## 5. Found by Axonn's bump to 091bb4b6
+
+- [x] 5.1 Take the new ref's `mix.lock` entry for each dependency the product does not declare, before `deps.update lagrange` and before `deps.get`. Hex unlocks every child of a locked hex package that turns into a git one, so `ash_sandbox`'s move to git let `nimble_options` float to 1.2.0 past Lagrange's 1.1.1. Verify: `platform/FR-105/S7` in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs`, oracle `nimble_options` at 1.1.1 and `sandbox_fixture` from git in the product's lock.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- dropped both `follow_lock/1` calls (the code before this task)
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_test.exs -- a package dep moved from hex to git keeps its children at the framework lock's versions
