@@ -11,7 +11,7 @@ defmodule Gatehouse.OpenSpec.FreezeTest do
   @added """
   ## ADDED Requirements
 
-  ### Requirement: `testing/FR-900` — a new rule
+  ### Requirement: `testing/FR-931` — a new rule
 
   The tool SHALL do a thing.
   """
@@ -29,7 +29,7 @@ defmodule Gatehouse.OpenSpec.FreezeTest do
 
     assert [finding] = Freeze.findings(root)
     assert Gatehouse.Finding.blocks?(finding, Gatehouse.Check.blocking?(Freeze))
-    assert finding.message =~ "`testing/FR-900` — a new rule adds to frozen testing"
+    assert finding.message =~ "`testing/FR-931` — a new rule adds to frozen testing"
   end
 
   @tag scenario: "testing/FR-931/S2"
