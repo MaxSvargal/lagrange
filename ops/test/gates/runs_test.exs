@@ -50,8 +50,8 @@ defmodule Ops.Gates.RunsTest do
         version: "0.0.0",
         gettext: [write_reference_line_numbers: false],
         deps: [
-          {:gettext, path: "#{Mix.Project.deps_paths().gettext}"},
-          {:expo, path: "#{Mix.Project.deps_paths().expo}", override: true}
+          {:gettext, path: "#{Path.join(Mix.Project.deps_path(), "gettext")}"},
+          {:expo, path: "#{Path.join(Mix.Project.deps_path(), "expo")}", override: true}
         ]
       ]
     end
