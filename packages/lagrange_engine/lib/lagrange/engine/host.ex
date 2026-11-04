@@ -40,7 +40,18 @@ defmodule Lagrange.Engine.HostProject do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      primary?(true)
+      description("Refused: the host's own resource reads its projects.")
+
+      pagination(
+        keyset?: true,
+        offset?: true,
+        countable: true,
+        max_page_size: 250,
+        required?: false
+      )
+    end
   end
 end
 
@@ -81,6 +92,17 @@ defmodule Lagrange.Engine.HostConsumption do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      primary?(true)
+      description("The consumption rows of the caller's own tenant.")
+
+      pagination(
+        keyset?: true,
+        offset?: true,
+        countable: true,
+        max_page_size: 250,
+        required?: false
+      )
+    end
   end
 end
