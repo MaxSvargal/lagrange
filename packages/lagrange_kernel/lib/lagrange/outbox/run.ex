@@ -200,6 +200,8 @@ defmodule Lagrange.Outbox.Run do
   end
 
   identities do
-    identity(:one_run_per_key, [:effect, :key])
+    # Unique per tenant; a platform entry (no tenant) stays unique by effect
+    # and key (`platform/FR-126`).
+    identity(:one_run_per_key, [:tenant_id, :effect, :key], nils_distinct?: false)
   end
 end

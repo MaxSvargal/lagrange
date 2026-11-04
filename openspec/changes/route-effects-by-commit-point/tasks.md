@@ -1,6 +1,8 @@
 ## 1. Outbox key per tenant
 
-- [ ] 1.1 Change the outbox identity to `[:tenant_id, :effect, :key]` with `nils_distinct?: false` and generate its migration; verify `platform/FR-126/S1` and `S2`; oracle: leaving nulls distinct records two platform entries for one effect and key, and keeping `[:effect, :key]` drops S1's tenant B entry as `:duplicate`.
+- [x] 1.1 Change the outbox identity to `[:tenant_id, :effect, :key]` with `nils_distinct?: false` and generate its migration; verify `platform/FR-126/S1` and `S2`; oracle: leaving nulls distinct records two platform entries for one effect and key, and keeping `[:effect, :key]` drops S1's tenant B entry as `:duplicate`.
+  Fault-injection: packages/lagrange_kernel/priv/repo/migrations/20261104222942_scope_outbox_key_to_tenant.exs -- the new index built with `nulls_distinct: true`
+  Caught-by: packages/lagrange_kernel/test/lagrange/outbox/tenant_key_test.exs -- "a platform entry with no tenant stays unique by effect and key"
 
 ## 2. Durable delivery
 
