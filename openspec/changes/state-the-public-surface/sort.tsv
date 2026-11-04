@@ -1,0 +1,648 @@
+# Task 2.1 (design.md D6): each module named.tsv lists, sorted once. Generated from Lagrange's source and both products' named lists.
+module	package	verdict	named_by	reason
+Gatehouse.AshCodegen	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Bookkeeping	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Bookkeeping.Attributes	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Bookkeeping.CLI	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.BoundaryOptOuts	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Brief	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Catches	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.ChangedFiles	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Check	gatehouse	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Gatehouse.Config	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.DocRules	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Finding	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Gate	gatehouse	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Gatehouse.Gates	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Graph	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Graph.Contexts	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Graph.Layers	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Graph.Migrations	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Graph.References	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Graph.Source	gatehouse	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Gatehouse.Graph.Tree	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.OpenSpec	gatehouse_openspec	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.ArchiveBinaries	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.ArchiveIndex	gatehouse_openspec	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.ArchivedScenarios	gatehouse_openspec	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.ChangeShape	gatehouse_openspec	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.ContractTestLocation	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.GraderRefs	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.IdNext	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.Ids	gatehouse_openspec	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.MutationRecorder	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.ObligationLock	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.PendingGraders	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.PromotedPointers	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.ScenarioLinks	gatehouse_openspec	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Gatehouse.OpenSpec.SpecBytes	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.SpecRefs	gatehouse_openspec	promote:public	axonn:prod	product code depends on it
+Gatehouse.OpenSpec.Status	gatehouse_openspec	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.OpenSpec.Tree	gatehouse_openspec	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.OpenSpec.Validity	gatehouse_openspec	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.PackageSurface.Check	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Planner	gatehouse	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Gatehouse.SkillBudget	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceCache	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules	gatehouse	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Gatehouse.SourceRules.AshWay	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.SourceRules.OutsideCalls	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules.OwnerLookup	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules.Shell	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules.StageKills	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules.Telemetry	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.SourceRules.TestHygiene	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Step	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Steps	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Table	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Tests.Affected	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Tests.Closure	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Tests.Lanes	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Tests.Lanes.Table	gatehouse	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Gatehouse.Tests.Quarantine	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Gatehouse.Tests.Repeat	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Tests.RuleTests	gatehouse	promote:public	axonn:prod	product code depends on it
+Gatehouse.Tests.Speed	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Tests.Store	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Gatehouse.Tests.SuiteChecks	gatehouse	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.ApiToken	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.Binding	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.ConfirmationLinkHandoff	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.DomainJoining	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Accounts.EmailDomainClaim	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.Event	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.IdentityMail	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Accounts.IdentityUrl	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.Invitation	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.Locale	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.MailLayout	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Accounts.Membership	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.MessengerLink	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.Notification	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Accounts.Notification.Mail	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.Notification.Telegram	lagrange_kernel	promote:public	axonn:prod axonn:test reelsberry:prod reelsberry:test	product code depends on it
+Lagrange.Accounts.Notification.Telegram.Updates	lagrange_kernel	promote:public	axonn:test reelsberry:prod reelsberry:test	product code depends on it
+Lagrange.Accounts.NotificationPreference	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.Organization	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.OrganizationCreation	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.PasswordReset	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Accounts.PlatformRoles	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Accounts.Telemetry	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.TenantLifecycle	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Accounts.User	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Accounts.VerifyEmailDomain	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.AdvisoryLock	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.AshOpts	lagrange_resource	promote:public	axonn:prod	product code depends on it
+Lagrange.Assets	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Assets.Asset	lagrange_storage	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Assets.Materialization	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Billing	lagrange_billing	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Billing.Calculations.PeriodPlatformTokens	lagrange_billing	promote:public	axonn:prod	product code depends on it
+Lagrange.Billing.CreditGrant	lagrange_billing	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Billing.CreditPack	lagrange_billing	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Billing.Extension	lagrange_billing	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Lagrange.Billing.OrderNumbers	lagrange_billing	promote:public	axonn:prod	product code depends on it
+Lagrange.Billing.Plan	lagrange_billing	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Billing.ProviderEvent	lagrange_billing	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Billing.Secret	lagrange_billing	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Billing.Subscription	lagrange_billing	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Billing.Subscriptions	lagrange_billing	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Billing.TenantLifecycle	lagrange_billing	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Checksum	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Config	lagrange_resource	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Lagrange.Engine	lagrange_engine	promote:public	axonn:prod axonn:test reelsberry:prod reelsberry:test	product code depends on it
+Lagrange.Engine.Admission	lagrange_engine	move-off	axonn:prod axonn:test	starts a run outside the facade (engine/FR-547)
+Lagrange.Engine.Artifact	lagrange_engine	promote:public	axonn:prod axonn:test reelsberry:prod	an Ash domain or resource, read through its domain
+Lagrange.Engine.Artifacts	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Atlas	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Atlas.Context	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Atlas.Live	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Atlas.Mermaid	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Attachments	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Binding	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Budget	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Cancellation	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Check.Context	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.ClientError	lagrange_engine	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Config	lagrange_engine	move-off	axonn:test reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Continuation	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Conversation	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Digest	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Directives	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Escalation	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Evals.ExperimentArm	lagrange_engine	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Evals.Experiments	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Evals.Experiments.GuardrailWorker	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Evals.Experiments.Results	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Evals.Replays	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Evals.Replays.Command	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.EventCatalogue	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Events	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Executor.Recording	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Executors.Model.Info	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Explain	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Feed	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Flow.Context	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Flow.Info	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Flow.Runner	lagrange_engine	move-off	axonn:prod axonn:test	starts a flow run outside the facade (engine/FR-547)
+Lagrange.Engine.Flow.Stranded	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Gate	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Gate.Ask	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Gate.Ask.Action	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Gate.Ask.Choice	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Gate.Ask.Input	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Gate.InvalidAnswer	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.GateAnswers	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.GateKind	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Gates	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Harness.Event	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.HostProject	lagrange_engine	promote:public	axonn:prod	an Ash domain or resource, read through its domain
+Lagrange.Engine.Invariants	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Invocations	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Kernel	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Mcp	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Message	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Observation	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Pause	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Pipeline	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Pipeline.Info	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Pipeline.Stage	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Pipelines	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Port.EventView	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Port.Fake	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Port.RunView	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Profiles	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Profiles.Context	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Profiles.Defaults	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Profiles.Files	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Profiles.Layer	lagrange_engine	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Profiles.Loader	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Profiles.Registry	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Profiles.Subjects	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt.Boundary	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Prompt.Fragment	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt.Preview	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt.Selected	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Prompt.Subject	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt.Template	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Prompt.Versions	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.ReplySuggestion	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Restore	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Role	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Context	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Model	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Model.Guard	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Roles.Model.Harness	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Model.Harness.Wire	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Model.Identity	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Model.Transcript	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.OutputContract	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Roles.Reply	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Routes	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Run	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Run.Kind	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Run.Request.Refused	lagrange_engine	move-off	axonn:prod	a refusal the facade replaces with Port.AgentRuns.Refused (engine/FR-547)
+Lagrange.Engine.RunArchive	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.RunDirective	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.RunEvent	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.RunFactsMove	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.RunStatus	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.RunWall	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.RunWorkspace	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Runtime	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Runtime.Watcher	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Stage	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.StageExecution	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.StageRunner	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.StageTools	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Suggestions	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Supervisor	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Telemetry	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.TenantAdmission	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Tenants.ActiveCache	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Tenants.OnlyWhileActive	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.TerminalCause	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Test.Case	lagrange_engine	promote:public	axonn:test reelsberry:test	test support a product test builds on
+Lagrange.Engine.Test.FixtureProduct	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Test.GeneratorRows	lagrange_engine	promote:public	axonn:test	test support a product test builds on
+Lagrange.Engine.Test.Report	lagrange_engine	promote:public	axonn:test	test support a product test builds on
+Lagrange.Engine.Thread	lagrange_engine	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Engine.Tool.Context	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Transitions	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Waiting	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Walls	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Walls.Detect	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Engine.Workers.BudgetLiftWorker	lagrange_engine	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Workers.CompactRunHistoryWorker	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Workers.RawCaptureSweepWorker	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Engine.Workers.RunReconcileWorker	lagrange_engine	move-off	axonn:test reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Engine.Workers.StageWorker	lagrange_engine	move-off	axonn:prod axonn:test	starts a run outside the facade (engine/FR-547)
+Lagrange.Env	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Examples.Routes	lagrange_test_kit_web	promote:extension	axonn:test	a behaviour, use macro or DSL a product builds on
+Lagrange.Extension	lagrange_resource	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Actor	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.AdvisoryLock	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.AiGateway	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.AiToken	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.ApplicationEnv	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.ApplicationLiveness	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.ApplicationSecret	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.ApplicationSetting	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.ApplicationSettingChange	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Artifact	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Attachment	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Attachments	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Beam.Admission	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Beam.Capacity	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Beam.Gateway	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Beam.GatewaySample	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Beam.Placement	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Beam.Placements	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Beam.SandboxSample	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Beam.Slice	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.BootRecovery	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.CredentialProbe	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Credentials	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Credentials.Credential	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.DataStore	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.DataStore.Connection	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Declaration	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Deployment	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Deployment.Transitions	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Destroy	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Egress	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Environment	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Extension	lagrange_hosting	promote:public	axonn:prod	product code depends on it
+Lagrange.Hosting.FullstackImage	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.GatewayBackend	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.HostRequest	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Hosts	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Installation	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Interface	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.KnownHosts	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Lifecycle	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.MaterializedApp	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.MixCommand	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.NetworkGrant	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.NextStepOffer	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.OperationRecord	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.OrphanedStore	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.OutageNotice	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.PaymentConnection	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.PaymentWebhook	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.PendingContraction	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Probe	lagrange_hosting	promote:public	axonn:prod	product code depends on it
+Lagrange.Hosting.Product	lagrange_hosting	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting.Project	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.ProvenVersion	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Provision	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Provision.Saga	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Candidate	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Cutover	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Migrate	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.MigrationClassifier	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Publish.Phases	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Plan	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Prover	lagrange_hosting	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting.Publish.Redaction	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Steps	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Publish.TierClassifier	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.TierClassifier.Change	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Publish.Walker	lagrange_hosting	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting.ReapStorage	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Reconcile	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.ReencryptCredentials	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.RefusalCollector	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Registry	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Restore	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.RestoreGaps	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.Address	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Allocate	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Routing.AuthorizationLedger	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.AuthorizationRecord	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.Authorize	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Routing.CaddyClient	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.CaddyMetrics	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Routing.CaddyReconciler	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Changes.NormalizeHostname	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.CrawlerFile	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.Derive	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.DomainRegistration	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.EdgePush	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.HostResolution	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.IssuedHostname	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.Label	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Origin	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Pacing	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.ProjectLabel	lagrange_hosting	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.Routing.Release	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.Routing.RouteSource	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Targets	lagrange_hosting	promote:extension	axonn:prod	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting.Routing.Telemetry	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Verification	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Routing.Verify	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.RoutingTargets	lagrange_hosting	promote:public	axonn:prod	product code depends on it
+Lagrange.Hosting.SandboxCredential	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.SandboxRecord	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Sandboxes	lagrange_hosting	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+Lagrange.Hosting.Schema	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Script	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Slots	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.StatusWatcher	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.StatusWatcher.Cadence	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.StoreSnapshot	lagrange_hosting	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Hosting.StripeConnect	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Telemetry	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Template	lagrange_hosting	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Hosting.TenantLifecycle	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.ApplyEgressWorker	lagrange_hosting	promote:public	axonn:prod	product code depends on it
+Lagrange.Hosting.Workers.AwaitCapacity	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.CheckApplications	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.ColdStartWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.DeploymentWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.GatewayHeartbeat	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.IdleSandboxSweepWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.InstallApplicationSecretsWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.NotifyRunFailureWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.RegisterPaymentWebhook	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.ReleaseSweep	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.RequestActivityScrapeWorker	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.RestartApplication	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.RestartSandbox	lagrange_hosting	promote:public	axonn:prod	product code depends on it
+Lagrange.Hosting.Workers.SampleGateways	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Hosting.Workers.StartApplication	lagrange_hosting	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Http	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Http.Destination	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Json	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Mailer	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Mailer.CaptureAdapter	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Mailer.UnisenderGo	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Mailer.UnisenderGo.Credential	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Metering	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Metering.Bounds	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Metering.Changes.DeidentifyTenantRecords	lagrange_kernel	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Lagrange.Metering.ConsumptionRecord	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Metering.TenantLifecycle	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Metering.Workers.MeteringWriter	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.ModelAccess	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Api	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Backend	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Bounds	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Catalog	lagrange_model_access	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.ModelAccess.Cli	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Cli.Egress	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Cli.Events	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Cli.Grants	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Cli.Interruption	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Cli.Invoke	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Config	lagrange_model_access	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.ModelAccess.Credential	lagrange_model_access	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.ModelAccess.EngineHarness	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.EngineModels	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Extension	lagrange_model_access	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Lagrange.ModelAccess.ImageModel	lagrange_model_access	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.ModelAccess.Images	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Images.Gemini	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Media	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Pins	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Seed	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.ModelAccess.Tier	lagrange_model_access	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.ModelAccess.Transcription.OpenAI	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Observability	lagrange_observability	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Lagrange.Observability.AshTracer	lagrange_observability	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Observability.FunnelEvent	lagrange_observability	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Observability.Supervisor	lagrange_observability	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Observability.WallRecorder	lagrange_observability	promote:public	axonn:prod	product code depends on it
+Lagrange.Observability.Workers.EvaluateObjectives	lagrange_observability	promote:public	axonn:prod	product code depends on it
+Lagrange.Operators	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Operators.AuditEvent	lagrange_kernel	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Operators.Changes.Audit	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Operators.Checks.ActorIsOperator	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Operators.Checks.ActorIsOperatorAccount	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Operators.Checks.RecentSecondFactor	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Operators.Commands	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Operators.Operator	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Operators.Token	lagrange_kernel	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Operators.Totp	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Operators.Validations.HouseWorkOnly	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Outbox	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Outbox.Run	lagrange_kernel	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Owner	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Passkeys	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Passkeys.Challenges	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform	lagrange_kernel	promote:public	axonn:prod axonn:test reelsberry:prod reelsberry:test	product code depends on it
+Lagrange.Platform.Application	lagrange_kernel	move-off	reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform.Config	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform.Drain	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Platform.Ports.Meter	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Platform.Ports.Store	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Platform.Ports.Tenants	lagrange_model_access	promote:public	axonn:prod reelsberry:test	product code depends on it
+Lagrange.Platform.Ports.Workspace	lagrange_model_access	promote:public	axonn:prod axonn:test reelsberry:test	product code depends on it
+Lagrange.Platform.Release	lagrange_kernel	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Lagrange.Platform.Release.Database	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Platform.Release.Template	lagrange_kernel	move-off	reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform.Repo.PoolSize	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Platform.Serving	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform.Supervisor	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Platform.Test	lagrange_kernel	promote:public	axonn:test	test support a product test builds on
+Lagrange.Platform.TestSupport.Generators.Accounts	lagrange_kernel	promote:public	axonn:test	test support a product test builds on
+Lagrange.Platform.TestSupport.Generators.Tenancy	lagrange_kernel	promote:public	axonn:test	test support a product test builds on
+Lagrange.Product.Declaration	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Product.Info	lagrange_kernel	move-off	axonn:test reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Resource.Changes.Audit	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Resource.Changes.RequireState	lagrange_resource	promote:public	axonn:prod	product code depends on it
+Lagrange.Resource.Checks.ActorIsOperator	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Resource.Effects.Info	lagrange_resource	promote:public	axonn:prod	product code depends on it
+Lagrange.Resource.Effects.Testing	lagrange_resource	promote:public	axonn:test	test support a product test builds on
+Lagrange.Resource.Feed	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Resource.Info	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Scope	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Scope.Checks	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Scope.Checks.OwnsParent	lagrange_resource	promote:public	axonn:prod reelsberry:prod	product code depends on it
+Lagrange.Slug	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Storage.Author	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.Confinement	lagrange_storage	promote:public	axonn:prod	product code depends on it
+Lagrange.Storage.Content	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.Extension	lagrange_storage	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+Lagrange.Storage.Filesystem	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.Objects	lagrange_storage	promote:public	axonn:prod axonn:test reelsberry:prod reelsberry:test	product code depends on it
+Lagrange.Storage.Repository	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.Repository.Guard	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.TenantLifecycle	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Storage.Workspace.Session	lagrange_storage	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tenancy	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tenancy.ExportDownload	lagrange_kernel	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Tenancy.ExportRun	lagrange_kernel	promote:public	axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Tenancy.FairEngine	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.Tenancy.ListActiveTenants	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Tenancy.Plans	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tenancy.Tenant	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+Lagrange.Tenancy.TenantName	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Tenancy.Workers.PurgeTenant	lagrange_kernel	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+Lagrange.TestKit.Context	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.TestKit.PoolSize	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tracing	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tracing.Egress	lagrange_engine	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Tracing.RunIds	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Tracing.Sampler	lagrange_engine	promote:public	axonn:prod	product code depends on it
+Lagrange.Verification	lagrange_kernel	promote:public	axonn:prod	product code depends on it
+Lagrange.Verification.Runtime	lagrange_resource	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Webhooks	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
+Lagrange.Webhooks.Delivery	lagrange_kernel	promote:public	axonn:prod axonn:test	an Ash domain or resource, read through its domain
+LagrangeAdminWeb.AdminLayout	lagrange_admin_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeAdminWeb.AtlasLive.Feed	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.CoreComponents	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.CustomerOrigins	lagrange_admin_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeAdminWeb.ErrorHTML	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.ErrorJSON	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.Filters.OneOf	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.Format	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.Links	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.LiveResource	lagrange_admin_kit	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+LagrangeAdminWeb.ProductAdmin	lagrange_admin_kit	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+LagrangeAdminWeb.ProductAdmin.Info	lagrange_admin_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeAdminWeb.ScreenGuard	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAdminWeb.StepUp	lagrange_admin_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeAdminWeb.Swimlanes	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAi.Knowledge	lagrange_ai	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeApp.LastGoodBuild	lagrange_app	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeApp.Naming	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeApp.Probe	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeApp.Probe.Form	lagrange_app	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeApp.Wiring	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeBrowser.BrowserSandbox	lagrange_browser	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeBrowser.Capture.Browser	lagrange_browser	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+LagrangeBrowser.EgressProxy	lagrange_browser	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeBrowser.Render.Browser	lagrange_browser	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeCanvas.Fold	lagrange_canvas	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeCanvas.Vocabulary	lagrange_canvas	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeFonts.FontHosting	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeFonts.FontLicence	lagrange_site	promote:public	axonn:prod	product code depends on it
+LagrangeFonts.FontSlug	lagrange_site	promote:public	axonn:prod	product code depends on it
+LagrangeFonts.Fonts	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Accounts	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Backend	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Base	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Build	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Extensions	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Forms	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Lists	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Mounts	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Operations	lagrange_gen	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeGen.Operations.Scoped	lagrange_gen	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeGen.Plan	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Recipes	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.RecordPages	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.Resources	lagrange_gen	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeGen.RestatedDeps.Check	lagrange_gen	promote:public	reelsberry:prod	product code depends on it
+LagrangeGen.Seeds	lagrange_gen	promote:public	axonn:prod	product code depends on it
+LagrangeGen.TestHygiene	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Traits	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeMedia.Providers.Fake	lagrange_model_access	promote:public	axonn:test	test support a product test builds on
+LagrangeMedia.Providers.OpenAI	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangePayments.Fake	lagrange_payments	promote:public	axonn:test	test support a product test builds on
+LagrangePayments.Fake.Checkout	lagrange_payments	promote:public	axonn:test	test support a product test builds on
+LagrangePayments.Key	lagrange_payments	promote:public	axonn:prod	product code depends on it
+LagrangePayments.Money	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangePayments.Notification	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangePayments.Providers.AmeriaBank	lagrange_payments	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangePayments.Providers.Stripe	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangePayments.Renewal	lagrange_payments	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangePayments.Stripe	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeSite.Digest	lagrange_site	promote:public	axonn:prod	product code depends on it
+LagrangeSite.Discovery	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeSite.Fetch	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeSite.Html	lagrange_site	promote:public	axonn:prod	product code depends on it
+LagrangeSite.Links	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeSite.Nav	lagrange_site	promote:public	axonn:prod	product code depends on it
+LagrangeSite.Robots	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeTestKit.Config	lagrange_test_kit	promote:public	axonn:test reelsberry:test	test support a product test builds on
+LagrangeTestKit.Database	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
+LagrangeTestKit.Env	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
+LagrangeTestKit.Events	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
+LagrangeTestKit.Owner	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
+LagrangeTestKit.Queries	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
+LagrangeTestKit.TenantIsolation	lagrange_test_kit	promote:public	axonn:test reelsberry:test	test support a product test builds on
+LagrangeWeb.AssetController	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Auth.IdentityForm	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Auth.ResetForm	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Auth.Throttle	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Auth.Throttle.Counter	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Auth.Throttle.Source	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.AuthBrand	lagrange_web_kit	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeWeb.AuthController	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.AuthOverrides	lagrange_web_kit	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+LagrangeWeb.ErrorHTML	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.ErrorJSON	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Format	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.FrontDoorAuthOverrides	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.IdentityAnnouncement	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Interaction	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Interaction.Telemetry	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.InternalEndpoint	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Journey	lagrange_test_kit_web	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+LagrangeWeb.Journey.RunHost	lagrange_test_kit_web	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Journey.Runner	lagrange_test_kit_web	promote:public	axonn:test	test support a product test builds on
+LagrangeWeb.OrganizationHTML	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Plugs.BackgroundAnswer	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Plugs.RawBody	lagrange_web_kit	promote:public	axonn:prod reelsberry:prod	product code depends on it
+LagrangeWeb.Shell	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.BudgetGate	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Canvas	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Canvas.AgentCursors	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Canvas.Presenter	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.CapabilityTier	lagrange_web_kit	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+LagrangeWeb.Shell.Composer	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.CoreComponents	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Declarations	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Draft	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Gate	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Guide	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Header	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Hooks	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Live.Activity	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Live.CapabilityTier	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Live.ClientScope	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Live.Drafts	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Live.ErrorPane	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Live.FirstResponse	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Live.RailPane	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Live.Routes	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Live.TranscriptPane	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Panes	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Plan	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Rail	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Rail.Changes	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Rail.Presenter	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Redraw	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.ResizeHandle	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Router	lagrange_web_kit	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+LagrangeWeb.Shell.Settings.Members	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Settings.Notifications	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.SettingsCard	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.SettingsLayout	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.State	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Suggestions	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Tiers	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Type	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Vocabulary	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Shell.Waiting	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Shell.Wording	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Surface.Test	lagrange_test_kit_web	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
+LagrangeWeb.Surface.Test.Gate	lagrange_test_kit_web	promote:public	axonn:test	test support a product test builds on
+LagrangeWeb.Surface.Test.Generators	lagrange_test_kit_web	promote:public	axonn:test	test support a product test builds on
+LagrangeWeb.Surface.Test.Untranslated	lagrange_test_kit_web	promote:public	axonn:test	test support a product test builds on
+LagrangeWeb.Surface.Test.Words	lagrange_test_kit_web	promote:public	axonn:test	test support a product test builds on
+LagrangeWeb.TenantSession	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWeb.Validator	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWebKit.Download	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWebKit.Origin	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWebKit.Routes	lagrange_web_kit	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeWebKit.SecurityHeaders	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
+LagrangeWebKit.Serving	lagrange_web_kit	promote:public	axonn:prod reelsberry:prod	product code depends on it

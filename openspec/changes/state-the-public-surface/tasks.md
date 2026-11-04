@@ -8,7 +8,8 @@
 
 ## 2. Tag
 
-- [ ] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
+- [x] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
+  {no-behavior: a table, sort.tsv, and its rules in design.md D6}
 - [ ] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
 
 ## 3. Facade

@@ -56,6 +56,19 @@ Each product's `internal-framework-references.ceiling` is rewritten to the measu
 | Surface is listed | `--surface` reading the same tier function, so it cannot drift |
 | One way to start a run | Other starters tagged internal, counted by `testing/FR-293` |
 
+### D6. The sort of task 2.1
+
+`sort.tsv` sorts each of the 646 modules in `named.tsv` once, by the first rule that fits:
+
+1. **Move off**, a run starter or refusal the facade replaces (`engine/FR-547`): `Engine.Admission`, `Engine.Workers.StageWorker`, `Engine.Flow.Runner`, `Engine.Run.Request.Refused`. Axonn's hand-rolled and flow starts keep naming them, counted under its ceiling, until a later change covers them.
+2. **Promote `:extension`**, a module a product builds on: it declares `@callback`, defines `__using__`, or is a Spark DSL, and product code or a product test of a test-support module names it.
+3. **Promote `:public`**, an Ash domain or resource: products read them through their domain, and `ops/contexts.exs` already exports them.
+4. **Promote `:public`**, named from product code: `lib`, `dev`, `config`, `priv`, `ops` or `.gatehouse.exs`.
+5. **Promote `:public`**, test support a product test builds on: a module of `lagrange_test_kit` or `lagrange_test_kit_web`, or under a `Test`, `TestKit`, `Testing`, `TestSupport` or `Fake` segment, or ending in `Case`.
+6. **Move off**, otherwise: a product test reaching into an internal module. It stays internal and counts under the product's ceiling.
+
+Counts: 18 extension, 528 public, 100 move off. Rule 4 is not the rejected codemod: it promotes what a product runs on, about half of today's accidental public modules, and leaves the rest internal at the flip.
+
 ### Reuse record (Principle XI)
 
 | Candidate | Verdict |
