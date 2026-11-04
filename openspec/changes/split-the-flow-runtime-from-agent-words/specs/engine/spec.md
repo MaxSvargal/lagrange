@@ -46,8 +46,8 @@ the `stage` and `role` keys they carry today, with the same value.
 ### Requirement: `engine/FR-551` — a flow that waits for nothing is flagged as a Reactor
 
 A flow whose every step is `pure` or runs an `{:action, resource, action}`
-executor, that declares no `ask`, no `wait`, no `:model` step and no step with more
-than one `next`, SHALL compile with a warning that names the flow and its
+executor, that declares no `ask`, no `wait`, no `:model` step and no `branch`
+step, SHALL compile with a warning that names the flow and its
 steps and says a `Reactor` fits an operation that finishes in one call. A
 flow that declares `reactor_boundary: :accepted` with a reason SHALL compile
 without the warning, and `mix lagrange.flows` SHALL list it with that

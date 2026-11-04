@@ -32,10 +32,12 @@ grade scope creep against it.
 
 With `--allow-remaining`, the grader SHALL exit 0 where it would exit 1,
 SHALL print the remaining work, and SHALL exit 2 or 3 as without the flag.
+A gate step that runs it so SHALL end `warned` when it printed remaining
+work.
 
 #### Scenario: an unfinished change commits {#verification/FR-993/S1}
 - **WHEN** the grader runs with `--allow-remaining` on a change with remaining work and no creep
-- **THEN** it prints the remaining work and exits 0
+- **THEN** it prints the remaining work and exits 0, and the gate step running it ends `warned`
 
 #### Scenario: creep still blocks {#verification/FR-993/S2}
 - **WHEN** the grader runs with `--allow-remaining` on a change with scope creep

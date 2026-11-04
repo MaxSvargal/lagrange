@@ -3,10 +3,11 @@
 ### Requirement: `engine/FR-552` — a flow declares the settings a tenant may set, and a tenant row is checked against them
 
 A flow MAY declare a `settings` section of typed keys, each with a default,
-and of choices, each naming its allowed values and a default. A choice MAY
-appear in a step's `next` as a branch. A `next` branch on a choice SHALL
-name only steps the flow declares, and a choice without a default SHALL
-fail compilation naming the flow and the choice. A tenant's settings row
+and of choices, each naming its allowed values and a default. A `branch`
+step MAY take `on: <choice>` and `to:` in place of `when:` and `else:`,
+mapping each allowed value to a step. Such a branch SHALL map every value
+of the choice and name only steps the flow declares, and a choice without
+a default SHALL fail compilation naming the flow and the choice. A tenant's settings row
 for a flow SHALL be written only through an Ash action, under the
 product's policy, and SHALL be refused with an error per key when a key
 is unknown, a value has the wrong type, or a choice value is not allowed.

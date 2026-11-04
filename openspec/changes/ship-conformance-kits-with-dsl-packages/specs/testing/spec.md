@@ -28,18 +28,19 @@ The test form check SHALL list every resource some kit returns laws for
 that belongs to a domain no laws suite of its app walks.
 Each app's count SHALL have a ceiling that only goes down.
 
-#### Scenario: an unwalked guarded resource over the ceiling is refused {#testing/FR-940/S1}
+#### Scenario: an unwalked guarded resource over the ceiling is reported {#testing/FR-940/S1}
 - **WHEN** an app at its ceiling adds a domain with a guarded resource and no laws suite walks it
-- **THEN** the form check fails naming the resource, the kit and the app's count and ceiling
+- **THEN** the form check ends `warned` and names the resource, the kit and the app's count and ceiling, as `testing/FR-059` reports every ceiling
 
 ### Requirement: `testing/FR-941` — a laws suite is a framework form, and the transitions kit ships
 
 A test file that uses `LagrangeTestKit.Laws` SHALL be classified as a laws
 suite for `testing/FR-011` and SHALL not count as hand-written. The
-transitions kit SHALL be compiled into `lagrange_resource` for a product
-that depends on it only in test, without `env:` on the dependency.
+transitions kit SHALL ship in `lagrange_resource`'s `test_kit/`
+(`testing/FR-928`), reach a product's test build, and stay out of its
+release.
 
 #### Scenario: a product reaches the transitions kit {#testing/FR-941/S1}
-- **GIVEN** a product depending on `lagrange_resource` with no `env:` option and a laws suite over a guarded resource
-- **WHEN** the product's tests run
-- **THEN** the derived race runs and the file is classified as a laws suite
+- **GIVEN** a product depending on `lagrange_resource` as `testing/FR-928` prescribes, with a laws suite over a guarded resource
+- **WHEN** the product's tests run and its release is built
+- **THEN** the derived race runs, the file is classified as a laws suite, and the release holds no kit module

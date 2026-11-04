@@ -19,7 +19,9 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: what a debt row holds, and how it falls.
+- `testing`: what a debt row holds, and how it falls (`testing/FR-929`,
+  `testing/FR-930`); `testing/FR-059` gains the one exception, an expired
+  debt row, to its rule that a ceiling never fails a gate.
 
 ## Impact
 

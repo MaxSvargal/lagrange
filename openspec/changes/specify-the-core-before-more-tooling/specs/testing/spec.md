@@ -12,14 +12,17 @@ A capability declared frozen SHALL NOT gain a requirement in a change, unless th
 - **WHEN** that delta states a reason
 - **THEN** the check passes and prints the reason
 
-### Requirement: `testing/FR-932` — a spec's size limit binds
+### Requirement: `testing/FR-932` — every living spec has a real size row
 
-The gate SHALL fail when a living spec is over its row, or has no row.
+Every living spec SHALL have a row in `bytes.ceiling` set to a measured
+size. A spec over its row, or with no row, SHALL end the step `warned` and
+name the spec, as `testing/FR-059` reports every ceiling. The growth of a
+frozen capability is held by `testing/FR-931`, not by its bytes.
 
 #### Scenario: over the row {#testing/FR-932/S1}
 - **WHEN** a spec's bytes exceed its row
-- **THEN** the gate fails and names the spec and its overage
+- **THEN** the step ends `warned` and names the spec and its overage
 
 #### Scenario: no row {#testing/FR-932/S2}
 - **WHEN** a living spec has no row
-- **THEN** the gate fails and names the spec
+- **THEN** the step ends `warned` and names the spec

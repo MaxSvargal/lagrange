@@ -56,7 +56,7 @@ pays the translation).
 The rule: a `Reactor` finishes in one call, compensates on failure and
 waits for nothing; a flow outlives a request. The verifier checks the one
 shape that is clearly a Reactor: only `pure` or action steps, no `ask`,
-no `wait`, no model step, no branch. It warns rather than fails, because a
+no `wait`, no model step, no `branch` step. It warns rather than fails, because a
 flow also buys a person-visible run and durable retries, which can be a
 fair reason. `reactor_boundary: :accepted` with a reason silences it and
 lists the reason.

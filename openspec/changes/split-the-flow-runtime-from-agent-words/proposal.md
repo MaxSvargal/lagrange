@@ -41,7 +41,7 @@ vocabularies for one thing.
   nothing. A flow is a process that outlives a request: it waits on a
   person (`ask`), a model, a timer or an external reply, or a person sees
   it as a run. A flow whose steps are all `pure` or `{:action, ...}`, with
-  no `ask`, no `wait`, no model step and no `next` branch, gets a compile warning
+  no `ask`, no `wait`, no model step and no `branch` step, gets a compile warning
   naming the steps and suggesting a Reactor.
 
 - **A run names its subject.** Admission takes an optional `subject`, a

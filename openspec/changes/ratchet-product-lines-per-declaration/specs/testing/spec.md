@@ -13,7 +13,7 @@ ceiling SHALL only lower these rows.
 
 #### Scenario: code grows faster than declarations {#testing/FR-945/S1}
 - **WHEN** a commit adds 500 `lib` lines and no declaration, and the measure passes its row
-- **THEN** the step reports `lines_per_declaration` with both values and exits 0
+- **THEN** the step ends `warned` and reports `lines_per_declaration` with both values
 
 #### Scenario: writing never raises {#testing/FR-945/S2}
 - **WHEN** `--write` runs while `test_lines_per_declaration` is above its row

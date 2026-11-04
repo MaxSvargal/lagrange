@@ -11,7 +11,7 @@ It SHALL NOT fail on that finding.
 
 #### Scenario: a large design {#verification/FR-994/S1}
 - **WHEN** an open change's `design.md` is 120,000 bytes and `design_bytes:` is 60,000
-- **THEN** the step reports the file with both sizes and exits 0
+- **THEN** the step ends `warned` and reports the file with both sizes
 
 #### Scenario: an archived design is not measured {#verification/FR-994/S2}
 - **WHEN** a design over the limit sits under `openspec/changes/archive/`

@@ -51,8 +51,10 @@ contract each is a sixth, seventh, eighth entry point.
 - **A seventh form.** A file using the laws entry point counts as a
   framework form for `testing/FR-011`.
 - **The transitions kit moves** from `test/support` into
-  `lagrange_resource`'s shipped code and becomes the first registered kit;
-  `use Lagrange.Resource.Test.Transitions` keeps working as an alias.
+  `lagrange_resource`'s `test_kit/`, where `take-test-code-out-of-lib`
+  puts a package's test code (`testing/FR-928`), and becomes the first
+  registered kit; `use Lagrange.Resource.Test.Transitions` keeps working
+  as an alias.
 
 ## Non-Goals
 
@@ -79,13 +81,13 @@ None.
 ## Impact
 
 `lagrange_test_kit` gains one behaviour and one `__using__` entry point.
-`lagrange_resource` ships the transitions kit, which returns a law per
-action guarded by `RequireState`. The test form check learns one form and
+`lagrange_resource` ships the transitions kit in `test_kit/`, compiled in
+test only, which returns a law per action guarded by `RequireState`. The test form check learns one form and
 one report. Existing suites are unchanged.
 
 ## Consumers
 
-- transitions kit: `packages/lagrange_resource/test/support/lagrange/resource/test/transitions.ex` derives races per guard but is reachable only through `env: Mix.env()`.
+- transitions kit: `packages/lagrange_resource/test/support/lagrange/resource/test/transitions.ex` derives races per guard, but `test/support` is not shipped, so a product cannot reach it.
 - RESHER: its document and register extensions ship laws (idempotent repost, reversal, written history, nothing written when refused) for every document and register it declares.
 
 Cost: one behaviour, one entry point, one form and one report in the form check, one kit moved.

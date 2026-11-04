@@ -23,8 +23,9 @@ product draws it from the schema.
 
 ### D1. Choices among coded variants, not edges as data
 
-A choice names values, and the flow's `next` maps values to steps it
-declares. The compile-time graph check of the flow is unchanged, which is
+A choice names values, and a `branch` step with `on: <choice>` maps each
+value to a step the flow declares, beside the existing `when:` arms
+(`flow/dsl/extension.ex:148`). The compile-time graph check of the flow is unchanged, which is
 the reason ADR 0007 gave for keeping order in code.
 
 Alternatives: a stored graph (rejected by ADR 0007); a free-form map passed

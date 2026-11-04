@@ -31,14 +31,18 @@ laws suite does the same so a new resource is covered on the next
 compile. Per-resource `use` lines stay possible through each kit's own
 entry point.
 
-### D3. Kits ship in `lib`, compiled always
+### D3. Kits ship in the owner's `test_kit/`, compiled in test only
 
-A kit is a macro and functions that build test bodies; it calls ExUnit
-only in the expanding module. Gating it behind `Mix.env() == :test`
-forces every consumer to pass `env:` to the dependency
-(`lagrange_engine/mix.exs:81`). Alternative kept for heavy kits: a kit
-may still live in `lagrange_test_kit`, which products depend on
-`only: :test`.
+A kit lives where `take-test-code-out-of-lib` puts a package's test code:
+`test_kit/` in the owning package, in `elixirc_paths(:test)` and in
+`package.files` (`testing/FR-928`). A product's test build reaches it
+through `env: Mix.env()` on the dependency, which that change keeps for
+other reasons. `LagrangeTestKit.Law` lives in `lagrange_test_kit`, an
+`only: :test` dependency (`lagrange_resource/mix.exs:57`), so a kit
+compiled in `lib` would name a behaviour the production build lacks and
+put test code into a release. Rejected: kits in `lib`, compiled always.
+Alternative kept for heavy kits: a kit may live in `lagrange_test_kit`
+itself.
 
 ### D4. Coverage is a ceiling, not a wall
 

@@ -1,6 +1,6 @@
 ## 1. Gates
 
-- [ ] 1.1 Set every spec's row to its size today, rounded up, and make `spec_bytes` block; verify `testing/FR-932/S1` and `S2`, and `mix prepush`.
+- [ ] 1.1 Set every spec's row to its size today, rounded up, and make `spec_bytes` end `warned` on an overage or a missing row; verify `testing/FR-932/S1` and `S2`, and `mix prepush`.
 - [ ] 1.2 Add the freeze pass, without declaring any capability frozen yet; verify `testing/FR-931/S1` and `S2`.
 
 ## 2. Link
