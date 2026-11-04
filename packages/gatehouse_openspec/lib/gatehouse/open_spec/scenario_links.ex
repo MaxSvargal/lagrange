@@ -11,7 +11,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   alias Gatehouse.Finding
 
   @anchor ~r/\{#([^}\s]+)\}/
-  @requirement ~r/^#+\s*Requirement:\s*`([^`]+)`/
+  @requirement ~r/^#+\s*Requirement:\s*(?:`([^`]+)`|(\S.*))/
   @scenario_heading ~r/^#+\s*Scenario:/
   @scenario_suffix ~r{/S\d+$}
   @id_shape ~r{^(?:[a-z0-9][a-z0-9-]*/)+(?:FR-\d+[a-z]?|[a-z0-9-]+/S\d+)(?:/|$)|^\d+-FR-\d+}
@@ -296,13 +296,22 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   defp requirement_row({:requirement, id}), do: {:requirement, id}
 
+  defp heading_requirement([_, quoted]), do: [{:requirement, quoted}]
+
+  defp heading_requirement([_, "", title]) do
+    case Gatehouse.OpenSpec.Ids.leading_id(title) do
+      nil -> []
+      id -> [{:requirement, id}]
+    end
+  end
+
   defp heading_ids(text, file, line) do
     cond do
       Regex.match?(@scenario_heading, text) ->
         for [_, id] <- Regex.scan(@anchor, text), do: {:scenario, id, file, line}
 
       match = Regex.run(@requirement, text) ->
-        [{:requirement, Enum.at(match, 1)}]
+        heading_requirement(match)
 
       true ->
         []

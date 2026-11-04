@@ -2,7 +2,9 @@ defmodule Gatehouse.OpenSpec.Ids do
   @moduledoc """
   A requirement id claimed twice across the tree. `openspec validate` grades
   one change at a time and matches by title, so two changes can ADD one id
-  under different titles and both validate clean. The five shapes:
+  under different titles and both validate clean. A heading's id is read in
+  backticks anywhere in its title, or bare at its start
+  (`verification/FR-999`). The five shapes:
 
   * claimed by more than one in-flight change;
   * ADDED by a change under an id a spec already holds (a MODIFIED block is
@@ -26,7 +28,9 @@ defmodule Gatehouse.OpenSpec.Ids do
 
   @section ~r/^\#\#\s+(?<verb>ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/
   @requirement ~r/^\#\#\#\s+Requirement:\s+(?<title>.+?)\s*$/
-  @id ~r/`(?<id>[A-Za-z0-9-]+\/FR-[0-9a-z]+|[0-9]{3}-FR-[0-9a-z]+)`/
+  @id_source "[A-Za-z0-9-]+/FR-[0-9a-z]+|[0-9]{3}-FR-[0-9a-z]+"
+  @id ~r/`(?<id>#{@id_source})`/
+  @leading ~r/\A(?<id>#{@id_source})(?=\s|\z)/
 
   @impl true
   def findings(root), do: root |> Tree.load() |> tree_findings()
@@ -200,7 +204,19 @@ defmodule Gatehouse.OpenSpec.Ids do
     end)
   end
 
-  defp ids(title), do: Regex.scan(@id, title) |> Enum.map(fn [_, id] -> id end)
+  defp ids(title) do
+    quoted = Regex.scan(@id, title) |> Enum.map(fn [_, id] -> id end)
+    if id = leading_id(title), do: Enum.uniq([id | quoted]), else: quoted
+  end
+
+  @doc false
+  @spec leading_id(String.t()) :: String.t() | nil
+  def leading_id(title) do
+    case Regex.run(@leading, title, capture: :all_names) do
+      [id] -> id
+      nil -> nil
+    end
+  end
 
   @doc "One collision as a line."
   def describe({id, :two_changes, changes}), do: "#{id}  claimed by #{Enum.join(changes, ", ")}"
