@@ -1,6 +1,8 @@
 ## 1. Classes
 
-- [ ] 1.1 Let a `Lagrange.Engine.Roles.Method` call's variable name its source as a resource or `{Resource, :attribute}` and give each call `sends:`, default `[]`; an attribute marked `sensitive?` is `:personal`; rendering fails before Liquid runs on a variable path whose class `sends` does not list, naming the variable and the class; verify `model-access/FR-064/S3`; oracle: checking only root variables lets `counterparty.phone` render.
+- [x] 1.1 Let a `Lagrange.Engine.Roles.Method` call's variable name its source as a resource or `{Resource, :attribute}` and give each call `sends:`, default `[]`; an attribute marked `sensitive?` is `:personal`; rendering fails before Liquid runs on a variable path whose class `sends` does not list, naming the variable and the class; verify `model-access/FR-064/S3`; oracle: checking only root variables lets `counterparty.phone` render.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/data_class.ex -- `classes/2` for a resource path returned `[]`, checking root variables only
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/prompt_data_class_test.exs:18 -- "a call that sends nothing fails on a counterparty's phone, naming it and :personal"
 
 ## 2. Jurisdiction
 
