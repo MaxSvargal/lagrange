@@ -25,6 +25,11 @@ defmodule Lagrange.Accounts.Authority do
   `:change_password` holds the binding until a new password is set, and
   `{:refuse, message}` leaves the person unbound with `message` shown. A
   raise, an exit or any other answer refuses, and is logged.
+
+  `judge_password/2` is asked for each organization the person belongs to
+  when registration, a reset or a change sets a new password: `:ok`
+  accepts, `{:error, message}` refuses it with `message` on the password
+  field. A raise, an exit or any other answer refuses, and is logged.
   """
 
   require Logger
@@ -47,7 +52,10 @@ defmodule Lagrange.Accounts.Authority do
   @callback admit(user :: User.t(), organization :: Ash.UUID.t()) ::
               :admit | :change_password | {:refuse, String.t()}
 
-  @optional_callbacks admit: 2
+  @callback judge_password(password :: String.t(), organization :: Ash.UUID.t()) ::
+              :ok | {:error, String.t()}
+
+  @optional_callbacks admit: 2, judge_password: 2
 
   defp configured, do: Lagrange.Config.product_fact([:identity], :authority)
 
@@ -114,6 +122,20 @@ defmodule Lagrange.Accounts.Authority do
       {:ok, :change_password} -> :change_password
       {:ok, {:refuse, message}} when is_binary(message) -> {:refuse, message}
       outcome -> failed(:admit, organization, outcome, {:refuse, nil})
+    end
+  end
+
+  # The configured authority's judgement of a new password for
+  # `organization` (`accounts/FR-061`): `:ok` when it names none or leaves
+  # `judge_password/2` out.
+  @doc false
+  @spec judge_password(String.t(), Ash.UUID.t()) :: :ok | {:error, String.t() | nil}
+  def judge_password(password, organization) do
+    case answer(:judge_password, [password, organization]) do
+      :none -> :ok
+      {:ok, :ok} -> :ok
+      {:ok, {:error, message}} when is_binary(message) -> {:error, message}
+      outcome -> failed(:judge_password, organization, outcome, {:error, nil})
     end
   end
 

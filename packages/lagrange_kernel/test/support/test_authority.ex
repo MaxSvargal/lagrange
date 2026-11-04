@@ -10,11 +10,11 @@ defmodule Lagrange.Platform.Test.Authority do
   transaction and answers `:ok`, `:fail` writes it and then fails.
   `calls/0` lists every `allow?/4` call the calling test's actors made.
 
-  `sign_in/3` stores the organization's answer to `admit/2`,
-  `judge_password/2` or `idle_after/1` (`accounts/FR-060` to `FR-062`):
-  `admit` takes `:admit`, `:change_password`, `{:refuse, message}` or
-  `:raise`, and may be set for one user as `{:user, user_id, answer}`;
-  `judge_password` takes a minimum length; `idle_after` takes seconds.
+  `sign_in/3` stores the organization's answer to `admit/2` or
+  `judge_password/2` (`accounts/FR-060`, `FR-061`): `admit` takes
+  `:admit`, `:change_password`, `{:refuse, message}` or `:raise`, and may
+  be set for one user as `{:user, user_id, answer}`; `judge_password`
+  takes a minimum length.
   Unset, each keeps the platform's behaviour.
   """
   @behaviour Lagrange.Accounts.Authority
@@ -89,9 +89,6 @@ defmodule Lagrange.Platform.Test.Authority do
       min -> {:error, "must be at least #{min} characters in this organization"}
     end
   end
-
-  @impl true
-  def idle_after(organization), do: sign_in_answer(organization, :idle_after) || :never
 
   defp sign_in_answer(organization, callback) do
     case :ets.lookup(@table, {:sign_in, organization, callback}) do

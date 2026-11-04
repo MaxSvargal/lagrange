@@ -358,6 +358,9 @@ defmodule Lagrange.Accounts.User do
          strategy_name: :password, password_argument: :current_password}
       )
 
+      # Each of the person's organizations judges it (`accounts/FR-061`).
+      change(Lagrange.Accounts.User.Changes.JudgePassword)
+
       change({AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password})
     end
 
@@ -712,6 +715,9 @@ defmodule Lagrange.Accounts.User do
 
       # validates that the password matches the confirmation
       validate(AshAuthentication.Strategy.Password.PasswordConfirmationValidation)
+
+      # Each of the person's organizations judges it (`accounts/FR-061`).
+      change(Lagrange.Accounts.User.Changes.JudgePassword)
 
       # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)

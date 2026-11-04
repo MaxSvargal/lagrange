@@ -16,7 +16,10 @@
 - [x] 2.2 End sessions bound to an organization the policy refuses, through the `accounts/FR-053` path; verify `accounts/FR-060/S3`.
   Fault-injection: the refusal keeps the session bound; then the flash drops the authority's message; then the bind page drops it; then the reset link is hidden; then a non-member takes the product's path.
   Caught-by: sign_in_closure_test.exs "closing ends a bound session" (first two), "a closed organization shows its message to a member who binds" (third), "an aged password is offered a new one before the binding completes" (fourth), "a person of another organization gets the platform's refusal, not the product's" (fifth).
-- [ ] 2.3 Judge new passwords per organization on registration, reset and change; verify `accounts/FR-061/S1`; oracle: the old password still signs in after a refusal.
+- [x] 2.3 Judge new passwords per organization on registration, reset and change; verify `accounts/FR-061/S1`; oracle: the old password still signs in after a refusal.
+  Registration is judged by no organization: the person belongs to none yet (design.md).
+  Fault-injection: the change no longer judges; then the reset no longer judges; then every organization judges, the person's or not; then only the first organization judges.
+  Caught-by: sign_in_password_policy_test.exs "a password one organization refuses is not set" (first, fourth), "a reset is judged by the same organizations" (second), "another organization's rule does not reach a person outside it" (third).
 
 ## 3. Sessions
 

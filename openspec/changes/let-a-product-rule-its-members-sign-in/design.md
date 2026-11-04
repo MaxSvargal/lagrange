@@ -191,6 +191,16 @@ test per scenario drives the action or the endpoint, not a page.
   renders the refusal page with a link to the reset page, which sets a
   new password through the same rules; the binding then completes.
 
+- `judge_password/2` sits on the password change and the reset. A
+  registration belongs to no organization yet, so no organization
+  judges it; judging it by the organizations whose invitations name
+  the address would tell a stranger typing that address that an
+  invitation waits for it. An organization joined later does not judge
+  the password already set; it can answer `:change_password` from
+  `admit/2` instead.
+- The change judging the password also runs in an atomic update: it
+  reads only the argument and the person's memberships.
+
 ## Open Questions
 
 - Should a failed password attempt for a member appear in an

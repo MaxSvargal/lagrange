@@ -2,6 +2,7 @@
 callback Lagrange.Accounts.Authority.admit/2
 callback Lagrange.Accounts.Authority.allow?/4
 callback Lagrange.Accounts.Authority.granted/3
+callback Lagrange.Accounts.Authority.judge_password/2
 callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
