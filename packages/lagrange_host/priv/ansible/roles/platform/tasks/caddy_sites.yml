@@ -5,27 +5,27 @@
     owner: root
     group: root
     mode: "0755"
-  when: lagrange_host_products | selectattr('caddy_site', 'defined') | list | length > 0
+  when: lagrange_caddy_served | length > 0
 
-- name: Each product's site file
+- name: Each product's site file, the guests' from their rows
   ansible.builtin.copy:
     src: "{{ item.caddy_site }}"
     dest: "{{ lagrange_caddy_sites }}/{{ item.name }}.caddy"
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ lagrange_host_products | selectattr('caddy_site', 'defined') | list }}"
+  loop: "{{ lagrange_caddy_served }}"
   loop_control:
     label: "{{ item.name }}"
   register: lagrange_caddy_site_files
 
 - name: The Caddyfile, byte for byte from the repository, importing each product's site file
   ansible.builtin.copy:
-    src: "{{ omit if lagrange_caddy_site_files.results else lagrange_caddy_src }}"
+    src: "{{ omit if lagrange_caddy_served else lagrange_caddy_src }}"
     content: >-
       {{ (lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false)
-      ~ lagrange_caddy_site_files.results | map(attribute='dest') | map('regex_replace', '^', 'import ') | map('regex_replace', '$', '\n') | join)
-      if lagrange_caddy_site_files.results else omit }}
+      ~ lagrange_caddy_served | map(attribute='name') | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '.caddy\n') | join)
+      if lagrange_caddy_served else omit }}
     dest: "{{ lagrange_caddy_file }}"
     owner: root
     group: root

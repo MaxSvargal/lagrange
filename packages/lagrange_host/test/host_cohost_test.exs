@@ -1038,4 +1038,165 @@ defmodule LagrangeHost.HostCohostTest do
       assert overlap(root, %{"lagrange_default_slot_table" => "{{ lagrange_slots }}"}) == :ok
     end
   end
+
+  describe "deployment/FR-203/S1" do
+    @describetag scenario: "deployment/FR-203/S1"
+
+    @tag subject: "deployment/FR-203/S1"
+    test "the owner's Caddyfile imports the guest's site file", %{tmp_dir: root} do
+      for name <- ~w(demo shop),
+          do: File.write!(Path.join(root, name <> ".site"), "#{name}.example {\n}\n")
+
+      File.write!(Path.join(root, "Caddyfile.src"), "{\n}\n")
+
+      vars =
+        owner(%{
+          "lagrange_products" => [
+            %{
+              "name" => "demo",
+              "slots" => @owner_slots,
+              "caddy_site" => Path.join(root, "demo.site")
+            }
+          ],
+          "lagrange_host_guests" => [Map.put(@shop, "caddy_site", Path.join(root, "shop.site"))],
+          "lagrange_caddy_sites" => Path.join(root, "sites"),
+          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
+          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
+        })
+
+      tasks = [
+        %{
+          "ansible.builtin.include_role" => %{
+            "name" => "platform",
+            "tasks_from" => "caddy_sites.yml"
+          }
+        }
+      ]
+
+      out = passed(root, vars, tasks: tasks, args: ["--check", "--diff"])
+
+      assert out =~ ~r/changed: \[localhost\] => \(item=shop\)/
+      assert out =~ "+import #{root}/sites/demo.caddy\n+import #{root}/sites/shop.caddy\n"
+    end
+  end
+
+  describe "deployment/FR-203/S3" do
+    @describetag scenario: "deployment/FR-203/S3"
+
+    @tag subject: "deployment/FR-203/S3"
+    test "a guest's cutover account may not reload Caddy; the owner's may", %{tmp_dir: root} do
+      template =
+        Path.join([LagrangeHost.package_roles(), "accounts/templates/cutover.sudoers.j2"])
+
+      expression = "{{ lookup('ansible.builtin.template', '#{template}') }}"
+
+      guest = rendered(root, "accounts", expression, guest())
+      assert guest =~ "shop-deploy ALL=(root) NOPASSWD:"
+      assert guest =~ "/usr/bin/systemctl restart shop-ready.service"
+      refute guest =~ "reload caddy.service"
+
+      owner = rendered(root, "accounts", expression, owner())
+      assert owner =~ "/usr/bin/systemctl reload caddy.service"
+    end
+  end
+
+  describe "deployment/FR-203/S4" do
+    @describetag scenario: "deployment/FR-203/S4"
+
+    @tag subject: "deployment/FR-203/S4"
+    test "Caddy's drop-in waits for no product once the host is shared", %{tmp_dir: root} do
+      template =
+        Path.join([LagrangeHost.package_roles(), "platform/templates/caddy-product.conf.j2"])
+
+      expression = "{{ lookup('ansible.builtin.template', '#{template}') }}"
+
+      shared = rendered(root, "platform", expression, owner())
+      refute shared =~ "ready.service"
+      refute shared =~ "ExecStartPre"
+      assert shared =~ "TimeoutStartSec=150"
+
+      single = %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo", "slots" => @owner_slots}]
+      }
+
+      assert rendered(root, "platform", expression, single) == """
+             # Managed by Ansible (role platform).
+             [Unit]
+             After=demo-ready.service
+             Wants=demo-ready.service
+
+             [Service]
+             ExecStartPre=/usr/local/sbin/demo-wait-ready
+             TimeoutStartSec=150
+             EnvironmentFile=/etc/caddy/caddy.env
+             StateDirectory=caddy
+             StateDirectoryMode=0700
+             RuntimeDirectory=caddy-admin
+             RuntimeDirectoryMode=0750
+             RuntimeDirectoryPreserve=yes
+             """
+    end
+  end
+
+  describe "deployment/FR-204/S4" do
+    @describetag scenario: "deployment/FR-204/S4"
+
+    @tag subject: "deployment/FR-204/S4"
+    test "a guest naming a pooler port or a second cluster is refused by name", %{tmp_dir: root} do
+      out =
+        refused(root, guest(%{"lagrange_tenant_pool_port" => 6433}),
+          ledger: @ledger,
+          args: ["--check"]
+        )
+
+      assert out =~ "shop is a guest of demo"
+      assert out =~ "lagrange_tenant_pool_port"
+      assert out =~ ~r/ok=\d+ +changed=0 .*failed=1/
+
+      out =
+        refused(
+          root,
+          guest(%{"lagrange_db_extra_clusters" => [%{"name" => "tenants", "port" => 5433}]}),
+          ledger: @ledger,
+          args: ["--check"]
+        )
+
+      assert out =~ "lagrange_db_extra_clusters"
+    end
+
+    @tag subject: "deployment/FR-204/S4"
+    test "the owner keeps its pooler", %{tmp_dir: root} do
+      passed(root, owner(%{"lagrange_tenant_pool_port" => 6433}),
+        ledger: @ledger,
+        args: ["--check"]
+      )
+    end
+  end
+
+  describe "deployment/FR-202/S2: the edge and the backups" do
+    @describetag scenario: "deployment/FR-202/S2"
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a guest runs no task of the backups role", %{tmp_dir: root} do
+      tasks = [%{"name" => "backups", "ansible.builtin.import_role" => %{"name" => "backups"}}]
+      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+
+      assert [_, skipped] =
+               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+
+      assert String.to_integer(skipped) > 0
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "the platform role imports the edge for the owner alone" do
+      main =
+        YamlElixir.read_from_file!(
+          Path.join(LagrangeHost.package_roles(), "platform/tasks/main.yml")
+        )
+
+      [edge] = Enum.filter(main, &(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
+      assert edge["when"] == "not lagrange_host_guest | bool"
+    end
+  end
 end

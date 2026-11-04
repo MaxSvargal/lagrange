@@ -9,6 +9,17 @@
   ansible.builtin.set_fact:
     lagrange_host_ledger_held: "{{ (lagrange_host_ledger_read.content | b64decode | from_json) if lagrange_host_ledger_read.content is defined else {} }}"
 
+- name: A guest asking for the sandbox databases stops the converge before any change
+  ansible.builtin.assert:
+    that:
+      - lagrange_tenant_pool_port | default('') | string | length == 0
+      - lagrange_db_extra_clusters | default([]) | length == 0
+    fail_msg: >-
+      {{ lagrange_product }} is a guest of {{ lagrange_host_owner | default('') }} and uses the owner's platform cluster alone;
+      its inventory must set neither lagrange_tenant_pool_port nor lagrange_db_extra_clusters
+    quiet: true
+  when: lagrange_host_guest | bool
+
 - name: An inventory the ledger does not fit stops the converge before any change
   ansible.builtin.assert:
     that: lagrange_host_ledger_refusal | length == 0

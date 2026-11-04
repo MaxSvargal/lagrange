@@ -53,11 +53,13 @@
     fail_msg: caddy is {{ lagrange_caddy_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_caddy_apt }}
     quiet: true
 
-- name: Stay stopped until the platform is ready
+- name: Stay stopped until the platform is ready, unless a guest's site is served too
   ansible.builtin.systemd_service:
     name: caddy.service
     state: stopped
-  when: lagrange_caddy_installed is changed
+  when:
+    - lagrange_caddy_installed is changed
+    - not lagrange_host_cohosted | bool
 
 - name: Each serving account reaches the admin socket through the caddy group
   ansible.builtin.user:
@@ -128,6 +130,7 @@
     name: caddy.service
     state: stopped
   when:
+    - not lagrange_host_cohosted | bool
     - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
     - lagrange_edge_state.results[1].status.ActiveState | default('') != 'active'
 
@@ -148,19 +151,20 @@
   check_mode: false
   when: lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
 
-- name: Caddy loads a changed configuration once a slot can pass its health check
+- name: Caddy loads a changed configuration once a slot can pass its health check, or at once with guests
   ansible.builtin.systemd_service:
     name: caddy.service
     state: reloaded
   when:
     - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
     - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
-    - lagrange_edge_slot_serving.rc | default(1) == 0
+    - lagrange_host_cohosted | bool or lagrange_edge_slot_serving.rc | default(1) == 0
 
 - name: A changed configuration waits for the first slot deploy
   ansible.builtin.debug:
     msg: no slot is serving yet; Caddy keeps its loaded configuration and the first slot deploy reloads it
   when:
+    - not lagrange_host_cohosted | bool
     - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
     - lagrange_edge_slot_serving.rc | default(1) != 0
 
@@ -220,8 +224,8 @@
   failed_when: false
   check_mode: false
 
-- name: Caddy runs again once the platform is ready
+- name: Caddy runs again once the platform is ready, or at once with guests
   ansible.builtin.systemd_service:
     name: caddy.service
     state: started
-  when: lagrange_ready_now.status.ActiveState | default('') == 'active'
+  when: lagrange_host_cohosted | bool or lagrange_ready_now.status.ActiveState | default('') == 'active'
