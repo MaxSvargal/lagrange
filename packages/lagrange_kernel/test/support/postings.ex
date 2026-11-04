@@ -44,12 +44,13 @@ end
 defmodule Lagrange.Platform.TestSupport.Postings.Recalculate do
   @moduledoc """
   Recalculates a ledger for a posted document: writes a tenant note naming
-  it and tells the calling test who it ran as.
+  it and tells the calling test who it ran as. It raises while the calling
+  process holds `:recalculate_fails`, as a listener whose write failed.
   """
-  use Ash.Resource.Actions.Implementation
+  use Lagrange.Outbox.Listener
 
-  @impl true
-  def run(input, _opts, context) do
+  @impl Lagrange.Outbox.Listener
+  def listen(input, _opts, context) do
     %{document_id: document_id} = input.arguments.signal
 
     Lagrange.Platform.TestSupport.TenantNote
@@ -58,6 +59,8 @@ defmodule Lagrange.Platform.TestSupport.Postings.Recalculate do
       authorize?: false
     )
     |> Ash.create!()
+
+    if Process.get(:recalculate_fails), do: raise("the recalculation failed")
 
     send(self(), {:recalculated, document_id, context.tenant, context.actor && context.actor.id})
     :ok

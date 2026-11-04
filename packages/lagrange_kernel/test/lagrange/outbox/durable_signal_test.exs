@@ -2,7 +2,8 @@ defmodule Lagrange.Outbox.DurableSignalTest do
   @moduledoc """
   `platform/FR-121`: a listener delivered by `AshOban.Signals` is enqueued
   in the emitting transaction and runs after the commit with the emitter's
-  tenant and person. A posting that emits `:document_posted` stands in for
+  tenant and person, and `Lagrange.Outbox.Listener` makes it take effect
+  once per signal. A posting that emits `:document_posted` stands in for
   any emitter, and the ledger's `:recalculate` for any durable listener.
   The job is captured with `Oban.Testing`, as `platform/FR-022` captures
   an effect's.
@@ -12,9 +13,13 @@ defmodule Lagrange.Outbox.DurableSignalTest do
 
   # protects: platform/FR-121 -- a durable listener runs only after its emitter commits
 
+  require Ash.Query
+
+  alias Lagrange.Outbox.SignalReceipt
   alias Lagrange.Platform.TestRepo
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Platform.TestSupport.Postings.Document
+  alias Lagrange.Platform.TestSupport.TenantNote
 
   @worker AshOban.Signals.Worker
 
@@ -62,5 +67,60 @@ defmodule Lagrange.Outbox.DurableSignalTest do
     assert :ok = perform_job(@worker, job.args)
     assert_received {:recalculated, ^document_id, tenant_id, user_id}
     assert {tenant_id, user_id} == {ctx.tenant.id, ctx.user.id}
+  end
+
+  defp posted(ctx) do
+    document_id = Ash.UUID.generate()
+    :ok = post(document_id, ctx)
+    [job] = all_enqueued(worker: @worker)
+    {document_id, job}
+  end
+
+  defp notes(%{tenant: tenant}) do
+    TenantNote |> Ash.read!(tenant: tenant.id, authorize?: false) |> Enum.map(& &1.body)
+  end
+
+  defp receipts do
+    SignalReceipt
+    |> Ash.Query.filter(listener == "Lagrange.Platform.TestSupport.Postings.Ledger.recalculate")
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp perform(job) do
+    perform_job(@worker, job.args)
+  rescue
+    error -> {:raised, error}
+  end
+
+  @tag scenario: "platform/FR-121/S2"
+  test "a repeated job takes effect once", ctx do
+    {document_id, job} = posted(ctx)
+
+    assert :ok = perform(job)
+    assert_received {:recalculated, ^document_id, _tenant, _actor}
+    assert [%{signal_id: signal_id, tenant_id: tenant_id}] = receipts()
+    assert signal_id == job.args["payload"]["signal_id"]
+    assert tenant_id == ctx.tenant.id
+
+    assert :ok = perform(job)
+    refute_received {:recalculated, ^document_id, _tenant, _actor}
+    assert notes(ctx) == ["recalculated #{document_id}"]
+    assert length(receipts()) == 1
+  end
+
+  @tag scenario: "platform/FR-121/S3"
+  test "a failed listener leaves no receipt", ctx do
+    {document_id, job} = posted(ctx)
+
+    Process.put(:recalculate_fails, true)
+    refute perform(job) == :ok
+    assert receipts() == []
+    assert notes(ctx) == []
+
+    Process.delete(:recalculate_fails)
+    assert :ok = perform(job)
+    assert_received {:recalculated, ^document_id, tenant_id, user_id}
+    assert {tenant_id, user_id} == {ctx.tenant.id, ctx.user.id}
+    assert length(receipts()) == 1
   end
 end

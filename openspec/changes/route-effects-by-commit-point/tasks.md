@@ -14,7 +14,9 @@
   Fault-injection: packages/lagrange_kernel/test/support/postings.ex -- the ledger's listener on the inline delivery (no `delivery:`), the same commit as the posting
   Caught-by: packages/lagrange_kernel/test/lagrange/outbox/durable_signal_test.exs -- "a rolled-back posting triggers no recalculation"
   Oracle note: the written oracle, an `:after_transaction` emit, is not observable here: with the posting inside an enclosing transaction the emit still runs inside it and rolls back with it, and a failing outermost action emits nothing. The inline delivery is the mutation that runs the listener before the commit (design.md, D1).
-- [ ] 2.4 Add `Lagrange.Outbox.Listener`, a generic action implementation running the receipt check, the body and the receipt insert in one repo transaction; verify `platform/FR-121/S2` and `S3`; oracle: inserting the receipt before the body runs, outside its transaction, leaves a receipt for S3's failed listener and the retry skips it.
+- [x] 2.4 Add `Lagrange.Outbox.Listener`, a generic action implementation running the receipt check, the body and the receipt insert in one repo transaction; verify `platform/FR-121/S2` and `S3`; oracle: inserting the receipt before the body runs, outside its transaction, leaves a receipt for S3's failed listener and the retry skips it.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/outbox/listener.ex -- the receipt inserted before `listen/3` runs, outside the body's transaction
+  Caught-by: packages/lagrange_kernel/test/lagrange/outbox/durable_signal_test.exs -- "a failed listener leaves no receipt"
 
 ## 3. Commit points
 

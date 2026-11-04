@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Outbox.Listener.listen/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
 callback Lagrange.Tenancy.Lifecycle.export_objects/1
@@ -540,6 +541,7 @@ module Lagrange.Operators.Totp
 module Lagrange.Operators.Validations.HouseWorkOnly
 module Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.Outbox
+module Lagrange.Outbox.Listener
 module Lagrange.Outbox.Run
 module Lagrange.Outbox.SignalReceipt
 module Lagrange.Passkeys
