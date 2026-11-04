@@ -9,7 +9,10 @@
 
 ## 2. Policy
 
-- [ ] 2.1 Add `admit/2`, `judge_password/2` and `idle_after/1` to `Lagrange.Accounts.Authority` as optional callbacks and ask `admit/2` in `Lagrange.Accounts.Binding.bind/2`, skipping the operator bypass; verify `accounts/FR-060/S1` and `S2`.
+- [x] 2.1 Add `admit/2`, `judge_password/2` and `idle_after/1` to `Lagrange.Accounts.Authority` as optional callbacks and ask `admit/2` in `Lagrange.Accounts.Binding.bind/2`, skipping the operator bypass; verify `accounts/FR-060/S1` and `S2`.
+  `judge_password/2` lands with 2.3, which asks it; `idle_after/1` waits for 3.1.
+  Fault-injection: `Binding.verify/2` binds a member without asking `admit/2`; then the operator clause asks operators too; then a raising `admit/2` reads as `:admit`.
+  Caught-by: sign_in_policy_test.exs "a closed organization refuses a member and admits an operator" (first two), "a raising authority refuses the binding" (third).
 - [ ] 2.2 End sessions bound to an organization the policy refuses, through the `accounts/FR-053` path; verify `accounts/FR-060/S3`.
 - [ ] 2.3 Judge new passwords per organization on registration, reset and change; verify `accounts/FR-061/S1`; oracle: the old password still signs in after a refusal.
 

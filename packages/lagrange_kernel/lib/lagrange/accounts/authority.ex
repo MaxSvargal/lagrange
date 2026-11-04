@@ -17,6 +17,14 @@ defmodule Lagrange.Accounts.Authority do
   with the membership, how it was granted and the grant's changeset; anything
   but `:ok` rolls the grant back. `:grant` upserts, so a repeated grant of the
   same membership calls it again.
+
+  The sign-in callbacks are optional (`accounts/FR-060`, `FR-061`); a
+  product that leaves one out keeps the platform's behaviour. `admit/2` is
+  asked when a member binds a session to an organization, after the
+  membership check and never for an operator: `:admit` binds,
+  `:change_password` holds the binding until a new password is set, and
+  `{:refuse, message}` leaves the person unbound with `message` shown. A
+  raise, an exit or any other answer refuses, and is logged.
   """
 
   require Logger
@@ -35,6 +43,11 @@ defmodule Lagrange.Accounts.Authority do
 
   @callback granted(membership :: Membership.t(), via :: via(), changeset :: Ash.Changeset.t()) ::
               :ok | {:error, term()}
+
+  @callback admit(user :: User.t(), organization :: Ash.UUID.t()) ::
+              :admit | :change_password | {:refuse, String.t()}
+
+  @optional_callbacks admit: 2
 
   defp configured, do: Lagrange.Config.product_fact([:identity], :authority)
 
@@ -88,5 +101,41 @@ defmodule Lagrange.Accounts.Authority do
       nil -> :ok
       authority -> authority.granted(membership, via, changeset)
     end
+  end
+
+  # The configured authority's answer to a binding (`accounts/FR-060`):
+  # `:admit` when it names none or leaves `admit/2` out.
+  @doc false
+  @spec admit(User.t(), Ash.UUID.t()) :: :admit | :change_password | {:refuse, String.t() | nil}
+  def admit(user, organization) do
+    case answer(:admit, [user, organization]) do
+      :none -> :admit
+      {:ok, :admit} -> :admit
+      {:ok, :change_password} -> :change_password
+      {:ok, {:refuse, message}} when is_binary(message) -> {:refuse, message}
+      outcome -> failed(:admit, organization, outcome, {:refuse, nil})
+    end
+  end
+
+  defp answer(callback, args) do
+    with authority when not is_nil(authority) <- configured(),
+         true <- Code.ensure_loaded?(authority),
+         true <- function_exported?(authority, callback, length(args)) do
+      safely(fn -> apply(authority, callback, args) end)
+    else
+      _absent -> :none
+    end
+  end
+
+  defp failed(callback, organization, outcome, refusal) do
+    Logger.warning(
+      "product authority #{callback} refused in organization #{organization}: " <>
+        describe(outcome),
+      authority: inspect(configured()),
+      callback: callback,
+      tenant_id: organization
+    )
+
+    refusal
   end
 end

@@ -169,6 +169,14 @@ test per scenario drives the action or the endpoint, not a page.
   front door stays reachable from `/?identity=register`, and the
   registration refuses there with "registration is by invitation only"
   on the email field.
+- `admit/2` is asked in `Binding.verify/2` and
+  `Binding.verify_organizations/2`, after the membership check, so the
+  request pipeline and every LiveView mount (through `bind/2`) ask it. A
+  refusal keeps `Binding`'s atom vocabulary: `:refused_by_product` or
+  `:password_change_required`. The operator bypass is a user with an
+  `operator_id`, the studio account.
+- Each callback is added with the step that asks it: a declared callback
+  nothing calls would mislead a product author.
 - With the passkey off, the sign-in form drops its passkey autofill and
   a password sign-in leaves no passkey offer.
 

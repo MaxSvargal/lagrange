@@ -9,18 +9,31 @@ defmodule Lagrange.Platform.Test.Authority do
   user: `:owner` writes a `TenantNote` naming the user in the grant's
   transaction and answers `:ok`, `:fail` writes it and then fails.
   `calls/0` lists every `allow?/4` call the calling test's actors made.
+
+  `sign_in/3` stores the organization's answer to `admit/2`,
+  `judge_password/2` or `idle_after/1` (`accounts/FR-060` to `FR-062`):
+  `admit` takes `:admit`, `:change_password`, `{:refuse, message}` or
+  `:raise`, and may be set for one user as `{:user, user_id, answer}`;
+  `judge_password` takes a minimum length; `idle_after` takes seconds.
+  Unset, each keeps the platform's behaviour.
   """
   @behaviour Lagrange.Accounts.Authority
 
   @table __MODULE__
 
-  @doc "Creates the answer table, owned by the calling process."
+  @doc "Creates the answer table once for the whole run."
   def start do
-    if :ets.whereis(@table) == :undefined,
-      do: :ets.new(@table, [:named_table, :public, :bag, read_concurrency: true])
-
-    :ok
+    # Owned by an unlinked process of its own: a test module's `setup_all`
+    # process ends with the module, and the table would go with it while
+    # another async module still reads it.
+    case Agent.start(&make_table/0, name: __MODULE__.Owner) do
+      {:ok, _owner} -> :ok
+      {:error, {:already_started, _owner}} -> :ok
+    end
   end
+
+  defp make_table,
+    do: :ets.new(@table, [:named_table, :public, :bag, read_concurrency: true])
 
   def answer(actor, action, answer) do
     :ets.delete(@table, {:answer, actor.id, action})
@@ -30,6 +43,12 @@ defmodule Lagrange.Platform.Test.Authority do
   def on_grant(user, what) do
     :ets.delete(@table, {:grant, user.id})
     :ets.insert(@table, {{:grant, user.id}, what})
+  end
+
+  def sign_in(organization_id, callback, answer) do
+    key = {:sign_in, organization_id, callback}
+    :ets.delete(@table, key)
+    :ets.insert(@table, {key, answer})
   end
 
   def calls(actor), do: for({_, call} <- :ets.lookup(@table, {:call, actor.id}), do: call)
@@ -42,6 +61,41 @@ defmodule Lagrange.Platform.Test.Authority do
       [] -> true
       [{_, :raise} | _] -> raise "refused by the test authority"
       [{_, :exit} | _] -> exit(:refused)
+      [{_, answer} | _] -> answer
+    end
+  end
+
+  @impl true
+  def admit(user, organization) do
+    :ets.insert(@table, {{:admit_call, user.id}, organization})
+
+    case sign_in_answer(organization, :admit) do
+      nil -> :admit
+      {:user, user_id, answer} when user_id == user.id -> answer
+      {:user, _other, _answer} -> :admit
+      :raise -> raise "refused by the test authority"
+      answer -> answer
+    end
+  end
+
+  def admit_calls(user),
+    do: for({_, call} <- :ets.lookup(@table, {:admit_call, user.id}), do: call)
+
+  @impl true
+  def judge_password(password, organization) do
+    case sign_in_answer(organization, :judge_password) do
+      nil -> :ok
+      min when byte_size(password) >= min -> :ok
+      min -> {:error, "must be at least #{min} characters in this organization"}
+    end
+  end
+
+  @impl true
+  def idle_after(organization), do: sign_in_answer(organization, :idle_after) || :never
+
+  defp sign_in_answer(organization, callback) do
+    case :ets.lookup(@table, {:sign_in, organization, callback}) do
+      [] -> nil
       [{_, answer} | _] -> answer
     end
   end

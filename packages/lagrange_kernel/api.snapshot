@@ -1,4 +1,5 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Accounts.Authority.admit/2
 callback Lagrange.Accounts.Authority.allow?/4
 callback Lagrange.Accounts.Authority.granted/3
 callback Lagrange.Accounts.Notification.Channel.deliver/3
