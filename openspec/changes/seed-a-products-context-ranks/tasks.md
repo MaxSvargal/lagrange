@@ -1,6 +1,8 @@
 ## 1. Seed
 
-- [ ] 1.1 Add the pure `Gatehouse.Graph.Ranks.seed/2`: within each layer, the missing layer included, condense the unranked contexts' cycles, rank each one above the highest rank it names, keep every hand rank, and return the ranks with the edges `Contexts.upward/2` still flags; verify `verification/FR-997/S1`, `S2` and `S3` at the function; oracle: ranking per layer with `nil` layers skipped leaves S1's `Sales` and `Catalog`, which have no layer, unranked.
+- [x] 1.1 Add the pure `Gatehouse.Graph.Ranks.seed/2`: within each layer, the missing layer included, condense the unranked contexts' cycles, rank each one above the highest rank it names, keep every hand rank, and return the ranks with the edges `Contexts.upward/2` still flags; verify `verification/FR-997/S1`, `S2` and `S3` at the function; oracle: ranking per layer with `nil` layers skipped leaves S1's `Sales` and `Catalog`, which have no layer, unranked.
+  Fault-injection: packages/gatehouse/lib/gatehouse/graph/ranks.ex -- dropped the contexts with no layer before ranking (`Enum.reject(fn {layer, _} -> layer == nil end)`)
+  Caught-by: packages/gatehouse/test/gatehouse/graph_seed_ranks_test.exs -- "a context ranks above the one it names, and the ranks pass the check"
 
 ## 2. Flag
 

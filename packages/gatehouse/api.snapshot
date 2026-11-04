@@ -612,6 +612,7 @@ module Gatehouse.Graph.Baseline
 module Gatehouse.Graph.Contexts
 module Gatehouse.Graph.Layers
 module Gatehouse.Graph.Migrations
+module Gatehouse.Graph.Ranks
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Graph.Surface
