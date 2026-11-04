@@ -477,6 +477,7 @@ fun Lagrange.Webhooks.replay_delivery/2
 fun Mix.Tasks.Lagrange.Headless.headless/1
 fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
+module Lagrange.Accounts.ActorPersister
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Binding
 module Lagrange.Accounts.ConfirmationLinkHandoff
