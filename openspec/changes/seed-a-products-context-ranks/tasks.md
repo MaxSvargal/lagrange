@@ -20,4 +20,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate seed-a-products-context-ranks --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate seed-a-products-context-ranks --strict`.
