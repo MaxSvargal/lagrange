@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-945/S1
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-945/S2
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S1
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-946/S2
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
