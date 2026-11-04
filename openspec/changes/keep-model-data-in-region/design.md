@@ -58,17 +58,20 @@ no tier row bound to the adapter.
 
 ### D1. Classify attributes, not prompts
 
-The product marks attributes with a class in a new `data_classes` section
-of the `Lagrange.Resource` extension, as `classify :phone, :personal`. A
-role call's variable may name its source as `{Resource, :attribute}`
-beside its name; its class is that attribute's class. A role call gains
+The product marks an attribute `sensitive?: true`, Ash's own flag
+(`Ash.Resource.Attribute`), and such an attribute is of class `:personal`,
+the one class any scenario uses. A role call's variable may name its
+source as a resource or as `{Resource, :attribute}` beside its name; its
+class is that attribute's class, and a path into a resource variable
+(`counterparty.phone`) takes the class of the attribute it reaches. A role call gains
 `sends:`, a list of classes, default `[]`. Rendering a variable whose
 class the call's `sends` does not list fails before Liquid runs, naming
 the variable and the class (`model-access/FR-064/S3`). A variable with no
 source has no class. Free text a person typed is classed by the attribute
 it lives in (a comment field the product marks `:personal`).
 
-Alternatives: detect personal data in the rendered prompt (rejected: a
+Alternatives: a `data_classes` section of the `Lagrange.Resource`
+extension (deferred, see Deferred); detect personal data in the rendered prompt (rejected: a
 heuristic either leaks or blocks at random); classify whole resources
 (rejected: an item's name is not personal, its supplier's phone is); a
 class on the variable itself (rejected: two roles reading the same
@@ -87,19 +90,21 @@ known jurisdictions fails the same check. The first version names `:us`,
 region, under the same review as any code (resolves the first open
 question).
 
-A tenant's residency is rows of `Lagrange.ModelAccess.Residency`: one per
-data class, listing the jurisdictions that class may go to. A tenant with
-no rows resolves exactly as before.
+The deployment's residency is configuration,
+`config :lagrange_model_access, :residency, personal: [:ru]`, read in
+`Lagrange.ModelAccess.Config`: per data class, the jurisdictions that
+class may go to. A deployment with none resolves exactly as before.
 
 The `Lagrange.Engine.Models` port gains two callbacks: the candidate
 bindings for a tier, each with its jurisdiction and the guarantees its row
-provides, and a tenant's residency. `Profiles.Loader.context/2` reads both
+provides, and the deployment's residency. `Profiles.Loader.context/2` reads both
 into the `%Context{}`. The candidates, in order, are the tier's own
 binding, the same model on each other configured catalog provider, then
 the configured adapter binding. After the plan cap clamp, `resolve/2`
 keeps the first candidate whose jurisdiction the residency allows for
 every class the step sends and whose row provides every guarantee the
-step needs (`tool_use` for a step that calls tools). None left is
+step needs (a model that supports tool use, for a step that calls
+tools). None left is
 `{:error, :no_resident_provider}` naming the classes, the allowed
 jurisdictions and any missing guarantee, raised before the backend starts.
 It is never a fallback to the default binding. A step that sends nothing
@@ -115,7 +120,7 @@ gateway (rejected: moves the problem, the gateway still forwards); a
 jurisdiction column on `Tier` (rejected: an operator could write `:ru` on
 a Bedrock row in `us-east-1`).
 
-### D3. One generic adapter, a `tool_use` guarantee
+### D3. One generic adapter, a model without tool use
 
 An OpenAI-compatible chat API covers self-hosted servers (vLLM and
 similar) and most in-region vendors. One `Api.Provider` module translates
@@ -126,12 +131,11 @@ it. `Lagrange.ModelAccess.Api` picks the provider module from the resolved
 binding: the adapter's for the adapter binding, the configured one
 otherwise.
 
-The guarantee table gains a `tool_use` guarantee, stated for every row:
-provided by `:delegated_cli` and `:api`, not provided by `:app_gateway`,
-`:image_generation` and the media rows. The adapter gets its own row,
-`:openai_compatible`, with `tool_use` not provided in the first version:
-tool calls over chat completions differ by server, and a row that claims
-them would be a guess. A vendor that needs more gets its own module and
+The adapter gets its own row in the guarantee table,
+`:openai_compatible`, stating each existing guarantee. Its catalog model
+is marked `tools?: false` (`Lagrange.ModelAccess.Catalog`), the per-model
+flag tool support already lives in: tool calls over chat completions
+differ by server, and a model that claims them would be a guess. A vendor that needs more gets its own module and
 row later.
 
 Alternatives: one module per vendor now (rejected: no second consumer);
@@ -142,7 +146,10 @@ out of child processes, and the CLI's loop is opaque).
 
 - `Lagrange.ModelAccess.Api.Provider` behaviour: reused; a second
   implementation.
-- The guarantee table (ADR 0011): reused; one row and one guarantee.
+- The guarantee table (ADR 0011): reused; one row.
+- The catalog's `tools?` flag: reused for the adapter's model.
+- Ash's `sensitive?` attribute flag: reused as the `:personal` class.
+- `Lagrange.ModelAccess.Config`: reused; the residency is one key.
 - Resolution order and plan caps (ADR 0007): reused; one filter step after
   the clamp.
 - `Lagrange.Engine.Models` port: reused; two callbacks.
@@ -153,8 +160,8 @@ out of child processes, and the CLI's loop is opaque).
 
 Enforcement: the boot check rejects unmapped regions; the resolver returns
 `:no_resident_provider`; the renderer fails on an undeclared class; the
-promoted guarantee-ledger test keeps `tool_use` total; tests for each
-scenario.
+promoted guarantee-ledger test keeps the adapter's row total; tests for
+each scenario.
 
 ## Risks / Trade-offs
 
@@ -164,8 +171,23 @@ scenario.
   conformance kit for model steps lists unclassified attributes a prompt
   reads, so the gap is visible in review.
 - A product step that calls tools has no in-region binding until an
-  adapter row provides `tool_use`. It fails closed with the guarantee
-  named, which is the intended trade.
+  adapter model supports tool use. It fails closed with the missing tool
+  use named, which is the intended trade.
+
+## Deferred
+
+Cut by the owner's simplification review; each returns when its trigger
+holds.
+
+- **Per-tenant residency rows** (`Lagrange.ModelAccess.Residency`, its
+  policies and migration). Residency is declared once per deployment until
+  two tenants of one product need different ones.
+- **A `data_classes` section and verifier** on `Lagrange.Resource`. Ash's
+  `sensitive?` is the `:personal` class until a scenario needs a second
+  class, such as `:financial`.
+- **A `tool_use` guarantee** across the whole ledger. The catalog's
+  `tools?` flag on the adapter's model carries it until a row other than
+  the adapter lacks tool use.
 
 ## Open Questions
 
