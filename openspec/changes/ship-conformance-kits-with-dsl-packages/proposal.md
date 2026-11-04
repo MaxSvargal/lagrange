@@ -26,8 +26,8 @@ and has no way to add a seventh: its scenarios are still in
 `ops/baselines/unlinked_scenarios.baseline:761-762`.
 
 Two more kits are proposed now: invariants (`declare-invariants-once`,
-`testing/FR-938`) and screens (`derive-screens-from-declarations`,
-`testing/FR-942`). An accounting product (RESHER) adds its own: every
+`testing/FR-1009`) and screens (`derive-screens-from-declarations`,
+`testing/FR-1013`). An accounting product (RESHER) adds its own: every
 posted document reposts idempotently, a reversal restores the balance,
 history is written, an action refused by policy writes nothing. Without a
 contract each is a sixth, seventh, eighth entry point.
@@ -76,9 +76,9 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-939` (one laws suite derives every
-  registered kit's tests), `testing/FR-940` (an unwalked declaration is
-  reported under a ceiling) and `testing/FR-941` (a laws suite is a
+- `testing`: adds `testing/FR-1010` (one laws suite derives every
+  registered kit's tests), `testing/FR-1011` (an unwalked declaration is
+  reported under a ceiling) and `testing/FR-1012` (a laws suite is a
   framework form, and the transitions kit ships).
 
 ## Impact

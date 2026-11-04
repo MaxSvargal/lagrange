@@ -75,11 +75,11 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: adds `web-shell/FR-412` (a screen declaration), `FR-413`
+- `web-shell`: adds `web-shell/FR-417` (a screen declaration), `FR-413`
   (fields and columns by type), `FR-414` (actions by policy and tier),
   `FR-415` (routes and menu from declarations) and `FR-416` (three ways
   out).
-- `testing`: adds `testing/FR-942` (a derived surface suite per screen).
+- `testing`: adds `testing/FR-1013` (a derived surface suite per screen).
 
 ## Impact
 

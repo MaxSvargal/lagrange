@@ -31,7 +31,7 @@ the rules for parallel work.
 ## Reuse record
 
 - `Gatehouse.OpenSpec.Tree` and `Gatehouse.OpenSpec.Metadata`
-  (`read-a-products-openspec-dialect`, `verification/FR-1017`), which
+  (`read-a-products-openspec-dialect`, `verification/FR-1024`), which
   reads `depends_on` as a list; today `Tree` keeps the metadata as raw
   text and `Status` reads only `^status:`, so RESHER's `x-` keys need the
   dialect first.

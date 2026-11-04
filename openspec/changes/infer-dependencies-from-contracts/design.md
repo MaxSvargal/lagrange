@@ -24,7 +24,7 @@ needs to know which approved changes may run side by side
 - **Contracts are parsed as YAML.** The tree reads `.openspec.yaml` raw
   and `status:` by regex; nested `resources:` needs a parser, so the
   contract is read through `yaml_elixir` as `Gatehouse.OpenSpec.Metadata`
-  does (`verification/FR-1017`).
+  does (`verification/FR-1024`).
 - **Reachable, not direct, and never a cycle.** A dependency reached
   through another is enough; `--fix` adds the adding change itself, after
   checking the cycle rule of `verification/FR-1012`.
@@ -56,7 +56,7 @@ needs to know which approved changes may run side by side
 
 - `Gatehouse.OpenSpec.SpecRefs` for module names; `ScenarioLinks`'
   definitions for the exact names.
-- `Gatehouse.OpenSpec.Metadata` and `yaml_elixir` (`verification/FR-1017`).
+- `Gatehouse.OpenSpec.Metadata` and `yaml_elixir` (`verification/FR-1024`).
 - The roadmap's closure and cycle rule (`verification/FR-1011`, `FR-1012`).
 - The approve command (`verification/FR-1008`); the contract grader moved
   into `gatehouse_openspec` by `keep-one-copy-of-the-tooling`.

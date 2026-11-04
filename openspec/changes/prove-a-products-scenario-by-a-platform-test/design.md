@@ -68,6 +68,18 @@ over a fixture product root with a fixture upstream root.
 - [A bump fails on many rows at once] → each finding names its row, so the
   product sees exactly which proofs moved.
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `freeze-the-platform-foundations` (`testing/FR-943`) makes a row that
+  points into another repository name a scenario id, not a path, and
+  fails the platform's check when a scenario its specs hold is keyed by
+  no test; that change owns the cross-repository key, so a coverage row
+  names the platform scenario id and the test file is looked up by that
+  key.
+
 ## Open Questions
 
 None.

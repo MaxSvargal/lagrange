@@ -43,7 +43,7 @@ package and reports without blocking.
 - **Rows come from what was measured.** `findings/1` iterates the fixed
   `@rows` with `Map.fetch!`, and `lower/2` adds every missing name in
   `@rows`. Both would write or demand a ratio for a package with no
-  declarations (`testing/FR-946/S2`) and divide by zero. Both iterate the
+  declarations (`testing/FR-1016/S2`) and divide by zero. Both iterate the
   rows the package measured instead, and the six existing rows are always
   measured, so nothing changes for them.
 - **A new row takes the complexity kind's headroom.** This change depends

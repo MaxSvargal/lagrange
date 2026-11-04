@@ -73,6 +73,20 @@ so an agent cannot reach a commit without them. The base resolver is one
 function every one of the four checks calls. A test per scenario drives
 the step over a temporary repository with a base branch.
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `spend-fewer-heavy-runs` (`testing/FR-1006`) reruns each failed test
+  alone before it is called anything; that change owns the
+  classification, so the base run of `verification/FR-1005` compares
+  only what still fails alone.
+- `make-the-gates-agree` (`testing/FR-940`) records a gate pass per
+  commit in `_build/prepush.passed`; that change owns the per-commit
+  record, so the base cache keys its findings by commit the same way and
+  stays a findings cache, not a second pass record.
+
 ## Open Questions
 
 None.

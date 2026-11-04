@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `web-shell/FR-412` — a screen is declared over one resource, and a wrong declaration does not compile
+### Requirement: `web-shell/FR-417` — a screen is declared over one resource, and a wrong declaration does not compile
 
 A web module SHALL declare a screen over one Ash resource with a `key`, a
 `title` (plural and singular), an `area`, a `path`, a `list`, a `card` and
@@ -9,11 +9,11 @@ listed field is not a public attribute, calculation or aggregate of the
 resource, when an action is not defined on it, when two screens share a
 `key`, and when two paths overlap.
 
-#### Scenario: a misspelt column does not compile {#web-shell/FR-412/S1}
+#### Scenario: a misspelt column does not compile {#web-shell/FR-417/S1}
 - **WHEN** a screen over a resource with `name` lists the column `nmae`
 - **THEN** compilation fails naming the screen and `nmae`
 
-#### Scenario: two screens on one path do not compile {#web-shell/FR-412/S2}
+#### Scenario: two screens on one path do not compile {#web-shell/FR-417/S2}
 - **WHEN** two screens declare the path `/catalog/items`
 - **THEN** compilation fails naming both screens
 

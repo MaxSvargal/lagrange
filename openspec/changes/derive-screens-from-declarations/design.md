@@ -73,7 +73,7 @@ lands.
 
 ### D7. The router finds screens by their source, not by a list
 
-`web-shell/FR-415/S1` forbids a second edit, and `web-shell/FR-412/S2`
+`web-shell/FR-415/S1` forbids a second edit, and `web-shell/FR-417/S2`
 needs a compile error naming both screens. The existing
 `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts product extensions it
 reads from `Lagrange.Product.Info.extensions/1`, a list the product keeps.

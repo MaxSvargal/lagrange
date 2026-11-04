@@ -3,7 +3,7 @@
 ### Requirement: `verification/FR-1011` — the roadmap is derived from change metadata
 
 A draft SHALL be planned when it holds `design.md`, `tasks.md` and a
-contract (or the proposed contract `verification/FR-1017` names), or when
+contract (or the proposed contract `verification/FR-1024` names), or when
 its metadata sets `skip_specs: true` and it holds `tasks.md`, and its
 metadata does not read `plan: ready`. A maintenance draft SHALL be a
 planned draft with `skip_specs: true`, `origin: agent` and

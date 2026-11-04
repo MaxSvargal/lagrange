@@ -15,7 +15,7 @@ own access, and the answer adds up. Non-goals: see the proposal.
 An aggregate's source query is built from its relationship path and
 filter, so it cannot drift. A calculation names a module with two
 functions, `source(record, context) :: Ash.Query.t()` and
-`fold(rows) :: term()`; the derived test of `testing/FR-943` keeps them
+`fold(rows) :: term()`; the derived test of `testing/FR-1014` keeps them
 honest. Alternative: tracking every row read during a calculation
 (rejected: costly on every read and blind to rows filtered in SQL).
 
@@ -66,7 +66,7 @@ reference, and a product explains it through a calculation module.
 The requirement's sentence that changing an aggregate's filter without its
 source query fails the test cannot happen for an aggregate under D1: the
 query is built from the filter. Only a calculation can drift, which is
-what `testing/FR-943/S1` observes. No wording is changed.
+what `testing/FR-1014/S1` observes. No wording is changed.
 
 ### D7. Hidden rows against the value the reader sees
 

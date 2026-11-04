@@ -28,7 +28,7 @@ the commit it was read from.
 ### Requirement: `coding-loop/FR-016` — locks from the contracts bound what runs side by side
 
 The watch SHALL hold, for each live loop, the locks its change implies
-(`verification/FR-1018`): an exclusive lock on each resource whose shape
+(`verification/FR-1025`): an exclusive lock on each resource whose shape
 the change changes, and, for a `critical` change, a shared lock on each
 resource it writes, held by at most `loop: [critical_writers:]`
 (default 2) loops at once. It SHALL start no change whose locks conflict

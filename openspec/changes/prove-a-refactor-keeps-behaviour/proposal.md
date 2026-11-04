@@ -40,8 +40,8 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1004`.
-- `verification`: adds `verification/FR-1016`.
+- `testing`: adds `testing/FR-1017`.
+- `verification`: adds `verification/FR-1023`.
 
 ## Impact
 

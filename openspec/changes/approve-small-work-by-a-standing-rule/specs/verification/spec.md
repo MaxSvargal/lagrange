@@ -4,7 +4,7 @@
 
 `mix gatehouse.openspec.approve CHANGE...` SHALL set the status of each
 named change to approved, written through the product's dialect
-(`verification/FR-1017`), after `openspec validate --strict` and the
+(`verification/FR-1024`), after `openspec validate --strict` and the
 status check pass for it, and SHALL first print the change's `review.md`
 when the change holds one. A change that fails SHALL be named with its
 reason and left a draft, and the rest SHALL be approved. `--commit` SHALL
@@ -13,7 +13,7 @@ make one commit for the run, naming the person. When the
 move the change's proposed contract to `contract.yaml` in the same
 commit. The command SHALL refuse to run when `GATEHOUSE_ACTOR` is
 `agent`, and when it is `runner` without `--by-rule`
-(`verification/FR-1013`).
+(`verification/FR-1020`).
 
 #### Scenario: several at once {#verification/FR-1008/S1}
 - **GIVEN** three valid drafts
@@ -41,12 +41,12 @@ commit. The command SHALL refuse to run when `GATEHOUSE_ACTOR` is
 
 ## ADDED Requirements
 
-### Requirement: `verification/FR-1013` — a person's standing rule approves a class of maintenance drafts
+### Requirement: `verification/FR-1020` — a person's standing rule approves a class of maintenance drafts
 
 `openspec: [approval_rules:]` in `.gatehouse.exs` SHALL accept rules,
 each naming the paths a change may touch, `max_lines`, `max_files`, its
 `checks` (any of `tests` and `mutation`, and `behaviour` from
-`verification/FR-1016`), `per_day` and `mode` (`shadow` or `on`). A rule
+`verification/FR-1023`), `per_day` and `mode` (`shadow` or `on`). A rule
 SHALL cover a change only when the change is a maintenance draft
 (`verification/FR-1011`) whose tasks name only paths the rule matches.
 `mix gatehouse.openspec.approve --by-rule NAME CHANGE --commit`, run as
@@ -54,22 +54,22 @@ SHALL cover a change only when the change is a maintenance draft
 the rule and the author of the commit that last changed it, and SHALL
 refuse any other change naming the reason.
 
-#### Scenario: a covered draft {#verification/FR-1013/S1}
+#### Scenario: a covered draft {#verification/FR-1020/S1}
 - **GIVEN** a rule `deps` in mode `on` covering `mix.lock`, written by a person, and a maintenance draft whose tasks touch only `mix.lock`
 - **WHEN** the runner approves it with `--by-rule deps --commit`
 - **THEN** the change is approved in one commit whose trailers name `deps` and that person
 
-#### Scenario: a draft with a spec {#verification/FR-1013/S2}
+#### Scenario: a draft with a spec {#verification/FR-1020/S2}
 - **GIVEN** a rule whose paths cover everything
 - **WHEN** the runner approves by that rule a draft holding a `specs/` folder
 - **THEN** the command refuses naming the folder, and the draft stays a draft
 
-#### Scenario: a path outside the rule {#verification/FR-1013/S3}
+#### Scenario: a path outside the rule {#verification/FR-1020/S3}
 - **GIVEN** a rule for `test/**` and a maintenance draft whose tasks name `lib/app/price.ex`
 - **WHEN** the runner approves it by that rule
 - **THEN** the command refuses naming the path
 
-### Requirement: `verification/FR-1014` — a diff is judged against the rule that approved its change
+### Requirement: `verification/FR-1021` — a diff is judged against the rule that approved its change
 
 `mix gatehouse.openspec.rule check NAME CHANGE --base REF` SHALL fail,
 naming each reason, when the diff against the base touches a path outside
@@ -81,12 +81,12 @@ worktree of the base with the same run on the working tree. The touched
 modules of a diff that changes only tests SHALL be the modules the
 changed tests reach.
 
-#### Scenario: a diff within the rule {#verification/FR-1014/S1}
+#### Scenario: a diff within the rule {#verification/FR-1021/S1}
 - **GIVEN** a rule for `test/**` with `checks: [:tests, :mutation]` and a diff adding one test that kills a surviving mutant
 - **WHEN** the check runs
 - **THEN** it passes, and prints the score of each module the test reaches before and after
 
-#### Scenario: a weaker module {#verification/FR-1014/S2}
+#### Scenario: a weaker module {#verification/FR-1021/S2}
 - **GIVEN** a diff within the rule's paths and size that deletes an assertion
 - **WHEN** the check runs
 - **THEN** it fails naming the module whose mutation score fell

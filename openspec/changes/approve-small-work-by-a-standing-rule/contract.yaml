@@ -10,19 +10,19 @@ scenarios:
   - id: verification/FR-1008/S3
     test: test/gatehouse/open_spec/approve_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1013/S1
+  - id: verification/FR-1020/S1
     test: test/gatehouse/open_spec/standing_rule_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1013/S2
+  - id: verification/FR-1020/S2
     test: test/gatehouse/open_spec/standing_rule_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1013/S3
+  - id: verification/FR-1020/S3
     test: test/gatehouse/open_spec/standing_rule_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1014/S1
+  - id: verification/FR-1021/S1
     test: test/gatehouse/open_spec/rule_check_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1014/S2
+  - id: verification/FR-1021/S2
     test: test/gatehouse/open_spec/rule_check_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-018/S1

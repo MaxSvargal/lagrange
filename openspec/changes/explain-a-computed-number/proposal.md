@@ -53,10 +53,10 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-109` (an explained value returns its
+- `platform`: adds `platform/FR-131` (an explained value returns its
   source rows), `platform/FR-110` (source rows carry author, time and
   origin) and `platform/FR-111` (hidden rows are counted, never shown).
-- `testing`: adds `testing/FR-943` (the rows add up to the value).
+- `testing`: adds `testing/FR-1014` (the rows add up to the value).
 
 ## Impact
 

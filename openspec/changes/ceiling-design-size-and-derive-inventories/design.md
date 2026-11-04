@@ -62,6 +62,18 @@ limit. `mix gatehouse.openspec.inventory --check` is a step in
 `mix openspec.check`, so a stale region is reported where a person reads
 the other OpenSpec findings.
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `make-the-gates-agree` (`testing/FR-1007`) registers each generated
+  file with one writer and fails a diff whose file differs from the
+  writer's output; that change owns the drift step, so a design holding
+  an inventory region is registered there with `mix
+  gatehouse.openspec.inventory` as its writer, and `--check` stays the
+  local command rather than a second gate step.
+
 ## Open Questions
 
 None.

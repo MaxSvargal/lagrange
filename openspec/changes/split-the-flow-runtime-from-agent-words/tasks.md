@@ -1,13 +1,13 @@
 ## 1. Process defaults
 
-- [ ] 1.1 Add a transformer after `BuildSteps` in `Flow.Dsl.Extension` that, for a flow with no `:model` executor and no `model` section, sets `conversation: false`, `capacity: [holds_tenant_slot?: false]` and a `pipeline_name` from the module where the author wrote none; verify `engine/FR-549/S1`, `S2` and `S3`; oracle: setting the defaults whatever the author wrote makes S3's `conversation(true)` flow start with no thread.
+- [ ] 1.1 Add a transformer after `BuildSteps` in `Flow.Dsl.Extension` that, for a flow with no `:model` executor and no `model` section, sets `conversation: false`, `capacity: [holds_tenant_slot?: false]` and a `pipeline_name` from the module where the author wrote none; verify `engine/FR-562/S1`, `S2` and `S3`; oracle: setting the defaults whatever the author wrote makes S3's `conversation(true)` flow start with no thread.
 - [ ] 1.2 Make the registry's duplicate `pipeline_name` error name both modules (`registry.ex:74-77`); verify with a registry test that compiles two flows `A.Capture` and `B.Capture`; oracle: a message that names only the pipeline leaves both module names out of the raised text.
 - [ ] 1.3 Drop `pipeline_name`, `conversation(false)` and `capacity(holds_tenant_slot?: false)` from the model-free examples in `packages/lagrange_engine/usage-rules/flows.md`, and keep the test fixtures that declare them, which now grade that an explicit option still wins; verify with `mix test` in `lagrange_engine`.
 
 ## 2. Flow words
 
-- [ ] 2.1 Add `Lagrange.Engine.Flow.status/2` answering `step`, the finished steps in order, open `asks` by step and the outcome under the caller's scope; verify `engine/FR-550/S1`; oracle: answering `current_stage` under its stored key leaves `step` out of S1's answer.
-- [ ] 2.2 Add a `step` key beside `stage` and `role` on every event and PubSub payload a flow run publishes, and write the removal in `packages/lagrange_engine/CHANGELOG.md`; verify `engine/FR-550/S2`; oracle: adding `step` only to `:stage_started` leaves it off S2's next-step payload of `:stage_finished`.
+- [ ] 2.1 Add `Lagrange.Engine.Flow.status/2` answering `step`, the finished steps in order, open `asks` by step and the outcome under the caller's scope; verify `engine/FR-563/S1`; oracle: answering `current_stage` under its stored key leaves `step` out of S1's answer.
+- [ ] 2.2 Add a `step` key beside `stage` and `role` on every event and PubSub payload a flow run publishes, and write the removal in `packages/lagrange_engine/CHANGELOG.md`; verify `engine/FR-563/S2`; oracle: adding `step` only to `:stage_started` leaves it off S2's next-step payload of `:stage_finished`.
 - [ ] 2.3 Fix the `flow/signals.ex` moduledoc to `wait on: {:signal, name}`; verify `git grep -n "wait for:" packages/lagrange_engine` answers nothing.
 
 ## 3. Reactor boundary
