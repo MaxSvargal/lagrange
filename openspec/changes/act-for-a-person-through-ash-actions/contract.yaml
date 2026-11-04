@@ -37,12 +37,3 @@ scenarios:
   - id: engine/FR-555/S2
     test: test/lagrange/engine/flow/actor_policies_test.exs
     app: lagrange_engine
-  - id: engine/FR-556/S1
-    test: test/lagrange/engine/flow/model_write_ask_test.exs
-    app: lagrange_engine
-  - id: engine/FR-556/S2
-    test: test/lagrange/engine/flow/model_write_ask_test.exs
-    app: lagrange_engine
-  - id: engine/FR-556/S3
-    test: test/lagrange/engine/flow/model_write_ask_test.exs
-    app: lagrange_engine

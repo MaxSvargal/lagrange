@@ -108,15 +108,50 @@ defmodule Lagrange.Engine.Roles.Context do
   @doc """
   Rebuilds the run's scope from the run record.
 
-  The actor comes from `scope_snapshot`, which is where admission recorded it.
-  It is `nil` today for every run, because end-user identity is `017`'s and
-  unbuilt -- and a `nil` actor is why every policy in `Lagrange.Engine` scopes on
-  `^context(:tenant_id)` rather than on the actor. When `017` lands, this is
-  the one place that has to start returning one.
+  The actor is reloaded from the reference admission stored in
+  `scope_snapshot["actor"]`, through the configured `AshOban.ActorPersister`
+  (`engine/FR-554`). A reference that no longer loads answers
+  `{:error, :actor_unavailable}`, never a tenant-only scope. A run with no
+  reference, `"platform"` or no persister configured has a `nil` actor.
   """
   @spec scope_for(Run.t()) :: {:ok, Lagrange.Scope.t()} | {:error, term()}
   def scope_for(%Run{} = run) do
-    Lagrange.Scope.for_tenant(run.tenant_id, actor: actor_from_snapshot(run.scope_snapshot))
+    with {:ok, actor} <- actor_from_snapshot(run.scope_snapshot) do
+      Lagrange.Scope.for_tenant(run.tenant_id, actor: actor)
+    end
+  end
+
+  # `scope_for/1` for a step about to run. A run whose actor no longer loads
+  # fails here, before any executor runs (`engine/FR-554`), and answers
+  # `{:cancel, :actor_unavailable}`.
+  @doc false
+  @spec step_scope(Run.t()) :: {:ok, Lagrange.Scope.t()} | {:cancel, term()} | {:error, term()}
+  def step_scope(%Run{} = run) do
+    case scope_for(run) do
+      {:error, :actor_unavailable} -> actor_unavailable(run)
+      answer -> answer
+    end
+  end
+
+  @live [:admitted, :running, :awaiting_input, :waiting]
+
+  defp actor_unavailable(run) do
+    with {:ok, scope} <- Lagrange.Scope.for_tenant(run.tenant_id) do
+      if run.state in @live do
+        _ =
+          Lagrange.Engine.fail_run(
+            run,
+            :execution_failed,
+            %{
+              failed_stage: run.current_stage || run.starting_stage,
+              detail: %{"reason" => "actor_unavailable"}
+            },
+            scope: scope
+          )
+      end
+
+      {:cancel, :actor_unavailable}
+    end
   end
 
   @doc """
@@ -184,7 +219,12 @@ defmodule Lagrange.Engine.Roles.Context do
     end
   end
 
-  defp actor_from_snapshot(%{"actor" => actor}), do: actor
-  defp actor_from_snapshot(%{actor: actor}), do: actor
-  defp actor_from_snapshot(_snapshot), do: nil
+  defp actor_from_snapshot(%{"actor" => %{} = stored}) do
+    case AshOban.lookup_actor(stored) do
+      {:ok, actor} -> {:ok, actor}
+      {:error, _unavailable} -> {:error, :actor_unavailable}
+    end
+  end
+
+  defp actor_from_snapshot(_snapshot), do: {:ok, nil}
 end

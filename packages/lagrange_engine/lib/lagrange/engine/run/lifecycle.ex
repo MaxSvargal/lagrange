@@ -241,6 +241,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
       change(Lagrange.Engine.Changes.ReserveEnvironment)
       change(Lagrange.Engine.Run.Changes.OpenTraceRoot)
+      change(Lagrange.Engine.Run.Changes.RecordActor)
     end
 
     create :request do
@@ -327,6 +328,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
       change(set_attribute(:origin, :flow))
       change(Lagrange.Engine.Run.Changes.OpenTraceRoot)
+      change(Lagrange.Engine.Run.Changes.RecordActor)
       change(set_new_attribute(:admitted_at, &Lagrange.Engine.Clock.now/0))
     end
 

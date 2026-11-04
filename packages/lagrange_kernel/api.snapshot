@@ -4,6 +4,7 @@ callback Lagrange.Accounts.Authority.allow?/4
 callback Lagrange.Accounts.Authority.granted/3
 callback Lagrange.Accounts.Authority.judge_password/2
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Outbox.Listener.listen/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
 callback Lagrange.Tenancy.Lifecycle.export_objects/1
@@ -489,6 +490,7 @@ fun Lagrange.Webhooks.replay_delivery/2
 fun Mix.Tasks.Lagrange.Headless.headless/1
 fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
+module Lagrange.Accounts.ActorPersister
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Authority
 module Lagrange.Accounts.Binding
@@ -553,7 +555,9 @@ module Lagrange.Operators.Totp
 module Lagrange.Operators.Validations.HouseWorkOnly
 module Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.Outbox
+module Lagrange.Outbox.Listener
 module Lagrange.Outbox.Run
+module Lagrange.Outbox.SignalReceipt
 module Lagrange.Passkeys
 module Lagrange.Passkeys.Challenges
 module Lagrange.Passkeys.Changes.IssueChallenge
@@ -627,6 +631,7 @@ module Mix.Tasks.Lagrange.Operators.Create
 module Mix.Tasks.Lagrange.Operators.Disable
 module Mix.Tasks.Lagrange.Operators.Enable
 module Mix.Tasks.Lagrange.Rls
+module Mix.Tasks.Lagrange.Signals
 module Mix.Tasks.Lagrange.Tenancy.Export
 module Mix.Tasks.Lagrange.Tenancy.Purge
 module Mix.Tasks.LagrangeKernel.Install

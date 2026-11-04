@@ -214,6 +214,11 @@ defmodule Lagrange.Engine.Stage do
     attribute(:variant, :integer, public?: true)
     attribute(:job_ref, :string, public?: true)
 
+    # Who a flow step acted as, the run's stored actor reference, and the
+    # resource and action an action step ran (`engine/FR-555`).
+    attribute(:actor_ref, :map, public?: true)
+    attribute(:action_ref, :map, public?: true)
+
     # The stage's open reservations against its run's budget: what a
     # reclaimed lease settles in full (`metering/FR-034`).
     attribute :reserved_usd, :decimal do
@@ -347,7 +352,9 @@ defmodule Lagrange.Engine.Stage do
         :finished_at,
         :key,
         :reused_from_stage_id,
-        :variant
+        :variant,
+        :actor_ref,
+        :action_ref
       ])
 
       argument(:output, :map)

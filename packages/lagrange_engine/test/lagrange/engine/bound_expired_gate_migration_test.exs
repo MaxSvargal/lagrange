@@ -7,6 +7,7 @@ defmodule Lagrange.Engine.BoundExpiredGateMigrationTest do
   @moduletag subject: "platform/FR-104/S1"
 
   @tenant_keyed 20_261_101_215_956
+  @unkeyed 20_261_101_215_957
   @migrations Path.expand("../../../priv/repo/migrations", __DIR__)
 
   defp migrate(direction) do
@@ -27,7 +28,8 @@ defmodule Lagrange.Engine.BoundExpiredGateMigrationTest do
   test "the down rebuilds the tenant-keyed index and the up drops it" do
     assert [_keyed_on_expiry] = expiry_index()
 
-    assert [_, _] = migrate(:down)
+    # Later migrations roll back with it; the two under test come last.
+    assert [@tenant_keyed, @unkeyed | _later] = :down |> migrate() |> Enum.sort()
     assert [definition] = expiry_index()
     assert definition =~ "(tenant_id, expires_at)"
     assert definition =~ "WHERE (state = 'open'"

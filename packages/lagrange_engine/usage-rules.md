@@ -46,6 +46,12 @@ error shape. Never start a run through `Lagrange.Engine.Run.Request` or the
 `Lagrange.Engine.Executors.Model.Info.role_options/2`. Never read Spark's
 DSL state directly.
 
+## Read a run
+
+`Lagrange.Engine.Flow.status/2` answers a flow run's state and its steps
+under the caller's `scope:`; each step names who acted (`actor_ref`) and,
+for an action step, the resource and action it ran (`action_ref`).
+
 ## Test fixtures
 
 Build engine rows in a test through `Lagrange.Engine.Test.Generators`
