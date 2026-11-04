@@ -124,6 +124,7 @@
     ]
   ],
   sobelow: [projects: "packages/*"],
+  heavy_run: [docker_free_floor: 3_000_000_000],
   source_rules: [
     modules: [
       Ops.Gates.SourceRules.Core,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix host.rehearse FIXTURE` takes the machine's heavy-run turn when Gatehouse is loaded, so a release build waits for a prepush and a prepush names the rehearsal it waits for (`testing/FR-1008`).
 ### Breaking
 
 - `LagrangeHost.DockerDisk` is gone. `LagrangeHost.Molecule.run/4` takes its turn through `Gatehouse.HeavyRun` where Gatehouse is loaded; another caller wraps its work in `Gatehouse.HeavyRun.turn/2`.

@@ -27,6 +27,7 @@ defmodule Gatehouse.Config do
     :source_rules,
     :ash_codegen,
     :sobelow,
+    :heavy_run,
     :brief,
     :codemap,
     :maintain,

@@ -1,9 +1,10 @@
 ## 1. Disk floor (ship now)
 
-- [ ] 1.1 Add `Gatehouse.HeavyRun.DockerDisk.free_bytes/0` and call it from `hold/2` after the port is held, with the floor from `.gatehouse.exs`; verify `testing/FR-945/S1`–`S4` with an injected probe; oracle: on `main` S1 runs the first step.
+- [x] 1.1 Add `Gatehouse.HeavyRun.DockerDisk.free_bytes/0` and call it from `hold/2` after the port is held, with the floor from `.gatehouse.exs`; verify `testing/FR-945/S1`–`S4` with an injected probe; oracle: on `main` S1 runs the first step.
 - [ ] 1.2 Pin the `df` parse against output captured from Docker Desktop and a Linux host; verify the parse test.
+  Open: the Docker Desktop captures (busybox and GNU `df -Pk /`) are in `packages/gatehouse/test/fixtures/docker_df/`; a Linux-host capture needs the host.
 
-- [ ] 1.3 Wrap the fixture path of `mix host.rehearse` in `Gatehouse.HeavyRun.turn/2` behind `Code.ensure_loaded?/1`; verify `testing/FR-1008/S1` and `S2` with `GATEHOUSE_HEAVY_PORT` set and a stub release script; oracle: on `main` S1's stub build runs while the lock is held.
+- [x] 1.3 Wrap the fixture path of `mix host.rehearse` in `Gatehouse.HeavyRun.turn/2` behind `Code.ensure_loaded?/1`; verify `testing/FR-1008/S1` and `S2` with `GATEHOUSE_HEAVY_PORT` set and a stub release script; oracle: on `main` S1's stub build runs while the lock is held.
 
 ## 2. Skips keyed by code
 

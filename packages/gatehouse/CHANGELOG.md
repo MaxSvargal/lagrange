@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A heavy run holding the machine's turn reads the Docker VM's free disk first and refuses below `heavy_run: [docker_free_floor:]` in `.gatehouse.exs` (3 GB by default, `0` turns it off), naming the free space, the floor and `docker system df`; with Docker unreachable it prints that the check was skipped (`testing/FR-945`).
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
