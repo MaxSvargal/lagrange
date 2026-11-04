@@ -212,16 +212,9 @@ packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/membersh
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/passkey.ex
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/user.ex
 packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/accounts/checks/actor_is_scope_member.ex
-packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/actor_is_member_of_claims_organization.ex
-packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
-packages/lagrange_kernel	lib/lagrange/accounts/event.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
-packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
 packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex
-packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/checks/actor_is_member_of_memberships_organization.ex
-packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
 packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/event.ex
 packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex
-packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/actor_is_organization_member.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex
