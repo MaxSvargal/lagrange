@@ -10,10 +10,12 @@
 ## 2. Products (attended)
 
 - [ ] 2.1 Run `mix lagrange.upgrade` in axonn and reelsberry, merge each result to the product's `main`, then run `mix lagrange.canary`; verify the canary passes for both products with `lagrange_platform` still present; oracle: copying axonn's `"#{@lagrange}/packages/..."` line into reelsberry, which defines no `@lagrange`, fails reelsberry's compile.
+  Deferred: attended, and it edits and merges the axonn and reelsberry products, which this lane does not touch.
 
 ## 3. Removal
 
-- [ ] 3.1 Move `test/lagrange/tenancy/export_test.exs` and `test/mix/tasks/lagrange_tenancy_export_test.exs` from `lagrange_platform` to `lagrange_web_kit` at the same paths; verify `mix test` in `packages/lagrange_web_kit` runs both files green; oracle: dropping the billing participant from the moved export test's setup fails its JSONL assertion.
+- [x] 3.1 Move `test/lagrange/tenancy/export_test.exs` and `test/mix/tasks/lagrange_tenancy_export_test.exs` from `lagrange_platform` to `lagrange_web_kit` at the same paths; verify `mix test` in `packages/lagrange_web_kit` runs both files green; oracle: dropping the billing participant from the moved export test's setup fails its JSONL assertion.
+  {no-behavior: moves two test files unchanged; the stated oracle survives, see design.md}
 - [ ] 3.2 Replace each `import_config "../../lagrange_platform/config/config.exs"` in `lagrange_engine/config/test_with_platform.exs`, `lagrange_model_access/config/config.exs`, `lagrange_observability/config/config.exs` and `lagrange_web_kit/config/config.exs` with the kernel, billing and storage imports it held, and repoint the fixture path in `lagrange_kernel/test/lagrange/product/wiring_test.exs`; verify `mix test` in each of those packages; oracle: leaving out the storage import fails `lagrange_web_kit`'s export controller test on a missing object store.
 - [ ] 3.3 Delete `packages/lagrange_platform` and `packages/lagrange_fonts` with their rows in `ops/layers.exs`, `ops/lib/package_tests.ex`, the quarantine test's `@dirs` and `ops/baselines/boundary_opt_outs.tsv`, then regenerate `docs/agents/codemap.md` with `mix gatehouse.codemap --write`; verify `mix lagrange.canary` passes and `git grep -n 'packages/lagrange_platform\|lagrange_fonts'` finds nothing outside `openspec/`; oracle: landing this before 2.1 reaches the products' `main` fails the canary at reelsberry's `deps.get`.
 

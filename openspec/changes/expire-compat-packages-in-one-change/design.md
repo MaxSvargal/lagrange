@@ -76,6 +76,14 @@ the proposal lists:
   already tests the export download
   (`test/lagrange_web/controllers/export_controller_test.exs`). The files
   keep their paths under `test/`.
+- **Decided while implementing: task 3.1's oracle does not hold.**
+  Every billing resource is `kept` (`tenancy/FR-014`), so none is in the
+  export, and `Lagrange.Billing.TenantLifecycle` implements only `plan` and
+  `offboarding`. Dropping it from the moved test's participants leaves all
+  13 export tests green. The move changes no behaviour, so the task carries
+  a `no-behavior` marker. Dropping `Lagrange.Storage.TenantLifecycle`
+  instead fails `tenancy/FR-031/S3` and `S4` in `lagrange_web_kit`, which
+  shows the moved tests still reach storage there.
 - **Each config import becomes the three it held.** The four importers
   name the kernel, billing and storage config files directly. Alternative:
   move the file into the kernel. The kernel would then name billing and
