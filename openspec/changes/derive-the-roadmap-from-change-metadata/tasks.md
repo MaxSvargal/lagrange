@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate derive-the-roadmap-from-change-metadata --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate derive-the-roadmap-from-change-metadata --strict`.
