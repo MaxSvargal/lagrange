@@ -125,6 +125,16 @@ be followed as written (2026-11-05):
 - **Each screen's routes are named by its `key`** (`as:`), because
   Phoenix cannot infer a route name from a module without a `Live`
   suffix.
+- **The router finds screens by reading source**, not by loaded modules:
+  `lagrange_screens/1` parses each `.ex` file under the project's
+  `elixirc_paths` (or its `paths:` option) for a `defmodule` whose body
+  calls `use LagrangeWeb.Screen`, then compiles those modules. A clash
+  of keys or paths is a `CompileError` at the router call, naming both
+  modules. Two paths clash when one is a segment-wise prefix of the
+  other, a `:param` segment matching any segment.
+- **A navigation entry is a plain link** (`href`), because each screen
+  is its own Backpex live session; the entry at or above the current
+  path is the current one.
 
 ## Reuse record
 

@@ -19,6 +19,9 @@ defmodule LagrangeWeb.Shell.Router do
   routes (inbound webhooks, sign-in, organizations, invitations) and each
   extension the product registers, at the paths its `routes/0` declares
   (`web-shell/FR-410`).
+
+  `lagrange_screens/1` mounts every product screen (`LagrangeWeb.Screen`)
+  it finds in the project's sources (`web-shell/FR-415`).
   """
 
   @groups [:auth, :organizations, :invitations]
@@ -197,6 +200,94 @@ defmodule LagrangeWeb.Shell.Router do
         post "/invitations/:id/accept", InvitationController, :accept
         get "/exports/:token", ExportController, :show
       end
+    end
+  end
+
+  @doc """
+  Mounts every module under the project's `elixirc_paths` that calls
+  `use LagrangeWeb.Screen`, at its `path` (`web-shell/FR-415`), and defines
+  `__screens__/0`, the list `LagrangeWeb.Shell.UI.SideNav.screen_nav/1`
+  draws. A new screen file recompiles the router. Two screens sharing a
+  `key` or holding overlapping paths fail compilation naming both
+  (`web-shell/FR-417`). A screen naming `live_view:` routes its path to
+  that LiveView (`web-shell/FR-416`).
+
+    * `paths:` the source directories to search instead.
+    * `pipe_through:` the pipelines, `[:browser, :require_member]` by default.
+    * `on_mount:` the shell's hooks ahead of Backpex's, the `:member` and
+      `:locale` stages of `LagrangeWeb.Shell.Hooks` by default.
+  """
+  defmacro lagrange_screens(opts \\ []) do
+    opts =
+      Keyword.validate!(opts, [
+        :paths,
+        pipe_through: [:browser, :require_member],
+        on_mount: [{LagrangeWeb.Shell.Hooks, :member}, {LagrangeWeb.Shell.Hooks, :locale}]
+      ])
+
+    dirs =
+      case opts[:paths] do
+        nil -> Mix.Project.config()[:elixirc_paths] || ["lib"]
+        paths -> paths |> Code.eval_quoted([], __CALLER__) |> elem(0)
+      end
+      |> Enum.map(&Path.expand/1)
+
+    files = LagrangeWeb.Shell.Router.Screens.files(dirs)
+
+    screens =
+      try do
+        LagrangeWeb.Shell.Router.Screens.load(files)
+      rescue
+        error in ArgumentError ->
+          reraise CompileError,
+                  [
+                    file: __CALLER__.file,
+                    line: __CALLER__.line,
+                    description: Exception.message(error)
+                  ],
+                  __STACKTRACE__
+      end
+
+    quote do
+      @lagrange_screen_dirs unquote(dirs)
+      @lagrange_screen_files unquote(files)
+      for file <- @lagrange_screen_files, do: @external_resource(file)
+
+      require AshAuthentication.Phoenix.LiveSession
+      require Backpex.Router
+
+      scope "/", alias: false, as: false do
+        pipe_through unquote(opts[:pipe_through])
+        Backpex.Router.backpex_routes()
+
+        AshAuthentication.Phoenix.LiveSession.ash_authentication_live_session :lagrange_screens,
+          otp_app: :lagrange_kernel,
+          on_mount: unquote(opts[:on_mount]) ++ [Backpex.InitAssigns] do
+          (unquote_splicing(Enum.map(screens, &screen_routes/1)))
+        end
+      end
+
+      @doc false
+      def __screens__, do: unquote(Macro.escape(screens))
+
+      @doc false
+      def __mix_recompile__?,
+        do:
+          LagrangeWeb.Shell.Router.Screens.files(@lagrange_screen_dirs) != @lagrange_screen_files
+    end
+  end
+
+  defp screen_routes(%{live_view: nil} = screen) do
+    quote do
+      Backpex.Router.live_resources(unquote(screen.path), unquote(screen.module),
+        as: unquote(screen.key)
+      )
+    end
+  end
+
+  defp screen_routes(screen) do
+    quote do
+      live unquote(screen.path), unquote(screen.live_view), :index, as: unquote(screen.key)
     end
   end
 
