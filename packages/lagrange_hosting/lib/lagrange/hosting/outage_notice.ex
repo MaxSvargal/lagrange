@@ -3,7 +3,9 @@ defmodule Lagrange.Hosting.OutageNotice do
   Tells the operators once about a site whose application has not answered
   for 30 minutes, and once when it answers again (`sandbox/FR-291`). Each
   notice is an operator alert and an operation record, so a
-  notice is never sent twice for one outage.
+  notice is never sent twice for one outage. The back notice is not a
+  standing condition, so `settle/1` resolves it once its mail and chat
+  post have gone out.
   """
   require Ash.Query
 
@@ -11,6 +13,7 @@ defmodule Lagrange.Hosting.OutageNotice do
   alias Lagrange.Hosting.OperationRecord
 
   @after_minutes 30
+  @back_minutes 10
   @notified "outage_notified"
   @resolved "outage_resolved"
 
@@ -55,6 +58,21 @@ defmodule Lagrange.Hosting.OutageNotice do
     end
 
     :ok
+  end
+
+  # Resolves each `site.back` alert fired @back_minutes or more before
+  # `now`. The outbox delivers an alert's notice within seconds, and a
+  # delivery that finds its alert resolved sends nothing, so the alert
+  # stays firing until then.
+  @doc false
+  @spec settle(DateTime.t()) :: :ok
+  def settle(now) do
+    cutoff = DateTime.add(now, -@back_minutes, :minute)
+
+    "site.back: "
+    |> firing()
+    |> Enum.filter(&DateTime.before?(&1.fired_at, cutoff))
+    |> resolve(now)
   end
 
   defp notified_since?(record, since) do
