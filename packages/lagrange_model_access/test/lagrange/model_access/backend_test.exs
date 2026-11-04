@@ -77,6 +77,7 @@ defmodule Lagrange.ModelAccess.BackendTest do
       assert Map.new(Backend.rows(), &{&1, Backend.loop(&1)}) == %{
                delegated_cli: :harness,
                api: :platform,
+               openai_compatible: :platform,
                app_gateway: :none,
                image_generation: :none,
                media_openai: :none

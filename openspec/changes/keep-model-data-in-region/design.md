@@ -147,6 +147,15 @@ flag tool support already lives in: tool calls over chat completions
 differ by server, and a model that claims them would be a guess. A vendor that needs more gets its own module and
 row later.
 
+Built as follows. The adapter's model sits beside the Claude models, not
+among them, so no tier binds to it and the shipped-model checks stay about
+Claude; only the candidate list offers it. A launch on the adapter reads
+`OPENAI_COMPATIBLE_API_KEY` and never falls back to the platform's or a
+tenant's Anthropic key, so no Anthropic secret reaches a third-party host.
+Its consumption names `openai_compatible` as the backend. The catalog does
+not price the adapter's model, so its row declares `cost_basis` and
+`cost_cap` as not provided; tokens are still recorded.
+
 Alternatives: one module per vendor now (rejected: no second consumer);
 the delegated CLI with a custom endpoint (rejected: ADR 0011 keeps API keys
 out of child processes, and the CLI's loop is opaque).

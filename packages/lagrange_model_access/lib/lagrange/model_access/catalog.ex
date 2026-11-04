@@ -12,6 +12,10 @@ defmodule Lagrange.ModelAccess.Catalog do
     * `usd_per_mtok` -- its list price per million input and output tokens,
       which prices each call the `:api` kind makes (`model-access/FR-050`).
 
+  The OpenAI-compatible adapter's model (`model-access/FR-065`) is held
+  apart from these: no tier binds to it, it does not support tool use and
+  it is not priced. Only `candidates/1` offers it.
+
   Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
   """
@@ -63,6 +67,14 @@ defmodule Lagrange.ModelAccess.Catalog do
       efforts: ~w(low medium high),
       tools?: true,
       usd_per_mtok: %{input: 1, output: 5}
+    }
+  }
+
+  @adapter_models %{
+    @adapter_model => %{
+      providers: %{openai_compatible: @adapter_model},
+      efforts: [],
+      tools?: false
     }
   }
 
@@ -209,7 +221,7 @@ defmodule Lagrange.ModelAccess.Catalog do
   end
 
   defp tools?(model) do
-    case fetch(model) do
+    case Map.fetch(Map.merge(@models, @adapter_models), model) do
       {:ok, %{tools?: tools?}} -> tools?
       :error -> false
     end

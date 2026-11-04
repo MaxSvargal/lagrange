@@ -18,7 +18,9 @@
 
 ## 4. Adapter
 
-- [ ] 4.1 Add the OpenAI-compatible `Api.Provider`, which translates the request to chat completions and maps usage to `input_tokens` and `output_tokens`, its `:openai_compatible` guarantee row, its catalog model marked `tools?: false`, and dispatch in `Lagrange.ModelAccess.Api` on the resolved binding's provider; verify `model-access/FR-065/S1`; oracle: mapping `completion_tokens` to `input_tokens` records 300 input tokens.
+- [x] 4.1 Add the OpenAI-compatible `Api.Provider`, which translates the request to chat completions and maps usage to `input_tokens` and `output_tokens`, its `:openai_compatible` guarantee row, its catalog model marked `tools?: false`, and dispatch in `Lagrange.ModelAccess.Api` on the resolved binding's provider; verify `model-access/FR-065/S1`; oracle: mapping `completion_tokens` to `input_tokens` records 300 input tokens.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/api/provider/openai_compatible.ex -- `reply/1` mapped `completion_tokens` to `input_tokens`
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/api/openai_compatible_test.exs:61 -- "a call returning 1200 input and 300 output tokens records them against the tenant"
 - [ ] 4.2 Make resolution drop a candidate whose catalog model does not support tool use for a step that calls tools, and name the missing tool use in the `:no_resident_provider` failure; verify `model-access/FR-065/S2`; oracle: checking only the jurisdiction resolves the tool step to the adapter.
 
 ## 5. Gates
