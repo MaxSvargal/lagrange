@@ -16,7 +16,11 @@
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/declaration_test.exs:43 -- "a path under another screen's path fails naming both"
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/shell/router.ex -- __screens__/0 kept only a hand-kept list of keys (:units, :items)
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/router_test.exs:15 -- "a new screen module answers at its path and is listed under its area"
-- [ ] 2.2 Route a screen that names `live_view` to that module instead of Backpex, keeping its path, its navigation entry and its place in the router's screen list; verify `web-shell/FR-416/S1` and a case in `test/lagrange_web/screen/own_live_view_test.exs` that a field's own Backpex module replaces the default drawing; oracle: a router that skips screens with `live_view` drops S1's title from the navigation.
+- [x] 2.2 Route a screen that names `live_view` to that module instead of Backpex, keeping its path, its navigation entry and its place in the router's screen list; verify `web-shell/FR-416/S1` and a case in `test/lagrange_web/screen/own_live_view_test.exs` that a field's own Backpex module replaces the default drawing; oracle: a router that skips screens with `live_view` drops S1's title from the navigation.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/shell/router.ex -- __screens__/0 rejected screens with live_view
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/own_live_view_test.exs:15 -- "a screen with its own LiveView draws it at its path and keeps its navigation entry"
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/screen/dsl.ex -- mapped every Decimal field to LagrangeWeb.Screen.Decimal, own module or not
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/own_live_view_test.exs:27 -- "a field's own Backpex module replaces the default drawing"
 
 ## 3. Derived suite
 
