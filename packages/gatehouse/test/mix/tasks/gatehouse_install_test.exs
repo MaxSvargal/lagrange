@@ -33,6 +33,15 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert mix =~ "prepush: :test"
   end
 
+  @tag scenario: "verification/FR-998/S1"
+  test "a new product gets a graph section and a graph step on precommit" do
+    igniter = install(test_project(app_name: :shop))
+
+    {config, _} = Code.eval_string(source(igniter, ".gatehouse.exs"))
+    assert config[:graph] == [root: "lib/shop", namespace: Shop]
+    assert :graph in config[:gates][:precommit]
+  end
+
   test "an existing precommit alias is replaced" do
     project =
       test_project(

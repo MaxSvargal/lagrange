@@ -10,10 +10,13 @@
   Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.graph.ex -- made `--seed-ranks` append a line to the contexts file after printing
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_graph_seed_ranks_test.exs -- "an acyclic graph prints a rank line per context and no breaking edge"
 - [ ] 2.2 (attended) Run `mix gatehouse.graph --seed-ranks` in axonn and reelsberry and paste the ranks the owner accepts; verify `mix gatehouse.graph --check` passes in both.
+  Deferred: attended; runs in the Axonn and Reelsberry products.
 
 ## 3. Install
 
-- [ ] 3.1 On a fresh project, make `mix gatehouse.install` write `graph: [root: "lib/<app>", namespace: <App>]` and `:graph` in the `precommit` list; verify `verification/FR-998/S1`.
+- [x] 3.1 On a fresh project, make `mix gatehouse.install` write `graph: [root: "lib/<app>", namespace: <App>]` and `:graph` in the `precommit` list; verify `verification/FR-998/S1`.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.install.ex -- dropped `++ [:graph]` from the written `precommit` list
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs -- "a new product gets a graph section and a graph step on precommit"
 
 ## 4. Gates
 

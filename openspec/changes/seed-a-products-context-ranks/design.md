@@ -56,6 +56,11 @@ Grounding against the code corrected the first draft in three places:
 - **RESHER's target order is the owner's.** It resolves the second open
   question: the seed proposes today's order, and the owner writes ranks by
   hand afterwards, which a later seed never changes (FR-997/S3).
+- **Choices made while building.** The seed and the printing live in one
+  module, `Gatehouse.Graph.Ranks`: `seed/2` ranks, `report/2` sums the
+  measured edges between declared contexts and renders the lines, and the
+  task only prints them. Proposed ranks print lowest first, ties by name.
+  Contexts of different layers rank apart, each layer from 1.
 
 ## Reuse record
 
@@ -73,6 +78,11 @@ Grounding against the code corrected the first draft in three places:
   pasting it, and the breaking edges are printed by name.
 - **A context with no edges ranks lowest.** That is correct for a leaf, and
   harmless for an unused one.
+- **A project with no `lib/<app>` fails the graph step.** Install names
+  `lib/<app>` as the root, and the step raises when that directory is
+  missing, as in a bare `mix new` without `--sup`. Phoenix and `--sup`
+  projects have it. The raise is guarded by a test, so it stays; the owner
+  creates the directory or edits `root:`.
 
 ## Deferred
 
