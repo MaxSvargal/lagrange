@@ -95,6 +95,13 @@ the proposal lists:
   stay as the design states, three for the one they replace. Dropping the
   kernel import instead stops every web kit test with `:repo under
   :lagrange_kernel is not set`.
+- **Decided while implementing: three grep hits stay after the deletion.**
+  Task 3.3's `git grep` still finds the upgrader's test fixture, which
+  must name the removed line to rewrite it, the kernel's CHANGELOG entry
+  announcing the removal, and `lagrange_site`'s CHANGELOG, which records
+  where `LagrangeFonts.*` came from. A CHANGELOG is history and is not
+  rewritten. The kernel's and model access's READMEs no longer name
+  `lagrange_platform`.
 - **reelsberry gets `lagrange_billing`.** It resolves the first open
   question. reelsberry leaves billing out of its product
   (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),
