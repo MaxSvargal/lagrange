@@ -30,11 +30,14 @@
 ## 4. PubSub readers
 
 - [ ] 4.1 Add `Lagrange.Resource.PubSub.Check` and `mix pubsub.check`, reporting a subscription to a resource's topic outside a live view or live component with its module and line; verify `platform/FR-120/S1` and `S2`; oracle: matching any `Phoenix.PubSub.subscribe` call, view or not, reports S2's live view.
+  Deferred: time; the lane stopped at the orchestrator's hard stop.
 - [ ] 4.2 Seed `ops/baselines/pubsub_check.tsv` from the first run over the packages, each row with a reason, and add the precommit step in `Ops.Gates`; verify with `mix pubsub.check` exiting 0 on the repo and `mix gates.check`.
+  Deferred: time; the lane stopped at the orchestrator's hard stop.
 
 ## 5. Guides
 
 - [ ] 5.1 Write the four commit points in the kernel's `usage-rules/effects_and_webhooks.md`, naming `Ash.Signals` apart from `Lagrange.Engine.Flow.Signals`; verify with `mix docs.rules`.
+  Deferred: time; the lane stopped at the orchestrator's hard stop.
 
 ## 6. Gates
 
