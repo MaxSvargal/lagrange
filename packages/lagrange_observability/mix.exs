@@ -60,7 +60,7 @@ defmodule LagrangeObservability.MixProject do
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:oban, "~> 2.19"},
       {:swoosh, "~> 1.16"},
       {:telemetry, "~> 1.0"},

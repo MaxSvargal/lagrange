@@ -90,7 +90,7 @@ defmodule LagrangeEngine.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:ash_json_api, "~> 1.4"},
       # `ash_json_api` compiles `AshJsonApi.OpenApi`, which its POST handling calls, only with this.
       {:open_api_spex, "~> 3.16"},

@@ -58,7 +58,7 @@ defmodule LagrangeStorage.MixProject do
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:oban, "~> 2.19"},
       {:ecto_sql, "~> 3.13"},
       {:jason, "~> 1.2"},
