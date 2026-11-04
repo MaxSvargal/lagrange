@@ -1,8 +1,9 @@
 defmodule Lagrange.Hosting.StrandedSandboxesTest do
   @moduledoc """
-  `sandbox/FR-305`: a failed sandbox and one still starting past the
-  start's hold are counted, and the count fires an operator alert that
-  resolves when nothing is stranded.
+  `sandbox/FR-305`: a sandbox failed by a host cause and one still
+  starting past the start's hold are counted, a tenant-cause failure is
+  not, and the count fires an operator alert that resolves when nothing
+  is stranded.
   """
   use Lagrange.Platform.DataCase, async: true
 
@@ -20,10 +21,9 @@ defmodule Lagrange.Hosting.StrandedSandboxesTest do
   end
 
   @tag scenario: "sandbox/FR-305/S1"
-  test "a failed sandbox and one starting past the hold are counted" do
-    failed =
-      provision()
-      |> Ash.update!(%{reason: :application_failed}, action: :mark_failed, authorize?: false)
+  test "a host-cause failed sandbox and one starting past the hold are counted" do
+    _tenant_failed = failed(:application_failed)
+    failed = failed(:mechanism_error)
 
     _starting = starting()
     now = DateTime.utc_now()
@@ -37,12 +37,11 @@ defmodule Lagrange.Hosting.StrandedSandboxesTest do
 
   @tag scenario: "sandbox/FR-305/S2"
   test "a stranded count fires an operator alert, a new count replaces it, none resolves it" do
+    _tenant_failed = failed(:application_failed)
     assert StrandedSandboxes.evaluate() == %{failed: 0, stuck: 0}
     assert firing() == []
 
-    failed =
-      provision()
-      |> Ash.update!(%{reason: :mechanism_error}, action: :mark_failed, authorize?: false)
+    failed = failed(:mechanism_error)
 
     StrandedSandboxes.evaluate()
     assert [first] = firing()
@@ -61,8 +60,7 @@ defmodule Lagrange.Hosting.StrandedSandboxesTest do
 
   @tag scenario: "sandbox/FR-305/S3"
   test "the minute's application check moves the alert, a one-sandbox check does not" do
-    failed =
-      provision() |> Ash.update!(%{reason: :timeout}, action: :mark_failed, authorize?: false)
+    failed = failed(:timeout)
 
     CheckApplications.perform(%Oban.Job{args: %{"sandbox_id" => failed.id}})
     assert firing() == []
@@ -75,6 +73,9 @@ defmodule Lagrange.Hosting.StrandedSandboxesTest do
   defp firing, do: Lagrange.Observability.firing_alerts!("sandboxes.stranded", authorize?: false)
 
   defp past_hold(now), do: DateTime.add(now, ApplicationLiveness.hold_ms() + 1_000, :millisecond)
+
+  defp failed(reason),
+    do: Ash.update!(provision(), %{reason: reason}, action: :mark_failed, authorize?: false)
 
   defp starting do
     provision()
