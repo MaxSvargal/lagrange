@@ -63,6 +63,14 @@ scope. `"platform"`, a missing reference and an unconfigured persister
 give a `nil` actor, as today, so runs admitted before this change finish
 as they started.
 
+The reference comes from the action's actor, never from the caller's
+`scope_snapshot`: `:admit` and `:admit_flow` accept the snapshot, so a
+reference a caller wrote itself is dropped, and only the engine's own
+admission with `authorize?: false` (a child run copying its parent's)
+keeps the one it is handed. `actor: :platform` writes `"platform"`,
+which is kept. An actor the persister does not store, such as an
+operator, leaves no reference and keeps today's `nil` actor.
+
 `AshOban.ActorPersister.store/1` gets the actor only, so the engine adds
 the tenant to the stored map. A durable listener's job keeps its tenant
 apart, so its stored actor carries no tenant and its lookup loads the user

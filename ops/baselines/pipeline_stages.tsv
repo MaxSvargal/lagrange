@@ -122,3 +122,6 @@ flow_versions	publish
 flow_queued	prepare
 flow_queued	command
 fact_probe	noter
+flow_actor_approve	approve_payment
+flow_actor_notes	note_start
+flow_actor_notes	note_later

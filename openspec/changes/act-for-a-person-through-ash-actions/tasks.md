@@ -3,7 +3,9 @@
 - [x] 1.1 Add `Lagrange.Accounts.ActorPersister`, an `AshOban.ActorPersister` storing a `Lagrange.Accounts.User` as its resource, id and tenant, whose `lookup/1` answers an error without a `Membership` in that tenant; verify with a kernel unit test of the persister; oracle: loading the user without checking the membership loads `engine/FR-554/S2`'s removed person.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/actor_persister.ex -- `member?/2` with a tenant became `true` instead of `Binding.member?/2`
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/actor_persister_test.exs -- "a user removed from the company no longer loads"
-- [ ] 1.2 Add a change on `Run`'s `:admit_flow` and `:admit` writing `scope_snapshot["actor"]` through `AshOban.store_actor/3` from the action's actor, or `"platform"` for `actor: :platform`; verify with an admission test of the three cases; oracle: writing the snapshot only in `Flow.Runner.start/3` leaves a conversation run admitted through `:admit` with no reference.
+- [x] 1.2 Add a change on `Run`'s `:admit_flow` and `:admit` writing `scope_snapshot["actor"]` through `AshOban.store_actor/3` from the action's actor, or `"platform"` for `actor: :platform`; verify with an admission test of the three cases; oracle: writing the snapshot only in `Flow.Runner.start/3` leaves a conversation run admitted through `:admit` with no reference.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/run/lifecycle.ex -- `change(Lagrange.Engine.Run.Changes.RecordActor)` removed from `:admit`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/run/record_actor_test.exs -- "a conversation run admitted through :admit names them too"
 - [ ] 1.3 Make `RoleContext.scope_for/1` reload the actor through `AshOban.lookup_actor/3` and answer `{:error, :actor_unavailable}` for a reference that no longer loads, and fail the step before its executor runs; verify `engine/FR-554/S1` and `S2`; oracle: falling back to a tenant-only scope on a failed load runs S2's executor with a `nil` actor.
 
 ## 2. Actions and tools under the actor

@@ -208,7 +208,7 @@ if Mix.env() == :test do
       scope = Keyword.fetch!(opts, :scope)
       if !Clock.Fake.bound?(), do: Clock.Fake.bind()
       Process.put(@clock, :owned)
-      {:ok, run} = Runner.start(flow, input, scope: scope)
+      {:ok, run} = Runner.start(flow, input, Keyword.take(opts, [:scope, :actor]))
       Report.read(run.id, scope)
     end
 

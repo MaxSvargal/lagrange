@@ -117,12 +117,20 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  @doc "Admits a run of `flow` on `input` in the scope's tenant and enqueues its first step."
+  @doc """
+  Admits a run of `flow` on `input` in the scope's tenant and enqueues its
+  first step. The run acts for the scope's actor (`engine/FR-554`), or for
+  no person with `actor: :platform`.
+  """
   @spec start(module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def start(flow, input, opts) do
     scope = Keyword.fetch!(opts, :scope)
     [first | _] = Info.steps(flow)
     tenant_id = scope.tenant.id
+    snapshot = %{"tenant_id" => tenant_id}
+
+    snapshot =
+      if opts[:actor] == :platform, do: Map.put(snapshot, "actor", "platform"), else: snapshot
 
     Events.transact(@resources, fn ->
       with {:ok, run} <-
@@ -132,7 +140,7 @@ defmodule Lagrange.Engine.Flow.Runner do
                  pipeline: Pipelines.name(flow),
                  starting_stage: first.name,
                  input: input,
-                 scope_snapshot: %{"tenant_id" => tenant_id}
+                 scope_snapshot: snapshot
                },
                scope: scope
              ),
