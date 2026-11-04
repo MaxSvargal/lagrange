@@ -1,0 +1,75 @@
+## Context
+
+See proposal.md, Why. Each derived kit was built for one declaration and
+found its own home and entry point. The forms check of `testing/FR-011`
+is a fixed list of six.
+
+## Goals / Non-Goals
+
+Goal: adding a declaration-backed kit costs one module and one line in its
+extension; a product adds one test file per group of domains. Non-goals:
+see the proposal.
+
+## Decisions
+
+### D1. Kits are found by behaviour, and each kit decides what applies
+
+A kit implements `LagrangeTestKit.Law`; the laws suite lists the modules
+of the app and its dependencies that declare it and asks each for the
+laws of each resource. The kit reads the resource through its own
+introspection (actions carrying `RequireState`, a declared invariant, a
+screen over it). Not every declaration is a Spark extension (`RequireState`
+is an Ash change), so the link cannot live on the extension. Alternatives:
+a registry in configuration (rejected: a product forgets it, and principle
+XIII.5 says behaviour is code); naming the kit on each extension (rejected
+for the reason above).
+
+### D2. Walk domains, not resources
+
+`TenantIsolation.assert_isolated/2` already walks a product's domains; the
+laws suite does the same so a new resource is covered on the next
+compile. Per-resource `use` lines stay possible through each kit's own
+entry point.
+
+### D3. Kits ship in `lib`, compiled always
+
+A kit is a macro and functions that build test bodies; it calls ExUnit
+only in the expanding module. Gating it behind `Mix.env() == :test`
+forces every consumer to pass `env:` to the dependency
+(`lagrange_engine/mix.exs:81`). Alternative kept for heavy kits: a kit
+may still live in `lagrange_test_kit`, which products depend on
+`only: :test`.
+
+### D4. Coverage is a ceiling, not a wall
+
+A product adopting the laws suite starts with every unwalked domain on its
+ceiling and lowers it; the same shape as the hand-written count of
+`testing/FR-011`.
+
+## Reuse record
+
+- `Lagrange.Resource.Test.Transitions`: becomes the first kit unchanged
+  in behaviour.
+- `LagrangeTestKit.TenantIsolation`: its domain walk is the model; it is
+  not registered as a kit in this change.
+- `Lagrange.Ports.Conformance` registry (`@conformance` accumulated
+  attribute): examined as a registry model; it registers per test file,
+  this registers per declaration.
+- `LagrangeWeb.Surface.Test`: examined; keys `surface:<renderer>:<declaration>/<check>`
+  set the subject key shape.
+- `Lagrange.Examples`: stays its own form.
+- `stream_data`: generator, unchanged.
+
+## Risks / Trade-offs
+
+- [A walked domain makes a slow suite] → each kit's laws are ordinary
+  tests and run `async` where the kit allows; a kit states it.
+- [Two entry points to one kit] → the old `use` is an alias of the laws
+  path for one kit, so both derive the same tests with the same keys.
+
+## Open Questions
+
+- Should tenant isolation become a registered kit in this change, so one
+  laws suite also proves isolation?
+- Does the coverage report belong in `mix openspec.check` or in the test
+  form check? This draft puts it in the form check.
