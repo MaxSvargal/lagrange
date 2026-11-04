@@ -28,3 +28,5 @@
 ## 4. Gates
 
 - [ ] 4.1 Run `mix precommit` in Lagrange, axonn and Reelsberry, and `openspec validate read-a-products-openspec-dialect --strict`; oracle: neither product's gate output changes except for an empty-input `warned`.
+  Done in this lane: Lagrange `mix precommit` green, `openspec validate read-a-products-openspec-dialect --strict` valid (2026-11-05).
+  Deferred: the axonn and Reelsberry runs need those product checkouts pinned to this branch, outside an unattended lane.
