@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-05
+status: draft
+level: process
+depends_on: [derive-the-roadmap-from-change-metadata]
+blast_radius: contained
+autonomy: attended

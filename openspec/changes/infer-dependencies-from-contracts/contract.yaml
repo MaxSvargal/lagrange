@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1015/S1
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1015/S2
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1015/S3
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1015/S4
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
