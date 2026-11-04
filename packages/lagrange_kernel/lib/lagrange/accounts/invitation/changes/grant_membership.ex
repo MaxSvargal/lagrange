@@ -43,7 +43,11 @@ defmodule Lagrange.Accounts.Invitation.Changes.GrantMembership do
   end
 
   defp grant(invitation, %User{} = actor) do
-    Accounts.grant_membership(actor.id, invitation.tenant_id, actor: actor, authorize?: false)
+    Accounts.grant_membership(actor.id, invitation.tenant_id,
+      actor: actor,
+      authorize?: false,
+      context: %{granted_via: :invitation}
+    )
   end
 
   defp grant(_invitation, _actor) do

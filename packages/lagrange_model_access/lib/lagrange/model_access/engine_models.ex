@@ -51,6 +51,12 @@ defmodule Lagrange.ModelAccess.EngineModels do
   def builtin_tools, do: Catalog.builtin_tools()
 
   @impl true
+  def residency, do: Lagrange.ModelAccess.Config.residency()
+
+  @impl true
+  def candidates(binding), do: Catalog.candidates(binding)
+
+  @impl true
   def max_tokens_per_turn(tier), do: Catalog.max_tokens_per_turn(tier)
 
   @impl true

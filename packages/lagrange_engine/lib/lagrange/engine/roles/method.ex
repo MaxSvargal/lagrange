@@ -126,7 +126,7 @@ defmodule Lagrange.Engine.Roles.Method do
     Map.new(passes(path), fn {call, source} ->
       variables =
         case Keyword.fetch(declared, call) do
-          {:ok, variables} -> [:runtime | variables]
+          {:ok, variables} -> [:runtime | names(variables)]
           :error -> compile_error!(path, "the call `#{call}` declares no variables")
         end
 
@@ -161,6 +161,36 @@ defmodule Lagrange.Engine.Roles.Method do
     end
   end
 
+  @doc false
+  @spec names([atom() | {atom(), Lagrange.Engine.Prompt.DataClass.source()}]) :: [atom()]
+  def names(variables), do: Enum.map(variables, &name/1)
+
+  defp name({name, _source}), do: name
+  defp name(name), do: name
+
+  @doc false
+  @spec sources([atom() | {atom(), Lagrange.Engine.Prompt.DataClass.source()}]) :: %{
+          String.t() => Lagrange.Engine.Prompt.DataClass.source()
+        }
+  def sources(variables),
+    do: for({name, source} <- variables, into: %{}, do: {Atom.to_string(name), source})
+
+  @doc false
+  @spec render!(Template.t(), map(), map(), [atom()], String.t()) :: String.t()
+  def render!(template, assigns, sources, sends, origin) do
+    case Lagrange.Engine.Prompt.DataClass.unsent(template, sources, sends) do
+      [] ->
+        Template.render!(template, assigns, origin)
+
+      unsent ->
+        raise ArgumentError,
+              "#{origin} did not render: " <>
+                Enum.map_join(unsent, "; ", fn {path, class} ->
+                  "`#{path}` is #{inspect(class)} data, which the call does not send"
+                end)
+    end
+  end
+
   defp misplaced(template, slots) do
     for slot <- slots,
         (count = Template.placements(template, slot)) != 1,
@@ -184,6 +214,8 @@ defmodule Lagrange.Engine.Roles.Method do
   context, whose `prompt` is the version the stage runs (`agents/FR-280`),
   and the assigns its prose reads, as a keyword list. `slots:` names a call's required slots
   when they are not `default_slots/0`: a re-ask places only `prompt`.
+  `sends:` names the data classes a call sends, `[]` for a call it does not
+  name (`model-access/FR-064`).
 
   The text a call renders still carries the task and runtime markers
   (`Lagrange.Engine.Prompt.Markers`); `Lagrange.Engine.Roles.PromptSections`
@@ -193,8 +225,9 @@ defmodule Lagrange.Engine.Roles.Method do
     dir = Keyword.fetch!(opts, :dir)
     variables = Keyword.fetch!(opts, :variables)
     slots = Keyword.get(opts, :slots, [])
+    sends = Keyword.get(opts, :sends, [])
 
-    quote bind_quoted: [dir: dir, variables: variables, slots: slots] do
+    quote bind_quoted: [dir: dir, variables: variables, slots: slots, sends: sends] do
       @method_path Path.join([__DIR__, dir, "method.md"])
       @external_resource @method_path
       @identity_path Path.join([__DIR__, dir, "identity.md"])
@@ -203,7 +236,19 @@ defmodule Lagrange.Engine.Roles.Method do
       @method_templates Lagrange.Engine.Roles.Method.compile!(@method_path, variables, slots)
       @method_identity File.read!(@identity_path)
       @method_calls for {call, _source} <- Lagrange.Engine.Roles.Method.passes(@method_path),
-                        do: {call, Keyword.fetch!(variables, call)}
+                        do:
+                          {call,
+                           Lagrange.Engine.Roles.Method.names(Keyword.fetch!(variables, call))}
+      @method_sources_by_call for {call, _names} <- @method_calls,
+                                  into: %{},
+                                  do:
+                                    {call,
+                                     Lagrange.Engine.Roles.Method.sources(
+                                       Keyword.fetch!(variables, call)
+                                     )}
+      @method_sends for {call, _names} <- @method_calls,
+                        into: %{},
+                        do: {call, Keyword.get(sends, call, [])}
       @method_slots for {call, _variables} <- @method_calls,
                         do:
                           {call,
@@ -213,12 +258,18 @@ defmodule Lagrange.Engine.Roles.Method do
       @spec __method__(atom(), keyword() | map(), Lagrange.Engine.Prompt.Selected.t() | nil) ::
               String.t()
       def __method__(call, assigns, selected \\ nil) do
-        Lagrange.Engine.Prompt.Template.render!(
+        Lagrange.Engine.Roles.Method.render!(
           Lagrange.Engine.Prompt.template(selected, call) || Map.fetch!(@method_templates, call),
           Map.put(Map.new(assigns), :runtime, Lagrange.Engine.Prompt.Markers.runtime()),
+          Map.fetch!(@method_sources_by_call, call),
+          Map.fetch!(@method_sends, call),
           "#{inspect(__MODULE__)} #{call}"
         )
       end
+
+      @doc false
+      @spec __sends__(atom()) :: [atom()]
+      def __sends__(call), do: Map.get(@method_sends, call, [])
 
       @doc false
       @spec __calls__() :: keyword([atom()])

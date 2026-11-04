@@ -43,7 +43,10 @@ defmodule Lagrange.Accounts.Event do
     # `action(:for_tenant)`, never `action_type(:read)`: the default `:read`
     # returns the whole log across every organization.
     bypass action(:for_tenant) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
   end
 

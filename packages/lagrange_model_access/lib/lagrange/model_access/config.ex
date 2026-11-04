@@ -3,7 +3,8 @@ defmodule Lagrange.ModelAccess.Config do
   ModelAccess's configuration (`model-access/FR-043`): a module's settings are
   `config :lagrange_model_access, <module>`; `config :lagrange_model_access,
   Lagrange.ModelAccess` holds `pubsub:` and `task_supervisor:`, which default to
-  the platform's.
+  the platform's. `config :lagrange_model_access, :residency` maps each data
+  class to the jurisdictions it may be processed in (`model-access/FR-064`).
   """
 
   @app :lagrange_model_access
@@ -15,6 +16,15 @@ defmodule Lagrange.ModelAccess.Config do
   @doc "The settings of `module`, `config :lagrange_model_access, module`."
   @spec of(module()) :: keyword()
   def of(module), do: Lagrange.Config.get_env(@app, module, [])
+
+  @doc false
+  @spec residency() :: %{atom() => [atom()]} | nil
+  def residency do
+    case Lagrange.Config.get_env(@app, :residency, nil) do
+      nil -> nil
+      classes -> Map.new(classes)
+    end
+  end
 
   @doc "The PubSub ModelAccess broadcasts on."
   @spec pubsub() :: atom()

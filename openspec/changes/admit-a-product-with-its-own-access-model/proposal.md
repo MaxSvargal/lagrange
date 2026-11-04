@@ -35,7 +35,7 @@ access, and through domain joining, a hole in tenant isolation.
   invitation or joining through a claimed domain, the authority is told
   inside the grant's transaction, so the product writes its own role row
   with it. A failure there rolls the grant back.
-- **Fail closed.** An authority that raises, times out or answers anything
+- **Fail closed.** An authority that raises, exits or answers anything
   but `true` refuses the action, with a field-free message.
 
 Already in the platform, recorded here and not changed:

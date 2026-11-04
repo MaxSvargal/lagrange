@@ -34,4 +34,10 @@ defmodule LagrangeWeb.TenantSession do
   def bind(conn, tenant_id) when is_binary(tenant_id) do
     Plug.Conn.put_session(conn, @key, tenant_id)
   end
+
+  # Unbinds this session, as when the product's authority stops admitting
+  # its organization (`accounts/FR-060`). The person stays signed in.
+  @doc false
+  @spec unbind(Plug.Conn.t()) :: Plug.Conn.t()
+  def unbind(conn), do: Plug.Conn.delete_session(conn, @key)
 end

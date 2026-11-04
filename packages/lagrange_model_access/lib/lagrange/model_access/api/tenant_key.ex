@@ -32,7 +32,7 @@ defmodule Lagrange.ModelAccess.Api.TenantKey do
     env = Keyword.get(opts, :env, [])
 
     with tenant when is_binary(tenant) and tenant != "" <- tenant_ref(attribution),
-         false <- Keyword.has_key?(opts, :api_key),
+         false <- Keyword.has_key?(opts, :api_key) or Keyword.has_key?(opts, :api_provider),
          false <- other_provider?(env) do
       lookup(tenant)
     else

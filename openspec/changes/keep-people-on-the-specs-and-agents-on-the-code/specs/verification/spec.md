@@ -5,8 +5,7 @@
 `mix gatehouse.openspec.approve CHANGE...` SHALL set the status of each
 named change to approved, written through the product's dialect
 (`verification/FR-1024`), after `openspec validate --strict` and the
-status check pass for it, and SHALL first print the change's `review.md`
-when the change holds one. A change that fails SHALL be named with its
+status check pass for it. A change that fails SHALL be named with its
 reason and left a draft, and the rest SHALL be approved. `--commit` SHALL
 make one commit for the run, naming the person. When the
 `openspec: [proposed_contract:]` setting names a path, the command SHALL
@@ -32,11 +31,6 @@ or `runner`.
 - **GIVEN** `proposed_contract: "proposed/contract.yaml"` and a draft holding one
 - **WHEN** a person approves the draft with `--commit`
 - **THEN** the approval commit moves it to the change's `contract.yaml` and sets the status
-
-#### Scenario: a review on file {#verification/FR-1008/S5}
-- **GIVEN** a draft whose `review.md` holds one finding
-- **WHEN** a person approves it
-- **THEN** the finding is printed before the change is approved
 
 ### Requirement: `verification/FR-1009` — an agent's diff cannot approve a change
 

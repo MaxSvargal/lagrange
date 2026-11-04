@@ -55,6 +55,14 @@ the proposal lists:
   pinned before it crosses it on its next upgrade. The rewrite names only
   packages that exist before and after the deletion, so an upgraded product
   builds on either side.
+- **Decided while implementing: the step is `@doc false`.** Its sibling
+  `gate_restated_deps/1` is too; the task's moduledoc describes it, and a
+  documented function only the task calls trips the surface check.
+- **Decided while implementing: S3 is tested through Igniter's dry run.**
+  Off a terminal, Igniter turns `--dry-run` into `--yes`, which writes
+  nothing and also prints no diff. The test composes `lagrange_kernel.upgrade`
+  and calls `Igniter.do_or_dry_run/2` with `dry_run: true`, as a terminal
+  run does.
 - **Add only what is missing.** A product that lists a package keeps its
   line and options.
 - **The tests move to `lagrange_web_kit`, not to the kernel.** Grounding
@@ -68,10 +76,25 @@ the proposal lists:
   already tests the export download
   (`test/lagrange_web/controllers/export_controller_test.exs`). The files
   keep their paths under `test/`.
+- **Decided while implementing: task 3.1's oracle does not hold.**
+  Every billing resource is `kept` (`tenancy/FR-014`), so none is in the
+  export, and `Lagrange.Billing.TenantLifecycle` implements only `plan` and
+  `offboarding`. Dropping it from the moved test's participants leaves all
+  13 export tests green. The move changes no behaviour, so the task carries
+  a `no-behavior` marker. Dropping `Lagrange.Storage.TenantLifecycle`
+  instead fails `tenancy/FR-031/S3` and `S4` in `lagrange_web_kit`, which
+  shows the moved tests still reach storage there.
 - **Each config import becomes the three it held.** The four importers
   name the kernel, billing and storage config files directly. Alternative:
   move the file into the kernel. The kernel would then name billing and
   storage paths, which sit beside it and depend on it, so it is rejected.
+- **Decided while implementing: task 3.2's oracle does not hold either.**
+  `LagrangeTestKit.start_platform/1`'s `objects:` option fills the object
+  store's connection from its own defaults, so `lagrange_web_kit`'s whole
+  suite (317 tests) stays green without the storage import. The imports
+  stay as the design states, three for the one they replace. Dropping the
+  kernel import instead stops every web kit test with `:repo under
+  :lagrange_kernel is not set`.
 - **reelsberry gets `lagrange_billing`.** It resolves the first open
   question. reelsberry leaves billing out of its product
   (`apps/reelsberry/lib/reelsberry/product.ex:18`, `leaves_out([Lagrange.Billing.Extension])`),

@@ -1,7 +1,7 @@
 defmodule Lagrange.Product.Dsl do
   @moduledoc """
   The sections of a product declaration (`platform/FR-035`): `identity`, `engine`,
-  `tenancy` and `billing` (`platform/FR-102`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
+  `tenancy` and `billing` (`platform/FR-102`), `sign_in` (`accounts/FR-059`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
   (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
   and `departures` (`platform/FR-093`).
   """
@@ -21,7 +21,31 @@ defmodule Lagrange.Product.Dsl do
         default: "/",
         doc: "Where a person lands after picking, joining or creating an organization."
       ],
-      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."]
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      authority: [
+        type: {:behaviour, Lagrange.Accounts.Authority},
+        doc:
+          "A `Lagrange.Accounts.Authority` the platform's member actions also ask (`accounts/FR-056`)."
+      ]
+    ]
+  }
+
+  @sign_in %Spark.Dsl.Section{
+    name: :sign_in,
+    describe: "How a person signs in to the product (`accounts/FR-059`).",
+    schema: [
+      methods: [
+        type: {:list, {:one_of, [:password, :passkey, :magic_link]}},
+        default: [:password, :passkey],
+        doc:
+          "The sign-in methods offered; the rest answer as unknown paths and refuse. " <>
+            "`:magic_link` is accepted and ignored: the platform has no magic-link sign-in."
+      ],
+      registration: [
+        type: {:one_of, [:open, :invitation]},
+        default: :open,
+        doc: "`:invitation` admits only a person a pending invitation names."
+      ]
     ]
   }
 
@@ -230,6 +254,7 @@ defmodule Lagrange.Product.Dsl do
     sections: [
       @names,
       @identity,
+      @sign_in,
       @engine,
       @tenancy,
       @billing,
