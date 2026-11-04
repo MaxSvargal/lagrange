@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.OutageNoticeTest do
   @moduledoc """
-  `sandbox/FR-291`: the notice that a site answers again reaches the
-  operators once and does not stay firing.
+  The notice that a site answers again reaches the operators once
+  and does not stay firing.
   """
   use Lagrange.Platform.DataCase, async: true
 

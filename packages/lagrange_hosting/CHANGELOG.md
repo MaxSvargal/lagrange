@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A `site.back: <host>` alert resolves 10 minutes after it fires, once its mail and chat post have gone out (`sandbox/FR-291`). It stayed firing until the site's next outage began. Each minute's `CheckApplications` run resolves it, so a host's back alerts left firing by an older release resolve at that run too.
+- A `site.back: <host>` alert resolves 10 minutes after it fires, once its mail and chat post have gone out. It stayed firing until the site's next outage began. Each minute's `CheckApplications` run resolves it, so a host's back alerts left firing by an older release resolve at that run too.
 - The `sandboxes.stranded:` alert counts a `failed` sandbox only when its `failure_reason` is a host cause, one of `ColdStartWorker.host_causes/0` (`sandbox/FR-305`). A sandbox the tenant's application failed, `:application_failed`, kept the alert firing and mailed the operators until the tenant fixed it.
 - Hosting sets `lagrange_gateway_unit` to `ex-sandbox-gateway.service`, so `mix host.status` and `mix host.probe` name the gateway's state (`deployment/FR-219`).
 - The operators hear of stranded sandboxes. Each minute's `CheckApplications` run counts the sandboxes recorded `failed` and those `starting` for longer than the start's hold, and keeps one alert, `sandboxes.stranded: N failed, M starting for over S s`, firing while either is above zero; it mails the operators and posts to the operator chat like any alert. A change in the counts fires a new alert and zero resolves it (`sandbox/FR-305`). `ApplicationLiveness.hold_ms/0` is new.
