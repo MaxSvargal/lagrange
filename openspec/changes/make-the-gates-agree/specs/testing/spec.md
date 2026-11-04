@@ -1,0 +1,60 @@
+## ADDED Requirements
+
+### Requirement: `testing/FR-938` — a lock has one writer, and a printed fix names it
+
+Each lockfile a gate checks SHALL have one writer command, and a step whose fix changes that lock SHALL print that writer, never a hand edit or another tool's update. The prebuilt dependency lock's writer SHALL accept the packages to update, so an advisory fix is one command that leaves the lock's own check passing.
+
+#### Scenario: an advisory in the prebuilt lock {#testing/FR-938/S1}
+- **GIVEN** an advisory an in-range update fixes, held only by `docker/sandbox-prewarm/mix.lock`
+- **WHEN** the dependency audit reports it
+- **THEN** its fix line is `mix lagrange_gen.prewarm.lock --write --update <package>`, and running that line leaves both the audit and `prewarm_lock` passing
+
+#### Scenario: the maintenance update {#testing/FR-938/S2}
+- **GIVEN** a repository with a prebuilt template
+- **WHEN** `mix lagrange.maintain` runs its `deps.update` step
+- **THEN** the prebuilt lock is rewritten by its writer in the same commit, and `prewarm_lock` passes on that commit
+
+### Requirement: `testing/FR-939` — a push gate's static checks do not wait on each other
+
+In a push gate, a step that runs no test suite SHALL need no step but `compile`, so one run reports every static failure; only test stages SHALL wait on the static steps. The gate list check SHALL fail a list that declares an edge between two static steps.
+
+#### Scenario: two static failures in one run {#testing/FR-939/S1}
+- **GIVEN** a tree where the dependency audit and `prewarm_lock` both fail
+- **WHEN** `mix prepush` runs
+- **THEN** the summary names both failures with their fixes, neither reads skipped, and no test stage starts
+
+#### Scenario: a declared edge {#testing/FR-939/S2}
+- **WHEN** a gate list declares a static step that needs another static step
+- **THEN** `mix gates.check` fails naming both steps
+
+### Requirement: `testing/FR-940` — the push hook reads a recorded pass
+
+`mix prepush` SHALL record a pass for the commit it ran on when every step passed on a clean tree. The pre-push hook SHALL accept a push to `main` whose pushed head holds that record, and SHALL otherwise refuse it naming `mix prepush`, in both cases without starting a test step.
+
+#### Scenario: a recorded head {#testing/FR-940/S1}
+- **GIVEN** `mix prepush` passed on a clean tree at commit C
+- **WHEN** C is pushed to `main`
+- **THEN** the hook starts no test step and the push proceeds
+
+#### Scenario: a head with no record {#testing/FR-940/S2}
+- **GIVEN** the last recorded pass is on C's parent
+- **WHEN** C is pushed to `main`
+- **THEN** the hook refuses, names `mix prepush` and C, and starts no test step
+
+#### Scenario: a dirty tree {#testing/FR-940/S3}
+- **WHEN** `mix prepush` passes while a tracked file differs from the commit
+- **THEN** no pass is recorded for the commit, and prepush says so at the end
+
+### Requirement: `testing/FR-941` — the dependency audit reads every lock
+
+The dependency audit SHALL read every git-tracked `mix.lock` in the repository, a prebuilt template's included, and SHALL name the lock with each finding.
+
+#### Scenario: an advisory only in a template lock {#testing/FR-941/S1}
+- **GIVEN** an advisory held by `docker/sandbox-prewarm/mix.lock` and by no other lock
+- **WHEN** `deps.audit` runs
+- **THEN** it fails naming that lock, the package and the lock's writer
+
+#### Scenario: one advisory in three locks {#testing/FR-941/S2}
+- **GIVEN** the same advisory in the root lock, an app's lock and the prebuilt lock
+- **WHEN** `deps.audit` runs
+- **THEN** one run names all three locks, each with its own writer
