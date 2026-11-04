@@ -12,7 +12,9 @@
 
 ## 2. Schemas
 
-- [ ] 2.1 Make `mix gatehouse.openspec.schemas` link shipped schemas beside a product's schema directory and never replace it; verify `verification/FR-1000/S1`.
+- [x] 2.1 Make `mix gatehouse.openspec.schemas` link shipped schemas beside a product's schema directory and never replace it; verify `verification/FR-1000/S1`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/schemas.ex -- restored the refusal of a directory at `openspec/schemas`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs -- "the shipped schemas are linked beside it and it is unchanged"
 
 ## 3. Empty input
 

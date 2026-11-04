@@ -19,6 +19,9 @@
   list; the status fix writes one key and leaves every other line as it
   was. `openspec: [proposed_contract:]` names where a draft keeps its
   contract (`verification/FR-1024`).
+- `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
+  directory: it links each shipped schema the directory lacks inside it
+  and removes nothing (`verification/FR-1000`).
 
 - `spec refs` resolves a loaded module only from a beam of the project, its apps or its dependencies. A beam an app the project no longer has left in `_build` no longer resolves a name, so a baseline row is not called resolved when no source defines it (`verification/FR-073`).
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).

@@ -13,7 +13,12 @@ defmodule Gatehouse.OpenSpec.Schemas do
     Path.join(package, "priv/openspec/schemas")
   end
 
-  @doc "Makes `root/openspec/schemas` a link to `dir/0`, replacing a link that points elsewhere."
+  @doc """
+  Makes `root/openspec/schemas` a link to `dir/0`, replacing a link that
+  points elsewhere. When the path is a directory, a product's own, each
+  shipped schema it does not hold is linked inside it, and nothing in it is
+  removed (`verification/FR-1000`).
+  """
   @spec link(String.t()) :: :ok | :unchanged | {:error, String.t()}
   def link(root) do
     path = Path.join(root, "openspec/schemas")
@@ -31,8 +36,22 @@ defmodule Gatehouse.OpenSpec.Schemas do
           else: :unchanged
 
       {:error, :einval} ->
-        {:error, "#{path} is #{kind(path)}, not a link; remove it to use #{schemas}"}
+        if File.dir?(path),
+          do: link_beside(path, schemas),
+          else: {:error, "#{path} is #{kind(path)}, not a link; remove it to use #{schemas}"}
     end
+  end
+
+  defp link_beside(path, schemas) do
+    linked =
+      for name <- File.ls!(schemas),
+          entry = Path.join(path, name),
+          not File.exists?(entry) do
+        _ = File.rm(entry)
+        File.ln_s!(Path.join(schemas, name), entry)
+      end
+
+    if linked == [], do: :unchanged, else: :ok
   end
 
   defp kind(path) do

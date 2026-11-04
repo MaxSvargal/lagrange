@@ -60,4 +60,6 @@ the project resolved (a sibling checkout, `LAGRANGE_PATH` or `deps/`), and
 link out of git and run the task from `mix setup`; or set `XDG_DATA_HOME` to the package's `priv/` for one invocation, as
 `Gatehouse.OpenSpec.Validity` does. A real
 `openspec/schemas/<name>/` directory overrides the shipped schema of that name.
+When `openspec/schemas` is itself a directory, the task links each shipped
+schema it lacks inside it and removes nothing.
 
