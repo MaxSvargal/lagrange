@@ -10,7 +10,9 @@ field the resource lacks fails naming the screen and the field, a
 `LagrangeWeb.Screen.Decimal`, a reference's picker offers only the rows
 the actor may read (`LagrangeWeb.Screen.Picker`), an item action built on
 `LagrangeWeb.Screen.Action` is keyed by the Ash action it runs, and
-delete runs as the actor through `LagrangeWeb.Screen.Delete`.
+delete runs as the actor through `LagrangeWeb.Screen.Delete`. A screen
+over a tenant-scoped resource fails: the AshBackpex adapter passes no
+tenant.
 
 
 

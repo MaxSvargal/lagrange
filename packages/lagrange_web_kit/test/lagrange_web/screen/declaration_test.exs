@@ -28,6 +28,57 @@ defmodule LagrangeWeb.Screen.DeclarationTest do
     assert message =~ ":nmae"
   end
 
+  @tag subject: "LagrangeWeb.Screen/multitenant-resource-refused"
+  test "a screen over a tenant-scoped resource fails naming the screen and the reason" do
+    source = """
+    defmodule LagrangeWeb.Test.Catalog.Tenanted do
+      use Ash.Resource,
+        domain: LagrangeWeb.Test.Catalog,
+        data_layer: AshPostgres.DataLayer,
+        validate_domain_inclusion?: false
+
+      postgres do
+        table "screen_tenanted"
+        repo Lagrange.Platform.TestRepo
+      end
+
+      multitenancy do
+        strategy :attribute
+        attribute :tenant_id
+      end
+
+      attributes do
+        uuid_primary_key :id
+        attribute :name, :string, public?: true
+        attribute :tenant_id, :uuid, public?: true
+      end
+
+      actions do
+        defaults [:read, :destroy, create: [:name], update: [:name]]
+      end
+    end
+
+    defmodule LagrangeWeb.Test.Screens.Tenanted do
+      use LagrangeWeb.Screen, key: :tenanted, area: "Catalog", path: "/catalog/tenanted"
+
+      backpex do
+        resource LagrangeWeb.Test.Catalog.Tenanted
+        layout {LagrangeWeb.Test.ScreenLayout, :screen}
+
+        fields do
+          field :name
+        end
+      end
+    end
+    """
+
+    error = assert_raise Spark.Error.DslError, fn -> Code.compile_string(source) end
+    message = Exception.message(error)
+
+    assert message =~ "LagrangeWeb.Test.Screens.Tenanted"
+    assert message =~ "tenant"
+  end
+
   @tag scenario: "web-shell/FR-417/S2"
   @tag :tmp_dir
   test "two screens on one path fail naming both", %{tmp_dir: dir} do

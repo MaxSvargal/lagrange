@@ -7,7 +7,9 @@ defmodule LagrangeWeb.Screen.Dsl do
   `LagrangeWeb.Screen.Decimal`, a reference's picker offers only the rows
   the actor may read (`LagrangeWeb.Screen.Picker`), an item action built on
   `LagrangeWeb.Screen.Action` is keyed by the Ash action it runs, and
-  delete runs as the actor through `LagrangeWeb.Screen.Delete`.
+  delete runs as the actor through `LagrangeWeb.Screen.Delete`. A screen
+  over a tenant-scoped resource fails: the AshBackpex adapter passes no
+  tenant.
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Extension, transformers: [LagrangeWeb.Screen.Dsl.Check]
@@ -30,6 +32,16 @@ defmodule LagrangeWeb.Screen.Dsl.Check do
     screen = Transformer.get_persisted(dsl, :module)
     resource = Transformer.get_option(dsl, [:backpex], :resource)
     Code.ensure_compiled!(resource)
+
+    if strategy = Ash.Resource.Info.multitenancy_strategy(resource) do
+      raise Spark.Error.DslError,
+        module: screen,
+        path: [:backpex, :resource],
+        message:
+          "#{inspect(screen)} is over #{inspect(resource)}, which is tenant-scoped " <>
+            "(#{inspect(strategy)}); a screen cannot pass the tenant yet, so it would " <>
+            "read and write with none"
+    end
 
     dsl =
       dsl

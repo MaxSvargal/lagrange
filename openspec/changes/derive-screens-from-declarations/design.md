@@ -113,9 +113,11 @@ be followed as written (2026-11-05):
   by the Ash action it runs, because AshBackpex's `can?/3` asks
   `Ash.can?` by the item action's key; a key that differs from the
   action fails compilation.
-- **The tenant is not passed.** The AshBackpex adapter sends the actor
-  and no tenant, so a screen over an `:attribute`-tenanted resource needs
-  the tenant set by a later change; the fixtures have none.
+- **A screen over a tenant-scoped resource does not compile.** The
+  AshBackpex adapter sends the actor and no tenant, and its adapter is
+  fixed by AshBackpex's generated `use Backpex.LiveResource`, so a screen
+  cannot pass the tenant without a fork. The screen's transformer raises,
+  naming the screen and the reason, instead of letting it run with none.
 - **A product configures Backpex itself**: `config :backpex` with its
   `pubsub_server` and translators, as the admin kit does; the web kit
   sets them only for its tests.
@@ -187,6 +189,11 @@ By the owner's simplification review (2026-11-05):
 - **Recording each action at a responsiveness tier** of
   `LagrangeWeb.Interaction`. Backpex item actions confirm or run; build
   the tier record when a product names an optimistic action on a screen.
+- **Screens over tenant-scoped resources.** Build when a product needs
+  one: an adapter (or an upstream AshBackpex option) that passes the
+  tenant from the signed-in member's organization on every read and
+  write, with a test that a person of one organization never sees
+  another's rows; then drop the compile refusal.
 - **A card block given the record and the permissions** (the middle way
   out). A screen's own LiveView covers it until a second product asks.
 

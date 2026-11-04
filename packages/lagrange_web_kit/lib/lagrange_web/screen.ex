@@ -23,7 +23,8 @@ defmodule LagrangeWeb.Screen do
   field with no `module` is drawn by `LagrangeWeb.Screen.Decimal`. A field
   the resource does not have fails compilation naming the screen and the
   field. An item action runs one Ash action through
-  `LagrangeWeb.Screen.Action`.
+  `LagrangeWeb.Screen.Action`. A screen over a tenant-scoped resource does
+  not compile yet: the adapter passes no tenant.
 
   `LagrangeWeb.Shell.Router.lagrange_screens/1` mounts every screen at its
   `path` and lists it in the navigation under its `area`, by its
