@@ -395,6 +395,20 @@ defmodule Ops.Gates do
         run: fn _argv -> Gatehouse.Gates.check!(Ops.DescribedActions, @root) end,
         fix: {:edit, "each action above: give it a `description`"}
       ),
+      step(
+        "gettext",
+        "a package's committed gettext catalogue is what a fresh extract and merge writes",
+        paths: [
+          "packages/*/{lib,priv/gettext}/**",
+          "packages/*/mix.exs",
+          "mix.lock",
+          "ops/lib/gates/runs.ex"
+        ],
+        run: fn _argv -> Runs.catalogues() end,
+        fix:
+          {:edit,
+           "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}
+      ),
       Gatehouse.Steps.step(:ash_codegen)
     ]
   end

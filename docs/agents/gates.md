@@ -47,6 +47,7 @@ fails on a difference or a step with no fix.
 | `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | diff |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `described_actions` | every public action of a package resource has a `description` | diff | `compile` |  | edit each action above: give it a `description` |
+| `gettext` | a package's committed gettext catalogue is what a fresh extract and merge writes | diff |  |  | edit each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `dead_paths` | Every path and glob a gate's configuration names matches a file | whole |  |  | edit the entry in the gate's configuration |
 
