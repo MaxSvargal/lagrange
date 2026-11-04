@@ -10,15 +10,12 @@ own-package LagrangeBrowser.Render.Resources.prefetch/3
 own-package LagrangeBrowser.Render.Resources.resolve_specifier/3
 own-package LagrangeBrowser.Render.Resources.stylesheet_urls/2
 product LagrangeBrowser.BrowserSandbox.available?/0
-product LagrangeBrowser.BrowserSandbox.close/2
 product LagrangeBrowser.BrowserSandbox.egress/1
 product LagrangeBrowser.BrowserSandbox.ensure_image/1
 product LagrangeBrowser.BrowserSandbox.exec/3
 product LagrangeBrowser.BrowserSandbox.host_root/0
 product LagrangeBrowser.BrowserSandbox.image/0
 product LagrangeBrowser.BrowserSandbox.node/2
-product LagrangeBrowser.BrowserSandbox.open/2
-product LagrangeBrowser.BrowserSandbox.workspace/1
 product LagrangeBrowser.Capture.Browser.capture/3
 product LagrangeBrowser.Capture.Browser.close/1
 product LagrangeBrowser.Capture.Browser.open/1
