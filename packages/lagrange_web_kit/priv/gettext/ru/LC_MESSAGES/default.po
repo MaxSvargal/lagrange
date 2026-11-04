@@ -289,11 +289,6 @@ msgstr "Перемещение и масштабирование холста"
 msgid "Carried on at the step that replaced a retired one"
 msgstr "Продолжено с шага, заменившего выведенный из употребления"
 
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "Chat"
-msgstr "Чат"
-
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Check %{address} for the link that confirms it."
@@ -651,11 +646,6 @@ msgstr "Передать задачу"
 #, elixir-autogen, elixir-format
 msgid "Handed over to %{stage}"
 msgstr "Передано на этап «%{stage}»"
-
-#: lib/lagrange_web/shell/rail.ex
-#, elixir-autogen, elixir-format
-msgid "History"
-msgstr "История"
 
 #: lib/lagrange_web/auth/reset_form.ex
 #, elixir-autogen, elixir-format
@@ -1883,11 +1873,6 @@ msgstr "Что задумали?"
 #, elixir-autogen, elixir-format
 msgid "Who to send it to"
 msgstr "Кому отправить"
-
-#: lib/lagrange_web/shell/layout.ex
-#, elixir-autogen, elixir-format
-msgid "Workspace"
-msgstr "Рабочее пространство"
 
 #: lib/lagrange_web/shell/workspace_views.ex
 #, elixir-autogen, elixir-format
