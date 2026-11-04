@@ -385,7 +385,8 @@ defmodule LagrangeBrowser.BrowserSandbox do
       cpu_limit: Map.get(limits, :cpu_limit),
       memory_limit_mb: settings()[:memory_limit_mb] || @memory_limit_mb,
       disk_quota_mb: Map.get(limits, :disk_quota_mb),
-      workspace_path: dir
+      workspace_path: dir,
+      listed: false
     }
 
     with {:ok, holder} <- admit(admission, mechanism, sandbox) do
