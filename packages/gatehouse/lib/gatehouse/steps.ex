@@ -203,12 +203,12 @@ defmodule Gatehouse.Steps do
     %Step{
       name: "sobelow",
       checks: "security findings at medium confidence or above",
-      command: "mix sobelow --skip --exit medium, in each project",
+      command: "mix sobelow --format json, in each project, against its .sobelow-skips.tsv",
       run: fn argv -> Gatehouse.Sobelow.run(argv) end,
       guards: :security,
       fix:
         {:edit,
-         "the finding above; a reviewed false positive gets its fingerprint in its project's .sobelow-skips"}
+         "the finding above; a reviewed false positive gets a row with a reason in its project's .sobelow-skips.tsv"}
     }
   end
 

@@ -43,8 +43,10 @@
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
 - `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
-  dependencies or an umbrella app's. A reviewed false positive goes in that
-  project's `.sobelow-skips`.
+  dependencies or an umbrella app's. A reviewed false positive gets a row in
+  that project's `.sobelow-skips.tsv`: check, file, the flagged line's trimmed
+  text and a reason. `mix gatehouse.sobelow.migrate` moves an old
+  `.sobelow-skips` there.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`

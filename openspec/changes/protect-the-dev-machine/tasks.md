@@ -8,12 +8,13 @@
 
 ## 2. Skips keyed by code
 
-- [ ] 2.1 Read sobelow's JSON findings in `Gatehouse.Sobelow` and match them against `.sobelow-skips.tsv`; verify `testing/FR-946/S1`–`S4` over a fixture project; oracle: on `main` S1 fails after the inserted lines.
-- [ ] 2.2 Add `mix gatehouse.sobelow.migrate`, migrate Lagrange's 13 rows with reasons, and fail a non-empty `.sobelow-skips`; verify `testing/FR-946/S5` and `mix precommit`'s sobelow step on the migrated tree.
+- [x] 2.1 Read sobelow's JSON findings in `Gatehouse.Sobelow` and match them against `.sobelow-skips.tsv`; verify `testing/FR-946/S1`–`S4` over a fixture project; oracle: on `main` S1 fails after the inserted lines.
+- [x] 2.2 Add `mix gatehouse.sobelow.migrate`, migrate Lagrange's 13 rows with reasons, and fail a non-empty `.sobelow-skips`; verify `testing/FR-946/S5` and `mix precommit`'s sobelow step on the migrated tree.
 
 ## 3. Consumers
 
 - [ ] 3.1 Hand Axonn the migration of `apps/axonn/.sobelow-skips` and `SOBELOW-SKIPS.md` as a change in Axonn's tree; verify Axonn's sobelow step after its pin bump.
+  Open: Axonn's own tree; once its Lagrange pin takes this change, it runs `mix gatehouse.sobelow.migrate` there.
 
 ## 4. Later
 

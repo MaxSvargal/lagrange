@@ -700,6 +700,7 @@ module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
+module Mix.Tasks.Gatehouse.Sobelow.Migrate
 module Mix.Tasks.Gatehouse.Step
 module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table
