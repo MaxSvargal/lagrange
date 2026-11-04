@@ -43,6 +43,11 @@ for: a hole in access.
   refused binding and each ended binding, with the organization, the
   person and the reason, so the product writes its own journal rows. A
   binding that ends gains a telemetry event with its reason.
+- **Three account rules stated.** A refused sign-in gives one answer
+  whether or not the account exists (kept as it is, now promised). A
+  password change ends the person's other sessions and keeps the one
+  that changed it. An organization's bound sessions are listed to it and
+  ended one at a time, and an ended session closes its live pages.
 
 ## Non-Goals
 
@@ -66,7 +71,10 @@ None.
   methods), `accounts/FR-060` (a binding asks the product's sign-in
   policy), `accounts/FR-061` (a new password is judged by the product for
   each organization), `accounts/FR-062` (an idle session ends) and
-  `accounts/FR-063` (the product is told of each binding and its end).
+  `accounts/FR-063` (the product is told of each binding and its end),
+  `accounts/FR-064` (a refused sign-in hides whether the account exists),
+  `accounts/FR-065` (a password change keeps the session that made it)
+  and `accounts/FR-066` (an organization's sessions are listed and ended).
 
 ## Impact
 

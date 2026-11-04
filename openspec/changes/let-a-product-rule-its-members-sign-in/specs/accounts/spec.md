@@ -98,3 +98,60 @@ the call SHALL be logged for operators and SHALL NOT undo the binding.
 - **GIVEN** a policy whose journal call raises
 - **WHEN** member M binds to O
 - **THEN** M is bound to O, and the operator log names the failure
+
+### Requirement: `accounts/FR-064` — a refused sign-in says nothing about whether the account exists
+
+A refused password sign-in SHALL give one answer, whether the address
+has no account or the password is wrong: the same message, the same
+status and the same page. The answer SHALL NOT say which organizations
+the person belongs to; that is shown only after a correct password.
+
+#### Scenario: an unknown address and a wrong password answer alike {#accounts/FR-064/S1}
+- **GIVEN** an account for `a@example.com`, and no account for `b@example.com`
+- **WHEN** one sign-in sends `a@example.com` with a wrong password and another sends `b@example.com` with any password
+- **THEN** both answers carry the same message and the same status, and neither creates a session
+
+### Requirement: `accounts/FR-065` — changing one's own password ends the person's other sessions and keeps this one
+
+Changing one's own password SHALL require the current password. On a
+change, every other session of the person SHALL end, in every
+organization, and the session that made the change SHALL stay signed in
+and bound where it was. A refused change SHALL leave the password and
+every session as they were.
+
+#### Scenario: the other sessions end, this one stays {#accounts/FR-065/S1}
+- **GIVEN** person P signed in on two sessions, one bound to O1 and one bound to O2
+- **WHEN** P changes the password on the first, giving the correct current password
+- **THEN** the second session's next request goes to sign-in, and the first stays bound to O1
+
+#### Scenario: a wrong current password changes nothing {#accounts/FR-065/S2}
+- **GIVEN** the same two sessions
+- **WHEN** P changes the password giving a wrong current password
+- **THEN** the change is refused on the current-password field, the old password still signs in, and both sessions stay
+
+### Requirement: `accounts/FR-066` — an organization's bound sessions are listed to it and ended one at a time
+
+The platform SHALL record for each session bound to an organization its
+person, its start, the time of the person's last request, its address
+and its device. A member whom the product's access model lets manage
+sessions SHALL see and end the sessions bound to their organization;
+every member SHALL see and end their own sessions bound to it. No member
+SHALL see or end a session bound to another organization. An ended
+session SHALL close its open live pages at once, its next request SHALL
+go to sign-in, and the product's sign-in policy SHALL be told with the
+reason `ended_by_member` and the member who ended it (`accounts/FR-063`).
+
+#### Scenario: a manager ends a member's session {#accounts/FR-066/S1}
+- **GIVEN** member K with a live page open in a session bound to O, and member A of O whom the access model lets manage sessions
+- **WHEN** A ends K's session
+- **THEN** K's live page closes without K acting, K's next request goes to sign-in, and the policy is told of the end with reason `ended_by_member` naming A
+
+#### Scenario: a member sees only their own sessions {#accounts/FR-066/S2}
+- **GIVEN** member K of O, not allowed to manage sessions, with sessions on two devices, and another member's session bound to O
+- **WHEN** K lists sessions and ends the one on the second device
+- **THEN** the list holds only K's two sessions, and the second one has ended
+
+#### Scenario: another organization's session is out of reach {#accounts/FR-066/S3}
+- **GIVEN** person P with one session bound to O1 and one bound to O2, and a manager of O1
+- **WHEN** the manager lists sessions and asks to end P's session bound to O2 by its id
+- **THEN** the list holds only P's O1 session, and the request to end the O2 one is refused as not found

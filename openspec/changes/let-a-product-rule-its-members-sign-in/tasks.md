@@ -14,6 +14,12 @@
 - [ ] 3.1 Record the person's last request on the session and end it past `idle_after/1` in the session plug and LiveView mount; verify `accounts/FR-062/S1` and `S2`; oracle: a heartbeat-only LiveView ends after the limit.
 - [ ] 3.2 Emit `[:lagrange, :accounts, :binding, :ended]` with its reason and call `record/1` after each binding event, logging failures; verify `accounts/FR-063/S1` and `S2`.
 
-## 4. Gates
+## 4. Account rules a product relies on
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate let-a-product-rule-its-members-sign-in --strict`.
+- [ ] 4.1 Key the existing single refusal (`LagrangeWeb.Auth.Refusal.incorrect/0`) with a test that compares the unknown-address and wrong-password answers; verify `accounts/FR-064/S1`; oracle: a refusal that names the unknown address fails the test.
+- [ ] 4.2 Make `change_password` end the person's other sessions and keep the caller's, instead of `log_out_everywhere`; verify `accounts/FR-065/S1` and `S2`; oracle: today's action, which ends the caller's session too, fails S1.
+- [ ] 4.3 Record address, device and last request on each bound session; add the list and end actions scoped to the organization, with the access model deciding who manages; close the ended session's live pages through the `accounts/FR-053` path; verify `accounts/FR-066/S1`..`S3`; oracle: a list filtered by person instead of by binding shows P's O2 session and fails S3.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit` and `openspec validate let-a-product-rule-its-members-sign-in --strict`.

@@ -40,3 +40,21 @@ scenarios:
   - id: accounts/FR-063/S2
     test: test/lagrange/accounts/sign_in_journal_test.exs
     app: lagrange_kernel
+  - id: accounts/FR-064/S1
+    test: test/lagrange_web/auth/sign_in_refusal_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-065/S1
+    test: test/lagrange/accounts/change_password_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-065/S2
+    test: test/lagrange/accounts/change_password_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-066/S1
+    test: test/lagrange_web/auth/bound_sessions_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-066/S2
+    test: test/lagrange/accounts/bound_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-066/S3
+    test: test/lagrange/accounts/bound_sessions_test.exs
+    app: lagrange_kernel

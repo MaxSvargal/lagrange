@@ -76,6 +76,23 @@ row is a smaller harm than a person locked out by a journal fault. A
 product that needs a complete journal writes the row in `admit/2`, which
 fails closed.
 
+### D8. Three account rules the consumer stated
+
+The incubating consumer's own requirements, compared with the platform
+on 2026-11-04, left three without a platform requirement. A refused
+sign-in already gives one answer (`LagrangeWeb.Auth.Refusal.incorrect/0`)
+but nothing promises it, so a change could break it unnoticed:
+`accounts/FR-064` states it. `change_password` ends every session the
+account held, the caller's among them; the consumer keeps the caller's,
+because signing out the person who just proved the current password
+punishes the safe act: `accounts/FR-065`. No member can see or end
+another member's session today; `accounts/FR-066` adds it, with the
+product's access model deciding who manages, and reuses the
+`accounts/FR-053` end so an ended session's live pages close at once.
+Alternative for `FR-066`: leave it to the product over telemetry
+(rejected: only the platform holds the session tokens, and a product
+list would not end anything).
+
 ## Reuse record
 
 - `Lagrange.Accounts.Binding.bind/2`: the single place the policy is
@@ -111,11 +128,6 @@ test per scenario drives the action or the endpoint, not a page.
 
 ## Open Questions
 
-- The incubating consumer lists users-and-auth FR-001, FR-009 and FR-012
-  as possibly met by the platform, without saying what each requires.
-  Which of this change's requirements, if any, covers each is unknown
-  until those requirements are stated here. Deferrable: this change does
-  not depend on the answer.
 - Should a failed password attempt for a member appear in an
   organization's journal? The platform cannot attribute it without
   naming the organization to someone who has not signed in. Deferrable:
