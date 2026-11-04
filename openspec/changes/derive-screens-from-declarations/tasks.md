@@ -5,7 +5,9 @@
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/fields_test.exs:16 -- "a reference column shows the unit's title as a link to the unit's card"
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/screen/dsl.ex -- never set options_query on a reference field
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/fields_test.exs:34 -- "the unit picker offers only the units the actor may read"
-- [ ] 1.2 Draw item actions through AshBackpex's `can?/3` per record, each running only its Ash action, with Backpex's confirmation where the screen asks for one; verify `web-shell/FR-414/S1`; oracle: checking `Ash.can?` against the resource instead of the record draws S1's `archive` for an actor whose policy refuses it on that record.
+- [x] 1.2 Draw item actions through AshBackpex's `can?/3` per record, each running only its Ash action, with Backpex's confirmation where the screen asks for one; verify `web-shell/FR-414/S1`; oracle: checking `Ash.can?` against the resource instead of the record draws S1's `archive` for an actor whose policy refuses it on that record.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/screen.ex -- added a before_compile `can?/3` asking AshBackpex about an item action with no record
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/screen/actions_test.exs:19 -- "the card draws no archive control for an actor the policy refuses on the record"
 
 ## 2. Mounting
 

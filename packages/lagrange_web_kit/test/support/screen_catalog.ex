@@ -42,7 +42,11 @@ defmodule LagrangeWeb.Test.Catalog.Unit do
 end
 
 defmodule LagrangeWeb.Test.Catalog.Item do
-  @moduledoc "An item its owner alone may edit, archive or delete (`web-shell/FR-414/S1`)."
+  @moduledoc """
+  An item its owner alone may edit, archive or delete. Archiving is refused
+  only on a record the actor does not own, so asked of the resource alone it
+  is allowed (`web-shell/FR-414/S1`).
+  """
   use Ash.Resource,
     domain: LagrangeWeb.Test.Catalog,
     data_layer: AshPostgres.DataLayer,
@@ -87,8 +91,13 @@ defmodule LagrangeWeb.Test.Catalog.Item do
       authorize_if(actor_present())
     end
 
-    policy action_type([:update, :destroy]) do
+    policy action([:update, :destroy]) do
       authorize_if(expr(owner_id == ^actor(:id)))
+    end
+
+    policy action(:archive) do
+      forbid_if(expr(owner_id != ^actor(:id)))
+      authorize_if(actor_present())
     end
   end
 end
