@@ -18,9 +18,10 @@ the rules for parallel work.
   `depends_on`.
 - **Parallelism is not a field here.** What may run side by side is
   derived from the contracts (`infer-dependencies-from-contracts`).
-  `stream:` groups related work for the view and for the loop's cost
-  breaker, and `exclusive: true` is a person's override for a change no
-  contract describes. A product may list its streams in
+  `stream:` groups related work for the view (a cost breaker per stream
+  is deferred with `revert-a-red-base-and-stop-on-cost`), and
+  `exclusive: true` is a person's override for a change no contract
+  describes. A product may list its streams in
   `openspec: [streams:]` so a misspelled one is a finding.
 - **"Planned" is defined once.** The approve command, the watch, the
   planner and the spec reviewer all ask whether a draft is planned; the

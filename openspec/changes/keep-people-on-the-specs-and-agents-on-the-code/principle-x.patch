@@ -9,7 +9,16 @@
  
  **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
  verify applications need a domain model they can inspect and reason about, and policies that
-@@ -189,11 +189,23 @@
+@@ -171,7 +171,7 @@
+ | Task ordering and decomposition | the implementing agent |
+ | Approach within an approved contract | an independent agent, logged |
+ | Criterion wording, no behavior change | an independent agent, human notified |
+-| Requirement scope, or any behavior change | a human |
++| Requirement scope, or any behavior change | a human, or the reviewing agent within Principle X's limits |
+ | A principle in this document | a human; architecture review |
+ 
+ A Spec Change Request MUST state explicitly whether intended behavior changes. "Clarification"
+@@ -189,12 +189,34 @@
  means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
  strengthening one side's prompt.
  
@@ -19,33 +28,62 @@
 -II; an agent may implement them under review, but may not specify them. This promotes the
 -Isolation review gate from review-enforced to a permission boundary.
 +**People own the specification; agents own the code.** *(Amended 2026-11-05.)* A person's
-+acts are approving a change (its proposal, specifications and contract), writing a standing
-+approval rule, answering an ask or a Spec Change Request, and amending these principles. A
-+person neither writes nor reviews code. Code is written by an implementing agent and judged by
-+the gates and by an independent reviewing agent, and the runner archives a change whose gates
-+and review passed. Blast radius sets how much judging a change gets before it is archived, not
-+who writes or reads it: a change to tenant context propagation, sandbox boundaries, credential
-+handling, billing and metering, or data offboarding is archived only after a review on a model
-+other than the implementer's and a mutation run over its diff. An agent may draft such a
-+change's specification under Principles I and II. A person approves by name every change that
-+holds a specification or a contract, or whose blast radius is above `contained`. Other
-+maintenance may be approved by the runner under a standing rule a person wrote; the approval
-+commit names the rule and its author, and the runner pauses a rule when its record turns bad.
-+Approval is a permission boundary: an agent neither approves nor edits a rule. The approve
-+command refuses an agent actor and lets the runner approve only by a rule, and the status check
-+refuses an agent's diff that approves a change. One gap stays: a person's agent chat that calls
-+the approve command for the person is trusted to have asked the person first.
++acts are approving a change (its proposal, specifications and contract), answering an ask,
++deciding a Spec Change Request the reviewing agent may not decide, and amending these
++principles. A person neither writes nor reviews code. Code is written by an implementing agent
++and judged by the gates and by an independent reviewing agent on a model other than the
++implementer's, and the runner archives a change whose gates and review passed. Blast radius sets
++how much judging a change gets before it is archived, not who writes or reads it: a change to
++tenant context propagation, sandbox boundaries, credential handling, billing and metering, or
++data offboarding is archived only after that review and a mutation run over its diff. An agent
++may draft such a change's specification under Principles I and II. A person approves every
++change by name. Approval is a permission boundary: an agent never approves. The approve command
++refuses an agent and a runner actor, and the status check refuses an agent's diff that approves
++a change. One gap stays: a person's agent chat that calls the approve command for the person is
++trusted to have asked the person first.
  
++**The reviewing agent decides a Spec Change Request within limits.** *(Amended 2026-11-05.)*
++Before a request reaches a person, deterministic checks run on the change with the request
++applied: the specification validates, no requirement id collides, and no scenario is removed
++without a replacement. Then a reviewing agent that cannot write, on the model that did not
++write the request, accepts it, rejects it or asks for a revision. The runner applies an
++accepted request in one commit naming the request, its evidence and the reviewer, and the
++change's finish then runs mutants over its diff. A person decides instead when the reviewer
++rejects twice or cannot decide; when the request edits a file outside its change, a requirement
++already archived, or a principle; when the change's blast radius is `critical`; when the
++reviewer marks it as touching tenant isolation, money, security or lost data; or while a breaker
++holds (too many accepted requests in a day, or people reverting accepted ones). The reviewer
++never writes, so it never judges a request of its own.
++
  **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
  hits a question only a human can settle MUST record it — a Spec Change Request in the change
-@@ -445,7 +457,9 @@
+ folder, and a note on the task it blocks — and MUST then continue with every task that does not
+@@ -390,10 +412,12 @@
+ Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
+ 
+ **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
+-before starting, and MUST NOT be started for a change touching tenant context, sandbox
+-boundaries, credentials, billing, or offboarding. Every escalation is a Spec Change Request in
+-the change folder, never a direct edit — and, per the amendment above, an escalation blocks the
+-task it names, not the run: work that does not depend on the answer continues.
++before starting, and starts only for a change a person approved. A change touching tenant
++context, sandbox boundaries, credentials, billing, or offboarding is archived only after the
++review and the mutation run Principle X names. Every escalation is a Spec Change Request in the
++change folder, never a direct edit, decided by the reviewing agent or a person as Principle X
++says — and, per the amendment above, an escalation blocks the task it names, not the run: work
++that does not depend on the answer continues.
+ 
+ **Code gates**: `mix precommit` and `mix prepush` (the steps are the aliases in `mix.exs`;
+ `prepush` runs the suites) MUST pass before merge. Compiler warnings are failures, not noise.
+@@ -445,7 +469,10 @@
  mechanism — a permission boundary, a hook, a compiler or linter failure, a gate that reads an
  artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
  rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the
 -rule as enforced. No such gap is currently recorded; resolved markers are listed in
-+rule as enforced. One gap is recorded: Principle X's standing rules, reviewing agent and runner
-+archive are drafts (`approve-small-work-by-a-standing-rule`, the coding-loop changes) until
-+they land, and until then a person archives a change after its gates. Resolved markers are listed in
++rule as enforced. One gap is recorded: Principle X's reviewing agent, its decision of Spec
++Change Requests and the runner archive are drafts (the coding-loop changes) until they land,
++and until then a person archives a change after its gates and decides every Spec Change
++Request. Resolved markers are listed in
  the repository's amendment records, without their tokens, so `git grep` for a
  marker stays a working check. This rule is placed in Governance rather than among the
  principles because it governs all of them.

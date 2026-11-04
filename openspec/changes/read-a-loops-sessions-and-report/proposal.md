@@ -21,8 +21,8 @@ serves its digest through the chat's MCP server
 
 ## Non-Goals
 
-- A second log. The digest is built from the streams the loop already
-  reads.
+- A second log. The digest is built from the engine's raw capture and
+  the harness's own session files.
 - A web page of runs.
 
 ## Capabilities
@@ -37,11 +37,11 @@ None.
 
 ## Impact
 
-- `packages/lagrange_loop`: stored turn streams, `transcript`, `report`
-  and the digest's MCP tool.
+- `packages/lagrange_loop`: `capture_raw_stream?` on its runs,
+  `transcript`, `report` and the digest's MCP tool.
 
 ## Consumers
 
 - RESHER: its owner reads why a task parked without opening session logs.
-  Cost: the streams in the loop's database.
+  Cost: the engine's raw capture on disk for seven days.
 - axonn, Reelsberry. Cost: none until they adopt the package.

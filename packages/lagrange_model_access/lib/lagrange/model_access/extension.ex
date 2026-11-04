@@ -27,7 +27,11 @@ defmodule Lagrange.ModelAccess.Extension do
     ]
 
   @impl Lagrange.Extension
-  def boot_checks, do: [credential_key: &credential_key/0]
+  def boot_checks,
+    do: [
+      credential_key: &credential_key/0,
+      region_map: &Lagrange.ModelAccess.Providers.check_regions/0
+    ]
 
   @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.ModelAccess]

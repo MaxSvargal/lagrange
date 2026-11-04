@@ -12,6 +12,10 @@ defmodule Lagrange.ModelAccess.Catalog do
     * `usd_per_mtok` -- its list price per million input and output tokens,
       which prices each call the `:api` kind makes (`model-access/FR-050`).
 
+  The OpenAI-compatible adapter's model (`model-access/FR-065`) is held
+  apart from these: no tier binds to it, it does not support tool use and
+  it is not priced. Only `candidates/1` offers it.
+
   Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
   """
@@ -21,6 +25,7 @@ defmodule Lagrange.ModelAccess.Catalog do
   @efforts ~w(low medium high xhigh max)
   @tiers [:fast, :balanced, :reasoning]
   @providers [:anthropic, :bedrock, :vertex]
+  @adapter_model "openai-compatible"
 
   @models %{
     "claude-opus-5-5" => %{
@@ -62,6 +67,14 @@ defmodule Lagrange.ModelAccess.Catalog do
       efforts: ~w(low medium high),
       tools?: true,
       usd_per_mtok: %{input: 1, output: 5}
+    }
+  }
+
+  @adapter_models %{
+    @adapter_model => %{
+      providers: %{openai_compatible: @adapter_model},
+      efforts: [],
+      tools?: false
     }
   }
 
@@ -172,6 +185,47 @@ defmodule Lagrange.ModelAccess.Catalog do
 
   defp tools(%{tools?: true}), do: :ok
   defp tools(_entry), do: {:error, :no_tools}
+
+  @doc false
+  @spec candidates(map() | nil) :: [map()]
+  def candidates(binding) do
+    (own(binding) ++ adapter())
+    |> Enum.flat_map(fn candidate ->
+      case Providers.jurisdiction(candidate.provider) do
+        {:ok, jurisdiction} ->
+          [Map.merge(candidate, %{jurisdiction: jurisdiction, tools?: tools?(candidate.model)})]
+
+        {:error, _unknown} ->
+          []
+      end
+    end)
+  end
+
+  defp own(nil), do: []
+
+  defp own(%{model: model, provider: provider} = binding) do
+    others =
+      for other <- @providers,
+          other != provider,
+          provider_id(model, other) != nil,
+          Providers.configured?(other),
+          do: %{binding | provider: other} |> Map.put(:backend, :delegated_cli)
+
+    [binding | others]
+  end
+
+  defp adapter do
+    if Providers.configured?(:openai_compatible),
+      do: [%{model: @adapter_model, provider: :openai_compatible, backend: :api}],
+      else: []
+  end
+
+  defp tools?(model) do
+    case Map.fetch(Map.merge(@models, @adapter_models), model) do
+      {:ok, %{tools?: tools?}} -> tools?
+      :error -> false
+    end
+  end
 
   @doc "Every id a provider knows a catalog model by, each one pinned."
   @spec provider_ids() :: [String.t()]

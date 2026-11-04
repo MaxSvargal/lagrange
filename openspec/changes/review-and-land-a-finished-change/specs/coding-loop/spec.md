@@ -2,39 +2,60 @@
 
 ### Requirement: `coding-loop/FR-019` — a reviewing agent judges the whole change before it is finished
 
-When every task of a change has converged, the loop SHALL start a
-reviewer: a fresh agent session, not the coder's, whose tools cannot
-change the worktree, and whose prompt holds the change's proposal and
-tasks, the specifications and contract it has, and the diff against the
-base, and not the coder's sessions. The reviewer SHALL answer with findings shaped as the
-gate's (file, line, message, fix) and a verdict. Blocking findings SHALL
-go to a repair run with a fresh coder session that holds them, graded by
-the gate as any task, and the reviewer SHALL judge again. Past
+When every task of a change has converged and the radius's `finish:`
+commands have passed (`coding-loop/FR-020`), the loop SHALL start a
+reviewer: a fresh
+agent session, not a coder's, on the model `loop: [models: [fallback:]]`
+names, whose tools are only Read, Grep and Glob, and whose prompt holds
+the change's proposal and tasks, the specifications and contract it
+has, the per-diff report of `verification/FR-906` and the diff against
+the base, and not the coder's sessions. The reviewer SHALL skip style
+and answer with a final JSON verdict the loop validates against its
+schema: `pass`, `block` or `unknown`, with findings shaped as the gate's
+(file, line, message, fix). A verdict SHALL never pass a change whose
+check is red. Blocking findings SHALL go to a repair run with a fresh
+coder session (`coding-loop/FR-033`) that holds them, graded by the gate
+as any task, and the reviewer SHALL judge again in a fresh session. Past
 `review_rounds` (default 2) the change SHALL park with an ask naming the
-open findings. For a change whose `blast_radius` is `critical`, the
-reviewer SHALL run on a model other than the coder's, and the loop SHALL
+open findings. An `unknown` verdict SHALL get one more fresh reviewer
+session, and a second `unknown` SHALL park with an ask. The loop SHALL
 refuse to start when the product's settings name the same model for
-both. The reviewer's model and effort SHALL be pinned as the coder's
-are (`coding-loop/FR-022`).
+`coder:` and `fallback:`. The reviewer's model and effort SHALL be pinned
+as the coder's are (`coding-loop/FR-022`). Over the last 20 reviewed
+changes, `status` SHALL show the reviewer's blocking findings and the
+share of them whose named file the repair run that held them changed,
+and SHALL name the removal rule "reviewer rarely acted on" when that
+share is under 10%.
 
 #### Scenario: findings go back {#coding-loop/FR-019/S1}
 - **GIVEN** a change whose tasks converged
 - **WHEN** the reviewer returns one blocking finding
-- **THEN** a repair run's coder receives that finding's file, line, message and fix, and after it converges the reviewer judges again
+- **THEN** a repair run's coder receives that finding's file, line, message and fix, and after it converges a new reviewer session judges again
 
 #### Scenario: the reviewer cannot write {#coding-loop/FR-019/S2}
 - **WHEN** the scripted reviewer tries to edit a file in the worktree
 - **THEN** the tool call is denied, the worktree is unchanged, and the denial is a run event
 
-#### Scenario: a critical change on one model {#coding-loop/FR-019/S3}
-- **GIVEN** a `critical` change and settings naming the same model for coder and reviewer
-- **WHEN** the loop starts the change
+#### Scenario: one model for both {#coding-loop/FR-019/S3}
+- **GIVEN** settings naming the same model for `coder:` and `fallback:`
+- **WHEN** the loop starts any change
 - **THEN** it refuses naming both settings, and no coder turn ran
+
+#### Scenario: the reviewer cannot decide {#coding-loop/FR-019/S4}
+- **WHEN** the reviewer answers `unknown` twice in a row
+- **THEN** the second answer ran in a new session, the change waits on a person with an ask naming the verdicts, and nothing is archived
+
+#### Scenario: the reviewer's yield {#coding-loop/FR-019/S5}
+- **GIVEN** 20 reviewed changes whose blocking findings number 30, of which 2 had their named file changed by the repair run that held them
+- **WHEN** a person runs `status`
+- **THEN** it shows the reviewer's blocking findings and the share acted on, and names the removal rule "reviewer rarely acted on"
 
 ### Requirement: `coding-loop/FR-020` — the runner archives and merges a finished change
 
-When the reviewer's verdict passes, the loop SHALL run the commands
-`loop: [finish:]` names for the change's radius, archive the change with
+When every task of a change has converged, the loop SHALL run the
+commands `loop: [finish:]` names for the change's radius, before the
+reviewer (`coding-loop/FR-019`). When they pass and the reviewer's
+verdict is `pass`, the loop SHALL archive the change with
 `openspec archive` and `mix gatehouse.openspec.lock --write` in one commit
 on the run's branch made with `GATEHOUSE_ACTOR=runner`, and land the
 branch on the base (`coding-loop/FR-032`).
@@ -58,26 +79,36 @@ SHALL push only when the product's settings set `push: true`.
 #### Scenario: a finish command fails {#coding-loop/FR-020/S3}
 - **GIVEN** a `critical` change and a `finish: [critical:]` command that fails
 - **WHEN** the finish runs
-- **THEN** the failure goes to a repair run as the reviewer's findings do, and nothing is archived
+- **THEN** the failure goes to a repair run as the reviewer's findings do, no reviewer session ran, and nothing is archived
 
 ### Requirement: `coding-loop/FR-032` — a branch lands on the base one at a time
 
-Landing a branch on the base SHALL, holding the repository's merge lock,
-rebase the branch on the base, run the finish gate (`coding-loop/FR-021`)
-on it, fast-forward the base to it, and
-record the new head with the tree hash the gate passed on. Branches SHALL
-land in the order they asked for the lock. A rebase conflict or a failing
-gate SHALL leave the base unchanged and hand the conflicting hunks or the
-findings back to the caller.
+Landing a branch on the base SHALL rebase the branch on the base head
+OLD, run the finish gate (`coding-loop/FR-021`) on it, and move the base
+from OLD to the graded head NEW in one compare-and-swap: `git update-ref
+refs/heads/BASE NEW OLD`, or, when a checkout has the base checked out,
+`git -C CHECKOUT merge --ff-only NEW`, so that checkout's files follow.
+When the swap fails because the base moved, the branch SHALL be rebased
+on the new head and graded again before another swap. The loop SHALL
+record each landed head with the tree hash the gate passed on as a run
+event. A rebase conflict, a failing gate, or a person's uncommitted
+change in the base's checkout that blocks the fast-forward SHALL leave
+the base unchanged and hand the conflicting hunks, the findings or the
+files back to the caller.
 
 #### Scenario: two landings at once {#coding-loop/FR-032/S1}
 - **GIVEN** two changes whose reviewers pass in the same minute
 - **WHEN** both finishes land
-- **THEN** the second rebases on the base the first fast-forwarded, and its gate runs after that rebase
+- **THEN** the second's swap fails or waits on the first's, it rebases on the base the first moved, and its gate runs after that rebase
 
 #### Scenario: a red gate after the rebase {#coding-loop/FR-032/S2}
 - **WHEN** the finish gate fails on a rebased branch
 - **THEN** the base is unchanged, no head is recorded, and the caller holds the findings
+
+#### Scenario: the base checked out {#coding-loop/FR-032/S3}
+- **GIVEN** a person's checkout with the base checked out and a clean tree
+- **WHEN** a finish lands
+- **THEN** that checkout's HEAD is the landed head and `git status` in it is clean
 
 ### Requirement: `coding-loop/FR-026` — the runner owns the worktrees and branches it made
 
@@ -103,6 +134,87 @@ interrupted and left in place.
 - **GIVEN** a run whose state is running and whose runner process is gone
 - **WHEN** a person runs `gc --dry-run`
 - **THEN** it names the run as interrupted and removes nothing
+
+### Requirement: `coding-loop/FR-035` — the reviewer decides a change request
+
+Before a change request's ask reaches a person (`coding-loop/FR-005`),
+the loop SHALL run deterministic checks on the change with the
+request's proposed replacement in place of its current text: the current
+text is found once in the file the request names, `openspec validate
+--strict` passes, `mix gatehouse.openspec.ids` finds no collision, and
+no scenario id is removed without a replacement in the same
+requirement. A failed check SHALL reject the request with its findings.
+Then a reviewer (`coding-loop/FR-019`), on the model of the two that did
+not write the request, SHALL hold the request, its evidence, the change
+and the base's specifications, and answer `accept`, `reject`, `revise`
+or `unknown` with reasons. On `accept` the runner SHALL apply the
+replacement in one commit on the run's branch made with
+`GATEHOUSE_ACTOR=runner`, whose body names the request and its evidence
+and whose trailer `Reviewed-by:` names the reviewer's session and model,
+and resume the waiting coder session with that commit. On `reject` or
+`revise` the reasons SHALL go back to a fresh coder session for the task,
+which works to the specification as written or files a revised request.
+A change with an accepted request SHALL run `mix gatehouse.mutate` on
+its diff in the finish whatever its radius, and a mutant surviving on a
+line it changed SHALL be a finding for a repair. The ask SHALL go to a
+person, with the reason, when: the second non-accepting verdict on the
+task's requests lands, or a second `unknown`; the request names a file
+outside the change or a requirement already archived under
+`openspec/specs/`; the change's `blast_radius` is `critical`; the
+reviewer marks it as touching tenant isolation, money, security or lost
+data; or a breaker holds (`coding-loop/FR-036`).
+
+#### Scenario: an accepted request {#coding-loop/FR-035/S1}
+- **GIVEN** a contained change whose coder filed a request whose checks pass
+- **WHEN** the reviewer answers `accept`
+- **THEN** the branch has one runner commit applying the replacement with a `Reviewed-by:` trailer, and the waiting coder session resumes with it
+
+#### Scenario: a check decides first {#coding-loop/FR-035/S2}
+- **GIVEN** a request whose replacement removes a scenario id with no replacement
+- **WHEN** the loop handles the request
+- **THEN** it is rejected naming the scenario id, and no reviewer session ran
+
+#### Scenario: rejected twice {#coding-loop/FR-035/S3}
+- **WHEN** the reviewer rejects a task's request and then its revised request
+- **THEN** the task waits on a person with an ask naming both verdicts
+
+#### Scenario: an exception {#coding-loop/FR-035/S4}
+- **GIVEN** a `critical` change whose coder filed a request
+- **WHEN** the loop handles the request
+- **THEN** no reviewer session ran, and the ask names the radius as the reason
+
+#### Scenario: the reviewer is the other model {#coding-loop/FR-035/S5}
+- **GIVEN** a request filed by the restart's session on the fallback model
+- **WHEN** the reviewer decides it
+- **THEN** the reviewer's session ran on the coder's model
+
+### Requirement: `coding-loop/FR-036` — breakers send every change request to a person
+
+The loop SHALL hold the reviewer's decisions on change requests, and
+send every request's ask to a person, when more than `loop: [scr_daily:]`
+(default 5) requests were accepted in the repository that day, or when a
+person reverted 2 of the last 10 accepted ones, until a person runs
+`mix lagrange.loop resume --scr`. `mix lagrange.loop scr list` SHALL list
+each request with its state (open, accepted, rejected, escalated or
+reverted), its verdict and its evidence. `mix lagrange.loop scr revert ID
+--note TEXT` SHALL revert an accepted request's commit in one commit
+holding the note, SHALL refuse an agent actor, and SHALL count toward the
+breaker. `status` SHALL show the counts of accepted, rejected, escalated
+and reverted requests.
+
+#### Scenario: the daily breaker {#coding-loop/FR-036/S1}
+- **GIVEN** `scr_daily: 5` and five requests accepted today
+- **WHEN** a sixth request passes its checks
+- **THEN** no reviewer session ran, the ask names the breaker, and `status` shows it held
+
+#### Scenario: reverts trip the breaker {#coding-loop/FR-036/S2}
+- **GIVEN** ten accepted requests, one of them already reverted
+- **WHEN** a person runs `scr revert` on a second one
+- **THEN** the revert is one commit holding the note, and the next request goes to a person until `resume --scr`
+
+#### Scenario: an agent cannot revert {#coding-loop/FR-036/S3}
+- **WHEN** `scr revert` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** it is refused, and no commit is made
 
 ## MODIFIED Requirements
 
