@@ -84,6 +84,83 @@ with one current entry. The navigation component renders one
 by the list `lagrange_screens/1` compiled, so the routes and the menu
 cannot disagree.
 
+## Decided while building
+
+Choices the implementation made where the plan was silent or could not
+be followed as written (2026-11-05):
+
+- **D3's fixtures are on Postgres, not `Ash.DataLayer.Ets`.** AshBackpex
+  reads the repo from `<data layer>.Info.repo/1` and requires it, and
+  Backpex's reference field reads the picker's rows through an Ecto repo
+  and the resource's Ecto association, so an Ets resource cannot back a
+  screen. The web kit's tests seed `screen_units` and `screen_items`
+  through `Lagrange.Platform.TestRepo`, from a migration under
+  `test/support/migrations`.
+- **Decimals are mapped by the screen's own transformer**, not by
+  `field_type_mappings`: AshBackpex reads that from application
+  config, which a framework package may not set for a product. A
+  `LagrangeWeb.Screen.Dsl` transformer, run before AshBackpex derives the
+  page, gives a `Ash.Type.Decimal` field with no `module` the field
+  `LagrangeWeb.Screen.Decimal`.
+- **A misspelt field fails in the same transformer**, so the error names
+  the screen; AshBackpex's own error names only the resource.
+- **The picker is limited to readable rows on every reference.**
+  AshBackpex limits it only when the relationship has a filter or a sort;
+  the transformer sets `options_query` to `LagrangeWeb.Screen.Picker`,
+  which runs AshBackpex's own authorized query, on every reference field
+  that sets none.
+- **An item action is a module from `LagrangeWeb.Screen.Action`**, keyed
+  by the Ash action it runs, because AshBackpex's `can?/3` asks
+  `Ash.can?` by the item action's key; a key that differs from the
+  action fails compilation.
+- **A screen over a tenant-scoped resource does not compile.** The
+  AshBackpex adapter sends the actor and no tenant, and its adapter is
+  fixed by AshBackpex's generated `use Backpex.LiveResource`, so a screen
+  cannot pass the tenant without a fork. The screen's transformer raises,
+  naming the screen and the reason, instead of letting it run with none.
+- **A product configures Backpex itself**: `config :backpex` with its
+  `pubsub_server` and translators, as the admin kit does; the web kit
+  sets them only for its tests.
+- **`LagrangeWeb.Format.decimal/2` is `@doc false` for now.** The surface
+  gate refuses a documented function only its own package calls; it is
+  documented when a caller outside the web kit appears.
+- **Each screen's routes are named by its `key`** (`as:`), because
+  Phoenix cannot infer a route name from a module without a `Live`
+  suffix.
+- **The router finds screens by reading source**, not by loaded modules:
+  `lagrange_screens/1` parses each `.ex` file under the project's
+  `elixirc_paths` (or its `paths:` option) for a `defmodule` whose body
+  calls `use LagrangeWeb.Screen`, then compiles those modules. A clash
+  of keys or paths is a `CompileError` at the router call, naming both
+  modules. Two paths clash when one is a segment-wise prefix of the
+  other, a `:param` segment matching any segment.
+- **A navigation entry is a plain link** (`href`), because each screen
+  is its own Backpex live session; the entry at or above the current
+  path is the current one.
+- **The `:screen` suite takes its record and actors from the product.**
+  A generic suite cannot know who a policy allows, so the `:screen`
+  entry names a `fixture: {module, function}` that seeds a record and
+  returns it with an allowed and a refused actor, beside the router
+  (`renderer`, `function: :__screens__`) and the `endpoint`. The check
+  opens the record's card, presses the control by its action key,
+  confirms when Backpex asks, and reads "the action ran" as "the record,
+  reloaded, changed". The suite's tests are keyed `surface:screen:`,
+  not by the renderer module, as the spec asks.
+- **Delete runs as the actor.** AshBackpex's `delete_all/2` destroys
+  with `authorize?: false`, because Backpex gives the adapter no assigns.
+  Every screen's `:delete` item action is `LagrangeWeb.Screen.Delete`
+  instead, which destroys each record through the resource's destroy
+  action as the signed-in actor with `authorize?: true`; a screen that
+  strips or declares its own `:delete` keeps its choice.
+- **A `:screen` entry is required only of an app with a screen.**
+  `completeness/2` asks for it when a module of the app answers
+  `__screen__/0`, so a product with no screen is not told to register
+  one. The check runs the refused actor first, then presses as the
+  allowed one; a removed record counts as the action having run, so
+  each screen's delete is checked too.
+- **The kit's fixture screen policies name actions, not action types**,
+  so `archive` (an update) is decided by its own policy alone.
+
 ## Reuse record
 
 - `AshBackpex.LiveResource` and Backpex: reused as the screen (D1).
@@ -118,6 +195,11 @@ By the owner's simplification review (2026-11-05):
 - **Recording each action at a responsiveness tier** of
   `LagrangeWeb.Interaction`. Backpex item actions confirm or run; build
   the tier record when a product names an optimistic action on a screen.
+- **Screens over tenant-scoped resources.** Build when a product needs
+  one: an adapter (or an upstream AshBackpex option) that passes the
+  tenant from the signed-in member's organization on every read and
+  write, with a test that a person of one organization never sees
+  another's rows; then drop the compile refusal.
 - **A card block given the record and the permissions** (the middle way
   out). A screen's own LiveView covers it until a second product asks.
 

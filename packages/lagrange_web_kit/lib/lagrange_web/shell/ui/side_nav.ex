@@ -251,4 +251,46 @@ defmodule LagrangeWeb.Shell.UI.SideNav do
     </li>
     """
   end
+
+  @doc """
+  The product's screens (`web-shell/FR-415`): one group per `area`, in the
+  order the areas first appear, and one link per screen, by its title.
+
+  * `:screens` - the router's `__screens__/0`
+  * `:current_path` - the path being viewed; the screen at or above it is current
+  """
+  attr :screens, :list, required: true
+  attr :current_path, :string, default: nil
+  attr :label, :string, default: "Screens"
+  attr :rest, :global
+
+  def screen_nav(assigns) do
+    screens = assigns.screens
+
+    areas =
+      for area <- screens |> Enum.map(& &1.area) |> Enum.uniq(),
+          do: {area, Enum.filter(screens, &(&1.area == area))}
+
+    assigns = assign(assigns, :areas, areas)
+
+    ~H"""
+    <.side_nav label={@label} part="screen-nav" {@rest}>
+      <.side_nav_group :for={{area, screens} <- @areas} id={"screens-#{slug(area)}"} label={area}>
+        <.side_nav_item
+          :for={screen <- screens}
+          as="a"
+          href={screen.path}
+          current?={current?(screen.path, @current_path)}
+        >
+          {screen.title}
+        </.side_nav_item>
+      </.side_nav_group>
+    </.side_nav>
+    """
+  end
+
+  defp slug(area), do: area |> String.downcase() |> String.replace(~r/[^a-z0-9]+/u, "-")
+
+  defp current?(_path, nil), do: false
+  defp current?(path, current), do: current == path or String.starts_with?(current, path <> "/")
 end
