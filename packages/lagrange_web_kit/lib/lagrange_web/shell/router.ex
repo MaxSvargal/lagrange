@@ -66,6 +66,7 @@ defmodule LagrangeWeb.Shell.Router do
       end
 
       pipeline :identity_throttle do
+        plug LagrangeWeb.Auth.MethodGate
         plug LagrangeWeb.Auth.Throttle
       end
 

@@ -29,8 +29,8 @@ authority.
 
 ### Requirement: `accounts/FR-057` — the authority fails closed
 
-An authority call that raises, exits, exceeds its time budget or returns
-anything other than `true` SHALL refuse the action. The refusal SHALL be a
+An authority call that raises, exits or returns anything other than
+`true` SHALL refuse the action. The refusal SHALL be a
 field-free error that names neither the product's roles nor the reason
 the authority gave, and SHALL be logged for operators with the action and
 the organization.

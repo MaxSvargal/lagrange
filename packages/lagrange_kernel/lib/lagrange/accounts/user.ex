@@ -74,7 +74,10 @@ defmodule Lagrange.Accounts.User do
     # never `action_type(:read)`, and placed before the read policy. A refused
     # actor falls through to `id == ^actor(:id)` and gets nothing.
     bypass action(:for_shared_organization) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     # A person changes their own language and nobody else's. By action, not
@@ -355,6 +358,9 @@ defmodule Lagrange.Accounts.User do
          strategy_name: :password, password_argument: :current_password}
       )
 
+      # Each of the person's organizations judges it (`accounts/FR-061`).
+      change(Lagrange.Accounts.User.Changes.JudgePassword)
+
       change({AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password})
     end
 
@@ -470,6 +476,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       # validates the provided email and password and generates a token
@@ -494,6 +501,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :passkey})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       filter(expr(not is_nil(confirmed_at)))
@@ -522,6 +530,7 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
       # validates the provided sign in token and generates a token
@@ -563,6 +572,9 @@ defmodule Lagrange.Accounts.User do
 
       # The studio accounts' domain is nobody's to register.
       validate({Lagrange.Accounts.User.Validations.NotOperatorAccount, check: :address})
+
+      # Registration by invitation only admits an invited address (`accounts/FR-059`).
+      validate(Lagrange.Accounts.User.Validations.RegistrationOpen)
 
       # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)
@@ -703,6 +715,9 @@ defmodule Lagrange.Accounts.User do
 
       # validates that the password matches the confirmation
       validate(AshAuthentication.Strategy.Password.PasswordConfirmationValidation)
+
+      # Each of the person's organizations judges it (`accounts/FR-061`).
+      change(Lagrange.Accounts.User.Changes.JudgePassword)
 
       # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)

@@ -271,8 +271,14 @@ defmodule Lagrange.Accounts.OrganizationCreation.OutcomeTest do
       :telemetry.attach_many(
         handler,
         events,
-        fn event, _measurements, metadata, _config ->
-          send(test, {:telemetry, event, metadata})
+        # Only this file's user: async tests elsewhere emit identity
+        # events of their own on the same global handlers.
+        fn
+          event, _measurements, %{user_id: @user_id} = metadata, _config ->
+            send(test, {:telemetry, event, metadata})
+
+          _event, _measurements, _metadata, _config ->
+            :ok
         end,
         nil
       )
