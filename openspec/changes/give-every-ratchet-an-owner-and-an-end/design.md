@@ -82,6 +82,14 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
   byte rows of `DocRules` use it.
 - A missing row is added at the measure, without headroom: headroom only
   bounds how far a write lowers an existing row.
+- `mix gatehouse.debt.init` takes the owner from the row's `# change:`
+  when it names one (D2), else from the author of the commit `git blame`
+  gives for the line, as `@<mail name>`. A row of a commit older than 60
+  days gets 30 days from today instead of `landing + 90 days`, so the
+  migration never fails the gate on the day it runs; the owner moves the
+  dates per capability in 2.2. It was verified on fixture repositories:
+  Lagrange has no `ratchets:` table until 2.2, so the task writes nothing
+  there.
 
 ### Reuse record (Principle XI)
 

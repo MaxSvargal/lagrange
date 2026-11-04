@@ -14,7 +14,9 @@
 
 ## 2. Migrate
 
-- [ ] 2.1 Build `mix gatehouse.debt.init`; verify on a copy of Lagrange that each debt row gains both fields and each limit row is unchanged.
+- [x] 2.1 Build `mix gatehouse.debt.init`; verify on a copy of Lagrange that each debt row gains both fields and each limit row is unchanged.
+  Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping/debt_init.ex -- shortened the end date from the row's commit day plus 90 days to plus 60 days
+  Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_debt_init_test.exs -- "each debt row gains its owner and end date, and limit rows stay"
 - [ ] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
 - [ ] 2.3 Move `old_names.tsv`'s 64 dates to the column; verify the old-name gate; oracle: a window row past its date fails.
 

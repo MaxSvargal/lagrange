@@ -34,7 +34,7 @@ defmodule Mix.Tasks.Gatehouse.Graph do
         write_baseline(root, config, edges, "--allow-raise" in args)
 
       "--seed-ranks" in args ->
-        Enum.each(Gatehouse.Graph.Ranks.report(edges, config), &Mix.shell().info/1)
+        for line <- Gatehouse.Graph.Ranks.report(edges, config), do: Mix.shell().info(line)
 
       true ->
         check(edges, config, "--check" in args)

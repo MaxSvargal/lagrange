@@ -584,6 +584,7 @@ module Gatehouse.Bookkeeping
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
 module Gatehouse.Bookkeeping.Debt
+module Gatehouse.Bookkeeping.DebtInit
 module Gatehouse.BoundaryAdopt
 module Gatehouse.BoundaryCoverage
 module Gatehouse.BoundaryOptOuts
@@ -685,6 +686,7 @@ module Mix.Tasks.Gatehouse.Codemap
 module Mix.Tasks.Gatehouse.CompileConnected
 module Mix.Tasks.Gatehouse.Complexity
 module Mix.Tasks.Gatehouse.Connection
+module Mix.Tasks.Gatehouse.Debt.Init
 module Mix.Tasks.Gatehouse.Deprecations
 module Mix.Tasks.Gatehouse.DepsAudit
 module Mix.Tasks.Gatehouse.DocRules

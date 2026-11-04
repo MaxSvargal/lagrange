@@ -98,7 +98,10 @@ defmodule Gatehouse.Bookkeeping.Debt do
   defp blocking(path, line, message),
     do: %Finding{rule: "debt", file: path, line: line, message: message, blocking: true}
 
-  defp tracked(root, settings) do
+  # Each git-tracked file the `kinds:` or `ratchets:` globs select.
+  @doc false
+  @spec tracked(Path.t(), Bookkeeping.settings()) :: [String.t()]
+  def tracked(root, settings) do
     globs = settings.globs ++ Enum.flat_map(settings.ratchets, &elem(&1, 1))
     specs = globs |> Enum.uniq() |> Enum.map(&(":(glob)" <> &1))
 
