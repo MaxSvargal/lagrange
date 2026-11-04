@@ -84,6 +84,14 @@ effects keep their own section because FR-023 checks their targets.
 The fallback, keeping 0.8.14 and a kernel worker, applies only if the
 upgrade is blocked by a failing compile or test; it was not.
 
+The test for S1 rolls the posting back in an enclosing transaction and
+mutates the listener to the inline delivery, which runs it before the
+commit. An `:after_transaction` emit is not a usable mutation: inside an
+enclosing transaction it still runs before that transaction ends and
+rolls back with it, and a failing outermost action emits nothing. Its
+real loss, a node that stops between the commit and the insert, is not
+reachable from a test (checked 2026-11-05).
+
 Alternatives: a kernel delivery and worker on Ash's delivery API (the
 first draft; rejected as above); `AshOban.Signals` with no receipt
 (rejected: every listener re-solves its repeat, as RESHER's change 155
