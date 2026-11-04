@@ -27,4 +27,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate keep-model-data-in-region --strict`.
+- [x] 5.1 Run `mix precommit` and `openspec validate keep-model-data-in-region --strict`.
