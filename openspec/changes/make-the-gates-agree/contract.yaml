@@ -50,3 +50,27 @@ scenarios:
   - id: testing/FR-1007/S3
     test: test/gatehouse/generated_files_test.exs
     app: gatehouse
+  - id: testing/FR-1021/S1
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1021/S2
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1021/S3
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1021/S4
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1022/S1
+    test: test/gatehouse/package_surface_products_test.exs
+    app: gatehouse
+  - id: testing/FR-1022/S2
+    test: test/gatehouse/package_surface_products_test.exs
+    app: gatehouse
+  - id: testing/FR-1022/S3
+    test: test/gatehouse/package_surface_products_test.exs
+    app: gatehouse
+  - id: testing/FR-1022/S4
+    test: test/gatehouse/package_surface_products_test.exs
+    app: gatehouse

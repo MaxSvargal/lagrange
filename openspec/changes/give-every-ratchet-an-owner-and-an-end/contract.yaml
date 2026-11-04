@@ -22,3 +22,18 @@ scenarios:
   - id: testing/FR-930/S2
     test: test/gatehouse/complexity_test.exs
     app: gatehouse
+  - id: testing/FR-1025/S1
+    test: test/gatehouse/bookkeeping_warning_age_test.exs
+    app: gatehouse
+  - id: testing/FR-1025/S2
+    test: test/gatehouse/bookkeeping_warning_age_test.exs
+    app: gatehouse
+  - id: testing/FR-1025/S3
+    test: test/gatehouse/bookkeeping_warning_age_test.exs
+    app: gatehouse
+  - id: testing/FR-1025/S4
+    test: test/gatehouse/bookkeeping_warning_age_test.exs
+    app: gatehouse
+  - id: testing/FR-1025/S5
+    test: test/gatehouse/bookkeeping_warning_age_test.exs
+    app: gatehouse

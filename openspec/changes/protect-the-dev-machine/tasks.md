@@ -10,10 +10,16 @@
 - [ ] 2.1 Read sobelow's JSON findings in `Gatehouse.Sobelow` and match them against `.sobelow-skips.tsv`; verify `testing/FR-946/S1`–`S4` over a fixture project; oracle: on `main` S1 fails after the inserted lines.
 - [ ] 2.2 Add `mix gatehouse.sobelow.migrate`, migrate Lagrange's 13 rows with reasons, and fail a non-empty `.sobelow-skips`; verify `testing/FR-946/S5` and `mix precommit`'s sobelow step on the migrated tree.
 
-## 3. Consumers
+## 3. A checkout's own deps (ship now)
 
-- [ ] 3.1 Hand Axonn the migration of `apps/axonn/.sobelow-skips` and `SOBELOW-SKIPS.md` as a change in Axonn's tree; verify Axonn's sobelow step after its pin bump.
+- [ ] 3.1 Add the `deps_own` step first in precommit, reading `deps`'s resolved path and each dependency's status against the lock; verify `testing/FR-1024/S1` and `S2` in a scratch checkout; oracle: on the current code S1's precommit starts its steps.
+- [ ] 3.2 Add `mix gatehouse.worktree add PATH BRANCH`, cloning `deps` and `_build` with `cp -Rc` on APFS and a plain copy elsewhere, then `mix deps.get` in the new worktree; verify `testing/FR-1024/S3`; oracle: the main checkout's `deps` mtimes and versions are unchanged after the command.
+- [ ] 3.3 Point `docs/agents/testing-runs.md`'s worktree note at the command.
 
-## 4. Later
+## 4. Consumers
 
-- [ ] 4.1 A memory floor and reading a step's exit 137 as out of memory, under a follow-up change once the disk floor has run for a week.
+- [ ] 4.1 Hand Axonn the migration of `apps/axonn/.sobelow-skips` and `SOBELOW-SKIPS.md` as a change in Axonn's tree; verify Axonn's sobelow step after its pin bump.
+
+## 5. Later
+
+- [ ] 5.1 A memory floor and reading a step's exit 137 as out of memory, under a follow-up change once the disk floor has run for a week.
