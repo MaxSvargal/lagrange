@@ -6,7 +6,9 @@
 
 ## 2. Jurisdiction
 
-- [ ] 2.1 Add the region map (`:us`, `:eu`, `:ru`) to `Lagrange.ModelAccess.Providers`, a jurisdiction for each binding (`:anthropic` is `:us`, `:bedrock` and `:vertex` by region, the adapter from its environment), and a boot check on the model access extension that names an unmapped region; verify `model-access/FR-063/S1` and `S2`; oracle: defaulting an unmapped region to `:us` lets S2's boot pass.
+- [x] 2.1 Add the region map (`:us`, `:eu`, `:ru`) to `Lagrange.ModelAccess.Providers`, a jurisdiction for each binding (`:anthropic` is `:us`, `:bedrock` and `:vertex` by region, the adapter from its environment), and a boot check on the model access extension that names an unmapped region; verify `model-access/FR-063/S1` and `S2`; oracle: defaulting an unmapped region to `:us` lets S2's boot pass.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/providers.ex -- `region/2` returned `{:ok, :us}` for a region the map lacks
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/binding_jurisdiction_test.exs:46 -- "a Bedrock region the map lacks fails the boot check naming it"
 
 ## 3. Residency
 

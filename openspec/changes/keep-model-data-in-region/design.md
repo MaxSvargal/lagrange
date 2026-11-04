@@ -90,6 +90,15 @@ known jurisdictions fails the same check. The first version names `:us`,
 region, under the same review as any code (resolves the first open
 question).
 
+The map lists only regions inside a jurisdiction: AWS and Google Cloud
+regions in the United States are `:us`, those in an EU member state are
+`:eu`. London and Zurich are left out on purpose: they are outside the
+EU, and a deployment there stops at boot until someone names their
+jurisdiction. Vertex's `global` endpoint is `:global`, which a residency
+allows only by naming it. A region is checked only when its variable is
+set, so a deployment that binds neither Bedrock nor Vertex boots as
+before. The boot check is `region_map` on the model access extension.
+
 The deployment's residency is configuration,
 `config :lagrange_model_access, :residency, personal: [:ru]`, read in
 `Lagrange.ModelAccess.Config`: per data class, the jurisdictions that
