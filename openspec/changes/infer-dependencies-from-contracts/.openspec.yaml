@@ -4,4 +4,3 @@ status: draft
 level: process
 depends_on: [derive-the-roadmap-from-change-metadata, keep-people-on-the-specs-and-agents-on-the-code, keep-one-copy-of-the-tooling]
 blast_radius: contained
-autonomy: attended

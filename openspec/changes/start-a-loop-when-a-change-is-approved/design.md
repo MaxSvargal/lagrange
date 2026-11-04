@@ -34,8 +34,8 @@ loop does when nothing may start.
   approves a change once, with its design, tasks and contract present.
   The plan run writes the three files on `plan/<change>/<run>`; its check
   is `openspec validate --strict` plus the product's process gate and
-  fails on any other file; the plan reaches the base under the merge lock
-  the way a finish does, without the archive. `plan: ready` asks for a new
+  fails on any other file; the plan lands on the base as a finish does
+  (`coding-loop/FR-032`), without the archive. `plan: ready` asks for a new
   plan; the merge clears it.
 - **Three actors.** Agent sessions run as `agent` without the loop's MCP
   server; the loop's own commits (plans, `review.md`, archives) run as
@@ -68,7 +68,7 @@ loop does when nothing may start.
 
 ## Reuse record
 
-- The loop's flow, check, repair, asks, finish, merge lock, `on_wait` and
+- The loop's flow, check, repair, asks, holds, landing, `on_wait` and
   limits (`run-a-change-through-a-coding-loop`).
 - `mix gatehouse.openspec.approve` (`verification/FR-1008`).
 - "Planned" and "maintenance" (`verification/FR-1011`); the locks

@@ -36,7 +36,8 @@ loop stop that rule when its record turns bad.
   sends "would approve under R", and the person's own decision on that
   draft is the measurement. `rules` suggests `on` after `promote_after`
   agreements (default 20) and no disagreement; the person edits the mode.
-- **Breakers, per rule, resumed only by a person.**
+- **Breakers, per rule, lifted only by a person.** Each is a hold
+  (`coding-loop/FR-011`) on the rule, lifted by `resume --rule NAME`.
 
   | Signal | Why it stops the rule |
   |---|---|
@@ -79,7 +80,7 @@ loop stop that rule when its record turns bad.
 
 The cover rule and the finish check are functions over metadata and the
 diff, tested per scenario. The approve command refuses a runner without
-`--by-rule`; `rules resume` refuses an agent actor.
+`--by-rule`; `resume` refuses an agent actor (`coding-loop/FR-011`).
 
 ## Open Questions
 

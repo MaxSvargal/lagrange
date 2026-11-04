@@ -4,4 +4,3 @@ status: draft
 level: process
 depends_on: [read-a-products-openspec-dialect]
 blast_radius: contained
-autonomy: unattended

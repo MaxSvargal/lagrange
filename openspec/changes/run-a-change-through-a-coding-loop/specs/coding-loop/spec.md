@@ -9,7 +9,7 @@ needs a person waits without stopping the rest of the change.
 
 ### Requirement: `coding-loop/FR-001` — a change runs in its own worktree and branch
 
-`mix lagrange.loop run --change ID` SHALL create a worktree on a branch
+`mix lagrange.loop run CHANGE` SHALL create a worktree on a branch
 `loop/<change>/<run>` cut from `--base`, or else from the base ref
 `verification/FR-1003` resolves, prepare it as `testing/FR-1003` prepares a session's checkout, and commit
 each task whose check passed. `--from RUN` SHALL continue on that run's
@@ -125,7 +125,7 @@ its worktrees, its database and its coder SHALL all be on one machine;
 nothing of a run SHALL live on the machine a person drives it from.
 
 #### Scenario: the connection drops {#coding-loop/FR-008/S1}
-- **GIVEN** a person who ran `mix lagrange.loop run --change C --detach` over SSH
+- **GIVEN** a person who ran `mix lagrange.loop run C --detach` over SSH
 - **WHEN** the SSH connection closes while a task's coder turn is running
 - **THEN** the turn finishes, its check runs, and a later `status` over a new connection shows the loop going on
 
@@ -171,13 +171,17 @@ missing command SHALL be a run event and SHALL NOT stop the loop.
 
 ### Requirement: `coding-loop/FR-011` — a paused loop finishes its turn and starts nothing
 
-`mix lagrange.loop pause LOOP` SHALL let the step in progress and its
-check complete and start no next step until `mix lagrange.loop resume
-LOOP`; `pause --all` and `resume --all` SHALL do the same for every loop
-on the machine. A paused loop SHALL stay running in `status`, marked
-paused with who paused it and when, keep its runs, worktrees and coder
-sessions, and go on where it stopped without `--from`. Pausing a paused
-loop and resuming a running one SHALL change nothing.
+A hold SHALL name its target (one loop, every loop on the machine, or a
+target another requirement names: a rule, a stream, the steward), its
+reason, who or what set it and when, and what lifts it: a person's
+`resume`, a time, or a person's next commit on the base. A held target
+SHALL let the step in progress and its check complete and start nothing
+new. `mix lagrange.loop pause` and `resume` SHALL take `LOOP`, `--all`,
+`--rule NAME` or `--stream NAME`; `resume` SHALL refuse an agent actor.
+`status` SHALL list every hold. A paused loop SHALL stay running in
+`status`, keep its runs, worktrees and coder sessions, and go on where it
+stopped without `--from`. Pausing a paused loop and resuming a running
+one SHALL change nothing.
 
 #### Scenario: a pause mid-turn {#coding-loop/FR-011/S1}
 - **GIVEN** a detached loop whose task 1.2 is in a coder turn and whose task 1.3 is open
@@ -193,6 +197,11 @@ loop and resuming a running one SHALL change nothing.
 - **GIVEN** two loops on two products on one machine, both running
 - **WHEN** a person runs `pause --all` and then `pause --all` again
 - **THEN** both loops are paused once, and `log` holds one pause event for each
+
+#### Scenario: an agent resumes {#coding-loop/FR-011/S4}
+- **GIVEN** a loop a person paused
+- **WHEN** `resume` runs for it with `GATEHOUSE_ACTOR=agent`
+- **THEN** it refuses, and the loop stays paused
 
 ### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
 
@@ -224,9 +233,9 @@ SHALL show as none, not as a number.
 
 When a coder turn ends refused for `:rate_limit` or `:quota`
 (`model-access/FR-066`), the loop SHALL NOT count the turn against the
-task's repair bound and SHALL NOT end as harness fault. It SHALL pause
-every loop on the machine until the refusal's reset time, or for the
-configured `limit_wait` when the refusal names none, run `on_wait` with
+task's repair bound and SHALL NOT end as harness fault. It SHALL hold
+every loop on the machine (`coding-loop/FR-011`) until the refusal's reset
+time, or for the configured `limit_wait` when the refusal names none, run `on_wait` with
 the reason and the time it resumes, and then resume the refused turn's
 coder session.
 
@@ -301,14 +310,8 @@ both.
 When the reviewer's verdict passes, the loop SHALL run the commands
 `loop: [finish:]` names for the change's radius, archive the change with
 `openspec archive` and `mix gatehouse.openspec.lock --write` in one commit
-on the run's branch made with `GATEHOUSE_ACTOR=runner`, rebase the branch
-on the base, run `mix gatehouse.run FINISH_GATE` on it, where FINISH_GATE
-is `loop: [finish_gate:]` (default `prepush`, which grades the whole tree
-and not a diff), and fast-forward the base to it. The loop SHALL record
-each base head it fast-forwarded with the tree hash its finish gate
-passed on. The rebase, the gate after it and the fast-forward SHALL hold
-the repository's merge lock, so finishes reach the base one at a time in
-the order they asked for it.
+on the run's branch made with `GATEHOUSE_ACTOR=runner`, and land the
+branch on the base (`coding-loop/FR-032`).
 A rebase conflict, a failing gate after the rebase, or an archive that
 `openspec archive` refuses SHALL go to a repair run with a fresh coder
 session that holds the conflicting hunks or the findings, graded as any
@@ -331,10 +334,25 @@ SHALL push only when the product's settings set `push: true`.
 - **WHEN** the finish runs
 - **THEN** the failure goes to a repair run as the reviewer's findings do, and nothing is archived
 
-#### Scenario: two finishes at once {#coding-loop/FR-020/S4}
+### Requirement: `coding-loop/FR-032` — a branch lands on the base one at a time
+
+Landing a branch on the base SHALL, holding the repository's merge lock,
+rebase the branch on the base, run `mix gatehouse.run FINISH_GATE` on it,
+where FINISH_GATE is `loop: [finish_gate:]` (default `prepush`, which
+grades the whole tree and not a diff), fast-forward the base to it, and
+record the new head with the tree hash the gate passed on. Branches SHALL
+land in the order they asked for the lock. A rebase conflict or a failing
+gate SHALL leave the base unchanged and hand the conflicting hunks or the
+findings back to the caller.
+
+#### Scenario: two landings at once {#coding-loop/FR-032/S1}
 - **GIVEN** two changes whose reviewers pass in the same minute
-- **WHEN** both finishes run
+- **WHEN** both finishes land
 - **THEN** the second rebases on the base the first fast-forwarded, and its gate runs after that rebase
+
+#### Scenario: a red gate after the rebase {#coding-loop/FR-032/S2}
+- **WHEN** the finish gate fails on a rebased branch
+- **THEN** the base is unchanged, no head is recorded, and the caller holds the findings
 
 ### Requirement: `coding-loop/FR-026` — the runner owns the worktrees and branches it made
 

@@ -30,6 +30,12 @@ needs to know which approved changes may run side by side
   checking the cycle rule of `verification/FR-1012`.
 - **Two adders are a finding of their own.** Two open contracts adding
   one module is a conflict a person settles.
+- **A warning for a person, a block for an agent.** The finding reads
+  prose, so it can be wrong; a person's commit should not stop on a
+  guess, while an agent's should, since a person reads the warning
+  later and an agent's work would build on the missing order.
+  `verification/FR-1012` lives in another draft, so the finding stays a
+  requirement of its own rather than a change to that one.
 - **Two lock kinds, both from the contract.** A `modified` or `removed`
   resource changes a shape: attributes, relationships, identities, the
   state machine, or actions, where an added action is a new posting

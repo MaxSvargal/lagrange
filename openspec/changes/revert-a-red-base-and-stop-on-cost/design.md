@@ -44,8 +44,8 @@ the loop's to undo.
 
 ## Reuse record
 
-- The merge lock, the finish, its recorded heads and tree hashes
-  (`coding-loop/FR-020`, `Gates.tree_hash/1`).
+- Landing under the merge lock and its recorded heads and tree hashes
+  (`coding-loop/FR-032`, `Gates.tree_hash/1`); holds (`coding-loop/FR-011`).
 - The base check (`coding-loop/FR-021`) and per-turn usage
   (`coding-loop/FR-022`).
 - `Gatehouse.Tests.Repeat` and the quarantine tag; the rule breakers

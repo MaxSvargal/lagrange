@@ -51,36 +51,37 @@ change with an ask for a person's approval and leave the base unchanged.
 
 ### Requirement: `coding-loop/FR-029` — numbers pause a rule, and only a person resumes it
 
-The loop SHALL pause a rule, naming the signal, when: the base check
+The loop SHALL hold a rule (`coding-loop/FR-011`), naming the signal,
+until a person's `resume --rule NAME`, when: the base check
 (`coding-loop/FR-021`) fails on a head a merge the rule approved
 produced; a change the rule approved is reverted, by a person or by the
 loop; a person closes a draft the rule in shadow would approve; one file
 was changed by more than `churn` (default 3) changes the rule approved
 within 7 days; or rule approvals and shadow verdicts no person has seen
-exceed `unseen_max` (default 20). A paused rule SHALL approve nothing.
+exceed `unseen_max` (default 20). A held rule SHALL approve nothing.
 Each rule approval and shadow verdict SHALL be sent through `on_wait` when
 it happens. `mix lagrange.loop rules` SHALL print each rule's mode, pause
 and signal, agreements and disagreements in shadow, approvals, merges,
 reverts and unseen items, and SHALL suggest `on` for a shadow rule past
 `promote_after` (default 20) agreements and no disagreement.
-`rules resume NAME` SHALL refuse an agent actor. `mix lagrange.loop seen`
+`mix lagrange.loop seen`
 SHALL mark every rule approval and shadow verdict up to the time it runs
 as seen.
 
 #### Scenario: a red base {#coding-loop/FR-029/S1}
 - **GIVEN** a merge approved by rule `deps` after which the base check fails
 - **WHEN** the watch reads the base
-- **THEN** `deps` is paused naming the commit, and no further draft is approved by it until a person resumes it
+- **THEN** `deps` is held naming the commit, and no further draft is approved by it until a person resumes it
 
 #### Scenario: nobody watching {#coding-loop/FR-029/S2}
 - **GIVEN** `unseen_max: 2` and two rule approvals no person has seen
 - **WHEN** a third draft is covered by the rule
-- **THEN** the rule is paused naming the signal, and after `seen` and `rules resume` it approves again
+- **THEN** the rule is held naming the signal, and after `seen` and `resume --rule` it approves again
 
 #### Scenario: an agent resumes {#coding-loop/FR-029/S3}
-- **WHEN** `rules resume deps` runs with `GATEHOUSE_ACTOR=agent`
-- **THEN** it refuses and the rule stays paused
+- **WHEN** `resume --rule deps` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** it refuses and the rule stays held
 
 #### Scenario: a reverted change {#coding-loop/FR-029/S4}
 - **WHEN** a person reverts on the base a change rule `deps` approved
-- **THEN** `deps` is paused naming the revert commit
+- **THEN** `deps` is held naming the revert commit

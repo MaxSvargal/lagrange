@@ -4,4 +4,3 @@ status: draft
 level: platform
 depends_on: [keep-people-on-the-specs-and-agents-on-the-code, start-a-loop-when-a-change-is-approved]
 blast_radius: coupled
-autonomy: attended

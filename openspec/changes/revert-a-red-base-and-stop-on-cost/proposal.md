@@ -29,10 +29,10 @@ failures then have no owner at night:
   next run's findings; a rule-approved change comes back a draft for a
   person, and its rule is paused. A conflict, a second revert or a
   person's commit parks with an ask.
-- **Numbers pause a stream.** Over its last tasks, a stream whose median
+- **Numbers hold a stream.** Over its last tasks, a stream whose median
   tokens per converged task passes `cost_ceiling`, or whose share of
-  parked tasks passes `park_ceiling`, is paused with the number. A person
-  resumes it.
+  parked tasks passes `park_ceiling`, is held with the number. A person
+  lifts it with `resume --stream`.
 
 ## Non-Goals
 

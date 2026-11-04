@@ -80,10 +80,9 @@ reads `plan: ready`. The plan run SHALL work on a branch
 `plan/<change>/<run>`; its check SHALL run `openspec validate --strict`
 and the product's process gate, and SHALL fail on any change outside the
 change's `design.md`, `tasks.md` and contract. A failed check SHALL
-resume the same planner session. A passed plan SHALL reach the base under
-the merge lock, rebased, graded with the finish gate and fast-forwarded
-as `coding-loop/FR-020` does, without an archive, with the status still
-draft and `plan: ready` removed. `mix lagrange.loop plan CHANGE --note
+resume the same planner session. A passed plan SHALL land on the base
+(`coding-loop/FR-032`) without an archive, with the status still draft
+and `plan: ready` removed. `mix lagrange.loop plan CHANGE --note
 TEXT` SHALL start a plan run whose planner receives the note.
 
 #### Scenario: a draft without tasks {#coding-loop/FR-017/S1}
@@ -130,12 +129,13 @@ each in its own worktree of the base, within the machine's limits,
 recording their output as run events. For an `on_idle` entry marked
 `steward: true`, a steward session SHALL receive the command's output and
 MAY write maintenance drafts (`verification/FR-1011`) on the schema
-`loop: [minimal_schema:]` names (default `lagrange-minimal`). The watch
-SHALL keep at most `steward_open` (default 3) maintenance drafts open,
-SHALL stop the steward until a person's commit reaches the base once a
-person closed the last `steward_misses` (default 3) drafts it wrote, and
-SHALL stop it for the day past `steward_tokens`. The steward SHALL NOT
-approve, and SHALL NOT edit a draft it did not write.
+`loop: [minimal_schema:]` names (default `lagrange-minimal`), which SHALL
+land on the base (`coding-loop/FR-032`). The watch SHALL keep at most
+`steward_open` (default 3) maintenance drafts open, SHALL hold the
+steward (`coding-loop/FR-011`) until a person's next commit on the base
+once a person closed the last `steward_misses` (default 3) drafts it
+wrote, and SHALL hold it until the next day past `steward_tokens`. The
+steward SHALL NOT approve, and SHALL NOT edit a draft it did not write.
 `mix lagrange.loop close CHANGE --note TEXT` SHALL remove a draft from
 the base in one commit naming the person and the note.
 
@@ -178,7 +178,8 @@ marked blocking or advisory, for at least: a requirement that contradicts
 an archived one, a scenario with no observable outcome, and a task whose
 stated verification or oracle cannot fail. Blocking findings on the
 design, tasks or contract SHALL go to one plan repair run; the rest SHALL
-be written by the runner to the change's `review.md` on the base, printed
+be written by the runner to the change's `review.md` and landed on the
+base (`coding-loop/FR-032`), printed
 by the approve command (`verification/FR-1008`) and sent in the digest. A
 finding SHALL NOT stop a person's approval. A new commit to the draft
 other than one touching only `review.md` SHALL start a new review. A

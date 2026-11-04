@@ -11,8 +11,8 @@ nothing. Otherwise, holding the merge lock, the loop SHALL bisect over the
 base heads recorded by `coding-loop/FR-020` after the last green one,
 running only the failing steps in a scratch worktree. When the first red
 head is a finish the loop made, the loop SHALL revert that change's
-commits in one commit made as `runner`, run the finish gate on it, and
-fast-forward the base. A change a person approved SHALL come back
+commits in one commit made as `runner` and land it (`coding-loop/FR-032`)
+within the same hold of the merge lock. A change a person approved SHALL come back
 approved, holding the failing findings for its next run; a change a rule
 approved SHALL come back a draft, parked for a person
 (`coding-loop/FR-029` counts the revert). The next run of a reverted
@@ -65,21 +65,21 @@ stream, the loop SHALL pause the stream when the median tokens per
 converged task exceeds `cost_ceiling`, or the share of parked tasks
 exceeds `park_ceiling` (default 0.3). A change with no `stream:` SHALL be
 a stream of its own. `cost_ceiling` SHALL have no default; unset, only the
-parked share is read. The pause SHALL name the number and its ceiling,
-the watch SHALL start nothing in the paused stream, and only `resume`
-from a person SHALL lift it.
+parked share is read. The stream SHALL be held (`coding-loop/FR-011`)
+naming the number and its ceiling, the watch SHALL start nothing in it,
+and only a person's `resume --stream NAME` SHALL lift it.
 
 #### Scenario: an expensive stream {#coding-loop/FR-031/S1}
 - **GIVEN** `cost_ceiling: 400000` and a stream whose last ten converged tasks have a median of 520000 tokens
 - **WHEN** the watch reads the base
-- **THEN** the stream is paused naming 520000 and 400000, and other streams still start
+- **THEN** the stream is held naming 520000 and 400000, and other streams still start
 
 #### Scenario: a stream that parks {#coding-loop/FR-031/S2}
 - **GIVEN** four of a stream's last ten tasks parked
 - **WHEN** the watch reads the base
-- **THEN** the stream is paused naming 0.4 and 0.3
+- **THEN** the stream is held naming 0.4 and 0.3
 
 #### Scenario: no ceiling {#coding-loop/FR-031/S3}
 - **GIVEN** no `cost_ceiling` and a change with no `stream:` whose last ten converged tasks used 900000 tokens each
 - **WHEN** the watch reads the base
-- **THEN** nothing is paused
+- **THEN** nothing is held

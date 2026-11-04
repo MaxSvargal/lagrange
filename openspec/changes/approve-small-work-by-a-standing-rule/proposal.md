@@ -34,7 +34,7 @@ who decides that, and what numbers turn it off.
   approve, and the person's own approval or close counts as agreement or
   disagreement. The rules report says when a rule has enough agreements
   to turn on; a person turns it on.
-- **Numbers stop a rule.** The loop pauses a rule on: a red base after a
+- **Numbers stop a rule.** The loop holds a rule on: a red base after a
   change it approved, a revert of such a change, a disagreement in
   shadow, one file changed too often by approved changes, or too many
   rule approvals no person has seen. Only a person resumes it.

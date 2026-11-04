@@ -4,4 +4,3 @@ status: draft
 level: platform
 depends_on: [stop-the-gates-reporting-green]
 blast_radius: contained
-autonomy: attended

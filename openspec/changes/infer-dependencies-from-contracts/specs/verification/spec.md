@@ -10,13 +10,15 @@ backticked module name in A's proposal, design, tasks or specs outside
 fenced code, or a relationship `destination:` in A's contract. A module
 SHALL count as defined only when it is one the tree defines by that exact
 name. Two open contracts adding one module SHALL be reported naming both.
+These findings SHALL block when `GATEHOUSE_ACTOR` is `agent` and warn
+otherwise.
 `--fix` SHALL add B to A's `depends_on` and change nothing else in the
 file, and SHALL add nothing that would close a cycle.
 
 #### Scenario: a missing dependency {#verification/FR-1015/S1}
 - **GIVEN** open change B whose contract adds `App.Ledger`, and open change A whose tasks name `App.Ledger` and whose `depends_on` is empty
 - **WHEN** the status check runs
-- **THEN** it fails naming A, B and `App.Ledger`, and after `--fix` A's `depends_on` holds B and its other lines are unchanged
+- **THEN** it warns naming A, B and `App.Ledger`, the same tree blocks with `GATEHOUSE_ACTOR=agent`, and after `--fix` A's `depends_on` holds B and its other lines are unchanged
 
 #### Scenario: reached through another change {#verification/FR-1015/S2}
 - **GIVEN** A depends on C and C depends on B, which adds the module A names
@@ -30,12 +32,12 @@ file, and SHALL add nothing that would close a cycle.
 
 #### Scenario: two adders {#verification/FR-1015/S4}
 - **WHEN** two open contracts both add `App.Ledger`
-- **THEN** the check fails naming both changes, and `--fix` adds no dependency for that module
+- **THEN** the check reports both changes, and `--fix` adds no dependency for that module
 
 #### Scenario: a prefix is not a definition {#verification/FR-1015/S5}
 - **GIVEN** the tree defines `X.App.Ledger.Y`, B's contract adds `App.Ledger`, and A names `App.Ledger`
 - **WHEN** the status check runs
-- **THEN** it fails naming A, B and `App.Ledger`
+- **THEN** it reports A, B and `App.Ledger`
 
 #### Scenario: a fix that would close a cycle {#verification/FR-1015/S6}
 - **GIVEN** B depends on A, and A names a module B adds

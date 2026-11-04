@@ -73,6 +73,9 @@ scenarios:
   - id: coding-loop/FR-011/S3
     test: test/lagrange/loop/pause_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-011/S4
+    test: test/lagrange/loop/pause_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-012/S1
     test: test/lagrange/loop/limits_test.exs
     app: lagrange_loop
@@ -115,17 +118,20 @@ scenarios:
   - id: coding-loop/FR-020/S3
     test: test/lagrange/loop/finish_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-020/S4
-    test: test/lagrange/loop/finish_test.exs
+  - id: coding-loop/FR-032/S1
+    test: test/lagrange/loop/land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-032/S2
+    test: test/lagrange/loop/land_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-026/S1
-    test: test/lagrange/loop/worktrees_test.exs
+    test: test/lagrange/loop/gc_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-026/S2
-    test: test/lagrange/loop/worktrees_test.exs
+    test: test/lagrange/loop/gc_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-026/S3
-    test: test/lagrange/loop/worktrees_test.exs
+    test: test/lagrange/loop/gc_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-021/S1
     test: test/lagrange/loop/preflight_test.exs

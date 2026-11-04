@@ -4,4 +4,3 @@ status: draft
 level: process
 depends_on: [grade-what-an-agent-changed, read-a-products-openspec-dialect]
 blast_radius: coupled
-autonomy: attended

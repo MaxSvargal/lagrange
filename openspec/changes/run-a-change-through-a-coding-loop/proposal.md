@@ -41,7 +41,7 @@ coders stay within the owner's agent subscription.
 ## What Changes
 
 - **A new package, `lagrange_loop`** (`only: [:dev, :test]`), with
-  `mix lagrange.loop run --change ID`, `status`, `answer` and `log`. It
+  `mix lagrange.loop run CHANGE`, `status`, `answer` and `log`. It
   starts the engine on the machine that holds the checkout, the
   developer's or a server, against one loop database per machine, with runs keyed by repository and change; it is never part
   of a product's release. Its settings are a `loop:` section of

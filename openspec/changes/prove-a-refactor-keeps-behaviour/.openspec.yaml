@@ -4,4 +4,3 @@ status: draft
 level: platform
 depends_on: [approve-small-work-by-a-standing-rule]
 blast_radius: coupled
-autonomy: attended
