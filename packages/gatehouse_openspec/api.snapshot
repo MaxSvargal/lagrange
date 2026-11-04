@@ -64,7 +64,6 @@ fun Gatehouse.OpenSpec.Status.reason/2
 fun Gatehouse.OpenSpec.Status.replacement/2
 fun Gatehouse.OpenSpec.Status.rows/1
 fun Gatehouse.OpenSpec.Status.rows/2
-fun Gatehouse.OpenSpec.Status.status_of/1
 fun Gatehouse.OpenSpec.Status.tree_findings/1
 fun Gatehouse.OpenSpec.Status.tree_findings/2
 fun Gatehouse.OpenSpec.Status.verdict/2
@@ -109,6 +108,7 @@ module Mix.Tasks.Gatehouse.Openspec.Cited
 module Mix.Tasks.Gatehouse.Openspec.IdNext
 module Mix.Tasks.Gatehouse.Openspec.Ids
 module Mix.Tasks.Gatehouse.Openspec.Lock
+module Mix.Tasks.Gatehouse.Openspec.Roadmap
 module Mix.Tasks.Gatehouse.Openspec.Schemas
 module Mix.Tasks.Gatehouse.Openspec.Show
 module Mix.Tasks.Gatehouse.Openspec.Status

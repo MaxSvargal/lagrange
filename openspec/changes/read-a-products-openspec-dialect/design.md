@@ -75,6 +75,54 @@ runs the check over a fixture tree in the other dialect.
   `grade-what-an-agent-changed` (`verification/FR-1003`), with a
   configurable base branch. This change does not add it.
 
+## Implementation decisions
+
+- **A bare id is read only at the start of the title** (1.1). The
+  `\A`-anchored match reads `orders/FR-001 Title`; a backticked id anywhere
+  in the title still counts. The test of `ids_test.exs` that called a bare
+  id "not an id" contradicted `verification/FR-999` and now holds a prose
+  title instead.
+- **`key_tags:` defaults to `[:subject, :scenario]`, first present wins**
+  (1.2). That is the order the reader used before. `SuiteChecks.tests/2`
+  takes `key_tags:` from its caller and does not read `.gatehouse.exs`
+  itself, since `gatehouse` alone cannot load the `openspec` extension.
+- **`Status.status_of/1` is removed** (1.3). The tree parses each
+  `.openspec.yaml` once and keeps `metadata` and `metadata_error`; a file
+  that is not a YAML mapping is a `change status` finding. The removal is
+  under `### Breaking` in the package changelog. `put/3` replaces the key
+  line and the indented or `- ` lines under it, or appends the key; a
+  string that would read back as another type is quoted.
+  `Gatehouse.OpenSpec.Metadata` is `tier: :internal`.
+- **In a product's schema directory only an absent or dangling entry is
+  linked** (2.1). An entry under a shipped name that the product holds, a
+  directory or a live link, is its override and is left alone. A regular
+  file at `openspec/schemas` is still refused. The old test "a real
+  directory is refused, not replaced" contradicted `verification/FR-1000`
+  and now states the new behaviour.
+- **An empty read is an advisory finding** (3.1). A blocking check has no
+  way to warn, so `Gatehouse.Finding` gains `advisory: true`, and
+  `Gatehouse.Finding.blocks?/2` is the one rule `run_check/2`, `StepRun`
+  and the `Gatehouse.OpenSpec` aggregate use. What counts as read nothing:
+  `Ids`, no id in a spec or a change; `Status`, no change open or archived
+  (a mature tree with every change archived is not empty); `ScenarioLinks`,
+  no scenario anchor, or no keyed test while no scenario is unlinked (an
+  unlinked finding already fails and says so); `SuiteChecks`, no test
+  under `test/` (a reported row of `:overlap`); `DocRules`, no rule
+  paragraph in the configured docs (a reported note). An absent tree is
+  read as empty, so `checks_test.exs`'s "every check passes" on a project
+  with no tree now asserts that no check fails and each says what it read
+  none of: a wrong `root:` is the case this requirement is for. The
+  `SuiteChecks` and `DocRules` tests sit with their package, `gatehouse`,
+  not in `ids_dialect_test.exs`.
+- **`rule_words:` is a regex alternation of whole words** (3.2). A string
+  is compiled as `\b(?:<words>)\b` with `iu`, since `\b` without the
+  Unicode flag sees no word in Cyrillic; a `Regex` is taken as written.
+  The pattern reaches every count of rules (`findings`, `check`,
+  `rule_count`, `guard`, the report's `(unenforced)` count). Only
+  `findings/3` takes it publicly; `main/2` reads the setting and calls
+  private arities, so `check/2`, `guard/3` and `rules/1` keep their
+  signatures and are test-only rows in `surface.baseline` now.
+
 ## Deferred
 
 Cut by the owner's simplification review (2026-11-05).

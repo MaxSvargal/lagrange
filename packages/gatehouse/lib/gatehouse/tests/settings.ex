@@ -4,7 +4,8 @@ defmodule Gatehouse.Tests.Settings do
   sources, tests and globals, how deep a test's own app directory sits, the
   tags that make a test serial or keep it off a shared machine, the ports
   file, the pass store's name, the lane table and the parts a gate splits
-  the selection into.
+  the selection into, and the tags that key a test (`key_tags:`, the first
+  one a test holds wins).
   """
 
   defstruct [
@@ -22,7 +23,8 @@ defmodule Gatehouse.Tests.Settings do
     store: "gatehouse-test-passes",
     lanes: nil,
     parts: [],
-    suites: "test.ceiling"
+    suites: "test.ceiling",
+    key_tags: [:subject, :scenario]
   ]
 
   @keys [
@@ -39,7 +41,8 @@ defmodule Gatehouse.Tests.Settings do
     lanes: nil,
     parts: [],
     suites: "test.ceiling",
-    rule_tests: nil
+    rule_tests: nil,
+    key_tags: [:subject, :scenario]
   ]
 
   @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."
@@ -78,7 +81,8 @@ defmodule Gatehouse.Tests.Settings do
       store: section[:store],
       lanes: section[:lanes],
       parts: section[:parts],
-      suites: section[:suites]
+      suites: section[:suites],
+      key_tags: section[:key_tags]
     }
   end
 

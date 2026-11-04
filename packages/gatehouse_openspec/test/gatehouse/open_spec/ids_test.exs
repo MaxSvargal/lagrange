@@ -303,10 +303,11 @@ defmodule Gatehouse.OpenSpec.IdsTest do
              ]
     end
 
-    # Read from inside backticks, so a title's prose cannot look like an id.
-    test "an id-shaped phrase outside backticks is not an id" do
-      change("first", "studio", added("studio/FR-058 without backticks"))
-      change("second", "studio", added("studio/FR-058 without backticks"))
+    # Read from inside backticks or bare at the title's start
+    # (`verification/FR-999`), so a title's prose cannot look like an id.
+    test "an id-shaped phrase in a title's prose is not an id" do
+      change("first", "studio", added("Without backticks studio/FR-058"))
+      change("second", "studio", added("Without backticks studio/FR-058"))
 
       assert Ids.collisions(Tree.load(root())) == []
     end

@@ -132,7 +132,7 @@ defmodule Gatehouse.StepRun do
       line: finding.line,
       message: finding.message,
       fix: Gates.fix_text(step.fix),
-      blocks: Check.blocking?(check) or finding.blocking
+      blocks: Finding.blocks?(finding, Check.blocking?(check))
     }
   end
 
