@@ -5,8 +5,7 @@ branch. Since 2026-11-05 no person reads the code
 (`keep-people-on-the-specs-and-agents-on-the-code`): another agent judges
 the change against what was approved, and the runner archives it and
 moves the base. Later drafts land other branches the same way: a plan and
-a steward's draft (`start-a-loop-when-a-change-is-approved`) and a revert
-(`revert-a-red-base-and-stop-on-cost`).
+a steward's draft (`start-a-loop-when-a-change-is-approved`).
 
 ## Decisions
 
