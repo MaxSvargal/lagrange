@@ -82,6 +82,17 @@ The cover rule and the finish check are functions over metadata and the
 diff, tested per scenario. The approve command refuses a runner without
 `--by-rule`; `resume` refuses an agent actor (`coding-loop/FR-011`).
 
+## Deferred
+
+The whole draft, by the owner's simplification review (2026-11-05). A
+rule covers only the steward's maintenance drafts (`verification/FR-1011`
+shape), the steward is not built, and RESHER, the first consumer, starts
+with no rules. Build it when the steward writes maintenance drafts on the
+base and a product names its first rule. The urgent part, work that
+should not wait on a person, is covered meanwhile by the reviewer
+deciding a change request within limits (`coding-loop/FR-035` in
+`review-and-land-a-finished-change`).
+
 ## Open Questions
 
 None.

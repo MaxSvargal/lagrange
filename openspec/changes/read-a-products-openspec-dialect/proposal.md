@@ -10,7 +10,9 @@ written in its own dialect, and four checks misread it:
   `ScenarioLinks` reads requirements the same way (`scenario_links.ex:14`).
 - **Change metadata.** RESHER's `.openspec.yaml` holds `x-status:`,
   `x-depends-on:`, `x-blast-radius:` and `x-autonomy:`. `Status` reads
-  `status:` and would fail on each of RESHER's 82 changes.
+  `status:` and would fail on each of RESHER's 82 changes. Plain keys
+  validate under RESHER's own schema, so RESHER renames its `x-*` keys
+  once and the package reads one set of names (design.md, Deferred).
 - **Test keys.** RESHER keys a test with `@tag criterion: "sales-orders/FR-001/S1"`.
   `Gatehouse.Tests.SuiteChecks` reads only `scenario:` and `subject:`
   (`suite_checks.ex:595`), so every RESHER test is unkeyed.
@@ -23,9 +25,9 @@ A fifth gap is not about RESHER's tree. `Gatehouse.DocRules` finds a rule
 paragraph by English words (`doc_rules.ex:30`). RESHER's agent docs are in
 Russian, so the check finds no rules and passes.
 
-RESHER cannot rewrite its tree to fit. `openspec/specs/**` is read-only to
-its agents, and its wave-0 tests are the oracle of its move to Lagrange and
-are not edited.
+RESHER cannot rewrite the rest of its tree to fit. `openspec/specs/**` is
+read-only to its agents, and its wave-0 tests are the oracle of its move to
+Lagrange and are not edited. Change metadata is neither, so it is renamed.
 
 Depends on: `stop-the-gates-reporting-green`, whose rule that a check which
 could not reach its verdict is not `ok` this change extends to a check that
@@ -34,13 +36,10 @@ read nothing.
 ## What Changes
 
 - A requirement heading's id is read with or without backticks.
-- `openspec: [metadata: [status: "x-status", ...]]` maps the metadata keys a
-  check reads to the keys a product writes. Without it, the keys stay as
-  today.
 - `Gatehouse.OpenSpec.Metadata` reads change metadata with a YAML parser
-  and writes one key in the product's dialect, for the commands that
-  change metadata (approve, `--fix`). `openspec: [proposed_contract:]`
-  names where a draft keeps its contract before approval.
+  and writes one key in place, for the commands that change metadata
+  (approve, `--fix`). `openspec: [proposed_contract:]` names where a draft
+  keeps its contract before approval.
 - `tests: [key_tags: [:criterion]]` names the tags that key a test. The
   default stays `[:scenario, :subject]`.
 - `gatehouse.openspec.schemas` links each shipped schema under
@@ -54,7 +53,9 @@ read nothing.
 ## Non-Goals
 
 - A product-specific vocabulary in the package. Every setting is generic: a
-  key map, a tag list, a word pattern.
+  tag list, a word pattern.
+- A metadata key map. A product writes the platform's key names
+  (design.md, Deferred).
 - Rewriting a product's tree, or a codemod for it. A command writes one
   key at a time and leaves the rest of the file as it was.
 - A product's own process rules, such as a punctuation ban or a source
@@ -75,10 +76,11 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-999` (a product's dialect is read),
+- `verification`: adds `verification/FR-999` (bare ids and named test tags are read),
   `verification/FR-1000` (the schema link keeps a product's schemas),
   `verification/FR-1001` (a check that read nothing is not green) and
-  `verification/FR-1017` (metadata is written in the dialect).
+  `verification/FR-1024` (metadata is read with a YAML parser and written
+  one key in place).
 
 ## Impact
 
@@ -95,7 +97,8 @@ None.
 
 - RESHER: turns on `Ids`, `Status`, `ScenarioLinks` and `DocRules`, which it
   keeps off until this lands (its change 151, task 7.6).
-  Cost: four settings in `.gatehouse.exs`.
+  Cost: one rename of its `x-*` metadata keys, and the `key_tags:` and
+  `rule_words:` settings in `.gatehouse.exs`.
   Escape hatch: a check stays off with a recorded reason.
 - axonn, Reelsberry.
   Cost: none, unless a configured check reads nothing, which now reads `warned`.

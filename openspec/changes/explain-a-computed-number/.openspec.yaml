@@ -2,6 +2,6 @@ schema: axonn
 created: 2026-11-04
 status: draft
 level: platform
-depends_on: []
+depends_on: [ship-conformance-kits-with-dsl-packages]
 blast_radius: contained
 autonomy: attended

@@ -6,9 +6,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     Gives a Mix project its gates: a `.gatehouse.exs` whose `graph:` names
     `lib/<app>` and whose `precommit` runs the graph step, the `precommit`,
     `prepush` and `fix` aliases in the `test` environment, a
-    `.gitattributes` line for each bookkeeping glob, and the merge driver
-    registered in this clone and by `mix setup`. Run it again freely; a
-    `.gatehouse.exs` already there stays as it is.
+    `.gitattributes` line for each bookkeeping glob, and the merge driver and
+    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Run
+    it again freely; a `.gatehouse.exs` already there stays as it is.
 
     ```bash
     #{@example}
@@ -51,8 +51,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.merge_driver",
         if_exists: :append
       )
+      |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.githooks", if_exists: :append)
       |> attributes()
       |> Igniter.add_task("gatehouse.merge_driver")
+      |> Igniter.add_task("gatehouse.githooks")
       |> Igniter.add_notice(
         "`mix precommit` and `mix prepush` now run the gates in .gatehouse.exs. " <>
           "A `precommit` alias that ran the tests was replaced: `test.affected` runs them on prepush."

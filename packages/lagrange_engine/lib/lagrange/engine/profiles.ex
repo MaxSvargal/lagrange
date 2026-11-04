@@ -18,7 +18,9 @@ defmodule Lagrange.Engine.Profiles do
      recording the layer that set it.
 
   Then the attempt picks its rung of the ladder (`agents/FR-276`), and the
-  plan's cap clamps the tier and the effort last (`model-access/FR-029`).
+  plan's cap clamps the tier and the effort (`model-access/FR-029`). Last,
+  the residency keeps the binding inside the jurisdictions the classes the
+  call sends may go to (`Lagrange.Engine.Profiles.Residency`).
   """
 
   alias Lagrange.Engine.Profiles.Context
@@ -26,6 +28,7 @@ defmodule Lagrange.Engine.Profiles do
   alias Lagrange.Engine.Profiles.Layers
   alias Lagrange.Engine.Profiles.LoadedLayer
   alias Lagrange.Engine.Profiles.Profile
+  alias Lagrange.Engine.Profiles.Residency
   alias Lagrange.Engine.Profiles.Resolved
   alias Lagrange.Engine.Profiles.Source
   alias Lagrange.Engine.Profiles.Subjects
@@ -189,12 +192,21 @@ defmodule Lagrange.Engine.Profiles do
     binding = bound(tiers, tier)
     fallback_binding = bound(tiers, fallback)
 
+    {binding, resident, refusal} =
+      case Residency.bind(context, tier, calls_tools?(profile)) do
+        :unrestricted -> {binding, false, nil}
+        {:ok, candidate} -> {candidate, true, nil}
+        {:error, details} -> {binding, true, {:no_resident_provider, details}}
+      end
+
     model = binding && binding.model
 
     fallback_model =
-      if profile.fallback_tier == :environment,
-        do: Defaults.fallback_model(),
-        else: fallback_binding && fallback_binding.model
+      cond do
+        resident -> nil
+        profile.fallback_tier == :environment -> Defaults.fallback_model()
+        true -> fallback_binding && fallback_binding.model
+      end
 
     %Resolved{
       subject: subject,
@@ -217,9 +229,13 @@ defmodule Lagrange.Engine.Profiles do
         provenance
         |> Map.put(:tier, tier_source)
         |> Map.put(:fallback_tier, fallback_source)
-        |> Map.put(:effort, effort_source)
+        |> Map.put(:effort, effort_source),
+      refusal: refusal
     }
   end
+
+  defp calls_tools?(%Profile{tools: tools, platform_tools: platform_tools}),
+    do: tools == :default or (is_list(tools) and tools != []) or platform_tools not in [nil, []]
 
   # The plan's cap applies last, after every layer.
   defp clamp_budget(nil, cap), do: clamp_budget(Defaults.run_budget_usd(), cap)

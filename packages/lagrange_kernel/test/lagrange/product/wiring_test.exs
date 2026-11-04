@@ -66,7 +66,9 @@ defmodule Lagrange.Product.WiringTest do
     for file <-
           if(config_env() == :test,
             do: ~w(lagrange_engine/config/config.exs lagrange_engine/config/test_with_platform.exs),
-            else: ~w(lagrange_platform/config/config.exs lagrange_engine/config/config.exs)
+            else:
+              ~w(lagrange_kernel/config/config.exs lagrange_billing/config/billing.exs
+                 lagrange_storage/config/storage.exs lagrange_engine/config/config.exs)
           ),
         path = Path.join(lagrange, "packages/\#{file}"),
         File.exists?(path),
@@ -413,7 +415,7 @@ defmodule Lagrange.Product.WiringTest do
     product: product
   } do
     write(product, %{
-      "apps/platform_user/mix.exs" => ~s|defp deps, do: [{:lagrange_platform, path: "x"}]\n|,
+      "apps/billing_user/mix.exs" => ~s|defp deps, do: [{:lagrange_billing, path: "x"}]\n|,
       "apps/tools/mix.exs" => ~s|defp deps, do: [{:lagrange_host, path: "x"}]\n|
     })
 
@@ -421,7 +423,7 @@ defmodule Lagrange.Product.WiringTest do
 
     File.cd!(product, fn ->
       assert {:ok, "def framework, do: Lagrange.Product.framework_root()\n", %{}} =
-               Layout.transform("apps/platform_user/test/framework_test.exs", source)
+               Layout.transform("apps/billing_user/test/framework_test.exs", source)
 
       assert {:ok, tools, %{}} = Layout.transform("apps/tools/test/framework_test.exs", source)
 

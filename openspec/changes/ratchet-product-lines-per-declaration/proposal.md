@@ -46,8 +46,8 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-945` (lines per declaration are ratcheted)
-  and `testing/FR-946` (what counts as a declaration).
+- `testing`: adds `testing/FR-1015` (lines per declaration are ratcheted)
+  and `testing/FR-1016` (what counts as a declaration).
 
 ## Impact
 

@@ -1,23 +1,30 @@
 ## 1. Classes
 
-- [ ] 1.1 Add a `data_classes` section to the `Lagrange.Resource` extension (`classify :attribute, :class`) with an info reader, and a verifier that rejects an attribute the resource does not define; verify with `mix test` in `packages/lagrange_resource` over a fixture resource; oracle: without the verifier, `classify :nope, :personal` compiles.
-- [ ] 1.2 Let a `Lagrange.Engine.Roles.Method` call's variable name its source as `{Resource, :attribute}` and give each call `sends:`, default `[]`; `Lagrange.Engine.Prompt.Template` fails before Liquid runs on a variable whose class `sends` does not list, naming the variable and the class; verify `model-access/FR-064/S3`; oracle: checking only root variables lets `counterparty.phone` render.
+- [x] 1.1 Let a `Lagrange.Engine.Roles.Method` call's variable name its source as a resource or `{Resource, :attribute}` and give each call `sends:`, default `[]`; an attribute marked `sensitive?` is `:personal`; rendering fails before Liquid runs on a variable path whose class `sends` does not list, naming the variable and the class; verify `model-access/FR-064/S3`; oracle: checking only root variables lets `counterparty.phone` render.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/data_class.ex -- `classes/2` for a resource path returned `[]`, checking root variables only
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/prompt_data_class_test.exs:18 -- "a call that sends nothing fails on a counterparty's phone, naming it and :personal"
 
 ## 2. Jurisdiction
 
-- [ ] 2.1 Add the region map (`:us`, `:eu`, `:ru`) to `Lagrange.ModelAccess.Providers`, a jurisdiction for each binding (`:anthropic` is `:us`, `:bedrock` and `:vertex` by region, the adapter from its environment), and a boot check on the model access extension that names an unmapped region; verify `model-access/FR-063/S1` and `S2`; oracle: defaulting an unmapped region to `:us` lets S2's boot pass.
+- [x] 2.1 Add the region map (`:us`, `:eu`, `:ru`) to `Lagrange.ModelAccess.Providers`, a jurisdiction for each binding (`:anthropic` is `:us`, `:bedrock` and `:vertex` by region, the adapter from its environment), and a boot check on the model access extension that names an unmapped region; verify `model-access/FR-063/S1` and `S2`; oracle: defaulting an unmapped region to `:us` lets S2's boot pass.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/providers.ex -- `region/2` returned `{:ok, :us}` for a region the map lacks
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/binding_jurisdiction_test.exs:46 -- "a Bedrock region the map lacks fails the boot check naming it"
 
 ## 3. Residency
 
-- [ ] 3.1 Add `Lagrange.ModelAccess.Residency` (one row per tenant and data class, `declare` as an upsert on that identity, `read`, `withdraw`), its policies and its migration; verify with `mix ash.codegen --check` and a tenant isolation test that one tenant cannot read another's rows; oracle: an identity without `tenant_id` makes a second tenant's `declare` of `:personal` overwrite the first's.
-- [ ] 3.2 Add the candidate-bindings and residency callbacks to the `Lagrange.Engine.Models` port, read both in `Lagrange.Engine.Profiles.Loader.context/2`, and filter candidates in `Lagrange.Engine.Profiles.resolve/2` after the plan cap clamp, returning `:no_resident_provider` with the classes and allowed jurisdictions before the backend starts; verify `model-access/FR-064/S1` and `S2`; oracle: keeping the tier's own binding when no candidate passes sends S2's request to the `:us` stub.
+- [x] 3.1 Read the deployment's residency (`config :lagrange_model_access, :residency`, data class to jurisdictions) in `Lagrange.ModelAccess.Config`, add the candidate-bindings and residency callbacks to the `Lagrange.Engine.Models` port, read both in `Lagrange.Engine.Profiles.Loader.context/2`, and filter candidates in `Lagrange.Engine.Profiles.resolve/2` after the plan cap clamp, so the launch refuses with `:no_resident_provider`, naming the classes and allowed jurisdictions, before the backend starts; verify `model-access/FR-064/S1` and `S2`; oracle: keeping the tier's own binding when no candidate passes sends S2's request to the `:us` stub.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/profiles.ex -- `launch/4` kept the tier's own binding and no refusal when `Residency.bind/2` found no candidate
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/resident_binding_test.exs:66 -- "only a :us binding: the step fails with :no_resident_provider and sends nothing"
 
 ## 4. Adapter
 
-- [ ] 4.1 Add a `tool_use` guarantee to `Lagrange.ModelAccess.Backend`, stated for every row and every media provider's `guarantees/0`; verify with `test/lagrange/model_access/promoted/the_guarantee_ledger_stays_total_test.exs`; oracle: leaving `tool_use` out of one media provider fails that test.
-- [ ] 4.2 Add the OpenAI-compatible `Api.Provider`, which translates the request to chat completions and maps usage to `input_tokens` and `output_tokens`, its `:openai_compatible` guarantee row, and dispatch in `Lagrange.ModelAccess.Api` on the resolved binding's provider; verify `model-access/FR-065/S1`; oracle: mapping `completion_tokens` to `input_tokens` records 300 input tokens.
-- [ ] 4.3 Make resolution drop a candidate whose row does not provide a guarantee the step needs, `tool_use` for a step that calls tools, and name it in the `:no_resident_provider` failure; verify `model-access/FR-065/S2`; oracle: checking only the jurisdiction resolves the tool step to the adapter.
+- [x] 4.1 Add the OpenAI-compatible `Api.Provider`, which translates the request to chat completions and maps usage to `input_tokens` and `output_tokens`, its `:openai_compatible` guarantee row, its catalog model marked `tools?: false`, and dispatch in `Lagrange.ModelAccess.Api` on the resolved binding's provider; verify `model-access/FR-065/S1`; oracle: mapping `completion_tokens` to `input_tokens` records 300 input tokens.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/api/provider/openai_compatible.ex -- `reply/1` mapped `completion_tokens` to `input_tokens`
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/api/openai_compatible_test.exs:61 -- "a call returning 1200 input and 300 output tokens records them against the tenant"
+- [x] 4.2 Make resolution drop a candidate whose catalog model does not support tool use for a step that calls tools, and name the missing tool use in the `:no_resident_provider` failure; verify `model-access/FR-065/S2`; oracle: checking only the jurisdiction resolves the tool step to the adapter.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/profiles/residency.ex -- `pick/5` took the first candidate in an allowed jurisdiction, ignoring tool use
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/resident_binding_test.exs:68 -- "a step that calls tools under a :ru-only residency fails naming the missing tool use"
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate keep-model-data-in-region --strict`.
+- [x] 5.1 Run `mix precommit` and `openspec validate keep-model-data-in-region --strict`.

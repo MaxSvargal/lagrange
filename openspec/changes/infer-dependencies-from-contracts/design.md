@@ -24,7 +24,7 @@ needs to know which approved changes may run side by side
 - **Contracts are parsed as YAML.** The tree reads `.openspec.yaml` raw
   and `status:` by regex; nested `resources:` needs a parser, so the
   contract is read through `yaml_elixir` as `Gatehouse.OpenSpec.Metadata`
-  does (`verification/FR-1017`).
+  does (`verification/FR-1024`).
 - **Reachable, not direct, and never a cycle.** A dependency reached
   through another is enough; `--fix` adds the adding change itself, after
   checking the cycle rule of `verification/FR-1012`.
@@ -36,43 +36,52 @@ needs to know which approved changes may run side by side
   later and an agent's work would build on the missing order.
   `verification/FR-1012` lives in another draft, so the finding stays a
   requirement of its own rather than a change to that one.
-- **Two lock kinds, both from the contract.** A `modified` or `removed`
+- **Shape locks only, from the contract.** A `modified` or `removed`
   resource changes a shape: attributes, relationships, identities, the
   state machine, or actions, where an added action is a new posting
   branch. RESHER's contracts already record that (2026-11-05: over 260
   modified resources, each listing which of those changed). Two such
   changes to one resource collide in migrations and in the posting code,
-  so the lock is exclusive. Writes are not recorded anywhere: a change
-  that posts into an existing register without changing it lists nothing.
-  `writes:` records them at the top level, outside `resources:`, because
-  a written resource has no delta to grade. A write lock is shared; only
-  the watch decides how many holders, and only for `critical` changes.
-- **Owners guard shapes, not writes.** Changing a resource's shape is
-  where the person who knows it must look; writing through its actions is
-  what the actions exist for. A standing rule never meets an owner: a
-  maintenance draft has no contract and so no lock.
+  so the lock is exclusive.
 
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecRefs` for module names; `ScenarioLinks`'
   definitions for the exact names.
-- `Gatehouse.OpenSpec.Metadata` and `yaml_elixir` (`verification/FR-1017`).
+- `Gatehouse.OpenSpec.Metadata` and `yaml_elixir` (`verification/FR-1024`).
 - The roadmap's closure and cycle rule (`verification/FR-1011`, `FR-1012`).
-- The approve command (`verification/FR-1008`); the contract grader moved
-  into `gatehouse_openspec` by `keep-one-copy-of-the-tooling`.
+- The contract grader moved into `gatehouse_openspec` by
+  `keep-one-copy-of-the-tooling`.
 
 ## Risks / Trade-offs
 
 - **A module named only as an example** creates a finding. The change
   writes it in a fenced block, which `SpecRefs` already skips.
-- **A contract that omits a write** lets two critical loops write one
-  register at once. The finish's rebase and gate still run, and the
-  warning names every critical contract without `writes:`.
+- **Two loops may post into one register at once** when neither changes
+  its shape. The finish's rebase and gate still run, and a person marks
+  such a change `exclusive:` (`derive-the-roadmap-from-change-metadata`).
 
 ## Enforcement
 
-Status check findings, the grader's exit 3 and the approve refusal, each
-tested per scenario.
+Status check findings and the locks task, each tested per scenario.
+
+## Deferred
+
+By the owner's simplification review (2026-11-05):
+
+- **Write locks and the `writes:` contract key** (was
+  `verification/FR-1025/S2` to `S4`). A shared write lock matters only
+  when several loops run side by side on one register; one loop runs at a
+  time today. Build it when a product runs parallel loops and two of them
+  post into one register.
+- **Resource owners** (was `verification/FR-1019`, `openspec: [owners:]`
+  and the owner check in `approve`). No product names owners yet. Build
+  it when a product has more than one person approving changes and names
+  who owns which resources.
+
+With owners gone this draft no longer needs the approve command, so
+`depends_on` names `grade-what-an-agent-changed`, which defines
+`GATEHOUSE_ACTOR`, instead of `keep-people-on-the-specs-and-agents-on-the-code`.
 
 ## Open Questions
 

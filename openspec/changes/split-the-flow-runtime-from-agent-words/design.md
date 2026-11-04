@@ -68,9 +68,7 @@ segment of the module. It writes the options into the DSL state, so
 `Pipelines.name/1`, `Pipelines.conversation?/1` and the admission's
 `holds_tenant_slot?` read them unchanged. The duplicate check stays in the
 host's registry compile, which is where every flow is known, and its
-message names both modules. The new `mix lagrange.flows` lists each flow
-with the defaults it took and an accepted boundary reason (D3); the
-nearest existing task, `mix lagrange.engine.flow_steps`, lists steps only.
+message names both modules.
 
 Alternatives:
 - A second DSL (`use Lagrange.Engine.Process`). Rejected: it reverses
@@ -92,25 +90,7 @@ Alternatives: rename columns now (rejected: blast radius far beyond the
 gain); keep agent words and document them (rejected: every process product
 pays the translation).
 
-### D3. The boundary is a warning with an accepted list
-
-The rule: a `Reactor` finishes in one call, compensates on failure and
-waits for nothing; a flow outlives a request. A verifier checks the one
-shape that is clearly a Reactor: every step `pure` or with an
-`{:action, resource, action}` executor, no `ask`, no `wait`, no model step,
-no `branch` step. A child `flow` or a `map` step is neither, so it is not
-flagged. The verifier answers `{:warn, message}`, which Spark prints at
-compile time and `Spark.Test.assert_dsl_warning/2` reads in a test, rather
-than an error, because a flow also buys a person-visible run and durable
-retries, which can be a fair reason. A `reactor_boundary {:accepted,
-reason}` option on the `flow` section silences it, and
-`mix lagrange.flows` lists the reason.
-
-Alternatives: an error (rejected: blocks fair uses such as a visible
-import run); prose only in the guides (rejected: the argument repeats per
-case).
-
-### D4. The subject is a reference, not a relationship
+### D3. The subject is a reference, not a relationship
 
 A run stores `subject_resource` and `subject_id` as strings, with an index
 on `(tenant_id, subject_resource, subject_id)`. `:admit_flow` gains a
@@ -124,7 +104,7 @@ active run per subject says so in its own action; the engine does not add
 a uniqueness rule. `runs_for/2` reads through a `Run` read action filtered
 by the subject and sorted newest first, under the run's existing policies.
 
-### D5. A deadline function answers a moment once
+### D4. A deadline function answers a moment once
 
 `deadline` on a `wait` and on a step accepts `{module, function}` besides
 a positive integer. The runner calls it as `(state, context)` when the
@@ -139,15 +119,13 @@ requirement's "continue at `on_deadline`" applies to a wait, and the
 scenarios grade a wait. A product whose deadline moves (a company changed
 its calendar) signals the run and lets it begin the wait again.
 
-### D6. Transitions emit signals; engine events stay for engine views
+### D5. Run ends emit signals; engine events stay for engine views
 
 A new signal module, `Lagrange.Engine.Signals` (`use Ash.Signals`),
-declares `gate_opened`, `gate_decided`, `gate_rejected`, `gate_expired`,
-`gate_cancelled`, `run_completed`, `run_failed`, `run_cancelled` and
-`run_expired`, each with `run_id`, `pipeline`, `step`, `gate_kind` where
-there is one, `subject_resource`, `subject_id`, `outcome` and `tenant_id`.
-`Gate` actions `open`, `decide`, `reject`, `expire` and `cancel`, and the
-`Run` updates that reach `completed` (`complete`), `failed` (`fail` and
+declares `run_completed`, `run_failed`, `run_cancelled` and
+`run_expired`, each with `run_id`, `pipeline`, `step`,
+`subject_resource`, `subject_id`, `outcome` and `tenant_id`. The `Run`
+updates that reach `completed` (`complete`), `failed` (`fail` and
 `strand`), `cancelled` (`cancel` and `reroute`) and `expired` (`expire`)
 declare `emit` in the after-action phase, so the signal is part of the
 action's transaction. The run's tenant is passed explicitly, because `Run`
@@ -163,28 +141,14 @@ Alternatives: a product subscribes to engine PubSub (rejected:
 `platform/FR-120`); a product polls runs by subject (rejected: a fallback
 only, with a minute's delay and a query per tick).
 
-### D7. The key is checked under the run's lock
-
-The first draft inserted with an upsert identity and answered
-`:duplicate` on a skipped upsert, as `Lagrange.Outbox.record/1` does.
-That does not fit run events: `Changes.EmitRunEvent` allocates the `seq`
-from `RunCursor` before the insert, so a skipped upsert would leave a gap
-in a sequence that is gapless by contract. Instead `deliver/4` takes
-`key:` in its options. Under the `FOR UPDATE` lock it already holds, it
-looks for a `:signal_received` event of the run with that `signal_name`
-and `signal_key`; a hit answers `:duplicate` and records and enqueues
-nothing. `RunEvent` gains `signal_name` and `signal_key`, and a partial
-unique identity on `(run_id, signal_name, signal_key)` where the key is
-not null is the backstop. `deliver/3` stays and delivers with no key.
-
 ## Reuse record
 
 - `Lagrange.Engine.Flow` and its Spark extensions: reused; one transformer
-  and one verifier added.
+  added.
 - `Lagrange.Engine.Flow.Info`: reused for the step list the transformer
-  and verifier read.
-- `Stage.deadline_at` and the runner's deadline clock: reused for D5.
-- `Ash.Signals` and the kernel's durable delivery: reused for D6; no
+  reads.
+- `Stage.deadline_at` and the runner's deadline clock: reused for D4.
+- `Ash.Signals` and the kernel's durable delivery: reused for D5; no
   engine delivery.
 - `Reactor` (installed with Ash): reused as is for one-call operations; no
   wrapper.
@@ -193,9 +157,8 @@ not null is the backstop. `deliver/3` stays and delivers with no key.
 - Oban workflows: rejected; the engine already owns durable steps,
   compensation and asks.
 
-Enforcement: the transformer and verifier run at compile time; the
-boundary warning is a compile warning, and `mix lagrange.flows` lists the
-accepted exceptions.
+Enforcement: the transformer runs at compile time; the rest is tested
+per scenario.
 
 ## Scenario wording fixed
 
@@ -208,17 +171,33 @@ unchanged.
 ## Risks / Trade-offs
 
 - A flow that later gains a model step silently gains a conversation. The
-  compile output and `mix lagrange.flows` show the change; the scenario in
-  `engine/FR-549` S2 pins it.
+  scenario in `engine/FR-562` S2 pins it.
 - Two keys on payloads for one release. The removal is written in the
   engine `CHANGELOG.md` with the release that drops it.
 - `engine/FR-559/S1` needs the durable delivery, so this change lands
   after `route-effects-by-commit-point`. The metadata says so. The test
   declares its listener in a test fixture, because the engine reaches the
   kernel only in test.
-- The key check is a read before the insert. It is safe only under the
-  run lock; the partial unique identity turns a missed lock into an
-  error, not a second wake.
+
+## Deferred
+
+By the owner's simplification review (2026-11-05):
+
+- **Cut: the Reactor and Flow boundary warning** (was `engine/FR-551`,
+  its `reactor_boundary` silencer and `mix lagrange.flows`). A product
+  states its own rule, as RESHER does ("a multi-domain operation is a
+  Reactor"). Build a check if a second product's review keeps arguing
+  the same case.
+- **Cut: gate signals** (`gate_opened` to `gate_cancelled`, was in
+  `engine/FR-559`, with S3). No product listens to them: RESHER keeps a
+  person's decision on its record. Build them when a product listens to
+  a gate.
+- **Cut: a signal delivered once per key** (was `engine/FR-560`). A
+  product's relay that runs as a durable listener already takes effect
+  once through the receipt of `route-effects-by-commit-point`
+  (`platform/FR-121`). A relay outside a listener, such as a webhook
+  retried by its sender, is not covered; build the key when a product
+  has one.
 
 ## Open Questions
 

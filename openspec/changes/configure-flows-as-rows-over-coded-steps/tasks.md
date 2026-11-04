@@ -1,7 +1,6 @@
 ## 1. Settings section
 
 - [ ] 1.1 Add the `settings` section with `setting` (an Ash type and a default), `choice` (allowed values and a default) and `policy`, and a `Check` error naming the flow and the choice when a choice has no default; verify with a compile test of a choice without a default; oracle: marking `default` `required: true` in the entity schema fails with Spark's message, which does not name the choice's flow.
-- [ ] 1.2 Add `on:` and `to:` to `branch`, make `when:` and `else:` optional with exactly one form required, and check in `StepsResolve` that `to:` maps every allowed value to a declared step; verify `engine/FR-552/S3`; oracle: checking only that `to:` names declared steps compiles a flow whose `to:` leaves `:two_level` unmapped.
 
 ## 2. Tenant rows
 

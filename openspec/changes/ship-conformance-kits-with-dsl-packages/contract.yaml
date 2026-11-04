@@ -7,15 +7,6 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-939/S1
-    test: test/lagrange_test_kit/laws_test.exs
-    app: lagrange_test_kit
-  - id: testing/FR-939/S2
-    test: test/lagrange_test_kit/laws_test.exs
-    app: lagrange_test_kit
-  - id: testing/FR-940/S1
-    test: test/lagrange_test_kit/laws_coverage_test.exs
-    app: lagrange_test_kit
-  - id: testing/FR-941/S1
+  - id: testing/FR-1012/S1
     test: test/lagrange/resource/transitions_kit_test.exs
     app: lagrange_resource

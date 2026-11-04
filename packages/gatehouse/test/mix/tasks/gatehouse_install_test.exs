@@ -42,6 +42,31 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert :graph in config[:gates][:precommit]
   end
 
+  describe "testing/FR-1002" do
+    @describetag :tmp_dir
+
+    test "testing/FR-1002/S1 a fresh install points the hooks and adds them to setup", ctx do
+      igniter = install()
+
+      assert_has_task(igniter, "gatehouse.githooks", [])
+      assert source(igniter, "mix.exs") =~ ~r/setup: \[[^\]]*"gatehouse.githooks"/
+
+      top = checkout(ctx.tmp_dir)
+      run_scheduled(igniter, "gatehouse.githooks", top)
+
+      assert Path.expand(git_config(top, "core.hooksPath"), top) == Gatehouse.Githooks.dir()
+    end
+
+    test "testing/FR-1002/S2 a product's own hooks stay", ctx do
+      top = checkout(ctx.tmp_dir)
+      git(top, ["config", "core.hooksPath", ".githooks"])
+
+      run_scheduled(install(), "gatehouse.githooks", top)
+
+      assert git_config(top, "core.hooksPath") == ".githooks"
+    end
+  end
+
   test "an existing precommit alias is replaced" do
     project =
       test_project(
@@ -160,6 +185,22 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
   defp git(dir, args) do
     {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
     assert status == 0, output
+  end
+
+  defp checkout(dir) do
+    git(dir, ["init", "-q"])
+    File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
+    dir
+  end
+
+  defp run_scheduled(igniter, task, dir) do
+    assert {^task, args} = List.keyfind(igniter.tasks, task, 0)
+    File.cd!(dir, fn -> Mix.Task.rerun(task, args) end)
+  end
+
+  defp git_config(dir, key) do
+    {value, 0} = System.cmd("git", ["config", key], cd: dir)
+    String.trim(value)
   end
 
   defp source(igniter, path) do

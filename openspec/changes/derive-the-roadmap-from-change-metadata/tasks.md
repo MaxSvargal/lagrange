@@ -1,6 +1,6 @@
 ## 1. Fields
 
-- [ ] 1.1 Add `stream:`, `exclusive:`, `milestone:`, `plan:` and `origin:` to the metadata block of `docs/agents/conventions.md` and to the dialect's key map, and `streams:` and `milestones:` to `Gatehouse.OpenSpec`'s `@defaults`; add the planned and maintenance predicates; verify `verification/FR-1011/S4`; oracle: requiring a contract for every planned draft leaves S4 a draft to plan.
+- [ ] 1.1 Add `stream:`, `exclusive:`, `milestone:`, `plan:` and `origin:` to the metadata block of `docs/agents/conventions.md`, and `streams:` and `milestones:` to `Gatehouse.OpenSpec`'s `@defaults`; add the planned and maintenance predicates; verify `verification/FR-1011/S4`; oracle: requiring a contract for every planned draft leaves S4 a draft to plan.
 
 ## 2. Roadmap
 

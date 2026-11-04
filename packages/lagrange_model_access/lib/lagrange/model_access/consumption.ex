@@ -229,7 +229,7 @@ defmodule Lagrange.ModelAccess.Consumption do
       stage_ref: attribution[:stage_ref],
       call: attribution[:call] && to_string(attribution[:call]),
       backend_kind: Backend.recorded_as(:api),
-      backend_ref: "anthropic",
+      backend_ref: init["lagrange_provider"] || "anthropic",
       prompt_version: init["prompt_version"],
       funding_source:
         if(injected_as(attribution) == :tenant, do: :tenant_supplied, else: :platform_supplied),

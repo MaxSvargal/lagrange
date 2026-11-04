@@ -56,6 +56,18 @@ already lives in `openspec/specs/<cap>/contract.md` (`verification/FR-074`),
 and `ash-derived` regions are already skipped (`doc_rules.ex:33`,
 `obligation_lock.ex:23`).
 
+## Overlaps
+
+Where a change already on `main` builds the same part, that change owns
+it.
+
+- `make-the-gates-agree` (`testing/FR-1007`) registers each generated
+  file with one writer and fails a diff whose file differs from the
+  writer's output; that change owns the drift step, so a design holding
+  an inventory region is registered there with `mix
+  gatehouse.openspec.inventory` as its writer, and `--check` stays the
+  local command rather than a second gate step.
+
 ## Open Questions
 
 None.

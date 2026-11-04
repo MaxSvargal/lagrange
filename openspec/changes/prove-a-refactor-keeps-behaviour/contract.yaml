@@ -7,27 +7,27 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1004/S1
+  - id: testing/FR-1017/S1
     test: test/gatehouse/behaviour_test.exs
     app: gatehouse
-  - id: testing/FR-1004/S2
+  - id: testing/FR-1017/S2
     test: test/gatehouse/behaviour_test.exs
     app: gatehouse
-  - id: testing/FR-1004/S3
+  - id: testing/FR-1017/S3
     test: test/gatehouse/behaviour_test.exs
     app: gatehouse
-  - id: testing/FR-1004/S4
+  - id: testing/FR-1017/S4
     test: test/gatehouse/behaviour_test.exs
     app: gatehouse
-  - id: testing/FR-1004/S6
+  - id: testing/FR-1017/S6
     test: test/gatehouse/behaviour_test.exs
     app: gatehouse
-  - id: testing/FR-1004/S5
+  - id: testing/FR-1017/S5
     test: test/lagrange_test_kit/trace_attach_test.exs
     app: lagrange_test_kit
-  - id: verification/FR-1016/S1
+  - id: verification/FR-1023/S1
     test: test/gatehouse/open_spec/standing_rule_behaviour_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1016/S2
+  - id: verification/FR-1023/S2
     test: test/gatehouse/open_spec/standing_rule_behaviour_test.exs
     app: gatehouse_openspec

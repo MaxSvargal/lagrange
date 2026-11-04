@@ -1,41 +1,11 @@
 ## Context
 
-The loop grades every rebased tree before the base moves, so a red base
-means one of three things: a flaky test, an interaction no single run
-saw, or a commit that did not come through the loop. Only the second is
-the loop's to undo.
+A loop that runs unattended can spend a subscription window on a stream
+whose tasks keep repairing or parking. The breaker reads the per-turn
+usage the loop already records.
 
 ## Decisions
 
-- **Find it when it happens.** The watch already reads each new base
-  head; running the base check there, not only in a start's preflight,
-  puts the red-base handling next to the finish that caused it. A head
-  the finish recorded with its tree hash counts as green without a run.
-- **Rerun before blaming.** `Gatehouse.Tests.Repeat` confirms a flake.
-  Quarantine is a dated `@tag` in the test's source, owned by a person,
-  and the quarantine check refuses a tag on a test the push changed, so
-  the loop asks a person to add it rather than adding it.
-- **Bisect over the recorded heads, not over commits.** A finish
-  fast-forwards, so the base holds no merge commits: a change is several
-  task commits plus its archive commit, and a first-parent bisect would
-  land on task commits no gate graded. The heads each finish recorded
-  are the units; bisecting them runs only the failing steps in a scratch
-  worktree. It holds the merge lock, and the finish gate `prepush` takes
-  `Gatehouse.HeavyRun`, so a bisect blocks other loops' finishes; that
-  is the price of not reverting a good change.
-- **Revert only what the loop merged.** A person-approved change keeps
-  its approval: the person approved the intent, and the revert only says
-  this attempt broke the base. A rule-approved change does not: the rule
-  approved a diff it judged safe, and the base says it was not, so the
-  change goes back to a person and the rule records a miss
-  (`coding-loop/FR-029`). A person's commit is a person's call.
-- **The next run starts from the base.** Rerunning from the change's old
-  branch would rebase onto a base that holds the revert, and the rebase
-  drops the patches already upstream. So the run starts from the base,
-  reverts the revert as its first commit, and gets the stored findings.
-- **Park on conflict.** A revert touching specs, the archive or a
-  migration a later change also touched conflicts; the loop leaves the
-  base as it is and asks.
 - **Cost is measured per stream, in converged tasks.** Tokens per task
   vary by task, so the breaker reads a median over a window, and the
   share of parked tasks catches a stream that converges cheaply because
@@ -44,24 +14,34 @@ the loop's to undo.
 
 ## Reuse record
 
-- Landing under the merge lock and its recorded heads and tree hashes
-  (`coding-loop/FR-032`, `Gates.tree_hash/1`); holds (`coding-loop/FR-011`).
-- The base check (`coding-loop/FR-021`) and per-turn usage
-  (`coding-loop/FR-022`).
-- `Gatehouse.Tests.Repeat` and the quarantine tag; the rule breakers
-  (`coding-loop/FR-029`).
+- Per-turn usage (`coding-loop/FR-022`); holds (`coding-loop/FR-011`).
 
 ## Risks / Trade-offs
 
-- **A revert lands with no person awake.** It only ever returns the base
-  to a head the gate passed, and it is a run event and a digest line.
-- **Bisect blocks the machine's finishes.** It runs only the failing
-  steps over a few recorded heads.
+- **A held stream waits for a person.** That is the point: the numbers
+  say the work will end in an ask anyway.
 
 ## Enforcement
 
-The bisect and the revert are runner code tested per scenario; the
-revert is graded by the finish gate before the base moves.
+The breaker is runner code tested per scenario.
+
+## Deferred
+
+By the owner's simplification review (2026-11-05):
+
+- **Cut: reverting the change that turned the base red** (was
+  `coding-loop/FR-030`, the base check on each head, the rerun, the
+  bisect over recorded heads and the runner's revert). A finish lands one
+  rebased, re-graded branch at a time (`coding-loop/FR-032`), so a red
+  base after a finish needs a flake or an interaction no run saw; `git
+  bisect run` over the recorded heads finds that by hand if it ever
+  happens. Build it only after a red base from a loop finish is seen
+  more than once.
+- **Deferred: the stream breaker** (`coding-loop/FR-031`, this draft). No
+  loop runs unattended on the base yet, and `drive-a-loop-from-a-chat-within-limits`
+  defers the `--stream` pause target this breaker lifts with. Build it
+  when a product runs the loop overnight and its `report` shows a stream
+  past a ceiling it would set; restore `resume --stream` with it.
 
 ## Open Questions
 

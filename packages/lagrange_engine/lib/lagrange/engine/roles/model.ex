@@ -148,91 +148,102 @@ defmodule Lagrange.Engine.Roles.Model do
         {:error, {:backend_not_wired, :delegated_cli}}
 
       driver ->
-        attribution = delegated_attribution(context, phase)
+        # `model-access/FR-064`: a call with no binding in the residency
+        # fails here, before anything is granted, reserved or launched.
+        case resolve(context, phase) do
+          %{refusal: nil} = resolved ->
+            launch_resolved(context, phase, prompt, opts, driver, resolved)
 
-        # ⚠️ Popped, not read: an unknown key in the driver's opts may reach the
-        # CLI argv.
-        {declared, opts} = Keyword.pop(opts, :reply, :prose)
-        reply = reply_contract(declared)
-        resolved = resolve(context, phase)
-        :ok = Grants.allow(context.tools, resolved.platform_tools, context.profiles)
-
-        # Set here, overriding any caller value: keeping the raw stream is the
-        # run's decision, and the driver cannot read the run row.
-        opts =
-          opts
-          |> Keyword.put(:capture_raw_stream?, capture_raw_stream?(context))
-          |> Keyword.put(:raw_sink, Lagrange.Engine.Roles.Model.Delegated.RawStream)
-          # `agents/FR-264`: each invocation's record is named by its stage and call.
-          |> Keyword.put(:raw_record, %{
-            stage_id: context.stage.id,
-            call: to_string(phase),
-            role: context.stage.role
-          })
-          |> Keyword.put(:system, system_layers(context))
-          |> Harness.put_stage(
-            resume_session_id: resumable_session(context),
-            session_id: preset_session(context, phase),
-            tool_grant: context.tools
-          )
-          |> with_profile(resolved)
-          |> web_fetch(context, resolved)
-          |> Lagrange.Engine.Attachments.put(
-            context.run,
-            PromptSections.sent_message_ids(context, phase)
-          )
-
-        # ⚠️ A resumed session already holds the brief and the plan; re-sending
-        # the execute prompt would make a half-done coder start over.
-        {prompt, sent} = PromptSections.build(prompt, context, phase)
-
-        # ⚠️ The watcher subscribes to the run's stop first, and the run's
-        # state is read after it: a stop committed before
-        # the read is seen by it, and one committed after reaches the watcher.
-        {:ok, watcher} = Watcher.watch(context.run.id)
-
-        try do
-          case Context.halted(context) do
-            :live ->
-              case open_call(context, resolved) do
-                :parked ->
-                  {:stopped, :awaiting_input}
-
-                :held ->
-                  {:refused, :invocation_in_flight}
-
-                {:ok, reserved} ->
-                  opts = reserving(opts, reserved)
-
-                  launch = %{
-                    call: phase,
-                    opts: opts,
-                    effort_rung: resolved.rung,
-                    resolved: resolved,
-                    reserved_usd: reserved
-                  }
-
-                  invoke(
-                    context,
-                    driver,
-                    {phase, launch},
-                    {prompt, sent},
-                    opts,
-                    attribution,
-                    reply
-                  )
-              end
-
-            {:halted, {:run_not_executable, _id, state}} ->
-              {:stopped, state}
-          end
-        else
-          result -> after_watch(result, Watcher.unwatch(watcher), context)
-        catch
-          kind, reason ->
-            Watcher.unwatch(watcher)
-            :erlang.raise(kind, reason, __STACKTRACE__)
+          %{refusal: refusal} ->
+            {:error, refusal}
         end
+    end
+  end
+
+  defp launch_resolved(context, phase, prompt, opts, driver, resolved) do
+    attribution = delegated_attribution(context, phase)
+
+    # ⚠️ Popped, not read: an unknown key in the driver's opts may reach the
+    # CLI argv.
+    {declared, opts} = Keyword.pop(opts, :reply, :prose)
+    reply = reply_contract(declared)
+    :ok = Grants.allow(context.tools, resolved.platform_tools, context.profiles)
+
+    # Set here, overriding any caller value: keeping the raw stream is the
+    # run's decision, and the driver cannot read the run row.
+    opts =
+      opts
+      |> Keyword.put(:capture_raw_stream?, capture_raw_stream?(context))
+      |> Keyword.put(:raw_sink, Lagrange.Engine.Roles.Model.Delegated.RawStream)
+      # `agents/FR-264`: each invocation's record is named by its stage and call.
+      |> Keyword.put(:raw_record, %{
+        stage_id: context.stage.id,
+        call: to_string(phase),
+        role: context.stage.role
+      })
+      |> Keyword.put(:system, system_layers(context))
+      |> Harness.put_stage(
+        resume_session_id: resumable_session(context),
+        session_id: preset_session(context, phase),
+        tool_grant: context.tools
+      )
+      |> with_profile(resolved)
+      |> web_fetch(context, resolved)
+      |> Lagrange.Engine.Attachments.put(
+        context.run,
+        PromptSections.sent_message_ids(context, phase)
+      )
+
+    # ⚠️ A resumed session already holds the brief and the plan; re-sending
+    # the execute prompt would make a half-done coder start over.
+    {prompt, sent} = PromptSections.build(prompt, context, phase)
+
+    # ⚠️ The watcher subscribes to the run's stop first, and the run's
+    # state is read after it: a stop committed before
+    # the read is seen by it, and one committed after reaches the watcher.
+    {:ok, watcher} = Watcher.watch(context.run.id)
+
+    try do
+      case Context.halted(context) do
+        :live ->
+          case open_call(context, resolved) do
+            :parked ->
+              {:stopped, :awaiting_input}
+
+            :held ->
+              {:refused, :invocation_in_flight}
+
+            {:ok, reserved} ->
+              opts = reserving(opts, reserved)
+
+              launch = %{
+                call: phase,
+                opts: opts,
+                effort_rung: resolved.rung,
+                resolved: resolved,
+                reserved_usd: reserved
+              }
+
+              invoke(
+                context,
+                driver,
+                {phase, launch},
+                {prompt, sent},
+                opts,
+                attribution,
+                reply
+              )
+          end
+
+        {:halted, {:run_not_executable, _id, state}} ->
+          {:stopped, state}
+      end
+    else
+      result -> after_watch(result, Watcher.unwatch(watcher), context)
+    catch
+      kind, reason ->
+        Watcher.unwatch(watcher)
+        :erlang.raise(kind, reason, __STACKTRACE__)
     end
   end
 
@@ -735,10 +746,16 @@ defmodule Lagrange.Engine.Roles.Model do
 
   # The call's subject resolved over the registry (`agents/FR-275`). The
   # stage's attempt picks the ladder's rung (`agents/FR-276`).
-  defp resolve(%Context{run: run, stage: stage, profiles: profiles}, phase) do
+  defp resolve(%Context{run: run, stage: stage, profiles: profiles} = role, phase) do
     subject = Subjects.for_call(stage.role, Map.get(stage, :pass), phase)
     context = profiles || Loader.context(run, subject)
-    Profiles.resolve(subject, %{context | attempt: attempt(stage)})
+    Profiles.resolve(subject, %{context | attempt: attempt(stage), sends: sends(role, phase)})
+  end
+
+  defp sends(%Context{role_module: module}, phase) do
+    if Code.ensure_loaded?(module) and function_exported?(module, :__sends__, 1),
+      do: module.__sends__(phase),
+      else: []
   end
 
   # `model-access/FR-030`: a pipeline role holds `WebFetch` by its resolved
