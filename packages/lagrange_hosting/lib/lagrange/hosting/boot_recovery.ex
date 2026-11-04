@@ -55,6 +55,7 @@ defmodule Lagrange.Hosting.BootRecovery do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Environment
   alias Lagrange.Hosting.Routing.EdgePush
   alias Lagrange.Hosting.Interface
   alias Lagrange.Hosting.SandboxRecord
@@ -67,8 +68,9 @@ defmodule Lagrange.Hosting.BootRecovery do
   @type summary :: %{probed: non_neg_integer(), recovered: non_neg_integer()}
 
   @doc """
-  Probes every row recorded `running` or `starting`, and queues a repair for
-  each one whose compute is lost. Returns how many were probed and recovered.
+  Probes every row recorded `running` or `starting`, and every row recorded
+  `stopped` for an `:always_running` environment, and queues a repair for each
+  one whose compute is lost. Returns how many were probed and recovered.
 
   Options: `:max_concurrency` (default #{@max_concurrency}) and
   `:probe_timeout_ms` (default #{@probe_timeout_ms}).
@@ -106,6 +108,29 @@ defmodule Lagrange.Hosting.BootRecovery do
     SandboxRecord
     |> Ash.Query.filter(state in [:running, :starting] and not is_nil(mechanism))
     |> Ash.read!(authorize?: false)
+    |> Enum.concat(kept_up_but_stopped())
+  end
+
+  # ⚠️ An `:always_running` environment owes a running sandbox whatever its row
+  # reads. Nothing else starts one recorded `stopped`: `Reconcile` leaves a
+  # stop alone, the relaunch takes only `failed` rows, and the request path
+  # wakes a stopped row only for an `:on_demand` environment.
+  defp kept_up_but_stopped do
+    stopped =
+      SandboxRecord
+      |> Ash.Query.filter(state == :stopped and not is_nil(mechanism))
+      |> Ash.read!(authorize?: false)
+
+    refs = Enum.map(stopped, & &1.environment_ref)
+
+    kept_up =
+      Environment
+      |> Ash.Query.filter(id in ^refs and availability_mode == :always_running)
+      |> Ash.Query.select([:id])
+      |> Ash.read!(authorize?: false)
+      |> MapSet.new(& &1.id)
+
+    Enum.filter(stopped, &MapSet.member?(kept_up, &1.environment_ref))
   end
 
   defp probe(records, opts) do
