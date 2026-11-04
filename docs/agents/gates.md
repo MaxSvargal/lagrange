@@ -62,7 +62,7 @@ A step not listed is in an earlier table, run whole.
 | `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets its fingerprint in its project's .sobelow-skips |
-| `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |
+| `deps.audit` | no retired package or advisory in a tracked mix.lock outside deps.accepted | whole |  | security | edit run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason |
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |

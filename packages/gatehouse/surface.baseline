@@ -77,7 +77,6 @@ own-package Gatehouse.Config.get/3
 own-package Gatehouse.Config.path/1
 own-package Gatehouse.Config.read/1
 own-package Gatehouse.Config.validate/1
-own-package Gatehouse.DepsAudit.report/4
 own-package Gatehouse.DepsAudit.run/1
 own-package Gatehouse.DocRules.blocks/1
 own-package Gatehouse.DocRules.byte_notes/3
@@ -321,6 +320,7 @@ test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.recorded_count/1
 test-only Gatehouse.Graph.Migrations.parse/1
 test-only Gatehouse.Graph.Migrations.sql_tables/1
+test-only Gatehouse.Maintain.steps/0
 test-only Gatehouse.PackageSurface.check/3
 test-only Gatehouse.PackageSurface.unused/2
 test-only Gatehouse.PackageSurface.unused_options/2

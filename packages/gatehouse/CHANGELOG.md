@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix deps.audit` reads every tracked `mix.lock` with a `mix.exs` beside it, and each finding names its lock and the command that rewrites that lock: `mix lagrange_gen.prewarm.lock --write --update <package>` for `docker/sandbox-prewarm/mix.lock`, a project's own under `deps_audit: [writers: ...]` (`testing/FR-941`, `FR-938`). `mix gatehouse.maintain`'s `deps.update` rewrites the prebuilt lock after it.
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
@@ -37,6 +38,7 @@
 
 ### Breaking
 
+- `Gatehouse.DepsAudit.report/4` is internal; `mix deps.audit` is the way to run the audit.
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
   compiles share one budget (`Gatehouse.Budget`) sized from the machine at
   run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`

@@ -161,7 +161,6 @@ fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Connection.verdict/2
 fun Gatehouse.Connection.verdict/3
-fun Gatehouse.DepsAudit.report/4
 fun Gatehouse.DepsAudit.run/1
 fun Gatehouse.DocRules.blocks/1
 fun Gatehouse.DocRules.byte_ceilings/0

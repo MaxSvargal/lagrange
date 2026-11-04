@@ -30,6 +30,7 @@ defmodule Gatehouse.Config do
     :brief,
     :codemap,
     :maintain,
+    :deps_audit,
     :extensions
   ]
 

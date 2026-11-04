@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange_gen.prewarm.lock --write --update <package>...` runs `mix deps.update` on those packages before it rewrites the prebuilt lock, so an advisory there has a one-line fix (`testing/FR-938`).
 - `mix lagrange.upgrade` gives each `mix.lock` entry of a dependency the product's `mix.exs` files do not declare the new ref's `mix.lock` entry, before `mix deps.update lagrange` and again before `mix deps.get` (`platform/FR-105`). A package dependency moved from hex to git no longer lets its hex children float past Lagrange's versions, as `nimble_options` did to 1.2.0 when `ash_sandbox` moved. The bump that first takes this runs the old task, so check `git diff mix.lock` against the new ref's lock by hand.
 - `mix lagrange.upgrade` wraps the body of the commit message it writes at 68 columns, a `- ` bullet continuing two spaces in, and keeps a backticked span or a URL on one line, so a long CHANGELOG line no longer trips a 72-column commit-msg hook (`platform/FR-075`).
 - `mix lagrange.upgrade` runs `mix deps.get` after `mix deps.update lagrange`, so a new ref that moves a dependency a package pins (`ex_sandbox`, say) takes the product's `mix.lock` with it before the upgraders run, instead of failing them on a lock outdated (`platform/FR-105`). The bump that first takes this runs the old task, so a moved pin needs `mix deps.get` and `mix lagrange.upgrade <ref> --from <old>` by hand.
@@ -42,6 +43,7 @@
 
 ### Breaking
 
+- `Mix.Tasks.LagrangeGen.Prewarm.Lock.lock/3` is internal; run the task.
 - The generators' module sources are files under `priv/templates` (`platform/FR-098`), read with `LagrangeGen.Template.read/3`, so these functions are gone. `Accounts.OwnerSources`: `controller/0`, `html/0`, `notices/0`, `passwords/0`, `test/0`; `Accounts.Sources`: `auth_controller/0`, `auth_html/0`, `client_address/0`, `limiter/0`, `secrets/0`, `teams_alone/0`, `token/0`, `user/0`, `who/1`; `Accounts.TeamSources`: `invitation/0`, `invitation_controller/0`, `invitation_html/0`, `member_check/0`, `member_controller/0`, `member_html/0`, `membership/0`, `organization/0`, `organization_controller/0`, `organization_html/0`, `role_check/0`, `teams/0`; `Entitlements`: `entitled/1`, `refusal/0`, `within/1`; `Subscriptions.WebSources`: `billing_controller/0`, `billing_html/0`, `clock_controller/0`, `clock_html/0`, `export_controller/0`, `notice_component/0`, `pricing_controller/0`, `pricing_html/0`, `subscribers_controller/0`, `subscribers_html/0`, `subscribers_test/0`. `LagrangeGen.Subscriptions.Sources` is gone whole, with `charge/0`, `domain/0`, `entitled/0`, `entitlements/0`, `isolation_test/1`, `jobs/0`, `notice/0`, `oban_migration/0`, `payment_method/0`, `plans/0`, `renew/0`, `subscriber_check/0`, `subscription/0`, `subscriptions/1`.
 - `LagrangeGen.Plan.path/0` is no longer public. Read the plan with `LagrangeGen.Plan.read/0`, which also finds a plan under its old name.
 - `Mix.Tasks.Lagrange.Install.usage_rules/1` is private to

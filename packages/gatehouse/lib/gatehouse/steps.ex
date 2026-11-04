@@ -134,13 +134,13 @@ defmodule Gatehouse.Steps do
   def step(:"deps.audit") do
     %Step{
       name: "deps.audit",
-      checks: "no retired package or advisory in mix.lock outside deps.accepted",
+      checks: "no retired package or advisory in a tracked mix.lock outside deps.accepted",
       command: "gatehouse.deps_audit",
       run: task("gatehouse.deps_audit"),
       guards: :security,
       fix:
         {:edit,
-         "bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason"}
+         "run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason"}
     }
   end
 
