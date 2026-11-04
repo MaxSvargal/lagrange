@@ -1,5 +1,12 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/session-start.sh", "timeout": 300}
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
