@@ -18,8 +18,8 @@ Two places have no rule:
   phase, inside the transaction. `ash_oban` 0.10 ships `AshOban.Signals`, a
   delivery that inserts an Oban job in the emitting transaction, unique by
   the signal id, and runs the listener after commit
-  (`ash_oban/lib/signals/signals.ex`). Lagrange pins `ash_oban` 0.8.14, so
-  neither the package nor a product can use it today. No package uses
+  (`ash_oban/lib/signals/signals.ex`), but its worker leaves no place for a
+  receipt (design D1). Lagrange locks `ash_oban` 0.8.14. No package uses
   signals yet.
 - **PubSub outside a view.** Nothing stops a background module from
   subscribing to a resource's topic and writing on each message. PubSub
@@ -45,9 +45,9 @@ recalculation is a wrong balance.
   - After commit, outside the platform: a declared effect
     (`platform/FR-021`).
   - A view refresh: PubSub, folded by the view (`platform/FR-020`).
-- **A durable delivery for `Ash.Signals`.** The kernel moves to
-  `ash_oban` 0.10 and names `AshOban.Signals` its after-commit delivery,
-  with the platform's queue, the actor persister and a receipt. The job is
+- **A durable delivery for `Ash.Signals`.** The kernel adds an
+  after-commit delivery on Ash's delivery API and Oban, with the
+  platform's queue, an actor persister and a receipt. The job is
   inserted in the emitting transaction; a rolled-back action leaves
   nothing. A job can run again after a crash between the listener's commit
   and the job's completion, so the delivery records a receipt keyed by the
@@ -94,9 +94,10 @@ None.
 
 ## Impact
 
-The kernel moves `ash_oban` from 0.8 to 0.10 (`packages/*/mix.exs`,
-`mix.lock`), configures `AshOban.Signals` with a receipt wrapper, and adds
-one source check and one mix task. Two migrations: a receipt table keyed
+The kernel adds a signal delivery, its worker, an actor persister and a
+receipt resource, one listener check with `mix lagrange.signals`, and
+`lagrange_resource` adds one source check with `mix pubsub.check`. The
+`ash_oban` lock stays at 0.8.14. Two migrations: a receipt table keyed
 by signal id and listener, and the outbox identity with the tenant.
 Products that declare no signals are unchanged.
 
@@ -104,8 +105,8 @@ Products that declare no signals are unchanged.
 
 one (incubating)
 
-RESHER already runs `ash_oban` 0.10.2 and uses `AshOban.Signals` with its
-own receipt for the outcome of an external message and the end of a flow
-run (RESHER change 155). The kernel adopts the same configuration when the
-engine's signals (`engine/FR-559`) need it, which makes the engine the
-second consumer.
+RESHER locks `ash_oban` 0.10.2, and its change 155 plans listeners with
+`AshOban.Signals` for the outcome of an external message and the end of a
+flow run, each handler checking its own repeat; this delivery's receipt
+replaces that check. The engine's signals (`engine/FR-559`) are listened
+to through the same delivery, which makes the engine the second consumer.
