@@ -1917,3 +1917,100 @@ SHALL NOT hold one fact under two names.
 #### Scenario: an upgrade moves the keys {#platform/FR-102/S2}
 - **WHEN** a product that sets `pipelines:` and `product_name` as config is upgraded
 - **THEN** the definition holds them, and the keys are gone
+
+### Requirement: `platform/FR-107` — the web kit run as its own project builds outside a product's deps
+
+When `lagrange_web_kit` is the Mix project and runs from a product's
+`deps/lagrange` checkout, its build path SHALL be `_build/lagrange_web_kit`
+beside the product's `deps`, never a directory inside `deps`. In the Lagrange
+workspace its build path SHALL stay the package's own `_build`.
+
+#### Scenario: from a product's deps the kit builds under the product's _build {#platform/FR-107/S1}
+- **WHEN** the kit's `mix.exs` is loaded as the project from `<product>/deps/lagrange/packages/lagrange_web_kit` with no `deps` beside the checkout's packages
+- **THEN** `Mix.Project.build_path/0` is `<product>/_build/lagrange_web_kit/dev`
+
+#### Scenario: in the workspace the kit builds in its own _build {#platform/FR-107/S2}
+- **WHEN** the kit's `mix.exs` is loaded as the project from a checkout that has `deps` beside its packages
+- **THEN** `Mix.Project.build_path/0` is the package's `_build/dev`
+
+### Requirement: `platform/FR-106` — a generated app compiles its stylesheet with the Tailwind CLI and serves what it compiled
+
+An app rendered from `LagrangeGen.Base`, on either render, SHALL compile
+`assets/css/app.css` with the Tailwind CLI to `priv/static/assets/app.css`,
+the path its root layout links. In development a watcher SHALL recompile
+it when a source changes, and live reload SHALL pick up the result. The
+app's `assets.deploy` alias SHALL compile it minified, so a publish, which
+runs that alias, serves a compiled stylesheet. The app SHALL NOT need the
+Tailwind browser build to style a page.
+
+#### Scenario: the compiled stylesheet is the linked one {#platform/FR-106/S1}
+- **WHEN** the base is rendered for `plain` and for `live`
+- **THEN** each holds `assets/css/app.css`, a `tailwind` dependency and a `tailwind` profile whose output is `priv/static/assets/app.css`
+- **AND** the root layout links `/assets/app.css`
+
+#### Scenario: a utility a template uses is served {#platform/FR-106/S2}
+- **WHEN** a generated app whose template uses a utility class runs `mix assets.deploy`
+- **THEN** `priv/static/assets/app.css` holds that utility's rule
+- **AND** the app serves it at `/assets/app.css`
+
+#### Scenario: development recompiles {#platform/FR-106/S3}
+- **WHEN** the base's `config/dev.exs` is read
+- **THEN** the endpoint's watchers run the `tailwind` profile with `--watch`
+- **AND** live reload watches `priv/static/assets/` stylesheets
+
+### Requirement: `platform/FR-104` — a migration's rollback runs on a real database
+
+A migration's down SHALL run in the transaction mode the migration declares. A migration that keeps its DDL transaction SHALL NOT create an index concurrently.
+
+#### Scenario: the expired-gate index rolls back and forward {#platform/FR-104/S1}
+- **GIVEN** the engine's migrations that rekey `engine_gates_open_expiry` have run on a real database
+- **WHEN** they roll back
+- **THEN** the index stands on `tenant_id` and `expires_at` for open gates, and running the first forward again drops it
+
+### Requirement: `platform/FR-105` — a product does not restate a dependency Lagrange declares
+
+A product's `mix.exs` and `apps/*/mix.exs` SHALL NOT declare a dependency
+that a Lagrange package declares for the product's runtime. The
+`restated deps` gate step SHALL fail on such a dependency when either side
+names it by `git:`, `github:`, `path:` or `override: true`, and SHALL report
+it otherwise. Each finding SHALL name the file, the line, the dependency and
+each package that declares it, and SHALL say to delete the line and to add
+the app to `extra_applications` if the product calls it. A package's
+dependency that is `optional: true`, that is limited by `only:` to
+environments other than `:prod`, or that is another Lagrange package SHALL
+NOT count. `mix lagrange.upgrade` SHALL run the same check against the new
+ref's packages before it moves the pin, and SHALL stop with no file written
+when the check fails. Once it has moved the pin, it SHALL refresh the
+product's `mix.lock` for the dependencies the new ref's packages pin before
+it runs the upgraders, and each entry of that lock for a dependency the
+product's `mix.exs` files do not declare SHALL take the new ref's `mix.lock`
+entry before `mix deps.update lagrange` and again before `mix deps.get`. The kernel's upgrade SHALL add the step to the
+product's `precommit` gate.
+
+#### Scenario: a restated pin fails and names the fix {#platform/FR-105/S1}
+- **WHEN** an umbrella app's `mix.exs` declares `ex_sandbox` by `github:` and two Lagrange packages declare it
+- **THEN** the finding names the file and line, `ex_sandbox`, both packages, the deleted line and `extra_applications`, and it blocks
+
+#### Scenario: a restated hex range is reported {#platform/FR-105/S2}
+- **WHEN** the product declares `jason` by a hex range that a Lagrange package also declares by a range
+- **THEN** the finding is reported and does not block
+
+#### Scenario: what does not reach the product is the product's {#platform/FR-105/S3}
+- **WHEN** the product declares a Lagrange package, a package's test-only dependency, a package's optional dependency and a dependency no package declares
+- **THEN** there is no finding
+
+#### Scenario: the bump stops before the pin {#platform/FR-105/S4}
+- **WHEN** the new ref's package pins a dependency the product also pins
+- **THEN** `mix lagrange.upgrade` exits non-zero, prints the finding, and the product's `mix.exs`, `mix.lock` and sources are unchanged
+
+#### Scenario: the bump gates the product {#platform/FR-105/S5}
+- **WHEN** the kernel's upgrade runs on a product whose `.gatehouse.exs` has a `precommit` list
+- **THEN** the list ends with the `restated deps` step, and a second run changes nothing
+
+#### Scenario: a pin move refreshes the product's lock {#platform/FR-105/S6}
+- **WHEN** the new ref's package pins a dependency at a ref other than the one the product's `mix.lock` holds
+- **THEN** `mix lagrange.upgrade` runs `mix deps.get` after `mix deps.update lagrange`, the lock holds the new ref, and the upgraders run against it
+
+#### Scenario: a dependency moved from hex to git keeps its children at Lagrange's versions {#platform/FR-105/S7}
+- **WHEN** the new ref's package takes a dependency by `git:` that the product's `mix.lock` holds from hex, and a hex child of it has a newer release than the one the new ref's `mix.lock` holds
+- **THEN** after `mix lagrange.upgrade` the product's `mix.lock` holds the dependency from git and the child at the new ref's version

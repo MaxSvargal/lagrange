@@ -51,8 +51,8 @@ defmodule LagrangeHost.Report do
           status == 0 or Enum.any?(items, &(&1.status == "fail")) ->
             items
 
-          reader_missing?(output) ->
-            items ++ [reader_missing(argv)]
+          reader_missing?(output, config.status) ->
+            items ++ [reader_missing(config.status)]
 
           true ->
             items ++
@@ -65,19 +65,19 @@ defmodule LagrangeHost.Report do
   end
 
   @doc """
-  Whether a host command's output says the status reader is not on the host,
+  Whether a host command's output says the status reader at `reader` is not on the host,
   as sudo words it (`deployment/FR-219`).
   """
-  @spec reader_missing?(String.t()) :: boolean()
-  def reader_missing?(output),
-    do: output =~ ~r/lagrange-status'?: (command )?not found|lagrange-status.*No such file/
-
-  @doc "The item that names the missing status reader `argv` runs."
-  @spec reader_missing([String.t()]) :: item()
-  def reader_missing(argv) do
-    path = Enum.find(argv, &String.ends_with?(&1, "lagrange-status"))
-    item("fail", "lagrange-status", "#{path} is not on the host", "mix host.converge")
+  @spec reader_missing?(String.t(), Path.t()) :: boolean()
+  def reader_missing?(output, reader) do
+    name = Regex.escape(Path.basename(reader))
+    output =~ ~r/#{name}'?: (command )?not found|#{name}.*No such file/
   end
+
+  @doc "The item that names the missing status reader at `reader`."
+  @spec reader_missing(Path.t()) :: item()
+  def reader_missing(reader),
+    do: item("fail", Path.basename(reader), "#{reader} is not on the host", "mix host.converge")
 
   @doc "Where a task's own command output goes: the terminal, or stderr under `--json`."
   @spec stream(keyword()) :: Enumerable.t() | Collectable.t()

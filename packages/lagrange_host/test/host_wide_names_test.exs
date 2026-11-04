@@ -1,5 +1,5 @@
 defmodule LagrangeHost.HostWideNamesTest do
-  @moduledoc "`deployment/FR-093/S3`: the host-wide rename converges to one set of units, twice."
+  @moduledoc "`deployment/FR-093/S3`, `deployment/FR-202/S15`: the host-wide names stay the owner's beside a guest's own, twice."
 
   use ExUnit.Case, async: true
 
@@ -10,7 +10,7 @@ defmodule LagrangeHost.HostWideNamesTest do
   describe "deployment/FR-093/S3" do
     @describetag scenario: "deployment/FR-093/S3"
 
-    @tag subject: "deployment/FR-093/S3"
+    @tag subject: ["deployment/FR-093/S3", "deployment/FR-202/S15"]
     test "the old units go, the old script names link, and a second converge changes nothing",
          %{tmp_dir: root} do
       File.mkdir_p!(Path.join(root, "ops/ansible"))

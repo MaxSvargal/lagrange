@@ -1,15 +1,18 @@
-- name: Base packages
-  ansible.builtin.import_tasks: base_packages.yml
-  tags: [base_packages]
+- name: The host's packages, updates, journal and masked services, which a guest leaves to the host owner
+  when: not lagrange_host_guest | bool
+  block:
+    - name: Base packages
+      ansible.builtin.import_tasks: base_packages.yml
+      tags: [base_packages]
 
-- name: Unattended updates
-  ansible.builtin.import_tasks: unattended_updates.yml
-  tags: [unattended_updates]
+    - name: Unattended updates
+      ansible.builtin.import_tasks: unattended_updates.yml
+      tags: [unattended_updates]
 
-- name: Journal
-  ansible.builtin.import_tasks: journal.yml
-  tags: [journal]
+    - name: Journal
+      ansible.builtin.import_tasks: journal.yml
+      tags: [journal]
 
-- name: Services the host does not need
-  ansible.builtin.import_tasks: masked_services.yml
-  tags: [masked_services]
+    - name: Services the host does not need
+      ansible.builtin.import_tasks: masked_services.yml
+      tags: [masked_services]

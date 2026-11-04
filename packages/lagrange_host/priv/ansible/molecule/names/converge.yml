@@ -22,3 +22,43 @@
       ansible.builtin.include_role:
         name: drift
         tasks_from: units.yml
+
+    - name: The playbook runner at the owner's pin
+      ansible.builtin.include_role:
+        name: drift
+        tasks_from: runner.yml
+      vars:
+        lagrange_drift_ansible_core: "2.18.6"
+
+- name: Converge a guest's names beside the owner's
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    lagrange_product: shop
+    lagrange_host_owner: demo
+    lagrange_default_slot_table: {b: {port_base: 4100, dist_port: 4380}}
+    lagrange_mise_data: /opt/shop/mise
+    lagrange_mise_config: /etc/shop/mise.toml
+  tasks:
+    - name: The guest's account helper
+      ansible.builtin.include_role:
+        name: toolchain
+        tasks_from: as.yml
+
+    - name: The guest's status reader
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: status.yml
+
+    - name: The guest's drift units
+      ansible.builtin.include_role:
+        name: drift
+        tasks_from: units.yml
+
+    - name: The owner's playbook runner, under a guest pin that differs
+      ansible.builtin.include_role:
+        name: drift
+        tasks_from: runner.yml
+      vars:
+        lagrange_drift_ansible_core: "2.17.0"

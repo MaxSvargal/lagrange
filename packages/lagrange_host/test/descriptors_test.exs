@@ -147,12 +147,15 @@ defmodule LagrangeHost.DescriptorsTest do
     end
   end
 
-  defp rendered(ctx) do
+  defp rendered(
+         ctx,
+         slots \\ ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000}, "b": {"port_base": 4100}}})
+       ) do
     dest = Path.join(ctx.dir, "shop-descriptors")
     defaults = "@" <> Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
 
     vars = [
-      ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000}, "b": {"port_base": 4100}}}),
+      slots,
       ~s({"lagrange_descriptor_units": ["#{@gateway}"]}),
       "lagrange_release_name=shop"
     ]
@@ -199,6 +202,22 @@ defmodule LagrangeHost.DescriptorsTest do
 
       assert ["shop@a.service", @gateway] =
                record |> File.read!() |> JSON.decode!() |> Enum.map(& &1["unit"])
+    end
+
+    @tag subject: "deployment/FR-220/S1"
+    test "a guest's reader, rendered outside the product loop, counts its own entry's slots",
+         ctx do
+      script =
+        rendered(
+          ctx,
+          ~s({"lagrange_host_owner": "demo", "lagrange_products": [{"name": "shop", "slots": {"c": {"port_base": 4200}}}]})
+        )
+
+      process(ctx, 5151, 85, 100)
+      active(ctx, [{"shop@c.service", 5151}])
+
+      assert {out, 1} = run_rendered(ctx, script, [])
+      assert out == "fail descriptors:shop@c.service 85 of 100 open (85%), at or above 80%\n"
     end
   end
 

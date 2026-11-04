@@ -19,9 +19,6 @@
   when: lagrange_sandbox_slice_current.content is defined
   ignore_errors: false
 
-- name: Swap
-  ansible.builtin.import_tasks: swap.yml
-
 - name: The memory sysctls
   ansible.builtin.import_tasks: sysctl_dropins.yml
   vars:
@@ -29,23 +26,12 @@
 
 - name: What the memory drop-ins hold now, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (['/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf', '/etc/systemd/user', '/etc/systemd/system/' ~ lagrange_product ~ '.slice.d/20-memory.conf', '/etc/systemd/system/system.slice.d/10-memory.conf'] + (lagrange_confinement_dropin_dirs | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_confinement_oom_dropins | map(attribute='dest') | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_pg_clusters | map(attribute='name') | map('regex_replace', '^', '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-') | map('regex_replace', '$', '.service.d/10-memory.conf') | list)) }}"
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (['/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf', '/etc/systemd/user', '/etc/systemd/system/' ~ lagrange_product ~ '.slice.d/20-memory.conf', '/etc/systemd/system/system.slice.d/10-memory.conf'] + ((lagrange_confinement_dropin_dirs + lagrange_confinement_machine_dropin_dirs) | map('regex_replace', '^', '/etc/systemd/system/') | list) + ((lagrange_confinement_oom_dropins + lagrange_confinement_machine_oom_dropins) | map(attribute='dest') | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_pg_clusters | map(attribute='name') | map('regex_replace', '^', '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-') | map('regex_replace', '$', '.service.d/10-memory.conf') | list)) }}"
   vars:
     lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
   register: lagrange_oom_files_now
   changed_when: false
   check_mode: false
-
-- name: Compressed swap in memory, ahead of the swap file
-  ansible.builtin.template:
-    src: product-zswap.conf.j2
-    dest: /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Apply zswap parameters
-  when: >-
-    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-zswap.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf') not in lagrange_oom_files_now.stdout_lines | default([])
 
 - name: Drop-in directories, written whether or not the units exist yet
   ansible.builtin.file:
@@ -82,21 +68,6 @@
   when: >-
     ('644:root:root:' ~ (lookup('ansible.builtin.file', item.src, rstrip=false) | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ item.dest) not in lagrange_oom_files_now.stdout_lines | default([])
 
-- name: Each cluster bounded inside its own cgroup
-  ansible.builtin.template:
-    src: postgresql-memory.conf.j2
-    dest: "/etc/systemd/system/postgresql@{{ lagrange_pg_version }}-{{ lagrange_cluster.name }}.service.d/10-memory.conf"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ lagrange_pg_clusters }}"
-  loop_control:
-    loop_var: lagrange_cluster
-    label: "{{ lagrange_cluster.name }}"
-  notify: [Reload systemd, Reload the serve account's user manager]
-  when: >-
-    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'postgresql-memory.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-' ~ lagrange_cluster.name ~ '.service.d/10-memory.conf') not in lagrange_oom_files_now.stdout_lines | default([])
-
 - name: The platform floor, shared by both release slots
   ansible.builtin.template:
     src: product.slice-20-memory.conf.j2
@@ -108,16 +79,8 @@
   when: >-
     ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product.slice-20-memory.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/' ~ lagrange_product ~ '.slice.d/20-memory.conf') not in lagrange_oom_files_now.stdout_lines | default([])
 
-- name: The slice that carries the sum of the floors
-  ansible.builtin.template:
-    src: system.slice-10-memory.conf.j2
-    dest: /etc/systemd/system/system.slice.d/10-memory.conf
-    owner: root
-    group: root
-    mode: "0644"
-  notify: [Reload systemd, Reload the serve account's user manager]
-  when: >-
-    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'system.slice-10-memory.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/systemd/system/system.slice.d/10-memory.conf') not in lagrange_oom_files_now.stdout_lines | default([])
+- name: The machine's swap and shared memory drop-ins
+  ansible.builtin.import_tasks: machine_memory.yml
 
 - name: Runtime directory of the serve account's user manager
   ansible.builtin.stat:
@@ -133,12 +96,6 @@
 
 - name: The cap on all sandboxes together, a unit of the serve account's user manager
   ansible.builtin.import_tasks: user_slice.yml
-
-- name: Enable systemd-oomd for memory pressure
-  ansible.builtin.systemd_service:
-    name: systemd-oomd
-    enabled: true
-    state: started
 
 - name: Apply the unit changes before the probe
   ansible.builtin.meta: flush_handlers

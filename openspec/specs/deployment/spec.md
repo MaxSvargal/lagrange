@@ -37,7 +37,8 @@ Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archi
 
 Provisioning MUST verify each kernel facility it arranged by probing for it
 afterwards, and MUST refuse to report a provisioned host when a probe fails.
-Re-running MUST change nothing.
+Re-running MUST change nothing. The units and fstab lines provisioning
+writes MUST load without a systemd warning.
 
 The facilities are cgroup v2 delegation, unprivileged user namespaces, and a
 lingering session for `systemd-run --user`. `ExSandbox.Mechanism.Beam` asks the
@@ -61,6 +62,14 @@ Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23
 - **WHEN** the provisioning run is executed a second time against a host it
   already provisioned
 - **THEN** it makes no change and reports success
+
+#### Scenario: systemd reloads a provisioned host without a warning {#deployment/FR-006/S3}
+
+- **WHEN** systemd reloads its units on a host provisioning converged,
+  including one an earlier provisioning run left
+- **THEN** no slice the run wrote asks for delegation, and no storage image's
+  fstab line asks for a filesystem check
+- **AND** a second run changes nothing
 
 ### Requirement: `deployment/FR-007` — what differs between the build and the run is resolved at run time
 
@@ -1491,3 +1500,155 @@ The host playbook SHALL render the provisioner role a product's name table holds
 
 - **WHEN** a product's own `roles.exs` sets the variable, or its inventory host sets it
 - **THEN** `extensions.yml` holds one key with the table's value, and the host variable outranks it
+
+### Requirement: `deployment/FR-200` — a deploy says whether its cutover failed
+
+`mix host.deploy` SHALL report the cutover apart from the checks after it. A failed cutover SHALL exit 1. A good cutover whose later check failed SHALL exit 3, name the failing check and tell the operator not to deploy again, because a second deploy moves `previous` off the release a rollback needs. Neither SHALL exit 0.
+
+#### Scenario: the cutover fails {#deployment/FR-200/S1}
+- **WHEN** `deploy.sh` exits non-zero
+- **THEN** the task prints `fail cutover`, raises saying the cutover failed, and exits 1
+
+#### Scenario: a later check fails {#deployment/FR-200/S2}
+- **WHEN** `deploy.sh` exits 0 and a status item fails
+- **THEN** the task prints `ok cutover` and a warning not to run `mix host.deploy` again, exits 3, and no item's next command is `mix host.deploy`
+
+#### Scenario: nothing fails, or nothing was started {#deployment/FR-200/S3}
+- **WHEN** every status item passes, or `--no-start` was given and an item fails
+- **THEN** the first exits 0 with `ok cutover`, and the second exits 1 with no cutover item and no warning
+
+### Requirement: `deployment/FR-201` — a restore refuses to generate a backup passphrase
+
+With backups on, a restore SHALL NOT generate a secret that encrypts stored copies. When such a secret's file is missing, the restore SHALL stop before generating anything and name each one missing. A secret already on the host SHALL NOT stop it, and a converge that is not a restore SHALL still generate them on a fresh host.
+
+#### Scenario: the escrow lacks passphrases {#deployment/FR-201/S1}
+- **WHEN** a restore reaches the backup secrets with the `PGBACKREST_CIPHER_PASS` and `RESTIC_PASSWORD` files missing
+- **THEN** it fails naming both, and no secret file is written
+
+#### Scenario: the passphrases are on the host {#deployment/FR-201/S2}
+- **WHEN** a restore reaches the backup secrets with every passphrase file present and an access key missing
+- **THEN** it does not refuse, and the access key is generated
+
+#### Scenario: a converge on a fresh host {#deployment/FR-201/S3}
+- **WHEN** a converge that is not a restore reaches the backup secrets with no file present
+- **THEN** it does not refuse, and every secret is generated
+
+### Requirement: `deployment/FR-211` — a host that holds backups refuses to generate a new passphrase
+
+With backups on, a converge SHALL NOT generate a secret that encrypts stored copies when the file that carries that secret to its tool is already on the host. `PGBACKREST_CIPHER_PASS` is carried by `pgbackrest.conf`, `RESTIC_PASSWORD` by the restic environment, and `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` by the rclone environment. The converge SHALL stop before any secret is generated and before any of those files is rewritten, name each secret and file, and point at the escrow or the restore page. A secret on the host, or one whose file is not on the host, SHALL NOT stop it, and `--check` SHALL NOT refuse.
+
+#### Scenario: a carrying file without its secret {#deployment/FR-211/S1}
+- **WHEN** a converge reaches the backup secrets with `pgbackrest.conf`, the restic environment or the rclone environment present and the matching secret file missing
+- **THEN** it fails naming that secret and file, the escrow and the restore page, no secret file is written, and the file is unchanged
+
+#### Scenario: the secrets are on the host {#deployment/FR-211/S2}
+- **WHEN** a converge reaches the backup secrets with all three files and every passphrase file present and an access key missing
+- **THEN** it does not refuse, the access key is generated, and each passphrase keeps its value
+
+#### Scenario: a fresh host {#deployment/FR-211/S3}
+- **WHEN** a converge reaches the backup secrets with a passphrase's file and its secret file both missing
+- **THEN** it does not refuse and that passphrase is generated, whichever other files exist
+
+#### Scenario: a check {#deployment/FR-211/S4}
+- **WHEN** `--check` reaches the backup secrets with a carrying file present and its secret file missing
+- **THEN** it does not refuse and writes nothing
+
+### Requirement: `deployment/FR-212` — a host that has converged refuses to replace a secret its data or logins depend on
+
+A row of `lagrange_generated_secrets` marked `irreplaceable` holds stored data or a login the host cannot reset by writing its file. When `lagrange_restore_env_file` exists and a marked row has no secret file, a converge that is not a restore SHALL stop before any secret is generated, after renamed files have been adopted, and name each secret and the environment file, the escrow and the restore page. An unmarked row, or one with `irreplaceable: false`, SHALL NOT stop it, a host without that file SHALL still generate, a restore SHALL NOT refuse here, and `--check` SHALL NOT refuse.
+
+#### Scenario: a marked secret is missing {#deployment/FR-212/S1}
+- **WHEN** a converge reaches the generated secrets with the release environment present and a marked row's file missing
+- **THEN** it fails naming that secret, the file, the escrow and the restore page, no secret file is written, and the environment is unchanged
+
+#### Scenario: a renamed file still counts as held {#deployment/FR-212/S2}
+- **WHEN** a marked row's file is missing and its former file under `lagrange_env_renames` exists
+- **THEN** the file is adopted, the converge does not refuse, and the row keeps the former value
+
+#### Scenario: only unmarked rows are missing {#deployment/FR-212/S3}
+- **WHEN** the release environment is present, every marked file is present and an unmarked file is missing
+- **THEN** it does not refuse, the unmarked secret is generated, and each marked secret keeps its value
+
+#### Scenario: a fresh host {#deployment/FR-212/S4}
+- **WHEN** a converge reaches the generated secrets with no release environment and no secret file
+- **THEN** it does not refuse and every secret is generated
+
+#### Scenario: a check {#deployment/FR-212/S5}
+- **WHEN** `--check` reaches the generated secrets with the release environment present and a marked file missing
+- **THEN** it does not refuse and writes nothing
+
+#### Scenario: a restore {#deployment/FR-212/S6}
+- **WHEN** a restore reaches the generated secrets with the environment it seeded present and a marked file the escrow lacks
+- **THEN** this refusal does not fire, and `lagrange_restore_required_secrets` stays the restore's guard
+
+### Requirement: `deployment/FR-219` — the host status and the probe name the gateway's state and a missing status reader
+
+`lagrange-status` SHALL print a `gateway` item naming the state of the
+unit `lagrange_gateway_unit` names, failing when that unit is not active
+or not installed, and `mix host.status` and `mix host.probe` SHALL report
+it with the unit's logs as the next step. When the host has no
+`lagrange-status`, both tasks SHALL report one failing `lagrange-status`
+item that names the reader's path and sends the operator to
+`mix host.converge`. A product without hosting SHALL get no gateway item.
+
+#### Scenario: the gateway's state is named, and a down gateway fails {#deployment/FR-219/S1}
+
+- **WHEN** the gateway unit is active, then failed
+- **THEN** the reader's `gateway` item is ok naming `active`, then fails naming `failed`
+- **AND** `mix host.status` reports the failing item with `mix host.logs` of the unit as its next step
+
+#### Scenario: host.status names a missing lagrange-status {#deployment/FR-219/S2}
+
+- **WHEN** the host answers that `/usr/local/bin/lagrange-status` is not found
+- **THEN** `mix host.status` reports a failing `lagrange-status` item naming that path
+- **AND** its next step is `mix host.converge`
+
+#### Scenario: host.probe reports the gateway and a missing lagrange-status {#deployment/FR-219/S3}
+
+- **WHEN** the probe runs on a host whose gateway is down, then on one without `lagrange-status`
+- **THEN** the probe reports the failing `gateway` item after the sandbox launch
+- **AND** on the second host it reports the failing `lagrange-status` item instead
+
+#### Scenario: only a product with hosting names a gateway unit {#deployment/FR-219/S4}
+
+- **WHEN** the host playbook is derived with and without the hosting extension
+- **THEN** only the first sets `lagrange_gateway_unit` to `ex-sandbox-gateway.service`
+
+### Requirement: `deployment/FR-220` — the descriptor reader and the host alert count each release slot
+
+`<product>-descriptors` SHALL count, beside the units an extension names,
+each of the product's release slot units, `<product>@<slot>.service`,
+while it is active. A slot at or above 80% of its soft open-files limit
+SHALL fail `mix host.probe`, and the host alert SHALL warn at 50% and turn
+critical at 80% for it as it does for an extension's unit.
+
+#### Scenario: the reader counts each release slot {#deployment/FR-220/S1}
+
+- **WHEN** the reader rendered for product `shop` with slots `a` and `b` runs while `shop@a.service` holds 85 of its 100 descriptors and `shop@b.service` is inactive
+- **THEN** it fails `descriptors:shop@a.service` naming 85 of 100, reports the extension's unit and leaves out the inactive slot
+- **AND** its record for the alert holds `shop@a.service`
+
+#### Scenario: the alert goes critical for a release slot {#deployment/FR-220/S2}
+
+- **WHEN** the record holds a release slot above 80% of its limit for two checks
+- **THEN** the host alert sends one critical message naming the slot's unit and its counts
+
+### Requirement: `deployment/FR-213` — a unit's descriptor headroom is watched
+
+The host SHALL count the open descriptors of the main process of each active unit an extension names against that process's soft open-files limit, and report counts only, never an environment or a file's contents. `mix host.probe` SHALL fail when a unit holds 80% of its limit or more and name the unit's logs as the next step. The host alert SHALL warn at 50% and turn critical at 80%. Hosting SHALL name its sandbox gateway, and a product without hosting SHALL name none.
+
+#### Scenario: a unit near its limit fails the probe {#deployment/FR-213/S1}
+- **WHEN** `mix host.probe` runs and an active named unit holds 80% or more of its soft limit
+- **THEN** it prints `fail descriptors:<unit>` with the open count, the limit and the percentage, and fails naming `mix host.logs <unit>`
+
+#### Scenario: headroom passes and an inactive unit is not counted {#deployment/FR-213/S2}
+- **WHEN** the reader runs with one named unit below 80% and another inactive
+- **THEN** it prints one `ok` line for the first, none for the second, and exits 0, and its record holds the same counts
+
+#### Scenario: only hosting names the gateway {#deployment/FR-213/S3}
+- **WHEN** the playbook is derived for a product that registers hosting, and for one that does not
+- **THEN** only the first one's `extensions.yml` sets `lagrange_descriptor_units`, to `ex-sandbox-gateway.service`
+
+#### Scenario: the alert warns before the probe fails {#deployment/FR-213/S4}
+- **WHEN** a named unit's count climbs past half its limit, then past 80%, then falls back
+- **THEN** the alert sends one warning, one critical escalation and one resolution, and ignores a record older than three minutes

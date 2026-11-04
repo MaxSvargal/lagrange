@@ -17,7 +17,6 @@ set -euo pipefail
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
-AS="${LAGRANGE_AS_PATH:-/usr/local/bin/lagrange-as}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 PUSH_TARGET=""
 HOST_SHA=""
@@ -80,12 +79,13 @@ trap 'rm -f \"\$bundle\"' EXIT
 cat >\"\$bundle\"
 chmod 0644 \"\$bundle\"
 . $LAGRANGE_ACCOUNTS_ENV
+AS=\"\${LAGRANGE_AS:-/usr/local/bin/lagrange-as}\"
 sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $BUILD_DIR
-[ -d $BUILD_DIR/.git ] || sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR init -q
-sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
-sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
-sudo -n $AS -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
-cd $BUILD_DIR && sudo -n $AS \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
+[ -d $BUILD_DIR/.git ] || sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR init -q
+sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
+sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
+sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
+cd $BUILD_DIR && sudo -n \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
 for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
 	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT \"\$dir/deploy.sh\" --host $sha $NO_START
 done
@@ -95,6 +95,8 @@ exit 1"
 fi
 
 [ "$(id -u)" -eq 0 ] || die "--host and --rollback run as root on the host"
+AS="$(sed -n 's/^LAGRANGE_AS=//p' "$LAGRANGE_ACCOUNTS_ENV" 2>/dev/null)"
+AS="${AS:-/usr/local/bin/lagrange-as}"
 [ -x "$AS" ] || die "$AS is missing; converge the host with --tags toolchain"
 BIN="$(host_bin)" || die "$BUILD_DIR holds no lagrange_host; deploy with --push"
 # shellcheck source=packages/lagrange_host/priv/bin/deploy-lock.sh
