@@ -35,15 +35,12 @@ what policy forbids them to do directly.
   and the MCP tools a run's model calls pass the reloaded actor, so the
   product's Ash policies decide. A forbidden action fails the step with the
   policy error, recorded on the step.
-- **A model proposes; a person commits.** An Ash action exposed to a model
-  as a tool that creates, updates or destroys runs only after an `ask` on
-  that step is approved by a person whom policy allows to run it. The
-  model's call becomes the ask's proposed input. Read actions run directly.
+- **A model proposes; a person commits** is deferred (design, Deferred):
+  a `:model` step with an `ask`, followed by an `{:action, ...}` step,
+  already runs a write only after a person approves, under policy.
 - **Every step names its actor.** The step record carries the actor
   reference and the action it ran, readable in `Flow.status/2` and the
   run's events.
-- **`ash_ai` is evaluated** against the engine's MCP server as the source
-  of action tools (design D4), not adopted in this change.
 
 ## Non-Goals
 
@@ -64,15 +61,14 @@ None.
 ### Modified Capabilities
 
 - `engine`: adds `engine/FR-554` (a run records and reloads its actor),
-  `engine/FR-555` (actions and tools run under that actor) and
-  `engine/FR-556` (a model's write waits for a person).
+  and `engine/FR-555` (actions and tools run under that actor).
 
 ## Impact
 
+`lagrange_kernel`: an `AshOban.ActorPersister` for its users.
 `lagrange_engine`: admission writes the actor reference; `scope_for/1`
-reloads it through a configured actor source; the action executor and MCP
-tool calls pass it; a verifier requires an ask on a flow with model-callable
-write tools; two fields on the step, `actor_ref` and `action_ref`. Runs
+reloads it through ash_oban's configured actor persister; the action
+executor and MCP tool calls pass it; two fields on the step, `actor_ref` and `action_ref`. Runs
 admitted before the change keep a `nil` actor and behave as today. No
 product change is required; a product that wants person policies inside
 flows starts admitting runs with an actor.
@@ -82,5 +78,5 @@ flows starts admitting runs with an actor.
 - Axonn: `apps/axonn/lib/axonn/studio/parked_run.ex` has the person's scope at admission and keeps only the tenant and the locale, so a design run cannot act as its owner.
 - RESHER: approval routes and document chains run posting and approval actions whose policies depend on the person; an assistant may draft a document but never post it.
 
-Cost: one actor reference on the run, one reload, two call sites passing the actor, one verifier for write tools, two step fields.
+Cost: one actor reference on the run, one reload, two call sites passing the actor, two step fields.
 Escape hatch: a product admits a run with `actor: :platform` and keeps today's tenant-only behaviour for that flow.

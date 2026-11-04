@@ -80,7 +80,7 @@ defmodule LagrangeHosting.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_oban, "~> 0.4"},
+      {:ash_oban, "~> 0.10"},
       {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
