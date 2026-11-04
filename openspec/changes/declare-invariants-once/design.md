@@ -104,8 +104,8 @@ module) holds because `Lagrange.Config` is that module.
 
 `Lagrange.Resource.Test.Invariants` goes in `lagrange_resource`'s test
 support next to `Lagrange.Resource.Test.Transitions`.
-`ship-conformance-kits-with-dsl-packages` moves both to a product-reachable
-home; this change does not pre-empt it. `testing/FR-1009/S1` observes
+`ship-conformance-kits-with-dsl-packages` moves the transitions kit to
+`test_kit/`, a product-reachable home; this kit goes beside it there. `testing/FR-1009/S1` observes
 "deleting the change makes it fail" without a mutant: its test declares a
 fixture resource whose extension list adds a test-only transformer, run
 after the invariants transformer, that removes the attached change, and
