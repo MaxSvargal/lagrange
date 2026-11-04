@@ -75,6 +75,25 @@ defmodule LagrangeHostTest do
     end
   end
 
+  describe "deployment/FR-209/S7: the status reader comes from the product's data" do
+    @describetag scenario: "deployment/FR-209/S7"
+
+    @tag subject: "deployment/FR-209/S7"
+    test "an owner reads lagrange-status, a guest its own reader", %{tmp_dir: root} do
+      assert LagrangeHost.host_command(product(root), :status) == [
+               "sudo",
+               "/usr/local/bin/lagrange-status"
+             ]
+
+      put(root, "ops/host.exs", inspect(%{release: "shop", status: "/usr/local/bin/shop-status"}))
+
+      assert LagrangeHost.host_command(LagrangeHost.load(root), :status) == [
+               "sudo",
+               "/usr/local/bin/shop-status"
+             ]
+    end
+  end
+
   describe "load/1" do
     test "a host.exs without a release is refused", %{tmp_dir: root} do
       put(root, "ops/host.exs", "%{}")

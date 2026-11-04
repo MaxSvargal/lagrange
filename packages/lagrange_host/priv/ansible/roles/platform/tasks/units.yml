@@ -117,5 +117,5 @@
 - name: Read-back, a release is installed
   ansible.builtin.assert:
     that: lagrange_units_release.stat.exists
-    fail_msg: no release at {{ lagrange_release_bin }}; the units are installed but cannot start
+    fail_msg: no release at {{ lagrange_release_bin }}; the units are installed but cannot start. Run `mix host.deploy --no-start`, then converge again
     quiet: true
