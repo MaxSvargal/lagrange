@@ -66,7 +66,7 @@ How a person signs in to the product (`accounts/FR-059`).
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`methods`](#sign_in-methods){: #sign_in-methods } | `list(:password \| :passkey \| :magic_link)` | `[:password, :passkey, :magic_link]` | The sign-in methods offered; the rest answer as unknown paths and refuse. |
+| [`methods`](#sign_in-methods){: #sign_in-methods } | `list(:password \| :passkey \| :magic_link)` | `[:password, :passkey]` | The sign-in methods offered; the rest answer as unknown paths and refuse. `:magic_link` is accepted and ignored: the platform has no magic-link sign-in. |
 | [`registration`](#sign_in-registration){: #sign_in-registration } | `:open \| :invitation` | `:open` | `:invitation` admits only a person a pending invitation names. |
 
 

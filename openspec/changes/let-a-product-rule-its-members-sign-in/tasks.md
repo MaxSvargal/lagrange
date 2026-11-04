@@ -24,9 +24,9 @@
 ## 3. Sessions
 
 - [ ] 3.1 Record the person's last request on the session and end it past `idle_after/1` in the session plug and LiveView mount; verify `accounts/FR-062/S1` and `S2`; oracle: a heartbeat-only LiveView ends after the limit.
-  Deferred: the last request must be kept on the server, not in the session cookie: a LiveView event cannot write the cookie, so a person working only in a LiveView would read as idle at their next request. That store is the one 4.3 adds for listing sessions; 3.1 lands with it. `idle_after/1` is not on the authority until then.
+  Deferred: needs the server-side sessions resource (4.3), a tenant-scoped record of each bound session with its last request. A LiveView event cannot write the session cookie, so the last request cannot live there; `idle_after/1` joins the authority with it.
 - [ ] 3.2 Emit `[:lagrange, :accounts, :binding, :ended]` with its reason from `Lagrange.Accounts.Telemetry`; verify `accounts/FR-063/S1`.
-  Deferred: `accounts/FR-063/S1` ends a binding for idleness, which waits for 3.1. The event is emitted for a sign-out, a switch and a product refusal.
+  Deferred: needs the server-side sessions resource, through 3.1: `accounts/FR-063/S1` ends a binding for idleness. The event is already emitted for a sign-out, a switch and a product refusal.
   Fault-injection: the sign-out emits no end; then the switch names the organization it moves to; then the product refusal emits no end; then a non-member's refusal emits one.
   Caught-by: binding_journal_test.exs "a sign-out ends the binding", "a switch ends the binding it leaves", "a product refusal ends the binding", "a person of another organization ends no binding there".
 
@@ -36,9 +36,9 @@
   Fault-injection: an unknown address is told "No account uses that address."; then an unknown address gets another status.
   Caught-by: sign_in_refusal_test.exs "an unknown address and a wrong password answer alike" (both).
 - [ ] 4.2 Make `change_password` end the person's other sessions and keep the caller's, instead of `log_out_everywhere`; verify `accounts/FR-065/S1` and `S2`; oracle: today's action, which ends the caller's session too, fails S1.
-  Deferred: the action ends sessions through the `log_out_everywhere` add-on, which has no notion of the caller's token; keeping it means passing the caller's token into the action and revoking the rest by hand, and no web page changes a password yet (only the reset), so nothing can prove S1 end to end in this run. It lands with the password change page.
+  Deferred: needs the server-side sessions resource, to tell the caller's session from the others; today `log_out_everywhere` revokes every token with no notion of the caller's, and no web page changes a password yet.
 - [ ] 4.3 Record the last request on each bound session; add the list and end actions scoped to the organization, with the access model deciding who manages; close the ended session's live pages through the `accounts/FR-053` path; verify `accounts/FR-066/S1`..`S3`; oracle: a list filtered by person instead of by binding shows P's O2 session and fails S3.
-  Deferred: a new tenant-scoped resource for bound sessions, its migration, the access-model question and the live-page close, with 3.1 on top of it; more than this run can finish and prove. It is the next step of this change.
+  Deferred: this task is the server-side sessions resource itself (record, migration, list and end actions under the access model, live-page close); more than this run could finish and prove. 3.1, 3.2 and 4.2 wait on it.
 
 ## 5. Gates
 

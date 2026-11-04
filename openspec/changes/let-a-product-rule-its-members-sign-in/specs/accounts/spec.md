@@ -3,10 +3,9 @@
 ### Requirement: `accounts/FR-059` — a product lists the sign-in methods it offers, and the rest are off
 
 A product declaration MAY list its sign-in methods (`:password`,
-`:passkey`, `:magic_link`) and whether a person may register without an
-invitation. A method not listed SHALL be unreachable on every surface:
+`:passkey`) and whether a person may register without an invitation. A method not listed SHALL be unreachable on every surface:
 its routes SHALL answer as an unknown path does, and its actions SHALL
-refuse. With no list, all three methods and registration SHALL stay on.
+refuse. With no list, both methods and registration SHALL stay on.
 
 #### Scenario: an unlisted passkey cannot start a session {#accounts/FR-059/S1}
 - **GIVEN** a product that lists only `:password`
@@ -15,8 +14,8 @@ refuse. With no list, all three methods and registration SHALL stay on.
 
 #### Scenario: no list keeps every method on {#accounts/FR-059/S2}
 - **GIVEN** a product that lists no sign-in methods
-- **WHEN** a person signs in with a magic link
-- **THEN** a session starts as it does today
+- **WHEN** a person signs in with a password, and the passkey sign-in route is asked for a challenge
+- **THEN** a session starts as it does today, and the passkey route answers as it does today
 
 #### Scenario: closed registration still admits an invited person {#accounts/FR-059/S3}
 - **GIVEN** a product that does not allow registration without an invitation

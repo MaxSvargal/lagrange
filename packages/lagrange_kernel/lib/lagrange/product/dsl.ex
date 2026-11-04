@@ -36,8 +36,10 @@ defmodule Lagrange.Product.Dsl do
     schema: [
       methods: [
         type: {:list, {:one_of, [:password, :passkey, :magic_link]}},
-        default: [:password, :passkey, :magic_link],
-        doc: "The sign-in methods offered; the rest answer as unknown paths and refuse."
+        default: [:password, :passkey],
+        doc:
+          "The sign-in methods offered; the rest answer as unknown paths and refuse. " <>
+            "`:magic_link` is accepted and ignored: the platform has no magic-link sign-in."
       ],
       registration: [
         type: {:one_of, [:open, :invitation]},

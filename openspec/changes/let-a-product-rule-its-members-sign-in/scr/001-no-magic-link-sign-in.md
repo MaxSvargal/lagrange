@@ -1,5 +1,8 @@
 # SCR-001: the platform has no magic-link sign-in to keep on or switch off
 
+Status: accepted by the orchestrator as reviewer, 2026-11-05. Applied to
+`specs/accounts/spec.md`; `contract.yaml` lists no `:magic_link`.
+
 ## Trigger
 
 Signature: contradiction

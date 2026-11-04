@@ -30,7 +30,7 @@ defmodule Lagrange.Accounts.SignInDeclarationTest do
     with_config(:lagrange_kernel, product: Lagrange.Platform.Test.FixtureProduct)
     {user, password} = Generators.Accounts.confirmed_user()
 
-    assert Enum.all?([:password, :passkey, :magic_link], &SignIn.method?/1)
+    assert Enum.all?([:password, :passkey], &SignIn.method?/1)
     assert SignIn.open_registration?()
 
     strategy = AshAuthentication.Info.strategy!(User, :password)
@@ -47,7 +47,6 @@ defmodule Lagrange.Accounts.SignInDeclarationTest do
 
     assert SignIn.method?(:password)
     refute SignIn.method?(:passkey)
-    refute SignIn.method?(:magic_link)
     refute SignIn.open_registration?()
   end
 end

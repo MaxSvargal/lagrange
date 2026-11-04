@@ -1,7 +1,7 @@
 ## Why
 
 Sign-in is the platform's: one set of rules for every product. A person
-signs in with a password, a passkey or a magic link, a session lives as
+signs in with a password or a passkey, a session lives as
 long as the platform says, and a password is judged only for its length
 (`accounts/FR-033`). An operator can lock one user (`accounts/FR-022`),
 attempts are held back (`accounts/FR-049`), and
@@ -18,8 +18,7 @@ organization that the platform cannot express today:
   still let in.
 
 A product can build these screens itself, but every platform path that
-reaches a session around them defeats them: a passkey or a magic link
-skips the password policy and the forced change, and self-registration
+reaches a session around them defeats them: a passkey skips the password policy and the forced change, and self-registration
 skips invitation-only admission. Those paths must be switchable off by
 the product. The rule this protects is the one the platform may refuse
 for: a hole in access.
@@ -27,8 +26,8 @@ for: a hole in access.
 ## What Changes
 
 - **A `sign_in` section in the product declaration.** It lists the
-  sign-in methods the product offers (`:password`, `:passkey`,
-  `:magic_link`) and whether anyone may register. A method not listed is
+  sign-in methods the product offers (`:password`, `:passkey`) and
+  whether anyone may register. A method not listed is
   off on every surface: its routes answer as for an unknown path, and its
   actions refuse.
 - **Sign-in rules on the product's authority.** The authority of

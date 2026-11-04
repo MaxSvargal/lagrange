@@ -5,9 +5,11 @@ defmodule Lagrange.Accounts.SignIn do
   anyone may register.
   """
 
-  @methods [:password, :passkey, :magic_link]
+  @methods [:password, :passkey]
 
-  @doc "Is `method` (`:password`, `:passkey` or `:magic_link`) on for the configured product?"
+  # `:magic_link` may be listed and is ignored: the platform has no
+  # magic-link sign-in (SCR-001 of let-a-product-rule-its-members-sign-in).
+  @doc "Is `method` (`:password` or `:passkey`) on for the configured product?"
   @spec method?(atom()) :: boolean()
   def method?(method),
     do: method in (Lagrange.Config.product_fact([:sign_in], :methods) || @methods)
