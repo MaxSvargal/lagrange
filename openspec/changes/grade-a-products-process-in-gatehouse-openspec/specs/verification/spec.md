@@ -21,12 +21,16 @@ keys. A key that no setting names and that carries content SHALL still exit 3.
 ### Requirement: `verification/FR-992` — creep is graded without a runner's snapshot
 
 When a change has no `.baseline.json`, the grader SHALL take the baseline
-from the derived snapshot at the base ref, read through git, and SHALL
-grade scope creep against it.
+from the derived snapshot at the base ref, read through git at the path
+the `snapshot:` setting names, and SHALL grade scope creep against it.
 
 #### Scenario: creep against the base ref {#verification/FR-992/S1}
 - **WHEN** no `.baseline.json` exists and the DSL holds an attribute that neither the base ref's snapshot nor the contract declares
 - **THEN** the grader exits 2 and names the attribute
+
+#### Scenario: a product's snapshot path is read {#verification/FR-992/S2}
+- **WHEN** `snapshot:` names a per-domain file and no `.baseline.json` exists
+- **THEN** the grader reads the baseline from that file at the base ref, and exits 0 when the DSL adds nothing beyond it and the contract
 
 ### Requirement: `verification/FR-993` — remaining work passes the commit gate
 

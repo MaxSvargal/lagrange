@@ -35,18 +35,22 @@ Depends on: `keep-one-copy-of-the-tooling`.
   the base ref. This lets a gate grade creep, not only a runner.
 - A gate mode passes exit 1 (remaining work) and still blocks exits 2 and 3.
   `precommit` runs this mode, and `prepush` runs the strict one.
-- A product's own process rules, such as RESHER's dash ban and its
-  restricted paths, stay `source_rules:` modules. Nothing new is needed for
-  them.
-- RESHER's fault-injection records move to the `Gatehouse.OpenSpec.MutationRecorder`
-  format (`mutation_recorder.ex:5`). No new requirement is needed for this.
+- The base-ref snapshot's path is a setting, so either snapshot layout in
+  use today is read.
+- A product's own process rules, such as a punctuation ban or restricted
+  paths, stay `source_rules:` modules. Nothing new is needed for them.
+- A product's fault-injection records move to the
+  `Gatehouse.OpenSpec.MutationRecorder` format (`mutation_recorder.ex:5`).
+  No new requirement is needed for this.
 
 ## Non-Goals
 
 - Moving axonn's tasks. `keep-one-copy-of-the-tooling` owns that.
 - A grader with no Ash dependency. The grader stays in `gatehouse_openspec`,
   as that change's design says (line 51).
-- Choosing between the two derived snapshot layouts. That is an open question.
+- Choosing one derived snapshot layout for every product. The path is a
+  setting until a product needs the other one gone.
+- Grading a product's coverage registry. It stays a product step.
 
 ## Capabilities
 
@@ -63,9 +67,10 @@ None.
 ## Impact
 
 - `packages/gatehouse_openspec`: the moved verify task gains a `keys:`
-  setting, a base-ref fallback and `--allow-remaining`.
-- Products: RESHER deletes about 2,260 lines of `tools/gates` and
-  `tools/mix/tasks` once it runs on Lagrange. axonn sees no behaviour change.
+  setting, a `snapshot:` setting, a base-ref fallback and
+  `--allow-remaining`.
+- Products: the second product deletes its copy of the grader once it
+  runs on Lagrange (see Why). axonn sees no behaviour change.
 
 ## Consumers
 

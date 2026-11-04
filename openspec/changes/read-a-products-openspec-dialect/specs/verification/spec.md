@@ -12,7 +12,7 @@ and the test reader SHALL take test keys from the tags `tests: [key_tags:]`
 names. With neither setting, they SHALL read as before.
 
 #### Scenario: a bare id is a requirement {#verification/FR-999/S1}
-- **WHEN** a spec holds `### Requirement: process-waits/FR-001 Title` and a second spec claims `process-waits/FR-001`
+- **WHEN** a spec holds `### Requirement: orders/FR-001 Title` and a second spec claims `orders/FR-001`
 - **THEN** `Gatehouse.OpenSpec.Ids` reports the id claimed twice
 
 #### Scenario: a mapped status is read {#verification/FR-999/S2}
@@ -20,7 +20,7 @@ names. With neither setting, they SHALL read as before.
 - **THEN** `Gatehouse.OpenSpec.Status` reads the change as `draft`
 
 #### Scenario: a named tag keys a test {#verification/FR-999/S3}
-- **WHEN** `key_tags: [:criterion]` is set and a test holds `@tag criterion: "process-waits/FR-001/S1"`
+- **WHEN** `key_tags: [:criterion]` is set and a test holds `@tag criterion: "orders/FR-001/S1"`
 - **THEN** `ScenarioLinks` counts that scenario as linked
 
 ### Requirement: `verification/FR-1000` — the schema link keeps a product's schemas
@@ -30,8 +30,8 @@ names. With neither setting, they SHALL read as before.
 shipped schema the directory does not hold at `openspec/schemas/<name>`.
 
 #### Scenario: a product schema stays {#verification/FR-1000/S1}
-- **WHEN** `openspec/schemas/resher/` is a directory and `mix gatehouse.openspec.check` runs
-- **THEN** `openspec/schemas/resher/` is unchanged, the shipped schemas are linked beside it, and the checks run
+- **WHEN** `openspec/schemas/` is a directory holding a product schema `openspec/schemas/product/`, and `mix gatehouse.openspec.check` runs
+- **THEN** `openspec/schemas/product/` is unchanged, the shipped schemas are linked beside it, and the checks run
 
 ### Requirement: `verification/FR-1001` — a check that read nothing is not green
 

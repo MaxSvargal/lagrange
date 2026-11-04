@@ -49,14 +49,18 @@ read nothing.
 
 ## Non-Goals
 
-- A RESHER-specific vocabulary in the package. Every setting is generic: a
+- A product-specific vocabulary in the package. Every setting is generic: a
   key map, a tag list, a word pattern.
-- Rewriting RESHER's tree, or a codemod for it.
-- A product's own process rules, such as RESHER's dash ban or its clean-room
-  check. They stay `source_rules:` modules and product steps.
-- Moving RESHER's UI reachability gate (`resher.ui.reachability`) into
-  `gatehouse`. It is generic to any Ash and LiveView product, and a candidate
-  once a second product asks for it.
+- Rewriting a product's tree, or a codemod for it.
+- A product's own process rules, such as a punctuation ban or a source
+  provenance check. They stay `source_rules:` modules and product steps.
+- Moving a product's UI reachability gate into `gatehouse`. It is generic
+  to any Ash and LiveView product, and a candidate once a second product
+  asks for it.
+- A check that a ceiling row was raised by hand. `testing/FR-059/S5` keeps
+  raises unchecked; a product that wants that rule keeps its own step.
+- A protected-paths step. It is `verification/FR-1003` in
+  `grade-what-an-agent-changed`.
 
 ## Capabilities
 
