@@ -18,8 +18,8 @@ dead Lagrange.Platform.Release.rollback/2
 dead Lagrange.Platform.Supervisor.start_link/1
 dead Lagrange.Platform.Test.queues/0
 dead Lagrange.Platform.Test.surface/0
-dead Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
 dead Mix.Tasks.Lagrange.Host.Playbook.findings/1
+option authority
 option challenge_resource
 option event_sinks
 option passkey_resource
@@ -232,6 +232,7 @@ test-only Lagrange.Metering.Bounds.retention_ms/0
 test-only Lagrange.Metering.Workers.MeteringWriter.events/0
 test-only Lagrange.Metering.meters/0
 test-only Lagrange.Platform.Drain.start_link/1
+test-only Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0
 test-only Lagrange.Platform.TestSupport.Generators.Tenancy.tenant/1
 test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
 test-only Lagrange.Product.Wiring.findings/1

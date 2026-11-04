@@ -47,6 +47,7 @@ Who the product is to the people it serves.
 | [`currency`](#identity-currency){: #identity-currency .spark-required} | `atom` |  | The default currency, as `:usd`. |
 | [`theme`](#identity-theme){: #identity-theme } | `atom` |  | The theme the product's pages render in. |
 | [`home`](#identity-home){: #identity-home } | `String.t` | `"/"` | Where a person lands after picking, joining or creating an organization. |
+| [`authority`](#identity-authority){: #identity-authority } | `module` |  | A `Lagrange.Accounts.Authority` the platform's member actions also ask (`accounts/FR-056`). |
 
 
 

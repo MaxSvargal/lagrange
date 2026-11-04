@@ -21,7 +21,12 @@ defmodule Lagrange.Product.Dsl do
         default: "/",
         doc: "Where a person lands after picking, joining or creating an organization."
       ],
-      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."]
+      currency: [type: :atom, required: true, doc: "The default currency, as `:usd`."],
+      authority: [
+        type: {:behaviour, Lagrange.Accounts.Authority},
+        doc:
+          "A `Lagrange.Accounts.Authority` the platform's member actions also ask (`accounts/FR-056`)."
+      ]
     ]
   }
 

@@ -74,7 +74,10 @@ defmodule Lagrange.Accounts.User do
     # never `action_type(:read)`, and placed before the read policy. A refused
     # actor falls through to `id == ^actor(:id)` and gets nothing.
     bypass action(:for_shared_organization) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     # A person changes their own language and nobody else's. By action, not

@@ -42,7 +42,10 @@ defmodule Lagrange.Accounts.Membership do
     # reads. A non-member falls through to `user_id == ^actor(:id)` and gets
     # nothing.
     bypass action(:roster_for_tenant) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action_type(:read) do
@@ -54,7 +57,10 @@ defmodule Lagrange.Accounts.Membership do
     # `action(:withdraw)`, not `action_type(:destroy)`: a later destroy must
     # not silently inherit this authorization.
     policy action(:withdraw) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsMemberOfMembershipsOrganization)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsMemberOfMembershipsOrganization}
+      )
     end
   end
 

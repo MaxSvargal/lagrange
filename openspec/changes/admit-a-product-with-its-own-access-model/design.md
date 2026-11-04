@@ -51,6 +51,27 @@ Spark's own option type. Spark checks only that the value is a module; a
 module missing `allow?/4` raises at the call, which refuses (D4), and a
 missing `granted/3` raises inside the grant, which rolls it back.
 
+### D10. Choices made while building
+
+- The authority is read with `Lagrange.Config.product_fact/2` on each
+  call, not from the cached declaration, so the configured product
+  answers and a test can switch it.
+- `target` is the row for a row action (the `Membership` for `:withdraw`,
+  the `EmailDomainClaim` for `:set_joining` and `:release`) and the
+  resource module for a create or a read. The module tells `:for_tenant`
+  on `Event` apart from `:for_tenant` on `EmailDomainClaim`.
+- A read the authority refuses falls through to the resource's existing
+  filters (a person still reads their own rows), and a refused member sees
+  nothing of the organization's side.
+- `:grant` upserts, so `granted/3` may be called again for a membership
+  that already exists; the product writes its role as an upsert.
+- How a grant came is passed in the action context as `granted_via`
+  (`:creation`, `:invitation`, `:domain`); a grant without it, such as an
+  operator's, is `:platform`.
+- A failing `granted/3` during organization creation rolls the grant back
+  and leaves the organization `:provisioning`, which the existing
+  creation flow already repairs or reports.
+
 ## Reuse record
 
 - `Lagrange.Accounts.Checks.ActorIsOrganizationMember`,

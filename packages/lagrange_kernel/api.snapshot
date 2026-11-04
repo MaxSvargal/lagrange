@@ -1,4 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Accounts.Authority.allow?/4
+callback Lagrange.Accounts.Authority.granted/3
 callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
@@ -41,6 +43,7 @@ dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option extensions.leaves_out
 dsl Lagrange.Product.Dsl option guidance.kind.name
+dsl Lagrange.Product.Dsl option identity.authority
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
 dsl Lagrange.Product.Dsl option identity.name
@@ -478,6 +481,7 @@ fun Mix.Tasks.Lagrange.Headless.headless/1
 fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
 module Lagrange.Accounts.ApiToken
+module Lagrange.Accounts.Authority
 module Lagrange.Accounts.Binding
 module Lagrange.Accounts.ConfirmationLinkHandoff
 module Lagrange.Accounts.ConfirmationResend
