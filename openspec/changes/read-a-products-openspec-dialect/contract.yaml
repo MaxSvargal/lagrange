@@ -10,9 +10,6 @@ scenarios:
   - id: verification/FR-999/S1
     test: test/gatehouse/open_spec/ids_dialect_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-999/S2
-    test: test/gatehouse/open_spec/status_dialect_test.exs
-    app: gatehouse_openspec
   - id: verification/FR-999/S3
     test: test/gatehouse/open_spec/scenario_links_dialect_test.exs
     app: gatehouse_openspec

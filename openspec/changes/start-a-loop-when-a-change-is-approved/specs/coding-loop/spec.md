@@ -21,8 +21,7 @@ the commit it was read from.
 - **THEN** it starts B and not C, and `status` lists C as waiting on B
 
 #### Scenario: a critical change {#coding-loop/FR-015/S3}
-- **GIVEN** a product whose dialect maps status to `x-status`
-- **WHEN** the base holds a change with `x-status: approved` and `blast_radius: critical` and no open dependency
+- **WHEN** the base holds a change with `status: approved` and `blast_radius: critical` and no open dependency
 - **THEN** the watch starts its loop
 
 ### Requirement: `coding-loop/FR-016` — locks from the contracts bound what runs side by side
