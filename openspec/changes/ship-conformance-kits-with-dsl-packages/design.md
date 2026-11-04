@@ -48,7 +48,24 @@ itself.
 
 A product adopting the laws suite starts with every unwalked domain on its
 ceiling and lowers it; the same shape as the hand-written count of
-`testing/FR-011`.
+`testing/FR-011`. The row is report-only (`testing/FR-059`): over it the
+step ends `warned`. When `give-every-ratchet-an-owner-and-an-end` lands,
+the row takes a declared kind with its owner and headroom like every
+other limit row; this change adds no rule of its own for it.
+
+### D5. The report lives in the test form check
+
+The form check already classifies every test file of an app, so it knows
+which files are laws suites and which domains they walk. Putting the
+report in `mix openspec.check` would make that check load the app's
+modules to ask the kits. Rejected.
+
+### D6. Tenant isolation stays its own entry point
+
+`LagrangeTestKit.TenantIsolation.assert_isolated/2` proves one property
+over all of a domain's isolated resources at once, and a product calls it
+once per domain. As a law kit it would emit one law per resource for the
+same call. It is kept as it is; see proposal.md, Non-Goals.
 
 ## Reuse record
 
@@ -71,9 +88,13 @@ ceiling and lowers it; the same shape as the hand-written count of
 - [Two entry points to one kit] → the old `use` is an alias of the laws
   path for one kit, so both derive the same tests with the same keys.
 
+## Enforcement
+
+Laws are ordinary ExUnit tests registered at compile time by
+`use LagrangeTestKit.Laws`, so `mix test` runs them in every gate that
+runs tests. Kit discovery is by behaviour, so a kit cannot be left out of
+a configuration. The coverage report is a step of the test form check.
+
 ## Open Questions
 
-- Should tenant isolation become a registered kit in this change, so one
-  laws suite also proves isolation?
-- Does the coverage report belong in `mix openspec.check` or in the test
-  form check? This draft puts it in the form check.
+None.

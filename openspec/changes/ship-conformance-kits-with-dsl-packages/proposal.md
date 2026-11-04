@@ -58,6 +58,9 @@ contract each is a sixth, seventh, eighth entry point.
 
 ## Non-Goals
 
+- Registering tenant isolation as a law kit. `LagrangeTestKit.TenantIsolation`
+  keeps its own entry point; it walks domains already and proves a
+  property of the domain, not of one declaration.
 - Rewriting the port conformance, surface or examples kits. They keep
   their entry points; registering them as law kits is later work, one kit
   per change.

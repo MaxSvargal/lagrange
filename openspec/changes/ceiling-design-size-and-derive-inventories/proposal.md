@@ -21,7 +21,8 @@ Lagrange already generates tables from source between markers:
 `Gatehouse.Codemap` writes the codemap (`testing/FR-301`). Nothing lets a
 design use the same mechanism for an inventory.
 
-Depends on: none.
+Depends on: `stop-the-gates-reporting-green`, for the `warned` outcome a
+design over its limit ends with.
 
 ## What Changes
 
@@ -29,6 +30,9 @@ Depends on: none.
   `design.md` against a `design_bytes:` limit. It reports and never fails,
   as `testing/FR-059` requires. One limit covers every design, because a
   design's file goes away when its change is archived.
+  `mix gatehouse_openspec.install` writes `design_bytes: 49_152` (48 KB), a quarter
+  above Lagrange's largest open design, so the first new design does not
+  overflow a limit set at today's measure.
 - Bytes inside a generated region do not count toward the limit.
 - A design may hold `<!-- inventory:start source=<name> -->` regions.
   `mix gatehouse.openspec.inventory` fills each region from a source module
@@ -38,10 +42,13 @@ Depends on: none.
 
 ## Non-Goals
 
-- A failing ceiling. `specify-the-core-before-more-tooling` hardens living
-  spec bytes. A design is a working file, so its limit stays a report.
-- Deciding which inventories RESHER derives. RESHER chooses its sources.
-- Trimming RESHER's existing designs. That is RESHER's own change.
+- A failing ceiling. Living spec bytes stay report-only under
+  `testing/FR-059`, and `specify-the-core-before-more-tooling` keeps them
+  so (`testing/FR-932`) while freezing the tooling specs by requirement
+  count. A design is a working file, so its limit stays a report too.
+- Deciding which inventories a product derives. The product chooses its
+  sources.
+- Trimming a product's existing designs. That is the product's own change.
 
 ## Capabilities
 

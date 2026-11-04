@@ -3,6 +3,8 @@
 - [ ] 1.1 Give `Bookkeeping` the row parser with owner and until, and the kinds table; verify `testing/FR-929/S1`, `S2` and `S3`; oracle: a row dated yesterday fails, and one dated tomorrow passes.
 - [ ] 1.2 Move `memory`, `compile_connected`, `boundary_opt_outs` and `old_names` onto it; verify `testing/FR-930/S1` over each, and `mix prepush`.
 - [ ] 1.3 Move the write path into `Bookkeeping`; verify `testing/FR-930/S2`.
+- [ ] 1.4 Give the kinds table an owner per file and `headroom:` or `ratchet: :down` per limit kind, and make a lowering write keep the headroom; verify `testing/FR-930/S3`; oracle: a limit kind with neither fails, and a write never raises a row.
+- [ ] 1.5 End a reported overflow's step `warned`, and fail an expired or ownerless debt row; verify `testing/FR-059/S1`, `S2`, `S4` and `S6`; oracle: a limit overflow alone leaves the gate passing.
 
 ## 2. Migrate
 

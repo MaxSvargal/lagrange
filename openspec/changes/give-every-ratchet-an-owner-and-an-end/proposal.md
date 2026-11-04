@@ -8,6 +8,8 @@ Depends on: `stop-the-gates-reporting-green` for the `warned` outcome and the de
 
 - **A debt row carries an owner and an end date.** The gate fails after the date. **BREAKING** for each repo holding debt rows, with a migration writing today's owner and a first date.
 - **A limit stays dateless.** Size budgets such as complexity and bytes are design limits and need no end. Only rows allowing a violation are debt.
+- **Every ratchet file has an owner, and every limit kind has headroom or falls.** The kinds table names each file's owner and, for a limit kind, either a headroom or `ratchet: :down`. A write that lowers a limit row sets it to the measure plus the kind's headroom, never above the old row. A ceiling written at the exact measure made the next small addition overflow it at once (a product's first new skill went over its docs ceiling the commit after the ceiling was written).
+- **Report-only ends `warned`.** A ceiling or baseline overflow ends its step `warned`, not `ok`; it still never fails the gate.
 - **One loader.** Debt files parse through `Gatehouse.Bookkeeping`, and they fall the same way: a lower count prints the lower row, and a stale row fails.
 - **`--write` keeps owner and date.** Lowering a digit does not lose the tail.
 
@@ -21,7 +23,8 @@ None.
 
 - `testing`: what a debt row holds, and how it falls (`testing/FR-929`,
   `testing/FR-930`); `testing/FR-059` gains the one exception, an expired
-  debt row, to its rule that a ceiling never fails a gate.
+  or ownerless debt row, to its rule that a ceiling never fails a gate,
+  and a reported overflow ends its step `warned`.
 
 ## Impact
 

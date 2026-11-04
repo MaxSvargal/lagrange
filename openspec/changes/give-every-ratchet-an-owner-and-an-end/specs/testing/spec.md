@@ -1,5 +1,9 @@
 ## ADDED Requirements
 
+Reason (`testing/FR-931`): debt rows never end and limit rows get no room, so
+ratchets either rot or break the next honest change; these requirements
+replace the written rules about them.
+
 ### Requirement: `testing/FR-929` — allowed debt has an owner and an end
 
 A row allowing a violation SHALL name an owner and an end date. The gate SHALL fail when a row is past its end date or lacks either field.
@@ -18,7 +22,7 @@ A row allowing a violation SHALL name an owner and an end date. The gate SHALL f
 
 ### Requirement: `testing/FR-930` — every ratchet falls the same way
 
-A count below its row SHALL pass and print the lower row. A row whose subject no longer exists SHALL fail. Rewriting a row SHALL keep its owner and date.
+A count below its row SHALL pass and print the lower row. A row whose subject no longer exists SHALL fail. Rewriting a row SHALL keep its owner and date. Each ratchet file's kind SHALL name an owner and, for a limit kind, a headroom or `ratchet: :down`; a limit kind with neither SHALL fail. A write that lowers a limit row SHALL set it to the measure plus its kind's headroom, and never above the old row.
 
 #### Scenario: a stale row {#testing/FR-930/S1}
 - **WHEN** a row names a key that no longer exists, in any ratchet file
@@ -28,6 +32,11 @@ A count below its row SHALL pass and print the lower row. A row whose subject no
 - **WHEN** a write lowers a row's count
 - **THEN** the row's owner and end date are unchanged
 
+#### Scenario: a lowered limit keeps its headroom {#testing/FR-930/S3}
+- **GIVEN** a limit kind with `headroom: 10%`, a row of 1000 and a measure of 800
+- **WHEN** a write lowers the row
+- **THEN** the row reads 880, and with a measure of 950 the same write leaves it at 1000
+
 ## MODIFIED Requirements
 
 ### Requirement: `testing/FR-059` — a ceiling or baseline overflow is reported and never fails a gate
@@ -36,7 +45,8 @@ Every `*.ceiling` file and every `ops/baselines/*.tsv` file, with
 `surface.baseline`, `docs/agents/rules.count` and the byte and unenforced
 ceilings of the agent docs, holds a measured number. When a measure is over
 its row or has no row, `precommit`, `prepush` and `mix openspec.check` SHALL
-print it as a finding and SHALL exit 0 for it. A reviewer reads the findings
+print it as a finding, SHALL end that step `warned`, and SHALL NOT fail the
+gate for it. A reviewer reads the findings
 and decides; a gate SHALL NOT block on a ceiling. The rows SHALL keep
 recording the measure and SHALL fall when a gate writes them. A raised value
 or a new row SHALL need no trailer, annotation or exempt row, and no count of
@@ -51,12 +61,12 @@ SHALL fail too: its date is a person's commitment, not a measure.
 #### Scenario: an app's counts over their rows are reported {#testing/FR-059/S1}
 - **GIVEN** an app whose `slow` and `support_lines` rows are below their measured counts
 - **WHEN** the product tests are checked
-- **THEN** both findings are marked reported, none fails the step, and the report names each count and row
+- **THEN** both findings are marked reported, the step ends `warned` without failing the gate, and the report names each count and row
 
 #### Scenario: a package's counts over their rows are reported {#testing/FR-059/S2}
 - **GIVEN** a package whose `lines` row is below its measured test lines
 - **WHEN** the package tests are checked
-- **THEN** the finding is marked reported and the step passes
+- **THEN** the finding is marked reported, and the step ends `warned` without failing the gate
 
 #### Scenario: a rule still fails {#testing/FR-059/S3}
 - **GIVEN** a doc rule with no citation and an `(unenforced)` count over its ceiling
@@ -66,7 +76,7 @@ SHALL fail too: its date is a person's commitment, not a measure.
 #### Scenario: a domain edge over its baseline is reported {#testing/FR-059/S4}
 - **GIVEN** an edge whose measured count is above its baseline row
 - **WHEN** the domain graph is checked
-- **THEN** the verdict is ok and the report names the edge as reported, not failing
+- **THEN** the verdict is `warned` and the report names the edge as reported, not failing
 
 #### Scenario: a raised value needs no reason {#testing/FR-059/S5}
 - **WHEN** `mix openspec.check` lists its checks

@@ -1,5 +1,8 @@
 ## ADDED Requirements
 
+Reason (`testing/FR-931`): a declaration that implies a test has no way to
+say so, and a new derived kit is a new entry point a product must find.
+
 ### Requirement: `testing/FR-939` — one laws suite derives the tests of every kit a declaration implies
 
 A law kit SHALL be a module implementing `LagrangeTestKit.Law`, whose
