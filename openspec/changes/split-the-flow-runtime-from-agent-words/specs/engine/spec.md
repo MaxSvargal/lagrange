@@ -117,7 +117,7 @@ resource SHALL be able to declare a listener on these signals, and
 - **THEN** the listener receives the subject and the outcome after commit, once, under the run's tenant
 
 #### Scenario: an expired run is not silent {#engine/FR-559/S2}
-- **GIVEN** a run whose global time to live passes while it waits
+- **GIVEN** a run parked on an ask whose gate's expiry passes
 - **WHEN** the engine expires it
 - **THEN** a listener on the run-expired signal receives the subject, in the same transaction as the run's move to `expired`
 

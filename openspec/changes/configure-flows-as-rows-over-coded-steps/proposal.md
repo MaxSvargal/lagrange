@@ -65,7 +65,8 @@ None.
 ## Impact
 
 The engine gains a `settings` section on flows, one tenant-scoped versioned
-resource, a resolve function and one field on the run. Flows without a
+resource, a resolve function and two attributes on the run, `settings` and
+`settings_version`. Flows without a
 `settings` section are unchanged. One migration.
 
 ## Consumers
