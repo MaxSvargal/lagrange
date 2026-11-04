@@ -1,19 +1,30 @@
 ## 1. Measure
 
-- [ ] 1.1 Generate the per-product list of named modules with `mix gatehouse.tier --consumers` in both products; verify `platform/FR-092/S1`; oracle: Reelsberry's list holds the 24 modules found by alias expansion.
-- [ ] 1.2 Read both run starters and their callers, and record sync or async in D3; verify by the recorded answer with file and line.
+- [x] 1.1 Generate the per-product list of named modules with `mix gatehouse.tier --consumers` in both products; verify `platform/FR-092/S1`; oracle: Reelsberry's list holds the 24 modules found by alias expansion.
+  Fault-injection: packages/gatehouse/lib/gatehouse/graph/references.ex -- dropped `false in docs or` from the tagged flag in tier/1
+  Caught-by: packages/gatehouse/test/gatehouse/tier_consumers_test.exs -- "a product naming an untagged module gets the module and each file, and nothing changes"
+- [x] 1.2 Read both run starters and their callers, and record sync or async in D3; verify by the recorded answer with file and line.
+  {no-behavior: a reading recorded in design.md D3}
 
 ## 2. Tag
 
-- [ ] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
-- [ ] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
+- [x] 2.1 Sort each named module as promote or move off, and record the sort in this change; verify by a table covering both lists.
+  {no-behavior: a table, sort.tsv, and its rules in design.md D6}
+- [x] 2.2 Add the tags with a codemod; verify `mix gatehouse.api` and that the surface holds every module marked promote.
+  {no-behavior: `tag.exs` adds 546 tags to 542 files and checks each promoted module reads at its tier; every tier it writes is the one the module had, so the 25 snapshots match unchanged}
 
 ## 3. Facade
 
-- [ ] 3.1 Add `Lagrange.Engine.Port.AgentRuns` with `%Refused{}`; verify `engine/FR-547/S1`, `S2` and `S3`; oracle: a refused start leaves no run row.
-- [ ] 3.2 Add the upgrader rewriting Axonn's run calls to the facade, and tag the old starters internal; verify on a copy of Axonn with `mix compile --warnings-as-errors`.
+- [x] 3.1 Add `Lagrange.Engine.Port.AgentRuns` with `%Refused{}`; verify `engine/FR-547/S1`, `S2` and `S3`; oracle: a refused start leaves no run row.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex -- flipped `state in RunView.terminal_states()` to `not in` in running/1
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/port/agent_runs_test.exs:36 -- "signalling a finished run gives the same refusal, saying the run is over"
+- [x] 3.2 Add the upgrader rewriting Axonn's run calls to the facade, and tag the old starters internal; verify on a copy of Axonn with `mix compile --warnings-as-errors`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- dropped the `move_to(zipper, call?) != :error` filter in rename_call/3
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/run_facade_upgrade_test.exs -- "a file that makes no such call keeps its own layout"
 
 ## 4. Flip
 
 - [ ] 4.1 Flip the `cond`, add `--surface`, and write the one breaking entry; verify `platform/FR-088/S1` and `S2` and `mix prepush` in Lagrange.
+  Deferred: time. The flip, `Tier.surface/1`, `surface_report/1`, `--surface` and both scenario tests pass the gatehouse suite (439 tests) but are not committed: the snapshot rewrite of every package, the dated Breaking exemption (D2) and the layers measurement remain. See design.md, What task 4.1 left.
 - [ ] 4.2 Reset both products' ceilings to measured counts through the upgrader; verify `mix gatehouse.tier` in each; oracle: Axonn's count is near the audited 375, and a large gap gets explained before landing.
+  Deferred: edits the Axonn and Reelsberry ceilings, which this lane may not touch, and needs 4.1.

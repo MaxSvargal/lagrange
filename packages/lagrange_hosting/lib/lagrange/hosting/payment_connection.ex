@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.PaymentConnection do
   is the project's `STRIPE_SECRET_KEY`. Owner-scoped like
   `Lagrange.Hosting.ApplicationSecret`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

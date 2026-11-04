@@ -19,6 +19,7 @@ defmodule Lagrange.Hosting.Artifact do
   the boundary is `Lagrange.Hosting.OwnerCheck` comparing `owner_ref` to the
   actor's, which `Lagrange.Hosting.Actor` builds.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

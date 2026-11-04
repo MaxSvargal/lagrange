@@ -15,6 +15,7 @@ defmodule Lagrange.Platform.Release.Database do
   every check, so running as one hides this separation, and its connection
   succeeds even when the pool is exhausted.
   """
+  @moduledoc tier: :public
 
   @type conn_opts :: keyword()
 

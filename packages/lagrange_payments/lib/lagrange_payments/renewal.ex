@@ -23,6 +23,7 @@ defmodule LagrangePayments.Renewal do
   A charge whose answer was lost is charged again with the same key, and the
   provider answers with the payment it already took.
   """
+  @moduledoc tier: :public
 
   require Logger
 

@@ -30,6 +30,7 @@ if Mix.env() == :test do
     `surface:screen:<key>/<action>`. A kind with no renderer carries `suite: nil` and its
     `reason:`.
     """
+    @moduledoc tier: :extension
 
     alias LagrangeWeb.Surface.Test.Gate
     alias LagrangeWeb.Surface.Test.Screen

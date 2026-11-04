@@ -8,6 +8,7 @@ defmodule Lagrange.Billing.Extension do
   per config key still under `:lagrange_platform`. A product without an
   `extensions` section runs it by default.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Extension
 
   @impl Lagrange.Extension

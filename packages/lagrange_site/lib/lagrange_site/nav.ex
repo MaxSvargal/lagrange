@@ -41,6 +41,7 @@ defmodule LagrangeSite.Nav do
   no such name, and deriving one from the path would be a plausible-looking
   wrong value. The surface shows the path for those.
   """
+  @moduledoc tier: :public
 
   alias LagrangeSite.Html
 

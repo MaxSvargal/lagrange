@@ -27,6 +27,7 @@ defmodule LagrangeWeb.Shell.Rail do
   Activity order and labels live in
   `LagrangeWeb.Shell.Rail.Presenter`.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

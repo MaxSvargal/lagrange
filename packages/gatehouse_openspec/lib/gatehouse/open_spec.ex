@@ -36,6 +36,7 @@ defmodule Gatehouse.OpenSpec do
     is reached, as `[m1: "a company with its warehouses"]`
     (`verification/FR-1011`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Config.Section
   @behaviour Gatehouse.Check

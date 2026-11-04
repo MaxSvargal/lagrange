@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Workers.RestartSandbox do
   what is left of it and starts it on a gateway with room, or waits for one,
   then tells the edge and the preview where it runs now.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_cold_start,
     max_attempts: 3,

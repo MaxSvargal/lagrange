@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Roles.Context do
   role table mutated by an `async: true` test is a cross-test leak that only
   shows up under load.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

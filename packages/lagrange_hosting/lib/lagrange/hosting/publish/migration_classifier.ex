@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.Publish.MigrationClassifier do
   `down/0` is left as written, so it may reverse an operation that never ran;
   `Lagrange.Hosting.Publish.Redaction` records that caveat.
   """
+  @moduledoc tier: :public
 
   @typedoc """
   What one operation is.

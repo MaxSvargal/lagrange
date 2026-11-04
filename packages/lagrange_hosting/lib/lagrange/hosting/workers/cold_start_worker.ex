@@ -31,6 +31,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   running deduplicates, and one that has completed or been discarded does not
   block the next cold start of the same environment an hour later.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_cold_start,
     # One attempt. A start that failed failed for a reason the next request will

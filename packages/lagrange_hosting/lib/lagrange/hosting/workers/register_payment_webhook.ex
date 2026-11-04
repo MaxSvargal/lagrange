@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.RegisterPaymentWebhook do
   publish, or a declaration of `STRIPE_WEBHOOK_SECRET`. Unique on the project,
   so triggers coalesce; a failure is recorded and retried with backoff.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :payment_webhooks,
     max_attempts: 10,

@@ -6,6 +6,7 @@ defmodule Lagrange.Platform.Ports.Workspace do
   product's `hooks: [hosting: module]`, an `Lagrange.Platform.Ports.Hosting`,
   else to `Lagrange.Platform.Ports.Unhosted`.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Lagrange.Engine.Workspace

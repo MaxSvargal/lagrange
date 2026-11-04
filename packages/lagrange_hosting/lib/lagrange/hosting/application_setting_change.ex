@@ -3,6 +3,7 @@ defmodule Lagrange.Hosting.ApplicationSettingChange do
   One change of an `Lagrange.Hosting.ApplicationSetting`: the value it replaced,
   the new one and who set it (`sandbox/FR-242/S1`). Owner-scoped like its setting.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

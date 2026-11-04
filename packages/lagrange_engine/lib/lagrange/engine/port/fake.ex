@@ -28,6 +28,7 @@ if Mix.env() == :test do
     It does not fake authorization: every operation ignores its scope, so the
     tenant-isolation check runs against the live adapter alone.
     """
+    @moduledoc tier: :public
     @behaviour Lagrange.Engine.Port.AgentRuns
 
     alias Lagrange.Engine.Clock

@@ -9,6 +9,7 @@ defmodule LagrangeAdminWeb.StepUp do
   The LiveView cannot write the cookie, so it hands the browser a short-lived
   `token/1`, which `POST /session/step-up` trades for the session key.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Operators.Operator
 

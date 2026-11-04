@@ -74,7 +74,6 @@ option was
 option workspace_precondition
 own-package Lagrange.Deliverables.Naming.builtins/0
 own-package Lagrange.Deliverables.Naming.placeholders/1
-own-package Lagrange.Engine.Admission.release/1
 own-package Lagrange.Engine.Artifacts.consumed/2
 own-package Lagrange.Engine.Artifacts.declaration/2
 own-package Lagrange.Engine.Artifacts.declared_types/1
@@ -141,7 +140,6 @@ own-package Lagrange.Engine.Flow.Info.native?/1
 own-package Lagrange.Engine.Flow.Info.resolve/2
 own-package Lagrange.Engine.Flow.Info.retired/1
 own-package Lagrange.Engine.Flow.Info.steps/1
-own-package Lagrange.Engine.Flow.Runner.enqueue/3
 own-package Lagrange.Engine.Flow.Step.model_options/0
 own-package Lagrange.Engine.Flow.StepRegister.check/3
 own-package Lagrange.Engine.Flow.StepRegister.flows/1
@@ -395,9 +393,6 @@ own-package Lagrange.Engine.Walls.Detect.step/2
 own-package Lagrange.Engine.Walls.Detect.walls/1
 own-package Lagrange.Engine.Walls.rerun_after_end/1
 own-package Lagrange.Engine.Workers.CompactRunHistoryWorker.idle_days/0
-own-package Lagrange.Engine.Workers.StageWorker.queued?/2
-own-package Lagrange.Engine.Workers.StageWorker.quiet_cancel?/1
-own-package Lagrange.Engine.Workers.StageWorker.settle/2
 own-package Lagrange.Engine.Workspace.attach_holder/3
 own-package Lagrange.Engine.Workspace.backfill_holders/2
 own-package Lagrange.Engine.Workspace.changed_since/3
@@ -618,6 +613,7 @@ product Lagrange.Engine.Port.AgentRuns.delete_thread/2
 product Lagrange.Engine.Port.AgentRuns.impl/0
 product Lagrange.Engine.Port.AgentRuns.latest_run/2
 product Lagrange.Engine.Port.AgentRuns.latest_runs/2
+product Lagrange.Engine.Port.AgentRuns.signal/4
 product Lagrange.Engine.Port.AgentRuns.start_run/3
 product Lagrange.Engine.Port.EventView.from_data/1
 product Lagrange.Engine.Port.Fake.terminate/3

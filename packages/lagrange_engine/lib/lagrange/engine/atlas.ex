@@ -5,6 +5,7 @@ defmodule Lagrange.Engine.Atlas do
   hands on, tools, the `map` step over the product's items, queues and each subject's resolved profile.
   `build/1` reads no database.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Atlas.Artifacts
   alias Lagrange.Engine.Pipeline

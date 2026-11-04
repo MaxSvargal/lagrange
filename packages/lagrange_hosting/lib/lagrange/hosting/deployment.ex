@@ -23,6 +23,7 @@ defmodule Lagrange.Hosting.Deployment do
   Owner-scoped, not schema-isolated, as `Lagrange.Hosting.Artifact` and every
   other sibling in this domain.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
   transaction per table; a value that decrypts under neither key is left
   byte-identical and reported by table and id.
   """
+  @moduledoc tier: :public
 
   @type outcome :: %{
           table: String.t(),

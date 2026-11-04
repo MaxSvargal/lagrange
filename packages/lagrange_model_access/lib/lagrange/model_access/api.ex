@@ -26,6 +26,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   `Lagrange.ModelAccess.Cli.interrupt/1` interrupts it as it does the CLI.
   """
+  @moduledoc tier: :public
 
   @behaviour Lagrange.ModelAccess.Cli.Driver
 

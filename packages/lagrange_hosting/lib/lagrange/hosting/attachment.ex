@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Attachment do
   sandbox's release once the holder detaches (`sandbox/FR-251`). The holder
   is an opaque uuid; hosting matches it and never reads it.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

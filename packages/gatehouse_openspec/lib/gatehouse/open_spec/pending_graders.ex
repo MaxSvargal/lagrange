@@ -3,6 +3,7 @@ defmodule Gatehouse.OpenSpec.PendingGraders do
   A grader a contract run leaves out carries `@tag pending: "<task> ..."`
   naming an unticked task of its own change.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

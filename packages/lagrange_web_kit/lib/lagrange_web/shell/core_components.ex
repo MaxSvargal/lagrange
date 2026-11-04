@@ -44,6 +44,7 @@ defmodule LagrangeWeb.Shell.CoreComponents do
       the component system used by Phoenix. Some components, such as `<.link>`
       and `<.form>`, are defined there.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Shell.Panes do
   type and per ask kind, each drawing what the shell would otherwise draw
   generically.
   """
+  @moduledoc tier: :public
 
   defstruct artifacts: %{}, asks: %{}
 

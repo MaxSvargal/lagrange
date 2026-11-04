@@ -23,6 +23,7 @@ defmodule LagrangeWeb.Shell.Router do
   `lagrange_screens/1` mounts every product screen (`LagrangeWeb.Screen`)
   it finds in the project's sources (`web-shell/FR-415`).
   """
+  @moduledoc tier: :public
 
   @groups [:auth, :organizations, :invitations]
   @library_overrides AshAuthentication.Phoenix.Overrides.Default

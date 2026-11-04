@@ -40,6 +40,7 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   revokes each grant older than a day with its counters (`model-access/FR-054`),
   so a crash that skips the revoke leaves no grant behind for long.
   """
+  @moduledoc tier: :public
   use GenServer
 
   alias Lagrange.ModelAccess.Cli.Egress

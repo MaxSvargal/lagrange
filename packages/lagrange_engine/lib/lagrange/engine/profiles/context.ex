@@ -67,6 +67,7 @@ defmodule Lagrange.Engine.Profiles.Context do
     * `registry` -- `:ok`, or `:unavailable` when the loader could not read
       it and every value is the shipped default.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Profiles.Defaults
 

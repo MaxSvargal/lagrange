@@ -26,6 +26,7 @@ defmodule Lagrange.Hosting.Environment do
   `:idle_timeout_seconds` stays accepted. *How long* an on-demand environment
   waits is still the operator's choice; *whether it is on-demand at all* is not.
   """
+  @moduledoc tier: :public
   use AshSandbox.EnvironmentTemplate,
     extensions: [Lagrange.Resource],
     data_layer: AshPostgres.DataLayer,

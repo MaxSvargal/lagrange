@@ -28,6 +28,7 @@ defmodule Lagrange.Accounts.Invitation do
   There is no `:destroy` and no general `:update`, which could move
   `tenant_id` or clear `accepted_at`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

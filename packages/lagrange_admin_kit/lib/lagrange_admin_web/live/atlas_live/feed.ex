@@ -8,6 +8,7 @@ defmodule LagrangeAdminWeb.AtlasLive.Feed do
 
   A TTL of 0 shares nothing: every socket reads its own snapshot.
   """
+  @moduledoc tier: :public
   use GenServer
 
   @topic "admin:atlas_live"

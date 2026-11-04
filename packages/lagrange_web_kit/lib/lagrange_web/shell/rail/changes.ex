@@ -5,6 +5,7 @@ defmodule LagrangeWeb.Shell.Rail.Changes do
   `reload:` callback. A change whose group cannot be told (`nil`) is one
   re-read of the whole rail.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
 
   @window 150

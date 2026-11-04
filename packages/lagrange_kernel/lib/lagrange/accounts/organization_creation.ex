@@ -35,6 +35,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   `Lagrange.Accounts.Membership` authorises the acting account. The `tenant_id`
   comes from the row just created or read, and the grant is to the actor.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

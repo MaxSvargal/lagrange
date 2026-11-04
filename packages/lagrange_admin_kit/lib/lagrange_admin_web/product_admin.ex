@@ -5,5 +5,6 @@ defmodule LagrangeAdminWeb.ProductAdmin do
   adds to the prompt page. The mounting endpoint's `:product_admin` names the
   declaring module; `LagrangeAdminWeb.ProductAdmin.Info` reads it at run time.
   """
+  @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [LagrangeAdminWeb.ProductAdmin.Dsl]]
 end

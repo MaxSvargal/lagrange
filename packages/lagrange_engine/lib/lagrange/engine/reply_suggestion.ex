@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.ReplySuggestion do
   `Lagrange.Engine.Suggestions.keep/1` (`agents/FR-293`). A run's newest row is
   its suggestions; `tenant_id` is copied from the run.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

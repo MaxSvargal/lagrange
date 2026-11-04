@@ -44,6 +44,7 @@ defmodule Lagrange.Engine.Pipeline do
   ⚠️ `starting_stage` (`Lagrange.Engine.Port.AgentRuns.start_run/3`) is never inferred
   from a project's contents: that would silently skip design a new instruction needs.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Run

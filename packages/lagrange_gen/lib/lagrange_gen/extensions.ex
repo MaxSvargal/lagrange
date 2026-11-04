@@ -3,6 +3,7 @@ defmodule LagrangeGen.Extensions do
   What a generated application's Repo is written with to install
   `LagrangeApp.Extensions.postgres/0` (`sandbox/FR-247`).
   """
+  @moduledoc tier: :public
 
   @postgres LagrangeApp.Extensions.postgres()
 

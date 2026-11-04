@@ -5,6 +5,7 @@ defmodule LagrangeWeb.Shell.Live.RailPane do
   the rail's navigation events stay with the live view, since they patch the
   address.
   """
+  @moduledoc tier: :public
   alias LagrangeWeb.Shell.Rail.Changes
 
   def init(socket), do: Changes.init(socket)

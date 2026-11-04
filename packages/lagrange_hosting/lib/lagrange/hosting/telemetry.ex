@@ -22,6 +22,7 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :default_secret_refused]` | a declared secret's platform default is a live key and is withheld | `Lagrange.Hosting.ApplicationEnv` | the secret's name, never its value |
   | `[:lagrange, :hosting, :data_store, :creating]` | a sandbox's database is about to be created | `Lagrange.Hosting.DataStore` | `name` |
   """
+  @moduledoc tier: :public
 
   @doc """
   Every event this slice of the sandbox domain emits. Exposed so

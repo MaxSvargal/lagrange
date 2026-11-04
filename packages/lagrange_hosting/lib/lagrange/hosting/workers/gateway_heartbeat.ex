@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.Workers.GatewayHeartbeat do
   The job reschedules itself with the miss counts in its args; the cron entry
   only revives it.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_reconcile,
     max_attempts: 1,

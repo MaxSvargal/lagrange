@@ -11,6 +11,7 @@ defmodule LagrangeWeb.OrganizationHTML do
   "you are now in an organization" would be a place to stop rather than the
   organization.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :html
 
   alias Lagrange.Accounts.OrganizationCreation

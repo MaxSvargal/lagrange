@@ -9,6 +9,7 @@ defmodule Lagrange.Hosting.KnownHosts do
   Each entry is one exact host on one port; there are no wildcards, because a
   wildcard is a way around the person.
   """
+  @moduledoc tier: :public
 
   alias ExSandbox.Egress.Allowlist
   alias ExSandbox.Egress.HostAliases

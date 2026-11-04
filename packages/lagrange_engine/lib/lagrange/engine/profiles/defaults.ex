@@ -29,6 +29,7 @@ defmodule Lagrange.Engine.Profiles.Defaults do
   The code ceilings sit beside them (`ceiling/1`): turns 200 for anything
   that is not an item, the product's `max_turns/0` for an item.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles.Profile

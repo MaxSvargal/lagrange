@@ -13,6 +13,7 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
   and dot-dropping run to a fixed point, since each can re-expose work for the
   other.
   """
+  @moduledoc tier: :public
   use Ash.Resource.Change
 
   alias Ash.Changeset

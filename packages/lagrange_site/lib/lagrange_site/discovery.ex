@@ -19,6 +19,7 @@ defmodule LagrangeSite.Discovery do
   Requests go out through `LagrangeSite.Fetch.post/3`, like every
   other socket this feature opens.
   """
+  @moduledoc tier: :public
 
   alias LagrangeSite.Fetch
 

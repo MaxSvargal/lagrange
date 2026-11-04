@@ -6,6 +6,7 @@ if Mix.env() == :test do
     The platform's test kit (`testing/FR-076`): settles the background jobs a
     test's work left on the platform package's queues in one call.
     """
+    @moduledoc tier: :public
 
     import Ecto.Query, only: [from: 2]
 

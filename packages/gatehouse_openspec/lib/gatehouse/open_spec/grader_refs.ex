@@ -4,6 +4,7 @@ defmodule Gatehouse.OpenSpec.GraderRefs do
   their repair through git's recorded renames (`testing/FR-032`). The
   graders are the files the `graders:` globs match.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

@@ -25,6 +25,7 @@ defmodule Lagrange.Engine.Conversation do
   `"confirmed"` is true when a person answered that run's briefing; `"brief"`
   is then what they submitted (the product's briefing answer).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Run

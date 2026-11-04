@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Roles.OutputContract do
   ⚠️ It does not repair, coerce, or default: a missing key is refused, and
   `Lagrange.Engine.Roles.Reask` is what asks again.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Prompt.Fragment
   alias Lagrange.Engine.Roles.OutputContract.Key

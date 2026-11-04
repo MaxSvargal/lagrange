@@ -5,6 +5,7 @@ defmodule Lagrange.Engine.Pipelines do
   `config :lagrange_engine, Lagrange.Engine, pipelines:` names (`engine/FR-475`).
   Every reader of a declared vocabulary or seam goes through here.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipeline.Info
   alias Lagrange.Engine.Pipelines.Read

@@ -1,6 +1,7 @@
 if Mix.env() == :test do
   defmodule Lagrange.Platform.TestSupport.Generators.Tenancy do
     @moduledoc "Tenancy fixtures: tenants and their scopes (`testing/FR-005`)."
+    @moduledoc tier: :public
     use Ash.Generator
 
     alias Lagrange.Platform.TestSupport.Generators.Accounts

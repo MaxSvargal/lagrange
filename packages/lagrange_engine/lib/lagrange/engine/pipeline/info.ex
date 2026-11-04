@@ -1,5 +1,6 @@
 defmodule Lagrange.Engine.Pipeline.Info do
   @moduledoc "Reads a pipeline declaration (`agents/FR-392`)."
+  @moduledoc tier: :public
   use Spark.InfoGenerator,
     extension: Lagrange.Engine.Pipeline.Dsl.Extension,
     sections: [

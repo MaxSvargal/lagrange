@@ -18,6 +18,7 @@ defmodule LagrangeSite.Robots do
   refusal, since treating it as permission would make the check disappear
   exactly when the network is unreliable.
   """
+  @moduledoc tier: :public
 
   alias LagrangeSite.Fetch
 

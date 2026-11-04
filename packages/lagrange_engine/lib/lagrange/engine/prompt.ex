@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Prompt do
   `assemble/4` composes all of it the way a launch does, for a preview, a
   golden fixture or a test, without launching anything.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Digest
   alias Lagrange.Engine.Pipelines

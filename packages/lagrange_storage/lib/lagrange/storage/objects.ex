@@ -38,6 +38,7 @@ defmodule Lagrange.Storage.Objects do
   forgot the variable write tenant material to whatever answers on that port,
   succeeding on a laptop and failing — or worse, succeeding — on a server.
   """
+  @moduledoc tier: :public
 
   # The whole-binary paths, `put/4` and `get/2`, hold the body in memory.
   @max_bytes 25_000_000

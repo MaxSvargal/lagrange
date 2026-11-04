@@ -10,6 +10,7 @@ defmodule LagrangeAdminWeb.CustomerOrigins do
   endpoint names (`LagrangeAdminKit.Endpoint`), since the admin does not depend
   on the customer app.
   """
+  @moduledoc tier: :public
   alias LagrangeWebKit.Origin
 
   @doc "The gallery origin, `scheme://host[:port]`, or `nil` when none is configured."

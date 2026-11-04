@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Suggestions do
   (`agents/FR-293`): the optional `suggestions` key, asked for only when the
   role's profile switches it on, and what the platform keeps of it.
   """
+  @moduledoc tier: :public
   require Ash.Query
   require Logger
 

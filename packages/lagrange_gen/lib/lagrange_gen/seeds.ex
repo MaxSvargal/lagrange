@@ -4,6 +4,7 @@ defmodule LagrangeGen.Seeds do
   each writes `priv/repo/seeds/<name>.exs`, and `priv/repo/seeds.exs` runs
   every part in name order.
   """
+  @moduledoc tier: :public
 
   @path "priv/repo/seeds.exs"
   @dir "priv/repo/seeds"

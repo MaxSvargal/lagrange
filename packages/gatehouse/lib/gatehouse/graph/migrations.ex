@@ -4,6 +4,7 @@ defmodule Gatehouse.Graph.Migrations do
   its AST, literals kept with their positions, and the tables a SQL string
   names (`verification/FR-067`).
   """
+  @moduledoc tier: :public
 
   @doc "The top-level expressions, `def`s and attributes of a migration's `text`."
   def parse(text) do

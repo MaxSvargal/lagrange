@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Draft do
   The keys the `.Draft` hook keeps unsent text under in the browser;
   `LagrangeWeb.Shell.Live.Drafts.clear/2` forgets one.
   """
+  @moduledoc tier: :public
 
   @hook "LagrangeWeb.Shell.Layout.Draft"
 

@@ -6,6 +6,7 @@ defmodule LagrangeGen.RecordPages do
   relation, each linking to its own page. A record the reader may not read
   is not found.
   """
+  @moduledoc tier: :public
 
   alias LagrangeApp.Naming
   alias LagrangeGen.PageData

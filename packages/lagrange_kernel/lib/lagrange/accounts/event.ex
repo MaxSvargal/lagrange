@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.Event do
   Audit only, no replay. Operators read it through the `platform_admin?`
   bypass; members read one organization through `:for_tenant`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

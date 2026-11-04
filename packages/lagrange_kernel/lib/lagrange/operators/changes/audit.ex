@@ -17,6 +17,7 @@ defmodule Lagrange.Operators.Changes.Audit do
   * one `AuditEvent` per record is written in an `after_action` hook inside the
     write's transaction, so a failed entry rolls the write back.
   """
+  @moduledoc tier: :public
   use Ash.Resource.Change
 
   alias Lagrange.Operators.Operator

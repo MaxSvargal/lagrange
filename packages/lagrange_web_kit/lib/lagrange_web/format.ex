@@ -10,6 +10,7 @@ defmodule LagrangeWeb.Format do
   takes the separators of the Gettext locale `LagrangeWeb.Live.LocaleHook`
   sets (`web-shell/FR-413`).
   """
+  @moduledoc tier: :public
   use Gettext, backend: LagrangeWeb.Gettext
 
   @doc "A day: `26 September 2026`."

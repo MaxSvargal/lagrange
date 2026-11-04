@@ -6,6 +6,7 @@ defmodule Lagrange.Billing.CreditGrant do
   allowance draws from it (`billing/FR-023`); a refund takes back what is
   left and refunds the payment at the provider (`billing/FR-025`).
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Billing,

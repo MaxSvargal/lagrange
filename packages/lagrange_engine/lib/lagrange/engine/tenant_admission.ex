@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.TenantAdmission do
   Raising one tenant's cap is a write, not a deployment. The default for a new
   row is compile-time (`default_cap/0`).
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

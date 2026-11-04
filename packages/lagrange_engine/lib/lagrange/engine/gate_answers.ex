@@ -5,6 +5,7 @@ defmodule Lagrange.Engine.GateAnswers do
   test code (`testing/FR-034`). Reads source, never compiled code, because
   the test pipelines compile only under `MIX_ENV=test`.
   """
+  @moduledoc tier: :public
 
   @declaration "Lagrange.Engine.Declaration"
   @sources ["lib/**/*.ex", "dev/**/*.ex", "test/support/**/*.ex"]

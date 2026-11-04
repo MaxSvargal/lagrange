@@ -36,6 +36,7 @@ defmodule Lagrange.Hosting.DataStore do
   match `~r/^sandbox_[0-9a-f_]+$/`. A derived name that fails its own pattern is
   a bug in derivation, and the refusal says so.
   """
+  @moduledoc tier: :public
 
   require Logger
 

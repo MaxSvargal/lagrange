@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.Notification.Mail do
   Row labels live in the senders and repeat the surface's wording, so a person
   can match the mail to the control.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Accounts.Notification.Channel
 
   require Logger

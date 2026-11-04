@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.StripeConnect do
   (the platform's Connect client id), `secret_key` (the platform's key, for
   the OAuth calls) and `req_options`, the seam a test stubs.
   """
+  @moduledoc tier: :public
 
   @authorize_url "https://connect.stripe.com/oauth/authorize"
   @connect_base "https://connect.stripe.com"

@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   and a released placement or an admitted gateway wakes it early. A sandbox
   that left `:starting` meanwhile was stopped or failed, and the job ends.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_cold_start,
     max_attempts: 1,

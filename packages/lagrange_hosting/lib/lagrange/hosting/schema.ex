@@ -9,6 +9,7 @@ defmodule Lagrange.Hosting.Schema do
   platform's facts about what it hosts. The sequence that generates a backend
   (the product's generation) calls them.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.MixCommand

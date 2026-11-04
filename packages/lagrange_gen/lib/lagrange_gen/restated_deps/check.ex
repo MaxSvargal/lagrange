@@ -6,6 +6,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
     is reported. The Lagrange packages are the resolved dependencies that hold
     an `api.snapshot`.
     """
+    @moduledoc tier: :public
     @behaviour Gatehouse.Check
 
     alias LagrangeGen.RestatedDeps

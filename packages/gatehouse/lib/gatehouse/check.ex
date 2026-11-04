@@ -6,6 +6,7 @@ defmodule Gatehouse.Check do
   that is `advisory: true` never fails its step: a blocking check that read
   no input says so with one (`verification/FR-1001`).
   """
+  @moduledoc tier: :extension
 
   @callback findings(root :: Path.t()) :: [Gatehouse.Finding.t()]
   @callback blocking?() :: boolean()
@@ -21,6 +22,7 @@ end
 
 defmodule Gatehouse.Finding do
   @moduledoc "One finding of a check: its rule, file, line and message."
+  @moduledoc tier: :public
   defstruct [:rule, :file, :line, :message, blocking: false, advisory: false]
 
   @type t :: %__MODULE__{

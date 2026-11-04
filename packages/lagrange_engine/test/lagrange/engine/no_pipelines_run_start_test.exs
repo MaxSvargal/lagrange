@@ -22,7 +22,7 @@ defmodule Lagrange.Engine.NoPipelinesRunStartTest do
   @tag subject: "Lagrange.Engine.Run.Request/no-pipeline-registered-refused"
   test "starting a run with no pipeline registered returns an error naming the missing config",
        ctx do
-    assert {:error, :no_pipeline_registered} =
+    assert {:error, %AgentRuns.Refused{reason: :no_pipeline_registered}} =
              AgentRuns.start_run(ctx.thread.id, "build it", scope: ctx.scope)
 
     assert {:error, error} = Engine.request_run(ctx.thread.id, "build it", nil, scope: ctx.scope)

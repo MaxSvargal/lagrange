@@ -5,6 +5,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
   remove or rename, and its Why's first sentence. Fails when the file differs
   from what `write/1` would write (`verification/FR-075`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

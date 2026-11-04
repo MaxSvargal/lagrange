@@ -32,6 +32,7 @@ defmodule Lagrange.Engine.StageRunner do
     to settle itself (default 0). 0 in production; tests use it to settle
     quick stages in the job.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
 

@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Attachments do
   fresh session, and the person's sentences it delivers on any session, read
   from their messages and put on the launch as `:reference_attachments`.
   """
+  @moduledoc tier: :public
 
   @doc """
   Puts on `opts` the files of `message_ids`, the sentences this launch

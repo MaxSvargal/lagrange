@@ -38,6 +38,7 @@ defmodule LagrangeWeb.Interaction do
   | `address` | `:none`, `:replace` or `:push` — what it does to the address |
   | `effects` | a non-empty list forces `:confirmed` |
   """
+  @moduledoc tier: :public
 
   @tiers [:local, :optimistic, :acknowledged, :confirmed]
 

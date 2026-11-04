@@ -24,6 +24,7 @@ defmodule Lagrange.Accounts.Binding do
   data. Every read fails toward refusing, and is authorized as the user, so a
   missing actor filters to zero rows.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

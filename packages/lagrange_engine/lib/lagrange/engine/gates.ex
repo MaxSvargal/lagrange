@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Gates do
   nests: the outermost boundary commits and announces, and an error here rolls
   the caller's unit back with it.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission

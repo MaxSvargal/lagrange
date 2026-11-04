@@ -12,6 +12,7 @@ defmodule Lagrange.Metering.Bounds do
   model access's, not restated here. A dedup window
   longer than retention is unenforceable; records are kept with no expiry.
   """
+  @moduledoc tier: :public
 
   @deduplication_window_ms 7 * 24 * 60 * 60 * 1_000
 

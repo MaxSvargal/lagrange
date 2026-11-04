@@ -4,6 +4,7 @@ defmodule Lagrange.Observability.AshTracer do
   action (`observability/FR-001`). Always on, beside
   `OpentelemetryAsh`.
   """
+  @moduledoc tier: :public
   use Ash.Tracer
 
   alias Lagrange.Resource.Span

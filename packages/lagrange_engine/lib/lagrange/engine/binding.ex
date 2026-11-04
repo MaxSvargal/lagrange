@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Binding do
   one bound in the calling process, else in the nearest process along its
   `Lagrange.Owner.chain/0`, else `config :lagrange_engine, Lagrange.Engine`.
   """
+  @moduledoc tier: :public
 
   @type key :: :harness | :models | :store | :workspace | :tenants | :meter | :clock
 

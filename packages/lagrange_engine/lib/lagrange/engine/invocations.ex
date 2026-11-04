@@ -3,6 +3,7 @@ defmodule Lagrange.Engine.Invocations do
   A stage's account read from its `Lagrange.Engine.Invocation` rows
   (`engine/FR-438/S3`).
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

@@ -6,6 +6,7 @@ defmodule Lagrange.Tenancy.ExportRun do
   owner can still download the archive and the purge can read that it
   finished.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Tenancy,

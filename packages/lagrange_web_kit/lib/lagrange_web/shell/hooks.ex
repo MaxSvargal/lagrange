@@ -18,6 +18,7 @@ defmodule LagrangeWeb.Shell.Hooks do
   `session/1` is the session `:tenant` reads, for the live session's
   `session:` option.
   """
+  @moduledoc tier: :public
 
   @sandbox? Application.compile_env(:lagrange_web_kit, :sql_sandbox, false)
 

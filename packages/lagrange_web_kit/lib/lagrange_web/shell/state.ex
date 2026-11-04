@@ -44,6 +44,7 @@ defmodule LagrangeWeb.Shell.State do
   A control's own busy text (`phx-disable-with="Saving…"`). That labels the
   button just pressed, not a thing's state, and is gone when the reply lands.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   import LagrangeWeb.Shell.UI.Helpers, only: [dynamic: 1]

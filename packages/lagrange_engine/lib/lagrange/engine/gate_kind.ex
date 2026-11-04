@@ -25,5 +25,6 @@ defmodule Lagrange.Engine.GateKind do
   ⚠️ Every value needs a label and no two may be equal; both are asserted, so a kind
   added without words fails the build instead of falling through to a default.
   """
+  @moduledoc tier: :public
   use Lagrange.Engine.Vocabulary, read: :gate_values
 end

@@ -19,6 +19,7 @@ defmodule Lagrange.Metering.ConsumptionRecord do
   member means "unknown": `Cli.Events.funding_source/2`'s `:unknown` becomes
   an `AccountingGap`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Metering,
     data_layer: AshPostgres.DataLayer,

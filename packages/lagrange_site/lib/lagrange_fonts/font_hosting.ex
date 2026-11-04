@@ -24,6 +24,7 @@ defmodule LagrangeFonts.FontHosting do
   is a different font is not the family, so one disqualifying face
   substitutes all of them.
   """
+  @moduledoc tier: :public
 
   alias LagrangeFonts.FontSlug
   alias LagrangeSite.Fetch

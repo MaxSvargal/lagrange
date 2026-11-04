@@ -10,6 +10,7 @@ defmodule Lagrange.Tenancy.Tenant do
   `state` is never directly writable: every transition goes through a named
   action, which makes the lifecycle enforceable.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Tenancy,

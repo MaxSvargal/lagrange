@@ -27,6 +27,7 @@ defmodule Lagrange.Engine.Directives do
   `undelivered_at` rather than deleted: the person is owed the answer that
   nobody received it. Called from `Lagrange.Engine.Teardown`.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

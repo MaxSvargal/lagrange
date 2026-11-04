@@ -21,6 +21,7 @@ defmodule Lagrange.Engine.Telemetry do
   | `[:lagrange, :engine, :stage_leases, :renewed]` | a lease keeper renews the leases of the stages its node runs | `Lagrange.Engine.StageLeases` | `holder`; measurements `duration`, `running`, `renewed` |
   | `[:lagrange, :executor, :call]` | an executor call returns | `Lagrange.Engine.Executor` | `run_id`, `stage_id`, `tenant_id`, `flow`, `step`, `model` or `tool`; measurements `duration` |
   """
+  @moduledoc tier: :public
 
   @doc """
   Every event this slice of the agents domain emits, so observability can attach

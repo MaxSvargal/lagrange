@@ -3,6 +3,7 @@ defmodule Lagrange.Engine.Gate.Ask do
   What an open gate asks, read from its declaration with every default and
   option resolved against the run (`engine/FR-455`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipeline.Dsl
   alias Lagrange.Engine.Pipelines

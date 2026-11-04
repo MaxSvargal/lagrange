@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.Stage do
   `identity :one_attempt_per_role` makes that trustworthy: without it a resumed
   run could insert a second row for the same `(run, role, pass, attempt)`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

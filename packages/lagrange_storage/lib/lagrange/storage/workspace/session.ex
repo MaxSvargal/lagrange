@@ -37,6 +37,7 @@ defmodule Lagrange.Storage.Workspace.Session do
   ⚠️ The registry key is the expanded root, not an environment id: two ids
   for one path would race the same `index.lock`.
   """
+  @moduledoc tier: :public
 
   use GenServer
 

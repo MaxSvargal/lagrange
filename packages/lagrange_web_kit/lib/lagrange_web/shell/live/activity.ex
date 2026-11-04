@@ -21,6 +21,7 @@ defmodule LagrangeWeb.Shell.Live.Activity do
   ⚠️ Reads `Lagrange.Engine.Feed`'s status and gate, never a scan of its events,
   so the cost does not grow with the run.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Feed
 

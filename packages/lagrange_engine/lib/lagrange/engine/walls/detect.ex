@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Walls.Detect do
   A call is `%{id, name, input}`: its first announcement and its completion
   share an id and are one call.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Digest
   alias Lagrange.Engine.Pipelines

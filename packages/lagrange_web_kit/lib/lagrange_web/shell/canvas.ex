@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Shell.Canvas do
   The items, the layers over them and what floats above the surface are the
   product's slots; the geometry is `LagrangeWeb.Shell.Canvas.Presenter`.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   attr :viewport, :map, required: true

@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Gate do
   Draws any gate's Ask (`web-shell/FR-393`): a dialog, inline form, cards or
   buttons, or the pane registered for its kind (`web-shell/FR-402`).
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

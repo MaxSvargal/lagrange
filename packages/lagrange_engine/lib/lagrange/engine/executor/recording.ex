@@ -5,6 +5,7 @@ defmodule Lagrange.Engine.Executor.Recording do
   `agents/FR-421`, `agents/FR-422`). `put/4` never fails the call it
   records; `fetch/2` reads only the caller's tenant.
   """
+  @moduledoc tier: :public
   require Ash.Query
   require Logger
 

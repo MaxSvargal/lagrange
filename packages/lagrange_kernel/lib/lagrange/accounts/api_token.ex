@@ -6,6 +6,7 @@ defmodule Lagrange.Accounts.ApiToken do
   keeps its first 12 characters and a SHA-256 of it. `:authenticate` finds a
   token by that hash alone, so it runs before any actor exists.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

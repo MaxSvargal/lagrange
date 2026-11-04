@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Prompt.Template do
   ⚠️ Liquid, never EEx, for anything an operator can write: EEx is code
   execution. Liquid has no code to execute.
   """
+  @moduledoc tier: :public
 
   @typedoc "A parsed template."
   @type t :: Solid.Template.t()

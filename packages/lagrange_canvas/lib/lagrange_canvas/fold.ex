@@ -50,6 +50,7 @@ defmodule LagrangeCanvas.Fold do
   becomes that variable, and anything else is written as a literal. The
   rendering is the same.
   """
+  @moduledoc tier: :public
   require Logger
 
   alias LagrangeCanvas.Fold.ClassExpression

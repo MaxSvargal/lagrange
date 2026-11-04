@@ -9,6 +9,7 @@ defmodule Lagrange.ModelAccess.Pins do
         effort: "medium",
         fallback_model: nil
   """
+  @moduledoc tier: :public
 
   # A full model id is `claude-` followed by a family and a version, so it
   # carries a digit; every alias the CLI accepts carries none. A cloud

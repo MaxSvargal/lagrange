@@ -15,6 +15,7 @@ defmodule Lagrange.Engine.HostProject do
   `Lagrange.Engine.Workspace.project_table/0` names. The host's own resource owns,
   migrates and serves that table; a read here is refused.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine.Host,
     data_layer: AshPostgres.DataLayer,

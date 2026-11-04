@@ -4,6 +4,7 @@ if Mix.env() == :test do
     Stores a fixture row through its resource's own action, with every input
     the action accepts pinned (`testing/FR-005`).
     """
+    @moduledoc tier: :public
 
     @fixture_keys [:scope, :actor, :authorize?, :project, :environment, :artifact]
 

@@ -6,6 +6,7 @@ defmodule Gatehouse.Gate do
   repairs before `mix gatehouse.fix` runs the steps' fixes, and `tables/0`
   lists the sections of the generated table.
   """
+  @moduledoc tier: :extension
 
   @type table :: {gate :: atom(), :steps | :checks, title :: String.t()}
 

@@ -42,6 +42,7 @@ defmodule Lagrange.Storage.Repository.Guard do
   The switch only spares a run that never touches a workspace from dying at
   boot.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Storage.Repository
 

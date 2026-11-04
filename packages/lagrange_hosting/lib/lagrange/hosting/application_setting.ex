@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.ApplicationSetting do
   `Lagrange.Hosting.ApplicationEnv`. Owner-scoped like `ApplicationSecret`; every
   change is kept as an `Lagrange.Hosting.ApplicationSettingChange`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

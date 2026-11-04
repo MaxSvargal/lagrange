@@ -27,6 +27,7 @@ defmodule LagrangeCanvas.Vocabulary do
   refusal here is a client that bypassed the frame, and the fold never meets
   one.
   """
+  @moduledoc tier: :public
 
   @writes %{
     "color" => ["color"],

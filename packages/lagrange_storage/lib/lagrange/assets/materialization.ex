@@ -18,6 +18,7 @@ defmodule Lagrange.Assets.Materialization do
 
   Nothing reads these files yet: no role is given the directory.
   """
+  @moduledoc tier: :public
 
   require Logger
 

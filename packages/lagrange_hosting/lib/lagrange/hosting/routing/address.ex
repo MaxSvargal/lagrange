@@ -11,6 +11,7 @@ defmodule Lagrange.Hosting.Routing.Address do
   environment id, since many development environments can share one project and
   a project-level digest would collide across them.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

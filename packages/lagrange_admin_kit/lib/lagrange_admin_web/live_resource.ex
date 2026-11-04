@@ -16,6 +16,7 @@ defmodule LagrangeAdminWeb.LiveResource do
       `LagrangeAdminWeb.ProductAdmin` declaration, which mounts it and lists it
       in the sidebar; an undeclared one fails compilation (`admin-console/FR-058`).
   """
+  @moduledoc tier: :extension
 
   @refused [:delete, :edit, :new]
 

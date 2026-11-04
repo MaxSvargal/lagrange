@@ -15,6 +15,7 @@ defmodule LagrangeWeb.Auth.Throttle do
   it refuses the same requests posted directly. With `:recall` it copies the
   remembered addresses into the session, where a LiveView reads them.
   """
+  @moduledoc tier: :public
   @behaviour Plug
 
   use Gettext, backend: LagrangeWeb.Gettext
@@ -24,11 +25,13 @@ defmodule LagrangeWeb.Auth.Throttle do
 
   defmodule Counter do
     @moduledoc "The per-node attempt counter behind `LagrangeWeb.Auth.Throttle`."
+    @moduledoc tier: :public
     use Hammer, backend: :ets
   end
 
   defmodule Source do
     @moduledoc "Who an attempt comes from: the client address and the addresses its browser has signed in to."
+    @moduledoc tier: :public
     defstruct client: "unknown", known: []
 
     @type t :: %__MODULE__{client: String.t(), known: [String.t()]}
