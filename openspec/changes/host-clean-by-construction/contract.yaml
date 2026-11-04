@@ -1,0 +1,73 @@
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Observability.Alert
+    domain: Lagrange.Observability
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: platform objectives and host health read by operators, never by a tenant
+    attributes:
+      - name: resolves
+        operation: added
+        type: :atom
+        allow_nil?: false
+    actions:
+      - name: fire
+        operation: modified
+        type: create
+
+scenarios:
+  - id: observability/FR-012/S1
+    test: test/lagrange/observability/alert_resolution_test.exs
+    app: lagrange_observability
+  - id: observability/FR-012/S2
+    test: test/lagrange/observability/alert_resolution_test.exs
+    app: lagrange_observability
+  - id: observability/FR-012/S3
+    test: test/lagrange/observability/alert_resolution_test.exs
+    app: lagrange_observability
+  - id: observability/FR-012/S4
+    test: test/gates/source_rules/alert_resolution_rule_test.exs
+    app: lagrange_ops
+  - id: deployment/FR-221/S1
+    test: test/host_deploy_logs_test.exs
+    app: lagrange_host
+  - id: deployment/FR-221/S2
+    test: test/host_deploy_logs_test.exs
+    app: lagrange_host
+  - id: deployment/FR-221/S3
+    test: test/host_deploy_logs_test.exs
+    app: lagrange_host
+  - id: deployment/FR-221/S4
+    test: test/host_deploy_logs_test.exs
+    app: lagrange_host
+  - id: hosting/FR-001/S1
+    test: test/lagrange/hosting/reconcile_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-001/S2
+    test: test/lagrange/hosting/reconcile_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-001/S3
+    test: test/lagrange/hosting/reconcile_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-001/S4
+    test: test/gates/source_rules/unlisted_sandbox_rule_test.exs
+    app: lagrange_ops
+  - id: engine/FR-549/S1
+    test: test/lagrange/engine/stage_lease_test.exs
+    app: lagrange_engine
+  - id: engine/FR-549/S2
+    test: test/gates/source_rules/bulk_errors_rule_test.exs
+    app: lagrange_ops
+  - id: engine/FR-550/S1
+    test: test/lagrange/engine/nul_safe_storage_test.exs
+    app: lagrange_engine
+  - id: engine/FR-550/S2
+    test: test/lagrange/engine/nul_safe_storage_test.exs
+    app: lagrange_engine
+  - id: engine/FR-550/S3
+    test: test/lagrange/engine/nul_safe_storage_property_test.exs
+    app: lagrange_engine
