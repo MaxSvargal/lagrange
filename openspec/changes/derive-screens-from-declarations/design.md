@@ -84,6 +84,48 @@ with one current entry. The navigation component renders one
 by the list `lagrange_screens/1` compiled, so the routes and the menu
 cannot disagree.
 
+## Decided while building
+
+Choices the implementation made where the plan was silent or could not
+be followed as written (2026-11-05):
+
+- **D3's fixtures are on Postgres, not `Ash.DataLayer.Ets`.** AshBackpex
+  reads the repo from `<data layer>.Info.repo/1` and requires it, and
+  Backpex's reference field reads the picker's rows through an Ecto repo
+  and the resource's Ecto association, so an Ets resource cannot back a
+  screen. The web kit's tests seed `screen_units` and `screen_items`
+  through `Lagrange.Platform.TestRepo`, from a migration under
+  `test/support/migrations`.
+- **Decimals are mapped by the screen's own transformer**, not by
+  `field_type_mappings`: AshBackpex reads that from application
+  config, which a framework package may not set for a product. A
+  `LagrangeWeb.Screen.Dsl` transformer, run before AshBackpex derives the
+  page, gives a `Ash.Type.Decimal` field with no `module` the field
+  `LagrangeWeb.Screen.Decimal`.
+- **A misspelt field fails in the same transformer**, so the error names
+  the screen; AshBackpex's own error names only the resource.
+- **The picker is limited to readable rows on every reference.**
+  AshBackpex limits it only when the relationship has a filter or a sort;
+  the transformer sets `options_query` to `LagrangeWeb.Screen.Picker`,
+  which runs AshBackpex's own authorized query, on every reference field
+  that sets none.
+- **An item action is a module from `LagrangeWeb.Screen.Action`**, keyed
+  by the Ash action it runs, because AshBackpex's `can?/3` asks
+  `Ash.can?` by the item action's key; a key that differs from the
+  action fails compilation.
+- **The tenant is not passed.** The AshBackpex adapter sends the actor
+  and no tenant, so a screen over an `:attribute`-tenanted resource needs
+  the tenant set by a later change; the fixtures have none.
+- **A product configures Backpex itself**: `config :backpex` with its
+  `pubsub_server` and translators, as the admin kit does; the web kit
+  sets them only for its tests.
+- **`LagrangeWeb.Format.decimal/2` is `@doc false` for now.** The surface
+  gate refuses a documented function only its own package calls; it is
+  documented when a caller outside the web kit appears.
+- **Each screen's routes are named by its `key`** (`as:`), because
+  Phoenix cannot infer a route name from a module without a `Live`
+  suffix.
+
 ## Reuse record
 
 - `AshBackpex.LiveResource` and Backpex: reused as the screen (D1).
