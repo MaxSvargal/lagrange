@@ -5,7 +5,10 @@ defmodule Gatehouse.OpenSpec.Status do
   makes the mechanical moves only: each `renames:` entry, and `draft` ->
   `in-progress` where a box is ticked. A missing `status:` needs a person.
   A tree with no change, open or archived, is an advisory finding
-  (`verification/FR-1001`).
+  (`verification/FR-1001`). A `depends_on` cycle, a dependency that names
+  no change on the tree or in the archive index, and, when `openspec:
+  [streams:]` is set, a `stream:` it does not list are findings
+  (`verification/FR-1012`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -14,7 +17,7 @@ defmodule Gatehouse.OpenSpec.Status do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{Metadata, Tree}
+  alias Gatehouse.OpenSpec.{ArchiveIndex, Metadata, Roadmap, Tree}
 
   @task_line ~r/^\s*- \[(?<box>[ xX])\]/
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
@@ -32,7 +35,53 @@ defmodule Gatehouse.OpenSpec.Status do
       for row <- offenders(tree, settings),
           do: %Finding{rule: "change status", file: row.file, message: reason(row, settings)}
 
-    read_none(tree) ++ status ++ marker_findings(tree)
+    read_none(tree) ++ status ++ graph_findings(tree, settings) ++ marker_findings(tree)
+  end
+
+  defp graph_findings(tree, settings) do
+    graph = Roadmap.graph(tree, ArchiveIndex.changes(tree.root))
+    yaml = Map.new(tree.changes, &{&1.id, &1.yaml_path})
+
+    cycles =
+      for [first | _] = cycle <- Roadmap.cycles(graph) do
+        steps =
+          Enum.zip_with(cycle, tl(cycle) ++ [first], &"#{&1} depends on #{&2}")
+
+        %Finding{
+          rule: "change dependencies",
+          file: yaml[first],
+          message: "a dependency cycle: " <> Enum.join(steps, ", ")
+        }
+      end
+
+    dangling =
+      for {id, dep} <- graph.dangling do
+        %Finding{
+          rule: "change dependencies",
+          file: yaml[id],
+          message:
+            "#{id} depends on #{dep}, which names no change on the tree or in the archive index"
+        }
+      end
+
+    cycles ++ dangling ++ stream_findings(tree, settings[:streams], yaml)
+  end
+
+  defp stream_findings(_tree, nil, _yaml), do: []
+
+  defp stream_findings(tree, streams, yaml) do
+    streams = Enum.map(streams, &to_string/1)
+
+    for change <- tree.changes,
+        stream = Metadata.text(change.metadata, "stream"),
+        stream not in streams do
+      %Finding{
+        rule: "change stream",
+        file: yaml[change.id],
+        message:
+          "#{change.id}: stream #{stream} is not one of #{Enum.join(streams, ", ")} (openspec: [streams:])"
+      }
+    end
   end
 
   defp read_none(tree) do

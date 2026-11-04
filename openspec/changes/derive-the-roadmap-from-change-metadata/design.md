@@ -82,6 +82,11 @@ and dangling findings are status check findings.
   else `<status>, waiting on <ids>`.
 - **A milestone waits on the changes it marks and every open change they
   depend on**, sorted by id; it is reached when that set is empty.
+- **The graph findings are `change dependencies` and `change stream`**
+  (2.2) in `Gatehouse.OpenSpec.Status`, which reads the graph from
+  `Roadmap.graph/2`, so the check and the roadmap resolve a dependency
+  one way. A cycle is named once, from its least id, as "B depends on C,
+  C depends on B". `streams:` unset accepts any stream.
 - **JSON is `JSON.encode!/1` of the map `build/2` returns**, so `waves` in
   the JSON and in the one-line list come from one value.
 

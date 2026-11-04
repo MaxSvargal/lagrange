@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.MetadataTest do
       assert [%{metadata: %{"depends_on" => ["b", "c"]}}, %{metadata: %{}}] = tree.changes
 
       assert [%{file: "openspec/changes/b/.openspec.yaml", message: message}] =
-               Status.tree_findings(tree, settings)
+               Enum.filter(Status.tree_findings(tree, settings), &(&1.rule == "change status"))
 
       assert message =~ "does not parse as YAML"
     end

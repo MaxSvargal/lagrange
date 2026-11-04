@@ -191,4 +191,70 @@ defmodule Gatehouse.OpenSpec.RoadmapTest do
       assert Roadmap.render(roadmap, :text) =~ "tidy  planned, waiting for approval  maintenance"
     end
   end
+
+  describe "a broken dependency graph" do
+    setup %{tmp_dir: root} do
+      config(root, streams: ["sales", "stock"])
+      %{root: root}
+    end
+
+    defp status(root) do
+      settings = Gatehouse.OpenSpec.settings(root)
+      root |> Tree.load(settings) |> Gatehouse.OpenSpec.Status.tree_findings(settings)
+    end
+
+    defp messages(root, rule), do: for(%{rule: ^rule, message: m} <- status(root), do: m)
+
+    @tag scenario: "verification/FR-1012/S1"
+    test "a cycle fails naming B and C in order, and neither is in a wave", %{root: root} do
+      open(root, "B", "status: approved\ndepends_on: [C]\n")
+      open(root, "C", "status: approved\ndepends_on: [B]\n")
+      open(root, "D", "status: approved\ndepends_on: [B]\n")
+
+      assert {:failed, _} = Gatehouse.Gates.run_check(Gatehouse.OpenSpec.Status, root)
+
+      assert messages(root, "change dependencies") == [
+               "a dependency cycle: B depends on C, C depends on B"
+             ]
+
+      roadmap = Roadmap.build(root)
+      assert roadmap.waves == []
+      assert Enum.sort(roadmap.unwaved) == ["B", "C", "D"]
+      assert Roadmap.render(roadmap, :text) =~ "no wave (a dependency cycle)\n  B  approved"
+    end
+
+    @tag scenario: "verification/FR-1012/S2"
+    test "a dependency on no change fails naming the change and it", %{root: root} do
+      open(root, "orders", "status: approved\ndepends_on: [\"155\"]\n")
+
+      assert [%{file: "openspec/changes/orders/.openspec.yaml", message: message}] =
+               Enum.filter(status(root), &(&1.rule == "change dependencies"))
+
+      assert message =~ "orders depends on 155"
+      assert {:failed, _} = Gatehouse.Gates.run_check(Gatehouse.OpenSpec.Status, root)
+    end
+
+    @tag scenario: "verification/FR-1012/S3"
+    test "a dependency archived under a dated folder and in the index reports nothing",
+         %{root: root} do
+      archived(root, "B")
+      Gatehouse.OpenSpec.ArchiveIndex.write(root)
+      open(root, "orders", "status: approved\ndepends_on: [B]\n")
+
+      assert Gatehouse.Gates.run_check(Gatehouse.OpenSpec.Status, root) == {:ok, ""}
+    end
+
+    @tag subject: "verification/FR-1012"
+    test "a stream not in openspec: [streams:] is a finding, and unset streams take any",
+         %{root: root} do
+      open(root, "orders", "status: approved\nstream: sale\n")
+      open(root, "stock", "status: approved\nstream: stock\n")
+
+      assert [message] = messages(root, "change stream")
+      assert message =~ "orders: stream sale is not one of sales, stock"
+
+      config(root, [])
+      assert messages(root, "change stream") == []
+    end
+  end
 end
