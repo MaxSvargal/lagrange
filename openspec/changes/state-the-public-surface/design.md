@@ -23,6 +23,17 @@ Reelsberry's 25 is the audit's 24 plus one named since. Axonn's 359 is the audit
 
 The order is fixed. Tag every module a product names and that should be public. Build the facade and move callers. Then flip the `cond` so a text moduledoc means internal. Flipping first would turn 375 Axonn names into debt on the same day, and many of them would be names that deserve to be public. Rejected: a codemod tagging everything `:public`, since that restates today's accident.
 
+### What task 4.1 left
+
+The flip is written and not committed. `References.tier` gives a text moduledoc without a tier the new tier `:untagged`, and a text moduledoc with `tier: :public` stays `:public`. A tag without text stays `:undocumented`. A distinct atom, not `:internal`, keeps `new_exports` (`!= :internal`) and `package_surface` (`== :internal`) checking those modules. `Gatehouse.Tier.references` then counts them, which gives `platform/FR-088/S1`. `Tier.surface_report/1` and `mix gatehouse.tier --surface` print the published modules by package (`S2`). Two fixtures that meant public gained `tier: :public`. With these changes the gatehouse suite passes (439 tests).
+
+Still open:
+
+- Rewrite every package's `api.snapshot`.
+- Add the one Breaking entry with the dated exemption (D2).
+- Measure `ops/lib/layers.ex`, whose `public?` reads `[:public, :extension]` and will report new private references.
+- Run `mix precommit` and `mix prepush`.
+
 ### D2. The flip is one breaking event
 
 `Gatehouse.Api.problems` demands a `### Breaking` entry per dropped row. The flip drops about 1,000 modules, so one entry with a package-level glob is accepted for this commit only, through a dated exemption in the changelog check. Rejected: one line per row, which nobody reads.

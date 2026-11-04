@@ -25,4 +25,6 @@
 ## 4. Flip
 
 - [ ] 4.1 Flip the `cond`, add `--surface`, and write the one breaking entry; verify `platform/FR-088/S1` and `S2` and `mix prepush` in Lagrange.
+  Deferred: time. The flip, `Tier.surface/1`, `surface_report/1`, `--surface` and both scenario tests pass the gatehouse suite (439 tests) but are not committed: the snapshot rewrite of every package, the dated Breaking exemption (D2) and the layers measurement remain. See design.md, What task 4.1 left.
 - [ ] 4.2 Reset both products' ceilings to measured counts through the upgrader; verify `mix gatehouse.tier` in each; oracle: Axonn's count is near the audited 375, and a large gap gets explained before landing.
+  Deferred: edits the Axonn and Reelsberry ceilings, which this lane may not touch, and needs 4.1.
