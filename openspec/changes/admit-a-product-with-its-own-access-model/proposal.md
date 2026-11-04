@@ -51,6 +51,7 @@ Already in the platform, recorded here and not changed:
 - Roles, permissions or a permission editor in the platform. They stay in
   the product until a second product needs the same shape.
 - Changing platform operator roles (`accounts/FR-020`, `FR-021`).
+- Gating `lagrange_billing` actions through the authority.
 - Renaming the organization. A product calls its tenant by its own word
   in its own pages; the platform keeps `organization`.
 - History, attachments, custom fields and labels as platform mechanisms.
@@ -73,8 +74,8 @@ None.
 The kernel's accounts gain one behaviour, one policy check that wraps the
 existing member checks, and one change on the grant paths; the product
 declaration gains one option. A product without an authority sees no
-difference. RESHER maps the access profiles of its archived change 04 onto the
-platform's member actions.
+difference. A product with its own roles maps them onto the platform's
+member actions through its authority.
 
 ## Consumers
 

@@ -22,6 +22,11 @@ authority.
 - **WHEN** any member of O invites an address
 - **THEN** the invitation is written
 
+#### Scenario: a member the product refuses can still leave {#accounts/FR-056/S3}
+- **GIVEN** a product whose authority answers `false` for every `:withdraw` by member M of O
+- **WHEN** M withdraws M's own membership
+- **THEN** the membership is withdrawn and the authority is not called, and M withdrawing another member of O is refused
+
 ### Requirement: `accounts/FR-057` — the authority fails closed
 
 An authority call that raises, exits, exceeds its time budget or returns

@@ -1,7 +1,9 @@
 ## Context
 
 See proposal.md, Why. The platform's member actions sit in the kernel's
-`Lagrange.Accounts` and admit through two checks over `Binding.member?/2`.
+`Lagrange.Accounts` and admit through three checks over `Binding.member?/2`
+(`ActorIsOrganizationMember`, `ActorIsMemberOfMembershipsOrganization`,
+`ActorIsMemberOfClaimsOrganization`).
 A product's own resources already carry its own policies; only the
 platform's actions are out of its reach.
 
@@ -24,7 +26,7 @@ resource (rejected: it reaches into resources the product does not own).
 
 ### D2. Wrap, do not replace, the member check
 
-A new check runs `ActorIsOrganizationMember` (or its sibling) first and
+A new check runs `ActorIsOrganizationMember` (or one of its siblings) first and
 asks the authority only for a member, so a non-member is refused by the
 existing path (`accounts/FR-050`) and the authority never sees one.
 
@@ -63,11 +65,41 @@ refuse. Anything but `true` refuses.
 - [Domain joining lets a stranger in] → claiming and switching joining
   are member actions and go through the authority.
 
-## Open Questions
+### D5. Platform pages keep the word `organization`
 
-- Should platform-drawn pages (members, invitations) name the tenant with
-  the product's word through its Gettext backend, or keep `organization`?
-- Is leaving one's own membership always allowed, or may a product refuse
-  it (for example while the person holds an open cash shift)?
-- Does the authority also gate billing actions a member can take
-  (`lagrange_billing`), or only accounts in this change?
+The members and invitations pages the platform draws keep `organization`.
+A product that needs its own word draws its own pages over the same
+actions, which FR-056 already narrows. Translating the platform's pages
+through a product Gettext backend is a second mechanism for one consumer;
+it waits for a second.
+
+### D6. Leaving one's own membership is never asked
+
+A withdrawal whose target is the actor's own membership is admitted by
+the existing check alone (`accounts/FR-056/S3`). A product that must keep
+a person in (an open cash shift, say) refuses the product action that
+depends on that person instead; the platform never traps someone in an
+organization. This answers the first risk above.
+
+### D7. Billing is outside this change
+
+The authority gates `lagrange_kernel` accounts actions only. Billing
+actions a member can take belong to `lagrange_billing` and are not
+consulted here; see Non-Goals in proposal.md.
+
+### D8. A product's read filter stays in the product
+
+A product's access port may want "which records may this member read".
+For the platform's own reads (members, invitations, events) FR-056 answers
+yes or no per organization, which is all those reads need. Row filters
+over the product's own records stay in the product's own policies, where
+Ash already applies them.
+
+## Enforcement
+
+The authority check is an `Ash.Policy.Check` placed in the resources'
+`policies` blocks, so Ash runs it on every action call, whatever surface
+calls it. A test (`accounts/FR-056/S1`) proves the refusal through
+`Ash.create/2` with an actor, not through a page. The grant callback runs
+from an `Ash.Resource.Change` on each grant action, inside its
+transaction (`accounts/FR-058/S1`).
