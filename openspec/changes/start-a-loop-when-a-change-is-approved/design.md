@@ -45,8 +45,11 @@ loop does when nothing may start.
 - **Idle is a report, bounded chores and a bounded steward.** When
   nothing can start and no loop is live, the loop tells the person once
   per base commit what is waiting on them and runs the product's
-  `on_idle` commands (`mix lagrange.maintain`, a mutation sweep, the loop
-  report's hotspots). A steward turns their findings into maintenance
+  `on_idle` commands (`mix lagrange.maintain`, a mutation sweep with
+  `--to-task`, the rows of `ScenarioLinks`' `unlinked:` baseline, the loop
+  report's hotspots). Specs and tests already drift apart visibly: a
+  scenario no test links, a test key naming nothing, a surviving mutant.
+  The steward is what works that list down. A steward turns their findings into maintenance
   drafts: a proposal and tasks, never a specification, since
   specifications are the person's. It stops on its own record: three
   drafts in a row a person closed or a spec review blocked mean its
