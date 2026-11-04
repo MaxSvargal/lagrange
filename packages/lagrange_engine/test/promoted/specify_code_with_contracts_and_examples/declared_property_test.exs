@@ -121,7 +121,7 @@ defmodule Lagrange.Promoted.SpecifyCodeWithContractsAndExamples.DeclaredProperty
 
   @tag scenario: "verification/FR-016/S2"
   test "an undeclared outcome fails the derived property, naming it" do
-    resource = draft("validate(string_length(:body, min: 3))")
+    resource = draft("validate(string_length(:body, max: 0))")
     companion = companion(resource, written(resource))
 
     error =
@@ -153,7 +153,7 @@ defmodule Lagrange.Promoted.SpecifyCodeWithContractsAndExamples.DeclaredProperty
 
   @tag scenario: "verification/FR-019/S2"
   test "a failing property prints an example that, pasted, fails the same way" do
-    resource = draft("validate(string_length(:body, min: 3))")
+    resource = draft("validate(string_length(:body, max: 0))")
     companion = companion(resource, written(resource))
 
     error =
