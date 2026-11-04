@@ -225,8 +225,6 @@ defmodule Gatehouse.Mutation.Runner do
     do: Enum.find(tests, file, &String.ends_with?(file, "/" <> &1))
 
   defp base_env(root, app, dir, opts) do
-    deps = Path.join(root, "deps")
-
     (opts[:env] || []) ++
       [
         {"MIX_ENV", "test"},
@@ -236,12 +234,14 @@ defmodule Gatehouse.Mutation.Runner do
         {"MIX_BUILD_ROOT", false},
         {"MIX_EXS", false},
         {"MIX_LOCKFILE", false},
-        {"MIX_DEPS_PATH", if(shared_deps?(app, opts) and File.dir?(deps), do: deps, else: false)}
+        {"MIX_DEPS_PATH", deps_path(root, app)}
       ]
   end
 
-  defp shared_deps?(app, opts),
-    do: Enum.any?(opts[:shared_deps] || [], &Gatehouse.Glob.match?(&1, app))
+  defp deps_path(root, app) do
+    deps = Path.join(root, "deps")
+    if File.dir?(deps) and not File.dir?(Path.join([root, app, "deps"])), do: deps, else: false
+  end
 
   defp exec(root, app, tests, env, timeout, _dir, max_failures) do
     mix = System.find_executable("mix") || raise "mix is not on PATH"

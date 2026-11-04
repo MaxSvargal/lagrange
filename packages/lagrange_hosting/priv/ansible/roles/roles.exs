@@ -13,6 +13,7 @@
     "lagrange_platform_capabilities" =>
       ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
     "lagrange_slot_ready_ask" => "/internal/tls/authorize?domain=readiness.invalid",
-    "lagrange_descriptor_units" => ["ex-sandbox-gateway.service"]
+    "lagrange_descriptor_units" => ["ex-sandbox-gateway.service"],
+    "lagrange_gateway_unit" => "ex-sandbox-gateway.service"
   }
 }

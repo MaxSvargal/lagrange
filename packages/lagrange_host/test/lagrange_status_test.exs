@@ -21,7 +21,13 @@ defmodule LagrangeHost.LagrangeStatusTest do
       ~s({"checked_at": "#{now}", "changed": 0, "failed": 0})
     )
 
-    stub(bin, "systemctl", ~s(test "$1" = is-active && echo active; exit 0))
+    stub(bin, "systemctl", """
+    case "$1" in
+      is-active) echo active ;;
+      show) printf 'LoadState=loaded\\nActiveState=active\\nSubState=running\\nNRestarts=0\\n' ;;
+    esac
+    exit 0
+    """)
 
     stub(
       bin,
@@ -47,7 +53,8 @@ defmodule LagrangeHost.LagrangeStatusTest do
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"LAGRANGE_ROOT", ctx.root},
         {"LAGRANGE_STATE", ctx.state},
-        {"LAGRANGE_PRODUCT", "product"}
+        {"LAGRANGE_PRODUCT", "product"},
+        {"LAGRANGE_GATEWAY_UNIT", "gateway.service"}
       ],
       stderr_to_stdout: true
     )
@@ -58,6 +65,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert {out, 0} = status(ctx)
       assert out =~ "ok release serving=aaa111 previous=bbb222"
       assert out =~ "ok units none failed"
+      assert out =~ "ok gateway gateway.service active (running), 0 restarts"
       assert out =~ "ok backup:backup-tenants"
       assert out =~ "ok drift"
       assert out =~ "ok volume:root 60% free"
@@ -158,7 +166,13 @@ defmodule LagrangeHost.LagrangeStatusTest do
           %{
             hosts: "localhost",
             gather_facts: false,
-            vars: Map.put(vars, "lagrange_release_name", vars["lagrange_product"]),
+            vars:
+              Map.merge(vars, %{
+                "lagrange_release_name" => vars["lagrange_product"],
+                "lagrange_default_slot_table" => %{
+                  "a" => %{"port_base" => 4000, "dist_port" => 4370}
+                }
+              }),
             tasks: [
               %{
                 "ansible.builtin.include_role" => %{

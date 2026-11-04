@@ -88,13 +88,17 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
   """
   @spec hold(struct()) :: :ok | {:error, term()}
   def hold(record) do
-    hold_ms = Keyword.get(config(), :hold_ms, @hold_ms)
+    hold_ms = hold_ms()
     deadline = System.monotonic_time(:millisecond) + hold_ms
 
     record
     |> await(deadline, Keyword.get(config(), :poll_ms, @poll_ms))
     |> settle(record, hold_ms)
   end
+
+  @doc false
+  @spec hold_ms() :: non_neg_integer()
+  def hold_ms, do: Keyword.get(config(), :hold_ms, @hold_ms)
 
   # The start forks the server before it returns, so a poll finds it. Nothing
   # running counts as an exit only on two polls in a row, because a stop and

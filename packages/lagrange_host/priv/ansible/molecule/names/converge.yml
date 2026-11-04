@@ -4,6 +4,7 @@
   gather_facts: false
   vars:
     lagrange_product: demo
+    lagrange_default_slot_table: {a: {port_base: 4000, dist_port: 4370}}
     lagrange_mise_data: /opt/mise
     lagrange_mise_config: /etc/mise.toml
   tasks:
@@ -36,6 +37,7 @@
   vars:
     lagrange_product: shop
     lagrange_host_owner: demo
+    lagrange_default_slot_table: {b: {port_base: 4100, dist_port: 4380}}
     lagrange_mise_data: /opt/shop/mise
     lagrange_mise_config: /etc/shop/mise.toml
   tasks:

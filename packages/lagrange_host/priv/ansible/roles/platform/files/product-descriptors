@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The descriptor headroom of the units an extension names (deployment/FR-213).
+"""The descriptor headroom of the product's release slots and of the units an
+extension names (deployment/FR-213, deployment/FR-220).
 
   (no verb)     print one `ok|warn|fail descriptors:UNIT DETAIL` line per active unit,
                 and exit 1 when one holds FAIL_PERCENT or more of its soft limit
@@ -19,7 +20,8 @@ def setting(name, default):
     return os.environ.get("LAGRANGE_" + name, default)
 
 
-UNITS = setting("DESCRIPTOR_UNITS", "{{ lagrange_descriptor_units | join(' ') }}").split()
+SLOT_UNITS = "{{ lagrange_slots | map('regex_replace', '^', lagrange_product ~ '@') | map('regex_replace', '$', '.service') | join(' ') }}"
+UNITS = setting("DESCRIPTOR_UNITS", SLOT_UNITS + " {{ lagrange_descriptor_units | join(' ') }}").split()
 FAIL_PERCENT = int(setting("DESCRIPTOR_FAIL_PERCENT", "80"))
 PROC = setting("PROC", "/proc")
 

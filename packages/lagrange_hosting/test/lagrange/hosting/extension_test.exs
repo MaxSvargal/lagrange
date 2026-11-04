@@ -216,6 +216,26 @@ defmodule Lagrange.Hosting.ExtensionTest do
     end
   end
 
+  @tag subject: "Lagrange.Hosting.Extension.children/1/docker-owner"
+  test "hosting owns its Docker sandboxes by its database" do
+    LagrangeTestKit.State.global_config(:ex_sandbox, docker: [])
+    registering(Builder)
+    children()
+
+    repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()
+    owner = "#{repo[:otp_app]}/#{repo[:database]}"
+    assert Application.get_env(:ex_sandbox, :docker)[:owner] == owner
+  end
+
+  @tag subject: "Lagrange.Hosting.Extension.children/1/docker-owner"
+  test "a configured Docker owner is kept" do
+    LagrangeTestKit.State.global_config(:ex_sandbox, docker: [owner: "configured"])
+    registering(Builder)
+    children()
+
+    assert Application.get_env(:ex_sandbox, :docker)[:owner] == "configured"
+  end
+
   @tag scenario: "platform/FR-034/S4"
   test "registering the extension without a product port stops the boot" do
     registering(Portless)
