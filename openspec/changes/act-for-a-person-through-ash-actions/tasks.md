@@ -12,7 +12,9 @@
 
 ## 2. Actions and tools under the actor
 
-- [ ] 2.1 Pass the arguments the action declares from the step's state in the action executor, and record `actor_ref` and `action_ref` on the stage with their migration; verify `engine/FR-555/S1`; oracle: running the action with `authorize?: false` approves S1's payment for the cashier.
+- [x] 2.1 Pass the arguments the action declares from the step's state in the action executor, and record `actor_ref` and `action_ref` on the stage with their migration; verify `engine/FR-555/S1`; oracle: running the action with `authorize?: false` approves S1's payment for the cashier.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex -- the action executor ran `Ash.run_action(authorize?: false)`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs -- "a flow cannot do what the person cannot"
 - [ ] 2.2 Return each step's `actor_ref` and `action_ref` from `Flow.status/2`; verify `engine/FR-555/S2`; oracle: reading the actor from the run's snapshot instead of the stage names the run's starter when a later step ran as someone else.
 - [ ] 2.3 Pass `scope:` from `scope_for/1` in the opts of every MCP `call/3` and in `run_tool/3`; verify with an MCP test whose tool reads the scope it is handed; oracle: passing `[]` as `run_tool/3` does today hands the tool no actor.
 

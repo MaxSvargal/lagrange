@@ -126,6 +126,11 @@ runner fails the run; scenario tests pin it.
 - The action executor runs generic actions only and takes arguments by
   name from the state. A flow that needs an update action wraps it in a
   generic action; widening the executor is a later change.
+- An action's arguments are the ones it declares, taken by name from the
+  run's input and then from the outputs of the steps it reads (`inputs:`),
+  in order, a later read winning. Keys the action does not declare are
+  left out, so a step's other outputs never reach the action as unknown
+  inputs.
 
 ## Deferred
 

@@ -30,6 +30,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.Roles.Context, as: RoleContext
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
+  alias Lagrange.Engine.Run.Changes.RecordActor
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Steps
   alias Lagrange.Engine.Workers.StageWorker
@@ -685,21 +686,39 @@ defmodule Lagrange.Engine.Flow.Runner do
         tenant_id: ctx.run.tenant_id,
         attempt: ctx.attempt
       },
-      fn -> step.executor |> execute(ctx, context) |> result() end
+      fn -> step.executor |> execute(ctx, step, context) |> result() end
     )
   rescue
     error -> {:retry, Exception.message(error)}
   end
 
-  defp execute({:run, module}, ctx, context), do: module.run(ctx.state, context)
+  defp execute({:run, module}, ctx, _step, context), do: module.run(ctx.state, context)
 
-  defp execute({:action, resource, action}, ctx, _context) do
+  defp execute({:action, resource, action}, ctx, step, _context) do
     resource
-    |> Ash.ActionInput.for_action(action, %{}, scope: ctx.scope)
+    |> Ash.ActionInput.for_action(action, arguments(ctx, step, resource, action),
+      scope: ctx.scope
+    )
     |> Ash.run_action()
   end
 
-  defp execute(_executor, _ctx, _context), do: {:error, :unsupported_executor}
+  defp execute(_executor, _ctx, _step, _context), do: {:error, :unsupported_executor}
+
+  # The arguments the action declares, from the run's input overlaid by the
+  # outputs of the steps it reads, a later read winning (`engine/FR-555`).
+  defp arguments(ctx, step, resource, action) do
+    declared =
+      resource
+      |> Ash.Resource.Info.action(action)
+      |> Map.get(:arguments, [])
+      |> Enum.map(&to_string(&1.name))
+
+    [ctx.state["input"] | Enum.map(step.inputs || [], &ctx.state[to_string(&1)])]
+    |> Enum.filter(&is_map/1)
+    |> Enum.reduce(%{}, &Map.merge(&2, Map.take(stringify(&1), declared)))
+  end
+
+  defp stringify(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
 
   defp result({:ok, %{} = output}), do: {:ok, output}
   defp result({:submitted, job_ref}) when is_binary(job_ref), do: {:submitted, job_ref}
@@ -1167,11 +1186,18 @@ defmodule Lagrange.Engine.Flow.Runner do
         input: if(ctx.patch == %{}, do: %{}, else: %{"patch" => ctx.patch}),
         key: if(step.kind == :step, do: key(ctx, step)),
         outcome: :ok,
-        finished_at: Clock.now()
+        finished_at: Clock.now(),
+        actor_ref: RecordActor.reference(ctx.scope.actor, ctx.run.tenant_id),
+        action_ref: action_ref(step.executor)
       },
       attrs
     )
   end
+
+  defp action_ref({:action, resource, action}),
+    do: %{"resource" => inspect(resource), "action" => to_string(action)}
+
+  defp action_ref(_executor), do: nil
 
   defp key(ctx, step) do
     reads = Enum.map(step.inputs || [], &to_string/1)
