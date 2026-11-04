@@ -11,7 +11,8 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
-  * `bytes` -- the byte ceiling of each living `spec.md`.
+  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
+    -- the limit, in bytes, of each open change's `design.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
   * `cited` -- the ceiling, per namespace, of requirement ids the source
@@ -39,6 +40,7 @@ defmodule Gatehouse.OpenSpec do
     sources: [],
     unlinked: nil,
     bytes: nil,
+    design_bytes: nil,
     lock: nil,
     refs: nil,
     cited: nil,
@@ -96,6 +98,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
+      Gatehouse.OpenSpec.DesignBytes,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,

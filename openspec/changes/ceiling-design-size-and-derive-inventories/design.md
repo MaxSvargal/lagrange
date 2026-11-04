@@ -23,6 +23,11 @@ report for specs.
   owns that file, and no gate writes it, so it neither ratchets nor needs
   a kinds row.
 
+- **A check of its own beside `SpecBytes`.** `Gatehouse.OpenSpec.DesignBytes`
+  runs right after `SpecBytes` in the same `openspec` step, so the report
+  lands where spec bytes do. Folding it into `SpecBytes` would mix a rows
+  ceiling with a single limit in one module.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes`: its measure and report shape. Designs are

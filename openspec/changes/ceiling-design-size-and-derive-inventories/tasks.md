@@ -1,6 +1,8 @@
 ## 1. Design bytes
 
-- [ ] 1.1 Add `design_bytes:` to the `openspec:` settings and measure each open change's `design.md` in the `bytes:` step, ending `warned` over the limit; verify `verification/FR-994/S1` and `S2`; oracle: without the setting, nothing is reported.
+- [x] 1.1 Add `design_bytes:` to the `openspec:` settings and measure each open change's `design.md` in the `bytes:` step, ending `warned` over the limit; verify `verification/FR-994/S1` and `S2`; oracle: without the setting, nothing is reported.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/design_bytes.ex -- widened the glob from `changes/*/design.md` to `changes/**/design.md`, so archived designs are measured
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/design_bytes_test.exs -- "an archived design is not measured"
 - [ ] 1.2 Make `mix gatehouse_openspec.install` write `design_bytes: 49_152`; verify `verification/FR-994/S3`.
 
 ## 2. Gates
