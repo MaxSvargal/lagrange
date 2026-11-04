@@ -65,7 +65,7 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
   describe "deployment/FR-202/S2" do
     @describetag scenario: "deployment/FR-202/S2"
 
-    @tag subject: "deployment/FR-202/S2"
+    @tag subject: "deployment/FR-202/S2/installs-nothing-under-another-series"
     test "a guest under another ffmpeg series installs nothing, and says so", %{tmp_dir: root} do
       {out, status} = converge(root, programs(root, "7.0.2"))
 
@@ -74,7 +74,7 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
       assert out =~ "NOTICE: ffmpeg 7.0.2 is installed by the host owner demo"
     end
 
-    @tag subject: "deployment/FR-202/S2"
+    @tag subject: "deployment/FR-202/S2/no-ffmpeg-names-the-owner"
     test "a guest on a host with no ffmpeg names the owner to converge", %{tmp_dir: root} do
       vars = Map.put(programs(root, "6.1"), "lagrange_ffmpeg", Path.join(root, "absent"))
       {out, status} = converge(root, vars)
@@ -83,7 +83,7 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
       assert out =~ "register media_programs in the host owner demo"
     end
 
-    @tag subject: "deployment/FR-202/S2"
+    @tag subject: "deployment/FR-202/S2/links-no-claude"
     test "a guest links no claude into /usr/local/bin", %{tmp_dir: root} do
       link = ~r/#{@link}\] \**\n(?:.*\n)*?(changed|ok|skipping|fatal): \[localhost\]/
 
