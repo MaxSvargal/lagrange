@@ -62,6 +62,15 @@ scenarios:
   - id: engine/FR-549/S2
     test: test/gates/source_rules/bulk_errors_rule_test.exs
     app: lagrange_ops
+  - id: web-shell/FR-412/S1
+    test: test/lagrange_web/shell/live/run_feed_catch_up_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-412/S2
+    test: test/lagrange_web/shell/live/run_feed_catch_up_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-412/S3
+    test: test/lagrange_web/shell/live/run_feed_catch_up_test.exs
+    app: lagrange_web_kit
   - id: engine/FR-550/S1
     test: test/lagrange/engine/nul_safe_storage_test.exs
     app: lagrange_engine

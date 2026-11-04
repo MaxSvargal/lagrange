@@ -10,6 +10,9 @@ See proposal.md, Why. The facts the design rests on, read on `main` at ca0233f7:
 - `Lagrange.Engine.StageLease.bulk_records/3` (`stage_lease.ex:100`) calls `Ash.bulk_update!` with `strategy: :atomic, return_records?: true` and no `return_errors?`. `StageLeases.guarded/2` logs "agents: stage lease ... skipped: ..." with whatever came back. No package under `packages/*/lib` passes `return_errors?: true`.
 - `RunEvent`'s `create :emit` (`run_event.ex:357`) takes `:payload` as `:map` (`:221`). `Manifest.record/2` (`manifest.ex:127`) calls `Lagrange.Engine.record_manifest` and logs "could not record its manifest" when it raises. No engine code handles NUL.
 
+- `TranscriptPane` reads the conversation in a `start_async` (`packages/lagrange_web_kit/lib/lagrange_web/shell/live/transcript_pane.ex:193`). `landed/3` (`:204-206`) lands the read and then calls the host's `tracked/1` (`:223-227`), which carries no events. `land/2` calls `follow_latest/2` (`:538`), which calls `RunFeed.follow(socket, run, history: read)` (`:544`).
+- `RunFeed.start/3` (`run_feed.ex:96-111`) subscribes after the history's cursor and absorbs the catch-up events into `@feed`, but does not call `handle_feed/2`. `refollow/3` (`:83-94`) does, through `deliver/2` (`:151-157`). The live copies of the caught-up events are dropped by `Subscription.absorb/2` because `seq <= last_seq` (`packages/lagrange_engine/lib/lagrange/engine/port/subscription.ex:85`). So events written during the read reach the drawn feed and never the host.
+
 ## Goals / Non-Goals
 
 **Goals:** every alert has a resolver at the moment it fires; a deploy that leaves the host logging errors or warnings does not read green; reconciliation cannot destroy another part's sandbox; a bulk failure's warning names its cause; a NUL byte costs one replacement character, not a row.
@@ -40,9 +43,13 @@ After `host.status` passes, `mix host.deploy` reads the journal of the product's
 
 An Ash change, `Lagrange.Engine.Changes.ReplaceNul`, walks the listed map attributes and replaces `<<0>>` with U+FFFD in every binary key and value at any depth. `RunEvent.emit` and the stage action behind `record_manifest` both use it. The manifest digest is computed after the change so it matches what is stored. Alternative: escape NUL as `\u0000` text. Rejected: a reader would see an escape sequence it has to decode, and the digest would differ from the visible value anyway.
 
+### D6. The catch-up goes through `deliver/2`
+
+`RunFeed.start/3` hands the subscription's catch-up events to `deliver/2` after the feed is replayed from history, the way `refollow/3` already does, so `handle_feed/2` sees every event past the history once. History events stay out of `handle_feed/2`: the host derives them in `tracked/1` from what was read. `Subscription.absorb/2` keeps dropping the live copies, which is now correct because the host already has them. Alternative: pass the moved run to `tracked/1`. Rejected: every host would still re-read, which is the step this removes.
+
 ### Enforcement
 
-FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test.
+FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test; web-shell/FR-412 by a RunFeed test whose run writes between the read and the subscription.
 
 ### Reuse record (Principle XI)
 
@@ -53,6 +60,7 @@ FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the aler
 | Operator notification delivery record | Reused as the sweep's "delivered" signal. |
 | `LagrangeHost.Logs` | Reused for the journal read. |
 | `mix host.deploy` exit 3 | Reused for "cut over, logs not clean". |
+| `RunFeed.deliver/2` | Reused by `start/3`; no new host callback. |
 | `ops/lib/gates/source_rules/` | Extended with three rules on the existing rule shape. |
 | ex_sandbox owner label | Reused as reconcile's product filter. |
 | `Ash.bulk_update!` `return_errors?` | Reused; no wrapper module. |
