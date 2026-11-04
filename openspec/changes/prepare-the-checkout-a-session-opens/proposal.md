@@ -26,7 +26,8 @@ exists there. Neither is set up for it today.
 RESHER's owner approved both on 2026-11-04 (its change 151, task 7.4) and
 asked that the platform do it, not each product.
 
-Depends on: `stop-the-gates-reporting-green`, for `gatehouse.githooks --check`.
+Depends on: `stop-the-gates-reporting-green`, which lands first because
+every change in its set relies on its gates.
 
 ## What Changes
 
@@ -36,22 +37,18 @@ Depends on: `stop-the-gates-reporting-green`, for `gatehouse.githooks --check`.
 - The `gatehouse-openspec` plugin gets a `SessionStart` hook. It finds the
   checkout from the hook input's `cwd` (the nearest directory holding
   `.gatehouse.exs`), not from `$CLAUDE_PROJECT_DIR`.
-- When that checkout's `_build/.gatehouse-session-<lock hash>` stamp is
-  missing, the hook runs `mix deps.get`, `mix compile` and
-  `mix gatehouse.githooks` there, then writes the stamp. A second session on
-  the same lock does nothing.
-- When a step fails or times out, the session still starts, and the hook's
-  context names the checkout, the failed command and what is missing.
-- When the checkout's hook path resolves to a directory that does not exist,
-  the context says git runs no hooks in that checkout.
-- `session: [prepare: false]` in `.gatehouse.exs` keeps only the warnings.
+- The hook runs `mix deps.get`, `mix compile` and `mix gatehouse.githooks`
+  there. On a prepared checkout each is a no-op.
+- When a step fails, the session still starts, and the hook's context names
+  the checkout and the failed command.
+- The hook's entry has a five-minute timeout; past it the session starts.
 
 ## Non-Goals
 
 - Preparing anything beyond deps, build and hooks: no database, no assets,
   no product tasks. A product adds those to its own `setup` alias.
-- Replacing a product's own `SessionStart` hook. A product may keep one; the
-  stamp lets both run without doing the work twice when they agree on it.
+- Replacing a product's own `SessionStart` hook. A product may keep one;
+  the second run of the same steps is a no-op.
 - Running hooks for a checkout without a `.gatehouse.exs`.
 
 ## Capabilities
@@ -69,16 +66,17 @@ None.
 
 - `packages/gatehouse`: `mix gatehouse.install`.
 - `packages/gatehouse_openspec`: `priv/claude_plugin/hooks/hooks.json`, a new
-  `priv/claude_plugin/scripts/session-start.sh`, the `session:` setting.
+  `priv/claude_plugin/scripts/session-start.sh`.
 - Products: a session in a fresh worktree spends one `mix deps.get` and
-  `mix compile` before its first turn.
+  `mix compile` before its first turn; a prepared one spends their no-op
+  runs.
 
 ## Consumers
 
 - RESHER: drops the deps and stamp part of `.claude/hooks/session_start.sh`
   and keeps its own `usage_rules.sync` step (its change 151, task 7.4).
   Cost: one alias line from `gatehouse.install`.
-  Escape hatch: `session: [prepare: false]`.
+  Escape hatch: disable the plugin's hook.
 - axonn, Reelsberry.
   Cost: the first session in a fresh worktree waits for deps.
-  Escape hatch: `session: [prepare: false]`.
+  Escape hatch: disable the plugin's hook.

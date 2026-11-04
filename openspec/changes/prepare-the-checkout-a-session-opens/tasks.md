@@ -7,9 +7,7 @@
 ## 2. Session hook
 
 - [ ] 2.1 Add `scripts/session-start.sh` and its `SessionStart` entry in `hooks.json`, finding the checkout from the input's `cwd`; verify `testing/FR-1003/S1`; oracle: with `$CLAUDE_PROJECT_DIR` set to another checkout, that checkout is untouched.
-- [ ] 2.2 Write the lock stamp, skip when it is present, and warn without blocking on a failed step, a missing hook directory or the five-minute limit; verify `testing/FR-1003/S2`, `S3` and `S4`.
-- [ ] 2.3 Add `session: [prepare: false]`; verify `testing/FR-1003/S3` runs with it set.
-- [ ] 2.4 Once `testing/FR-925/S2` lands, run `mix gatehouse.githooks --check` after the steps and put its finding in the context.
+- [ ] 2.2 Warn without blocking on a failed step, naming the checkout and the step, and declare the hook's five-minute timeout in `hooks.json`; verify `testing/FR-1003/S2` and `S4`.
 
 ## 3. Gates
 
