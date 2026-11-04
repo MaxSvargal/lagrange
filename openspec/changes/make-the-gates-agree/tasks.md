@@ -13,16 +13,12 @@
 
 ## 3. Static steps stay independent
 
-- [ ] 3.1 Add the edge check to `mix gates.check`; verify `testing/FR-939/S2`, then `testing/FR-939/S1` over Lagrange's own prepush list with two injected static failures; oracle: the check fails on a list with one added `needs:` edge.
+- [x] 3.1 Add the edge check to `mix gates.check`; verify `testing/FR-939/S2`, then `testing/FR-939/S1` over Lagrange's own prepush list with two injected static failures; oracle: the check fails on a list with one added `needs:` edge.
 
 ## 4. The hook reads the record
 
-- [ ] 4.1 Record `prepush<TAB>commit<TAB>tree` on a full clean pass, and add `mix gatehouse.passed`; verify `testing/FR-940/S3`; oracle: a dirty tracked file leaves no row.
-- [ ] 4.2 Switch `.githooks/pre-push` to `mix gatehouse.passed prepush <sha>` and drop the keepalive note from `docs/agents/gates.md`; verify `testing/FR-940/S1` and `S2` in a scratch repository; oracle: the hook on an unrecorded head exits 1 naming `mix prepush` and spawns no `mix test`.
-
-## 5. Fallback, only if 4 cannot land
-
-- [ ] 5.1 Have `mix gatehouse.githooks` set `core.sshCommand` with `ServerAliveInterval=20 ServerAliveCountMax=200` when the checkout has none; verify `git config core.sshCommand` after install, and that an existing value is left alone. Skip and delete this task when 4.2 lands.
+- [x] 4.1 Record `prepush<TAB>commit<TAB>tree` on a full clean pass, and add `mix gatehouse.passed`; verify `testing/FR-940/S3`; oracle: a dirty tracked file leaves no row.
+- [x] 4.2 Switch `.githooks/pre-push` to `mix gatehouse.passed prepush <sha>` and drop the keepalive note from `docs/agents/gates.md`; verify `testing/FR-940/S1` and `S2` in a scratch repository; oracle: the hook on an unrecorded head exits 1 naming `mix prepush` and spawns no `mix test`.
 
 ## 6. Consumers
 

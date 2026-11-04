@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix prepush` that passes on a clean tree records `prepush<TAB>commit<TAB>tree` in `_build/prepush.passed`, and says so when a tracked file kept it from recording. The shipped `pre-push` hook runs `mix gatehouse.passed prepush <sha>` for each head pushed to `main` instead of `mix prepush`, so a push runs no suite and refuses a head with no recorded pass, naming `mix prepush` (`testing/FR-940`).
+- `mix gates.check` fails a push gate whose static step needs another static step, naming both, so one run reports every static failure (`testing/FR-939`).
 - `mix deps.audit` reads every tracked `mix.lock` with a `mix.exs` beside it, and each finding names its lock and the command that rewrites that lock: `mix lagrange_gen.prewarm.lock --write --update <package>` for `docker/sandbox-prewarm/mix.lock`, a project's own under `deps_audit: [writers: ...]` (`testing/FR-941`, `FR-938`). `mix gatehouse.maintain`'s `deps.update` rewrites the prebuilt lock after it.
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.

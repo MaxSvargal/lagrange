@@ -158,10 +158,11 @@ A step not listed is in an earlier table, run whole.
 - **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
   `GIT_INDEX_FILE`), which would aim the suites' scratch repositories here.
-- **A push to `main` needs ssh keepalives**, or it dies silently with exit
-  141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
-  ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
-  is 0.
+- **A push to `main` reads a recorded pass** (`testing/FR-940`): `mix
+  prepush` that passes on a clean tree appends `prepush<TAB>commit<TAB>tree`
+  to `_build/prepush.passed`, and `pre-push` runs `mix gatehouse.passed
+  prepush <sha>` for each pushed trunk head, refusing one with no row and
+  naming `mix prepush`. Run `mix prepush`, then push; the push runs no suite.
 
 ### Host build
 

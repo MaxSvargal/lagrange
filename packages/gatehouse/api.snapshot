@@ -695,6 +695,7 @@ module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory
 module Mix.Tasks.Gatehouse.MergeDriver
 module Mix.Tasks.Gatehouse.Mutate
+module Mix.Tasks.Gatehouse.Passed
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report
