@@ -315,6 +315,11 @@ defmodule Lagrange.Engine.Run.Lifecycle do
         :parent_policy
       ])
 
+      argument :subject, :term do
+        description("The record the run is for, as `{resource, primary_key}` (`engine/FR-557`).")
+      end
+
+      change(Lagrange.Engine.Run.Changes.SetSubject)
       change(Lagrange.Engine.Run.Changes.SettleFlow)
       change(Lagrange.Engine.Changes.SettlePipeline)
       change(Lagrange.Engine.Changes.SettleRoute)

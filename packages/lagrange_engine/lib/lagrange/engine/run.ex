@@ -286,6 +286,17 @@ defmodule Lagrange.Engine.Run do
     # ⚠️ Not inferable from `state`: the slot is reserved **before** the run starts,
     # in a separate statement, so an `:admitted` run can hold one. Inferring it would
     # leak the slot a crash in that window created.
+    # `engine/FR-557`: the record a flow run was admitted for, as a resource
+    # module name and a primary key. A reference, not a relationship: the
+    # product's resource lives in a domain the engine cannot name.
+    attribute :subject_resource, :string do
+      public?(true)
+    end
+
+    attribute :subject_id, :string do
+      public?(true)
+    end
+
     attribute :holds_tenant_slot?, :boolean do
       allow_nil?(false)
       public?(true)

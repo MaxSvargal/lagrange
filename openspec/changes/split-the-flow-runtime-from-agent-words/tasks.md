@@ -19,8 +19,7 @@
 
 ## 3. Subject
 
-- [ ] 3.1 Add `subject_resource` and `subject_id` to `Run`, the `(tenant_id, subject_resource, subject_id)` index and its migration, the `subject` argument on `:admit_flow` and `opts[:subject]` on `Flow.Runner.start/3`; verify with `mix ash.codegen --check`.
-  Deferred: time.
+- [x] 3.1 Add `subject_resource` and `subject_id` to `Run`, the `(tenant_id, subject_resource, subject_id)` index and its migration, the `subject` argument on `:admit_flow` and `opts[:subject]` on `Flow.Runner.start/3`; verify with `mix ash.codegen --check`. Migration `20261104235322_subject_on_runs`; storage graded by `test/lagrange/engine/flow/subject_test.exs`.
 - [ ] 3.2 Read the subject once with the caller's scope at admission and refuse a record the scope cannot read with a reason naming it; verify `engine/FR-557/S2`; oracle: reading the subject with `authorize?: false` admits S2's other-tenant record.
   Deferred: time.
 - [ ] 3.3 Add the `:for_subject` read and `Flow.runs_for/2`, newest first, and carry the subject on run events and PubSub payloads; verify `engine/FR-557/S1`; oracle: sorting by `id` ascending answers S1's older run first when a second run of the subject exists.
