@@ -264,3 +264,126 @@ command line or the MCP server.
 - **GIVEN** a live loop on change C
 - **WHEN** another chat starts change C
 - **THEN** the start is refused naming the live loop, and no second worktree exists
+
+### Requirement: `coding-loop/FR-019` — a reviewing agent judges the whole change before it is finished
+
+When every task of a change has converged, the loop SHALL start a
+reviewer: a fresh agent session, not the coder's, whose tools cannot
+change the worktree, and whose prompt holds the change's proposal,
+specifications, contract and the diff against the base, and not the
+coder's sessions. The reviewer SHALL answer with findings shaped as the
+gate's (file, line, message, fix) and a verdict. Blocking findings SHALL
+go to a repair run with a fresh coder session that holds them, graded by
+the gate as any task, and the reviewer SHALL judge again. Past
+`review_rounds` (default 2) the change SHALL park with an ask naming the
+open findings. For a change whose `blast_radius` is `critical`, the
+reviewer SHALL run on a model other than the coder's, and the loop SHALL
+refuse to start when the product's settings name the same model for
+both.
+
+#### Scenario: findings go back {#coding-loop/FR-019/S1}
+- **GIVEN** a change whose tasks converged
+- **WHEN** the reviewer returns one blocking finding
+- **THEN** a repair run's coder receives that finding's file, line, message and fix, and after it converges the reviewer judges again
+
+#### Scenario: the reviewer cannot write {#coding-loop/FR-019/S2}
+- **WHEN** the scripted reviewer tries to edit a file in the worktree
+- **THEN** the tool call is denied, the worktree is unchanged, and the denial is a run event
+
+#### Scenario: a critical change on one model {#coding-loop/FR-019/S3}
+- **GIVEN** a `critical` change and settings naming the same model for coder and reviewer
+- **WHEN** the loop starts the change
+- **THEN** it refuses naming both settings, and no coder turn ran
+
+### Requirement: `coding-loop/FR-020` — the runner archives and merges a finished change
+
+When the reviewer's verdict passes, the loop SHALL run the product's
+finish gates for the change's radius, archive the change with
+`openspec archive` and `mix gatehouse.openspec.lock --write` in one commit
+on the run's branch, rebase the branch on the base, run the configured
+gate again, and fast-forward the base to it. A rebase conflict or a
+failing gate after the rebase SHALL park the change with an ask naming
+the files or findings, and leave the base unchanged. The loop SHALL push
+only when the product's settings set `push: true`.
+
+#### Scenario: a finished change {#coding-loop/FR-020/S1}
+- **GIVEN** a change whose reviewer passed and whose base has not moved
+- **WHEN** the finish runs
+- **THEN** the base holds the change's commits and an archive commit, the change is under `openspec/changes/archive/`, the lock is rewritten, and nothing was pushed
+
+#### Scenario: the base moved and conflicts {#coding-loop/FR-020/S2}
+- **GIVEN** a commit on the base touching the same lines as the change
+- **WHEN** the finish rebases
+- **THEN** the change parks with an ask naming the conflicting files, and the base is unchanged
+
+#### Scenario: a finish gate fails {#coding-loop/FR-020/S3}
+- **GIVEN** a `critical` change and a finish gate for `critical` that fails
+- **WHEN** the finish runs
+- **THEN** the failure goes to a repair run as the reviewer's findings do, and nothing is archived
+
+### Requirement: `coding-loop/FR-021` — the loop refuses to spend on a start that cannot finish
+
+Before the first coder turn of a change, the loop SHALL check and refuse,
+naming each failed check: the change fails `openspec validate --strict`;
+the base ref is missing; a tool the product's settings name is missing;
+the coder's environment holds a variable matching the product's
+`forbidden_env` patterns; the loop's database is unreachable; the product
+gate fails on the base itself. A refusal SHALL spend no coder turn and
+SHALL be a run event.
+
+#### Scenario: a credential in the environment {#coding-loop/FR-021/S1}
+- **GIVEN** `forbidden_env: ["PROD_*"]` and `PROD_DATABASE_URL` set
+- **WHEN** a person runs a change
+- **THEN** the loop refuses naming the variable, not its value, and no coder turn ran
+
+#### Scenario: a red base {#coding-loop/FR-021/S2}
+- **WHEN** the configured gate fails on the base before any task
+- **THEN** the loop refuses naming the gate's findings, so no coder repairs what it did not break
+
+### Requirement: `coding-loop/FR-022` — the product pins the models
+
+The product's loop settings SHALL name the model and effort of the coder
+and the reviewer, and a start that names another SHALL be refused. Each
+turn SHALL be a run event recording the model, effort, input and output
+tokens, cost when the harness reports it, duration and number of tool
+calls.
+
+#### Scenario: an override {#coding-loop/FR-022/S1}
+- **WHEN** a person runs a change with `--model` naming a model the settings do not
+- **THEN** the loop refuses naming the setting
+
+#### Scenario: a turn recorded {#coding-loop/FR-022/S2}
+- **WHEN** a coder turn completes
+- **THEN** `log` shows its model, effort, tokens, duration and tool calls
+
+### Requirement: `coding-loop/FR-023` — a person or an agent reads a session as a digest
+
+`mix lagrange.loop transcript RUN` SHALL print, from the turn streams the
+loop recorded, a digest of each turn: tool calls counted by name, each
+failed tool call with its message, each denial, the files changed, the
+check's verdict and the tokens spent. `--task` SHALL narrow it to one
+task, `--full` SHALL print the recorded stream, and `--search TEXT` SHALL
+find turns across runs whose stream holds the text, naming run, task and
+turn. The MCP server SHALL serve the same digest.
+
+#### Scenario: a turn that kept failing {#coding-loop/FR-023/S1}
+- **GIVEN** a task whose coder ran the same failing command four times
+- **WHEN** a person reads its digest
+- **THEN** the digest names the command, its count and its last error in one line, and its size does not grow with the command's output
+
+#### Scenario: search across runs {#coding-loop/FR-023/S2}
+- **WHEN** a person searches for a finding's message
+- **THEN** each turn whose stream holds it is named by run, task and turn
+
+### Requirement: `coding-loop/FR-024` — a report across runs says whether the loop pays
+
+`mix lagrange.loop report` SHALL print, for runs in a period: tasks
+converged and parked by reason, repairs per converged task, reviewer
+rounds per change, denials by tool, tokens and cost per converged task,
+and changes archived. A number whose turns did not report usage SHALL be
+marked incomplete.
+
+#### Scenario: a week {#coding-loop/FR-024/S1}
+- **GIVEN** recorded runs of a week with two converged tasks and one parked
+- **WHEN** a person runs `report --since 7d`
+- **THEN** it shows two converged, one parked with its reason, and the repairs and tokens per converged task

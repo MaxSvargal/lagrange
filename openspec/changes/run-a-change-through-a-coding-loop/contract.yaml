@@ -97,6 +97,45 @@ scenarios:
   - id: coding-loop/FR-014/S2
     test: test/lagrange/loop/dispatchers_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-019/S1
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S2
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S3
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S1
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S2
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S3
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S1
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S2
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S1
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S2
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-023/S1
+    test: test/lagrange/loop/transcript_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-023/S2
+    test: test/lagrange/loop/transcript_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-024/S1
+    test: test/lagrange/loop/report_test.exs
+    app: lagrange_loop
   - id: model-access/FR-066/S1
     test: test/lagrange/model_access/cli/usage_limit_test.exs
     app: lagrange_model_access

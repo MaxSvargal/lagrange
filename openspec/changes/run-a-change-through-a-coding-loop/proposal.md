@@ -85,6 +85,20 @@ coders stay within the owner's agent subscription.
   the harness's usage-limit message as that refusal. Several chats may
   drive one loop at once: the loop's database decides each command, so a
   second answer to an ask is refused, not applied.
+- **The loop finishes a change itself.** After the last task a reviewing
+  agent, in a fresh session that cannot write and on another model for a
+  `critical` change, judges the whole diff against the proposal,
+  specifications and contract; its findings go back to a coder as a
+  repair. Then the runner runs the radius's finish gates, archives the
+  change with its lock, rebases, grades again and fast-forwards the base.
+  A conflict parks the change with an ask. It pushes only when the
+  product says so. No person reads the code
+  (`keep-people-on-the-specs-and-agents-on-the-code`).
+- **What `pawl` does well moves in.** Checks before the first paid turn,
+  models pinned by the product, a record of every turn's usage, and a
+  report across runs. `transcript` reads a coder's session as a digest
+  (tool calls, failures, denials, files, tokens), so neither a person nor
+  an agent reads raw session logs.
 - Engine: a flow may park on a spent verification bound
   (`engine/FR-561`). The loop's gate kinds declare `expires?: false`, so a
   task waits on a person as long as it takes.
@@ -107,13 +121,15 @@ coders stay within the owner's agent subscription.
 - A web page of runs. `status`, `log` and the MCP server cover it until a
   second product asks.
 - Changing `pawl`. It keeps working for products that use it until they
-  move.
+  move; once one has moved, `pawl` is not run beside the loop for it.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-014`.
+- `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-014`, and
+  `coding-loop/FR-019` to `coding-loop/FR-024` (`FR-015` to `FR-018` are
+  in `start-a-loop-when-a-change-is-approved`).
 
 ### Modified Capabilities
 
@@ -135,7 +151,8 @@ coders stay within the owner's agent subscription.
 ## Consumers
 
 - RESHER: replaces `scripts/pawl.sh` and `pawl.conf.sh` after its change
-  151; its ADR 0012 is superseded by a person. Cost: a local database for
+  151, and its `docs/agents/` loop instructions point at
+  `mix lagrange.loop`; its ADR 0012 is superseded by a person. Cost: a local database for
   the loop. Escape hatch: keep running `pawl`.
 - axonn: its build pipeline is not touched; it may reuse the engine
   requirements. Cost: none.

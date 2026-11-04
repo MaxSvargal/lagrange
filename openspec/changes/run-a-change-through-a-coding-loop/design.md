@@ -120,6 +120,48 @@ and its OpenSpec change under the engine, and moves the four grading rules
   already does for two cancels (`cancellation.ex`). No chat holds state
   the loop needs; a chat that closes loses nothing.
 
+- **The loop's state stays in Postgres.** The engine it runs on keeps runs,
+  gates, asks and events in AshPostgres resources and schedules through
+  Oban; the MCP server and the command line of one machine are separate
+  processes deciding commands on the same rows (`coding-loop/FR-014`). An
+  in-memory store dumped to disk would mean a second engine and a lock
+  between processes. The cost is one local database per machine, which
+  `mix lagrange.loop setup` creates.
+- **A change the loop runs is never `in-progress` on the base.** Ticks and
+  commits land on the run's branch; the base sees the change go from
+  approved to archived in one fast-forward. What is running now is the
+  loop's `status`, not a field a person or agent edits.
+- **The reviewer is another session, not another pass of the coder.** It
+  gets the specification and the diff, never the coder's reasoning, so it
+  judges what was built against what was approved. For `critical` it runs
+  on another model: two sessions of one model share blind spots.
+- **The finish is the runner's, through the same gate.** Archive and lock
+  are one commit; the rebase is graded again before the base moves, so a
+  base that moved under the run never turns red. Push stays off unless the
+  product turns it on, because publishing is outward-facing.
+- **A session is read through a digest.** A coder's raw stream is mostly
+  tool output; a person or an agent looking for why a task stalled needs
+  the failing call, its count and the denial, not the output. The digest
+  is built from the stream the loop already reads, so no second log is
+  kept.
+
+## What moves from `pawl`
+
+Ported: checks before the first paid turn (`coding-loop/FR-021`: refused
+credentials in the environment, the validator, missing tools, a red base);
+the pinned model and refused override (`FR-022`); the per-turn ledger
+(`FR-022` run events); the report (`FR-024`); `@blocked` and `@fog` as an
+ask (`FR-005`); the outcome names and stall rules (Reuse record); the
+spend ceiling as the machine's limits (`FR-012`).
+
+Not ported: the container and its egress measurement (the CLI tier's
+confinement and the product's hooks hold the boundary); credential
+rotation (the subscription is the person's, not a per-run key); `fleet`
+(`start-a-loop-when-a-change-is-approved` and the machine's limits);
+`operate` (`status`, `log` and the MCP server); skills installed into the
+product (`init`/`update`: the product's agent settings are its own); the
+frozen `.loop/` directory (the loop's settings live in `.gatehouse.exs`).
+
 ## Reuse record
 
 - `Lagrange.Engine.Flow`, `Lagrange.Engine.Check`, `resumes_role_session`,
