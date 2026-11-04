@@ -410,6 +410,10 @@
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
   },
+  "internet_host" => %{
+    "packages/lagrange_hosting/test/support/gateway_wire_peer.ex" =>
+      "fetches each ex_sandbox ref the gateway_wire baseline names, the `gateway_wire` tier's one need; plain runs never build it"
+  },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
       "the generated-app gate graders write a sleeping test for the hygiene check to find"
