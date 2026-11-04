@@ -11,7 +11,7 @@
 
 ## 3. Remote enforcement
 
-- [ ] 3.1 Add the workflow running `mix prepush`, and delete `.gitlab-ci.yml` once no mirror is found; verify `testing/FR-925/S1` and one green run on a pull request. A mirror that lives goes to the owner with the file left in place.
+- Deferred, 3.1: the owner declined GitHub CI on 2026-11-05, so this waits on branch `lane/gates-ci`, with its spec text in `deferred.md` (D22). Add the workflow running `mix prepush`, and delete `.gitlab-ci.yml` once no mirror is found; verify `testing/FR-925/S1` and one green run on a pull request. A mirror that lives goes to the owner with the file left in place.
   Open: no run has been green. The workflow triggers on `workflow_dispatch` only and `.gitlab-ci.yml` and `ci/` stay, per D19. To finish, get `delegated_cancellation_test.exs:131` passing on the runner, get one green run, restore the `pull_request` and `push` triggers, delete the two GitLab files, and put back the assertions `remote_enforcement_test.exs` and `ci_runs_the_gates_test.exs` hold for them.
 - [x] 3.2 Add `mix gatehouse.githooks --check`; verify `testing/FR-925/S2`; oracle: it flags this machine's absolute path.
 
@@ -29,5 +29,7 @@
 - [x] 6.1 Keep the canary tests clear of an inherited `LAGRANGE_CANARY=0`, which failed `affected` in a push that used the documented skip; verify `LAGRANGE_CANARY=0 mix test test/canary_test.exs`.
 - [x] 6.2 Stop gate runs leaking an anonymous Postgres volume, and fail a `docker rm` without `-v`; verify `testing/FR-933/S1` and a probe of the starter's run showing no volume mount.
 - [x] 6.3 Give the workflow what the suites need, `bwrap`, `pg_dump` 18 and an object store of the pin's, and correct what the second remote run found; verify the storage, model access, gatehouse, test kit and `lagrange_app` suites locally and the run named in 3.1.
+  The workflow's part is deferred with 3.1 and kept on `lane/gates-ci` (D22); the test corrections stay.
 - [x] 6.4 Stop `engine/FR-441/S3` counting a neighbour's ports, which failed `package_repeat` in one cold run; verify the engine's test under three seeds.
 - [x] 6.5 Correct the tests the third complete remote run first exercised on Linux, install `socat`, and drop a caller's `CLAUDE_CODE_BUBBLEWRAP`; verify `lagrange_model_access` passes on macOS and in the next remote run.
+  The workflow's part is deferred with 3.1 and kept on `lane/gates-ci` (D22); the test corrections and the `CLAUDE_CODE_BUBBLEWRAP` drop stay.

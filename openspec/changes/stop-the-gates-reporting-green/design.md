@@ -135,6 +135,10 @@ Axonn's `_build` held the beams of about twenty apps it had deleted, and a step 
 
 `mix lagrange.upgrade` runs `usage_rules.sync --yes` after the pin moves, and the canary did not, so a clone at the product's old skills failed `usage_rules` where an upgraded checkout passed. The canary now runs the same sync before `precommit --all` when `mix.exs` holds a `usage_rules:` config. Its `assets.stale` and `gettext` reds are not answered here: a fresh clone holds no built bundles, and the gettext difference was not traced.
 
+### D22. The GitHub run is held back
+
+The repository's owner declined GitHub CI on 2026-11-05 ("No. Not now."). So the workflow, `remote_enforcement_test.exs`, the workflow form of `ci_runs_the_gates_test.exs` and `ops/scripts/test-object-store.sh`, which only the runner calls, leave this change for the branch `lane/gates-ci`. `deployment/FR-025` and the remote half of `testing/FR-925` wait in `deferred.md`, and task 3.1 is deferred. D3, D11, D12, D15's second paragraph, D17 to D19 and the runner's half of tasks 6.3 and 6.5 record that work as it was done. What those runs found on Linux stays, because it holds on any machine: the converge's `ANSIBLE_COLLECTIONS_PATH`, the corrected launch and growth tests, and the dropped `CLAUDE_CODE_BUBBLEWRAP`. `.gitlab-ci.yml` and `ci/` stay, as D19 left them.
+
 ## Risks / Trade-offs
 
 
