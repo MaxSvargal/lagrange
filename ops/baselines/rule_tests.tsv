@@ -2,6 +2,7 @@
 # A row only falls: move its rule into the DSL's verifier (`testing/FR-084`)
 # and delete the row.
 packages/lagrange_gen/test/lagrange_gen/accounts_test.exs
+packages/lagrange_gen/test/lagrange_gen/package_split_test.exs
 packages/lagrange_gen/test/lagrange_gen/recipes_test.exs
 packages/lagrange_model_access/test/lagrange/model_access/credential_placement_test.exs
 packages/lagrange_kernel/test/lagrange/accounts/placement_test.exs

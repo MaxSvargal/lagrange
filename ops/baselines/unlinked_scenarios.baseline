@@ -378,7 +378,6 @@ deployment/FR-021/S2
 deployment/FR-021/S3
 deployment/FR-022/S1
 deployment/FR-022/S2
-deployment/FR-023/S1
 deployment/FR-024/S1
 deployment/FR-026/S1
 deployment/FR-026/S2
@@ -515,7 +514,6 @@ model-access/FR-031/S2
 model-access/FR-035/S1
 model-access/FR-035/S2
 model-access/FR-035/S3
-model-access/FR-036/S3
 model-access/FR-037/S3
 model-access/FR-042/S1
 model-access/FR-043/S1
@@ -610,8 +608,6 @@ platform/FR-012/S3
 platform/FR-013/S1
 platform/FR-013/S2
 platform/FR-014/S1
-platform/FR-014/S2
-platform/FR-014/S3
 platform/FR-014/S4
 platform/FR-015/S1
 platform/FR-015/S2
@@ -816,8 +812,6 @@ testing/FR-034/S4
 testing/FR-035/S1
 testing/FR-035/S2
 testing/FR-035/S3
-testing/FR-036/S1
-testing/FR-036/S2
 testing/FR-036/S3
 testing/FR-037/S1
 testing/FR-037/S2
@@ -853,7 +847,6 @@ testing/FR-052/S1
 testing/FR-052/S2
 testing/FR-052/S3
 testing/FR-052/S4
-testing/FR-052/S5
 testing/FR-054/S1
 testing/FR-054/S2
 testing/FR-054/S3
@@ -990,8 +983,6 @@ deployment/FR-004/S1
 deployment/FR-090/S3
 deployment/FR-091/S1
 deployment/FR-091/S2
-deployment/FR-091/S3
-deployment/FR-091/S4
 deployment/FR-091/S5
 engine/FR-428/S2
 metering/FR-022/S3
