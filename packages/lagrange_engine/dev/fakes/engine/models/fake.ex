@@ -59,6 +59,15 @@ defmodule Lagrange.Engine.Models.Fake do
   def builtin_tools, do: ~w(Read Write Edit)
 
   @impl true
+  def residency, do: nil
+
+  @impl true
+  def candidates(nil), do: []
+
+  def candidates(binding),
+    do: [Map.merge(%{backend: :delegated_cli, jurisdiction: :us, tools?: true}, binding)]
+
+  @impl true
   def max_tokens_per_turn(_tier), do: 1_000
 
   @impl true
