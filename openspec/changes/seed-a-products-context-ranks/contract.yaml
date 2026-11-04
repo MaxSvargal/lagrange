@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-997/S1
+    test: test/gatehouse/graph_seed_ranks_test.exs
+    app: gatehouse
+  - id: verification/FR-997/S2
+    test: test/gatehouse/graph_seed_ranks_test.exs
+    app: gatehouse
+  - id: verification/FR-997/S3
+    test: test/gatehouse/graph_seed_ranks_test.exs
+    app: gatehouse
+  - id: verification/FR-998/S1
+    test: test/mix/tasks/gatehouse_install_graph_test.exs
+    app: gatehouse
