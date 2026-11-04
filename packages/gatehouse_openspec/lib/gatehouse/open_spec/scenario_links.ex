@@ -2,7 +2,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   @moduledoc """
   Which spec scenarios a live test links, which test keys name nothing
   (`testing/FR-016`, `testing/FR-017`). Reads specs, the `trees:` test
-  trees and their `source_dirs:` as text; nothing is compiled. A scenario
+  trees and their `source_dirs:` as text; nothing is compiled. A test's key
+  is the first of the `tests: [key_tags:]` it holds (`verification/FR-999`). A scenario
   no test keys yet may take a row in the `unlinked:` baseline.
   """
 
@@ -494,8 +495,14 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   # -- test trees ------------------------------------------------------------
 
   defp tests(root, settings, cache?) do
+    key_tags = Gatehouse.Tests.Settings.get(root).key_tags
+
     for dir <- app_dirs(root, settings),
-        test <- Gatehouse.Tests.SuiteChecks.tests(Path.join(root, dir), cache: cache?),
+        test <-
+          Gatehouse.Tests.SuiteChecks.tests(Path.join(root, dir),
+            cache: cache?,
+            key_tags: key_tags
+          ),
         do: %{test | file: if(dir == ".", do: test.file, else: Path.join(dir, test.file))}
   end
 end

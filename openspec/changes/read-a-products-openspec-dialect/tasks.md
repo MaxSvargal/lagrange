@@ -3,7 +3,9 @@
 - [x] 1.1 Read a bare requirement id in `Ids` and `ScenarioLinks` through the shared `@id_shape`; verify `verification/FR-999/S1`; oracle: a prose heading title does not match.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ids.ex -- dropped the `\A` anchor from `@leading`, so an id anywhere in a title's prose counts
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ids_dialect_test.exs -- "a prose title that only mentions an id later is not one"
-- [ ] 1.2 Add `tests: [key_tags:]` to `Gatehouse.Tests.SuiteChecks`; verify `verification/FR-999/S3`; oracle: the default stays `[:scenario, :subject]`.
+- [x] 1.2 Add `tests: [key_tags:]` to `Gatehouse.Tests.SuiteChecks`; verify `verification/FR-999/S3`; oracle: the default stays `[:scenario, :subject]`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/settings.ex -- added `:criterion` to the default `key_tags:`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_dialect_test.exs -- "without the setting a criterion tag keys nothing"
 - [ ] 1.3 Add `Gatehouse.OpenSpec.Metadata` over `yaml_elixir` (already in `mix.lock`), reading every key and writing one key in place, and `openspec: [proposed_contract:]`; move `Status` and `Tree` onto it; verify `verification/FR-1024/S1` and `S2`; oracle: writing the file back from the parsed map drops S1's comment.
 
 ## 2. Schemas

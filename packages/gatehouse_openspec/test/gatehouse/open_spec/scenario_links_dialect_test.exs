@@ -42,4 +42,42 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
     assert of(root, "orphan_key") == []
     assert MapSet.member?(ScenarioLinks.requirements(root), "orders/FR-002")
   end
+
+  defp criterion_test(root) do
+    put(root, "test/placed_test.exs", """
+    defmodule PlacedTest do
+      use ExUnit.Case, async: true
+
+      @tag criterion: "orders/FR-001/S1"
+      test "a placed order", do: :ok
+    end
+    """)
+  end
+
+  defp unlinked(root), do: Enum.map(of(root, "unlinked"), & &1.message)
+
+  @tag scenario: "verification/FR-999/S3"
+  test "a named tag keys a test", %{root: root} do
+    put(
+      root,
+      ".gatehouse.exs",
+      inspect(
+        extensions: [Gatehouse.OpenSpec],
+        openspec: [trees: ["."]],
+        tests: [key_tags: [:criterion, :subject]]
+      )
+    )
+
+    criterion_test(root)
+
+    assert unlinked(root) == []
+  end
+
+  @tag scenario: "verification/FR-999/S3"
+  test "without the setting a criterion tag keys nothing", %{root: root} do
+    config(root, trees: ["."])
+    criterion_test(root)
+
+    assert unlinked(root) == ["orders/FR-001/S1 has no test keyed by it"]
+  end
 end

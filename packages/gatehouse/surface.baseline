@@ -260,7 +260,6 @@ own-package Gatehouse.Tests.Repeat.selection/4
 own-package Gatehouse.Tests.RuleTests.census/1
 own-package Gatehouse.Tests.Settings.app_dir/2
 own-package Gatehouse.Tests.Settings.build/2
-own-package Gatehouse.Tests.Settings.get/1
 own-package Gatehouse.Tests.Settings.global?/2
 own-package Gatehouse.Tests.Settings.in_app/2
 own-package Gatehouse.Tests.Settings.source?/2
