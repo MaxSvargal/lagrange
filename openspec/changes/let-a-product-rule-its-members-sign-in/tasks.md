@@ -42,4 +42,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate let-a-product-rule-its-members-sign-in --strict`.
+- [x] 5.1 Run `mix precommit` and `openspec validate let-a-product-rule-its-members-sign-in --strict`.
+  Both pass after merging main. The kernel suite has one failure from main, not this change: wiring_test.exs "an app reaching the kernel through another package calls framework_root/0" names the deleted `lagrange_platform` package.
