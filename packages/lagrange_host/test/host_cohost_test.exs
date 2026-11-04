@@ -843,6 +843,40 @@ defmodule LagrangeHost.HostCohostTest do
       refute slot_env(root, Map.delete(@shop, "epmd_port")) =~ "ERL_EPMD_PORT"
     end
 
+    # Outside the per-product loop no lagrange_product_item is set, as on a guest's own run.
+    defp outside_loop(root, src, product, products) do
+      render(root, src, %{
+        "lagrange_release_name" => product,
+        "lagrange_products" => products,
+        "lagrange_mise_data" => "/opt/mise",
+        "lagrange_erlang_version" => "28.0",
+        "lagrange_slot" => "a",
+        "lagrange_slot_ready_ask" => ""
+      })
+    end
+
+    test "a guest rendered outside the product loop reads its own entry's port", %{tmp_dir: root} do
+      products = [%{"name" => "demo"}, Map.put(@shop, "epmd_port", 4370)]
+      guest = &outside_loop(root, &1, "shop", products)
+
+      assert guest.("platform/templates/product-epmd.service.j2") =~
+               "bin/epmd -address 127.0.0.1,::1 -port 4370\n"
+
+      assert guest.("platform/templates/slot.env.j2") =~ "\nERL_EPMD_PORT=4370\n"
+      assert guest.("platform/files/product-epmd-names") =~ ~s|setting("EPMD_PORT", "4370")|
+    end
+
+    test "a product whose entry sets no port keeps the default port mapper", %{tmp_dir: root} do
+      products = [%{"name" => "demo", "slots" => @owner_slots}, @shop]
+      owner = &outside_loop(root, &1, "demo", products)
+
+      assert owner.("platform/templates/product-epmd.service.j2") =~
+               "bin/epmd -address 127.0.0.1,::1\n"
+
+      refute owner.("platform/templates/slot.env.j2") =~ "ERL_EPMD_PORT"
+      assert owner.("platform/files/product-epmd-names") =~ ~s|setting("EPMD_PORT", "4369")|
+    end
+
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
