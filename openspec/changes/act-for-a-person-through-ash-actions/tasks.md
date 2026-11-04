@@ -24,4 +24,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate act-for-a-person-through-ash-actions --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate act-for-a-person-through-ash-actions --strict`.
