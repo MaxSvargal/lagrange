@@ -94,7 +94,7 @@ defmodule Lagrange.Hosting.Reconcile do
   defp reconcile_mechanism(stack, module) do
     case ExSandbox.list_running(module) do
       {:ok, refs} ->
-        reconciled = mark_absent(stack, refs)
+        reconciled = mark_absent(stack, module, refs)
         orphans = terminate_orphans(module, refs)
 
         {:ok, %{reconciled: reconciled, orphans: orphans}}
@@ -123,7 +123,12 @@ defmodule Lagrange.Hosting.Reconcile do
   # A record with no ref has not reached the mechanism yet -- it is
   # mid-provision, not missing. Treating it as absent would have reconciliation
   # fail sandboxes that are still being created.
-  defp mark_absent(stack, refs) do
+  #
+  # Unlisted is not gone: Docker lists only the containers stamped with this
+  # host's owner, and one created before the stamp runs unlisted. A record
+  # fails only when the mechanism's `status/1` reports it absent or stopped;
+  # `:unknown` or an error leaves it for the next run.
+  defp mark_absent(stack, module, refs) do
     waiting = Lagrange.Hosting.Beam.Placements.waiting_ids()
 
     Lagrange.Hosting.SandboxRecord
@@ -132,6 +137,7 @@ defmodule Lagrange.Hosting.Reconcile do
         not is_nil(mechanism_ref) and mechanism_ref not in ^refs and id not in ^waiting
     )
     |> Ash.read!(authorize?: false)
+    |> Enum.filter(&gone?(module, &1))
     |> Enum.count(fn record ->
       case Ash.update(
              record,
@@ -147,6 +153,13 @@ defmodule Lagrange.Hosting.Reconcile do
           false
       end
     end)
+  end
+
+  defp gone?(module, record) do
+    case ExSandbox.status(module, Lagrange.Hosting.SandboxRecord.to_sandbox(record)) do
+      {:ok, state} -> state in [:absent, :stopped]
+      {:error, _reason} -> false
+    end
   end
 
   # A ref running under this mechanism that no record claims. Records in every
