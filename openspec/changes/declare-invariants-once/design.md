@@ -164,6 +164,15 @@ grant-shaped fixture resource in `lagrange_resource`'s tests, on its
 - [Report floods the sink] → one issue per invariant and row key; the sink
   decides how to group them.
 
+## Deferred
+
+The whole draft, by the owner's simplification review (2026-11-05). The
+only platform consumer, billing, does not adopt the declaration (D9), and
+its grant rule already holds as a check constraint
+(`lagrange_billing/lib/lagrange/billing/credit_grant.ex:20-24`). Build it
+when a product, RESHER's registers first, declares a rule it cannot keep
+in one constraint.
+
 ## Open Questions
 
 - Should the issue sink be a platform resource tenants read through a
