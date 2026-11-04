@@ -14,23 +14,31 @@
   Fault-injection: `status/2` answered `current_stage:` in place of `step:`.
   Caught-by: `test/lagrange/engine/flow/status_words_test.exs` S1 (0 of 1 passed).
 - [ ] 2.2 Add a `step` key beside `stage` and `role` on every event and PubSub payload a flow run publishes, and write the removal in `packages/lagrange_engine/CHANGELOG.md`; verify `engine/FR-563/S2`; oracle: adding `step` only to `:stage_started` leaves it off S2's next-step payload of `:stage_finished`.
+  Deferred: time. A `run:` flow publishes no `:stage_*` events; its payloads are `artifact_recorded`, `gate_opened`, `gate_decided` and `terminal`, emitted from four places, so `step` goes on each of them.
 - [x] 2.3 Fix the `flow/signals.ex` moduledoc to `wait on: {:signal, name}`; verify `git grep -n "wait for:" packages/lagrange_engine` answers nothing.
 
 ## 3. Subject
 
 - [ ] 3.1 Add `subject_resource` and `subject_id` to `Run`, the `(tenant_id, subject_resource, subject_id)` index and its migration, the `subject` argument on `:admit_flow` and `opts[:subject]` on `Flow.Runner.start/3`; verify with `mix ash.codegen --check`.
+  Deferred: time.
 - [ ] 3.2 Read the subject once with the caller's scope at admission and refuse a record the scope cannot read with a reason naming it; verify `engine/FR-557/S2`; oracle: reading the subject with `authorize?: false` admits S2's other-tenant record.
+  Deferred: time.
 - [ ] 3.3 Add the `:for_subject` read and `Flow.runs_for/2`, newest first, and carry the subject on run events and PubSub payloads; verify `engine/FR-557/S1`; oracle: sorting by `id` ascending answers S1's older run first when a second run of the subject exists.
+  Deferred: time.
 
 ## 4. Deadline as a moment
 
 - [ ] 4.1 Accept `{module, function}` for `deadline` on `wait` and `step`, call it as `(state, context)` when the wait or step begins and store the answer in `Stage.deadline_at`; verify `engine/FR-558/S1`; oracle: calling the function on every check moves S1's moment when the test clock's tenant zone changes between checks.
+  Deferred: time.
 - [ ] 4.2 Fail the step with `{:deadline_not_a_moment, {module, function}}` when the answer is not a `DateTime`; verify `engine/FR-558/S2`; oracle: treating `nil` as no deadline leaves S2's run waiting.
+  Deferred: time.
 
 ## 5. Transition signals
 
 - [ ] 5.1 Add `Lagrange.Engine.Signals` with the run signals of design D5, each carrying the run, pipeline, step, subject, outcome and tenant; verify with `mix compile --warnings-as-errors` in `lagrange_engine`.
+  Deferred: time.
 - [ ] 5.2 Declare `emit` on the `Run` updates `complete`, `fail`, `strand`, `cancel`, `reroute` and `expire`, with the tenant passed explicitly; verify `engine/FR-559/S1` and `S2`; oracle: emitting from `ExpireRunWithGate`'s after-commit hook instead of the run's `expire` action gives S2 no signal in the run's expiring transaction.
+  Deferred: time.
 
 ## 6. Gates
 
