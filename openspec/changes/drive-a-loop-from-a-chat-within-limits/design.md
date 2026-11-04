@@ -44,14 +44,27 @@ CLI is signed in with.
   does: a turn cut in half leaves a worktree no check graded.
 - **Limits are the machine's, not a loop's.** A subscription belongs to
   the account the coder's CLI is signed in with, and every loop on the
-  machine draws on it, so the turn limit and the token window live in the
-  loop database, one row per machine. A limit is checked before a turn
-  starts: the runner cannot stop a CLI turn halfway without losing it.
-  Tokens come from `Cli.Events.extract_usage/1`, the harness's own count
-  (`:self_reported`), because the subscription's own meter is not
-  readable; the window is a guard set below the real limit, and the
-  refusal below catches what it misses. An unset limit is shown as none,
-  as `metering/FR-005` asks of a cap nobody enforces.
+  machine draws on it, so the turn limit lives in the loop database, one
+  row per machine. A limit is checked before a turn starts: the runner
+  cannot stop a CLI turn halfway without losing it. An unset limit is
+  shown as none, as `metering/FR-005` asks of a cap nobody enforces. The
+  token window is deferred: the refusal below already holds the machine
+  when the subscription is spent.
+- **The loop runs as one node per machine, and its limit and holds are
+  rows, not Oban queue settings.** The owner's review asked whether an
+  Oban queue `limit` and `Oban.pause_queue/2` (`deps/oban/lib/oban.ex`,
+  `pause_queue` and `resume_queue`) could carry them. They cannot:
+  `StageWorker` starts a stage and returns, so a running stage holds no
+  queue slot (`workers/stage_worker.ex:11-13`), and a queue `limit`
+  bounds starts, not running turns; and `SettleStageWorker` shares the
+  `:stages` queue (`workers/settle_stage_worker.ex:20`), so pausing it
+  would also hold the settle of the turn in progress and its check would
+  not run, breaking `coding-loop/FR-011/S1`. The pipeline's `stage_cap`
+  (`max_children:` of the per-pipeline supervisor, `stage_runner.ex:6-8`)
+  does cap running stages, but it is read at boot
+  (`pipeline/dsl/extension.ex:450`) and cannot follow `limits`. So the
+  turn limit and holds stay loop rows read before each turn starts, and
+  `stage_cap` stays the node's ceiling above them.
 - **A spent subscription is a wait, not a failure.** Today `result_refusal/1`
   (`cli/events.ex:724`) reads a refusal only from `API Error: NNN`, so a
   usage-limit message with `is_error: true` and `subtype: "success"`
@@ -66,9 +79,30 @@ CLI is signed in with.
   already does for two cancels (`cancellation.ex`). No chat holds state
   the loop needs; a chat that closes loses nothing.
 - **One hold for every target.** A loop, the machine, and the targets
-  later drafts name (a rule, a stream, the steward) are held the same way:
-  a row naming target, reason, setter and lift, listed in `status`. Each
-  later draft adds a target, not a pause of its own.
+  later drafts name (the change-request breaker of `coding-loop/FR-036`)
+  are held the same way: a row naming target, reason, setter and lift,
+  listed in `status`. Each later draft adds a target, not a pause of its
+  own.
+- **The inbox is what waits on a person, and only that.** A person is the
+  last step of the loop's ladder (repairs, one restart, a change request,
+  the reviewer), so `status` leads with the items only a person can move,
+  each with why it reached them and where the evidence is
+  (`coding-loop/FR-037`); `on_wait` and the digest carry the same item.
+  A tool is added by adding a subcommand (`coding-loop/FR-009`); the
+  loop's agents get none, so nothing in a coder's or reviewer's session
+  can answer, approve or resume.
+
+## Deferred
+
+- **`--rule NAME` and `--stream NAME` hold targets.** Standing rules are
+  deferred (`approve-small-work-by-a-standing-rule`) and no draft left
+  holds a stream (`revert-a-red-base-and-stop-on-cost` defers its
+  breaker). Build with the first draft that holds one.
+- **The token window** (`coding-loop/FR-012/S2`, the id stays reserved).
+  The `:quota` refusal (`model-access/FR-066`) already holds the machine
+  until the reset. Build when a product needs to leave part of its
+  subscription for people: a rolling count of `extract_usage/1`'s tokens
+  per machine, checked before a turn.
 
 ## Reuse record
 
