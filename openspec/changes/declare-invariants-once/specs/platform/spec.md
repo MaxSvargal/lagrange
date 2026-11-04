@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `platform/FR-106` — a declared invariant is checked in the transaction that could break it
+### Requirement: `platform/FR-127` — a declared invariant is checked in the transaction that could break it
 
 After an action an `invariant` lists in `after` succeeds, and before its
 transaction commits, the rows of `on` that the action touched SHALL be
@@ -10,21 +10,21 @@ SHALL be the action's own record. A declaration whose `holds` names a field
 `on` does not have, or whose `after` names an action the resource does not
 have, SHALL fail compilation naming the invariant and the field or action.
 
-#### Scenario: a refusing invariant rolls the action back {#platform/FR-106/S1}
+#### Scenario: a refusing invariant rolls the action back {#platform/FR-127/S1}
 - **GIVEN** an invariant `never_overdrawn` on a grant resource with `holds expr(credits_left >= 0)`, `after [:draw]` and `enforce :refuse`
 - **WHEN** a draw would leave a grant at -5
 - **THEN** the action returns an error carrying the invariant's explained text, and no row the action wrote remains
 
-#### Scenario: an untouched broken row does not refuse {#platform/FR-106/S2}
+#### Scenario: an untouched broken row does not refuse {#platform/FR-127/S2}
 - **GIVEN** a grant already at -5 written before the invariant was declared
 - **WHEN** a draw touches only another grant and leaves it at 10
 - **THEN** the draw succeeds
 
-#### Scenario: an unknown field does not compile {#platform/FR-106/S3}
+#### Scenario: an unknown field does not compile {#platform/FR-127/S3}
 - **WHEN** a resource declares an invariant whose `holds` names `credit_left` and `on` has no such field
 - **THEN** compilation fails naming the invariant and `credit_left`
 
-### Requirement: `platform/FR-107` — enforcement follows the tenant's setting, and a report reaches the product
+### Requirement: `platform/FR-128` — enforcement follows the tenant's setting, and a report reaches the product
 
 `enforce` SHALL resolve, for each check, to `:refuse`, `:report` or `:off`;
 a `{Module, :fun}` reference SHALL be called with the tenant and the
@@ -36,12 +36,12 @@ action SHALL hand nothing to the sink. A product with a reporting
 invariant and no sink module SHALL fail its boot check naming the
 invariant.
 
-#### Scenario: a tenant that accepts the shortfall gets an issue {#platform/FR-107/S1}
+#### Scenario: a tenant that accepts the shortfall gets an issue {#platform/FR-128/S1}
 - **GIVEN** an invariant whose `enforce` callback answers `:report` for tenant A and `:refuse` for tenant B
 - **WHEN** the same breaking draw runs in each tenant
 - **THEN** tenant A's draw commits and the sink receives one issue naming the row; tenant B's draw is refused and the sink receives nothing
 
-#### Scenario: a reporting invariant without a sink stops the boot {#platform/FR-107/S2}
+#### Scenario: a reporting invariant without a sink stops the boot {#platform/FR-128/S2}
 - **WHEN** a product declares a reporting invariant and configures no sink
 - **THEN** the boot stops naming the invariant
 

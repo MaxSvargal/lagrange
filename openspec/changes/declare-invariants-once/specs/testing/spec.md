@@ -5,7 +5,7 @@
 For each invariant a resource declares, a suite that uses the invariants
 kit on that resource SHALL derive a property test over generated sequences
 of the invariant's `after` actions. It SHALL assert that the keyed check
-of `platform/FR-106` refuses or reports exactly when a full scan of `on`
+of `platform/FR-127` refuses or reports exactly when a full scan of `on`
 finds a broken row the sequence's last action touched; that a refused step
 left no row written; and that a reporting step never returned an error.
 Removing the after-action change SHALL make the derived test fail.
