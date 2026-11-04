@@ -32,9 +32,13 @@
 
 ## 4. Account rules a product relies on
 
-- [ ] 4.1 Key the existing single refusal (`LagrangeWeb.Auth.Refusal.incorrect/0`) with a test that compares the unknown-address and wrong-password answers; verify `accounts/FR-064/S1`; oracle: a refusal that names the unknown address fails the test.
+- [x] 4.1 Key the existing single refusal (`LagrangeWeb.Auth.Refusal.incorrect/0`) with a test that compares the unknown-address and wrong-password answers; verify `accounts/FR-064/S1`; oracle: a refusal that names the unknown address fails the test.
+  Fault-injection: an unknown address is told "No account uses that address."; then an unknown address gets another status.
+  Caught-by: sign_in_refusal_test.exs "an unknown address and a wrong password answer alike" (both).
 - [ ] 4.2 Make `change_password` end the person's other sessions and keep the caller's, instead of `log_out_everywhere`; verify `accounts/FR-065/S1` and `S2`; oracle: today's action, which ends the caller's session too, fails S1.
+  Deferred: the action ends sessions through the `log_out_everywhere` add-on, which has no notion of the caller's token; keeping it means passing the caller's token into the action and revoking the rest by hand, and no web page changes a password yet (only the reset), so nothing can prove S1 end to end in this run. It lands with the password change page.
 - [ ] 4.3 Record the last request on each bound session; add the list and end actions scoped to the organization, with the access model deciding who manages; close the ended session's live pages through the `accounts/FR-053` path; verify `accounts/FR-066/S1`..`S3`; oracle: a list filtered by person instead of by binding shows P's O2 session and fails S3.
+  Deferred: a new tenant-scoped resource for bound sessions, its migration, the access-model question and the live-page close, with 3.1 on top of it; more than this run can finish and prove. It is the next step of this change.
 
 ## 5. Gates
 
