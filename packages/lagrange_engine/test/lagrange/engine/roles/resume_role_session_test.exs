@@ -91,7 +91,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
   @tag subject: "Lagrange.Engine.Roles.Model/sent-back-resume-carries-failures"
   test "a stage sent back and resumed is sent what was found wrong",
        %{run: run, earlier: earlier} do
-    failures = ["the report cites no source", %{"page" => 2}]
+    failures = ["the report cites no source", %{"line" => 2}]
 
     assert {:handoff, :shout, input, 2} =
              Lagrange.Engine.Pipeline.repair(
@@ -107,7 +107,7 @@ defmodule Lagrange.Engine.Roles.ResumeRoleSessionTest do
 
     {prompt, _digests} = PromptSections.build(base(@task), context, :execute)
 
-    assert prompt =~ "- the report cites no source\n- %{\"page\" => 2}"
+    assert prompt =~ "- the report cites no source\n- %{\"line\" => 2}"
     refute prompt =~ @task
   end
 
