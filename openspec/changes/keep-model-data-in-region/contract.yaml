@@ -4,32 +4,7 @@ version: 1
 
 requires: []
 
-resources:
-  - module: Lagrange.ModelAccess.Residency
-    domain: Lagrange.ModelAccess
-    operation: added
-    multitenancy:
-      strategy: attribute
-      attribute: tenant_id
-    attributes:
-      - name: data_class
-        operation: added
-        type: :atom
-        allow_nil?: false
-      - name: jurisdictions
-        operation: added
-        type: "{:array, :atom}"
-        allow_nil?: false
-    actions:
-      - name: declare
-        operation: added
-        type: create
-      - name: read
-        operation: added
-        type: read
-      - name: withdraw
-        operation: added
-        type: destroy
+resources: []
 
 scenarios:
   - id: model-access/FR-063/S1

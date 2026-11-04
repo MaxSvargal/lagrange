@@ -336,7 +336,8 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   end
 
   defp launchable(Api = driver, opts, :none) do
-    case Keyword.has_key?(opts, :api_key) or driver.availability() do
+    case Keyword.has_key?(opts, :api_key) or Keyword.has_key?(opts, :api_provider) or
+           driver.availability() do
       %Lagrange.ModelAccess.Backend.Availability{available?: false} = unavailable ->
         {:error, unavailable}
 
@@ -397,6 +398,9 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     case Keyword.pop(opts, :provider) do
       {nil, opts} ->
         opts
+
+      {:openai_compatible, opts} ->
+        Keyword.put(opts, :api_provider, Api.Provider.OpenAICompatible)
 
       {provider, opts} ->
         case Providers.env(provider, getenv) do

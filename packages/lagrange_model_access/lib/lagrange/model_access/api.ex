@@ -19,7 +19,9 @@ defmodule Lagrange.ModelAccess.Api do
     * `:api_key` -- the platform's key; a launch's `:api_key` (an
       organization's own) wins;
     * `:provider` -- an `Lagrange.ModelAccess.Api.Provider`, by default
-      `Lagrange.ModelAccess.Api.Provider.Anthropic`;
+      `Lagrange.ModelAccess.Api.Provider.Anthropic`. A launch's
+      `:api_provider` wins: a binding to the OpenAI-compatible adapter runs on
+      its module and its own key, never the platform's (`model-access/FR-065`);
     * `:req_options` -- passed to the provider.
 
   `Lagrange.ModelAccess.Cli.interrupt/1` interrupts it as it does the CLI.
@@ -29,12 +31,14 @@ defmodule Lagrange.ModelAccess.Api do
 
   alias Lagrange.Engine.Prompt.Boundary
   alias Lagrange.Engine.Roles.Model.Harness.Wire
+  alias Lagrange.ModelAccess.Api.Provider.OpenAICompatible
   alias Lagrange.ModelAccess.Api.Tools
   alias Lagrange.ModelAccess.Backend
   alias Lagrange.ModelAccess.Catalog
   alias Lagrange.ModelAccess.Cli
   alias Lagrange.ModelAccess.Cli.Egress
   alias Lagrange.ModelAccess.Cli.Interruption
+  alias Lagrange.ModelAccess.Credentials
 
   @interrupt {Cli, :interrupt}
   @default_model "claude-sonnet-5-5"
@@ -56,14 +60,16 @@ defmodule Lagrange.ModelAccess.Api do
   """
   @impl true
   def invoke(prompt, %{storage_path: storage_path} = paths, opts) do
-    case key(opts) do
+    {provider, opts} = Keyword.pop_lazy(opts, :api_provider, &provider/0)
+
+    case key(provider, opts) do
       nil ->
         {:error, :unauthenticated}
 
       key ->
         Cli.exclusively(storage_path, fn ->
           File.mkdir_p!(storage_path)
-          loop(prompt, paths, key, opts)
+          loop(prompt, paths, {provider, key}, opts)
         end)
     end
   end
@@ -91,6 +97,9 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp key(opts), do: present(Keyword.get(opts, :api_key)) || present(config()[:api_key])
 
+  defp key(OpenAICompatible, _opts), do: Credentials.get("OPENAI_COMPATIBLE_API_KEY") || ""
+  defp key(_provider, opts), do: key(opts)
+
   defp present(value) when is_binary(value) and value != "", do: value
   defp present(_none), do: nil
 
@@ -98,7 +107,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp provider, do: Keyword.get(config(), :provider, Lagrange.ModelAccess.Api.Provider.Anthropic)
 
-  defp loop(prompt, paths, key, opts) do
+  defp loop(prompt, paths, {provider, key}, opts) do
     token = Keyword.get(opts, :tool_grant)
     tools = Tools.definitions(opts, token)
     system = system(opts)
@@ -106,6 +115,7 @@ defmodule Lagrange.ModelAccess.Api do
     {session_id, history} = session(paths.storage_path, opts)
 
     state = %{
+      provider: provider,
       key: key,
       model: Catalog.provider_id(model, :anthropic) || model,
       opts: opts,
@@ -131,11 +141,12 @@ defmodule Lagrange.ModelAccess.Api do
     init = %{
       "type" => "system",
       "subtype" => "init",
-      "apiKeySource" => "ANTHROPIC_API_KEY",
+      "apiKeySource" => key_source(provider),
       "model" => state.model,
       "session_id" => session_id,
       "tools" => Tools.names(tools),
       "axonn_backend" => "api",
+      "lagrange_provider" => provider_name(provider),
       "prompt_version" => prompt_version(system)
     }
 
@@ -145,6 +156,12 @@ defmodule Lagrange.ModelAccess.Api do
   after
     Cli.flush_interrupts()
   end
+
+  defp key_source(OpenAICompatible), do: "OPENAI_COMPATIBLE_API_KEY"
+  defp key_source(_provider), do: "ANTHROPIC_API_KEY"
+
+  defp provider_name(OpenAICompatible), do: "openai_compatible"
+  defp provider_name(_provider), do: "anthropic"
 
   defp turn(%{halt: reason} = state) when not is_nil(reason),
     do: finish(state, "error_during_execution", {:halted, reason})
@@ -161,7 +178,7 @@ defmodule Lagrange.ModelAccess.Api do
 
     call =
       background(fn ->
-        provider().messages(body,
+        state.provider.messages(body,
           key: state.key,
           on_event: on_event,
           req_options: Keyword.get(config(), :req_options, [])
@@ -186,7 +203,7 @@ defmodule Lagrange.ModelAccess.Api do
   end
 
   defp failed(%{turns: 0} = state, reason, %{id: nil}) do
-    if provider().unauthenticated?(reason),
+    if state.provider.unauthenticated?(reason),
       do: {:error, {:unauthenticated, reason}},
       else: finish(state, "error_during_execution", {:provider, reason})
   end
