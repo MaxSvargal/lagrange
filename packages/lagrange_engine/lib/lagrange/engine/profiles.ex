@@ -193,7 +193,7 @@ defmodule Lagrange.Engine.Profiles do
     fallback_binding = bound(tiers, fallback)
 
     {binding, resident, refusal} =
-      case Residency.bind(context, tier) do
+      case Residency.bind(context, tier, calls_tools?(profile)) do
         :unrestricted -> {binding, false, nil}
         {:ok, candidate} -> {candidate, true, nil}
         {:error, details} -> {binding, true, {:no_resident_provider, details}}
@@ -233,6 +233,9 @@ defmodule Lagrange.Engine.Profiles do
       refusal: refusal
     }
   end
+
+  defp calls_tools?(%Profile{tools: tools, platform_tools: platform_tools}),
+    do: tools == :default or (is_list(tools) and tools != []) or platform_tools not in [nil, []]
 
   # The plan's cap applies last, after every layer.
   defp clamp_budget(nil, cap), do: clamp_budget(Defaults.run_budget_usd(), cap)

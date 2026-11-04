@@ -3,6 +3,8 @@ defmodule Lagrange.ModelAccess.ResidentBindingTest do
   `model-access/FR-064`: a step that sends a class the deployment's
   residency names binds only a binding in an allowed jurisdiction, and
   fails with `:no_resident_provider` before any request when none is left.
+  `model-access/FR-065/S2`: a step that calls tools never resolves to the
+  adapter, whose model does not support tool use.
   """
   use ExUnit.Case, async: true
 
@@ -58,6 +60,30 @@ defmodule Lagrange.ModelAccess.ResidentBindingTest do
 
       assert %{provider: :anthropic, refusal: nil} = resolve([])
       assert %{provider: :anthropic, refusal: nil} = resolve([:public])
+    end
+  end
+
+  describe "model-access/FR-065/S2: a tool step stays off the adapter" do
+    @tag subject: "model-access/FR-065/S2"
+    test "a step that calls tools under a :ru-only residency fails naming the missing tool use" do
+      LagrangeTestKit.Env.with_env(@adapter)
+
+      binding = %{model: "claude-sonnet-5-5", provider: :anthropic, backend: :api, version: nil}
+      tiers = %{fast: binding, balanced: binding, reasoning: binding}
+
+      context = %Profiles.Context{
+        tiers: tiers,
+        sends: [:personal],
+        residency: EngineModels.residency(),
+        candidates: Map.new(tiers, fn {tier, b} -> {tier, EngineModels.candidates(b)} end)
+      }
+
+      resolved = Profiles.resolve("shout.execute", context)
+
+      assert resolved.tools == :default
+
+      assert {:no_resident_provider, %{allowed: [:ru], missing: [:tool_use]}} =
+               resolved.refusal
     end
   end
 

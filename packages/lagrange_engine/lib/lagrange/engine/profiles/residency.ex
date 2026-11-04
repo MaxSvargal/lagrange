@@ -6,27 +6,30 @@ defmodule Lagrange.Engine.Profiles.Residency do
 
   A class the residency does not name goes anywhere. For the classes it
   names, the allowed jurisdictions are those every one of them allows, and
-  the tier's first candidate binding in one of them wins.
+  the tier's first candidate binding in one of them wins. A step that calls
+  tools passes over a candidate whose model does not support tool use
+  (`model-access/FR-065`); a refusal then names `:tool_use` as `missing`.
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Engine.Profiles.Context
 
-  @type refusal :: %{classes: [atom()], allowed: [atom()]}
+  @type refusal :: %{classes: [atom()], allowed: [atom()], missing: [:tool_use]}
 
   @doc """
   `:unrestricted` when the call sends no class the residency names,
   `{:ok, candidate}` for the binding it runs on, or `{:error, refusal}`
-  when no candidate is left.
+  when no candidate is left. `tools?` is whether the step calls tools.
   """
-  @spec bind(Context.t(), atom() | nil) :: :unrestricted | {:ok, map()} | {:error, refusal()}
-  def bind(%Context{residency: residency}, _tier) when residency in [nil, %{}],
+  @spec bind(Context.t(), atom() | nil, boolean()) ::
+          :unrestricted | {:ok, map()} | {:error, refusal()}
+  def bind(%Context{residency: residency}, _tier, _tools?) when residency in [nil, %{}],
     do: :unrestricted
 
-  def bind(%Context{residency: residency, sends: sends} = context, tier) do
+  def bind(%Context{residency: residency, sends: sends} = context, tier, tools?) do
     case Enum.filter(sends, &Map.has_key?(residency, &1)) do
       [] -> :unrestricted
-      classes -> pick(context, tier, classes, allowed(residency, classes))
+      classes -> pick(context, tier, tools?, classes, allowed(residency, classes))
     end
   end
 
@@ -37,12 +40,17 @@ defmodule Lagrange.Engine.Profiles.Residency do
     |> Enum.sort()
   end
 
-  defp pick(context, tier, classes, allowed) do
-    candidates = Map.get(context.candidates || %{}, tier, [])
+  defp pick(context, tier, tools?, classes, allowed) do
+    resident =
+      Enum.filter(Map.get(context.candidates || %{}, tier, []), &(&1.jurisdiction in allowed))
 
-    case Enum.find(candidates, &(&1.jurisdiction in allowed)) do
-      nil -> {:error, %{classes: classes, allowed: allowed}}
-      candidate -> {:ok, candidate}
+    case Enum.find(resident, &(not tools? or Map.get(&1, :tools?, false))) do
+      nil ->
+        missing = if tools? and resident != [], do: [:tool_use], else: []
+        {:error, %{classes: classes, allowed: allowed, missing: missing}}
+
+      candidate ->
+        {:ok, candidate}
     end
   end
 end

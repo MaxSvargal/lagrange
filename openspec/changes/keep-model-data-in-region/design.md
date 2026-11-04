@@ -154,7 +154,10 @@ Claude; only the candidate list offers it. A launch on the adapter reads
 tenant's Anthropic key, so no Anthropic secret reaches a third-party host.
 Its consumption names `openai_compatible` as the backend. The catalog does
 not price the adapter's model, so its row declares `cost_basis` and
-`cost_cap` as not provided; tokens are still recorded.
+`cost_cap` as not provided; tokens are still recorded. A step calls tools when its
+profile allows built-in or platform tools. Every `:no_resident_provider`
+refusal carries `missing`: `[:tool_use]` when a resident candidate existed
+but none supports tool use, else `[]`.
 
 Alternatives: one module per vendor now (rejected: no second consumer);
 the delegated CLI with a custom endpoint (rejected: ADR 0011 keeps API keys
