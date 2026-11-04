@@ -21,6 +21,7 @@ defmodule Lagrange.ModelAccess.Providers do
   | anthropic | always: the operator credential is checked at launch, where a missing one is `:unauthenticated` | none added |
   | bedrock | `AWS_REGION` and an AWS credential | `CLAUDE_CODE_USE_BEDROCK=1`, the region and the credential |
   | vertex | `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION` | `CLAUDE_CODE_USE_VERTEX=1`, the project, the region and the credentials file |
+  | openai_compatible | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_MODEL` and `OPENAI_COMPATIBLE_JURISDICTION` | none: only the `:api` backend calls it |
   """
 
   @aws_credentials ~w(AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
@@ -63,6 +64,11 @@ defmodule Lagrange.ModelAccess.Providers do
 
   def configured?(:vertex, getenv),
     do: present?(getenv, "ANTHROPIC_VERTEX_PROJECT_ID") and present?(getenv, "CLOUD_ML_REGION")
+
+  def configured?(:openai_compatible, getenv),
+    do:
+      present?(getenv, "OPENAI_COMPATIBLE_BASE_URL") and
+        present?(getenv, "OPENAI_COMPATIBLE_MODEL") and present?(getenv, @adapter_jurisdiction)
 
   def configured?(_unknown, _getenv), do: false
 

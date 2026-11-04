@@ -1,0 +1,97 @@
+defmodule Lagrange.ModelAccess.ResidentBindingTest do
+  @moduledoc """
+  `model-access/FR-064`: a step that sends a class the deployment's
+  residency names binds only a binding in an allowed jurisdiction, and
+  fails with `:no_resident_provider` before any request when none is left.
+  """
+  use ExUnit.Case, async: true
+
+  @moduletag :capture_log
+
+  import LagrangeTestKit.Config, only: [with_config: 2]
+  import Lagrange.ModelAccess.TestSupport.ApiProviderStub
+
+  alias Lagrange.Engine.Profiles
+  alias Lagrange.Engine.Profiles.Loader
+  alias Lagrange.Engine.Roles
+  alias Lagrange.ModelAccess.Api
+  alias Lagrange.ModelAccess.EngineModels
+
+  @reader "reader.size"
+  @adapter %{
+    "OPENAI_COMPATIBLE_BASE_URL" => "http://ru.example.test/v1",
+    "OPENAI_COMPATIBLE_MODEL" => "local-ru",
+    "OPENAI_COMPATIBLE_JURISDICTION" => "ru"
+  }
+
+  defmodule SendsPersonal do
+    @moduledoc "A role whose every call sends `:personal`."
+    def __sends__(_call), do: [:personal]
+    def role, do: :shout
+  end
+
+  setup do
+    with_config(:lagrange_model_access, %{residency: [personal: [:ru]]})
+  end
+
+  defp resolve(sends) do
+    context = Loader.context(nil, @reader)
+    Profiles.resolve(@reader, %{context | sends: sends})
+  end
+
+  describe "model-access/FR-064/S1: personal data stays in the country" do
+    @tag subject: "model-access/FR-064/S1"
+    test "a step that sends :personal binds the :ru binding over the :us one" do
+      LagrangeTestKit.Env.with_env(@adapter)
+
+      resolved = resolve([:personal])
+
+      assert resolved.provider == :openai_compatible
+      assert resolved.backend == :api
+      assert resolved.fallback_model == nil
+      assert resolved.refusal == nil
+    end
+
+    @tag subject: "model-access/FR-064/S1/unclassified-step-unaffected"
+    test "a step that sends nothing the residency names binds the tier as before" do
+      LagrangeTestKit.Env.with_env(@adapter)
+
+      assert %{provider: :anthropic, refusal: nil} = resolve([])
+      assert %{provider: :anthropic, refusal: nil} = resolve([:public])
+    end
+  end
+
+  describe "model-access/FR-064/S2: no resident binding, no call" do
+    @tag subject: "model-access/FR-064/S2"
+    test "only a :us binding: the step fails with :no_resident_provider and sends nothing" do
+      with_config(:lagrange_model_access, [
+        {Api, api_key: "test", req_options: [plug: {Req.Test, Api}]}
+      ])
+
+      agent = script([{:text, "never"}])
+      binding = %{model: "claude-sonnet-5-5", provider: :anthropic, backend: :api, version: nil}
+      tiers = %{fast: binding, balanced: binding, reasoning: binding}
+
+      profiles = %Profiles.Context{
+        tiers: tiers,
+        residency: EngineModels.residency(),
+        candidates: Map.new(tiers, fn {tier, b} -> {tier, EngineModels.candidates(b)} end)
+      }
+
+      context = %Roles.Context{
+        run: %Lagrange.Engine.Run{id: Ecto.UUID.generate(), tenant_id: Ecto.UUID.generate()},
+        stage: %Lagrange.Engine.Stage{id: Ecto.UUID.generate(), role: :shout, attempt: 1},
+        scope: nil,
+        role_module: SendsPersonal,
+        profiles: profiles
+      }
+
+      assert {:error, {:no_resident_provider, details}} =
+               Roles.Model.complete(context, :execute, "Call the counterparty.")
+
+      assert details.classes == [:personal]
+      assert details.allowed == [:ru]
+      assert requests(agent) == []
+    end
+  end
+end

@@ -12,7 +12,9 @@
 
 ## 3. Residency
 
-- [ ] 3.1 Read the deployment's residency (`config :lagrange_model_access, :residency`, data class to jurisdictions) in `Lagrange.ModelAccess.Config`, add the candidate-bindings and residency callbacks to the `Lagrange.Engine.Models` port, read both in `Lagrange.Engine.Profiles.Loader.context/2`, and filter candidates in `Lagrange.Engine.Profiles.resolve/2` after the plan cap clamp, so the launch refuses with `:no_resident_provider`, naming the classes and allowed jurisdictions, before the backend starts; verify `model-access/FR-064/S1` and `S2`; oracle: keeping the tier's own binding when no candidate passes sends S2's request to the `:us` stub.
+- [x] 3.1 Read the deployment's residency (`config :lagrange_model_access, :residency`, data class to jurisdictions) in `Lagrange.ModelAccess.Config`, add the candidate-bindings and residency callbacks to the `Lagrange.Engine.Models` port, read both in `Lagrange.Engine.Profiles.Loader.context/2`, and filter candidates in `Lagrange.Engine.Profiles.resolve/2` after the plan cap clamp, so the launch refuses with `:no_resident_provider`, naming the classes and allowed jurisdictions, before the backend starts; verify `model-access/FR-064/S1` and `S2`; oracle: keeping the tier's own binding when no candidate passes sends S2's request to the `:us` stub.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/profiles.ex -- `launch/4` kept the tier's own binding and no refusal when `Residency.bind/2` found no candidate
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/resident_binding_test.exs:66 -- "only a :us binding: the step fails with :no_resident_provider and sends nothing"
 
 ## 4. Adapter
 

@@ -31,6 +31,9 @@ defmodule Lagrange.Engine.Models do
 
   @callback bounds(atom() | nil) :: bounds()
 
+  @callback residency() :: %{atom() => [atom()]} | nil
+  @callback candidates(map() | nil) :: [map()]
+
   @callback current_tiers(keyword()) :: {:ok, [struct()]} | {:error, term()}
   @callback current_plan_caps!(keyword()) :: [struct()]
   @callback current_image_models(keyword()) :: {:ok, [struct()]} | {:error, term()}
@@ -54,6 +57,12 @@ defmodule Lagrange.Engine.Models do
   def check(model, provider), do: call(:check, [model, provider])
   def provider_id(model, provider), do: call(:provider_id, [model, provider])
   def builtin_tools, do: call(:builtin_tools, [])
+
+  @doc false
+  def residency, do: call(:residency, [])
+
+  @doc false
+  def candidates(binding), do: call(:candidates, [binding])
   def max_tokens_per_turn(tier), do: call(:max_tokens_per_turn, [tier])
   def usd_per_token(tier), do: call(:usd_per_token, [tier])
 
