@@ -12,6 +12,7 @@ defmodule LagrangeHost do
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
   * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
+  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
   product's roles first, then the package's, then those of every other package that keeps a
@@ -28,7 +29,8 @@ defmodule LagrangeHost do
     roles: "ops/ansible/roles",
     pin: "ops/ansible/tools.pin",
     push_tags: [],
-    status: "/usr/local/bin/lagrange-status"
+    status: "/usr/local/bin/lagrange-status",
+    settle: 120
   }
 
   @type config :: %{
@@ -38,7 +40,8 @@ defmodule LagrangeHost do
           roles: String.t(),
           pin: String.t(),
           push_tags: [String.t()],
-          status: String.t()
+          status: String.t(),
+          settle: non_neg_integer()
         }
 
   @doc "The product's `ops/host.exs` under `root`, with the defaults filled in."

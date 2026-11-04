@@ -16,9 +16,10 @@
 
 ## 4. The deploy reads its logs
 
-- [ ] 4.1 Read the journal after `host.status` in `mix host.deploy` and exit 3 on unaccepted lines; verify `deployment/FR-221/S1`–`S3` against a recorded journal fixture; oracle: the fixture with the latin1 line exits 3.
-- [ ] 4.2 Load `ops/host_accepted_logs.tsv` and refuse a row without a reason; verify `deployment/FR-221/S4`.
+- [x] 4.1 Read the journal after `host.status` in `mix host.deploy` and exit 3 on unaccepted lines; verify `deployment/FR-221/S1`–`S3` against a recorded journal fixture; oracle: the fixture with the latin1 line exits 3.
+- [x] 4.2 Load `ops/host_accepted_logs.tsv` and refuse a row without a reason; verify `deployment/FR-221/S4`.
 - [ ] 4.3 Add the release query that answers the stranded counts and the firing alerts, and read it at the end of the window in `mix host.deploy`; verify `deployment/FR-223/S1` to `S4` against a stub release answer; oracle: on `main` the S1 fixture exits 0.
+  Open: needs a host-side verb that rpcs into the serving slot, which only the host can prove.
 
 ## 5. Gate rules
 
