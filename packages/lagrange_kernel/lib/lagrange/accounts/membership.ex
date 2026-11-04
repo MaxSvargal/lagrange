@@ -214,6 +214,7 @@ defmodule Lagrange.Accounts.Membership do
 
       change(Lagrange.Accounts.Membership.Changes.AttributeGrantToActor)
       change(Lagrange.Accounts.Membership.Changes.RecordAuditSubject)
+      change(Lagrange.Accounts.Membership.Changes.TellAuthority)
 
       # Optional for receivers: lets a session refresh its organizations
       # without polling. Publishes after commit while `:withdraw` publishes

@@ -15,7 +15,9 @@
 
 ## 2. Grants
 
-- [ ] 2.1 Add the grant change to organization creation, `Invitation` `:accept` and `Lagrange.Accounts.DomainJoining.join/2`, inside each transaction; verify `accounts/FR-058/S1`; oracle: a failing callback leaves no membership row.
+- [x] 2.1 Add the grant change to organization creation, `Invitation` `:accept` and `Lagrange.Accounts.DomainJoining.join/2`, inside each transaction; verify `accounts/FR-058/S1`; oracle: a failing callback leaves no membership row.
+  Fault-injection: `TellAuthority` removed from `Membership` `:grant`.
+  Caught-by: product_authority_grant_test.exs, both tests.
 
 ## 3. Gates
 

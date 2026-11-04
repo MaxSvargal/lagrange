@@ -52,7 +52,11 @@ defmodule Lagrange.Accounts.DomainJoining do
           {:ok, Accounts.Membership.t()} | {:error, :not_offered} | {:error, term()}
   def join(%User{} = user, tenant_id) when is_binary(tenant_id) do
     if Enum.any?(offers_for(user), &(&1.tenant_id == tenant_id)) do
-      Accounts.grant_membership(user.id, tenant_id, actor: user, authorize?: false)
+      Accounts.grant_membership(user.id, tenant_id,
+        actor: user,
+        authorize?: false,
+        context: %{granted_via: :domain}
+      )
     else
       {:error, :not_offered}
     end
