@@ -17,10 +17,13 @@ empty. The plugin already reads the hook input's `cwd` to find the checkout
 - **Prepare, then warn.** The hook runs the three steps and warns only when
   one fails. Alternative: warn only and leave `mix deps.get` to the agent.
   The agent then meets a failing precommit first and reads it as a gate
-  failure, so it is rejected as the default and kept as `prepare: false`.
-- **One stamp per lock per checkout.** The stamp is
-  `_build/.gatehouse-session-<first 16 hex of the lock's sha256>`. A changed
-  lock prepares again; an unchanged one costs a file test.
+  failure, so it is rejected.
+- **No stamp; the steps are their own no-op.** Every session runs the three
+  steps. On a prepared checkout `mix deps.get` finds the lock satisfied,
+  `mix compile` finds nothing stale and `mix gatehouse.githooks` rewrites
+  the same path. Alternative: a stamp per lock under `_build/`. It saves
+  those no-op runs at the cost of a second record of what `deps/` holds;
+  it is cut (below).
 - **Hooks join `setup`, like the merge driver.** `mix setup` in a fresh
   clone then gives the gates. `gatehouse.githooks` already keeps a foreign
   `core.hooksPath`, so the alias is safe for a product with its own hooks.
@@ -35,25 +38,39 @@ empty. The plugin already reads the hook input's `cwd` to find the checkout
 ## Risks / Trade-offs
 
 - **A slow first turn.** `mix deps.get` and `mix compile` in a fresh
-  worktree take minutes. The hook has a timeout; past it the session starts
-  with a warning and the steps are left to the agent.
+  worktree take minutes. Past the hook's timeout the session starts and the
+  steps are left to the agent.
 - **Offline sessions.** `mix deps.get` fails without a network. The session
-  starts, and the context names the missing deps and the command.
+  starts, and the context names the checkout and the command.
 - **Two hooks on one checkout.** A product hook and the plugin hook both
-  run. They do the same steps under the same stamp, so the second does
-  nothing; a product with a different stamp runs `deps.get` twice, which is
-  idempotent.
+  run the same steps; the second run is a no-op.
+- **The timeout is the hook entry's.** `hooks.json` gives the entry 300
+  seconds, and the session starts when it passes. The context then names
+  nothing, because the script is stopped before it can write one; the agent
+  meets the gap at its first `mix precommit`. A timeout of the script's own
+  would name the running step, at the cost of a clock and a process group
+  in bash, so it is cut.
+- **Every session pays the no-op runs.** Without a stamp, a session on a
+  prepared checkout spends `mix deps.get` and a no-op `mix compile` before
+  its first turn.
 
-- **The hook reads `gatehouse.githooks --check` once it exists.** When
-  `stop-the-gates-reporting-green` ships `--check` (`testing/FR-925/S2`),
-  the hook runs it after the three steps and puts any finding in the
-  context; before then it tests the hook path itself (`testing/FR-1003/S3`).
-  Either way the session starts.
-- **The timeout is one fixed value.** Five minutes for the three steps
-  together. A setting would let one product hide a slow build behind a
-  long wait; past the limit the session starts with the warning of
-  `testing/FR-1003/S2`. Assumption: no product needs longer for its first
-  `deps.get` and `compile`, and `prepare: false` is the escape hatch.
+## Cut by the owner's simplification review
+
+The orchestrator, on the owner's simplification review of 2026-11-05, cut
+four parts of the first draft. None weakens a check; each removes code that
+served no request.
+
+- **`session: [prepare: false]`.** No consumer asked for it, and reading it
+  made a bash hook evaluate an Elixir term file. A product that wants no
+  preparation disables the plugin's hook.
+- **The script's own five-minute limit.** Replaced by the `timeout` field
+  of the hook entry, as above.
+- **`testing/FR-1003/S3` (a hook path to nothing) and task 2.4 (running
+  `mix gatehouse.githooks --check`).** Once the hook runs
+  `mix gatehouse.githooks` every session, a hook path that cannot be set
+  shows as that step failing, the warning of `testing/FR-1003/S2`'s kind.
+- **The lock stamp.** It was not yet written, so it is dropped in favour of
+  the steps' own no-op runs.
 
 ## Enforcement
 

@@ -7,27 +7,6 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-030/S1
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S2
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S3
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S4
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S5
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S6
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-030/S7
-    test: test/lagrange/loop/red_base_test.exs
-    app: lagrange_loop
   - id: coding-loop/FR-031/S1
     test: test/lagrange/loop/stream_cost_test.exs
     app: lagrange_loop

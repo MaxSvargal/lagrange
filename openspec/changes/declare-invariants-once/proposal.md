@@ -1,3 +1,5 @@
+Deferred: its only platform consumer, billing, opts out (design D9) and already holds the rule in a check constraint (`lagrange_billing/lib/lagrange/billing/credit_grant.ex:20-24`). Build it when a product declares its first register rule.
+
 ## Why
 
 The framework already has one path for contracts: an action's `ensures`
@@ -82,8 +84,8 @@ None.
 
 - `platform`: adds `platform/FR-127` (a declared invariant is checked in
   the writing transaction), `platform/FR-128` (enforcement per tenant and
-  the issue sink) and `platform/FR-108` (reconciliation).
-- `testing`: adds `testing/FR-938` (a derived property test per invariant).
+  the issue sink) and `platform/FR-130` (reconciliation).
+- `testing`: adds `testing/FR-1009` (a derived property test per invariant).
 
 ## Impact
 

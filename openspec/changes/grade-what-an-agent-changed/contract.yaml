@@ -25,9 +25,6 @@ scenarios:
   - id: verification/FR-1003/S3
     test: test/gatehouse/base_ref_test.exs
     app: gatehouse
-  - id: verification/FR-1003/S4
-    test: test/gatehouse/base_ref_test.exs
-    app: gatehouse
   - id: verification/FR-1003/S5
     test: test/gatehouse/base_ref_test.exs
     app: gatehouse
@@ -38,11 +35,8 @@ scenarios:
     test: test/gatehouse/open_spec/task_ledger_test.exs
     app: gatehouse_openspec
   - id: verification/FR-1005/S1
-    test: test/gatehouse/gates_base_test.exs
+    test: test/mix/tasks/gatehouse_run_test.exs
     app: gatehouse
   - id: verification/FR-1005/S2
-    test: test/gatehouse/gates_base_test.exs
-    app: gatehouse
-  - id: verification/FR-1005/S3
-    test: test/gatehouse/gates_base_test.exs
+    test: test/mix/tasks/gatehouse_run_test.exs
     app: gatehouse

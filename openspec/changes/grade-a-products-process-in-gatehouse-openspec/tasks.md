@@ -1,10 +1,10 @@
 ## 1. Keys
 
-- [ ] 1.1 After `keep-one-copy-of-the-tooling` moves the grader, add the `keys:` setting and call each named module for its key; verify `verification/FR-991/S1` and `S2`; oracle: removing the setting turns S1's exit 1 into exit 3.
+- [ ] 1.1 After `keep-one-copy-of-the-tooling` moves the grader, add the `keys:` setting mapping a key to a DSL section path, and one reader over `Spark.Dsl.Extension.get_opt/3`, `get_entities/2` and `Spark.extensions/1`; verify `verification/FR-991/S1` and `S2`; oracle: removing the setting turns S1's exit 1 into exit 3.
 
 ## 2. Baseline
 
-- [ ] 2.1 Add the `snapshot:` setting and read the baseline at the base ref through git when no `.baseline.json` exists; verify `verification/FR-992/S1` and `S2`; oracle: a `.baseline.json` present still wins.
+- [ ] 2.1 Read the baseline from the `contract.md` sidecars at the base ref through git when no `.baseline.json` exists; verify `verification/FR-992/S1`; oracle: a `.baseline.json` present still wins.
 
 ## 3. Gate mode
 

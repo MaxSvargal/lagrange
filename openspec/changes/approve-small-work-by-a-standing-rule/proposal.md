@@ -1,3 +1,5 @@
+Deferred: a rule covers only steward maintenance drafts, the steward is unbuilt, and RESHER has no rules to write. Build it when the steward drafts maintenance on the base and a product asks for its first rule.
+
 ## Why
 
 Under the amended Principle X a person approves every change
@@ -43,8 +45,9 @@ who decides that, and what numbers turn it off.
 
 - Approving a change to a specification, a contract or the principles by
   rule.
-- Reverting a red base by itself: `revert-a-red-base-and-stop-on-cost`,
-  which also returns a rule-approved change to a draft.
+- Reverting a red base by itself. The owner's simplification review
+  (2026-11-05) cut it; a red base after a rule-approved change holds the
+  rule (`coding-loop/FR-029`) and waits for a person.
 
 ## Capabilities
 
@@ -55,7 +58,7 @@ None.
 ### Modified Capabilities
 
 - `verification`: modifies `verification/FR-1008`; adds
-  `verification/FR-1013` and `verification/FR-1014`.
+  `verification/FR-1020` and `verification/FR-1021`.
 - `coding-loop`: modifies `coding-loop/FR-018`; adds `coding-loop/FR-028`
   and `coding-loop/FR-029`.
 

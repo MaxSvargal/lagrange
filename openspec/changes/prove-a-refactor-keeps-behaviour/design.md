@@ -1,6 +1,6 @@
 ## Context
 
-The rule check at the finish (`verification/FR-1014`) compares numbers
+The rule check at the finish (`verification/FR-1021`) compares numbers
 the gates already have. A refactor needs a behavioural comparison, and
 the cheapest inputs are the ones the test suite already produces.
 
@@ -44,7 +44,7 @@ the cheapest inputs are the ones the test suite already produces.
 - `Gatehouse.Mutation.Scope`, `Gatehouse.Tests.Closure`, `Affected`,
   `Gatehouse.Tests.Recorder`'s place and attach pattern,
   `LagrangeTestKit.Queries`.
-- `mix gatehouse.openspec.rule check` (`verification/FR-1014`).
+- `mix gatehouse.openspec.rule check` (`verification/FR-1021`).
 
 ## Risks / Trade-offs
 
@@ -62,6 +62,14 @@ the cheapest inputs are the ones the test suite already produces.
 
 The task exits non-zero on a changed result; the rule finding is a
 status check finding. Both tested per scenario.
+
+## Deferred
+
+The whole draft, by the owner's simplification review (2026-11-05). Its
+only reader is a standing rule over production code
+(`approve-small-work-by-a-standing-rule`), which is itself deferred and
+unbuilt. Build it once standing rules are on the base and a product
+writes a rule whose paths cover its mutation sources.
 
 ## Open Questions
 

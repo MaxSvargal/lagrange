@@ -21,17 +21,14 @@ the commit it was read from.
 - **THEN** it starts B and not C, and `status` lists C as waiting on B
 
 #### Scenario: a critical change {#coding-loop/FR-015/S3}
-- **GIVEN** a product whose dialect maps status to `x-status`
-- **WHEN** the base holds a change with `x-status: approved` and `blast_radius: critical` and no open dependency
+- **WHEN** the base holds a change with `status: approved` and `blast_radius: critical` and no open dependency
 - **THEN** the watch starts its loop
 
 ### Requirement: `coding-loop/FR-016` — locks from the contracts bound what runs side by side
 
 The watch SHALL hold, for each live loop, the locks its change implies
-(`verification/FR-1018`): an exclusive lock on each resource whose shape
-the change changes, and, for a `critical` change, a shared lock on each
-resource it writes, held by at most `loop: [critical_writers:]`
-(default 2) loops at once. It SHALL start no change whose locks conflict
+(`verification/FR-1025`): an exclusive lock on each resource whose shape
+the change changes. It SHALL start no change whose locks conflict
 with those held, start a change with `exclusive: true` only when no loop
 is live, and start nothing while such a change's loop is live. `stream:`
 SHALL NOT bound starts. Among startable changes it SHALL start them in
@@ -57,13 +54,8 @@ names.
 - **WHEN** an approved change becomes startable
 - **THEN** the watch starts its loop only after `resume --all`
 
-#### Scenario: critical writers {#coding-loop/FR-016/S4}
-- **GIVEN** three approved `critical` changes whose contracts list `App.Ledger.Entry` under `writes:`, and `critical_writers: 2`
-- **WHEN** the watch reads the base
-- **THEN** two start, and the third waits naming the write lock of `App.Ledger.Entry`
-
-#### Scenario: plain writes and streams {#coding-loop/FR-016/S5}
-- **GIVEN** two approved `contained` changes in `stream: stock` whose contracts both write `App.Stock.Item`
+#### Scenario: plain reads and streams {#coding-loop/FR-016/S5}
+- **GIVEN** two approved `contained` changes in `stream: stock` whose contracts both list `App.Stock.Item` under `resources:` with neither `modified` nor `removed`
 - **WHEN** the watch reads the base
 - **THEN** both start
 
@@ -76,14 +68,16 @@ names.
 
 The watch SHALL start one plan run for a draft on the base that holds a
 proposal and specs and is not planned (`verification/FR-1011`), or that
-reads `plan: ready`. The plan run SHALL work on a branch
-`plan/<change>/<run>`; its check SHALL run `openspec validate --strict`
-and the product's process gate, and SHALL fail on any change outside the
-change's `design.md`, `tasks.md` and contract. A failed check SHALL
-resume the same planner session. A passed plan SHALL land on the base
+reads `plan: ready`. The plan run SHALL be a coder run (`coding-loop/FR-002`,
+the coder's model, prompt prefix and tools) on a branch
+`plan/<change>/<run>`, whose task is the plan; its check SHALL run
+`openspec validate --strict` and the product's process gate, and SHALL
+fail on any change outside the change's `design.md`, `tasks.md` and
+contract. A failed check SHALL go back to the same session as a repair
+(`coding-loop/FR-004`). A passed plan SHALL land on the base
 (`coding-loop/FR-032`) without an archive, with the status still draft
 and `plan: ready` removed. `mix lagrange.loop plan CHANGE --note
-TEXT` SHALL start a plan run whose planner receives the note.
+TEXT` SHALL start a plan run whose coder receives the note.
 
 #### Scenario: a draft without tasks {#coding-loop/FR-017/S1}
 - **GIVEN** the base holds draft C with a proposal and specs and no `tasks.md`
@@ -91,8 +85,8 @@ TEXT` SHALL start a plan run whose planner receives the note.
 - **THEN** one plan run starts for C, and after it passes the base holds C's `design.md`, `tasks.md` and contract with C still a draft
 
 #### Scenario: a planner edits a spec {#coding-loop/FR-017/S2}
-- **WHEN** the planner's diff changes a file under the change's `specs/`
-- **THEN** the check fails naming that file, and the repair resumes the same planner session
+- **WHEN** a plan run's diff changes a file under the change's `specs/`
+- **THEN** the check fails naming that file, and the repair resumes the same session
 
 #### Scenario: a planned draft {#coding-loop/FR-017/S3}
 - **WHEN** the base holds a planned draft C
@@ -114,90 +108,65 @@ reaches it.
 - **WHEN** a person's chat calls `approve` with the three
 - **THEN** the base gains one approval commit, and the next watch starts the loops the locks and limits allow
 
-#### Scenario: a planner tries to approve {#coding-loop/FR-018/S2}
-- **WHEN** a scripted planner writes `status: approved` in its change's metadata
+#### Scenario: a plan run tries to approve {#coding-loop/FR-018/S2}
+- **WHEN** a scripted coder in a plan run writes `status: approved` in its change's metadata
 - **THEN** the plan's check fails naming the status line, and nothing reaches the base
 
-### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once and a steward drafts maintenance
+### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once
 
 When the watch finds nothing to start or plan and no loop is live, it
-SHALL run `on_wait` once per base commit with a digest: open asks and
-change requests, planned drafts waiting for approval with their
-`review.md`, and approved changes that wait with the reason. It SHALL
-then run each of the product's `on_idle` commands once per base commit,
-each in its own worktree of the base, within the machine's limits,
-recording their output as run events. For an `on_idle` entry marked
-`steward: true`, a steward session SHALL receive the command's output and
-MAY write maintenance drafts (`verification/FR-1011`) on the schema
-`loop: [minimal_schema:]` names (default `lagrange-minimal`), which SHALL
-land on the base (`coding-loop/FR-032`). The watch SHALL keep at most
-`steward_open` (default 3) maintenance drafts open, SHALL hold the
-steward (`coding-loop/FR-011`) until a person's next commit on the base
-once a person closed the last `steward_misses` (default 3) drafts it
-wrote, and SHALL hold it until the next day past `steward_tokens`. The
-steward SHALL NOT approve, and SHALL NOT edit a draft it did not write.
-`mix lagrange.loop close CHANGE --note TEXT` SHALL remove a draft from
-the base in one commit naming the person and the note.
+SHALL run `on_wait` once per base commit with a digest holding what
+`status`'s inbox holds (`coding-loop/FR-037`): each open ask and change
+request with its reason and evidence, planned drafts waiting for
+approval, and approved changes that wait with the reason.
 
 #### Scenario: an empty queue {#coding-loop/FR-025/S1}
 - **GIVEN** two drafts waiting for approval, one open ask, and nothing startable
 - **WHEN** the watch reads the same base three times
-- **THEN** `on_wait` ran once with both drafts and the ask, and each `on_idle` command ran once
+- **THEN** `on_wait` ran once with both drafts and the ask
 
 #### Scenario: a new base commit {#coding-loop/FR-025/S2}
 - **GIVEN** the digest was sent for commit A
 - **WHEN** the base moves to commit B and nothing becomes startable
 - **THEN** `on_wait` runs once more with the digest for B
 
-#### Scenario: a steward draft {#coding-loop/FR-025/S3}
-- **GIVEN** a `steward: true` entry whose command reports two surviving mutants in one module
-- **WHEN** the steward runs
-- **THEN** the base gains one maintenance draft with `origin: agent` and `skip_specs: true`, a proposal and tasks naming the mutants, and no `specs/` folder
+### Requirement: `coding-loop/FR-038` — small changes in one package run as a line
 
-#### Scenario: the steward stops when it misses {#coding-loop/FR-025/S4}
-- **GIVEN** a person closed the steward's last three drafts
-- **WHEN** the watch idles on the same base again
-- **THEN** no steward session starts, and the digest says why
+The watch MAY start several startable changes as one line when their
+contracts' scenarios name the same set of apps, their locks do not
+conflict, and their open tasks number at most `loop: [line_tasks:]`
+(default 12) in total. A change whose open dependencies are all earlier
+changes of the line MAY join it. A line SHALL run its changes one after
+another, each dependency before its dependents and otherwise in
+change-id order, in one worktree with one `deps` and `_build`, switching
+the worktree to each change's own branch. A dependent change's branch
+SHALL be cut from its dependency's branch, and SHALL land after it. Each
+change SHALL keep its own tasks, sessions (`coding-loop/FR-033`), review
+and finish gate, and SHALL land on its own (`coding-loop/FR-032`). When a
+task of a line parks, only its change and that change's dependents in
+the line SHALL wait; the line SHALL go on with its next change.
 
-#### Scenario: a steward writes a spec {#coding-loop/FR-025/S5}
-- **WHEN** the steward's draft holds a `specs/` folder or a contract
-- **THEN** its check fails naming the file, and nothing reaches the base
+#### Scenario: two small changes as a line {#coding-loop/FR-038/S1}
+- **GIVEN** approved changes C and D with no dependency between them, whose contracts' scenarios all name `app: stock`, no lock conflict, 3 and 4 open tasks, and `line_tasks: 12`
+- **WHEN** the watch reads the base
+- **THEN** one worktree runs C's tasks and then D's, `deps` and `_build` are made once, C's and D's tasks run on their own branches, and each lands after its own finish gate
 
-#### Scenario: a maintenance pass in its own worktree {#coding-loop/FR-025/S6}
-- **GIVEN** `on_idle: ["mix lagrange.maintain --json"]` and a product checkout with uncommitted files
-- **WHEN** the watch idles
-- **THEN** the command runs in a worktree of the base, and the product checkout and its branches are unchanged
+#### Scenario: a dependent pair {#coding-loop/FR-038/S2}
+- **GIVEN** approved change D depending on approved change C, both small and in one package
+- **WHEN** the line runs
+- **THEN** C's tasks run first, D's branch starts from C's branch, and D lands after C
 
-### Requirement: `coding-loop/FR-027` — an agent reviews a draft's specification before a person approves it
+#### Scenario: a park holds only its dependents {#coding-loop/FR-038/S3}
+- **GIVEN** a line of C, D depending on C, and E
+- **WHEN** a task of C parks
+- **THEN** D waits, E's tasks run in the line's worktree, and E lands
 
-When a planned draft that holds a `specs/` folder reaches the base, the
-watch SHALL start a spec reviewer: a fresh session whose tools cannot
-write, holding the draft, the base's specifications and the other open
-drafts' specs. It SHALL answer with findings shaped as the gate's and
-marked blocking or advisory, for at least: a requirement that contradicts
-an archived one, a scenario with no observable outcome, and a task whose
-stated verification or oracle cannot fail. Blocking findings on the
-design, tasks or contract SHALL go to one plan repair run; the rest SHALL
-be written by the runner to the change's `review.md` and landed on the
-base (`coding-loop/FR-032`), printed
-by the approve command (`verification/FR-1008`) and sent in the digest. A
-finding SHALL NOT stop a person's approval. A new commit to the draft
-other than one touching only `review.md` SHALL start a new review. A
-maintenance draft SHALL get no spec review.
+### Requirement: `coding-loop/FR-039` — the loop shows the roadmap
 
-#### Scenario: a contradiction {#coding-loop/FR-027/S1}
-- **GIVEN** an archived requirement that a draft's requirement contradicts
-- **WHEN** the spec reviewer runs
-- **THEN** a blocking finding names both requirements, and `approve` prints it before approving
+`mix lagrange.loop roadmap` and the loop's MCP tool `roadmap` SHALL
+print what `mix gatehouse.openspec.roadmap --json` prints in the
+product's root, unchanged, and change nothing.
 
-#### Scenario: a task that cannot fail {#coding-loop/FR-027/S2}
-- **WHEN** the spec reviewer finds a task whose oracle passes whatever the code does
-- **THEN** one plan repair run receives the finding, and the draft is reviewed again after it
-
-#### Scenario: the reviewer cannot write {#coding-loop/FR-027/S3}
-- **WHEN** the scripted spec reviewer tries to edit a file
-- **THEN** the call is denied and the draft is unchanged
-
-#### Scenario: the review lands {#coding-loop/FR-027/S4}
-- **WHEN** the reviewer returns one advisory finding
-- **THEN** the base gains the change's `review.md` holding it, and no new review starts for that commit
+#### Scenario: the roadmap from a chat {#coding-loop/FR-039/S1}
+- **WHEN** a person's chat calls `roadmap`
+- **THEN** it returns the same JSON as `mix gatehouse.openspec.roadmap --json`, and the tree is unchanged

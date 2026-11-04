@@ -58,12 +58,14 @@ missing command SHALL be a run event and SHALL NOT stop the loop.
 ### Requirement: `coding-loop/FR-011` — a paused loop finishes its turn and starts nothing
 
 A hold SHALL name its target (one loop, every loop on the machine, or a
-target another requirement names: a rule, a stream, the steward), its
+target another requirement names, such as the change-request breaker of
+`coding-loop/FR-036`), its
 reason, who or what set it and when, and what lifts it: a person's
 `resume`, a time, or a person's next commit on the base. A held target
 SHALL let the step in progress and its check complete and start nothing
-new. `mix lagrange.loop pause` and `resume` SHALL take `LOOP`, `--all`,
-`--rule NAME` or `--stream NAME`; `resume` SHALL refuse an agent actor.
+new. `mix lagrange.loop pause` and `resume` SHALL take `LOOP` or
+`--all`, and the flag a later requirement adds for its target; `resume`
+SHALL refuse an agent actor.
 `status` SHALL list every hold. A paused loop SHALL stay running in
 `status`, keep its runs, worktrees and coder sessions, and go on where it
 stopped without `--from`. Pausing a paused loop and resuming a running
@@ -91,29 +93,21 @@ one SHALL change nothing.
 
 ### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
 
-`mix lagrange.loop limits` SHALL show and set the machine's limits: the
-most coder turns that run at once, and the most tokens the machine's
-coder turns may spend in a rolling window of a set length. The loop SHALL
-start a coder turn only when every limit leaves room, and otherwise wait,
-marked in `status` with the limit that holds it. A limit SHALL never cut
-short a turn in progress. Tokens SHALL be counted from the usage each
-coder turn reports; a turn that reports none SHALL be a run event, and
-`status` SHALL show that window's count as incomplete. An unset limit
-SHALL show as none, not as a number.
+`mix lagrange.loop limits` SHALL show and set the most coder turns that
+run at once on the machine. The loop SHALL start a coder turn only when
+the limit leaves room, and otherwise wait, marked in `status` with the
+limit that holds it. A limit SHALL never cut short a turn in progress.
+An unset limit SHALL show as none, not as a number.
 
 #### Scenario: one turn at a time {#coding-loop/FR-012/S1}
 - **GIVEN** the limit of turns at once set to 1, and two loops on two changes
 - **WHEN** both have an open task
 - **THEN** one coder turn runs, the other loop's `status` names the turn limit, and its turn starts when the first turn ends
 
-#### Scenario: the window spent {#coding-loop/FR-012/S2}
-- **GIVEN** a token limit of 100000 per 5 hours, and coder turns in the last 5 hours that reported 100000 tokens
-- **WHEN** a task's check fails and its repair is next
-- **THEN** the repair waits, `status` names the token limit and when the window next has room, and the repair starts then in the same coder session
-
 #### Scenario: a turn in progress {#coding-loop/FR-012/S3}
-- **WHEN** the window's count crosses the token limit while a coder turn runs
-- **THEN** the turn and its check complete, and only the next turn waits
+- **GIVEN** two coder turns running and the limit of turns at once set to 2
+- **WHEN** a person lowers the limit to 1
+- **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
 
 ### Requirement: `coding-loop/FR-013` — a spent subscription pauses the machine, it does not fail the task
 
@@ -160,3 +154,25 @@ command line or the MCP server.
 - **GIVEN** a live loop on change C
 - **WHEN** another chat starts change C
 - **THEN** the start is refused naming the live loop, and no second worktree exists
+
+### Requirement: `coding-loop/FR-037` — `status` shows what waits on a person
+
+`status` SHALL show an inbox: each run that waits on a person, oldest
+first, with its reason (an ask, a spent bound, a change request and the
+exception that sent it to a person, or a held breaker) and a path to its
+evidence (the change request's file, the open findings, or the run's
+`log`). An item SHALL leave the inbox when its run stops waiting. The
+`on_wait` input (`coding-loop/FR-010`) SHALL carry the same reason and
+evidence as the item. The loop's agents SHALL get none of the loop's
+tools (`coding-loop/FR-009/S2`): they hand results back as files and
+their sessions' final answers.
+
+#### Scenario: an escalated change request {#coding-loop/FR-037/S1}
+- **GIVEN** a change request a reviewer rejected twice
+- **WHEN** a person's chat calls `status`
+- **THEN** the inbox lists the run with the reason "rejected twice" and the request's file, and `on_wait` received the same reason and file
+
+#### Scenario: an answered item {#coding-loop/FR-037/S2}
+- **GIVEN** an inbox holding one ask
+- **WHEN** a person answers it
+- **THEN** the next `status` shows an empty inbox
