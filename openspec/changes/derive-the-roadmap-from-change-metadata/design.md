@@ -68,6 +68,22 @@ and dangling findings are status check findings.
   The module is `tier: :internal` until a package outside
   `gatehouse_openspec` (the approve command, the loop's watch) calls the
   predicates; `usage-rules.md` names them for those consumers.
+- **A dependency resolves to an open id, then an archived name, then a
+  number prefix** (2.1). `depends_on: ["12"]` names the change whose id
+  starts with `12-`, open first, then archived; anything else that names
+  no change is dangling and does not hold a change back from its wave
+  (2.2 reports it). The archived names are the archive index's `change`
+  column, or, with no index, the folder names less their date prefix.
+- **A change in a dependency cycle, or depending on one, has no wave.**
+  The text lists it under "no wave"; the JSON gives `wave: null`.
+- **States follow the status.** A `draft` (or a change with no status) is
+  `draft to plan` or `planned, waiting for approval` by `planned?/3`; any
+  other open status reads `<status>, startable` with no open dependency,
+  else `<status>, waiting on <ids>`.
+- **A milestone waits on the changes it marks and every open change they
+  depend on**, sorted by id; it is reached when that set is empty.
+- **JSON is `JSON.encode!/1` of the map `build/2` returns**, so `waves` in
+  the JSON and in the one-line list come from one value.
 
 ## Open Questions
 

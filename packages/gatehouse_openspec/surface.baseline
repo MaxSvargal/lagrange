@@ -53,5 +53,4 @@ product Gatehouse.OpenSpec.ObligationLock.normative/1
 product Gatehouse.OpenSpec.Tree.load/2
 product Gatehouse.OpenSpec.Validity.failed_items/2
 product Gatehouse.OpenSpec.settings/1
-test-only Gatehouse.OpenSpec.Metadata.names/2
 test-only Gatehouse.OpenSpec.ScenarioLinks.for_diff/2

@@ -6,7 +6,9 @@
 
 ## 2. Roadmap
 
-- [ ] 2.1 Add `mix gatehouse.openspec.roadmap` with waves, states, `--json` and `--markdown`, writing no file; verify `verification/FR-1011/S1`, `S2` and `S3`; oracle: counting an archived dependency as open puts S1's B in wave 1.
+- [x] 2.1 Add `mix gatehouse.openspec.roadmap` with waves, states, `--json` and `--markdown`, writing no file; verify `verification/FR-1011/S1`, `S2` and `S3`; oracle: counting an archived dependency as open puts S1's B in wave 1.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex -- resolved an archived dependency to an open one in `resolve/3`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_test.exs -- "B is in wave 0 and startable, C in wave 1 a draft, A archived, and no file changed"
 - [ ] 2.2 Report cycles, dangling dependencies and unknown streams in the status check; verify `verification/FR-1012/S1`, `S2` and `S3`; oracle: matching archive folder names instead of the archive index reports S3's `B` as dangling.
 
 ## 3. Gates

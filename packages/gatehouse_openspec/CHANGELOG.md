@@ -25,6 +25,9 @@
 - `Gatehouse.OpenSpec.Roadmap.planned?/3` and `maintenance?/3` say whether
   a draft is planned and whether it is maintenance; `openspec:` gains
   `streams:` and `milestones:` (`verification/FR-1011`).
+- `mix gatehouse.openspec.roadmap` prints each open change in its wave
+  with its state, the archived changes and each milestone, as text,
+  `--json` or `--markdown`, and writes no file (`verification/FR-1011`).
 - `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
   directory: it links each shipped schema the directory lacks inside it
   and removes nothing (`verification/FR-1000`).

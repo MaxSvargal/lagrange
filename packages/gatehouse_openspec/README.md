@@ -41,6 +41,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.check` | runs every check above in order |
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
+| `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
 

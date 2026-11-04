@@ -107,6 +107,7 @@ module Mix.Tasks.Gatehouse.Openspec.Cited
 module Mix.Tasks.Gatehouse.Openspec.IdNext
 module Mix.Tasks.Gatehouse.Openspec.Ids
 module Mix.Tasks.Gatehouse.Openspec.Lock
+module Mix.Tasks.Gatehouse.Openspec.Roadmap
 module Mix.Tasks.Gatehouse.Openspec.Schemas
 module Mix.Tasks.Gatehouse.Openspec.Show
 module Mix.Tasks.Gatehouse.Openspec.Status
