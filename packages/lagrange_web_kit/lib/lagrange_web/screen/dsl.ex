@@ -5,8 +5,9 @@ defmodule LagrangeWeb.Screen.Dsl do
   field the resource lacks fails naming the screen and the field, a
   `Ash.Type.Decimal` field with no `module` is drawn by
   `LagrangeWeb.Screen.Decimal`, a reference's picker offers only the rows
-  the actor may read (`LagrangeWeb.Screen.Picker`), and an item action built on
-  `LagrangeWeb.Screen.Action` is keyed by the Ash action it runs.
+  the actor may read (`LagrangeWeb.Screen.Picker`), an item action built on
+  `LagrangeWeb.Screen.Action` is keyed by the Ash action it runs, and
+  delete runs as the actor through `LagrangeWeb.Screen.Delete`.
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Extension, transformers: [LagrangeWeb.Screen.Dsl.Check]
@@ -65,7 +66,24 @@ defmodule LagrangeWeb.Screen.Dsl.Check do
             "#{inspect(action.name)}, but it runs #{inspect(runs)}; key it by the action it runs"
     end
 
-    {:ok, dsl}
+    {:ok, authorized_delete(dsl)}
+  end
+
+  defp authorized_delete(dsl) do
+    declared = Enum.map(Transformer.get_entities(dsl, [:backpex, :item_actions]), & &1.name)
+    stripped = Transformer.get_option(dsl, [:backpex, :item_actions], :strip_default) || []
+
+    if :delete in declared or :delete in stripped,
+      do: dsl,
+      else:
+        Transformer.add_entity(
+          dsl,
+          [:backpex, :item_actions],
+          %AshBackpex.LiveResource.Dsl.ItemAction{
+            name: :delete,
+            module: LagrangeWeb.Screen.Delete
+          }
+        )
   end
 
   defp replace(dsl, field, changes) do

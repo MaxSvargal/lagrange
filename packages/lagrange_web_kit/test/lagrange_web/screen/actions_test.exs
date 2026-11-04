@@ -9,6 +9,12 @@ defmodule LagrangeWeb.Screen.ActionsTest do
   @endpoint LagrangeWeb.Test.ScreenEndpoint
 
   @archive ~s|[phx-value-action-key="archive"]|
+  @delete ~s|[phx-value-action-key="delete"]|
+  @defaults [
+    show: %{module: Backpex.ItemActions.Show},
+    edit: %{module: Backpex.ItemActions.Edit},
+    delete: %{module: Backpex.ItemActions.Delete}
+  ]
 
   setup do
     owner = person()
@@ -35,6 +41,41 @@ defmodule LagrangeWeb.Screen.ActionsTest do
     view |> form("#action-confirm-modal form") |> render_submit()
 
     assert Ash.get!(LagrangeWeb.Test.Catalog.Item, item.id, authorize?: false).archived
+  end
+
+  @tag subject: "LagrangeWeb.Screen.Delete.handle/3/authorized"
+  test "delete runs the destroy action as the actor, so a record the policy forbids stays",
+       %{stranger: stranger, item: item} do
+    delete = LagrangeWeb.Test.Screens.Items.item_actions(@defaults)[:delete].module
+
+    socket = %Phoenix.LiveView.Socket{
+      assigns: %{
+        __changed__: %{},
+        flash: %{},
+        current_user: stranger,
+        live_resource: LagrangeWeb.Test.Screens.Items
+      }
+    }
+
+    {:ok, socket} = delete.handle(socket, [item], %{})
+
+    assert {:ok, _kept} = Ash.get(LagrangeWeb.Test.Catalog.Item, item.id, authorize?: false)
+    assert socket.assigns.flash["error"]
+  end
+
+  @tag subject: "LagrangeWeb.Screen.Delete.handle/3/deletes"
+  test "delete removes the owner's record through its destroy action",
+       %{owner: owner, item: item} do
+    {:ok, view, _html} = live(signed_in(owner), "/catalog/items/#{item.id}/show")
+    press_delete(view)
+
+    assert {:error, _not_found} =
+             Ash.get(LagrangeWeb.Test.Catalog.Item, item.id, authorize?: false)
+  end
+
+  defp press_delete(view) do
+    view |> element(@delete) |> render_click()
+    view |> form("#action-confirm-modal form") |> render_submit()
   end
 
   @tag subject: "LagrangeWeb.Screen.Action.run/3/keyed-by-its-action"

@@ -144,6 +144,12 @@ be followed as written (2026-11-05):
   confirms when Backpex asks, and reads "the action ran" as "the record,
   reloaded, changed". The suite's tests are keyed `surface:screen:`,
   not by the renderer module, as the spec asks.
+- **Delete runs as the actor.** AshBackpex's `delete_all/2` destroys
+  with `authorize?: false`, because Backpex gives the adapter no assigns.
+  Every screen's `:delete` item action is `LagrangeWeb.Screen.Delete`
+  instead, which destroys each record through the resource's destroy
+  action as the signed-in actor with `authorize?: true`; a screen that
+  strips or declares its own `:delete` keeps its choice.
 - **The kit's fixture screen policies name actions, not action types**,
   so `archive` (an update) is decided by its own policy alone.
 
