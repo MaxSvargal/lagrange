@@ -1,6 +1,8 @@
 ## 1. Install
 
-- [ ] 1.1 Make `mix gatehouse.install` add `gatehouse.githooks` to `setup` and run it, keeping a foreign `core.hooksPath`; verify `testing/FR-1002/S1` and `S2`.
+- [x] 1.1 Make `mix gatehouse.install` add `gatehouse.githooks` to `setup` and run it, keeping a foreign `core.hooksPath`; verify `testing/FR-1002/S1` and `S2`.
+      Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.install.ex -- without the `setup` alias entry and the `Igniter.add_task("gatehouse.githooks")` line, as before this change
+      Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs -- "testing/FR-1002/S1 a fresh install points the hooks and adds them to setup"
 
 ## 2. Session hook
 
