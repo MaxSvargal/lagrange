@@ -1,0 +1,19 @@
+## 1. Settings section
+
+- [ ] 1.1 Add the `settings` section with `setting` (an Ash type and a default), `choice` (allowed values and a default) and `policy`, and a `Check` error naming the flow and the choice when a choice has no default; verify with a compile test of a choice without a default; oracle: marking `default` `required: true` in the entity schema fails with Spark's message, which does not name the choice's flow.
+- [ ] 1.2 Add `on:` and `to:` to `branch`, make `when:` and `else:` optional with exactly one form required, and check in `StepsResolve` that `to:` maps every allowed value to a declared step; verify `engine/FR-552/S3`; oracle: checking only that `to:` names declared steps compiles a flow whose `to:` leaves `:two_level` unmapped.
+
+## 2. Tenant rows
+
+- [ ] 2.1 Add `Lagrange.Engine.FlowSettings` with `tenant_id` multitenancy, `flow`, `values`, `version`, `author_id`, the `(tenant_id, flow, version)` identity, `:current` and `:history`, and its migration; verify with `mix ash.codegen --check`.
+- [ ] 2.2 Add `:write`, running `Profiles.Changes.Version` keyed on `flow`, casting `values` through the flow's schema and authorizing through the flow's `policy` check; verify `engine/FR-552/S1`; oracle: keying the version on `flow` without the tenant gives S1's company A version 2 when company B wrote first.
+- [ ] 2.3 Refuse an unknown key, a wrong type and a value outside a choice with one field error per key; verify `engine/FR-552/S2`; oracle: dropping unknown keys silently stores S2's row as a new version without `treshold`.
+
+## 3. Pinning
+
+- [ ] 3.1 Add `settings` and `settings_version` to `Run` with a change on `:admit_flow` that resolves `code default < tenant row`, and its migration; verify `engine/FR-553/S1`; oracle: reading the current row when the branch runs sends S1's paused run to `:two_level`.
+- [ ] 3.2 Add `settings` to `Flow.Context`, cast through the schema when the runner builds it, and return `settings` and `settings_version` from `Flow.status/2`; verify `engine/FR-553/S2`; oracle: answering the current row's version instead of the pinned one reports a later version for S2's run after a write.
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit` and `openspec validate configure-flows-as-rows-over-coded-steps --strict`.
