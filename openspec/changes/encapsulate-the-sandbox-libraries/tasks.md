@@ -42,6 +42,8 @@
 
 ## 5. The products, at their next pin (a later lane, from the mapping in `design.md`)
 
+The Lagrange half is done; these stay open until each product takes the pin and the library takes its tests. Each needs that repository's suite, not this one's.
+
 - [ ] 5.1 Axonn: apply the `lib`, `config`, ops and test mapping; delete `Axonn.Release.probe_sandbox/0`, `ops/host/deploy.sh --gateway` and `ops/host/probe.sh`; regenerate the host playbook; verify `mix precommit` with the new step and the Molecule `push_deploy` scenario.
 - [ ] 5.2 Reelsberry: apply the mapping; verify `mix precommit` and `command_stage_test.exs`.
 - [ ] 5.3 `ex_sandbox`: take the four library tests and the library asserts the mixed files shed; verify the library's suite.

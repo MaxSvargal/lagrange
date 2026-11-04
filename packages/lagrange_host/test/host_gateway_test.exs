@@ -137,6 +137,27 @@ defmodule LagrangeHost.HostGatewayTest do
     assert outcome(ctx) == "degraded"
   end
 
+  @tag scenario: "deployment/FR-222/S3"
+  test "a gateway that drops the serving wire version is refused before the restart", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    serving = Path.join(ctx.dir, "opt/deployed/#{String.duplicate("b", 40)}")
+    File.mkdir_p!(serving)
+    File.write!(Path.join(serving, "GATEWAY_WIRE"), "2\n")
+    File.ln_s!(Path.basename(serving), Path.join(ctx.dir, "opt/deployed/current"))
+    File.write!(Path.join([ctx.gateway, @locked, "GATEWAY_WIRE"]), "4 3\n")
+    env = [{"LAGRANGE_ROOT", Path.join(ctx.dir, "opt")} | ctx.env]
+
+    assert {out, 1} = System.cmd("bash", [@script], env: env, stderr_to_stdout: true)
+
+    assert out =~
+             "the serving release #{Path.basename(serving)} speaks gateway wire 2 and " <>
+               "the gateway speaks 4 3 (#{@locked}); nothing is switched"
+
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+    refute File.exists?(Path.join(ctx.dir, "calls"))
+    assert outcome(ctx) == "failed"
+  end
+
   test "the task runs the script under the build's framework checkout as the product" do
     config = %{release: "product"}
 
