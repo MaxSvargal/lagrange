@@ -70,6 +70,41 @@ rest is deferred below.
   `mix gatehouse.openspec.roadmap --json` prints, so a chat sees waves
   without a second MCP server and the loop holds no copy of the rule.
 
+- **Every named risk is decided, and fixing is the default.** The
+  closing note (`coding-loop/FR-033`) already says what is fragile; it
+  now lists each risk as an item, and the reviewer (`coding-loop/FR-019`)
+  decides each one. The note is input, not proof: the reviewer reads the
+  diff itself, and its findings say which note item they answer. Inside
+  the change's contract, meaning a scenario id in its contract or a file
+  its diff changes, fixing is the default, because the change is already
+  open and its coder already holds the context; deferring needs a stated
+  reason, and a deferral without one goes to the repair run as `fix`.
+  An item whose fix would change the change's own specification is a
+  change request (`coding-loop/FR-035`), which has its own checks and
+  exceptions; a follow-up is never a way round them. Alternatives: let
+  the coder file its own drafts (rejected: a coder would grade its own
+  deferral); send every item to a person (rejected: the owner wants no
+  person between a named risk and its record).
+- **A deferral is a draft on the base, written by the runner.** The
+  runner writes it in the archive commit (`coding-loop/FR-020`) as
+  `GATEHOUSE_ACTOR=runner`, so it lands with the change it came from and
+  the archive commit's body links the two. It is a draft only: approval
+  stays with a person (`coding-loop/FR-018`), and a draft with specs is
+  planned by the plan run like any other (`coding-loop/FR-017`).
+  Proposed spec text passes the deterministic checks of a change
+  request (`coding-loop/FR-035`) or is left out, so a follow-up never
+  lands a spec the id check rejects. Before writing, the runner matches
+  the item against open drafts: by the reviewer's named match, and always
+  by a shared scenario id or test, the evidence two descriptions of one
+  problem share. A match adds the evidence to that draft, so a problem
+  seen twice gains weight instead of a twin. Which drafts are follow-ups
+  is the run table's record, not a metadata key, so no dialect changes.
+- **A backlog limit turns the loop to its own debt.** Past
+  `followups_max` open follow-ups (default 10), the watch starts and
+  plans only follow-ups, and the inbox shows the count. Live loops finish.
+  Ten is a guess: two waves of RESHER's size, with a count a person reads
+  at a glance; the metric below decides whether it moves.
+
 ## Metrics and removal rules
 
 A line encodes one assumption: setup before the first turn is a large
@@ -78,6 +113,17 @@ wall time from its start to its first coder turn; over the last 20
 changes, if a change in a line does not reach its first turn at least
 30% sooner than a change run alone, the watch should stop forming lines
 (set `line_tasks: 0`). Checked again when the build changes.
+
+Closing-note items encode the assumption that a coder can name the
+risks it leaves. `status` shows the share of the reviewer's blocking
+findings that no note item named (`coding-loop/FR-040`); over the last 20
+reviewed changes, above one half names the rule "closing notes miss what
+review finds", and the note's items should be dropped from the
+reviewer's prompt, which then judges the diff alone. Follow-ups encode
+the assumption that deferred risks are real: when, over the last 20
+follow-up drafts, more than half are removed without being approved,
+lower `followups_max` or stop writing follow-ups, and say which in the
+rule's place.
 
 ## Reuse record
 
@@ -91,6 +137,15 @@ changes, if a change in a line does not reach its first turn at least
 - `gatehouse_openspec`'s tree and metadata reader
   (`read-a-products-openspec-dialect`); the base ref from
   `verification/FR-1003`.
+- For follow-ups: the closing note and its schema (`coding-loop/FR-033`),
+  the reviewer's verdict, findings and repair run (`coding-loop/FR-019`),
+  the archive commit (`coding-loop/FR-020`) and landing
+  (`coding-loop/FR-032`), the change request's deterministic checks
+  (`coding-loop/FR-035`), the inbox (`coding-loop/FR-037`), the status
+  metrics and removal rules (`coding-loop/FR-034`), the plan run
+  (`coding-loop/FR-017`) and approval (`coding-loop/FR-018`). Nothing new
+  decides, approves or lands; the only new parts are the items in two
+  schemas, the match, and the limit.
 
 ## Risks / Trade-offs
 
@@ -109,6 +164,12 @@ The start rule is one function over the base's metadata, the locks and the
 live loops, tested per scenario. The plan run's file limit is its check,
 which the runner runs. Approval is refused to an agent
 by the command and the status check (`verification/FR-1008`, `FR-1009`).
+A verdict that leaves a note item undecided fails the verdict's schema
+check and counts as `unknown` (`coding-loop/FR-040/S3`); the in-contract
+test is a function over the item's evidence, the contract and the diff,
+not the reviewer's judgment. The follow-up drafts are written by the
+runner, not an agent, and their spec text passes the same checks as a
+change request before it lands.
 
 ## Overlaps
 
@@ -120,6 +181,11 @@ it.
   change owns promotion and the weekly cap. Lesson drafts from the loop
   wait for the deferred steward; until then a person runs
   `mix lagrange.lessons`.
+- `learn-from-each-incident` also drafts from failures; a follow-up
+  drafts from a reviewer's decision on a landing change. Both write
+  drafts a person approves; the match of `coding-loop/FR-041` reads
+  every open draft, so a lesson draft holding the same evidence takes
+  the follow-up's evidence instead of gaining a twin.
 
 ## Deferred
 
