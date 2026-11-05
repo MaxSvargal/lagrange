@@ -101,7 +101,7 @@ defmodule Lagrange.Engine.DurableListenerActorTest do
     assert receipts(tenant) == []
   end
 
-  @tag subject: "engine/FR-570/S1"
+  @tag subject: "Lagrange.Outbox.Listener/no-job-acts-outside-its-tenant"
   property "no listener job acts for a person outside its tenant", %{tenant: tenant} do
     check all(
             joined? <- boolean(),
