@@ -1,6 +1,6 @@
 #!/bin/bash
-# Stands in for a release's `bin/<product> rpc`. Only the port mapper's port comes from the slot's
-# environment, because that file's ERL_FLAGS names the dist port the running node already holds.
+# Stands in for a release's `bin/<product> rpc`, which takes the port mapper's port from the slot's
+# environment and the slot node's flags from no file.
 set -euo pipefail
 product="$(id -un)"
 [ "${LAGRANGE_STANDIN_SKIP_ENV:-}" = 1 ] || export "$(grep '^ERL_EPMD_PORT=' "/etc/$product/slot-a.env")"

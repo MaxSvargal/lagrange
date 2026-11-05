@@ -1,6 +1,6 @@
 - name: What the platform units hold now, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_platform_unit_templates | map('regex_replace', '^product', '/etc/systemd/system/' ~ lagrange_product) | list) + (lagrange_slots | map('regex_replace', '^', '/etc/' ~ lagrange_product ~ '/slot-') | map('regex_replace', '$', '.env') | list) + ['/usr/local/sbin/' ~ lagrange_product ~ '-wait-ready', '/etc/systemd/system/' ~ lagrange_product ~ '-ready.service']) }}"
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_platform_unit_templates | map('regex_replace', '^product', '/etc/systemd/system/' ~ lagrange_product) | list) + (lagrange_slots | map('regex_replace', '^', '/etc/' ~ lagrange_product ~ '/slot-') | map('regex_replace', '$', '.env') | list) + (lagrange_slots | map('regex_replace', '^', '/etc/' ~ lagrange_product ~ '/slot-') | map('regex_replace', '$', '.vm.args') | list) + ['/usr/local/sbin/' ~ lagrange_product ~ '-wait-ready', '/etc/systemd/system/' ~ lagrange_product ~ '-ready.service']) }}"
   vars:
     lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
   register: lagrange_units_files_now
@@ -31,6 +31,19 @@
   loop: "{{ lagrange_slots }}"
   when: >-
     ('644:root:root:' ~ (lookup('ansible.builtin.template', 'slot.env.j2') | hash('sha1')) ~ '  ' ~ '/etc/' ~ lagrange_product ~ '/slot-' ~ item ~ '.env') not in lagrange_units_files_now.stdout_lines | default([])
+
+- name: Each slot's node flags
+  ansible.builtin.template:
+    src: slot.vm.args.j2
+    dest: "/etc/{{ lagrange_product }}/slot-{{ lagrange_slot }}.vm.args"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    lagrange_slot: "{{ item }}"
+  loop: "{{ lagrange_slots }}"
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'slot.vm.args.j2') | hash('sha1')) ~ '  ' ~ '/etc/' ~ lagrange_product ~ '/slot-' ~ item ~ '.vm.args') not in lagrange_units_files_now.stdout_lines | default([])
 
 - name: The readiness poll
   ansible.builtin.template:
