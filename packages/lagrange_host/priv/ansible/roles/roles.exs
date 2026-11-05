@@ -16,5 +16,5 @@
     {"alerting", ~w(alerting)}
   ],
   products: ~w(accounts storage platform escrow),
-  vars: %{"lagrange_host_guest" => "{{ lagrange_host_owner is defined }}"}
+  vars: %{"lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}"}
 }
