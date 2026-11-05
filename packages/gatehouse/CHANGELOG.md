@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The shipped hooks gain `pre-commit` (`verification/FR-1101`): it runs
+  `mix format` once over the staged Elixir source files whose working
+  copy equals their staged copy and stages the result. A file with
+  unstaged edits is never formatted or staged; if its staged copy is not
+  formatted, the commit is refused with the commands that format and
+  stage it. With no Elixir file staged it starts no `mix`.
 - `priv/githooks/commit-msg-repair` repairs a commit message's layout in
   place before a `commit-msg` hook judges it (`verification/FR-1100`):
   it capitalises the subject, drops one final period from it and

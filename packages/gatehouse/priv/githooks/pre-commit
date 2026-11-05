@@ -1,0 +1,57 @@
+#!/usr/bin/env sh
+# verification/FR-1101: formats what is staged. Each staged Elixir source
+# file whose working copy equals its staged copy is formatted by one
+# `mix format` and staged again. A file with unstaged edits is never
+# formatted or staged: if its staged copy is not formatted, the commit is
+# refused with the commands that format and stage it. With no Elixir
+# source file staged, `mix` is not started.
+set -eu
+
+top=$(git rev-parse --show-toplevel)
+cd "$top"
+fixes="$(dirname "$0")/fix-line"
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
+[ -n "$staged" ] || exit 0
+
+clean=""
+partial=""
+nl='
+'
+IFS=$nl
+for file in $staged; do
+  if git diff --quiet -- "$file"; then
+    clean="$clean$file$nl"
+  else
+    partial="$partial$file$nl"
+  fi
+done
+
+refused=""
+for file in $partial; do
+  if ! git show ":$file" | mix format --check-formatted --stdin-filename "$file" - >/dev/null 2>&1; then
+    refused="$refused$file$nl"
+  fi
+done
+
+if [ -n "$refused" ]; then
+  printf '  pre-commit  staged files are not formatted and have unstaged edits, so the hook leaves them alone:\n' >&2
+  for file in $refused; do
+    printf '                mix format %s && git add %s\n' "$file" "$file" >&2
+  done
+  printf '              (that stages the unstaged edits too; to keep them out, format the staged copy by hand)\n' >&2
+  "$fixes" pre_commit.partly_staged >&2
+  exit 1
+fi
+
+if [ -n "$clean" ]; then
+  # shellcheck disable=SC2086 # IFS is a newline: one word per file
+  if ! mix format $clean; then
+    "$fixes" pre_commit.format_failed >&2
+    exit 1
+  fi
+  # shellcheck disable=SC2086
+  git add -- $clean
+fi
+
+exit 0

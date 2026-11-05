@@ -45,6 +45,12 @@ Everything else of the two tasks is built and tested:
   as it is, S1 and S3 fail. Both oracles of task 1.1 fail as the task
   says: `fmt -w 72` over the body fails S2, a repair that cuts the
   subject fails S3.
+- `packages/gatehouse/priv/githooks/pre-commit` (D2), with
+  `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs`
+  passing `verification/FR-1101/S1` to `S3` over a fixture project whose
+  hooks are the ones gatehouse ships. A product gets the hook from
+  `mix setup` today; only Lagrange's own `.githooks/pre-commit`, which
+  calls it (`001-pre-commit-hook.patch`), is missing.
 
 ## Fault layer
 

@@ -8,3 +8,5 @@ commit_msg.subject_placeholder	say in the subject what the commit does (docs/com
 commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit-conventions.md#the-body)
 commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
 commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)
+pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
