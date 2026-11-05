@@ -1,18 +1,21 @@
 # Bytes per living spec; mix gatehouse.openspec.bytes reports a spec over its row or with none.
-# `mix gatehouse.openspec.bytes --write` lowers rows.
-openspec/specs/accounts/spec.md 83995
-openspec/specs/admin-console/spec.md 48381
-openspec/specs/assets/spec.md 28150
-openspec/specs/billing/spec.md 21371
-openspec/specs/deployment/spec.md 40527
-openspec/specs/hosting-routing/spec.md 8716
-openspec/specs/hosting/spec.md 10573
-openspec/specs/metering/spec.md 30097
-openspec/specs/model-access/spec.md 89076
-openspec/specs/observability/spec.md 10194
-openspec/specs/operators/spec.md 33356
-openspec/specs/platform/spec.md 66846
-openspec/specs/tenancy/spec.md 25608
-openspec/specs/testing/spec.md 114025
-openspec/specs/verification/spec.md 79394
-openspec/specs/webhooks/spec.md 7476
+# `mix gatehouse.openspec.bytes --write` lowers rows; `--reset` sets each to its size, rounded up.
+openspec/specs/accounts/spec.md 89000
+openspec/specs/admin-console/spec.md 51000
+openspec/specs/agents/spec.md 2000
+openspec/specs/assets/spec.md 31000
+openspec/specs/billing/spec.md 30000
+openspec/specs/deployment/spec.md 95000
+openspec/specs/engine/spec.md 54000
+openspec/specs/hosting-routing/spec.md 14000
+openspec/specs/hosting/spec.md 18000
+openspec/specs/metering/spec.md 33000
+openspec/specs/model-access/spec.md 95000
+openspec/specs/observability/spec.md 14000
+openspec/specs/operators/spec.md 34000
+openspec/specs/platform/spec.md 121000
+openspec/specs/tenancy/spec.md 36000
+openspec/specs/testing/spec.md 160000
+openspec/specs/verification/spec.md 105000
+openspec/specs/web-shell/spec.md 14000
+openspec/specs/webhooks/spec.md 8000

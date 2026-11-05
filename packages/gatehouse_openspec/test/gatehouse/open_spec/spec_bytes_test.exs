@@ -1,6 +1,8 @@
 defmodule Gatehouse.OpenSpec.SpecBytesTest do
+  # protects: every living spec's size row, read as a `warned` step (testing/FR-932)
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO
   import Gatehouse.OpenSpec.TreeFixture
 
   alias Gatehouse.OpenSpec.SpecBytes
@@ -59,6 +61,39 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
   test "with no bytes setting the check finds nothing", %{tmp_dir: root} do
     config(root, [])
     put(root, @billing, String.duplicate("b", 500))
+    assert SpecBytes.findings(root) == []
+  end
+
+  @tag scenario: "testing/FR-932/S1"
+  test "a spec over its row ends the step warned, naming the spec and its overage",
+       %{tmp_dir: root} do
+    put(root, @billing, String.duplicate("b", 130))
+
+    capture_io(fn ->
+      assert {:warned, text} = Gatehouse.Gates.check!(SpecBytes, root)
+      assert text =~ "#{@billing}: spec bytes: 130 bytes, over its row of 100"
+    end)
+  end
+
+  @tag scenario: "testing/FR-932/S2"
+  test "a living spec with no row ends the step warned, naming the spec", %{tmp_dir: root} do
+    put(root, "openspec/specs/webhooks/spec.md", "w")
+
+    capture_io(fn ->
+      assert {:warned, text} = Gatehouse.Gates.check!(SpecBytes, root)
+      assert text =~ "openspec/specs/webhooks/spec.md: spec bytes: 1 bytes and no row"
+    end)
+  end
+
+  @tag subject: "testing/FR-932/S2/reset-adds-and-rounds-every-row"
+  test "--reset sets every living spec's row to its size rounded up", %{tmp_dir: root} do
+    put(root, @billing, String.duplicate("b", 1001))
+    put(root, "openspec/specs/webhooks/spec.md", "w")
+    SpecBytes.reset(root)
+
+    assert File.read!(Path.join(root, @ceiling)) ==
+             "# rows\n#{@billing} 2000\n#{@routing} 1000\nopenspec/specs/webhooks/spec.md 1000\n"
+
     assert SpecBytes.findings(root) == []
   end
 end

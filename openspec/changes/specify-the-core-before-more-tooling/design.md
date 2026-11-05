@@ -42,6 +42,12 @@ For engine, web shell and hosting, a task reads the public surface from `state-t
 | `openspec.scenario.skeleton` | Adopted for linking billing and webhooks. |
 | `mix openspec.id.next` | Adopted for ids. |
 
+### Implementation notes
+
+- 1.1: rows round up to the next 1,000 bytes, through `mix gatehouse.openspec.bytes --reset`. `--write` still only lowers. The step already ended `warned` through `Gatehouse.Gates.check!/2`; the mix task now returns `{:warned, text}` too. The tests live in `gatehouse_openspec`, where `spec_bytes.ex` is, not in `gatehouse` as `contract.yaml` names.
+- 1.2: the freeze list is a `freeze:` key of the `openspec:` section in `.gatehouse.exs`, where every other check setting lives, not `openspec/config.yaml`. A delta states its reason with a line `Freeze reason: <text>` in the capability's delta `spec.md`. A passing reason prints as an advisory finding, so the step reads `warned` and a reviewer sees it.
+- 2.1: twelve webhooks scenarios link by turning their tests' `subject:` tags into `scenario:` tags. `webhooks/FR-004/S3` has no possible test: billing no longer carries a Stripe provider, no module in `lagrange_billing` implements `Lagrange.Webhooks.Inbound`, and Stripe lives in `lagrange_payments` as a payment provider, not an inbound source. It should go, but `openspec validate --strict` refuses a MODIFIED block that drops a scenario, and REMOVED drops whole requirements, so dropping it needs a REMOVED-plus-ADDED rewrite of `webhooks/FR-004` under a new id. Left for the owner; its baseline row stays. `webhooks/FR-005/S1` keeps its row: it needs a second fixture product posting through the web route, deferred for time.
+
 ## Risks / Trade-offs
 
 - [The freeze blocks a real need] → A stated reason passes.

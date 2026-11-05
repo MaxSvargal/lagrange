@@ -86,6 +86,7 @@ module Gatehouse.OpenSpec.CitedIds
 module Gatehouse.OpenSpec.CitedIds.Lowered
 module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.DesignBytes
+module Gatehouse.OpenSpec.Freeze
 module Gatehouse.OpenSpec.GraderRefs
 module Gatehouse.OpenSpec.IdNext
 module Gatehouse.OpenSpec.Ids

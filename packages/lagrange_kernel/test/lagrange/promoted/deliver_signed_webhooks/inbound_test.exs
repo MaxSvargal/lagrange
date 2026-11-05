@@ -56,7 +56,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.InboundTest do
     |> Ash.read!(authorize?: false)
   end
 
-  @tag subject: "webhooks/FR-004/the-same-verified-event-received-twice"
+  @tag scenario: "webhooks/FR-004/S1"
   test "the same verified event received twice is handled once" do
     {body, headers} = delivery("evt_twice")
 
@@ -71,7 +71,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.InboundTest do
     refute_received {:handled, _event}
   end
 
-  @tag subject: "webhooks/FR-004/a-wrongly-signed-event-is-refused"
+  @tag scenario: "webhooks/FR-004/S2"
   test "a wrongly signed event is refused and leaves nothing behind" do
     {body, headers} = delivery("evt_forged", "not-the-secret")
 

@@ -39,7 +39,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
     |> Ash.create()
   end
 
-  @tag subject: "webhooks/FR-002/loopback-private-and-privately-resolving-hosts"
+  @tag scenario: "webhooks/FR-002/S1"
   test "loopback, private and privately resolving hosts are refused by class" do
     scope = member_scope()
 
@@ -55,7 +55,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
     assert Ash.read!(Lagrange.Webhooks.Endpoint, scope: scope) == []
   end
 
-  @tag subject: "webhooks/FR-002/a-member-of-tenant-a-lists"
+  @tag scenario: "webhooks/FR-002/S2"
   test "a member of tenant A, with or without A chosen, lists only A's endpoints and cannot read B's" do
     scope_a = member_scope()
     scope_b = member_scope()
@@ -75,7 +75,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
     assert {:error, _} = Ash.get(Lagrange.Webhooks.Endpoint, endpoint_b.id, actor: scope_a.actor)
   end
 
-  @tag subject: "webhooks/FR-002/the-catalogues-events-are-declared"
+  @tag scenario: "webhooks/FR-002/S3"
   test "a configured catalogue's events are declared and an undeclared type is refused by name" do
     assert Lagrange.Webhooks.event_types() ==
              Lagrange.Platform.TestSupport.EventCatalogue.event_types()
