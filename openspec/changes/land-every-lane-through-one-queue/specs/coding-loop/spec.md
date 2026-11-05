@@ -15,8 +15,8 @@ differs SHALL be removed and taken. When a live lander holds the lock,
 `run` SHALL print its pid and the queue's length and exit 0 at once. The
 lander SHALL land the entries first in, first out, one at a time, by the
 steps of `coding-loop/FR-032` and `lagrange-reviewer/references/landing.md`,
-holding a heavy-run slot in the `landing` class of `testing/FR-935` for
-the finish gate, until the queue is empty, and then release the lock. An
+waiting for the heavy-run lock of `testing/FR-935` in its `landing` class
+for the finish gate, until the queue is empty, and then release the lock. An
 entry that lands SHALL leave the queue with its merge sha in the land
 log; an entry whose step fails SHALL leave the queue as returned, with
 the step and its first finding written to the lane's report

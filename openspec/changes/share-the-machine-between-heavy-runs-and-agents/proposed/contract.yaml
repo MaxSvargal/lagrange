@@ -7,30 +7,6 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-935/S1
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S2
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S3
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S4
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S5
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S6
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S8
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S9
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
   - id: testing/FR-935/S10
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
@@ -44,28 +20,31 @@ scenarios:
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
   - id: testing/FR-935/S14
+    test: test/mix/tasks/gatehouse_heavy_test.exs
+    app: gatehouse
+  - id: testing/FR-935/S15
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
-  - id: testing/FR-935/S7
-    test: test/molecule_turn_test.exs
-    app: lagrange_host
-  - id: gates/FR-002/S1
+  - id: testing/FR-935/S16
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
-  - id: gates/FR-002/S2
+  - id: testing/FR-935/S17
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
-  - id: gates/FR-002/S3
+  - id: testing/FR-935/S18
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse
-  - id: gates/FR-002/S4
+  - id: testing/FR-901/S7
     test: test/gatehouse/budget_test.exs
     app: gatehouse
-  - id: gates/FR-002/S5
-    test: test/mix/tasks/gatehouse_heavy_test.exs
+  - id: testing/FR-901/S8
+    test: test/gatehouse/budget_test.exs
     app: gatehouse
-  - id: gates/FR-002/S6
-    test: test/mix/tasks/gatehouse_heavy_test.exs
+  - id: testing/FR-901/S9
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S10
+    test: test/gatehouse/budget_test.exs
     app: gatehouse
   - id: coding-loop/FR-149/S1
     test: test/gatehouse/admit_test.exs
