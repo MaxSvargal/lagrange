@@ -13,7 +13,9 @@
 
 ## 4. Wording and the stale requirement
 
-- [ ] 4.1 Write `verification/FR-1049/S1` first, then rewrite the reasons of `Gatehouse.OpenSpec.Escalation` as clauses after "it", updating the existing refusal tests to the new text; verify S1 and that the approve tests for `verification/FR-1008/S6` still pass; oracle: keeping the old "its proposed contract names" text fails S1's "it its" check.
+- [x] 4.1 Write `verification/FR-1049/S1` first, then rewrite the reasons of `Gatehouse.OpenSpec.Escalation` as clauses after "it", updating the existing refusal tests to the new text; verify S1 and that the approve tests for `verification/FR-1008/S6` still pass; oracle: keeping the old "its proposed contract names" text fails S1's "it its" check.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex -- the app reason restored to "its proposed contract names the app #{app}"
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- "a widened contract's reason reads as one clause after \"it\""
 - [ ] 4.2 At archive, apply the removal of `verification/FR-061`: drop its two rows from `ops/baselines/unlinked_scenarios.baseline` and run `mix gatehouse.openspec.lock --write` in the archive commit; verify `mix openspec.check` reports no `PhoenixTest.Playwright` ref and no stale baseline row; oracle: archiving without the lock rewrite fails the obligation lock check naming `verification/FR-061`.
 
 ## 5. Gates

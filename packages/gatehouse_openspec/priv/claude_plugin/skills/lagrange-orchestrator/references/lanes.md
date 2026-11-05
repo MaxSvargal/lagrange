@@ -25,11 +25,12 @@ local base. You never push.
    - its budget: `session_tokens` and the soft share; stop at a stable
      point with a partial note when it reaches the soft share;
    - for a lane that writes or edits a change's specs: before it hands
-     back, check that its proposal names every app its proposed contract
-     lists (as a whole word) and every resource module (its full name, or
-     its last segment in backticks). `approve --by orchestrator` refuses
-     a change that fails this, so the change would wait on the person
-     for a missing word;
+     back, run `mix gatehouse.openspec.approve CHANGE --by orchestrator
+     --check` and fix what it names until it exits 0. It writes nothing,
+     runs for any actor, and catches what `approve --by orchestrator`
+     refuses, such as a proposed contract naming an app or resource the
+     proposal does not, which would leave the change waiting on the
+     person for a missing word;
    - what to hand back: head commit, tasks ticked with their verify step
      and fault-injection record, decisions, open questions.
 4. While lanes run, do proactive work and ask the operator product
