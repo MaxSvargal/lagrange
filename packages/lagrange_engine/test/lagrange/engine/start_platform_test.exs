@@ -29,8 +29,7 @@ defmodule Lagrange.Engine.StartPlatformTest do
           env: :test
         )
 
-      for {key, value} <-
-            Lagrange.Engine.Kernel.suite()[:config] |> Enum.map(&Tuple.delete_at(&1, 0)),
+      for {:lagrange_engine, key, value} <- Lagrange.Engine.Kernel.suite()[:config],
           row <- value do
         refute row in Keyword.get(held[:lagrange_engine], key, []), inspect({key, row})
       end

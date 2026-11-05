@@ -74,6 +74,40 @@ requires one file) runs `deps.loadpaths` with the group leader set to
 `:standard_error`, then the real task. The compile still shows, on
 stderr.
 
+### D6. Causes of the engine flakes
+
+- `stage_lease_test.exs`: the test config's 300 ms lease window, sized
+  for the runner tests, ran out between two steps of the model test on
+  a loaded machine, and the model, which knows only the operations,
+  disagreed with the row. The module sets an hour-long window through
+  `with_config/2`; only `lapse/1` ends a lease there.
+- `compaction_pass_log_test.exs`: the pass archives every tenant's idle
+  runs, so a run a committing test ended mid-pass changed its count. It
+  runs synchronously under `# Sync: node_global`.
+- `agent_run_stranded_test.exs`: two short transactions awaited with a
+  5 s deadline; under load the deadline, not the code, failed. They are
+  awaited with `:infinity`, bounded by the test's own timeout.
+- The boot task `Lagrange.Engine.Flow.Resume` read outside every
+  sandbox at boot (`DBConnection.OwnershipError`). `Kernel.suite/0` sets
+  `resume_interrupted_steps?: false`, as model access's suite does.
+- `slot_nodes_test.exs`: `:peer.call/4`'s default 5 s timeout fired on
+  a loaded peer boot; calls take `:infinity`, and only the two relay
+  tests boot peers.
+
+### D7. Two causes in the test kit, seen in every package
+
+- A module first called inside a test is loaded through the node's one
+  code server, queued behind every other test's first calls; under load
+  that queue outlasted the 60 s timeout (`AtRunEndTest`, the kernel's
+  14 timeouts in a baseline run). `LagrangeTestKit.start/1` loads every
+  module of the loaded applications, in parallel, before `ExUnit.start`
+  (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+- `LagrangeTestKit.Database.deleted?/2`, the committing tests' cleanup,
+  waits on rows another test's open sandbox transaction has locked. The
+  repo's 15 s deadline failed the cleanup under load (`tcp recv:
+  closed`, seed 521052) though nothing was wrong; the query runs with
+  no deadline, bounded by the test's.
+
 ### D8. A package suite needs an absolute `MIX_DEPS_PATH`
 
 `packages/lagrange_hosting`'s suite failed in a lane worktree with

@@ -32,6 +32,18 @@ defmodule Lagrange.Engine.StageLeaseTest do
 
   @holders ["node-a/1", "node-b/2"]
 
+  # The test config's lease window is 300 ms, sized for the runner tests that
+  # wait for a lease to run out. Here only `lapse/1` ends a lease: a window
+  # that passes between two steps on a loaded machine would end one too, and
+  # the model, which knows only the operations, would disagree with the row.
+  setup do
+    runner = Application.get_env(:lagrange_engine, Lagrange.Engine.StageRunner, [])
+
+    with_config(:lagrange_engine, %{
+      Lagrange.Engine.StageRunner => Keyword.put(runner, :lease_ms, :timer.hours(1))
+    })
+  end
+
   @tag subject: "Lagrange.Engine.StageLease/most-one-holder-has-live"
   property "at most one holder has a live lease, whatever the interleaving" do
     check all(
