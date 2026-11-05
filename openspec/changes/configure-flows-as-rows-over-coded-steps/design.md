@@ -160,4 +160,12 @@ Settled here:
   policy check (it has no policy to ask), before its values are checked.
 - `FlowSettings.flow` is the flow's registered name, the run's `pipeline`;
   a write naming the module is stored under the name.
+- `Flow.Context.settings` landed with task 3.1, not 3.2: S1's branch reads
+  the run's route from its context, so pinning could not be verified
+  without it. The runner loads it from the run's pinned map through the
+  flow's schema (`Flow.Settings.load/2`), so a decimal reaches the step as
+  a `Decimal`. Task 3.2 keeps `Flow.status/2`.
+- `PinSettings` runs before the action, in the admission's transaction, and
+  reads the row with authorization off: the tenant's own row, which the
+  admitting caller need not be allowed to read.
 

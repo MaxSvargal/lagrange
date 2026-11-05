@@ -742,7 +742,8 @@ defmodule Lagrange.Engine.Flow.Runner do
       item: ctx.item,
       scope: ctx.scope,
       now: Clock.now(),
-      started_at: started
+      started_at: started,
+      settings: Lagrange.Engine.Flow.Settings.load(ctx.module, ctx.run.settings)
     }
   end
 

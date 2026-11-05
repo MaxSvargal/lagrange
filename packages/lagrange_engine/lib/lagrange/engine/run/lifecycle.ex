@@ -324,6 +324,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(Lagrange.Engine.Changes.SettlePipeline)
       change(Lagrange.Engine.Changes.SettleRoute)
       change(Lagrange.Engine.Changes.SettleBudget)
+      change(Lagrange.Engine.Run.Changes.PinSettings)
       validate({Lagrange.Engine.Validations.RunHome, flow?: true})
 
       validate(

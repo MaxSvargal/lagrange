@@ -17,7 +17,9 @@
 
 ## 3. Pinning
 
-- [ ] 3.1 Add `settings` and `settings_version` to `Run` with a change on `:admit_flow` that resolves `code default < tenant row`, and its migration; verify `engine/FR-553/S1`; oracle: reading the current row when the branch runs sends S1's paused run to `:two_level`.
+- [x] 3.1 Add `settings` and `settings_version` to `Run` with a change on `:admit_flow` that resolves `code default < tenant row`, and its migration; verify `engine/FR-553/S1`; oracle: reading the current row when the branch runs sends S1's paused run to `:two_level`.
+  Fault-injection: the runner built the step context from `Flow.Settings.resolve/2`, the tenant's current row, instead of the run's pinned `settings`.
+  Caught-by: `test/lagrange/engine/flow/pinned_settings_test.exs` S1 "an edit mid-run changes only new runs" (1 of 2 failed: the paused run took `[:drafting, :two_level]`).
 - [ ] 3.2 Add `settings` to `Flow.Context`, cast through the schema when the runner builds it, and return `settings` and `settings_version` from `Flow.status/2`; verify `engine/FR-553/S2`; oracle: answering the current row's version instead of the pinned one reports a later version for S2's run after a write.
 
 ## 4. Gates
