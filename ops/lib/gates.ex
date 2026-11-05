@@ -274,6 +274,8 @@ defmodule Ops.Gates do
             "**/*.sh"
           ]
       },
+      Gatehouse.Steps.step(:readonly),
+      Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",

@@ -36,6 +36,8 @@ defmodule Gatehouse.OpenSpec do
   * `milestones` -- each milestone's name and what a person sees when it
     is reached, as `[m1: "a company with its warehouses"]`
     (`verification/FR-1011`).
+  * `tick_requires` -- the lines a task ticked in an agent's diff carries
+    under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
   """
   @moduledoc tier: :public
 
@@ -65,7 +67,8 @@ defmodule Gatehouse.OpenSpec do
     proposed_contract: nil,
     streams: nil,
     milestones: [],
-    freeze: []
+    freeze: [],
+    tick_requires: []
   ]
 
   @impl true

@@ -4,7 +4,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix igniter.install gatehouse"
     @moduledoc """
     Gives a Mix project its gates: a `.gatehouse.exs` whose `graph:` names
-    `lib/<app>` and whose `precommit` runs the graph step, the `precommit`,
+    `lib/<app>`, whose `readonly:` holds itself (`verification/FR-1003`) and
+    whose `precommit` runs the graph and read-only steps, the `precommit`,
     `prepush` and `fix` aliases in the `test` environment, a
     `.gitattributes` line for each bookkeeping glob, and the merge driver and
     git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Run
@@ -68,9 +69,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       """
       [
         gates: [
-          precommit: #{inspect(Gatehouse.Steps.defaults(:precommit) ++ [:graph])},
+          precommit: #{inspect(Gatehouse.Steps.defaults(:precommit) ++ [:graph, :readonly])},
           prepush: #{inspect(Gatehouse.Steps.defaults(:prepush))}
         ],
+        readonly: [".gatehouse.exs"],
         graph: [root: #{inspect("lib/#{app}")}, namespace: #{inspect(namespace)}],
         tests: [
           sources: ["lib/**/*.ex"],

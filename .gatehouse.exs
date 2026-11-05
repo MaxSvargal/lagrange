@@ -147,6 +147,7 @@
       Gatehouse.SourceRules.OutsideCalls,
       Gatehouse.SourceRules.StageKills,
       Gatehouse.SourceRules.TestHygiene,
+      Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
