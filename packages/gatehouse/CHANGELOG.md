@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix gatehouse.step` run by name reruns in the environment the project's
+  `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
+  run alone reads the same config as inside the gate. With `--format json`
+  the rerun's own output, its compile included, goes to stderr, and the
+  JSON line is written to stdout directly, without Mix's app header.
 - `Gatehouse.Graph.References.tiers/1` gives a text moduledoc with no
   `tier:` tag the tier `:untagged`, which `mix gatehouse.tier` counts as an
   internal reference; `mix gatehouse.tier --surface` prints each package's
