@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.Config do
     followups_max: 10,
     on_wait: nil,
     review_rounds: 2,
-    finish_repairs: 2,
+    finish_repairs: 1,
     push: nil,
     scr_daily: 3
   ]
@@ -152,14 +152,12 @@ defmodule Lagrange.Loop.Config do
     do: raise(ArgumentError, "loop: [models: [#{role}:]] is not a model entry: #{inspect(other)}")
 
   defp independent!(models, radius) do
-    coder = get_in(models, [:coder, radius, :model])
-    planner = get_in(models, [:planner, radius, :model])
-
-    for {role, against} <- [reviewer: coder, fallback: coder, reviewer: planner],
-        get_in(models, [role, radius, :model]) == against do
+    for {role, checked} <- [reviewer: :coder, fallback: :coder, reviewer: :planner],
+        model = get_in(models, [role, radius, :model]),
+        model == get_in(models, [checked, radius, :model]) do
       raise ArgumentError,
-            "loop: [models: [#{role}:]] runs on #{against} for the radius #{radius}, " <>
-              "the model of the role it checks; name another model"
+            "loop: [models: [#{role}:]] and [models: [#{checked}:]] both run on #{model} for the radius #{radius}; " <>
+              "the #{role} must run on another model than the role it checks"
     end
   end
 

@@ -6,6 +6,8 @@ defmodule Lagrange.Loop.Followup do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.Store.Event
 
   @doc "The changes among `rows` that the run table records as follow-ups of `root`."
@@ -20,8 +22,8 @@ defmodule Lagrange.Loop.Followup do
   def recorded(root) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "followup")
     |> Ash.read!()
-    |> Enum.filter(&(&1.kind == "followup"))
     |> Map.new(&{&1.data["draft"], &1.data})
   end
 end

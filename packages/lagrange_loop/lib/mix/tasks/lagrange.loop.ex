@@ -19,6 +19,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
+      mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -100,9 +101,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["limits"] ->
         with_repo(fn -> limits(opts) end)
 
+      ["gc"] ->
+        with_repo(fn -> gc(opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause | resume | limits"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause | resume | limits | gc [--dry-run]"
         )
     end
   end
@@ -210,6 +214,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
 
     Mix.shell().info("turns: #{inspect(Lagrange.Loop.Limits.turns())}")
+  end
+
+  defp gc(opts) do
+    root = File.cwd!()
+    base = Lagrange.Loop.Land.branch_of(root, opts[:base] || Gatehouse.Base.ref(root))
+    actions = Lagrange.Loop.Gc.plan(root, base)
+    if !opts[:dry_run], do: Lagrange.Loop.Gc.apply(root, actions)
+    verb = if opts[:dry_run], do: "would remove", else: "removed"
+
+    for action <- actions do
+      Mix.shell().info(
+        case action do
+          {:worktree, path} -> "#{verb} worktree #{path}"
+          {:branch, b} -> "#{verb} branch #{b}"
+          {:interrupted, id} -> "interrupted: loop #{id} (its runner is gone; kept)"
+        end
+      )
+    end
+
+    if actions == [], do: Mix.shell().info("nothing to remove")
   end
 
   defp setup do

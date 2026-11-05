@@ -31,6 +31,7 @@ defmodule Lagrange.Loop.Reviewer do
             "file" => %{"type" => "string"},
             "line" => %{"type" => "integer"},
             "message" => %{"type" => "string"},
+            "fix" => %{"type" => "string"},
             "blocking" => %{"type" => "boolean"}
           },
           "required" => ["message"]
@@ -80,7 +81,9 @@ defmodule Lagrange.Loop.Reviewer do
     verdict =
       case result do
         {:ok, turn} ->
-          verdict(turn.note, turn.session_id, entry[:model])
+          turn.note
+          |> verdict(turn.session_id, entry[:model])
+          |> Map.put(:denials, denials(turn.events))
 
         {:error, reason} ->
           %{
@@ -110,13 +113,19 @@ defmodule Lagrange.Loop.Reviewer do
   defp verdict(_note, session, model),
     do: %{verdict: :unknown, findings: [], session: session, model: model}
 
+  defp denials(events) do
+    for %{"type" => "result"} = e <- events, d <- e["permission_denials"] || [] do
+      %{"tool" => d["tool_name"], "input" => d["tool_input"]}
+    end
+  end
+
   defp finding(f) do
     %{
       step: "review",
       file: f["file"],
       line: f["line"],
       message: f["message"] || "",
-      fix: nil,
+      fix: f["fix"],
       blocking: Map.get(f, "blocking", true)
     }
   end

@@ -74,6 +74,13 @@ defmodule Lagrange.Loop.Land do
   end
 
   defp rebase(worktree, old) do
+    case Git.run(worktree, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+      {:ok, _} -> :ok
+      {:error, _} -> replay(worktree, old)
+    end
+  end
+
+  defp replay(worktree, old) do
     case Git.run(worktree, ["rebase", "-q", old], env: Git.runner_env()) do
       {:ok, _} ->
         :ok

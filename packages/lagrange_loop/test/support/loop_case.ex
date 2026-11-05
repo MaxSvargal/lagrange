@@ -83,6 +83,14 @@ defmodule Lagrange.Loop.Case do
   def run_loop(root, changes, steps, opts \\ []) do
     script = ScriptedAgent.start(steps)
     test = self()
+    {review, opts} = Keyword.pop(opts, :review)
+
+    review =
+      cond do
+        is_pid(review) -> [review: [agent_opts: [script: review]]]
+        review -> [review: [agent_opts: [script: ScriptedAgent.start(review)]]]
+        true -> []
+      end
 
     opts =
       Keyword.merge(
@@ -96,8 +104,9 @@ defmodule Lagrange.Loop.Case do
           end,
           prepare: false,
           preflight: false,
+          land: review != [],
           worktrees: Path.join(Path.dirname(root), "worktrees")
-        ],
+        ] ++ review,
         opts
       )
 
