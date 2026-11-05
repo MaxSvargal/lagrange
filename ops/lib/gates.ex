@@ -258,7 +258,7 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:source_rules)
         | paths: [
-            "packages/*/{lib,test}/**",
+            "packages/*/{lib,test_kit,test}/**",
             "packages/*/{mix.exs,usage-rules.md}",
             "packages/*/test.ceiling",
             "ops/lib/gates/source_rules**",
@@ -363,7 +363,7 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:registries)
         | paths: [
-            "packages/*/{lib,dev,test,config,priv}/**",
+            "packages/*/{lib,test_kit,dev,test,config,priv}/**",
             "config/**",
             "ops/baselines/registries.baseline",
             ".gatehouse.exs"

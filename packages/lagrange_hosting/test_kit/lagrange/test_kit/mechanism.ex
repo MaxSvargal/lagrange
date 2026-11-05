@@ -56,6 +56,30 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
     @spec installed?() :: boolean()
     def installed?, do: agent() != nil
 
+    @doc """
+    A sandbox for the double to be handed (`testing/FR-1030/S2`): a unique
+    `id`, `owner_ref` `"owner"`, `template_ref` `"elixir"` and an empty
+    context, each replaced by the field `fields` names.
+    """
+    @spec sandbox(keyword()) :: ExSandbox.Sandbox.t()
+    def sandbox(fields \\ []) do
+      struct!(
+        %ExSandbox.Sandbox{
+          id: "sandbox-#{System.unique_integer([:positive])}",
+          owner_ref: "owner",
+          template_ref: "elixir",
+          context: %{}
+        },
+        fields
+      )
+    end
+
+    @doc "A call into the sandbox, answered by applying the function in the test's own node."
+    @spec call(ExSandbox.Sandbox.t(), module(), atom(), [term()], timeout()) ::
+            {:ok, term()} | {:error, term()}
+    def call(sandbox, module, function, args, _timeout \\ 10_000),
+      do: answer(sandbox, :call, nil, {:ok, apply(module, function, args)})
+
     @doc "Every callback asked for, as `{callback, sandbox}` in call order (`nil` for `list_running/0`)."
     @spec calls() :: [{atom(), ExSandbox.Sandbox.t() | nil}]
     def calls, do: Agent.get(agent!(), &Enum.reverse(&1.calls))

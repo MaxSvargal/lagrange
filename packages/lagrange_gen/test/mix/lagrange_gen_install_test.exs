@@ -58,8 +58,11 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
       |> Rewrite.Source.get(:content)
       |> Code.eval_string()
 
-    assert :usage_rules in gates[:gates][:precommit]
-    assert :usage_rules in gates[:gates][:prepush]
+    for gate <- [:precommit, :prepush] do
+      assert :usage_rules in gates[:gates][gate]
+      assert {:"encapsulated libraries", LagrangeGen.Encapsulated.Check} in gates[:gates][gate]
+    end
+
     assert List.last(gates[:gates][:prepush]) == :"test.affected"
   end
 

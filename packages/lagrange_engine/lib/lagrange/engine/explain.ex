@@ -18,7 +18,7 @@ defmodule Lagrange.Engine.Explain do
   @root Path.expand("../../../../..", __DIR__)
   @engine "packages/lagrange_engine/lib/lagrange/engine"
   @pages "docs/reference/pipelines"
-  @test_kit ~r{/lib/lagrange/test_kit/}
+  @test_kit ~r{/test_kit/}
   @readers %{capability: {2, 3}, roles_with: {1, 2}, role_where: {1, 3}}
   @defs [:def, :defp]
 

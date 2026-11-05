@@ -1,0 +1,114 @@
+defmodule Gatehouse.PushRecordTest do
+  @moduledoc "The push hook reads a recorded pass (`testing/FR-940`)."
+  # Sync: node_cwd -- `mix gatehouse.passed` finds the root from the working directory
+  use ExUnit.Case, async: false
+  @moduletag :tmp_dir
+
+  alias Gatehouse.Gates
+
+  setup %{tmp_dir: repo} do
+    git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
+    File.write!(Path.join(repo, ".gitignore"), "_build/\n")
+    File.write!(Path.join(repo, "a.txt"), "a\n")
+    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
+    File.write!(Path.join(repo, "a.txt"), "b\n")
+    for args <- [~w(add -A), ~w(commit -q -m b)], do: {_, 0} = git.(args)
+    {head, 0} = git.(~w(rev-parse HEAD))
+    {parent, 0} = git.(~w(rev-parse HEAD~1))
+    %{head: String.trim(head), parent: String.trim(parent)}
+  end
+
+  @tag subject: "testing/FR-940/S3"
+  test "a pass with a tracked file changed records nothing for the commit", %{
+    tmp_dir: repo,
+    head: head
+  } do
+    File.write!(Path.join(repo, "a.txt"), "dirty\n")
+
+    assert Gates.record_commit(:prepush, head, repo) == {:dirty, head}
+    refute File.exists?(Gates.ledger(:prepush, repo))
+    refute Gates.passed?(:prepush, head, repo)
+  end
+
+  @tag subject: "Gatehouse.Gates/records-a-clean-pass"
+  test "a pass on a clean tree records the commit, and an untracked file does not count", %{
+    tmp_dir: repo,
+    head: head,
+    parent: parent
+  } do
+    File.write!(Path.join(repo, "notes.md"), "n\n")
+
+    assert Gates.record_commit(:prepush, head, repo) == :recorded
+    assert Gates.passed?(:prepush, head, repo)
+    assert Gates.passed?(:prepush, "HEAD", repo)
+    refute Gates.passed?(:prepush, parent, repo)
+    refute Gates.passed?(:precommit, head, repo)
+  end
+
+  @tag subject: "Gatehouse.Gates/no-record-when-head-moved"
+  test "a run whose HEAD moved under it records nothing", %{
+    tmp_dir: repo,
+    head: head,
+    parent: parent
+  } do
+    assert Gates.record_commit(:prepush, parent, repo) == {:dirty, parent}
+    refute Gates.passed?(:prepush, head, repo)
+  end
+
+  @tag subject: "testing/FR-940/S2"
+  test "mix gatehouse.passed on a head with no record exits 1 naming mix prepush and the commit",
+       %{tmp_dir: repo, head: head, parent: parent} do
+    assert Gates.record_commit(:prepush, head, repo) == :recorded
+    File.write!(Path.join(repo, ".gatehouse.exs"), "[]\n")
+    passed = &File.cd!(repo, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", &1]) end)
+
+    passed.(head)
+    assert_received {:mix_shell, :info, ["prepush: passed on " <> ^head]}
+
+    assert catch_exit(passed.(parent)) == {:shutdown, 1}
+    assert_received {:mix_shell, :error, [refused]}
+    assert refused =~ "mix prepush"
+    assert refused =~ parent
+  end
+
+  defp hook(repo, stdin, status) do
+    bin = Path.join(repo, "_build/bin")
+    File.mkdir_p!(bin)
+    calls = Path.join(repo, "_build/mix.calls")
+    File.rm(calls)
+
+    File.write!(Path.join(bin, "mix"), """
+    #!/bin/sh
+    echo "$*" >> #{calls}
+    exit #{status}
+    """)
+
+    File.chmod!(Path.join(bin, "mix"), 0o755)
+    input = Path.join(repo, "_build/stdin")
+    File.write!(input, stdin)
+    hook = Path.join(File.cwd!(), "priv/githooks/pre-push")
+
+    {_out, exit} =
+      System.cmd("sh", ["-c", "sh #{hook} origin url < #{input}"],
+        cd: repo,
+        env: [{"PATH", bin <> ":" <> System.get_env("PATH")}],
+        stderr_to_stdout: true
+      )
+
+    {exit, String.split(File.read(calls) |> elem(1), "\n", trim: true)}
+  end
+
+  @tag subject: ["testing/FR-940/S1", "testing/FR-940/S2"]
+  test "the hook asks the record about each pushed trunk head, and runs no suite", %{
+    tmp_dir: repo,
+    head: head
+  } do
+    trunk = "refs/heads/x #{head} refs/heads/main #{String.duplicate("0", 40)}\n"
+
+    assert hook(repo, trunk, 0) == {0, ["gatehouse.passed prepush #{head}"]}
+    assert {1, ["gatehouse.passed prepush " <> _]} = hook(repo, trunk, 1)
+
+    assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 0) ==
+             {0, ["openspec.check"]}
+  end
+end

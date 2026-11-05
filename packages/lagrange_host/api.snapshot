@@ -48,6 +48,7 @@ module LagrangeHost.Tools
 module Mix.Tasks.Host.Converge
 module Mix.Tasks.Host.Deploy
 module Mix.Tasks.Host.EscrowInit
+module Mix.Tasks.Host.Gateway
 module Mix.Tasks.Host.Graders
 module Mix.Tasks.Host.Logs
 module Mix.Tasks.Host.PgUpgrade

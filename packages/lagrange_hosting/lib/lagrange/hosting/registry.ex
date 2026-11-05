@@ -14,7 +14,8 @@ defmodule Lagrange.Hosting.Registry do
   An unknown stack raises, naming the stack.
 
   `config :lagrange_hosting, :sandbox_mechanisms` maps stack identifiers to mechanism
-  modules, set in the product's `config/runtime.exs`. Unset is `%{}`: nothing is registered,
+  names (`:beam`, `:gateway`, `:docker`) or modules, from `LAGRANGE_SANDBOX_MECHANISMS`
+  through the name table. Unset is `%{}`: nothing is registered,
   including on macOS, where nothing can run tenant code.
 
   Registration is environment-driven, not capability-driven: it says a
@@ -96,9 +97,31 @@ defmodule Lagrange.Hosting.Registry do
     end
   end
 
-  @doc "The whole registry, as configured."
+  @doc "The whole registry, each stack's mechanism resolved by `resolve/1`."
   @spec mechanisms() :: %{atom() => module()}
-  def mechanisms, do: Lagrange.Config.get_env(:lagrange_hosting, :sandbox_mechanisms, %{})
+  def mechanisms do
+    :lagrange_hosting
+    |> Lagrange.Config.get_env(:sandbox_mechanisms, %{})
+    |> Map.new(fn {stack, mechanism} -> {stack, resolve(mechanism)} end)
+  end
+
+  @doc """
+  The module a mechanism's name stands for (`platform/FR-133/S3`): `:beam` is
+  the in-process mechanism, or the gateway client once `gateway_socket/0`
+  names a socket; `:gateway` is the client; `:docker` the container
+  mechanism. A module stands for itself.
+  """
+  @spec resolve(:beam | :gateway | :docker | module()) :: module()
+  def resolve(:beam),
+    do: if(gateway_socket(), do: ExSandbox.Mechanism.Gateway, else: ExSandbox.Mechanism.Beam)
+
+  def resolve(:gateway), do: ExSandbox.Mechanism.Gateway
+  def resolve(:docker), do: ExSandbox.Mechanism.Docker
+  def resolve(module) when is_atom(module), do: module
+
+  @doc "The gateway socket the client is configured to dial, or `nil`."
+  @spec gateway_socket() :: String.t() | nil
+  def gateway_socket, do: Lagrange.Config.get_env(:ex_sandbox, :gateway_client, [])[:socket_path]
 
   @doc """
   The callbacks a module must export to be a mechanism.

@@ -66,3 +66,22 @@ The Sobelow step SHALL skip a finding only when a row of the project's skip tabl
 - **WHEN** `mix prepush` starts
 - **THEN** it waits and prints `mix host.rehearse demo` as the holder
 
+
+### Requirement: `testing/FR-1024` — a checkout's deps belong to it and match its lock
+
+`mix precommit` SHALL fail before its first other step when the checkout's `deps` resolves to a directory outside the checkout, or when a dependency in it differs from the checkout's `mix.lock`, naming each such dependency and the command that fixes it. A worktree command SHALL create a linked worktree whose `deps` and `_build` are its own copy-on-write clones of the main checkout's, then fetch its own lock's dependencies into them, leaving the main checkout's `deps` unchanged.
+
+#### Scenario: a shared deps directory {#testing/FR-1024/S1}
+- **GIVEN** a worktree whose `deps` is a symlink to another checkout's `deps`
+- **WHEN** `mix precommit` runs
+- **THEN** it fails naming the link's target and the worktree command, and no other step has started
+
+#### Scenario: a dependency behind the lock {#testing/FR-1024/S2}
+- **GIVEN** a checkout's own `deps` holding ecto at a version other than its `mix.lock`'s
+- **WHEN** `mix precommit` runs
+- **THEN** it fails naming ecto, both versions and `mix deps.get`
+
+#### Scenario: a new worktree {#testing/FR-1024/S3}
+- **GIVEN** a branch whose `mix.lock` moves ash_sql past the main checkout's
+- **WHEN** the worktree command creates a worktree on that branch
+- **THEN** the worktree's `deps` holds the branch's ash_sql, and the main checkout's `deps` still holds its own

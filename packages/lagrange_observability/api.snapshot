@@ -31,3 +31,4 @@ module Lagrange.Observability.Supervisor
 module Lagrange.Observability.Telemetry
 module Lagrange.Observability.WallRecorder
 module Lagrange.Observability.Workers.EvaluateObjectives
+module Lagrange.Observability.Workers.SweepNotices

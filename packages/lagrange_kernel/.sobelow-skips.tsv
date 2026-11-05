@@ -1,0 +1,2 @@
+check	file	line_text	reason
+Config.Secrets	config/config.exs	config :lagrange_kernel, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"	A test-only token signing secret inside `if config_env() == :test`; no other environment reads it.

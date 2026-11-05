@@ -37,7 +37,6 @@ defmodule Lagrange.Hosting.Workers.CheckApplications do
 
     unless args["sandbox_id"] do
       StrandedSandboxes.evaluate()
-      OutageNotice.settle(DateTime.utc_now())
     end
 
     :ok

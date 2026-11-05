@@ -1,0 +1,92 @@
+defmodule Gatehouse.HeavyRun.DockerDisk do
+  @moduledoc """
+  The Docker VM's free disk, read by `df` in a throwaway container, and the
+  floor a heavy run refuses below (`testing/FR-945`). The floor is
+  `heavy_run: [docker_free_floor:]` in `.gatehouse.exs`, 3 GB by default;
+  `0` turns the check off. A `:gatehouse, :docker_free_bytes` application
+  env stands for the probe's answer, for a test.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.Config
+
+  @default_floor 3_000_000_000
+  @image "alpine:3"
+  @timeout_ms 30_000
+
+  @doc "Raises when the Docker VM has less free disk than the floor; prints a skip when it cannot tell."
+  @spec check!(Path.t()) :: :ok
+  def check!(root \\ Config.root()) do
+    floor = configured_floor(root)
+
+    if floor > 0,
+      do:
+        refuse_below(Application.get_env(:gatehouse, :docker_free_bytes) || free_bytes(), floor),
+      else: :ok
+  end
+
+  # Unvalidated: a turn taken from one package's suite may not have loaded
+  # the extensions `.gatehouse.exs` names, and the floor needs none of them.
+  defp configured_floor(root) do
+    file = Config.path(root)
+    {config, _} = if File.regular?(file), do: Code.eval_file(file), else: {[], []}
+    config |> Keyword.get(:heavy_run, []) |> Keyword.get(:docker_free_floor, @default_floor)
+  end
+
+  defp refuse_below({:ok, free}, floor) when free < floor do
+    Mix.raise(
+      "heavy run: the Docker VM has #{size(free)} free, below the #{size(floor)} floor. " <>
+        "See what to clean with `docker system df`; " <>
+        "`heavy_run: [docker_free_floor: 0]` in .gatehouse.exs turns the check off"
+    )
+  end
+
+  defp refuse_below({:ok, _free}, _floor), do: :ok
+
+  defp refuse_below({:error, reason}, _floor) do
+    IO.puts(:stderr, "heavy run: Docker disk check skipped: #{reason}")
+  end
+
+  @doc "Free bytes on `/` in a container, which is the Docker VM's data disk."
+  @spec free_bytes() :: {:ok, non_neg_integer()} | {:error, String.t()}
+  def free_bytes do
+    task = Task.async(fn -> df() end)
+
+    case Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} -> result
+      nil -> {:error, "docker did not answer in #{div(@timeout_ms, 1000)}s"}
+    end
+  end
+
+  defp df do
+    with docker when is_binary(docker) <- System.find_executable("docker"),
+         {out, 0} <-
+           System.cmd(docker, ["run", "--rm", "--entrypoint", "df", @image, "-Pk", "/"],
+             stderr_to_stdout: true
+           ) do
+      parse(out)
+    else
+      nil -> {:error, "no docker executable"}
+      {out, _status} -> {:error, out |> String.trim() |> String.split("\n") |> hd()}
+    end
+  end
+
+  @doc false
+  @spec parse(String.t()) :: {:ok, non_neg_integer()} | {:error, String.t()}
+  def parse(output) do
+    with [_header, row | _] <- String.split(output, "\n", trim: true),
+         [_fs, _blocks, _used, available | _] <- String.split(row),
+         {kib, ""} <- Integer.parse(available) do
+      {:ok, kib * 1024}
+    else
+      _ -> {:error, "unreadable df output: #{inspect(output)}"}
+    end
+  end
+
+  defp size(bytes) when bytes < 1_000_000_000, do: "#{div(bytes, 1_000_000)} MB"
+
+  defp size(bytes) do
+    gb = Float.round(bytes / 1_000_000_000, 1)
+    if gb == trunc(gb), do: "#{trunc(gb)} GB", else: "#{gb} GB"
+  end
+end

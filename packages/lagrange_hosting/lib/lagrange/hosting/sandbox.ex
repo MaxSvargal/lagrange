@@ -336,6 +336,45 @@ defmodule Lagrange.Hosting do
   def site_facts(%{environment_id: environment_id, watcher: watcher}) when is_pid(watcher),
     do: Lagrange.Hosting.SiteFacts.read(environment_id)
 
+  @typedoc "What a mechanism reports a sandbox to be."
+  @type sandbox_status :: ExSandbox.Mechanism.status()
+
+  @doc """
+  Whether the host's container runtime answers (`platform/FR-133/S1`): the
+  mechanism under `config :lagrange_hosting, :container_runtime`, Docker's
+  unconfigured.
+  """
+  @spec container_runtime_available?() :: boolean()
+  def container_runtime_available? do
+    :lagrange_hosting
+    |> Lagrange.Config.get_env(:container_runtime, ExSandbox.Mechanism.Docker)
+    |> apply(:runtime_available?, [])
+  end
+
+  @doc """
+  The sentence for a provisioning failure that is a refused network allowlist,
+  naming every refused entry, or `nil` for any other failure
+  (`platform/FR-133/S2`).
+  """
+  @spec allowlist_refusal_message(term()) :: String.t() | nil
+  def allowlist_refusal_message(reason) do
+    case Lagrange.Hosting.Provision.allowlist_refusal(reason) do
+      nil -> nil
+      refusal -> ExSandbox.Egress.Allowlist.describe(refusal)
+    end
+  end
+
+  @doc """
+  The stored value a rehearsal export writes over every encrypted credential
+  (`platform/FR-133/S5`): a fixed placeholder under the current key, so the
+  export decrypts and holds no credential.
+  """
+  @spec rehearsal_placeholder() :: binary()
+  def rehearsal_placeholder do
+    {:ok, placeholder} = AshSandbox.EncryptedSecret.dump_to_native("rehearsal-placeholder", [])
+    placeholder
+  end
+
   @type site_status :: Lagrange.Hosting.SiteFacts.status()
   @type site :: Lagrange.Hosting.SiteFacts.t()
 

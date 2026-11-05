@@ -4,34 +4,62 @@ defmodule Gatehouse.PackageSurface.Api do
   holds one sorted row per public or extension module (`module M`), public
   function (`fun M.f/2`), callback (`callback M.c/1`), and DSL section, entity
   and option of any module (`dsl M section s`, `dsl M entity s.e`, `dsl M option s.e.o`),
-  read from source as `Gatehouse.PackageSurface` reads it.
+  read from source as `Gatehouse.PackageSurface` reads it. A package with a
+  `test_kit/` directory has a second listing, `test_kit.snapshot`, of the test
+  code it compiles only in test (`testing/FR-928`), held to the same rules.
 
   The check fails when the snapshot differs from its source, and when it
   drops a row the snapshot at `HEAD` held unless the first `##` version of
   the package's `CHANGELOG.md` names it under `### Breaking`. A row another
-  package under the same `packages/` directory now holds has moved, not dropped.
+  listing under the same `packages/` directory now holds has moved, not dropped.
   """
 
   alias Gatehouse.Graph.References
   alias Gatehouse.PackageSurface
 
-  @snapshot "api.snapshot"
+  @listings %{
+    api: %{
+      snapshot: "api.snapshot",
+      dir: "lib",
+      header: "# The API of this package (platform/FR-061)"
+    },
+    test_kit: %{
+      snapshot: "test_kit.snapshot",
+      dir: "test_kit",
+      header: "# The test kit of this package (testing/FR-928)"
+    }
+  }
   @changelog "CHANGELOG.md"
   @nameable [:public, :extension]
   @section [:Spark, :Dsl, :Section]
   @entity [:Spark, :Dsl, :Entity]
 
-  @doc "The rows `package_root`'s source gives, sorted."
-  @spec rows(Path.t()) :: [String.t()]
-  def rows(package_root) do
-    files = PackageSurface.lib_files(package_root)
+  @type listing :: :api | :test_kit
+
+  @doc false
+  @spec listings(Path.t()) :: [listing()]
+  def listings(package_root) do
+    for {listing, %{dir: dir}} <- Enum.sort(@listings),
+        listing == :api or File.dir?(Path.join(package_root, dir)),
+        do: listing
+  end
+
+  @doc false
+  @spec snapshot(listing()) :: String.t()
+  def snapshot(listing), do: @listings[listing].snapshot
+
+  @doc false
+  @spec rows(Path.t(), listing()) :: [String.t()]
+  def rows(package_root, listing \\ :api) do
+    dir = @listings[listing].dir
+    files = PackageSurface.files(package_root, dir)
     tiers = files |> Enum.map(&References.tiers/1) |> Enum.reduce(%{}, &Map.merge/2)
     nameable? = &(Map.get(tiers, &1) in @nameable)
 
     modules = for {module, tier} <- tiers, tier in @nameable, do: "module #{inspect(module)}"
 
     funs =
-      for {module, name, min, max} <- PackageSurface.exports(package_root),
+      for {module, name, min, max} <- PackageSurface.exports(package_root, dir),
           nameable?.(module),
           arity <- min..max//1,
           do: "fun #{inspect(module)}.#{name}/#{arity}"
@@ -47,30 +75,34 @@ defmodule Gatehouse.PackageSurface.Api do
     Enum.sort(Enum.uniq(modules ++ funs ++ declared))
   end
 
-  @doc "`api.snapshot` of `package_root` at its current source."
-  @spec render(Path.t()) :: String.t()
-  def render(package_root) do
-    "# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.\n" <>
-      Enum.map_join(rows(package_root), "", &(&1 <> "\n"))
+  @doc "The snapshot of `listing` for `package_root` at its current source."
+  @spec render(Path.t(), listing()) :: String.t()
+  def render(package_root, listing \\ :api) do
+    "#{@listings[listing].header}: `mix gatehouse.api --write` rewrites it.\n" <>
+      Enum.map_join(rows(package_root, listing), "", &(&1 <> "\n"))
   end
 
   @doc """
-  What `package_root`'s snapshot fails on: a difference from its source, and
-  each row dropped from `previous` (the snapshot at `HEAD` by default) that
-  the changelog's `### Breaking` does not name.
+  What `package_root`'s snapshot of `listing` fails on: a difference from its
+  source, and each row dropped from `previous` (the snapshot at `HEAD` by
+  default) that the changelog's `### Breaking` does not name.
   """
-  @spec problems(Path.t(), [String.t()] | :head) :: [String.t()]
-  def problems(package_root, previous \\ :head) do
-    committed = package_root |> Path.join(@snapshot) |> File.read() |> parse_rows()
-    current = rows(package_root)
-    previous = if previous == :head, do: at_head(package_root, committed), else: previous
+  @spec problems(Path.t(), [String.t()] | :head, listing()) :: [String.t()]
+  def problems(package_root, previous \\ :head, listing \\ :api) do
+    snapshot = snapshot(listing)
+    committed = package_root |> Path.join(snapshot) |> File.read() |> parse_rows()
+    current = rows(package_root, listing)
+
+    previous =
+      if previous == :head, do: at_head(package_root, snapshot, committed), else: previous
+
     breaking = breaking(package_root)
 
     stale =
       if committed == current,
         do: [],
         else: [
-          "#{@snapshot} differs from the source: " <>
+          "#{snapshot} differs from the source: " <>
             Enum.join(
               Enum.map(committed -- current, &"-#{&1}") ++
                 Enum.map(current -- committed, &"+#{&1}"),
@@ -78,14 +110,17 @@ defmodule Gatehouse.PackageSurface.Api do
             ) <> "; run `mix gatehouse.api --write #{Path.basename(package_root)}`"
         ]
 
-    moved = if previous -- committed == [], do: MapSet.new(), else: elsewhere(package_root)
+    moved =
+      if previous -- committed == [],
+        do: MapSet.new(),
+        else: elsewhere(package_root, snapshot)
 
     unnamed =
       for row <- previous -- committed,
           not named?(breaking, row),
           row not in moved,
           do:
-            "#{@snapshot} drops `#{row}`; name `#{short(row)}` under `### Breaking` in the first version of #{@changelog}"
+            "#{snapshot} drops `#{row}`; name `#{short(row)}` under `### Breaking` in the first version of #{@changelog}"
 
     stale ++ unnamed
   end
@@ -95,13 +130,16 @@ defmodule Gatehouse.PackageSurface.Api do
 
   defp parse_rows({:error, _}), do: []
 
-  defp elsewhere(package_root) do
+  defp elsewhere(package_root, snapshot) do
     root = Path.expand(package_root)
     packages = Path.dirname(root)
+    own = Path.join(root, snapshot)
+    names = for {_, %{snapshot: name}} <- @listings, do: name
 
     if Path.basename(packages) == "packages" do
-      for path <- Path.wildcard(Path.join([packages, "*", @snapshot])),
-          Path.dirname(path) != root,
+      for name <- names,
+          path <- Path.wildcard(Path.join([packages, "*", name])),
+          path != own,
           row <- parse_rows(File.read(path)),
           into: MapSet.new(),
           do: row
@@ -110,8 +148,8 @@ defmodule Gatehouse.PackageSurface.Api do
     end
   end
 
-  defp at_head(package_root, fallback) do
-    case System.cmd("git", ["show", "HEAD:./" <> @snapshot],
+  defp at_head(package_root, snapshot, fallback) do
+    case System.cmd("git", ["show", "HEAD:./" <> snapshot],
            cd: package_root,
            stderr_to_stdout: true
          ) do
