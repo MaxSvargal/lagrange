@@ -15,8 +15,12 @@
 - [x] 2.2 Write `testing/FR-1028/S1` as a test that runs a real `mix deps.get` offline against a fixture lock naming `elixir_make` and a cloned `deps/`; verify it. Then, in a fresh lane worktree, run the `lagrange_hosting` lane and record the result here. Oracle: a run that reuses the main checkout's `_build` hides a missing dependency, so the lane runs with its own `_build`.
   {no-behavior: a test of 2.1's preparation against a real `mix deps.get` and a recorded lane run; no new logic}
   Note (2026-11-05): `ops/test/seed_builds_test.exs` "a real offline deps.get brings a fresh worktree's deps to a lock naming elixir_make" passes with `HEX_OFFLINE=1`. Lane run: a fresh detached worktree of this branch at 2ccdef38 with no `deps/` and an empty `_build`; `Ops.Lanes.prepare_deps/3` with `HEX_OFFLINE=1` cloned 132 dependencies from the main checkout and stamped the lock in 25 s; `Gatehouse.Tests.Lanes.run/3` on the `lagrange_hosting` lane with `Ops.Lanes` as its table compiled everything in that worktree, `muontrap` included (`CC muontrap.o`), and printed `lagrange_hosting: Result: 489 passed (11 properties, 478 tests), 7 excluded`, exit 0, 868 s in all. Neither log holds `the dependency is not available`.
-- [ ] 2.3 Run `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs` in the prepared worktree and fix what fails; it was edited without being run.
-- [ ] 2.4 Replace the hand-copy recipe for a lane worktree's `deps/` in `docs/agents/testing-runs.md` with the gates' preparation; keep the `_build` warning.
+- [x] 2.3 Run `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs` in the prepared worktree and fix what fails; it was edited without being run.
+  {no-behavior: a recorded run; it passed, so nothing was fixed}
+  Note (2026-11-05): in the fresh worktree of 2.2, `MIX_ENV=test mix test test/lagrange/hosting/extension_test.exs` in `packages/lagrange_hosting` printed `Result: 11 passed`; the whole lane run of 2.2 holds it too.
+- [x] 2.4 Replace the hand-copy recipe for a lane worktree's `deps/` in `docs/agents/testing-runs.md` with the gates' preparation; keep the `_build` warning.
+  {no-behavior: a docs paragraph; no logic}
+  Note (2026-11-05): `docs/agents/testing-runs.md` held no `deps/` copy recipe on this branch or on `main` (`command grep -n deps` finds none); the paragraph that says lane `deps/` come from the gates' preparation is added above the kept `_build` warning.
 
 ## 3. Gates
 

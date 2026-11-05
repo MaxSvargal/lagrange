@@ -67,6 +67,14 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
+**A lane worktree's `deps/` comes from the gates' preparation**
+(`testing/FR-1028`): before a package lane runs in a linked worktree,
+`Ops.Lanes.prepare/2` clones each dependency the worktree lacks from the
+main checkout, runs `mix deps.get` and writes `_build/gatehouse_prepared`;
+a stamp that matches `mix.lock` fetches nothing. Do not copy `deps/` by
+hand. A worktree with no `deps/` at all needs one `mix deps.get` before any
+`mix` task loads, which the session hook runs (`testing/FR-1003`).
+
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so
 checkouts sharing one physical `_build` write the same beams. `mkdir _build
