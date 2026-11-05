@@ -66,6 +66,11 @@ the archive and the base) and `read-a-loops-sessions-and-report`.
   change, the branch's log, the task list, the last findings and the
   previous task's closing note. The coder ends each task with a final
   JSON answer holding that note.
+- **The coder runs the product's own skill.** Its first prompt invokes
+  the skill the product's people use for the same step
+  (`openspec-apply-change` with the change and the task number, by
+  default), under the product's `CLAUDE.md`, hooks and settings. A
+  product with no such skill gets the loop's built-in prompt.
 - **A failed check goes back to the same coder, then to one restart.**
   The repair resumes the coder's session with the findings and the
   coder's own last answer, two rounds by default. Then the loop restarts

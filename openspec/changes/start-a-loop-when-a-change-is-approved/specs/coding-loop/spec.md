@@ -5,8 +5,9 @@
 `mix lagrange.loop watch` SHALL, at a configured interval, fetch the
 product's base and start one loop for each change whose metadata on the
 base reads approved, read through the product's dialect
-(`verification/FR-999`), whose every `depends_on` is archived on the base,
-and that has no live or finished loop. Blast radius SHALL NOT decide
+(`verification/FR-999`), that is planned as `verification/FR-1011` reads
+it, whose every `depends_on` is archived on the base, and that has no
+live or finished loop. Blast radius SHALL NOT decide
 whether the watch starts a change. Each start SHALL be a run event naming
 the commit it was read from.
 
@@ -28,11 +29,17 @@ the commit it was read from.
 
 The watch SHALL hold, for each live loop, the locks its change implies
 (`verification/FR-1025`): an exclusive lock on each resource whose shape
-the change changes. It SHALL start no change whose locks conflict
-with those held, start a change with `exclusive: true` only when no loop
-is live, and start nothing while such a change's loop is live. `stream:`
-SHALL NOT bound starts. Among startable changes it SHALL start them in
-change-id order. `status` SHALL name the reason each approved change
+the change changes, and the repository's one migration lock when its
+contract lists any resource as `added`, `modified` or `removed`. A
+landing whose diff touches a path under `loop: [migration_paths:]`
+(default `priv/repo/migrations` and `priv/resource_snapshots`) SHALL take
+the migration lock before its rebase (`coding-loop/FR-032`), waiting
+while another live loop holds it. It SHALL start no change whose locks
+conflict with those held, start a change with `exclusive: true` only
+when no loop is live, and start nothing while such a change's loop is
+live. `stream:` SHALL NOT bound starts. Among startable changes it SHALL
+start them in order of `priority:`, lowest first and unset last, then of
+change id. `status` SHALL name the reason each approved change
 waits, naming the lock and the loop that holds it. The watch SHALL start
 nothing while it is paused or past the machine's limits
 (`coding-loop/FR-011`, `coding-loop/FR-012`). The finish of a change that
@@ -54,6 +61,16 @@ names.
 - **WHEN** an approved change becomes startable
 - **THEN** the watch starts its loop only after `resume --all`
 
+#### Scenario: two changes that both migrate {#coding-loop/FR-016/S7}
+- **GIVEN** approved changes C and D with no open dependency, whose contracts add `App.Stock.Lot` and `App.Ledger.Entry`
+- **WHEN** the watch reads the base
+- **THEN** it starts C, and `status` lists D as waiting on the migration lock held by C's loop
+
+#### Scenario: priority before number {#coding-loop/FR-016/S8}
+- **GIVEN** startable changes 12 with `priority: 2` and 30 with `priority: 1`, whose locks conflict
+- **WHEN** the watch reads the base
+- **THEN** it starts 30, and 12 waits on 30's lock
+
 #### Scenario: plain reads and streams {#coding-loop/FR-016/S5}
 - **GIVEN** two approved `contained` changes in `stream: stock` whose contracts both list `App.Stock.Item` under `resources:` with neither `modified` nor `removed`
 - **WHEN** the watch reads the base
@@ -66,21 +83,33 @@ names.
 
 ### Requirement: `coding-loop/FR-017` — the loop plans a draft and brings the plan to the base
 
-The watch SHALL start one plan run for a draft on the base that holds a
-proposal and specs and is not planned (`verification/FR-1011`), or that
-reads `plan: ready`. The plan run SHALL be a coder run (`coding-loop/FR-002`,
-the coder's model, prompt prefix and tools) on a branch
-`plan/<change>/<run>`, whose task is the plan; its check SHALL run
-`openspec validate --strict` and the product's process gate, and SHALL
-fail on any change outside the change's `design.md`, `tasks.md` and
-contract. A failed check SHALL go back to the same session as a repair
-(`coding-loop/FR-004`). A passed plan SHALL land on the base
-(`coding-loop/FR-032`) without an archive, with the status still draft
-and `plan: ready` removed. `mix lagrange.loop plan CHANGE --note
-TEXT` SHALL start a plan run whose coder receives the note.
+The watch SHALL start one plan run for a change on the base that holds
+a proposal and specs, is not planned (`verification/FR-1011`), and reads
+approved under `loop: [plan_approval: :auto]` (`coding-loop/FR-027`) or
+draft under `:human`, and for any open change that reads `plan: ready`.
+The plan run SHALL be a coder run (`coding-loop/FR-002`, the coder's
+model, prompt prefix and tools) on a branch `plan/<change>/<run>`, whose
+task is the plan. Its first prompt SHALL invoke the product's planning
+skill with the change: `loop: [skills: [plan:]]` (default
+`openspec-propose`) when the change holds no `design.md` or `tasks.md`,
+and `loop: [skills: [replan:]]` (default `openspec-update-change`) when
+it holds them, falling back to the built-in prompt as `coding-loop/FR-002`
+does. Its check SHALL run `openspec validate --strict` and the product's
+process gate, and SHALL fail on any change outside the change's
+`design.md`, `tasks.md` and proposed contract (`openspec:
+[proposed_contract:]`), a write to `contract.yaml` included. A failed check SHALL go back to
+the same session as a repair (`coding-loop/FR-004`). A passed plan SHALL
+land on the base (`coding-loop/FR-032`) without an archive, with
+`plan: ready` removed and the status `coding-loop/FR-027` decides; when
+the change stays approved, the same commit SHALL move its proposed
+contract by the approve step of `verification/FR-1008`, recording the
+person whose approval it carries and the rule. `mix lagrange.loop plan
+CHANGE --note TEXT` SHALL start a plan run whose coder receives the
+note, or queue the note while a loop runs the change
+(`coding-loop/FR-042`).
 
 #### Scenario: a draft without tasks {#coding-loop/FR-017/S1}
-- **GIVEN** the base holds draft C with a proposal and specs and no `tasks.md`
+- **GIVEN** `plan_approval: :human`, and the base holds draft C with a proposal and specs and no `tasks.md`
 - **WHEN** the watch reads the base
 - **THEN** one plan run starts for C, and after it passes the base holds C's `design.md`, `tasks.md` and contract with C still a draft
 
@@ -92,11 +121,24 @@ TEXT` SHALL start a plan run whose coder receives the note.
 - **WHEN** the base holds a planned draft C
 - **THEN** the watch starts no plan run for C
 
+#### Scenario: the product's planning skill {#coding-loop/FR-017/S4}
+- **GIVEN** a worktree holding `.claude/skills/openspec-propose/SKILL.md`, and approved change C with a proposal and specs and no `design.md`
+- **WHEN** C's plan run starts
+- **THEN** its first prompt invokes `openspec-propose` with C, and a later plan run for C after `plan: ready` invokes `openspec-update-change`
+
+#### Scenario: an unplanned draft under auto {#coding-loop/FR-017/S5}
+- **GIVEN** the default `plan_approval`, and draft C with a proposal and specs and no `tasks.md`
+- **WHEN** the watch reads the base
+- **THEN** no plan run starts for C until a person approves it
+
 ### Requirement: `coding-loop/FR-018` — an agent never approves, and the loop starts what was approved
 
 The loop SHALL NOT change a change's status to approved. Its MCP server
 SHALL offer an `approve` tool that runs `mix gatehouse.openspec.approve`
-with the names given and `--commit`, as the person driving the chat.
+with the names given and `--commit`, for the chat that drives the loop:
+with `--by orchestrator` when the orchestrator approves on its own, and
+without it when the person named the changes. No agent session SHALL
+write a change's `contract.yaml`.
 Every agent session the loop starts SHALL run with `GATEHOUSE_ACTOR=agent`
 and without the loop's MCP server, and every commit the loop makes
 itself SHALL be made with `GATEHOUSE_ACTOR=runner`. The watch SHALL start
@@ -111,6 +153,87 @@ reaches it.
 #### Scenario: a plan run tries to approve {#coding-loop/FR-018/S2}
 - **WHEN** a scripted coder in a plan run writes `status: approved` in its change's metadata
 - **THEN** the plan's check fails naming the status line, and nothing reaches the base
+
+### Requirement: `coding-loop/FR-027` - a plan lands with no second approval when the person's rule says so
+
+`loop: [plan_approval:]` SHALL take `:auto` (the default) or `:human`. A
+person approves a change's proposal and specs (`verification/FR-1008`);
+under `:auto` that approval SHALL carry to the plan the loop writes, and
+under `:human` a person approves the plan too. Under `:auto`, after a
+plan run's check passes, a reviewer run (`coding-loop/FR-019`: read-only
+tools, the model that did not write the plan) SHALL judge the change's
+proposal, specs and plan together. The runner SHALL land the plan with
+the status approved only when all of these hold: the verdict is `pass`
+with no finding; no change request was filed during the run
+(`coding-loop/FR-035`); the plan changes nothing under the change's
+`specs/`; and the contract lists no resource and no scenario app that
+the proposal and specs do not name, and takes no shape lock
+(`verification/FR-1025`) on a change whose `blast_radius` is
+`contained`. That landing commit SHALL be made with
+`GATEHOUSE_ACTOR=runner` and SHALL carry trailers naming the rule
+(`Approved-By-Rule: loop.plan_approval=auto`), the last commit that
+changed `.gatehouse.exs` and its author, the person's approval commit,
+and the reviewer's session and model. When any of these fails, the
+runner SHALL land the plan with the status draft and one inbox question
+(`coding-loop/FR-037`) naming the reason: the finding, the change
+request, the spec path or the contract entry the proposal does not
+name. Under `:human` no reviewer run SHALL judge the plan, and the plan
+SHALL land with the status draft.
+
+#### Scenario: a plan lands approved {#coding-loop/FR-027/S1}
+- **GIVEN** the default `plan_approval`, approved change C with a proposal and specs, and a scripted planner whose plan passes the check and whose contract names only resources C's proposal names
+- **WHEN** the reviewer passes with no finding
+- **THEN** the base gains one runner commit holding C's plan with C still approved, its trailers name `loop.plan_approval=auto`, the commit that last changed `.gatehouse.exs`, C's approval commit and the reviewer's session, and the next watch starts C
+
+#### Scenario: a reviewer finding {#coding-loop/FR-027/S2}
+- **GIVEN** the setup of S1
+- **WHEN** the reviewer's verdict holds one finding
+- **THEN** C's plan lands with `status: draft`, the inbox holds one question naming the finding, and no loop starts C
+
+#### Scenario: a wider contract {#coding-loop/FR-027/S3}
+- **GIVEN** the setup of S1, and a contained change whose plan's contract modifies a resource its proposal does not name
+- **WHEN** the reviewer passes
+- **THEN** C's plan lands with `status: draft`, and the inbox question names the resource
+
+#### Scenario: plans under human approval {#coding-loop/FR-027/S4}
+- **GIVEN** `plan_approval: :human`, and draft C with a proposal and specs
+- **WHEN** C's plan run passes its check
+- **THEN** no reviewer run starts, and C's plan lands with `status: draft`
+
+### Requirement: `coding-loop/FR-042` - an update to a running change waits for the next task boundary
+
+While a loop runs a change, the loop SHALL queue updates to it in
+arrival order: a base commit that edits the change's `proposal.md` or
+`specs/`, and a note from `mix lagrange.loop plan CHANGE --note TEXT` or
+the MCP tool `plan`. Queued updates SHALL be applied together when the
+current task closes or parks, before the next task starts. Applying them
+SHALL bring the change's proposal and specs from the base onto the run's
+branch in one runner commit, then run one plan run on that branch whose
+first prompt invokes the replan skill (`coding-loop/FR-017`) with every
+queued note. A conflict between the base's files and the branch SHALL
+park the change with an ask naming the files. A ticked task SHALL stay
+ticked unless a scenario id it names changed or was removed, in which
+case it SHALL reopen. The runner SHALL record what the update changed
+(tasks added, reopened and removed, scenarios changed) as a run event
+and send it through `on_wait`. Under `plan_approval: :auto` the revised
+plan SHALL pass `coding-loop/FR-027` before the loop goes on; otherwise
+the change waits for a person. An update to an archived change SHALL be
+written as a new draft change by the writer of `coding-loop/FR-041`,
+naming the archived change as its origin.
+
+#### Scenario: notes during a task {#coding-loop/FR-042/S1}
+- **GIVEN** a loop running task 2.1 of change C
+- **WHEN** two notes arrive through `plan C --note` before 2.1 closes
+- **THEN** 2.1 runs to its end unchanged, then one plan run receives both notes in arrival order, and task 2.2 starts after it
+
+#### Scenario: a changed scenario reopens its task {#coding-loop/FR-042/S2}
+- **GIVEN** change C with ticked task 1.2 naming `FR-001/S2`, and a base commit that rewrites `FR-001/S2` in C's specs
+- **WHEN** the next task boundary applies the update
+- **THEN** task 1.2 is open again, the other ticked tasks stay ticked, and `on_wait` receives the list of what changed
+
+#### Scenario: an update to an archived change {#coding-loop/FR-042/S3}
+- **WHEN** a person sends a note through `plan C --note` for archived change C
+- **THEN** the base gains a new draft whose proposal names C as its origin and holds the note, and C's archive is unchanged
 
 ### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once
 

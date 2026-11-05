@@ -16,9 +16,11 @@ loop stop that rule when its record turns bad.
 - **The hard list is not configurable.** Only the maintenance shape is
   coverable: specifications and contracts are what a person owns, and
   `critical` and `coupled` work is where a wrong change costs most. At
-  the finish the diff may not touch the principles, `.gatehouse.exs`, a
-  migration or a ceiling: those are the gates, and a rule that could
-  loosen its own gate would approve anything. A product that wants more
+  the finish the diff may not touch the principles, `.gatehouse.exs` or a
+  migration, and may not raise a ceiling: those are the gates, and a rule
+  that could loosen its own gate would approve anything. Lowering a
+  ceiling tightens a gate, so a rule may lower one; no standing rule may
+  raise one. A product that wants more
   writes a principle amendment, not a rule.
 - **Two checks, before and after the code.** A draft says what it
   intends; only the diff says what it did. The finish check uses numbers
@@ -51,6 +53,20 @@ loop stop that rule when its record turns bad.
   Each approval and verdict goes out through `on_wait` when it happens,
   not only in the idle digest, and `seen` marks everything up to its run,
   so "nobody is watching" is a number a person can clear.
+
+- **The plan rule reuses this audit shape, and is built first.** The
+  owner's decision of 2026-11-05 made `loop: [plan_approval: :auto]` a
+  standing rule a person writes once (`coding-loop/FR-027` in
+  `start-a-loop-when-a-change-is-approved`): a plan lands with the
+  person's approval of the proposal and specs when the reviewer finds
+  nothing. Its landing commit names the rule, the commit that last
+  changed `.gatehouse.exs` and its author, the same trailers this draft
+  defines for a rule's approval commit. So the trailers and their reader
+  are built with FR-027, and this draft, when it is built, reuses them
+  instead of defining its own. The plan rule needs no breakers of its
+  own: it never approves a proposal or specs, and every plan it lands
+  is reviewed again as code (`coding-loop/FR-019`) and as a result
+  (`coding-loop/FR-043`).
 
 ## Reuse record
 
