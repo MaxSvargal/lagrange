@@ -55,6 +55,10 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
 
       assert "#{@skill}/SKILL.md" in shipped_files(ctx)
       assert "#{@skill}/references/tools.md" in shipped_files(ctx)
+
+      for skill <- ~w(lagrange-orchestrator lagrange-reviewer lagrange-lane-protocol),
+          do: assert(File.regular?(path(ctx, ".claude/skills/#{skill}/SKILL.md")), skill)
+
       refute File.exists?(path(ctx, ".cursor/skills"))
     end
 

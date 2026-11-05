@@ -177,17 +177,21 @@ the settings name (`:max_5x` or `:max_20x`), never by a daily figure.
 
 ### Requirement: `coding-loop/FR-127` - with no loop server, the orchestrator runs lanes and reviews their hand-backs
 
-When no `lagrange-loop` MCP server is connected, the skill SHALL direct
-the orchestrator to run each approved, startable change in its own lane:
+When no `lagrange-loop` MCP server is connected and
+`Mix.Tasks.Lagrange.Loop` does not load in the product, the skill SHALL
+direct the orchestrator to run each approved, startable change in its
+own lane:
 a worktree and branch from the local base, a brief from
 `mix gatehouse.brief --change`, a batch of tasks whose write sets do not
 overlap another lane's, at most the settings' lanes at once. It SHALL
 review each hand-back before it merges: the lane's work committed, the
 trial merge with the base and the whole-tree checks green, every ticked
 task with its verify step and fault-injection record, and the change's
-ids free of collisions. It SHALL merge a hand-back that passes into the
-local base, SHALL send one that fails back to the same lane with the
-findings, and SHALL never push.
+ids free of collisions. It SHALL land a hand-back that passes as
+`coding-loop/FR-145` says, writing the archive commit, the merge commit,
+the verdict record entry and the review note the runner writes, SHALL
+send one that fails back to the same lane with the findings, and SHALL
+never push.
 
 #### Scenario: a hand-back with a red trial merge {#coding-loop/FR-127/S1}
 - **GIVEN** the skill loaded, no loop server, and a lane branch whose trial merge with the base fails `mix gatehouse.openspec.ids`
@@ -197,4 +201,4 @@ findings, and SHALL never push.
 #### Scenario: a hand-back that passes {#coding-loop/FR-127/S2}
 - **GIVEN** the same setup with a lane whose trial merge is green
 - **WHEN** the session reviews the hand-back
-- **THEN** the base holds the lane's commits, and no push ran
+- **THEN** the base holds the lane's commits under one merge commit whose tree holds the change archived, the verdict record holds that tree, and no push ran

@@ -22,18 +22,21 @@ the loop refuses `--by orchestrator` on it. Do not try.
 ## Mode
 
 1. **Loop mode.** The MCP server `lagrange-loop` is connected (tools named
-   `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command).
-   The runner lands; you decide items and steer. Tools:
-   `references/tools.md`.
-2. **Lane mode.** No `lagrange-loop` server. You run approved changes as
-   lanes yourself (worktree per change, sub-agent per lane) and review
-   each hand-back before you merge it into the local base. Playbook:
-   `references/lanes.md`.
+   `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command),
+   or `Mix.Tasks.Lagrange.Loop` loads in the product, in which case you
+   run the same commands locally as `mix lagrange.loop <command>`. The
+   runner lands; you decide items and steer. Tools: `references/tools.md`.
+2. **Lane mode.** Only while no `lagrange-loop` server is connected and
+   `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as
+   lanes yourself (worktree per change, sub-agent per lane), and land each
+   hand-back the way the runner would, leaving the same records.
+   Playbook: `references/lanes.md`.
 
 Check which mode applies at the start of every session: list the
 connected MCP tools; if any starts with `mcp__lagrange-loop__`, use loop
-mode. Never mix: in loop mode do not spawn coders for a change the loop
-runs.
+mode. Otherwise run `mix help lagrange.loop` in the product: if it
+prints the task, use loop mode through `mix lagrange.loop`. Never mix: in
+loop mode do not spawn coders for a change the loop runs.
 
 Outside the plugin (Cursor, or a Claude Code project without the
 marketplace), `mix gatehouse.openspec.skills --agents claude,cursor`
@@ -133,7 +136,7 @@ After each landing, digest, hand-back and staging deploy:
 
 1. Review it: read the reviewer's verdict and findings (`results`,
    `transcript --task`), the diff summary, `metrics` for that tier. In
-   lane mode, review the hand-back fully before merging
+   lane mode, review and land the hand-back with `lagrange-reviewer`
    (`references/lanes.md`).
 2. Look for: architecture that will not hold the next roadmap wave,
    duplicated mechanisms, a missing test oracle, a flaky gate, a rising
@@ -206,4 +209,6 @@ In lane mode you apply the same numbers yourself
   examples and the exact escalation list.
 - `references/playbooks.md`: per item kind, what to do; drafting a
   proposal; pacing lanes; staging.
-- `references/lanes.md`: lane mode end to end, hand-back review included.
+- `references/lanes.md`: lane mode end to end; review and landing go
+  through the `lagrange-reviewer` skill, a lane's rules through
+  `lagrange-lane-protocol`.

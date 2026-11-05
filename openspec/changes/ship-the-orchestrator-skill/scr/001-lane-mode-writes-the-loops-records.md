@@ -88,3 +88,11 @@ Capabilities affected: coding-loop
   approved texts would then disagree on how a lane lands.
 - Drop lane mode now. Rejected: the runner has not shipped, and lanes
   are how approved changes move until it does.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed. Authority: "Local loop must
+work the same as the remote one" (owner, 2026-11-05, in chat). Applied
+to `specs/coding-loop/spec.md`: FR-127's first sentence, its landing
+sentence, and S2's THEN. The test for `coding-loop/FR-127/S2` is task
+3.6, still deferred; it asserts the new THEN when written.

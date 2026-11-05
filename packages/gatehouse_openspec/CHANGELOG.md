@@ -21,6 +21,14 @@
 
 ### Changes
 
+- `lagrange-orchestrator` runs lane mode only while no `lagrange-loop`
+  server is connected and `Mix.Tasks.Lagrange.Loop` does not load;
+  otherwise it runs `mix lagrange.loop` locally. Lanes get thin prompts
+  that name `lagrange-lane-protocol`, branches `loop/CHANGE/lane-N`, and
+  are reviewed and landed through `lagrange-reviewer` with the records
+  the runner writes (`coding-loop/FR-127` as SCR-001 decided,
+  `coding-loop/FR-145`). Each `lagrange-*` skill ships `evals/evals.json`
+  with at least three graded prompts (`verification/FR-1061`).
 - `mix gatehouse.openspec.skills --agents claude,cursor [--scope project|user]`
   installs the shipped skills into `.claude/skills/` or `.cursor/skills/`,
   records what it wrote in `.gatehouse/skills.json`, never overwrites a
