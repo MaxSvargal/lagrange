@@ -22,8 +22,8 @@
 
 ## 3. Write the core
 
-- [ ] 3.1 Read the engine's published surface, list behaviour with no requirement, and open a change for the first group; verify the list is saved and the change passes `openspec validate`.
-  Deferred: time.
+- [x] 3.1 Read the engine's published surface, list behaviour with no requirement, and open a change for the first group; verify the list is saved and the change passes `openspec validate`.
+  Saved as `residue/engine.md`: 129 public or extension modules, 94 citing no `engine` requirement, in ten groups. The first, how a run stops and hears a person, is `specify-how-a-run-stops-and-hears-a-person` (`engine/FR-564` to `FR-567`, the next free ids by `mix gatehouse.openspec.id_next engine`); `openspec validate specify-how-a-run-stops-and-hears-a-person --strict` passes.
 - [ ] 3.2 Do the same for web shell and hosting; verify the same way.
   Deferred: time.
 - [x] 3.3 Record a decision on `lagrange_site` and `browser`, ids or an accepted exemption; verify by a line in `docs/agents/codemap.md`.
