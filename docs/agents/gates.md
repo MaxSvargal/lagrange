@@ -83,14 +83,15 @@ A step not listed is in an earlier table, run whole.
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
 | proposed contract | edit each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios |
+| ticked without a contract | edit each change printed above: approve its proposed contract |
 | contract test location | edit each contract test printed above: move it to the path it names |
 | pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
-| scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |
+| scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a baseline row |
 | spec bytes | edit each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows |
 | archive index | run `mix gatehouse.openspec.archive_index --write` |
 | archive binaries | edit each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it |
 | obligation lock | edit each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it |
-| spec refs | edit each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline |
+| spec refs | edit each ref printed above: point it at the module or file that exists now, or drop it; an intended absence takes a baseline row |
 | cited ids | edit each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows |
 | cited ids lowered | run `mix gatehouse.openspec.cited --write` |
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
@@ -109,9 +110,9 @@ A step not listed is in an earlier table, run whole.
 ### Commit
 
 - **`precommit` checks the product, on every commit.** Each step is cheap on
-  a warm `_build` and guards a defect in the diff.
+  a warm `_build` and guards a diff defect.
 - **One run reports every failure, each with its fix** (`verification/FR-044`,
-  `FR-045`; Gatehouse's usage rules).
+  `FR-045`).
 - **`mix fix` runs the mechanical fixes**: `precommit`'s steps, then each
   failed step's `run` fix, printing the ones that need a person; raising a
   ceiling never is one. `--dry-run` prints the commands.

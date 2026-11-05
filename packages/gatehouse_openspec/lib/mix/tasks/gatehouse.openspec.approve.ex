@@ -13,6 +13,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `critical` change, and a proposed contract naming a resource or app its
   proposal does not.
 
+  An `in-progress` change that holds a proposed contract is approved too
+  (`verification/FR-1108`): as an amendment when it has a `contract.yaml`,
+  which the proposed file replaces, or as a retroactive approval when it
+  has none and a task is ticked. Its status stays `in-progress`, and the
+  commit carries `Approval-Kind: amendment` or `retroactive`. Every other
+  check, and the orchestrator's refusals, apply as to a draft.
+
   `--check` is the dry run a spec lane runs before it hands a change
   back: it decides as the approval would, for any actor, names each
   change it would approve or leave and why, writes and commits nothing,

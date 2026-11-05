@@ -150,6 +150,9 @@ defmodule Ops.Gates do
           {:edit,
            "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
       ),
+      spec_check("ticked without a contract", Gatehouse.OpenSpec.TickedWithoutContract,
+        fix: {:edit, "each change printed above: approve its proposed contract"}
+      ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
       ),
@@ -161,7 +164,7 @@ defmodule Ops.Gates do
       spec_check("scenario links", Gatehouse.OpenSpec.ScenarioLinks,
         fix:
           {:edit,
-           "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline"}
+           "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a baseline row"}
       ),
       spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
         fix:
@@ -184,7 +187,7 @@ defmodule Ops.Gates do
       spec_check("spec refs", Gatehouse.OpenSpec.SpecRefs,
         fix:
           {:edit,
-           "each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline"}
+           "each ref printed above: point it at the module or file that exists now, or drop it; an intended absence takes a baseline row"}
       ),
       spec_check("cited ids", Gatehouse.OpenSpec.CitedIds,
         fix:

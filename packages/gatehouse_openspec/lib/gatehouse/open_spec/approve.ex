@@ -8,6 +8,14 @@ defmodule Gatehouse.OpenSpec.Approve do
   rest are approved. With `commit: true` the run is one commit whose
   trailers name who approved, under which rule, and the person.
 
+  An `in-progress` change that holds a proposed contract is approved as an
+  amendment (`verification/FR-1108`): the proposed file replaces its
+  `contract.yaml`, or becomes it when the change has none and a task is
+  already ticked, which is a retroactive approval. Its status is not
+  touched, and the commit's `Approval-Kind:` trailer names `amendment` or
+  `retroactive`. Every other check applies as it does to a draft. An
+  `in-progress` change with no proposed contract has nothing to approve.
+
   `by:` says who approves: `:person` (by name), `:orchestrator`, which
   leaves to the person what `Gatehouse.OpenSpec.Escalation` names, or
   `{:rule, rule}` for
@@ -21,7 +29,8 @@ defmodule Gatehouse.OpenSpec.Approve do
   `trailers:`, a list of `{key, value}` appended to the commit's trailers,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
-  would be approved. It returns `{:ok, %{approved:, refused:, commit:}}`,
+  would be approved. It returns `{:ok, %{approved:, refused:, commit:, kinds:}}`,
+  `kinds` mapping each approved id to `:initial`, `:amendment` or `:retroactive`,
   or `{:error, reason}` when the actor may not approve this way; nothing
   is written then. Its only caller is `mix gatehouse.openspec.approve` until the
   runner's plan approval calls it, so it carries `@doc false` under the
@@ -32,10 +41,12 @@ defmodule Gatehouse.OpenSpec.Approve do
   alias Gatehouse.OpenSpec.{Escalation, Metadata, ProposedContract, Status, Tree, Validity}
 
   @type by :: :person | :orchestrator | {:rule, String.t()}
+  @type kind :: :initial | :amendment | :retroactive
   @type result :: %{
           approved: [String.t()],
           refused: [{String.t(), String.t()}],
-          commit: String.t() | nil
+          commit: String.t() | nil,
+          kinds: %{String.t() => kind()}
         }
 
   @doc false
@@ -60,14 +71,18 @@ defmodule Gatehouse.OpenSpec.Approve do
         |> Enum.split_with(fn {_name, reason} -> reason == nil end)
 
       approved = for {name, nil} <- approved, do: changes[name]
+      kinds = Map.new(approved, &{&1.id, kind(root, settings, &1)})
       paths = if check?, do: [], else: Enum.flat_map(approved, &write(root, settings, &1))
+
+      extra = kind_trailer(kinds) ++ Keyword.get(opts, :trailers, [])
 
       commit =
         if opts[:commit] && paths != [],
-          do: commit(root, approved, by, person, Keyword.get(opts, :trailers, [])),
+          do: commit(root, approved, by, person, extra),
           else: nil
 
-      {:ok, %{approved: Enum.map(approved, & &1.id), refused: refused, commit: commit}}
+      {:ok,
+       %{approved: Enum.map(approved, & &1.id), refused: refused, commit: commit, kinds: kinds}}
     end
   end
 
@@ -114,7 +129,10 @@ defmodule Gatehouse.OpenSpec.Approve do
       row.verdict not in [:ok, :draft_with_work] ->
         "status check: " <> Status.reason(row, settings)
 
-      status not in ["draft", "approved"] ->
+      status == "in-progress" and not amendable?(root, settings, change) ->
+        in_progress_refusal(root, settings, change)
+
+      status not in ["draft", "approved", "in-progress"] ->
         "is #{status}; only a draft is approved"
 
       true ->
@@ -125,6 +143,48 @@ defmodule Gatehouse.OpenSpec.Approve do
           {:error, reason} ->
             "openspec validate --strict: " <> reason
         end
+    end
+  end
+
+  # A change at work is approved only by its proposed contract: as an
+  # amendment of the one it has, or as the first one, after the fact, when a
+  # task is already ticked (`verification/FR-1108`).
+  defp amendable?(root, settings, change) do
+    proposed?(root, settings, change) and
+      (contract?(root, change) or ticked?(change))
+  end
+
+  defp in_progress_refusal(root, settings, change) do
+    if proposed?(root, settings, change),
+      do: "is in-progress, holds no contract and has no ticked task; nothing was done to approve",
+      else: "is in-progress; only a draft is approved"
+  end
+
+  defp proposed?(root, settings, change) do
+    case settings[:proposed_contract] do
+      nil -> false
+      path -> File.regular?(Path.join([root, change.dir, path]))
+    end
+  end
+
+  defp contract?(root, change), do: File.regular?(Path.join([root, change.dir, "contract.yaml"]))
+
+  defp ticked?(change),
+    do: Enum.any?(Gatehouse.OpenSpec.Tasks.parse(change.tasks), &(&1.box == :ticked))
+
+  defp kind(root, settings, change) do
+    cond do
+      Metadata.text(change.metadata, "status") != "in-progress" -> :initial
+      not proposed?(root, settings, change) -> :initial
+      contract?(root, change) -> :amendment
+      true -> :retroactive
+    end
+  end
+
+  defp kind_trailer(kinds) do
+    case kinds |> Map.values() |> Enum.reject(&(&1 == :initial)) |> Enum.uniq() |> Enum.sort() do
+      [] -> []
+      named -> [{"Approval-Kind", Enum.join(named, ", ")}]
     end
   end
 
@@ -146,11 +206,11 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp write(root, settings, change) do
     status =
-      if Metadata.text(change.metadata, "status") == "approved" do
-        []
-      else
+      if Metadata.text(change.metadata, "status") == "draft" do
         :ok = Metadata.put!(Path.join(root, change.yaml_path), "status", "approved")
         [change.yaml_path]
+      else
+        []
       end
 
     status ++ move_contract(root, settings[:proposed_contract], change)
