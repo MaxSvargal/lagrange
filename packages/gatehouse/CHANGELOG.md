@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `package_surface` parses and walks each file once, keeps the facts in
+  the content-keyed source cache and reads them back while the file is
+  unchanged; its findings are as before (`testing/FR-1052`).
+
 - A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
   its failed tests with the same flag, and does not retry at all once its
   log holds a compiler warning, so a flaky test passing alone no longer
