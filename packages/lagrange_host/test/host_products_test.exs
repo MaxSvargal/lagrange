@@ -39,10 +39,10 @@ defmodule LagrangeHost.HostProductsTest do
     @describetag scenario: "deployment/FR-094/S1"
 
     @tag subject: "deployment/FR-094/S1"
-    test "the derived playbook runs the per-product roles once per listed product and the rest once",
+    test "the derived tenant play runs the per-product roles once per listed product and the rest once",
          %{tmp_dir: root} do
       files = LagrangeHost.Playbook.derive(product(root, "{}\n"), root, [])
-      [play] = YamlElixir.read_from_string!(files["site.yml"])
+      [_host, play] = YamlElixir.read_from_string!(files["site.yml"])
 
       runs =
         for task <- hd(play["tasks"])["block"],

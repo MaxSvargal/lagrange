@@ -74,6 +74,32 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
+  # The plays the inventory selects (`deployment/FR-227`): the host play for `lagrange_tenants`,
+  # the tenant play for `lagrange_host`, both, host first, for neither, and a refusal for both.
+  @doc false
+  @spec plays(LagrangeHost.config(), Path.t()) ::
+          {:ok, [:host | :tenant, ...]} | {:error, String.t()}
+  def plays(config, root) do
+    path = Path.expand(config.inventory, root)
+    vars = inventory_vars(path)
+
+    case {var(vars, "lagrange_tenants"), var(vars, "lagrange_host")} do
+      {nil, nil} ->
+        {:ok, [:host, :tenant]}
+
+      {_tenants, nil} ->
+        {:ok, [:host]}
+
+      {nil, _host} ->
+        {:ok, [:tenant]}
+
+      {_tenants, _host} ->
+        {:error,
+         "#{path} sets both lagrange_tenants and lagrange_host; a host repo lists its tenants, " <>
+           "a tenant names its host, and a product alone on a machine sets neither"}
+    end
+  end
+
   # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`).
   @doc false
   @spec allocation(LagrangeHost.config(), Path.t()) ::
