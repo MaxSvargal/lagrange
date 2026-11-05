@@ -21,6 +21,13 @@
 
 ### Changes
 
+- `mix gatehouse.openspec.approve CHANGE --reapprove` approves an
+  `in-progress` change on the same conditions as a draft (strict
+  validation, the status check, the proposed contract, escalation and
+  the actor rules) and keeps it `in-progress`, so an amended proposed
+  contract becomes its `contract.yaml` (`verification/FR-1103`).
+  `Gatehouse.OpenSpec.Approve.approve/3` takes `reapprove:`. Without the
+  flag the in-progress refusal stays, its `fix:` line naming the flag.
 - Each refusal of `mix gatehouse.openspec.approve`, `status` and `ids`
   ends with the `fix:` line of each of its keys, from gatehouse's
   `priv/refusal_fixes.tsv` (`verification/FR-1102`): the status refusal

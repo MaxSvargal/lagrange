@@ -13,6 +13,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `critical` change, and a proposed contract naming a resource or app its
   proposal does not.
 
+  `--reapprove` approves an `in-progress` change on the same conditions
+  and keeps its status, moving its amended proposed contract into
+  `contract.yaml` (`verification/FR-1103`); without it an in-progress
+  change is refused.
+
   `--check` is the dry run a spec lane runs before it hands a change
   back: it decides as the approval would, for any actor, names each
   change it would approve or leave and why, writes and commits nothing,
@@ -21,6 +26,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
+      mix gatehouse.openspec.approve CHANGE --reapprove --commit   # an amended in-progress change
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --check   # dry run, any actor
   """
   use Mix.Task
@@ -30,7 +36,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   @impl Mix.Task
   def run(argv) do
     {opts, names} =
-      OptionParser.parse!(argv, strict: [commit: :boolean, by: :string, check: :boolean])
+      OptionParser.parse!(argv,
+        strict: [commit: :boolean, by: :string, check: :boolean, reapprove: :boolean]
+      )
 
     actor = Gatehouse.Actor.current()
     check? = opts[:check] || false
@@ -54,7 +62,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            by: by,
            actor: actor,
            commit: opts[:commit] || false,
-           check: check?
+           check: check?,
+           reapprove: opts[:reapprove] || false
          ) do
       {:ok, result} -> report(result, check?)
       {:error, reason} -> refuse(reason, "approve.usage")
