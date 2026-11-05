@@ -882,10 +882,12 @@ defmodule LagrangeHost.HostCohostTest do
       ansible/roles/backups/templates/product-restore-drill.j2
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
+      bin/deploy.sh
       bin/pg-upgrade.sh
     )
 
-    # Those files use the words as a Python variable, Garage's secret and a shell variable, and
+    # Those files use the words as a Python variable, Garage's secret, git's remote config and a
+    # shell variable, and
     # the stand-in release sets ERL_EPMD_PORT itself.
     # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
     test "no role or script makes a release call that would miss the slot's variable", %{
