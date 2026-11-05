@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A Bedrock or Vertex region outside the region map no longer stops the boot: the binding's jurisdiction is `:unknown`, the boot logs one warning naming the region, `mix lagrange.doctor` lists it, and no residency ever resolves to it. A misspelled `OPENAI_COMPATIBLE_JURISDICTION` still stops the boot (`model-access/FR-063`).
 - A `credential_key` boot check fails the doctor on a `SANDBOX_CREDENTIAL_KEY` the boot would refuse, with the boot's own rule and no part of the value (`platform/FR-073`).
 - The extension's `suite/0` names the suite's fakes, and its defaults sit in the package (`platform/FR-079`).
 - The MCP server is named after the product (`model-access/FR-059`); stored `mcp__axonn__say` events still read as narration.

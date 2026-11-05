@@ -1,6 +1,10 @@
 ## 1. Regions
 
-- [ ] 1.1 Turn the boot test of `model-access/FR-063/S2` around first, so that `AWS_REGION=ap-northeast-1` with no residency must boot with one warning. It is red on `main`. Then answer `{:ok, :unknown}` for an unmapped region, make `check_regions/1` warn, and list the region in `mix lagrange.doctor`. Verify `model-access/FR-063/S1`, `S2` and `S3`. Oracle: making `check_regions/1` return `:ok` without giving the binding a jurisdiction passes S2, but S3 then resolves to the unmapped binding, because `nil` slips past a residency filter that checks membership in a list of denied places.
+- [x] 1.1 Turn the boot test of `model-access/FR-063/S2` around first, so that `AWS_REGION=ap-northeast-1` with no residency must boot with one warning. It is red on `main`. Then answer `{:ok, :unknown}` for an unmapped region, make `check_regions/1` warn, and list the region in `mix lagrange.doctor`. Verify `model-access/FR-063/S1`, `S2` and `S3`. Oracle: making `check_regions/1` return `:ok` without giving the binding a jurisdiction passes S2, but S3 then resolves to the unmapped binding, because `nil` slips past a residency filter that checks membership in a list of denied places.
+  Fault-injection: the residency filter in `Lagrange.Engine.Profiles.Residency` keeps a candidate whose jurisdiction is not in a list of denied places.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/resident_binding_test.exs:92` (resolves to `:bedrock`).
+  Fault-injection: `check_regions/1` answers `:ok` for an unmapped region.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/boot_check_test.exs:154` and `binding_jurisdiction_test.exs:48` (no warning names the region).
 - [ ] 1.2 Keep the boot stop for a misspelled `OPENAI_COMPATIBLE_JURISDICTION`, with a test naming the value. Oracle: treating it like an unmapped region boots a deployment that named a place on purpose and got it wrong.
 
 ## 2. Price

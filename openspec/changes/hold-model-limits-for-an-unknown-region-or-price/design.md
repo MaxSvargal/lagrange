@@ -36,6 +36,16 @@ highest input and output prices in the catalog and marked
 high: a budget that trips early is a recoverable annoyance, and a
 budget that never trips is an unbounded charge.
 
+### D3. The warning is the boot check's `:warn`
+
+`check_regions/1` answers `{:warn, message}`, the outcome the platform's
+boot checks already log through `Logger.warning/1` at `verify!/0` and
+show as `:warn` in `mix lagrange.doctor`, so one check feeds both. The
+binding of an unmapped region stays among the resolver's candidates
+with jurisdiction `:unknown`; the residency filter keeps only candidates
+whose jurisdiction an allowed list holds, so `:unknown` never passes it.
+When the boot also fails, the error names the unmapped regions too.
+
 ## Reuse record
 
 - `Lagrange.ModelAccess.Providers.jurisdiction/2` and `check_regions/1`.

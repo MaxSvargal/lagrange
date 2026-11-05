@@ -150,5 +150,39 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     assert length(String.split(log, "Lagrange.Billing.Rates, rates:")) == 2
   end
 
+  @tag scenario: "model-access/FR-063/S2"
+  test "a Bedrock binding in an unmapped region boots with one warning and resolves as before" do
+    LagrangeTestKit.Env.with_env(%{
+      "AWS_REGION" => "ap-northeast-1",
+      "AWS_BEARER_TOKEN_BEDROCK" => "t"
+    })
+
+    LagrangeTestKit.Config.without_config(:lagrange_model_access, [:residency])
+
+    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.verify!/0)
+
+    assert length(String.split(log, "ap-northeast-1")) == 2
+
+    binding = %{
+      model: "claude-sonnet-5-5",
+      provider: :bedrock,
+      backend: :delegated_cli,
+      version: nil
+    }
+
+    tiers = %{fast: binding, balanced: binding, reasoning: binding}
+
+    context = %Lagrange.Engine.Profiles.Context{
+      tiers: tiers,
+      sends: [:personal],
+      residency: Lagrange.ModelAccess.EngineModels.residency(),
+      candidates:
+        Map.new(tiers, fn {tier, b} -> {tier, Lagrange.ModelAccess.EngineModels.candidates(b)} end)
+    }
+
+    assert %{provider: :bedrock, refusal: nil} =
+             Lagrange.Engine.Profiles.resolve("reader.size", context)
+  end
+
   defp failures(error), do: length(String.split(error.message, "\n  * ")) - 1
 end
