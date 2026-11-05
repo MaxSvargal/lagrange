@@ -91,22 +91,10 @@ hand (`verification/FR-029` to `FR-037`).
   the test with the derived key it repeats, and the examples formatter
   reports the key held twice; then delete it. A behaviour no derived check
   holds keeps its test.
-- **Journeys.** `use LagrangeWeb.Journey` in `test/<app>_web/journeys/` writes
-  a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
-  and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
-  `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
-  `:playwright`, under the app's `smoke.ceiling`.
-- **Act placement.** An `act` runs in a browser; end it with `needs: :live`
-  and it runs against the LiveView, no browser session opened. Every other
-  step is `:live`. Name the client hooks an act drives with `hooks: [...]`;
-  a smoke journey holds a `needs: :browser` step, and a registered hook no
-  browser act names is listed in the app's `test/journey_hooks.uncovered`,
-  which only shrinks (a product's `precommit` step `journey_acts`).
-- **Waits.** A journey waits in the page: the product's
-  `BrowserCase.await_page/4` for the top page, a frame probe inside a frame,
-  or an event. `Eventually` and monotonic-deadline loops in a
-  journey file or the support it requires are refused (`journey_waits`
-  source rule); the files it still allows only shrink.
+- **Journeys.** `use LagrangeWeb.Journey` in `test/<app>_web/journeys/`, keyed
+  `journey:<module>/<name>`; its steps, act placement, client hooks
+  (`journey_acts`) and waits (`journey_waits`):
+  [`usage-rules.md`](../../packages/lagrange_test_kit_web/usage-rules.md).
 - **Composed flows.** A companion `for:` a flow module takes `steps`
   examples (`start`, `tick`, `signal`, `answer`, then `outcome` and
   `expect roles:`); `steps` and `on` are exclusive.

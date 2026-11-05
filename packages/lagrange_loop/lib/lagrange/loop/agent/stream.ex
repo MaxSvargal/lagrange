@@ -1,0 +1,107 @@
+defmodule Lagrange.Loop.Agent.Stream do
+  @moduledoc """
+  What the agent CLI's `stream-json` events say about a turn
+  (`coding-loop/FR-022`, `coding-loop/FR-052`): each model call's usage,
+  read once per message id, the peak context (input, cache-creation and
+  cache-read tokens of one call, never the `result` event's sum), the
+  tool calls, the tokens before the first file edit, a compaction, and
+  the `result` event.
+  """
+  @moduledoc tier: :internal
+
+  @edits ~w(Edit Write MultiEdit NotebookEdit)
+
+  @doc "The model calls of `events`, in order, each with its usage and its context."
+  @spec calls([map()]) :: [map()]
+  def calls(events) do
+    {order, by_id} =
+      Enum.reduce(events, {[], %{}}, fn
+        %{"type" => "assistant", "message" => %{"id" => id, "usage" => usage} = message},
+        {order, by_id} ->
+          order = if Map.has_key?(by_id, id), do: order, else: [id | order]
+          previous = Map.get(by_id, id, %{tools: []})
+          tools = previous.tools ++ tool_uses(message)
+          {order, Map.put(by_id, id, %{usage: usage, tools: Enum.uniq_by(tools, & &1["id"])})}
+
+        _event, acc ->
+          acc
+      end)
+
+    for id <- Enum.reverse(order), %{usage: usage, tools: tools} = by_id[id] do
+      input = usage["input_tokens"] || 0
+      creation = usage["cache_creation_input_tokens"] || 0
+      read = usage["cache_read_input_tokens"] || 0
+
+      %{
+        id: id,
+        input: input,
+        cache_creation: creation,
+        cache_read: read,
+        output: usage["output_tokens"] || 0,
+        context: input + creation + read,
+        tools: Enum.map(tools, & &1["name"])
+      }
+    end
+  end
+
+  @doc "The context one call of `events` holds: the call's input, cache-creation and cache-read tokens."
+  @spec call_context(map()) :: non_neg_integer() | nil
+  def call_context(%{"type" => "assistant", "message" => %{"usage" => usage}}),
+    do:
+      (usage["input_tokens"] || 0) + (usage["cache_creation_input_tokens"] || 0) +
+        (usage["cache_read_input_tokens"] || 0)
+
+  def call_context(_event), do: nil
+
+  @doc "The largest context of one call in `events`, `0` when none reported usage."
+  @spec peak([map()]) :: non_neg_integer()
+  def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
+
+  @doc "The turn's figures: usage summed over its calls, cost, tool calls, ramp-up and compaction."
+  @spec figures([map()]) :: map()
+  def figures(events) do
+    calls = calls(events)
+    result = result(events) || %{}
+    sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
+
+    %{
+      calls: length(calls),
+      input: sum.(:input),
+      cache_creation: sum.(:cache_creation),
+      cache_read: sum.(:cache_read),
+      output: sum.(:output),
+      peak: peak(events),
+      cost_usd: result["total_cost_usd"],
+      tool_calls: calls |> Enum.map(&length(&1.tools)) |> Enum.sum(),
+      before_first_edit: before_first_edit(calls),
+      edited: Enum.any?(calls, &edits?/1),
+      compacted: Enum.any?(events, &compaction?/1),
+      usage_reported: calls != []
+    }
+  end
+
+  @doc "The `result` event of `events`, or `nil`."
+  @spec result([map()]) :: map() | nil
+  def result(events), do: Enum.find(events, &match?(%{"type" => "result"}, &1))
+
+  @doc "The session id `events` name."
+  @spec session_id([map()]) :: String.t() | nil
+  def session_id(events), do: Enum.find_value(events, & &1["session_id"])
+
+  defp before_first_edit(calls) do
+    calls
+    |> Enum.take_while(&(not edits?(&1)))
+    |> Enum.map(&(&1.context + &1.output))
+    |> Enum.sum()
+  end
+
+  defp edits?(call), do: Enum.any?(call.tools, &(&1 in @edits))
+
+  defp compaction?(%{"type" => "system", "subtype" => "compact_boundary"}), do: true
+  defp compaction?(_event), do: false
+
+  defp tool_uses(%{"content" => content}) when is_list(content),
+    do: Enum.filter(content, &match?(%{"type" => "tool_use"}, &1))
+
+  defp tool_uses(_message), do: []
+end

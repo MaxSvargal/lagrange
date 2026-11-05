@@ -301,3 +301,28 @@ fault that keeps one added id per row still fails it on its second run.
 ## Open Questions
 
 None.
+
+## Measurements
+
+The records `docs/agents/measurements.md` summarizes under "Package
+suites under load", moved here whole.
+
+### Wall-clock bounds under load ("Tiers", `:benchmark`)
+
+MEASURED 2026-11-05, load average about 50 on 14 cores: gatehouse's looping-link walk took 1.7 s against a 1 s bound, and the engine's quiet-tenant claim 552 ms against a 500 ms bound with an 18.7 ms idle baseline (seed 868876), both with nothing wrong. Both bounds moved to the `:benchmark` tier; the same claim measured 18.9 ms idle and 34.7 ms under the other tenant's load when run alone.
+
+### Preloading a suite's modules (`LagrangeTestKit.start/1`)
+
+MEASURED 2026-11-05: loading every module of the engine suite's loaded applications, 7894 modules, took 5 s at load average 55. Without it, tests that first called a module waited on the code server past the 60 s timeout (the kernel's 14 timeouts in one baseline run, the engine's `AtRunEndTest`).
+
+### Walking every lib file under every namespace (`platform/FR-067`)
+
+MEASURED 2026-11-05, load average about 60 on 14 cores: `package_names_its_dependencies_test.exs` walked 1,829 lib files under 28 top namespaces. With one parse per namespace its S1 test took 104.6 s and S2 71.1 s, both past the 60 s timeout in a full run; with one parse per file, 15.6 s and 5.7 s. A cached walk still read and hashed the file once per namespace: 1.5 s per 100 files.
+
+### The archive index property (`verification/FR-075`)
+
+MEASURED 2026-11-05: 30 runs wrote three fixture files per archived change, 1.7 s of writes against 0.25 s of rendering at load average about 60. The property took 5.7 s inside the `gatehouse_openspec` suite and 2.7 s alone; writing only the delta spec it checks, 0.9 s alone. 9,000 runs of each obligation-lock property, 6,000 of the archive property and twelve whole-suite runs found no failing seed.
+
+### Repeating the engine and kernel suites (`testing/FR-1025`)
+
+MEASURED 2026-11-05 on 14 cores, each run a separate `mix test --warnings-as-errors` from the package directory with the shared `deps`, so each drew its own seed. With the fixes in, the engine and kernel suites passed 20 runs each and failed none. Seven ran before merging `main`, at load average 25 to 47: engine seeds 466629, 385483, 647381, 244884, 420693, 813402, 843318; kernel 964256, 982381, 31344, 588544, 242049, 510080, 629225. Thirteen ran after it, at load average 8 to 25: engine 896787, 550629, 385319, 675852, 552958, 217252, 912399, 223636, 379390, 933563, 358703, 391207, 536517; kernel 385781, 143997, 224941, 612882, 38322, 467647, 754692, 844111, 761450, 613308, 991747, 40367, 934818. A run took 43 to 195 s.

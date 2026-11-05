@@ -24,6 +24,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `lagrange_host` | library | Host provisioning and release tooling a product runs from its own data: Ansible roles, release scripts and mix host tasks. |
 | `lagrange_hosting` | framework | Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains. |
 | `lagrange_kernel` | platform | The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, mail, webhooks and the product DSL. |
+| `lagrange_loop` |  | Runs a product's OpenSpec change through a coding loop: a worktree per change, a run per task, the agent CLI as coder and the product's gate as grader. |
 | `lagrange_model_access` | framework | Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption. |
 | `lagrange_observability` | framework | Lagrange observability: telemetry from declarations, metrics, rollups, alert rules, the Ash tracer, health sweep and funnel events. |
 | `lagrange_payments` | library | Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment. |
@@ -37,7 +38,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `live_optimistic` | library | Draws a LiveView press at once and settles it on the server's reply, with no client store. |
 <!-- codemap:end -->
 
-Spec ids (decided 2026-11-05, `specify-the-core-before-more-tooling` 3.3): `lagrange_site` and `lagrange_browser` get requirement ids, not an exemption. Both guard egress under a caller's destination policy, a security promise a reader must find in a spec. Their ids come from a later change, residue only. (unenforced)
+Spec ids (2026-11-05, `specify-the-core-before-more-tooling` 3.3): `lagrange_site` and `lagrange_browser` guard egress under a caller's destination policy, so they get requirement ids later, not an exemption.
 
 Layers (ADR 0008): a package may name the layers below it, never above.
 `ops/contexts.exs` assigns every directory its layer and rank; no L1

@@ -294,6 +294,7 @@ packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|a
 packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	window: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_kernel/test/support/test_repo.ex	AXONN_|axonn_app|axonn_test	test fixture: `axonn_app` and `axonn_test` are the role and database of the local test postgres, which nobody outside this repo reads; `AXONN_` reads the old variables	port-the-products-to-the-standard-connection	2026-12-31
 docs/agents/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, read by a developer of this repository
+docs/measurements/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, moved out of docs/agents with a pointer
 openspec/specs/**	(?i)axonn	spec text: changes when a change archives, read by a developer of this repository
 openspec/adr/**	(?i)axonn	history: a decision record is not rewritten
 .gatehouse.exs	axonn_owner	persisted: the meta key on Oban jobs already queued
