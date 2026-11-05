@@ -11,6 +11,9 @@ defmodule Ops.SeedBuildsTest do
 
   @moduletag :tmp_dir
 
+  @root_lock Path.expand("../../mix.lock", __DIR__)
+  @root_deps Path.expand("../../deps", __DIR__)
+
   defp package(root, package, deps) do
     dir = Path.join(root, package)
     File.mkdir_p!(dir)
@@ -253,5 +256,37 @@ defmodule Ops.SeedBuildsTest do
     assert error.message =~ wt
     assert error.message =~ "the dependency elixir_make is not available"
     refute File.exists?(Path.join(wt, "_build/gatehouse_prepared"))
+  end
+
+  @tag scenario: "testing/FR-1028/S1"
+  test "a real offline deps.get brings a fresh worktree's deps to a lock naming elixir_make",
+       %{tmp_dir: root} do
+    [entry] =
+      @root_lock
+      |> File.read!()
+      |> String.split("\n")
+      |> Enum.filter(&String.starts_with?(&1, ~s(  "elixir_make":)))
+
+    {main, wt} = linked_worktree(root, "%{\n" <> entry <> "\n}\n")
+    [_, version] = Regex.run(~r/:elixir_make, "([^"]+)"/, entry)
+
+    for checkout <- [main, wt] do
+      File.write!(Path.join(checkout, "mix.exs"), """
+      defmodule FreshWorktree.MixProject do
+        use Mix.Project
+        def project, do: [app: :fresh_worktree, version: "0.1.0", deps: [{:elixir_make, "#{version}"}]]
+      end
+      """)
+    end
+
+    File.mkdir_p!(Path.join(main, "deps"))
+
+    {_, 0} =
+      System.cmd("cp", ["-R", Path.join(@root_deps, "elixir_make"), Path.join(main, "deps/")])
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, "mix", [{"HEX_OFFLINE", "1"}])
+
+    assert File.regular?(Path.join(wt, "deps/elixir_make/mix.exs"))
+    assert File.read!(Path.join(wt, "_build/gatehouse_prepared")) == stamp(wt)
   end
 end
