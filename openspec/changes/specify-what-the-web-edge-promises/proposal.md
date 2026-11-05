@@ -12,10 +12,10 @@ the product rule ranks above what a person sees.
 
 ## What Changes
 
-- `web-shell/FR-418`: every response carries `nosniff` and the policy the
+- `web-shell/FR-421`: every response carries `nosniff` and the policy the
   endpoint answers for that request.
-- `web-shell/FR-419`: a socket accepts only its endpoint's own origin.
-- `web-shell/FR-420`: the certificate endpoint refuses to start beyond
+- `web-shell/FR-422`: a socket accepts only its endpoint's own origin.
+- `web-shell/FR-423`: the certificate endpoint refuses to start beyond
   loopback.
 
 Residue only: plug options and endpoint configuration stay in code.
@@ -28,7 +28,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: adds `web-shell/FR-418` to `web-shell/FR-420`.
+- `web-shell`: adds `web-shell/FR-421` to `web-shell/FR-423`.
 
 ## Impact
 

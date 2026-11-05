@@ -25,7 +25,7 @@ rules. Rejected: a new `web-edge` capability for three requirements.
 ### D2. The guard raises, and the rule says so
 
 A non-loopback bind still works, so a warning would be read as success.
-FR-420 states that start fails and names the address.
+FR-423 states that start fails and names the address.
 
 ## Risks / Trade-offs
 

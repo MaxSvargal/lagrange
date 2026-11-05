@@ -7,24 +7,24 @@ requires: []
 resources: []
 
 scenarios:
-  - id: web-shell/FR-418/S1
+  - id: web-shell/FR-421/S1
     test: test/lagrange_web_kit/security_headers_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-418/S2
+  - id: web-shell/FR-421/S2
     test: test/lagrange_web_kit/security_headers_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-418/S3
+  - id: web-shell/FR-421/S3
     test: test/lagrange_web_kit/security_headers_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-419/S1
+  - id: web-shell/FR-422/S1
     test: test/lagrange_web_kit/origin_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-419/S2
+  - id: web-shell/FR-422/S2
     test: test/lagrange_web_kit/origin_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-420/S1
+  - id: web-shell/FR-423/S1
     test: test/lagrange_web/internal_endpoint/guard_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-420/S2
+  - id: web-shell/FR-423/S2
     test: test/lagrange_web/internal_endpoint/guard_test.exs
     app: lagrange_web_kit
