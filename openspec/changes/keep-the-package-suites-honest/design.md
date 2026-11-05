@@ -28,6 +28,11 @@ to the test's owner or not started in tests.
 The gate's test lanes (`Ops.Lanes`) pass `--warnings-as-errors` to
 `mix test`. A warning in a test file then fails the lane that compiles
 it, naming file and line, the same way the compile step treats `lib`.
+The flag is `Ops.Lanes.compiled/1`'s answer, which the lane runner
+appends to every lane's `mix test`. `Gatehouse.Tests.Lanes` retries a
+lane's failed tests alone; that retry would pass a lane on its tests'
+result while a warning in another file stood, so the retry carries the
+same flag and is skipped once the log holds a compiler warning.
 
 ### D3. Identity options have one reader
 
@@ -80,6 +85,42 @@ of the project it is loading, and `muontrap` is the path dependency
 `elixir_make` resolved to `packages/deps/elixir_make`. The gate's lanes
 already pass an absolute path (`Ops.Lanes.suite_env/1`); the README and
 `docs/agents/testing.md` now say `MIX_DEPS_PATH=$PWD/../../deps` and why.
+
+### D11. The warnings the strict lanes found
+
+Loading every suite's test files once with `--warnings-as-errors`
+(`--exclude test`, so no test runs) found:
+
+- `test/shares.exs` in twelve packages, which the test loader warns
+  about since Elixir 1.19 because it matches neither filter. Each
+  package's `mix.exs` lists it in `test_ignore_filters`;
+  `docs/agents/testing-fixtures.md` says so where it names the file.
+- An Ash resource defined inside a test module
+  (`LagrangeAdminWeb.Filters.OneOfTest.WidenedRun`): it derives
+  `Inspect` after protocols are consolidated, which warns. It moves to
+  `test/support/widened_run.ex`, compiled before consolidation.
+- An unused alias in an admin-kit promoted test, an unused default in
+  the kernel's passkey test, and `\|` inside an `~S|...|` sigil in
+  `ops/test/gates/no_root_walk_test.exs` (deprecated; the sigil now uses
+  braces).
+- `ops/lib/lanes.ex` calling `LagrangeTestKit.Database`, which `ops`
+  alone does not depend on. The gate runs from the root project, where
+  the kit is loaded; `@compile {:no_warn_undefined, ...}` says so.
+
+- Unused `require Ash.Query` in a hosting test and an unused alias in a
+  model-access test; an unused default in a web-kit test helper.
+- A model-access test that passes an out-of-type reason to
+  `Backend.unavailable/3` on purpose: the type checker refuses the
+  literal call, so the test calls through `apply/3` and still asserts
+  the `FunctionClauseError`.
+- Ash resources defined in test files in the observability and engine
+  promoted tests. They move to each package's `test/support`; the
+  engine's race fixtures take the `Lagrange.Engine.Test` namespace,
+  because a module outside every boundary warns in a package that
+  compiles the engine's support tree.
+
+Dependency compile warnings print during the same run but are not
+counted: Mix compiles dependencies before it loads the test files.
 
 ## Reuse record
 

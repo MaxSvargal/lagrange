@@ -240,7 +240,6 @@ own-package Gatehouse.Tests.Lanes.max_cases/1
 own-package Gatehouse.Tests.Lanes.partitions/1
 own-package Gatehouse.Tests.Lanes.print/1
 own-package Gatehouse.Tests.Lanes.recorded/2
-own-package Gatehouse.Tests.Lanes.run/3
 own-package Gatehouse.Tests.Lanes.side_by_side_lanes/2
 own-package Gatehouse.Tests.Lanes.table/1
 own-package Gatehouse.Tests.Quarantine.changed_lines/2

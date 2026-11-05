@@ -7,6 +7,7 @@ defmodule LagrangeAi.MixProject do
     [
       app: :lagrange_ai,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.17",
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],

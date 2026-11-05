@@ -8,7 +8,7 @@ defmodule LagrangeBilling.MixProject do
       app: :lagrange_billing,
       version: @version,
       elixir: "~> 1.18",
-      test_ignore_filters: [~r{promoted/(.*/)?support/}],
+      test_ignore_filters: [~r{promoted/(.*/)?support/}, "test/shares.exs"],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),

@@ -16,7 +16,11 @@
 
 ## 2. Warnings in tests
 
-- [ ] 2.1 Write `test/gates/test_warnings_test.exs` first on a fixture package with an unused default, red on `main`. Then pass `--warnings-as-errors` in the gate's test lanes (`Ops.Lanes`, `Ops.PackageTests`) and drop the unused default at `packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs:43`. Verify `testing/FR-1025/S1` and `S2`. Oracle: adding the flag to `compile` only passes S2 and fails S1, because `mix compile` never compiles test files.
+- [x] 2.1 Write `test/gates/test_warnings_test.exs` first on a fixture package with an unused default, red on `main`. Then pass `--warnings-as-errors` in the gate's test lanes (`Ops.Lanes`, `Ops.PackageTests`) and drop the unused default at `packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs:43`. Verify `testing/FR-1025/S1` and `S2`. Oracle: adding the flag to `compile` only passes S2 and fails S1, because `mix compile` never compiles test files.
+  Fault-injection: ops/lib/lanes.ex -- `compiled/1` returns `[]`, so the lanes run `mix test` without `--warnings-as-errors`
+  Caught-by: ops/test/gates/test_warnings_test.exs -- "testing/FR-1025/S1 an unused default in a test helper fails the lane, naming file and line" and "a flaky test that passes on its retry does not wash out a warning in another file"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the retry of a failed lane no longer skipped when the log holds a warning (`not warned?/2` dropped)
+  Caught-by: ops/test/gates/test_warnings_test.exs -- "a flaky test that passes on its retry does not wash out a warning in another file" (the lane passes as flaky)
 
 ## 3. Identity options
 

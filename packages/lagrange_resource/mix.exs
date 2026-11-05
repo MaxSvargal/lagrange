@@ -7,6 +7,7 @@ defmodule LagrangeResource.MixProject do
     [
       app: :lagrange_resource,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,

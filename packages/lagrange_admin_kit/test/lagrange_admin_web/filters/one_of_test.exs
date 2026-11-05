@@ -11,22 +11,8 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
 
   defmodule WidenedRuns do
     @moduledoc false
-    def adapter_config(:resource), do: LagrangeAdminWeb.Filters.OneOfTest.WidenedRun
+    def adapter_config(:resource), do: LagrangeAdminWeb.WidenedRun
     def filters, do: [state: %{module: OneOf, label: "State"}]
-  end
-
-  defmodule WidenedRun do
-    @moduledoc false
-    use Ash.Resource, domain: nil, validate_domain_inclusion?: false
-
-    attributes do
-      uuid_primary_key(:id)
-
-      attribute(:state, :atom,
-        public?: true,
-        constraints: [one_of: [:pending, :retrying, :done, :discarded, :paused]]
-      )
-    end
   end
 
   @moduletag given: [:operator]

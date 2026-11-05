@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
+  its failed tests with the same flag, and does not retry at all once its
+  log holds a compiler warning, so a flaky test passing alone no longer
+  turns a warning into a green lane (`testing/FR-1025`).
 - `priv/mix/step_alias.exs` defines `Gatehouse.StepAlias`: a host
   project that requires it and adds `Gatehouse.StepAlias.aliases()` to its
   aliases gets `mix gatehouse.step NAME --format json` with only the JSON
