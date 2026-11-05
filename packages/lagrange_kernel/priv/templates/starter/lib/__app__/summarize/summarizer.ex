@@ -2,6 +2,7 @@ defmodule MyApp.Summarize.Summarizer do
   @moduledoc "Asks the model for a one-sentence summary of the instruction."
   use Lagrange.Engine.Roles.Base, role: :summarizer
 
+  alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Roles.OutputContract
 
   @prompt "Summarize the following in one sentence."
@@ -20,8 +21,17 @@ defmodule MyApp.Summarize.Summarizer do
 
   @impl true
   def execute(_plan, input, context) do
-    prompt = @prompt <> "\n\n" <> (objective(input) || "")
     contract = OutputContract.new([{"summary", ~s("one sentence")}])
+
+    form =
+      OutputContract.form(
+        contract,
+        Context.locale(context),
+        context.profiles,
+        Context.reply(context)
+      )
+
+    prompt = Enum.join([@prompt, objective(input) || "", form], "\n\n")
 
     case Lagrange.Engine.Roles.Base.completion(context, :execute, prompt, contract) do
       {:ok, %{"summary" => summary}} -> {:ok, %{"summary" => summary}}

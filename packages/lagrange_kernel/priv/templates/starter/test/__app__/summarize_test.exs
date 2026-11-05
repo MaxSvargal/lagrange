@@ -32,5 +32,7 @@ defmodule MyApp.SummarizeTest do
     assert report.run.state == :completed
     assert report.stop == :ended
     assert [%{content: %{"text" => "A short summary."}}] = report.artifacts
+    assert [prompt] = prompts(:summarizer)
+    assert inspect(prompt) =~ "summary"
   end
 end

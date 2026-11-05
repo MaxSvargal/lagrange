@@ -1061,6 +1061,7 @@ fun Lagrange.Engine.Roles.OutputContract.form/2
 fun Lagrange.Engine.Roles.OutputContract.form/3
 fun Lagrange.Engine.Roles.OutputContract.form/4
 fun Lagrange.Engine.Roles.OutputContract.json_schema/1
+fun Lagrange.Engine.Roles.OutputContract.language_name/1
 fun Lagrange.Engine.Roles.OutputContract.names/1
 fun Lagrange.Engine.Roles.OutputContract.new/1
 fun Lagrange.Engine.Roles.OutputContract.person_language/1
