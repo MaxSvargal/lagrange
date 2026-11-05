@@ -22,4 +22,6 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate stop-a-push-that-breaks-a-product --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate stop-a-push-that-breaks-a-product --strict`.
+  {no-behavior: gate runs; no logic}
+  Note (2026-11-05): after merging local `main` again (b76d18fb), `mix precommit` passes, and `openspec validate stop-a-push-that-breaks-a-product --strict` prints that the change is valid.

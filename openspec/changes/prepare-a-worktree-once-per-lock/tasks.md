@@ -24,4 +24,6 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate prepare-a-worktree-once-per-lock --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate prepare-a-worktree-once-per-lock --strict`.
+  {no-behavior: gate runs; no logic}
+  Note (2026-11-05): after merging local `main` again (b76d18fb), `mix precommit` passes, and `openspec validate prepare-a-worktree-once-per-lock --strict` prints that the change is valid.
