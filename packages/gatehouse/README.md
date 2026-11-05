@@ -51,7 +51,7 @@ Three built-in steps read a section of their own and check nothing without it:
 | --- | --- |
 | `mix gatehouse.run GATE` | runs a gate's steps |
 | `mix gatehouse.fix` | runs the fixes of the steps that failed |
-| `mix gatehouse.table` | writes or checks the gate table in a doc |
+| `mix gatehouse.table` | writes the gate table to `_build/docs/` and fails on a step with no fix; `mix gatehouse.brief --gates` prints it |
 | `mix gatehouse.affected` | runs the tests whose source closure a diff reaches |
 | `mix gatehouse.lanes` | runs test lanes side by side |
 | `mix gatehouse.heavy` | runs a command as the machine's one heavy run |
@@ -66,4 +66,4 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.registries` | fails on a queue, config key, env var or test subject declared and unused, or used and undeclared |
 | `mix gatehouse.graph` | checks the graph's edges against layers, contexts and baseline |
 | `mix gatehouse.brief` | prints what an agent needs to edit one context |
-| `mix gatehouse.codemap` | writes or checks the codemap's package and context table |
+| `mix gatehouse.codemap` | writes the codemap's package and context tables to `_build/docs/`; `mix gatehouse.brief --codemap` prints them |

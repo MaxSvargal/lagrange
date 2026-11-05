@@ -138,7 +138,7 @@ defmodule Gatehouse.ComplexityTest do
   @tag :tmp_dir
   test "a write lowers a row to the measure plus its entry's headroom", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/big.ex", module("Big", 410))
-    put(dir, "packages/p/complexity.ceiling", "modules_over_400 5\n")
+    put(dir, "packages/p/complexity.ceiling", "modules_over_400 6\n")
 
     put(dir, ".gatehouse.exs", """
     [bookkeeping: [ratchets: [{"**/complexity.ceiling", owner: "@ana", headroom: 2}]]]

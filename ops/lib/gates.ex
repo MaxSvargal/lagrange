@@ -166,7 +166,7 @@ defmodule Ops.Gates do
       spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
         fix:
           {:edit,
-           "each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows"}
+           "each spec printed above only if you want it shorter; a row file named no longer read: delete it"}
       ),
       spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
         fix: {:run, "mix gatehouse.openspec.archive_index --write"}
@@ -200,7 +200,7 @@ defmodule Ops.Gates do
       %Step{
         name: "gates.check",
         run: task("gates.check"),
-        fix: {:run, "mix gates.check --write"}
+        fix: {:edit, "the step printed above: give it a `fix:` in `ops/lib/gates.ex`"}
       },
       %Step{
         name: "docs.rules",
@@ -218,6 +218,16 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
+      ),
+      spec_check("bookkeeping.raises", Gatehouse.Bookkeeping.Raises,
+        fix:
+          {:edit,
+           "each row printed above: end it with `# change: <id>` naming the change whose design decided it, or keep its base value"}
+      ),
+      spec_check("raise decided", Gatehouse.OpenSpec.RaiseDecided,
+        fix:
+          {:edit,
+           "each row printed above: name the raised file or key in that change's design.md, or keep the row at its base value"}
       )
     ]
   end
@@ -334,15 +344,6 @@ defmodule Ops.Gates do
         run: task("gatehouse.quarantine", ["--check"]),
         fix: {:edit, "fix the test above, drop its tag"}
       ),
-      %{
-        Gatehouse.Steps.step(:codemap)
-        | paths: [
-            "docs/agents/codemap.md",
-            "packages/*/mix.exs",
-            "ops/layers.exs",
-            "packages/gatehouse/lib/gatehouse/codemap.ex"
-          ]
-      },
       step(
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",

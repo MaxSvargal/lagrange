@@ -271,8 +271,6 @@ Components in an admin app built on `lagrange_admin_kit`:
   rather than guarding its own events.
 ## Gates
 
-The tiers, each step's place and the ratchets: [`gates.md`](gates.md). A
-`*.ceiling` or `ops/baselines/*.tsv` row is a measured number; an overflow
-only reports (`testing/FR-059`). Lower a falling row with the `--write` task
-`.gatehouse.exs` names; a raise needs no trailer.
+The tiers, each step's place and the ratchets: [`gates.md`](gates.md). Every
+limit row, its band and owner: `mix gatehouse.limits` (`testing/FR-059`).
 

@@ -14,12 +14,10 @@ test-only Gatehouse.Bookkeeping.render/1
 test-only Gatehouse.DocRules.byte_ceilings/1
 test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.check/2
-test-only Gatehouse.DocRules.guard/3
-test-only Gatehouse.DocRules.recorded_count/1
 test-only Gatehouse.DocRules.rules/1
 test-only Gatehouse.PackageSurface.check/3
 test-only Gatehouse.PackageSurface.unused/2
 test-only Gatehouse.PackageSurface.unused_options/2
 test-only Gatehouse.Tests.Quarantine.exclude/0
-env lib/gatehouse/source_cache.ex 1
 env lib/gatehouse/base.ex 2
+env lib/gatehouse/source_cache.ex 1

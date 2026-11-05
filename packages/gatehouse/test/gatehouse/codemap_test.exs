@@ -1,5 +1,5 @@
 defmodule Gatehouse.CodemapTest do
-  @moduledoc "`mix gatehouse.codemap`: the codemap's table, generated from declarations."
+  @moduledoc "`mix gatehouse.codemap` and `mix gatehouse.brief --codemap`: the codemap's tables, generated from declarations."
   use ExUnit.Case, async: true
 
   alias Gatehouse.Codemap
@@ -34,8 +34,7 @@ defmodule Gatehouse.CodemapTest do
         \"\"\"
       end
       """,
-      "docs/codemap.md" =>
-        "# Codemap\n\nProse.\n\n<!-- codemap:start -->\n<!-- codemap:end -->\n\nMore prose.\n"
+      "docs/codemap.md" => "# Codemap\n\nProse.\n\nMore prose.\n"
     }
 
     for {path, text} <- files do
@@ -58,6 +57,12 @@ defmodule Gatehouse.CodemapTest do
     File.write!(Path.join(root, file), "defmodule X do\n  @moduledoc #{inspect(doc)}\nend\n")
   end
 
+  defp brief(root) do
+    Gatehouse.Brief.main(["--codemap"], root)
+    assert_received {:mix_shell, :info, [text]}
+    text
+  end
+
   @tag scenario: "testing/FR-301/S1"
   test "testing/FR-301/S1 a new context appears in the map with path, layer and first moduledoc sentence",
        %{root: root, doc: doc} do
@@ -68,8 +73,7 @@ defmodule Gatehouse.CodemapTest do
       "Charges an order. Then refunds."
     )
 
-    Codemap.main(["--write"], root)
-    text = File.read!(doc)
+    text = brief(root)
 
     assert text =~ "| `Billing` | `apps/shop/lib/shop/billing.ex` | l1 | Charges an order. |\n"
 
@@ -79,25 +83,31 @@ defmodule Gatehouse.CodemapTest do
     assert text =~ "| `Shop` | `apps/shop/lib/shop` | l3 | The shop. |\n"
     assert text =~ "| `Storefront` |  | l3 |  |\n"
     assert text =~ "| `kit` | library | A kit for shops: carts and prices. |\n"
-    assert String.starts_with?(text, "# Codemap\n\nProse.\n\n<!-- codemap:start -->\n| Package |")
-    assert String.ends_with?(text, "<!-- codemap:end -->\n\nMore prose.\n")
-    assert Codemap.main([], root) == :ok
+    assert String.starts_with?(text, "| Package |")
+
+    Codemap.main([], root)
+    assert File.read!(Path.join(root, "_build/docs/codemap.md")) == text
+    assert File.read!(doc) == "# Codemap\n\nProse.\n\nMore prose.\n"
   end
 
   @tag scenario: "testing/FR-301/S2"
-  test "testing/FR-301/S2 a context renamed without --write is reported as a stale row",
-       %{root: root} do
-    Codemap.main(["--write"], root)
+  test "testing/FR-301/S2 a committed copy of the table is reported and the brief shows the new name",
+       %{root: root, doc: doc} do
+    File.write!(doc, "# Codemap\n\n<!-- codemap:start -->\n#{brief(root)}<!-- codemap:end -->\n")
     contexts = Path.join(root, "contexts.exs")
     File.write!(contexts, String.replace(File.read!(contexts), ~s("Catalog"), ~s("Products")))
 
-    error = assert_raise Mix.Error, fn -> Codemap.main([], root) end
-    assert error.message =~ "stale row: | `Catalog` | `apps/shop/lib/shop/catalog` | l1 |"
-    assert error.message =~ "missing row: | `Products` |"
-    assert error.message =~ "Fix: run `mix gatehouse.codemap --write`"
+    assert [problem] = Gatehouse.DocRules.markers([{"docs/codemap.md", File.read!(doc)}])
+    assert problem =~ "docs/codemap.md:3: holds the generated `codemap:start` marker"
+    assert problem =~ "`mix gatehouse.brief --codemap` prints it"
+
+    text = brief(root)
+    assert text =~ "| `Products` |"
+    refute text =~ "| `Catalog` |"
   end
 
   @tag subject: "Gatehouse.Codemap.rows/1/context-module-inside-its-directory"
+
   test "a context module kept at <dir>/<dir>.ex fills the row, after <dir>.ex",
        %{root: root} do
     for {file, doc} <- [
@@ -112,15 +122,6 @@ defmodule Gatehouse.CodemapTest do
     assert %{path: "apps/shop/lib/shop/catalog", text: "Lists products."} = contexts["Catalog"]
 
     assert contexts["Orders"].text =~ "Orders placed by a customer and priced"
-  end
-
-  @tag subject: "Gatehouse.Codemap.check/3/no-region-names-markers"
-  test "a doc with no region is told the markers", %{root: root, doc: doc} do
-    File.write!(doc, "# Codemap\n")
-    error = assert_raise Mix.Error, fn -> Codemap.main([], root) end
-
-    assert error.message =~
-             "docs/codemap.md has no <!-- codemap:start --> ... <!-- codemap:end --> region"
   end
 
   @tag subject: "Gatehouse.Codemap.rows/1/no-brief-section-packages-only"

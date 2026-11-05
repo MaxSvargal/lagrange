@@ -17,7 +17,6 @@ defmodule Gatehouse.Maintain do
     {"ceilings",
      run: ["mix gatehouse.complexity --write", "mix gatehouse.surface --write"], keep: :lowering},
     {"deps.update", run: ["mix deps.update --all", "mix deps.unlock --unused"]},
-    {"codemap", run: ["mix gatehouse.codemap --write"]},
     {"unused surface", run: ["mix gatehouse.surface --write"], keep: :report},
     {"registries", run: ["mix gatehouse.registries"], keep: :report},
     {"dead functions", keep: :deletions}

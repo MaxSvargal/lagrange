@@ -10,6 +10,8 @@ defmodule Mix.Tasks.Gatehouse.Brief do
 
       mix gatehouse.brief Webhooks
       mix gatehouse.brief Shop.Webhooks --json
+      mix gatehouse.brief --gates       # the gate table
+      mix gatehouse.brief --codemap     # the codemap's package and context tables
   """
 
   use Mix.Task

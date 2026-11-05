@@ -101,10 +101,11 @@ defmodule Gatehouse.Steps do
   def step(:codemap) do
     %Step{
       name: "codemap",
-      checks: "the codemap's table matches the packages and contexts (`testing/FR-301`)",
+      checks:
+        "the codemap's tables generate from the packages and contexts into `_build/docs/` (`testing/FR-301`)",
       command: "gatehouse.codemap",
       run: task("gatehouse.codemap"),
-      fix: {:run, "mix gatehouse.codemap --write"}
+      fix: {:edit, "the `mix.exs` or `@moduledoc` the error above names"}
     }
   end
 

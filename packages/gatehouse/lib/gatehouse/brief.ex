@@ -10,7 +10,8 @@ defmodule Gatehouse.Brief do
   `brief:` in `.gatehouse.exs` names `trees:`, each `{app, lib}` an app
   directory and the lib directory holding its contexts, and `tests:`, the
   test directory under each app. `contexts:` and `namespace:` default to the
-  `graph:` section's. It writes no file.
+  `graph:` section's. It writes no file. `--gates` and `--codemap` print the
+  gate table and the codemap's tables instead (`testing/FR-1039`).
   """
 
   alias Gatehouse.Graph.Contexts
@@ -394,15 +395,24 @@ defmodule Gatehouse.Brief do
   """
   @spec main([String.t()], Path.t()) :: :ok
   def main(argv, root \\ Gatehouse.Config.root()) do
-    {opts, args} = OptionParser.parse!(argv, strict: [json: :boolean])
+    {opts, args} =
+      OptionParser.parse!(argv, strict: [json: :boolean, gates: :boolean, codemap: :boolean])
 
+    cond do
+      opts[:gates] -> Mix.shell().info(Gatehouse.Table.text(Gatehouse.Config.read(root)))
+      opts[:codemap] -> Mix.shell().info(Gatehouse.Codemap.text(root))
+      true -> context(args, opts, root)
+    end
+  end
+
+  defp context(args, opts, root) do
     with [name] <- args,
          {:ok, settings} <- settings(root),
          {:ok, brief} <- brief(name, settings) do
       Mix.shell().info(if opts[:json], do: to_json(brief), else: to_text(brief, settings))
     else
       {:error, names} -> Mix.raise(error(names, root))
-      _args -> Mix.raise("usage: mix gatehouse.brief <Context> [--json]")
+      _args -> Mix.raise("usage: mix gatehouse.brief <Context> [--json] | --gates | --codemap")
     end
   end
 

@@ -1,8 +1,9 @@
+# protects: verification/FR-048 FR-056 FR-1001, testing/FR-059/S3 FR-303 FR-930 - the agent docs' rules and byte rows
 defmodule Gatehouse.DocRulesTest do
   use ExUnit.Case, async: true
 
-  alias Gatehouse.DocRules
-  alias Gatehouse.Fixture
+  alias Gatehouse.{DocRules, Fixture, GitFixture}
+  alias Gatehouse.DocRules.Limits
 
   @testing "docs/testing.md"
 
@@ -113,41 +114,93 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.citation("Do not. (see the docs)") == nil
   end
 
-  test "a dropped rule is reported until the count changes, printing both numbers", %{
-    root: root
-  } do
-    docs = DocRules.docs(root)
-    recorded = DocRules.recorded_count(root)
-    assert DocRules.guard(docs, recorded) == []
+  @tag scenario: "verification/FR-056/S1"
+  test "a dropped rule reads no rules.count and prints no number of rules", %{root: root} do
+    {path, text} = List.keyfind(DocRules.docs(root), @testing, 0)
 
-    {path, text} = List.keyfind(docs, @testing, 0)
-    [rule | _] = DocRules.rules(text)
+    File.write!(
+      Path.join(root, path),
+      String.replace(text, "A test must name its scenario. (check: test/a_test.exs)\n", "")
+    )
 
-    dropped =
-      text
-      |> String.split("\n")
-      |> Enum.with_index(1)
-      |> Enum.reject(fn {_, n} -> n in rule.line..rule.last end)
-      |> Enum.map_join("\n", &elem(&1, 0))
+    File.rm!(Path.join(root, "docs/rules.count"))
 
-    docs = List.keyreplace(docs, path, 0, {path, dropped})
+    DocRules.main([], root)
+    assert_received {:mix_shell, :info, [line]}
+    assert line == "doc_rules: every rule names its check; 1 unenforced (ceiling 1)"
+  end
 
-    assert [problem] = DocRules.guard(docs, recorded, "docs/rules.count")
-    assert problem =~ "#{recorded - 1} rules counted, #{recorded} recorded in docs/rules.count"
-    assert DocRules.guard(docs, recorded - 1) == []
+  describe "byte rows against a base" do
+    @describetag :tmp_dir
+
+    import Gatehouse.DocsRepo, only: [sized: 1]
+
+    defp docs_repo!(dir, files, docs \\ ""), do: Gatehouse.DocsRepo.lane!(dir, files, docs)
+
+    @tag scenario: "verification/FR-056/S2"
+    test "a file the diff grows past its row is reported and passes", %{tmp_dir: dir} do
+      docs_repo!(dir, %{
+        "docs/conventions.md" => sized(100),
+        "docs/bytes.ceiling" => "CLAUDE.md 600\ndocs/conventions.md 120\n"
+      })
+
+      GitFixture.put!(dir, "docs/conventions.md", sized(200))
+
+      assert {:warned, text} = DocRules.main([], dir)
+      assert text == "docs/conventions.md: 200 bytes, over its row of 120 in docs/bytes.ceiling"
+    end
+
+    @tag scenario: "verification/FR-056/S3"
+    test "a new file is reported and passes", %{tmp_dir: dir} do
+      docs_repo!(dir, %{"docs/bytes.ceiling" => "CLAUDE.md 600\n"})
+      GitFixture.put!(dir, "docs/new-topic.md", sized(40))
+
+      assert {:warned, "docs/new-topic.md: 40 bytes and no row in docs/bytes.ceiling"} =
+               DocRules.main([], dir)
+    end
+
+    @tag scenario: "verification/FR-056/S4"
+    test "write only lowers, and only past two bands", %{tmp_dir: dir} do
+      docs_repo!(dir, %{
+        "docs/a.md" => sized(9000),
+        "docs/b.md" => sized(10_000),
+        "docs/c.md" => sized(12_000),
+        "docs/bytes.ceiling" =>
+          "CLAUDE.md 600\ndocs/a.md 11000\ndocs/b.md 11000\ndocs/c.md 11000\n"
+      })
+
+      DocRules.main(["--write"], dir)
+
+      assert File.read!(Path.join(dir, "docs/bytes.ceiling")) ==
+               "CLAUDE.md 600\ndocs/a.md 9900\ndocs/b.md 11000\ndocs/c.md 11000\n"
+    end
+
+    @tag scenario: "verification/FR-056/S5"
+    test "a cold doc has no row and is never reported", %{tmp_dir: dir} do
+      docs_repo!(
+        dir,
+        %{"docs/measurements/2026.md" => sized(100), "docs/bytes.ceiling" => "CLAUDE.md 600\n"},
+        ~S|, cold: ["docs/measurements/*.md"]|
+      )
+
+      GitFixture.put!(dir, "docs/measurements/2026.md", sized(20_100))
+
+      assert DocRules.main(["--write"], dir) == :ok
+      assert File.read!(Path.join(dir, "docs/bytes.ceiling")) == "CLAUDE.md 600\n"
+    end
   end
 
   test "a file over its row or with no row is reported", %{root: root} do
     ceilings = DocRules.byte_ceilings(root)
-    assert DocRules.byte_notes(DocRules.docs(root), ceilings) == []
+    assert Limits.check(DocRules.docs(root), ceilings, "the byte ceiling").notes == []
 
     grown = with_paragraph(DocRules.docs(root), @testing, String.duplicate("Prose. ", 40))
     size = byte_size(elem(List.keyfind(grown, @testing, 0), 1))
-    assert [note] = DocRules.byte_notes(grown, ceilings, "docs/bytes.ceiling")
+    assert [note] = Limits.check(grown, ceilings, "docs/bytes.ceiling").notes
     assert note =~ "#{@testing}: #{size} bytes, over its row of 200 in docs/bytes.ceiling"
 
     added = DocRules.docs(root) ++ [{"docs/new.md", "# New\n"}]
-    assert [note] = DocRules.byte_notes(added, ceilings, "docs/bytes.ceiling")
+    assert [note] = Limits.check(added, ceilings, "docs/bytes.ceiling").notes
     assert note =~ "docs/new.md: 6 bytes and no row in docs/bytes.ceiling"
   end
 

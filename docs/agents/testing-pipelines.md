@@ -172,7 +172,7 @@ growth shows.
 
 **`untested`.** An action with no examples states why. The reasons are
 counted against the package's `untested.ceiling`; a ceiling falls freely and
-rises only by a committed edit.
+rises by `# change: <id>`.
 
 **Axonn's gates.**
 

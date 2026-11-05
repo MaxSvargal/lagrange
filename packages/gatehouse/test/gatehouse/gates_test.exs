@@ -171,9 +171,8 @@ defmodule Gatehouse.GatesTest do
     lists = lists()
     fixless = %{pass("lint.new") | fix: nil}
     lists = Map.update!(lists, :precommit, &(&1 ++ [fixless]))
-    doc = "<!-- gates:start -->\n<!-- gates:end -->\n" |> Gatehouse.Table.write_region(lists)
 
-    assert {:error, problems} = Gatehouse.Table.check(lists, doc)
+    assert {:error, problems} = Gatehouse.Table.check(lists)
     assert "precommit step `lint.new` declares no fix" in problems
   end
 
@@ -252,15 +251,23 @@ defmodule Gatehouse.GatesTest do
   end
 
   @tag subject: "Gatehouse.Gates/verification-fr-046-s1-step"
-  test "verification/FR-046/S1 a step added without regenerating the table fails, named" do
+  test "verification/FR-046/S1 an added step without a table row fails" do
+    fixless = %{pass("lint.new") | fix: {:edit, " "}}
+    added = Map.update!(lists(), :precommit, &(&1 ++ [fixless]))
+
+    assert {:error, ["precommit step `lint.new` declares no fix"]} = Gatehouse.Table.check(added)
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-046-s3-step"
+  test "verification/FR-046/S3 an added step is in the table with nothing to regenerate" do
     lists = lists()
-    doc = Gatehouse.Table.write_region("<!-- gates:start -->\n<!-- gates:end -->\n", lists)
-    assert Gatehouse.Table.check(lists, doc) == :ok
+    assert Gatehouse.Table.check(lists) == :ok
+    refute Gatehouse.Table.table(lists) =~ "lint.new"
 
     added = Map.update!(lists, :precommit, &(&1 ++ [pass("lint.new")]))
 
-    assert {:error, [problem]} = Gatehouse.Table.check(added, doc)
-    assert problem =~ "lint.new"
+    assert Gatehouse.Table.check(added) == :ok
+    assert Gatehouse.Table.table(added) =~ "| `lint.new` |"
   end
 
   @tag subject: "Gatehouse.Gates/result-s-fix-text"

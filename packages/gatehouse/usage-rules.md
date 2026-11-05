@@ -69,16 +69,17 @@
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
   under either section is a file or the declaration itself.
-- `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
-  and dead-function updates as one commit per step on a new local branch
+- `mix lagrange.maintain` proposes ratchet, in-range dependency and
+  dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
   `--json` prints the summary. Gatehouse ships no schedule: the product picks
   when to run it (a local scheduled task, a cloud routine or a CI job) and
   names its steps under `maintain: [steps:, gate:, fix:]`. A `mix deps.*`
   step is left out while `deps` or `_build` is a symlink: give the checkout
   its own copy.
-- `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
-  package's `mix.exs` description or a context's `@moduledoc`, not the row.
+- `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
+  gate tables, generated on demand and never committed; edit a package's
+  `mix.exs` description or a context's `@moduledoc`, not a row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix
   deps.audit` (add `mix_audit`), and fails on a finding `deps.accepted` does
   not name. Clear an advisory with an in-range `mix deps.update`; accept one

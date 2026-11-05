@@ -834,7 +834,6 @@ testing/FR-055/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-055/S5  # owner: @maxsvargal until: 2027-01-29
 testing/FR-057/S4  # owner: @maxsvargal until: 2027-01-29
 testing/FR-059/S3  # owner: @maxsvargal until: 2027-01-29
-testing/FR-059/S5  # owner: @maxsvargal until: 2027-01-29
 testing/FR-067/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-068/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-077/S1  # owner: @maxsvargal until: 2027-01-29
@@ -892,10 +891,6 @@ verification/FR-051/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S1  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S3  # owner: @maxsvargal until: 2027-01-26
-verification/FR-056/S1  # owner: @maxsvargal until: 2027-01-26
-verification/FR-056/S2  # owner: @maxsvargal until: 2027-01-26
-verification/FR-056/S3  # owner: @maxsvargal until: 2027-01-26
-verification/FR-056/S4  # owner: @maxsvargal until: 2027-01-26
 verification/FR-058/S1  # owner: @maxsvargal until: 2027-01-26
 verification/FR-058/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-058/S3  # owner: @maxsvargal until: 2027-01-26
@@ -986,7 +981,6 @@ testing/FR-026/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S3  # owner: @maxsvargal until: 2027-01-29
-testing/FR-053/S4  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S5  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S6  # owner: @maxsvargal until: 2027-01-29
 testing/FR-053/S7  # owner: @maxsvargal until: 2027-01-29
