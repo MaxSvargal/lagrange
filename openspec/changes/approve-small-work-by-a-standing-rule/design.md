@@ -16,9 +16,11 @@ loop stop that rule when its record turns bad.
 - **The hard list is not configurable.** Only the maintenance shape is
   coverable: specifications and contracts are what a person owns, and
   `critical` and `coupled` work is where a wrong change costs most. At
-  the finish the diff may not touch the principles, `.gatehouse.exs`, a
-  migration or a ceiling: those are the gates, and a rule that could
-  loosen its own gate would approve anything. A product that wants more
+  the finish the diff may not touch the principles, `.gatehouse.exs` or a
+  migration, and may not raise a ceiling: those are the gates, and a rule
+  that could loosen its own gate would approve anything. Lowering a
+  ceiling tightens a gate, so a rule may lower one; no standing rule may
+  raise one. A product that wants more
   writes a principle amendment, not a rule.
 - **Two checks, before and after the code.** A draft says what it
   intends; only the diff says what it did. The finish check uses numbers
