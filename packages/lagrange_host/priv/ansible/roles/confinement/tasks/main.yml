@@ -21,8 +21,8 @@
   ansible.builtin.import_tasks: rootless_sandbox.yml
   tags: [rootless_sandbox]
 
-- name: The guests' ids and drop-ins, named in the owner's inventory
-  ansible.builtin.import_tasks: guests.yml
+- name: Each other tenant's ids and drop-ins
+  ansible.builtin.import_tasks: tenants.yml
   tags: [rootless_sandbox]
 
 - name: Swap and the memory budget

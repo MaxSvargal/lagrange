@@ -24,10 +24,10 @@
         - name: Each guest's accounts
           ansible.builtin.include_role:
             name: accounts
-            tasks_from: guest_accounts.yml
+            tasks_from: tenant_accounts.yml
           loop: "{{ lagrange_host_guests }}"
           loop_control:
-            loop_var: lagrange_guest
+            loop_var: lagrange_tenant
 
         - name: The toolchain, which installs and holds mise
           ansible.builtin.import_role:
@@ -41,7 +41,7 @@
         - name: Each guest's ids and drop-ins
           ansible.builtin.include_role:
             name: confinement
-            tasks_from: guests.yml
+            tasks_from: tenants.yml
 
         - name: The firewall
           ansible.builtin.include_role:

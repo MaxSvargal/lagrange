@@ -5,6 +5,8 @@ lagrange_accounts:
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_host_guests: []
+# The rows an owner's inventory names stand in for the allocated rows until allocation.yml is generated.
+lagrange_host_allocation: "{{ [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 lagrange_nft_conf: /etc/nftables.conf
 lagrange_nft_source: "{{ role_path }}/templates/nftables.conf.j2"
 lagrange_nft_deadman: "{{ lagrange_product }}-nft-deadman"
