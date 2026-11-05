@@ -20,6 +20,15 @@ defmodule Gatehouse.PackageSurface.ApiTest do
 
   defp rows!(root), do: Api.rows(root)
 
+  defp covered!(root, rows),
+    do:
+      write(root, "lib/mix/tasks/pkg.upgrade.ex", """
+      defmodule Mix.Tasks.Pkg.Upgrade do
+        @moduledoc "Upgrades."
+        def steps, do: [{"abc123", &Function.identity/1, covers: #{inspect(rows)}}]
+      end
+      """)
+
   defp runner(funs) do
     """
     defmodule Pkg.Runner do
@@ -75,6 +84,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     previous = rows!(root)
 
     write(root, "lib/pkg/runner.ex", runner("  def stop, do: :ok"))
+    covered!(root, ["fun Pkg.Runner.run/1"])
     snapshot!(root)
 
     write(
@@ -107,6 +117,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     assert "callback Pkg.Dsl.handle/1" in previous
 
     write(root, "lib/pkg/dsl.ex", dsl("attempts"))
+    covered!(root, ["dsl Pkg.Dsl option steps.step.retries"])
     snapshot!(root)
 
     assert rows!(root) -- previous == ["dsl Pkg.Dsl option steps.step.attempts"]
@@ -128,7 +139,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
 
     File.rm!(Path.join(from, "lib/pkg/runner.ex"))
     snapshot!(from)
-    assert [_module, _fun] = Api.problems(from, previous)
+    assert [_module, _fun, _module_early, _fun_early] = Api.problems(from, previous)
 
     write(to, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
     snapshot!(to)
@@ -144,6 +155,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     previous = rows!(pkg)
 
     File.rm!(Path.join(pkg, "lib/pkg/runner.ex"))
+    covered!(pkg, previous)
     snapshot!(pkg)
 
     glob =

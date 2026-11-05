@@ -127,3 +127,5 @@ module LagrangeGen.Seeds
 module LagrangeGen.TestHygiene
 module LagrangeGen.TestHygiene.Check
 module LagrangeGen.Traits
+module Mix.Tasks.Lagrange.Upgrade
+task lagrange.upgrade

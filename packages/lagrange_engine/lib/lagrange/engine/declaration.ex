@@ -413,6 +413,29 @@ defmodule Lagrange.Engine.Declaration do
       action(:stop, label: "Stop", style: :danger, inputs: [], effect: :cancel)
     end
 
+    gate :bound_spent do
+      label("Ran out of attempts to get it right - waiting for you")
+
+      description("""
+      A flow that declares `on_bound: :park` spent its verification bound
+      (`engine/FR-561`). Nothing failed: the gate carries the last verdict,
+      and trying again resumes the step with a fresh bound. It waits on a
+      person and does not expire.
+      """)
+
+      as(:buttons)
+      expires?(false)
+
+      action(:try_again,
+        label: "Try again",
+        style: :primary,
+        inputs: [],
+        effect: {:reruns, :origin}
+      )
+
+      action(:stop, label: "Stop", style: :danger, inputs: [], effect: :cancel)
+    end
+
     gate :budget_reached do
       label("This run paused at a credit limit — waiting for you")
 

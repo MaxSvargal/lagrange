@@ -6,8 +6,8 @@ defmodule Gatehouse.Graph.SurfaceTest do
 
   @moduletag :tmp_dir
 
-  @runner "defmodule Pkg.Runner do\n  @moduledoc \"Runs.\"\n  def run(a), do: a\nend\n"
-  @case "if Mix.env() == :test do\n  defmodule Pkg.Case do\n    @moduledoc \"A case.\"\n    def start, do: :ok\n  end\nend\n"
+  @runner "defmodule Pkg.Runner do\n  @moduledoc \"Runs.\"\n  @moduledoc tier: :public\n  def run(a), do: a\nend\n"
+  @case "if Mix.env() == :test do\n  defmodule Pkg.Case do\n    @moduledoc \"A case.\"\n    @moduledoc tier: :public\n    def start, do: :ok\n  end\nend\n"
 
   defp write(root, rel, body) do
     path = Path.join(root, rel)
@@ -39,7 +39,7 @@ defmodule Gatehouse.Graph.SurfaceTest do
     assert Surface.defined([pkg]) == MapSet.new([Pkg.Case, Pkg.Runner])
 
     snapshot!(pkg, :api)
-    assert [_module, _fun] = Api.problems(pkg, previous)
+    assert [_module, _fun, _module_early, _fun_early] = Api.problems(pkg, previous)
 
     snapshot!(pkg, :test_kit)
     assert Api.problems(pkg, previous) == []

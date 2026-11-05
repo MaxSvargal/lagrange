@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: in-progress
 level: structure
 depends_on: [state-the-public-surface]
 blast_radius: coupled

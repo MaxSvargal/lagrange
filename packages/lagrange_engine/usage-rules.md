@@ -24,6 +24,18 @@ and behaviours, and the engine that runs them.
 - A model option (`subjects`, `grants`, `sections`, ...) is declared in the
   `model` section's `role_options` under its concern (`tools:`,
   `escalation:`, `prompt:`, `watch:`), never flat and never on the role.
+- A spent verification bound fails the run `:verification_exhausted`.
+  Declare `on_bound(:park)` when a person should decide instead: the run
+  waits on the engine's `:bound_spent` gate with the last verdict, and
+  `:try_again` reruns the step with a fresh bound. Never catch the failure
+  and start a new run: it loses the step's session and the verdict.
+- What a tenant may set is declared in the flow's `settings` section:
+  `setting :threshold, :decimal, default: 0` or
+  `choice :route, [:single, :two_level], default: :single`. A variant is a
+  coded step a `branch` picks from the choice; never store an edge as data.
+- A tenant's values are written with `Lagrange.Engine.write_flow_settings/3`
+  under the flow's `settings policy:` check; a flow naming none is written
+  by operators only. Never pass settings as run input.
 - Hook modules must not read the pipeline at compile time: the verifiers
   load them.
 - Never delete a role, stage or artifact type that runs have recorded:
@@ -51,6 +63,19 @@ DSL state directly.
 `Lagrange.Engine.Flow.status/2` answers a flow run's state and its steps
 under the caller's `scope:`; each step names who acted (`actor_ref`) and,
 for an action step, the resource and action it ran (`action_ref`).
+
+Admit a run for a record with `subject: {resource, primary_key}` on
+`Lagrange.Engine.Flow.Runner.start/3`; the caller's scope must read the
+record. `Lagrange.Engine.Flow.runs_for/2` answers that record's runs,
+newest first, under the caller's `scope:`, and each event of such a run
+carries `subject_resource` and `subject_id`.
+
+React to a run ending with a listener on `Lagrange.Engine.Signals`
+(`run_completed`, `run_failed`, `run_cancelled`, `run_expired`) in
+`signals_in`, never with an engine PubSub subscription or a poll. The run
+emits in the transaction that ends it, under its tenant: deliver with
+`{AshOban.Signals, queue: ...}` and a `Lagrange.Outbox.Listener` body for
+work after the commit, inline for work that must commit with the end.
 
 ## Test fixtures
 

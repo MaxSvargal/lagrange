@@ -533,7 +533,7 @@ defmodule Lagrange.Engine.Gates do
     with {:ok, run} <- fetch_run(gate.run_id, opts),
          {:ok, run} <- resumed(run, %{current_stage: role}, opts),
          {:ok, _event} <- emit_decided(gate, resumed_at(role, pass), opts),
-         {:ok, _job} <- enqueue(run, {role, pass}, origin_stage, decision, opts) do
+         {:ok, _job} <- enqueue(run, gate, {role, pass}, origin_stage, decision, opts) do
       {:ok, run}
     end
   end
@@ -611,10 +611,11 @@ defmodule Lagrange.Engine.Gates do
   # Prior stages' outputs stay intact: `Pipeline.handoff_input/2` is the call
   # an ordinary handoff makes, and the decision rides alongside it, so a
   # replayed job resumes with the same input.
-  defp enqueue(run, {role, pass}, origin_stage, decision, opts) do
+  defp enqueue(run, gate, {role, pass}, origin_stage, decision, opts) do
     input =
       run
       |> Pipeline.handoff_input(origin_stage)
+      |> Pipeline.fresh_bound(gate)
       |> Map.put("gate_decision", decision)
       |> Map.put("resumed_from_gate", true)
       |> resumed_input(run, decision)

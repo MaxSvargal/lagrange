@@ -15,3 +15,7 @@ module LagrangeAi.Chat
 module LagrangeAi.Fake
 module LagrangeAi.Gateway
 module LagrangeAi.Limiter
+module Mix.Tasks.LagrangeAi.Install.Assistant
+module Mix.Tasks.LagrangeAi.Install.Chat
+task lagrange_ai.install.assistant
+task lagrange_ai.install.chat

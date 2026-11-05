@@ -297,6 +297,22 @@ defmodule Lagrange.Engine.Run do
       public?(true)
     end
 
+    # `engine/FR-553`: the flow's settings the run was admitted with, as the
+    # flow's schema dumps them, and the tenant row's version, `nil` when only
+    # code defaults applied. Pinned by `Run.Changes.PinSettings`; no step
+    # reads the row after admission.
+    attribute :settings, :map do
+      allow_nil?(false)
+      public?(true)
+      writable?(false)
+      default(%{})
+    end
+
+    attribute :settings_version, :integer do
+      public?(true)
+      writable?(false)
+    end
+
     attribute :holds_tenant_slot?, :boolean do
       allow_nil?(false)
       public?(true)

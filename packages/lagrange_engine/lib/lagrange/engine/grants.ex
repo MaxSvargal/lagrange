@@ -1,5 +1,5 @@
 defmodule Lagrange.Engine.Grants do
-  @moduledoc "A role's grant of platform tools, through the harness port (`agents/FR-429`, `engine/FR-441`)."
+  @moduledoc "A role's grant of platform tools, through the harness port (`engine/FR-428`, `engine/FR-441`)."
   @moduledoc tier: :internal
 
   alias Lagrange.Engine.Harness

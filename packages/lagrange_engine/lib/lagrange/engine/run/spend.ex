@@ -1,5 +1,5 @@
 defmodule Lagrange.Engine.Run.Spend do
-  @moduledoc "The run's budget: reserving, settling, correcting and raising it (`agents/FR-542`)."
+  @moduledoc "The run's budget: reserving, settling, correcting and raising it (`engine/FR-435`)."
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
     of: Ash.Resource

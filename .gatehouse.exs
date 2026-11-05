@@ -211,6 +211,7 @@
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
-    cited: "ops/baselines/cited_ids.tsv"
+    cited: "ops/baselines/cited_ids.tsv",
+    proposed_contract: "proposed/contract.yaml"
   ]
 ]

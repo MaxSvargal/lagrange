@@ -1,4 +1,5 @@
 defmodule Gatehouse.PackageSurface.Api do
+  @window_doc 30
   @flip {"state-the-public-surface", ~D[2026-12-05]}
 
   @moduledoc """
@@ -14,8 +15,13 @@ defmodule Gatehouse.PackageSurface.Api do
   drops a row the snapshot at `HEAD` held unless the first `##` version of
   the package's `CHANGELOG.md` names it under `### Breaking`. A row another
   listing under the same `packages/` directory now holds has moved, not dropped.
+  A dropped row also needs notice (`platform/FR-101`): an upgrader of a
+  package beside it lists the row under `covers:`, or the source at the last
+  commit #{@window_doc} days before today deprecates it.
   Until #{Date.to_iso8601(elem(@flip, 1))}, one `<package>/*` entry naming
-  `#{elem(@flip, 0)}` names every row (`platform/FR-088`).
+  `#{elem(@flip, 0)}` names the rows the commit adding it dropped, or every
+  row while that commit is the one being made (`platform/FR-088`,
+  `platform/FR-156`).
   """
 
   alias Gatehouse.Graph.References
@@ -34,6 +40,7 @@ defmodule Gatehouse.PackageSurface.Api do
     }
   }
   @changelog "CHANGELOG.md"
+  @window @window_doc
   @nameable [:public, :extension]
   @section [:Spark, :Dsl, :Section]
   @entity [:Spark, :Dsl, :Entity]
@@ -72,7 +79,7 @@ defmodule Gatehouse.PackageSurface.Api do
       for path <- files,
           ast = PackageSurface.parse(path),
           ast != nil,
-          {module, row} <- callbacks(ast, []) ++ dsl(ast),
+          {module, row} <- callbacks(ast, []) ++ dsl(ast) ++ declared(ast, []),
           String.starts_with?(row, "dsl ") or nameable?.(module),
           do: row
 
@@ -101,7 +108,11 @@ defmodule Gatehouse.PackageSurface.Api do
       if previous == :head, do: at_head(package_root, snapshot, committed), else: previous
 
     breaking = breaking(package_root)
-    flip? = flip?(breaking, Path.basename(package_root), today)
+
+    flipped =
+      if flip?(breaking, Path.basename(package_root), today),
+        do: flipped(package_root, snapshot, previous -- committed),
+        else: MapSet.new()
 
     stale =
       if committed == current,
@@ -122,14 +133,86 @@ defmodule Gatehouse.PackageSurface.Api do
 
     unnamed =
       for row <- previous -- committed,
-          not flip?,
+          row not in flipped,
           not named?(breaking, row),
           row not in moved,
           do:
             "#{snapshot} drops `#{row}`; name `#{short(row)}` under `### Breaking` in the first version of #{@changelog}"
 
-    stale ++ unnamed
+    gone = for row <- previous -- committed, row not in flipped, row not in moved, do: row
+
+    abrupt =
+      gone --
+        (covered(package_root) ++
+           deprecated(package_root, @listings[listing].dir, gone, today))
+
+    early =
+      for row <- abrupt,
+          do:
+            "#{snapshot} drops `#{row}` with no notice; let an upgrader cover it " <>
+              "(`covers: [#{inspect(row)}]`) or keep it `@deprecated` for #{@window} days first"
+
+    stale ++ unnamed ++ early
   end
+
+  # The rows the upgraders beside `package_root` say they rewrite: each
+  # `covers:` list of strings in a `lib/mix/tasks/*.upgrade.ex`.
+  @doc false
+  @spec covered(Path.t()) :: [String.t()]
+  def covered(package_root) do
+    for path <- Path.wildcard(Path.join([siblings(package_root), "lib/mix/tasks/*.upgrade.ex"])),
+        ast = PackageSurface.parse(path),
+        ast != nil,
+        row <- covers(ast),
+        uniq: true,
+        do: row
+  end
+
+  defp siblings(package_root) do
+    root = Path.expand(package_root)
+    packages = Path.dirname(root)
+    if Path.basename(packages) == "packages", do: Path.join(packages, "*"), else: root
+  end
+
+  defp covers(ast) do
+    {_, rows} =
+      Macro.prewalk(ast, [], fn
+        {:covers, list} = node, acc when is_list(list) ->
+          {node, acc ++ Enum.filter(list, &is_binary/1)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    rows
+  end
+
+  defp deprecated(_package_root, _dir, [], _today), do: []
+
+  defp deprecated(package_root, dir, rows, today) do
+    before = today |> Date.add(-@window) |> Date.to_iso8601()
+
+    with {:ok, commit} <-
+           git(package_root, ["rev-list", "-1", "--before=#{before}T23:59:59Z", "HEAD"]),
+         commit when commit != "" <- String.trim(commit),
+         {:ok, hits} <- git(package_root, ["grep", "-l", "deprecated", commit, "--", dir]) do
+      subjects =
+        for hit <- String.split(hits, "\n", trim: true),
+            [_, file] = String.split(hit, ":", parts: 2),
+            {:ok, source} <- [show(package_root, commit, file)],
+            subject <- Gatehouse.Deprecations.subjects(source),
+            into: MapSet.new(),
+            do: subject
+
+      Enum.filter(rows, &(subject(&1) in subjects))
+    else
+      _ -> []
+    end
+  end
+
+  defp subject("module " <> module), do: module
+  defp subject("fun " <> mfa), do: mfa
+  defp subject(_row), do: nil
 
   defp parse_rows({:ok, text}),
     do: text |> String.split("\n", trim: true) |> Enum.reject(&String.starts_with?(&1, "#"))
@@ -155,12 +238,9 @@ defmodule Gatehouse.PackageSurface.Api do
   end
 
   defp at_head(package_root, snapshot, fallback) do
-    case System.cmd("git", ["show", "HEAD:./" <> snapshot],
-           cd: package_root,
-           stderr_to_stdout: true
-         ) do
-      {text, 0} -> parse_rows({:ok, text})
-      _ -> fallback
+    case show(package_root, "HEAD", snapshot) do
+      {:ok, text} -> parse_rows({:ok, text})
+      :error -> fallback
     end
   end
 
@@ -181,10 +261,56 @@ defmodule Gatehouse.PackageSurface.Api do
       String.contains?(breaking, change)
   end
 
+  defp flipped(package_root, snapshot, dropped) do
+    needle = "`#{Path.basename(package_root)}/*`"
+
+    case adding_commit(package_root, needle) do
+      nil ->
+        MapSet.new(dropped)
+
+      commit ->
+        MapSet.new(
+          snapshot_at(package_root, snapshot, commit <> "^") --
+            snapshot_at(package_root, snapshot, commit)
+        )
+    end
+  end
+
+  defp adding_commit(package_root, needle) do
+    case git(package_root, ["log", "-S", needle, "--format=%H", "--", @changelog]) do
+      {:ok, text} ->
+        text
+        |> String.split("\n", trim: true)
+        |> Enum.find(fn commit ->
+          case show(package_root, commit, @changelog) do
+            {:ok, changelog} -> String.contains?(changelog, needle)
+            :error -> false
+          end
+        end)
+
+      :error ->
+        nil
+    end
+  end
+
+  defp snapshot_at(package_root, snapshot, ref),
+    do: parse_rows(with(:error <- show(package_root, ref, snapshot), do: {:error, :absent}))
+
+  defp show(package_root, ref, file), do: git(package_root, ["show", "#{ref}:./#{file}"])
+
+  defp git(package_root, args) do
+    case System.cmd("git", args, cd: package_root, stderr_to_stdout: true) do
+      {text, 0} -> {:ok, text}
+      _ -> :error
+    end
+  end
+
   defp named?(breaking, row),
     do: Regex.match?(~r/(?<!\w)#{Regex.escape(short(row))}(?![\w\/])/, breaking)
 
   defp short("module " <> module), do: module
+  defp short("event " <> event), do: event
+  defp short("task " <> task), do: task
   defp short(row), do: row |> String.split(" ") |> List.last() |> String.split(".") |> List.last()
 
   defp callbacks({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, prefix) do
@@ -201,6 +327,149 @@ defmodule Gatehouse.PackageSurface.Api do
   defp callbacks({_, _, args}, prefix) when is_list(args), do: callbacks(args, prefix)
   defp callbacks(list, prefix) when is_list(list), do: Enum.flat_map(list, &callbacks(&1, prefix))
   defp callbacks(_leaf, _prefix), do: []
+
+  defp declared({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, prefix) do
+    if Enum.all?(parts, &is_atom/1) do
+      module = Module.concat(prefix ++ parts)
+      own = statements(body)
+
+      events =
+        for {:def, _, [{:events, _, args}, [do: events]]} <- own,
+            args in [nil, []],
+            event <- evaluate(events, PackageSurface.attributes(body)),
+            do: {module, "event #{inspect(event)}"}
+
+      task =
+        if match?(["Mix", "Tasks" | _], Module.split(module)) and
+             Enum.any?(own, &match?({:@, _, [{:shortdoc, _, _}]}, &1)),
+           do: [{module, "task #{Mix.Task.task_name(module)}"}],
+           else: []
+
+      events ++ task ++ declared(own, prefix ++ parts)
+    else
+      []
+    end
+  end
+
+  defp declared({:quote, _, _}, _prefix), do: []
+  defp declared({_, _, args}, prefix) when is_list(args), do: declared(args, prefix)
+  defp declared({left, right}, prefix), do: declared([left, right], prefix)
+  defp declared(list, prefix) when is_list(list), do: Enum.flat_map(list, &declared(&1, prefix))
+  defp declared(_leaf, _prefix), do: []
+
+  # Reads the list `events/0` returns without running it: atoms, lists, `++`,
+  # `@attribute`, `var = ...`, `for` and `Enum.map`/`flat_map` over lists.
+  # Anything else drops the body.
+  defp evaluate(ast, attributes) do
+    case value(ast, %{attributes: attributes}) do
+      {:ok, events} when is_list(events) ->
+        if Enum.all?(events, &(is_list(&1) and Enum.all?(&1, fn part -> is_atom(part) end))),
+          do: events,
+          else: []
+
+      _other ->
+        []
+    end
+  end
+
+  defp value(atom, _binding) when is_atom(atom), do: {:ok, atom}
+  defp value([], _binding), do: {:ok, []}
+
+  defp value([{:|, _, [head, tail]}], binding) do
+    with {:ok, head} <- value(head, binding),
+         {:ok, tail} when is_list(tail) <- value(tail, binding),
+         do: {:ok, [head | tail]}
+  end
+
+  defp value([head | tail], binding) do
+    with {:ok, head} <- value(head, binding),
+         {:ok, tail} <- value(tail, binding),
+         do: {:ok, [head | tail]}
+  end
+
+  defp value({:++, _, [left, right]}, binding) do
+    with {:ok, left} when is_list(left) <- value(left, binding),
+         {:ok, right} when is_list(right) <- value(right, binding),
+         do: {:ok, left ++ right}
+  end
+
+  defp value({:@, _, [{name, _, context}]}, binding) when is_atom(context) do
+    case Map.fetch(binding.attributes, name) do
+      {:ok, ast} -> value(ast, binding)
+      :error -> :error
+    end
+  end
+
+  defp value({:__block__, _, [_ | _] = exprs}, binding), do: block(exprs, binding)
+
+  defp value({:for, _, args}, binding) when is_list(args) do
+    case Enum.split(args, -1) do
+      {generators, [[do: body]]} -> comprehend(generators, body, binding)
+      _other -> :error
+    end
+  end
+
+  defp value({{:., _, [{:__aliases__, _, [:Enum]}, map]}, _, [source, fun]}, binding)
+       when map in [:map, :flat_map] do
+    with {:ok, items} when is_list(items) <- value(source, binding) do
+      Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
+        case apply_fun(fun, item, binding) do
+          {:ok, result} when map == :map -> {:cont, {:ok, acc ++ [result]}}
+          {:ok, result} when is_list(result) -> {:cont, {:ok, acc ++ result}}
+          _error -> {:halt, :error}
+        end
+      end)
+    else
+      _other -> :error
+    end
+  end
+
+  defp value({:&, _, [1]}, binding), do: Map.fetch(binding, {:capture, 1})
+
+  defp value({name, _, context}, binding) when is_atom(name) and is_atom(context) do
+    with {:ok, bound} <- Map.fetch(binding, {:var, name}), do: {:ok, bound}
+  end
+
+  defp value(_other, _binding), do: :error
+
+  defp block([last], binding), do: value(last, binding)
+
+  defp block([{:=, _, [{name, _, context}, expr]} | rest], binding)
+       when is_atom(name) and is_atom(context) do
+    with {:ok, bound} <- value(expr, binding),
+         do: block(rest, Map.put(binding, {:var, name}, bound))
+  end
+
+  defp block(_exprs, _binding), do: :error
+
+  defp apply_fun({:&, _, [body]}, item, binding),
+    do: value(body, Map.put(binding, {:capture, 1}, item))
+
+  defp apply_fun({:fn, _, [{:->, _, [[{name, _, context}], body]}]}, item, binding)
+       when is_atom(name) and is_atom(context),
+       do: value(body, Map.put(binding, {:var, name}, item))
+
+  defp apply_fun(_fun, _item, _binding), do: :error
+
+  defp comprehend([], body, binding) do
+    with {:ok, item} <- value(body, binding), do: {:ok, [item]}
+  end
+
+  defp comprehend([{:<-, _, [{name, _, context}, source]} | rest], body, binding)
+       when is_atom(name) and is_atom(context) do
+    with {:ok, items} when is_list(items) <- value(source, binding) do
+      Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
+        case comprehend(rest, body, Map.put(binding, {:var, name}, item)) do
+          {:ok, more} -> {:cont, {:ok, acc ++ more}}
+          _error -> {:halt, :error}
+        end
+      end)
+    else
+      _other -> :error
+    end
+  end
+
+  defp comprehend(_generators, _body, _binding), do: :error
 
   defp callback(module, {:when, _, [spec | _]}), do: callback(module, spec)
 

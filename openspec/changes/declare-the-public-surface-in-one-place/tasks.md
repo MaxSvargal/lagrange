@@ -1,21 +1,36 @@
 ## 1. Tiers make the exports
 
 - [ ] 1.1 Write `packages/lagrange_resource/test/lagrange/boundary_test.exs` first for `platform/FR-144/S1` and `S2`, with two fixture packages compiled in a tmp dir. It is red until `Lagrange.Boundary` exists. Verify the S1 failure names both modules. Oracle: exporting every module passes S2 and fails S1, so S1 asserts the refusal.
+  Deferred: not reached in lane rp-surface3 (time box). Needs `Lagrange.Boundary` reading tiers in `lagrange_resource` at compile time (D1) and a two-package fixture compile; nothing of it is built yet.
 - [ ] 1.2 Write `Lagrange.Boundary` by D1 and switch `lagrange_host`, `live_optimistic` and `gatehouse` to it. Verify 1.1 and `mix compile --warnings-as-errors` in each.
+  Deferred: depends on 1.1.
 - [ ] 1.3 Convert the remaining packages in D2 order, one commit each, removing each opt-out row as its files go. Verify `mix precommit` after each package. Fault-injection: re-add an opt-out in one file and see 1.4 fail.
+  Deferred: depends on 1.2; 98 opt-outs, one commit per package.
 - [ ] 1.4 Write `ops/test/surface_step_test.exs` for `platform/FR-144/S3`, then add the opt-out text check to the surface step. Verify it names the file.
+  Deferred: the opt-out text check fails on every remaining opt-out until 1.3 lands; `ops/baselines/boundary_opt_outs.tsv` (verification/FR-057) keeps guarding the count meanwhile.
 
 ## 2. Baselines shrink
 
-- [ ] 2.1 Write `packages/gatehouse/test/gatehouse/package_surface/classes_test.exs` for `platform/FR-145/S1` and `S2` first. Verify red on `main`, where S1 needs an `own-package` row.
+- [x] 2.1 Write `packages/gatehouse/test/gatehouse/package_surface/classes_test.exs` for `platform/FR-145/S1` and `S2` first. Verify red on `main`, where S1 needs an `own-package` row.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface.ex -- let `measure/2` write rows for public modules too (`public?: _`)
+  Caught-by: packages/gatehouse/test/gatehouse/package_surface/classes_test.exs -- "a public function of a public module nobody names is reported as unused, with no row"
+  Red on main: S1 raised "Fr145A.Kernel.helper/0 is documented and only its own package calls it" (the `unhidden` failure); S2 stored `dead Fr145B.Kernel.orphan/0`.
 - [ ] 2.2 Drop the `own-package` and `product` classes from the surface writer, rewrite every `surface.baseline`, and delete the exports from `ops/contexts.exs`. Verify 2.1 and that the rows fall to 700 or fewer; record the count as `MEASURED`.
+  Deferred (exports only, D5): deleting `exports:` from `ops/contexts.exs` waits for the products' tiers (`state-the-public-surface` 4.2). The writer and the baselines are done.
+  Rows: 3,478 to 494 (MEASURED 2026-11-05, `packages/*/surface.baseline` less comments): 149 `dead`, 83 `test-only`, 207 `env`, 38 `option`, 18 `data`, 1 `dslerror`. `env`, `data`, `option` rows and `options.ceiling` were kept at their committed values, not raised by the rewrite.
+  Fault-injection: packages/gatehouse/lib/gatehouse/maintain/delete.ex -- dropped the `uses.products != nil` guard
+  Caught-by: packages/gatehouse/test/gatehouse/maintain/delete_test.exs -- "with no product checkout read, no function is dead"
 
 ## 3. Packages that publish nothing
 
 - [ ] 3.1 Write `ops/test/published_entry_points_test.exs` for `platform/FR-146/S1` and `S2` first. Verify S1 fails on `main`.
+  Deferred: not reached in lane rp-surface3 (time box); its S2 also needs 3.2, which waits for remove-confusing-names.
 - [ ] 3.2 Tag the modules Axonn, Reelsberry and the product template name in `lagrange_host` and `live_optimistic`, and regenerate their snapshots. Verify 3.1.
+  Deferred: after remove-confusing-names, which renames `lagrange_host` to `lagrange_deploy`; tag `LagrangeDeploy` then.
 
 ## 4. One step
 
-- [ ] 4.1 Replace `boundary.packages`, `layers`, `package_surface` and `registries` in `ops/lib/gates.ex` with one `surface` step by D4. Verify `mix precommit` lists one step where four ran and that each of 1.4, 2.1 and 3.1 still fails through it.
+- [ ] 4.1 Replace `boundary.packages`, `package_surface` and `registries` in `ops/lib/gates.ex` with one `surface` step by D4, keeping `layers` its own step. Verify `mix precommit` lists one step where three ran and that each of 1.4, 2.1 and 3.1 still fails through it.
+  Deferred: not reached in lane rp-surface3 (time box); the merged step carries the Boundary compile of 1.x, so it lands after 1.2.
 - [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate declare-the-public-surface-in-one-place --strict`.
+  Deferred: closes the change; runs after 4.1. `openspec validate --strict` and `mix openspec.check` pass on this lane.
