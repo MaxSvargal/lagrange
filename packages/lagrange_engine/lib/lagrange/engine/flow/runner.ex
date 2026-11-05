@@ -752,9 +752,9 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp failed(ctx, step, {_kind, reason}) do
-    ctx.run.id
-    |> finished()
-    |> Enum.each(&compensate(ctx, &1))
+    ctx.run
+    |> compensable()
+    |> Enum.each(fn {done, stage} -> compensate(ctx, done, stage, 1) end)
 
     {:ok, run} = Ash.get(Run, ctx.run.id, authorize?: false)
 
@@ -778,15 +778,39 @@ defmodule Lagrange.Engine.Flow.Runner do
     |> Ash.read!(authorize?: false)
   end
 
-  defp compensate(ctx, %Stage{role: role} = stage) do
-    case Info.resolve(ctx.module, role) do
-      {:step, %Step{compensate: module} = step} when not is_nil(module) ->
-        compensate(ctx, step, stage, 1)
+  @doc false
+  # The finished steps of `run` that declare a compensation, newest first, each
+  # with its stage: what a failed run undoes, in the order it undoes them. `[]`
+  # for a run that is no flow's, or whose flow is not registered.
+  @spec compensable(Run.t()) :: [{Step.t(), Stage.t()}]
+  def compensable(%Run{origin: :flow} = run) do
+    case module(run) do
+      {:ok, module} ->
+        for stage <- finished(run.id),
+            {:step, %Step{compensate: undo} = step} <- [Info.resolve(module, stage.role)],
+            not is_nil(undo),
+            do: {step, stage}
 
-      _nothing_to_undo ->
-        :ok
+      _unknown_flow ->
+        []
     end
   end
+
+  def compensable(%Run{}), do: []
+
+  @doc false
+  # Runs `stage`'s compensation as `scope`, with the step's attempts, and records
+  # its result as a `:step_compensated` or `:compensation_failed` run event
+  # (`engine/FR-571`).
+  @spec compensate_as(Run.t(), Lagrange.Scope.t(), Step.t(), Stage.t()) :: :ok
+  def compensate_as(%Run{} = run, scope, %Step{} = step, %Stage{} = stage),
+    do:
+      compensate(
+        %{run: run, scope: scope, attempt: 1, item: nil, after_end: true},
+        step,
+        stage,
+        1
+      )
 
   defp compensate(ctx, step, stage, attempt) do
     context = context(%{ctx | attempt: attempt}, step, stage.started_at)
@@ -821,7 +845,8 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   defp emit_event(ctx, kind, payload) do
     Engine.emit_run_event!(%{run_id: ctx.run.id, kind: kind, payload: payload},
-      authorize?: false
+      authorize?: false,
+      context: %{compensation_after_end: Map.get(ctx, :after_end, false)}
     )
 
     :ok

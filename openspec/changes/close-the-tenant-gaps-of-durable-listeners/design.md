@@ -80,6 +80,35 @@ commit that made the change (`8292ced0`) prints one notice per product
 call of `recorded?/2`, naming its file and line, and rewrites nothing:
 only the caller knows the tenant.
 
+### D6. The results are run events written after the end (implementation, 2026-11-05)
+
+The failure detail lives on the terminal event, and run events are
+append-only: nothing rewrites the terminal one. Each compensation's
+result is the `:step_compensated` or `:compensation_failed` event the
+runner already writes, and the detail the call answers is the terminal
+detail with those results applied: `"compensated"` and
+`"compensation_failed"` name the steps, and `"compensation_pending"`
+keeps the rest. `RunEvent.Validations.RunIsLive` refuses any event after
+the end; it now exempts these two kinds when the writer marks the
+changeset `compensation_after_end: true`, as only
+`Lagrange.Engine.Flow.LeftWork` does. A failed compensation is a result
+too: it leaves the pending list, since the runner already spent the
+step's attempts, and an operator takes it from there.
+
+The call is the generic action `Run.compensate`, through
+`Lagrange.Engine.compensate_run(run_id, scope: scope)`. The run is read
+as the caller, so another tenant's run is not found. Its policy asks for
+the `runs:write` grant, so an API token without it is refused while a
+person passes, and the action then loads the caller through
+`RoleContext.step_scope/1` with the caller's reference in the run's
+snapshot, which refuses anyone who is not a member of the run's tenant.
+Each step is undone in its own transaction holding the run's row lock,
+and the step is checked as pending again under that lock: a second
+caller waits, then finds the result. A crash after a compensation
+answered and before its event was written runs it again on the next
+call, so a compensation stays safe to run twice, as `failed/3` already
+requires.
+
 ## Reuse record
 
 - `AshOban.ActorPersister`, `AshOban.lookup_actor/3` and the kernel's

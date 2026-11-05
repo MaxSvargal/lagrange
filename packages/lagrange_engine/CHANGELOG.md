@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A flow run whose person left fails without undoing its finished steps, and its failure detail names those with a compensation under `"compensation_pending"`. `Lagrange.Engine.compensate_run/2` runs them once as a member of the run's tenant whom the run's policies permit, and answers the detail with the results under `"compensated"` and `"compensation_failed"` (`engine/FR-571`).
 - A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).
 - A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).
 - `Lagrange.Engine.Explain` raises an `ArgumentError` naming the option and the role when an option has no reader, in place of a `MatchError`.

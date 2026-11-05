@@ -125,3 +125,5 @@ fact_probe	noter
 flow_actor_approve	approve_payment
 flow_actor_notes	note_start
 flow_actor_notes	note_later
+flow_actor_order	reserve
+flow_actor_order	charge

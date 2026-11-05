@@ -97,6 +97,7 @@ defmodule Lagrange.Engine do
       define(:resume_run, action: :resume)
       define(:complete_run, action: :complete)
       define(:fail_run, action: :fail, args: [:terminal_cause])
+      define(:compensate_run, action: :compensate, args: [:run_id])
       define(:cancel_run, action: :cancel, args: [:terminal_cause])
       define(:reroute_run, action: :reroute)
       define(:expire_run, action: :expire)

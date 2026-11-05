@@ -487,6 +487,21 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
     end
 
+    action :compensate, :map do
+      description("""
+      Undoes, as the caller, the steps a run whose person left kept done: those
+      its failure detail lists under `compensation_pending`, newest first, each
+      once. Answers the detail with the steps undone under `compensated`, and
+      refuses a caller who is not a member of the run's tenant (`engine/FR-571`).
+      """)
+
+      argument :run_id, :uuid do
+        allow_nil?(false)
+      end
+
+      run(Lagrange.Engine.Flow.LeftWork)
+    end
+
     update :cancel do
       description("""
       The cancelled end, carrying which of the three cancellations it

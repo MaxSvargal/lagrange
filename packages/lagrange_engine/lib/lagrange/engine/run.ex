@@ -205,6 +205,12 @@ defmodule Lagrange.Engine.Run do
       authorize_if({Lagrange.Scope.Checks.Granted, grant: "runs:write"})
     end
 
+    # `engine/FR-571`: undoing what a run left done acts on the run, so a token
+    # needs the write grant. Membership is the action's own check.
+    policy action(:compensate) do
+      authorize_if({Lagrange.Scope.Checks.Granted, grant: "runs:write"})
+    end
+
     policy action_type([:update, :destroy]) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end

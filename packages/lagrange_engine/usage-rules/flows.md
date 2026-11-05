@@ -62,6 +62,11 @@ wins over either.
   A pure step has no `compensate`.
 - `compensate: Module` whose `compensate(result, context)` undoes the
   step. It answers `:ok` or a step result.
+- A run whose person left fails with `"actor_unavailable"` and undoes
+  nothing: its failure detail names the finished steps with a
+  `compensate` under `"compensation_pending"`. A member of the tenant undoes
+  them, once, with `Lagrange.Engine.compensate_run(run_id, scope: scope)`;
+  `context.scope` is that member's (`engine/FR-571`).
 - `requires:` `(state, context)` before the body, `ensures:`
   `(result, state)` after `{:ok, map}`, `invariant:` `(state, context)`
   once the result is in the state. Each is `{module, function}` or a
