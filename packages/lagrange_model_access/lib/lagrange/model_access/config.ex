@@ -26,6 +26,29 @@ defmodule Lagrange.ModelAccess.Config do
     end
   end
 
+  # The per-million-token input and output prices in USD the deployment sets
+  # for a model the catalog does not price (`model-access/FR-070`), read from
+  # `OPENAI_COMPATIBLE_USD_PER_MTOK` as two numbers, `"0.5,1.5"`. `nil` when it
+  # is unset or does not hold two non-negative numbers.
+  @doc false
+  @spec unpriced_usd_per_mtok() :: %{input: Decimal.t(), output: Decimal.t()} | nil
+  def unpriced_usd_per_mtok do
+    with value when is_binary(value) <- Lagrange.Env.get("OPENAI_COMPATIBLE_USD_PER_MTOK"),
+         [input, output] <- value |> String.split(",") |> Enum.map(&price/1),
+         true <- Enum.all?([input, output], &match?(%Decimal{}, &1)) do
+      %{input: input, output: output}
+    else
+      _unset_or_malformed -> nil
+    end
+  end
+
+  defp price(text) do
+    case Decimal.parse(String.trim(text)) do
+      {%Decimal{sign: 1, coef: coef} = decimal, ""} when is_integer(coef) -> decimal
+      _malformed_or_negative -> nil
+    end
+  end
+
   @doc "The PubSub ModelAccess broadcasts on."
   @spec pubsub() :: atom()
   def pubsub, do: Keyword.get_lazy(all(), :pubsub, &Lagrange.Platform.Config.pubsub/0)

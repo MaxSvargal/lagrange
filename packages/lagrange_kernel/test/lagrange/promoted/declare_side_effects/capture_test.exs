@@ -21,8 +21,8 @@ defmodule Lagrange.Promoted.DeclareSideEffects.EffectRecordedTest do
 
     invitation = Lagrange.Accounts.invite!(email, tenant.id, %{}, actor: inviter)
 
-    Testing.assert_effect(:send_invitation, key: invitation.id)
-    Testing.refute_effect(:send_invitation, key: Ash.UUID.generate())
+    Testing.assert_effect(:send_invitation, key: invitation.id, tenant: tenant)
+    Testing.refute_effect(:send_invitation, key: Ash.UUID.generate(), tenant: tenant)
     assert_no_email_sent()
     refute_enqueued(worker: Lagrange.Accounts.IdentityMail, args: %{"to" => [email]})
 

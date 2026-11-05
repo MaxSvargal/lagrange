@@ -109,6 +109,7 @@ defmodule Lagrange.Engine do
       define(:resume_run, action: :resume)
       define(:complete_run, action: :complete)
       define(:fail_run, action: :fail, args: [:terminal_cause])
+      define(:compensate_run, action: :compensate, args: [:run_id])
       define(:cancel_run, action: :cancel, args: [:terminal_cause])
       define(:reroute_run, action: :reroute)
       define(:expire_run, action: :expire)
@@ -368,8 +369,9 @@ defmodule Lagrange.Engine do
 
   @doc """
   Sends the flow run `run_id` the signal `name` with `payload`
-  (`agents/FR-465`): kept until a `wait on: {:signal, name}` takes it, and
-  dropped for a run already over. `:ok` either way.
+  (`agents/FR-465`): kept until a `wait on: {:signal, name}` takes it.
+  `:ok` only when it was written; a run already over under its lock takes
+  none and answers `{:error, {:run_finished, state}}` (`engine/FR-572`).
   """
   @spec signal(String.t(), atom(), map(), keyword()) :: :ok | {:error, term()}
   def signal(run_id, name, payload, opts),

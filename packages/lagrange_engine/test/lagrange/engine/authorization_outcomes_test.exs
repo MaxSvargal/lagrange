@@ -102,6 +102,11 @@ defmodule Lagrange.Engine.AuthorizationOutcomesTest do
                  condition: ["action == :request"],
                  checks: [authorize_if: "the scope's API grants include runs:write"]
                },
+               # Undoing what a run whose person left kept done (`engine/FR-571`).
+               %{
+                 condition: ["action == :compensate"],
+                 checks: [authorize_if: "the scope's API grants include runs:write"]
+               },
                %{
                  condition: ["action.type in [:update, :destroy]"],
                  checks: [authorize_if: @direct_isolation]

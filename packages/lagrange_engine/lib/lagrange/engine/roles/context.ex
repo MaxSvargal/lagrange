@@ -144,13 +144,30 @@ defmodule Lagrange.Engine.Roles.Context do
             :execution_failed,
             %{
               failed_stage: run.current_stage || run.starting_stage,
-              detail: %{"reason" => "actor_unavailable"}
+              detail: left_done(%{"reason" => "actor_unavailable"}, run)
             },
             scope: scope
           )
       end
 
       {:cancel, :actor_unavailable}
+    end
+  end
+
+  # `engine/FR-571`: the finished steps that declare a compensation stay done,
+  # since no one may act for the person who left, and the detail names them for
+  # a member to undo through `Lagrange.Engine.compensate_run/2`.
+  defp left_done(detail, run) do
+    case Lagrange.Engine.Flow.Runner.compensable(run) do
+      [] ->
+        detail
+
+      left ->
+        Map.put(
+          detail,
+          "compensation_pending",
+          for({step, _stage} <- left, do: to_string(step.name))
+        )
     end
   end
 

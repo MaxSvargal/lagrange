@@ -15,7 +15,7 @@ callback Lagrange.Extension.suite/0
 callback Lagrange.Owner.Drain.drain/1
 callback Lagrange.Resource.Effect.run/2
 callback Lagrange.Resource.Effects.Outbox.record/1
-callback Lagrange.Resource.Effects.Outbox.recorded?/2
+callback Lagrange.Resource.Effects.Outbox.recorded?/3
 callback Lagrange.Resource.Effects.Outbox.run_due/0
 callback Lagrange.Scope.TenantSource.fetch/1
 callback Lagrange.Scope.TenantSource.state/1

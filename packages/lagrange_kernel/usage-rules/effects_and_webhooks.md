@@ -59,6 +59,10 @@ config :lagrange_resource, effects_outbox: Lagrange.Outbox
 - A failed run is retried up to its `retry:` count and then stays for an
   operator: `Lagrange.Outbox.retry_run/2` or `Lagrange.Outbox.discard_run/2`.
   Never delete a run.
+- Ask whether an effect ran with
+  `Lagrange.Outbox.recorded?(effect, key, tenant_id)`. Pass the tenant for
+  an effect recorded per tenant: a `nil` tenant raises for such an effect,
+  so a check never reads another tenant's row (platform/FR-140).
 - List the external calls the check must find under
   `config :lagrange_resource, effects_check: [external: [...]]`.
 

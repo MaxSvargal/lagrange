@@ -20,7 +20,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     A dependency on the removed `lagrange_platform` becomes one on each package it
     re-exported that the `mix.exs` does not list yet (`platform/FR-125`).
     A run signal goes through `Lagrange.Engine.Port.AgentRuns.signal/4`
-    (`engine/FR-547`).
+    (`engine/FR-547`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
+    which raises for an effect the outbox holds per tenant (`platform/FR-140`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
     file and line, writes nothing and exits non-zero (`platform/FR-090`).
 
@@ -45,6 +46,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @signal {Lagrange.Engine, :signal, 4}
     @facade_signal {Lagrange.Engine.Port.AgentRuns, :signal}
+    @facade_signal_answers "it also answers `{:error, %Refused{reason: :run_finished}}` for a run " <>
+                             "already over, where the old call answered `:ok` (`engine/FR-547`, `engine/FR-572`)"
+
+    @recorded {Lagrange.Outbox, :recorded?, 2}
+    @recorded_answer "an effect the outbox holds per tenant now raises here; pass the tenant " <>
+                       "the effect ran under, `recorded?(effect, key, tenant_id)` (`platform/FR-140`)"
 
     @impl Mix.Task
     def run(argv) do
@@ -87,8 +94,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
           {"63757e74", &Upgrade.replace_removed_packages/1},
-          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal),
-           covers: ["fun Lagrange.Engine.signal/4"]}
+          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers),
+           covers: ["fun Lagrange.Engine.signal/4"]},
+          {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)}
         ],
         checkout
       )

@@ -100,3 +100,45 @@ defmodule Lagrange.Engine.Test.ActorFlows.Notes do
     step(:note_later, run: B.Note, label: "Second note", description: "Notes it again, later.")
   end
 end
+
+defmodule Lagrange.Engine.Test.ActorFlows.Bodies.Reserve do
+  @moduledoc "Reserves, and releases the reservation, naming the actor each time (`engine/FR-571`)."
+  @behaviour Lagrange.Engine.Flow.Step
+
+  @impl true
+  def run(_state, context) do
+    Lagrange.Engine.Test.Flows.Trace.hit(context.step, {:run, actor_id(context)})
+    {:ok, %{"reserved" => true}}
+  end
+
+  @impl true
+  def compensate(_result, context) do
+    Lagrange.Engine.Test.Flows.Trace.hit(context.step, {:compensate, actor_id(context)})
+    :ok
+  end
+
+  defp actor_id(%{scope: %{actor: %{id: id}}}), do: id
+  defp actor_id(_context), do: nil
+end
+
+defmodule Lagrange.Engine.Test.ActorFlows.Order do
+  @moduledoc "Reserves stock, then charges, as the run's person (`engine/FR-571`)."
+  use Lagrange.Engine.Flow
+
+  alias Lagrange.Engine.Test.ActorFlows.Bodies, as: B
+
+  pipeline_name(:flow_actor_order)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:reserve,
+      run: B.Reserve,
+      compensate: B.Reserve,
+      label: "Reserving stock",
+      description: "Reserves the order's stock, and releases it when undone."
+    )
+
+    step(:charge, run: B.Note, label: "Charging", description: "Charges the order.")
+  end
+end

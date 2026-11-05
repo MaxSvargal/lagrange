@@ -66,12 +66,15 @@ A second recording of one key answers `{:ok, :duplicate}`.
 ```elixir
 import Lagrange.Resource.Effects.Testing
 
-assert_effect(:send_invitation, key: invitation.id)
-refute_effect(:send_invitation, key: other.id)
+assert_effect(:send_invitation, key: invitation.id, tenant: tenant)
+refute_effect(:send_invitation, key: other.id, tenant: tenant)
 :ok = run_effects()
 ```
 
 - Effects are recorded and not run until the test calls `run_effects/0`.
+- A key counts only in its tenant. An effect recorded under a tenant takes
+  `tenant:` (a tenant or its id); without it the assertion raises
+  (`platform/FR-140`).
 - Bind a fake for one effect with
   `Lagrange.Resource.Effects.bind(:send_invitation, fn _payload, _context -> :ok end)`.
   The binding holds in the calling process and the processes it starts.

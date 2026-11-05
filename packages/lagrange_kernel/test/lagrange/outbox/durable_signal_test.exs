@@ -25,7 +25,9 @@ defmodule Lagrange.Outbox.DurableSignalTest do
 
   setup do
     {user, _password} = Generators.Accounts.user()
-    %{tenant: Generators.Tenancy.active_tenant(), user: user}
+    tenant = Generators.Tenancy.active_tenant()
+    Generators.Accounts.membership(user, tenant)
+    %{tenant: tenant, user: user}
   end
 
   defp post(document_id, %{tenant: tenant, user: user}) do

@@ -14,7 +14,11 @@ defmodule Lagrange.ModelAccess.Providers do
   region through the region map, the OpenAI-compatible adapter by
   `OPENAI_COMPATIBLE_JURISDICTION`. The map lists only regions inside a
   jurisdiction; vertex's `global` endpoint is `:global`, which no residency
-  holds unless it names it.
+  holds unless it names it. A region outside the map is `:unknown`: the
+  boot warns naming it, and no residency holds it, so the binding resolves
+  only while the deployment declares none. A misspelled adapter
+  jurisdiction stops the boot, since the deployment named a place on
+  purpose.
 
   | Provider | Configured when | Launch environment |
   |---|---|---|
@@ -118,8 +122,11 @@ defmodule Lagrange.ModelAccess.Providers do
     end
   end
 
+  # The boot check of `model-access/FR-063`: a misspelled adapter jurisdiction
+  # fails it, a region outside the map warns naming it, and the binding then
+  # resolves only while the deployment declares no residency.
   @doc false
-  @spec check_regions(getenv()) :: :ok | {:error, String.t()}
+  @spec check_regions(getenv()) :: :ok | {:warn, String.t()} | {:error, String.t()}
   def check_regions(getenv \\ &Lagrange.ModelAccess.Credentials.get/1) do
     set =
       for {provider, variable} <-
@@ -127,24 +134,25 @@ defmodule Lagrange.ModelAccess.Providers do
           present?(getenv, variable),
           do: provider
 
-    case for(p <- set, {:error, message} <- [jurisdiction(p, getenv)], do: message) do
-      [] -> :ok
-      problems -> {:error, Enum.join(problems, "; ")}
+    answers = for p <- set, do: {p, jurisdiction(p, getenv)}
+
+    unknown =
+      for {provider, {:ok, :unknown}} <- answers,
+          {:ok, variable} <- [Keyword.fetch(@region_variables, provider)],
+          do:
+            "#{variable} #{getenv.(variable)} has no jurisdiction: #{provider} calls run while " <>
+              "no residency is declared and never under one; add the region to the map in " <>
+              inspect(__MODULE__)
+
+    case for({_provider, {:error, message}} <- answers, do: message) do
+      [] when unknown == [] -> :ok
+      [] -> {:warn, Enum.join(unknown, "; ")}
+      problems -> {:error, Enum.join(problems ++ unknown, "; ")}
     end
   end
 
   defp region(variable, nil), do: {:error, "#{variable} is not set"}
-
-  defp region(variable, value) do
-    case Map.fetch(@regions, value) do
-      {:ok, jurisdiction} ->
-        {:ok, jurisdiction}
-
-      :error ->
-        {:error,
-         "#{variable} #{value} has no jurisdiction: add it to the region map in #{inspect(__MODULE__)}"}
-    end
-  end
+  defp region(_variable, value), do: {:ok, Map.get(@regions, value, :unknown)}
 
   defp pairs(getenv, names) do
     for name <- names, value = getenv.(name), is_binary(value) and value != "", do: {name, value}

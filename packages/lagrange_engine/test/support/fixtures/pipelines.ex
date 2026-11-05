@@ -31,6 +31,7 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.Flows.Queued,
       Lagrange.Engine.Test.ActorFlows.Approve,
       Lagrange.Engine.Test.ActorFlows.Notes,
+      Lagrange.Engine.Test.ActorFlows.Order,
       Lagrange.Engine.Test.Flows.Versions.V1,
       Lagrange.Engine.Test.AskFlows.Scripts,
       Lagrange.Engine.Test.AskFlows.Write,
