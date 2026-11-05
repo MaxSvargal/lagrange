@@ -102,15 +102,24 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`).
+  # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`). The rows
+  # meet the edge parts of the package roles directories `dirs` (`deployment/FR-236`).
   @doc false
-  @spec allocation(LagrangeHost.config(), Path.t()) ::
+  @spec allocation(LagrangeHost.config(), Path.t(), [Path.t()]) ::
           {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
-  def allocation(config, root) do
+  def allocation(config, root, dirs \\ LagrangeHost.Playbook.package_dirs()) do
     case var(inventory_vars(Path.expand(config.inventory, root)), "lagrange_tenants") do
-      nil -> {:ok, []}
-      tenants when is_list(tenants) -> LagrangeHost.Allocation.rows(tenants)
-      _ -> {:error, "lagrange_tenants is not a list of tenant rows"}
+      nil ->
+        {:ok, []}
+
+      tenants when is_list(tenants) ->
+        with {:ok, rows} <- LagrangeHost.Allocation.rows(tenants),
+             {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
+             :ok <- LagrangeHost.Edge.check(tenants, parts),
+             do: {:ok, rows}
+
+      _ ->
+        {:error, "lagrange_tenants is not a list of tenant rows"}
     end
   end
 
