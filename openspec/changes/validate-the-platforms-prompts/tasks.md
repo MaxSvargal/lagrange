@@ -17,7 +17,9 @@
 ## 3. Smaller corrections
 
 - [ ] 3.1 In `lagrange_gen.install.ex` `@agents_md`, list every check the probe and the wiring check report (`role`, `plan`, `not_covered`, `route`, `event`, `csrf`, `required`, `flash`, `seed` are missing) and say "probe" where it says "proof"; a test compares the list with the probe's check names so a new check fails it.
-- [ ] 3.2 Remove the triple spaces in `fragment.resume.out_of_room.md` and update `test/fixtures/prompts/moved/fragment.resume.out_of_room.txt` in the same commit.
+- [x] 3.2 Remove the triple spaces in `fragment.resume.out_of_room.md` and update `test/fixtures/prompts/moved/fragment.resume.out_of_room.txt` in the same commit.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/fragment.resume.out_of_room.md -- the triple spaces put back
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/prompt/shipped_spacing_test.exs -- "no shipped text carries spaces left over from a joined string"
 
 ## 4. Gates
 
