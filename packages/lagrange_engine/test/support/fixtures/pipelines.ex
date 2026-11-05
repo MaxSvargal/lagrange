@@ -11,6 +11,8 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.ReusePipeline,
       Lagrange.Engine.Test.AskPipeline,
       Lagrange.Engine.Test.ToolFivePipeline,
+      Lagrange.Engine.Test.IdentityFlows.Undeclared,
+      Lagrange.Engine.Test.IdentityFlows.Declared,
       Lagrange.Engine.Test.Flows.Fanout,
       Lagrange.Engine.Test.Flows.Saga,
       Lagrange.Engine.Test.Flows.StuckSaga,

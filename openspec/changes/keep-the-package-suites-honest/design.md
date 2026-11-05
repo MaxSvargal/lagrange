@@ -86,6 +86,23 @@ of the project it is loading, and `muontrap` is the path dependency
 already pass an absolute path (`Ops.Lanes.suite_env/1`); the README and
 `docs/agents/testing.md` now say `MIX_DEPS_PATH=$PWD/../../deps` and why.
 
+### D9. Which flows `engine/FR-573/S1` grades
+
+`engine/FR-562` gives a flow declared with `flow do step ... end` and no
+model step the defaults of a process: no conversation and no tenant
+slot, set by the `ProcessDefaults` transformer. Such a flow never reaches
+`Info`'s `true` defaults, so `engine/FR-573/S1` cannot hold for it, and
+both requirements stay true only if S1 grades the other declaration form:
+roles and stages under `use Lagrange.Engine.Flow`, with no model step.
+That is the form whose identity options only `Info` defaults. The
+fixtures (`test/support/fixtures/identity_flows.ex`) are two such flows
+built from one macro, differing only in `conversation(true)` and
+`capacity(holds_tenant_slot?: true)`; their role is `shared?: true`
+because the registry refuses one role name declared by two flows. The
+test reads no `Info`: it compares the refusal of a run with no thread,
+the claim, the slot flag and the tenant's active runs while running,
+and the same after the end.
+
 ### D10. The identity-options rule is a plain source rule
 
 `Ops.Gates.SourceRules.IdentityOptions` uses `Gatehouse.SourceRules`
@@ -160,6 +177,13 @@ counted: Mix compiles dependencies before it loads the test files.
 - **`--warnings-as-errors` on tests can turn a lane red after a
   dependency upgrade** that deprecates a function the tests call. That
   is the same trade the compile step makes for `lib`.
+
+- **`engine/FR-562`'s prose is wider than its code.** Its requirement
+  says a flow with no `:model` step takes process defaults; the
+  transformer applies them only to flows declared with steps. A role
+  and stage flow with no model step keeps the agent defaults, which is
+  what `engine/FR-573/S1` grades (D9). If `FR-562`'s code is widened to
+  match its prose, S1's fixtures must declare a model step.
 
 ## Open Questions
 

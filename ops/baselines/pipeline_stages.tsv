@@ -125,3 +125,5 @@ fact_probe	noter
 flow_actor_approve	approve_payment
 flow_actor_notes	note_start
 flow_actor_notes	note_later
+identity_undeclared	identity_noter
+identity_declared	identity_noter
