@@ -15,7 +15,7 @@ defmodule LagrangeGen.Encapsulated do
         }
 
   @globs ["lib/**/*.ex", "test/**/*.{ex,exs}", "config/**/*.exs"]
-  @prefixes ["", "apps/*/"]
+  @prefixes ["", Path.join("apps", "*")]
 
   @doc """
   Each reference under `root` to a module of `declared`, `%{package => [library root]}`,
