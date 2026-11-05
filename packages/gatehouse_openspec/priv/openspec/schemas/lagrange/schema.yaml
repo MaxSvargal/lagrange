@@ -1,9 +1,10 @@
 name: lagrange
 version: 1
 description: >-
-  The Lagrange spec-driven flow. Adds a machine-checkable resource delta
-  (contract.yaml) between proposal and design, so `mix openspec.ash.verify`
-  grades convergence deterministically instead of by model judgement.
+  The Lagrange spec-driven flow. Adds a machine-checkable contract
+  (contract.yaml) between proposal and design: `mix openspec.check` holds
+  each scenario to the test its `scenarios:` entry names, so convergence is
+  graded deterministically instead of by model judgement.
 artifacts:
   - id: proposal
     generates: proposal.md
@@ -51,15 +52,17 @@ artifacts:
 
   - id: contract
     generates: contract.yaml
-    description: Machine-checkable resource-level delta, graded by mix openspec.ash.verify
+    description: Machine-checkable contract - scenario links and the resource-level delta
     template: contract.yaml
     instruction: |
       Declare the resource-level delta this change makes to the Ash DSL.
 
-      This artifact is the convergence oracle's input. `mix openspec.ash.verify`
-      reads it, introspects the running DSL, and computes:
-        remaining_work = declared_intent - declared_actual  -> exit 1
-        scope_creep    = declared_actual - declared_intent   -> exit 2
+      This artifact is the convergence oracle's input. `mix openspec.check`
+      reads its `scenarios:`, each naming the test that proves a scenario,
+      and checks them against the tests. The resource keys declare the DSL delta for
+      a resource verifier, where the product ships one: it introspects the
+      running DSL and reports the declared intent not yet built (remaining
+      work) and what was built but not declared (scope creep).
 
       Two rules govern what may go in it:
 
@@ -166,7 +169,7 @@ artifacts:
       sentence, and its scenarios carry the cases. Do not restate the body in
       a scenario, or argue for the rule in the body; a reason stays only as one
       sentence on a non-obvious choice. A requirement with more than five
-      normative sentences is a split candidate (`mix openspec.hygiene` warns).
+      normative sentences is a split candidate.
 
       Quick test: if the implementation can change without changing externally
       visible behavior, it likely does not belong in the spec.
@@ -248,7 +251,7 @@ artifacts:
       ONLY: behavior the Ash DSL cannot express. Restating a declared
       attribute, constraint, identity, action or policy here is a defect, not
       coverage - it creates a second place to update and a second thing to
-      drift. If `mix openspec.ash.sync` can derive it, do not write it. What
+      drift. If introspecting the DSL can derive it, do not write it. What
       does belong: domain-module functions and other escape hatches that
       introspection cannot see, cross-resource behavior, and the reasons behind
       declarations.

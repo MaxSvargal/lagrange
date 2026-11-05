@@ -471,14 +471,7 @@ defmodule ShopFloor.Chat do
       System.get_env("AI_INSTRUCTIONS") ||
         "You are the assistant on this website. Answer briefly and kindly."
 
-    passages = assistant(:passages, [person, question], [])
-
-    if passages == [],
-      do: instructions,
-      else:
-        instructions <>
-          "\n\nPassages from this application's records the person may read:\n" <>
-          Enum.map_join(passages, "\n", &("- " <> &1))
+    LagrangeAi.Chat.system(instructions, assistant(:passages, [person, question], []))
   end
 
   defp assistant(function, args, default) do
