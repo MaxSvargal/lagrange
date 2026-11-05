@@ -36,6 +36,12 @@ highest input and output prices in the catalog and marked
 high: a budget that trips early is a recoverable annoyance, and a
 budget that never trips is an unbounded charge.
 
+Decided 2026-11-05: confirmed as written (owner, 2026-11-05). An
+unpriced model is priced at the catalog's maximum input and output
+prices, the turn is marked `cost_estimated: true`, and
+`OPENAI_COMPATIBLE_USD_PER_MTOK` overrides the estimate with the
+deployment's own price.
+
 ### D3. The warning is the boot check's `:warn`
 
 `check_regions/1` answers `{:warn, message}`, the outcome the platform's
@@ -69,8 +75,9 @@ harness would supply the very figure under test. The test sits at the
 same relative path in `lagrange_model_access`, whose suite already runs
 engine code, and drives each call the way the model role does:
 `Budget.open_call/2`, the loop under that reservation, and
-`Budget.settle/4` with the result's `total_cost_usd`. The contract
-should name `app: lagrange_model_access` for S3.
+`Budget.settle/4` with the result's `total_cost_usd`. The proposed
+contract names `app: lagrange_model_access` for S3 (SCR-001, accepted
+by the owner on 2026-11-05).
 
 ## Reuse record
 

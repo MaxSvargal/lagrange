@@ -43,10 +43,12 @@ handoff of `coding-loop/FR-033`, in a session that loads the product's
 of the batch SHALL be sent to the same session as one prompt naming the
 change, the task's number, the task's start-check findings when they are
 not empty, and the session's budget left (`coding-loop/FR-052`). When
-the worktree holds no such skill under `.claude/skills/`, the prompts
-SHALL hold the loop's built-in text instead: the task's text, the brief
-of the contexts it names and, in a session's first prompt, the handoff;
-the fallback SHALL be a run event. The fixed text of every coder prompt
+neither the worktree's `.claude/skills/` nor a plugin the worktree's
+project settings enable holds such a skill, the prompts SHALL hold the
+loop's built-in text instead: the task's text, the brief of the contexts
+it names and, in a session's first prompt, the handoff; the fallback
+SHALL be a run event. A plugin's skill SHALL be invoked by its
+plugin-qualified name. The fixed text of every coder prompt
 SHALL state that the runner commits each task, so the coder makes no
 commit of its own, and that any git command the coder runs names the
 worktree with one `-C` holding its absolute path. No prompt SHALL hold
@@ -62,7 +64,7 @@ the gate's commands or their output before they ran.
 - **THEN** the coder's first prompt invokes `openspec-apply-change` with C and 2.1 before the handoff, and holds no built-in task text
 
 #### Scenario: no skill {#coding-loop/FR-002/S3}
-- **GIVEN** a worktree with no skill the setting names
+- **GIVEN** a worktree with no skill the setting names, in `.claude/skills/` or in an enabled plugin
 - **WHEN** the loop starts task 2.1
 - **THEN** the coder's first prompt holds the built-in task text and the handoff, and `log` shows the fallback
 

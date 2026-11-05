@@ -2,7 +2,8 @@
 
 Recommended: A, move the row to `test/lagrange_web/auth/binding_journal_test.exs` in `lagrange_web_kit`: the test exists, is tagged and grades the same behaviour.
 
-Status: open. A person answers; the agent that wrote it does not.
+Status: decided
+Decision: option A (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 
@@ -59,3 +60,12 @@ This change's `contract.yaml` only.
 ## Downstream regeneration required
 
 `openspec/specs/obligations.lock` at archive, which reads the row.
+
+## Decision
+
+Decided 2026-11-05: option A (owner, 2026-11-05). The row moves to
+`test: test/lagrange_web/auth/binding_journal_test.exs`,
+`app: lagrange_web_kit`, written in `proposed/contract.yaml` for
+re-approval, since `contract.yaml` is read-only to the lane. The test
+exists and is keyed (task 3.2). The obligation lock reads the row at
+archive.

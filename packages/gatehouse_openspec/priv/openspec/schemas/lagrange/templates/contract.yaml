@@ -1,10 +1,11 @@
 # contract.yaml — the machine-checkable resource delta for this change.
 #
-# This file is the convergence oracle's input. `mix openspec.ash.verify` reads
-# it, introspects the running Ash DSL, and grades the implementation against it:
-#
-#   remaining_work = declared_intent − declared_actual   -> exit 1
-#   scope_creep    = declared_actual − declared_intent   -> exit 2
+# This file is the convergence oracle's input. `mix openspec.check` reads its
+# `scenarios:`, each naming the test that proves a scenario, and checks them
+# against the tests. The resource keys declare the Ash DSL delta for a resource verifier,
+# where the product ships one: it introspects the running DSL and reports the
+# declared intent not yet built (remaining work) and what was built but not
+# declared (scope creep).
 #
 # Two rules that make that grading possible:
 #
@@ -18,7 +19,7 @@
 #      edit its own grading criteria is not being graded. Changing it requires
 #      a Spec Change Request (gatehouse_openspec's templates/scr.md).
 #
-# Criterion IDs are DERIVED, never authored. verify computes them from
+# Criterion IDs are DERIVED, never authored. The verifier computes them from
 # structure -- `resource:MyApp.Design.Variant/attribute:label`,
 # `resource:.../action:open/argument:seed` -- so they stay stable when prose is
 # reworded. The runner fingerprints repeat failures by these ids, so an
@@ -84,10 +85,10 @@ resources: []
 # ---------------------------------------------------------------------------
 # WHAT THIS FILE CANNOT SAY
 #
-# The keys above are the whole vocabulary. `mix openspec.ash.verify` exits 3 on
-# any other key that carries content, rather than accepting it and grading
-# nothing -- an author who writes a criterion the grader silently drops is in a
-# worse position than one who wrote no criterion at all.
+# The keys above are the whole vocabulary. Write no other key: a grader must
+# refuse a key it does not know rather than accept it and grade nothing -- an
+# author who writes a criterion the grader silently drops is in a worse
+# position than one who wrote no criterion at all.
 #
 # Two keys used to appear here as examples and are not graded. They are gone
 # rather than commented, because a commented example is something a reader

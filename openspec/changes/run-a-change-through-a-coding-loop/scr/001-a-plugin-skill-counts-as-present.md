@@ -1,5 +1,8 @@
 # SCR-001: `coding-loop/FR-002` sees a skill only under `.claude/skills/`
 
+Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -75,3 +78,13 @@ Capabilities affected: coding-loop
   longer says which text ran.
 - Keep the built-in text as the default. Rejected by the owner's
   decision that no prompt is assembled in Lagrange code.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): a skill an
+enabled plugin provides counts as present. Applied to
+`specs/coding-loop/spec.md` (`coding-loop/FR-002`'s fallback sentence,
+the plugin-qualified name, and S3's GIVEN) and to `design.md`'s
+"product's own skill" decision. Task 1.5 extends the tests of
+`coding-loop/FR-002/S2` and `S3` with a plugin worktree. `contract.yaml`
+does not change: S2 and S3 keep their test file.
