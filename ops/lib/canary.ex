@@ -1,32 +1,41 @@
 defmodule Ops.Canary do
   @moduledoc """
   Builds each product of `ops/canary.exs` against a Lagrange checkout: a
-  clone under `tmp/canary/`, then `deps.get`, `compile --warnings-as-errors`,
-  `usage_rules.sync --yes` when `mix.exs` holds a `usage_rules:` config, as
-  `mix lagrange.upgrade` runs it after the pin moves, and `precommit --all`,
-  with `LAGRANGE_PATH` set, stopping at the first failing step
-  (`testing/FR-295`). A failure warns and names the product's
-  failed step; a product that cannot be fetched is skipped (`testing/FR-923`).
+  clone under `tmp/canary/`, then `deps.get` in the dev and test envs and
+  `compile --warnings-as-errors`, which stop at a failure, then `usage_rules.sync
+  --yes` when `mix.exs` holds a `usage_rules:` config, as `mix
+  lagrange.upgrade` runs it after the pin moves, `precommit --all` and
+  `test`, each run whatever the others did, all with `LAGRANGE_PATH` set
+  (`testing/FR-295`). A failure warns and names every failed step; a product
+  that cannot be fetched is skipped (`testing/FR-923`). A product declared
+  `blocking: true` fails the step instead (`testing/FR-295`).
   """
 
-  @steps [
-    {"deps.get", ["deps.get"]},
-    {"compile", ["compile", "--warnings-as-errors"]},
+  # A path dependency's `only: :test` children are fetched only under the
+  # test env, where `precommit` and `test` run.
+  @setup [
+    {"deps.get", ["deps.get"], nil},
+    {"deps.get", ["deps.get"], "test"},
+    {"compile", ["compile", "--warnings-as-errors"], nil}
+  ]
+  @checks [
     {"usage_rules.sync", ["usage_rules.sync", "--yes"]},
-    {"precommit", ["precommit", "--all"]}
+    {"precommit", ["precommit", "--all"]},
+    {"test", ["test"]}
   ]
   @skills_config ~r/\busage_rules:/
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
 
-  @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]`."
+  @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`."
   def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
 
   @doc """
   One result per product, `%{product:, status: :ok | :fail | :skipped, step:,
-  commit:, output:}`: the last step run, Lagrange's commit, and the tail of a
-  failing step's output.
+  commit:, output:, blocking:}`: the last step run or every failed one,
+  Lagrange's commit, the tail of each failed step's output, and whether a
+  failure fails the gate.
   """
   def run(products, root, dir) do
     commit = commit(root)
@@ -40,7 +49,7 @@ defmodule Ops.Canary do
         {status, step, output} =
           case fetch(source, checkout, root) do
             :ok -> build(checkout, root)
-            {:error, output} -> {:skipped, "fetch", output}
+            {:error, output} -> {:skipped, "fetch", tail(output)}
           end
 
         %{
@@ -48,7 +57,8 @@ defmodule Ops.Canary do
           status: status,
           step: step,
           commit: commit,
-          output: tail(output)
+          output: output,
+          blocking: Keyword.get(source, :blocking, false)
         }
       end,
       timeout: :infinity
@@ -64,11 +74,13 @@ defmodule Ops.Canary do
     do: "#{status} #{product} #{step} (lagrange #{commit})"
 
   @doc """
-  The prepush report: every product's line, then the step's outcome. A failed
-  product is `{:warned, lines}`, else an unfetched one is `{:skipped, lines}`;
-  `LAGRANGE_CANARY=0` skips it. It never fails the gate.
+  The prepush report: every product's line, then the step's outcome. A
+  blocking product that failed or was not fetched is `{:error, lines}`, else a
+  failed product is `{:warned, lines}`, else an unfetched one is `{:skipped,
+  lines}`; `LAGRANGE_CANARY=0` skips it. Only a blocking product fails the gate.
   """
-  @spec report(Path.t(), String.t() | nil) :: :ok | {:warned, String.t()} | {:skipped, String.t()}
+  @spec report(Path.t(), String.t() | nil) ::
+          :ok | {:error, String.t()} | {:warned, String.t()} | {:skipped, String.t()}
   def report(root, switch \\ System.get_env("LAGRANGE_CANARY")) do
     if switch == "0" do
       Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
@@ -86,10 +98,16 @@ defmodule Ops.Canary do
   end
 
   defp outcome(results) do
+    blocking =
+      for %{blocking: true, status: status} = result <- results,
+          status != :ok,
+          do: headline(result)
+
     fails = for %{status: :fail} = result <- results, do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
 
     cond do
+      blocking != [] -> {:error, "a blocking product did not pass: " <> Enum.join(blocking, "; ")}
       fails != [] -> {:warned, Enum.join(fails ++ skips, "; ")}
       skips != [] -> {:skipped, Enum.join(skips, "; ")}
       true -> :ok
@@ -153,15 +171,37 @@ defmodule Ops.Canary do
   defp build(checkout, root) do
     env = [{"LAGRANGE_PATH", root} | Enum.map(@unset, &{&1, nil})]
     skills? = checkout |> Path.join("mix.exs") |> File.read!() |> String.match?(@skills_config)
-    steps = Enum.reject(@steps, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
+    checks = Enum.reject(@checks, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
 
-    Enum.reduce_while(steps, {:ok, nil, ""}, fn {step, args}, _ ->
-      case System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true) do
-        {_, 0} -> {:cont, {:ok, step, ""}}
-        {output, _} -> {:halt, {:fail, named(step, output), output}}
+    with :ok <- setup(checkout, env) do
+      failures =
+        for {step, args} <- checks,
+            {output, status} = mix(args, checkout, env),
+            status != 0,
+            do: {named(step, output), output}
+
+      case failures do
+        [] ->
+          {:ok, checks |> List.last() |> elem(0), ""}
+
+        _ ->
+          {:fail, Enum.map_join(failures, ", ", &elem(&1, 0)),
+           Enum.map_join(failures, "\n", fn {step, output} -> "#{step}:\n" <> tail(output) end)}
+      end
+    end
+  end
+
+  defp setup(checkout, env) do
+    Enum.reduce_while(@setup, :ok, fn {step, args, mix_env}, :ok ->
+      case mix(args, checkout, List.keystore(env, "MIX_ENV", 0, {"MIX_ENV", mix_env})) do
+        {_, 0} -> {:cont, :ok}
+        {output, _} -> {:halt, {:fail, step, tail(output)}}
       end
     end)
   end
+
+  defp mix(args, checkout, env),
+    do: System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true)
 
   defp named(step, output) do
     case Regex.run(@gate_failure, output) do
