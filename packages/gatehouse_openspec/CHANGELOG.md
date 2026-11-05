@@ -21,6 +21,10 @@
 
 ### Changes
 
+- `approve`, `status`, `ids` and the plugin's `precommit.sh` record each
+  refusal in the friction ledger (`verification/FR-1106`).
+  `lagrange-orchestrator` 0.1.1 runs `mix gatehouse.report --friction` at
+  the start of a session and names the top five causes in its plan.
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

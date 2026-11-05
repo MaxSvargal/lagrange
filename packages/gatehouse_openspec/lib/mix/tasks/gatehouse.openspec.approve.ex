@@ -18,6 +18,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   change it would approve or leave and why, writes and commits nothing,
   and exits non-zero when one would not be approved.
 
+  Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
+  `verification/FR-1106`).
+
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
@@ -39,7 +42,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
       do: Mix.raise("openspec approve: --check writes nothing, so it takes no --commit")
 
     if actor in [:agent, :runner] and not check?,
-      do: Mix.raise("openspec approve: GATEHOUSE_ACTOR is #{actor}; only a person approves here")
+      do: refuse("openspec approve: GATEHOUSE_ACTOR is #{actor}; only a person approves here")
 
     if names == [], do: Mix.raise("openspec approve: name the changes to approve")
 
@@ -57,9 +60,17 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            check: check?
          ) do
       {:ok, result} -> report(result, check?)
-      {:error, reason} -> Mix.raise("openspec approve: " <> reason)
+      {:error, reason} -> refuse("openspec approve: " <> reason)
     end
   end
+
+  defp refuse(message) do
+    record([Approve.friction(message)])
+    Mix.raise(message)
+  end
+
+  defp record(refusals),
+    do: Gatehouse.Friction.record(Gatehouse.Config.root(), "approve", refusals)
 
   defp report(%{approved: approved, refused: refused, commit: commit}, check?) do
     verb = if check?, do: "would approve", else: "approved"
@@ -71,6 +82,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
         :ok
 
       _ ->
+        record(for {_id, why} <- refused, do: Approve.friction(why))
+
         Mix.raise("""
         openspec approve: #{length(refused)} #{if check?, do: "would not be approved", else: "not approved"}:
         #{Enum.map_join(refused, "\n", fn {id, why} -> "  #{id}  #{why}" end)}

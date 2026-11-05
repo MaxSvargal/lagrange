@@ -1,6 +1,6 @@
 {
   "name": "gatehouse-openspec",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills, the Lagrange loop orchestrator skill and a pawl loop template.",
   "license": "MIT",
   "keywords": [

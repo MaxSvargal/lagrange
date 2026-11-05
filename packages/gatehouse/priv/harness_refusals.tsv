@@ -1,0 +1,10 @@
+# verification/FR-1107: the harness refusals `mix gatehouse.report --friction --transcripts DIR`
+# counts in the error tool results of session files. Columns: key, pattern (a Regex), fix line.
+# A pattern that stops matching counts zero, and the report prints the zero.
+edit-unread	File has not been read yet	read the file in this session before editing or writing it
+edit-stale	File has been modified since read	read the file again, then edit
+edit-no-match	String to replace not found	copy old_string from a fresh read of the file
+sleep-blocked	(?i)\bblocked\b.*\bsleep\b|\bsleep\b.*\b(blocked|not allowed)\b	wait on a condition, never a fixed sleep
+background-timeout	(?i)timed out after|moved to the background|running in the background	run long commands in the foreground with a generous timeout
+hook-denied	(?i)\bhook (error|blocking error|denied)\b|blocked by (a |the )?hook	read the hook's reason; a protected path takes an SCR or a patch
+permission-denied	(?i)permission to use .* (has been|was) denied|doesn't want to proceed	ask for the permission or take another route

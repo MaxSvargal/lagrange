@@ -144,6 +144,43 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp escalation(_root, _settings, _by, _change), do: nil
 
+  # The friction ledger's key and fix line for a refusal `reason` this module
+  # gave (`verification/FR-1106`): fixed text, never the reason itself. Its
+  # only caller is `mix gatehouse.openspec.approve`.
+  @doc false
+  @spec friction(String.t()) :: Gatehouse.Friction.refusal()
+  def friction("no open change named " <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:no-change", "name an open change under openspec/changes/"}
+
+  def friction("status check: " <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:status",
+       "run `mix gatehouse.openspec.status --list`, then `--fix`"}
+
+  def friction("is " <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:not-draft",
+       "only a draft is approved; a person sets the change back to draft"}
+
+  def friction("openspec validate --strict: " <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:invalid",
+       "run `openspec validate CHANGE --strict` and fix what it prints"}
+
+  def friction("proposed contract: " <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:proposed-contract",
+       "list in proposed/contract.yaml every scenario the tasks name"}
+
+  def friction("the person's to decide" <> _),
+    do:
+      {"#{inspect(__MODULE__)}.refusal:escalation",
+       "leave it to the person; `mix gatehouse.openspec.person` lists it"}
+
+  def friction(_reason),
+    do: {"#{inspect(__MODULE__)}.allowed", "only a person approves here; hand it to the person"}
+
   defp write(root, settings, change) do
     status =
       if Metadata.text(change.metadata, "status") == "approved" do
