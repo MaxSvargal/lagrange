@@ -33,7 +33,8 @@ defmodule LagrangeBrowser.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  def application, do: [extra_applications: [:logger, :crypto]]
+  def application,
+    do: [extra_applications: [:logger, :crypto], env: [lagrange_encapsulates: [ExSandbox]]]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
@@ -52,7 +53,7 @@ defmodule LagrangeBrowser.MixProject do
       {:lagrange_site, path: "../lagrange_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "1bd299832fe3426472e60b8de63aa4867dec920a",
+       ref: "56441aff58cf900dbacc8b3cf135bab902f28c37",
        override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},

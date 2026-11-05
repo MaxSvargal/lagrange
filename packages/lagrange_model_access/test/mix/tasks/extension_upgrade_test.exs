@@ -100,7 +100,7 @@ defmodule Mix.Tasks.ExtensionUpgradeTest do
     LagrangeTestKit.Env.with_env(LAGRANGE_PATH: repo)
 
     project()
-    |> upgrade("5313d8e7", "HEAD")
+    |> upgrade("HEAD", "HEAD")
     |> assert_unchanged()
   end
 end

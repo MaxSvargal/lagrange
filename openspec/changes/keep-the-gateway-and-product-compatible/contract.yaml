@@ -29,6 +29,9 @@ scenarios:
   - id: deployment/FR-222/S3
     test: test/release_gateway_wire_test.exs
     app: lagrange_host
+  - id: deployment/FR-222/S3
+    test: test/host_gateway_test.exs
+    app: lagrange_host
   - id: deployment/FR-222/S4
     test: test/release_gateway_wire_test.exs
     app: lagrange_host

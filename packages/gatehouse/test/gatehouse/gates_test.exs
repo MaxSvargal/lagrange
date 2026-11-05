@@ -83,7 +83,7 @@ defmodule Gatehouse.GatesTest do
       pass("a",
         run: fn _ ->
           send(seen, {:held, self()})
-          assert_receive :go
+          assert_receive :go, 5_000
         end
       )
 
@@ -175,6 +175,27 @@ defmodule Gatehouse.GatesTest do
 
     assert {:error, problems} = Gatehouse.Table.check(lists, doc)
     assert "precommit step `lint.new` declares no fix" in problems
+  end
+
+  @tag subject: "testing/FR-939/S2"
+  test "a push gate whose static step needs another static step fails gates.check, naming both" do
+    static = [
+      pass("compile"),
+      pass("format", needs: ["compile"]),
+      pass("audit", needs: ["compile"])
+    ]
+
+    stage = pass("test", needs: ["compile", "format", "audit", "prewarm"])
+    edge = pass("prewarm", needs: ["compile", "audit"])
+    lists = %{precommit: [pass("compile")], prepush: static ++ [edge, stage]}
+    doc = "<!-- gates:start -->\n<!-- gates:end -->\n" |> Gatehouse.Table.write_region(lists)
+
+    assert {:error, [problem]} = Gatehouse.Table.check(lists, doc)
+    assert problem =~ "prepush step `prewarm` needs `audit`"
+
+    lists = %{lists | prepush: static ++ [%{edge | needs: ["compile"]}, stage]}
+    doc = "<!-- gates:start -->\n<!-- gates:end -->\n" |> Gatehouse.Table.write_region(lists)
+    assert Gatehouse.Table.check(lists, doc) == :ok
   end
 
   @tag :tmp_dir

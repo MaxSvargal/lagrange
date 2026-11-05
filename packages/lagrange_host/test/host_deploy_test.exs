@@ -20,5 +20,146 @@ defmodule LagrangeHost.HostDeployTest do
 
       assert File.read!(log) == "building\nboom\n"
     end
+
+    test "a guest's deploy hands its product name to the script", %{tmp_dir: dir} do
+      script = Path.join(dir, "deploy.sh")
+      File.write!(script, "#!/bin/sh\necho \"product $LAGRANGE_PRODUCT\"\n")
+      File.chmod!(script, 0o755)
+      log = Path.join(dir, "deploy.log")
+
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert 0 = LagrangeHost.Deploy.tee(script, [], log, env: [{"LAGRANGE_PRODUCT", "shop"}])
+      end)
+
+      assert File.read!(log) == "product shop\n"
+    end
+  end
+
+  describe "deployment/FR-098/S3: the default push builds without the framework origin" do
+    @deploy Path.join(LagrangeHost.priv(), "bin/deploy.sh")
+    @host_half "#!/bin/sh\necho \"host half $*\"\n"
+    @ssh "#!/bin/sh\nexec sh -c \"$2\"\n"
+    @sudo """
+    #!/bin/sh
+    [ "$1" = -n ] && shift
+    if [ "$1" = install ]; then
+    \tfor last; do :; done
+    \texec mkdir -p "$last"
+    fi
+    exec "$@"
+    """
+    @lagrange_as "#!/bin/sh\n[ \"$1\" = -n ] && shift\nshift\nexec \"$@\"\n"
+
+    test "a git-pinned framework is seeded at the locked revision and deps.get fetches nothing",
+         %{tmp_dir: dir} do
+      origin = Path.join(dir, "origin.git")
+      framework = Path.join(dir, "framework")
+      host_half(framework)
+      commit!(framework)
+      rev = git!(framework, ["rev-parse", "HEAD"])
+      git!(dir, ["clone", "-q", "--bare", framework, origin])
+
+      product = Path.join(dir, "product")
+
+      mix_project!(
+        product,
+        "{:lagrange, git: #{inspect(origin)}, ref: #{inspect(rev)}, " <>
+          "manager: :make, app: false, compile: false}"
+      )
+
+      File.write!(Path.join(product, ".gitignore"), "/deps/\n/_build/\n")
+
+      {out, 0} =
+        System.cmd("mix", ["deps.get"], cd: product, env: mix_env(), stderr_to_stdout: true)
+
+      assert File.read!(Path.join(product, "mix.lock")) =~ rev, out
+      commit!(product)
+      File.rm_rf!(origin)
+
+      {out, status} = push(dir, product)
+
+      assert status == 0, out
+      assert out =~ "host half --host #{git!(product, ["rev-parse", "HEAD"])}"
+      seeded = Path.join(dir, "build/deps/lagrange")
+      assert git!(seeded, ["rev-parse", "HEAD"]) == rev
+      assert git!(seeded, ["config", "remote.origin.url"]) == origin
+    end
+
+    test "a product with no framework git pin builds from its own tree as before", %{tmp_dir: dir} do
+      product = Path.join(dir, "product")
+      mix_project!(product, "")
+      host_half(product)
+      commit!(product)
+
+      {out, status} = push(dir, product)
+
+      assert status == 0, out
+      assert out =~ "host half --host #{git!(product, ["rev-parse", "HEAD"])}"
+      refute File.exists?(Path.join(dir, "build/deps/lagrange"))
+    end
+  end
+
+  defp mix_project!(dir, deps) do
+    File.mkdir_p!(dir)
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule Shop.MixProject do
+      use Mix.Project
+      def project, do: [app: :shop, version: "0.1.0", deps: [#{deps}]]
+    end
+    """)
+  end
+
+  defp host_half(repo) do
+    script = Path.join(repo, "packages/lagrange_host/priv/bin/deploy.sh")
+    File.mkdir_p!(Path.dirname(script))
+    File.write!(script, @host_half)
+    File.chmod!(script, 0o755)
+  end
+
+  defp push(dir, product) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    for {name, body} <- [ssh: @ssh, sudo: @sudo, "lagrange-as": @lagrange_as] do
+      File.write!(Path.join(bin, "#{name}"), body)
+      File.chmod!(Path.join(bin, "#{name}"), 0o755)
+    end
+
+    accounts = Path.join(dir, "accounts.env")
+    File.write!(accounts, "LAGRANGE_BUILD_USER=builder\nLAGRANGE_AS=#{bin}/lagrange-as\n")
+
+    env =
+      mix_env() ++
+        [
+          {"PATH", bin <> ":" <> System.get_env("PATH")},
+          {"LAGRANGE_PRODUCT", "shop"},
+          {"LAGRANGE_PRODUCT_ROOT", product},
+          {"LAGRANGE_BUILD_DIR", Path.join(dir, "build")},
+          {"LAGRANGE_ACCOUNTS_ENV", accounts}
+        ]
+
+    System.cmd("bash", [@deploy, "--push", "op@host"],
+      cd: product,
+      env: env,
+      stderr_to_stdout: true
+    )
+  end
+
+  defp mix_env do
+    for var <- ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+        do: {var, nil}
+  end
+
+  defp commit!(repo) do
+    File.mkdir_p!(repo)
+    git!(repo, ["init", "-q"])
+    git!(repo, ["add", "."])
+    git!(repo, ~w(-c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm init))
+  end
+
+  defp git!(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    String.trim(out)
   end
 end

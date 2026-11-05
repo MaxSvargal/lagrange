@@ -161,7 +161,6 @@ fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Connection.verdict/2
 fun Gatehouse.Connection.verdict/3
-fun Gatehouse.DepsAudit.report/4
 fun Gatehouse.DepsAudit.run/1
 fun Gatehouse.DocRules.blocks/1
 fun Gatehouse.DocRules.byte_ceilings/0
@@ -306,8 +305,9 @@ fun Gatehouse.Mutation.settings/1
 fun Gatehouse.Mutation.survivors/1
 fun Gatehouse.PackageSurface.Api.problems/1
 fun Gatehouse.PackageSurface.Api.problems/2
+fun Gatehouse.PackageSurface.Api.problems/3
 fun Gatehouse.PackageSurface.Api.render/1
-fun Gatehouse.PackageSurface.Api.rows/1
+fun Gatehouse.PackageSurface.Api.render/2
 fun Gatehouse.PackageSurface.Callers.callback?/5
 fun Gatehouse.PackageSurface.Callers.ebin/1
 fun Gatehouse.PackageSurface.Callers.read/1
@@ -319,7 +319,6 @@ fun Gatehouse.PackageSurface.consumer_roots/2
 fun Gatehouse.PackageSurface.contexts/1
 fun Gatehouse.PackageSurface.dsl_errors/1
 fun Gatehouse.PackageSurface.env_reads/1
-fun Gatehouse.PackageSurface.exports/1
 fun Gatehouse.PackageSurface.logic_as_data/1
 fun Gatehouse.PackageSurface.main/1
 fun Gatehouse.PackageSurface.main/2
@@ -466,6 +465,7 @@ fun Gatehouse.Tests.Closure.closure/3
 fun Gatehouse.Tests.Closure.closure_in/2
 fun Gatehouse.Tests.Closure.defined/1
 fun Gatehouse.Tests.Closure.defs/2
+fun Gatehouse.Tests.Closure.files/1
 fun Gatehouse.Tests.Closure.key/2
 fun Gatehouse.Tests.Closure.key/3
 fun Gatehouse.Tests.Closure.keys_in/2
@@ -652,6 +652,7 @@ module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.Templates
+module Gatehouse.SourceRules.TestCodeInLib
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
 module Gatehouse.StepRun
@@ -696,10 +697,12 @@ module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory
 module Mix.Tasks.Gatehouse.MergeDriver
 module Mix.Tasks.Gatehouse.Mutate
+module Mix.Tasks.Gatehouse.Passed
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report
 module Mix.Tasks.Gatehouse.Run
+module Mix.Tasks.Gatehouse.Sobelow.Migrate
 module Mix.Tasks.Gatehouse.Step
 module Mix.Tasks.Gatehouse.Surface
 module Mix.Tasks.Gatehouse.Table

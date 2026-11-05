@@ -1,0 +1,2 @@
+check	file	line_text	reason
+Config.CSP	lib/lagrange_admin_web/routes.ex	plug :put_secure_browser_headers	The endpoint sets content-security-policy on every response through LagrangeWebKit.SecurityHeaders with LagrangeAdminWeb.ContentSecurityPolicy, ahead of the router; sobelow reads only the pipeline.

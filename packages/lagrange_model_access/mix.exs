@@ -30,7 +30,8 @@ defmodule LagrangeModelAccess.MixProject do
       extra_applications: [:logger],
       env: [
         ash_domains: [Lagrange.ModelAccess],
-        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]]
+        lagrange_extensions: [default: [Lagrange.ModelAccess.Extension]],
+        lagrange_encapsulates: [ExSandbox, AshSandbox]
       ]
     ]
 
@@ -109,7 +110,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "1bd299832fe3426472e60b8de63aa4867dec920a",
+       ref: "56441aff58cf900dbacc8b3cf135bab902f28c37",
        override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},

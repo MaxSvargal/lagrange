@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 #
 # The pipeline's release stages: build once, deploy by switching release slots,
-# roll back by switching back (deployment/FR-020, FR-026, FR-070, FR-072).
+# roll back by switching back (deployment/FR-020, FR-026, FR-070, FR-072,
+# FR-222).
 #
 #   build SHA            as <product>-ci, in a checkout of SHA: assemble the
 #                        release, with its own ops/ansible, into releases/SHA
 #                        and print its digest; build the locked ex_sandbox's
-#                        gateway release when the gateway root has none
+#                        gateway release when the gateway root has none; record
+#                        each one's gateway wire versions in its GATEWAY_WIRE
 #   activate SHA DIGEST  as <product>-deploy: seal releases/SHA into deployed/SHA,
 #                        refuse a copy whose digest differs, probe a sandbox
 #                        launch, run setup from it in the idle slot, start the
 #                        idle slot and switch to it once it answers its health
-#                        check; the serving slot drains only after that
+#                        check; the serving slot drains only after that.
+#                        While the gateway unit runs, a release that shares
+#                        no wire version with the running gateway switches
+#                        nothing: the gateway step goes first
 #     --no-start         first install: seal, link slot a and current, start nothing
 #     --in-place         restart <product>.service on the new release instead of
 #                        switching slots; on failure restore the previous release
-#   rollback             as <product>-deploy: the same switch toward previous
+#   rollback             as <product>-deploy: the same switch toward previous,
+#                        under the same wire check
 #   internal-port        print the serving slot's internal endpoint port
 #   prune                remove releases nothing points at, oldest first
 #   digest DIR           print the content digest of a release directory
@@ -185,6 +191,11 @@ build_gateway() {
 		say "gateway release $id cannot start a sandbox node; not installed"
 		return 0
 	fi
+	if ! record_wire "$GATEWAY_ROOT/.$id.tmp" versions; then
+		rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
+		say "gateway release $id names no wire versions it can be read for; not installed"
+		return 0
+	fi
 	mv -- "$GATEWAY_ROOT/.$id.tmp" "$GATEWAY_ROOT/$id"
 	say "gateway release $id built"
 }
@@ -195,6 +206,23 @@ smoke_gateway() {
 	"$rel/bin/ex_sandbox_gateway" eval ':crypto.strong_rand_bytes(1)' >&2 &&
 		ROOTDIR="$rel" BINDIR="$erts/bin" EMU=beam PROGNAME=erl \
 			"$erts/bin/erlexec" -noshell -eval 'halt().' >&2
+}
+
+# GATEWAY_WIRE: the versions REL's ex_sandbox names through Protocol.FUN/0, read from its
+# ebin, since a product release's eval would run its runtime config (deployment/FR-222).
+# A release without ex_sandbox, or one whose Protocol lacks FUN, records nothing.
+record_wire() {
+	local rel="$1" fun="$2" ebin versions
+	ebin="$(find "$rel/lib" -maxdepth 2 -type d -path '*/ex_sandbox-[0-9]*/ebin' 2>/dev/null | head -n 1)"
+	[ -n "$ebin" ] || return 0
+	versions="$(elixir -pa "$ebin" -e '
+		[fun] = System.argv()
+		protocol = ExSandbox.Gateway.Protocol
+		fun = String.to_atom(fun)
+		if Code.ensure_loaded?(protocol) and function_exported?(protocol, fun, 0),
+			do: protocol |> apply(fun, []) |> List.wrap() |> Enum.join(" ") |> IO.puts()
+	' "$fun")" || return 1
+	[ -z "$versions" ] || printf '%s\n' "$versions" >"$rel/GATEWAY_WIRE"
 }
 
 write_sbom() {
@@ -255,9 +283,12 @@ cmd_build() {
 	mix release "$RELEASE_NAME" --overwrite --path "$tmp" >&2
 
 	[ -x "$tmp/bin/$RELEASE_NAME" ] || die "the release assembled no executable"
+	record_wire "$tmp" client_version || die "the release's gateway wire version cannot be read from its ex_sandbox"
 	write_sbom "$tmp"
 	mkdir -p "$tmp/ops"
-	cp -a ops/ansible ops/host ops/caddy "$tmp/ops/"
+	cp -a ops/ansible ops/host "$tmp/ops/"
+	# A guest's site is the owner's to write (deployment/FR-203), so it may have no ops/caddy.
+	[ ! -d ops/caddy ] || cp -a ops/caddy "$tmp/ops/"
 	ship_role_packages "$tmp"
 	cp -a mise.toml "$tmp/"
 	[ "$(cat "$tmp/COMMIT")" = "$sha" ] || die "the release names $(cat "$tmp/COMMIT"), not $sha"
@@ -374,6 +405,13 @@ mark_deploy() {
 	else
 		say "WARNING: cannot write the deploy marker $MARKER, so the host's alerts are not held during this deploy"
 	fi
+}
+
+gateway_serves() {
+	local rel="$1" why
+	active "$GATEWAY_UNIT" || return 0
+	why="$(gateway_compatible "$rel" "$GATEWAY_ROOT/current")" ||
+		die "$(basename -- "$rel") $why ($(link_target "$GATEWAY_ROOT/current")); nothing is switched; run the gateway step (mix host.gateway) first"
 }
 
 probe_sandbox() {
@@ -502,6 +540,7 @@ cmd_activate() {
 		;;
 	esac
 	seal "${1:-}" "${2:-}"
+	[ "$mode" = no-start ] || gateway_serves "$DEPLOYED/$1"
 
 	case "$mode" in
 	no-start)
@@ -522,6 +561,7 @@ cmd_rollback() {
 	prev="$(link_target "$PREVIOUS")"
 	[ -n "$prev" ] || die "no previous release recorded"
 	[ -d "$DEPLOYED/$prev" ] || die "the previous release $prev is gone"
+	gateway_serves "$DEPLOYED/$prev"
 	switch_to "$prev" rollback
 	say "rolled back to $prev"
 }

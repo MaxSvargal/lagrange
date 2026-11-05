@@ -20,6 +20,7 @@ defmodule Ops.SeedBuildsTest do
     ebin = Path.join([root, package, "_build/test/lib", dep, "ebin"])
     File.mkdir_p!(ebin)
     File.write!(Path.join(ebin, "#{dep}.beam"), "built in #{package}")
+    File.write!(Path.join(ebin, "#{dep}.app"), "")
   end
 
   defp seeded(root, package, dep) do
@@ -27,6 +28,34 @@ defmodule Ops.SeedBuildsTest do
       {:ok, "built in " <> source} -> source
       {:error, _} -> nil
     end
+  end
+
+  @tag subject: "testing/FR-934/S1"
+  test "a build another step is still compiling is no source", %{tmp_dir: root} do
+    package(root, "packages/a", [{:jason, "~> 1.0"}])
+    package(root, "packages/b", [{:jason, "~> 1.0"}])
+    beam(root, "packages/a", "jason")
+    File.rm!(Path.join(root, "packages/a/_build/test/lib/jason/ebin/jason.app"))
+
+    assert :ok = Ops.Lanes.seed_builds(root, ["packages/a", "packages/b"])
+
+    assert seeded(root, "packages/b", "jason") == nil
+  end
+
+  @tag subject: "testing/FR-934/S2"
+  test "a copy that fails leaves the package to compile its own", %{tmp_dir: root} do
+    package(root, "packages/a", [{:jason, "~> 1.0"}])
+    package(root, "packages/b", [{:jason, "~> 1.0"}])
+    beam(root, "packages/a", "jason")
+    unreadable = Path.join(root, "packages/a/_build/test/lib/jason/ebin/jason.beam")
+    File.chmod!(unreadable, 0o000)
+    on_exit(fn -> File.chmod(unreadable, 0o644) end)
+
+    assert :ok = Ops.Lanes.seed_builds(root, ["packages/a", "packages/b"])
+
+    build = Path.join(root, "packages/b/_build/test")
+    assert File.ls!(Path.join(build, "lib")) == []
+    assert File.ls!(build) == ["lib"]
   end
 
   test "a package compiles a shared Hex dependency once, never one it configures or a path one",

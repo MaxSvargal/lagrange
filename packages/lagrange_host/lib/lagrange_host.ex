@@ -14,6 +14,7 @@ defmodule LagrangeHost do
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
   * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
+  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
   product's roles first, then the package's, then those of every other package that keeps a
@@ -22,7 +23,8 @@ defmodule LagrangeHost do
 
   @config_file "ops/host.exs"
   @own_deploy "ops/host/deploy.sh"
-  @lagrange_deploy "deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh"
+  @lagrange_bin "deps/lagrange/packages/lagrange_host/priv/bin/"
+  @lagrange_deploy @lagrange_bin <> "deploy.sh"
   @defaults %{
     kind: :product,
     release: nil,
@@ -31,7 +33,8 @@ defmodule LagrangeHost do
     roles: "ops/ansible/roles",
     pin: "ops/ansible/tools.pin",
     push_tags: [],
-    status: "/usr/local/bin/lagrange-status"
+    status: "/usr/local/bin/lagrange-status",
+    settle: 120
   }
 
   @type config :: %{
@@ -42,7 +45,8 @@ defmodule LagrangeHost do
           roles: String.t(),
           pin: String.t(),
           push_tags: [String.t()],
-          status: String.t()
+          status: String.t(),
+          settle: non_neg_integer()
         }
 
   @doc """
@@ -104,8 +108,20 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status) :: [String.t()]
+  @spec host_command(config(), :status | :gateway | :capabilities) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
+
+  def host_command(config, action) when action in [:gateway, :capabilities] do
+    script = if action == :gateway, do: "gateway-switch.sh", else: "probe-capabilities.sh"
+
+    [
+      "sudo",
+      "-n",
+      "env",
+      "LAGRANGE_PRODUCT=#{config.release}",
+      "/opt/#{config.release}/build/" <> @lagrange_bin <> script
+    ]
+  end
 
   @doc false
   @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]
@@ -168,6 +184,7 @@ defmodule LagrangeHost do
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
+      {"ANSIBLE_COLLECTIONS_PATH", Path.join(Path.dirname(playbook), ".collections")},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release},

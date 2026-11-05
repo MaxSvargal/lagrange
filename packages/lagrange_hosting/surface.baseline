@@ -13,10 +13,12 @@ dead Lagrange.Hosting.Routing.Ensures.released?/2
 dead Lagrange.Hosting.Routing.Ensures.verified?/2
 dead Lagrange.Hosting.Routing.Verification.events/0
 dead Lagrange.Hosting.Routing.tenant_id_from_frame_hostname/2
+dead Lagrange.Hosting.SandboxProbe.run/0
 dead Lagrange.Hosting.Telemetry.preview_reachability_changed/4
 dead Lagrange.Hosting.Test.Generators.artifact/1
 dead Lagrange.Hosting.Test.Generators.deployment/1
 dead Lagrange.Hosting.Test.Generators.project/1
+dead Lagrange.Hosting.Test.Mechanism.call/5
 dead Lagrange.Hosting.Workers.NotifyRunFailureWorker.notify/1
 dead Lagrange.Hosting.reconcile_sandboxes/1
 dead Lagrange.Hosting.record_start!/3
@@ -78,6 +80,7 @@ own-package Lagrange.Hosting.Deployment.Effects.environment/1
 own-package Lagrange.Hosting.Deployment.Effects.live?/1
 own-package Lagrange.Hosting.Deployment.in_flight_states/0
 own-package Lagrange.Hosting.Destroy.destroy_sandbox/2
+own-package Lagrange.Hosting.Egress.parse/1
 own-package Lagrange.Hosting.FullstackImage.Builder.run/1
 own-package Lagrange.Hosting.FullstackImage.dockerfile?/0
 own-package Lagrange.Hosting.FullstackImage.ensure_built/2
@@ -149,6 +152,8 @@ own-package Lagrange.Hosting.ReapStorage.retention_days/0
 own-package Lagrange.Hosting.Recompute.rebuild_compute/1
 own-package Lagrange.Hosting.Recompute.stale?/1
 own-package Lagrange.Hosting.Recompute.start_sandbox/2
+own-package Lagrange.Hosting.Registry.gateway_socket/0
+own-package Lagrange.Hosting.Registry.resolve/1
 own-package Lagrange.Hosting.Registry.stacks/0
 own-package Lagrange.Hosting.ReservedAddress.address/1
 own-package Lagrange.Hosting.ReservedAddress.class/1
@@ -178,6 +183,14 @@ own-package Lagrange.Hosting.Routing.Targets.owner_ref/1
 own-package Lagrange.Hosting.Routing.Targets.project/1
 own-package Lagrange.Hosting.Routing.Targets.purpose/1
 own-package Lagrange.Hosting.Routing.Targets.upstreams/1
+own-package Lagrange.Hosting.SandboxProbe.mechanism/0
+own-package Lagrange.Hosting.SandboxProbe.probe/2
+own-package Lagrange.Hosting.SandboxProbe.report/1
+own-package Lagrange.Hosting.SandboxSettings.exec_env/1
+own-package Lagrange.Hosting.SandboxSettings.exec_path/1
+own-package Lagrange.Hosting.SandboxSettings.extra_ro_binds/1
+own-package Lagrange.Hosting.SandboxSettings.mechanisms/1
+own-package Lagrange.Hosting.SandboxSettings.socket/1
 own-package Lagrange.Hosting.Schema.prewarm_command/0
 own-package Lagrange.Hosting.Script.lines/2
 own-package Lagrange.Hosting.SiteFacts.changed/1
@@ -204,7 +217,6 @@ own-package Lagrange.Hosting.StripeConnect.endpoints/1
 own-package Lagrange.Hosting.Telemetry.preview_mechanism_resolved/4
 own-package Lagrange.Hosting.Telemetry.preview_read/3
 own-package Lagrange.Hosting.Telemetry.preview_status_checked/5
-own-package Lagrange.Hosting.Test.Mechanism.install/2
 own-package Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 own-package Lagrange.Hosting.Workers.AwaitCapacity.await/1
 own-package Lagrange.Hosting.Workers.AwaitCapacity.waiting_ids/0
@@ -551,21 +563,29 @@ test-only Lagrange.Hosting.Script.tail/2
 test-only Lagrange.Hosting.StoreSnapshots.list/1
 test-only Lagrange.Hosting.StoreSnapshots.restore/2
 test-only Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
+test-only Lagrange.Hosting.Suite.RunMark.abandoned/1
+test-only Lagrange.Hosting.Suite.RunMark.attach/0
+test-only Lagrange.Hosting.Suite.RunMark.dir/1
 test-only Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
 test-only Lagrange.Hosting.Test.Generators.environment/1
 test-only Lagrange.Hosting.Test.Mechanism.calls/0
 test-only Lagrange.Hosting.Test.Mechanism.calls/1
 test-only Lagrange.Hosting.Test.Mechanism.fail_next/2
 test-only Lagrange.Hosting.Test.Mechanism.heal/0
+test-only Lagrange.Hosting.Test.Mechanism.install/2
 test-only Lagrange.Hosting.Test.Mechanism.installed?/0
 test-only Lagrange.Hosting.Test.Mechanism.last/1
 test-only Lagrange.Hosting.Test.Mechanism.on_execute/1
+test-only Lagrange.Hosting.Test.Mechanism.sandbox/1
 test-only Lagrange.Hosting.Test.Mechanism.set_status/2
 test-only Lagrange.Hosting.Test.Mechanism.status_of/1
 test-only Lagrange.Hosting.Workers.DeploymentWorker.cutover/1
 test-only Lagrange.Hosting.Workers.DeploymentWorker.migrate/1
 test-only Lagrange.Hosting.Workers.DeploymentWorker.run_phase/3
 test-only Lagrange.Hosting.Workers.DeploymentWorker.starts_from_prebuilt?/1
+test-only Lagrange.Hosting.allowlist_refusal_message/1
+test-only Lagrange.Hosting.container_runtime_available?/0
+test-only Lagrange.Hosting.rehearsal_placeholder/0
 env lib/lagrange/hosting/ai_gateway.ex 2
 env lib/lagrange/hosting/ai_token.ex 2
 env lib/lagrange/hosting/application_env.ex 1
@@ -578,7 +598,7 @@ env lib/lagrange/hosting/data_store.ex 1
 env lib/lagrange/hosting/data_store/dump.ex 2
 env lib/lagrange/hosting/data_store/pg_tools.ex 1
 env lib/lagrange/hosting/environment.ex 1
-env lib/lagrange/hosting/extension.ex 2
+env lib/lagrange/hosting/extension.ex 1
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
 env lib/lagrange/hosting/lifecycle.ex 2
@@ -589,7 +609,7 @@ env lib/lagrange/hosting/publish/walker.ex 1
 env lib/lagrange/hosting/reap_storage.ex 1
 env lib/lagrange/hosting/reencrypt_credentials.ex 2
 env lib/lagrange/hosting/refusal_collector.ex 1
-env lib/lagrange/hosting/registry.ex 1
+env lib/lagrange/hosting/registry.ex 2
 env lib/lagrange/hosting/routing/authorization_ledger.ex 2
 env lib/lagrange/hosting/routing/authorization_record.ex 1
 env lib/lagrange/hosting/routing/authorize.ex 1
@@ -603,8 +623,9 @@ env lib/lagrange/hosting/routing/pacing.ex 3
 env lib/lagrange/hosting/routing/route_source.ex 1
 env lib/lagrange/hosting/routing/targets.ex 1
 env lib/lagrange/hosting/routing/verify.ex 1
-env lib/lagrange/hosting/sandbox.ex 1
+env lib/lagrange/hosting/sandbox.ex 2
 env lib/lagrange/hosting/sandbox_credential.ex 1
+env lib/lagrange/hosting/sandbox_probe.ex 1
 env lib/lagrange/hosting/sandbox_record.ex 1
 env lib/lagrange/hosting/sandboxes.ex 1
 env lib/lagrange/hosting/schema.ex 1
@@ -616,4 +637,4 @@ env lib/lagrange/hosting/template.ex 1
 env lib/lagrange/hosting/workers/gateway_heartbeat.ex 1
 env lib/lagrange/hosting/workers/idle_sandbox_sweep_worker.ex 1
 env lib/lagrange/hosting/workers/request_activity_scrape_worker.ex 2
-env lib/lagrange/test_kit/mechanism.ex 1
+env test_kit/lagrange/test_kit/mechanism.ex 1

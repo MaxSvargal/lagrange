@@ -29,7 +29,36 @@ defmodule Ops.Lanes do
   @impl true
   def prepare(lanes, _dir) do
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
+    seed_template(@root)
     lanes
+  end
+
+  @doc """
+  Seeds `dir`'s template build path, `_build/template`, with each finished
+  Hex dependency build of the package's own `_build/test` that its `config/`
+  does not configure, under `seed_builds/2`'s rules, so the first template
+  build compiles none of them again (`testing/FR-1042`). The test build is
+  only read.
+  """
+  def seed_template(root, dir \\ "packages/lagrange_kernel") do
+    package = Path.join(root, dir)
+    from = Path.join(package, "_build/test/lib")
+    lib = Path.join(package, "_build/template/lib")
+    configured = configured(package)
+
+    if File.dir?(from) do
+      for {dep, :hex} <- graph(package, root, project_reader([package])),
+          dep not in configured,
+          source = Path.join(from, dep),
+          File.exists?(Path.join([source, "ebin", dep <> ".app"])),
+          target = Path.join(lib, dep),
+          not File.exists?(target) do
+        File.mkdir_p!(lib)
+        clone(source, target)
+      end
+    end
+
+    :ok
   end
 
   @doc """
@@ -37,8 +66,10 @@ defmodule Ops.Lanes do
   graph from a sibling package's, else from the main checkout's when `root`
   is a linked worktree, by copy-on-write clone where the disk has it, so the
   packages and worktrees compile each shared dependency once. A source counts
-  only when its graph holds the same optional dependencies of that
-  dependency, which its build compiled against. A dependency a package's
+  only when it is finished, holding the `.app` a build writes last, and its
+  graph holds the same optional dependencies of that dependency, which its
+  build compiled against. A copy lands whole or not at all, and a package left
+  without one compiles its own. A dependency a package's
   `config/` configures, and a path dependency, is never seeded: a path
   dependency's optional modules follow the package that built it.
   """
@@ -64,7 +95,7 @@ defmodule Ops.Lanes do
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
           graph[dep] == :hex,
-          File.dir?(Path.join([lib, dep, "ebin"])),
+          File.exists?(Path.join([lib, dep, "ebin", dep <> ".app"])),
           key = {dep, held(optional, dep, graph)},
           reduce: %{} do
         acc -> Map.put_new(acc, key, Path.join(lib, dep))
@@ -201,9 +232,22 @@ defmodule Ops.Lanes do
   end
 
   defp clone(source, target) do
+    partial =
+      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+
+    File.rm_rf!(partial)
+    with :ok <- copy(source, partial), do: File.rename(partial, target)
+    File.rm_rf!(partial)
+  end
+
+  defp copy(source, target) do
     case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      _ -> File.cp_r!(source, target)
+      {_, 0} ->
+        :ok
+
+      _ ->
+        File.rm_rf!(target)
+        with {:ok, _} <- File.cp_r(source, target), do: :ok
     end
   end
 
@@ -284,19 +328,31 @@ defmodule Ops.Lanes do
 
     for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")
 
-    for {tag, lane} <- lanes, tag not in off, due <- due_tier(lane, graph, store), do: due
+    for {tag, {_, dir, _, _} = lane} <- lanes,
+        tag not in off,
+        due <- due_tier(lane, Ops.TierLanes.inputs(tag, dir), graph, store),
+        do: due
   end
 
-  defp due_tier({name, dir, ["--only", tag], env}, graph, passes) do
+  @doc """
+  `lane` as it runs now: none when every tagged file's key holds a pass in the
+  tier's store beside `passes`, else the lane over the files that do not. A
+  key covers the file's closure in `graph` and the files `inputs` matches;
+  with `:all`, every tagged file runs (`testing/FR-1041`).
+  """
+  def due_tier({name, dir, ["--only", tag], env}, inputs, graph, passes) do
     store = Path.join([Path.dirname(passes), "lagrange-test-tiers", tag])
 
     files =
       for test <- graph.tests,
-          Closure.app_dir(test) == dir,
-          Ops.TierLanes.tagged?(File.read!(Path.join(@root, test)), tag),
+          Closure.app_dir(test, graph.settings) == dir,
+          Ops.TierLanes.tagged?(File.read!(Path.join(graph.root, test)), tag),
           do: test
 
-    case Closure.unpassed_in(graph, store, files) do
+    graph = with_inputs(graph, inputs)
+    due = if inputs == :all, do: files, else: Closure.unpassed_in(graph, store, files)
+
+    case due do
       [] ->
         Mix.shell().info("#{name}: #{length(files)} tagged files, every one recorded passing")
         []
@@ -308,7 +364,15 @@ defmodule Ops.Lanes do
     end
   end
 
-  defp due_tier(lane, _graph, _store), do: [lane]
+  def due_tier(lane, _inputs, _graph, _store), do: [lane]
+
+  defp with_inputs(graph, :all), do: graph
+
+  defp with_inputs(graph, globs) do
+    regex = Gatehouse.Glob.to_regex(globs)
+    inputs = Enum.filter(Closure.files(graph.root), &Regex.match?(regex, &1))
+    %{graph | globals: Enum.uniq(graph.globals ++ inputs)}
+  end
 
   defp draft?(change) do
     case File.read(Path.join([@root, "openspec/changes", change, ".openspec.yaml"])) do

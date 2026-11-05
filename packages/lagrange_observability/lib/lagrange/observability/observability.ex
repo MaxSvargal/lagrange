@@ -26,6 +26,7 @@ defmodule Lagrange.Observability do
     resource Alert do
       define(:fire_alert, action: :fire)
       define(:firing_alerts, action: :firing, args: [:prefix])
+      define(:firing_notices, action: :notices)
       define(:observe_alert, action: :observe)
       define(:resolve_alert, action: :resolve)
     end
@@ -97,7 +98,12 @@ defmodule Lagrange.Observability do
   @spec prune_rollups(keyword()) :: :ok
   def prune_rollups(opts) do
     cutoff = DateTime.add(DateTime.utc_now(), -Keyword.fetch!(opts, :older_than_days), :day)
-    Ash.bulk_destroy!(Rollup, :prune, %{cutoff: cutoff}, authorize?: false, strategy: [:atomic])
+
+    Ash.bulk_destroy!(Rollup, :prune, %{cutoff: cutoff},
+      authorize?: false,
+      strategy: [:atomic],
+      return_errors?: true
+    )
 
     :ok
   end

@@ -1,5 +1,9 @@
 defmodule Ops.Tiers do
-  @moduledoc "Where each generic tier runs in this repository (`testing/FR-031`)."
+  @moduledoc """
+  Where each generic tier runs in this repository (`testing/FR-031`). A tier
+  with a gate lane names, for each lane directory, the files outside the
+  Elixir closure its tests read, or `:all` (`testing/FR-1041`).
+  """
 
   @doc "The entries, one keyword list per tier."
   def entries do
@@ -9,7 +13,20 @@ defmodule Ops.Tiers do
         tag: :integration_docker,
         turned_on: "`--only integration_docker`; `mix test.tiers` where `docker info` answers 0",
         runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
-        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]}
+        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
+        inputs: %{
+          "packages/lagrange_host" => [
+            "packages/lagrange_host/priv/ansible/**",
+            "packages/lagrange_host/priv/molecule/**",
+            "packages/lagrange_host/priv/bin/**",
+            "services.env"
+          ],
+          "packages/lagrange_browser" => ["packages/lagrange_browser/priv/**"],
+          "ops" => [
+            "packages/lagrange_host/priv/ansible/roles/**",
+            "packages/lagrange_host/priv/molecule/**"
+          ]
+        }
       ],
       [
         tag: :integration_cli,
@@ -34,6 +51,15 @@ defmodule Ops.Tiers do
         turned_on: "`mix test.live`",
         runs_in: "`mix test.live` on request",
         lane: {:live, ["packages/lagrange_payments"]}
+      ],
+      [
+        tag: :gateway_wire,
+        needs: "the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built",
+        turned_on: "`LAGRANGE_GATEWAY_WIRE=1`",
+        switch: "LAGRANGE_GATEWAY_WIRE",
+        runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
+        lane: {:gate, ["packages/lagrange_hosting"]},
+        inputs: %{"packages/lagrange_hosting" => ["ops/baselines/gateway_wire.tsv"]}
       ],
       [
         tag: :quarantine,

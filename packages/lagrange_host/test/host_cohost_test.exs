@@ -873,16 +873,52 @@ defmodule LagrangeHost.HostCohostTest do
       assert out =~ ~s("msg": "PHX shop.example")
     end
 
+    # Outside the per-product loop no lagrange_product_item is set, as on a guest's own run.
+    defp outside_loop(root, src, product, products) do
+      render(root, src, %{
+        "lagrange_release_name" => product,
+        "lagrange_products" => products,
+        "lagrange_mise_data" => "/opt/mise",
+        "lagrange_erlang_version" => "28.0",
+        "lagrange_slot" => "a",
+        "lagrange_slot_ready_ask" => ""
+      })
+    end
+
+    test "a guest rendered outside the product loop reads its own entry's port", %{tmp_dir: root} do
+      products = [%{"name" => "demo"}, Map.put(@shop, "epmd_port", 4370)]
+      guest = &outside_loop(root, &1, "shop", products)
+
+      assert guest.("platform/templates/product-epmd.service.j2") =~
+               "bin/epmd -address 127.0.0.1,::1 -port 4370\n"
+
+      assert guest.("platform/templates/slot.env.j2") =~ "\nERL_EPMD_PORT=4370\n"
+      assert guest.("platform/files/product-epmd-names") =~ ~s|setting("EPMD_PORT", "4370")|
+    end
+
+    test "a product whose entry sets no port keeps the default port mapper", %{tmp_dir: root} do
+      products = [%{"name" => "demo", "slots" => @owner_slots}, @shop]
+      owner = &outside_loop(root, &1, "demo", products)
+
+      assert owner.("platform/templates/product-epmd.service.j2") =~
+               "bin/epmd -address 127.0.0.1,::1\n"
+
+      refute owner.("platform/templates/slot.env.j2") =~ "ERL_EPMD_PORT"
+      assert owner.("platform/files/product-epmd-names") =~ ~s|setting("EPMD_PORT", "4369")|
+    end
+
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
       ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
+      bin/deploy.sh
       bin/pg-upgrade.sh
     )
 
-    # Those files use the words as a Python variable, Garage's secret and a shell variable, and
+    # Those files use the words as a Python variable, Garage's secret, git's remote config and a
+    # shell variable, and
     # the stand-in release sets ERL_EPMD_PORT itself.
     # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
     test "no role or script makes a release call that would miss the slot's variable", %{

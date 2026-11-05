@@ -29,6 +29,18 @@ defmodule Lagrange.Hosting.Egress do
   end
 
   @doc """
+  `entries` parsed against the host's own addresses: the destinations a
+  sandbox may reach, or the refusal (`platform/FR-133`). Refuses rather than
+  filters, so a start with one bad entry starts nothing;
+  `Lagrange.Hosting.allowlist_refusal_message/1` reads the refusal.
+  """
+  @spec parse([ExSandbox.Egress.Allowlist.entry()] | nil) ::
+          {:ok, [ExSandbox.Egress.Allowlist.entry()]}
+          | {:error, ExSandbox.Egress.Allowlist.error()}
+  def parse(entries),
+    do: ExSandbox.Egress.Allowlist.parse(entries, ExSandbox.Egress.HostAliases.detect())
+
+  @doc """
   Whether the environment's mechanism enforces egress, which is whether it
   exports `update_egress/2`. Docker does not: its application reaches every
   host, and the grants are kept for when it runs on a mechanism that does.

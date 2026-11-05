@@ -10,12 +10,13 @@ defmodule Gatehouse.DepsAuditTest do
       JSON.encode!(%{
         "pass" => vulnerabilities == [],
         "vulnerabilities" =>
-          for {package, version, id, patched} <- vulnerabilities do
+          for vulnerability <- vulnerabilities,
+              {package, version, id, patched, lockfile} = in_lock(vulnerability) do
             %{
               "dependency" => %{
                 "package" => package,
                 "version" => version,
-                "lockfile" => "mix.lock"
+                "lockfile" => lockfile
               },
               "advisory" => %{
                 "id" => id,
@@ -29,6 +30,59 @@ defmodule Gatehouse.DepsAuditTest do
       })
 
     {"==> mix_audit\nCompiling 1 file (.ex)\n" <> json <> "\n", 1}
+  end
+
+  defp in_lock({package, version, id, patched}), do: {package, version, id, patched, "mix.lock"}
+  defp in_lock(vulnerability), do: vulnerability
+
+  @prewarm "docker/sandbox-prewarm/mix.lock"
+  @prewarm_writer "`mix lagrange_gen.prewarm.lock --write --update ecto`"
+
+  @tag subject: ["testing/FR-941/S1", "testing/FR-938/S1"]
+  test "an advisory only in the prebuilt lock fails naming the lock, package and writer" do
+    report =
+      DepsAudit.report(
+        @hex_clean,
+        audit([{"ecto", "3.14.2", "GHSA-ecto-ecto-ecto", ["3.14.3"], @prewarm}]),
+        "",
+        ["ecto"]
+      )
+
+    assert [failing] = report.failing
+    assert failing =~ "#{@prewarm}: ecto 3.14.2: GHSA-ecto-ecto-ecto"
+    assert failing =~ "patched in 3.14.3; #{@prewarm_writer} clears it"
+    refute failing =~ "mix deps.update"
+  end
+
+  @tag subject: "testing/FR-941/S2"
+  test "one advisory in three locks is named once per lock, each with its own writer" do
+    found =
+      for lock <- ["mix.lock", "apps/shop/mix.lock", @prewarm],
+          do: {"ecto", "3.14.2", "GHSA-ecto-ecto-ecto", ["3.14.3"], lock}
+
+    report = DepsAudit.report(@hex_clean, audit(found), "", ["ecto"])
+
+    assert [root, app, prewarm] = report.failing
+    assert root =~ ~r/^mix.lock: ecto .*`mix deps.update ecto` clears it/
+    assert app =~ ~r/^apps\/shop\/mix.lock: ecto .*`mix deps.update ecto` in apps\/shop clears/
+
+    assert prewarm =~
+             ~r/^docker\/sandbox-prewarm\/mix.lock: ecto .*#{Regex.escape(@prewarm_writer)}/
+  end
+
+  @tag subject: "Gatehouse.DepsAudit.report/5/configured-writer"
+  test "a writer row the project configures names the fix for its lock" do
+    report =
+      DepsAudit.report(
+        @hex_clean,
+        audit([{"ecto", "3.14.2", "GHSA-ecto-ecto-ecto", ["3.14.3"], "priv/template/mix.lock"}]),
+        "",
+        ["ecto"],
+        [{"priv/template/mix.lock", "mix template.lock --update"}]
+      )
+
+    assert [failing] = report.failing
+    assert failing =~ "`mix template.lock --update ecto` clears it"
   end
 
   @tag subject: "testing/FR-297/S1"
@@ -95,11 +149,13 @@ defmodule Gatehouse.DepsAuditTest do
     vulnerable = ~s(%{"bandit": {:hex, :bandit, "1.5.7", "x", [:mix], [], "hexpm", "y"}}\n)
 
     File.write!(Path.join(root, "mix.lock"), "%{}\n")
+    File.write!(Path.join(root, "mix.exs"), "")
     File.write!(Path.join(root, ".gitignore"), "/apps/a/tmp/ignored/\n")
 
     for dir <- ["apps/a/tmp/ignored", "apps/a/tmp/untracked"] do
       File.mkdir_p!(Path.join(root, dir))
       File.write!(Path.join([root, dir, "mix.lock"]), vulnerable)
+      File.write!(Path.join([root, dir, "mix.exs"]), "")
     end
 
     git!.(["init", "-q"])
@@ -109,6 +165,30 @@ defmodule Gatehouse.DepsAuditTest do
 
     git!.(["add", "-f", "apps/a/tmp/untracked/mix.lock"])
     assert DepsAudit.lockfiles(root) == ["apps/a/tmp/untracked/mix.lock", "mix.lock"]
+  end
+
+  @tag :tmp_dir
+  @tag subject: "Gatehouse.DepsAudit.lockfiles/1/every-project-lock"
+  test "every tracked lock with a mix.exs beside it is audited, a template's included", %{
+    tmp_dir: root
+  } do
+    git! = fn args -> {_, 0} = System.cmd("git", args, cd: root) end
+
+    for dir <- [".", "apps/shop", "packages/kit", "docker/sandbox-prewarm", "notes"] do
+      File.mkdir_p!(Path.join(root, dir))
+      File.write!(Path.join([root, dir, "mix.lock"]), "%{}\n")
+      if dir != "notes", do: File.write!(Path.join([root, dir, "mix.exs"]), "")
+    end
+
+    git!.(["init", "-q"])
+    git!.(["add", "-A"])
+
+    assert DepsAudit.lockfiles(root) == [
+             "apps/shop/mix.lock",
+             "docker/sandbox-prewarm/mix.lock",
+             "mix.lock",
+             "packages/kit/mix.lock"
+           ]
   end
 
   @tag subject: "Gatehouse.DepsAudit.report/4/unparsed-report"
