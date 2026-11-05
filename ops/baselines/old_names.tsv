@@ -120,6 +120,7 @@ packages/gatehouse/test/gatehouse/tests/durations_test.exs	apps/axonn/test/exclu
 packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs	axonn	test fixture: a neutral name when the file is next touched
 packages/gatehouse_openspec/test/gatehouse/open_spec/contract_fixture_test.exs	Axonn	test fixture: a neutral name when the file is next touched
 packages/gatehouse_openspec/test/gatehouse/open_spec/promotion_ledger_test.exs	apps/axonn/test/live_test\.exs|apps/axonn/test/gone_test\.exs|axonn	test fixture: a neutral name when the file is next touched
+packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs	Axonn	asserts the shipped principles template names no product (platform/FR-215)
 packages/gatehouse_openspec/test/gatehouse/open_spec/shipped_schema_test.exs	axonn\-minimal|axonn	test fixture: a neutral name when the file is next touched
 packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_test.exs	apps/axonn/lib/axonn/invoice\.ex|apps/axonn/test/test_helper\.exs|apps/axonn/lib/axonn/gone\.ex|apps/axonn/lib/axonn\.ex|apps/axonn/lib/nowhere/|Axonn\.Invoice\.issue/2|nAxonn\.Example\.Widget|Axonn\.Example\.Widget|Axonn\.Nowhere\.Thing|nAxonn\.Unused\.Name|Axonn\.Fenced\.Away|Axonn\.Unused\.Name|apps/axonn/lib/|nAxonn\.Invoice|Axonn\.Invoice|Axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_admin_kit/test/lagrange_admin_web/components/product_name_test.exs	Axonn	test fixture: a neutral name when the file is next touched
