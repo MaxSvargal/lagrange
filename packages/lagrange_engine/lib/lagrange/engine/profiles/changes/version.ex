@@ -13,7 +13,8 @@ defmodule Lagrange.Engine.Profiles.Changes.Version do
   On the publish:
 
     * `version` is one above the newest row with the same key, read in the
-      write's transaction; the resource's unique identity refuses a
+      write's transaction under the write's tenant, so a multitenant row is
+      numbered per tenant; the resource's unique identity refuses a
       concurrent twin;
     * `digest` is `Lagrange.Engine.Digest.canonical/1` of the content;
     * `author_id` is the operator acting, when the caller named none;
@@ -62,12 +63,15 @@ defmodule Lagrange.Engine.Profiles.Changes.Version do
   defp number(changeset, opts) do
     previous =
       opts[:key]
-      |> Enum.reduce(Ash.Query.new(changeset.resource), fn field, query ->
-        case Ash.Changeset.get_attribute(changeset, field) do
-          nil -> Ash.Query.filter(query, is_nil(^Ash.Expr.ref(field)))
-          value -> Ash.Query.filter(query, ^Ash.Expr.ref(field) == ^value)
+      |> Enum.reduce(
+        Ash.Query.set_tenant(Ash.Query.new(changeset.resource), changeset.tenant),
+        fn field, query ->
+          case Ash.Changeset.get_attribute(changeset, field) do
+            nil -> Ash.Query.filter(query, is_nil(^Ash.Expr.ref(field)))
+            value -> Ash.Query.filter(query, ^Ash.Expr.ref(field) == ^value)
+          end
         end
-      end)
+      )
       |> Ash.max!(:version, authorize?: false)
 
     version = (previous || 0) + 1

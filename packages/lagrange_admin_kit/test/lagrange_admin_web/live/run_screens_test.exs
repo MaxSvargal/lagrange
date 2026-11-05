@@ -21,7 +21,7 @@ end
 
 defmodule LagrangeAdminWeb.RunScreensTest do
   @moduledoc """
-  The run screens (`admin-console/FR-010`, `FR-011`, `agents/FR-250`):
+  The run screens (`admin-console/FR-010`, `FR-011`):
 
     * the thread list shows each thread's runs and how its latest ended, and
       filters on that outcome;

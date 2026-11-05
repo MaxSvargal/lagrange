@@ -246,7 +246,7 @@ defmodule Ops.Gates do
       ),
       step(
         "packages compile alone",
-        "kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
+        "kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
         run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
@@ -274,6 +274,7 @@ defmodule Ops.Gates do
             "**/*.sh"
           ]
       },
+      Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
       Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",

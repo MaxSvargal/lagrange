@@ -133,7 +133,15 @@ defmodule Lagrange.Hosting.Promoted.AllocationAlwaysYieldsALabelTest do
   defp project_name do
     StreamData.one_of([
       StreamData.string(:printable, min_length: 1, max_length: 40),
-      StreamData.member_of(["🙂", "🙂 🙂", "---", "-", "Мой Проект", "My Facade", "App Staging"]),
+      StreamData.member_of([
+        "🙂",
+        "🙂 🙂",
+        "---",
+        "-",
+        "\u{041C}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}",
+        "My Facade",
+        "App Staging"
+      ]),
       StreamData.map(
         StreamData.string([?a..?f, ?0..?9], length: 6),
         &("Project " <> &1)

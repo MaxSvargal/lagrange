@@ -1,0 +1,32 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{organization}'s plan payment is due"
+msgstr ""
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{organization}'s plan period ended unpaid"
+msgstr ""
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>The <strong>%{plan}</strong> plan of\n<strong>%{organization}</strong> is paid until %{due_on}.\nThe next period costs %{amount}.</p>\n<p><a href=\"%{pay_url}\">Pay now</a></p>\n"
+msgstr ""
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "Payment due"
+msgstr ""

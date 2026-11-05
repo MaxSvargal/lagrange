@@ -71,6 +71,7 @@ fun Gatehouse.OpenSpec.checks/0
 fun Gatehouse.OpenSpec.settings/0
 fun Gatehouse.OpenSpec.settings/1
 module Gatehouse.OpenSpec
+module Gatehouse.OpenSpec.Approve
 module Gatehouse.OpenSpec.ArchiveBinaries
 module Gatehouse.OpenSpec.ArchiveIndex
 module Gatehouse.OpenSpec.ArchivedScenarios
@@ -84,6 +85,7 @@ module Gatehouse.OpenSpec.MutationRecorder
 module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders
 module Gatehouse.OpenSpec.PromotedPointers
+module Gatehouse.OpenSpec.ProposedContract
 module Gatehouse.OpenSpec.ScenarioLinks
 module Gatehouse.OpenSpec.SpecBytes
 module Gatehouse.OpenSpec.SpecRefs

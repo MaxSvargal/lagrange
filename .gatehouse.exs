@@ -138,6 +138,19 @@
     ]
   ],
   sobelow: [projects: "packages/*"],
+  text: [
+    cyrillic: :forbid,
+    allow: [
+      {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
+       "Russian translations; move out by ship-russian-translations-as-a-locale-package"},
+      {"packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md",
+       "Russian example phrases; move into translation data by ship-russian-translations-as-a-locale-package"},
+      {"openspec/specs/{agents,assets}/spec.md",
+       "read-only to agents; a person translates them by keep-repository-text-in-english task 4.1"},
+      {"openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md",
+       "the archived record of openspec/specs/agents/spec.md; translated with it by keep-repository-text-in-english task 4.1"}
+    ]
+  ],
   source_rules: [
     modules: [
       Ops.Gates.SourceRules.Core,
@@ -205,6 +218,7 @@
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
-    cited: "ops/baselines/cited_ids.tsv"
+    cited: "ops/baselines/cited_ids.tsv",
+    proposed_contract: "proposed/contract.yaml"
   ]
 ]

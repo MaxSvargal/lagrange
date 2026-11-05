@@ -41,8 +41,9 @@ state-the-public-surface task 4.1). The surface steps run apart:
 - **`surface.baseline` loses its `own-package` and `product` classes.**
   A function in an internal module is not surface. `dead`, `env`,
   `test-only`, `option` and `data` rows stay until their own changes.
-- **One `surface` step** runs Boundary, layers, the api snapshot and the
-  registries in one compile, replacing four steps.
+- **One `surface` step** runs Boundary, the api snapshot, the package
+  surface and the registries in one compile, replacing three steps;
+  `layers` stays its own prepush step (design D4).
 - **A package a product lists publishes at least one module.**
   `lagrange_host` and `live_optimistic` tag the modules their templates
   and products name.
@@ -64,7 +65,7 @@ state-the-public-surface task 4.1). The surface steps run apart:
 - `lib` files that switch Boundary off: 98 today; target 0.
 - Surface baseline rows: 3,477 today; target 700 or fewer (the 2,811
   `own-package` and `product` rows go).
-- Surface gate steps: 4 today; target 1.
+- Surface gate steps: 4 today; target 2 (`surface` and `layers`).
 
 ## Capabilities
 
@@ -75,7 +76,12 @@ None.
 ### Modified Capabilities
 
 - `platform`: adds `platform/FR-144`, `platform/FR-145` and
-  `platform/FR-146`.
+  `platform/FR-146`; modifies `platform/FR-003`; removes `platform/FR-030`
+  and `platform/FR-031`.
+- `testing`: modifies `testing/FR-305` (no stored `own-package` or
+  `product` rows).
+- `verification`: modifies `verification/FR-047` (the brief reads
+  exports from tiers).
 
 ## Impact
 

@@ -14,10 +14,10 @@ defmodule Gatehouse.OpenSpec.MixTasksTest do
 
     config(root, [])
 
-    put(root, "openspec/specs/shop/spec.md", """
+    put(root, "openspec/specs/fixture-shop/spec.md", """
     ## Requirements
 
-    ### Requirement: `shop/FR-001` — a basket holds items
+    ### Requirement: `fixture-shop/FR-001` — a basket holds items
 
     The basket SHALL hold items.
     """)
@@ -64,8 +64,8 @@ defmodule Gatehouse.OpenSpec.MixTasksTest do
   end
 
   test "id_next prints the next free ids" do
-    assert mix("gatehouse.openspec.id_next", ["shop", "--count", "2"]) ==
-             "shop/FR-002\nshop/FR-003\n"
+    assert mix("gatehouse.openspec.id_next", ["fixture-shop", "--count", "2"]) ==
+             "fixture-shop/FR-002\nfixture-shop/FR-003\n"
 
     assert_raise Mix.Error, ~r/usage/, fn -> mix("gatehouse.openspec.id_next", []) end
   end

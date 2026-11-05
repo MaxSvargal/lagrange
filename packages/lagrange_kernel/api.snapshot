@@ -77,6 +77,21 @@ dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
 dsl Lagrange.Product.Dsl section sign_in
 dsl Lagrange.Product.Dsl section tenancy
+event [:lagrange, :accounts, :access, :refused]
+event [:lagrange, :accounts, :binding, :ended]
+event [:lagrange, :accounts, :binding, :established]
+event [:lagrange, :accounts, :binding, :refused]
+event [:lagrange, :accounts, :binding, :switched]
+event [:lagrange, :accounts, :organization, :created]
+event [:lagrange, :accounts, :organization, :existing]
+event [:lagrange, :accounts, :organization, :failed]
+event [:lagrange, :accounts, :organization, :refused]
+event [:lagrange, :accounts, :session, :ended]
+event [:lagrange, :accounts, :session, :refused]
+event [:lagrange, :accounts, :session, :started]
+event [:lagrange, :metering, :late_rereported]
+event [:lagrange, :metering, :priced]
+event [:lagrange, :passkeys, :counter_regressed]
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
@@ -362,6 +377,7 @@ fun Lagrange.Webhooks.event_types/0
 fun Lagrange.Webhooks.publish/3
 fun Lagrange.Webhooks.replay_delivery/1
 fun Lagrange.Webhooks.replay_delivery/2
+fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Binding
@@ -443,3 +459,13 @@ module Lagrange.Verification.Resolver
 module Lagrange.Webhooks
 module Lagrange.Webhooks.Delivery
 module Lagrange.Webhooks.Inbound
+module Mix.Tasks.Lagrange.Doctor
+module Mix.Tasks.Lagrange.Gen.Extension
+module Mix.Tasks.Lagrange.Host.Playbook
+module Mix.Tasks.Lagrange.Migrate
+module Mix.Tasks.Lagrange.Rls
+task lagrange.doctor
+task lagrange.gen.extension
+task lagrange.host.playbook
+task lagrange.migrate
+task lagrange.rls

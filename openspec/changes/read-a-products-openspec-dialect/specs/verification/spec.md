@@ -40,7 +40,7 @@ SHALL find rule paragraphs by the `docs: [rule_words:]` pattern when set.
 - **THEN** the step is `warned` and says it read 0 requirements
 
 #### Scenario: rule words in another language {#verification/FR-1001/S2}
-- **WHEN** `rule_words` matches `нельзя` and a configured doc holds a paragraph «Секреты нельзя хранить в репозитории.» with no `(check: ...)`
+- **WHEN** `rule_words` matches a non-English word for "must not" (the Russian word, written in Cyrillic in the doc) and a configured doc holds a paragraph in that language using it, with no `(check: ...)`
 - **THEN** `DocRules` reports it as a rule paragraph with neither `(check: ...)` nor `(unenforced)`
 
 ### Requirement: `verification/FR-1024` — change metadata is read with a YAML parser and written one key in place

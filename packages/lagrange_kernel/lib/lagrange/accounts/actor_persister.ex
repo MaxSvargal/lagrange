@@ -10,7 +10,9 @@ defmodule Lagrange.Accounts.ActorPersister do
   alias Lagrange.Accounts.Binding
   alias Lagrange.Accounts.User
 
-  @resource inspect(User)
+  # `inspect(User)` written out: calling it in the module body made this
+  # module compile-connected to the resource (`platform/FR-064`).
+  @resource "Lagrange.Accounts.User"
 
   @impl true
   def store(%User{id: id}) when is_binary(id), do: %{"resource" => @resource, "id" => id}

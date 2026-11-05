@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-147/S1
+    test: test/mix/tasks/lagrange_new_test.exs
+    app: lagrange_gen
+  - id: platform/FR-147/S2
+    test: test/mix/tasks/lagrange_new_test.exs
+    app: lagrange_gen
+  - id: platform/FR-148/S1
+    test: test/lagrange/platform/children_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-148/S2
+    test: test/lagrange/platform/children_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-149/S1
+    test: test/lagrange/platform/wiring_once_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-149/S2
+    test: test/lagrange/platform/wiring_once_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-150/S1
+    test: test/lagrange/platform/repo/framework_migrations_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-034/S1
+    test: test/lagrange/resource/tenant_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-034/S2
+    test: test/lagrange/resource/tenant_test.exs
+    app: lagrange_resource

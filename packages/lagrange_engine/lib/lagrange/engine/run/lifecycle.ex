@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Run.Lifecycle do
   @moduledoc """
   The run's states, admissions and transitions, the sweeps that end it, their
-  effects and the terminal tail (`agents/FR-542`).
+  effects and the terminal tail (`engine/FR-435`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
@@ -324,6 +324,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(Lagrange.Engine.Changes.SettlePipeline)
       change(Lagrange.Engine.Changes.SettleRoute)
       change(Lagrange.Engine.Changes.SettleBudget)
+      change(Lagrange.Engine.Run.Changes.PinSettings)
       validate({Lagrange.Engine.Validations.RunHome, flow?: true})
 
       validate(
@@ -440,6 +441,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(set_attribute(:terminal_cause, :ok))
       change(set_attribute(:current_stage, nil))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_completed,
+        dynamic?: true,
+        description: "When the run completes, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_completed})
     end
 
     update :fail do
@@ -485,6 +493,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
       change(atomic_update(:failed_stage, expr(^arg(:failed_stage) || current_stage)))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_failed,
+        dynamic?: true,
+        description: "When the run fails, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_failed})
     end
 
     action :compensate, :map do
@@ -527,6 +542,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:cancelled))
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_cancelled,
+        dynamic?: true,
+        description: "When the run is cancelled, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_cancelled})
     end
 
     update :reroute do
@@ -545,6 +567,14 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:cancelled))
       change(set_attribute(:terminal_cause, :rerouted))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_cancelled,
+        dynamic?: true,
+        description:
+          "When the run is cancelled to be rerouted, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_cancelled})
     end
 
     # The sweep's write, paired with the read above: `:stranded` says which rows,
@@ -572,6 +602,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(set_attribute(:terminal_cause, :stranded))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
       change(Lagrange.Engine.Changes.LogStrand)
+
+      emit(Lagrange.Engine.Signals, :run_failed,
+        dynamic?: true,
+        description: "When the sweep strands the run, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_failed})
     end
 
     update :expire do
@@ -585,6 +622,14 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:expired))
       change(set_attribute(:terminal_cause, :gate_expired))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_expired,
+        dynamic?: true,
+        description:
+          "When the run expires, in its transaction, after its gate expired (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_expired})
     end
 
     # The run moves to the next role. Not a state-machine

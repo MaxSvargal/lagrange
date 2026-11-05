@@ -75,7 +75,15 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         from,
         to,
         [
-          {"111f386b", &Upgrade.rename(&1, @outbox)},
+          {"111f386b", &Upgrade.rename(&1, @outbox),
+           covers: [
+             "module Lagrange.Effects",
+             "module Lagrange.Effects.Attempt",
+             "module Lagrange.Effects.Changes.EnqueueAttempt",
+             "module Lagrange.Effects.Outbox",
+             "module Lagrange.Effects.Run",
+             "module Lagrange.Effects.Workers.RunEffect"
+           ]},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
           {"cd5f4856", &Lagrange.Product.Upgrade.Layout.migrate/1},
           {"aedf3ef4", &Upgrade.rename_old_names(&1, checkout, to)},
@@ -86,7 +94,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
           {"63757e74", &Upgrade.replace_removed_packages/1},
-          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers)},
+          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers),
+           covers: ["fun Lagrange.Engine.signal/4"]},
           {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)}
         ],
         checkout
