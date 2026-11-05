@@ -74,7 +74,7 @@ SHALL push only when the product's settings set `push: true`.
 #### Scenario: the base moved and conflicts {#coding-loop/FR-020/S2}
 - **GIVEN** a commit on the base touching the same lines as the change
 - **WHEN** the finish rebases
-- **THEN** a repair run's coder receives the conflicting hunks, and when its resolution passes the gate the base is fast-forwarded; when it does not, the change parks with an ask naming the files and the base is unchanged
+- **THEN** a repair run's coder receives the conflicting hunks, and when its resolution passes the gate the base gains the change's merge commit; when it does not, the change parks with an ask naming the files and the base is unchanged
 
 #### Scenario: a finish command fails {#coding-loop/FR-020/S3}
 - **GIVEN** a `critical` change and a `finish: [critical:]` command that fails
@@ -84,13 +84,15 @@ SHALL push only when the product's settings set `push: true`.
 ### Requirement: `coding-loop/FR-032` — a branch lands on the base one at a time
 
 Landing a branch on the base SHALL rebase the branch on the base head
-OLD, run the finish gate (`coding-loop/FR-021`) on it, and move the base
-from OLD to the graded head NEW in one compare-and-swap: `git update-ref
-refs/heads/BASE NEW OLD`, or, when a checkout has the base checked out,
-`git -C CHECKOUT merge --ff-only NEW`, so that checkout's files follow.
+OLD, run the finish gate (`coding-loop/FR-021`) on it, make one merge
+commit M with parents OLD and the graded head NEW (`git merge --no-ff`,
+so M's tree is NEW's tree), whose subject names the change, and move the
+base from OLD to M in one compare-and-swap: `git update-ref
+refs/heads/BASE M OLD`, or, when a checkout has the base checked out,
+`git -C CHECKOUT merge --ff-only M`, so that checkout's files follow.
 When the swap fails because the base moved, the branch SHALL be rebased
 on the new head and graded again before another swap. The loop SHALL
-record each landed head with the tree hash the gate passed on as a run
+record each landed M with the tree hash the gate passed on as a run
 event. A rebase conflict, a failing gate, or a person's uncommitted
 change in the base's checkout that blocks the fast-forward SHALL leave
 the base unchanged and hand the conflicting hunks, the findings or the
@@ -110,9 +112,14 @@ files back to the caller.
 - **WHEN** a finish lands
 - **THEN** that checkout's HEAD is the landed head and `git status` in it is clean
 
+#### Scenario: one merge commit per change {#coding-loop/FR-032/S4}
+- **GIVEN** a change whose branch holds four task commits and an archive commit
+- **WHEN** the finish lands
+- **THEN** the base's first-parent history gains exactly one commit, a merge whose subject names the change and whose tree equals the graded head's tree
+
 ### Requirement: `coding-loop/FR-026` — the runner owns the worktrees and branches it made
 
-After the finish fast-forwards the base, the loop SHALL remove the run's
+After the finish lands the branch on the base, the loop SHALL remove the run's
 worktree and delete its branch. A parked run SHALL keep both, so `--from`
 continues it. `mix lagrange.loop gc` SHALL remove worktrees and branches
 of runs that ended and are merged or abandoned, and of `loop/` branches
@@ -122,7 +129,7 @@ it would remove. A run whose runner died SHALL be reported by `gc` as
 interrupted and left in place.
 
 #### Scenario: after the merge {#coding-loop/FR-026/S1}
-- **WHEN** a change's finish fast-forwards the base
+- **WHEN** a change's finish lands on the base
 - **THEN** `git worktree list` no longer shows the run's worktree and its `loop/` branch is gone
 
 #### Scenario: gc leaves a parked run {#coding-loop/FR-026/S2}
@@ -215,6 +222,72 @@ and reverted requests.
 #### Scenario: an agent cannot revert {#coding-loop/FR-036/S3}
 - **WHEN** `scr revert` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** it is refused, and no commit is made
+
+### Requirement: `coding-loop/FR-043` - each landed change has one review record, read and written from a chat, the command line or git
+
+The loop SHALL keep one review record per change it lands: the merge
+commit M (`coding-loop/FR-032`), the change's `blast_radius`, the
+reviewer's verdict and findings (`coding-loop/FR-019`), and every
+`accept`, `reject` and `comment` with its reviewer, actor (agent or
+person) and text. The record SHALL live in the loop's database, decided
+one call at a time as `coding-loop/FR-014` decides answers, and SHALL be
+written after each change as a git note on M under `refs/notes/loop-review`
+made with `GATEHOUSE_ACTOR=runner`. `mix lagrange.loop results` SHALL
+list landed changes with their state (`unreviewed`, `accepted`,
+`rejected`) and the inbox (`coding-loop/FR-037`) SHALL list the
+unreviewed ones. `accept CHANGE`, `reject CHANGE --reason TEXT` and
+`comment CHANGE TEXT` SHALL add to the record, through the command line
+or the loop's MCP server (`coding-loop/FR-009`); an agent may comment,
+and `accept` and `reject` SHALL refuse `GATEHOUSE_ACTOR=agent`. A
+`contained` or `coupled` change SHALL land after its reviewer passes and
+be reviewed after landing. A `critical` change SHALL wait, after its
+reviewer passes and before its swap, with an ask for a person's
+`accept`; its `reject` SHALL go to a repair run with the reason as a
+finding. A comment SHALL become a follow-up draft through the writer of
+`coding-loop/FR-041`, naming the change as its origin.
+
+#### Scenario: a contained change reviewed after it lands {#coding-loop/FR-043/S1}
+- **GIVEN** a `contained` change whose reviewer passed
+- **WHEN** it lands and a person's chat calls `accept` for it
+- **THEN** the base held M before the accept, `results` shows the change `accepted` by that person, and `git notes --ref loop-review show M` holds the verdict and the accept
+
+#### Scenario: a critical change waits for a person {#coding-loop/FR-043/S2}
+- **GIVEN** a `critical` change whose reviewer passed and whose finish gate passed
+- **WHEN** no person has accepted it
+- **THEN** the base is unchanged, the inbox holds an ask naming the change, and after a person's `accept` the change lands
+
+#### Scenario: an agent cannot accept {#coding-loop/FR-043/S3}
+- **WHEN** `accept` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** it refuses and the record is unchanged
+
+#### Scenario: a comment becomes a draft {#coding-loop/FR-043/S4}
+- **WHEN** a person comments on landed change C
+- **THEN** the base gains a draft whose proposal names C as its origin and holds the comment, and C's record holds the comment
+
+### Requirement: `coding-loop/FR-044` - a person's rejection of a landed change reverts it or opens a fix
+
+When a person rejects a change that has landed, the runner SHALL revert
+its merge commit M with `git revert -m 1 M` on a branch from the base,
+grade it with the finish gate and land it as `coding-loop/FR-032` lands a
+branch, in a commit made with `GATEHOUSE_ACTOR=runner` whose body holds
+the reason. When a landed change depends on the rejected one
+(`depends_on`), or the revert conflicts or fails the finish gate, the
+runner SHALL NOT revert; it SHALL start a fix run instead: a repair
+run (`coding-loop/FR-019`) on a branch `fix/<change>/<run>` from the
+base, whose coder receives the reason as a blocking finding against the
+rejected change's archived specs and contract, and which is reviewed and
+lands as any change does. Either way the record (`coding-loop/FR-043`)
+SHALL name the revert or the fix run.
+
+#### Scenario: a rejection reverts {#coding-loop/FR-044/S1}
+- **GIVEN** landed change C on which nothing depends
+- **WHEN** a person calls `reject C --reason "wrong rounding"`
+- **THEN** the base gains a revert of C's merge commit whose body holds the reason, the finish gate passed on it, and `results` shows C `rejected` with the revert named
+
+#### Scenario: a dependent change opens a fix {#coding-loop/FR-044/S2}
+- **GIVEN** landed change C, and landed change D that depends on C
+- **WHEN** a person rejects C with a reason
+- **THEN** the base holds no revert, a fix run starts whose coder's first prompt holds the reason as a finding against C's archived specs, and C's record names that run
 
 ## MODIFIED Requirements
 

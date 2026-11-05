@@ -32,9 +32,20 @@ and amended principle let a runner merge what no person read.
 - **Branches land one at a time.** The runner rebases the branch, runs
   the finish gate and moves the base in one compare-and-swap, so a base
   that moved since the rebase is rebased on and graded again; it records
-  the landed head with its tree hash (`coding-loop/FR-032`). A conflict
+  the landed head with its tree hash (`coding-loop/FR-032`). Each change
+  lands as one `--no-ff` merge commit, so a change is one commit to read
+  or revert. A conflict
   or a red gate goes to a repair, then parks with an ask. It pushes only
   when the product says so. A plan lands the same way.
+- **One review record per landed change** (`coding-loop/FR-043`), read
+  and written from the approving chat or any chat through the loop's MCP
+  tools, from the command line (`results`, `accept`, `reject --reason`,
+  `comment`), and in git as a note on the merge commit. Agents comment;
+  people accept and reject. Most changes are reviewed after they land;
+  a `critical` change waits for a person's accept. A comment becomes a
+  follow-up draft.
+- **A rejection reverts the change** (`coding-loop/FR-044`), or starts a
+  fix run with the reason when a landed change already depends on it.
 - **The start knows a landed base.** `coding-loop/FR-021` reads a
   recorded head as a green base and refuses a `critical` change whose
   finish runs no mutants.
@@ -43,7 +54,8 @@ and amended principle let a runner merge what no person read.
 
 ## Non-Goals
 
-- A person reading the diff.
+- A person having to read the diff before a `contained` or `coupled`
+  change lands.
 - Pushing by default: publishing is outward-facing.
 - Starting a loop when a change is approved
   (`start-a-loop-when-a-change-is-approved`).
@@ -57,14 +69,16 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-019`, `coding-loop/FR-020`,
-  `coding-loop/FR-026`, `coding-loop/FR-032`, `coding-loop/FR-035` and
-  `coding-loop/FR-036`; modifies `coding-loop/FR-021`.
+  `coding-loop/FR-026`, `coding-loop/FR-032`, `coding-loop/FR-035`,
+  `coding-loop/FR-036`, `coding-loop/FR-043` and `coding-loop/FR-044`;
+  modifies `coding-loop/FR-021`.
 
 ## Impact
 
 - `packages/lagrange_loop`: the reviewer role, the finish, the landing
   swap and recorded heads, the change-request review and breakers, `gc`,
-  `scr list` and `scr revert`; `loop:` keys `finish`, `review_rounds`,
+  `scr list` and `scr revert`, the review record with `results`,
+  `accept`, `reject` and `comment` and its git notes; `loop:` keys `finish`, `review_rounds`,
   `finish_repairs`, `push` and `scr_daily`.
 - `packages/gatehouse`: the moduledoc of `Gatehouse.Mutation` stops saying
   "never a gate", since a finish command may now be a mutation run.
