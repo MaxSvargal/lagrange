@@ -15,6 +15,8 @@ defmodule Lagrange.Accounts.Invitation.Senders.SendInvitationEmail do
   enqueue and records its error.
   """
   @moduledoc tier: :internal
+  use Gettext, backend: Lagrange.Accounts.Gettext
+
   import Swoosh.Email
 
   alias Lagrange.Accounts.IdentityMail
@@ -33,19 +35,19 @@ defmodule Lagrange.Accounts.Invitation.Senders.SendInvitationEmail do
     url = IdentityUrl.absolute("/invitations/#{invitation.id}")
     %{organization: organization, inviter: inviter} = Summary.describe(invitation)
     locale = locale(invitation.invited_by_id)
-    subject = subject_line(locale, inviter, organization)
+
+    {subject, body, button} =
+      Gettext.with_locale(Atom.to_string(locale), fn ->
+        {subject_line(inviter, organization), body(inviter, organization, invitation.expires_at),
+         button()}
+      end)
 
     # No `from/2`: the worker applies `Lagrange.Mailer.Identity.from/0` at
     # delivery, so the identity is the one in force when the message is sent.
     new()
     |> to(to_string(invitation.email))
     |> subject(subject)
-    |> MailLayout.put(
-      locale,
-      subject,
-      body(locale, inviter, organization, invitation.expires_at),
-      {button(locale), url}
-    )
+    |> MailLayout.put(locale, subject, body, {button, url})
     |> IdentityMail.deliver_later()
     |> case do
       {:ok, %Oban.Job{}} -> :ok
@@ -62,50 +64,68 @@ defmodule Lagrange.Accounts.Invitation.Senders.SendInvitationEmail do
     end
   end
 
-  defp subject_line(:ru, nil, organization), do: "Вас пригласили в #{organization}"
-  defp subject_line(:ru, inviter, organization), do: "#{inviter} приглашает вас в #{organization}"
-  defp subject_line(_en, nil, organization), do: "You have been invited to #{organization}"
-  defp subject_line(_en, inviter, organization), do: "#{inviter} invited you to #{organization}"
+  defp subject_line(nil, organization),
+    do: dgettext("mail", "You have been invited to %{organization}", organization: organization)
 
-  defp button(:ru), do: "Открыть приглашение"
-  defp button(_en), do: "Open the invitation"
+  defp subject_line(inviter, organization),
+    do:
+      dgettext("mail", "%{inviter} invited you to %{organization}",
+        inviter: inviter,
+        organization: organization
+      )
 
-  defp body(:ru, inviter, organization, expires_at) do
+  defp button, do: dgettext("mail", "Open the invitation")
+
+  defp body(inviter, organization, expires_at) do
+    expiry =
+      dgettext("mail", "This invitation can be used once, and expires on %{expires_at}.",
+        expires_at: readable(expires_at)
+      )
+
     """
-    <p>#{invited(:ru, inviter, organization)}</p>
-    <p>Приглашением можно воспользоваться один раз, оно действует до #{readable(:ru, expires_at)}.</p>
+    <p>#{invited(inviter, organization)}</p>
+    <p>#{expiry}</p>
     """
   end
 
-  defp body(_en, inviter, organization, expires_at) do
-    """
-    <p>#{invited(:en, inviter, organization)}</p>
-    <p>This invitation can be used once, and expires on #{readable(:en, expires_at)}.</p>
-    """
+  defp invited(nil, organization),
+    do:
+      dgettext("mail", "You have been invited to join <strong>%{organization}</strong>.",
+        organization: MailLayout.escape(organization)
+      )
+
+  defp invited(inviter, organization),
+    do:
+      dgettext(
+        "mail",
+        "<strong>%{inviter}</strong> invited you to join <strong>%{organization}</strong>.",
+        inviter: MailLayout.escape(inviter),
+        organization: MailLayout.escape(organization)
+      )
+
+  defp readable(%DateTime{} = at) do
+    dgettext("mail", "%{day} %{month} %{year} at %{time} UTC",
+      day: at.day,
+      month: Enum.at(months(), at.month - 1),
+      year: at.year,
+      time: Calendar.strftime(at, "%H:%M")
+    )
   end
 
-  defp invited(:ru, nil, organization),
-    do: "Вас пригласили в <strong>#{MailLayout.escape(organization)}</strong>."
-
-  defp invited(:ru, inviter, organization),
-    do:
-      "<strong>#{MailLayout.escape(inviter)}</strong> приглашает вас в " <>
-        "<strong>#{MailLayout.escape(organization)}</strong>."
-
-  defp invited(_en, nil, organization),
-    do: "You have been invited to join <strong>#{MailLayout.escape(organization)}</strong>."
-
-  defp invited(_en, inviter, organization),
-    do:
-      "<strong>#{MailLayout.escape(inviter)}</strong> invited you to join " <>
-        "<strong>#{MailLayout.escape(organization)}</strong>."
-
-  @ru_months ~w(января февраля марта апреля мая июня июля августа сентября октября ноября декабря)
-
-  defp readable(:ru, %DateTime{} = at),
-    do:
-      "#{at.day} #{Enum.at(@ru_months, at.month - 1)} #{at.year} " <>
-        Calendar.strftime(at, "%H:%M UTC")
-
-  defp readable(_en, %DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y at %H:%M UTC")
+  defp months do
+    [
+      dpgettext("mail", "date", "January"),
+      dpgettext("mail", "date", "February"),
+      dpgettext("mail", "date", "March"),
+      dpgettext("mail", "date", "April"),
+      dpgettext("mail", "date", "May"),
+      dpgettext("mail", "date", "June"),
+      dpgettext("mail", "date", "July"),
+      dpgettext("mail", "date", "August"),
+      dpgettext("mail", "date", "September"),
+      dpgettext("mail", "date", "October"),
+      dpgettext("mail", "date", "November"),
+      dpgettext("mail", "date", "December")
+    ]
+  end
 end

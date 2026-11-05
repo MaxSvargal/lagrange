@@ -36,7 +36,7 @@ package every product repository runs in development.
 | Admin kit agent pages: agent profile, prompt, performance, model tier, image model, replay, experiment | `lagrange_admin_kit/lib/lagrange_admin_web/live/` | Axonn (Reelsberry, RESHER) | new optional Lagrange package `lagrange_engine_admin` |
 | `atlas_live/` with `AtlasLive.Feed` (the child behind `/agents/live`, `admin-console/FR-027`) | same | Axonn (`axonn_admin/application.ex:20`) (Reelsberry, RESHER) | `lagrange_engine_admin` |
 | Engine, all of it: flow runtime, model executor and role sessions, profiles, prompt versions, evals, shipped prompts including `reader.progress`, `reader.size` and `reader.waiting` | `lagrange_engine` | Axonn, Reelsberry (flows, `Deliverables`), the loop (Reuse record of its design) (Reelsberry and RESHER agents; RESHER flows, its change 151) | stays, an optional package |
-| Russian examples in `prompt/shipped/reader.progress.md` | `lagrange_engine` | the reader prompt | leave the template (D6a) |
+| Russian examples in `prompt/shipped/reader.progress.md` | `lagrange_engine` | the reader prompt | translation data by `ship-russian-translations-as-a-locale-package` (D6a) |
 | `lagrange_hosting` (sandboxes, routing, its senders) | `packages/lagrange_hosting` | Axonn (its `mix.exs:100`) (Reelsberry, not certain) | stays an optional package until its decision point (D7) |
 | Framework translations `default`, `errors`, `vocabulary` in `ru` | `lagrange_web_kit/priv/gettext/` | every product | `ship-russian-translations-as-a-locale-package` (another lane) |
 
@@ -146,10 +146,11 @@ web kit, admin kit, test kit web) depends on it. Nothing moves out of it;
 
 Lagrange keeps no Russian text. The chat studio's Russian leaves with
 it: the `studio` messages only moved modules use. The engine's
-`reader.progress` template carries Russian example sentences; they leave
-the shipped template, which keeps its English examples, and a product
-that wants examples in its language publishes a prompt version of the
-subject (`admin-console/FR-029`). The framework's own `ru` translations,
+`reader.progress` template carries Russian example sentences; they
+become translation data in the engine's `prompt` domain, provided by a
+locale package (`ship-russian-translations-as-a-locale-package`, its
+D4), and the template keeps its English examples. This change does not
+edit the template. The framework's own `ru` translations,
 and the `studio` messages a staying module uses, are the subject of
 `ship-russian-translations-as-a-locale-package`, drafted in another lane;
 this change does not touch them. The Russian sender text and
@@ -179,8 +180,6 @@ staying keeps them valid. The decision point is a row in
 - Mix optional dependencies and `Code.ensure_loaded?/1` for D3.
 - `Lagrange.Product.Upgrade` module-rename step (`platform/FR-075`) for D4.
 - The admin kit's page declaration and extension children for D4a and D5.
-- Prompt versions (`admin-console/FR-029`) for a product's language
-  examples (D6a).
 - `openspec/specs/obligations.lock` for the REMOVED list of D4b.
 - `Gatehouse.Graph` references and `ops/layers.exs` for the move list and
   for enforcement; no new graph code.

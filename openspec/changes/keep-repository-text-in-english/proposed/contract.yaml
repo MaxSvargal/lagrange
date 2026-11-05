@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1040/S1
+    test: test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-1040/S2
+    test: test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-1041/S1
+    test: test/gatehouse/commit_msg_text_test.exs
+    app: gatehouse
+  - id: verification/FR-1041/S2
+    test: test/gatehouse/commit_msg_text_test.exs
+    app: gatehouse
+  - id: verification/FR-1042/S1
+    test: test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-1042/S2
+    test: test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-1043/S1
+    test: test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-1043/S2
+    test: test/gatehouse/commit_msg_text_test.exs
+    app: gatehouse

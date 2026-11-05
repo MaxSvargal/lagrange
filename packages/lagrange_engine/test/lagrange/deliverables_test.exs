@@ -88,9 +88,20 @@ defmodule Lagrange.DeliverablesTest do
 
     names =
       for format <- ~w(wb ozon),
-          do: Naming.name(pattern, %{"product" => "Чайник", "format" => format}, "mp4")
+          do:
+            Naming.name(
+              pattern,
+              %{
+                "product" => "\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}",
+                "format" => format
+              },
+              "mp4"
+            )
 
-    assert names == ["Чайник-wb.mp4", "Чайник-ozon.mp4"]
+    assert names == [
+             "\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}-wb.mp4",
+             "\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}-ozon.mp4"
+           ]
   end
 
   @tag scenario: "agents/FR-489/S2"
@@ -101,7 +112,7 @@ defmodule Lagrange.DeliverablesTest do
 
   @tag subject: "Lagrange.Deliverables.Naming.name/3"
   test "a name has no separator or control character and is cut to 120 bytes before its extension" do
-    name = Naming.name("{x}", %{"x" => "../a\n/" <> String.duplicate("я", 100)}, "png")
+    name = Naming.name("{x}", %{"x" => "../a\n/" <> String.duplicate("\u{044F}", 100)}, "png")
 
     refute name =~ ~r{[/\\[:cntrl:]]}u
     assert byte_size(Path.rootname(name)) <= 120

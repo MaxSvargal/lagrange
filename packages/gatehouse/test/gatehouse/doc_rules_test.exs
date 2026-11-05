@@ -207,7 +207,7 @@ defmodule Gatehouse.DocRulesTest do
   end
 
   describe "rule words in another language" do
-    @secret "Секреты нельзя хранить в репозитории."
+    @secret "\u{0421}\u{0435}\u{043A}\u{0440}\u{0435}\u{0442}\u{044B} \u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F} \u{0445}\u{0440}\u{0430}\u{043D}\u{0438}\u{0442}\u{044C} \u{0432} \u{0440}\u{0435}\u{043F}\u{043E}\u{0437}\u{0438}\u{0442}\u{043E}\u{0440}\u{0438}\u{0438}."
 
     defp with_rule_words(root, rule_words) do
       config = root |> Path.join(".gatehouse.exs") |> File.read!()
@@ -220,8 +220,15 @@ defmodule Gatehouse.DocRulesTest do
 
     @tag scenario: "verification/FR-1001/S2"
     test "a paragraph with a configured word and no citation is an uncited rule", %{root: root} do
-      with_rule_words(root, "нельзя|запрещено")
-      File.write!(Path.join(root, "docs/ru.md"), "# Правила\n\n#{@secret}\n")
+      with_rule_words(
+        root,
+        "\u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F}|\u{0437}\u{0430}\u{043F}\u{0440}\u{0435}\u{0449}\u{0435}\u{043D}\u{043E}"
+      )
+
+      File.write!(
+        Path.join(root, "docs/ru.md"),
+        "# \u{041F}\u{0440}\u{0430}\u{0432}\u{0438}\u{043B}\u{0430}\n\n#{@secret}\n"
+      )
 
       assert_raise Mix.Error,
                    ~r/docs\/ru.md:3: a rule with neither `\(check: .*` nor `\(unenforced\)`/,
@@ -238,7 +245,7 @@ defmodule Gatehouse.DocRulesTest do
                DocRules.findings(
                  [{"ru.md", @secret}],
                  &is_binary/1,
-                 DocRules.rule_pattern("нельзя")
+                 DocRules.rule_pattern("\u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F}")
                )
     end
   end

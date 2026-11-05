@@ -1,0 +1,32 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{organization}'s plan payment is due"
+msgstr "Пора оплатить план %{organization}"
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{organization}'s plan period ended unpaid"
+msgstr "Период %{organization} закончился: оплатите план"
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>The <strong>%{plan}</strong> plan of\n<strong>%{organization}</strong> is paid until %{due_on}.\nThe next period costs %{amount}.</p>\n<p><a href=\"%{pay_url}\">Pay now</a></p>\n"
+msgstr "<p>План <strong>%{plan}</strong> в\n<strong>%{organization}</strong> оплачен до %{due_on}.\nСледующий период стоит %{amount}.</p>\n<p><a href=\"%{pay_url}\">Оплатить</a></p>\n"
+
+#: lib/lagrange/billing/senders/send_payment_due_email.ex
+#, elixir-autogen, elixir-format
+msgid "Payment due"
+msgstr "Пора платить"

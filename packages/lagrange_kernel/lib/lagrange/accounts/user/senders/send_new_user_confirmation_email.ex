@@ -5,6 +5,7 @@ defmodule Lagrange.Accounts.User.Senders.SendNewUserConfirmationEmail do
   @moduledoc tier: :internal
 
   use AshAuthentication.Sender
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   import Swoosh.Email
 
@@ -23,7 +24,7 @@ defmodule Lagrange.Accounts.User.Senders.SendNewUserConfirmationEmail do
     url = IdentityUrl.absolute("/confirm_new_user/#{URI.encode(to_string(token))}")
     hand_to_registrant(user, url, opts)
     locale = Locale.current(user.locale)
-    copy = copy(locale, opts)
+    copy = Gettext.with_locale(Atom.to_string(locale), fn -> copy(opts) end)
 
     new()
     |> to(to_string(user.email))
@@ -50,60 +51,39 @@ defmodule Lagrange.Accounts.User.Senders.SendNewUserConfirmationEmail do
   # `:identity_link` means an OAuth2/OIDC sign-in matching this account's email
   # asks to be linked. Confirming grants that login access, so the copy says
   # plainly who is asking.
-  defp copy(:ru, opts) do
+  defp copy(opts) do
     case opts[:confirmation_type] do
       :identity_link ->
+        provider = opts[:provider]
+
         %{
-          subject: "Подтвердите привязку входа через #{opts[:provider]}",
-          title: "Привязка входа через #{opts[:provider]}",
-          button: "Подтвердить привязку",
-          body: """
-          <p>Кто-то вошёл через #{Layout.escape(opts[:provider])} с вашим адресом
-          почты и хочет привязать этот вход к вашему аккаунту.</p>
-          <p>Если это были вы, подтвердите привязку. Если нет, проигнорируйте
-          письмо: ничего не изменится.</p>
-          """
+          subject: dgettext("mail", "Confirm linking your %{provider} login", provider: provider),
+          title: dgettext("mail", "Link your %{provider} login", provider: provider),
+          button: dgettext("mail", "Confirm linking"),
+          body:
+            dgettext(
+              "mail",
+              """
+              <p>Someone signed in with %{provider} using your
+              email address and wants to link it to your account.</p>
+              <p>If this was you, confirm here. If it wasn't you, ignore this email -
+              nothing has changed.</p>
+              """,
+              provider: Layout.escape(provider)
+            )
         }
 
       _ ->
         %{
-          subject: "Подтвердите адрес почты",
-          title: "Подтвердите адрес почты",
-          button: "Подтвердить адрес",
-          body: """
-          <p>Спасибо за регистрацию. Подтвердите, что это ваш адрес, и аккаунт
-          будет готов к работе.</p>
-          <p>Если вы не создавали аккаунт, проигнорируйте это письмо.</p>
-          """
-        }
-    end
-  end
-
-  defp copy(_en, opts) do
-    case opts[:confirmation_type] do
-      :identity_link ->
-        %{
-          subject: "Confirm linking your #{opts[:provider]} login",
-          title: "Link your #{opts[:provider]} login",
-          button: "Confirm linking",
-          body: """
-          <p>Someone signed in with #{Layout.escape(opts[:provider])} using your
-          email address and wants to link it to your account.</p>
-          <p>If this was you, confirm here. If it wasn't you, ignore this email -
-          nothing has changed.</p>
-          """
-        }
-
-      _ ->
-        %{
-          subject: "Confirm your email address",
-          title: "Confirm your email address",
-          button: "Confirm address",
-          body: """
-          <p>Thanks for signing up. Confirm that this address is yours and your
-          account is ready to use.</p>
-          <p>If you did not create an account, ignore this email.</p>
-          """
+          subject: dgettext("mail", "Confirm your email address"),
+          title: dgettext("mail", "Confirm your email address"),
+          button: dgettext("mail", "Confirm address"),
+          body:
+            dgettext("mail", """
+            <p>Thanks for signing up. Confirm that this address is yours and your
+            account is ready to use.</p>
+            <p>If you did not create an account, ignore this email.</p>
+            """)
         }
     end
   end

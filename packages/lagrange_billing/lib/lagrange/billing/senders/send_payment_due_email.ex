@@ -4,14 +4,15 @@ defmodule Lagrange.Billing.Senders.SendPaymentDueEmail do
   (`billing/FR-029`): a week before it ends, a day before, and at the end.
   """
   @moduledoc tier: :internal
+  use Gettext, backend: Lagrange.Billing.Gettext
+
   import Swoosh.Email
 
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.MailLayout
   alias Lagrange.Accounts.Notification.Channel
   alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Accounts.User
-
-  @label "Payment due"
 
   @type facts :: %{
           required(:tenant_id) => Ash.UUID.t(),
@@ -26,13 +27,18 @@ defmodule Lagrange.Billing.Senders.SendPaymentDueEmail do
   @spec deliver(User.t(), facts()) :: :ok
   def deliver(%User{} = recipient, facts) do
     organization = Mail.organization_name(facts.tenant_id)
-    locale = recipient.locale
+    locale = recipient.locale || Locale.default()
 
-    new()
-    |> from(Mail.from_address())
-    |> to(to_string(recipient.email))
-    |> subject(subject(locale, organization, facts))
-    |> html_body(body(locale, organization, facts))
+    email =
+      Gettext.with_locale(Atom.to_string(locale), fn ->
+        new()
+        |> from(Mail.from_address())
+        |> to(to_string(recipient.email))
+        |> subject(subject_line(organization, facts))
+        |> html_body(body(locale, organization, facts))
+      end)
+
+    email
     |> Mail.put_language(locale)
     |> Channel.deliver("payment due notification for #{facts.tenant_id}",
       recipient: %{
@@ -44,31 +50,27 @@ defmodule Lagrange.Billing.Senders.SendPaymentDueEmail do
     )
   end
 
-  defp subject(:ru, organization, %{milestone: :end}),
-    do: "Период #{organization} закончился: оплатите план"
+  defp subject_line(organization, %{milestone: :end}),
+    do: dgettext("mail", "%{organization}'s plan period ended unpaid", organization: organization)
 
-  defp subject(:ru, organization, _facts), do: "Пора оплатить план #{organization}"
+  defp subject_line(organization, _facts),
+    do: dgettext("mail", "%{organization}'s plan payment is due", organization: organization)
 
-  defp subject(_en, organization, %{milestone: :end}),
-    do: "#{organization}'s plan period ended unpaid"
-
-  defp subject(_en, organization, _facts), do: "#{organization}'s plan payment is due"
-
-  defp body(:ru, organization, facts) do
-    """
-    <p>План <strong>#{MailLayout.escape(facts.plan)}</strong> в
-    <strong>#{MailLayout.escape(organization)}</strong> оплачен до #{facts.due_on}.
-    Следующий период стоит #{MailLayout.escape(facts.amount)}.</p>
-    <p><a href="#{MailLayout.escape(facts.pay_url)}">Оплатить</a></p>
-    """ <> Mail.because(:ru, "Пора платить", Mail.organization_notifications_url())
-  end
-
-  defp body(_en, organization, facts) do
-    """
-    <p>The <strong>#{MailLayout.escape(facts.plan)}</strong> plan of
-    <strong>#{MailLayout.escape(organization)}</strong> is paid until #{facts.due_on}.
-    The next period costs #{MailLayout.escape(facts.amount)}.</p>
-    <p><a href="#{MailLayout.escape(facts.pay_url)}">Pay now</a></p>
-    """ <> Mail.because(:en, @label, Mail.organization_notifications_url())
+  defp body(locale, organization, facts) do
+    dgettext(
+      "mail",
+      """
+      <p>The <strong>%{plan}</strong> plan of
+      <strong>%{organization}</strong> is paid until %{due_on}.
+      The next period costs %{amount}.</p>
+      <p><a href="%{pay_url}">Pay now</a></p>
+      """,
+      plan: MailLayout.escape(facts.plan),
+      organization: MailLayout.escape(organization),
+      due_on: facts.due_on,
+      amount: MailLayout.escape(facts.amount),
+      pay_url: MailLayout.escape(facts.pay_url)
+    ) <>
+      Mail.because(locale, dgettext("mail", "Payment due"), Mail.organization_notifications_url())
   end
 end
