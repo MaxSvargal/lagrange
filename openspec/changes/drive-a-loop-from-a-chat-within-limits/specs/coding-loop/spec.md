@@ -211,7 +211,8 @@ the product's `openspec:` settings, that its reviewer marks as touching
 tenant isolation, money, security or lost data or as contradicting
 another specification, or that belongs to a `critical` change
 (`coding-loop/FR-035`); a plan returned by `coding-loop/FR-027` for a
-contract entry its proposal does not name; a landed change's `accept`
+contract entry its proposal does not name, and a planned draft that
+`approve --by orchestrator` refuses (`verification/FR-1008`); a landed change's `accept`
 or `reject` and a `critical` change waiting for a person's `accept`
 (`coding-loop/FR-043`); a held change-request breaker
 (`coding-loop/FR-036`); and an item the orchestrator escalated. Where

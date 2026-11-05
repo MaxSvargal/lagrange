@@ -87,9 +87,15 @@ The watch SHALL start one plan run for a change on the base that holds
 a proposal and specs, is not planned (`verification/FR-1011`), and reads
 approved under `loop: [plan_approval: :auto]` (`coding-loop/FR-027`) or
 draft under `:human`, and for any open change that reads `plan: ready`.
-The plan run SHALL be a coder run (`coding-loop/FR-002`, the coder's
-model, prompt prefix and tools) on a branch `plan/<change>/<run>`, whose
-task is the plan. Its first prompt SHALL invoke the product's planning
+The plan run SHALL run the planner: the model `loop: [models:
+[planner:]]` pins for the change's radius (`coding-loop/FR-022`), with
+the coder's prompt prefix, tools, settings, budget and overflow rules
+(`coding-loop/FR-002`, `coding-loop/FR-052`, `coding-loop/FR-053`), on a
+branch `plan/<change>/<run>`, whose task is the plan. A change SHALL
+have one planner session: a later plan run of the change SHALL resume it
+while its peak context is below `soft_share` of `session_tokens`, and
+SHALL otherwise start a fresh session whose first prompt holds the last
+plan run's closing note. Its first prompt SHALL invoke the product's planning
 skill with the change: `loop: [skills: [plan:]]` (default
 `openspec-propose`) when the change holds no `design.md` or `tasks.md`,
 and `loop: [skills: [replan:]]` (default `openspec-update-change`) when
@@ -97,7 +103,13 @@ it holds them, falling back to the built-in prompt as `coding-loop/FR-002`
 does. Its check SHALL run `openspec validate --strict` and the product's
 process gate, and SHALL fail on any change outside the change's
 `design.md`, `tasks.md` and proposed contract (`openspec:
-[proposed_contract:]`), a write to `contract.yaml` included. A failed check SHALL go back to
+[proposed_contract:]`), a write to `contract.yaml` or to the change's
+metadata included, so a planner never sets a status, `priority:`,
+`depends_on` or `exclusive:`. The plan SHALL give each open task that
+waits on no one a `{tokens: N}` estimate of the context its coder adds
+to a session (`coding-loop/FR-052`), and the check SHALL fail naming
+each such task with no estimate or with one above `loop: [task_share:]`
+(default 0.25) of `session_tokens`. A failed check SHALL go back to
 the same session as a repair (`coding-loop/FR-004`). A passed plan SHALL
 land on the base (`coding-loop/FR-032`) without an archive, with
 `plan: ready` removed and the status `coding-loop/FR-027` decides; when
@@ -131,6 +143,16 @@ note, or queue the note while a loop runs the change
 - **WHEN** the watch reads the base
 - **THEN** no plan run starts for C until a person approves it
 
+#### Scenario: tasks sized to the budget {#coding-loop/FR-017/S6}
+- **GIVEN** `session_tokens: 220000` and the default `task_share`
+- **WHEN** a plan run's `tasks.md` marks task 1.2 `{tokens: 70000}` and gives task 1.3 no estimate
+- **THEN** the check fails naming 1.2 with 70000 against 55000 and 1.3 as unestimated, and the repair resumes the same planner session
+
+#### Scenario: a replan resumes the planner {#coding-loop/FR-017/S7}
+- **GIVEN** change C planned by planner session P whose peak context is 60000, and `session_tokens: 220000`
+- **WHEN** `plan C --note TEXT` starts a plan run
+- **THEN** the run resumes P on the `planner:` model with the note, and no new planner session starts
+
 ### Requirement: `coding-loop/FR-018` — an agent never approves, and the loop starts what was approved
 
 The loop SHALL NOT change a change's status to approved. Its MCP server
@@ -161,7 +183,8 @@ person approves a change's proposal and specs (`verification/FR-1008`);
 under `:auto` that approval SHALL carry to the plan the loop writes, and
 under `:human` a person approves the plan too. Under `:auto`, after a
 plan run's check passes, a reviewer run (`coding-loop/FR-019`: read-only
-tools, the model that did not write the plan) SHALL judge the change's
+tools, the `reviewer:` model of the change's radius, which
+`coding-loop/FR-022` keeps apart from the planner's) SHALL judge the change's
 proposal, specs and plan together. The runner SHALL land the plan with
 the status approved only when all of these hold: the verdict is `pass`
 with no finding; no change request was filed during the run
@@ -205,15 +228,23 @@ SHALL land with the status draft.
 While a loop runs a change, the loop SHALL queue updates to it in
 arrival order: a base commit that edits the change's `proposal.md` or
 `specs/`, and a note from `mix lagrange.loop plan CHANGE --note TEXT` or
-the MCP tool `plan`. Queued updates SHALL be applied together when the
-current task closes or parks, before the next task starts. Applying them
+the MCP tool `plan`, and a replan note the runner writes when a task
+parks with the reason `overflow` or for an undecided outcome
+(`coding-loop/FR-053`), naming the task, its partial closing notes, its
+kept ref, its subtask commits and the rest's estimate. Queued updates
+SHALL be applied together when the current task closes or parks, before
+the next task starts. Applying them
 SHALL bring the change's proposal and specs from the base onto the run's
 branch in one runner commit, then run one plan run on that branch whose
 first prompt invokes the replan skill (`coding-loop/FR-017`) with every
 queued note. A conflict between the base's files and the branch SHALL
 park the change with an ask naming the files. A ticked task SHALL stay
 ticked unless a scenario id it names changed or was removed, in which
-case it SHALL reopen. The runner SHALL record what the update changed
+case it SHALL reopen. For an overflowed task the replan SHALL either
+split its rest into tasks that each fit `task_share`, leaving its
+committed subtasks ticked, or keep it whole with `{continue: REASON}` or
+`{rewrite: REASON}` on its line, and the runner SHALL then run the
+outcome that line names (`coding-loop/FR-053`). The runner SHALL record what the update changed
 (tasks added, reopened and removed, scenarios changed) as a run event
 and send it through `on_wait`. Under `plan_approval: :auto` the revised
 plan SHALL pass `coding-loop/FR-027` before the loop goes on; otherwise
@@ -235,18 +266,32 @@ naming the archived change as its origin.
 - **WHEN** a person sends a note through `plan C --note` for archived change C
 - **THEN** the base gains a new draft whose proposal names C as its origin and holds the note, and C's archive is unchanged
 
+#### Scenario: an overflow becomes a split {#coding-loop/FR-042/S4}
+- **GIVEN** task 2.1 of change C parked with the reason `overflow`, a partial note estimating the rest at 250000 tokens, and subtask 2.1.1 committed
+- **WHEN** the task boundary applies the update
+- **THEN** one plan run receives the runner's note naming 2.1, the partial note and the kept ref, the revised `tasks.md` replaces 2.1's rest with tasks whose estimates are within the share, 2.1.1 stays ticked, and the next task starts after the plan passes `coding-loop/FR-027`
+
+#### Scenario: the planner chooses a rewrite {#coding-loop/FR-042/S5}
+- **GIVEN** overflowed task 2.1 whose outcome neither default decided
+- **WHEN** the replan marks 2.1 `{rewrite: "the lot model is wrong"}` and the plan reviewer passes
+- **THEN** the runner reverts 2.1's subtask commits, the run's ref still holds the kept diff, and 2.1 starts in a new session whose prompt holds the partial notes and the reason
+
 ### Requirement: `coding-loop/FR-025` — when nothing can start, the loop reports once
 
 When the watch finds nothing to start or plan and no loop is live, it
-SHALL run `on_wait` once per base commit with a digest holding what
-`status`'s inbox holds (`coding-loop/FR-037`): each open ask and change
-request with its reason and evidence, planned drafts waiting for
-approval, and approved changes that wait with the reason.
+SHALL build once per base commit a digest holding what `status`'s inbox
+holds (`coding-loop/FR-037`): each open ask and change request with its
+reason and evidence, planned drafts waiting for approval, and approved
+changes that wait with the reason, each with its addressee
+(`coding-loop/FR-054`). It SHALL queue the digest as a notice for the
+orchestrator, and SHALL run `on_wait` with the digest's items for the
+person and the count of its items for the orchestrator when either is
+not zero.
 
 #### Scenario: an empty queue {#coding-loop/FR-025/S1}
-- **GIVEN** two drafts waiting for approval, one open ask, and nothing startable
+- **GIVEN** a planned `critical` draft and a planned `contained` draft waiting for approval, one open ask of a parked task, and nothing startable
 - **WHEN** the watch reads the same base three times
-- **THEN** `on_wait` ran once with both drafts and the ask
+- **THEN** `on_wait` ran once with the `critical` draft and a count of two items for the orchestrator, and the orchestrator's inbox holds one digest notice
 
 #### Scenario: a new base commit {#coding-loop/FR-025/S2}
 - **GIVEN** the digest was sent for commit A
@@ -264,8 +309,9 @@ another, each dependency before its dependents and otherwise in
 change-id order, in one worktree with one `deps` and `_build`, switching
 the worktree to each change's own branch. A dependent change's branch
 SHALL be cut from its dependency's branch, and SHALL land after it. Each
-change SHALL keep its own tasks, sessions (`coding-loop/FR-033`), review
-and finish gate, and SHALL land on its own (`coding-loop/FR-032`). When a
+change SHALL keep its own tasks, review and finish gate, and SHALL land
+on its own (`coding-loop/FR-032`), while one coder session MAY run tasks
+of several of the line's changes as a batch (`coding-loop/FR-051`). When a
 task of a line parks, only its change and that change's dependents in
 the line SHALL wait; the line SHALL go on with its next change.
 
@@ -293,6 +339,28 @@ product's root, unchanged, and change nothing.
 #### Scenario: the roadmap from a chat {#coding-loop/FR-039/S1}
 - **WHEN** a person's chat calls `roadmap`
 - **THEN** it returns the same JSON as `mix gatehouse.openspec.roadmap --json`, and the tree is unchanged
+
+### Requirement: `coding-loop/FR-055` — the orchestrator sets the order of startable changes
+
+`mix lagrange.loop priority CHANGE N` and the loop's MCP tool `priority`
+SHALL write `priority: N` in the change's metadata on the base, or
+remove it when N is `none`, through the product's dialect
+(`verification/FR-1024`), in one commit that changes nothing else, made
+the way the `approve` tool's commit is (`coding-loop/FR-018`), with a
+trailer `Priority-Set-By:` naming `orchestrator` under `--by
+orchestrator` and `person` otherwise. It SHALL refuse an archived change
+and `GATEHOUSE_ACTOR` set to `agent` or `runner`. The watch SHALL order
+starts by the new value from its next read of the base
+(`coding-loop/FR-016`).
+
+#### Scenario: the orchestrator reorders {#coding-loop/FR-055/S1}
+- **GIVEN** startable changes 12 and 30 with no `priority:`, whose locks conflict
+- **WHEN** the chat calls `priority 30 1 --by orchestrator`
+- **THEN** the base gains one commit changing only 30's metadata with the trailer `Priority-Set-By: orchestrator`, and the next watch starts 30 while 12 waits on 30's lock
+
+#### Scenario: an agent cannot reorder {#coding-loop/FR-055/S2}
+- **WHEN** `priority 30 1` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** it is refused, and the base is unchanged
 
 ### Requirement: `coding-loop/FR-040` - the reviewer decides every risk a closing note names
 
