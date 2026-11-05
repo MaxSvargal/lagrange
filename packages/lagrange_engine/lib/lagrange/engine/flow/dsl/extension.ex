@@ -213,8 +213,55 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     entities: Lagrange.Engine.Pipeline.Dsl.Extension.fields()
   }
 
+  @setting_words [
+    label: [type: :string, doc: "What a person sees for the key; its name in words when absent."],
+    description: [type: :string, doc: "What the key changes, in a person's words."]
+  ]
+
+  @setting %Spark.Dsl.Entity{
+    name: :setting,
+    describe: "A typed key a tenant may set, with its code default (`engine/FR-552`).",
+    target: Dsl.Setting,
+    args: [:name, :type],
+    schema:
+      [
+        name: [type: :atom, required: true],
+        type: [type: :any, required: true, doc: "An Ash type, such as `:decimal`."],
+        constraints: [type: :keyword_list, default: [], doc: "The Ash type's constraints."],
+        default: [type: :any, required: true, doc: "The value a run takes when no row sets it."]
+      ] ++ @setting_words
+  }
+
+  @choice %Spark.Dsl.Entity{
+    name: :choice,
+    describe:
+      "A choice among the flow's coded variants, which a `branch` reads from its context (`engine/FR-552`).",
+    target: Dsl.Choice,
+    args: [:name, :values],
+    schema:
+      [
+        name: [type: :atom, required: true],
+        values: [type: {:list, :atom}, required: true, doc: "The values a tenant may pick."],
+        default: [type: :atom, doc: "The value a run takes when no row sets it."]
+      ] ++ @setting_words
+  }
+
+  @settings %Spark.Dsl.Section{
+    name: :settings,
+    describe:
+      "What a tenant may set for the flow, as a versioned row a run pins at admission (`engine/FR-552`).",
+    schema: [
+      policy: [
+        type: :atom,
+        doc:
+          "An `Ash.Policy.SimpleCheck` the settings row is written and read through; none lets only an operator write."
+      ]
+    ],
+    entities: [@setting, @choice]
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@flow, @start_form],
+    sections: [@flow, @start_form, @settings],
     transformers: [
       Dsl.Transformers.BuildSteps,
       Dsl.Transformers.ProcessDefaults,

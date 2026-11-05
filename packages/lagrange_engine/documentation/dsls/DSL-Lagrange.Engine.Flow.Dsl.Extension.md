@@ -436,5 +436,96 @@ Target: `Lagrange.Engine.Pipeline.Dsl.Gate.Choice`
 
 
 
+## settings
+What a tenant may set for the flow, as a versioned row a run pins at admission (`engine/FR-552`).
+
+### Nested DSLs
+ * [setting](#settings-setting)
+ * [choice](#settings-choice)
+
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`policy`](#settings-policy){: #settings-policy } | `atom` |  | An `Ash.Policy.SimpleCheck` the settings row is written and read through; none lets only an operator write. |
+
+
+
+### settings.setting
+```elixir
+setting name, type
+```
+
+
+A typed key a tenant may set, with its code default (`engine/FR-552`).
+
+
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#settings-setting-name){: #settings-setting-name .spark-required} | `atom` |  |  |
+| [`type`](#settings-setting-type){: #settings-setting-type .spark-required} | `any` |  | An Ash type, such as `:decimal`. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`default`](#settings-setting-default){: #settings-setting-default .spark-required} | `any` |  | The value a run takes when no row sets it. |
+| [`constraints`](#settings-setting-constraints){: #settings-setting-constraints } | `keyword` | `[]` | The Ash type's constraints. |
+| [`label`](#settings-setting-label){: #settings-setting-label } | `String.t` |  | What a person sees for the key; its name in words when absent. |
+| [`description`](#settings-setting-description){: #settings-setting-description } | `String.t` |  | What the key changes, in a person's words. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Engine.Flow.Dsl.Setting`
+
+### settings.choice
+```elixir
+choice name, values
+```
+
+
+A choice among the flow's coded variants, which a `branch` reads from its context (`engine/FR-552`).
+
+
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`name`](#settings-choice-name){: #settings-choice-name .spark-required} | `atom` |  |  |
+| [`values`](#settings-choice-values){: #settings-choice-values .spark-required} | `list(atom)` |  | The values a tenant may pick. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`default`](#settings-choice-default){: #settings-choice-default } | `atom` |  | The value a run takes when no row sets it. |
+| [`label`](#settings-choice-label){: #settings-choice-label } | `String.t` |  | What a person sees for the key; its name in words when absent. |
+| [`description`](#settings-choice-description){: #settings-choice-description } | `String.t` |  | What the key changes, in a person's words. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Engine.Flow.Dsl.Choice`
+
+
+
+
 
 <style type="text/css">.spark-required::after { content: "*"; color: red !important; }</style>

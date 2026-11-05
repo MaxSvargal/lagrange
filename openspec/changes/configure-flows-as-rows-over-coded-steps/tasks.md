@@ -1,6 +1,8 @@
 ## 1. Settings section
 
-- [ ] 1.1 Add the `settings` section with `setting` (an Ash type and a default), `choice` (allowed values and a default) and `policy`, and a `Check` error naming the flow and the choice when a choice has no default; verify with a compile test of a choice without a default; oracle: marking `default` `required: true` in the entity schema fails with Spark's message, which does not name the choice's flow.
+- [x] 1.1 Add the `settings` section with `setting` (an Ash type and a default), `choice` (allowed values and a default) and `policy`, and a `Check` error naming the flow and the choice when a choice has no default; verify with a compile test of a choice without a default; oracle: marking `default` `required: true` in the entity schema fails with Spark's message, which does not name the choice's flow.
+  Fault-injection: the `choice` entity's `default` marked `required: true`.
+  Caught-by: `test/lagrange/engine/flow/settings_section_test.exs` "a choice without a default refuses the build, naming the flow and the choice" (1 of 3 failed: Spark's message names the module and the path but not `choice :route` or its values).
 
 ## 2. Tenant rows
 

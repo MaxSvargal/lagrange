@@ -29,6 +29,10 @@ and behaviours, and the engine that runs them.
   waits on the engine's `:bound_spent` gate with the last verdict, and
   `:try_again` reruns the step with a fresh bound. Never catch the failure
   and start a new run: it loses the step's session and the verdict.
+- What a tenant may set is declared in the flow's `settings` section:
+  `setting :threshold, :decimal, default: 0` or
+  `choice :route, [:single, :two_level], default: :single`. A variant is a
+  coded step a `branch` picks from the choice; never store an edge as data.
 - Hook modules must not read the pipeline at compile time: the verifiers
   load them.
 - Never delete a role, stage or artifact type that runs have recorded:

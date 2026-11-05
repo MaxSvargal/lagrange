@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A flow's `settings` section declares the typed keys (`setting`, an Ash type with a default) and choices (`choice`, its values and a default) a tenant may set, and the `policy` check its row is written through; a choice without a default among its values fails compilation naming the flow and the choice (`engine/FR-552`).
 - A flow declaring `on_bound(:park)` waits on the engine's `:bound_spent` gate when a step spends its verification bound, in place of failing `:verification_exhausted`; the gate carries the last verdict, does not expire, and `:try_again` reruns the step with a fresh bound (`engine/FR-561`).
 - A run emits its end signal from `Lagrange.Engine.Signals` in the transaction of `complete`, `fail`, `strand`, `cancel`, `reroute` or `expire`, under the run's tenant; an expiry after a gate's expiry emits from the run's own `expire`, and a listener's failure fails the move (`engine/FR-559`).
 - `Lagrange.Engine.Signals` declares `run_completed`, `run_failed`, `run_cancelled` and `run_expired`, each carrying `run_id`, `pipeline`, `step`, `subject_resource`, `subject_id`, `outcome` and `tenant_id` (`engine/FR-559`).
