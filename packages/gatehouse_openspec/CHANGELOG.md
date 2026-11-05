@@ -40,6 +40,10 @@
   an absolute `NAME=path` line, and `scoped-tests.sh` runs an edited
   test with the paths its checkout's stamp records; a checkout with no
   stamp keeps the hook's environment (`verification/FR-1051`).
+- `mix gatehouse.hooks.check` runs each `Bash` `PreToolUse` hook of the
+  project's and the user's Claude settings and of the plugins they
+  enable over read-only commands, 10 s each, and fails naming each hook
+  and the command it refuses (`verification/FR-1052`).
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

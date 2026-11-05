@@ -14,7 +14,10 @@
 
 ## 3. Path guards
 
-- [ ] 3.1 Write `verification/FR-1052/S1` and `S2` first over fixture settings, then add `mix gatehouse.hooks.check` reading the project's `.claude/settings.json` and `.claude/settings.local.json`, the user's settings and the enabled plugins' `hooks.json`, running each `Bash` `PreToolUse` hook on the corpus with a 10 s bound; verify S1 and S2; oracle: reading only the project's settings misses a plugin hook, so a variant of S2 that moves the refusing hook into a fixture plugin passes.
+- [x] 3.1 Write `verification/FR-1052/S1` and `S2` first over fixture settings, then add `mix gatehouse.hooks.check` reading the project's `.claude/settings.json` and `.claude/settings.local.json`, the user's settings and the enabled plugins' `hooks.json`, running each `Bash` `PreToolUse` hook on the corpus with a 10 s bound; verify S1 and S2; oracle: reading only the project's settings misses a plugin hook, so a variant of S2 that moves the refusing hook into a fixture plugin passes.
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/hooks_check_test.exs` 7 of 7: S1 installs this package as the fixture user's plugin and runs its own `precommit.sh`; the plugin variant of S2, a JSON deny from the user's settings, a hook for another tool, a plugin the local settings disable and a hook past the bound are covered too. On this repository `mix gatehouse.hooks.check` names the third-party `elixir@elixir` `pre-commit.sh`, which gives no answer within 10 s on `grep -rn 'git commit' docs`, and leaves no process behind.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/hooks_check.ex -- hooks/2 returns the settings' hooks only, never the enabled plugins'
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/hooks_check_test.exs:106 -- "a refusing hook in an enabled plugin is named with the plugin"
 - [ ] 3.2 Add a "Hooks from other plugins" section to `docs/agents/conventions.md` with the workarounds of design D5 and the command that names an offending hook; verify `rg -n "gatehouse.hooks.check" docs/agents/conventions.md` finds it and `mix docs.rules` passes; oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
 
 ## 4. Gates
