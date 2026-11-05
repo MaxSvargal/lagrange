@@ -1,2 +1,0 @@
-XSS.ContentType: XSS in `put_resp_content_type`,lib/lagrange_web/controllers/asset_controller.ex:105,5482CE4
-XSS.SendResp: XSS in `send_resp`,lib/lagrange_web/plugs/load_scope.ex:33,1B09DA7

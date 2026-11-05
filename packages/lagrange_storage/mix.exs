@@ -9,6 +9,7 @@ defmodule LagrangeStorage.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      elixirc_paths: elixirc_paths(Mix.env()),
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       aliases: [test: "test --no-start"],
@@ -18,7 +19,7 @@ defmodule LagrangeStorage.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+        files: ~w(lib test_kit priv mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
       ],
       docs: [
         main: "readme",
@@ -32,6 +33,9 @@ defmodule LagrangeStorage.MixProject do
       ]
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test_kit"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   def application,
     do: [

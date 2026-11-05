@@ -20,7 +20,7 @@ defmodule LagrangeHost.HostReportTest do
   """
 
   defp product(root) do
-    write(root, "ops/host.exs", inspect(%{release: "demo"}))
+    write(root, "ops/host.exs", inspect(%{release: "demo", settle: 0}))
     write(root, "ops/ansible/inventory/hosts.yml", @inventory)
 
     write(root, "ops/host/deploy.sh", """
@@ -274,9 +274,9 @@ defmodule LagrangeHost.HostReportTest do
       items = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
 
       assert Enum.map(items, &{&1["status"], &1["item"]}) ==
-               [{"ok", "cutover"}, {"fail", "release"}, {"warn", "redeploy"}]
+               [{"ok", "cutover"}, {"fail", "logs"}, {"fail", "release"}, {"warn", "redeploy"}]
 
-      assert Enum.at(items, 1)["next"] == "mix host.status"
+      assert Enum.find(items, &(&1["item"] == "release"))["next"] == "mix host.status"
       assert error.mix == 3
     end
   end

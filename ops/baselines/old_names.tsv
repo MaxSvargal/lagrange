@@ -299,7 +299,7 @@ packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	
 packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	test fixture: Axonn's derived slug stays its deployed value
 packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	"Axonn"	test fixture: a product whose own cookie has the old name
 packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade notes: what a product does for each renamed value
-packages/lagrange_engine/lib/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one until 2026-12-31; owner: port-the-products-to-the-standard-connection
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one until 2026-12-31; owner: port-the-products-to-the-standard-connection
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine; owner: port-the-products-to-the-standard-connection
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	test fixture: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
 packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine; owner: port-the-products-to-the-standard-connection

@@ -19,7 +19,7 @@ defmodule LagrangeHosting.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md CHANGELOG.md usage-rules.md LICENSE)
+        files: ~w(lib test_kit priv mix.exs README.md CHANGELOG.md usage-rules.md LICENSE)
       ],
       docs: [main: "readme", extras: ["README.md", "CHANGELOG.md", "usage-rules.md"]]
     ]
@@ -32,6 +32,7 @@ defmodule LagrangeHosting.MixProject do
         [
           ash_domains: [Lagrange.Hosting, Lagrange.Hosting.Routing],
           lagrange_extensions: [optional: [Lagrange.Hosting.Extension]],
+          lagrange_encapsulates: [ExSandbox, AshSandbox],
           tenant_lifecycle: [Lagrange.Hosting.TenantLifecycle]
         ] ++ given(Mix.env())
     ]
@@ -51,7 +52,7 @@ defmodule LagrangeHosting.MixProject do
 
   defp given(_env), do: []
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp lockfile do

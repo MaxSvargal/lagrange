@@ -128,7 +128,7 @@ defmodule Lagrange.Observability.Objectives do
   defp fire(judged, now),
     do:
       Lagrange.Observability.fire_alert!(
-        %{rule: judged.rule.name, burn: judged.fast_burn, fired_at: now},
+        %{rule: judged.rule.name, resolves: :condition, burn: judged.fast_burn, fired_at: now},
         authorize?: false
       )
 end

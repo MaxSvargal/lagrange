@@ -37,6 +37,7 @@ defmodule Gatehouse.PackageSurface do
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
+  @package_dirs "{lib,test_kit}"
   @baseline_header "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink."
   @evaluators [:eval_string, :eval_quoted, :eval_file]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :get_all_env, :compile_env, :compile_env!]
@@ -79,7 +80,7 @@ defmodule Gatehouse.PackageSurface do
   def consumer_roots(package, repo_root \\ File.cwd!()) do
     roots =
       for glob <- settings(repo_root)[:consumers],
-          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test,dev}")),
+          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test_kit,test,dev}")),
           Path.expand(Path.dirname(dir)) != Path.expand(package),
           uniq: true,
           do: dir
@@ -166,7 +167,7 @@ defmodule Gatehouse.PackageSurface do
   defp own_uses(package_root) do
     %{
       lib: uses([Path.join(package_root, "lib")]),
-      test: uses(Enum.map(~w(test dev), &Path.join(package_root, &1)))
+      test: uses(Enum.map(~w(test_kit test dev), &Path.join(package_root, &1)))
     }
   end
 
@@ -189,10 +190,12 @@ defmodule Gatehouse.PackageSurface do
             "add `@doc false` or give its module `tier: :internal`"
   end
 
-  @doc "Every public function under `<package_root>/lib` as `{module, name, min_arity, max_arity}`, less `@impl` and `@doc false` ones."
-  def exports(package_root) do
+  # Every public function under `<package_root>/<dir>` as `{module, name,
+  # min_arity, max_arity}`, less `@impl` and `@doc false` ones.
+  @doc false
+  def exports(package_root, dir \\ @package_dirs) do
     package_root
-    |> lib_files()
+    |> files(dir)
     |> Enum.flat_map(fn path -> path |> parse() |> module_defs([]) end)
     |> Enum.group_by(fn {module, name, min, max, _hidden?} -> {module, name, min, max} end)
     |> Enum.reject(fn {_key, defs} -> Enum.any?(defs, &elem(&1, 4)) end)
@@ -1024,7 +1027,7 @@ defmodule Gatehouse.PackageSurface do
         &{&1,
          %{
            lib: [Path.join(&1, "lib")],
-           test: Enum.map(~w(test dev), fn dir -> Path.join(&1, dir) end)
+           test: Enum.map(~w(test_kit test dev), fn dir -> Path.join(&1, dir) end)
          }}
       )
 
@@ -1148,8 +1151,11 @@ defmodule Gatehouse.PackageSurface do
   # -- files -----------------------------------------------------------------
 
   @doc false
-  def lib_files(package_root),
-    do: package_root |> Path.join("lib/**/*.ex") |> Path.wildcard() |> Enum.sort()
+  def lib_files(package_root), do: files(package_root, @package_dirs)
+
+  @doc false
+  def files(package_root, dir),
+    do: package_root |> Path.join(dir <> "/**/*.ex") |> Path.wildcard() |> Enum.sort()
 
   @doc false
   def parse(path) do

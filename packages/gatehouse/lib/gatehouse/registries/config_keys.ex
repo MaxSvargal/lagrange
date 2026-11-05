@@ -57,7 +57,10 @@ defmodule Gatehouse.Registries.ConfigKeys do
     readers = Map.new(setting(context, :readers, [Application]), &reader/1)
 
     default =
-      Enum.flat_map(context.roots, &["#{&1}/{lib,dev}/**/*.ex", "#{&1}/test/support/**/*.ex"])
+      Enum.flat_map(
+        context.roots,
+        &["#{&1}/{lib,test_kit,dev}/**/*.ex", "#{&1}/test/support/**/*.ex"]
+      )
 
     products =
       for dir <- setting(context, :products, []),

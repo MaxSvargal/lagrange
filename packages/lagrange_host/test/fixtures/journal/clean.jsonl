@@ -1,0 +1,2 @@
+{"_SYSTEMD_UNIT": "demo@blue.service", "PRIORITY": "6", "MESSAGE": "04:31:02.118 [info] Running DemoWeb.Endpoint with Bandit"}
+{"_SYSTEMD_UNIT": "ex-sandbox-gateway.service", "PRIORITY": "6", "MESSAGE": "listening on /run/ex-sandbox-gateway.sock"}

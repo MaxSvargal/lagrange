@@ -97,6 +97,8 @@ defmodule Gatehouse.ProjectStepsTest do
         def run(args) do
           root = args |> Enum.drop_while(&(&1 != "--root")) |> Enum.at(1)
           File.write!(Path.join(root, "args"), Enum.join(args, " "))
+          out = args |> Enum.drop_while(&(&1 != "--out")) |> Enum.at(1)
+          File.write!(out, ~s({"findings": {}}))
           IO.puts("scanned " <> root)
           if #{status} != 0 and File.exists?(Path.join(root, "bad")), do: System.halt(#{status})
         end
@@ -118,8 +120,10 @@ defmodule Gatehouse.ProjectStepsTest do
       assert Sobelow.run(["--private"], dir) == :ok
       assert_received {:mix_shell, :info, ["sobelow: 2 projects clean"]}
 
-      assert File.read!(Path.join(dir, "apps/shop/args")) ==
-               "--skip --exit medium --root #{Path.join(dir, "apps/shop")} --threshold medium --private"
+      args = File.read!(Path.join(dir, "apps/shop/args"))
+      assert args =~ ~r/^--format json --out \S+ /
+
+      assert args =~ " --root #{Path.join(dir, "apps/shop")} --threshold medium --private"
 
       refute File.exists?(Path.join(dir, "apps/not_a_project/args"))
     end

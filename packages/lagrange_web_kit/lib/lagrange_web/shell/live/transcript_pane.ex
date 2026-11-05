@@ -534,22 +534,23 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   # what was said before it off the page. Earlier runs are read once and drawn
   # above; only the latest is subscribed, from the `seq` the read already
   # holds, so its events are not fetched twice and none written since is
-  # missed.
+  # missed. The events written since reach `feed/2` through the host's
+  # `handle_feed/2` (`web-shell/FR-412`), so the read is drawn first.
   defp follow_latest(socket, history) do
     with {:ok, [_ | _] = runs} <- history,
          {earlier, [%{run: run, events: read} = latest]} <- Enum.split(runs, -1) do
       if Map.get(latest, :source?, false) do
         assign(socket, :transcript_history, runs)
       else
-        {socket, delivered} = RunFeed.follow(socket, run, history: read)
-
         socket
         |> assign(:transcript_history, earlier)
-        |> assign(:transcript_feed, Feed.new(drawn(read ++ delivered)))
+        |> assign(:transcript_feed, Feed.new(drawn(read)))
         # ⚠️ Re-established from the run's own row after a reload: it is the same
         # string `prompt/2` showed on submit, because the composer's text is the
         # run's `instruction`.
         |> prompt(prompt_of(latest))
+        |> RunFeed.follow(run, history: read)
+        |> elem(0)
       end
     else
       # A conversation with no runs, or a run the scope cannot read. Neither is

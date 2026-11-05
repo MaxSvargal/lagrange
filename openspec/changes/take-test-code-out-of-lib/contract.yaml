@@ -8,7 +8,7 @@ resources: []
 
 scenarios:
   - id: testing/FR-928/S1
-    test: test/gatehouse/test_code_in_lib_test.exs
+    test: test/gatehouse/source_rules/test_code_in_lib_test.exs
     app: gatehouse
   - id: testing/FR-928/S2
     test: test/gatehouse/graph/surface_test.exs

@@ -148,6 +148,7 @@ test-only Lagrange.ModelAccess.Cli.Env.dev_credential_env/0
 test-only Lagrange.ModelAccess.Cli.Events.harness_subtypes/0
 test-only Lagrange.ModelAccess.Cli.Events.idempotency_key/2
 test-only Lagrange.ModelAccess.Cli.Invoke.operator_credential_env_names/0
+test-only Lagrange.ModelAccess.Cli.Launch.confine/3
 test-only Lagrange.ModelAccess.Cli.Launch.toolchain_candidates/0
 test-only Lagrange.ModelAccess.Cli.Launch.unmet_guarantees/0
 test-only Lagrange.ModelAccess.Cli.Provenance.verify_executable!/2

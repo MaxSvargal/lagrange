@@ -118,6 +118,7 @@ own-package Lagrange.Product.Info.subject_names/1
 own-package Lagrange.Product.Info.subjects/1
 own-package Lagrange.Product.Names.table/1
 own-package Lagrange.Product.Upgrade.Connection.migrate/2
+own-package Lagrange.Product.Upgrade.gate_encapsulated/1
 own-package Lagrange.Product.Upgrade.products/1
 own-package Lagrange.Product.Wiring.prose_findings/1
 own-package Lagrange.Product.platform_kinds/0
@@ -273,7 +274,6 @@ env lib/lagrange/tenancy/content.ex 1
 env lib/lagrange/tenancy/export.ex 2
 env lib/lagrange/tenancy/lifecycle.ex 1
 env lib/lagrange/tenancy/tenant.ex 2
-env lib/lagrange/test_kit/context.ex 2
 env lib/lagrange/verification/resolver.ex 1
 env lib/lagrange/webhooks.ex 1
 env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
@@ -281,3 +281,4 @@ env lib/lagrange/webhooks/inbound.ex 1
 env lib/mix/tasks/lagrange.db.preflight.ex 2
 env lib/mix/tasks/lagrange.headless.ex 1
 env lib/mix/tasks/lagrange.host.playbook.ex 1
+env test_kit/lagrange/test_kit/context.ex 2

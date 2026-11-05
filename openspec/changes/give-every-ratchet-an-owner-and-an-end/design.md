@@ -31,13 +31,24 @@ It adds `owner` and `until` columns, and its 64 free-text dates are parsed once 
 
 `mix gatehouse.debt.init` writes owner and `until` on each debt row: owner from `git log` on that row's first commit, date `landing + 90 days`. Unlinked rows are grouped by capability with one date per group, so 1,099 rows do not need 1,099 decisions. Rejected: writing them by hand.
 
-### D5. Enforcement
+### D5. An overflow carries its first reported date
+
+An overflow is a measure over a limit row, which `testing/FR-059` reports and never fails. A row whose measure is over it gains `# seen: 2026-11-05` from the write path the day it is first reported, and loses it when the measure falls back under the row. Past 14 days, with no `owner:` and `until:` on the row, the gate fails and names `mix gatehouse.debt.own ROW`, which writes both. The row is then debt under D1, so its end date fails it later through `testing/FR-929`. A row with no `seen:` counts from the last commit that changed its file, so an overflow nobody stamped does not live forever. The migration (task 2.1) stamps today's overflows, which gives each warning of 2026-11-05 its 14 days. The grace sits in `.gatehouse.exs` as `warnings: [grace_days: 14]`.
+
+Alternative: read the first reported date from `Gatehouse.Catches`'s ledger. Rejected, because the ledger is uncommitted and per machine (`learn-from-each-incident`, `catches.ex:4`), so two machines would disagree on a verdict. Alternative: fail every overflow at once. Rejected, because `testing/FR-059` exists so that an honest change can go over a budget while a reviewer decides.
+
+`specify-the-core-before-more-tooling` makes spec bytes hold or block outright. When it lands, spec bytes leaves this rule. The doc and hygiene ceilings stay under it.
+
+`lane/resher-proposals` rewrites this change's `testing/FR-059` as a MODIFIED requirement, listing the failures that are exceptions to it. When the two merge, that list names `testing/FR-1025` too.
+
+### D6. Enforcement
 
 | Rule | Mechanism |
 |---|---|
 | Debt ends | Date check in `Bookkeeping`, run by every debt gate |
 | Every debt file has the shape | The kinds table. A file absent from it fails in `FR-924`'s dead path check. |
 | Writes keep tails | `FR-930/S2` |
+| A warning nobody owns ends | `FR-1025`, the `seen:` date in `Bookkeeping` |
 
 ### Reuse record (Principle XI)
 

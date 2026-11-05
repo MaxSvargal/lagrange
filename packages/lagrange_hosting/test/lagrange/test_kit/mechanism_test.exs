@@ -7,6 +7,20 @@ defmodule Lagrange.Hosting.Test.MechanismTest do
   defp sandbox(id),
     do: %ExSandbox.Sandbox{id: id, owner_ref: "owner", template_ref: "elixir", context: %{}}
 
+  @tag scenario: "testing/FR-1030/S2"
+  test "a sandbox built through the kit provisions, starts and reports running" do
+    Mechanism.install()
+    box = Mechanism.sandbox(memory_limit_mb: 512, context: %{slot: "a"})
+
+    assert %ExSandbox.Sandbox{memory_limit_mb: 512, owner_ref: "owner", template_ref: "elixir"} =
+             box
+
+    assert {:ok, provisioned} = Mechanism.provision(box)
+    assert {:ok, %{context: %{slot: "a", address: _}}} = Mechanism.start(provisioned)
+    assert {:ok, :running} = Mechanism.status(box)
+    assert Mechanism.sandbox().id != Mechanism.sandbox().id
+  end
+
   @tag scenario: "testing/FR-311/S1"
   test "a healthy double moves the status and records each call in order" do
     stack = Mechanism.install()

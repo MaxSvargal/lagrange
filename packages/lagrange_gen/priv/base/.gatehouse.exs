@@ -6,6 +6,7 @@
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
+      {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
       :quarantine
     ],
     prepush: [
@@ -14,6 +15,7 @@
       :format,
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
+      {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
       :quarantine,
       :"test.affected"
     ]
