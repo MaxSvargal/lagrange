@@ -73,6 +73,27 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
            ]
   end
 
+  @tag scenario: "verification/FR-1030/S1"
+  test "a fixture id in a test is counted in no namespace and passes", %{tmp_dir: root} do
+    config(root, trees: ["lib", "packages"], cited: @ceiling)
+    put(root, "packages/gatehouse_openspec/test/tree_test.exs", "# builds fixture-x/FR-1\n")
+
+    assert CitedIds.counts(root) == %{"agents" => 1, "deployment" => 1}
+    assert CitedIds.findings(root) == []
+  end
+
+  @tag scenario: "verification/FR-1030/S2"
+  test "a fixture id in library code fails naming the file and the id", %{tmp_dir: root} do
+    config(root, trees: ["lib", "packages"], cited: @ceiling)
+    put(root, "packages/lagrange_engine/lib/flow.ex", "# cites fixture-x/FR-1\n")
+
+    assert [finding] = CitedIds.findings(root)
+    assert finding.blocking
+
+    assert Gatehouse.Finding.describe(finding) ==
+             "packages/lagrange_engine/lib/flow.ex:1: cited ids: fixture-x/FR-1 is a fixture id outside a test/ directory"
+  end
+
   @tag scenario: "testing/FR-298/S2"
   test "testing/FR-298/S2 allocation skips a number the source cites", %{tmp_dir: root} do
     assert IdNext.next("deployment", 1, root) == {:ok, ["deployment/FR-076"]}

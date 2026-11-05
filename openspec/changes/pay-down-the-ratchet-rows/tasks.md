@@ -5,7 +5,9 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/spec_bytes_test.exs:45 -- "--write lowers the shrunk spec's row to its rounded size and leaves the grown one's"
   Fault-injection: packages/gatehouse/lib/gatehouse/doc_rules.ex -- `lower_bytes/2` rounded each size up to the next 1000
   Caught-by: packages/gatehouse/test/gatehouse/doc_rules_test.exs:154 -- "--write lowers rows and the ceiling and never raises them"
-- [ ] 1.2 Write the fixture-namespace tests first. S1 is red on `main`, where `fixture-x` counts. Then skip `fixture-*` ids under `test/` in the cited-ids count, and fail them elsewhere. Verify `verification/FR-1030/S1` and `S2`. Oracle: skipping `fixture-*` everywhere passes S1 and fails S2.
+- [x] 1.2 Write the fixture-namespace tests first. S1 is red on `main`, where `fixture-x` counts. Then skip `fixture-*` ids under `test/` in the cited-ids count, and fail them elsewhere. Verify `verification/FR-1030/S1` and `S2`. Oracle: skipping `fixture-*` everywhere passes S1 and fails S2.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/cited_ids.ex -- `stray_fixtures/1` found nothing, so `fixture-*` ids were skipped everywhere
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/cited_ids_test.exs -- "a fixture id in library code fails naming the file and the id"
 
 ## 2. Cited ids
 

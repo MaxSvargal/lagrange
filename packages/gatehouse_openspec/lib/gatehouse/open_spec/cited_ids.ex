@@ -5,8 +5,9 @@ defmodule Gatehouse.OpenSpec.CitedIds do
   spec holds them, counted per namespace against the `cited:` ceiling (`testing/FR-298`). A
   namespace over its row fails, naming each of its citations in the files
   changed since `HEAD`, or every one when none changed; `Lowered` reports a
-  namespace under its row. Rows are `<namespace>\\t<count>`; with no `cited:`
-  setting the check finds nothing.
+  namespace under its row. A `fixture-*` id is never counted and fails
+  outside a `test/` directory (`verification/FR-1030`). Rows are
+  `<namespace>\\t<count>`; with no `cited:` setting the check finds nothing.
   """
 
   @behaviour Gatehouse.Check
@@ -56,17 +57,23 @@ defmodule Gatehouse.OpenSpec.CitedIds do
     end
   end
 
-  @doc "The citations whose id no living spec, active change or upstream spec holds."
+  @doc "The citations, fixture ids aside, whose id no living spec, active change or upstream spec holds."
   @spec unheld(Path.t()) :: [citation()]
-  def unheld(root) do
+  def unheld(root), do: unheld(root, cited(root))
+
+  defp unheld(root, citations) do
     held =
       for id <- ScenarioLinks.requirements(root),
           [_, namespace, number] <- [Regex.run(@id, id)],
           into: MapSet.new(),
           do: {namespace, String.to_integer(number)}
 
-    Enum.reject(cited(root), &MapSet.member?(held, {&1.namespace, &1.number}))
+    Enum.reject(citations, &(fixture?(&1) or MapSet.member?(held, {&1.namespace, &1.number})))
   end
+
+  defp fixture?(citation), do: String.starts_with?(citation.namespace, "fixture-")
+
+  defp under_test?(file), do: "test" in (file |> Path.dirname() |> Path.split())
 
   @doc "Unheld citations per namespace."
   @spec counts(Path.t()) :: %{String.t() => pos_integer()}
@@ -77,21 +84,36 @@ defmodule Gatehouse.OpenSpec.CitedIds do
     with file when is_binary(file) <- Gatehouse.OpenSpec.settings(root)[:cited] do
       ceilings = read(root, file)
       changed = changed(root)
+      citations = cited(root)
 
-      for {namespace, list} <- root |> unheld() |> Enum.group_by(& &1.namespace) |> Enum.sort(),
-          row = Map.get(ceilings, namespace, 0),
-          length(list) > row,
-          citation <- named(list, changed) do
-        %Finding{
-          rule: "cited ids",
-          file: citation.file,
-          line: citation.line,
-          message:
-            "#{citation.id} is held by no spec; #{namespace} cites #{length(list)}, over its row of #{row} in #{file}"
-        }
-      end
+      stray_fixtures(citations) ++
+        for {namespace, list} <-
+              root |> unheld(citations) |> Enum.group_by(& &1.namespace) |> Enum.sort(),
+            row = Map.get(ceilings, namespace, 0),
+            length(list) > row,
+            citation <- named(list, changed) do
+          %Finding{
+            rule: "cited ids",
+            file: citation.file,
+            line: citation.line,
+            message:
+              "#{citation.id} is held by no spec; #{namespace} cites #{length(list)}, over its row of #{row} in #{file}"
+          }
+        end
     else
       nil -> []
+    end
+  end
+
+  defp stray_fixtures(citations) do
+    for citation <- citations, fixture?(citation), not under_test?(citation.file) do
+      %Finding{
+        rule: "cited ids",
+        file: citation.file,
+        line: citation.line,
+        message: "#{citation.id} is a fixture id outside a test/ directory",
+        blocking: true
+      }
     end
   end
 
