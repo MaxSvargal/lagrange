@@ -259,7 +259,7 @@ defmodule LagrangePayments.Stripe do
   end
 
   defp key do
-    case Application.get_env(:lagrange_payments, :secret_key) do
+    case LagrangePayments.Config.get_env(:secret_key) do
       key when is_binary(key) and key != "" -> key
       _unset -> nil
     end

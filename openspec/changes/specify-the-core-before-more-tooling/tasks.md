@@ -14,8 +14,11 @@
   13 of 14 linked and out of the baseline. `webhooks/FR-004/S3` has no possible test; its deletion goes to the owner as `scr/001-webhooks-fr-004-s3-has-no-subject.md`, and its row stays until then.
   Fault-injection: `Lagrange.Webhooks.Inbound` reading no declared source; the second product's listed source fails with a `KeyError` instead of `200`.
   Caught-by: `packages/lagrange_web_kit/test/lagrange_web/controllers/webhook_route_test.exs`.
-- [ ] 2.2 Link billing's 47 scenarios, in as many sessions as they need, and split the task if a test is missing; verify the same way.
-  Deferred: time.
+- [x] 2.2 Link billing's 47 scenarios, in as many sessions as they need, and split the task if a test is missing; verify the same way.
+  25 of 47 linked and out of the baseline. `billing/FR-016/S3` goes to the owner as `scr/002-billing-fr-016-s3-has-no-provider-cancel.md`, `billing/FR-009/S2` as `scr/003-billing-fr-009-s2-is-a-product-screen.md`; their rows stay. The other 20 split into 2.3.
+  Fault-injection: seven faults in `Subscriptions` and `Payments` (no live-subscription refusal, no checkout reuse, provider start inside the lock, a canceled checkout kept pending, no conversion, a paid charge applied twice, the chosen provider ignored); each fails its scenario's test and only that one. Also `sold_by_contact?/1` always false, a 60-second-ahead signature refused, a publishable key read as live.
+  Caught-by: `packages/lagrange_billing/test/lagrange/billing/checkout_test.exs`, `packages/lagrange_billing/test/lagrange/billing/seed_plans_test.exs`, `packages/lagrange_payments/test/webhook_test.exs`, `packages/lagrange_payments/test/providers/stripe_test.exs`.
+- [ ] 2.3 Link billing's 20 scenarios 2.2 left: `FR-001/S1`, `FR-002/S2`, `FR-003/S1`, `FR-003/S2`, `FR-004/S2`, `FR-004/S3`, `FR-010/S1`, `FR-021/S1`, `FR-022/S1`, `FR-023/S1`, `FR-023/S2`, `FR-025/S1`, `FR-026/S1`, `FR-028/S1`, `FR-028/S2`, `FR-029/S1` to `S4`, `FR-031/S1`; verify the same way.
 
 ## 3. Write the core
 

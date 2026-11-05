@@ -197,4 +197,16 @@ defmodule LagrangePayments.Providers.StripeTest do
     refute Stripe.configured?()
     assert {:error, :not_set_up} = Stripe.start(@order, "https://shop.test/r", "k")
   end
+
+  @tag scenario: "billing/FR-012/S1"
+  test "a pasted publishable key is kept, named, and calls no Stripe API" do
+    LagrangeTestKit.Config.with_config(:lagrange_payments, secret_key: "pk_live_pasted")
+
+    assert LagrangePayments.Config.get_env(:secret_key) == "pk_live_pasted"
+    assert LagrangePayments.Stripe.mode() == :not_set_up
+    refute Stripe.configured?()
+    assert {:error, :not_set_up} = Stripe.start(@order, "https://shop.test/r", "k")
+    assert Fake.sessions() == []
+    assert LagrangePayments.Key.looks_like("pk_live_pasted") == :publishable_key
+  end
 end
