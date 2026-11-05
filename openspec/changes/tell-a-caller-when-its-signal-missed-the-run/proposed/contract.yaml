@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-572/S1
+    test: test/lagrange/engine/port/signal_race_test.exs
+    app: lagrange_engine
+  - id: engine/FR-572/S2
+    test: test/lagrange/engine/port/signal_race_test.exs
+    app: lagrange_engine
+  - id: platform/FR-141/S1
+    test: test/lagrange/product/upgrade_retarget_notice_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-141/S2
+    test: test/lagrange/product/upgrade_retarget_notice_test.exs
+    app: lagrange_kernel

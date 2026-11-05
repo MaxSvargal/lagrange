@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1037/S1
+    test: test/claude_plugin/commit_writers_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1037/S2
+    test: test/claude_plugin/commit_writers_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1038/S1
+    test: test/gatehouse/bookkeeping/lower_on_green_test.exs
+    app: gatehouse
+  - id: testing/FR-1038/S2
+    test: test/gatehouse/bookkeeping/lower_on_green_test.exs
+    app: gatehouse
+  - id: testing/FR-1038/S3
+    test: test/gatehouse/bookkeeping/lower_on_green_test.exs
+    app: gatehouse
+  - id: testing/FR-1039/S1
+    test: test/gatehouse/brief_tables_test.exs
+    app: gatehouse
+  - id: testing/FR-1039/S2
+    test: test/gatehouse/doc_rules/generated_marker_test.exs
+    app: gatehouse

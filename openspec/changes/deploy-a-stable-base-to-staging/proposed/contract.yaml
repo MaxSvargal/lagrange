@@ -1,0 +1,32 @@
+# New file: openspec/changes/deploy-a-stable-base-to-staging/contract.yaml
+# (or proposed/contract.yaml once verification/FR-1033 lands)
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-045/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S3
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S4
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S5
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-046/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-046/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop

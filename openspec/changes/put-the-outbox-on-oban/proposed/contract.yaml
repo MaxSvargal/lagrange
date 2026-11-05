@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Outbox.Run
+    domain: Lagrange.Outbox
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        A platform outbox row keyed by tenant_id, effect and key, as today;
+        this change adds no Ash multitenancy.
+    attributes:
+      - name: state
+        operation: removed
+      - name: attempts
+        operation: removed
+      - name: last_error
+        operation: removed
+      - name: done_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    actions:
+      - name: retry
+        operation: removed
+      - name: discard
+        operation: removed
+
+scenarios:
+  - id: platform/FR-152/S1
+    test: test/lagrange/outbox/receipt_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-152/S2
+    test: test/lagrange/outbox/receipt_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-152/S3
+    test: test/lagrange/outbox/receipt_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-153/S1
+    test: test/lagrange_admin_web/live/effect_run_live_test.exs
+    app: lagrange_admin_kit
+  - id: platform/FR-153/S2
+    test: test/lagrange_admin_web/live/effect_run_live_test.exs
+    app: lagrange_admin_kit

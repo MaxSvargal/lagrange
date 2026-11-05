@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-570/S1
+    test: test/lagrange/engine/durable_listener_actor_test.exs
+    app: lagrange_engine
+  - id: engine/FR-570/S2
+    test: test/lagrange/engine/durable_listener_actor_test.exs
+    app: lagrange_engine
+  - id: engine/FR-570/S3
+    test: test/lagrange/engine/durable_listener_actor_test.exs
+    app: lagrange_engine
+  - id: engine/FR-571/S1
+    test: test/lagrange/engine/flow/actor_gone_compensation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-571/S2
+    test: test/lagrange/engine/flow/actor_gone_compensation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-571/S3
+    test: test/lagrange/engine/flow/actor_gone_compensation_test.exs
+    app: lagrange_engine
+  - id: platform/FR-140/S1
+    test: test/lagrange/outbox/recorded_per_tenant_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-140/S2
+    test: test/lagrange/outbox/recorded_per_tenant_test.exs
+    app: lagrange_kernel
