@@ -859,10 +859,13 @@ defmodule LagrangeHost.HostCohostTest do
       }
 
       for {slot, port, dist} <- [{"a", 4200, 4570}, {"b", 4300, 4670}] do
-        env = render(root, "platform/templates/slot.env.j2", Map.put(vars, "lagrange_slot", slot))
+        vars = Map.put(vars, "lagrange_slot", slot)
+        env = render(root, "platform/templates/slot.env.j2", vars)
         assert env =~ "\nPORT=#{port}\n"
-        assert env =~ "inet_dist_listen_min #{dist} inet_dist_listen_max #{dist}\""
         assert env =~ "\nERL_EPMD_PORT=4371\n"
+
+        assert render(root, "platform/templates/slot.vm.args.j2", vars) =~
+                 "inet_dist_listen_min #{dist} inet_dist_listen_max #{dist}\n"
       end
     end
 
