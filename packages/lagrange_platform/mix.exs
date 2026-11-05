@@ -10,6 +10,7 @@ defmodule LagrangePlatform.MixProject do
       elixir: "~> 1.18",
       start_permanent: false,
       deps: deps(),
+      aliases: [test: "test --no-start"],
       lockfile: lockfile(),
       description:
         "Compatibility package: depends on lagrange_kernel, lagrange_billing and lagrange_storage.",
@@ -31,6 +32,8 @@ defmodule LagrangePlatform.MixProject do
 
   defp deps do
     [
+      {:gatehouse, path: "../../packages/gatehouse", only: :test},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_billing, path: "../lagrange_billing", env: Mix.env()},
       {:lagrange_storage, path: "../lagrange_storage", env: Mix.env()},
