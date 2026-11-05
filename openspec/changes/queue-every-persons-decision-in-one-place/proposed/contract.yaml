@@ -1,0 +1,78 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1118/S1
+    test: test/gatehouse/open_spec/person_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1118/S2
+    test: test/gatehouse/open_spec/person_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1118/S3
+    test: test/gatehouse/open_spec/person_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1118/S4
+    test: test/gatehouse/open_spec/person_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1118/S5
+    test: test/gatehouse/open_spec/person_queue_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1119/S1
+    test: test/gatehouse/open_spec/needs_person_branches_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1119/S2
+    test: test/gatehouse/open_spec/needs_person_branches_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1119/S3
+    test: test/gatehouse/open_spec/needs_person_branches_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1119/S4
+    test: test/gatehouse/open_spec/needs_person_branches_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1119/S5
+    test: test/gatehouse/open_spec/needs_person_branches_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1120/S1
+    test: test/gatehouse/open_spec/needs_person_question_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1120/S2
+    test: test/gatehouse/open_spec/needs_person_question_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1120/S3
+    test: test/gatehouse/open_spec/needs_person_question_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1121/S1
+    test: test/gatehouse/open_spec/scr_status_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1121/S2
+    test: test/gatehouse/open_spec/scr_status_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1121/S3
+    test: test/gatehouse/open_spec/scr_status_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1121/S4
+    test: test/gatehouse/open_spec/scr_status_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1121/S5
+    test: test/gatehouse/open_spec/person_queue_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1122/S1
+    test: test/gatehouse/open_spec/needs_person_migrate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1122/S2
+    test: test/gatehouse/open_spec/needs_person_migrate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1122/S3
+    test: test/gatehouse/open_spec/needs_person_migrate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1122/S4
+    test: test/gatehouse/open_spec/needs_person_migrate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1122/S5
+    test: test/gatehouse/open_spec/needs_person_migrate_test.exs
+    app: gatehouse_openspec
