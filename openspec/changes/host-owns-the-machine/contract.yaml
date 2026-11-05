@@ -190,3 +190,42 @@ scenarios:
   - id: deployment/FR-209/S7
     test: test/lagrange_host_test.exs
     app: lagrange_host
+  - id: deployment/FR-236/S1
+    test: test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S2
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S3
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S4
+    test: test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S5
+    test: test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S6
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-236/S7
+    test: test/host_cohost_test.exs
+    app: lagrange_host
+  - id: deployment/FR-237/S1
+    test: test/lagrange/hosting/routing/caddy_route_set_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-237/S2
+    test: test/host_edge_drift_test.exs
+    app: lagrange_host
+  - id: deployment/FR-237/S3
+    test: test/host_edge_drift_test.exs
+    app: lagrange_host
+  - id: deployment/FR-237/S4
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-237/S5
+    test: test/host_cohost_test.exs
+    app: lagrange_host
+  - id: deployment/FR-237/S6
+    test: test/host_allocation_test.exs
+    app: lagrange_host
