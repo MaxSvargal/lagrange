@@ -1,4 +1,4 @@
-defmodule Lagrange.Hosting.Publish.AReleaseWithoutMixClassifiesMigrationsTest do
+defmodule Lagrange.Platform.MigrationClassifierWithoutMixTest do
   @moduledoc """
   The classifier reads a migration on a node that has no Mix, which is what
   a release is.
@@ -9,16 +9,15 @@ defmodule Lagrange.Hosting.Publish.AReleaseWithoutMixClassifiesMigrationsTest do
   `module Mix.Tasks.Format is not available`. Every test node has Mix, so no
   test saw it. This one takes Mix's `ebin` off the code path and unloads the
   formatter task for the length of one classification.
-
-  `async: false` because the code path is node-global.
   """
-  use ExUnit.Case, async: true
   # guards: bd403e238, migration classification needs Mix, which a release does not carry
+  # Sync: node_global -- each case takes Mix off the code path, which every process of the node shares.
+  use ExUnit.Case, async: false
 
-  alias Lagrange.Hosting.Publish.MigrationClassifier
+  alias Lagrange.Platform.MigrationClassifier
 
   @tag subject:
-         "Lagrange.Hosting.Publish.MigrationClassifier/drop-classified-quoted-written-mix-unavailable"
+         "Lagrange.Platform.MigrationClassifier/drop-classified-quoted-written-mix-unavailable"
   test "a drop is classified and quoted as written, with Mix unavailable" do
     assert {:ok, [%{category: :drop, statement: "drop table(:widgets)"}]} =
              without_mix(fn ->
@@ -35,7 +34,7 @@ defmodule Lagrange.Hosting.Publish.AReleaseWithoutMixClassifiesMigrationsTest do
   end
 
   @tag subject:
-         "Lagrange.Hosting.Publish.MigrationClassifier/removed-column-keeps-parenless-form-mix-unavailable"
+         "Lagrange.Platform.MigrationClassifier/removed-column-keeps-parenless-form-mix-unavailable"
   test "a removed column keeps its parenless form, with Mix unavailable" do
     assert {:ok, [%{category: :drop, statement: "remove :legacy_name"}]} =
              without_mix(fn ->

@@ -56,7 +56,14 @@ defmodule Ops.Tiers do
         runs_in: "`prepush` report-only step `test.quarantine`",
         blocking: false,
         lane: {:report, :quarantined}
-      ]
+      ],
+      [tag: :playwright, runs_in: "a product's web lane"],
+      [tag: :a11y, runs_in: "a product's web lane"],
+      [
+        tag: :record_golden,
+        runs_in: "a product's `mix fix --golden`, its diff reviewed and committed"
+      ],
+      [tag: :soak, runs_in: "a product's web lane"]
     ]
     |> Enum.map(&Keyword.merge([lane: nil, lane_os: nil, lane_env: []], &1))
   end

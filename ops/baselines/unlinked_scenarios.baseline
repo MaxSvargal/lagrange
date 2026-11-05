@@ -363,7 +363,6 @@ deployment/FR-033/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-034/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-070/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-070/S4  # owner: @maxsvargal until: 2027-01-30
-deployment/FR-072/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-072/S3  # owner: @maxsvargal until: 2027-01-30
 metering/FR-001/S1  # owner: @maxsvargal until: 2027-01-26
 metering/FR-002/S1  # owner: @maxsvargal until: 2027-01-26
@@ -774,7 +773,6 @@ testing/FR-030/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-031/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-031/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-031/S3  # owner: @maxsvargal until: 2027-01-29
-testing/FR-031/S4  # owner: @maxsvargal until: 2027-01-29
 testing/FR-032/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-032/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-032/S3  # owner: @maxsvargal until: 2027-01-29
@@ -836,7 +834,6 @@ testing/FR-059/S5  # owner: @maxsvargal until: 2027-01-29
 testing/FR-067/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-068/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-077/S1  # owner: @maxsvargal until: 2027-01-29
-testing/FR-077/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-082/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-087/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-087/S2  # owner: @maxsvargal until: 2027-01-29
@@ -931,7 +928,6 @@ verification/FR-063/S2  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-024/S1  # owner: @maxsvargal until: 2027-01-26
 assets/FR-011/S1  # owner: @maxsvargal until: 2027-01-26
 deployment/FR-004/S1  # owner: @maxsvargal until: 2027-01-30
-deployment/FR-090/S3  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-091/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-091/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-091/S5  # owner: @maxsvargal until: 2027-01-30

@@ -128,4 +128,6 @@ module LagrangeGen.TestHygiene
 module LagrangeGen.TestHygiene.Check
 module LagrangeGen.Traits
 module Mix.Tasks.Lagrange.Upgrade
+module Mix.Tasks.LagrangeGen.CheckComments
 task lagrange.upgrade
+task lagrange_gen.check_comments

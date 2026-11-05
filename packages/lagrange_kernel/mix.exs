@@ -121,6 +121,7 @@ defmodule LagrangeKernel.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
+      {:sourceror, "~> 1.7"},
       {:ash_oban, "~> 0.10"},
       {:ash_authentication, "~> 4.0"},
       {:assent, "~> 0.3.2", override: true},

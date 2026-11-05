@@ -210,6 +210,11 @@ defmodule Ops.Gates do
         fix: {:run, "mix gates.check --write"}
       },
       %Step{
+        name: "tier table",
+        run: task("lagrange_test_kit.tier_table"),
+        fix: {:run, "mix lagrange_test_kit.tier_table --write"}
+      },
+      %Step{
         name: "docs.rules",
         run: task("docs.rules"),
         fix:
@@ -517,6 +522,31 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}
+      ),
+      step(
+        "migrations.check",
+        "a new package migration the serving release would not survive fails (`deployment/FR-072`, `deployment/FR-235`)",
+        command: "lagrange.migrations.check --paths 'packages/*/priv/repo/migrations'",
+        paths: [
+          "packages/*/priv/repo/migrations/**",
+          "packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex",
+          "packages/lagrange_kernel/lib/lagrange/platform_migration_classifier.ex"
+        ],
+        run: task("lagrange.migrations.check", ["--paths", "packages/*/priv/repo/migrations"]),
+        fix:
+          {:edit,
+           "each migration above: ship it as expand then contract, or mark it `@contraction true` with its `@moves`"}
+      ),
+      step(
+        "check_comments",
+        "a comment in a base template speaks to the application's editor (`platform/FR-217`)",
+        command: "lagrange_gen.check_comments",
+        paths: [
+          "packages/lagrange_gen/priv/base/**",
+          "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.check_comments.ex"
+        ],
+        run: task("lagrange_gen.check_comments"),
+        fix: {:edit, "each file:line above: rewrite the comment as a rule for the application"}
       ),
       Gatehouse.Steps.step(:ash_codegen)
     ]

@@ -54,6 +54,8 @@ fails on a difference or a step with no fix.
 | `pubsub_check` | no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`) | diff | `compile` |  | edit each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals |
 | `described_actions` | every public action of a package resource has a `description` | diff | `compile` |  | edit each action above: give it a `description` |
 | `gettext` | a package's committed gettext catalogue is what a fresh extract and merge writes | diff |  |  | edit each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext |
+| `migrations.check` | a new package migration the serving release would not survive fails (`deployment/FR-072`, `deployment/FR-235`) | diff |  |  | edit each migration above: ship it as expand then contract, or mark it `@contraction true` with its `@moves` |
+| `check_comments` | a comment in a base template speaks to the application's editor (`platform/FR-217`) | diff |  |  | edit each file:line above: rewrite the comment as a rule for the application |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
 | `dead_paths` | Every path and glob a gate's configuration names matches a file | whole |  |  | edit the entry in the gate's configuration |
 
@@ -98,6 +100,7 @@ A step not listed is in an earlier table, run whole.
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
 | ash sync | run `mix gatehouse.openspec.ash_sync` |
 | gates.check | run `mix gates.check --write` |
+| tier table | run `mix lagrange_test_kit.tier_table --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
 | bookkeeping.debt | edit each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]` |

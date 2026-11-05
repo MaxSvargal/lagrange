@@ -12,7 +12,7 @@ defmodule Lagrange.Hosting.Publish.Plan do
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting
   alias Lagrange.Hosting.Artifact
-  alias Lagrange.Hosting.Publish.MigrationClassifier
+  alias Lagrange.Platform.MigrationClassifier
   alias Lagrange.Hosting.Publish.TierClassifier
   alias Lagrange.Hosting.Registry
   alias Lagrange.Storage.Repository
