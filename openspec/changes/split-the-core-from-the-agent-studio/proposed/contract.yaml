@@ -14,11 +14,11 @@ scenarios:
     test: test/lagrange_web/core_only_fixture_test.exs
     app: lagrange_web_kit
   - id: platform/FR-143/S1
-    test: test/gates/studio_layer_test.exs
-    app: lagrange_studio
+    test: test/gates/moved_test.exs
+    app: lagrange_ops
   - id: platform/FR-143/S2
-    test: test/gates/studio_layer_test.exs
-    app: lagrange_studio
+    test: test/gates/moved_test.exs
+    app: lagrange_ops
   - id: admin-console/FR-063/S1
     test: test/lagrange_engine_admin/agent_pages_fixture_test.exs
     app: lagrange_engine_admin
