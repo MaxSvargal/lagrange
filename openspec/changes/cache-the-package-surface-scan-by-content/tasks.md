@@ -18,6 +18,6 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate cache-the-package-surface-scan-by-content --strict`. Verify each exits 0.
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate cache-the-package-surface-scan-by-content --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
-  `mix precommit` and the validation exit 0. `mix gatehouse.openspec.ids` exits 1 on `testing/FR-1050` and `FR-1051`, claimed by `scan-the-repository-once-per-gate-run` and `schedule-the-debt-before-its-dates`; this change claims neither.
+  Before merging `main`, `mix gatehouse.openspec.ids` exited 1 on `testing/FR-1050` and `FR-1051`, claimed by two other changes. After the merge, `mix precommit`, `mix gatehouse.openspec.ids` (id collisions: 0) and the validation exit 0.
