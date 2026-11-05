@@ -60,6 +60,23 @@ progress questions keeps reading them.
 4. Lagrange deletes `priv/gettext/ru/**` and the Russian examples, and a
    person drops the two allowlist entries.
 
+### D6. A language's name and the languages offered
+
+`Lagrange.Accounts.Locale.label/1` renders `dgettext("language",
+"Russian")` inside the language's own locale, so the endonym in the
+picker is a translation in `lagrange_kernel`'s `ru` catalogue today.
+After step 4 of D5 it comes from the locale package through D1's
+fallback, keyed `lagrange_kernel` / `language` / `Russian`; the locale
+package SHALL carry it, and the check of D3 reports it like any other
+msgid. The picker (`LagrangeWeb.LocaleHook`, `assign(:locales,
+Locale.values())`) offers `en` and each locale a listed backend
+translates, so a product without the locale package does not offer a
+language it would render in English. A person whose stored locale is
+not offered keeps it, reads English (`platform/FR-210/S2`) and sees
+`en` selected. The number separators in `LagrangeWeb.Format`
+(`@separators`, keyed `"ru"`) stay in Lagrange: they are not text and
+hold no Cyrillic.
+
 ## Reuse record (Principle XI)
 
 - Gettext's `handle_missing_translation/5` (D1) and `lgettext/5`.
