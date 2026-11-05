@@ -31,6 +31,10 @@
   no `sleep`, gates in the foreground with a 10-minute timeout, no turn
   ended on a running job, background jobs stopped before the hand-back.
   The plugin's version is 0.2.0.
+- The commit hooks grade the checkout each `git ... commit` of a command
+  commits in: its `-C` options applied in order, else the session's
+  `cwd` (`verification/FR-1050`). A commit into an ungated directory
+  passes; two commits grade both checkouts.
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

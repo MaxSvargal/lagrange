@@ -1,6 +1,9 @@
 ## 1. Commit hook
 
-- [ ] 1.1 Write `verification/FR-1050/S1` to `S3` first over fixture checkouts and a stub gate, then make `precommit.sh` find each `git ... commit` invocation's directory from its `-C` options in order, else the tool input's `cwd`, and grade each such checkout; verify S1 to S3, and that the existing plugin tests in `packages/gatehouse_openspec/test/claude_plugin_test.exs` still pass; oracle: taking the directory from `cwd` alone, as the hook does now, passes S1 and fails S2, and applying only the last `-C` grades `w` instead of `R/w` in S3.
+- [x] 1.1 Write `verification/FR-1050/S1` to `S3` first over fixture checkouts and a stub gate, then make `precommit.sh` find each `git ... commit` invocation's directory from its `-C` options in order, else the tool input's `cwd`, and grade each such checkout; verify S1 to S3, and that the existing plugin tests in `packages/gatehouse_openspec/test/claude_plugin_test.exs` still pass; oracle: taking the directory from `cwd` alone, as the hook does now, passes S1 and fails S2, and applying only the last `-C` grades `w` instead of `R/w` in S3.
+  Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_commit_dir_test.exs test/claude_plugin_test.exs test/claude_plugin/background_gate_test.exs` 37 of 37; on the old hook S3 and three more of the new file failed. `commit_dirs` in `gate-lib.sh` serves `precommit.sh` and `background-gate.sh` both. Ignoring every `-C` fails S1, S2 and S3 (2 of 8 pass).
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh -- each -C resolved from the cwd, not the directory before it, so only the last -C applies
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_commit_dir_test.exs:78 -- "verification/FR-1050/S3 chained -C options apply in order"
 
 ## 2. Post-edit deps
 
