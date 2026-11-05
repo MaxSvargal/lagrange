@@ -33,6 +33,8 @@ fails on a difference or a step with no fix.
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused`; `mix fix` runs it |
 | `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
+| `readonly` | an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`) | whole |  | security | edit nothing under the path above: undo the change, and ask a person to make it if it is needed |
+| `task_ledger` | an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`) | whole |  | security | edit the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
