@@ -18,18 +18,19 @@ mounted.
 - **WHEN** it compiles and the billing notification route is requested with a valid provider body
 - **THEN** the route is mounted and answers as it does on `main`
 
-### Requirement: `platform/FR-143` - the agent studio sits above the core
+### Requirement: `platform/FR-143` - the framework holds no part its move list sent to a product
 
-The chat shell and the agent admin pages SHALL live in a package that no
-core package depends on. A core package file that names a studio module
-SHALL fail the layers check, naming the file and the module.
+A module or file the framework's moved list (`ops/moved.tsv`) sent to a
+product's repository SHALL NOT be defined again in any package of the
+framework. A framework package that defines one SHALL fail the check,
+naming the file, the module and the product the list sent it to.
 
-#### Scenario: a core file names the studio {#platform/FR-143/S1}
-- **GIVEN** a web kit file that names a `LagrangeStudio` module
-- **WHEN** the layers check runs
-- **THEN** it fails, naming that file and that module
+#### Scenario: a moved module comes back {#platform/FR-143/S1}
+- **GIVEN** a web kit file that defines a module the move list sent to Axonn's repository
+- **WHEN** the check runs
+- **THEN** it fails, naming that file, that module and Axonn
 
-#### Scenario: the studio names the core {#platform/FR-143/S2}
-- **GIVEN** a studio file that names `LagrangeWeb.Shell.Router`
-- **WHEN** the layers check runs
-- **THEN** it reports nothing for that reference
+#### Scenario: a module the list kept {#platform/FR-143/S2}
+- **GIVEN** a web kit file that defines `LagrangeWeb.Shell.Router`, which the list kept
+- **WHEN** the check runs
+- **THEN** it reports nothing for that file
