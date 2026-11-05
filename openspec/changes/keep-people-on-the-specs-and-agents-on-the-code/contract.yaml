@@ -25,3 +25,15 @@ scenarios:
   - id: verification/FR-1010/S1
     test: test/gatehouse/open_spec/status_autonomy_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1033/S1
+    test: test/gatehouse/open_spec/proposed_contract_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1033/S2
+    test: test/gatehouse/open_spec/proposed_contract_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1033/S3
+    test: test/gatehouse/open_spec/proposed_contract_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1008/S6
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
