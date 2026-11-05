@@ -40,6 +40,23 @@ any read of `conversation` or `capacity` options through
 `Spark.Dsl.Extension.get_opt/4` or `get_entities/2` outside
 `Lagrange.Engine.Pipeline.Info`.
 
+### D4. A wall-clock bound is a benchmark, on its own tier
+
+A bound in milliseconds grades the machine as much as the code. At load
+average 50 the gatehouse walk took 1.7 s against a 1 s bound and the
+engine's quiet-tenant claim 552 ms against 500 ms (MEASURED 2026-11-05),
+with nothing wrong. Widening the bound passes until the next spike, and
+deleting it drops a claim the spec makes. So each such assertion moves
+to a test tagged `:benchmark`, a generic tier in the kit's `tiers.exs`
+that is off unless `LAGRANGE_BENCHMARK=1`, and `ops/tiers.exs` gives it
+a `mix test.live` lane over the two suites that hold one. The unit test
+keeps an oracle that does not depend on load: the walk's exact listing
+(a walk that followed the link lists `tmp/loop/...`), and the quiet
+tenant's admission (a shared counter refuses it). Inside the SQL
+sandbox the claim's wait is the shared connection's queue, so the
+timing measures queueing rather than row locks; the benchmark keeps it
+as the spec's stated shape, a wait orders out, not percentages.
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.
@@ -57,6 +74,10 @@ any read of `conversation` or `capacity` options through
   task's fault-injection record.
 
 ## Risks / Trade-offs
+
+- **A benchmark runs only on request.** `mix test.live` is not part of
+  `prepush`, so a regression past a benchmark's bound shows only when
+  someone runs it. The unit tests keep the load-independent half.
 
 - **`--warnings-as-errors` on tests can turn a lane red after a
   dependency upgrade** that deprecates a function the tests call. That

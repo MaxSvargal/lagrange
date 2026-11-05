@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+
 - `mix gatehouse.step` run by name reruns in the environment the project's
   `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
   run alone reads the same config as inside the gate. With `--format json`

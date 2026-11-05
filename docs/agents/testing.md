@@ -55,6 +55,7 @@ repository's `ops/tiers.exs`.
 | `:a11y` | a browser driver | `LAGRANGE_A11Y=1` | a product's web lane |
 | `:record_golden` | nothing; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
+| `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`

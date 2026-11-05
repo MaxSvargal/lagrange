@@ -36,6 +36,11 @@ defmodule Ops.Tiers do
         lane: {:live, ["packages/lagrange_payments"]}
       ],
       [
+        tag: :benchmark,
+        runs_in: "`mix test.live` on request",
+        lane: {:live, ["packages/gatehouse", "packages/lagrange_engine"]}
+      ],
+      [
         tag: :quarantine,
         needs: "nothing (it flips)",
         turned_on: "`--only quarantine`",

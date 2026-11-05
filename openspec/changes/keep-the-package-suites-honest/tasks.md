@@ -2,6 +2,11 @@
 
 - [ ] 1.1 Reproduce first. From `packages/lagrange_engine` with `MIX_DEPS_PATH=../../deps`, run the whole package suite with `--repeat-until-failure 20` and record each failing test and seed. This finds the surface lane's unnamed test too. Then fix `agent_run_stranded_test.exs`, `stage_lease_test.exs` and `compaction_pass_log_test.exs` at their cause (design D1), and allow or stop in tests the boot task that raises `DBConnection.OwnershipError` from `Lagrange.Platform`. Verify the whole suite passes 20 repeats. Oracle: a fix proven by running the test alone passes 15 of 15 on `main` already (MEASURED 2026-11-05), so it proves nothing; a `Process.sleep` or a retry that passes the repeat run is refused by `openspec/config.yaml`'s flake rule.
 - [ ] 1.2 Do the same for `packages/lagrange_kernel`: run its whole suite with `--repeat-until-failure 20`, then fix `product/slug_test.exs`, `http_test.exs` and `accounts/passkey_test.exs` at their cause. Verify the whole suite passes 20 repeats. Oracle: as in 1.1, the test alone is not the oracle; marking a test `async: false` without naming the shared state it touched hides the cause, so the fault-injection record names that state.
+- [x] 1.3 Move each wall-clock bound found in a unit test (gatehouse `SourceRulesTest`'s 1 s walk, engine `AdmissionConcurrencyTest`'s quiet-tenant timing) onto a `:benchmark` tier, off without `LAGRANGE_BENCHMARK=1`, run by `mix test.live` (design D4); the unit test keeps a load-independent oracle (the walk's exact listing, the quiet tenant's admission). Verify with `ops/test/benchmark_tier_test.exs` first. Oracle: a bound widened to pass under load still fails at the next load spike, and a test deleted for it loses the claim.
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules.ex -- `find/1` replaced by `Path.wildcard(Path.join(dir, "**"), match_dot: true)`, which follows the looping link
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules_test.exs -- "verification/FR-901/S1" lists `tmp/loop/...` beside `packages/x/lib/a.ex`
+  Fault-injection: ops/tiers.exs -- no `:benchmark` lane, and the kit registry without the tier
+  Caught-by: ops/test/benchmark_tier_test.exs -- "mix test.live runs each suite's benchmarks"
 
 ## 2. Warnings in tests
 
