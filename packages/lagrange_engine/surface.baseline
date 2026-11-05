@@ -460,7 +460,6 @@ product Lagrange.Engine.Binding.share/2
 product Lagrange.Engine.Budget.continue_amount/1
 product Lagrange.Engine.Budget.hard_limit?/1
 product Lagrange.Engine.Budget.lift/2
-product Lagrange.Engine.Budget.open_call/2
 product Lagrange.Engine.Cancellation.cancel/3
 product Lagrange.Engine.Changes.NameASettledCall.placeholder/0
 product Lagrange.Engine.Checks.artifacts/5

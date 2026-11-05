@@ -16,7 +16,9 @@
   Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/unpriced_model_test.exs:85` (`cost_usd` is 6.0, not 24.0).
   Fault-injection: the estimated turn is not marked `cost_estimated`.
   Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/unpriced_model_test.exs:85` (`cost_estimated` is `nil`).
-- [ ] 2.2 Write the run-bound test first, red on `main` (the second call is made). Then check that the estimate reaches the run's spending bound through `total_cost_usd`. Verify `model-access/FR-070/S3`. Oracle: adding the estimate to the emitted turn but not to `state.cost` passes S2 and fails S3.
+- [x] 2.2 Write the run-bound test first, red on `main` (the second call is made). Then check that the estimate reaches the run's spending bound through `total_cost_usd`. Verify `model-access/FR-070/S3`. Oracle: adding the estimate to the emitted turn but not to `state.cost` passes S2 and fails S3.
+  Fault-injection: the `:api` loop emits the estimate on the turn but leaves `state.cost` unchanged.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/engine/flow/unpriced_spend_test.exs:129` (the second call is made).
 
 ## 3. Gates
 

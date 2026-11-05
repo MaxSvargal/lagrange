@@ -59,6 +59,19 @@ reads as unset, so the call is estimated at the ceiling rather than
 priced at zero. The metering row of an estimated call says so in its
 `measurement_detail`.
 
+### D5. Where the budget test lives
+
+The contract draft places `model-access/FR-070/S3` in `lagrange_engine`
+at `test/lagrange/engine/flow/unpriced_spend_test.exs`. The engine
+package does not depend on `lagrange_model_access`, so a test there
+cannot run the `:api` loop whose cost the scenario is about, and a fake
+harness would supply the very figure under test. The test sits at the
+same relative path in `lagrange_model_access`, whose suite already runs
+engine code, and drives each call the way the model role does:
+`Budget.open_call/2`, the loop under that reservation, and
+`Budget.settle/4` with the result's `total_cost_usd`. The contract
+should name `app: lagrange_model_access` for S3.
+
 ## Reuse record
 
 - `Lagrange.ModelAccess.Providers.jurisdiction/2` and `check_regions/1`.
