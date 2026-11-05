@@ -71,6 +71,51 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # Adds one notice per call of `module.function/arity` in the product's Elixir
+    # sources, naming its file and line, the call, and `answer`: what the caller
+    # changes by hand. Rewrites nothing, and a product without such a call gets
+    # no notice.
+    @doc false
+    @spec notice_calls(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
+    def notice_calls(igniter, {module, function, arity} = call, answer) do
+      igniter = include_sources(igniter)
+
+      for {path, line} <- call_sites(igniter, call), reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}: #{answer}"
+          )
+      end
+    end
+
+    defp call_sites(igniter, {module, function, arity}) do
+      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          line <- call_lines(source, call?),
+          uniq: true do
+        {path, line}
+      end
+      |> Enum.sort()
+    end
+
+    defp call_lines(source, call?) do
+      {_zipper, lines} =
+        source
+        |> Rewrite.Source.get(:quoted)
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          if call?.(zipper), do: {zipper, [line(zipper.node) | lines]}, else: {zipper, lines}
+        end)
+
+      lines
+    end
+
+    defp line({_form, meta, _args}), do: Keyword.get(meta, :line)
+
     @host_variables ~w(ROOT RELEASE PRODUCT_ENV ASSET_APPS DEPLOY_MARKER KEEP_RELEASES KEEP_STAGED
                        SLOT_ENV HEALTH_WINDOW EDGE_SETTLE EDGE_ASK SYSTEMCTL JOURNALCTL SLOT_HEALTH
                        CGROUP_ROOT SELF_CGROUP DEPLOY_LOCK DEPLOY_LOG DEPLOY_OUTCOME ACCOUNTS_ENV

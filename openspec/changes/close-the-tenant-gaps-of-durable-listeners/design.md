@@ -65,6 +65,21 @@ persister is unchanged: a job without a tenant loads its actor as
 before. The scenarios' test lives in the engine package, as the
 contract places it, with a test-only emitter and listener.
 
+### D5. An effect is tenant-scoped when the outbox holds it per tenant (implementation, 2026-11-05)
+
+The resource DSL does not mark an effect as a tenant's or the
+platform's, and `recorded?/3` sees only the effect's name. The outbox
+therefore answers from its own rows: an effect is tenant-scoped when
+any run of it carries a tenant. `recorded?(effect, key, nil)` raises
+`ArgumentError` naming the effect for such an effect, and otherwise
+answers for the rows without a tenant. `recorded?/2` is `recorded?/3`
+with `nil`, so a platform effect keeps its call. A tenant effect the
+outbox has never recorded answers `false` without raising: nothing of
+another tenant's can be read yet. The upgrade step keyed to the
+commit that made the change (`8292ced0`) prints one notice per product
+call of `recorded?/2`, naming its file and line, and rewrites nothing:
+only the caller knows the tenant.
+
 ## Reuse record
 
 - `AshOban.ActorPersister`, `AshOban.lookup_actor/3` and the kernel's

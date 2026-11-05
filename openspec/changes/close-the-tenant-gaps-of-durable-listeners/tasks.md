@@ -6,7 +6,11 @@
 
 ## 2. Outbox
 
-- [ ] 2.1 Write `recorded_per_tenant_test.exs` first, red on `main` for S1. Then add the tenant to `Lagrange.Outbox.recorded?`, raise for a tenant-scoped effect without one, pass the tenant from `Lagrange.Resource.Effects.Outbox` and `Effects.Testing`, and add an upgrade step naming each product call site of `recorded?/2`. Verify `platform/FR-140/S1` and `S2`. Oracle: filtering by tenant only when one is given passes S1 and fails S2.
+- [x] 2.1 Write `recorded_per_tenant_test.exs` first, red on `main` for S1. Then add the tenant to `Lagrange.Outbox.recorded?`, raise for a tenant-scoped effect without one, pass the tenant from `Lagrange.Resource.Effects.Outbox` and `Effects.Testing`, and add an upgrade step naming each product call site of `recorded?/2`. Verify `platform/FR-140/S1` and `S2`. Oracle: filtering by tenant only when one is given passes S1 and fails S2.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/outbox.ex -- the nil-tenant clause's raise check became `if false`, filtering by tenant only when one is given
+  Caught-by: packages/lagrange_kernel/test/lagrange/outbox/recorded_per_tenant_test.exs:40 -- "a tenant effect asked about without a tenant raises naming it"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- `call_sites/2` kept one call per file (`Enum.uniq_by(&elem(&1, 0))`)
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/outbox_tenant_upgrade_test.exs:42 -- "each call of recorded?/2 gets its own notice naming its file and line"
 
 ## 3. Compensation after a lost actor
 
