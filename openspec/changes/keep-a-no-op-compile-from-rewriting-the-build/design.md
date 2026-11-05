@@ -34,6 +34,50 @@ in `deps/`.
 Dropping the `:boundary` compiler would pass the scenario and lose
 `boundary.packages`; it is not an option.
 
+### D3. Keep the root's consolidated protocols across `deps.loadpaths`
+
+Removing suspects by D1 found the write in Mix 1.20.4 itself, not in a
+dependency. A path dependency compiles with `consolidate_protocols:
+false` but inherits the root's consolidation path, and its protocol
+compiler deletes that directory when consolidation is off. The root's
+`compile.elixir` then finds no consolidated protocols and rebuilds all
+44. Elixir's `main` fixes this; `mise.toml` pins 1.20.4.
+
+The fix is a `deps.loadpaths` alias in the root `mix.exs`: it moves
+the consolidated directory aside for the run, puts it back if nothing
+rebuilt it, and removes the copy. The aside name carries the OS pid,
+so two commands in one tree never share it. Boundary is pinned at
+0.12.0 in `mix.lock`, which skips its references manifest when
+nothing recompiled.
+
+0.12.0 still rewrites `compile.boundary_view_v2` with the same bytes
+on every compile. SCR-001 asks to allow that one file; S1 asserts the
+bytes are unchanged.
+
+Products get the alias only by copying it; `Gatehouse.StepAlias` is
+left alone, since the Mix fix makes the alias obsolete on the next
+Elixir release.
+
+## Measurements
+
+`MIX_ENV=test mix compile`, no-op tree, three runs each, MEASURED
+2026-11-05. The 1-minute load stayed above 10 throughout (other lanes
+were compiling), so these are upper bounds.
+
+| Run | Wall | User + sys CPU | Load |
+|---|---|---|---|
+| Before 1 | 18.11 s | 10.34 s | 30.7 |
+| Before 2 | 9.26 s | 10.45 s | 28.7 |
+| Before 3 | 8.50 s | 10.14 s | 27.3 |
+| **Before, median** | **9.26 s** | **10.34 s** | |
+| After 1 | 1.85 s | 3.93 s | 18.8 |
+| After 2 | 1.71 s | 3.68 s | 17.9 |
+| After 3 | 1.67 s | 3.23 s | 17.9 |
+| **After, median** | **1.71 s** | **3.68 s** | |
+
+Max RSS fell from 396 to 518 MB to about 200 MB. Both medians meet
+the target (3.0 s wall, 5.0 s CPU).
+
 ## Reuse record
 
 - Mix's own `--verbose` output and file modification times are the
