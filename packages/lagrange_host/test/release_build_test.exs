@@ -12,7 +12,7 @@ defmodule LagrangeHost.ReleaseBuildTest do
     File.chmod!(path, mode)
   end
 
-  defp build(dir) do
+  defp build(dir, ops \\ ~w(ops/ansible ops/host ops/caddy)) do
     packages = Path.join(dir, "packages")
     File.mkdir_p!(Path.join(packages, "lagrange_host/priv"))
     File.cp_r!(@bin, Path.join(packages, "lagrange_host/priv/bin"))
@@ -27,7 +27,7 @@ defmodule LagrangeHost.ReleaseBuildTest do
     put(Path.join(dir, "services.env"), "LAGRANGE_POSTGRES=18\n")
 
     product = Path.join(dir, "product")
-    for sub <- ~w(ops/ansible ops/host ops/caddy), do: File.mkdir_p!(Path.join(product, sub))
+    for sub <- ops, do: File.mkdir_p!(Path.join(product, sub))
     put(Path.join(product, "mix.exs"), "")
     put(Path.join(product, "mise.toml"), "")
     put(Path.join(product, "services.env"), "LAGRANGE_SHOP=1\n")
@@ -91,5 +91,13 @@ defmodule LagrangeHost.ReleaseBuildTest do
              "LAGRANGE_POSTGRES=18\n"
 
     assert File.read!(Path.join(release, "services.env")) == "LAGRANGE_SHOP=1\n"
+  end
+
+  @tag scenario: "deployment/FR-203/S3"
+  test "a guest with no site of its own builds a release without one", %{tmp_dir: dir} do
+    release = build(dir, ~w(ops/ansible ops/host))
+
+    assert File.dir?(Path.join(release, "ops/host"))
+    refute File.exists?(Path.join(release, "ops/caddy"))
   end
 end
