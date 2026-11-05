@@ -189,15 +189,20 @@ Repeated disagreement between an implementing agent and a verifying agent over o
 means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
 strengthening one side's prompt.
 
-**People own the specification; agents own the code.** *(Amended 2026-11-05.)* Three roles
-act on a change. An agent the loop runs (planner, implementer, reviewer, and any session or
-subagent marked as an agent) proposes intent and writes code; it never approves and never
-writes an approved contract. An orchestrator, the chat session that drives the loop for a
-person, approves what resolves automatically. A person decides what cannot: a change to these
+**People own the specification; agents own the code.** *(Amended 2026-11-05.)* Six roles
+act on a change: a person, an orchestrator, the runner and three agents. An agent the loop runs
+(planner, implementer or reviewer, and any session or subagent marked as an agent) proposes
+intent and writes code; it never approves and never writes an approved contract. The runner is
+deterministic code. An orchestrator, the chat session that drives the loop for a person,
+approves what needs no person. A person decides only the escalation list: a change to these
 principles or the product's OpenSpec configuration; an unresolved reviewer finding or a
 contradiction between specifications; a contract that widens the blast radius beyond its
 proposal or touches tenant isolation, money or quantity semantics, security or data deletion;
-a production deploy or a push; spending over the budget. The orchestrator puts each such case
+a production deploy or a push to a remote; spending over the weekly budget or lifting a budget
+hold. A staging deploy, its failure and a staging pause are not on the list; they are the
+orchestrator's. The runner, not the orchestrator, addresses each item from the item alone: a
+listed item goes to the person and any other queues for the orchestrator, which may pass one
+to the person but may not keep a listed one from them. The orchestrator puts each such case
 to the person as one question with options and a recommendation. A person also answers asks,
 decides a Spec Change Request the reviewing agent may not decide, reviews results, and amends
 these principles. A person writes no code. Code is written by an implementing agent and judged
@@ -485,9 +490,10 @@ mechanism — a permission boundary, a hook, a compiler or linter failure, a gat
 artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
 rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the
 rule as enforced. One gap is recorded: Principle X's reviewing agent, its decision of Spec
-Change Requests and the runner archive are drafts (the coding-loop changes) until they land,
-and until then a person archives a change after its gates and decides every Spec Change
-Request. Resolved markers are listed in
+Change Requests, the runner archive and the runner's addressing of escalation items are drafts
+(the coding-loop changes) until they land, and until then a person archives a change after its
+gates and decides every Spec Change Request, and the orchestrator brings each listed item to
+the person. Resolved markers are listed in
 the repository's amendment records, without their tokens, so `git grep` for a
 marker stays a working check. This rule is placed in Governance rather than among the
 principles because it governs all of them.

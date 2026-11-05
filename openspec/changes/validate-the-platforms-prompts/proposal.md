@@ -63,11 +63,10 @@ None.
 
 - `packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.*.md`
   and their renderers (`Waiting.prompt/2`; Axonn's reader passes `body`).
-- `packages/lagrange_ai/priv/templates/chat/chat.ex`,
-  `packages/lagrange_ai/lib/lagrange_ai/knowledge.ex`.
+- `packages/lagrange_ai/priv/templates/chat/chat.ex`; and
+  `packages/lagrange_ai/lib/lagrange_ai/knowledge.ex`, deleted (task 2.3).
 - `packages/gatehouse_openspec/priv/openspec/schemas/lagrange/**`.
-- `packages/gatehouse`: the new step; `.gatehouse.exs` lists it (a person
-  edits that file).
+- `packages/gatehouse`: the new step; `Ops.Gates` lists it (task 2.5).
 - `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.install.ex`.
 
 ## Consumers

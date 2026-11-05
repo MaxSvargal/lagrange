@@ -157,12 +157,35 @@ approval of intent stays with a person.
   bump is recorded here and in the commit that applies the patch.
 - **Where this record lives:** the shipped defaults have no records folder;
   this design is the record and the archive keeps it.
+- **Second amendment, `principle-x-roles.patch` (cause: SCR-001, accepted
+  by the owner 2026-11-05).** `principle-x.patch` is applied; the owner
+  then accepted SCR-001, and the decision "Six roles" above replaced
+  "Three roles". The applied paragraph "People own the specification;
+  agents own the code" still names three roles, "a push" and "the
+  budget", and no addressee rule. `principle-x-roles.patch`, written
+  against the text as applied, names six roles (a person, an
+  orchestrator, the runner and three agents), reads "a push to a remote"
+  and "spending over the weekly budget or lifting a budget hold", puts a
+  staging deploy, its failure and a staging pause with the orchestrator,
+  and says the runner addresses each item from the item alone: a listed
+  item goes to the person, any other queues for the orchestrator, which
+  may pass one to the person but may not keep a listed one from them.
+  The Mechanism Rule's recorded gap adds the runner's addressing
+  (`coding-loop/FR-054`, a draft until it lands); until then the
+  orchestrator brings each listed item to the person. The Authority gate
+  names neither the roles nor the list and is unchanged. What
+  disqualified the applied text: it contradicts the owner's decision.
+  Version: MINOR, guidance materially expanded (the addressee rule and
+  the staging boundary); no guarantee is reduced, so no trade is stated.
+  A person applies it with `git apply` after `principle-x.patch`.
 
 ### Sync Impact Report
 
 | Artifact | Update |
 |---|---|
 | `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, the arbitration row, the Authority gate, line 47, the Mechanism Rule's gap |
+| `packages/gatehouse_openspec/priv/openspec/principles.md`, after SCR-001 | `principle-x-roles.patch`: X's roles paragraph (six roles, the list as amended, the staging boundary, the runner's addressee rule) and the Mechanism Rule's gap |
+| `drive-a-loop-from-a-chat-within-limits` (`coding-loop/FR-054`) | none: the patch states its addressee rule and roles table as written |
 | `principles.md` "human-authored means ratified" (lines 198-210) | none: ratifying an amendment is approving it, still a person's act |
 | `principles.md` Development Workflow, "Archive ... belongs to the runner or a human" | none: it already says so |
 | `openspec/config.yaml` ("Archive ... is a human act", the autonomy rules) | archive belongs to the runner after its finish checks; `critical` reads "a person approves the specification, and the contract unless `plan_approval: auto`, and accepts the result before it lands" |

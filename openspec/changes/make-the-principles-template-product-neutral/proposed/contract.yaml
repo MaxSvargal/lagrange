@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-215/S1
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-215/S2
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec

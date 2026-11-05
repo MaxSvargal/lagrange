@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [keep-a-no-op-compile-from-rewriting-the-build]
+blast_radius: contained
+autonomy: attended
+stream: gates
