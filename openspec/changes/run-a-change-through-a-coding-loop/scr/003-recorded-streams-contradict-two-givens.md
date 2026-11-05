@@ -1,7 +1,7 @@
 # SCR-003: the real agent CLI's recordings contradict the GIVENs of FR-052/S4 and FR-053/S7
 
-Status: proposed
-Decision: pending (owner); the tests of task 2.7 assert what holds under both texts.
+Status: accepted
+Decision: owner, 2026-11-06: accepted as proposed; see `## Decision`.
 
 ## Trigger
 
@@ -90,7 +90,7 @@ Capabilities affected: coding-loop
 ## Downstream regeneration required
 
 - [ ] contract.yaml
-- [x] specs/coding-loop/spec.md (the GIVENs and THENs of S4 and S7)
+- [x] specs/coding-loop/spec.md (the GIVENs and THENs of S4 and S7, applied)
 - [ ] tasks.md (regenerate, do not hand-patch)
 - [ ] tests for `coding-loop/FR-052/S4`, `coding-loop/FR-053/S7`
   (`recorded_stream_test.exs` already asserts the proposed text)
@@ -106,3 +106,13 @@ Capabilities affected: coding-loop
 - Keep "exactly one" and drop the `block` recording. Rejected: the
   `block` recording is the evidence the fallback channel works, which
   the design's fallback rests on.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed (owner, 2026-11-06): the
+recorded wording replaces the GIVENs and THENs of
+`coding-loop/FR-052/S4` and `coding-loop/FR-053/S7`. Applied to
+`specs/coding-loop/spec.md`, where both requirements are added by this
+change, so the archive carries the text into `openspec/specs/`.
+`contract.yaml` and the tests do not change: `recorded_stream_test.exs`
+already asserts the accepted text.

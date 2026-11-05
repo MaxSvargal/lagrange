@@ -140,8 +140,8 @@ and its OpenSpec change under the engine, and moves the four grading rules
   while the `result` event sums 136897, so the peak is read per call as
   designed. No session peaks before its last call without a compaction,
   and both channels reach the model, so the GIVENs of
-  `coding-loop/FR-052/S4` and `coding-loop/FR-053/S7` cannot be recorded
-  as written; SCR-003 proposes the text the recordings show. The
+  `coding-loop/FR-052/S4` and `coding-loop/FR-053/S7` could not be recorded
+  as written; SCR-003 (accepted 2026-11-06) put the recorded text in. The
   recordings live in `test/fixtures/loop/streams/` with the CLI version;
   `record.sh` scrubs local paths, account connectors and rate-limit
   events, and the child CLI inherits the person's environment: a
