@@ -1,6 +1,10 @@
 ## 1. Tools
 
-- [ ] 1.1 Write the `--write` tests first on a fixture tree: S3 and S4 are red on `main`, where the row falls to 7400. Then pass sizes rounded up to the next 1000 from `SpecBytes.write/1` to `DocRules.lower_bytes/2`. Verify `verification/FR-071/S1` to `S4`. Oracle: rounding inside `DocRules.lower_bytes/2` passes S3 and S4 but also loosens the agent docs' rows, so a test of `mix docs.rules --write` must keep lowering a doc's row to its exact size.
+- [x] 1.1 Write the `--write` tests first on a fixture tree: S3 and S4 are red on `main`, where the row falls to 7400. Then pass sizes rounded up to the next 1000 from `SpecBytes.write/1` to `DocRules.lower_bytes/2`. Verify `verification/FR-071/S1` to `S4`. Oracle: rounding inside `DocRules.lower_bytes/2` passes S3 and S4 but also loosens the agent docs' rows, so a test of `mix docs.rules --write` must keep lowering a doc's row to its exact size.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_bytes.ex -- `write/1` passed the exact sizes, not `round_up/1` of them
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/spec_bytes_test.exs:45 -- "--write lowers the shrunk spec's row to its rounded size and leaves the grown one's"
+  Fault-injection: packages/gatehouse/lib/gatehouse/doc_rules.ex -- `lower_bytes/2` rounded each size up to the next 1000
+  Caught-by: packages/gatehouse/test/gatehouse/doc_rules_test.exs:154 -- "--write lowers rows and the ceiling and never raises them"
 - [ ] 1.2 Write the fixture-namespace tests first. S1 is red on `main`, where `fixture-x` counts. Then skip `fixture-*` ids under `test/` in the cited-ids count, and fail them elsewhere. Verify `verification/FR-1030/S1` and `S2`. Oracle: skipping `fixture-*` everywhere passes S1 and fails S2.
 
 ## 2. Cited ids
