@@ -76,7 +76,7 @@ defmodule Gatehouse.RunnersTest do
       assert %{"step" => "format", "status" => "blocked"} = JSON.decode!(stdout)
     end
 
-    @tag subject: "Gatehouse.StepAlias/json-step-over-cold-dev-build"
+    @tag subject: "Mix.Tasks.Gatehouse.Step/json-step-over-cold-dev-build"
     test "a JSON step over a cold dev build keeps the dependency compile off stdout" do
       dir =
         project(
