@@ -255,22 +255,14 @@ defmodule Ops.Gates do
     }
   end
 
-  # Reports, not blocks, until a person commits the sidecars of
-  # move-the-openspec-process-tasks-into-gatehouse-openspec's
-  # patches/ash-sync-first-write.patch.
+  # The grader of `verification/FR-1069/S3`: Lagrange's own domains load
+  # only in this workspace, so no package test can run the check.
   defp ash_sync do
     %Step{
       name: "ash sync",
+      checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
       fix: {:run, "mix gatehouse.openspec.ash_sync"},
-      run: fn _argv ->
-        try do
-          Mix.Task.run("gatehouse.openspec.ash_sync", ["--check"])
-        rescue
-          error in Mix.Error ->
-            Mix.shell().info([:yellow, "ash sync: reported\n", error.message])
-            {:warned, error.message}
-        end
-      end
+      run: task("gatehouse.openspec.ash_sync", ["--check"])
     }
   end
 
