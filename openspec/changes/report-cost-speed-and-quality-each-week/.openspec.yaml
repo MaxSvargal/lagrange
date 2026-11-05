@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: process
 depends_on: [record-agent-work-in-one-event-shape, keep-one-flake-ledger-and-owned-quarantines, review-and-land-a-finished-change]
 blast_radius: contained
