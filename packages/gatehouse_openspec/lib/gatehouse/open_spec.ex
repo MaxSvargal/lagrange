@@ -132,7 +132,8 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.CitedIds,
       Gatehouse.OpenSpec.CitedIds.Lowered,
       Gatehouse.OpenSpec.ArchivedScenarios,
-      Gatehouse.OpenSpec.GraderRefs
+      Gatehouse.OpenSpec.GraderRefs,
+      Gatehouse.OpenSpec.PersonFiles
     ]
   end
 end
