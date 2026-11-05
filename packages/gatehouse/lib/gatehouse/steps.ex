@@ -3,7 +3,7 @@ defmodule Gatehouse.Steps do
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
-  `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules` and
+  `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text` and
   `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
@@ -222,6 +222,16 @@ defmodule Gatehouse.Steps do
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}
+    }
+  end
+
+  def step(:text) do
+    %{
+      step({:text, Gatehouse.Text})
+      | after: [],
+        fix:
+          {:edit,
+           "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
     }
   end
 

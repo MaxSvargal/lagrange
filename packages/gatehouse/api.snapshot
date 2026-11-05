@@ -324,3 +324,4 @@ module Gatehouse.Tests.RuleTests
 module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
+module Gatehouse.Text
