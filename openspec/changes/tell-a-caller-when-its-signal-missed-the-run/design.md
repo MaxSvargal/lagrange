@@ -1,0 +1,71 @@
+## Context
+
+The facade `Port.AgentRuns` (`engine/FR-547`) promises that a run
+already over refuses a signal with `:run_finished`. It keeps that
+promise only when the run ended before the facade's own read. The
+engine already decides under the run's lock and knows the answer
+(`{:ok, :over}`), but it folds that answer into `:ok`.
+
+## Decisions
+
+### D1. One decision, under the lock
+
+`Flow.Signals.deliver/3` returns `{:error, {:run_finished, state}}` for
+a run it finds terminal under the lock, in place of `{:ok, :over}`. The
+facade's own pre-check stays as a fast path that saves a transaction,
+but no longer decides alone. `Refused.from/1` maps the engine's answer
+to `reason: :run_finished` with the state as detail. Callers of
+`Lagrange.Engine.signal/4` that ignore the result are unaffected. A
+caller that matched `:ok` for an over run now gets the truth, as
+`engine/FR-547` already says.
+
+Alternatives: drop the pre-check (rejected: it saves a transaction on
+the common case); lock the run in the facade (rejected: the engine owns
+the run's lock, and the facade would hold it across a second call).
+
+### D2. A retargeted call is a notice per call site
+
+`Upgrade.rename_call/3` already walks every call. It adds one Igniter
+notice per rewritten call, through `Igniter.add_notice/2` as
+`notice_pin_shadows/1` does. The notice names file, line and the
+refusals of the new function. The refusals are given by the upgrade
+step, not parsed from the target's docs, so the step that retargets the
+call states what changed.
+
+### D3. A workaround carries the test that ends it
+
+A characterization test runs Igniter's `rename_function` after an
+include-all on a fixture and asserts that nothing was renamed. When an
+Igniter upgrade fixes it, the test fails with the message "Igniter
+renames after include-all now: drop `Upgrade.rename_call/3` and use
+`Igniter.Code.Module.rename_function`". Reporting upstream is a
+person's act (outward-facing), so it is an attended task.
+
+## Reuse record
+
+- `Lagrange.Engine.Flow.Signals.deliver/3` and its lock (`locked/1`).
+- `Lagrange.Engine.Port.AgentRuns.Refused.from/1` and `running/1`.
+- `Igniter.add_notice/2`, as used by `Upgrade.notice_pin_shadows/1`.
+- `Igniter.Code.Function.function_call?/3`, already used by
+  `rename_call/3`.
+- `Lagrange.Engine.RunView.terminal_states/0`.
+
+## Enforcement
+
+- The race test drives a run to `:completed` between the facade's read
+  and the engine's lock through a test seam, so the race is not left
+  to timing (`engine/FR-572/S1`).
+- The notice test runs the upgrade on a fixture product with two call
+  sites (`platform/FR-141/S1`).
+- The characterization test of D3 fails on the Igniter version that
+  makes the workaround obsolete.
+
+## Risks / Trade-offs
+
+- **A caller that pattern-matched `:ok` from the engine on an over
+  run.** It now sees an error, which is the defect being fixed. The
+  upgrade notice names each call site.
+
+## Open Questions
+
+None.

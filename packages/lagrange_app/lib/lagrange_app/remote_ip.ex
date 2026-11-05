@@ -5,6 +5,7 @@ defmodule LagrangeApp.RemoteIp do
   `X-Forwarded-For`, the one the proxy saw. A forwarded header from any
   other peer is ignored, so it cannot claim an address.
   """
+  @moduledoc tier: :public
 
   import Bitwise
 

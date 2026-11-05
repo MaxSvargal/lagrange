@@ -1,4 +1,4 @@
-# Task 2.1 (design.md D6): each module named.tsv lists, sorted once. Generated from Lagrange's source and both products' named lists.
+# Task 2.1 (design.md D6): each module named.tsv lists, sorted once, and each module a generated application's template names (task 4.1). Generated from Lagrange's source, both products' named lists and the templates under packages/*/priv.
 module	package	verdict	named_by	reason
 Gatehouse.AshCodegen	gatehouse	promote:public	axonn:prod	product code depends on it
 Gatehouse.Bookkeeping	gatehouse	move-off	axonn:test	named by product tests only; stays internal under the ceiling
@@ -455,6 +455,7 @@ Lagrange.Platform.TestSupport.Generators.Accounts	lagrange_kernel	promote:public
 Lagrange.Platform.TestSupport.Generators.Tenancy	lagrange_kernel	promote:public	axonn:test	test support a product test builds on
 Lagrange.Product.Declaration	lagrange_kernel	promote:public	axonn:prod axonn:test	product code depends on it
 Lagrange.Product.Info	lagrange_kernel	move-off	axonn:test reelsberry:test	named by product tests only; stays internal under the ceiling
+Lagrange.Product.Installer	lagrange_kernel	promote:public	generated:prod	a generated application's code depends on it
 Lagrange.Resource.Changes.Audit	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
 Lagrange.Resource.Changes.RequireState	lagrange_resource	promote:public	axonn:prod	product code depends on it
 Lagrange.Resource.Checks.ActorIsOperator	lagrange_resource	move-off	axonn:test	named by product tests only; stays internal under the ceiling
@@ -510,11 +511,17 @@ LagrangeAdminWeb.ProductAdmin.Info	lagrange_admin_kit	promote:public	axonn:prod 
 LagrangeAdminWeb.ScreenGuard	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
 LagrangeAdminWeb.StepUp	lagrange_admin_kit	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeAdminWeb.Swimlanes	lagrange_admin_kit	promote:public	axonn:prod	product code depends on it
+LagrangeAi.Chat	lagrange_ai	promote:public	generated:prod	a generated application's code depends on it
+LagrangeAi.Fake	lagrange_ai	promote:public	generated:test	test support a generated application's test builds on
+LagrangeAi.Gateway	lagrange_ai	promote:public	generated:prod	a generated application's code depends on it
 LagrangeAi.Knowledge	lagrange_ai	move-off	axonn:test	named by product tests only; stays internal under the ceiling
-LagrangeApp.LastGoodBuild	lagrange_app	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeAi.Limiter	lagrange_ai	promote:public	generated:prod	a generated application's code depends on it
+LagrangeApp.Clock	lagrange_app	promote:public	generated:prod	a generated application's code depends on it
+LagrangeApp.LastGoodBuild	lagrange_app	promote:public	axonn:test generated:prod	a generated application's code depends on it
 LagrangeApp.Naming	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeApp.Probe	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeApp.Probe.Form	lagrange_app	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangeApp.RemoteIp	lagrange_app	promote:public	generated:prod	a generated application's code depends on it
 LagrangeApp.Wiring	lagrange_app	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeBrowser.BrowserSandbox	lagrange_browser	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeBrowser.Capture.Browser	lagrange_browser	promote:extension	axonn:prod axonn:test	a behaviour, use macro or DSL a product builds on
@@ -532,6 +539,7 @@ LagrangeGen.Base	lagrange_gen	promote:public	axonn:prod	product code depends on 
 LagrangeGen.Build	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeGen.Extensions	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeGen.Forms	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.Lanes	lagrange_gen	promote:public	generated:prod	a generated application's code depends on it
 LagrangeGen.Lists	lagrange_gen	promote:public	axonn:prod	product code depends on it
 LagrangeGen.Mounts	lagrange_gen	promote:public	axonn:prod	product code depends on it
 LagrangeGen.Operations	lagrange_gen	move-off	axonn:test	named by product tests only; stays internal under the ceiling
@@ -543,18 +551,23 @@ LagrangeGen.Resources	lagrange_gen	move-off	axonn:test	named by product tests on
 LagrangeGen.RestatedDeps.Check	lagrange_gen	promote:public	reelsberry:prod	product code depends on it
 LagrangeGen.Seeds	lagrange_gen	promote:public	axonn:prod	product code depends on it
 LagrangeGen.TestHygiene	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeGen.TestHygiene.Check	lagrange_gen	promote:public	generated:prod	a generated application's code depends on it
 LagrangeGen.Traits	lagrange_gen	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeMedia.Providers.Fake	lagrange_model_access	promote:public	axonn:test	test support a product test builds on
 LagrangeMedia.Providers.OpenAI	lagrange_model_access	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangePayments.Clock	lagrange_payments	promote:public	generated:prod	a generated application's code depends on it
 LagrangePayments.Fake	lagrange_payments	promote:public	axonn:test	test support a product test builds on
 LagrangePayments.Fake.Checkout	lagrange_payments	promote:public	axonn:test	test support a product test builds on
 LagrangePayments.Key	lagrange_payments	promote:public	axonn:prod	product code depends on it
-LagrangePayments.Money	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
-LagrangePayments.Notification	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangePayments.Money	lagrange_payments	promote:public	axonn:test generated:prod	a generated application's code depends on it
+LagrangePayments.Notification	lagrange_payments	promote:public	axonn:test generated:prod	a generated application's code depends on it
+LagrangePayments.Period	lagrange_payments	promote:public	generated:prod	a generated application's code depends on it
+LagrangePayments.Proration	lagrange_payments	promote:public	generated:prod	a generated application's code depends on it
 LagrangePayments.Providers.AmeriaBank	lagrange_payments	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangePayments.Providers.Fake	lagrange_payments	promote:public	generated:test	test support a generated application's test builds on
 LagrangePayments.Providers.Stripe	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
 LagrangePayments.Renewal	lagrange_payments	promote:public	axonn:prod axonn:test	product code depends on it
-LagrangePayments.Stripe	lagrange_payments	move-off	axonn:test	named by product tests only; stays internal under the ceiling
+LagrangePayments.Stripe	lagrange_payments	move-off	axonn:test generated:test	named by product tests only; stays internal under the ceiling
 LagrangeSite.Digest	lagrange_site	promote:public	axonn:prod	product code depends on it
 LagrangeSite.Discovery	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeSite.Fetch	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
@@ -562,6 +575,7 @@ LagrangeSite.Html	lagrange_site	promote:public	axonn:prod	product code depends o
 LagrangeSite.Links	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeSite.Nav	lagrange_site	promote:public	axonn:prod	product code depends on it
 LagrangeSite.Robots	lagrange_site	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeTestKit	lagrange_test_kit	promote:public	generated:test	test support a generated application's test builds on
 LagrangeTestKit.Config	lagrange_test_kit	promote:public	axonn:test reelsberry:test	test support a product test builds on
 LagrangeTestKit.Database	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on
 LagrangeTestKit.Env	lagrange_test_kit	promote:public	axonn:test	test support a product test builds on

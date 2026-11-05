@@ -1,0 +1,67 @@
+## Context
+
+`openspec/config.yaml` already says it: flake is a defect in the test,
+so wait on a state predicate, never on a sleep or a retry. The lanes
+reran instead because the cause shows up only under the full suite's
+load, and a lane has one session to spend. This change pays that debt
+once. It also closes the two holes that let it build up: test files
+that compile with warnings, and a scenario graded through a helper
+instead of the path a user takes.
+
+## Decisions
+
+### D1. The oracle of a flake fix is the whole package suite, repeated
+
+Run alone, the engine three pass 15 times out of 15 (MEASURED
+2026-11-05), so a fix proven on the test alone proves nothing. Each fix
+is proven by `mix test --repeat-until-failure 20` over the whole
+package, run from the package directory with the shared `deps`. The
+seed that failed first goes into the task's fault-injection record.
+Likely causes, to be confirmed per test: wall-clock comparisons near a
+boundary, which should take an injected `now`; sweeps that see other
+tests' rows, which should be scoped to the test's tenant or ids; and
+the boot task that runs outside the sandbox, which should be allowed
+to the test's owner or not started in tests.
+
+### D2. Test files compile as strictly as `lib`
+
+The gate's test lanes (`Ops.Lanes`) pass `--warnings-as-errors` to
+`mix test`. A warning in a test file then fails the lane that compiles
+it, naming file and line, the same way the compile step treats `lib`.
+
+### D3. Identity options have one reader
+
+`engine/FR-573` grades the path a user takes: a run admitted from a
+flow that declares no identity options, compared with a run of the
+same flow that declares both defaults. The comparison is differential,
+so the test does not need to know what the defaults do downstream. A
+source rule in the gate (`ops/lib/gates/source_rules/`) reports
+any read of `conversation` or `capacity` options through
+`Spark.Dsl.Extension.get_opt/4` or `get_entities/2` outside
+`Lagrange.Engine.Pipeline.Info`.
+
+## Reuse record
+
+- `mix test --repeat-until-failure` and `--warnings-as-errors`.
+- `Ops.Lanes` and `Ops.PackageTests` in `ops/lib`.
+- The gate's source rules (`Ops.Gates.SourceRules`, `ops/lib/gates/source_rules/`).
+- `Lagrange.Engine.Pipeline.Info` and the engine's `DataCase`.
+- `Ecto.Adapters.SQL.Sandbox.allow/3` for the boot task.
+
+## Enforcement
+
+- The test lanes fail on a warning in a test file (`testing/FR-1025`).
+- The source rule fails the gate on a bypassing read
+  (`engine/FR-573/S2`).
+- Each flake fix carries the failing seed and the repeat run in its
+  task's fault-injection record.
+
+## Risks / Trade-offs
+
+- **`--warnings-as-errors` on tests can turn a lane red after a
+  dependency upgrade** that deprecates a function the tests call. That
+  is the same trade the compile step makes for `lib`.
+
+## Open Questions
+
+None.

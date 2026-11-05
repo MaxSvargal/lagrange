@@ -1,0 +1,14 @@
+## 1. Signal
+
+- [ ] 1.1 Write `signal_race_test.exs` first, with a seam that completes the run between the facade's read and the engine's lock. S1 is red on `main` (the call answers `:ok`). Then make `Flow.Signals.deliver/3` answer `{:error, {:run_finished, state}}` under the lock and map it in `Refused.from/1`. Verify `engine/FR-572/S1` and `S2`. Oracle: widening only the facade's pre-check, for example re-reading the run after the engine call, still passes S1 sometimes and fails it under the seam, because the read is outside the lock.
+
+## 2. Upgrade
+
+- [ ] 2.1 Write `upgrade_retarget_notice_test.exs` first on a fixture product with two call sites, red on `main` (no notice). Then add one `Igniter.add_notice/2` per rewritten call in `Upgrade.rename_call/3`, with the refusals the step states. Verify `platform/FR-141/S1` and `S2`. Oracle: one notice per file instead of per call passes S2 and fails S1 when both calls sit in one file, so the fixture puts both calls in one file.
+- [ ] 2.2 Attended (owner, Axonn): treat `{:error, %Refused{reason: :run_finished}}` as normal in `apps/axonn/lib/axonn/design/request.ex:190-199`, and point `AxonnWeb.Api.Refusal` at `Lagrange.Engine.Port.AgentRuns.Refused`. Verify with Axonn's own suite and `mix lagrange.canary`.
+- [ ] 2.3 Add a characterization test showing that Igniter's `rename_function` renames nothing after an include-all. It fails, with the message of design D3, once Igniter is fixed. Verify it passes on Igniter 0.8.5. Oracle: asserting only that the call returns, without checking the source, still passes once Igniter is fixed and never tells anyone to drop the workaround.
+- [ ] 2.4 Attended (person): report the `rename_function` defect to Igniter with the fixture of 2.3 and record the issue link in `Upgrade.rename_call/3`'s doc.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` and `openspec validate tell-a-caller-when-its-signal-missed-the-run --strict`.

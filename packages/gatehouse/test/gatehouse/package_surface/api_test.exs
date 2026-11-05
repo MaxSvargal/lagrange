@@ -24,6 +24,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     """
     defmodule Pkg.Runner do
       @moduledoc "Runs."
+      @moduledoc tier: :public
     #{funs}
     end
 
@@ -132,5 +133,30 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     write(to, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
     snapshot!(to)
     assert Api.problems(from, previous) == []
+  end
+
+  @tag subject: "platform/FR-088/one-dated-glob-covers-the-flip"
+  test "one `<package>/*` entry naming the flip covers every dropped row until its date",
+       %{tmp_dir: root} do
+    pkg = Path.join(root, "packages/pkg")
+    write(pkg, "lib/pkg/runner.ex", runner("  def run(a), do: a\n  def stop, do: :ok"))
+    snapshot!(pkg)
+    previous = rows!(pkg)
+
+    File.rm!(Path.join(pkg, "lib/pkg/runner.ex"))
+    snapshot!(pkg)
+
+    glob =
+      "## Unreleased\n\n### Breaking\n\n- `pkg/*`: untagged is internal (`state-the-public-surface`).\n"
+
+    write(pkg, "CHANGELOG.md", glob)
+    assert Api.problems(pkg, previous, ~D[2026-12-05]) == []
+    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-12-06])
+
+    write(pkg, "CHANGELOG.md", String.replace(glob, "`pkg/*`", "`other/*`"))
+    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-11-05])
+
+    write(pkg, "CHANGELOG.md", String.replace(glob, " (`state-the-public-surface`)", ""))
+    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-11-05])
   end
 end

@@ -186,8 +186,9 @@ defmodule Gatehouse.Graph.References do
   @doc """
   The tier of each module `path` defines outside a `quote` (`platform/FR-060`):
   `:internal` for `@moduledoc false` or `tier: :internal`, `:extension` for
-  `tier: :extension`, `:public` for any other moduledoc, `:undocumented` for
-  none.
+  `tier: :extension`, `:public` for a text moduledoc with `tier: :public`,
+  `:untagged` for one without a tier, which a product may not name (`platform/FR-088`),
+  `:undocumented` for none.
   """
   def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _, _}} -> {module, tier} end)
 
@@ -235,8 +236,9 @@ defmodule Gatehouse.Graph.References do
       cond do
         false in docs -> :internal
         meta[:tier] in [:internal, :extension] -> meta[:tier]
-        Enum.any?(docs, &(not Keyword.keyword?(&1))) -> :public
-        true -> :undocumented
+        Enum.all?(docs, &Keyword.keyword?/1) -> :undocumented
+        meta[:tier] == :public -> :public
+        true -> :untagged
       end
 
     {tier, alias_name(meta[:facade]), false in docs or meta[:tier] != nil}

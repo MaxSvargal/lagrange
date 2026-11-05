@@ -24,7 +24,11 @@
 
 ## 4. Flip
 
-- [ ] 4.1 Flip the `cond`, add `--surface`, and write the one breaking entry; verify `platform/FR-088/S1` and `S2` and `mix prepush` in Lagrange.
-  Deferred: time. The flip, `Tier.surface/1`, `surface_report/1`, `--surface` and both scenario tests pass the gatehouse suite (439 tests) but are not committed: the snapshot rewrite of every package, the dated Breaking exemption (D2) and the layers measurement remain. See design.md, What task 4.1 left.
+- [x] 4.1 Flip the `cond`, add `--surface`, and write the one breaking entry; verify `platform/FR-088/S1` and `S2` and `mix prepush` in Lagrange.
+  Fault-injection: packages/gatehouse/lib/gatehouse/graph/references.ex -- gave a text moduledoc with no tier `:public` again (`true -> :public`) in tier/1
+  Caught-by: packages/gatehouse/test/gatehouse/graph/references_tier_test.exs -- "a product naming a module with a text moduledoc and no tag counts one internal reference"
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- dropped the expiry date from flip?/3
+  Caught-by: packages/gatehouse/test/gatehouse/package_surface/api_test.exs -- "one `<package>/*` entry naming the flip covers every dropped row until its date"
+  Not run: `mix prepush`, which the lane's brief forbids; `mix precommit` passes. See design.md, What task 4.1 built.
 - [ ] 4.2 Reset both products' ceilings to measured counts through the upgrader; verify `mix gatehouse.tier` in each; oracle: Axonn's count is near the audited 375, and a large gap gets explained before landing.
-  Deferred: edits the Axonn and Reelsberry ceilings, which this lane may not touch, and needs 4.1.
+  Deferred: edits the Axonn and Reelsberry ceilings, which this lane may not touch. Measured after 4.1 (design.md, What task 4.1 built): Axonn `13b01a9ef` names 262 against its ceiling of 167, Reelsberry `d44c8ec` 5 against 0.

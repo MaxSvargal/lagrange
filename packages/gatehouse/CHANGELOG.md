@@ -7,6 +7,13 @@
   run alone reads the same config as inside the gate. With `--format json`
   the rerun's own output, its compile included, goes to stderr, and the
   JSON line is written to stdout directly, without Mix's app header.
+- `Gatehouse.Graph.References.tiers/1` gives a text moduledoc with no
+  `tier:` tag the tier `:untagged`, which `mix gatehouse.tier` counts as an
+  internal reference; `mix gatehouse.tier --surface` prints each package's
+  public and extension modules (`platform/FR-088`).
+- `mix gatehouse.api` takes one `<package>/*` entry naming
+  `state-the-public-surface` under `### Breaking` for every dropped row,
+  until 2026-12-05 (`platform/FR-088`).
 - `Gatehouse.Finding` has `advisory:`: such a finding never fails its step,
   so a blocking check that read no input reports `warned`
   (`Gatehouse.Finding.blocks?/2`). `SuiteChecks` reports a test tree with
@@ -51,6 +58,12 @@
   without following links and with the scan exclusions, instead of raising.
 
 ### Breaking
+
+- `gatehouse/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
 
 - `Gatehouse.BoundaryOptOuts.lowered/2` and `Gatehouse.Memory.merged/2`
   are removed: `--write` rewrites each baseline in place, lowering or

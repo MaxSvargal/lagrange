@@ -39,8 +39,6 @@ fun Lagrange.Storage.Filesystem.remove_tenant/1
 fun Lagrange.Storage.Filesystem.run_path/1
 fun Lagrange.Storage.Filesystem.workspace_for/2
 fun Lagrange.Storage.Filesystem.workspace_path/1
-fun Lagrange.Storage.Objects.ProviderGet.presign_get/2
-fun Lagrange.Storage.Objects.ProviderGet.presign_get/3
 fun Lagrange.Storage.Objects.abort_multipart/2
 fun Lagrange.Storage.Objects.abort_multipart/3
 fun Lagrange.Storage.Objects.admit/2
@@ -151,10 +149,7 @@ module Lagrange.Storage.Content
 module Lagrange.Storage.Extension
 module Lagrange.Storage.Filesystem
 module Lagrange.Storage.Objects
-module Lagrange.Storage.Objects.ProviderGet
 module Lagrange.Storage.Repository
 module Lagrange.Storage.Repository.Guard
 module Lagrange.Storage.TenantLifecycle
 module Lagrange.Storage.Workspace.Session
-module Mix.Tasks.LagrangeStorage.Install
-module Mix.Tasks.LagrangeStorage.Upgrade

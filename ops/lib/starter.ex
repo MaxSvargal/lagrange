@@ -188,14 +188,14 @@ defmodule Ops.Starter do
     end
   end
 
-  @doc "Each `{file, module}` where a generated Elixir file names a module `tiers` holds as internal."
+  @doc "Each `{file, module}` where a generated Elixir file names a module `tiers` holds as internal or untagged (`platform/FR-088`)."
   @spec internal_references(%{String.t() => String.t()}, %{module() => atom()}) ::
           [{String.t(), module()}]
   def internal_references(files, tiers) do
     for {path, source} <- Enum.sort(files),
         Path.extname(path) in [".ex", ".exs"],
         module <- named(source),
-        tiers[module] == :internal,
+        tiers[module] in [:internal, :untagged],
         uniq: true,
         do: {path, module}
   end

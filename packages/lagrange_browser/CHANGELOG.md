@@ -8,6 +8,12 @@
   `list_running/0` and a reconcile pass neither terminates nor stops it.
 ### Breaking
 
+- `lagrange_browser/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - The template recorder's page globals are `window.__lagrange*`, and the
   molecule scenario reads `LAGRANGE_MISE_APT` (`deployment/FR-099`).
 - Removed, as nothing in Lagrange or its products calls it:
