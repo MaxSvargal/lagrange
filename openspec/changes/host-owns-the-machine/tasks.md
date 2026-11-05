@@ -45,9 +45,10 @@ The design and the `FR-228` delta first gave dist ports as `4070 + 200 i`. That 
 
 ## 4. Edge (*independent* of 2, 3, 5, 6)
 
-- [ ] 4.1 Add `platform/templates/tenant-site.caddy.j2` with the literal values from `design.md` and `serving_path` per row, and turn `caddy_sites.yml` into a template loop over `lagrange_host_allocation` followed by `caddy validate` before the reload handler; verify `deployment/FR-229/S1`, `deployment/FR-229/S2`; oracle: `test/host_edge_test.exs` renders index 1 with two domains and asserts every literal, and a render whose domain is invalid fails the local validate before any reload task.
-- [ ] 4.2 Render `caddy.env.j2`'s ask upstream and `LAGRANGE_ASK_ENDPOINT` from the row whose `extensions` names `lagrange_hosting`, and nothing when none does; verify `deployment/FR-229/S3`; oracle: two renders in `test/host_edge_test.exs`.
+- [x] 4.1 Add `platform/templates/tenant-site.caddy.j2` with the literal values from `design.md` and `serving_path` per row, and turn `caddy_sites.yml` into a template loop over `lagrange_host_allocation` followed by `caddy validate` before the reload handler; verify `deployment/FR-229/S1`, `deployment/FR-229/S2`; oracle: `test/host_edge_test.exs` renders index 1 with two domains and asserts every literal, and a render whose domain is invalid fails the local validate before any reload task.
+- [x] 4.2 Render `caddy.env.j2`'s ask upstream and `LAGRANGE_ASK_ENDPOINT` from the row whose `extensions` names `lagrange_hosting`, and nothing when none does; verify `deployment/FR-229/S3`; oracle: two renders in `test/host_edge_test.exs`.
 - [ ] 4.3 Delete `lagrange_caddy_served`, `caddy_site` handling and the slot table read in `caddy.env.j2`; oracle: `git grep -n 'caddy_site\|lagrange_default_slot_table\|lagrange_caddy_served' packages/` prints nothing.
+  - Open: the edge's uses are gone, but the grep still hits the firewall (5.2), the ledger (3.1, 3.2), `lagrange_slot_table` and the `names` scenario (7.2, 7.3), the `products` scenario's `caddy_site` rows (7.3, 9.2), tests and the old-name upgraders; it closes when those land.
 
 ## 5. Tenant provisioning from allocated rows (*independent* of 2, 3, 4, 6)
 
