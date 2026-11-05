@@ -21,6 +21,12 @@
 
 ### Changes
 
+- The plugin registers a `SubagentStop` hook, `stop-on-running-job.sh`
+  (`verification/FR-1104`): a subagent whose transcript shows a
+  background shell with no completion or `TaskStop` after it is
+  blocked once from ending its turn, with the job ids and how to wait
+  for or stop them. With `stop_hook_active` set, or no readable
+  transcript, the stop passes.
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

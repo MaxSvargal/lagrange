@@ -18,7 +18,10 @@
 
 ## 4. Lanes that finish
 
-- [ ] 4.1 Write `verification/FR-1104/S1` to `S3` first in `packages/gatehouse_openspec/test/claude_plugin_stop_test.exs` over fixture transcript files built in the test, never copied from a real session; red on `main`, which has no `SubagentStop` hook. Then add `priv/claude_plugin/scripts/stop-on-running-job.sh` by design D5 and register it in `priv/claude_plugin/hooks/hooks.json`. Verify S1 to S3 and `claude_plugin_test.exs`. Oracle: a hook that blocks whenever any background start appears passes S1 and fails S2; one that ignores `stop_hook_active` passes S1 and S2 and fails S3.
+- [x] 4.1 Write `verification/FR-1104/S1` to `S3` first in `packages/gatehouse_openspec/test/claude_plugin_stop_test.exs` over fixture transcript files built in the test, never copied from a real session; red on `main`, which has no `SubagentStop` hook. Then add `priv/claude_plugin/scripts/stop-on-running-job.sh` by design D5 and register it in `priv/claude_plugin/hooks/hooks.json`. Verify S1 to S3 and `claude_plugin_test.exs`. Oracle: a hook that blocks whenever any background start appears passes S1 and fails S2; one that ignores `stop_hook_active` passes S1 and S2 and fails S3.
+  Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_stop_test.exs test/claude_plugin_test.exs` 13 of 13 and 23 of 23; 0 of 12 before the hook existed. Second oracle: deleting the `stop_hook_active` line fails only S3 at :182.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/stop-on-running-job.sh -- dropped the reduce that removes finished and stopped jobs, so any background start blocks
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_stop_test.exs:149 -- "verification/FR-1104/S2 a job whose completed notification follows lets the stop through"
 - [ ] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`.
   {no-behavior: skill text}
 
