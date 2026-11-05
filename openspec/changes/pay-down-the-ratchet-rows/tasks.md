@@ -21,6 +21,8 @@
 - [ ] 2.3 Pay down `sandbox` (119), `routing` (107) and `studio` (96, with `studio-design`) by design D3, one namespace per session. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2.
   Deferred: paused by the orchestrator; the studio and studio-design ids move when split-the-core-from-the-agent-studio lands (studio-design is already 0 after 2.1).
 - [ ] 2.4 Pay down `deployment` (41), `design` (20), `shop` (9), `api` (8), `assets` (7), `agents-runs`, `kernel`, `testing`, `verification` and `platform` by design D3. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2. Dropping a citation from a moduledoc that is the only place a behaviour is named loses it, so such a case is adopted instead.
+  Rows: agents-runs 3 to 0 by naming its three ids `agents/FR-090`, `FR-091` and `FR-095` (agents 689 to 692); shop, kernel, verification and platform were already 0 after 2.1 (design D8).
+  Deferred: deployment (40), design (15), api (8), assets (7) and testing (2) have no living requirement to re-cite to; they wait for the adoption drafts design D8 lists.
 
 ## 3. Compile-connected edges
 

@@ -137,6 +137,46 @@ the product-free `packages/gatehouse` (`outside_calls.ex`). Once
 adopted, that id still names a Lagrange rule inside a tool meant for
 any product.
 
+### D8. The small rows wait for adoption too (decided in 2.4)
+
+`agents-runs` is not a namespace. `terminal_cause_test.exs` wrote three
+axonn ids under the name of the spec file that holds them. They now read
+`agents/FR-090`, `FR-091` and `FR-095`. The `agents-runs` row falls from
+3 to 0, and the `agents` row rises from 689 to 692 by the same
+citations. The total does not change.
+
+No other id of these rows has a living Lagrange requirement that states
+its line, so none is re-cited or dropped:
+
+- `deployment` (40): `FR-032`, `FR-035`, `FR-041`, `FR-042`, `FR-044`,
+  `FR-074`, `FR-079`, `FR-080`, `FR-081`, `FR-087` and `FR-088`. Axonn
+  wrote them in `add-a-second-sandbox-host`,
+  `operate-the-platform-from-one-command` and earlier host changes. It
+  removed each delta from its archive with "Lagrange takes them at its
+  next spec change". Their text is in axonn's git history. They are
+  Lagrange's to adopt, in `deployment`, under the same ids.
+  `deployment/FR-091` states that the per-host gateway holds no platform
+  secret. It does not state the gateway host's role (`FR-032`).
+- `assets/FR-020` (7): the staff library. Axonn's
+  `share-a-staff-library` left it unsynced, and Lagrange's `assets/FR-009`
+  covers only template-linked assets. Adopt it in `assets`.
+- `testing/FR-086` (2): a run's own object-store bucket in
+  `lagrange_test_kit`. No spec holds it. Adopt it in `testing`.
+- `api` (8): `FR-002`, `FR-003`, `FR-005` and `FR-008` are axonn's `api`
+  spec (token grants, Idempotency-Key, answering a gate, the request
+  bound). Lagrange code implements them in the engine, kernel and
+  resource packages. `accounts/FR-038` covers only the token's secret.
+  Adopt the four in a Lagrange `api` capability, or move the code that
+  implements them into the product.
+- `design` (15): thirteen axonn product requirements (`design-capture`,
+  `design-research`, `design-materialization`, `design-gallery`,
+  `design-catalog`). They are cited from framework packages
+  (`lagrange_storage`, `lagrange_site`, `lagrange_browser`,
+  `lagrange_kernel` migrations, `lagrange_payments`, `lagrange_web_kit`
+  and `lagrange_gen` tests). A framework package should not cite a
+  product's rule. Each case either states the framework rule it relies on
+  as a Lagrange requirement, or is cut with `split-the-core-from-the-agent-studio`.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes` (`reset/1`, `write/1`, `round_up/1`).
