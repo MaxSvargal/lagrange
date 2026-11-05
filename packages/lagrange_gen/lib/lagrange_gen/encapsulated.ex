@@ -1,7 +1,7 @@
 defmodule LagrangeGen.Encapsulated do
   @moduledoc """
   The references a product makes to a library one of its packages encapsulates
-  (`platform/FR-106`): every alias in module position under `lib`, `test` and
+  (`platform/FR-132`): every alias in module position under `lib`, `test` and
   `config`, at the root and under `apps/*`. A package declares the libraries
   in its application env, `lagrange_encapsulates: [ExSandbox, AshSandbox]`.
   A string, a comment or a doc is not a reference.
@@ -45,7 +45,7 @@ defmodule LagrangeGen.Encapsulated do
   @doc "The finding's sentence: the module, the package that encapsulates it and the rule."
   @spec message(use()) :: String.t()
   def message(%{module: module, package: package}),
-    do: "#{module} is #{package}'s to call: reach it through the package (platform/FR-106)"
+    do: "#{module} is #{package}'s to call: reach it through the package (platform/FR-132)"
 
   defp files(root) do
     for prefix <- @prefixes,

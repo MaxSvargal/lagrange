@@ -1,5 +1,5 @@
 defmodule Lagrange.Hosting.SandboxProbeTest do
-  @moduledoc "The sandbox launch probe is the platform's (`deployment/FR-218`)."
+  @moduledoc "The sandbox launch probe is the platform's (`deployment/FR-232`)."
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -15,7 +15,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
               __DIR__
             )
 
-  @tag scenario: "deployment/FR-218/S1"
+  @tag scenario: "deployment/FR-232/S1"
   test "the probe unit evaluates the platform's probe and names no product module" do
     [exec] =
       @template
@@ -28,7 +28,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
     refute exec =~ "probe_sandbox"
   end
 
-  @tag scenario: "deployment/FR-218/S2"
+  @tag scenario: "deployment/FR-232/S2"
   test "a sandbox that boots passes the probe and leaves no storage behind", %{tmp_dir: dir} do
     Mechanism.install()
     with_config(:ex_sandbox, beam: [storage_root: dir])
@@ -43,7 +43,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
              "probe_sandbox: ok -- a sandbox booted from #{root} and was stopped\n"
   end
 
-  @tag scenario: "deployment/FR-218/S3"
+  @tag scenario: "deployment/FR-232/S3"
   test "a sandbox that does not provision fails the probe with the reason on standard error" do
     Mechanism.install(:failing)
 
@@ -54,7 +54,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
              "probe_sandbox: FAILED -- :mechanism_error"
   end
 
-  @tag scenario: "deployment/FR-218/S4"
+  @tag scenario: "deployment/FR-232/S4"
   test "the probe launches through the gateway client once a socket is configured" do
     with_config(:ex_sandbox, gateway_client: [])
     assert SandboxProbe.mechanism() == ExSandbox.Mechanism.Beam
@@ -63,7 +63,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
     assert SandboxProbe.mechanism() == ExSandbox.Mechanism.Gateway
   end
 
-  @tag scenario: "deployment/FR-219/S2"
+  @tag scenario: "deployment/FR-233/S2"
   test "a missing gating capability prints NO on its row and the verdict is an error" do
     answer = SandboxProbe.capabilities()
     assert Enum.map(answer.capabilities, & &1.name) == ExSandbox.Capability.known()

@@ -2,7 +2,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
   defmodule LagrangeGen.Encapsulated.Check do
     @moduledoc """
     `LagrangeGen.Encapsulated` as a `Gatehouse.Check` a product names in its
-    gates (`platform/FR-106`, `testing/FR-938`): a reference to a library one of
+    gates (`platform/FR-132`, `testing/FR-1030`): a reference to a library one of
     the product's packages declares encapsulated fails the step, naming the
     file, the line, the module and the package.
     """

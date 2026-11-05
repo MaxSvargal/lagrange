@@ -1,5 +1,5 @@
 defmodule Lagrange.Hosting.ProductQuestionsTest do
-  @moduledoc "The platform answers what a product asked a sandbox library (`platform/FR-107`)."
+  @moduledoc "The platform answers what a product asked a sandbox library (`platform/FR-133`)."
   use ExUnit.Case, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -17,7 +17,7 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
     def runtime_available?, do: true
   end
 
-  @tag scenario: "platform/FR-107/S1"
+  @tag scenario: "platform/FR-133/S1"
   test "the configured container runtime's answer is the platform's" do
     with_config(:lagrange_hosting, container_runtime: Dead)
     refute Hosting.container_runtime_available?()
@@ -26,7 +26,7 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
     assert Hosting.container_runtime_available?()
   end
 
-  @tag scenario: "platform/FR-107/S2"
+  @tag scenario: "platform/FR-133/S2"
   test "a refused allowlist is one sentence naming the entries, any other failure is nothing" do
     assert {:error, refusal} = Hosting.Egress.parse(["127.0.0.1", "nonsense entry"])
 
@@ -37,7 +37,7 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
     assert Hosting.allowlist_refusal_message({:error, :mechanism_error}) == nil
   end
 
-  @tag scenario: "platform/FR-107/S3"
+  @tag scenario: "platform/FR-133/S3"
   test "beam runs on the gateway once a socket is configured, docker is the container mechanism" do
     with_config(:lagrange_hosting, sandbox_mechanisms: %{elixir: :beam, docker: :docker})
 
@@ -51,7 +51,7 @@ defmodule Lagrange.Hosting.ProductQuestionsTest do
     assert Registry.resolve(Lagrange.Hosting.Test.Mechanism) == Lagrange.Hosting.Test.Mechanism
   end
 
-  @tag scenario: "platform/FR-107/S5"
+  @tag scenario: "platform/FR-133/S5"
   test "the rehearsal placeholder decrypts under the current key to no credential" do
     placeholder = Hosting.rehearsal_placeholder()
 

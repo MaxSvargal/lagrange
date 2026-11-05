@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.SandboxProbe do
   @moduledoc """
   The sandbox launch probe a host runs from a release slot before it serves
-  (`deployment/FR-218`): one sandbox provisioned through the mechanism the
+  (`deployment/FR-232`): one sandbox provisioned through the mechanism the
   `beam` stack would launch with, a value read from inside it, then destroyed
   with its storage removed. `builder_platform`'s probe unit evaluates `run/0`.
   """
@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.SandboxProbe do
 
   @doc """
   The mechanism the probe launches through: what `beam` resolves to, so the
-  probe and a provision agree on the gateway (`deployment/FR-218/S4`).
+  probe and a provision agree on the gateway (`deployment/FR-232/S4`).
   """
   @spec mechanism() :: module()
   def mechanism, do: Registry.resolve(:beam)
@@ -50,7 +50,7 @@ defmodule Lagrange.Hosting.SandboxProbe do
   @doc """
   `probe/2` from a release `eval`: loads the configuration, dials the gateway
   when `mechanism/0` is its client, prints `report/1`'s line and halts
-  non-zero on a failure (`deployment/FR-218/S2`, `S3`).
+  non-zero on a failure (`deployment/FR-232/S2`, `S3`).
   """
   @spec run() :: :ok
   def run do
@@ -138,7 +138,7 @@ defmodule Lagrange.Hosting.SandboxProbe do
   end
 
   @doc """
-  What the library finds on this host (`deployment/FR-219/S2`), from a release
+  What the library finds on this host (`deployment/FR-233/S2`), from a release
   `eval`: the hardening tier, one row per capability marked `ok` or `NO` and
   `gating` when a mechanism is gated on it by default, then the verdict. Halts
   1 when a gating capability is missing.

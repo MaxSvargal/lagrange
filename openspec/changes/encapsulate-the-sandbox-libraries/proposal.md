@@ -19,9 +19,9 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: `platform/FR-106` (a product reaches an encapsulated library through the platform) and `platform/FR-107` (the platform answers what a product asked a sandbox library).
-- `deployment`: `deployment/FR-218` (the sandbox launch probe is the platform's) and `deployment/FR-219` (the gateway step and the capability report ship with the platform).
-- `testing`: `testing/FR-938` (a product's tests take the sandbox from the kit).
+- `platform`: `platform/FR-132` (a product reaches an encapsulated library through the platform) and `platform/FR-133` (the platform answers what a product asked a sandbox library).
+- `deployment`: `deployment/FR-232` (the sandbox launch probe is the platform's) and `deployment/FR-233` (the gateway step and the capability report ship with the platform).
+- `testing`: `testing/FR-1030` (a product's tests take the sandbox from the kit).
 
 ## Non-Goals
 

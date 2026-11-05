@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Switches the host's ex_sandbox gateway to the release the last deploy locked
-# (deployment/FR-091, deployment/FR-219/S1): under the deploy lock, point
+# (deployment/FR-091, deployment/FR-233/S1): under the deploy lock, point
 # `current` at it, restart the unit, probe a sandbox launch through it and
 # report how many of the running sandboxes came back. A failed probe stops and
 # disables the unit, so the platform launches sandboxes itself, and the deploy

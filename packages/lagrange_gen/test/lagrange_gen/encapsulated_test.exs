@@ -1,5 +1,5 @@
 defmodule LagrangeGen.EncapsulatedTest do
-  @moduledoc "A product reaches an encapsulated library through the platform (`platform/FR-106`)."
+  @moduledoc "A product reaches an encapsulated library through the platform (`platform/FR-132`)."
   use ExUnit.Case, async: true
   @moduletag :tmp_dir
 
@@ -17,7 +17,7 @@ defmodule LagrangeGen.EncapsulatedTest do
     root
   end
 
-  @tag scenario: "platform/FR-106/S1"
+  @tag scenario: "platform/FR-132/S1"
   test "a call in lib fails the step naming the file, line, module and package", %{tmp_dir: root} do
     product(root, %{
       "lib/app/environments.ex" => """
@@ -51,7 +51,7 @@ defmodule LagrangeGen.EncapsulatedTest do
              "lib/app/environments.ex:3: ExSandbox.Mechanism.Docker is lagrange_hosting's to call"
   end
 
-  @tag scenario: "platform/FR-106/S2"
+  @tag scenario: "platform/FR-132/S2"
   test "a struct of the library built in a test is refused", %{tmp_dir: root} do
     product(root, %{
       "test/app/sandbox_test.exs" => """
@@ -69,7 +69,7 @@ defmodule LagrangeGen.EncapsulatedTest do
              Check.findings(root, @declared)
   end
 
-  @tag scenario: "testing/FR-938/S1"
+  @tag scenario: "testing/FR-1030/S1"
   test "a mechanism defined in a product test is refused", %{tmp_dir: root} do
     product(root, %{
       "test/support/fake_mechanism.ex" => """
@@ -83,7 +83,7 @@ defmodule LagrangeGen.EncapsulatedTest do
              Check.findings(root, @declared)
   end
 
-  @tag scenario: "platform/FR-106/S3"
+  @tag scenario: "platform/FR-132/S3"
   test "a module named in config as a key or a value is refused", %{tmp_dir: root} do
     product(root, %{
       "config/test.exs" => """
@@ -100,7 +100,7 @@ defmodule LagrangeGen.EncapsulatedTest do
            ] = Encapsulated.references(root, @declared)
   end
 
-  @tag scenario: "platform/FR-106/S4"
+  @tag scenario: "platform/FR-132/S4"
   test "a product whose packages declare nothing passes whatever it names", %{tmp_dir: root} do
     product(root, %{
       "lib/app/environments.ex" => """
@@ -114,7 +114,7 @@ defmodule LagrangeGen.EncapsulatedTest do
     assert Check.findings(root, %{}) == []
   end
 
-  @tag scenario: "platform/FR-106/S5"
+  @tag scenario: "platform/FR-132/S5"
   test "prose naming the module passes", %{tmp_dir: root} do
     product(root, %{
       "lib/app/environments.ex" => """

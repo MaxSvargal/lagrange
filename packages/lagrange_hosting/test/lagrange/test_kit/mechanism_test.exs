@@ -7,7 +7,7 @@ defmodule Lagrange.Hosting.Test.MechanismTest do
   defp sandbox(id),
     do: %ExSandbox.Sandbox{id: id, owner_ref: "owner", template_ref: "elixir", context: %{}}
 
-  @tag scenario: "testing/FR-938/S2"
+  @tag scenario: "testing/FR-1030/S2"
   test "a sandbox built through the kit provisions, starts and reports running" do
     Mechanism.install()
     box = Mechanism.sandbox(memory_limit_mb: 512, context: %{slot: "a"})

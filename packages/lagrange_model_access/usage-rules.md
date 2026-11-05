@@ -63,7 +63,7 @@ Read settings through `Lagrange.ModelAccess.Config.of/1`, never
 `Application.get_env/3` in a new module.
 
 Confine a host program with `Lagrange.ModelAccess.Cli.Launch.confine/3`, never
-`ExSandbox.Hardening.Confinement` in a product (`platform/FR-107`).
+`ExSandbox.Hardening.Confinement` in a product (`platform/FR-133`).
 
 ## Credentials
 

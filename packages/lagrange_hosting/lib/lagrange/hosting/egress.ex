@@ -30,7 +30,7 @@ defmodule Lagrange.Hosting.Egress do
 
   @doc """
   `entries` parsed against the host's own addresses: the destinations a
-  sandbox may reach, or the refusal (`platform/FR-107`). Refuses rather than
+  sandbox may reach, or the refusal (`platform/FR-133`). Refuses rather than
   filters, so a start with one bad entry starts nothing;
   `Lagrange.Hosting.allowlist_refusal_message/1` reads the refusal.
   """

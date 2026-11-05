@@ -1,5 +1,5 @@
 defmodule LagrangeHost.HostProbeCapabilitiesTest do
-  @moduledoc "`mix host.probe --capabilities` asks the serving release on the host (`deployment/FR-219/S2`)."
+  @moduledoc "`mix host.probe --capabilities` asks the serving release on the host (`deployment/FR-233/S2`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir

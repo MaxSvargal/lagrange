@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.SandboxSettings do
   @moduledoc """
   The sandbox library's settings as the host's environment names them
-  (`platform/FR-107/S6`): the parses behind the sandbox rows of
+  (`platform/FR-133/S6`): the parses behind the sandbox rows of
   `Lagrange.Hosting.Extension.config_keys/0`, so a product's runtime writes
   no line under the library's keys.
 

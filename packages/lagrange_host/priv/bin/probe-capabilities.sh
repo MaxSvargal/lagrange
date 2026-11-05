@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the host's sandbox capabilities as the serving account sees them
-# (deployment/FR-006, deployment/FR-219/S2): the serving release evaluates
+# (deployment/FR-006, deployment/FR-233/S2): the serving release evaluates
 # Lagrange.Hosting.SandboxProbe.run_capabilities/0 inside a user namespace,
 # as a release slot runs it. Exits 1 when a gating capability is missing and
 # 2 when no release is installed.

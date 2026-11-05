@@ -1,5 +1,5 @@
 defmodule Lagrange.Product.UpgradeGateEncapsulatedTest do
-  @moduledoc "The upgrader adds the encapsulated-libraries step to a product's precommit gate (`platform/FR-106`)."
+  @moduledoc "The upgrader adds the encapsulated-libraries step to a product's precommit gate (`platform/FR-132`)."
   use ExUnit.Case, async: true
 
   import Igniter.Test

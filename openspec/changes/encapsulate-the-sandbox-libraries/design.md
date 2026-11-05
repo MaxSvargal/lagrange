@@ -14,7 +14,7 @@ Axonn's gateway step lives in `ops/host/deploy.sh --gateway` over the platform's
 
 ### The gate reads module positions from the AST, with the list in the package's app env
 
-`LagrangeGen.Encapsulated.references(root, encapsulated)` parses each `lib/**/*.ex`, `test/**/*.ex{,s}` and `config/**/*.exs` at the product root and under `apps/*/` with `Code.string_to_quoted/2` and walks `{:__aliases__, meta, [root | _]}` nodes whose first segment is a declared root. Strings, comments and docs never reach the walk (`platform/FR-106/S5`). `LagrangeGen.Encapsulated.Check` finds the declaring packages as `Mix.Project.deps_paths/0` entries whose loaded app spec carries `lagrange_encapsulates` in `env`, so a package declares its list once, in `mix.exs`'s `application/0`, next to `lagrange_extensions`. `lagrange_hosting` and `lagrange_model_access` declare `[ExSandbox, AshSandbox]`, `lagrange_browser` declares `[ExSandbox]`. A finding is blocking; the message names the module and the package.
+`LagrangeGen.Encapsulated.references(root, encapsulated)` parses each `lib/**/*.ex`, `test/**/*.ex{,s}` and `config/**/*.exs` at the product root and under `apps/*/` with `Code.string_to_quoted/2` and walks `{:__aliases__, meta, [root | _]}` nodes whose first segment is a declared root. Strings, comments and docs never reach the walk (`platform/FR-132/S5`). `LagrangeGen.Encapsulated.Check` finds the declaring packages as `Mix.Project.deps_paths/0` entries whose loaded app spec carries `lagrange_encapsulates` in `env`, so a package declares its list once, in `mix.exs`'s `application/0`, next to `lagrange_extensions`. `lagrange_hosting` and `lagrange_model_access` declare `[ExSandbox, AshSandbox]`, `lagrange_browser` declares `[ExSandbox]`. A finding is blocking; the message names the module and the package.
 
 Alternatives: a `.gatehouse.exs` list of modules per product (a rule held as data the product edits; the package knows what it wraps, the product does not), a regex over the files (catches prose and misses `alias ExSandbox.Mechanism, as: M`), `Mix.Xref` (needs the product compiled with tracers and sees no `config/`).
 
@@ -66,7 +66,7 @@ Not re-exported: `ExSandbox.Sandbox` (a product builds one through the kit, `Lag
 
 ### The probe
 
-`Lagrange.Hosting.SandboxProbe.run/0 :: no_return()` is Axonn's `probe_sandbox/0` with the product app replaced by `Application.load(:ex_sandbox)`, since a release `eval` loads the release config first. The mechanism choice goes through `Registry.resolve(:beam)` so the probe and the platform agree (`deployment/FR-218/S4`). `SandboxProbe.probe/2` takes the mechanism and an `:id` and returns `{:ok, root} | {:error, reason}`; `SandboxProbe.report/1` prints the line for either and answers `:ok | :error`, so a test grades both without halting; `run/0` is the two with `System.halt(1)` on `:error`. The kit double answers `call/5` in the test's node, so the probe's `:code.root_dir/0` call has an answer. The unit template's `ExecStart` becomes `... eval Lagrange.Hosting.SandboxProbe.run()`; `lagrange_release_module` stays for the setup units. `<Product>.Release.probe_sandbox/0` is deprecated in the hosting CHANGELOG and removed by the products at their next pin.
+`Lagrange.Hosting.SandboxProbe.run/0 :: no_return()` is Axonn's `probe_sandbox/0` with the product app replaced by `Application.load(:ex_sandbox)`, since a release `eval` loads the release config first. The mechanism choice goes through `Registry.resolve(:beam)` so the probe and the platform agree (`deployment/FR-232/S4`). `SandboxProbe.probe/2` takes the mechanism and an `:id` and returns `{:ok, root} | {:error, reason}`; `SandboxProbe.report/1` prints the line for either and answers `:ok | :error`, so a test grades both without halting; `run/0` is the two with `System.halt(1)` on `:error`. The kit double answers `call/5` in the test's node, so the probe's `:code.root_dir/0` call has an answer. The unit template's `ExecStart` becomes `... eval Lagrange.Hosting.SandboxProbe.run()`; `lagrange_release_module` stays for the setup units. `<Product>.Release.probe_sandbox/0` is deprecated in the hosting CHANGELOG and removed by the products at their next pin.
 
 ### The gateway step and the capability report
 
@@ -74,7 +74,7 @@ Not re-exported: `ExSandbox.Sandbox` (a product builds one through the kit, `Lag
 
 ### Enforcement
 
-`platform/FR-106` and `testing/FR-938/S1`: the `precommit` step above, in every product's gates. `platform/FR-107` and `deployment/FR-218`: the package tests the contract names, plus `mix gatehouse.api`'s snapshot of the new exports. `deployment/FR-219`: the `lagrange_host` script tests and the existing Molecule scenario. The products' migration: the gate, once their pin takes it.
+`platform/FR-132` and `testing/FR-1030/S1`: the `precommit` step above, in every product's gates. `platform/FR-133` and `deployment/FR-232`: the package tests the contract names, plus `mix gatehouse.api`'s snapshot of the new exports. `deployment/FR-233`: the `lagrange_host` script tests and the existing Molecule scenario. The products' migration: the gate, once their pin takes it.
 
 ### Reuse record (Principle XI)
 

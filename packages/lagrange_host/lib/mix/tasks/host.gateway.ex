@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Host.Gateway do
   use Boundary, classify_to: LagrangeHost
   @shortdoc "Switches the host's sandbox gateway to the release the last deploy locked"
   @moduledoc """
-  Runs the platform's `gateway-switch.sh` on the host (`deployment/FR-219/S1`): under
+  Runs the platform's `gateway-switch.sh` on the host (`deployment/FR-233/S1`): under
   the deploy lock it points the gateway at the locked release, restarts it, probes a
   sandbox launch through it and reports how many running sandboxes came back. A failed
   probe disables the gateway and the deploy line records `degraded`.

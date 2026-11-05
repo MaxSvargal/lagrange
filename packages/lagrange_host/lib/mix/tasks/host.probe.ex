@@ -10,7 +10,7 @@ defmodule Mix.Tasks.Host.Probe do
 
   With `--capabilities` it instead prints each sandbox capability as the serving account
   sees it, with the hardening tier, and fails when a gating one is missing
-  (`deployment/FR-219/S2`).
+  (`deployment/FR-233/S2`).
 
       mix host.probe [--host NAME] [--capabilities]
   """

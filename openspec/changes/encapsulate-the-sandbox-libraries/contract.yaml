@@ -7,60 +7,60 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-106/S1
+  - id: platform/FR-132/S1
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: platform/FR-106/S2
+  - id: platform/FR-132/S2
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: platform/FR-106/S3
+  - id: platform/FR-132/S3
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: platform/FR-106/S4
+  - id: platform/FR-132/S4
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: platform/FR-106/S5
+  - id: platform/FR-132/S5
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: platform/FR-107/S1
+  - id: platform/FR-133/S1
     test: test/lagrange/hosting/product_questions_test.exs
     app: lagrange_hosting
-  - id: platform/FR-107/S2
+  - id: platform/FR-133/S2
     test: test/lagrange/hosting/product_questions_test.exs
     app: lagrange_hosting
-  - id: platform/FR-107/S3
+  - id: platform/FR-133/S3
     test: test/lagrange/hosting/product_questions_test.exs
     app: lagrange_hosting
-  - id: platform/FR-107/S4
+  - id: platform/FR-133/S4
     test: test/lagrange/model_access/cli/launch_confine_test.exs
     app: lagrange_model_access
-  - id: platform/FR-107/S5
+  - id: platform/FR-133/S5
     test: test/lagrange/hosting/product_questions_test.exs
     app: lagrange_hosting
-  - id: platform/FR-107/S6
+  - id: platform/FR-133/S6
     test: test/lagrange/hosting/sandbox_settings_test.exs
     app: lagrange_hosting
-  - id: deployment/FR-218/S1
+  - id: deployment/FR-232/S1
     test: test/lagrange/hosting/sandbox_probe_test.exs
     app: lagrange_hosting
-  - id: deployment/FR-218/S2
+  - id: deployment/FR-232/S2
     test: test/lagrange/hosting/sandbox_probe_test.exs
     app: lagrange_hosting
-  - id: deployment/FR-218/S3
+  - id: deployment/FR-232/S3
     test: test/lagrange/hosting/sandbox_probe_test.exs
     app: lagrange_hosting
-  - id: deployment/FR-218/S4
+  - id: deployment/FR-232/S4
     test: test/lagrange/hosting/sandbox_probe_test.exs
     app: lagrange_hosting
-  - id: deployment/FR-219/S1
+  - id: deployment/FR-233/S1
     test: test/host_gateway_test.exs
     app: lagrange_host
-  - id: deployment/FR-219/S2
+  - id: deployment/FR-233/S2
     test: test/lagrange/hosting/sandbox_probe_test.exs
     app: lagrange_hosting
-  - id: testing/FR-938/S1
+  - id: testing/FR-1030/S1
     test: test/lagrange_gen/encapsulated_test.exs
     app: lagrange_gen
-  - id: testing/FR-938/S2
+  - id: testing/FR-1030/S2
     test: test/lagrange/test_kit/mechanism_test.exs
     app: lagrange_hosting

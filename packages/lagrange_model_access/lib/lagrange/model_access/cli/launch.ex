@@ -377,7 +377,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
 
   @doc """
   `program` with `args`, confined to `dir` with no network
-  (`platform/FR-107/S4`): it writes under `dir`, reads its own install
+  (`platform/FR-133/S4`): it writes under `dir`, reads its own install
   prefix, two directories above the binary, and reaches nothing else. A host
   that cannot enforce a part names it instead of launching without it.
   """

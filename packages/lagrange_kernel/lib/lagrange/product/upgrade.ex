@@ -286,7 +286,7 @@ if Code.ensure_loaded?(Igniter) do
     @doc """
     Adds the encapsulated-libraries check to the product's `mix precommit`
     gate, so a reference to `ExSandbox` or `AshSandbox` outside the platform
-    fails it (`platform/FR-106`).
+    fails it (`platform/FR-132`).
     """
     @spec gate_encapsulated(Igniter.t()) :: Igniter.t()
     def gate_encapsulated(igniter),

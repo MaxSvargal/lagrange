@@ -57,7 +57,7 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
     def installed?, do: agent() != nil
 
     @doc """
-    A sandbox for the double to be handed (`testing/FR-938/S2`): a unique
+    A sandbox for the double to be handed (`testing/FR-1030/S2`): a unique
     `id`, `owner_ref` `"owner"`, `template_ref` `"elixir"` and an empty
     context, each replaced by the field `fields` names.
     """

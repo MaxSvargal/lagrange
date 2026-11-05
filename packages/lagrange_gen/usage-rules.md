@@ -76,7 +76,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 - A failing `precommit` line after the upgrade is what the upgraders could
   not do: fix it by hand, then rerun `mix precommit`.
 - The `encapsulated libraries` step (`LagrangeGen.Encapsulated.Check`,
-  `platform/FR-106`) fails on a `lib`, `test` or `config` reference to a
+  `platform/FR-132`) fails on a `lib`, `test` or `config` reference to a
   library a package declares under `lagrange_encapsulates` in its app env.
   Call the package instead; a new package that wraps a library declares it
   there and the step covers it without a change here.

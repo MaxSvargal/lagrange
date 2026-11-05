@@ -17,7 +17,7 @@
   `ReencryptCredentials` `:previous_key`, and `:blueprint_secret_defaults`
   as resolved strings.
 - Ask the platform, never `ExSandbox` or `AshSandbox`, in a product
-  (`platform/FR-106`, `platform/FR-107`): `Lagrange.Hosting.container_runtime_available?/0`,
+  (`platform/FR-132`, `platform/FR-133`): `Lagrange.Hosting.container_runtime_available?/0`,
   `Lagrange.Hosting.allowlist_refusal_message/1`, `Lagrange.Hosting.rehearsal_placeholder/0`,
   `Lagrange.Hosting.Egress.parse/1`; name a stack's mechanism `:beam`, `:gateway`
   or `:docker` under `:sandbox_mechanisms` (`Lagrange.Hosting.Registry.resolve/1`).

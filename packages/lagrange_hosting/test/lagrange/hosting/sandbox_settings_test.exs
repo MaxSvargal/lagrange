@@ -1,5 +1,5 @@
 defmodule Lagrange.Hosting.SandboxSettingsTest do
-  @moduledoc "The name table carries the sandbox library's settings (`platform/FR-107/S6`)."
+  @moduledoc "The name table carries the sandbox library's settings (`platform/FR-133/S6`)."
   use ExUnit.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -8,7 +8,7 @@ defmodule Lagrange.Hosting.SandboxSettingsTest do
   alias Lagrange.Product.Runtime
 
   @moduletag :tmp_dir
-  @moduletag scenario: "platform/FR-107/S6"
+  @moduletag scenario: "platform/FR-133/S6"
 
   defmodule Port do
     @moduledoc false

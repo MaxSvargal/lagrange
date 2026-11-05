@@ -106,7 +106,7 @@ defmodule Lagrange.Hosting.Registry do
   end
 
   @doc """
-  The module a mechanism's name stands for (`platform/FR-107/S3`): `:beam` is
+  The module a mechanism's name stands for (`platform/FR-133/S3`): `:beam` is
   the in-process mechanism, or the gateway client once `gateway_socket/0`
   names a socket; `:gateway` is the client; `:docker` the container
   mechanism. A module stands for itself.

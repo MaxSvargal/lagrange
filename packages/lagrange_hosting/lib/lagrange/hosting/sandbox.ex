@@ -340,7 +340,7 @@ defmodule Lagrange.Hosting do
   @type sandbox_status :: ExSandbox.Mechanism.status()
 
   @doc """
-  Whether the host's container runtime answers (`platform/FR-107/S1`): the
+  Whether the host's container runtime answers (`platform/FR-133/S1`): the
   mechanism under `config :lagrange_hosting, :container_runtime`, Docker's
   unconfigured.
   """
@@ -354,7 +354,7 @@ defmodule Lagrange.Hosting do
   @doc """
   The sentence for a provisioning failure that is a refused network allowlist,
   naming every refused entry, or `nil` for any other failure
-  (`platform/FR-107/S2`).
+  (`platform/FR-133/S2`).
   """
   @spec allowlist_refusal_message(term()) :: String.t() | nil
   def allowlist_refusal_message(reason) do
@@ -366,7 +366,7 @@ defmodule Lagrange.Hosting do
 
   @doc """
   The stored value a rehearsal export writes over every encrypted credential
-  (`platform/FR-107/S5`): a fixed placeholder under the current key, so the
+  (`platform/FR-133/S5`): a fixed placeholder under the current key, so the
   export decrypts and holds no credential.
   """
   @spec rehearsal_placeholder() :: binary()
