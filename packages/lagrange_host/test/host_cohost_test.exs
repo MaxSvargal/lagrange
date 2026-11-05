@@ -1176,7 +1176,7 @@ defmodule LagrangeHost.HostCohostTest do
         )
 
       [edge] = Enum.filter(main, &(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
-      assert edge["when"] == "not lagrange_host_guest | bool"
+      assert edge["when"] == "not lagrange_host_tenant | bool"
     end
   end
 end

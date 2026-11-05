@@ -19,7 +19,7 @@
       its inventory must set neither lagrange_tenant_pool_port nor lagrange_db_extra_clusters
     quiet: true
   ignore_errors: false
-  when: lagrange_host_guest | bool
+  when: lagrange_host_owner is defined
 
 - name: A tenant the ledger does not fit stops the converge before any change
   ansible.builtin.assert:

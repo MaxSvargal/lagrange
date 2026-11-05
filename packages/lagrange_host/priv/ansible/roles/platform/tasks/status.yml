@@ -12,7 +12,7 @@
     dest: /usr/local/bin/axonn-status
     state: link
     force: true
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: The descriptor headroom reader
   ansible.builtin.template:

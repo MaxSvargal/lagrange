@@ -6,9 +6,9 @@ lagrange_epmd_port: "{{ (lagrange_ledger_row if lagrange_host is defined else la
 lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_host_guests: []
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
-lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_guest | bool else 'lagrange-status' }}"
-lagrange_host_cohosted: "{{ lagrange_host_guest | bool or lagrange_host_guests | length > 0 }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_tenant | bool else 'lagrange-status' }}"
+lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 or lagrange_host_allocation | default([]) | length > 1 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
 lagrange_host_contract: 2
 lagrange_host_subuid: /etc/subuid
@@ -85,7 +85,7 @@ lagrange_descriptor_units: []
 lagrange_gateway_unit: ""
 
 lagrange_platform_unit_templates: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
-lagrange_hardening_dropins: "{{ [] if lagrange_host_guest | bool else lagrange_hardening_machine_dropins }}"
+lagrange_hardening_dropins: "{{ [] if lagrange_host_tenant | bool else lagrange_hardening_machine_dropins }}"
 lagrange_hardening_machine_dropins:
   - {src: caddy-hardening.conf, unit: caddy}
   - {src: pgbouncer-hardening.conf, unit: pgbouncer}
