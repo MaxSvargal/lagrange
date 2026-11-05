@@ -19,7 +19,9 @@
 ## 3. Lane-mode landing
 
 - [ ] 3.1 Write `coding-loop/FR-145/S3` in `ops/test/lane_mode_parity_test.exs`: read the fenced command blocks of `lagrange-reviewer/references/landing.md`, substitute the fixture's paths, run them in order, and assert the merge commit, the archive, the verdict record entry and the review note; verify S3; oracle: dropping the archive step from a copy of the reference fails S3 on the archive path.
+  Deferred: S3's THEN parses the review note "with the loop's review record fields" of `coding-loop/FR-043`, which `review-and-land-a-finished-change` owns and has not started (0 of 10 tasks), so no record reader exists to grade the note against; and the recipe's step 3 runs `mix gatehouse.handback` and `mix prepush` inside the fixture, which needs a fixture product with its own deps and gates. The box stays open until FR-043's record lands.
 - [ ] 3.2 Write `coding-loop/FR-145/S4` in `ops/test/orchestrator_skill_live_test.exs` with a fixture product whose `Mix.Tasks.Lagrange.Loop` is a stub that records its arguments; verify three of three runs; oracle: a copy of the orchestrator skill without the edit of task 4.1 starts a lane in at least one run.
+  Deferred: a live-tier test that runs a real agent session three times; the CLI tier runs only in `mix test.live`, which lists no `ops` lane, and its oracle needs task 4.1's box. Left for a live-tier run.
 
 ## 4. The orchestrator skill points at the two skills
 
@@ -42,9 +44,12 @@
   Fault-injection: packages/gatehouse_openspec/test/claude_plugin_test.exs -- skill_eval_failures/2 compares the prompt count summed over every `lagrange-*` skill with three
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:190 -- "a skill with two prompts fails even when another has many"
 - [ ] 5.3 Write `verification/FR-1061/S3` in `ops/test/skill_evals_live_test.exs` under `:integration_cli`: the runner, the grader session, the two-of-three rule and the `_build/skill_evals/` output; verify S3, and that each shipped skill's eval set passes; oracle: a grader that returns every expectation as held passes S3's stripped copy, so S3 fails that grader.
+  Deferred: a live-tier test that runs each prompt in three real agent sessions and a grader session; the CLI tier lists no `ops` lane. Left for a live-tier run.
 
 ## 6. Change request and gates
 
 - [ ] 6.1 Put SCR-001 of `ship-the-orchestrator-skill` (lane mode writes the loop's records and retires when the loop loads) to the owner and apply the decision as that SCR says; verify `coding-loop/FR-127/S1` and `S2` pass under the decided text; oracle: a lane-mode merge without the archive commit passes the old `S2` and fails `coding-loop/FR-145/S3`.
   Done: SCR-001 decided 2026-11-05 on the owner's words "Local loop must work the same as the remote one" and applied to `ship-the-orchestrator-skill/specs/coding-loop/spec.md` (FR-127's first sentence, its landing sentence, S2's THEN). Deferred: the verify step waits on `ship-the-orchestrator-skill` task 3.6 and this change's task 3.1.
-- [ ] 6.2 Run `openspec validate give-each-loop-role-a-versioned-skill --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`; verify each passes or reports only findings that fail on the base alone; oracle: a scenario id of this change missing from `proposed/contract.yaml` fails `mix openspec.check`.
+- [x] 6.2 Run `openspec validate give-each-loop-role-a-versioned-skill --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`; verify each passes or reports only findings that fail on the base alone; oracle: a scenario id of this change missing from `proposed/contract.yaml` fails `mix openspec.check`.
+  {no-behavior: runs the gates over the change's commits}
+  Verify: `openspec validate give-each-loop-role-a-versioned-skill --strict` prints "Change 'give-each-loop-role-a-versioned-skill' is valid"; `mix gatehouse.openspec.ids` prints "id collisions: 0"; `mix openspec.check` exits 0, its two warnings (`spec bytes` on `platform` and `testing`, `docs.rules` byte rows of four docs this change does not touch) the base's own; `mix precommit` exits 0. The oracle edits `contract.yaml`, which is approved and read-only, so it was not run; the change's contract is `contract.yaml`, not `proposed/contract.yaml`. Tasks 3.1, 3.2, 4.1, 5.3 and 6.1 stay open for the reasons under each.
