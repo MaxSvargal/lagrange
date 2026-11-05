@@ -1,7 +1,12 @@
 ## Context
 
 `split-the-flow-runtime-from-agent-words` separates the flow runtime from
-the agent DSL; `tell-a-caller-when-its-signal-missed-the-run` fixes what a
+the agent DSL and adds `Flow.runs_for/2` and `opts[:subject]` on
+`Flow.Runner.start/3`; `park-a-flow-on-a-spent-bound` and
+`configure-flows-as-rows-over-coded-steps` change `Flow.Runner` and the
+step contract; `close-the-tenant-gaps-of-durable-listeners` adds
+compensation through the runner's `compensate/2`. This change lands
+after all four, so `Flow.start/3` wraps the runner they leave; `tell-a-caller-when-its-signal-missed-the-run` fixes what a
 late signal answers; `state-the-public-surface` gives modules tiers and
 `facade:`. With those landed, the remaining width is the layering itself:
 facade over pass-through over implementation.
@@ -10,7 +15,11 @@ facade over pass-through over implementation.
 
 ### D1. Two entries by caller, not by layer
 
-Process authors use `Lagrange.Engine.Flow` (start, signal, status). Chat
+Process authors use `Lagrange.Engine.Flow`: `start/3`, a thin entry
+over `Flow.Runner.start/3` (`flow/runner.ex:128`, which admits the run
+and enqueues its first step) passing `scope`, `actor` and `subject`
+through, not over `enqueue/3`, which only queues a step of a run that
+already exists; `signal/4`; `status/2`; and `runs_for/2`. Chat
 products use `Port.AgentRuns`. Each entry calls the implementation
 directly. Alternative: one `Lagrange.Engine.Runs` facade for both
 (rejected: a chat run carries thread, transcript and tier options a
@@ -18,22 +27,43 @@ process never sees, and one facade would grow both option sets).
 
 ### D2. Split the domain by what a product reads
 
-Threads (thread, message, transcript resources), runs (run, stage,
-artifact, step register) and gates (gate, ask, check) follow the
-references Axonn makes today; the split list is printed from
-`Gatehouse.Graph.References` before the move and reviewed. A `define`
-stays public only when a declared product names it; the rest take
-`tier: :internal` and a `facade:`.
+Four domains. `Lagrange.Engine.Gates` (gate orchestration) and
+`Lagrange.Engine.Checks` (declared checks) are existing modules, so the
+gate domain is named `Decisions`.
+
+| Domain | Resources |
+|---|---|
+| `Lagrange.Engine.Threads` | Thread, Message, ReplySuggestion |
+| `Lagrange.Engine.Runs` | Run, Stage, StageToolCount, Invocation, RunEvent, RunDirective, RunCursor, RunWall, Artifact, TenantAdmission |
+| `Lagrange.Engine.Decisions` | Gate |
+| `Lagrange.Engine.Tuning` | Profiles.Layer, Evals.Experiment, Evals.ExperimentArm, Evals.ExperimentAssignment, Evals.GoldenSet, Evals.Replay, Evals.ReplayPair, Prompt.Version, ClientError |
+
+`TenantAdmission` counts a tenant's running runs and is written only at
+run admission, so it is a runs resource. `Tuning` holds what an operator
+tunes agents with and reads across tenants: profile layers, evals,
+prompt versions, and `ClientError`, the browser errors seen in studio
+previews, which operators read beside replays. No product names a
+`Tuning` interface today; the studio pages that do
+(`split-the-core-from-the-agent-studio`) move with the studio, and the
+resources stay in the engine package with their migrations.
+
+The split list is printed from `Gatehouse.Graph.References` before the
+move and reviewed. A `define` stays public only when a declared product
+names it; the rest take `tier: :internal` and a `facade:`.
 
 ### D3. Reactor inside a step, not instead of the runner
 
 `step :name, reactor: Mod` compiles to a `Flow.Step` whose `run/2` calls
 `Reactor.run(Mod, state, context, async?: false)` inside the step's
 transaction boundary. Reactor already runs compensate and undo for its
-own steps, so the flow step needs none of its own for them. The
-remaining `Flow.Step` callbacks (`estimate`, `status`, `cancel`) are
-about durable jobs Reactor does not model and keep their names;
-`compensate` keeps Reactor's signature. Task 3.1 is a spike that
+own steps, so the flow step needs none of its own for them. Every
+`Flow.Step` callback keeps its name and signature: `estimate`, `status`
+and `cancel` are about durable jobs Reactor does not model, and
+`compensate/2` (`compensate(result, context)`) stays as it is because
+`close-the-tenant-gaps-of-durable-listeners` task 3.1 calls the
+runner's `compensate/2`. Renaming it to Reactor's arity would break
+that caller for no product gain; a step that wants Reactor's
+compensation names a reactor. Task 3.1 is a spike that
 measures whether `Flow.Runner` shrinks; if it does not reach 900 lines
 the target moves by SCR, not silently.
 
