@@ -51,6 +51,13 @@ defmodule LagrangeHost.HostDeclarationTest do
         do: name
       )
 
+  defp imported(%{"tasks" => [roles]}),
+    do:
+      for(
+        %{"ansible.builtin.import_role" => %{"name" => name}} <- roles["block"],
+        do: name
+      )
+
   defp converge(root, argv) do
     test = self()
 
@@ -114,6 +121,8 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert play["name"] == @host_play
       assert play["vars"] == %{"lagrange_host_tenant" => false}
       assert looped(play) == []
+      assert "base" in imported(play) and "firewall" in imported(play)
+      for role <- ~w(storage escrow), do: refute(role in imported(play), role)
       assert "foreign_products" in pre_tasks(play) and "preflight" in pre_tasks(play)
       assert List.last(post_tasks(play)) == "host_ledger_write"
     end
@@ -128,6 +137,10 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert pre_tasks(play) == ~w(old_names host_ledger detect_version converge_lock)
       assert post_tasks(play) == ["marker"]
       assert looped(play) == ~w(accounts storage platform escrow)
+
+      for role <- ~w(base access firewall databases backups),
+          do: refute(role in imported(play), role)
+
       refute Map.has_key?(derive(root), "group_vars/all/allocation.yml")
     end
 
@@ -136,6 +149,16 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert [host, tenant] = plays(copy("demo", root))
       assert {host["name"], tenant["name"]} == {@host_play, @tenant_play}
       assert looped(host) == [] and looped(tenant) != []
+      assert "databases" in imported(host) and "databases" not in imported(tenant)
+    end
+
+    @tag subject: "deployment/FR-227/S2"
+    test "a guest of the owner form plans the tenant play alone", %{tmp_dir: root} do
+      vars = Path.join(copy("demo", root), "ops/ansible/inventory/group_vars/all")
+      File.mkdir_p!(vars)
+      File.write!(Path.join(vars, "owner.yml"), "lagrange_host_owner: shop\n")
+
+      assert [%{"vars" => %{"lagrange_host_tenant" => true}}] = plays(root)
     end
 
     @tag subject: "deployment/FR-227/S2"

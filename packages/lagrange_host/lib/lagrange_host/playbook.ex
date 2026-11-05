@@ -5,17 +5,20 @@ defmodule LagrangeHost.Playbook do
   Each roles directory keeps a `roles.exs`: `roles`, the `{name, tags}` it runs in order;
   `extension`, the extension module that must be registered for them to run (none for a
   library); `parts`, the roles a kernel role includes from inside itself; `products`, the
-  roles that run once per product of `lagrange_products` (`deployment/FR-094`); `vars`, the
+  roles that run once per product of `lagrange_products` (`deployment/FR-094`); `host` and
+  `tenant`, the roles the host play and the tenant play run, each play running every role of
+  a manifest that names neither (`deployment/FR-227`); `vars`, the
   values the package's extension sets for the kernel's roles, which turn on the checks that
   serve it (`deployment/FR-098`). The manifest is read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
   library's, then the product's own. A variable two manifests set is written once, with the
   later manifest's value.
 
   The playbook holds the plays the inventory selects (`deployment/FR-227`,
-  `LagrangeHost.Inventory.plays/2`). The host play runs every role once with
+  `LagrangeHost.Inventory.plays/2`). The host play runs its roles once with
   `lagrange_host_tenant` false, after the machine's pre-tasks, and writes the ledger last.
-  The tenant play runs the per-product roles once per product with `lagrange_host_tenant`
-  true, after the pre-tasks a tenant needs. A product alone runs both, the host's first.
+  The tenant play runs its roles with `lagrange_host_tenant` true, the per-product ones once
+  per product, after the pre-tasks a tenant needs. A product alone runs both, the host's
+  first.
   """
 
   @typedoc "One variable the host environment holds, as the name table lists it."
@@ -194,7 +197,16 @@ defmodule LagrangeHost.Playbook do
       data = path |> File.read!() |> Code.string_to_quoted!(file: path) |> literal(path)
 
       Map.merge(
-        %{dir: dir, extension: nil, roles: [], parts: %{}, products: [], vars: %{}},
+        %{
+          dir: dir,
+          extension: nil,
+          roles: [],
+          parts: %{},
+          products: [],
+          host: nil,
+          tenant: nil,
+          vars: %{}
+        },
         Map.new(data)
       )
     end
@@ -232,8 +244,7 @@ defmodule LagrangeHost.Playbook do
 
   defp files(sources, plays, pins, variables, named) do
     %{
-      "site.yml" =>
-        site(plays, Enum.flat_map(sources, & &1.roles), Enum.flat_map(sources, & &1.products)),
+      "site.yml" => site(plays, sources, Enum.flat_map(sources, & &1.products)),
       "group_vars/all/extensions.yml" =>
         parts(sources) <> vars(sources, named) <> services(pins) <> environment(variables)
     }
@@ -300,8 +311,15 @@ defmodule LagrangeHost.Playbook do
     |> Enum.join("\n")
   end
 
-  defp site(plays, roles, products) do
-    @header <> Enum.map_join(plays, &play(&1, roles, products))
+  defp site(plays, sources, products) do
+    @header <> Enum.map_join(plays, &play(&1, in_play(sources, &1), products))
+  end
+
+  defp in_play(sources, play) do
+    for %{roles: roles} = source <- sources,
+        {name, _tags} = role <- roles,
+        name in (Map.fetch!(source, play) || Enum.map(roles, &elem(&1, 0))),
+        do: role
   end
 
   defp play(:host, roles, _products) do
