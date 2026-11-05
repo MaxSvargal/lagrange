@@ -610,7 +610,7 @@ What sandbox emits, and why each event exists.
 
 ## `Lagrange.Hosting.Workers.ColdStartWorker`
 
-Starts one environment's sandbox because a request arrived for it (`openspec/questions/002-cold-start-ingress.md`).
+Starts one environment's sandbox because a request arrived for it.
 
 - `Lagrange.Hosting.Workers.ColdStartWorker.host_causes/0`
 - `Lagrange.Hosting.Workers.ColdStartWorker.host_failures/1`

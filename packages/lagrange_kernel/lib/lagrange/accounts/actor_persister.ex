@@ -4,6 +4,10 @@ defmodule Lagrange.Accounts.ActorPersister do
   `config :ash_oban, :actor_persister`: a user is stored as its resource
   and id, and a stored map that names a `"tenant_id"` loads only while the
   user holds a membership in that tenant. Any other actor stores as `nil`.
+
+  `lookup/1` checks the membership itself because ash_oban does not tell a
+  persister the job's tenant; reported upstream as
+  https://github.com/ash-project/ash_oban/issues/230.
   """
   use AshOban.ActorPersister
 

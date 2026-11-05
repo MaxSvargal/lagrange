@@ -52,20 +52,29 @@ approval of intent stays with a person.
   person no longer reads every behavior change of a draft before code is
   written to it; each accepted request is one runner commit a person can
   read and revert, and reverts trip the breaker.
-- **Three roles: agents, an orchestrator, a person** (owner's decision,
-  2026-11-05). Loop agents (planner, coder, reviewer, any session run
-  with `GATEHOUSE_ACTOR=agent`, and any subagent) never approve and never
-  write `contract.yaml`. The orchestrator, the chat session that drives
-  the loop for the person through the MCP `approve` tool or the command
-  run outside `GATEHOUSE_ACTOR=agent`, approves on its own what needs no
-  person. The person decides only the escalation list: a change to the
-  principles or the product's OpenSpec configuration; an unresolved
+- **Six roles: a person, an orchestrator, a runner and three agents**
+  (owner's decision, 2026-11-05; amended by SCR-001, owner, 2026-11-05).
+  Roles follow the table of `drive-a-loop-from-a-chat-within-limits`:
+  the person; the orchestrator (the chat session that drives the loop
+  through `mix lagrange.loop mcp` or the commands run outside
+  `GATEHOUSE_ACTOR=agent`); the runner (deterministic code); and the
+  planner, coder and reviewer agents, which never approve and never
+  write `contract.yaml`. The orchestrator approves on its own what needs
+  no person. The person decides only the escalation list: a change to
+  the principles or the product's OpenSpec configuration; an unresolved
   spec-reviewer finding or a contradiction between specs; a contract
   that widens the blast radius beyond the proposal or touches tenant
   isolation, money or quantity semantics, security, or data deletion; a
-  production deploy or a push; spending over the budget. The
-  orchestrator asks each as one question with options A, B and C and a
-  recommendation. The approve command enforces the part a file can
+  production deploy or a push to a remote; spending over the weekly
+  budget or lifting a budget hold. A staging deploy, its failure and a
+  staging pause are not on the list; they are the orchestrator's. The
+  runner, not the orchestrator, computes each item's addressee from the
+  item alone (`coding-loop/FR-054`): items on the list go to the person
+  through `on_wait`, every other item queues for the orchestrator, and
+  the orchestrator may re-address one to the person with `escalate` but
+  may not keep a listed item from the person. The orchestrator puts each
+  question it raises with the person as one question with options A, B
+  and C and a recommendation. The approve command enforces the part a file can
   show: `--by orchestrator` refuses a change that edits the principles
   or the `openspec:` settings, a `critical` change (the radius that
   names tenant isolation, money, security and lost data), and a proposed
@@ -148,12 +157,35 @@ approval of intent stays with a person.
   bump is recorded here and in the commit that applies the patch.
 - **Where this record lives:** the shipped defaults have no records folder;
   this design is the record and the archive keeps it.
+- **Second amendment, `principle-x-roles.patch` (cause: SCR-001, accepted
+  by the owner 2026-11-05).** `principle-x.patch` is applied; the owner
+  then accepted SCR-001, and the decision "Six roles" above replaced
+  "Three roles". The applied paragraph "People own the specification;
+  agents own the code" still names three roles, "a push" and "the
+  budget", and no addressee rule. `principle-x-roles.patch`, written
+  against the text as applied, names six roles (a person, an
+  orchestrator, the runner and three agents), reads "a push to a remote"
+  and "spending over the weekly budget or lifting a budget hold", puts a
+  staging deploy, its failure and a staging pause with the orchestrator,
+  and says the runner addresses each item from the item alone: a listed
+  item goes to the person, any other queues for the orchestrator, which
+  may pass one to the person but may not keep a listed one from them.
+  The Mechanism Rule's recorded gap adds the runner's addressing
+  (`coding-loop/FR-054`, a draft until it lands); until then the
+  orchestrator brings each listed item to the person. The Authority gate
+  names neither the roles nor the list and is unchanged. What
+  disqualified the applied text: it contradicts the owner's decision.
+  Version: MINOR, guidance materially expanded (the addressee rule and
+  the staging boundary); no guarantee is reduced, so no trade is stated.
+  A person applies it with `git apply` after `principle-x.patch`.
 
 ### Sync Impact Report
 
 | Artifact | Update |
 |---|---|
 | `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, the arbitration row, the Authority gate, line 47, the Mechanism Rule's gap |
+| `packages/gatehouse_openspec/priv/openspec/principles.md`, after SCR-001 | `principle-x-roles.patch`: X's roles paragraph (six roles, the list as amended, the staging boundary, the runner's addressee rule) and the Mechanism Rule's gap |
+| `drive-a-loop-from-a-chat-within-limits` (`coding-loop/FR-054`) | none: the patch states its addressee rule and roles table as written |
 | `principles.md` "human-authored means ratified" (lines 198-210) | none: ratifying an amendment is approving it, still a person's act |
 | `principles.md` Development Workflow, "Archive ... belongs to the runner or a human" | none: it already says so |
 | `openspec/config.yaml` ("Archive ... is a human act", the autonomy rules) | archive belongs to the runner after its finish checks; `critical` reads "a person approves the specification, and the contract unless `plan_approval: auto`, and accepts the result before it lands" |

@@ -90,7 +90,7 @@ owner permitted the move into Axonn's repository on 2026-11-05.
 - The framework's own Russian translations (`default.po`, `errors.po`,
   `vocabulary.po`, and `studio` messages a staying module uses). The
   draft `ship-russian-translations-as-a-locale-package` (another lane)
-  moves them into a locale package; this change moves only the language
+  moves them into each product (its SCR-001); this change moves only the language
   of the code that leaves.
 - Renaming `LagrangeWeb` or `lagrange_web_kit`.
 

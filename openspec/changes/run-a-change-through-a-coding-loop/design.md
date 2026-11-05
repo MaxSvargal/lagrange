@@ -217,8 +217,10 @@ and its OpenSpec change under the engine, and moves the four grading rules
   name in `claude -p`, `--resume` for repairs, `stream-json` for the
   events, and the product's hooks and MCP settings as the session loads
   them. There is no agent protocol of Lagrange's own. A skill counts as
-  present when the worktree holds `.claude/skills/<name>/SKILL.md`;
-  without one the loop falls back to its built-in prompt and says so
+  present when the worktree holds `.claude/skills/<name>/SKILL.md` or a
+  plugin the worktree's project settings enable provides it, and a
+  plugin's skill is invoked by its plugin-qualified name (SCR-001,
+  owner, 2026-11-05); without either the loop falls back to its built-in prompt and says so
   in `log`, so a product with no OpenSpec skills still runs. A skill
   that commits or ticks by itself changes nothing the runner relies on:
   the check grades the diff against the base (`coding-loop/FR-003`), and
