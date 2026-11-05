@@ -45,16 +45,20 @@ against a design target of 8.
   its data layer, policy authorizer, `TenantOwned`, `PlatformRepo` and
   row security in one line, with mechanisms as opt-in options.
 - **The platform starts its own processes.** The web kit, admin kit and
-  model access extensions contribute the five children above through
+  model access extensions contribute four of the children above through
   the extension `children` already gathered; the admin endpoint starts
-  when the admin extension is declared.
+  when the admin extension is declared. Agents are optional: the atlas
+  feed comes from the extension of `lagrange_engine_admin`, only when the
+  product lists it.
 - **Wiring has one source.** `{Lagrange.Platform, []}` reads the product
   from config; `:product` as a child option goes. Domains come from the
   product's OTP app. Oban queues are declared in the product DSL and
   merged by the platform; `oban_config/2` leaves product code.
 - **Framework migrations ship with the framework.** `mix ash.migrate`
   runs Lagrange's own migration path before the product's, so a
-  framework schema change or job rename is no product migration.
+  framework schema change or job rename is no product migration. A
+  dropped column takes two framework releases: stop writing it, then
+  drop it.
 
 ## Non-Goals
 
@@ -98,8 +102,8 @@ None.
 - `packages/lagrange_resource`: `Lagrange.Resource.Tenant`.
 - `packages/lagrange_kernel`: `Lagrange.Platform` child options, the
   product DSL's queues, the framework migration path.
-- `packages/lagrange_web_kit`, `lagrange_admin_kit`, `lagrange_model_access`:
-  extension children.
+- `packages/lagrange_web_kit`, `lagrange_admin_kit`, `lagrange_model_access`
+  and `lagrange_engine_admin`: extension children.
 - `Lagrange.Product.Upgrade`: steps that drop the child option, the
   `oban_config/2` call and the hand-started children.
 
