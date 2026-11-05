@@ -7,7 +7,7 @@ defmodule LagrangeHost.ServicesOutdated do
   `check/2` is pure over a source: `apt` maps a package to its versions,
   `garage` lists Garage's tags, `tags` lists an image repository's tags containing a series hint,
   `digest` resolves `repo:tag` to its index digest and `sha256` resolves a
-  Garage version to its binary's checksum.
+  Garage version and architecture (`x86_64`, `aarch64`) to its binary's checksum.
   """
   @moduledoc tier: :internal
 
@@ -127,7 +127,8 @@ defmodule LagrangeHost.ServicesOutdated do
             newer: newer,
             lines: [
               "LAGRANGE_GARAGE_VERSION=#{newer}",
-              "LAGRANGE_GARAGE_SHA256=#{source.sha256.(newer)}"
+              "LAGRANGE_GARAGE_SHA256=#{source.sha256.(newer, "x86_64")}",
+              "LAGRANGE_GARAGE_SHA256_AARCH64=#{source.sha256.(newer, "aarch64")}"
             ]
           }
         ]
