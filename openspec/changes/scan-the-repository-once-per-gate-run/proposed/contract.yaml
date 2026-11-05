@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1050/S1
+  - id: testing/FR-1055/S1
     test: test/gatehouse/run_listing_test.exs
     app: gatehouse
-  - id: testing/FR-1050/S2
+  - id: testing/FR-1055/S2
     test: test/gatehouse/run_listing_test.exs
     app: gatehouse
-  - id: testing/FR-1051/S1
+  - id: testing/FR-1056/S1
     test: test/gatehouse/text_test.exs
     app: gatehouse
