@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: approved
 level: platform
 depends_on: [hold-model-limits-for-an-unknown-region-or-price]
 blast_radius: contained
