@@ -235,6 +235,10 @@ test per scenario drives the action or the endpoint, not a page.
 - The live list drops rows whose token is revoked or expired after the
   read; a session whose token was revoked elsewhere disappears from the
   list without its row being written.
+- `change_password` keeps the caller's session only when given its
+  token as `session_token`; without it every session ends, as before. It
+  still has no actor policy and no page: a product calls it with the
+  person's current password.
 - The isolation kit's actor owns no seeded row and manages no sessions,
   so `BoundSession` is an exception in the kernel's glue; its read case
   runs in `bound_sessions_test.exs` without the per-member policy.

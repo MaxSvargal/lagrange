@@ -36,8 +36,9 @@
 - [x] 4.1 Key the existing single refusal (`LagrangeWeb.Auth.Refusal.incorrect/0`) with a test that compares the unknown-address and wrong-password answers; verify `accounts/FR-064/S1`; oracle: a refusal that names the unknown address fails the test.
   Fault-injection: an unknown address is told "No account uses that address."; then an unknown address gets another status.
   Caught-by: sign_in_refusal_test.exs "an unknown address and a wrong password answer alike" (both).
-- [ ] 4.2 Make `change_password` end the person's other sessions and keep the caller's, instead of `log_out_everywhere`; verify `accounts/FR-065/S1` and `S2`; oracle: today's action, which ends the caller's session too, fails S1.
-  Deferred: needs the server-side sessions resource, to tell the caller's session from the others; today `log_out_everywhere` revokes every token with no notion of the caller's, and no web page changes a password yet.
+- [x] 4.2 Make `change_password` end the person's other sessions and keep the caller's, instead of `log_out_everywhere`; verify `accounts/FR-065/S1` and `S2`; oracle: today's action, which ends the caller's session too, fails S1.
+  Fault-injection: `EndOtherSessions` revokes the caller's token too.
+  Caught-by: change_password_sessions_test.exs "the other sessions end, this one stays".
 - [x] 4.3 Record the last request on each bound session; add the list and end actions scoped to the organization, with the access model deciding who manages; close the ended session's live pages through the `accounts/FR-053` path; verify `accounts/FR-066/S1`..`S3`; oracle: a list filtered by person instead of by binding shows P's O2 session and fails S3.
   Fault-injection: a member reads every member's session; then the read drops its organization check; then the end tells no live page.
   Caught-by: bound_sessions_test.exs (kernel) "a member sees only their own sessions" (first, second); bound_sessions_test.exs (web) "a manager ends a member's session" (third).
