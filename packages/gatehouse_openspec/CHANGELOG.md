@@ -21,6 +21,13 @@
 
 ### Changes
 
+- Each refusal of `mix gatehouse.openspec.approve`, `status` and `ids`
+  ends with the `fix:` line of each of its keys, from gatehouse's
+  `priv/refusal_fixes.tsv` (`verification/FR-1102`): the status refusal
+  names `mix gatehouse.openspec.status --fix` where it repairs, the
+  in-progress one `--reapprove`. `Gatehouse.OpenSpec.Approve.approve/3`
+  returns `fixes:`, the key of each refused change in order, and refuses
+  an in-progress change apart from a verified or archived one.
 - `mix gatehouse.openspec.task_commit CHANGE TASK` commits what is staged
   as one task, with the message `Gatehouse.OpenSpec.TaskCommit.message/3`
   builds: the subject `CHANGE TASK: TEXT`, then `Change:`, `Task:` and

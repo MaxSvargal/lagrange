@@ -36,18 +36,18 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
     check? = opts[:check] || false
 
     if check? and opts[:commit],
-      do: Mix.raise("openspec approve: --check writes nothing, so it takes no --commit")
+      do: refuse("--check writes nothing, so it takes no --commit", "approve.usage")
 
     if actor in [:agent, :runner] and not check?,
-      do: Mix.raise("openspec approve: GATEHOUSE_ACTOR is #{actor}; only a person approves here")
+      do: refuse("GATEHOUSE_ACTOR is #{actor}; only a person approves here", "approve.actor")
 
-    if names == [], do: Mix.raise("openspec approve: name the changes to approve")
+    if names == [], do: refuse("name the changes to approve", "approve.usage")
 
     by =
       case opts[:by] || "person" do
         "person" -> :person
         "orchestrator" -> :orchestrator
-        other -> Mix.raise("openspec approve: --by is person or orchestrator, not #{other}")
+        other -> refuse("--by is person or orchestrator, not #{other}", "approve.usage")
       end
 
     case Approve.approve(Gatehouse.Config.root(), names,
@@ -57,11 +57,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            check: check?
          ) do
       {:ok, result} -> report(result, check?)
-      {:error, reason} -> Mix.raise("openspec approve: " <> reason)
+      {:error, reason} -> refuse(reason, "approve.usage")
     end
   end
 
-  defp report(%{approved: approved, refused: refused, commit: commit}, check?) do
+  defp report(%{approved: approved, refused: refused, fixes: fixes, commit: commit}, check?) do
     verb = if check?, do: "would approve", else: "approved"
     for id <- approved, do: Mix.shell().info("#{verb} #{id}")
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
@@ -74,7 +74,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
         Mix.raise("""
         openspec approve: #{length(refused)} #{if check?, do: "would not be approved", else: "not approved"}:
         #{Enum.map_join(refused, "\n", fn {id, why} -> "  #{id}  #{why}" end)}
+        #{Gatehouse.Refusal.lines(fixes)}
         """)
     end
   end
+
+  # verification/FR-1102: a refusal ends with its `fix:` line.
+  defp refuse(why, key),
+    do: Mix.raise("openspec approve: " <> why <> "\n" <> Gatehouse.Refusal.fix(key))
 end

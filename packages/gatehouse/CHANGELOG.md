@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
+  `fix/1` gives a key's `fix:` line, or one naming the missing row,
+  `lines/1` the lines of several keys once each, `keys/0` every key
+  (`verification/FR-1102`). The table gains the rows of `mix
+  gatehouse.openspec.approve`, `status` and `ids`.
 - The shipped hooks gain `pre-commit` (`verification/FR-1101`): it runs
   `mix format` once over the staged Elixir source files whose working
   copy equals their staged copy and stages the result. A file with

@@ -127,6 +127,9 @@ fun Gatehouse.Planner.plan/3
 fun Gatehouse.Planner.reader/0
 fun Gatehouse.Planner.run_on/1
 fun Gatehouse.Planner.scoped?/1
+fun Gatehouse.Refusal.fix/1
+fun Gatehouse.Refusal.keys/0
+fun Gatehouse.Refusal.lines/1
 fun Gatehouse.SkillBudget.ceiling/0
 fun Gatehouse.SkillBudget.ceiling/1
 fun Gatehouse.SkillBudget.inventory/1
@@ -324,6 +327,7 @@ module Gatehouse.Graph.Source
 module Gatehouse.Handback
 module Gatehouse.Planner
 module Gatehouse.PromptNames
+module Gatehouse.Refusal
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules

@@ -21,8 +21,10 @@ defmodule Gatehouse.OpenSpec.Approve do
   `trailers:`, a list of `{key, value}` appended to the commit's trailers,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
-  would be approved. It returns `{:ok, %{approved:, refused:, commit:}}`,
-  or `{:error, reason}` when the actor may not approve this way; nothing
+  would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
+  commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
+  change in order (`verification/FR-1102`), or `{:error, reason}` when
+  the actor may not approve this way; nothing
   is written then. Its only caller is `mix gatehouse.openspec.approve` until the
   runner's plan approval calls it, so it carries `@doc false` under the
   package surface rule (`testing/FR-305`).
@@ -35,6 +37,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   @type result :: %{
           approved: [String.t()],
           refused: [{String.t(), String.t()}],
+          fixes: [String.t()],
           commit: String.t() | nil
         }
 
@@ -67,7 +70,13 @@ defmodule Gatehouse.OpenSpec.Approve do
           do: commit(root, approved, by, person, Keyword.get(opts, :trailers, [])),
           else: nil
 
-      {:ok, %{approved: Enum.map(approved, & &1.id), refused: refused, commit: commit}}
+      {:ok,
+       %{
+         approved: Enum.map(approved, & &1.id),
+         refused: for({name, {_key, why}} <- refused, do: {name, why}),
+         fixes: for({_name, {key, _why}} <- refused, do: key),
+         commit: commit
+       }}
     end
   end
 
@@ -105,17 +114,21 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp refusal(_root, _settings, _by, nil, _row, name), do: "no open change named #{name}"
+  defp refusal(_root, _settings, _by, nil, _row, name),
+    do: {"approve.no_change", "no open change named #{name}"}
 
   defp refusal(root, settings, by, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
 
     cond do
       row.verdict not in [:ok, :draft_with_work] ->
-        "status check: " <> Status.reason(row, settings)
+        {"approve.status_check", "status check: " <> Status.reason(row, settings)}
+
+      status == "in-progress" ->
+        {"approve.in_progress", "is in-progress; only a draft is approved"}
 
       status not in ["draft", "approved"] ->
-        "is #{status}; only a draft is approved"
+        {"approve.not_draft", "is #{status}; only a draft is approved"}
 
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
@@ -123,22 +136,29 @@ defmodule Gatehouse.OpenSpec.Approve do
             proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
 
           {:error, reason} ->
-            "openspec validate --strict: " <> reason
+            {"approve.invalid", "openspec validate --strict: " <> reason}
         end
     end
   end
 
   defp proposed_refusal(root, settings, change) do
     case ProposedContract.change_findings(root, settings, change) do
-      [] -> nil
-      findings -> "proposed contract: " <> Enum.map_join(findings, "; ", & &1.message)
+      [] ->
+        nil
+
+      findings ->
+        {"approve.proposed_contract",
+         "proposed contract: " <> Enum.map_join(findings, "; ", & &1.message)}
     end
   end
 
   defp escalation(root, settings, :orchestrator, change) do
     case Escalation.reasons(root, settings, change) do
-      [] -> nil
-      reasons -> "the person's to decide: it " <> Enum.join(reasons, "; it ")
+      [] ->
+        nil
+
+      reasons ->
+        {"approve.escalation", "the person's to decide: it " <> Enum.join(reasons, "; it ")}
     end
   end
 
