@@ -20,3 +20,14 @@
 - Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
   `Gatehouse.OpenSpec.Roadmap.maintenance?/3` whether a draft is planned or
   a maintenance draft; never restate the rule.
+- Grade a change with `mix openspec.ash.verify <change>`; take its
+  `.baseline.json` with `--snapshot` when the change starts. A product's
+  Ash domains, default app and `requires:` probes go under
+  `openspec: [ash_verify: [...]]`, never in a copy of the task.
+- `AshVerify.default_capabilities/0` lists the probes every product has;
+  `AshVerify.domains/1` the domains a product's settings grade; and
+  `AshVerify.evaluate/5` grades a contract against facts handed to it,
+  running nothing.
+- A product's solo task (`ash_verify: [solo_task:]`) starts what its
+  children share, calls `Solo.run/3` with their environment, and stops
+  it; `Solo.parse/1` and `Solo.children/3` are the protocol it runs.

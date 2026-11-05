@@ -27,10 +27,14 @@
 version: 1
 
 # Host capabilities required to GRADE this contract, not to build it.
-# A criterion that needs Playwright or Docker cannot be honestly evaluated on a
+# A criterion that needs a browser or Docker cannot be honestly evaluated on a
 # host that lacks them. Naming it here makes verify exit 3 ("contract
 # impossible on this host") instead of grading the criterion as satisfied by
 # default -- which is how a browser-dependent contract silently passes on macOS.
+# The names are the package's probes (docker, sandbox_exec, gitlab-runner,
+# linux, systemd, production-host) and those the product adds under
+# `openspec: [ash_verify: [capabilities:]]`; a name no probe answers for is
+# exit 3 as well.
 requires: []
 
 # Resources this change touches. Omit the key entirely for a change that
@@ -55,15 +59,27 @@ resources: []
 #         operation: added          # added | modified | removed
 #         type: :string
 #         allow_nil?: false
+#         public?: true
+#         default: ":draft"          # a static default, by its inspected form
+#         constraints:
+#           one_of: [":draft", ":live"]   # met while each named value is accepted
+#
+#     identities:
+#       - name: one_label_per_tenant
+#         keys: [tenant_id, label]  # graded as a set
 #
 #     actions:
 #       - name: open
 #         operation: added
 #         type: create              # create | read | update | destroy | action
+#         accept: [label]           # graded as the whole set a write takes
 #         arguments:
 #           - name: seed
 #             type: :string
 #             allow_nil?: true
+#
+#     policies:
+#       minimum: 1                  # a count, not their content; see below
 
 # ---------------------------------------------------------------------------
 # WHAT THIS FILE CANNOT SAY
@@ -73,8 +89,8 @@ resources: []
 # nothing -- an author who writes a criterion the grader silently drops is in a
 # worse position than one who wrote no criterion at all.
 #
-# Four keys used to appear here as examples and were never graded. They are
-# gone rather than commented, because a commented example is something a reader
+# Two keys used to appear here as examples and are not graded. They are gone
+# rather than commented, because a commented example is something a reader
 # uncomments:
 #
 #   invariants:    a rule spanning resources. Belongs in a compile-time
@@ -84,15 +100,18 @@ resources: []
 #                  touching. `every_resource_declares_multitenancy` and the
 #                  Lagrange.ModelAccess.Credential exception to it are argued in
 #                  that resource's own moduledoc.
-#   policies:      authorization is the one area where "wrong" means
-#                  unauthorized access, and this task can only count policies,
-#                  which nets a swapped-for-laxer policy to zero. Write a
-#                  scenario instead: a test that asserts the actor is refused.
 #   escape_hatch:  a manual action, modify_query or inline anonymous
 #                  change/validation. Not introspected. Prose requirement.
-#   default:       static defaults are introspectable and this task does not
-#                  read them; function and MFA defaults are opaque to
-#                  introspection entirely. Prose requirement or a scenario.
+#
+# Two graded keys say less than they seem to:
+#
+#   policies:      `minimum` only counts policies, which nets a
+#                  swapped-for-laxer policy to zero. Authorization is the one
+#                  area where "wrong" means unauthorized access: also write a
+#                  scenario, a test that asserts the actor is refused.
+#   default:       a static default is graded by its inspected form; a
+#                  function or MFA default is opaque to introspection. Leave
+#                  it out and write a prose requirement or a scenario.
 #
 # The general rule is unchanged from the top of this file. A statement that
 # cannot be settled by introspecting the DSL is a prose requirement and belongs

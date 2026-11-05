@@ -34,7 +34,8 @@ defmodule Gatehouse.OpenSpec do
     streams: nil,
     milestones: [],
     freeze: [],
-    tick_requires: []
+    tick_requires: [],
+    ash_verify: []
   ]
 
   @impl true
@@ -83,6 +84,9 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `ash_verify` -- how `mix openspec.ash.verify` reads the product
+    (`verification/FR-1069`), its keys listed at
+    `Gatehouse.OpenSpec.AshVerify.settings/1`.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
