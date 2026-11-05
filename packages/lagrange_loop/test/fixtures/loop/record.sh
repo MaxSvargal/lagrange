@@ -1,9 +1,12 @@
 #!/bin/sh
 # Records the agent CLI streams task 2.7 needs; run attended and signed in:
 #   sh packages/lagrange_loop/test/fixtures/loop/record.sh MODEL
+# LOOP_STREAMS names another output directory.
 set -eu
 model=${1:?usage: record.sh MODEL}
-out=$(cd "$(dirname "$0")" && pwd)/streams
+out=${LOOP_STREAMS:-$(cd "$(dirname "$0")" && pwd)/streams}
+not_signed_in='agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)'
+command -v jq > /dev/null || { echo 'record.sh needs jq' >&2; exit 2; }
 fixture=$(mktemp -d)
 mkdir -p "$out" "$fixture/.claude"
 cd "$fixture"
@@ -26,8 +29,20 @@ printf '{}\n' > .claude/none.json
 claude --version > "$out/cli-version.txt"
 
 record() {
+  file="$out/$1.jsonl"
   claude -p --output-format stream-json --verbose --setting-sources project \
-    --settings "$fixture/.claude/$2.json" --model "$model" "$3" > "$out/$1.jsonl"
+    --settings "$fixture/.claude/$2.json" --model "$model" "$3" > "$file" || true
+
+  if ! jq -e -s 'map(select(.type == "result")) | length == 1 and (.[0].is_error | not)' "$file" > /dev/null 2>&1; then
+    if grep -q -e '"authentication_failed"' -e 'Not logged in' "$file"; then
+      reason=$not_signed_in
+    else
+      reason="the agent CLI's stream for $1 holds no successful result"
+    fi
+    rm -f "$file"
+    echo "$reason" >&2
+    exit 1
+  fi
 }
 
 record usage_peak none \

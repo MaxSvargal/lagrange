@@ -95,6 +95,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
             "loop #{loop.id}: #{outcome}; see mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
           )
 
+          if outcome == :failed, do: log(String.slice(loop.id, 0, 8))
           code = Runner.exit_code(outcome)
           if code != 0, do: exit({:shutdown, code})
       end

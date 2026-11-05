@@ -37,7 +37,9 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/soft_limit_test.exs:52 -- "a rest that fits continues in a new session on the kept diff"
   Blocked: closes with 2.7, which needs an attended, signed-in `claude -p` recording; `rewrite` is an answer `rewrite: REASON` to an overflow's park.
 - [ ] 2.7 Before 2.5 and 2.6 close, record with the real agent CLI (`claude -p --output-format stream-json`, attended, on the pinned coder model) two short sessions in a fixture product: one of three model calls whose per-call usage peaks at the second, and one per hook channel where the loop's `PostToolUse` hook returns a marker token through `additionalContext` or through `decision: "block"` with `reason` and the prompt asks the model to name any token it was given; save them under `test/fixtures/loop/streams/` with the CLI version; write `coding-loop/FR-052/S4` and `coding-loop/FR-053/S7` over them, set the hook's channel to the one whose recording shows the token, and record the outcome as a decision in `design.md`; verify S4 and S7, and that `coding-loop/FR-052/S1` and `coding-loop/FR-053/S1` still pass; oracle: reading the peak from the `result` event's usage fails S4, and keeping `additionalContext` when only the `block_reason` recording names the token fails S7.
-  Blocked: needs an attended, signed-in agent CLI; a person runs `sh packages/lagrange_loop/test/fixtures/loop/record.sh opus` from the repository root, which writes the three streams and the CLI version under `packages/lagrange_loop/test/fixtures/loop/streams/`.
+  Fault-injection: packages/lagrange_loop/test/fixtures/loop/record.sh -- keep the partial stream file after a failed recording
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cli_tier_test.exs:86 -- "record.sh stops on a stream that is not signed in and keeps no partial file"
+  Blocked: needs an attended, signed-in agent CLI (`CLAUDE_CODE_OAUTH_TOKEN` exported, from `claude setup-token`); a person runs `sh packages/lagrange_loop/test/fixtures/loop/record.sh opus` from the repository root, which writes the three streams and the CLI version under `packages/lagrange_loop/test/fixtures/loop/streams/`.
 - [x] 2.8 Re-measure the fresh-session ramp-up the design cites (rules bytes read, tokens before the first edit tool call, minutes before the first edit) over the 21-lane run's transcripts of 2026-11-05, or over the first ten sessions of 2.7's fixture product when those transcripts are gone, and add an entry under a "From the coding loop design" heading in `docs/agents/measurements.md` marked `MEASURED <date>`, naming the transcripts, the counting rule and the figures; change the design's figures to the measured ones when they differ; verify the entry exists and that `mix gatehouse.run precommit` passes; oracle: counting up to the first tool call instead of the first edit tool call shows a ramp-up of under a minute, which the entry must not report.
 
 ## 3. People
@@ -53,7 +55,11 @@
 
 - [ ] 4.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, set `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` in every agent session and `GATEHOUSE_LOOP` on every runner commit, and refuse any other tier at start; write `coding-loop/FR-007/S3` first against a product fixture whose commits start the background gate; verify S1, S2 and S3; oracle: setting `GATEHOUSE_LOOP` only on the runner's commits starts a background gate for S3's coder commit.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/git.ex -- drop `GATEHOUSE_LOOP` from the runner's commit environment
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/cli_tier_test.exs:85 -- "neither the coder's nor the runner's commit starts the background gate"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cli_tier_test.exs:143 -- "neither the coder's nor the runner's commit starts the background gate"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex -- drop the not-signed-in clause, so a CLI's sign-in error reaches the ladder
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cli_tier_test.exs:74 -- "a loop whose CLI is not signed in ends failed naming the sign-in"
+  Fault-injection: packages/lagrange_loop/test/support/loop_case.ex -- drop `cli_turn!`'s clause that flunks with the CLI's own reason
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cli_tier_test.exs:65 -- "a CLI tier test flunks with the sign-in hint when the CLI is not signed in"
   Blocked: `coding-loop/FR-007/S1` needs a signed-in agent CLI; a person runs `cd packages/lagrange_loop && MIX_DEPS_PATH=$PWD/../../deps mix test --include integration_cli test/lagrange/loop/cli_tier_test.exs` with `CLAUDE_CODE_OAUTH_TOKEN` exported.
 
 ## 5. Start
