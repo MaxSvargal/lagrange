@@ -21,6 +21,13 @@
 
 ### Changes
 
+- `mix gatehouse.openspec.id_next` reserves the ids it prints for the
+  current branch in `<git-common-dir>/gatehouse/ids.tsv`, under a lock,
+  so lanes in worktrees of one clone get distinct ids; a reservation ends
+  when the base branch declares its id or its branch is deleted. Ids the
+  base declares count as taken. `--peek` prints without reserving
+  (`verification/FR-1105`, `Gatehouse.OpenSpec.IdReservations`,
+  `Gatehouse.OpenSpec.IdNext.reserve/4`).
 - `approve`, `status`, `ids` and the plugin's `precommit.sh` record each
   refusal in the friction ledger (`verification/FR-1106`).
   `lagrange-orchestrator` 0.1.1 runs `mix gatehouse.report --friction` at

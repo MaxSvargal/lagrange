@@ -163,6 +163,11 @@ A step not listed is in an earlier table, run whole.
   hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
 - **Every Lagrange lane is `:single`**; a product's table may split one
   (Gatehouse's usage rules).
+- **`mix openspec.id.next` reserves the ids it prints** in
+  `<git-common-dir>/gatehouse/ids.tsv` for the branch, until the base
+  declares them or the branch is gone; beside `openspec.ids.check`
+  (`verification/FR-1105`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_reservation_test.exs)
 
 ### Loop
 

@@ -4,11 +4,15 @@ defmodule Gatehouse.OpenSpec.IdNext do
   numbers on `### Requirement:` heading lines of a tracked `spec.md` under
   the OpenSpec root, archive included, or cited by tracked source
   (`Gatehouse.OpenSpec.CitedIds`, `testing/FR-298`), and allocation is
-  monotonic from the highest, so a gap is never reused. Nothing is reserved;
-  two authors asking at once get the same answer, and
-  `Gatehouse.OpenSpec.Ids` catches that.
+  monotonic from the highest, so a gap is never reused. Ids declared on the
+  base branch and ids another worktree's lane has reserved
+  (`Gatehouse.OpenSpec.IdReservations`, `verification/FR-1105`) are taken
+  too: `reserve/4` records what it answers, under a lock, so lanes of one
+  clone asking at once get distinct ids; `next/4` only looks.
   """
   @moduledoc tier: :public
+
+  alias Gatehouse.OpenSpec.IdReservations
 
   @heading_id ~r/^\#\#\#\s+Requirement:.*?`(?<ns>[a-z][a-z0-9-]*)\/FR-[0-9]/m
 
@@ -20,6 +24,37 @@ defmodule Gatehouse.OpenSpec.IdNext do
   @spec next(String.t(), pos_integer(), Path.t(), String.t()) ::
           {:ok, [String.t()]} | {:error, String.t()}
   def next(capability, count, root \\ File.cwd!(), dir \\ "openspec") do
+    with {:ok, taken} <- taken(capability, root, dir) do
+      {:ok, ids(capability, count, taken, IdReservations.live(root, dir))}
+    end
+  end
+
+  @doc """
+  As `next/4`, and records the ids for the current branch and worktree of
+  `root` in `Gatehouse.OpenSpec.IdReservations`, so no other caller gets
+  them until they are declared on the base branch or the branch is gone.
+  """
+  @spec reserve(String.t(), pos_integer(), Path.t(), String.t()) ::
+          {:ok, [String.t()]} | {:error, String.t()}
+  def reserve(capability, count, root \\ File.cwd!(), dir \\ "openspec") do
+    # The tree is read before the lock, so the lock is held only for the
+    # reservation file.
+    with {:ok, taken} <- taken(capability, root, dir) do
+      IdReservations.reserve(root, dir, &{:ok, ids(capability, count, taken, &1)})
+    end
+  end
+
+  defp ids(capability, count, taken, reservations) do
+    reserved =
+      for %{id: id} <- reservations, {^capability, n} <- [IdReservations.number(id)], do: n
+
+    first = Enum.max(taken ++ reserved, fn -> 0 end) + 1
+
+    for n <- first..(first + count - 1)//1,
+        do: "#{capability}/FR-#{String.pad_leading("#{n}", 3, "0")}"
+  end
+
+  defp taken(capability, root, dir) do
     known = known_capabilities(root, dir)
 
     cond do
@@ -34,14 +69,10 @@ defmodule Gatehouse.OpenSpec.IdNext do
           for %{namespace: ^capability, number: n} <- Gatehouse.OpenSpec.CitedIds.cited(root),
               do: n
 
-        taken = declared(capability, root, dir) ++ cited
-        first = if taken == [], do: 1, else: Enum.max(taken) + 1
+        on_base =
+          for {^capability, n} <- IdReservations.declared_on_base(root, dir), do: n
 
-        {:ok,
-         for(
-           n <- first..(first + count - 1)//1,
-           do: "#{capability}/FR-#{String.pad_leading("#{n}", 3, "0")}"
-         )}
+        {:ok, declared(capability, root, dir) ++ cited ++ on_base}
     end
   end
 
