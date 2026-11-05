@@ -9,6 +9,22 @@
   the content-keyed source cache and reads them back while the file is
   unchanged; its findings are as before (`testing/FR-1052`).
 
+- `mix gatehouse.brief --change <id>` prints a lane's brief
+  (`testing/FR-1036`): the brief of each context whose files the change's
+  `tasks.md` and the Impact section of its proposal name, the rule
+  paragraphs of the docs whose front matter `paths:` globs hold those
+  files, and the gate verdict format, and nothing about other contexts.
+  `Gatehouse.Brief.main/3` takes setting overrides.
+- `mix gatehouse.step readonly` and `mix gatehouse.step test_integrity`
+  run the shipped guard steps when no gate lists them, so the plugin's
+  commit hook can run them in front of every agent commit
+  (`testing/FR-1033`).
+- `mix gatehouse.handback` ends a lane (`testing/FR-1034`): it refuses
+  uncommitted or untracked work naming the paths, merges the base into a
+  throwaway worktree of the lane's head, runs the prepush gate there with
+  the lane's `deps/` and a clone of its `_build/`, and records the verdict
+  under the merged tree's hash in `Gatehouse.Verdicts`. The lane's
+  worktree is left as it was.
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

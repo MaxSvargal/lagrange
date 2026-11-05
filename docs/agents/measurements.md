@@ -56,6 +56,37 @@ MEASURED: four sandbox containers up 18-19 hours, and 177 dangling Postgres volu
 
 MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs`: flows cut a five-stage tool pipeline from 97-103 to 45.65 ms per step; pure steps cut inserts 2.6x and jobs 5x, not wall time. Wall time is load-bound: compare it only between back-to-back runs. Table: `2026.md`.
 
+## From the commit gate (`testing/FR-1033`)
+
+### What stays in front of a commit
+
+MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merge`, load average 46 to 55 from parallel lanes on the same machine.
+
+| What runs before the commit | Wall time |
+| --- | --- |
+| `mix precommit` before the change (the step times of one run, summed) | 222 s |
+| `mix gatehouse.step readonly` as the hook runs it | 33.8 s, 37.3 s |
+| the same with `MIX_ENV=test` already set (no gate-env re-run) | 16.2 s |
+| `mix gatehouse.step test_integrity` as the hook runs it | 30.3 s |
+
+Each guard's own work is under 1 s (`readonly` took 0.1 s inside the gate); the rest is booting `mix` twice per step under that load. The background job runs the rest of the gate after the commit.
+
+The proposal's metric, foreground gate time per lane-hour (9.68 of 30.35 lane-hours before), needs the next wave's transcripts and the same scripts; it is not measured yet.
+
+## From the change brief (`testing/FR-1036`)
+
+MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merge`: the bytes `mix gatehouse.brief --change <id>` prints, against the proposal's target of under 40 KB read before the first edit (75 to 100 KB before).
+
+| Change | Contexts named | Bytes |
+| --- | --- | --- |
+| `hand-back-a-lane-after-a-trial-merge` | `Gatehouse`, `Handback` | 4511 |
+| `grade-what-an-agent-changed` | `Gatehouse`, `Readonly`, `SourceRules` | 7954 |
+| `catch-on-commit-what-the-push-catches` | none under the declared tree | 478 |
+
+Lagrange's `.gatehouse.exs` declares no `brief:` section, so `mix gatehouse.brief --change` there stops naming the missing section. The figures come from `Gatehouse.Brief.Change.text/2` with a throwaway declaration: one `:l2` context per top-level module of `packages/gatehouse/lib/gatehouse`, the namespace `Gatehouse` as `:l3`. The precommit step list is most of each context's bytes.
+
+MEASURED 2026-11-06 with the `brief:` section of `patches/gatehouse-brief.patch` in that change, over `ops/contexts.exs`: `act-for-members-on-every-durable-job` (`Engine`, `Outbox`) prints 14266 bytes and `close-the-tenant-gaps-of-durable-listeners` (`Engine`, `Outbox`, `Product`) 17058; a change that names only `packages/gatehouse*` paths prints about 810 bytes, since those packages sit outside the `Lagrange` namespace.
+
 ## From the coding loop design (`run-a-change-through-a-coding-loop`)
 
 ### Fresh-session ramp-up ("why batch tasks")

@@ -46,20 +46,24 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   defp bash(command, cwd), do: %{tool_input: %{command: command}, cwd: cwd}
 
   for command <- ["git commit -m x", "git add -A && git commit -qm x", "git -c a=b commit"] do
-    test "`#{command}` blocks on a failing precommit with its report", ctx do
+    test "`#{command}` blocks on a failing guard with its report", ctx do
       assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
       assert output =~ "lib/broken.ex: fix: run mix format"
-      assert File.read!(ctx.log) == "precommit\n"
+      assert File.read!(ctx.log) == "gatehouse.step readonly\n"
     end
   end
 
-  test "a commit passes when precommit does", ctx do
+  test "a commit passes when the guards do, and the rest of the gate waits for the commit",
+       ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+
+    assert File.read!(ctx.log) ==
+             "gatehouse.step readonly\ngatehouse.step test_integrity\n"
   end
 
-  test "the gate an agent's commit runs names the agent as its actor", ctx do
+  test "the guards an agent's commit runs name the agent as their actor", ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
-    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\n"
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\nagent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do

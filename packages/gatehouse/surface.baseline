@@ -15,7 +15,6 @@ test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.check/2
 test-only Gatehouse.DocRules.guard/3
 test-only Gatehouse.DocRules.recorded_count/1
-test-only Gatehouse.DocRules.rules/1
 test-only Gatehouse.Maintain.steps/0
 test-only Gatehouse.PackageSurface.check/3
 test-only Gatehouse.PackageSurface.unused/2

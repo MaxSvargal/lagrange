@@ -21,6 +21,18 @@
 
 ### Changes
 
+- The plugin's commit gate runs beside the agent (`testing/FR-1033`):
+  `precommit.sh` keeps the `readonly` and `test_integrity` guards in
+  front and refuses a commit on top of a red verdict, and the new
+  `PostToolUse` hook `background-gate.sh` runs the rest of
+  `mix gatehouse.run precommit` after the commit in a shadow worktree,
+  recording the verdict by tree hash. Nothing starts under
+  `GATEHOUSE_LOOP`.
+- `Gatehouse.OpenSpec.Renumber` renumbers a lane's draft ids the base has
+  since taken during `mix gatehouse.handback`'s trial merge, in the
+  change, the lane's tests and its contract draft, as one commit; an id
+  of a change past `draft` fails the hand-back naming both claimants
+  (`verification/FR-1031`).
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

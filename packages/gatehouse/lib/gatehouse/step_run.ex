@@ -1,6 +1,7 @@
 defmodule Gatehouse.StepRun do
   @moduledoc """
-  One gate step run alone by name: it exits 0 when it
+  One gate step run alone by name, or a shipped guard step (`readonly`,
+  `test_integrity`) that no gate lists: it exits 0 when it
   passes or only reports and 1 when it blocks, and `--format json` prints each
   finding with its file, line, message, fix and whether it blocks. A step that
   is no `Gatehouse.Check` has one finding when it fails, its failure message.
@@ -26,7 +27,7 @@ defmodule Gatehouse.StepRun do
     {name, format} = parse(argv)
     config = Config.read(root)
     steps = all_steps(config)
-    step = fetch!(steps, name)
+    step = fetch!(steps, name, root)
 
     rows =
       if format == "json",
@@ -67,13 +68,27 @@ defmodule Gatehouse.StepRun do
     end
   end
 
-  defp fetch!(steps, name) do
-    Enum.find(steps, &(&1.name == name)) ||
+  defp fetch!(steps, name, root) do
+    Enum.find(steps, &(&1.name == name)) || guard(name, root) ||
       Mix.raise(
         "gatehouse.step: no step #{inspect(name)}; the steps are " <>
           Enum.map_join(steps, ", ", & &1.name)
       )
   end
+
+  # The guards the plugin's commit hook runs before an agent's commit
+  # (`testing/FR-1033`) run as shipped when no gate lists them.
+  defp guard("readonly", root),
+    do: %{Gatehouse.Steps.step(:readonly) | run: fn _ -> Gatehouse.Readonly.run(root) end}
+
+  defp guard("test_integrity", root) do
+    %{
+      Gatehouse.Steps.step(:test_integrity)
+      | run: fn _ -> Gatehouse.SourceRules.TestIntegrity.run(root) end
+    }
+  end
+
+  defp guard(_name, _root), do: nil
 
   defp rows(step, steps, root) do
     case steps |> prerequisites(step) |> run_all() do

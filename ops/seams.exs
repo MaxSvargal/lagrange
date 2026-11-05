@@ -378,6 +378,8 @@
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/tests/lanes_test.exs" =>
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
+    "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
+      "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
@@ -435,7 +437,9 @@
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
-      "the generated-app gate graders write a sleeping test for the hygiene check to find"
+      "the generated-app gate graders write a sleeping test for the hygiene check to find",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "support_require" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
@@ -465,7 +469,9 @@
     "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
-      "the package's wait primitive, which the subprocess tests use where no event is emitted"
+      "the package's wait primitive, which the subprocess tests use where no event is emitted",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "wall_clock" => %{
     "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>
