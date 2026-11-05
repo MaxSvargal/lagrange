@@ -1,0 +1,24 @@
+## 1. Host profile
+
+- [ ] 1.1 Write `coding-loop/FR-140/S1` and `S2` first in `test/host_profile_test.exs`, then add the profile reader in `lagrange_loop`: the path from `LAGRANGE_LOOP_HOST` or the XDG default, the eight keys with their defaults, a refusal naming any other key and the file; verify S1 and S2 pass; oracle: accepting unknown keys with a warning instead of refusing passes S2 and fails S1.
+- [ ] 1.2 Write `coding-loop/FR-140/S3` first, then let `lanes`, `plan`, `weekly_tokens` and `reserve` from the profile replace the `loop:` values on that host and print the profile block in `status --json` and `status`; verify S3; oracle: reading `lanes` from `loop:` only reports lanes 3 and S3 fails on both its report and its turn count.
+
+## 2. Service unit
+
+- [ ] 2.1 Write `coding-loop/FR-141/S1` and `S2` first in `test/service_unit_test.exs` with a temporary home directory, then make `mix lagrange.loop setup` write the `launchd` plist or the `systemd` user unit from the profile, or nothing on `none`, and print the unit's path and the enabling command without running it; verify S1 and S2; oracle: adding `--detach` to the unit's command fails S1 on the command, and calling `systemctl` from `setup` fails S1 on the stub's record of service-manager calls.
+
+## 3. Thin prompts and role skills
+
+- [ ] 3.1 Write `coding-loop/FR-143/S1` and `S2` first in `test/role_prompt_test.exs`, then build every role's prompt from the field struct of design D4, with the stop rules and the escalation rule as one line each; verify S1 and S2, and that the rendered fixed text of each role is at most 25 lines; oracle: moving the closing note's instructions from the skill into the coder's fixed text fails S2 naming the first added line.
+- [ ] 3.2 Write `coding-loop/FR-144/S1` to `S3` first in `test/role_skill_test.exs` with a fixture plugin directory and a fixture worktree, then resolve skills from `.claude/skills/` and from the plugins the project settings enable, invoke plugin skills by qualified name, give the reviewer `review:` (default `lagrange-reviewer`), refuse a start with no `lagrange-lane-protocol`, and write the skill run event with source and hash; verify S1 to S3; oracle: hashing `SKILL.md` alone passes S3 only when the added line is in `SKILL.md`, so S3's fixture adds it under `references/` and fails that build.
+- [ ] 3.3 Make the runner's task commit call the shared task commit function of `give-each-loop-role-a-versioned-skill` (`coding-loop/FR-145`) with `GATEHOUSE_ACTOR=runner`; verify `coding-loop/FR-002/S4` still passes and a task commit's subject and trailers equal the function's output for the same change and task; oracle: a runner commit message built in `lagrange_loop` instead differs in the `Task:` trailer and fails the equality.
+
+## 4. Parity check
+
+- [ ] 4.1 Add under `test/support/` the stub agent CLI replaying recorded `stream-json` sessions, the stub `mix host.deploy`, and a service-manager stub that records the unit and runs its command in a temporary directory; verify a plain test runs the fixture change to a landing under each stub; oracle: a stub CLI that ignores the session's prompt cannot fail `coding-loop/FR-143/S3`, so the stub records the prompt bytes it received and the test asserts them.
+- [ ] 4.2 Write `coding-loop/FR-142/S1` to `S3` in `test/host_parity_test.exs`: the comparator over the records design D3 lists, the closed host field list, a failure naming the first differing record and field; verify S1 to S3; oracle: normalising whole run events instead of their host fields passes S2's planted `repairs` difference, so S2 fails that build.
+
+## 5. Change request and gates
+
+- [ ] 5.1 Put SCR-001 of `run-a-change-through-a-coding-loop` (a plugin's skill counts as present) to the owner and apply the decision as that SCR's template says; verify `coding-loop/FR-002/S2` and `S3` pass under the decided text; oracle: a worktree with the skill only in an enabled plugin gets the built-in text under the old reading, which `coding-loop/FR-144/S1` catches.
+- [ ] 5.2 Run `openspec validate run-the-loop-the-same-on-every-host --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`; verify each passes or reports only findings that fail on the base alone; oracle: a scenario id of this change missing from `proposed/contract.yaml` fails `mix openspec.check`.
