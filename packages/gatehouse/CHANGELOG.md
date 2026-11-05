@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix gatehouse.step` run by name reruns in the environment the project's
+  `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
+  run alone reads the same config as inside the gate.
 - `Gatehouse.Finding` has `advisory:`: such a finding never fails its step,
   so a blocking check that read no input reports `warned`
   (`Gatehouse.Finding.blocks?/2`). `SuiteChecks` reports a test tree with

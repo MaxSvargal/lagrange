@@ -622,18 +622,36 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # The environment `mix gatehouse.fix` reruns in: the one `project`'s `cli/0`
-  # prefers for `precommit` when it is not `current`, else `nil`. Run by name,
-  # the task otherwise takes `dev`, where `deps.unlock --unused` drops the
-  # locks of dependencies that only the test environment resolves.
+  # The environment a gate task run by name reruns in: the one `project`'s
+  # `cli/0` prefers for `precommit` when it is not `current`, else `nil`. Run
+  # by name, the task otherwise takes `dev`, where `deps.unlock --unused` drops
+  # the locks only the test environment resolves and config set for the test
+  # environment alone, such as a workspace's fixture product, is missing.
   @doc false
-  @spec fix_env(module() | nil, atom()) :: atom() | nil
-  def fix_env(project, current) do
+  @spec gate_env(module() | nil, atom()) :: atom() | nil
+  def gate_env(project, current) do
     declared =
       if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
         do: project.cli()[:preferred_envs][:precommit]
 
     if declared not in [nil, current], do: declared
+  end
+
+  @doc false
+  @spec in_gate_env(String.t(), [String.t()], (-> term())) :: term()
+  def in_gate_env(task, args, run) do
+    case gate_env(Mix.Project.get(), Mix.env()) do
+      nil ->
+        run.()
+
+      env ->
+        command = Enum.join(["mix", task | args], " ")
+
+        status =
+          Mix.shell().cmd(command, env: [{"MIX_ENV", to_string(env)}], stderr_to_stdout: false)
+
+        if status != 0, do: exit({:shutdown, status})
+    end
   end
 
   @doc """
