@@ -217,10 +217,17 @@ defmodule Lagrange.Engine.Roles.Base do
   defp stage_id(%Context{stage: %{id: id}}), do: id
   defp stage_id(%Context{}), do: nil
 
-  defp reask_unreadable(_context, _prompt, {:missing, _key}, _text), do: :settled
+  @doc false
+  def reask_unreadable(_context, _prompt, {:missing, _key}, _text), do: :settled
 
-  defp reask_unreadable(context, prompt, _reason, _text) do
-    note = Lagrange.Engine.Prompt.Fragment.render("fragment.reask", "text", %{}, context.profiles)
+  def reask_unreadable(context, prompt, _reason, _text) do
+    subject =
+      case Context.reply(context) do
+        :schema -> "fragment.reask.schema"
+        :text -> "fragment.reask"
+      end
+
+    note = Lagrange.Engine.Prompt.Fragment.render(subject, "text", %{}, context.profiles)
     {:reask, prompt <> "\n\n" <> String.trim_trailing(note)}
   end
 

@@ -47,6 +47,7 @@ defmodule Lagrange.Engine.Prompt.Fragment do
     "fragment.contract.schema" => %{"text" => [:person_language]},
     "fragment.language" => %{"text" => [:language, :product]},
     "fragment.reask" => %{"text" => []},
+    "fragment.reask.schema" => %{"text" => []},
     "reader.progress" => %{"text" => [:role, :phase, :body]},
     "reader.size" => %{"text" => [:pages, :body]},
     "reader.waiting" => %{"text" => [:objective, :language]}
