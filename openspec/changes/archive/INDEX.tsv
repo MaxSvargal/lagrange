@@ -85,8 +85,10 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-05	fail-a-boot-that-cannot-serve	platform	hosting	sandbox/FR-303,sandbox/FR-304				Axonn's staging tenant served "Waking up" for days.
 2026-11-05	fix-the-deploy-followups	platform	deployment,platform,testing	deployment/FR-200,deployment/FR-201,deployment/FR-211,deployment/FR-212,platform/FR-104,testing/FR-937	testing/FR-922			The last deploy round left seven small defects.
 2026-11-05	forbid-restating-lagrange-deps	platform	platform,verification	platform/FR-105	verification/FR-066			A product's `mix.exs` repeats dependencies that Lagrange's packages already declare.
+2026-11-05	make-the-upgrade-path-trustworthy	platform	platform,testing	platform/FR-130,platform/FR-131,testing/FR-1009				Three defects met every product pin bump this week, and each needed a person who knew the workaround.
 2026-11-05	quiet-the-host-unit-warnings	platform	deployment		deployment/FR-006			Axonn's staging host logs two systemd warnings at every reload and boot.
 2026-11-05	refuse-a-product-the-inventory-does-not-name	platform	deployment		deployment/FR-094			A converge with one product's inventory on a host that also serves another product replaces the shared files and stops the other product.
 2026-11-05	report-the-routing-reconciler-status	platform	hosting-routing	routing/FR-061				When the reconciler cannot write routes to the proxy, every pass logs an error and nothing else learns of it.
+2026-11-05	stop-the-gates-reporting-green	platform	testing	testing/FR-923,testing/FR-924,testing/FR-925,testing/FR-926,testing/FR-933				The gates say a thing passed when it did not.
 2026-11-05	tell-the-operator-about-host-trouble	platform	deployment,hosting	deployment/FR-219,deployment/FR-220,sandbox/FR-305				An operator learned of three kinds of host trouble only by reading logs.
 2026-11-05	watch-the-gateways-descriptors	platform	deployment	deployment/FR-213				On 2026-11-03 `ex-sandbox-gateway.service` leaked one descriptor per forward.
