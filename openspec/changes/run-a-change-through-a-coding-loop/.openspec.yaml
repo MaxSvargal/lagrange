@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-04
-status: draft
+status: approved
 level: platform
 depends_on: [park-a-flow-on-a-spent-bound, split-the-flow-runtime-from-agent-words, grade-what-an-agent-changed, prepare-the-checkout-a-session-opens]
 blast_radius: coupled

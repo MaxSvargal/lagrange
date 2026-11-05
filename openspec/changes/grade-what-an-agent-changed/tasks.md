@@ -35,3 +35,8 @@
 
 - [x] 4.1 Run `mix precommit` and `openspec validate grade-what-an-agent-changed --strict`.
   Both pass after merging `main` (e1bf5900); `readonly`, `task_ledger` and the `source_rules` test integrity rule run in `precommit`.
+
+## 5. Owner answer
+
+- [ ] 5.1 (attended) The owner answers `scr/001-a-fresh-branch-at-the-base-skips-its-first-commit.md` (accept the proposed text of `verification/FR-1003`, or keep it); a spec edit follows the answer as its own task, since `openspec/specs/**` is read-only to agents. Verify: the SCR records the decision and date, and `verification/FR-1003/S5` passes under the text chosen; oracle: a `Gatehouse.Base.skip/2` that skips a named branch at the base commit fails S5.
+  Deferred: a person decides; the code follows the proposed text until then (design.md, `Gatehouse.Base.skip/2`).

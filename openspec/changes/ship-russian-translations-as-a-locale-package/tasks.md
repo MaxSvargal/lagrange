@@ -4,6 +4,8 @@
 - [ ] 1.2 Add the engine's Gettext backend and `prompt` domain, and render `reader.progress`'s example lists from it (design D4); verify `engine/FR-590/S1` and `S2`; oracle: leaving the msgid in place of an empty list fails S2.
 - [ ] 1.3 Add the locale check task to gatehouse (design D3); verify `platform/FR-211/S1` and `S2`; oracle: comparing against the current tree instead of the dependency's templates passes S2.
 
+- [ ] 1.4 Offer only served languages in `LagrangeWeb.LocaleHook` and label them through D1's fallback (design D6); verify `platform/FR-210/S4` and `S5` in `packages/lagrange_web_kit/test/lagrange_web/locale_package_test.exs` with a fixture locale backend and no `ru` catalogue in the kernel; oracle: keeping `Locale.values/0` in the picker fails S5, and a label read from the kernel's own backend only renders "Russian" and fails S4.
+
 ## 2. The locale package
 
 - [ ] 2.1 (attended) Create the `lagrange_locale_ru` repository from the current `ru` catalogues of web kit, kernel, billing and hosting and the Russian examples of `reader.progress.md`; run the locale check.

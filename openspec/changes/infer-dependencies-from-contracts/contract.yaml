@@ -28,3 +28,12 @@ scenarios:
   - id: verification/FR-1025/S1
     test: test/gatehouse/open_spec/locks_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1032/S1
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1032/S2
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1032/S3
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
