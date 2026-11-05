@@ -1,0 +1,46 @@
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: lagrange-lima
+provisioner:
+  name: ansible
+  config_options:
+    defaults:
+      roles_path: ${LAGRANGE_ROLES_PATH}
+  inventory:
+    hosts:
+      all:
+        hosts:
+          lagrange-lima:
+            lagrange_product: "{{ lookup('env', 'LAGRANGE_PRODUCT') }}"
+            lagrange_secrets_dir: /etc/{{ lagrange_product }}/secrets
+            lagrange_db_socket: /var/run/postgresql
+            lagrange_tenant_pool_port: 5433
+            lagrange_provisioner_secret: "{{ lagrange_secrets_dir }}/tenant_provisioner.password"
+            lagrange_wireguard_enabled: false
+            lagrange_pgb_max_client_conn: 100
+            lagrange_pgb_default_pool_size: 5
+            lagrange_pgb_max_db_connections: 20
+            lagrange_molecule_provisioner_value: molecule-provisioner-0123456789ab
+            lagrange_molecule_lookup_value: molecule-lookup-0123456789abcdef
+            lagrange_molecule_sandbox_role: sandbox_molecule
+            lagrange_molecule_sandbox_value: molecule-sandbox-0123456789abcd
+            ansible_connection: ssh
+            ansible_host: 127.0.0.1
+            ansible_port: "{{ lookup('env', 'LIMA_SSH_PORT') }}"
+            ansible_user: "{{ lookup('env', 'LIMA_SSH_USER') }}"
+            ansible_ssh_private_key_file: "{{ lookup('env', 'LIMA_SSH_KEY') }}"
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - prepare
+    - converge
+    - idempotence
+    - verify

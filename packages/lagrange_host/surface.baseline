@@ -4,7 +4,6 @@ own-package LagrangeHost.Deploy.log_path/3
 own-package LagrangeHost.Deploy.tee/4
 own-package LagrangeHost.Inventory.resolve/3
 own-package LagrangeHost.Logs.command/3
-own-package LagrangeHost.Molecule.run/4
 own-package LagrangeHost.Rehearse.fixture/1
 own-package LagrangeHost.Rehearse.run/2
 own-package LagrangeHost.Remote.run/5
