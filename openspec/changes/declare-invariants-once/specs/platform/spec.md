@@ -45,7 +45,7 @@ invariant.
 - **WHEN** a product declares a reporting invariant and configures no sink
 - **THEN** the boot stops naming the invariant
 
-### Requirement: `platform/FR-212` — a reconciliation finds what the transaction missed
+### Requirement: `platform/FR-214` — a reconciliation finds what the transaction missed
 
 A reconciliation sweep SHALL read, per tenant, every row of `on` for each
 declared invariant that is not `:off` for that tenant, and every position
@@ -54,7 +54,7 @@ runs over unchanged data SHALL hand the sink the same issues, each keyed by
 invariant and row, so the sink can keep one open issue per key. The sweep
 SHALL run on the platform sweeps queue.
 
-#### Scenario: a row broken outside the action path is found {#platform/FR-212/S1}
+#### Scenario: a row broken outside the action path is found {#platform/FR-214/S1}
 - **GIVEN** a grant set to -5 by a direct write that bypassed the action
 - **WHEN** the reconciliation runs for that tenant
 - **THEN** the sink receives one issue naming the grant, and a second run hands the same key again

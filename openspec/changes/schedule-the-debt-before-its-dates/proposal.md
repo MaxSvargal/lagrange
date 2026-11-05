@@ -50,12 +50,12 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1050` and `testing/FR-1051`.
+- `testing`: adds `testing/FR-1060` and `testing/FR-1061`.
 
 ## Impact
 
-- The app gatehouse, whose suite holds the tests of `testing/FR-1050`
-  and `testing/FR-1051`: `Gatehouse.Bookkeeping.Debt` (the two new
+- The app gatehouse, whose suite holds the tests of `testing/FR-1060`
+  and `testing/FR-1061`: `Gatehouse.Bookkeeping.Debt` (the two new
   findings) and `Gatehouse.Bookkeeping` (the `warn_days:` and `cliff:`
   defaults).
 - `ops/baselines/unlinked_scenarios.baseline`,
