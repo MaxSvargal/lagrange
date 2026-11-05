@@ -129,3 +129,81 @@ push.
 
 None that change the specs; the proposal's Q1 to Q4 carry recommended
 answers.
+
+
+## Implementation decisions
+
+Taken while applying the change, without a question to the person.
+
+- I1 (D3) A branch's change folders are extracted with `git archive`
+  into a temporary directory, not read with `git cat-file --batch`:
+  `PersonQueue.items/2` then reads files as it does on a checkout,
+  through its `scope:`, `settings:` and `applied?:` options, and no
+  source behaviour is needed. A patch is checked against a temporary
+  index of the tree (`GIT_INDEX_FILE`, `git apply --cached --reverse
+  --check`), so no index, ref or worktree file changes.
+- I2 (D3) The cache key is the tree hash and a digest of the compiled
+  reader modules, which changes with the code where a package version
+  might not.
+- I3 Ownership and deadline items describe the repository, not a
+  change; they are read from the checkout and carry its branch name.
+- I4 (D3) Branch globs come from `.gatehouse.exs` `lanes: [branches:]`
+  (default `lane/*` and `loop/*`), read leniently because
+  `start-and-hand-back-a-lane-by-command` adds other `lanes:` keys.
+  `Gatehouse.OpenSpec.PersonBranches` keeps the private branch read
+  until `Gatehouse.Branches` lands.
+- I5 (D4) The `answered on <lane>, not landed` note is set only when
+  the lane's tree holds the item's anchor file, so a lane cut before
+  the item existed does not claim to have answered it.
+- I6 A person file's reason is the text of the task whose marker names
+  it; `Recommended: none` counts as no recommendation, so the item is
+  listed under `needs a recommendation`.
+- I7 The text listing compacts a branch list longer than four to the
+  first three and a count.
+- I8 (FR-1120) A folded item takes the most severe radius of itself and
+  the items it covers.
+- I9 (FR-1121) The `scr status` and `person files` checks land advisory,
+  per the Migration Plan; task 5.3 turns them failing after the
+  migration runs on `main`.
+- I10 (FR-1121) The queue's SCR command is `mix gatehouse.needs_person
+  --accept <path>`, which sets `Status: accepted` and writes or fills
+  the decision section; an SCR whose status maps to one of the four
+  words is open only when it is `proposed`, and one without a known word
+  falls back to the earlier `Decision:` rule.
+- I11 (FR-1122) `--write` refuses while the changes folder holds
+  uncommitted edits, then commits each change's edits by explicit paths.
+  A moved patch's manifest gains `Recommended: none` and the change's
+  `Blast-radius:` when they are missing, so the check passes after the
+  move. A `## Decision` section without a `Status:` line is read like
+  `decided`; its first word `rejected` maps to `rejected`.
+- I12 (FR-1122) On a ticked task, a legacy prefix or heading marker that
+  names no file is dropped, since the task is done; a `Needs-person:`
+  note and a `{person:` marker naming no file always become a person
+  file, since D2 reads them as a person part still open. A new action
+  carries the task's own `Recommended:` and `Command:` notes when it has
+  them, and otherwise `Recommended: none` and a `Command:` that says to
+  add the `Done:` line by hand.
+- I13 `Gatehouse.OpenSpec.Escalation` reads patch targets under
+  `person/` and `patches/` as well as at the change folder's top, so a
+  moved principles or settings patch still keeps the approval with the
+  person.
+- I14 Tasks 5.2 and 5.3 stay open in this lane: the lead's brief
+  forbids a migration run that rewrites the other changes on this
+  branch, so `--migrate` ships with tests on fixtures, and the run on
+  `main` and the switch to failing are handed back as person items with
+  the dry-run listing. 5.3 depends on 5.2, since the checks would fail
+  `main` before the migration.
+- I15 Tasks 1.2, 2.1 and 2.2 share one `mix precommit` run and one
+  commit, because the queue reader of 1.2 and the branch reader of 2.x
+  change the same module and another session ran heavy gates on the
+  same machine; every later task has its own run and commit.
+- I16 The migration tests date their fixture decisions far from the
+  current date, so a decision dated by the clock instead of by its text
+  cannot pass by coincidence.
+- I17 The listing and the question live in `PersonQueue.Render`, and the
+  migration in `PersonMigration` with `PersonMigration.Scr` and
+  `PersonMigration.Tasks`, so every module of the package stays under
+  the complexity ceilings it had before this change.
+- I18 (D3) The tree cache key digests every module whose code shapes an
+  item, `ScrStatus`, `Tree` and `Metadata` included, so a change to the
+  status reading cannot serve stale items.

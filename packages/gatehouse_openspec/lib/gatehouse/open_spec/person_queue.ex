@@ -12,10 +12,9 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   covers, blast_radius, branches}` (`verification/FR-1120`): the radius is
   a person file's `Blast-radius:`, an SCR's `## Blast radius` first word,
   or the change's `blast_radius:` for an approval or a task, and `coupled`
-  when the source names none. The id is a hash of the type and the anchor, so it holds while
-  the anchor stays. An SCR or patch with `Covers: <anchor>` lines absorbs
-  the items at those anchors: it is listed once, under their type when they
-  share one, and names their ids in `covers`.
+  when the source names none. The id hashes the type and the anchor. An
+  item with `Covers: <anchor>` lines absorbs the items at those anchors and
+  names their ids in `covers`. `PersonQueue.Render` prints the items.
   """
   @moduledoc tier: :internal
 
@@ -23,7 +22,6 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
 
   @types ~w(approve scr protected-edit external-action ownership deadline)
   @radii ~w(critical coupled contained)
-  @reply ~s|Reply "all as recommended", or give the numbers you answer differently.|
   @protected ~r{\.gatehouse\.exs|\.githooks/|openspec/specs/|(?<!proposed/)contract\.yaml|principles\.md|openspec/config\.yaml}
   @attended ~r/^(\(attended|attended\b|\{person:)/i
   @decided ~r/^(Decision:\s*\S|Status:\s*(accepted|rejected|withdrawn|superseded|applied)\b)/im
@@ -77,7 +75,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   def sort(items) do
     Enum.sort_by(
       items,
-      &{Enum.find_index(@types, fn t -> t == &1.type end), &1.due || "~", &1.anchor}
+      &{type_rank(&1.type), &1.due || "~", &1.anchor}
     )
   end
 
@@ -141,10 +139,9 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
         path <- wildcard(root, Path.join(changes, pattern)),
         not applied?.(path) do
       text = read(root, path)
-      targets = lines(text, ~r/^\+\+\+ b\/(\S+)/m) |> Enum.uniq() |> Enum.join(", ")
 
       item("protected-edit", path,
-        reason: "a patch to #{targets} waits for a person",
+        reason: person_reason(:patch, text),
         recommendation: recommended(text),
         command: "git apply #{path}",
         covers: lines(text, ~r/^Covers:\s*(\S+)/m),
@@ -277,10 +274,9 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
 
   defp fold(items) do
     by_anchor = Map.new(items, &{&1.anchor, &1})
-    covering = for item <- items, item.covers != [], do: item
 
     covered =
-      for item <- covering,
+      for item <- items,
           anchor <- item.covers,
           Map.has_key?(by_anchor, anchor),
           into: MapSet.new(),
@@ -288,33 +284,34 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
 
     for item <- items, not MapSet.member?(covered, item.anchor) do
       case for(anchor <- item.covers, held = by_anchor[anchor], do: held) do
-        [] ->
-          %{item | covers: []}
-
-        held ->
-          type =
-            case Enum.uniq(Enum.map(held, & &1.type)) do
-              [type] -> type
-              _ -> item.type
-            end
-
-          due =
-            held
-            |> Enum.map(& &1.due)
-            |> Enum.reject(&is_nil/1)
-            |> Enum.concat(List.wrap(item.due))
-            |> Enum.min(fn -> nil end)
-
-          %{
-            item
-            | type: type,
-              id: id(type, item.anchor),
-              due: due,
-              covers: Enum.map(held, & &1.id),
-              blast_radius: Enum.min_by([item | held], &radius_rank(&1.blast_radius)).blast_radius
-          }
+        [] -> %{item | covers: []}
+        held -> absorb(item, held)
       end
     end
+  end
+
+  defp absorb(item, held) do
+    type =
+      case Enum.uniq(Enum.map(held, & &1.type)) do
+        [type] -> type
+        _ -> item.type
+      end
+
+    due =
+      held
+      |> Enum.map(& &1.due)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.concat(List.wrap(item.due))
+      |> Enum.min(fn -> nil end)
+
+    %{
+      item
+      | type: type,
+        id: id(type, item.anchor),
+        due: due,
+        covers: Enum.map(held, & &1.id),
+        blast_radius: Enum.min_by([item | held], &radius_rank(&1.blast_radius)).blast_radius
+    }
   end
 
   defp item(type, anchor, fields) do
@@ -339,7 +336,17 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     if word in @radii, do: word, else: "coupled"
   end
 
-  defp radius_rank(radius), do: Enum.find_index(@radii, &(&1 == radius)) || 1
+  @doc "The blast radii, most severe first."
+  @spec radii() :: [String.t()]
+  def radii, do: @radii
+
+  @doc "The place of `radius` in `radii/0`, `coupled` for an unknown one."
+  @spec radius_rank(String.t()) :: non_neg_integer()
+  def radius_rank(radius), do: Enum.find_index(@radii, &(&1 == radius)) || 1
+
+  @doc "The place of `type` in the listing order of the item types."
+  @spec type_rank(String.t()) :: non_neg_integer() | nil
+  def type_rank(type), do: Enum.find_index(@types, &(&1 == type))
 
   defp id(type, anchor),
     do:
@@ -350,9 +357,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   defp recommended(nil), do: nil
   defp recommended(text), do: line(text, ~r/^\s*(?:[-*]\s+)?\**Recommended:\**\s*(.+)$/m)
 
-  defp title(text) do
-    (line(text, ~r/^#\s+(.+)$/m) || "an SCR without a title") |> shorten()
-  end
+  defp title(text), do: shorten(line(text, ~r/^#\s+(.+)$/m) || "an SCR without a title")
 
   defp line(text, regex) do
     case Regex.run(regex, text) do
@@ -389,87 +394,5 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
       {listing, 0} -> listing |> String.split(<<0>>, trim: true) |> Enum.sort()
       _ -> []
     end
-  end
-
-  @doc "`items` as text grouped by type, or as JSON."
-  @spec render([item()], :text | :json) :: String.t()
-  def render(items, :json), do: JSON.encode!(%{items: items})
-
-  def render([], :text), do: "no person items"
-
-  def render(items, :text) do
-    {asked, unasked} = Enum.split_with(items, & &1.recommendation)
-
-    unasked_group =
-      if unasked == [],
-        do: [],
-        else: [
-          "needs a recommendation (#{length(unasked)})\n" <>
-            Enum.map_join(unasked, "\n", &render_item/1)
-        ]
-
-    asked
-    |> Enum.group_by(& &1.type)
-    |> Enum.sort_by(fn {type, _} -> Enum.find_index(@types, &(&1 == type)) end)
-    |> Enum.map(fn {type, list} ->
-      "#{type} (#{length(list)})\n" <> Enum.map_join(list, "\n", &render_item/1)
-    end)
-    |> then(&Enum.join(unasked_group ++ &1, "\n\n"))
-  end
-
-  @doc """
-  `items` as one question (`verification/FR-1120`): a line counting the
-  items per blast radius and those still needing a recommendation, each
-  recommended item numbered, critical first and then by due date, and the
-  reply line. An item with no recommendation is counted, not asked.
-  """
-  @spec question([item()]) :: String.t()
-  def question(items) do
-    {asked, unasked} = Enum.split_with(items, & &1.recommendation)
-
-    asked =
-      Enum.sort_by(
-        asked,
-        &{radius_rank(&1.blast_radius), &1.due || "~",
-         Enum.find_index(@types, fn t -> t == &1.type end), &1.anchor}
-      )
-
-    counts = Enum.frequencies_by(asked, & &1.blast_radius)
-
-    head =
-      "#{length(asked)} #{if length(asked) == 1, do: "decision", else: "decisions"}: " <>
-        Enum.map_join(@radii, ", ", &"#{Map.get(counts, &1, 0)} #{&1}") <>
-        case length(unasked) do
-          0 -> ""
-          1 -> "; 1 needs a recommendation first"
-          n -> "; #{n} need a recommendation first"
-        end
-
-    numbered =
-      for {item, n} <- Enum.with_index(asked, 1),
-          do:
-            "#{n}. [#{item.blast_radius}] #{item.reason} - recommended: #{item.recommendation} (#{item.id})"
-
-    Enum.join([head | numbered] ++ if(asked == [], do: [], else: [@reply]), "\n")
-  end
-
-  defp branches(names) when length(names) > 4,
-    do: "#{names |> Enum.take(3) |> Enum.join(", ")} and #{length(names) - 3} more"
-
-  defp branches(names), do: Enum.join(names, ", ")
-
-  defp render_item(item) do
-    [
-      "  #{item.id}  [#{item.blast_radius}] #{item.anchor}",
-      item.recommendation && "    recommended: #{item.recommendation}",
-      "    why: #{item.reason}",
-      item.due && "    due: #{item.due}",
-      item.covers != [] && "    covers: #{Enum.join(item.covers, ", ")}",
-      Map.get(item, :branches, []) != [] && "    on: #{branches(item.branches)}",
-      Map.get(item, :note) && "    note: #{item.note}",
-      "    run: #{item.command || "none in this repository; tick the task when done"}"
-    ]
-    |> Enum.filter(&is_binary/1)
-    |> Enum.join("\n")
   end
 end

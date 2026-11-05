@@ -83,7 +83,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert first.id =~ ~r/\A[0-9a-f]{8}\z/
 
     [decoded] =
-      root |> items() |> PersonQueue.render(:json) |> JSON.decode!() |> Map.fetch!("items")
+      root |> items() |> PersonQueue.Render.render(:json) |> JSON.decode!() |> Map.fetch!("items")
 
     assert Map.keys(decoded) |> Enum.sort() ==
              ~w(anchor blast_radius branches command covers due id reason recommendation type)

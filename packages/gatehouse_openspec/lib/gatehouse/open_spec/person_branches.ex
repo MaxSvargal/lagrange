@@ -5,12 +5,14 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
   objects: its change folders are extracted to a temporary directory and a
   patch is checked against a temporary index of the tree, so no ref, index
   or worktree file changes. The items of a tree are cached under the common
-  git directory by tree hash and code version. Ownership and deadline items
-  describe the repository rather than a change and come from the checkout.
+  git directory by tree hash and code version. An item takes its fields
+  from the base, else from the newest branch holding it, and notes a lane
+  that answered it without landing. Ownership and deadline items describe
+  the repository rather than a change and come from the checkout.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.PersonQueue
+  alias Gatehouse.OpenSpec.{Escalation, Metadata, PersonFiles, PersonQueue, ScrStatus, Tree}
 
   @default_branches ["lane/*", "loop/*"]
 
@@ -81,9 +83,6 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
     end
   end
 
-  # One entry per item id: the trees where it is open, base first, its
-  # fields from the base or else from the newest branch holding it, and a
-  # note when a lane that has not landed holds the anchor answered.
   defp merge(read) do
     open =
       for {name, branch, %{items: items}} <- read,
@@ -159,20 +158,7 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
         |> Enum.reject(&String.starts_with?(&1, Path.join(changes, "archive/")))
 
       extract(root, tree, files, dir)
-      index = Path.join(dir, ".gatehouse-index")
-      env = [{"GIT_INDEX_FILE", index}]
-      {_, 0} = System.cmd("git", ["read-tree", tree], cd: root, env: env, stderr_to_stdout: true)
-
-      applied? = fn path ->
-        match?(
-          {_, 0},
-          System.cmd("git", ~w(apply --cached --reverse --check) ++ [Path.join(dir, path)],
-            cd: root,
-            env: env,
-            stderr_to_stdout: true
-          )
-        )
-      end
+      applied? = applied_in(root, tree, dir)
 
       %{
         items: PersonQueue.items(dir, scope: :changes, settings: settings, applied?: applied?),
@@ -180,6 +166,16 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
       }
     after
       File.rm_rf!(dir)
+    end
+  end
+
+  defp applied_in(root, tree, dir) do
+    env = [{"GIT_INDEX_FILE", Path.join(dir, ".gatehouse-index")}]
+    {_, 0} = System.cmd("git", ["read-tree", tree], cd: root, env: env, stderr_to_stdout: true)
+
+    fn path ->
+      args = ~w(apply --cached --reverse --check) ++ [Path.join(dir, path)]
+      match?({_, 0}, System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true))
     end
   end
 
@@ -207,7 +203,7 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
   defp cache_path(root, tree) do
     with {:ok, dir} <- git(root, ~w(rev-parse --git-common-dir)) do
       version =
-        [PersonQueue, Gatehouse.OpenSpec.PersonFiles, Gatehouse.OpenSpec.Escalation, __MODULE__]
+        [PersonQueue, PersonFiles, Escalation, ScrStatus, Tree, Metadata, __MODULE__]
         |> Enum.map(& &1.module_info(:md5))
         |> :erlang.md5()
         |> Base.encode16(case: :lower)

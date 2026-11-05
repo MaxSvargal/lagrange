@@ -2,33 +2,32 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
   use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Lists every decision that waits on the person, on the base and the unlanded lanes"
   @moduledoc """
-  Prints the open person items of the base and of every unlanded branch
-  matching `lanes: [branches:]` (`lane/*` and `loop/*`), each once with the
-  branches where it is open (`verification/FR-1119`). The branches are
-  read from git objects; nothing is checked out or written. `--here` reads
-  the checkout's working tree only. `--within DAYS` (90) bounds the debt
-  rows listed as a deadline. `--question` prints the items as one numbered
-  question, critical first (`verification/FR-1120`). It exits 0 whatever
-  it lists. `--accept PATH` answers an SCR as recommended: `Status:
-  accepted` and a decision section by `person` on the day
-  (`verification/FR-1121`).
+  Prints the person items of the base and of the unlanded branches
+  matching `lanes: [branches:]`, each once with the branches holding it,
+  read from git objects (`verification/FR-1119`); it exits 0 whatever it
+  lists. `--here` reads the checkout only, `--within DAYS` (90) bounds the
+  deadlines, `--question` asks the items as one question
+  (`verification/FR-1120`), `--accept PATH` answers an SCR as recommended
+  (`verification/FR-1121`), and `--migrate [--write]` lists or makes the
+  move to person files and SCR statuses (`verification/FR-1122`).
 
-      mix gatehouse.needs_person
-      mix gatehouse.needs_person --json
-      mix gatehouse.needs_person --here
-      mix gatehouse.needs_person --question
+      mix gatehouse.needs_person [--json | --here | --question]
       mix gatehouse.needs_person --accept openspec/changes/<id>/scr/001-x.md
+      mix gatehouse.needs_person --migrate [--write]
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{PersonBranches, PersonQueue, ScrStatus}
+  alias Gatehouse.OpenSpec.{PersonBranches, PersonMigration, PersonQueue, ScrStatus}
+  alias Gatehouse.OpenSpec.PersonQueue.Render
 
   @switches [
     json: :boolean,
     here: :boolean,
     question: :boolean,
     within: :integer,
-    accept: :string
+    accept: :string,
+    migrate: :boolean,
+    write: :boolean
   ]
 
   @impl Mix.Task
@@ -44,9 +43,29 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
   def output(root, args, opts \\ []) do
     {flags, _rest} = OptionParser.parse!(args, strict: @switches)
 
-    if flags[:accept],
-      do: accept(root, flags[:accept], Keyword.get_lazy(opts, :today, &Date.utc_today/0)),
-      else: list(root, flags, Keyword.put_new(opts, :within, flags[:within] || 90))
+    cond do
+      flags[:accept] ->
+        accept(root, flags[:accept], Keyword.get_lazy(opts, :today, &Date.utc_today/0))
+
+      flags[:migrate] ->
+        migrate(root, flags[:write])
+
+      true ->
+        list(root, flags, Keyword.put_new(opts, :within, flags[:within] || 90))
+    end
+  end
+
+  defp migrate(root, write?) do
+    plans = PersonMigration.plan(root)
+    listing = PersonMigration.render(plans)
+
+    with true <- write? == true and plans != [],
+         :ok <- PersonMigration.write(root, plans) do
+      listing
+    else
+      false -> listing
+      {:error, message} -> {:error, message}
+    end
   end
 
   defp list(root, flags, opts) do
@@ -54,9 +73,9 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
       if flags[:here], do: PersonQueue.items(root, opts), else: PersonBranches.items(root, opts)
 
     cond do
-      flags[:question] -> PersonQueue.question(items)
-      flags[:json] -> PersonQueue.render(items, :json)
-      true -> PersonQueue.render(items, :text)
+      flags[:question] -> Render.question(items)
+      flags[:json] -> Render.render(items, :json)
+      true -> Render.render(items, :text)
     end
   end
 

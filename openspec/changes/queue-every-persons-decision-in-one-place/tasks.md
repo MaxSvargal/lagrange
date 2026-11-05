@@ -35,7 +35,7 @@
 
 ## 5. The migration
 
-- [ ] 5.1 Write `verification/FR-1122/S1` to `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_migrate_test.exs` over a fixture copied from the shapes on `main` (each status form, a top-level patch, a `patches/` patch named by a `Needs-person:` line); red on `main`. Then add `--migrate` and `--write`. Verify S1 to S5. Oracle: after the second run `git status --porcelain` is empty; a numbering that depends on the run's order renumbers on the second run and fails S5.
+- [x] 5.1 Write `verification/FR-1122/S1` to `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_migrate_test.exs` over a fixture copied from the shapes on `main` (each status form, a top-level patch, a `patches/` patch named by a `Needs-person:` line); red on `main`. Then add `--migrate` and `--write`. Verify S1 to S5. Oracle: after the second run `git status --porcelain` is empty; a numbering that depends on the run's order renumbers on the second run and fails S5.
   Fault-injection: moves use `File.rename` instead of `git mv`, and then the decision's date is taken from the file's mtime.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_migrate_test.exs`.
 - [ ] 5.2 Run `mix gatehouse.needs_person --migrate --write` on `main`, one commit per change, and list every SCR the run marks `needs a person` in the hand-back. Verify `mix openspec.check` reports no `person files` or `scr status` finding.
