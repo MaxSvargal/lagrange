@@ -17,17 +17,20 @@
   Rows: x, cap, ghost, nrouting, nshop, nbilling, tbilling, orders, shop, kernel, platform, verification and studio-design fell to 0; studio 96 to 47, routing 107 to 18, design 20 to 15, deployment 41 to 40, testing 3 to 2, agents 703 to 699 (design D5, D6).
 - [ ] 2.2 Pay down the `agents` row (703) by design D3, one package per session, starting with `packages/lagrange_engine`. Lower the row after each package. Verify that the row falls by the count paid and that `mix openspec.check` passes. Oracle: re-citing to any living id passes the count, so each re-cite names the requirement whose text describes the cited line, and a reviewer can check it from the diff.
 - [ ] 2.3 Pay down `sandbox` (119), `routing` (107) and `studio` (96, with `studio-design`) by design D3, one namespace per session. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2.
+  Deferred: paused by the orchestrator; the studio and studio-design ids move when split-the-core-from-the-agent-studio lands (studio-design is already 0 after 2.1).
 - [ ] 2.4 Pay down `deployment` (41), `design` (20), `shop` (9), `api` (8), `assets` (7), `agents-runs`, `kernel`, `testing`, `verification` and `platform` by design D3. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2. Dropping a citation from a moduledoc that is the only place a behaviour is named loses it, so such a case is adopted instead.
 
 ## 3. Compile-connected edges
 
 - [ ] 3.1 Cut or record the kernel's seven new edges (`ActorPersister -> User`, five resources `-> Checks.ProductAllows`, `Outbox -> Outbox.SignalReceipt`) by design D4, and the gen edge `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan`. Verify that `mix gatehouse.compile_connected` reports neither package. Oracle: re-recording every edge without trying to cut it empties the report too, so each kept row names the DSL that forces it.
 - [ ] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
+  Deferred: paused by the orchestrator; the web_kit shell edges move when split-the-core-from-the-agent-studio lands.
 - [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
 
 ## 4. Agent docs
 
 - [ ] 4.1 Bring `codemap.md`, `conventions.md`, `gates.md`, `testing-fixtures.md`, `testing-practices.md`, `testing.md`, `testing-evidence.md` and `testing-tiers.md` under their rows in `docs/agents/bytes.ceiling`. Cut restated rules and move long forms behind a pointer. Verify that `mix docs.rules` reports none of them. Oracle: raising a row with `--reset` empties the report without cutting a byte, so the rows must not rise in the diff.
+  Deferred: paused by the orchestrator; tighten-ratchets-and-produce-derived-files may take the codemap.md and gates.md tables out of git.
 
 ## 5. Gates
 
