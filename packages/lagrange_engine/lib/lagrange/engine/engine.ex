@@ -70,6 +70,12 @@ defmodule Lagrange.Engine do
       define(:wait_run, action: :wait)
       define(:wake_run, action: :wake)
       define(:list_child_runs, action: :children, args: [:run_id])
+
+      define(:list_runs_for_subject,
+        action: :for_subject,
+        args: [:subject_resource, :subject_id]
+      )
+
       define(:get_run, action: :read, get_by: [:id])
       define(:list_runs, action: :read)
       define(:list_active_runs, action: :active)

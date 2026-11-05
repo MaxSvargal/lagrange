@@ -25,8 +25,9 @@
 - [x] 3.2 Read the subject once with the caller's scope at admission and refuse a record the scope cannot read with a reason naming it; verify `engine/FR-557/S2`; oracle: reading the subject with `authorize?: false` admits S2's other-tenant record.
   Fault-injection: `SetSubject` read the subject with `authorize?: false`.
   Caught-by: `test/lagrange/engine/flow/run_subject_test.exs` S2 (3 of 4 passed).
-- [ ] 3.3 Add the `:for_subject` read and `Flow.runs_for/2`, newest first, and carry the subject on run events and PubSub payloads; verify `engine/FR-557/S1`; oracle: sorting by `id` ascending answers S1's older run first when a second run of the subject exists.
-  Deferred: time.
+- [x] 3.3 Add the `:for_subject` read and `Flow.runs_for/2`, newest first, and carry the subject on run events and PubSub payloads; verify `engine/FR-557/S1`; oracle: sorting by `id` ascending answers S1's older run first when a second run of the subject exists.
+  Fault-injection: `:for_subject` sorted by `id` ascending.
+  Caught-by: `test/lagrange/engine/flow/run_subject_test.exs` S1 (4 of 5 passed).
 
 ## 4. Deadline as a moment
 

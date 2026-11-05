@@ -46,6 +46,15 @@ defmodule Lagrange.Engine.Flow do
     end
   end
 
+  @doc """
+  The runs admitted for `{resource, primary_key}` that the caller's `scope:`
+  can read, newest first (`engine/FR-557`).
+  """
+  @spec runs_for({module(), term()}, keyword()) ::
+          {:ok, [Lagrange.Engine.Run.t()]} | {:error, term()}
+  def runs_for({resource, id}, opts) when is_atom(resource),
+    do: Lagrange.Engine.list_runs_for_subject(inspect(resource), to_string(id), opts)
+
   defp open_gates(run_id, opts) do
     Lagrange.Engine.Gate
     |> Ash.Query.for_read(:open_for_run, %{run_id: run_id}, Keyword.take(opts, [:scope]))

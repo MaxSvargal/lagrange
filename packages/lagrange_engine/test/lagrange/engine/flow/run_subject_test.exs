@@ -1,5 +1,7 @@
 defmodule Lagrange.Engine.Flow.RunSubjectTest do
   @moduledoc "`engine/FR-557`: a run names the record it is for."
+  # protects: engine/FR-557/S1 - runs_for/2 answers a record's runs,
+  # newest first, and the run's events carry the subject.
   # protects: engine/FR-557/S2 - a subject the caller's scope cannot read
   # refuses admission with a reason naming it, and records no run.
   # guards: engine/FR-557 - admission stores the subject as a resource name
@@ -61,5 +63,35 @@ defmodule Lagrange.Engine.Flow.RunSubjectTest do
              Runner.start(AskFlows.Write, %{"topic" => "cats"}, scope: scope, subject: {Run, id})
 
     assert Exception.message(error) =~ "Lagrange.Engine.Run #{id}"
+  end
+
+  @tag scenario: "engine/FR-557/S1"
+  test "a record finds its run", %{scope: scope} do
+    %Run{id: id} = record(scope)
+
+    {:ok, older} =
+      Runner.start(AskFlows.Write, %{"topic" => "a"}, scope: scope, subject: {Run, id})
+
+    {:ok, newer} =
+      Runner.start(AskFlows.Write, %{"topic" => "b"}, scope: scope, subject: {Run, id})
+
+    {:ok, _other} = Runner.start(AskFlows.Write, %{"topic" => "c"}, scope: scope)
+
+    assert {:ok, runs} = Lagrange.Engine.Flow.runs_for({Run, id}, scope: scope)
+    assert Enum.map(runs, & &1.id) == [newer.id, older.id]
+
+    Test.settle(newer, scope)
+
+    events =
+      Lagrange.Engine.RunEvent
+      |> Ash.Query.for_read(:for_run, %{run_id: newer.id})
+      |> Ash.read!(authorize?: false)
+
+    assert events != []
+
+    assert Enum.all?(events, fn event ->
+             {event.payload["subject_resource"], event.payload["subject_id"]} ==
+               {"Lagrange.Engine.Run", id}
+           end)
   end
 end

@@ -3,8 +3,10 @@ defmodule Lagrange.Engine.RunEvent.Changes.FlowWords do
   Names the step on every event of a flow run (`engine/FR-563`): `step`,
   and `stage` and `role` with the same name until the release the engine
   `CHANGELOG.md` names, taken from the event's stage or else the run's
-  current step. A key the emitter set is kept. Payload keys follow the
-  emitter's: atoms when it wrote atoms, strings otherwise.
+  current step. A run admitted for a record names it too, as
+  `subject_resource` and `subject_id` (`engine/FR-557`). A key the emitter
+  set is kept. Payload keys follow the emitter's: atoms when it wrote
+  atoms, strings otherwise.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
@@ -23,7 +25,7 @@ defmodule Lagrange.Engine.RunEvent.Changes.FlowWords do
     end
   end
 
-  @fields [:id, :origin, :current_stage, :failed_stage]
+  @fields [:id, :origin, :current_stage, :failed_stage, :subject_resource, :subject_id]
 
   # A parent cached by an earlier change may carry a select without these.
   defp run(changeset, run_id) do
@@ -39,14 +41,21 @@ defmodule Lagrange.Engine.RunEvent.Changes.FlowWords do
     end
   end
 
-  defp words(%Run{origin: :flow} = run, changeset) do
+  defp words(run, changeset), do: Map.merge(step_words(run, changeset), subject(run))
+
+  defp step_words(%Run{origin: :flow} = run, changeset) do
     case step(run, Ash.Changeset.get_attribute(changeset, :stage_id)) do
       nil -> %{}
       step -> %{step: step, stage: step, role: step}
     end
   end
 
-  defp words(_run, _changeset), do: %{}
+  defp step_words(_run, _changeset), do: %{}
+
+  defp subject(%Run{subject_resource: resource, subject_id: id}) when is_binary(resource),
+    do: %{subject_resource: resource, subject_id: id}
+
+  defp subject(_run), do: %{}
 
   # A finished run has no current step: its last one is the step it ended on.
   defp step(run, nil), do: name(run.current_stage || run.failed_stage || last_role(run.id))

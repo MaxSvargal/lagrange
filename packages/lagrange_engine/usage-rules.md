@@ -52,6 +52,12 @@ DSL state directly.
 under the caller's `scope:`; each step names who acted (`actor_ref`) and,
 for an action step, the resource and action it ran (`action_ref`).
 
+Admit a run for a record with `subject: {resource, primary_key}` on
+`Lagrange.Engine.Flow.Runner.start/3`; the caller's scope must read the
+record. `Lagrange.Engine.Flow.runs_for/2` answers that record's runs,
+newest first, under the caller's `scope:`, and each event of such a run
+carries `subject_resource` and `subject_id`.
+
 ## Test fixtures
 
 Build engine rows in a test through `Lagrange.Engine.Test.Generators`
