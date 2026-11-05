@@ -3,3 +3,4 @@ created: 2026-11-02
 status: in-progress
 level: platform
 depends_on: [state-the-public-surface, give-every-ratchet-an-owner-and-an-end, stop-the-gates-reporting-green]
+blast_radius: critical

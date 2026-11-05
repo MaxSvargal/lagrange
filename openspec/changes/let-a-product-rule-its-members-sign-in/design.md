@@ -243,7 +243,8 @@ test per scenario drives the action or the endpoint, not a page.
   `lagrange_web_kit` `test/lagrange_web/auth/binding_journal_test.exs`,
   not the kernel path the contract names: the binding is told where the
   web layer writes it (`OrganizationController`), so only a request
-  through the router shows both events.
+  through the router shows both events. SCR-002 option A (owner, 2026-11-05):
+  `proposed/contract.yaml` moves the row there, `app: lagrange_web_kit`.
 - The isolation kit's actor owns no seeded row and manages no sessions,
   so `BoundSession` is an exception in the kernel's glue; its read case
   runs in `bound_sessions_test.exs` without the per-member policy.
