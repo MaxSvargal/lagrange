@@ -10,18 +10,24 @@
 
 ## 2. Link
 
-- [ ] 2.1 Link webhooks' 14 scenarios; verify the baseline row is gone; oracle: a scenario with no possible test gets deleted, with a reason.
-  Partial: 12 of 14 linked and out of the baseline. `webhooks/FR-004/S3` has no possible test (design.md, implementation notes); the validator refuses dropping one scenario from a MODIFIED block.
-  Deferred: time, for `webhooks/FR-005/S1` (a second fixture product through the web route) and the FR-004/S3 rewrite.
-- [ ] 2.2 Link billing's 47 scenarios, in as many sessions as they need, and split the task if a test is missing; verify the same way.
-  Deferred: time.
+- [x] 2.1 Link webhooks' 14 scenarios; verify the baseline row is gone; oracle: a scenario with no possible test gets deleted, with a reason.
+  13 of 14 linked and out of the baseline. `webhooks/FR-004/S3` has no possible test; its deletion goes to the owner as `scr/001-webhooks-fr-004-s3-has-no-subject.md`, and its row stays until then.
+  Fault-injection: `Lagrange.Webhooks.Inbound` reading no declared source; the second product's listed source fails with a `KeyError` instead of `200`.
+  Caught-by: `packages/lagrange_web_kit/test/lagrange_web/controllers/webhook_route_test.exs`.
+- [x] 2.2 Link billing's 47 scenarios, in as many sessions as they need, and split the task if a test is missing; verify the same way.
+  25 of 47 linked and out of the baseline. `billing/FR-016/S3` goes to the owner as `scr/002-billing-fr-016-s3-has-no-provider-cancel.md`, `billing/FR-009/S2` as `scr/003-billing-fr-009-s2-is-a-product-screen.md`; their rows stay. The other 20 split into 2.3.
+  Fault-injection: seven faults in `Subscriptions` and `Payments` (no live-subscription refusal, no checkout reuse, provider start inside the lock, a canceled checkout kept pending, no conversion, a paid charge applied twice, the chosen provider ignored); each fails its scenario's test and only that one. Also `sold_by_contact?/1` always false, a 60-second-ahead signature refused, a publishable key read as live.
+  Caught-by: `packages/lagrange_billing/test/lagrange/billing/checkout_test.exs`, `packages/lagrange_billing/test/lagrange/billing/seed_plans_test.exs`, `packages/lagrange_payments/test/webhook_test.exs`, `packages/lagrange_payments/test/providers/stripe_test.exs`.
+- [ ] 2.3 Link billing's 20 scenarios 2.2 left: `FR-001/S1`, `FR-002/S2`, `FR-003/S1`, `FR-003/S2`, `FR-004/S2`, `FR-004/S3`, `FR-010/S1`, `FR-021/S1`, `FR-022/S1`, `FR-023/S1`, `FR-023/S2`, `FR-025/S1`, `FR-026/S1`, `FR-028/S1`, `FR-028/S2`, `FR-029/S1` to `S4`, `FR-031/S1`; verify the same way.
 
 ## 3. Write the core
 
-- [ ] 3.1 Read the engine's published surface, list behaviour with no requirement, and open a change for the first group; verify the list is saved and the change passes `openspec validate`.
-  Deferred: time.
-- [ ] 3.2 Do the same for web shell and hosting; verify the same way.
-  Deferred: time.
+- [x] 3.1 Read the engine's published surface, list behaviour with no requirement, and open a change for the first group; verify the list is saved and the change passes `openspec validate`.
+  Saved as `residue/engine.md`: 129 public or extension modules, 94 citing no `engine` requirement, in ten groups. The first, how a run stops and hears a person, is `specify-how-a-run-stops-and-hears-a-person` (`engine/FR-564` to `FR-567`, the next free ids by `mix gatehouse.openspec.id_next engine`); `openspec validate specify-how-a-run-stops-and-hears-a-person --strict` passes.
+  Group 5, flow retry and compensation, is paused: `Deferred:` in `residue/engine.md`; it waits for `run-a-flow-through-one-deep-interface`, which reshapes it.
+- [x] 3.2 Do the same for web shell and hosting; verify the same way.
+  Saved as `residue/web-shell.md` (86 public or extension modules, 76 citing no `web-shell` requirement, nine groups) and `residue/hosting.md` (104, 90 citing no `hosting` or `hosting-routing` requirement, eleven groups). The first groups are `specify-what-the-web-edge-promises` (`web-shell/FR-421` to `FR-423`; first drafted as `FR-418` to `FR-420`, which `draw-every-record-page-as-a-screen` on `main` also claims) and `specify-what-a-restore-trusts` (`hosting/FR-003` to `FR-006`), ids from `mix gatehouse.openspec.id_next`; both pass `openspec validate --strict`.
+  Web shell groups 3, 4, 5 and 8 (composer, rail, tiers, wording) are paused: `Deferred:` in `residue/web-shell.md`; they wait for `split-the-core-from-the-agent-studio`, which moves those studio modules.
 - [x] 3.3 Record a decision on `lagrange_site` and `browser`, ids or an accepted exemption; verify by a line in `docs/agents/codemap.md`.
 
 ## 4. Freeze

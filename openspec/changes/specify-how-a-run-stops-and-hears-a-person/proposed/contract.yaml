@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-564/S1
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-564/S2
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-565/S1
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-565/S2
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-565/S3
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-566/S1
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-566/S2
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-566/S3
+    test: test/lagrange/engine/cancellation_test.exs
+    app: lagrange_engine
+  - id: engine/FR-567/S1
+    test: test/lagrange/engine/directive_exactly_once_test.exs
+    app: lagrange_engine
+  - id: engine/FR-567/S2
+    test: test/lagrange/engine/run_directive_row_test.exs
+    app: lagrange_engine
+  - id: engine/FR-567/S3
+    test: test/lagrange/engine/directive_exactly_once_test.exs
+    app: lagrange_engine

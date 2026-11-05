@@ -43,10 +43,13 @@ defmodule Lagrange.Accounts.PlacementTest do
   # an API token for one tenant (`accounts/FR-038`), and `:authenticate`
   # finds it before any tenant is known through `:by_secret_hash`, which
   # declares `multitenancy(:bypass)`. An idempotency key belongs to such a
-  # token (`api/FR-003`). Each keeps `tenant_id` as its tenant attribute.
+  # token (`api/FR-003`). A bound session is a sign-in's stay in one
+  # organization (`accounts/FR-066`), written once the organization is known.
+  # Each keeps `tenant_id` as its tenant attribute.
   @tenant_owned %{
     Lagrange.Accounts.ApiToken => :attribute,
-    Lagrange.Accounts.ApiIdempotencyKey => :attribute
+    Lagrange.Accounts.ApiIdempotencyKey => :attribute,
+    Lagrange.Accounts.BoundSession => :attribute
   }
 
   # Discovered, never listed. A hand-maintained list would omit exactly the

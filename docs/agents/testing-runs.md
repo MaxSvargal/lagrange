@@ -73,7 +73,7 @@ endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 main checkout, runs `mix deps.get` and writes `_build/gatehouse_prepared`;
 a stamp that matches `mix.lock` fetches nothing. Do not copy `deps/` by
 hand. A worktree with no `deps/` at all needs one `mix deps.get` before any
-`mix` task loads, which the session hook runs (`testing/FR-1003`).
+`mix` task loads, which the session hook runs (`testing/FR-1003`). (check: ops/test/seed_builds_test.exs)
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
 build lock is keyed on the build path string, symlinks unresolved, so

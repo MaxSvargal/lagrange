@@ -32,7 +32,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
 
     findings =
       Status.marker_findings(tree) ++
-        Status.approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Config.base(root))
+        Status.approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Base.ref(root))
 
     lines =
       Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++

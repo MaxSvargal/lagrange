@@ -30,6 +30,13 @@ defmodule Lagrange.Accounts.Authority do
   when registration, a reset or a change sets a new password: `:ok`
   accepts, `{:error, message}` refuses it with `message` on the password
   field. A raise, an exit or any other answer refuses, and is logged.
+
+  `idle_after/1` is asked for an organization's idle limit
+  (`accounts/FR-062`): a `Duration` ends a session bound to it once no
+  request from the person has arrived for that long, and `:never` keeps it.
+  A raise, an exit or any other answer is logged and read as `:never`: the
+  limit is the product's convenience, and a broken one must not sign every
+  member out at each request.
   """
 
   require Logger
@@ -55,7 +62,9 @@ defmodule Lagrange.Accounts.Authority do
   @callback judge_password(password :: String.t(), organization :: Ash.UUID.t()) ::
               :ok | {:error, String.t()}
 
-  @optional_callbacks admit: 2, judge_password: 2
+  @callback idle_after(organization :: Ash.UUID.t()) :: Duration.t() | :never
+
+  @optional_callbacks admit: 2, judge_password: 2, idle_after: 1
 
   defp configured, do: Lagrange.Config.product_fact([:identity], :authority)
 
@@ -137,6 +146,36 @@ defmodule Lagrange.Accounts.Authority do
       {:ok, {:error, message}} when is_binary(message) -> {:error, message}
       outcome -> failed(:judge_password, organization, outcome, {:error, nil})
     end
+  end
+
+  # The configured authority's idle limit for `organization` in seconds
+  # (`accounts/FR-062`): `:never` when it names none, leaves `idle_after/1`
+  # out, or gives no duration.
+  @doc false
+  @spec idle_after(Ash.UUID.t()) :: pos_integer() | :never
+  def idle_after(organization) do
+    case answer(:idle_after, [organization]) do
+      :none ->
+        :never
+
+      {:ok, :never} ->
+        :never
+
+      {:ok, %Duration{} = duration} ->
+        seconds(duration, organization)
+
+      outcome ->
+        failed(:idle_after, organization, outcome, :never)
+    end
+  end
+
+  defp seconds(duration, organization) do
+    case div(to_timeout(duration), 1000) do
+      seconds when seconds > 0 -> seconds
+      _none -> failed(:idle_after, organization, {:ok, duration}, :never)
+    end
+  rescue
+    ArgumentError -> failed(:idle_after, organization, {:ok, duration}, :never)
   end
 
   defp answer(callback, args) do

@@ -41,11 +41,24 @@ person's act.
   `previous` off the good release; exit 3 means the new release serves
   and a later check failed, which is what `mix host.rollback` is for.
   A failed smoke is the same case as exit 3.
-- **A failure holds staging only, with one question.** Coding and
-  landing go on; only staging deploys stop, as a hold
-  (`coding-loop/FR-011`) a person lifts with `resume --staging`. One
-  `on_wait` per failure, not per watch tick, so a person gets one
-  message.
+- **The runner deploys by rule; the orchestrator steers around it.**
+  The owner's role split of 2026-11-05 gives the staging deploy to the
+  runner: deterministic, so it runs with no chat open. The orchestrator
+  may call a deploy out of turn (`coding-loop/FR-045/S6`), for example
+  to put a fix on staging while a person waits, or pause staging. An
+  out-of-turn deploy skips only the quiet window: green `prepush` at the
+  exact commit, no hold, no unlanded revert and no landing in progress
+  still hold, so a call can make staging fresher but never less stable.
+  Alternative: the orchestrator decides every deploy (rejected: a
+  deploy would then wait on an open chat).
+- **A failure holds staging only, with one question to the
+  orchestrator.** Coding and landing go on; only staging deploys stop, as
+  a hold (`coding-loop/FR-011`) lifted with `resume --staging`. One item
+  per failure, not per watch tick. A staging failure is not on the
+  escalation list (staging is not production), so it goes to the
+  orchestrator (`coding-loop/FR-054`), which reads the output, files a
+  note or a fix, and resumes or escalates; with no chat open the hold
+  simply stays and the person's digest counts the item.
 - **The record is a moving ref and an annotated tag.** The ref answers
   "what is on staging now"; the tag answers "what was on staging then",
   with the digest a production promotion needs. Tags are pushed only
@@ -81,9 +94,13 @@ double it.
 
 - **Staging changes under a person testing it.** The quiet window and
   the tag say when; a person who needs it fixed sets the hold with
-  `pause --staging`.
+  `pause --staging`. An out-of-turn deploy skips the quiet window, so the
+  tag names who called it.
 - **A flaky smoke holds staging.** The hold costs only staging
-  freshness, and the `on_wait` message carries the output to judge it.
+  freshness, and the orchestrator's item carries the output to judge it.
+- **The orchestrator lifts a hold too early.** Its `resume --staging`
+  is logged by name, the next deploy is still graded on `prepush`, and a
+  second failure sets the hold again.
 
 ## Enforcement
 

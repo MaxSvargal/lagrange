@@ -168,9 +168,12 @@ approval of intent stays with a person.
 
 ## Implementation decisions (tasks 1.1 to 1.3)
 
-- `Gatehouse.Actor.current/0` reads `GATEHOUSE_ACTOR` in the `gatehouse`
-  package, which owns `verification/FR-1003` and may read the OS env;
-  `Gatehouse.Config.base/1` is the `base:` setting, else `main`.
+- The actor is `Gatehouse.Actor.current/0` and the base is
+  `Gatehouse.Base`, both in the `gatehouse` package, which owns
+  `verification/FR-1003` and may read the OS env. The status check reads
+  a change's former `status:` with `Gatehouse.Base.show/3`, at the commit
+  where HEAD left the base, so a base HEAD shares no commit with finds
+  nothing. There is no second actor or base resolver.
 - `Gatehouse.OpenSpec.Approve.approve/3` is the one approval path. The mix
   task calls it with `by: :person` and refuses `agent` and `runner`
   before it; the runner's plan approval (`coding-loop/FR-027`) calls it

@@ -10,6 +10,7 @@ defmodule Gatehouse.Config do
   @file_name ".gatehouse.exs"
   @keys [
     :base,
+    :readonly,
     :gates,
     :planner,
     :table,
@@ -95,7 +96,4 @@ defmodule Gatehouse.Config do
 
   @doc "The section `key` under `root` as a keyword list, `[]` when absent."
   def section(key, root \\ root()), do: get(key, [], root)
-
-  @doc "The base ref a diff is taken against: the `base:` setting, else `\"main\"` (`verification/FR-1003`)."
-  def base(root \\ root()), do: get(:base, "main", root)
 end

@@ -57,9 +57,13 @@ updates to a running change to its next task boundary.
   rule.** The owner's decision (2026-11-05): the person approves the
   proposal and specs, and the planner writes design, tasks and contract
   with no second approval (`loop: [plan_approval: :auto]`, the default).
-  The plan run is a coder run, not a third role: the loop has two agent
-  roles, a coder that writes and a reviewer that cannot, and the check
-  decides which paths a coder may touch. It writes the three files on
+  The planner is its own role on the coder's machinery (owner's decision
+  of 2026-11-05): its own model (`planner:`), the coder's prompt prefix,
+  tools, budget and overflow rules, and a check that decides which paths
+  it may touch. It writes, but never picks what runs and never approves:
+  the check fails on any edit to the change's metadata, so the status,
+  `priority:`, `depends_on` and `exclusive:` stay with the person and the
+  orchestrator. It writes the three files on
   `plan/<change>/<run>`; its check is `openspec validate --strict` plus
   the product's process gate and fails on any other file; the plan lands
   on the base as a finish does (`coding-loop/FR-032`), without the
@@ -86,6 +90,46 @@ updates to a running change to its next task boundary.
   the approved behaviour; the reviewer on the other model is the cheapest
   independent reader). Alternative: keep two approvals (kept as `:human`
   for products that want it).
+- **One planner session per change** (`coding-loop/FR-017/S7`). A
+  replan (an update, `plan: ready`, an overflow) is best done by the
+  session that wrote the plan: it knows why each task has its size and
+  which code it read to decide. Resuming it re-reads its transcript once
+  without the cache, which costs less than a fresh session re-exploring
+  the same code, as long as the transcript is under the soft share of
+  the budget; past it, a fresh session starts from the last closing
+  note, as a coder's does (`coding-loop/FR-033`). The engine resumes by
+  session id (`resume_session_id:`), so nothing keeps a process alive
+  between plan runs. Alternatives: a fresh planner per plan run
+  (rejected: it re-explores what the first one read, and loses why it
+  split); one planner for a whole line (rejected: one change's plan
+  would ride into the next's, the same rot `coding-loop/FR-033` avoids
+  for coders).
+- **The planner sizes each task to the budget** (`coding-loop/FR-017/S6`).
+  A batch session (`coding-loop/FR-051`) can rotate only at a task
+  boundary, so a task larger than the room left forces a soft stop
+  (`coding-loop/FR-053`). The planner writes `{tokens: N}` on each task,
+  the context its coder adds to a session, and the check refuses a task
+  with none or above `task_share` (default 0.25, 55000 of 220000). With
+  a handoff and prefix near 30000 tokens, the soft share of 176000 then
+  holds at least two tasks at the cap and more of the usual size, and a
+  task at the cap still fits a fresh session with room for repairs. The
+  estimate is a guess; the run events record it beside the actual size
+  (`coding-loop/FR-052`), and `status` shows the misses by task kind
+  (`coding-loop/FR-053`). Alternative: no estimate, rotate on the
+  session's mean (rejected: the mean says nothing about the one large
+  task that overflows). Alternative: the runner estimates from the
+  task's write set (rejected for now: no data yet maps paths to tokens;
+  the recorded actuals may later).
+- **An overflow returns to the planner** (`coding-loop/FR-042/S4`,
+  `S5`). The runner's defaults decide `continue` and `split`
+  (`coding-loop/FR-053`); a `split`, and an outcome neither default
+  decides, become a replan note at the next boundary like any update.
+  The planner splits the rest around what the kept subtasks hold, or
+  keeps the task whole with `{continue: REASON}` or `{rewrite: REASON}`.
+  Only the planner or a reviewer chooses `rewrite`, and under `:auto`
+  the plan reviewer (`coding-loop/FR-027`) reads that reason with the
+  rest of the revised plan before any work is thrown away; the kept ref
+  makes even a passed rewrite reversible.
 - **The plan reviewer revives `coding-loop/FR-027`.** The id was reserved
   for a spec review before approval. Under `:auto` the same review now
   sits where it pays: after the plan, reading proposal, specs and plan
@@ -112,36 +156,63 @@ updates to a running change to its next task boundary.
   finished tasks the update did not touch). An update to an archived
   change is a new draft, because the archive is the record of what
   landed.
-- **Three actors.** Agent sessions run as `agent` without the loop's MCP
-  server; the loop's own commits (plans, archives) run as
-  `runner`; the chat's `approve` tool runs outside `agent`. By the
-  owner's decision of 2026-11-05 that chat is the orchestrator: it
-  approves on its own, with `--by orchestrator`, what needs no person,
-  and asks the person one question with options and a recommendation
-  for the escalation list that
-  `keep-people-on-the-specs-and-agents-on-the-code` records. No agent
+- **Roles and actors.** The roles are the owner's of 2026-11-05, set
+  out in `drive-a-loop-from-a-chat-within-limits`: the person writes
+  proposals and specs, decides the escalation items and accepts or
+  rejects results; the orchestrator, the agent in the person's chat,
+  approves what needs no person (`approve --by orchestrator`), sets
+  `priority:` (`coding-loop/FR-055`) and answers the loop's questions it
+  can (`coding-loop/FR-054`); the runner, code with no model, owns order,
+  locks, the queue, batches, grading and landing; the planner writes
+  plans; coders and reviewers work as their requirements say. Three
+  actors carry that to git: agent sessions run as `agent` without the
+  loop's MCP server; the loop's own commits (plans, archives) run as
+  `runner`; the chat's `approve` and `priority` tools run outside
+  `agent`, and their commits name `person` or `orchestrator`. The
+  orchestrator runs only while a chat is open, so the watch never waits
+  on it: an approval or priority it has not set yet simply leaves the
+  order as the base holds it. No agent
   writes `contract.yaml`: the planner writes the proposed contract, and
   only the approve step moves it. The harness
   asks before each call of a tool that is not pre-approved; nothing in
   the command can tell that call from the person's keystroke, the gap
   `keep-people-on-the-specs-and-agents-on-the-code` records.
-- **Idle is a report.** When nothing can start and no loop is live, the
-  loop tells the person once per base commit what waits on them: the
-  same items as `status`'s inbox (`coding-loop/FR-037`), so a chat and
-  the digest never disagree. Chores and a steward are deferred.
-- **A line shares the build, not a session.** Small changes in one
-  package mostly cost the worktree, `deps` and `_build` before the first
-  turn; a line pays that once (`coding-loop/FR-038`). Sessions stay one
-  per task (`coding-loop/FR-033`): a session shared across changes would
-  carry one change's wrong turns into the next, the context rot and
-  debugging decay the core's design cites. Each change keeps its own
+- **Idle is a report, addressed.** When nothing can start and no loop is
+  live, the loop builds once per base commit the same items as
+  `status`'s inbox (`coding-loop/FR-037`), so a chat and the digest never
+  disagree. The orchestrator gets the whole digest as a notice; the
+  person gets through `on_wait` only the escalation items and a count of
+  what waits on the orchestrator (`coding-loop/FR-054`), so a person who
+  opens no chat still learns that questions wait. Chores and a steward are deferred.
+- **A line shares the build, and a batch may cross it.** Small changes
+  in one package mostly cost the worktree, `deps` and `_build` before the
+  first turn; a line pays that once (`coding-loop/FR-038`). The owner's
+  decision A of 2026-11-05 also lets a coder session run a batch of
+  tasks that share a write set or apps (`coding-loop/FR-051`), across
+  the changes of one line, in run order, so the session's ramp-up (75 to
+  100 KB of reading before the first edit, about seven minutes, in the
+  2026-11-05 lanes) is paid once per batch rather than once per task.
+  Earlier this decision kept sessions one per task, citing the context
+  rot a shared session carries; the batch keeps that risk small instead
+  of avoiding it: the budget bounds the context (`coding-loop/FR-052`),
+  a park or a restart ends the batch, and a switch of change happens only
+  at a task boundary with the prompt naming the new branch and the files
+  that differ. Each change keeps its own
   branch, review and finish gate, so a line never lands two changes as
   one, and a park holds only the changes that need the parked one. A
   dependent change's branch starts from its dependency's, so it sees the
   code it depends on before that code lands; if the dependency's landing
   rebases, the dependent's rebase follows at its own landing. The owner
   first asked for one coder session per line; the evidence pass
-  (2026-11-05) kept only the shared build.
+  (2026-11-05) kept only the shared build, and decision A then brought
+  back sharing in the bounded form above.
+- **The orchestrator sets priority, in git** (`coding-loop/FR-055`).
+  `priority:` already orders starts (`coding-loop/FR-016`) and is read
+  from metadata on the base, so a change of order is a metadata commit,
+  like an approval, with a trailer naming who set it. Alternative: a
+  priority row in the loop's database (rejected: the base would then
+  disagree with what the watch does, and `roadmap` would show the wrong
+  order).
 - **The roadmap is passed through.** `roadmap` prints what
   `mix gatehouse.openspec.roadmap --json` prints, so a chat sees waves
   without a second MCP server and the loop holds no copy of the rule.
@@ -235,6 +306,14 @@ rule's place.
   product that wants to read every plan sets `plan_approval: :human`.
 - **A queued update arrives while a long task runs.** It waits for that
   task to close; `pause CHANGE` stops it sooner.
+- **Estimates are the planner's guesses.** A planner that always writes
+  just under the share passes the check and still overflows. The
+  overflow counts per task kind (`coding-loop/FR-053`) show it, and the
+  replan of an overflow corrects that task; a share that overflows often
+  should come down.
+- **A resumed planner carries a wrong plan forward.** The plan reviewer
+  reads every revised plan under `:auto`, and past the soft share the
+  planner starts fresh from its closing note.
 - **A contract that omits a shape change lets two loops collide.** The
   finish's rebase and gate still catch a conflict.
 - **A line's dependent waits on its dependency's landing.** A dependency
