@@ -2,6 +2,9 @@
 
 Recommended: keep the maximum, with the new warning: an estimate that is too high never under-counts a budget.
 
+Status: decided
+Decision: D2 confirmed (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -38,3 +41,11 @@ Capabilities affected: model-access
 
 - Price an unpriced model at zero. Rejected: a budget that never trips is an unbounded charge.
 - Price it at the catalog median. Rejected: it under-counts any model dearer than the median.
+
+## Decision
+
+Decided 2026-11-05: D2 confirmed (owner, 2026-11-05). An unpriced model
+is priced at the catalog maximum, the turn is marked
+`cost_estimated: true`, and `OPENAI_COMPATIBLE_USD_PER_MTOK` overrides
+the estimate. Recorded in `design.md` D2; no spec, contract or task
+changes.
