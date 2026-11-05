@@ -92,8 +92,10 @@ refs/heads/BASE M OLD`, or, when a checkout has the base checked out,
 `git -C CHECKOUT merge --ff-only M`, so that checkout's files follow.
 When the swap fails because the base moved, the branch SHALL be rebased
 on the new head and graded again before another swap. The loop SHALL
-record each landed M with the tree hash the gate passed on as a run
-event. A rebase conflict, a failing gate, or a person's uncommitted
+write the finish gate's verdict on each landed M to the one verdict
+record `hand-back-a-lane-after-a-trial-merge` keeps (`testing/FR-1034`),
+keyed by the tree hash the gate passed on, and SHALL keep no verdict
+record of its own; the run event names M and that tree hash. A rebase conflict, a failing gate, or a person's uncommitted
 change in the base's checkout that blocks the fast-forward SHALL leave
 the base unchanged and hand the conflicting hunks, the findings or the
 files back to the caller.
@@ -300,9 +302,10 @@ the coder's environment holds a variable matching the product's
 `forbidden_env` patterns; the loop's database is unreachable; a
 `critical` change whose `finish: [critical:]` names no
 `mix gatehouse.mutate` command; the base is red. The base SHALL count as
-green when the loop recorded its head (`coding-loop/FR-032`), and
-otherwise when the finish gate (default `prepush`) passes on the head in
-a scratch worktree.
+green when the verdict record (`coding-loop/FR-032`) holds a passing
+finish-gate verdict for the head's tree hash, and otherwise when the
+finish gate (default `prepush`) passes on the head in a scratch
+worktree.
 A refusal SHALL spend no coder turn and SHALL be a run event.
 
 #### Scenario: a credential in the environment {#coding-loop/FR-021/S1}

@@ -136,13 +136,18 @@ by agents and people, after landing for most changes and before it for
 - **Landing is one requirement, the finish one caller.** Rebase, finish
   gate, swap and the recorded head are `coding-loop/FR-032`, so a plan
   lands as a finish does without a copy of the steps.
-- **A recorded head is a green base, recorded by the loop.** The finish
-  gate passed on that tree when it landed, so the check before the first
-  turn (`coding-loop/FR-021`) reads the record instead of grading the head
-  again; a head nobody recorded is graded in a scratch worktree. The
-  record is a run event holding the head and `Gates.tree_hash/1`; the
-  `prepush` ledger cannot serve, since it is per checkout and is deleted
-  after a fully green run (`gates.ex:409-410`).
+- **A recorded head is a green base, in the one verdict record.** The
+  finish gate passed on that tree when it landed, so the check before
+  the first turn (`coding-loop/FR-021`) reads the verdict instead of
+  grading the head again; a head with no verdict is graded in a scratch
+  worktree. The verdict goes to the record `hand-back-a-lane-after-a-trial-merge`
+  introduces for trial merges (`testing/FR-1034`), keyed by
+  `Gates.tree_hash/1`: a lane's trial merge, a loop's landing and a
+  staging deploy's stability check all ask "did the gate pass on this
+  tree", so one record answers all three and the loop keeps none of its
+  own (rework check, 2026-11-05). The `prepush` ledger cannot serve,
+  since it is per checkout and is deleted after a fully green run
+  (`gates.ex:409-410`).
 - **A critical change needs mutants.** Without a mutation command in
   `finish: [critical:]` the last oracle of a change no person reads is
   missing, so the start refuses before a turn is paid.
@@ -163,6 +168,8 @@ upgrade.
 ## Reuse record
 
 - `Gates.tree_hash/1` and `Gatehouse.HeavyRun` (held by `prepush`).
+- The verdict record keyed by tree hash
+  (`hand-back-a-lane-after-a-trial-merge`, `testing/FR-1034`).
 - `git update-ref` with an old value, `git merge --no-ff` and
   `--ff-only`, `git revert -m 1`, and `git notes`.
 - The follow-up writer (`coding-loop/FR-041`) for comments, and the
