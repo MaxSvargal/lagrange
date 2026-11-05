@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `mix gatehouse.handback` ends a lane (`testing/FR-1034`): it refuses
+  uncommitted or untracked work naming the paths, merges the base into a
+  throwaway worktree of the lane's head, runs the prepush gate there with
+  the lane's `deps/` and a clone of its `_build/`, and records the verdict
+  under the merged tree's hash in `Gatehouse.Verdicts`. The lane's
+  worktree is left as it was.
 - A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
   its failed tests with the same flag, and does not retry at all once its
   log holds a compiler warning, so a flaky test passing alone no longer

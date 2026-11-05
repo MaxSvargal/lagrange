@@ -54,6 +54,15 @@
   names its steps under `maintain: [steps:, gate:, fix:]`. A `mix deps.*`
   step is left out while `deps` or `_build` is a symlink: give the checkout
   its own copy.
+- `mix gatehouse.handback [--base REF]` ends a lane: it refuses uncommitted
+  or untracked work, merges the base into a throwaway worktree of the
+  lane's head, runs `mix gatehouse.run prepush --json` there and records
+  the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
+  by the tree hash it judged under the common git directory:
+  `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
+  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
 - `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
   package's `mix.exs` description or a context's `@moduledoc`, not the row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix

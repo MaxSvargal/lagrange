@@ -11,7 +11,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows the change touches |
 | T3 | per change | Axonn's `mix openspec.ash.verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | trial merge with main, re-run T2 |
+| T4 | pre-merge | `mix gatehouse.handback`: trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 

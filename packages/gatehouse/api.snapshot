@@ -109,6 +109,11 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
+fun Gatehouse.Handback.main/1
+fun Gatehouse.Handback.main/2
+fun Gatehouse.Handback.main/3
+fun Gatehouse.Handback.run/1
+fun Gatehouse.Handback.run/2
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
 fun Gatehouse.Planner.function/1
@@ -286,6 +291,12 @@ fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
+fun Gatehouse.Verdicts.all/1
+fun Gatehouse.Verdicts.describe/1
+fun Gatehouse.Verdicts.fetch/2
+fun Gatehouse.Verdicts.fetch/3
+fun Gatehouse.Verdicts.path/1
+fun Gatehouse.Verdicts.record/2
 module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
@@ -302,6 +313,7 @@ module Gatehouse.Graph.Layers
 module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
+module Gatehouse.Handback
 module Gatehouse.Planner
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
@@ -325,5 +337,6 @@ module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Text
+module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

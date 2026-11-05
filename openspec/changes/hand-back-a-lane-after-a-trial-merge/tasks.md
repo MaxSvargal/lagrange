@@ -11,8 +11,14 @@
 
 ## 2. Hand-back
 
-- [ ] 2.1 Write `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` first for `testing/FR-1034/S1` to `S3` with fixture repositories. Verify red.
-- [ ] 2.2 Write `mix gatehouse.handback` by D2 and name it in `docs/agents/gates.md` T4. Verify 2.1. Oracle: merging in the lane's own worktree passes S2's exit code and fails its "unchanged" assertion.
+- [x] 2.1 Write `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` first for `testing/FR-1034/S1` to `S3` with fixture repositories. Verify red.
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- the merged tree's hash taken from the lane's head instead of the merge
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "testing/FR-1034/S3 a clean merge passes and records the verdict under the merged tree"
+  Red before 2.2: all 4 failed on the undefined `Gatehouse.Handback`.
+- [x] 2.2 Write `mix gatehouse.handback` by D2 and name it in `docs/agents/gates.md` T4. Verify 2.1. Oracle: merging in the lane's own worktree passes S2's exit code and fails its "unchanged" assertion.
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- the merge, the tree and the checks run in the lane's own worktree instead of the throwaway one
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "testing/FR-1034/S2 a break only the merge shows fails, naming the compile error"
+  The oracle held: S2 still returned an error naming `A.gone/0` and failed only on the lane's snapshot (`M  lib/a.ex`). The checks are `mix gatehouse.run prepush --json` with the lane's `deps/` and a copy-on-write clone of its `_build/`; the verdict lands in `Gatehouse.Verdicts` (`<git-common-dir>/gatehouse/verdicts.jsonl`).
 - [ ] 2.3 Write `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` for `verification/FR-1031/S1` and `S2` first, then renumber drafts by D3 inside the hand-back. Verify both.
 
 ## 3. Background gate
