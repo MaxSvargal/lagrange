@@ -10,7 +10,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows the change touches |
-| T3 | per change | `mix gatehouse.openspec.ash_verify --strict` (`gatehouse_openspec`); LLM evaluator on prose residue only |
+| T3 | per change | `mix gatehouse.openspec.ash_verify --strict`; LLM evaluator on prose residue only |
 | T4 | pre-merge | trial merge with main, re-run T2 |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
@@ -121,7 +121,7 @@ A step not listed is in an earlier table, run whole.
   cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **`test` is not in `precommit`**: it made each commit wait minutes.
+- **`test` is not in `precommit`**: it made commits wait minutes.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step could not fail. (unenforced)
 - **No step runs twice on one path** (commit, push, trunk push, loop);
