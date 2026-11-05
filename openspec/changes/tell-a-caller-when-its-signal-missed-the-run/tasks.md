@@ -8,7 +8,11 @@
 
 ## 2. Upgrade
 
-- [ ] 2.1 Write `upgrade_retarget_notice_test.exs` first on a fixture product with two call sites, red on `main` (no notice). Then add one `Igniter.add_notice/2` per rewritten call in `Upgrade.rename_call/3`, with the refusals the step states. Verify `platform/FR-141/S1` and `S2`. Oracle: one notice per file instead of per call passes S2 and fails S1 when both calls sit in one file, so the fixture puts both calls in one file.
+- [x] 2.1 Write `upgrade_retarget_notice_test.exs` first on a fixture product with two call sites, red on `main` (no notice). Then add one `Igniter.add_notice/2` per rewritten call in `Upgrade.rename_call/3`, with the refusals the step states. Verify `platform/FR-141/S1` and `S2`. Oracle: one notice per file instead of per call passes S2 and fails S1 when both calls sit in one file, so the fixture puts both calls in one file.
+  Fault-injection: `rename_call/4` adds its notices over `Enum.uniq_by(sites, &elem(&1, 0))`, one per file.
+  Caught-by: `packages/lagrange_kernel/test/lagrange/product/upgrade_retarget_notice_test.exs:81` (two calls in one file give one notice).
+  Fault-injection: the notice leaves out the step's answers.
+  Caught-by: `packages/lagrange_kernel/test/lagrange/product/upgrade_retarget_notice_test.exs:60` (no `{:error, %Refused{reason: :run_finished}}`).
 - [ ] 2.2 Attended (owner, Axonn): treat `{:error, %Refused{reason: :run_finished}}` as normal in `apps/axonn/lib/axonn/design/request.ex:190-199`, and point `AxonnWeb.Api.Refusal` at `Lagrange.Engine.Port.AgentRuns.Refused`. Verify with Axonn's own suite and `mix lagrange.canary`.
 - [ ] 2.3 Add a characterization test showing that Igniter's `rename_function` renames nothing after an include-all. It fails, with the message of design D3, once Igniter is fixed. Verify it passes on Igniter 0.8.5. Oracle: asserting only that the call returns, without checking the source, still passes once Igniter is fixed and never tells anyone to drop the workaround.
 - [ ] 2.4 Attended (person): report the `rename_function` defect to Igniter with the fixture of 2.3 and record the issue link in `Upgrade.rename_call/3`'s doc.

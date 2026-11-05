@@ -42,10 +42,23 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.Refactors.Rename.rename_module(acc, old, new)
         end)
 
+    # Rewrites every call of `module.function/arity` into `new_module.new_function`
+    # and adds one notice per rewritten call naming its file and line, and
+    # `answers`: what the new function answers that the old one did not, as the
+    # step states it (`platform/FR-141`). No call, no rewrite and no notice.
     @doc false
-    @spec rename_call(Igniter.t(), {module(), atom(), arity()}, {module(), atom()}) ::
-            Igniter.t()
-    def rename_call(igniter, {module, function, arity}, {new_module, new_function}) do
+    @spec rename_call(
+            Igniter.t(),
+            {module(), atom(), arity()},
+            {module(), atom()},
+            String.t() | nil
+          ) :: Igniter.t()
+    def rename_call(
+          igniter,
+          {module, function, arity} = call,
+          {new_module, new_function},
+          answers \\ nil
+        ) do
       call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
       retarget = fn zipper ->
@@ -59,15 +72,24 @@ if Code.ensure_loaded?(Igniter) do
       end
 
       igniter = include_sources(igniter)
+      sites = call_sites(igniter, call)
 
-      for source <- Rewrite.sources(igniter.rewrite),
-          path = Rewrite.Source.get(source, :path),
-          String.ends_with?(path, [".ex", ".exs"]),
-          zipper = source |> Rewrite.Source.get(:quoted) |> Zipper.zip(),
-          Igniter.Code.Common.move_to(zipper, call?) != :error,
-          reduce: igniter do
+      igniter =
+        for path <- sites |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), reduce: igniter do
+          igniter ->
+            Igniter.update_elixir_file(igniter, path, &{:ok, Zipper.traverse(&1, retarget)})
+        end
+
+      retargeted =
+        "now calls #{inspect(new_module)}.#{new_function}/#{arity} in place of " <>
+          "#{inspect(module)}.#{function}/#{arity}"
+
+      for {path, line} <- sites, reduce: igniter do
         igniter ->
-          Igniter.update_elixir_file(igniter, path, &{:ok, Zipper.traverse(&1, retarget)})
+          Igniter.add_notice(
+            igniter,
+            Enum.join(["#{path}:#{line} #{retargeted}" | List.wrap(answers)], ": ")
+          )
       end
     end
 

@@ -57,6 +57,17 @@ instead.
 `Signals.child_finished/1` and the media job's signal ignore the
 answer, so a parent or run already over still takes nothing quietly.
 
+### D5. Both fixtures, two files and one file
+
+`platform/FR-141/S1` names two files with one call each; task 2.1's
+oracle puts both calls in one file. The test keeps the scenario as
+written and adds a second case with two calls in one file, so a notice
+per file fails one of them. `rename_call/4` takes the answers as an
+optional fourth argument and reuses `call_sites/2` of `notice_calls/3`;
+the notice reads `<file>:<line> now calls <new>/<arity> in place of
+<old>/<arity>: <answers>`. Two calls on one line share one notice,
+since the notice names the line.
+
 ## Reuse record
 
 - `Lagrange.Engine.Flow.Signals.deliver/3` and its lock (`locked/1`).

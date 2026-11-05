@@ -46,6 +46,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @signal {Lagrange.Engine, :signal, 4}
     @facade_signal {Lagrange.Engine.Port.AgentRuns, :signal}
+    @facade_signal_answers "it also answers `{:error, %Refused{reason: :run_finished}}` for a run " <>
+                             "already over, where the old call answered `:ok` (`engine/FR-547`, `engine/FR-572`)"
 
     @recorded {Lagrange.Outbox, :recorded?, 2}
     @recorded_answer "an effect the outbox holds per tenant now raises here; pass the tenant " <>
@@ -84,7 +86,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
           {"63757e74", &Upgrade.replace_removed_packages/1},
-          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal)},
+          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers)},
           {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)}
         ],
         checkout
