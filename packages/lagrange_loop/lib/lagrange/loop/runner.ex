@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Runner do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Batch, Config, Gate, Git, Handoff, Preflight, Prompt, Tasks, Worktree}
+  alias Lagrange.Loop.{Batch, Config, Gate, Git, Handoff, Preflight, Prompt, Skills, Tasks, Worktree}
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
@@ -339,11 +339,13 @@ defmodule Lagrange.Loop.Runner do
   defp skill(st, run, task) do
     name = st.config[:skills][:code]
 
-    if File.regular?(Path.join([st.worktree, ".claude", "skills", name, "SKILL.md"])) do
-      name
-    else
-      record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
-      nil
+    case Skills.find(st.worktree, name) do
+      {:ok, invoked} ->
+        invoked
+
+      :error ->
+        record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
+        nil
     end
   end
 
