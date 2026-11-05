@@ -28,3 +28,9 @@ scenarios:
   - id: testing/FR-1039/S2
     test: test/gatehouse/doc_rules/generated_marker_test.exs
     app: gatehouse
+  - id: testing/FR-301/S1
+    test: test/gatehouse/codemap_test.exs
+    app: gatehouse
+  - id: testing/FR-301/S2
+    test: test/gatehouse/codemap_test.exs
+    app: gatehouse

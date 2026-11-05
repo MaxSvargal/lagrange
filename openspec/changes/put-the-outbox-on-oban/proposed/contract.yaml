@@ -46,3 +46,6 @@ scenarios:
   - id: platform/FR-153/S2
     test: test/lagrange_admin_web/live/effect_run_live_test.exs
     app: lagrange_admin_kit
+  - id: platform/FR-021/S3
+    test: test/lagrange/promoted/declare_side_effects/outbox_test.exs
+    app: lagrange_kernel
