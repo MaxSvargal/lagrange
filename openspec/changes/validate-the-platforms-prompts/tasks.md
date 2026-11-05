@@ -10,7 +10,10 @@
 
 ## 2. Platform texts
 
-- [ ] 2.1 Add `mix gatehouse.prompt_names` (design D3); verify `platform/FR-213/S1`, `S2` and `S3`; oracle: skipping every line that holds a product name anywhere passes S3 and lets a real defect through on a mixed line, which S1's fixture includes.
+- [x] 2.1 Add `mix gatehouse.prompt_names` (design D3); verify `platform/FR-213/S1`, `S2` and `S3`; oracle: skipping every line that holds a product name anywhere passes S3 and lets a real defect through on a mixed line, which S1's fixture includes.
+  Note: the step is `Gatehouse.Steps.step(:prompt_names)`; wiring it into `.gatehouse.exs` is task 2.5, a person's. On this tree it reports names a person must allow or fix: `openspec/principles.md` (read-only: `openspec.ash.sync`, `mutants.check`, `verify`), the orchestrator skill's spec-first `lagrange.loop` and `gatehouse.handback`, and the dead path in `lagrange_hosting`'s cold-start worker.
+  Fault-injection: packages/gatehouse/lib/gatehouse/prompt_names.ex -- the product-line pattern matched a product name anywhere in the line
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_prompt_names_test.exs -- "a task no package defines and the root does not alias fails, named"
 - [ ] 2.2 Reword `schemas/lagrange/schema.yaml` lines 5, 59, 169 and 251 and `templates/contract.yaml` lines 3 and 71 so they name what Lagrange ships (`mix openspec.check`, `mix gatehouse.openspec.*`) and drop the exit codes no Lagrange code returns, or attribute them to the product that ships them; `mix gatehouse.prompt_names` passes on both.
 - [x] 2.3 Decide `LagrangeAi.Knowledge`: delete it (no caller outside its tests) or give it a tenant attribute through Ash; record the decision here.
   Decision: deleted with its test and its `surface.baseline` rows. No package, template or product calls it outside tests; its raw SQL table has no tenant column. `platform/FR-214/S1` graded it, so SCR-001 proposes moving S1 to the chat. Axonn's `apps/axonn/test/axonn/design/backend/knowledge_search_test.exs` names it and goes with it when Axonn next takes Lagrange.
