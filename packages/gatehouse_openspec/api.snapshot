@@ -70,6 +70,7 @@ fun Gatehouse.OpenSpec.checks/0
 fun Gatehouse.OpenSpec.settings/0
 fun Gatehouse.OpenSpec.settings/1
 module Gatehouse.OpenSpec
+module Gatehouse.OpenSpec.Approve
 module Gatehouse.OpenSpec.ArchiveBinaries
 module Gatehouse.OpenSpec.ArchiveIndex
 module Gatehouse.OpenSpec.ArchivedScenarios

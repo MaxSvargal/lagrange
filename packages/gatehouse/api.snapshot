@@ -23,6 +23,7 @@ callback Gatehouse.Tests.Lanes.Table.ports/0
 callback Gatehouse.Tests.Lanes.Table.prepare/2
 callback Gatehouse.Tests.Lanes.Table.split/1
 callback Gatehouse.Tests.Lanes.Table.suite_env/1
+fun Gatehouse.Actor.current/0
 fun Gatehouse.AshCodegen.domains/0
 fun Gatehouse.AshCodegen.domains/1
 fun Gatehouse.AshCodegen.projects/0
@@ -286,6 +287,7 @@ fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
+module Gatehouse.Actor
 module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI

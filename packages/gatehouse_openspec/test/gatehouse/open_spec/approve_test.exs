@@ -1,0 +1,233 @@
+defmodule Gatehouse.OpenSpec.ApproveTest do
+  # protects: approval by name validates first, moves the proposed contract and refuses an agent or a runner without a rule (verification/FR-1008)
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.Approve
+
+  @moduletag :tmp_dir
+
+  @proposal """
+  ## Why
+
+  A person names the work to start, and the reason is long enough to read.
+
+  ## What Changes
+
+  - One thing changes.
+  """
+
+  @spec_delta """
+  ## ADDED Requirements
+
+  ### Requirement: `demo/FR-001` a thing
+
+  The system SHALL do a thing.
+
+  #### Scenario: it does {#demo/FR-001/S1}
+  - **WHEN** asked
+  - **THEN** it does
+  """
+
+  defp valid(root, id, files \\ %{}) do
+    change(
+      root,
+      id,
+      Map.merge(%{"proposal.md" => @proposal, "specs/demo/spec.md" => @spec_delta}, files)
+    )
+  end
+
+  defp status(root, id),
+    do: File.read!(Path.join(root, "openspec/changes/#{id}/.openspec.yaml"))
+
+  defp git_out(root, args) do
+    {out, 0} = System.cmd("git", args, cd: root, stderr_to_stdout: true)
+    out
+  end
+
+  defp approve_task(root, actor) do
+    run =
+      ~s|Application.put_env(:gatehouse, :root, System.fetch_env!("FIXTURE_ROOT")); | <>
+        ~s|Mix.Task.run("gatehouse.openspec.approve", ["a", "--commit"])|
+
+    System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
+      cd: Path.expand("../../..", __DIR__),
+      env: [{"GATEHOUSE_ACTOR", actor}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp fixture(root, ids) do
+    config(root, [])
+    for id <- ids, do: valid(root, id)
+    git_init(root)
+    commit(root, "fixture")
+  end
+
+  @tag scenario: "verification/FR-1008/S1"
+  test "three valid drafts are approved in one commit naming the person", %{tmp_dir: root} do
+    fixture(root, ~w(a b c))
+
+    assert {:ok, %{approved: ~w(a b c), refused: [], commit: sha}} =
+             Approve.approve(root, ~w(a b c), commit: true, actor: :person)
+
+    for id <- ~w(a b c), do: assert(status(root, id) == "status: approved\n")
+
+    assert git_out(root, ~w(rev-list --count HEAD)) == "2\n"
+    assert git_out(root, ~w(rev-parse HEAD)) == sha <> "\n"
+    message = git_out(root, ~w(log -1 --format=%B))
+    assert message =~ "Approve a, b, c"
+    assert message =~ "Approved-By: person\n"
+    assert message =~ "Approval-Rule: by-name\n"
+    assert message =~ "Person: t <t@example.com>"
+    assert git_out(root, ~w(status --porcelain)) == ""
+  end
+
+  @tag scenario: "verification/FR-1008/S2"
+  test "a draft the validator refuses is named with its reason and stays a draft, the rest approved",
+       %{tmp_dir: root} do
+    config(root, [])
+    valid(root, "a")
+    valid(root, "b")
+    change(root, "bad", %{"proposal.md" => @proposal})
+    git_init(root)
+    commit(root, "fixture")
+
+    assert {:ok, %{approved: ~w(a b), refused: [{"bad", reason}]}} =
+             Approve.approve(root, ~w(a bad b), commit: true, actor: :person)
+
+    assert reason =~ "openspec validate --strict"
+    assert reason =~ "at least one delta"
+    assert status(root, "bad") == "status: draft\n"
+    assert status(root, "a") == "status: approved\n"
+    refute git_out(root, ~w(log -1 --format=%B)) =~ "bad"
+  end
+
+  @tag scenario: "verification/FR-1008/S2"
+  test "a change the status check refuses, or no change, is named and left", %{tmp_dir: root} do
+    fixture(root, ~w(a))
+    valid(root, "done", %{".openspec.yaml" => "status: in-progress\n"})
+    valid(root, "odd", %{".openspec.yaml" => "status: proposed\n"})
+
+    assert {:ok, %{approved: [], refused: refused}} =
+             Approve.approve(root, ~w(done odd ghost), actor: :person)
+
+    assert {"done", "is in-progress; only a draft is approved"} in refused
+    assert {"ghost", "no open change named ghost"} in refused
+    assert {"odd", "status check: " <> _} = List.keyfind(refused, "odd", 0)
+    assert status(root, "odd") == "status: proposed\n"
+  end
+
+  test "a draft with ticked work is approved: the approval is what the status check asks for", %{
+    tmp_dir: root
+  } do
+    fixture(root, ~w(a))
+    valid(root, "a", %{"tasks.md" => "## 1. A\n\n- [x] 1.1 Done.\n"})
+
+    assert {:ok, %{approved: ["a"], refused: []}} = Approve.approve(root, ~w(a), actor: :person)
+    assert status(root, "a") == "status: approved\n"
+  end
+
+  describe "an agent or the runner" do
+    @tag scenario: "verification/FR-1008/S3"
+    test "the command refuses GATEHOUSE_ACTOR=agent and runner and changes no metadata", %{
+      tmp_dir: root
+    } do
+      fixture(root, ~w(a))
+
+      for actor <- ~w(agent runner) do
+        {output, status} = approve_task(root, actor)
+        assert status != 0
+        assert output =~ "GATEHOUSE_ACTOR is #{actor}; only a person approves here"
+        assert status(root, "a") == "status: draft\n"
+      end
+
+      assert {output, 0} = approve_task(root, "")
+      assert output =~ "approved a"
+      assert status(root, "a") == "status: approved\n"
+    end
+
+    @tag scenario: "verification/FR-1008/S3"
+    test "the library refuses an agent, and the runner except by a rule naming the person", %{
+      tmp_dir: root
+    } do
+      fixture(root, ~w(a))
+
+      assert {:error, "GATEHOUSE_ACTOR is agent" <> _} =
+               Approve.approve(root, ~w(a), actor: :agent, by: {:rule, "loop.plan_approval=auto"})
+
+      assert {:error, "GATEHOUSE_ACTOR is runner" <> _} =
+               Approve.approve(root, ~w(a), actor: :runner)
+
+      assert {:error, reason} =
+               Approve.approve(root, ~w(a),
+                 actor: :runner,
+                 by: {:rule, "loop.plan_approval=auto"}
+               )
+
+      assert reason =~ "person:"
+      assert status(root, "a") == "status: draft\n"
+    end
+
+    test "the runner lands a plan by the person's rule, naming the rule and the person", %{
+      tmp_dir: root
+    } do
+      fixture(root, ~w(a))
+
+      assert {:ok, %{approved: ["a"]}} =
+               Approve.approve(root, ~w(a),
+                 actor: :runner,
+                 by: {:rule, "loop.plan_approval=auto"},
+                 person: "Owner <owner@example.com>",
+                 commit: true,
+                 trailers: [{"Reviewer-Session", "s-1"}]
+               )
+
+      message = git_out(root, ~w(log -1 --format=%B))
+      assert message =~ "Approved-By: runner\n"
+      assert message =~ "Approval-Rule: loop.plan_approval=auto\n"
+      assert message =~ "Person: Owner <owner@example.com>\n"
+      assert message =~ "Reviewer-Session: s-1"
+    end
+  end
+
+  @tag scenario: "verification/FR-1008/S4"
+  test "the approval commit moves the proposed contract into contract.yaml and sets the status",
+       %{tmp_dir: root} do
+    config(root, proposed_contract: "proposed/contract.yaml")
+
+    valid(root, "a", %{
+      "proposed/contract.yaml" =>
+        "scenarios:\n  - id: demo/FR-001/S1\n    test: test/a_test.exs\n    app: demo\n"
+    })
+
+    git_init(root)
+    commit(root, "fixture")
+
+    assert {:ok, %{approved: ["a"], commit: sha}} =
+             Approve.approve(root, ~w(a), commit: true, actor: :person)
+
+    dir = Path.join(root, "openspec/changes/a")
+    assert File.read!(Path.join(dir, "contract.yaml")) =~ "demo/FR-001/S1"
+    refute File.exists?(Path.join(dir, "proposed"))
+
+    assert git_out(root, ["show", "--no-renames", "--name-status", "--format=", sha])
+           |> String.split("\n", trim: true)
+           |> Enum.sort() ==
+             Enum.sort([
+               "M\topenspec/changes/a/.openspec.yaml",
+               "A\topenspec/changes/a/contract.yaml",
+               "D\topenspec/changes/a/proposed/contract.yaml"
+             ])
+  end
+
+  test "an approved change with no proposed contract has nothing to commit", %{tmp_dir: root} do
+    fixture(root, ~w(a))
+    valid(root, "a", %{".openspec.yaml" => "status: approved\n"})
+    commit(root, "approved")
+
+    assert {:ok, %{approved: ["a"], commit: nil}} =
+             Approve.approve(root, ~w(a), commit: true, actor: :person)
+  end
+end
