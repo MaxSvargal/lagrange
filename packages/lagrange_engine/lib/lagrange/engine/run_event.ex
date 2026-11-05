@@ -397,6 +397,9 @@ defmodule Lagrange.Engine.RunEvent do
       # outlive its run's terminal event and keep writing transcript rows.
       validate(Lagrange.Engine.RunEvent.Validations.RunIsLive)
 
+      # On the action so every emitter of a flow run names its step (`engine/FR-563`).
+      change(Lagrange.Engine.RunEvent.Changes.FlowWords)
+
       change(Lagrange.Engine.Changes.EmitRunEvent)
     end
 

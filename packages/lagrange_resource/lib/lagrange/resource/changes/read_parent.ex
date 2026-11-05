@@ -20,7 +20,9 @@ defmodule Lagrange.Resource.Changes.ReadParent do
 
   require Ash.Query
 
-  @kept [:tenant_id, :owner_ref, :state]
+  # `:origin`, `:current_stage` and `:failed_stage`: a run event names its
+  # flow run's step from them (`engine/FR-563`).
+  @kept [:tenant_id, :owner_ref, :state, :origin, :current_stage, :failed_stage]
 
   @impl true
   def init(opts) do

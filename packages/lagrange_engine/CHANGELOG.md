@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Every event a flow run publishes, stored and on PubSub, names its step under `step`, beside `stage` and `role` with the same value; `stage` and `role` leave flow-run payloads in the first minor release after this one (`engine/FR-563`).
 - A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).
 - A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).
 - `Lagrange.Engine.Explain` raises an `ArgumentError` naming the option and the role when an option has no reader, in place of a `MatchError`.

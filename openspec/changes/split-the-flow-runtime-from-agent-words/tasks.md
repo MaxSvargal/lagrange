@@ -13,8 +13,10 @@
 - [x] 2.1 Add `Lagrange.Engine.Flow.status/2` answering `step`, the finished steps in order, open `asks` by step and the outcome under the caller's scope; verify `engine/FR-563/S1`; oracle: answering `current_stage` under its stored key leaves `step` out of S1's answer.
   Fault-injection: `status/2` answered `current_stage:` in place of `step:`.
   Caught-by: `test/lagrange/engine/flow/status_words_test.exs` S1 (0 of 1 passed).
-- [ ] 2.2 Add a `step` key beside `stage` and `role` on every event and PubSub payload a flow run publishes, and write the removal in `packages/lagrange_engine/CHANGELOG.md`; verify `engine/FR-563/S2`; oracle: adding `step` only to `:stage_started` leaves it off S2's next-step payload of `:stage_finished`.
-  Deferred: time. A `run:` flow publishes no `:stage_*` events; its payloads are `artifact_recorded`, `gate_opened`, `gate_decided` and `terminal`, emitted from four places, so `step` goes on each of them.
+- [x] 2.2 Add a `step` key beside `stage` and `role` on every event and PubSub payload a flow run publishes, and write the removal in `packages/lagrange_engine/CHANGELOG.md`; verify `engine/FR-563/S2`; oracle: adding `step` only to `:stage_started` leaves it off S2's next-step payload of `:stage_finished`.
+  A `run:` flow publishes no `:stage_*` events; its payloads are `artifact_recorded`, `gate_opened`, `gate_decided` and `terminal`, so `step` is set once on `RunEvent :emit` by `RunEvent.Changes.FlowWords`.
+  Fault-injection: `FlowWords` named the step on `gate_opened` only.
+  Caught-by: `test/lagrange/engine/flow/status_words_test.exs` S2 (1 of 2 passed).
 - [x] 2.3 Fix the `flow/signals.ex` moduledoc to `wait on: {:signal, name}`; verify `git grep -n "wait for:" packages/lagrange_engine` answers nothing.
 
 ## 3. Subject
