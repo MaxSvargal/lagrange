@@ -21,7 +21,7 @@
   ignore_errors: false
   when: lagrange_host_guest | bool
 
-- name: An inventory the ledger does not fit stops the converge before any change
+- name: A tenant the ledger does not fit stops the converge before any change
   ansible.builtin.assert:
     that: lagrange_host_ledger_refusal | length == 0
     fail_msg: "{{ lagrange_host_ledger_refusal }}"
@@ -29,7 +29,33 @@
   vars:
     lagrange_host_ledger_refusal: >-
       {{ lagrange_host_ledger_held | lagrange_host_refusal(
-           lagrange_product, lagrange_host_owner | default(''), lagrange_host_guests, lagrange_host_products,
-           lagrange_products_removed, lagrange_default_slot_table | default({}), lagrange_host_reserved_ports,
-           lagrange_host_ledger) }}
+           lagrange_host_products | map(attribute='name') | list, lagrange_host,
+           lagrange_products_removed, lagrange_host_ledger) }}
   ignore_errors: false
+  when: lagrange_host is defined
+
+- name: A tenant's domains from its ledger row
+  ansible.builtin.set_fact:
+    lagrange_phx_host_default: "{{ lagrange_ledger_row.domains | first }}"
+  when: lagrange_host is defined and lagrange_ledger_row.domains | default([]) | length > 0
+
+- name: The subordinate id lines on this host
+  ansible.builtin.slurp:
+    src: "{{ lagrange_host_subuid }}"
+  register: lagrange_host_subuid_read
+  failed_when: false
+  check_mode: false
+  when: lagrange_host_allocation is defined
+
+- name: A ledger the declaration would move stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_host_ledger_moved | length == 0
+    fail_msg: "{{ lagrange_host_ledger_moved }}"
+    quiet: true
+  vars:
+    lagrange_host_ledger_moved: >-
+      {{ lagrange_host_ledger_held | lagrange_host_ledger_adopt(
+           lagrange_host_allocation, lagrange_host_name,
+           lagrange_host_subuid_read.content | default('') | b64decode, lagrange_host_ledger) }}
+  ignore_errors: false
+  when: lagrange_host_allocation is defined

@@ -1,107 +1,89 @@
-"""What a converge reads from the host ledger before any change (deployment/FR-202, deployment/FR-206)."""
+"""The host ledger, which the host's converge writes last and a tenant's reads first (deployment/FR-202, deployment/FR-230, deployment/FR-231)."""
 
-MAPPER_DEFAULT = 4369
-
-
-def _slots(row, table):
-    return row.get("slots") or table
+NUMBERS = ("index", "slots", "epmd_port", "subid_start")
 
 
-def _mapper(row):
-    return row.get("epmd_port", MAPPER_DEFAULT)
+def lagrange_host_ledger_rows(allocation):
+    """Each tenant's allocated row by name, as the ledger holds it."""
+    return {row["name"]: {key: value for key, value in row.items() if key != "name"} for row in allocation}
 
 
-def _claims(name, row, table, shared):
-    """Each port a row claims, as (port, claimant, whether it may be shared with a product of the same inventory)."""
-    for slot in _slots(row, table).values():
-        for port in range(slot["port_base"], slot["port_base"] + 6):
-            yield port, name, False
-        yield slot["dist_port"], name, False
-    yield _mapper(row), name, shared
+def _subids(subuid):
+    starts = {}
+    for line in subuid.splitlines():
+        fields = line.split(":")
+        if len(fields) == 3 and fields[1].isdigit():
+            starts[fields[0]] = int(fields[1])
+    return starts
 
 
-def lagrange_host_port_clashes(products, others, table, reserved):
-    """Each port two claimants hold, as text naming both. Products of one inventory may share a port mapper."""
-    held = {}
-    for name, row, shared in [(r["name"], r, True) for r in products] + [(n, r, False) for n, r in others]:
-        for port, claimant, may_share in _claims(name, row, table, shared):
-            held.setdefault(port, []).append((claimant, may_share))
-    for row in reserved:
-        held.setdefault(row["port"], []).append((row["claimant"], False))
-
-    clashes = []
-    for port, claims in sorted(held.items()):
-        names = list(dict.fromkeys(claimant for claimant, _ in claims))
-        if len(names) > 1 and not all(may_share for _, may_share in claims):
-            clashes.append(f"{' and '.join(names)} both claim port {port}")
-    return clashes
+def _numbers(row, keys):
+    parts = []
+    for key in keys:
+        if key == "slots":
+            parts += [f"slot {name} {slot['port_base']}/{slot['dist_port']}" for name, slot in sorted(row["slots"].items())]
+        elif key != "index":
+            parts.append(f"{key} {row[key]}")
+    return ", ".join(parts)
 
 
-def _guest_refusal(ledger, owner, rows, removed, table, reserved, path):
+def lagrange_host_ledger_adopt(ledger, allocation, host, subuid, path):
+    """Why the ledger held here cannot become this allocation's, or an empty text.
+
+    A host-form ledger must name this host and hold each tenant at its declared index. An
+    owner-form ledger is adopted when every row it holds, and every tenant's line in
+    /etc/subuid, has the numbers that tenant's index allocates.
+    """
+    if "tenants" in ledger and ledger["host"] != host:
+        return f"{path} names the host {ledger['host']}, and this declaration is {host}: check the address"
+
+    held = ledger.get("tenants", ledger.get("products", {}))
+    lines = _subids(subuid)
+    for row in allocation:
+        name = row["name"]
+        was = dict(held.get(name, {}))
+        if name in lines:
+            was.setdefault("subid_start", lines[name])
+        keys = [key for key in NUMBERS if key in was]
+        if all(was[key] == row[key] for key in keys):
+            continue
+        if "index" in was and was["index"] != row["index"]:
+            return (
+                f"{name} holds index {was['index']} in {path} ({_numbers(was, keys)}), and the declaration gives "
+                f"index {row['index']} ({_numbers(row, keys)}): a tenant keeps its index while it has a row, "
+                f"so retire {name} first and declare it again to move it"
+            )
+        return (
+            f"{name} holds {_numbers(was, keys)} on this host, and index {row['index']} allocates "
+            f"{_numbers(row, keys)}: adopting would move a serving tenant, so give {name} the index whose numbers it holds"
+        )
+    return ""
+
+
+def lagrange_host_refusal(ledger, products, host, removed, path):
+    """Why a tenant's converge stops before any change, or an empty text."""
+    converge = f"converge the host repo that declares {host} first"
     if removed:
         return (
-            f"a guest removes nothing: name {', '.join(removed)} in lagrange_products_removed "
-            f"of the owner's inventory ({owner}'s)"
+            f"a tenant removes nothing: retire {', '.join(removed)} in {host}'s declaration, "
+            "its lagrange_tenants and lagrange_products_removed, and converge the host repo"
         )
     if not ledger:
-        return f"{path} does not exist: converge the owner {owner} with this product's row first"
-    if ledger["owner"] != owner:
-        return f"this inventory names the owner {owner}, and {path} names {ledger['owner']}"
-
-    for row in rows:
-        name = row["name"]
-        held = ledger["products"].get(name)
-        if held is None:
-            return f"{path} has no row for {name}: add it to {owner}'s lagrange_host_guests and converge {owner} first"
-        if held["slots"] != _slots(row, table):
-            return f"{name}'s slots here are {_slots(row, table)}, and {path} holds {held['slots']}"
-        if held["epmd_port"] != _mapper(row):
-            return f"{name}'s epmd_port here is {_mapper(row)}, and {path} holds {held['epmd_port']}"
-
-    own = {row["name"] for row in rows}
-    others = [(name, held) for name, held in ledger["products"].items() if name not in own]
-    clashes = lagrange_host_port_clashes(rows, others, table, reserved)
-    return "; ".join(clashes)
-
-
-def _owner_refusal(ledger, product, rows, guests, table, reserved, path):
-    if ledger and ledger["owner"] != product:
-        return f"{path} names {ledger['owner']} as this host's owner, so {product} cannot list guests here"
-    return "; ".join(lagrange_host_port_clashes(rows, [(row["name"], row) for row in guests], table, reserved))
-
-
-def lagrange_host_ledger_rows(rows, table, db_connections):
-    """The ledger's row per product, which holds what another product's converge compares and sums."""
-    return {
-        row["name"]: {
-            "slots": _slots(row, table),
-            "epmd_port": _mapper(row),
-            "db_connections": row.get("db_connections", db_connections),
-        }
-        for row in rows
-    }
-
-
-def lagrange_host_refusal(ledger, product, owner, guests, rows, removed, table, reserved, path):
-    """Why this converge stops before any change, or an empty text."""
-    if owner and guests:
-        return f"this inventory sets both lagrange_host_owner ({owner}) and lagrange_host_guests: a product owns the host or is its guest"
-
-    if ledger and ledger["owner"] in removed:
-        kept = [name for name in ledger["products"] if name != ledger["owner"] and name not in removed]
-        if kept:
-            return f"{ledger['owner']} owns this host and {', '.join(kept)} is its guest: retire the guest first"
-
-    if owner:
-        return _guest_refusal(ledger, owner, rows, removed, table, reserved, path)
-    if guests:
-        return _owner_refusal(ledger, product, rows, guests, table, reserved, path)
+        return f"{path} does not exist: {converge}"
+    if "tenants" not in ledger:
+        return f"{path} is in the owner form, written by {ledger.get('owner')}: {converge}, which adopts it"
+    if ledger["host"] != host:
+        return f"this inventory names the host {host}, and {path} names {ledger['host']}: check the address, or {converge}"
+    for name in products:
+        if name not in ledger["tenants"]:
+            return f"{path} has no row for {name}: add {name} to lagrange_tenants and {converge}"
     return ""
 
 
 class FilterModule:
     def filters(self):
         return {
+            "lagrange_host_ledger_adopt": lagrange_host_ledger_adopt,
             "lagrange_host_ledger_rows": lagrange_host_ledger_rows,
             "lagrange_host_refusal": lagrange_host_refusal,
         }
