@@ -11,7 +11,7 @@
   Note: the fixture moves `nimble_options` 1.1.1 to 1.2.0, the pair in the offline hex cache, with a fake prebuilt writer; the real writer needs Docker.
 
 - [ ] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
-  Open: `.gatehouse.exs` and its loader belong to the protect-the-dev-machine change in this window, so this waits for it to land.
+  Open: the protect-the-dev-machine change it waited on, which owns `.gatehouse.exs` and its loader, lands in the same batch as this one, so 2.3 is unblocked and not yet built.
 
 ## 3. Static steps stay independent
 
