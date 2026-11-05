@@ -33,7 +33,7 @@ defmodule Lagrange.Hosting.Promoted.ANonAsciiProjectNameProducesAReadableLabelTe
   # transliteration table is consulted at all, and a single script would pass
   # against an implementation that special-cased it.
   @names [
-    {"Мой Проект", ~w(moy proekt)},
+    {"\u{041C}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}", ~w(moy proekt)},
     {"Καλό Έργο", ~w(kalo ergo)},
     {"我的项目", ~w(wo de xiang mu)}
   ]
@@ -67,8 +67,18 @@ defmodule Lagrange.Hosting.Promoted.ANonAsciiProjectNameProducesAReadableLabelTe
     # published in DNS and in Certificate Transparency, so it may carry the
     # project's name and must carry nothing else. A derivation that took the
     # tenant id as well would still pass every assertion above.
-    assert Label.from_project_name("Мой Проект") == Label.from_project_name("Мой Проект")
+    assert Label.from_project_name(
+             "\u{041C}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}"
+           ) ==
+             Label.from_project_name(
+               "\u{041C}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}"
+             )
 
-    assert Label.from_project_name("Мой Проект") != Label.from_project_name("Твой Проект")
+    assert Label.from_project_name(
+             "\u{041C}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}"
+           ) !=
+             Label.from_project_name(
+               "\u{0422}\u{0432}\u{043E}\u{0439} \u{041F}\u{0440}\u{043E}\u{0435}\u{043A}\u{0442}"
+             )
   end
 end

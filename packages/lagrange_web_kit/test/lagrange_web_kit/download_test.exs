@@ -34,10 +34,15 @@ defmodule LagrangeWebKit.DownloadTest do
     end
 
     test "a non-ASCII name keeps its bytes in filename* only" do
-      value = Download.disposition(:inline, "обложка.png")
+      value =
+        Download.disposition(
+          :inline,
+          "\u{043E}\u{0431}\u{043B}\u{043E}\u{0436}\u{043A}\u{0430}.png"
+        )
+
       assert value =~ ~s(inline; filename="_______.png")
       [_, encoded] = Regex.run(~r/filename\*=UTF-8''(.+)\z/, value)
-      assert URI.decode(encoded) == "обложка.png"
+      assert URI.decode(encoded) == "\u{043E}\u{0431}\u{043B}\u{043E}\u{0436}\u{043A}\u{0430}.png"
     end
 
     test "a quote, a backslash and a line break cannot end the header" do
