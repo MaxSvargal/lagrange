@@ -45,12 +45,14 @@ defmodule Lagrange.Engine.PromptDataClassTest do
 
   describe "model-access/FR-064: a declared class, or no class, renders" do
     @tag :tmp_dir
+    @tag subject: "model-access/FR-064/declared-class-renders"
     test "a call that sends :personal renders the phone", %{tmp_dir: tmp} do
       role = role!(tmp, "Call {{ counterparty.phone }}\n", plan: [:personal])
       assert role.sent(counterparty: @counterparty) == "Call +7 900 000-00-00\n"
     end
 
     @tag :tmp_dir
+    @tag subject: "model-access/FR-064/unclassified-renders"
     test "an unclassified attribute renders for a call that sends nothing", %{tmp_dir: tmp} do
       role = role!(tmp, "Hello {{ counterparty.name }}\n", [])
       assert role.sent(counterparty: @counterparty) == "Hello Roga i Kopyta\n"

@@ -17,26 +17,32 @@ defmodule Lagrange.Engine.SlotNodesTest do
   @table "@" <> Path.expand("../../fixtures/slots.yml", __DIR__)
   @pubsub Lagrange.Platform.PubSub
 
-  setup %{tmp_dir: dir} do
-    unique = System.unique_integer([:positive])
-    names = %{"demo_a" => "slot_a_#{unique}", "demo_b" => "slot_b_#{unique}"}
-    outgoing = boot("a", names, unique, render(dir, "a"))
-    incoming = boot("b", names, unique, render(dir, "b"))
-    assert :peer.call(incoming, Node, :list, []) == [:peer.call(outgoing, Node, :self, [])]
-    %{outgoing: outgoing, incoming: incoming}
-  end
+  describe "two booted slots" do
+    setup %{tmp_dir: dir} do
+      unique = System.unique_integer([:positive])
+      names = %{"demo_a" => "slot_a_#{unique}", "demo_b" => "slot_b_#{unique}"}
+      outgoing = boot("a", names, unique, render(dir, "a"))
+      incoming = boot("b", names, unique, render(dir, "b"))
 
-  @tag subject: ["deployment/FR-071/S1", "deployment/FR-086/S2"]
-  test "ending sessions on the incoming slot disconnects a socket on the outgoing slot", ctx do
-    topic = Lagrange.Accounts.socket_topic(Ecto.UUID.generate())
-    assert relayed(ctx.outgoing, ctx.incoming, topic, :disconnect) == :disconnect
-  end
+      assert :peer.call(incoming, Node, :list, [], :infinity) ==
+               [:peer.call(outgoing, Node, :self, [], :infinity)]
 
-  @tag subject: "deployment/FR-071/S2"
-  test "progress recorded on the outgoing slot reaches a subscriber on the incoming slot", ctx do
-    topic = Lagrange.Engine.Events.topic(Ecto.UUID.generate())
-    event = {:stage_progress, %{step: "plan"}}
-    assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
+      %{outgoing: outgoing, incoming: incoming}
+    end
+
+    @tag subject: ["deployment/FR-071/S1", "deployment/FR-086/S2"]
+    test "ending sessions on the incoming slot disconnects a socket on the outgoing slot", ctx do
+      topic = Lagrange.Accounts.socket_topic(Ecto.UUID.generate())
+      assert relayed(ctx.outgoing, ctx.incoming, topic, :disconnect) == :disconnect
+    end
+
+    @tag subject: "deployment/FR-071/S2"
+    test "progress recorded on the outgoing slot reaches a subscriber on the incoming slot",
+         ctx do
+      topic = Lagrange.Engine.Events.topic(Ecto.UUID.generate())
+      event = {:stage_progress, %{step: "plan"}}
+      assert relayed(ctx.incoming, ctx.outgoing, topic, event) == event
+    end
   end
 
   @tag subject: ["LagrangeHost/slot-port-base-moves-own-ports", "deployment/FR-086/S1"]
@@ -91,22 +97,28 @@ defmodule Lagrange.Engine.SlotNodesTest do
         env: [{~c"ERL_ZFLAGS", String.to_charlist(flags)}]
       })
 
-    :ok = :peer.call(peer, :code, :add_paths, [:code.get_path()])
-    {:ok, _} = :peer.call(peer, Application, :ensure_all_started, [:phoenix_pubsub])
+    :ok = :peer.call(peer, :code, :add_paths, [:code.get_path()], :infinity)
+    {:ok, _} = :peer.call(peer, Application, :ensure_all_started, [:phoenix_pubsub], :infinity)
 
     {_, _} =
-      :peer.call(peer, Code, :eval_string, [
-        """
-        parent = self()
-        spawn(fn ->
-          {:ok, _} = Phoenix.PubSub.Supervisor.start_link(name: pubsub)
-          send(parent, :started)
-          receive do: (:never -> :ok)
-        end)
-        receive do: (:started -> :ok)
-        """,
-        [pubsub: @pubsub]
-      ])
+      :peer.call(
+        peer,
+        Code,
+        :eval_string,
+        [
+          """
+          parent = self()
+          spawn(fn ->
+            {:ok, _} = Phoenix.PubSub.Supervisor.start_link(name: pubsub)
+            send(parent, :started)
+            receive do: (:never -> :ok)
+          end)
+          receive do: (:started -> :ok)
+          """,
+          [pubsub: @pubsub]
+        ],
+        :infinity
+      )
 
     peer
   end
@@ -119,32 +131,39 @@ defmodule Lagrange.Engine.SlotNodesTest do
 
   defp relayed(subscriber, broadcaster, topic, message) do
     {_, _} =
-      :peer.call(subscriber, Code, :eval_string, [
-        """
-        parent = self()
-        pid = spawn(fn ->
-          :ok = Phoenix.PubSub.subscribe(pubsub, topic)
-          send(parent, :subscribed)
-          receive do: (message -> :persistent_term.put(:relayed, message))
-        end)
-        receive do: (:subscribed -> :ok)
-        """,
-        [pubsub: @pubsub, topic: topic]
-      ])
+      :peer.call(
+        subscriber,
+        Code,
+        :eval_string,
+        [
+          """
+          parent = self()
+          pid = spawn(fn ->
+            :ok = Phoenix.PubSub.subscribe(pubsub, topic)
+            send(parent, :subscribed)
+            receive do: (message -> :persistent_term.put(:relayed, message))
+          end)
+          receive do: (:subscribed -> :ok)
+          """,
+          [pubsub: @pubsub, topic: topic]
+        ],
+        :infinity
+      )
 
-    await_relayed(subscriber, broadcaster, topic, message, 50)
+    await_relayed(subscriber, broadcaster, topic, message)
   end
 
-  defp await_relayed(_subscriber, _broadcaster, _topic, _message, 0), do: :nothing_relayed
+  # The broadcast is repeated until the subscriber holds it: the slots' pubsub
+  # groups converge on their own time, and only the test's timeout bounds that.
+  defp await_relayed(subscriber, broadcaster, topic, message) do
+    :ok =
+      :peer.call(broadcaster, Phoenix.PubSub, :broadcast, [@pubsub, topic, message], :infinity)
 
-  defp await_relayed(subscriber, broadcaster, topic, message, tries) do
-    :ok = :peer.call(broadcaster, Phoenix.PubSub, :broadcast, [@pubsub, topic, message])
-
-    case :peer.call(subscriber, :persistent_term, :get, [:relayed, :nothing_relayed]) do
+    case :peer.call(subscriber, :persistent_term, :get, [:relayed, :nothing_relayed], :infinity) do
       :nothing_relayed ->
         receive do
         after
-          100 -> await_relayed(subscriber, broadcaster, topic, message, tries - 1)
+          100 -> await_relayed(subscriber, broadcaster, topic, message)
         end
 
       relayed ->

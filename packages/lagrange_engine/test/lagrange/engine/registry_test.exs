@@ -54,7 +54,7 @@ defmodule Lagrange.Engine.RegistryTest do
       for space <- ["A", "B"] do
         [{module, _binary}] =
           Code.compile_string("""
-          defmodule #{prefix}.#{space}.Capture do
+          defmodule #{prefix}.#{space}.Copy do
             use Lagrange.Engine.Flow
 
             flow do
@@ -73,7 +73,7 @@ defmodule Lagrange.Engine.RegistryTest do
 
     assert error.message =~ inspect(a)
     assert error.message =~ inspect(b)
-    assert error.message =~ ":capture"
+    assert error.message =~ ":copy"
   end
 
   @tag subject: "Lagrange.Engine.Pipelines#sound"

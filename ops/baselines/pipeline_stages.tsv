@@ -136,5 +136,7 @@ settings_approval	drafting
 settings_approval	route_pick
 settings_approval	two_level
 settings_approval	single
+identity_undeclared	identity_noter
+identity_declared	identity_noter
 flow_actor_order	reserve
 flow_actor_order	charge

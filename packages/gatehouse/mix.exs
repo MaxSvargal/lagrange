@@ -13,7 +13,10 @@ defmodule Gatehouse.MixProject do
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
-      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
+      test_ignore_filters: [
+        &String.starts_with?(&1, ["test/support/", "test/fixtures/"]),
+        "test/shares.exs"
+      ],
       description:
         "Gates for a Mix project: steps with needs, diff scope and fix plans, test selection, mutation runs and source rules.",
       package: [

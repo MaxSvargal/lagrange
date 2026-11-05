@@ -125,7 +125,7 @@ defmodule Lagrange.Accounts.BoundSessionsTest do
   end
 
   @tag subject: "Lagrange.Accounts.BoundSession/end-told"
-  test "an ended session is told with the member who ended it, and its pages hear it" do
+  test "an ended session is told with the member who ended it, and its listeners hear it" do
     tenant = Generators.Tenancy.active_tenant()
     k = member(tenant)
     {manager, _} = member(tenant)

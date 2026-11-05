@@ -1,8 +1,6 @@
 defmodule Lagrange.ModelAccess.MaintenanceQueueTest do
   use ExUnit.Case, async: true
 
-  alias Lagrange.Platform.Application, as: Platform
-
   @sweeps [
     Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker,
     Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker,

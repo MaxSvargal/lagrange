@@ -11,8 +11,6 @@ defmodule Lagrange.Hosting.ReapPassLogTest do
   alias Lagrange.Hosting.ReapStorage
   alias Lagrange.Hosting.SandboxRecord
 
-  require Ash.Query
-
   @moduletag :committing
   @moduletag :machine_global
   @moduletag shares: [:pg_cluster]

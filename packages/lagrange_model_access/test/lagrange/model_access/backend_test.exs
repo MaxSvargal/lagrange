@@ -172,8 +172,10 @@ defmodule Lagrange.ModelAccess.BackendTest do
     test "🔒 an unavailability reason outside the closed set is rejected" do
       # Guards the vocabulary itself. Without this, a typo produces a report
       # that is `available? == false` with a reason nothing knows how to act on.
+      # Called through apply/3: the reason is out of the type on purpose, and
+      # the compiler would otherwise refuse the call before the test runs.
       assert_raise FunctionClauseError, fn ->
-        Backend.unavailable(:delegated_cli, :probably_fine, "detail")
+        apply(Backend, :unavailable, [:delegated_cli, :probably_fine, "detail"])
       end
     end
 

@@ -24,7 +24,9 @@ Identity attributes need globally unique values.
 **A heavy module shares by declaration, not `async: false`**
 (`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
-adds `use LagrangeTestKit.Shares`. Resources: `test/shares.exs`.
+adds `use LagrangeTestKit.Shares`. Resources: `test/shares.exs`, which the
+package's `mix.exs` lists in `test_ignore_filters` (else the loader warns and
+the lane, compiled with `--warnings-as-errors`, fails).
 Use `with_config/2`, never `put_env/3`. A `:machine_global` module left `async: false` carries `# Sync: name -- cause` (`testing/FR-028`). (unenforced)
 
 Wait with `listen/1` and `assert_event/3` (`LagrangeTestKit.Events`), not a

@@ -302,10 +302,11 @@ defmodule Lagrange.Engine.TerminalCauseTest do
   describe "🔒 a swept run's cause is its own (agents: nothing was left to advance it)" do
     @tag subject: "Lagrange.Engine.TerminalCause/stranded-member-neither-timeout-nor"
     test "🔒 :stranded is a member, and is neither :timeout nor :unexpected_fault" do
-      assert :stranded in Lagrange.Engine.TerminalCause.values()
+      values = Lagrange.Engine.TerminalCause.values()
 
-      refute :stranded == :timeout
-      refute :stranded == :unexpected_fault
+      # Three members, not one spelled three ways.
+      for cause <- [:stranded, :timeout, :unexpected_fault], do: assert(cause in values)
+      assert Enum.uniq(values) == values
     end
 
     @tag subject: "Lagrange.Engine/says-something-neither-those-says"

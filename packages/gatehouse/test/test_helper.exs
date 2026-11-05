@@ -5,8 +5,10 @@ Mix.shell(Mix.Shell.Process)
 
 scratch? = System.get_env("LAGRANGE_PREPUSH") || System.get_env("GATEHOUSE_SCRATCH_PROJECT")
 
+# `:benchmark` asserts a wall-clock bound; `mix test.live` runs it with `--only benchmark`.
 ExUnit.start(
   exclude:
-    if(scratch?, do: [], else: [:scratch_project]) ++
+    [:benchmark] ++
+      if(scratch?, do: [], else: [:scratch_project]) ++
       if(System.find_executable("lefthook"), do: [], else: [:lefthook])
 )

@@ -62,6 +62,7 @@ defmodule Lagrange.Accounts.ProductAuthorityGrantTest do
   end
 
   @tag criterion: "accounts/FR-058/S1"
+  @tag subject: "accounts/FR-058/S1/invitation-and-domain-join-tell-how-granted"
   test "an accepted invitation and a domain join tell the authority how they granted" do
     tenant = Generators.Tenancy.active_tenant()
     {inviter, _} = Generators.Accounts.user()

@@ -214,11 +214,35 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
     # saturated a shared counter, has had `FR-073` violated while every success
     # assertion passed.*
     #
-    # Both are asserted, and the loud one first: a shared counter would refuse
-    # the quiet tenant outright once the loud one filled the cap, so success is
-    # not a weak claim here -- it is the one a global counter fails.
+    # Both are asserted: success here, the timing on the benchmark tier below.
+    # A shared counter would refuse the quiet tenant outright once the loud one
+    # filled the cap, so success is not a weak claim -- it is the one a global
+    # counter fails.
     @tag subject: "Lagrange.Engine.Admission/quiet-tenant-admitted-while-loud"
     test "a quiet tenant is admitted while a loud one is saturated", ctx do
+      quiet = tenant()
+      cap(ctx, 2)
+      cap(quiet, 2)
+
+      loud = for _ <- 1..8, do: admitted(ctx)
+      loud_task = Task.async(fn -> claim_concurrently(loud, ctx.scope) end)
+
+      assert :ok = claim(quiet)
+      admitted_loud = Task.await(loud_task, :infinity)
+
+      # Same bound, same reason as the burst test above.
+      assert admitted_loud in 1..2
+      assert admission(quiet).active_runs == 1
+    end
+
+    # ⚠️ The timing half of the claim above, on the benchmark tier. Inside the
+    # sandbox every claimant shares one connection, so the wait it measures is
+    # the connection's queue, and on a loaded machine that queue is the
+    # machine: 552 ms against a 500 ms bound at load average 50 (MEASURED
+    # 2026-11-05, seed 868876) with nothing wrong. `mix test.live` runs it.
+    @tag :benchmark
+    @tag subject: "Lagrange.Engine.Admission/quiet-tenant-claim-time-under-load"
+    test "a quiet tenant's claim under another tenant's load stays within 20 times idle", ctx do
       quiet = tenant()
       cap(ctx, 2)
       cap(quiet, 2)
@@ -229,7 +253,7 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
       loud_task = Task.async(fn -> claim_concurrently(loud, ctx.scope) end)
 
       under_load = time_to_claim(quiet)
-      admitted_loud = Task.await(loud_task, 30_000)
+      admitted_loud = Task.await(loud_task, :infinity)
 
       IO.puts("""
 
@@ -239,15 +263,9 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
         (the loud tenant admitted #{admitted_loud} of 8 in one pass, cap 2)
       """)
 
-      # Same bound, same reason as the burst test above.
-      assert admitted_loud in 1..2
-
-      # ⚠️ Deliberately generous, and stated as such. A tight bound here would
-      # measure this machine rather than the platform, and the failure it would
-      # produce -- a flaky test on a busy laptop -- is one nobody investigates
-      # twice. What this catches is the *shape* of the defect: a quiet tenant
-      # queued behind twenty of someone else's row locks is orders out, not
-      # percentages.
+      # ⚠️ Deliberately generous, and stated as such. What this catches is the
+      # *shape* of the defect: a quiet tenant queued behind twenty of someone
+      # else's row locks is orders out, not percentages.
       assert under_load < max(baseline * 20, 500.0),
              "the quiet tenant waited #{under_load}ms against a #{baseline}ms baseline"
     end
@@ -286,6 +304,8 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
     |> Task.await_many(30_000)
     |> Enum.count(&(&1 == :ok))
   end
+
+  defp claim(ctx), do: Admission.claim(admitted(ctx), scope: ctx.scope)
 
   defp time_to_claim(ctx) do
     run = admitted(ctx)

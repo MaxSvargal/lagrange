@@ -314,8 +314,12 @@ defmodule LagrangeTestKit.Database do
     delete_in_order!(repo, blocked)
   end
 
+  # ⚠️ No query deadline: a committed row another test's open sandbox
+  # transaction has locked (a row it wrote that refers to this tenant) frees
+  # only when that test ends, and the repo's 15 s deadline failed the cleanup
+  # under load (`tcp recv: closed`, 2026-11-05) though nothing was wrong.
   defp deleted?(repo, {sql, params}) do
-    case Ecto.Adapters.SQL.query(repo, sql, params) do
+    case Ecto.Adapters.SQL.query(repo, sql, params, timeout: :infinity) do
       {:ok, _} -> true
       {:error, %Postgrex.Error{postgres: %{code: :foreign_key_violation}}} -> false
       {:error, %Postgrex.Error{postgres: %{code: :undefined_table}}} -> true

@@ -352,6 +352,8 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
+    "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
+      "counts the parses of a walk, a pure call that emits nothing",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },

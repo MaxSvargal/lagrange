@@ -42,6 +42,7 @@ defmodule Lagrange.Engine.Flow.PinnedSettingsTest do
   end
 
   @tag scenario: "engine/FR-553/S1"
+  @tag subject: "Lagrange.Engine.Flow.Settings#no-row-runs-code-defaults"
   test "a run of a tenant with no row takes the code defaults", %{tenant: tenant} do
     {_manager, scope} = Given.actor(:member, tenant)
 

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
+  its failed tests with the same flag, and does not retry at all once its
+  log holds a compiler warning, so a flaky test passing alone no longer
+  turns a warning into a green lane (`testing/FR-1046`).
+- `Gatehouse.Graph.References.walk/2` over a list of namespaces reads and
+  parses the file once and walks it per namespace, where it parsed once
+  per namespace; its result is the same list.
+- `priv/mix/step_alias.exs` defines `Gatehouse.StepAlias`: a host
+  project that requires it and adds `Gatehouse.StepAlias.aliases()` to its
+  aliases gets `mix gatehouse.step NAME --format json` with only the JSON
+  on stdout on a cold build, the dependency compile on stderr.
+
 - `mix gatehouse.step` run by name reruns in the environment the project's
   `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
   run alone reads the same config as inside the gate. With `--format json`

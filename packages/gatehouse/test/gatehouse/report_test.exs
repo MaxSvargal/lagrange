@@ -43,21 +43,23 @@ defmodule Gatehouse.ReportTest do
   @tag :tmp_dir
   @tag subject: "verification/FR-079/S3"
   test "the report gives the process and library shares of the window's commits", %{tmp_dir: root} do
-    git!(root, ~w(init -q))
+    git!(root, ~w(init -q -b main))
 
-    for {path, n} <- [
-          {"openspec/specs/a.md", 20},
-          {"ops/baselines/x.tsv", 6},
-          {"packages/p/lib/p.ex", 33},
-          {"apps/a/lib/a.ex", 41}
-        ],
-        i <- 1..n do
-      file = Path.join(root, path)
-      File.mkdir_p!(Path.dirname(file))
-      File.write!(file, "#{i}")
-      git!(root, ["add", "."])
-      git!(root, ~w(-c user.email=t@t -c user.name=t commit -q -m c))
-    end
+    # One `git fast-import` writes the hundred commits: two hundred `git`
+    # spawns did the same and outlasted the test's timeout on a loaded machine.
+    commits =
+      for {path, n} <- [
+            {"openspec/specs/a.md", 20},
+            {"ops/baselines/x.tsv", 6},
+            {"packages/p/lib/p.ex", 33},
+            {"apps/a/lib/a.ex", 41}
+          ],
+          i <- 1..n,
+          do: {path, "#{i}"}
+
+    stream = Path.join(root, ".git/history.fi")
+    File.write!(stream, fast_import(commits, System.os_time(:second)))
+    git!(root, ~w(fast-import --quiet), stream)
 
     shares =
       Report.shares(
@@ -91,4 +93,24 @@ defmodule Gatehouse.ReportTest do
       )
 
   defp git!(dir, args), do: {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+
+  defp git!(dir, args, input) do
+    {_, 0} =
+      System.cmd("sh", ["-c", ~s(git "$@" < "$0"), input | args], cd: dir, stderr_to_stdout: true)
+  end
+
+  # Each `{path, body}` is one commit on `main` that writes `body` to `path`.
+  defp fast_import(commits, at) do
+    for {{path, body}, n} <- Enum.with_index(commits), into: "" do
+      """
+      commit refs/heads/main
+      committer t <t@t> #{at - length(commits) + n} +0000
+      data 1
+      c
+      M 100644 inline #{path}
+      data #{byte_size(body)}
+      #{body}
+      """
+    end
+  end
 end

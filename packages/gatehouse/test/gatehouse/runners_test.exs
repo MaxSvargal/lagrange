@@ -6,6 +6,7 @@ defmodule Gatehouse.RunnersTest do
 
   @runners Path.expand("../../priv/runners", __DIR__)
   @package Path.expand("../..", __DIR__)
+  @step_alias Path.expand("../../priv/mix/step_alias.exs", __DIR__)
 
   @env [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", nil}, {"MIX_BUILD_PATH", nil}]
   @unformatted "defmodule   Broken do\nend\n"
@@ -75,6 +76,24 @@ defmodule Gatehouse.RunnersTest do
       assert %{"step" => "format", "status" => "blocked"} = JSON.decode!(stdout)
     end
 
+    @tag subject: "Gatehouse.StepAlias/json-step-over-cold-dev-build"
+    test "a JSON step over a cold dev build keeps the dependency compile off stdout" do
+      dir =
+        project(
+          preamble: ~s|Code.require_file(#{inspect(@step_alias)})|,
+          aliases: "Gatehouse.StepAlias.aliases()"
+        )
+
+      {stdout, status} =
+        System.cmd("sh", ["-c", "mix gatehouse.step format --format json 2>/dev/null"],
+          cd: dir,
+          env: @env
+        )
+
+      assert status == 1, stdout
+      assert %{"step" => "format", "status" => "blocked"} = JSON.decode!(stdout)
+    end
+
     @tag subject: "verification/FR-082/S3"
     @tag :lefthook
     test "lefthook pre-commit fails over a blocking defect" do
@@ -114,6 +133,8 @@ defmodule Gatehouse.RunnersTest do
     File.write!(Path.join(dir, ".gitignore"), "_build\ndeps\n")
 
     File.write!(Path.join(dir, "mix.exs"), """
+    #{opts[:preamble]}
+
     defmodule Scratch.MixProject do
       use Mix.Project
 
@@ -122,7 +143,8 @@ defmodule Gatehouse.RunnersTest do
           app: :scratch,
           version: "0.1.0",
           elixir: "~> 1.18",
-          deps: [{:gatehouse, path: #{inspect(@package)}}]
+          deps: [{:gatehouse, path: #{inspect(@package)}}],
+          aliases: #{opts[:aliases] || "[]"}
         ]
       end
 

@@ -66,6 +66,12 @@ defmodule LagrangeTestKit.Tiers.Generic do
         needs: "nothing — time",
         turned_on: "`LAGRANGE_SOAK=1`",
         switch: "LAGRANGE_SOAK"
+      ],
+      [
+        tag: :benchmark,
+        needs: "a quiet machine: it asserts a wall-clock bound",
+        turned_on: "`LAGRANGE_BENCHMARK=1`",
+        switch: "LAGRANGE_BENCHMARK"
       ]
     ]
   end

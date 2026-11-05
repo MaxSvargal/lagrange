@@ -23,7 +23,7 @@ defmodule LagrangeWeb.Promoted.ShowMediaArtifactsInTheShell.ShellViewersTest do
   alias LagrangeWeb.Shell.Panes
   alias LagrangeWeb.Promoted.ShowMediaArtifactsInTheShell.ShellViewersTest.ImagePane
 
-  defp artifact(media_type, extra \\ %{}) do
+  defp artifact(media_type, extra) do
     Map.merge(%{id: "art-1", type: :clip, stage_id: "s", media_type: media_type}, extra)
   end
 

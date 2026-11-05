@@ -1,3 +1,6 @@
+# `mix gatehouse.step NAME --format json` keeps the dependency compile off stdout.
+Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
+
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
 
@@ -72,7 +75,7 @@ defmodule Lagrange.Workspace.MixProject do
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ]
+    ] ++ Gatehouse.StepAlias.aliases()
   end
 
   defp lane_set(args, name), do: Mix.Task.run("gatehouse.lanes", ["--set", name | args])
