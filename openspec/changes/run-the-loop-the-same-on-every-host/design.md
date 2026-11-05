@@ -167,6 +167,77 @@ comparator normalises it (D3).
 | Push | only with `push: true` | same | no |
 | Lane mode (`coding-loop/FR-127`) | until `lagrange_loop` loads, writes the same records (`coding-loop/FR-145`) | never | `driver` field (host field) |
 
+## Implementation notes
+
+Decisions taken while implementing, with the reason for each.
+
+- New modules (`HostProfile`, `TurnSlots`, `ServiceUnit`, `RolePrompt`)
+  hold the new behaviour, so `lane/loop-start`, which edits the runner
+  and the mix task in parallel, meets small hunks in shared files.
+- The profile refusal sits in two places: the mix task loads the
+  profile before every command, and `Runner.run` loads it again when a
+  caller passes none, so no entry point skips it.
+- The database comes from the profile, then `LAGRANGE_LOOP_DATABASE_URL`,
+  then the default; `status` prints the URL with its password removed.
+- The profile struct names the supplied keys `given`, and the status
+  block prints them as `supplied`; a struct field named `supplied`
+  collided with an option name the engine's surface baseline lists.
+- A profile's `lanes` bounds turns through slot files under
+  `<root>/turns`, one per running turn, holding the OS pid and the
+  Erlang pid; a slot whose owner is dead is taken over. A waiting turn
+  records `turn_waiting`. `watch` in `lane/loop-start` must hold the
+  same slots when it merges.
+- Worktrees default to `<root>/worktrees/<checkout name>/<run>`, so two
+  checkouts on one machine root never share a run directory.
+- `loop: [budget: [weekly_tokens:, reserve:]]` defaults to nil: nothing
+  reads them until `pace-the-loop` lands; the profile replaces them and
+  `status` prints them.
+- Every loop test reads a profile path that holds no file, so a profile
+  on the machine running the tests never reaches them.
+- The service unit sets `MIX_ENV=dev`, the `PATH` that `setup` ran
+  with, and the profile path; `mix` is resolved on that `PATH` when the
+  unit is written. The systemd unit reads the token from
+  `~/.config/lagrange/loop.env` (`EnvironmentFile=`, mode 600); the
+  launchd agent has no file and relies on the agent CLI's own sign-in.
+  `setup` prints the enabling commands and runs none of them.
+- The skill invocation line opens only the prompts that start a task or
+  a session; a repair or an answer continues the same turn's context and
+  carries the fields without it.
+- The coder's first stop rule joins "the runner commits" and "`git -C`
+  with the worktree's absolute path" in one line, so the stop rules stay
+  three as D4 lists them.
+- The escalation rule sends a question into the closing note; the
+  note's schema has no `ask` field, and adding one is a change to
+  `coding-loop/FR-033`.
+- The coder's `tasks` field holds the task in hand; the batch is the
+  runner's to keep, and the next task arrives in its own prompt.
+- The system prompt stays; it names the role and the closing note and is
+  the same for every session, so it costs no cache.
+- A skill's hash frames each relative path and body by their 64-bit
+  sizes before SHA-256, so moving bytes between a name and a body
+  changes the hash. The source is the worktree path or `plugin@version`
+  (`unversioned` when the manifest has none).
+- The `lagrange-lane-protocol` check runs in `Preflight` on the
+  checkout, which the run's worktree is cut from; a run started with
+  `preflight: false` skips it with the other checks.
+- Task 3.3 waits on `Gatehouse.OpenSpec.TaskCommit`, which no branch
+  this lane can see holds yet.
+- The parity check reads run events, commits, `status --json` and the
+  prompt bytes the stub CLI kept. Landing, the staging tag, the verdict
+  record, the review note and the inbox come with `lane/loop-start`; the
+  comparator already knows their record kinds. Until `watch` exists, the
+  stub service manager starts the unit by running the loop with the
+  unit's directory and environment.
+- In the status record's profile block, `service` counts with the
+  unit's name, since the unit is what `service` names; elsewhere a
+  `name` key (a skill's, for one) is compared as is.
+- Commit ids hash their author and committer dates, so the comparator
+  names each commit by its place in the records and compares its tree.
+- FR-142/S2's planted host difference is `repairs: 0` in the staging
+  checkout's working copy of `.gatehouse.exs`: the loop reads its
+  settings from the checkout, the base both hosts run on stays equal,
+  and the first differing record is the run event, as S2 says.
+
 ## Risks / Trade-offs
 
 - [A host on an older plugin] its skill hash differs and the session's
