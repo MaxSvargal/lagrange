@@ -177,6 +177,20 @@ its line, so none is re-cited or dropped:
   product's rule. Each case either states the framework rule it relies on
   as a Lagrange requirement, or is cut with `split-the-core-from-the-agent-studio`.
 
+### D9. A kept edge is debt under the shared owner (decided in 3.1 and 5.1)
+
+Task 3.1 cut two kernel and gen edges and kept six that the Ash DSL
+forces: five resources whose `policies` name `Checks.ProductAllows`, and
+`Outbox -> Outbox.SignalReceipt` from the domain's `resources`. Merging
+main brought the `BoundSession` resource with two more of the same
+kinds, and main's rule that every `compile_connected.tsv` row is debt
+with `# owner: <handle> until: <date>`. The eight rows take the tail the
+existing rows carry (`@maxsvargal`, 2027-01-27), and a comment names the
+DSL that forces them. A DSL-forced row cannot be paid by a code change
+in the package. When its date comes, the owner either re-dates it or the
+debt check learns a row class for edges a DSL requires. That choice is
+left to the owner of `give-every-ratchet-an-owner-and-an-end`.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes` (`reset/1`, `write/1`, `round_up/1`).

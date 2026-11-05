@@ -204,6 +204,9 @@ packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/n
 packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/payment_connection.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/pending_contraction.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/api_token.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): an Ash domain's `resources` section is a
+# compile-time reference; BoundSession came from main after task 3.1.
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/bound_session.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/email_domain_claim.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/guidance_preference.ex  # owner: @maxsvargal until: 2027-01-27
@@ -214,15 +217,16 @@ packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/user.ex 
 packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/accounts/checks/actor_is_scope_member.ex  # owner: @maxsvargal until: 2027-01-27
 # Kept (pay-down-the-ratchet-rows D4): an Ash `policies` check is a compile-time
 # reference, and ProductAllows calls Accounts.Authority, so each resource whose
-# policies name it is compile-connected to it (five rows).
-packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/product_allows.ex
-packages/lagrange_kernel	lib/lagrange/accounts/event.ex	lib/lagrange/accounts/checks/product_allows.ex
-packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/checks/product_allows.ex
+# policies name it is compile-connected to it (six rows).
+packages/lagrange_kernel	lib/lagrange/accounts/bound_session.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/event.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/checks/product_allows.ex
+packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/product_allows.ex
+packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex  # owner: @maxsvargal until: 2027-01-27
@@ -238,7 +242,7 @@ packages/lagrange_kernel	lib/lagrange/operators/passkey.ex	lib/lagrange/operator
 packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/run.ex  # owner: @maxsvargal until: 2027-01-27
 # Kept (pay-down-the-ratchet-rows D4): an Ash domain's `resources` section is a
 # compile-time reference, as for outbox.ex -> outbox/run.ex.
-packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/signal_receipt.ex
+packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/signal_receipt.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/passkeys/strategy.ex	lib/lagrange/passkeys/strategy/dsl.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/product.ex	lib/lagrange/product/dsl.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27

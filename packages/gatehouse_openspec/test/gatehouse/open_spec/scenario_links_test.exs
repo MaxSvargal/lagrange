@@ -98,7 +98,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
   # The ids are ones the platform's own specs hold, so citing them here
   # adds no unheld citation (`testing/FR-298`).
   test "a baseline row's owner and end date leave its scenario id", %{root: root} do
-    File.rm!(Path.join(root, "openspec/specs/routing/spec.md"))
+    File.rm!(Path.join(root, "openspec/specs/fixture-routing/spec.md"))
 
     put(root, "openspec/specs/testing/spec.md", """
     ## Requirements

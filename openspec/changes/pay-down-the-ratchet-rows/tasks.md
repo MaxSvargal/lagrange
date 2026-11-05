@@ -30,9 +30,12 @@
   Cut: `ActorPersister -> User` (`@resource` is the name written out, not `inspect(User)` called in the module body) and `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan` (`@files` became `files/0`). Kept with a comment naming the DSL: the five `-> Checks.ProductAllows` rows (an Ash `policies` check; the check calls `Accounts.Authority`) and `Outbox -> Outbox.SignalReceipt` (an Ash domain's `resources`, as `Outbox -> Outbox.Run` already is). `mix gatehouse.compile_connected` reports neither package.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/actor_persister.ex -- `@resource` written as "Lagrange.Accounts.Users"
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/actor_persister_test.exs:17 -- "a member's stored reference reloads the user"
+  After merging main: the new BoundSession resource added `Accounts -> BoundSession` (domain `resources`) and `BoundSession -> Checks.ProductAllows` (a `policies` check); both are recorded with the same comments, and the report again names no kernel row.
 - [ ] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
   Deferred: paused by the orchestrator; the web_kit shell edges move when split-the-core-from-the-agent-studio lands.
+  After merging main the report is 51 > 38: main added `Live.SessionHook <-> Shell.Hooks`, two edges more than the eleven this task names.
 - [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
+  Deferred: waits for split-flow archive (`split-the-flow-runtime-from-agent-words` is still open on main; `mix gatehouse.compile_connected` reports lagrange_engine 106 > 99).
 
 ## 4. Agent docs
 
@@ -41,4 +44,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate pay-down-the-ratchet-rows --strict`.
+- [x] 5.1 Run `mix precommit` and `openspec validate pay-down-the-ratchet-rows --strict`.
+  After `git merge main`: `mix precommit` exit 0, `mix openspec.check` exit 0, `openspec validate pay-down-the-ratchet-rows --strict` valid. Suites: kernel 926, engine 739, admin_kit 187, gen 199 (1 skipped), gatehouse_openspec 236 passed. The merge needed `scenario_links_test.exs` to remove `fixture-routing` (renamed in 2.1) and eight compile-connected rows to take main's owner tail (design D9).
