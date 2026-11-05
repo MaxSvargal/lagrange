@@ -27,6 +27,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `lagrange_model_access` | framework | Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption. |
 | `lagrange_observability` | framework | Lagrange observability: telemetry from declarations, metrics, rollups, alert rules, the Ash tracer, health sweep and funnel events. |
 | `lagrange_payments` | library | Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment. |
+| `lagrange_platform` | platform | Compatibility package: depends on lagrange_kernel, lagrange_billing and lagrange_storage. |
 | `lagrange_resource` | library | The Ash resource kernel: tenant isolation, state guards, operator access and the tenant scope. |
 | `lagrange_site` | library | Fetches a site under a caller's destination policy, and reads its fonts and hosts the open faces with their licences. |
 | `lagrange_storage` | platform | Lagrange storage: tenant workspaces, object storage and assets, registered as an extension. |

@@ -4,7 +4,8 @@ The services every Lagrange product runs on: accounts, tenancy, metering,
 operators, passkeys, mail, effects and webhooks. A product declares what it is
 with `Lagrange.Product`; the platform serves it by that declaration. Billing is
 `lagrange_billing` and storage and assets are `lagrange_storage`, each an
-extension on the kernel.
+extension on the kernel; `lagrange_platform` depends on all three for
+products that still name it.
 
 It sits below the engine and the products. It depends on `lagrange_resource`,
 and on no umbrella app and not on `lagrange_engine`.

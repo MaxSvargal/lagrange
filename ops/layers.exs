@@ -85,7 +85,8 @@
     platform: [
       "packages/lagrange_kernel/",
       "packages/lagrange_billing/",
-      "packages/lagrange_storage/"
+      "packages/lagrange_storage/",
+      "packages/lagrange_platform/"
     ],
     framework: [
       "packages/lagrange_engine/",

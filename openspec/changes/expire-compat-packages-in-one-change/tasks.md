@@ -20,6 +20,7 @@
   {no-behavior: each importer reads the same three config files as before; the stated oracle survives, see design.md}
 - [ ] 3.3 Delete `packages/lagrange_platform` and `packages/lagrange_fonts` with their rows in `ops/layers.exs`, `ops/lib/package_tests.ex`, the quarantine test's `@dirs` and `ops/baselines/boundary_opt_outs.tsv`, then regenerate `docs/agents/codemap.md` with `mix gatehouse.codemap --write`; verify `mix lagrange.canary` passes and `git grep -n 'packages/lagrange_platform\|lagrange_fonts'` finds nothing outside `openspec/`; oracle: landing this before 2.1 reaches the products' `main` fails the canary at reelsberry's `deps.get`.
   Deferred: the deletion and the grep are done; `mix lagrange.canary` waits on 2.1, since reelsberry's `main` still names `lagrange_platform` and its `deps.get` fails until the upgraded `mix.exs` lands there. Do not merge this to `main` before then.
+  Reverted on landing: the merge to `main` restored `packages/lagrange_platform` as a package with only `mix.exs`, config and docs, and its `ops/layers.exs` and codemap rows, because the canary refused the push while axonn and reelsberry name it. Delete it again once 2.1 lands in both products.
 
 ## 4. Gates
 
