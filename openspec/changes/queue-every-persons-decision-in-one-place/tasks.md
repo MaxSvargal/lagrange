@@ -45,5 +45,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Confirm `verification/FR-1118` to `FR-1122` are still this change's (`mix gatehouse.openspec.id_next verification --peek` and the reservation file), renumbering if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate queue-every-persons-decision-in-one-place --strict`. Verify each exits 0.
+- [x] 6.1 Confirm `verification/FR-1118` to `FR-1122` are still this change's (`mix gatehouse.openspec.id_next verification --peek` and the reservation file), renumbering if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate queue-every-persons-decision-in-one-place --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}

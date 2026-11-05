@@ -207,3 +207,9 @@ Taken while applying the change, without a question to the person.
 - I18 (D3) The tree cache key digests every module whose code shapes an
   item, `ScrStatus`, `Tree` and `Metadata` included, so a change to the
   status reading cannot serve stale items.
+- I19 This repository's `mix openspec.check` is the gate list of
+  `ops/lib/gates.ex`, not `Gatehouse.OpenSpec.checks/0`, so `person
+  files` and `scr status` are steps there too, with their fixes in
+  `docs/agents/gates.md`; both report and pass until task 5.3.
+- I20 A new person action's file name keeps the words inside code spans,
+  so the task text Sign the `gh` CLI in names `sign-the-gh-cli-in-on`.
