@@ -9,30 +9,47 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
   the checkout's working tree only. `--within DAYS` (90) bounds the debt
   rows listed as a deadline. `--question` prints the items as one numbered
   question, critical first (`verification/FR-1120`). It exits 0 whatever
-  it lists.
+  it lists. `--accept PATH` answers an SCR as recommended: `Status:
+  accepted` and a decision section by `person` on the day
+  (`verification/FR-1121`).
 
       mix gatehouse.needs_person
       mix gatehouse.needs_person --json
       mix gatehouse.needs_person --here
       mix gatehouse.needs_person --question
+      mix gatehouse.needs_person --accept openspec/changes/<id>/scr/001-x.md
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{PersonBranches, PersonQueue}
+  alias Gatehouse.OpenSpec.{PersonBranches, PersonQueue, ScrStatus}
+
+  @switches [
+    json: :boolean,
+    here: :boolean,
+    question: :boolean,
+    within: :integer,
+    accept: :string
+  ]
 
   @impl Mix.Task
-  def run(args), do: Gatehouse.Config.root() |> output(args) |> Mix.shell().info()
+  def run(args) do
+    case output(Gatehouse.Config.root(), args) do
+      {:error, message} -> Mix.raise(message)
+      text -> Mix.shell().info(text)
+    end
+  end
 
   @doc false
-  @spec output(Path.t(), [String.t()], keyword()) :: String.t()
+  @spec output(Path.t(), [String.t()], keyword()) :: String.t() | {:error, String.t()}
   def output(root, args, opts \\ []) do
-    {flags, _rest} =
-      OptionParser.parse!(args,
-        strict: [json: :boolean, here: :boolean, question: :boolean, within: :integer]
-      )
+    {flags, _rest} = OptionParser.parse!(args, strict: @switches)
 
-    opts = Keyword.put_new(opts, :within, flags[:within] || 90)
+    if flags[:accept],
+      do: accept(root, flags[:accept], Keyword.get_lazy(opts, :today, &Date.utc_today/0)),
+      else: list(root, flags, Keyword.put_new(opts, :within, flags[:within] || 90))
+  end
 
+  defp list(root, flags, opts) do
     items =
       if flags[:here], do: PersonQueue.items(root, opts), else: PersonBranches.items(root, opts)
 
@@ -40,6 +57,21 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
       flags[:question] -> PersonQueue.question(items)
       flags[:json] -> PersonQueue.render(items, :json)
       true -> PersonQueue.render(items, :text)
+    end
+  end
+
+  defp accept(root, path, today) do
+    case File.read(Path.join(root, path)) do
+      {:ok, text} ->
+        File.write!(
+          Path.join(root, path),
+          ScrStatus.accept(text, "person", today, "as recommended")
+        )
+
+        "#{path}: accepted as recommended"
+
+      {:error, reason} ->
+        {:error, "#{path}: #{:file.format_error(reason)}"}
     end
   end
 end

@@ -117,6 +117,48 @@ defmodule Gatehouse.OpenSpec.ScrStatus do
     )
   end
 
+  @doc """
+  `text` with `Status: accepted` and a `## Decision` section by `by` on
+  `date` with `rationale`, replacing the section's lines when it has them.
+  """
+  @spec accept(String.t(), String.t(), Date.t(), String.t()) :: String.t()
+  def accept(text, by, date, rationale) do
+    text = put_status(text, "accepted")
+
+    section =
+      "## Decision\n\nBy: #{by}\nDate: #{Date.to_iso8601(date)}\nRationale: #{rationale}\n"
+
+    if Regex.match?(~r/^## Decision[ \t]*$/m, text) do
+      Regex.replace(
+        ~r/^## Decision[ \t]*\n.*?(?=^## |\z)/ms,
+        text,
+        fn _ ->
+          section <> "\n"
+        end,
+        global: false
+      )
+      |> String.trim_trailing()
+      |> Kernel.<>("\n")
+    else
+      String.trim_trailing(text) <> "\n\n" <> section
+    end
+  end
+
+  @doc "`text` with its `Status:` line set to `word`, added after the title when it has none."
+  @spec put_status(String.t(), String.t()) :: String.t()
+  def put_status(text, word) do
+    cond do
+      Regex.match?(@status, text) ->
+        Regex.replace(@status, text, "Status: #{word}", global: false)
+
+      Regex.match?(~r/\A#[^\n]*\n/, text) ->
+        Regex.replace(~r/\A(#[^\n]*\n)\n*/, text, "\\1\nStatus: #{word}\n\n", global: false)
+
+      true ->
+        "Status: #{word}\n\n" <> text
+    end
+  end
+
   defp wildcard(root, pattern) do
     root
     |> Path.join(pattern)

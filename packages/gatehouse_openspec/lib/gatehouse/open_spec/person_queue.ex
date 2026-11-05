@@ -119,7 +119,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
         recommendation: recommendation,
         command:
           if(recommendation,
-            do: ~s|echo "Decision: accepted as recommended, $(date +%F)" >> #{path}|,
+            do: "mix gatehouse.needs_person --accept #{path}",
             else: "${EDITOR:-vi} #{path}"
           ),
         due: line(text, ~r/^Due:\s*(\d{4}-\d{2}-\d{2})/m),

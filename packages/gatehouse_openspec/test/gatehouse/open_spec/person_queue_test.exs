@@ -106,8 +106,39 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.reason == "SCR-001: a requirement cannot be met"
     assert item.recommendation == "accept the proposed text."
     assert item.due == "2027-02-05"
-    assert item.command =~ "Decision: accepted as recommended"
-    assert item.command =~ "openspec/changes/a/scr/001-x.md"
+    assert item.command == "mix gatehouse.needs_person --accept openspec/changes/a/scr/001-x.md"
+  end
+
+  @tag scenario: "verification/FR-1121/S5"
+  test "answering an SCR through the queue sets its status and writes the decision", %{
+    tmp_dir: root
+  } do
+    setup_root(root)
+    path = "openspec/changes/a/scr/001-x.md"
+
+    change(root, "a", %{
+      "scr/001-x.md" => String.replace(@scr, "met\n\n", "met\n\nStatus: proposed\n\n")
+    })
+
+    commit(root, "tree")
+
+    assert [item] = items(root)
+    assert item.command == "mix gatehouse.needs_person --accept #{path}"
+
+    ["mix", "gatehouse.needs_person" | args] = String.split(item.command)
+    Mix.Tasks.Gatehouse.NeedsPerson.output(root, args, today: @today)
+    text = File.read!(Path.join(root, path))
+
+    assert Gatehouse.OpenSpec.ScrStatus.status(text) == {:ok, "accepted"}
+
+    assert Gatehouse.OpenSpec.ScrStatus.decision(text) == %{
+             "By" => "person",
+             "Date" => Date.to_iso8601(@today),
+             "Rationale" => "as recommended"
+           }
+
+    assert Gatehouse.OpenSpec.ScrStatus.problems(text) == []
+    assert items(root) == []
   end
 
   @tag scenario: "verification/FR-1066/S2"
