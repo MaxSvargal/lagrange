@@ -50,5 +50,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit` and `openspec validate split-the-flow-runtime-from-agent-words --strict`.
-  Deferred: time. Rerun once 2.2 and 3.2 to 5.2 land. On 2026-11-05 the diff-scoped `mix precommit` and `openspec validate --strict` passed; `mix gatehouse.run precommit --all` passed every step but `source_rules`, which exited on `:product under :lagrange_kernel is not set` in the telemetry rule.
+- [x] 6.1 Run `mix precommit` and `openspec validate split-the-flow-runtime-from-agent-words --strict`.
+  Verified: 2026-11-05 `mix precommit` passed after 5.2 landed, and `openspec validate split-the-flow-runtime-from-agent-words --strict` reported the change valid. `mix gatehouse.step source_rules` still exits on `:product under :lagrange_kernel is not set` outside this change.
