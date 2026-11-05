@@ -33,12 +33,38 @@ defmodule Ops.TierLanes do
     if Code.ensure_loaded?(module), do: apply(module, :entries, []), else: []
   end
 
-  @doc "The prepush tier lanes, each with its tag. `env` is a base list or a function of the suite's directory."
-  @spec gate(list() | (String.t() -> list())) :: [{atom(), lane()}]
-  def gate(env) do
-    for tier <- tiers(),
-        lane <- lanes(tier, :gate, env),
-        do: {tier[:tag], lane}
+  @doc """
+  The prepush tier lanes, each with its tag. `env` is a base list or a
+  function of the suite's directory. Raises naming the tier when a gate lane
+  directory has no `inputs:` (`testing/FR-1041`).
+  """
+  @spec gate(list() | (String.t() -> list()), [keyword()]) :: [{atom(), lane()}]
+  def gate(env, tiers \\ tiers()) do
+    for tier <- tiers, {_name, dir, args, _env} = lane <- lanes(tier, :gate, env) do
+      if is_list(args), do: inputs(tier, dir)
+      {tier[:tag], lane}
+    end
+  end
+
+  @doc """
+  The globs of the files outside the Elixir closure that the tests of `tier`
+  (its entry or its tag) in `dir` read, or `:all`: its `inputs:`, `:all` or a
+  map from each gate lane directory to either.
+  """
+  @spec inputs(keyword() | atom(), String.t()) :: [String.t()] | :all
+  def inputs(tag, dir) when is_atom(tag), do: inputs(Enum.find(tiers(), &(&1[:tag] == tag)), dir)
+
+  def inputs(tier, dir) do
+    case tier[:inputs] do
+      :all ->
+        :all
+
+      %{^dir => globs} when globs == :all or is_list(globs) ->
+        globs
+
+      _ ->
+        raise ArgumentError, "tier #{tier[:tag]} declares no inputs: for #{dir} (testing/FR-1041)"
+    end
   end
 
   @doc "Those of `tags` whose tier has a probe that answers no here."

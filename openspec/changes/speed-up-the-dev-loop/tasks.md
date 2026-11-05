@@ -1,8 +1,8 @@
 ## 1. Tier inputs (`testing/FR-1041`)
 
-- [ ] 1.1 Add `inputs:` to the `integration_docker` and `gateway_wire` entries of `ops/tiers.exs`, as the table in design.md Decision 2 lists them, and make `Ops.TierLanes.gate/1` raise naming the tag when a gate entry lacks one of its dirs. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S3` green.
-- [ ] 1.2 Key each tagged file in `due_tier/3` over the graph with its directory's inputs added to `globals`, and hand the same graph to `Affected.selection/3`. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S1`, `S2` and `S4` green against a fixture store, with no container started.
-- [ ] 1.3 Regenerate the derived tier table `testing/FR-031` keeps. Done when `mix precommit` is green on the docs steps.
+- [x] 1.1 Add `inputs:` to the `integration_docker` and `gateway_wire` entries of `ops/tiers.exs`, as the table in design.md Decision 2 lists them, and make `Ops.TierLanes.gate/1` raise naming the tag when a gate entry lacks one of its dirs. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S3` green.
+- [x] 1.2 Key each tagged file in `due_tier/3` over the graph with its directory's inputs added to `globals`, and hand the same graph to `Affected.selection/3`. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S1`, `S2` and `S4` green against a fixture store, with no container started.
+- [x] 1.3 Regenerate the derived tier table `testing/FR-031` keeps. Done when `mix precommit` is green on the docs steps. The table in `docs/agents/testing.md` has no inputs column and no generator, so nothing changed; the docs steps are green.
 
 ## 2. Every suite records (`testing/FR-1040`)
 

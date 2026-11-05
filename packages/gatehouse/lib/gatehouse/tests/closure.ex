@@ -74,7 +74,7 @@ defmodule Gatehouse.Tests.Closure do
   """
   def build(root, opts \\ []) do
     settings = Keyword.get_lazy(opts, :settings, fn -> Settings.get(root) end)
-    files = list(root)
+    files = files(root)
     sources = Enum.filter(files, &Settings.source?(settings, &1))
     tests = Enum.filter(files, &Settings.test?(settings, &1))
     globals = Enum.filter(files, &Settings.global?(settings, &1))
@@ -147,7 +147,8 @@ defmodule Gatehouse.Tests.Closure do
     |> Enum.find_value([], &Map.get(defs, &1))
   end
 
-  defp list(root) do
+  @doc "The project files under `root`: git's tracked and unignored files, else every file."
+  def files(root) do
     files =
       if File.exists?(Path.join(root, ".git")) do
         {out, 0} =

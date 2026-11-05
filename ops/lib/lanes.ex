@@ -299,19 +299,31 @@ defmodule Ops.Lanes do
 
     for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")
 
-    for {tag, lane} <- lanes, tag not in off, due <- due_tier(lane, graph, store), do: due
+    for {tag, {_, dir, _, _} = lane} <- lanes,
+        tag not in off,
+        due <- due_tier(lane, Ops.TierLanes.inputs(tag, dir), graph, store),
+        do: due
   end
 
-  defp due_tier({name, dir, ["--only", tag], env}, graph, passes) do
+  @doc """
+  `lane` as it runs now: none when every tagged file's key holds a pass in the
+  tier's store beside `passes`, else the lane over the files that do not. A
+  key covers the file's closure in `graph` and the files `inputs` matches;
+  with `:all`, every tagged file runs (`testing/FR-1041`).
+  """
+  def due_tier({name, dir, ["--only", tag], env}, inputs, graph, passes) do
     store = Path.join([Path.dirname(passes), "lagrange-test-tiers", tag])
 
     files =
       for test <- graph.tests,
-          Closure.app_dir(test) == dir,
-          Ops.TierLanes.tagged?(File.read!(Path.join(@root, test)), tag),
+          Closure.app_dir(test, graph.settings) == dir,
+          Ops.TierLanes.tagged?(File.read!(Path.join(graph.root, test)), tag),
           do: test
 
-    case Closure.unpassed_in(graph, store, files) do
+    graph = with_inputs(graph, inputs)
+    due = if inputs == :all, do: files, else: Closure.unpassed_in(graph, store, files)
+
+    case due do
       [] ->
         Mix.shell().info("#{name}: #{length(files)} tagged files, every one recorded passing")
         []
@@ -323,7 +335,15 @@ defmodule Ops.Lanes do
     end
   end
 
-  defp due_tier(lane, _graph, _store), do: [lane]
+  def due_tier(lane, _inputs, _graph, _store), do: [lane]
+
+  defp with_inputs(graph, :all), do: graph
+
+  defp with_inputs(graph, globs) do
+    regex = Gatehouse.Glob.to_regex(globs)
+    inputs = Enum.filter(Closure.files(graph.root), &Regex.match?(regex, &1))
+    %{graph | globals: Enum.uniq(graph.globals ++ inputs)}
+  end
 
   defp draft?(change) do
     case File.read(Path.join([@root, "openspec/changes", change, ".openspec.yaml"])) do

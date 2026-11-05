@@ -59,10 +59,12 @@ Each entry with a `{:gate, dirs}` lane gets `inputs:`, a map from each of its di
 
 | Tier | Lane directory | `inputs:` |
 |---|---|---|
-| `integration_docker` | `packages/lagrange_host` | `packages/lagrange_host/priv/ansible/**`, `packages/lagrange_host/priv/molecule/**`, `packages/lagrange_host/priv/bin/**` |
+| `integration_docker` | `packages/lagrange_host` | `packages/lagrange_host/priv/ansible/**`, `packages/lagrange_host/priv/molecule/**`, `packages/lagrange_host/priv/bin/**`, `services.env` |
 | `integration_docker` | `packages/lagrange_browser` | `packages/lagrange_browser/priv/**` |
 | `integration_docker` | `ops` | `packages/lagrange_host/priv/ansible/roles/**`, `packages/lagrange_host/priv/molecule/**` |
 | `gateway_wire` | `packages/lagrange_hosting` | `ops/baselines/gateway_wire.tsv` |
+
+`services.env` is there because `pg_upgrade_scenario_test.exs` reads it through `Path.join(@framework, "services.env")`, a bare name the closure does not follow. Every other glob was checked against the paths the tier's tests read or mount.
 
 `Ops.TierLanes.gate/1` raises when an entry with a gate lane lacks `inputs:` for one of its dirs, naming the tag. That raise is the enforcement mechanism. The registry already feeds the docs table (`testing/FR-031`), so the key is declared once.
 
