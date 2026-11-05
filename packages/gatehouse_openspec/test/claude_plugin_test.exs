@@ -175,6 +175,27 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     end
   end
 
+  describe "the reviewer skill" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+    @reviewer [phrases: ["review a hand-back", "review this lane"]]
+
+    @tag scenario: "coding-loop/FR-146/S1"
+    test "ships named, short, in English, with every reference it names" do
+      assert skill_failures(@skills, "lagrange-reviewer", @reviewer) == []
+    end
+
+    @tag :tmp_dir
+    test "a reference it names that is missing fails naming the file", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      references = Path.join(dir, "lagrange-reviewer/references")
+      File.rename!(Path.join(references, "landing.md"), Path.join(references, "land.md"))
+
+      assert skill_failures(dir, "lagrange-reviewer", @reviewer) == [
+               "lagrange-reviewer: names references/landing.md, which does not exist"
+             ]
+    end
+  end
+
   describe "graded prompts" do
     @skills Path.join(@package, "priv/claude_plugin/skills")
 
@@ -222,6 +243,47 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
 
       assert eval_failures(@skills) == []
     end
+  end
+
+  # `coding-loop/FR-146`: a shipped skill's `name` is its
+  # directory, its description holds each of `phrases`, its SKILL.md runs
+  # under 200 lines and holds each of `markers`, none of its files holds
+  # Cyrillic, and each `references/` file it names exists.
+  defp skill_failures(skills, skill, opts) do
+    dir = Path.join(skills, skill)
+    text = File.read!(Path.join(dir, "SKILL.md"))
+    [_, frontmatter | _] = String.split(text, "---\n", parts: 3)
+    description = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
+    lines = length(String.split(text, "\n"))
+
+    name =
+      if frontmatter =~ ~r/^name: #{Regex.escape(skill)}$/m,
+        do: [],
+        else: ["#{skill}: name is not #{skill}"]
+
+    phrases =
+      for phrase <- Keyword.get(opts, :phrases, []),
+          not (List.wrap(description) |> Enum.join() |> String.contains?(phrase)),
+          do: "#{skill}: description lacks \"#{phrase}\""
+
+    size = if lines < 200, do: [], else: ["#{skill}: #{lines} lines, not under 200"]
+
+    cyrillic =
+      for file <- Path.wildcard(Path.join(dir, "**/*.md")),
+          File.read!(file) =~ ~r/\p{Cyrillic}/u,
+          do: "#{skill}: Cyrillic in #{Path.relative_to(file, dir)}"
+
+    markers =
+      for marker <- Keyword.get(opts, :markers, []),
+          not String.contains?(text, marker),
+          do: "#{skill}: no marker `#{marker}`"
+
+    references =
+      for [ref] <- Regex.scan(~r{references/[\w.-]+\.md}, text, capture: :first) |> Enum.uniq(),
+          not File.regular?(Path.join(dir, ref)),
+          do: "#{skill}: names #{ref}, which does not exist"
+
+    name ++ phrases ++ size ++ cyrillic ++ markers ++ references
   end
 
   # `verification/FR-1061`: each `lagrange-*` skill holds at least three
