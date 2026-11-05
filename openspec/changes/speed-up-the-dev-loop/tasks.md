@@ -8,7 +8,7 @@
 
 - [x] 2.1 Make `Gatehouse.Tests.Lanes` fail a green lane none of whose files' keys holds a pass or a skip after it exits, naming `<app>/test/test_helper.exs`. Done when `packages/gatehouse/test/gatehouse/tests/recorded_suites_test.exs` grades `testing/FR-1040/S2` and `S3` green over a scratch project.
 - [x] 2.2 Call `Gatehouse.Tests.Recorder.attach()` before `ExUnit.start/1` in the helpers of `lagrange_host`, `ops`, `gatehouse` and `gatehouse_openspec`. Done when `ops/test/recorded_suites_test.exs` grades `testing/FR-1040/S1` green by running one plain `lagrange_host` file under a run file and finding its key in the store.
-- [ ] 2.3 Check that the scratch-project runs in `gatehouse`'s own suite record nothing into the parent store. Done when a `mix test` of `packages/gatehouse` under a fresh run file leaves no key or duration of a scratch file in that store, read with `ls` on the store directory.
+- [x] 2.3 Check that the scratch-project runs in `gatehouse`'s own suite record nothing into the parent store. Done when a `mix test` of `packages/gatehouse` under a fresh run file leaves no key or duration of a scratch file in that store, read with `ls` on the store directory.
 
 ## 3. Full-run triggers (`testing/FR-001`)
 
