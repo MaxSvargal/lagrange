@@ -4,6 +4,7 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes.Table) do
     A generated app's lane table for `mix gatehouse.affected`
     (`verification/FR-066`): one lane, the app's own suite.
     """
+    @moduledoc tier: :public
     @behaviour Gatehouse.Tests.Lanes.Table
 
     @impl true

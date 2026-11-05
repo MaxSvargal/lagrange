@@ -95,6 +95,7 @@ defmodule LagrangePayments.NotificationTest do
     refute Notification.matches?(%{status: :succeeded, amount: nil, currency: "RUB"}, @order)
   end
 
+  @tag scenario: "billing/FR-002/S3"
   test "an unverified notification is refused with the provider's status and fetches nothing" do
     payments(%{"forged" => %{status: :succeeded, amount: 1050, currency: "RUB"}})
 

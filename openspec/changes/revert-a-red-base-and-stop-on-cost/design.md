@@ -37,6 +37,11 @@ By the owner's simplification review (2026-11-05):
   bisect run` over the recorded heads finds that by hand if it ever
   happens. Build it only after a red base from a loop finish is seen
   more than once.
+  A revert because a person rejected a landed result is a different
+  trigger and is not cut: it lives in `coding-loop/FR-044`
+  (`review-and-land-a-finished-change`), which reverts the change's
+  merge commit with `git revert -m 1`. When the red-base revert is
+  built, it reuses that revert and its landing.
 - **Deferred: the stream breaker** (`coding-loop/FR-031`, this draft). No
   loop runs unattended on the base yet, and `drive-a-loop-from-a-chat-within-limits`
   defers the `--stream` pause target this breaker lifts with. Build it

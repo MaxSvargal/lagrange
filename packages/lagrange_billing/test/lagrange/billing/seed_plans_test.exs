@@ -26,6 +26,45 @@ defmodule Lagrange.Billing.SeedPlansTest do
     assert Enum.map(plans(), & &1.key) == Enum.sort(keys)
   end
 
+  @tag scenario: "billing/FR-008/S1"
+  test "seeding the sample twice leaves the four plans once with the file's terms" do
+    assert {:ok, _keys} = Lagrange.Billing.seed_plans(@sample)
+    assert {:ok, _keys} = Lagrange.Billing.seed_plans(@sample)
+
+    file = YamlElixir.read_from_file!(@sample)["plans"]
+    assert Enum.map(plans(), & &1.key) == Enum.sort(Enum.map(file, & &1["key"]))
+
+    for row <- file, plan = Enum.find(plans(), &(&1.key == row["key"])) do
+      assert plan.prices == (row["prices"] || %{})
+      assert plan.included_tokens == row["included_tokens"]
+      assert plan.features == row["features"]
+    end
+  end
+
+  @tag scenario: "billing/FR-008/S2"
+  test "Free costs nothing, Pro and Business carry a monthly price, Enterprise none" do
+    assert {:ok, _keys} = Lagrange.Billing.seed_plans(@sample)
+    by_key = Map.new(plans(), &{&1.key, &1})
+
+    assert Plan.price(by_key["free"], "USD") == 0
+    assert Plan.price(by_key["pro"], "USD") > 0
+    assert Plan.price(by_key["business"], "USD") > 0
+    assert by_key["enterprise"].prices == %{}
+    assert Lagrange.Billing.sold_by_contact?(by_key["enterprise"])
+  end
+
+  @tag scenario: "billing/FR-009/S1"
+  test "a free tenant is offered Pro and Business at their price, Enterprise by contact" do
+    assert {:ok, _keys} = Lagrange.Billing.seed_plans(@sample)
+
+    assert [pro, business, enterprise] = Lagrange.Billing.upgrade_plans(currency: "USD")
+    assert {pro.key, Plan.price(pro, "USD")} == {"pro", 2000}
+    assert {business.key, Plan.price(business, "USD")} == {"business", 10_000}
+    assert pro.included_tokens > 0 and business.included_tokens > pro.included_tokens
+    assert enterprise.key == "enterprise"
+    assert Lagrange.Billing.sold_by_contact?(enterprise)
+  end
+
   describe "with no path" do
     @tag scenario: "billing/FR-034/S2"
     test "an unset price list is an error naming the key, and nothing is seeded" do

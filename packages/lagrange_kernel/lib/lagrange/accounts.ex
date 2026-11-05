@@ -186,6 +186,14 @@ defmodule Lagrange.Accounts do
       define(:authenticate_api_token, action: :authenticate, args: [:secret])
     end
 
+    # The member-facing two are authorized as the member, in the scope's
+    # organization; `Lagrange.Accounts.BoundSessions` writes the rest with
+    # `authorize?: false`.
+    resource Lagrange.Accounts.BoundSession do
+      define(:bound_sessions, action: :live)
+      define(:end_bound_session, action: :end_session, get_by: [:id])
+    end
+
     resource Lagrange.Accounts.ApiIdempotencyKey do
       define(:claim_idempotency_key, action: :claim, args: [:token_id, :key, :fingerprint])
       define(:idempotency_key, action: :by_key, args: [:token_id, :key])

@@ -28,6 +28,23 @@ defmodule Gatehouse.Tier do
     {tiers, tiers |> Map.keys() |> Surface.namespaces()}
   end
 
+  @doc false
+  @spec surface_report([Path.t()]) :: String.t()
+  def surface_report(packages \\ Surface.packages()) do
+    Enum.map_join(packages, "\n", fn package ->
+      {tiers, _namespaces} = framework([package])
+      published = for {module, tier} <- Enum.sort(tiers), tier in @published, do: {module, tier}
+
+      Enum.join(
+        [
+          Path.basename(package)
+          | Enum.map(published, fn {m, tier} -> "  #{inspect(m)}  #{tier}" end)
+        ],
+        "\n"
+      )
+    end)
+  end
+
   @doc "Each `{module, file}` where a product file under `root` names an internal framework module."
   @spec references(Path.t(), framework()) :: [{module(), String.t()}]
   def references(root, {tiers, namespaces}),

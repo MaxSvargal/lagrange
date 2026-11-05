@@ -14,7 +14,8 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
   alone" — is therefore generated rather than asserted once, and so is a
   holder combination nobody thought to write a test for.
   """
-  use Lagrange.Engine.Test.DataCase, async: true
+  # Sync: shared_sandbox -- commits past the sandbox, so a reader across tenants sees its rows
+  use Lagrange.Engine.Test.DataCase, async: false
   use ExUnitProperties
 
   import Lagrange.TestKit.Context, only: [scope_for: 1]

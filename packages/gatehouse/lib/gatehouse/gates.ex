@@ -380,11 +380,15 @@ defmodule Gatehouse.Gates do
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
+  `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
+  (`Gatehouse.Base`); `on_result:` called with each result as it lands.
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
+
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(gate, config, opts) end),
-      else: run_gate(gate, config, opts)
+      do: Gatehouse.HeavyRun.hold("mix prepush", run),
+      else: run.()
   end
 
   defp run_gate(gate, config, opts) do
@@ -393,11 +397,18 @@ defmodule Gatehouse.Gates do
     changed = scope(gate, opts)
     planner = Gatehouse.Planner.function(config)
     steps = steps(gate, config)
+    on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
 
     run =
       if gate == :precommit,
-        do: fn -> run(steps, changed: changed, planner: planner) end,
-        else: fn -> run_with_ledger(steps, ledger(gate, root), root: root, planner: planner) end
+        do: fn -> run(steps, changed: changed, planner: planner, on_result: on_result) end,
+        else: fn ->
+          run_with_ledger(steps, ledger(gate, root),
+            root: root,
+            planner: planner,
+            on_result: on_result
+          )
+        end
 
     run =
       if gate != :precommit and Keyword.has_key?(config, :tests),
@@ -433,8 +444,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `planner:` as for
-  `run/2`.
+  summary. `root:` the repository whose tree is hashed; `planner:` and
+  `on_result:` as for `run/2`.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -454,18 +465,22 @@ defmodule Gatehouse.Gates do
 
     File.mkdir_p!(Path.dirname(ledger))
 
+    on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
+
     run(steps,
       passed: passed,
-      on_result: fn
-        %Result{status: status, step: %Step{name: name}} = result
-        when status in [:ok, :warned] and name != @compile_step and tree != nil ->
-          record_pass(ledger, name, tree, inputs[name], result.message)
-
-        _ ->
-          :ok
+      on_result: fn result ->
+        record(ledger, result, tree, inputs)
+        on_result.(result)
       end
     )
   end
+
+  defp record(ledger, %Result{status: status, step: %Step{name: name}} = result, tree, inputs)
+       when status in [:ok, :warned] and name != @compile_step and tree != nil,
+       do: record_pass(ledger, name, tree, inputs[name], result.message)
+
+  defp record(_ledger, _result, _tree, _inputs), do: :ok
 
   @doc """
   The hash of the working tree at `root`, tracked and untracked files and
@@ -622,18 +637,53 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # The environment `mix gatehouse.fix` reruns in: the one `project`'s `cli/0`
-  # prefers for `precommit` when it is not `current`, else `nil`. Run by name,
-  # the task otherwise takes `dev`, where `deps.unlock --unused` drops the
-  # locks of dependencies that only the test environment resolves.
+  # The environment a gate task run by name reruns in: the one `project`'s
+  # `cli/0` prefers for `precommit` when it is not `current`, else `nil`. Run
+  # by name, the task otherwise takes `dev`, where `deps.unlock --unused` drops
+  # the locks only the test environment resolves and config set for the test
+  # environment alone, such as a workspace's fixture product, is missing.
   @doc false
-  @spec fix_env(module() | nil, atom()) :: atom() | nil
-  def fix_env(project, current) do
+  @spec gate_env(module() | nil, atom()) :: atom() | nil
+  def gate_env(project, current) do
     declared =
       if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
         do: project.cli()[:preferred_envs][:precommit]
 
     if declared not in [nil, current], do: declared
+  end
+
+  # `result_line: true` keeps stdout to the rerun's last line, its result; the
+  # rest, the gate environment's compile output included, goes to stderr.
+  @doc false
+  @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
+  def in_gate_env(task, args, run, opts \\ []) do
+    case gate_env(Mix.Project.get(), Mix.env()) do
+      nil ->
+        run.()
+
+      env ->
+        env = [{"MIX_ENV", to_string(env)}]
+
+        status =
+          if opts[:result_line],
+            do: rerun_result_line(task, args, env),
+            else:
+              Mix.shell().cmd(Enum.join(["mix", task | args], " "),
+                env: env,
+                stderr_to_stdout: false
+              )
+
+        if status != 0, do: exit({:shutdown, status})
+    end
+  end
+
+  defp rerun_result_line(task, args, env) do
+    {output, status} = System.cmd("mix", [task | args], env: env)
+    {before, last} = output |> String.trim_trailing() |> String.split("\n") |> Enum.split(-1)
+
+    if before != [], do: IO.puts(:stderr, Enum.join(before, "\n"))
+    if last != [""], do: IO.puts(last)
+    status
   end
 
   @doc """

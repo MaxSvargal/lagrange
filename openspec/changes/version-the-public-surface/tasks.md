@@ -7,6 +7,11 @@
 - [ ] 2.1 Add `covers:` to the upgrade step and fill it for existing upgraders; verify a test reading them.
 - [ ] 2.2 Add `--dry-run`; verify `platform/FR-100/S1`; oracle: on Reelsberry from a real earlier pin, the listed rows match what the last upgrade changed.
 
-## 3. Window
+## 3. Wildcard
 
-- [ ] 3.1 Add the window to `Api.problems`; verify `platform/FR-101/S1` and `S2`, and `mix prepush`.
+- [ ] 3.1 Write `packages/gatehouse/test/gatehouse/package_surface/api_wildcard_test.exs` for `platform/FR-156/S1` and `S2` first over a git fixture; verify red on S1 against `flip?/3` in `packages/gatehouse/lib/gatehouse/package_surface/api.ex:139-144`.
+- [ ] 3.2 Make the `<package>/*` entry cover the set its adding commit dropped, by D5; verify S1 and S2 and `mix gatehouse.api` on this tree; oracle: matching the entry by text alone, as today, passes R3 in S1.
+
+## 4. Window
+
+- [ ] 4.1 Add the window to `Api.problems`; verify `platform/FR-101/S1` and `S2`, and `mix prepush`.

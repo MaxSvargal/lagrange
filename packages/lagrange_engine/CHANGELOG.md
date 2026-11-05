@@ -34,6 +34,12 @@
 
 ### Breaking
 
+- `lagrange_engine/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `Lagrange.Engine.Port.AgentRuns.start_run/3` refuses with
   `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{reason: atom, detail: term}}`
   in place of the bare reason, and `signal/4` sends a run a signal, refusing

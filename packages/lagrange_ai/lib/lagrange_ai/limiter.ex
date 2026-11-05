@@ -3,6 +3,7 @@ defmodule LagrangeAi.Limiter do
   How many messages a person may send in a sliding window: each key's send times, held by one process on this
   node, which counts each message in turn.
   """
+  @moduledoc tier: :public
 
   use GenServer
 

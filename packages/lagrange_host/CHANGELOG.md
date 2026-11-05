@@ -4,10 +4,17 @@
 
 ### Breaking
 
+- `lagrange_host/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `LagrangeHost.DockerDisk` is gone. `LagrangeHost.Molecule.run/4` takes its turn through `Gatehouse.HeavyRun` where Gatehouse is loaded; another caller wraps its work in `Gatehouse.HeavyRun.turn/2`.
 
 ### Changed
 
+- `release.sh build` writes `GATEWAY_WIRE` into each product release and gateway release it builds, the gateway wire versions read from that release's own ex_sandbox. While `ex-sandbox-gateway.service` is active, `activate` and `rollback` switch nothing onto a release that shares no wire version with the running gateway, and exit naming both and `mix host.gateway`. A release built earlier records nothing and reads as speaking 2 and 1. So the gateway step goes before the product deploy that needs it, and a product rollback before a gateway rollback (`deployment/FR-222`).
 - `<product>-descriptors` counts each release slot, `<product>@<slot>.service`, beside the units in `lagrange_descriptor_units`. `mix host.probe` fails when a slot holds 80% of its soft open-files limit, and the host alert warns at 50% and turns critical at 80% for it. A host gets it at its next converge (`deployment/FR-220`).
 - `lagrange-status` prints a `gateway` item, the state and restart count of the unit `lagrange_gateway_unit` names, and fails when it is not active or not installed; `lagrange-status gateway` prints that item alone. `mix host.status` and `mix host.probe` report it, with `mix host.logs` of the unit as the next step. A host without `lagrange-status` now reads as `fail lagrange-status /usr/local/bin/lagrange-status is not on the host`, next `mix host.converge`, in both tasks, instead of "the status command exited 1". A host gets the item at its next converge (`deployment/FR-219`).
 - A storage image's fstab line asks for no fsck pass, so systemd's fstab generator stops warning that `tenants.img`, `sandboxes.img` and `snapshots.img` are not devices. The line is written before the mount, so a host that has the old line gets it corrected at its next converge without a remount.

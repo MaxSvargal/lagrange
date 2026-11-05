@@ -8,6 +8,7 @@ if Code.ensure_loaded?(Igniter) do
     none that the product does not set is named in a notice. A second run
     changes nothing.
     """
+    @moduledoc tier: :public
 
     alias Igniter.Code.Common
     alias Igniter.Code.Function

@@ -42,6 +42,20 @@
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
     ],
+    # Owner and kind of each ratchet file (testing/FR-929, testing/FR-930),
+    # first match wins. A `debt: true` file's rows each end in
+    # `# owner: <handle or change> until: <date>`.
+    ratchets: [
+      # Replaced by declare-the-public-surface-in-one-place; not paid down here.
+      {["ops/baselines/boundary_opt_outs.tsv"],
+       owner: "declare-the-public-surface-in-one-place", debt: true},
+      {["packages/*/surface.baseline", "ops/baselines/boundary_exemptions.tsv"],
+       owner: "declare-the-public-surface-in-one-place", ratchet: :down},
+      {["ops/baselines/compile_connected.tsv", "ops/baselines/unlinked_scenarios.baseline"],
+       owner: "@maxsvargal", debt: true},
+      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
+       owner: "@maxsvargal", ratchet: :down}
+    ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
       "ops/baselines/compile_connected.tsv" =>
@@ -133,12 +147,14 @@
       Gatehouse.SourceRules.OutsideCalls,
       Gatehouse.SourceRules.StageKills,
       Gatehouse.SourceRules.TestHygiene,
+      Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
+      Ops.Gates.SourceRules.AsyncCommit,
       Ops.Gates.SourceRules.DockerVolumes
     ],
     exclude: [
