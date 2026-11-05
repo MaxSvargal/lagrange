@@ -48,15 +48,6 @@
   ansible.builtin.import_tasks: epmd_names.yml
   tags: [epmd_names]
 
-- name: Unit hardening
-  ansible.builtin.import_tasks: unit_hardening.yml
-  tags: [unit_hardening]
-
 - name: The status reader
   ansible.builtin.import_tasks: status.yml
   tags: [status]
-
-- name: The edge, which the host owner alone writes and reloads
-  ansible.builtin.import_tasks: caddy.yml
-  when: not lagrange_host_tenant | bool
-  tags: [caddy]

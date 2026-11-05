@@ -1,15 +1,3 @@
-- name: The subordinate id range for the serving account
-  ansible.builtin.lineinfile:
-    path: "{{ item }}"
-    regexp: "^{{ lagrange_product }}:"
-    line: "{{ lagrange_product }}:{{ lagrange_subid_start }}:{{ lagrange_subid_count }}"
-    create: true
-    owner: root
-    group: root
-    mode: "0644"
-  loop: [/etc/subuid, /etc/subgid]
-  when: not lagrange_host_tenant | bool
-
 - name: The serving account lingers, so its user manager and /run/user exist without a login
   ansible.builtin.command:
     cmd: loginctl enable-linger {{ lagrange_product }}

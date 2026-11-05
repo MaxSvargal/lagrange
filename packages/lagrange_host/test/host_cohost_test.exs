@@ -460,7 +460,7 @@ defmodule LagrangeHost.HostCohostTest do
             "The host-wide marker directory",
             "The host has been converged, whichever products it serves"
           ] do
-        assert out =~ ~r/TASK \[platform : #{Regex.escape(task)}\] \**\nskipping:/, task
+        refute out =~ "TASK [platform : #{task}]", task
       end
 
       assert out =~ ~r/TASK \[platform : The host has been converged\] \**\nchanged:/
@@ -505,7 +505,7 @@ defmodule LagrangeHost.HostCohostTest do
             "The unit",
             "Garage is enabled and running"
           ] do
-        assert out =~ ~r/TASK \[objects : #{Regex.escape(task)}\] \**\nskipping:/, task
+        refute out =~ "TASK [objects : #{task}]", task
       end
 
       assert out =~ "NOTICE: garage v2.0.0 is installed by the host owner demo"
@@ -876,6 +876,7 @@ defmodule LagrangeHost.HostCohostTest do
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
+      ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/pg-upgrade.sh
@@ -1170,13 +1171,14 @@ defmodule LagrangeHost.HostCohostTest do
 
     @tag subject: "deployment/FR-202/S2"
     test "the platform role imports the edge for the owner alone" do
-      main =
-        YamlElixir.read_from_file!(
-          Path.join(LagrangeHost.package_roles(), "platform/tasks/main.yml")
-        )
+      edges =
+        for part <- ~w(host main) do
+          Path.join(LagrangeHost.package_roles(), "platform/tasks/#{part}.yml")
+          |> YamlElixir.read_from_file!()
+          |> Enum.count(&(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
+        end
 
-      [edge] = Enum.filter(main, &(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
-      assert edge["when"] == "not lagrange_host_tenant | bool"
+      assert edges == [1, 0]
     end
   end
 end

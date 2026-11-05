@@ -153,7 +153,7 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
       """)
 
       include =
-        Path.join(@roles, "accounts/tasks/main.yml")
+        Path.join(@roles, "accounts/tasks/host.yml")
         |> YamlElixir.read_from_file!()
         |> Enum.find(
           &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "tenant_accounts.yml")
@@ -176,10 +176,8 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
                "next-deploy /var/lib/next-deploy next,caddy,sudo,admin,postgres"
              ]
 
-      second = own(%{"lagrange_products" => [%{"name" => "other"}, %{"name" => "demo"}]})
-
-      refute play(root, %{}, [include], vars_files: defaults, args: ["-e", JSON.encode!(second)]) =~
-               "ACCOUNT"
+      # Once: the host play imports the host part once, and the product part has no such task.
+      refute Path.join(@roles, "accounts/tasks/main.yml") |> File.read!() =~ "tenant_accounts"
     end
 
     test "each tenant the inventory's products do not own gets its id lines and drop-ins", %{

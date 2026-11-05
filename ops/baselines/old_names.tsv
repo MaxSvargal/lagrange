@@ -2,6 +2,7 @@
 # A row only falls: rename the name and delete the row. A `window` row names its owner and no variable, and goes on 2026-12-31: `old_names_window` fails any left after it. Only a `not a read:` row covers `AXONN_` in a package outside `lagrange_hosting` (`deployment/FR-123`).
 packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	asserts an upgraded product names no old variable
 packages/lagrange_gen/test/lagrange_gen/package_split_test.exs	(?i)axonn	asserts the split packages depend on and name no Axonn module
+packages/lagrange_host/test/fixtures/host_plays/single_play.tsv	axonn	records the task names a product alone ran before the host and tenant plays
 packages/lagrange_host/test/release_script_test.exs	(?i)axonn	asserts release.sh names no product but the old serving probe
 ops/test/gates/old_names_test.exs	(?i)axonn	test fixture: what the rule reads
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
@@ -159,8 +160,8 @@ packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixt
 packages/lagrange_host/priv/ansible/molecule/names/prepare.yml	axonn\-drift\.service|axonn\-drift\.timer|axonn\-status|axonn\-as	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
 packages/lagrange_host/priv/ansible/molecule/names/verify.yml	/usr/local/bin/axonn\-|axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names until 2026-12-31; owner: port-the-products-to-the-standard-connection
-packages/lagrange_host/priv/ansible/roles/drift/tasks/units.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
-packages/lagrange_host/priv/ansible/roles/platform/tasks/status.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
+packages/lagrange_host/priv/ansible/roles/drift/tasks/host.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
+packages/lagrange_host/priv/ansible/roles/platform/tasks/status_reader.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
 packages/lagrange_host/priv/ansible/roles/toolchain/tasks/as.yml	/usr/local/bin/axonn\-as	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
 packages/lagrange_host/test/host_logs_test.exs	axonn\.service	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/host_products_molecule_test.exs	axonn	test fixture: a neutral name when the file is next touched

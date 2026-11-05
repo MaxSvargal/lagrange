@@ -13,21 +13,6 @@
   changed_when: "'NO ROLE ASSIGNED' in lagrange_garage_layout_probe.stdout"
   check_mode: false
 
-- name: Assign this node a layout role
-  ansible.builtin.shell:
-    executable: /bin/bash
-    cmd: |
-      set -o pipefail
-      garage() { {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} "$@"; }
-      node="$(garage node id -q | cut -d@ -f1)"
-      version="$(garage layout show | sed -n 's/.*[Cc]urrent cluster layout version: *\([0-9]*\).*/\1/p' | head -1)"
-      garage layout assign -z local -c 20G "$node"
-      garage layout apply --version "$(( ${version:-0} + 1 ))"
-  when:
-    - not lagrange_host_tenant | bool
-    - lagrange_garage_layout_probe is changed
-  changed_when: true
-
 - name: Whether the key exists
   ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} key info {{ lagrange_objects_key_name }}"
   register: lagrange_garage_key

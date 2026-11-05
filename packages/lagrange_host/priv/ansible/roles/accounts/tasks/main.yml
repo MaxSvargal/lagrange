@@ -9,17 +9,6 @@
     label: "{{ lagrange_account.name }}"
   tags: [service_accounts]
 
-- name: Each other tenant's accounts, once from the first product
-  ansible.builtin.include_tasks:
-    file: tenant_accounts.yml
-    apply:
-      tags: [service_accounts]
-  loop: "{{ lagrange_host_other_tenants if lagrange_product == lagrange_host_products[0].name else [] }}"
-  loop_control:
-    loop_var: lagrange_tenant
-    label: "{{ lagrange_tenant.name }}"
-  tags: [service_accounts]
-
 - name: The product's config directory
   ansible.builtin.file:
     path: "/etc/{{ lagrange_product }}"
@@ -56,7 +45,3 @@
 - name: Generated secrets
   ansible.builtin.import_tasks: secrets.yml
   tags: [secrets, release_env, databases, objects]
-
-- name: Process visibility
-  ansible.builtin.import_tasks: proc_hidepid.yml
-  tags: [proc_hidepid]

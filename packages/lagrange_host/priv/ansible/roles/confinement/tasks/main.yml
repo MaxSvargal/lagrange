@@ -21,10 +21,6 @@
   ansible.builtin.import_tasks: rootless_sandbox.yml
   tags: [rootless_sandbox]
 
-- name: Each other tenant's ids and drop-ins
-  ansible.builtin.import_tasks: tenants.yml
-  tags: [rootless_sandbox]
-
 - name: Swap and the memory budget
   ansible.builtin.import_tasks: swap_and_oom.yml
   tags: [swap_and_oom]

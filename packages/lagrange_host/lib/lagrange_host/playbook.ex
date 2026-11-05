@@ -7,7 +7,8 @@ defmodule LagrangeHost.Playbook do
   library); `parts`, the roles a kernel role includes from inside itself; `products`, the
   roles that run once per product of `lagrange_products` (`deployment/FR-094`); `host` and
   `tenant`, the roles the host play and the tenant play run, each play running every role of
-  a manifest that names neither (`deployment/FR-227`); `vars`, the
+  a manifest that names neither, and a role both name running its `host` task file in the host
+  play and its `main` in the tenant play (`deployment/FR-227`); `vars`, the
   values the package's extension sets for the kernel's roles, which turn on the checks that
   serve it (`deployment/FR-098`). The manifest is read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
   library's, then the product's own. A variable two manifests set is written once, with the
@@ -317,9 +318,11 @@ defmodule LagrangeHost.Playbook do
 
   defp in_play(sources, play) do
     for %{roles: roles} = source <- sources,
-        {name, _tags} = role <- roles,
+        {name, tags} <- roles,
         name in (Map.fetch!(source, play) || Enum.map(roles, &elem(&1, 0))),
-        do: role
+        do:
+          {name, tags,
+           play == :host and name in (source.host || []) and name in (source.tenant || [])}
   end
 
   defp play(:host, roles, _products) do
@@ -359,7 +362,10 @@ defmodule LagrangeHost.Playbook do
       included("The memory and connection budgets fit", "databases", "preflight") <>
       included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
       included("A converge another product holds stops this one", "platform", "converge_lock") <>
-      roles_block(Enum.map_join(roles, &role_task(&1, false)), "lagrange_converge_finished") <>
+      roles_block(
+        Enum.map_join(roles, fn {name, tags, split} -> role_task({name, tags}, false, split) end),
+        "lagrange_converge_finished"
+      ) <>
       """
         post_tasks:
           - name: What the host carries after the roles
@@ -368,6 +374,13 @@ defmodule LagrangeHost.Playbook do
                 ansible.builtin.include_role:
                   name: platform
                   tasks_from: removed
+                tags: [always]
+              - name: The host has been converged, whichever products it serves
+                ansible.builtin.include_role:
+                  name: platform
+                  tasks_from: host_marker
+                  apply:
+                    tags: [verification_marker]
                 tags: [always]
               - name: The ledger a tenant reads, last so a failed host leaves the old one
                 ansible.builtin.include_role:
@@ -399,7 +412,9 @@ defmodule LagrangeHost.Playbook do
       included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
       included("A converge another product holds stops this one", "platform", "converge_lock") <>
       roles_block(
-        Enum.map_join(roles, fn {name, _tags} = role -> role_task(role, name in products) end),
+        Enum.map_join(roles, fn {name, tags, _split} ->
+          role_task({name, tags}, name in products)
+        end),
         "lagrange_tenant_converge_finished"
       ) <>
       """
@@ -471,16 +486,18 @@ defmodule LagrangeHost.Playbook do
 
   defp in_block(tasks), do: String.replace(tasks, ~r/^(?=.)/m, "    ")
 
-  defp role_task({name, tags}, false) do
+  defp role_task(role, products, split \\ false)
+
+  defp role_task({name, tags}, false, split) do
     """
         - name: Role #{name}
           ansible.builtin.import_role:
             name: #{name}
-          tags: [#{Enum.join(tags, ", ")}]
+    #{if split, do: "        tasks_from: host\n"}      tags: [#{Enum.join(tags, ", ")}]
     """
   end
 
-  defp role_task({name, tags}, true),
+  defp role_task({name, tags}, true, _split),
     do: each_product("Role #{name}, once per product", name, tags, nil)
 
   defp each_product(title, name, tags, tasks_from) do

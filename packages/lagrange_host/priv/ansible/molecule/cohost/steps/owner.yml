@@ -47,7 +47,12 @@
           ansible.builtin.include_role:
             name: firewall
 
-        - name: Garage, its layout and the owner's bucket
+        - name: Garage and its layout
+          ansible.builtin.import_role:
+            name: objects
+            tasks_from: host
+
+        - name: The owner's bucket
           ansible.builtin.import_role:
             name: objects
 
@@ -80,6 +85,11 @@
           ansible.builtin.include_role:
             name: platform
             tasks_from: marker.yml
+
+        - name: The host-wide marker
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: host_marker.yml
 
         - name: The ledger
           ansible.builtin.include_role:

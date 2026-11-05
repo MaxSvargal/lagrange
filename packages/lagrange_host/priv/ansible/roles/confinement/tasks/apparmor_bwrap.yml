@@ -1,6 +1,3 @@
-- name: The AppArmor profiles
-  ansible.builtin.import_tasks: apparmor_profiles.yml
-
 - name: Create a user namespace with bwrap as the serving account
   ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ lagrange_accounts.serve.name }} bwrap --unshare-user --ro-bind / / /bin/true
   register: lagrange_bwrap_userns
