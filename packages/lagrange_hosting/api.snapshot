@@ -13,6 +13,22 @@ callback Lagrange.Hosting.Routing.Targets.upstreams/1
 callback Lagrange.Hosting.Sandboxes.fail_next_releases/3
 callback Lagrange.Hosting.Sandboxes.release/1
 callback Lagrange.Hosting.Sandboxes.running?/1
+event [:lagrange, :routing, :authorization, :authorized]
+event [:lagrange, :routing, :authorization, :lookup_failed]
+event [:lagrange, :routing, :authorization, :paced]
+event [:lagrange, :routing, :authorization, :registration_uncertain]
+event [:lagrange, :routing, :authorization, :tenant_inactive]
+event [:lagrange, :routing, :authorization, :unregistered]
+event [:lagrange, :routing, :authorization_records, :pruned]
+event [:lagrange, :routing, :caddy, :reconciled]
+event [:lagrange, :routing, :domain_verification, :expired]
+event [:lagrange, :routing, :domain_verification, :refused]
+event [:lagrange, :routing, :domain_verification, :verified]
+event [:lagrange, :routing, :edge, :pushed]
+event [:lagrange, :routing, :issuance, :failed]
+event [:lagrange, :routing, :issuance, :seen]
+event [:lagrange, :routing, :request_activity, :failed]
+event [:lagrange, :routing, :request_activity, :scraped]
 fun Lagrange.Hosting.Actor.build/1
 fun Lagrange.Hosting.Actor.fetch_project/2
 fun Lagrange.Hosting.Actor.for_tenant_id/1

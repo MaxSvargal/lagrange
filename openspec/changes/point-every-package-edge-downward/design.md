@@ -37,13 +37,11 @@ compile edge to gen. The generation code moves to gen unchanged.
 `Gatehouse.Graph` already reads `deps/0` for the package graph; the
 layers check adds the rule over those edges, skipping `only: :test`.
 
-Open with `declare-the-public-surface-in-one-place` D4, which folds
-`layers` into one `surface` step; the lane amending that draft keeps
-`layers` as a step of its own. The `mix.exs` edge rule is one rule of
-whatever runs the layer check when this change lands: today the
-`layers` step, and inside `surface` if D4 folds it. Neither change adds
-a second step for it. Which of the two shapes holds is settled in
-declare's D4, and this change's task 1.2 follows it.
+`declare-the-public-surface-in-one-place` D4 settles where the rule
+runs: `layers` stays a prepush step of its own and is not folded into
+`surface`, and the `mix.exs` edge rule is one rule of the `layers` step.
+Neither change adds a second step for it; this change's task 1.2
+follows that.
 
 ### D4. The engine's layer follows its graph
 

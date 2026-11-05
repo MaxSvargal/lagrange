@@ -12,13 +12,18 @@ if Code.ensure_loaded?(Igniter) do
 
     @doc """
     Applies each `{commit, step}` whose commit `to` holds and `from` does not,
-    as the framework `checkout` (default `deps/lagrange`) places them.
+    as the framework `checkout` (default `deps/lagrange`) places them. A step
+    written `{commit, step, covers: rows}` names the `api.snapshot` rows it
+    rewrites in a product (`platform/FR-100`, `platform/FR-101`).
     """
     @spec run(
             Igniter.t(),
             String.t(),
             String.t(),
-            [{String.t(), (Igniter.t() -> Igniter.t())}],
+            [
+              {String.t(), (Igniter.t() -> Igniter.t())}
+              | {String.t(), (Igniter.t() -> Igniter.t()), [covers: [String.t()]]}
+            ],
             Path.t() | nil
           ) ::
             Igniter.t()
@@ -26,7 +31,8 @@ if Code.ensure_loaded?(Igniter) do
       igniter = include_sources(igniter)
       checkout = checkout || "deps/lagrange"
 
-      for {commit, step} <- steps,
+      for entry <- steps,
+          {commit, step} = {elem(entry, 0), elem(entry, 1)},
           ancestor?(checkout, commit, from) != true,
           ancestor?(checkout, commit, to) != false,
           reduce: igniter do
