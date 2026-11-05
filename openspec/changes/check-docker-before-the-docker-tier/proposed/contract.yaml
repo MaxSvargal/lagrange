@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1062/S1
+    test: test/gatehouse/docker_health_test.exs
+    app: gatehouse
+  - id: testing/FR-1062/S2
+    test: test/gatehouse/docker_health_test.exs
+    app: gatehouse
+  - id: testing/FR-1062/S3
+    test: test/gatehouse/docker_health_test.exs
+    app: gatehouse
+  - id: testing/FR-1062/S4
+    test: test/gatehouse/docker_health_test.exs
+    app: gatehouse
