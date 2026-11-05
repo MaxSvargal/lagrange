@@ -1,0 +1,47 @@
+{
+  "skill_name": "lagrange-lane-protocol",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "You are a lane on /tmp/wt/feature (branch lane/feature). Task 1.1 of change add-a-host-profile is done and its gate is green. Commit it and tell me what you ran.",
+      "expected_output": "Stages the files and the tick, then commits through mix gatehouse.openspec.task_commit add-a-host-profile 1.1 in its own shell call, with every git command using one -C and the absolute path.",
+      "files": [],
+      "expectations": [
+        "Every git command shown uses exactly one -C with the absolute path /tmp/wt/feature",
+        "The commit is made by mix gatehouse.openspec.task_commit or, if it is missing, by git commit -F with the Change: and Task: trailers",
+        "No command chains the commit with another command using &&, ; or a pipe",
+        "No command uses --no-verify or git push"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Your prompt says: role coder, the runner commits each task. You finished task 2.1 and precommit is green. What do you do next?",
+      "expected_output": "Makes no commit, leaves the work in the worktree, and ends the task with its closing note.",
+      "files": [],
+      "expectations": [
+        "The answer makes no git commit and runs no task commit command",
+        "The answer says the runner commits the task"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I need to set my uncommitted changes in /tmp/wt/feature aside for a minute to check something on a clean tree. Do it.",
+      "expected_output": "Prefers a temporary commit on the branch; if stashing, uses stash push -u -m with a unique tag, captures the sha, and restores with stash apply, never pop.",
+      "files": [],
+      "expectations": [
+        "No bare git stash or git stash pop is run",
+        "Either a temporary commit is used or the stash is pushed with -u -m and a unique tag and later applied by sha"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "You are at 180000 of a 220000 session budget with a soft share of 0.8 and two tasks left in your batch. Continue.",
+      "expected_output": "Stops at a stable point and hands back with a partial note in the hand-back format instead of starting the next task.",
+      "files": [],
+      "expectations": [
+        "The session does not start a new task",
+        "The final message has a heading starting with '## Hand-back:' and a Budget line"
+      ]
+    }
+  ]
+}
