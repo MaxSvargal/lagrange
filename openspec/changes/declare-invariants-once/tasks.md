@@ -15,7 +15,7 @@
 
 ## 4. Derived test
 
-- [ ] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-1049/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
+- [ ] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-1050/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
 
 ## 5. Gates
 

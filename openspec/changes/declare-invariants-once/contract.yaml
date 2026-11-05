@@ -25,6 +25,6 @@ scenarios:
   - id: platform/FR-212/S1
     test: test/lagrange/resource/invariants_reconcile_test.exs
     app: lagrange_resource
-  - id: testing/FR-1049/S1
+  - id: testing/FR-1050/S1
     test: test/lagrange/resource/invariants_kit_test.exs
     app: lagrange_resource
