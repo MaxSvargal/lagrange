@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
   @moduledoc """
   Grades a contract's `scenarios:` by running the tests that carry each id
-  as a `scenario:` tag (`verification/FR-1072`). A test must sit inside the
+  as a `scenario:` tag (`verification/FR-1080`). A test must sit inside the
   change directory. Each app runs once with every id it holds, reported by
   `LagrangeTestKit.ScenarioReport`; a run whose rows do not explain its exit
   is narrowed per file, then per scenario. A scenario that failed in a group

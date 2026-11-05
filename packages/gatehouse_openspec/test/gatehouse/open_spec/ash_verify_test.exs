@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.AshVerifyTest do
-  # protects: the exit grade of mix gatehouse.openspec.ash_verify and its precedence 3 > 2 > 1 > 0, scope creep against the baseline, and capabilities (verification/FR-1070, FR-1071)
+  # protects: the exit grade of mix gatehouse.openspec.ash_verify and its precedence 3 > 2 > 1 > 0, scope creep against the baseline, and capabilities (verification/FR-1078, FR-1079)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify
@@ -95,7 +95,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
   end
 
   describe "exit 1, remaining work" do
-    @tag scenario: "verification/FR-1070/S1"
+    @tag scenario: "verification/FR-1078/S1"
     test "an attribute the contract declares and the DSL does not, named by its derived id" do
       contract = contract([%{"name" => "never_built", "operation" => "added"}])
       assert code(contract, actual(), actual()) == 1
@@ -126,7 +126,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
       assert code(contract([%{"name" => "wanted"}]), grown(key), actual()) == 0
     end
 
-    @tag scenario: "verification/FR-1070/S2"
+    @tag scenario: "verification/FR-1078/S2"
     test "scope creep outranks remaining work" do
       contract = contract([%{"name" => "never_built"}])
       assert %{"remaining_work" => [_]} = result(contract, grown(), actual())
@@ -142,7 +142,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
       assert code(contract, actual(), nil) == 0
     end
 
-    @tag scenario: "verification/FR-1070/S4"
+    @tag scenario: "verification/FR-1078/S4"
     test "--strict with no baseline is exit 2" do
       assert code(contract([%{"name" => "label"}]), actual(), nil, strict: true) == 2
     end
@@ -233,7 +233,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
       end
     end
 
-    @tag scenario: "verification/FR-1071/S1"
+    @tag scenario: "verification/FR-1079/S1"
     test "a name no probe answers for is exit 3 and named unknown" do
       contract = Map.put(contract([%{"name" => "label"}]), "requires", ["quantum-annealer"])
       opts = [capabilities: AshVerify.default_capabilities()]
@@ -244,7 +244,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
                result(contract, actual(), actual(), opts)
     end
 
-    @tag scenario: "verification/FR-1071/S2"
+    @tag scenario: "verification/FR-1079/S2"
     test "a product probe that answers is graded as usual" do
       contract = Map.put(contract([%{"name" => "never_built"}]), "requires", ["browser"])
       opts = [capabilities: %{"browser" => {Function, :identity, ["1"]}}]
@@ -294,7 +294,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyTest do
       assert code(contract, actual(), actual(), opts) == 3
     end
 
-    @tag scenario: "verification/FR-1070/S3"
+    @tag scenario: "verification/FR-1078/S3"
     test "an ungradeable key outranks scope creep, which outranks a failing scenario" do
       contract = %{
         "version" => 1,

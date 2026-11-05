@@ -52,9 +52,9 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1069` (settings),
-  `verification/FR-1070` (exit grade), `verification/FR-1071`
-  (capabilities) and `verification/FR-1072` (scenario runs).
+- `verification`: adds `verification/FR-1077` (settings),
+  `verification/FR-1078` (exit grade), `verification/FR-1079`
+  (capabilities) and `verification/FR-1080` (scenario runs).
 
 ## Impact
 

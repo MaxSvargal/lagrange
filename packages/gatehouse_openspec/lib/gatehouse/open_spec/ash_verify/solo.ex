@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Solo do
   @moduledoc """
   The protocol of a product's solo task, the one `ash_verify: [solo_task:]`
-  names (`verification/FR-1072`):
+  names (`verification/FR-1080`):
 
       mix <solo_task> <app_dir> <report_dir> <file>=<id>...
 

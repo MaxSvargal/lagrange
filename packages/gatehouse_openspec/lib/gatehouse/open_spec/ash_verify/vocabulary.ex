@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Vocabulary do
   @moduledoc """
   What makes a contract ungradeable rather than graded
-  (`verification/FR-1070`): a key outside the graded vocabulary that
+  (`verification/FR-1078`): a key outside the graded vocabulary that
   carries content, a module the DSL does not hold and the contract does not
   mark `added` or `removed`, and a contract that states no claim and no
   scenario.

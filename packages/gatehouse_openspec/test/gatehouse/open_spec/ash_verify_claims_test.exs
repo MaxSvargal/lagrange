@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.AshVerifyClaimsTest do
-  # protects: each contract key mix gatehouse.openspec.ash_verify grades is compared, not dropped, and a key outside the vocabulary or a module the DSL lacks is exit 3 (verification/FR-1070)
+  # protects: each contract key mix gatehouse.openspec.ash_verify grades is compared, not dropped, and a key outside the vocabulary or a module the DSL lacks is exit 3 (verification/FR-1078)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify

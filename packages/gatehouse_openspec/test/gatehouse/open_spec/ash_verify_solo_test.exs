@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.AshVerifySoloTest do
-  # protects: the solo protocol a product's task speaks: each pair runs alone in the app dir, reports through the scenario formatter, and leaves its status beside its report (verification/FR-1072)
+  # protects: the solo protocol a product's task speaks: each pair runs alone in the app dir, reports through the scenario formatter, and leaves its status beside its report (verification/FR-1080)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify.Solo

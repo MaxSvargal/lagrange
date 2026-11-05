@@ -21,8 +21,8 @@
 
 ### Changes
 
-- `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1069` to
-  `FR-1072`, change `move-the-ash-contract-verifier-into-the-framework`):
+- `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
+  `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the
   scenario tests in the change, exiting 0 to 3. A product names its domains,
   default app, capability probes, solo task and parallelism under

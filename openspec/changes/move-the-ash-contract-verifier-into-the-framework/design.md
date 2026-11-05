@@ -118,7 +118,7 @@ consumer's build.
 |---|---|
 | No product name in the package | `verification/FR-068/S1`'s test (`contract_fixture_test.exs`) |
 | Settings read in one place | `Keyword.validate!` in `settings/1` |
-| Exit order | `verification/FR-1070` scenarios |
+| Exit order | `verification/FR-1078` scenarios |
 
 ## Risks / Trade-offs
 

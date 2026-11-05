@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Creep do
   @moduledoc """
   Scope creep: the facts in the DSL now, absent from the change's baseline
-  and claimed by no line of its contract (`verification/FR-1070`). A key
+  and claimed by no line of its contract (`verification/FR-1078`). A key
   another change's contract claims, or that sits under a module another
   change adds, is reported under `foreign`; a kind of key the whole baseline
   lacks, seen under a module this contract does not name, under

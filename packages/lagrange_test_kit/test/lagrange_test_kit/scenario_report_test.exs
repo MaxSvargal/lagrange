@@ -1,5 +1,5 @@
 defmodule LagrangeTestKit.ScenarioReportTest do
-  @moduledoc "`verification/FR-1072`: the report mix gatehouse.openspec.ash_verify splits into one verdict per scenario."
+  @moduledoc "`verification/FR-1080`: the report mix gatehouse.openspec.ash_verify splits into one verdict per scenario."
   use ExUnit.Case, async: true
 
   # protects: the scenario report's row shape, its COMPLETE summary, tab escaping, and that it records nothing unset

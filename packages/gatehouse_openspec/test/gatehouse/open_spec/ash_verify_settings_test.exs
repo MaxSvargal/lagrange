@@ -34,7 +34,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest.Catalog do
 end
 
 defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
-  # protects: a product configures mix gatehouse.openspec.ash_verify under openspec: [ash_verify:], the defaults name no product, and the DSL facts are read from the configured domains (verification/FR-1069)
+  # protects: a product configures mix gatehouse.openspec.ash_verify under openspec: [ash_verify:], the defaults name no product, and the DSL facts are read from the configured domains (verification/FR-1077)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify
@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
   def catalog_domains, do: [Catalog]
 
   describe "settings/1" do
-    @tag scenario: "verification/FR-1069/S1"
+    @tag scenario: "verification/FR-1077/S1"
     test "the product's keys are used and its probes merge over the defaults", %{tmp_dir: tmp} do
       TreeFixture.config(tmp,
         trees: ["apps"],
@@ -73,7 +73,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
       assert settings[:capabilities]["systemd"] == AshVerify.default_capabilities()["systemd"]
     end
 
-    @tag scenario: "verification/FR-1069/S2"
+    @tag scenario: "verification/FR-1077/S2"
     test "with nothing set the domains are the ash_codegen projects' and the app is the root",
          %{tmp_dir: tmp} do
       TreeFixture.put(

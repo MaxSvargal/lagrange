@@ -7,36 +7,36 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-1069/S1
+  - id: verification/FR-1077/S1
     test: test/gatehouse/open_spec/ash_verify_settings_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1069/S2
+  - id: verification/FR-1077/S2
     test: test/gatehouse/open_spec/ash_verify_settings_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1070/S1
+  - id: verification/FR-1078/S1
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1070/S2
+  - id: verification/FR-1078/S2
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1070/S3
+  - id: verification/FR-1078/S3
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1070/S4
+  - id: verification/FR-1078/S4
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1071/S1
+  - id: verification/FR-1079/S1
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1071/S2
+  - id: verification/FR-1079/S2
     test: test/gatehouse/open_spec/ash_verify_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1072/S1
+  - id: verification/FR-1080/S1
     test: test/gatehouse/open_spec/ash_verify_scenarios_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1072/S2
+  - id: verification/FR-1080/S2
     test: test/gatehouse/open_spec/ash_verify_scenarios_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1072/S3
+  - id: verification/FR-1080/S3
     test: test/gatehouse/open_spec/ash_verify_scenarios_test.exs
     app: gatehouse_openspec

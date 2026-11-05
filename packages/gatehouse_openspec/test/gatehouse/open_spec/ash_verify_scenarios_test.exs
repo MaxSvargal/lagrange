@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
-  # protects: a contract scenario is graded only by tagged tests inside its change, a grouped run is split and narrowed, and a failure is confirmed alone (verification/FR-1072)
+  # protects: a contract scenario is graded only by tagged tests inside its change, a grouped run is split and narrowed, and a failure is confirmed alone (verification/FR-1080)
   use ExUnit.Case, async: true
   use ExUnitProperties
 
@@ -146,7 +146,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
       refute_received {:ran, _}
     end
 
-    @tag scenario: "verification/FR-1072/S1"
+    @tag scenario: "verification/FR-1080/S1"
     test "a test path outside the change is ungradeable and never run", %{tmp_dir: tmp} do
       change = change(tmp, ["contract/a_test.exs"])
       File.mkdir_p!(Path.join(tmp, "shop/test"))
@@ -167,7 +167,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
       refute_received {:ran, _}
     end
 
-    @tag scenario: "verification/FR-1072/S2"
+    @tag scenario: "verification/FR-1080/S2"
     test "a scenario no test carries the tag of is ungradeable, not passed", %{tmp_dir: tmp} do
       change = change(tmp, ["contract/a_test.exs"])
 
@@ -193,7 +193,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
       assert {:ungradeable, "no test carries the tag for this scenario"} = verdicts["p/b/S1"]
     end
 
-    @tag scenario: "verification/FR-1069/S1"
+    @tag scenario: "verification/FR-1077/S1"
     test "an app is found under the trees and runs in its own dir with the root's deps", %{
       tmp_dir: tmp
     } do
@@ -234,7 +234,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
       assert verdicts["p/none/S1"] == {:ungradeable, "no app nope under packages, apps"}
     end
 
-    @tag scenario: "verification/FR-1069/S2"
+    @tag scenario: "verification/FR-1077/S2"
     test "with no app set, a scenario naming none runs in the root", %{tmp_dir: tmp} do
       change = change(tmp, ["contract/a_test.exs"])
       me = self()
@@ -292,7 +292,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
       {change, contract, ids, [runner: runner, root: tmp, solo_task: solo_task]}
     end
 
-    @tag scenario: "verification/FR-1072/S3"
+    @tag scenario: "verification/FR-1080/S3"
     test "a scenario that fails only beside the others is passed and listed", %{tmp_dir: tmp} do
       for solo_task <- [nil, "shop.solo"] do
         {change, contract, [a, b], opts} = isolation_fixture(tmp, 2, solo_task)

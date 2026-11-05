@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Facts do
   @moduledoc """
   The structural facts of the Ash DSL a contract can speak about, as one
-  flat map keyed by derived criterion id (`verification/FR-1070`), read by
+  flat map keyed by derived criterion id (`verification/FR-1078`), read by
   introspection of the product's domains. Ash is the product's dependency.
   """
   @moduledoc tier: :internal

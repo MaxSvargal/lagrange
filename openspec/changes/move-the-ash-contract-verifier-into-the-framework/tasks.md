@@ -1,17 +1,17 @@
 ## 1. Grader
 
-- [x] 1.1 Port the claims, vocabulary, creep and exit grade into `Gatehouse.OpenSpec.AshVerify` with fixture resources in place of Axonn's; verify `verification/FR-1070/S1` to `S4`; oracle: the ported claims tests grade the same keys Axonn's do.
+- [x] 1.1 Port the claims, vocabulary, creep and exit grade into `Gatehouse.OpenSpec.AshVerify` with fixture resources in place of Axonn's; verify `verification/FR-1078/S1` to `S4`; oracle: the ported claims tests grade the same keys Axonn's do.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `code/2` gave exit 2 for creep only when there was no remaining work
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_test.exs -- "scope creep outranks remaining work"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `code/2` ignored `--strict` with no baseline
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_test.exs -- "--strict with no baseline is exit 2"
-- [x] 1.2 Answer `requires:` by the package's probes and the product's, and make a name with no probe exit 3 under `unknown_capabilities`; verify `verification/FR-1071/S1` and `S2`.
+- [x] 1.2 Answer `requires:` by the package's probes and the product's, and make a name with no probe exit 3 under `unknown_capabilities`; verify `verification/FR-1079/S1` and `S2`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `unknown_capabilities` dropped from the exit 3 keys
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_test.exs -- "a name no probe answers for is exit 3 and named unknown"
 
 ## 2. Settings
 
-- [x] 2.1 Read `openspec: [ash_verify: [domains:, app:, capabilities:, solo_task:, parallel:]]` in `settings/1` only, defaulting to the `ash_codegen:` domains and the root; verify `verification/FR-1069/S1` and `S2`; oracle: a fixture domain's facts grade a contract written from its DSL to exit 0.
+- [x] 2.1 Read `openspec: [ash_verify: [domains:, app:, capabilities:, solo_task:, parallel:]]` in `settings/1` only, defaulting to the `ash_codegen:` domains and the root; verify `verification/FR-1077/S1` and `S2`; oracle: a fixture domain's facts grade a contract written from its DSL to exit 0.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- the product's probes replaced the defaults instead of merging over them
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_settings_test.exs -- "the product's keys are used and its probes merge over the defaults"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- a `domains:` MFA answered `[]` instead of being applied
@@ -21,12 +21,12 @@
 
 ## 3. Scenarios
 
-- [x] 3.1 Run each scenario's tagged tests inside the change, narrowing an unclear grouped run, and refuse a path outside the change; verify `verification/FR-1072/S1` and `S2`.
+- [x] 3.1 Run each scenario's tagged tests inside the change, narrowing an unclear grouped run, and refuse a path outside the change; verify `verification/FR-1080/S1` and `S2`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/scenarios.ex -- the outside-the-change check always passed
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_scenarios_test.exs -- "a test path outside the change is ungradeable and never run"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/scenarios.ex -- a summary with no executed test graded passed
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_scenarios_test.exs -- "a scenario no test carries the tag of is ungradeable, not passed"
-- [x] 3.2 Re-run a scenario that failed in a group alone, through `Solo` when `solo_task:` names a task; verify `verification/FR-1072/S3`.
+- [x] 3.2 Re-run a scenario that failed in a group alone, through `Solo` when `solo_task:` names a task; verify `verification/FR-1080/S3`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/scenarios.ex -- `--isolate all` re-ran nothing
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_scenarios_test.exs -- "a scenario that fails only beside the others is passed and listed"
 - [x] 3.3 Add a test of `LagrangeTestKit.ScenarioReport`'s rows, summary and escaping; verify `mix test` in `lagrange_test_kit` for that file.

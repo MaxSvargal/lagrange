@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
   @moduledoc """
   Grades a change's `contract.yaml` against the Ash DSL and the scenario
   tests in the change, as `Gatehouse.OpenSpec.AshVerify` does
-  (`verification/FR-1069`). Exits 0 satisfied, 1 remaining work, 2 scope
+  (`verification/FR-1077`). Exits 0 satisfied, 1 remaining work, 2 scope
   creep, 3 cannot grade.
 
       mix gatehouse.openspec.ash_verify <change>

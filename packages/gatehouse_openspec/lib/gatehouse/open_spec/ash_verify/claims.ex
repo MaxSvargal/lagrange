@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   @moduledoc """
   The claims a contract's `resources:` make, each keyed by the criterion id
   its fact carries, and whether the DSL facts meet them
-  (`verification/FR-1070`). Only a field the contract states is compared:
+  (`verification/FR-1078`). Only a field the contract states is compared:
   naming an attribute alone asserts that it exists.
   """
   @moduledoc tier: :internal
