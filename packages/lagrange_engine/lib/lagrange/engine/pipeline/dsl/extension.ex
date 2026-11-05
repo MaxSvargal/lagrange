@@ -434,12 +434,18 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
       pipeline_name: [type: :atom, doc: "The name stored on every run of this pipeline."],
       conversation: [
         type: :boolean,
-        default: true,
-        doc: "Whether a run of this pipeline belongs to a thread (`agents/FR-398`)."
+        doc:
+          "Whether a run of this pipeline belongs to a thread (`agents/FR-398`); true, or false for a flow with no model step (`engine/FR-562`)."
       ],
       default_run_kind: [
         type: :atom,
         doc: "The kind of a run that reached no stage of a role declaring `run_kind`."
+      ],
+      on_bound: [
+        type: {:in, [:fail, :park]},
+        default: :fail,
+        doc:
+          "What a spent verification bound does (`engine/FR-561`): `:fail` ends the run `:verification_exhausted`, `:park` opens a `:bound_spent` gate carrying the last verdict."
       ],
       capacity: [
         type: :keyword_list,
@@ -448,7 +454,10 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
           "The pipeline's stage slots and whether its runs take a tenant slot (`agents/FR-397`).",
         keys: [
           stage_cap: [type: :any, doc: "A positive integer, or an MFA read at boot."],
-          holds_tenant_slot?: [type: :boolean, default: true]
+          holds_tenant_slot?: [
+            type: :boolean,
+            doc: "True, or false for a flow with no model step (`engine/FR-562`)."
+          ]
         ]
       ]
     ]

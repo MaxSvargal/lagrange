@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Thread do
   `uuid_v7_primary_key` is time-ordered, so ordered history needs no sequence
   column.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,

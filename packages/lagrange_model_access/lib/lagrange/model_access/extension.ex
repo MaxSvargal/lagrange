@@ -1,5 +1,6 @@
 defmodule Lagrange.ModelAccess.Extension do
   @moduledoc "Model access as a product registers it (`platform/FR-072`)."
+  @moduledoc tier: :public
   @behaviour Lagrange.Extension
 
   @impl Lagrange.Extension
@@ -39,7 +40,11 @@ defmodule Lagrange.ModelAccess.Extension do
     ]
 
   @impl Lagrange.Extension
-  def boot_checks, do: [credential_key: &credential_key/0]
+  def boot_checks,
+    do: [
+      credential_key: &credential_key/0,
+      region_map: &Lagrange.ModelAccess.Providers.check_regions/0
+    ]
 
   @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.ModelAccess]

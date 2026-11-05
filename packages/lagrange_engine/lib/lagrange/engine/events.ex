@@ -5,6 +5,7 @@ defmodule Lagrange.Engine.Events do
   One topic per run. History comes from `Lagrange.Engine.RunEvent`; this carries
   only what is happening now, so nothing here replays or persists.
   """
+  @moduledoc tier: :public
 
   require Logger
 

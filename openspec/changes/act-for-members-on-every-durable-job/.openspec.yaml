@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [close-the-tenant-gaps-of-durable-listeners]
+blast_radius: critical
+autonomy: attended
+stream: runtime

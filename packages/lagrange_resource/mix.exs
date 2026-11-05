@@ -7,6 +7,7 @@ defmodule LagrangeResource.MixProject do
     [
       app: :lagrange_resource,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
@@ -67,7 +68,7 @@ defmodule LagrangeResource.MixProject do
   defp docs do
     [
       main: "readme",
-      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
       extras:
         ["README.md", "usage-rules.md"] ++
           Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),

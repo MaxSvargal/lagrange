@@ -7,6 +7,7 @@ defmodule LagrangeAi.MixProject do
     [
       app: :lagrange_ai,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.17",
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
@@ -22,7 +23,7 @@ defmodule LagrangeAi.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md", "usage-rules.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]

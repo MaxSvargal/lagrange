@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1046/S1
+    test: test/gatehouse/open_spec/proposed_contract_step_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1046/S2
+    test: test/gatehouse/open_spec/proposed_contract_step_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1046/S3
+    test: test/gatehouse/open_spec/proposed_contract_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1047/S1
+    test: test/gatehouse/open_spec/archived_scenarios_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1048/S1
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1048/S2
+    test: test/gates/package_tests_step_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1049/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec

@@ -7,6 +7,7 @@ defmodule Gatehouse.Tests.Affected do
   between `REF` and the working tree. Without: every test file whose key has
   no recorded pass or whole-file skip.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.Closure, as: TestClosure
   alias Gatehouse.Tests.Settings

@@ -9,10 +9,14 @@ defmodule Gatehouse.OpenSpec.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
-      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
+      test_ignore_filters: [
+        &String.starts_with?(&1, ["test/support/", "test/fixtures/"]),
+        "test/shares.exs"
+      ],
       description:
         "OpenSpec process checks for gatehouse: change shape, ids, status, scenario-to-test links and the mutation recorder.",
       package: [
@@ -24,7 +28,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md", "usage-rules.md", "CHANGELOG.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]
@@ -42,7 +46,9 @@ defmodule Gatehouse.OpenSpec.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../gatehouse"},
+      {:yaml_elixir, "~> 2.11"},
       {:stream_data, "~> 1.0", only: :test},
+      {:ash, "~> 3.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end

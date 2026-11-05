@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.Repeat.packages/4` reports each seed that ran no tests
+  with its seed and the tail of its output, where it said only "a seed
+  ran no tests"; `package_reports/4` takes those lines.
+- `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
+  shipped prompt, usage rule or installer text names a mix task the
+  workspace does not define, alias or conventionally have, or a backticked
+  repository path that does not exist (`platform/FR-213`). An `allow:`
+  entry needs a reason.
+- A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
+  its failed tests with the same flag, and does not retry at all once its
+  log holds a compiler warning, so a flaky test passing alone no longer
+  turns a warning into a green lane (`testing/FR-1025`).
+- `Gatehouse.Graph.References.walk/2` over a list of namespaces reads and
+  parses the file once and walks it per namespace, where it parsed once
+  per namespace; its result is the same list.
+- `priv/mix/step_alias.exs` defines `Gatehouse.StepAlias`: a host
+  project that requires it and adds `Gatehouse.StepAlias.aliases()` to its
+  aliases gets `mix gatehouse.step NAME --format json` with only the JSON
+  on stdout on a cold build, the dependency compile on stderr.
+
+- `mix gatehouse.step` run by name reruns in the environment the project's
+  `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
+  run alone reads the same config as inside the gate. With `--format json`
+  the rerun's own output, its compile included, goes to stderr, and the
+  JSON line is written to stdout directly, without Mix's app header.
+- `Gatehouse.Graph.References.tiers/1` gives a text moduledoc with no
+  `tier:` tag the tier `:untagged`, which `mix gatehouse.tier` counts as an
+  internal reference; `mix gatehouse.tier --surface` prints each package's
+  public and extension modules (`platform/FR-088`).
+- `mix gatehouse.api` takes one `<package>/*` entry naming
+  `state-the-public-surface` under `### Breaking` for every dropped row,
+  until 2026-12-05 (`platform/FR-088`).
+- `Gatehouse.Finding` has `advisory:`: such a finding never fails its step,
+  so a blocking check that read no input reports `warned`
+  (`Gatehouse.Finding.blocks?/2`). `SuiteChecks` reports a test tree with
+  no test, and `DocRules` docs with no rule paragraph, as read 0
+  (`verification/FR-1001`).
+- `docs: [rule_words:]` names the words that make a paragraph a rule, as
+  a regex alternation matched as whole Unicode words, or a `Regex`; unset,
+  the English words (`verification/FR-1001`).
+- `tests: [key_tags:]` names the tags that key a test, the first present
+  winning; unset, `[:subject, :scenario]` (`verification/FR-999`).
 - The `sobelow` step skips a finding only when a row of the project's `.sobelow-skips.tsv` names its check, its file and its flagged line's trimmed text, with a reason, so moving code keeps a skip and editing the line ends it. A non-empty `.sobelow-skips` fails the step; `mix gatehouse.sobelow.migrate` moves its rows, taking reasons from `SOBELOW-SKIPS.md` (`testing/FR-946`).
 - A heavy run holding the machine's turn reads the Docker VM's free disk first and refuses below `heavy_run: [docker_free_floor:]` in `.gatehouse.exs` (3 GB by default, `0` turns it off), naming the free space, the floor and `docker system df`; with Docker unreachable it prints that the check was skipped (`testing/FR-945`).
 - `mix prepush` that passes on a clean tree records `prepush<TAB>commit<TAB>tree` in `_build/prepush.passed`, and says so when a tracked file kept it from recording. The shipped `pre-push` hook runs `mix gatehouse.passed prepush <sha>` for each head pushed to `main` instead of `mix prepush`, so a push runs no suite and refuses a head with no recorded pass, naming `mix prepush` (`testing/FR-940`).
@@ -49,6 +91,17 @@
 
 ### Breaking
 
+- `gatehouse/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
+- `Gatehouse.BoundaryOptOuts.lowered/2` and `Gatehouse.Memory.merged/2`
+  are removed: `--write` rewrites each baseline in place, lowering or
+  replacing counts, dropping stale rows and keeping each row's owner and
+  end date (`testing/FR-930`). `Gatehouse.BoundaryOptOuts.main/1` and
+  `main/2` are internal; `mix gatehouse.boundary_opt_outs` runs them.
 - `Gatehouse.DepsAudit.report/4` is internal; `mix deps.audit` is the way to run the audit.
 - `Gatehouse.PackageSurface.Api.rows/1` and `Gatehouse.PackageSurface.exports/1`
   are internal: `rows/2` takes the listing and `exports/2` the directory, and

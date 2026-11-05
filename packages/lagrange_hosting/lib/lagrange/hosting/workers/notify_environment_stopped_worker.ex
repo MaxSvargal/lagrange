@@ -13,6 +13,7 @@ defmodule Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker do
 
   The mail does not say why: a swept stop and a deliberate one look the same.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_notifications,
     # One attempt: a retry cannot know which recipients were already reached.

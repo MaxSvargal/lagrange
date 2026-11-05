@@ -12,6 +12,7 @@ defmodule Gatehouse.SourceRules.Shell do
   scripts and Ansible task files the two account rules cover. An unset list
   covers nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

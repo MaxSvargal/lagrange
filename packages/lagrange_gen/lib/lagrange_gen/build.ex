@@ -4,6 +4,7 @@ defmodule LagrangeGen.Build do
   dispatcher, page assigns, one form and one test per operation, record
   pages, list controls, and the test samples.
   """
+  @moduledoc tier: :public
 
   alias LagrangeApp.Naming
 

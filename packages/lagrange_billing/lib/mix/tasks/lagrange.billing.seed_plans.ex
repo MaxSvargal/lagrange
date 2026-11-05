@@ -13,6 +13,7 @@ defmodule Mix.Tasks.Lagrange.Billing.SeedPlans do
   adds no row. A plan removed from the file stays, since subscriptions may
   still name it.
   """
+  @moduledoc tier: :public
   use Mix.Task
 
   @requirements ["lagrange.headless", "app.start"]

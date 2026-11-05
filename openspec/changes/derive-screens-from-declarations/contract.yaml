@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-417/S1
+    test: test/lagrange_web/screen/declaration_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-417/S2
+    test: test/lagrange_web/screen/declaration_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-413/S1
+    test: test/lagrange_web/screen/fields_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-413/S2
+    test: test/lagrange_web/screen/fields_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-414/S1
+    test: test/lagrange_web/screen/actions_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-415/S1
+    test: test/lagrange_web/screen/router_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-416/S1
+    test: test/lagrange_web/screen/own_live_view_test.exs
+    app: lagrange_web_kit
+  - id: testing/FR-1013/S1
+    test: test/lagrange/test_kit/surface/screen_test.exs
+    app: lagrange_test_kit_web

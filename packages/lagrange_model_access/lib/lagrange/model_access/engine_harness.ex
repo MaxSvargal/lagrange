@@ -4,6 +4,7 @@ defmodule Lagrange.ModelAccess.EngineHarness do
   translates between the engine's values and `Lagrange.ModelAccess.Cli`'s.
   Credentials stay on this side, read by `Cli.Invoke` at launch.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Engine.Harness
 
   alias Lagrange.Engine.Harness.Event

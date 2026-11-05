@@ -1,7 +1,6 @@
 defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   @moduledoc """
-  Starts one environment's sandbox because a request arrived for it
-  (`openspec/questions/002-cold-start-ingress.md`).
+  Starts one environment's sandbox because a request arrived for it.
 
   ## Why the start is a job and not the plug's own work
 
@@ -31,6 +30,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   running deduplicates, and one that has completed or been discarded does not
   block the next cold start of the same environment an hour later.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_cold_start,
     # One attempt. A start that failed failed for a reason the next request will

@@ -7,6 +7,7 @@ defmodule LagrangeHosting.MixProject do
     [
       app: :lagrange_hosting,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
@@ -14,6 +15,7 @@ defmodule LagrangeHosting.MixProject do
       deps: deps(),
       aliases: [test: "test --no-start"],
       lockfile: lockfile(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains.",
       package: [
@@ -81,7 +83,7 @@ defmodule LagrangeHosting.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_oban, "~> 0.4"},
+      {:ash_oban, "~> 0.10"},
       {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
@@ -99,6 +101,7 @@ defmodule LagrangeHosting.MixProject do
       {:sourceror, "~> 1.7"},
       {:slugify, "~> 1.3"},
       {:swoosh, "~> 1.16"},
+      {:gettext, "~> 1.0"},
       {:muontrap, path: "../vendor/muontrap", override: true}
     ]
   end

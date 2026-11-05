@@ -1,0 +1,33 @@
+## 1. Commit message repair
+
+- [ ] 1.1 Write `verification/FR-1100/S1` to `S3` first in `packages/gatehouse/test/gatehouse/commit_msg_repair_test.exs` over a fixture repository whose `core.hooksPath` holds Lagrange's `.githooks/commit-msg`; S1 is red on `main`, where the hook refuses. Then add `packages/gatehouse/priv/githooks/commit-msg-repair` by design D1 and call it from `.githooks/commit-msg` before the checks (the approval of this change is the person's leave to edit `.githooks/**`). Verify S1 to S3 and the existing `commit_msg_text_test.exs`. Oracle: `fmt -w 72` over the whole body passes S1 and fails S2, which joins the trailer and the indented line; a repair that also cuts a long subject passes S1 and fails S3.
+
+## 2. Formatting at the commit
+
+- [ ] 2.1 Write `verification/FR-1101/S1` to `S3` first in `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs` over a fixture Mix project and a `mix` wrapper on the PATH that records its calls; S1 is red on `main`, which has no `pre-commit` hook. Then add `packages/gatehouse/priv/githooks/pre-commit` by design D2 and `.githooks/pre-commit` that calls it. Verify S1 to S3. Oracle: `mix format` over every staged file followed by `git add` passes S1 and fails S2, which stages the unstaged edit; a hook that always runs `mix format --check-formatted` passes S1 and S2 and fails S3.
+- [ ] 2.2 Name the hook in `docs/agents/gates.md` beside `commit-msg`, with its rule that a partly staged file is refused, not formatted. Verify `mix docs.rules` passes.
+  {no-behavior: documentation}
+- [ ] 2.3 Measure the hook's added commit time on a warm build, 3 runs with one staged `.ex` file and 3 with none, and write the medians into the design's Risks as `MEASURED <date>`. Target: under 3 s with one file, under 0.1 s with none.
+  {no-behavior: measurement only}
+
+## 3. Fix lines and re-approval
+
+- [ ] 3.1 Write `verification/FR-1102/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/refusal_fix_test.exs`, triggering each refusal key of `approve`, `status` and `ids` over fixture trees; red on `main`, where no refusal has a `fix:` line. Then add `priv/refusal_fixes.tsv` and `Gatehouse.Refusal` by design D3 and end each refusal with its line. Verify S1 and the existing `approve`, `status` and `ids` tests. Oracle: a generic `fix: see docs` line for every key passes a test that only checks the prefix, so S1 also asserts the `status` refusal names `mix gatehouse.openspec.status --fix` and the in-progress refusal names `--reapprove`.
+- [ ] 3.2 Write `verification/FR-1102/S2` first in `commit_msg_repair_test.exs`, refusing one commit per `commit-msg` and `pre-commit` refusal; red until both hooks end with a `fix:` line. Then add the lines. Verify S2 and task 1.1's scenarios. Oracle: a `fix:` line printed before the findings instead of after passes a grep for `fix:` and fails S2's last-line assertion.
+- [ ] 3.3 Write `verification/FR-1103/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs`; S1 is red on `main`, which refuses an in-progress change. Then add `--reapprove` to `mix gatehouse.openspec.approve` and the `reapprove:` option to `Gatehouse.OpenSpec.Approve.approve/3` by design D4. Verify S1 to S3 and the existing approve tests. Oracle: setting the status to `approved` on re-approval passes S1's contract assertion and fails its status assertion; skipping the actor check for `--reapprove` passes S1 and fails S3.
+
+## 4. Lanes that finish
+
+- [ ] 4.1 Write `verification/FR-1104/S1` to `S3` first in `packages/gatehouse_openspec/test/claude_plugin_stop_test.exs` over fixture transcript files built in the test, never copied from a real session; red on `main`, which has no `SubagentStop` hook. Then add `priv/claude_plugin/scripts/stop-on-running-job.sh` by design D5 and register it in `priv/claude_plugin/hooks/hooks.json`. Verify S1 to S3 and `claude_plugin_test.exs`. Oracle: a hook that blocks whenever any background start appears passes S1 and fails S2; one that ignores `stop_hook_active` passes S1 and S2 and fails S3.
+- [ ] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`.
+  {no-behavior: skill text}
+
+## 5. Lagrange's agent environment
+
+- [ ] 5.1 After `hand-back-a-lane-after-a-trial-merge` task 1.2 adds `.claude/settings.json`, set `enabledPlugins` there to turn off the third-party `elixir` plugin, and add to `lagrange-orchestrator` that a Lagrange orchestration starts in a Lagrange checkout. Only when the owner chose A in the design's Open Question 1. Verify `mix gatehouse.hooks.check` in a Lagrange session lists no third-party `Bash` hook that runs `mix precommit`.
+  {no-behavior: configuration and skill text}
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate remove-the-places-agents-get-stuck --strict`. Verify each exits 0.
+  {no-behavior: gate runs; no logic}

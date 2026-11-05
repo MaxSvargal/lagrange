@@ -7,6 +7,7 @@ defmodule Lagrange.Accounts.Notification.Telegram.Updates do
   (`accounts/FR-043`); anything else gets a reply pointing to the site.
   Its functions are the callbacks of `Lagrange.Webhooks.Inbound`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Accounts.MessengerLink
   alias Lagrange.Accounts.Notification.Telegram

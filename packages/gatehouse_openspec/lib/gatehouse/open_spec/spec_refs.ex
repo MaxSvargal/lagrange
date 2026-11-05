@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   A ref in the `refs:` baseline passes, and a row that resolves, or that no
   living spec or active change's spec names, is stale. With no `refs:` setting the check finds nothing.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

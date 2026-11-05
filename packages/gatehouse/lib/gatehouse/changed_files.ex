@@ -5,6 +5,7 @@ defmodule Gatehouse.ChangedFiles do
   not ignore, since `git diff` alone misses new files. Deleted files are
   listed too; a caller that reads files filters them out.
   """
+  @moduledoc tier: :public
 
   @doc "Changed and untracked paths since `base`, sorted and unique."
   @spec list(String.t()) :: {:ok, [String.t()]} | {:error, String.t()}

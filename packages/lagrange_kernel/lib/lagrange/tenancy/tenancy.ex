@@ -9,6 +9,7 @@ defmodule Lagrange.Tenancy do
   Implements `Lagrange.Scope.TenantSource`, the only source `Lagrange.Scope` builds
   a scope from.
   """
+  @moduledoc tier: :public
   use Lagrange.Domain,
     boundary: [check: [in: false, out: false]]
 

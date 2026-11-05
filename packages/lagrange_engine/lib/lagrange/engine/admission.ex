@@ -35,6 +35,7 @@ defmodule Lagrange.Engine.Admission do
   transition ending a run; deriving it from the actor would leave a run the
   reconciler ended holding its slot forever.
   """
+  @moduledoc tier: :internal
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Pipelines

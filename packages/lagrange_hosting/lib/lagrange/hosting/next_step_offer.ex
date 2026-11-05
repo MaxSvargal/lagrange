@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.NextStepOffer do
   project, so it is offered once. Owner-scoped like
   `Lagrange.Hosting.Installation`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

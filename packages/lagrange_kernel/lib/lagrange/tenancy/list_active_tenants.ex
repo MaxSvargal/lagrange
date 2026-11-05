@@ -3,6 +3,7 @@ defmodule Lagrange.Tenancy.ListActiveTenants do
   `AshOban.ListTenants` backed by `Lagrange.Tenancy.list_active_tenants/1`, the
   source every tenant fan-out uses, so they agree on who is active.
   """
+  @moduledoc tier: :public
 
   @behaviour AshOban.ListTenants
 

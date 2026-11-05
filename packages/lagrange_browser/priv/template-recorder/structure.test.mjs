@@ -200,7 +200,7 @@ test("sections skip a fixed button and a dialog, and look into the wrapper past 
     h("button", { box: [1380, 16, 48, 48], text: "Menu", style: { position: "fixed" } }),
     h("dialog", { box: [400, 300, 640, 300], attrs: { open: "" } }, h("h2", { box: [420, 320, 600, 40], text: "Sign up" })),
     h("div", { box: [0, 80, 1440, 1800], cls: "shell", style: { display: "flex" } },
-      h("aside", { box: [0, 0, 280, 1800], style: filled }, h("h2", { box: [16, 16, 248, 40], text: "Навигация" })),
+      h("aside", { box: [0, 0, 280, 1800], style: filled }, h("h2", { box: [16, 16, 248, 40], text: "Navigation" })),
       h("main", { box: [280, 0, 1160, 1800] },
         h("section", { box: [280, 0, 1160, 900], style: filled }, h("h1", { box: [320, 80, 800, 60], text: "Hero" })),
         h("section", { box: [280, 900, 1160, 900], style: filled }, h("h2", { box: [320, 960, 800, 40], text: "Services" })))),

@@ -44,6 +44,7 @@ defmodule LagrangeWeb.Shell.Plan do
   them on every change, so a reload and a live update produce the same list
   from the same rows.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

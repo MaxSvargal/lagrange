@@ -6,6 +6,7 @@ defmodule Lagrange.Engine.Restore do
   pipeline's migration rollback, records the outcome, and tells a later
   coder about the attempt kept.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.RunWorkspace do
   and which steps work in it, by the precondition the configured pipeline
   names as `workspace_precondition`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Pipeline

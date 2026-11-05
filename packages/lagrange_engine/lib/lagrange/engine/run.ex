@@ -39,6 +39,7 @@ defmodule Lagrange.Engine.Run do
   ⚠️ `scope_snapshot` is every stage's tenant source: a resumed stage has no ambient
   scope, so deriving the tenant elsewhere passes in-process and fails on resume.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Engine,
     data_layer: AshPostgres.DataLayer,
@@ -204,6 +205,12 @@ defmodule Lagrange.Engine.Run do
       authorize_if({Lagrange.Scope.Checks.Granted, grant: "runs:write"})
     end
 
+    # `engine/FR-571`: undoing what a run left done acts on the run, so a token
+    # needs the write grant. Membership is the action's own check.
+    policy action(:compensate) do
+      authorize_if({Lagrange.Scope.Checks.Granted, grant: "runs:write"})
+    end
+
     policy action_type([:update, :destroy]) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
@@ -285,6 +292,33 @@ defmodule Lagrange.Engine.Run do
     # ⚠️ Not inferable from `state`: the slot is reserved **before** the run starts,
     # in a separate statement, so an `:admitted` run can hold one. Inferring it would
     # leak the slot a crash in that window created.
+    # `engine/FR-557`: the record a flow run was admitted for, as a resource
+    # module name and a primary key. A reference, not a relationship: the
+    # product's resource lives in a domain the engine cannot name.
+    attribute :subject_resource, :string do
+      public?(true)
+    end
+
+    attribute :subject_id, :string do
+      public?(true)
+    end
+
+    # `engine/FR-553`: the flow's settings the run was admitted with, as the
+    # flow's schema dumps them, and the tenant row's version, `nil` when only
+    # code defaults applied. Pinned by `Run.Changes.PinSettings`; no step
+    # reads the row after admission.
+    attribute :settings, :map do
+      allow_nil?(false)
+      public?(true)
+      writable?(false)
+      default(%{})
+    end
+
+    attribute :settings_version, :integer do
+      public?(true)
+      writable?(false)
+    end
+
     attribute :holds_tenant_slot?, :boolean do
       allow_nil?(false)
       public?(true)

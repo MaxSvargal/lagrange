@@ -7,6 +7,7 @@ defmodule LagrangeBrowser.MixProject do
     [
       app: :lagrange_browser,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
@@ -24,7 +25,7 @@ defmodule LagrangeBrowser.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]

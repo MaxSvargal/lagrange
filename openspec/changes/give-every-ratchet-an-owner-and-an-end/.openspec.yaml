@@ -1,4 +1,5 @@
 schema: lagrange
 created: 2026-11-02
-status: draft
+status: in-progress
 level: platform
+depends_on: [stop-the-gates-reporting-green]

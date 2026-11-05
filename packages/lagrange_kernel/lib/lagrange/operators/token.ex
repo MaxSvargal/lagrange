@@ -4,6 +4,7 @@ defmodule Lagrange.Operators.Token do
   its own, so no customer reset, magic link or revocation ever reads or writes
   an operator's token.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Operators,

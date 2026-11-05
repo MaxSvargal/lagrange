@@ -2,6 +2,84 @@
 
 ## Unreleased
 
+### Breaking
+
+- `gatehouse_openspec/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
+- `Gatehouse.OpenSpec.Status.status_of/1` is removed: a change's
+  `.openspec.yaml` is read once by the tree with a YAML parser
+  (`Gatehouse.OpenSpec.Metadata`), and each change carries its parsed keys
+  as `metadata` (`verification/FR-1024`).
+- `Status` fails a product whose change names a dangling `depends_on`, a
+  cycle, or a `stream:` that `openspec: [streams:]` does not list: a
+  dependency that names no open or archived change is now a finding
+  (`verification/FR-1012`).
+
+### Changes
+
+- `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
+  `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
+  it grades a change's `contract.yaml` against the product's Ash DSL and the
+  scenario tests in the change, exiting 0 to 3. A product names its domains,
+  default app, capability probes, solo task and parallelism under
+  `openspec: [ash_verify: [...]]` (`Gatehouse.OpenSpec.AshVerify.settings/1`);
+  with none set it reads the `ash_codegen:` projects' domains and runs in
+  the root. A `requires:` name no probe answers for is exit 3, listed under
+  `unknown_capabilities`. A product's solo task speaks
+  `Gatehouse.OpenSpec.AshVerify.Solo`.
+- `lagrange-orchestrator` runs lane mode only while no `lagrange-loop`
+  server is connected and `Mix.Tasks.Lagrange.Loop` does not load;
+  otherwise it runs `mix lagrange.loop` locally. Lanes get thin prompts
+  that name `lagrange-lane-protocol`, branches `loop/CHANGE/lane-N`, and
+  are reviewed and landed through `lagrange-reviewer` with the records
+  the runner writes (`coding-loop/FR-127` as SCR-001 decided,
+  `coding-loop/FR-145`). Each `lagrange-*` skill ships `evals/evals.json`
+  with at least three graded prompts (`verification/FR-1061`).
+- `mix gatehouse.openspec.skills --agents claude,cursor [--scope project|user]`
+  installs the shipped skills into `.claude/skills/` or `.cursor/skills/`,
+  records what it wrote in `.gatehouse/skills.json`, never overwrites a
+  file it did not write or one edited since, and adds the `lagrange-loop`
+  MCP entry once the loop loads; `--check` reports drift and `--uninstall`
+  removes its own files (`coding-loop/FR-128` to `FR-131`, change
+  `install-the-skills-into-claude-code-and-cursor`).
+- The plugin ships the `lagrange-orchestrator` skill under
+  `priv/claude_plugin/skills/`, and the manifest's `skills` entry lists
+  that directory beside `usage-rules/skills/` (`coding-loop/FR-120`,
+  change `ship-the-orchestrator-skill`). It turns a chat into the
+  orchestrator of the Lagrange coding loop, or of parallel lanes when no
+  loop server is connected.
+- `mix gatehouse.openspec.bytes --write` lowers a spec's row to its size
+  rounded up to the next 1000 bytes, as `--reset` writes it, so the
+  headroom `--reset` gave survives (`verification/FR-071`).
+- `Gatehouse.OpenSpec.CitedIds` counts no `fixture-*` id, and fails one
+  cited outside a `test/` directory (`verification/FR-1030`). A `\n`, `\t`
+  or `\r` escape before an id is no longer read as part of its namespace.
+
+- A requirement id at the start of a heading's title reads with or without
+  backticks (`verification/FR-999`).
+- `tests: [key_tags:]` names the tags a test is keyed by; unset, `subject`
+  then `scenario` (`verification/FR-999`).
+- `.openspec.yaml` is read with a YAML parser, so a block list reads as a
+  list; the status fix writes one key and leaves every other line as it
+  was. `openspec: [proposed_contract:]` names where a draft keeps its
+  contract (`verification/FR-1024`).
+- `Ids`, `Status` and `ScenarioLinks` report `warned` with an advisory
+  finding when they read no requirement, no change, no scenario or no
+  keyed test (`verification/FR-1001`).
+- `Gatehouse.OpenSpec.Roadmap.planned?/3` and `maintenance?/3` say whether
+  a draft is planned and whether it is maintenance; `openspec:` gains
+  `streams:` and `milestones:` (`verification/FR-1011`).
+- `mix gatehouse.openspec.roadmap` prints each open change in its wave
+  with its state, the archived changes and each milestone, as text,
+  `--json` or `--markdown`, and writes no file (`verification/FR-1011`).
+- `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
+  directory: it links each shipped schema the directory lacks inside it
+  and removes nothing (`verification/FR-1000`).
+
 - `spec refs` resolves a loaded module only from a beam of the project, its apps or its dependencies. A beam an app the project no longer has left in `_build` no longer resolves a name, so a baseline row is not called resolved when no source defines it (`verification/FR-073`).
 - The schemas are `lagrange` and `lagrange-minimal`; `axonn` and `axonn-minimal` resolve through symlinks (`deployment/FR-121`).
 - The package is a Claude Code plugin (`.claude-plugin/plugin.json`): a

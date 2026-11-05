@@ -10,6 +10,7 @@ defmodule Lagrange.Operators.Commands do
   lines carry a single-use enrollment link on the admin origin, and the
   operator sets a password and a second factor there.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Operators
 

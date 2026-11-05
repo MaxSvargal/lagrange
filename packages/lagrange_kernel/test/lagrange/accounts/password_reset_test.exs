@@ -45,7 +45,10 @@ defmodule Lagrange.Accounts.PasswordResetTest do
 
     assert job.args["to"] == [to_string(user.email)]
     assert job.args["language"] == "ru"
-    assert job.args["subject"] == "Сброс пароля"
+    # "Password reset" in Russian
+    assert job.args["subject"] ==
+             "\u{0421}\u{0431}\u{0440}\u{043E}\u{0441} \u{043F}\u{0430}\u{0440}\u{043E}\u{043B}\u{044F}"
+
     assert job.args["html"] =~ "/password-reset/"
   end
 end

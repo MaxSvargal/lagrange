@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Script do
   platform does (`agents/FR-316`): in `/workspace` with its credential when
   present, stdin closed, its output tailed and its JSON lines decoded.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.Credentials
 

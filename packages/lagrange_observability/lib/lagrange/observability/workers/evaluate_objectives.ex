@@ -4,6 +4,7 @@ defmodule Lagrange.Observability.Workers.EvaluateObjectives do
   rollups (`observability/FR-005`, `FR-006`). Unique over the minute, so a
   slow pass is never overlapped by the next.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :observability, unique: [period: 60]
 
   @impl Oban.Worker

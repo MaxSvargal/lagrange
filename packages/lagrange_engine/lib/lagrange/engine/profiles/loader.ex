@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Profiles.Loader do
   `context/2` is the one read a launch makes: the current layers that may
   apply to its subject, the tier bindings, and its plan's cap.
   """
+  @moduledoc tier: :public
 
   require Logger
 
@@ -66,6 +67,26 @@ defmodule Lagrange.Engine.Profiles.Loader do
         )
 
         Context.unavailable(Map.to_list(scope))
+    end
+    |> resident()
+  end
+
+  # `model-access/FR-064`: read on both paths, so an unreadable registry
+  # still keeps classified data inside the residency.
+  defp resident(%Context{} = context) do
+    case Models.residency() do
+      residency when residency in [nil, %{}] ->
+        context
+
+      residency ->
+        tiers = context.tiers || Defaults.tiers()
+
+        %{
+          context
+          | residency: residency,
+            candidates:
+              Map.new(tiers, fn {tier, binding} -> {tier, Models.candidates(binding)} end)
+        }
     end
   end
 

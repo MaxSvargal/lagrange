@@ -11,6 +11,7 @@ defmodule LagrangeWeb.OrganizationHTML do
   "you are now in an organization" would be a place to stop rather than the
   organization.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :html
 
   alias Lagrange.Accounts.OrganizationCreation
@@ -37,6 +38,12 @@ defmodule LagrangeWeb.OrganizationHTML do
       do: LagrangeWeb.Plugs.LoadScope.refusal_message(state)
 
   def refusal_message(:not_bound), do: "No organization was named."
+
+  def refusal_message(:refused_by_product),
+    do: "This organization is not admitting you at the moment."
+
+  def refusal_message(:password_change_required),
+    do: "This organization asks you to set a new password before you continue."
 
   def refusal_message(:join_failed),
     do: "Joining did not complete, and nothing was changed. Try again from your organizations."

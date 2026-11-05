@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
   It does not retry (`max_attempts: 1`): a second admission would open a
   second row.
   """
+  @moduledoc tier: :public
   use Lagrange.Tenancy.Workers.TenantWorker,
     queue: :deployment,
     max_attempts: 1,

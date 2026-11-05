@@ -162,6 +162,16 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.lower_ceiling("# comment\n68\n", 70) == "# comment\n68\n"
   end
 
+  @tag subject: "testing/FR-930/S2"
+  test "--write lowers a byte row and keeps its owner and end date" do
+    text = "CLAUDE.md 500  # owner: @ana until: 2027-01-01\n"
+
+    assert DocRules.lower_bytes(text, %{"CLAUDE.md" => 420}) ==
+             "CLAUDE.md 420  # owner: @ana until: 2027-01-01\n"
+
+    assert DocRules.read_bytes(text) == %{"CLAUDE.md" => 500}
+  end
+
   @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
   test "a byte row for a missing doc fails, naming it, and --write drops it", %{root: root} do
     DocRules.main(["--write"], root)
@@ -185,6 +195,58 @@ defmodule Gatehouse.DocRulesTest do
 
     assert_raise Mix.Error, ~r/AGENTS.md:1: a rule with neither/, fn ->
       DocRules.main([], root)
+    end
+  end
+
+  @tag scenario: "verification/FR-1001/S1"
+  test "docs that hold no rule paragraph are warned, read 0 rule paragraphs", %{root: root} do
+    for path <- DocRules.paths(root), do: File.write!(Path.join(root, path), "Plain prose.\n")
+
+    assert {:warned, text} = DocRules.main([], root)
+    assert text =~ "read 0 rule paragraphs"
+  end
+
+  describe "rule words in another language" do
+    @secret "\u{0421}\u{0435}\u{043A}\u{0440}\u{0435}\u{0442}\u{044B} \u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F} \u{0445}\u{0440}\u{0430}\u{043D}\u{0438}\u{0442}\u{044C} \u{0432} \u{0440}\u{0435}\u{043F}\u{043E}\u{0437}\u{0438}\u{0442}\u{043E}\u{0440}\u{0438}\u{0438}."
+
+    defp with_rule_words(root, rule_words) do
+      config = root |> Path.join(".gatehouse.exs") |> File.read!()
+
+      File.write!(
+        Path.join(root, ".gatehouse.exs"),
+        String.replace(config, "docs: [", "docs: [rule_words: #{inspect(rule_words)}, ")
+      )
+    end
+
+    @tag scenario: "verification/FR-1001/S2"
+    test "a paragraph with a configured word and no citation is an uncited rule", %{root: root} do
+      with_rule_words(
+        root,
+        "\u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F}|\u{0437}\u{0430}\u{043F}\u{0440}\u{0435}\u{0449}\u{0435}\u{043D}\u{043E}"
+      )
+
+      File.write!(
+        Path.join(root, "docs/ru.md"),
+        "# \u{041F}\u{0440}\u{0430}\u{0432}\u{0438}\u{043B}\u{0430}\n\n#{@secret}\n"
+      )
+
+      assert_raise Mix.Error,
+                   ~r/docs\/ru.md:3: a rule with neither `\(check: .*` nor `\(unenforced\)`/,
+                   fn ->
+                     DocRules.main([], root)
+                   end
+    end
+
+    @tag scenario: "verification/FR-1001/S2"
+    test "without the setting the paragraph is prose" do
+      assert DocRules.rules(@secret) == []
+
+      assert {[{:uncited, "ru.md", 1}], 0} =
+               DocRules.findings(
+                 [{"ru.md", @secret}],
+                 &is_binary/1,
+                 DocRules.rule_pattern("\u{043D}\u{0435}\u{043B}\u{044C}\u{0437}\u{044F}")
+               )
     end
   end
 end

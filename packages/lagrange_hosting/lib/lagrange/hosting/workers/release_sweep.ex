@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.ReleaseSweep do
   and a failing release backs off until `release_attempt_limit/0` attempts,
   then waits for an operator with its reason kept.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 1, unique: [period: 30]
 
   require Logger

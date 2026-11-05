@@ -4,6 +4,7 @@ defmodule LagrangePayments.Period do
   anchor's day of the month, clamped to the month's last day, and a yearly
   one on the anchor's day a year on. Times are UTC.
   """
+  @moduledoc tier: :public
 
   @type interval :: String.t()
 

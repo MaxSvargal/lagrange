@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.signal/4` answers `{:error, {:run_finished, state}}` for a run it finds over under the run's lock, in place of `:ok`, and `Lagrange.Engine.Port.AgentRuns.signal/4` refuses it with `%Refused{reason: :run_finished, detail: state}` also when the run ended between its read and the lock (`engine/FR-572`).
+- A flow run whose person left fails without undoing its finished steps, and its failure detail names those with a compensation under `"compensation_pending"`. `Lagrange.Engine.compensate_run/2` runs them once as a member of the run's tenant whom the run's policies permit, and answers the detail with the results under `"compensated"` and `"compensation_failed"` (`engine/FR-571`).
+- `Flow.status/2` answers `settings`, the run's pinned settings cast through its flow's schema, and `settings_version`, the row version they came from (`engine/FR-553`).
+- A flow run pins its settings at admission: `Run.settings` holds its flow's code defaults under the tenant's current row and `Run.settings_version` that row's version, `nil` with no row; a step reads them as `Flow.Context.settings`, cast through the flow's schema, whatever the row says later (`engine/FR-553`).
+- A settings write with an unknown key, a value of the wrong type or a choice outside its values is refused with one error on `values` per key, its `path` the key, and inserts nothing (`engine/FR-552`).
+- `Lagrange.Engine.write_flow_settings/3` writes a tenant's next settings row for a flow, its values cast through the flow's `settings` schema and authorized by the flow's `policy` check; `current_flow_settings/2` and `flow_settings_history/2` read them (`engine/FR-552`).
+- `Profiles.Changes.Version` numbers a multitenant row under the write's tenant (`engine/FR-552`).
+- A flow's `settings` section declares the typed keys (`setting`, an Ash type with a default) and choices (`choice`, its values and a default) a tenant may set, and the `policy` check its row is written through; a choice without a default among its values fails compilation naming the flow and the choice (`engine/FR-552`).
+- A flow declaring `on_bound(:park)` waits on the engine's `:bound_spent` gate when a step spends its verification bound, in place of failing `:verification_exhausted`; the gate carries the last verdict, does not expire, and `:try_again` reruns the step with a fresh bound (`engine/FR-561`).
+- A run emits its end signal from `Lagrange.Engine.Signals` in the transaction of `complete`, `fail`, `strand`, `cancel`, `reroute` or `expire`, under the run's tenant; an expiry after a gate's expiry emits from the run's own `expire`, and a listener's failure fails the move (`engine/FR-559`).
+- `Lagrange.Engine.Signals` declares `run_completed`, `run_failed`, `run_cancelled` and `run_expired`, each carrying `run_id`, `pipeline`, `step`, `subject_resource`, `subject_id`, `outcome` and `tenant_id` (`engine/FR-559`).
+- `deadline` on a `wait` and on a job step takes `{module, function}`, called once as `(state, context)` when the wait or step begins; its `DateTime` is stored as the stage's `deadline_at`, and any other answer fails the step with `{:deadline_not_a_moment, {module, function}}` (`engine/FR-558`).
+- `Runner.start/3` takes `subject: {resource, primary_key}`, read as the caller before admission; `Flow.runs_for/2` answers a record's runs newest first, and each event of such a run carries `subject_resource` and `subject_id` (`engine/FR-557`).
+- Every event a flow run publishes, stored and on PubSub, names its step under `step`, beside `stage` and `role` with the same value; `stage` and `role` leave flow-run payloads in the first minor release after this one (`engine/FR-563`).
+- A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).
 - A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).
 - `Lagrange.Engine.Explain` raises an `ArgumentError` naming the option and the role when an option has no reader, in place of a `MatchError`.
 - A repair carries the failed checks' `failures/1` as text under `"sent_back_failures"`, and a stage resuming its role's session after a send-back is sent them after the `fragment.resume.sent_back` note, whatever its method places outside the task block.
@@ -30,6 +45,27 @@
   (`platform/FR-079`).
 
 ### Breaking
+
+- `lagrange_engine/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
+- `Lagrange.Engine.Port.AgentRuns.start_run/3` refuses with
+  `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{reason: atom, detail: term}}`
+  in place of the bare reason, and `signal/4` sends a run a signal, refusing
+  a run already over with `:run_finished` (`engine/FR-547`). Match on
+  `%Refused{reason: reason}` where a caller matched the reason.
+- `Lagrange.Engine.Admission` (`claim/2`, `occupy/2`, `open/2`,
+  `reconcile/2`, `release/1`), `Lagrange.Engine.Flow.Runner` (`enqueue/2`,
+  `enqueue/3`, `perform/1`, `start/3`), `Lagrange.Engine.Workers.StageWorker`
+  (`enqueue/2`, `enqueue/3`, `enqueue/4`, `queued?/2`, `quiet_cancel?/1`,
+  `settle/2`) and `Lagrange.Engine.Run.Request.Refused` (`message/1`) are
+  internal: a run starts and is signalled through
+  `Lagrange.Engine.Port.AgentRuns` (`engine/FR-547`).
+  `mix lagrange_kernel.upgrade` moves a product's `Lagrange.Engine.signal/4`
+  calls there.
 
 - The example hooks a domain's examples compile to are `__lagrange_example__/0`,
   `__lagrange_examples__/0`, `__lagrange_suites__/0`, `__lagrange_skipped__/0`,

@@ -34,6 +34,7 @@ defmodule Lagrange.Hosting do
   than `002`'s guarantee, and the policies on these resources are load-bearing
   rather than defensive.
   """
+  @moduledoc tier: :public
   use Lagrange.Domain, boundary: [top_level?: true, check: [in: false, out: false]]
 
   resources do

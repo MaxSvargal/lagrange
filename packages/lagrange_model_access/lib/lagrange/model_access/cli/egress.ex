@@ -7,6 +7,7 @@ defmodule Lagrange.ModelAccess.Cli.Egress do
   The proxy itself lives with its caller, registered under `server/0`; a
   launch needs nothing from the module that serves it.
   """
+  @moduledoc tier: :public
 
   @server __MODULE__
 

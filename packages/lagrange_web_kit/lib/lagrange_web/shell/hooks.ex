@@ -7,8 +7,9 @@ defmodule LagrangeWeb.Shell.Hooks do
       `:test`. First, before any hook reads the database.
     * `:member` - the signed-in person, refusing a missing one. After
       `{AshAuthentication.Phoenix.LiveSession, {:set_otp_app, otp_app}}`.
-    * `:tenant` - the bound organization's scope, the membership watch and the
-      passkey offer. After `:member`.
+    * `:tenant` - the bound organization's scope, the membership watch, the
+      bound session's idle limit and end (`LagrangeWeb.Live.SessionHook`) and
+      the passkey offer. After `:member`.
     * `:locale` - the person's language, then the new-version notice
       (`LagrangeWeb.Live.NewVersionHook`). Last.
     * `:identity` - for AshAuthentication's routes, which keep one hook per
@@ -18,6 +19,7 @@ defmodule LagrangeWeb.Shell.Hooks do
   `session/1` is the session `:tenant` reads, for the live session's
   `session:` option.
   """
+  @moduledoc tier: :public
 
   @sandbox? Application.compile_env(:lagrange_web_kit, :sql_sandbox, false)
 
@@ -30,6 +32,7 @@ defmodule LagrangeWeb.Shell.Hooks do
     tenant: [
       {LagrangeWeb.Live.ScopeHook, :default},
       {LagrangeWeb.Live.MembershipHook, :default},
+      {LagrangeWeb.Live.SessionHook, :default},
       {LagrangeWeb.Live.PasskeyOffer, :default}
     ],
     locale: [{LagrangeWeb.Live.LocaleHook, :default}, {LagrangeWeb.Live.NewVersionHook, :default}]

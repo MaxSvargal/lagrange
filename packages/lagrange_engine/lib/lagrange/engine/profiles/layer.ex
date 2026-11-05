@@ -14,6 +14,7 @@ defmodule Lagrange.Engine.Profiles.Layer do
   Operators read it; only an operator granted `configures_agents?`
   publishes, and each publish is audited with its note as the reason.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_engine,
     domain: Lagrange.Engine,

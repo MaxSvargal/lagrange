@@ -3,6 +3,7 @@ defmodule Gatehouse.OpenSpec.PendingGraders do
   A grader a contract run leaves out carries `@tag pending: "<task> ..."`
   naming an unticked task of its own change.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 
@@ -41,8 +42,13 @@ defmodule Gatehouse.OpenSpec.PendingGraders do
 
   defp open_task?(tasks, reason) do
     case Regex.run(~r/^(\d+(?:\.\d+)+)/, reason) do
-      [_, id] -> tasks =~ ~r/^\s*- \[[ ~]\] #{Regex.escape(id)}\s/m
-      _ -> false
+      [_, id] ->
+        tasks
+        |> Gatehouse.OpenSpec.Tasks.parse()
+        |> Enum.any?(&(&1.id == id and &1.box in [:open, :in_progress]))
+
+      _ ->
+        false
     end
   end
 end

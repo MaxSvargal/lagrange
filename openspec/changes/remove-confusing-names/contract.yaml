@@ -13,6 +13,9 @@ scenarios:
   - id: platform/FR-095/S2
     test: test/gatehouse/namespace_rule_test.exs
     app: gatehouse
+  - id: platform/FR-095/S3
+    test: test/gatehouse/namespace_rule_test.exs
+    app: gatehouse
   - id: platform/FR-096/S1
     test: test/lagrange/product/upgrade_rename_package_test.exs
     app: lagrange_kernel

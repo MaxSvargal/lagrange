@@ -77,6 +77,7 @@ defmodule Lagrange.ModelAccess.BackendTest do
       assert Map.new(Backend.rows(), &{&1, Backend.loop(&1)}) == %{
                delegated_cli: :harness,
                api: :platform,
+               openai_compatible: :platform,
                app_gateway: :none,
                image_generation: :none,
                media_openai: :none
@@ -171,8 +172,10 @@ defmodule Lagrange.ModelAccess.BackendTest do
     test "🔒 an unavailability reason outside the closed set is rejected" do
       # Guards the vocabulary itself. Without this, a typo produces a report
       # that is `available? == false` with a reason nothing knows how to act on.
+      # Called through apply/3: the reason is out of the type on purpose, and
+      # the compiler would otherwise refuse the call before the test runs.
       assert_raise FunctionClauseError, fn ->
-        Backend.unavailable(:delegated_cli, :probably_fine, "detail")
+        apply(Backend, :unavailable, [:delegated_cli, :probably_fine, "detail"])
       end
     end
 

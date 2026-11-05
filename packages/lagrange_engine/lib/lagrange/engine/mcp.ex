@@ -27,10 +27,12 @@ defmodule Lagrange.Engine.Mcp do
   ⚠️ A tool's failure is a result (`isError: true`), never a JSON-RPC error: the CLI reads
   that as a broken server and drops the tool for the rest of the turn.
   """
+  @moduledoc tier: :public
 
   require Logger
 
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Roles.Context, as: RoleContext
   alias Lagrange.Engine.RunWorkspace
   alias Lagrange.Engine.Tool.Context
   alias Lagrange.Engine.Tools
@@ -131,6 +133,31 @@ defmodule Lagrange.Engine.Mcp do
   end
 
   defp spend_and_call(tool, name, arguments, token, grant, opts) do
+    with {:ok, opts} <- run_scope(grant, opts) do
+      spend_and_run(tool, name, arguments, token, grant, opts)
+    end
+  end
+
+  # A run's grant calls its tools as the run's person (`engine/FR-555`). A
+  # grant whose run is gone keeps the opts it was given.
+  # ⚠️ `authorize?: false`: the grant names this one run; its scope is
+  # rebuilt from the run's own reference.
+  defp run_scope(%{run_id: run_id}, opts) when is_binary(run_id) do
+    with {:ok, %Lagrange.Engine.Run{} = run} <-
+           Ash.get(Lagrange.Engine.Run, run_id, authorize?: false, not_found_error?: false),
+         {:ok, scope} <- RoleContext.scope_for(run) do
+      {:ok, Keyword.put(opts, :scope, scope)}
+    else
+      {:ok, nil} -> {:ok, opts}
+      {:error, _reason} -> unavailable()
+    end
+  end
+
+  defp run_scope(_grant, opts), do: {:ok, opts}
+
+  defp unavailable, do: failure("the person this run acts for is no longer available")
+
+  defp spend_and_run(tool, name, arguments, token, grant, opts) do
     case Grants.spend(token, name) do
       :ok ->
         try do
@@ -165,15 +192,23 @@ defmodule Lagrange.Engine.Mcp do
   """
   @spec run_tool(module(), map(), Context.t()) ::
           {:ok, %{result: term()}} | {:failed, :tool_failed, map()}
-  def run_tool(module, consumed, %Context{run_id: run_id}) do
+  def run_tool(module, consumed, %Context{run_id: run_id} = context) do
     grant = %{scope: :run, run_id: run_id, environment_id: environment_id(run_id)}
     arguments = Map.new(consumed, fn {key, value} -> {to_string(key), value} end)
 
-    case module.call(arguments, grant, []) do
-      %{"isError" => true} = failure -> {:failed, :tool_failed, failure}
-      result -> {:ok, %{result: result}}
+    case run_scope(grant, context, []) do
+      {:ok, opts} -> module.call(arguments, grant, opts) |> tool_answer()
+      failure -> tool_answer(failure)
     end
   end
+
+  defp tool_answer(%{"isError" => true} = failure), do: {:failed, :tool_failed, failure}
+  defp tool_answer(result), do: {:ok, %{result: result}}
+
+  defp run_scope(_grant, %Context{scope: %Lagrange.Scope{} = scope}, opts),
+    do: {:ok, Keyword.put(opts, :scope, scope)}
+
+  defp run_scope(grant, _context, opts), do: run_scope(grant, opts)
 
   # ⚠️ `authorize?: false`: the stage running the tool was admitted under its
   # run's scope; this reads that one run's environment.

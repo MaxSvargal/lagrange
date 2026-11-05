@@ -8,6 +8,7 @@ defmodule LagrangeWeb.Shell.Settings.Members do
   - A grant whose account is `nil` still renders, unnamed, so it can be
     removed.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

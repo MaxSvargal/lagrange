@@ -3,6 +3,7 @@ defmodule Lagrange.AshOpts do
   Narrows a caller's keyword options to the ones an Ash call reads for
   authorization: `:scope`, `:actor` and `:authorize?`.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 

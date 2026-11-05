@@ -29,6 +29,7 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   | `pending` | no | no |
   | `releasing` | no | no |
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

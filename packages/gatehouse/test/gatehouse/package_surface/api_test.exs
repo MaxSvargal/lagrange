@@ -20,10 +20,20 @@ defmodule Gatehouse.PackageSurface.ApiTest do
 
   defp rows!(root), do: Api.rows(root)
 
+  defp covered!(root, rows),
+    do:
+      write(root, "lib/mix/tasks/pkg.upgrade.ex", """
+      defmodule Mix.Tasks.Pkg.Upgrade do
+        @moduledoc "Upgrades."
+        def steps, do: [{"abc123", &Function.identity/1, covers: #{inspect(rows)}}]
+      end
+      """)
+
   defp runner(funs) do
     """
     defmodule Pkg.Runner do
       @moduledoc "Runs."
+      @moduledoc tier: :public
     #{funs}
     end
 
@@ -74,6 +84,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     previous = rows!(root)
 
     write(root, "lib/pkg/runner.ex", runner("  def stop, do: :ok"))
+    covered!(root, ["fun Pkg.Runner.run/1"])
     snapshot!(root)
 
     write(
@@ -106,6 +117,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     assert "callback Pkg.Dsl.handle/1" in previous
 
     write(root, "lib/pkg/dsl.ex", dsl("attempts"))
+    covered!(root, ["dsl Pkg.Dsl option steps.step.retries"])
     snapshot!(root)
 
     assert rows!(root) -- previous == ["dsl Pkg.Dsl option steps.step.attempts"]
@@ -127,10 +139,36 @@ defmodule Gatehouse.PackageSurface.ApiTest do
 
     File.rm!(Path.join(from, "lib/pkg/runner.ex"))
     snapshot!(from)
-    assert [_module, _fun] = Api.problems(from, previous)
+    assert [_module, _fun, _module_early, _fun_early] = Api.problems(from, previous)
 
     write(to, "lib/pkg/runner.ex", runner("  def run(a), do: a"))
     snapshot!(to)
     assert Api.problems(from, previous) == []
+  end
+
+  @tag subject: "platform/FR-088/one-dated-glob-covers-the-flip"
+  test "one `<package>/*` entry naming the flip covers every dropped row until its date",
+       %{tmp_dir: root} do
+    pkg = Path.join(root, "packages/pkg")
+    write(pkg, "lib/pkg/runner.ex", runner("  def run(a), do: a\n  def stop, do: :ok"))
+    snapshot!(pkg)
+    previous = rows!(pkg)
+
+    File.rm!(Path.join(pkg, "lib/pkg/runner.ex"))
+    covered!(pkg, previous)
+    snapshot!(pkg)
+
+    glob =
+      "## Unreleased\n\n### Breaking\n\n- `pkg/*`: untagged is internal (`state-the-public-surface`).\n"
+
+    write(pkg, "CHANGELOG.md", glob)
+    assert Api.problems(pkg, previous, :api, ~D[2026-12-05]) == []
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-12-06])
+
+    write(pkg, "CHANGELOG.md", String.replace(glob, "`pkg/*`", "`other/*`"))
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-11-05])
+
+    write(pkg, "CHANGELOG.md", String.replace(glob, " (`state-the-public-surface`)", ""))
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-11-05])
   end
 end

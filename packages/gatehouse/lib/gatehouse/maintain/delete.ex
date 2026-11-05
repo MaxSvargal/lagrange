@@ -3,6 +3,8 @@ defmodule Gatehouse.Maintain.Delete do
   The dead functions of a maintenance pass and their mechanical deletion:
   every clause of the function with its `@doc`, `@spec` and `@impl`, and its
   `dead` row in the package's `surface.baseline` (`testing/FR-302`).
+  With no product checkout read, nothing is dead: a product may call a
+  function no row of the tree records (`platform/FR-145`).
   """
   @moduledoc tier: :internal
 
@@ -23,6 +25,7 @@ defmodule Gatehouse.Maintain.Delete do
   @spec dead(Path.t()) :: [function_ref()]
   def dead(root) do
     for {package, uses} <- PackageSurface.contexts(root),
+        uses.products != nil,
         files = PackageSurface.lib_files(package),
         {{module, name, arity}, %{class: :dead, hidden?: false}} <-
           Enum.sort(PackageSurface.classes(package, uses)),

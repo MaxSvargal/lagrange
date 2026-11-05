@@ -7,6 +7,7 @@ defmodule Lagrange.ModelAccess.Cli.Interruption do
   mid-stream death can still be metered; an absent terminal event meters as
   `:unmeterable`, never zero.
   """
+  @moduledoc tier: :public
 
   @type t :: %__MODULE__{reason: term(), events: [Lagrange.Engine.Harness.Event.t()]}
 

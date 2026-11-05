@@ -24,6 +24,7 @@ defmodule Lagrange.Tracing.Egress do
   Links are kept: only `OpentelemetryOban` adds any, with ids and no
   attributes.
   """
+  @moduledoc tier: :public
 
   @behaviour :otel_exporter_traces
 

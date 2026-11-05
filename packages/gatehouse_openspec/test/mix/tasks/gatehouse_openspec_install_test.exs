@@ -24,7 +24,7 @@ defmodule Mix.Tasks.GatehouseOpenspec.InstallTest do
 
     {config, _} = Code.eval_string(source(igniter, ".gatehouse.exs"))
     assert config[:extensions] == [Gatehouse.OpenSpec]
-    assert config[:openspec] == [root: "openspec", trees: ["."]]
+    assert config[:openspec] == [root: "openspec", trees: ["."], design_bytes: 49_152]
     assert {:openspec, Gatehouse.OpenSpec} in config[:gates][:prepush]
     refute {:openspec, Gatehouse.OpenSpec} in config[:gates][:precommit]
 
@@ -33,6 +33,25 @@ defmodule Mix.Tasks.GatehouseOpenspec.InstallTest do
     assert mix =~ "gatehouse.openspec.schemas"
     assert mix =~ "gatehouse.merge_driver"
     assert source(igniter, ".gitignore") =~ "/openspec/schemas"
+  end
+
+  @tag scenario: "verification/FR-994/S3"
+  test "an install sets the default design limit, in a fresh section or an existing one" do
+    fresh = install(test_project(files: %{"openspec/config.yaml" => "schema: x\n"}))
+    assert source(fresh, ".gatehouse.exs") =~ "design_bytes: 49_152"
+
+    existing =
+      install(
+        test_project(
+          files: %{
+            "openspec/config.yaml" => "schema: x\n",
+            ".gatehouse.exs" => "[openspec: [root: \"openspec\", trees: [\"apps\"]]]\n"
+          }
+        )
+      )
+
+    {config, _} = Code.eval_string(source(existing, ".gatehouse.exs"))
+    assert config[:openspec] == [root: "openspec", trees: ["apps"], design_bytes: 49_152]
   end
 
   test "a second install changes nothing" do

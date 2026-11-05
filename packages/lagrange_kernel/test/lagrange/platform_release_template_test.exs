@@ -23,6 +23,10 @@ defmodule Lagrange.Platform.Release.TemplateTest do
   describe "testing/FR-921/S2" do
     @describetag scenario: "testing/FR-921/S2"
 
+    # Each build takes the shared server's role lock, which every run's
+    # template build on this machine holds while it migrates: behind another
+    # suite's build at load average 45 the wait passed 60 s (seed 509640).
+    @tag timeout: 600_000
     @tag subject: "testing/FR-921/S2"
     test "two roles on one server name two templates, and neither fails on the other's role" do
       if System.get_env("DATABASE_URL"), do: flunk("needs the kit's own test server")

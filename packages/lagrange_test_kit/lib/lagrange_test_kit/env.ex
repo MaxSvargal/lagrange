@@ -4,6 +4,7 @@ defmodule LagrangeTestKit.Env do
   environment reader returns in the test process and the processes it
   starts, and in no other test. The node's OS variables are never written.
   """
+  @moduledoc tier: :public
 
   alias LagrangeTestKit.Config
 

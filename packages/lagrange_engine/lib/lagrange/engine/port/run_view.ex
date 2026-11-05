@@ -12,6 +12,7 @@ defmodule Lagrange.Engine.Port.RunView do
   `route` is the run's route (`agents/FR-282`), and `not_run` the roles it
   does not run (`Lagrange.Engine.Routes.not_run/2`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Run
 

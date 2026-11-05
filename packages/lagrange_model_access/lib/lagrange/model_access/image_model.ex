@@ -5,6 +5,7 @@ defmodule Lagrange.ModelAccess.ImageModel do
   (`model-access/FR-036`, `billing/FR-010`). Platform-wide and operator-edited,
   like `Lagrange.ModelAccess.Tier`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_model_access,
     domain: Lagrange.ModelAccess,

@@ -63,7 +63,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     ## The probe
 
-    The proof drives the application as a visitor would and prints one JSON
+    The probe drives the application as a visitor would and prints one JSON
     finding per fault. Its checks:
 
     - `navigation`: every page is reachable by links from `/`.
@@ -71,17 +71,33 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     - `empty`: every page renders without error text before anything is saved.
     - `form`: every operation has its form, with a control for every required
       input, on a page the router serves.
+    - `not_covered`: every control of a form has a label a person can read.
     - `submit`: a correctly filled form saves and the page shows what was saved;
       `blank` submits it with a required input left blank, which must be
       refused on the page, keeping what was typed.
-    - `other_visitor`: no one changes, deletes or reads another visitor's rows.
+    - `other_visitor`, `other_account`, `other_organization`: no one changes,
+      deletes or reads another visitor's, person's or organization's rows.
     - `toggle`: a click on a toggle saves the flipped value, still set after a reload.
     - `delete`: a click on delete removes the row.
+    - `role`: a person cannot run an operation their role does not allow.
+    - `plan`: an operation does not run on a plan that does not grant it.
 
     Every finding says what the probe did and what the rule is: `tried` is the
     element it acted on and the event (`visit`, `follow`, `click`, `submit`, `read`),
     with the row and parameters when there were any; `expected` is the rule the
     result broke, in one sentence. Fix the application until the rule holds.
+
+    ## The wiring check
+
+    Before the probe runs, the wiring check reads the source and the router
+    and prints one JSON finding per place a request cannot reach:
+
+    - `route`: a form action or a link names a path no route serves.
+    - `event`: a `phx-*` event has no handler.
+    - `csrf`: a hand-written POST form has no CSRF token.
+    - `required`: an input's HTML `required` disagrees with the resource.
+    - `flash`: a page reads a flash key nothing writes.
+    - `seed`: the seeds name a field the resource does not have.
     """
 
     @impl Igniter.Mix.Task

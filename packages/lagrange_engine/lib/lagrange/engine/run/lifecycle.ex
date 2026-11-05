@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Run.Lifecycle do
   @moduledoc """
   The run's states, admissions and transitions, the sweeps that end it, their
-  effects and the terminal tail (`agents/FR-542`).
+  effects and the terminal tail (`engine/FR-435`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
@@ -241,6 +241,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
       change(Lagrange.Engine.Changes.ReserveEnvironment)
       change(Lagrange.Engine.Run.Changes.OpenTraceRoot)
+      change(Lagrange.Engine.Run.Changes.RecordActor)
     end
 
     create :request do
@@ -314,10 +315,16 @@ defmodule Lagrange.Engine.Run.Lifecycle do
         :parent_policy
       ])
 
+      argument :subject, :term do
+        description("The record the run is for, as `{resource, primary_key}` (`engine/FR-557`).")
+      end
+
+      change(Lagrange.Engine.Run.Changes.SetSubject)
       change(Lagrange.Engine.Run.Changes.SettleFlow)
       change(Lagrange.Engine.Changes.SettlePipeline)
       change(Lagrange.Engine.Changes.SettleRoute)
       change(Lagrange.Engine.Changes.SettleBudget)
+      change(Lagrange.Engine.Run.Changes.PinSettings)
       validate({Lagrange.Engine.Validations.RunHome, flow?: true})
 
       validate(
@@ -327,6 +334,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
       change(set_attribute(:origin, :flow))
       change(Lagrange.Engine.Run.Changes.OpenTraceRoot)
+      change(Lagrange.Engine.Run.Changes.RecordActor)
       change(set_new_attribute(:admitted_at, &Lagrange.Engine.Clock.now/0))
     end
 
@@ -433,6 +441,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(set_attribute(:terminal_cause, :ok))
       change(set_attribute(:current_stage, nil))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_completed,
+        dynamic?: true,
+        description: "When the run completes, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_completed})
     end
 
     update :fail do
@@ -478,6 +493,28 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
       change(atomic_update(:failed_stage, expr(^arg(:failed_stage) || current_stage)))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_failed,
+        dynamic?: true,
+        description: "When the run fails, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_failed})
+    end
+
+    action :compensate, :map do
+      description("""
+      Undoes, as the caller, the steps a run whose person left kept done: those
+      its failure detail lists under `compensation_pending`, newest first, each
+      once. Answers the detail with the steps undone under `compensated`, and
+      refuses a caller who is not a member of the run's tenant (`engine/FR-571`).
+      """)
+
+      argument :run_id, :uuid do
+        allow_nil?(false)
+      end
+
+      run(Lagrange.Engine.Flow.LeftWork)
     end
 
     update :cancel do
@@ -505,6 +542,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:cancelled))
       change(atomic_update(:terminal_cause, expr(^arg(:terminal_cause))))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_cancelled,
+        dynamic?: true,
+        description: "When the run is cancelled, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_cancelled})
     end
 
     update :reroute do
@@ -523,6 +567,14 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:cancelled))
       change(set_attribute(:terminal_cause, :rerouted))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_cancelled,
+        dynamic?: true,
+        description:
+          "When the run is cancelled to be rerouted, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_cancelled})
     end
 
     # The sweep's write, paired with the read above: `:stranded` says which rows,
@@ -550,6 +602,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(set_attribute(:terminal_cause, :stranded))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
       change(Lagrange.Engine.Changes.LogStrand)
+
+      emit(Lagrange.Engine.Signals, :run_failed,
+        dynamic?: true,
+        description: "When the sweep strands the run, in its transaction (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_failed})
     end
 
     update :expire do
@@ -563,6 +622,14 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(transition_state(:expired))
       change(set_attribute(:terminal_cause, :gate_expired))
       change(set_attribute(:terminated_at, &Lagrange.Engine.Clock.now/0))
+
+      emit(Lagrange.Engine.Signals, :run_expired,
+        dynamic?: true,
+        description:
+          "When the run expires, in its transaction, after its gate expired (`engine/FR-559`)."
+      )
+
+      change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_expired})
     end
 
     # The run moves to the next role. Not a state-machine

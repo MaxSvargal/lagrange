@@ -33,6 +33,7 @@ defmodule Lagrange.Hosting.Provision do
   ⚠️ With no `base_domain` under `config :lagrange_hosting, Lagrange.Hosting.Routing`, the
   `:derived_address` step answers `{:ok, :skipped}` and logs nothing.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.OperationLog
   alias Lagrange.Hosting.Spec

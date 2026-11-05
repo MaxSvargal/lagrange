@@ -6,6 +6,7 @@ defmodule Lagrange.Hosting.PaymentWebhook do
   platform's side, unauthorized; `Lagrange.Hosting.Workers.RegisterPaymentWebhook`
   is its caller.
   """
+  @moduledoc tier: :public
   require Logger
 
   alias Lagrange.Hosting.Routing

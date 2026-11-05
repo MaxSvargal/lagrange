@@ -7,11 +7,11 @@ for" names the `LagrangeTestKit.surface/0` entry first.
 
 | # | Rule | Reach for | Replaces | Source |
 | --- | --- | --- | --- | --- |
-| P1 {#lowest-layer} | Test at the lowest layer that holds the behaviour; a browser only for JavaScript | `ConnCase`; `Phoenix.LiveViewTest`; `demote-journey-acts-to-liveview` | Playwright journeys for server-rendered acts | https://martinfowler.com/articles/practical-test-pyramid.html |
+| P1 {#lowest-layer} | Test at the lowest layer that holds the behaviour; a browser only for JavaScript | `ConnCase`; `Phoenix.LiveViewTest` | Playwright journeys for server-rendered acts | https://martinfowler.com/articles/practical-test-pyramid.html |
 | P2 {#a-clock-you-move} | Read time through an injected clock; set it in the test | `Clock.freeze/1`, `Clock.advance/1`; `Lagrange.Engine.Clock.Fake` | `DateTime.utc_now` in lib, `DateTime.add(DateTime.utc_now…)` in tests | https://martinfowler.com/articles/nonDeterminism.html |
 | P3 {#wait-on-events} | Wait on an event, not on time | `Events.listen/1`, `assert_event/2`, `refute_event/2` | `Eventually`, `holds?`, `value!`, `wait_until`, deadline loops | https://telemetry.hexdocs.pm/telemetry_test.html |
 | P4 {#explicit-collaborators} | Pass config and collaborators explicitly; fake a port behind its behaviour | `Config.with_config/2`, `Ports.stub_port/2`, `Ports.expect_port/3` | `Application.put_env` in a test | https://dashbit.co/blog/mocks-and-explicit-contracts |
-| P5 {#explicit-environment} | Inject credentials; read the OS environment in one place | `Env.with_env/1`; `inject-credentials-not-os-env` | `System.put_env`, `System.delete_env` | https://dashbit.co/blog/mocks-and-explicit-contracts |
+| P5 {#explicit-environment} | Inject credentials; read the OS environment in one place | `Env.with_env/1` | `System.put_env`, `System.delete_env` | https://dashbit.co/blog/mocks-and-explicit-contracts |
 | P6 {#owner-per-test} | Let spawned processes inherit the test's sandbox owner | `DataCase`; `$callers`, `Sandbox.allow/3` | `shared: true` owners, `async: false` for the database | https://hexdocs.pm/ecto_sql/Ecto.Adapters.SQL.Sandbox.html |
 | P7 {#drain-once} | Run one job with `perform_job/3`; drain once | `Engine.Test.settle/2`, `Platform.Test.settle/1` | `drain_queue` in loops | https://hexdocs.pm/oban/Oban.Testing.html |
 | P8 {#seed-state-directly} | Seed state directly; walk an action only when it is under test | `Seed.seed!/2`; `given:`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
@@ -27,10 +27,9 @@ for" names the `LagrangeTestKit.surface/0` entry first.
 
 ## Anti-patterns
 
-`LagrangeGen.TestHygiene` holds one row per rule, read by the `source_rules`
-step: a new hit is refused, old hits count under `hygiene_<rule>` in each
-`test.ceiling`. A generated app's
-`mix lagrange_gen.check_tests` only advises.
+`LagrangeGen.TestHygiene` holds a row per rule, read by `source_rules`: a new
+hit is refused, old hits count under `hygiene_<rule>` in each `test.ceiling`.
+A generated app's `mix lagrange_gen.check_tests` only advises.
 
 | Rule row | Pattern | Practice |
 | --- | --- | --- |
@@ -46,12 +45,10 @@ step: a new hit is refused, old hits count under `hygiene_<rule>` in each
 | `sandbox` | `Ecto.Adapters.SQL.Sandbox.mode`, `checkout`, `checkin`, `allow`, `unboxed_run` | P6 |
 | `tmp_dir`, `link` | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 
-A product's `platform_mechanics` rule counts test reaches past a
-package's kit to its queues, workers, processes (P7).
-
 ## Enforced today
 
 A test line adds no pattern above; use the practice's entry. (check: source_rules)
 
-A module that sets `async: false` must carry a `# Sync:` reason on the line
-above, naming the shared state. (check: package_tests)
+A module that sets `async: false` must carry `# Sync: <name> -- <cause>` on
+the line above, the name a `test/shares.exs` resource or intrinsic reason
+(`testing/FR-081`). (check: package_tests)

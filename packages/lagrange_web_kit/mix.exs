@@ -12,7 +12,10 @@ defmodule LagrangeWebKit.MixProject do
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       start_permanent: false,
       deps: deps(),
-      aliases: [test: "test --no-start"],
+      aliases: [
+        test: "test --no-start",
+        cheat_sheets: ["spark.cheat_sheets --extensions LagrangeWeb.Screen.Dsl"]
+      ],
       lockfile: lockfile(),
       deps_path: deps_path(),
       build_path: build_path(),
@@ -27,7 +30,7 @@ defmodule LagrangeWebKit.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]
@@ -73,6 +76,9 @@ defmodule LagrangeWebKit.MixProject do
       {:ash, "~> 3.0"},
       {:ash_authentication, "~> 4.0"},
       {:ash_authentication_phoenix, "~> 2.0"},
+      # A pre-1.0 package pins `~> <major>.<minor>`, at the admin kit's pins.
+      {:backpex, "~> 0.20.0"},
+      {:ash_backpex, "~> 0.2.0"},
       {:assent, "~> 0.3.2", override: true},
       {:ecto_sql, "~> 3.13"},
       {:gettext, "~> 1.0"},

@@ -47,6 +47,7 @@ defmodule Lagrange.Storage.Author do
   place the same fact lives, differing from this one the first time a
   workspace outlives a rename.
   """
+  @moduledoc tier: :public
 
   @typedoc """
   Who made a change, as `studio/FR-064` distinguishes them: an agent acting in

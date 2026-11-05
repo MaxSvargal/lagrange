@@ -22,6 +22,7 @@ defmodule Lagrange.Platform.Drain do
   (default the `config :lagrange_kernel, Lagrange.Platform.Drain` value),
   `:siblings` (default `&Node.list/0`) and `:name`.
   """
+  @moduledoc tier: :public
 
   use GenServer
 

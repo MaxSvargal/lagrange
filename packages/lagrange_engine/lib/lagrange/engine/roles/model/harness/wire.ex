@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.Roles.Model.Harness.Wire do
   The child's version is not read here: only the driver may read the adapter's
   binary version, so the version floor stays behind the port.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Harness
   alias Lagrange.Engine.Harness.Event

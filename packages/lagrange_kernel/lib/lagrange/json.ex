@@ -5,6 +5,7 @@ defmodule Lagrange.Json do
   Reading a JSON object out of an HTTP response body, which a client may hand
   over still encoded or already decoded.
   """
+  @moduledoc tier: :public
 
   @doc "The body as a map: kept when already one, decoded when a JSON object, else `:error`."
   @spec decode_object(term()) :: {:ok, map()} | :error

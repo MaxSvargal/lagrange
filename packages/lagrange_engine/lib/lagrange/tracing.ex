@@ -35,6 +35,7 @@ defmodule Lagrange.Tracing do
   attributes may leave -- the packages above add more than this platform
   wants exported (`db.url` is the repo's URL, password included).
   """
+  @moduledoc tier: :public
 
   use Boundary, check: [in: false, out: false]
 

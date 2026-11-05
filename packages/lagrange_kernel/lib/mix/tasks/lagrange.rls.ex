@@ -14,6 +14,7 @@ defmodule Mix.Tasks.Lagrange.Rls do
   `config :lagrange_kernel, :row_level_security` after its migrations; set it
   too, or the next release reverts what this task switched.
   """
+  @moduledoc tier: :public
 
   use Mix.Task
 

@@ -20,7 +20,7 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     version: 1
     resources: []
     scenarios:
-      - id: testing/FR-900/S1
+      - id: fixture-testing/FR-900/S1
         test: contract/a_test.exs
         app: axonn
     """)

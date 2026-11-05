@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.OrphanedStore do
   `:outstanding` or `:due`, so "which rows may be dropped" has one definition.
   The prune, `Lagrange.Hosting.ReapStorage.prune/1`, deletes through `Lagrange.Resource.repo/0`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

@@ -7,6 +7,7 @@ defmodule LagrangeModelAccess.MixProject do
     [
       app: :lagrange_model_access,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
@@ -41,7 +42,7 @@ defmodule LagrangeModelAccess.MixProject do
   defp docs do
     [
       main: "readme",
-      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
       extras: ["README.md", "usage-rules.md" | Path.wildcard("usage-rules/*.md")],
       groups_for_extras: ["Usage rules": ~r/usage-rules/],
       groups_for_modules: [

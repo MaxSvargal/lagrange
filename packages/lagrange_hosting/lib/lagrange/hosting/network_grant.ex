@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.NetworkGrant do
     actor-bearing `:grant` naming either source is refused, and an actor-bearing
     `:revoke` refuses a `:build` grant.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

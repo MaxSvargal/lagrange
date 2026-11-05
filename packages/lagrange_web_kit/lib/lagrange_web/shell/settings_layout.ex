@@ -20,6 +20,7 @@ defmodule LagrangeWeb.Shell.SettingsLayout do
   pushes the section in, its back button returns to the list. `data-pane` on
   the landmark holds which one shows, set on the client.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

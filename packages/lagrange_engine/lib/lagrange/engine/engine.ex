@@ -24,6 +24,7 @@ defmodule Lagrange.Engine do
   The code interfaces below are the whole public surface; a caller reaching for
   `Ash.Changeset.for_create/3` here has put business logic outside an action.
   """
+  @moduledoc tier: :public
 
   use Lagrange.Domain,
     ash: [extensions: [AshJsonApi.Domain]],
@@ -56,6 +57,12 @@ defmodule Lagrange.Engine do
       define(:delete_thread, action: :soft_delete)
     end
 
+    resource Lagrange.Engine.FlowSettings do
+      define(:write_flow_settings, action: :write, args: [:flow, :values])
+      define(:current_flow_settings, action: :current, args: [:flow])
+      define(:flow_settings_history, action: :history, args: [:flow])
+    end
+
     resource Lagrange.Engine.Run do
       define(:admit_run, action: :admit)
 
@@ -69,6 +76,12 @@ defmodule Lagrange.Engine do
       define(:wait_run, action: :wait)
       define(:wake_run, action: :wake)
       define(:list_child_runs, action: :children, args: [:run_id])
+
+      define(:list_runs_for_subject,
+        action: :for_subject,
+        args: [:subject_resource, :subject_id]
+      )
+
       define(:get_run, action: :read, get_by: [:id])
       define(:list_runs, action: :read)
       define(:list_active_runs, action: :active)
@@ -96,6 +109,7 @@ defmodule Lagrange.Engine do
       define(:resume_run, action: :resume)
       define(:complete_run, action: :complete)
       define(:fail_run, action: :fail, args: [:terminal_cause])
+      define(:compensate_run, action: :compensate, args: [:run_id])
       define(:cancel_run, action: :cancel, args: [:terminal_cause])
       define(:reroute_run, action: :reroute)
       define(:expire_run, action: :expire)
@@ -355,8 +369,9 @@ defmodule Lagrange.Engine do
 
   @doc """
   Sends the flow run `run_id` the signal `name` with `payload`
-  (`agents/FR-465`): kept until a `wait on: {:signal, name}` takes it, and
-  dropped for a run already over. `:ok` either way.
+  (`agents/FR-465`): kept until a `wait on: {:signal, name}` takes it.
+  `:ok` only when it was written; a run already over under its lock takes
+  none and answers `{:error, {:run_finished, state}}` (`engine/FR-572`).
   """
   @spec signal(String.t(), atom(), map(), keyword()) :: :ok | {:error, term()}
   def signal(run_id, name, payload, opts),

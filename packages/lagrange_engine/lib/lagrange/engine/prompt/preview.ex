@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.Prompt.Preview do
   tuned for another tier than the subject resolves to carries a warning
   (`agents/FR-294/S3`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Profiles

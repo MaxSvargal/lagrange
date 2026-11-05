@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Outbox.Listener.listen/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
 callback Lagrange.Tenancy.Lifecycle.export_objects/1
@@ -41,6 +42,7 @@ dsl Lagrange.Product.Dsl option extensions.extension.module
 dsl Lagrange.Product.Dsl option extensions.extension.options
 dsl Lagrange.Product.Dsl option extensions.leaves_out
 dsl Lagrange.Product.Dsl option guidance.kind.name
+dsl Lagrange.Product.Dsl option identity.authority
 dsl Lagrange.Product.Dsl option identity.currency
 dsl Lagrange.Product.Dsl option identity.home
 dsl Lagrange.Product.Dsl option identity.name
@@ -59,6 +61,8 @@ dsl Lagrange.Product.Dsl option notifications.subject.default
 dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
+dsl Lagrange.Product.Dsl option sign_in.methods
+dsl Lagrange.Product.Dsl option sign_in.registration
 dsl Lagrange.Product.Dsl option tenancy.participants
 dsl Lagrange.Product.Dsl section billing
 dsl Lagrange.Product.Dsl section capabilities
@@ -71,24 +75,43 @@ dsl Lagrange.Product.Dsl section inbound
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
+dsl Lagrange.Product.Dsl section sign_in
 dsl Lagrange.Product.Dsl section tenancy
+event [:lagrange, :accounts, :access, :refused]
+event [:lagrange, :accounts, :binding, :ended]
+event [:lagrange, :accounts, :binding, :established]
+event [:lagrange, :accounts, :binding, :refused]
+event [:lagrange, :accounts, :binding, :switched]
+event [:lagrange, :accounts, :organization, :created]
+event [:lagrange, :accounts, :organization, :existing]
+event [:lagrange, :accounts, :organization, :failed]
+event [:lagrange, :accounts, :organization, :refused]
+event [:lagrange, :accounts, :session, :ended]
+event [:lagrange, :accounts, :session, :refused]
+event [:lagrange, :accounts, :session, :started]
+event [:lagrange, :metering, :late_rereported]
+event [:lagrange, :metering, :priced]
+event [:lagrange, :passkeys, :counter_regressed]
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
 fun Lagrange.Accounts.Binding.member?/2
 fun Lagrange.Accounts.Binding.organizations/1
+fun Lagrange.Accounts.Binding.refusal_message/2
 fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2
+fun Lagrange.Accounts.BoundSessions.bound/4
+fun Lagrange.Accounts.BoundSessions.due/2
+fun Lagrange.Accounts.BoundSessions.due/3
+fun Lagrange.Accounts.BoundSessions.forget/2
+fun Lagrange.Accounts.BoundSessions.jti/1
+fun Lagrange.Accounts.BoundSessions.seen/3
+fun Lagrange.Accounts.BoundSessions.seen/4
+fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
-fun Lagrange.Accounts.ConfirmationResend.resend/1
-fun Lagrange.Accounts.DomainJoining.join/2
-fun Lagrange.Accounts.DomainJoining.offers_for/1
 fun Lagrange.Accounts.EmailDomainClaim.join_label/0
 fun Lagrange.Accounts.EmailDomainClaim.join_name/1
-fun Lagrange.Accounts.IdentityMail.args/1
-fun Lagrange.Accounts.IdentityMail.deliver_later/1
-fun Lagrange.Accounts.IdentityMail.deliver_now/1
 fun Lagrange.Accounts.IdentityUrl.absolute/1
 fun Lagrange.Accounts.Invitation.default_expiry/0
 fun Lagrange.Accounts.Invitation.refusal/1
@@ -120,8 +143,6 @@ fun Lagrange.Accounts.Notification.Telegram.deep_link/1
 fun Lagrange.Accounts.Notification.Telegram.operator_chat_id/0
 fun Lagrange.Accounts.Notification.Telegram.set_webhook/1
 fun Lagrange.Accounts.Notification.Telegram.webhook_secret/0
-fun Lagrange.Accounts.Notification.recipients/3
-fun Lagrange.Accounts.Notification.recipients/4
 fun Lagrange.Accounts.Organization.invite_member/2
 fun Lagrange.Accounts.Organization.organization_invitations/1
 fun Lagrange.Accounts.Organization.organization_members/1
@@ -131,11 +152,8 @@ fun Lagrange.Accounts.OrganizationCreation.create/2
 fun Lagrange.Accounts.OrganizationCreation.name_max_length/0
 fun Lagrange.Accounts.OrganizationCreation.organizations_per_account/0
 fun Lagrange.Accounts.OrganizationCreation.refusal/1
-fun Lagrange.Accounts.PasswordReset.request/1
-fun Lagrange.Accounts.PasswordReset.request/2
-fun Lagrange.Accounts.PlatformRoles.role_names/0
-fun Lagrange.Accounts.PlatformRoles.set/2
 fun Lagrange.Accounts.Telemetry.access_refused/2
+fun Lagrange.Accounts.Telemetry.binding_ended/3
 fun Lagrange.Accounts.Telemetry.binding_established/2
 fun Lagrange.Accounts.Telemetry.binding_refused/3
 fun Lagrange.Accounts.Telemetry.events/0
@@ -150,8 +168,6 @@ fun Lagrange.Accounts.Telemetry.session_refused/2
 fun Lagrange.Accounts.Telemetry.session_started/2
 fun Lagrange.Accounts.User.operator_email/1
 fun Lagrange.Accounts.User.operator_email_domain/0
-fun Lagrange.Accounts.VerifyEmailDomain.verify/1
-fun Lagrange.Accounts.VerifyEmailDomain.verify/2
 fun Lagrange.Accounts.crontab/0
 fun Lagrange.Accounts.invitation_summary/1
 fun Lagrange.Accounts.issue_api_token!/2
@@ -171,9 +187,6 @@ fun Lagrange.AdvisoryLock.with_lock/3
 fun Lagrange.AdvisoryLock.with_lock/4
 fun Lagrange.AdvisoryLock.with_session_lock/2
 fun Lagrange.AdvisoryLock.with_session_lock/3
-fun Lagrange.ChallengeToken.matches?/2
-fun Lagrange.ChallengeToken.mint/0
-fun Lagrange.Host.uid/0
 fun Lagrange.Http.Destination.describe/1
 fun Lagrange.Http.Destination.refused_class/1
 fun Lagrange.Http.Destination.refused_classes/0
@@ -183,7 +196,6 @@ fun Lagrange.Http.describe/1
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
 fun Lagrange.Json.decode_object/1
-fun Lagrange.Mailer.Identity.from/0
 fun Lagrange.Mailer.UnisenderGo.Credential.configured?/0
 fun Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
 fun Lagrange.Mailer.UnisenderGo.Credential.key/0
@@ -219,8 +231,6 @@ fun Lagrange.Metering.spend_authorizations!/1
 fun Lagrange.Metering.spend_bounds/0
 fun Lagrange.Metering.standing_totals/3
 fun Lagrange.Metering.standing_totals/4
-fun Lagrange.Operators.Audit.actions/0
-fun Lagrange.Operators.Audit.record_read/3
 fun Lagrange.Operators.Checks.ActorIsOperatorAccount.holds?/2
 fun Lagrange.Operators.Commands.backfill_studio_accounts/0
 fun Lagrange.Operators.Commands.create/1
@@ -230,18 +240,6 @@ fun Lagrange.Operators.Commands.enrollment_url/1
 fun Lagrange.Operators.Commands.ensure_house_tenant/0
 fun Lagrange.Operators.Commands.grant_agent_configuration/1
 fun Lagrange.Operators.Commands.revoke_agent_configuration/1
-fun Lagrange.Operators.Permissions.all/0
-fun Lagrange.Operators.Permissions.fetch/1
-fun Lagrange.Operators.Permissions.held?/2
-fun Lagrange.Operators.Permissions.set/5
-fun Lagrange.Operators.Totp.decrypt/1
-fun Lagrange.Operators.Totp.encrypt/1
-fun Lagrange.Operators.Totp.new_secret/0
-fun Lagrange.Operators.Totp.otpauth_uri/2
-fun Lagrange.Operators.Totp.step/0
-fun Lagrange.Operators.Totp.step/1
-fun Lagrange.Operators.Totp.verify/3
-fun Lagrange.Operators.Totp.verify/4
 fun Lagrange.Operators.confirm_second_factor/2
 fun Lagrange.Operators.consume_studio_handoff/1
 fun Lagrange.Operators.crontab/0
@@ -256,37 +254,7 @@ fun Lagrange.Operators.studio_account/1
 fun Lagrange.Operators.studio_handoff/2
 fun Lagrange.Outbox.Run.prune_cutoff/0
 fun Lagrange.Outbox.enqueue/2
-fun Lagrange.Passkeys.Challenges.expunge/1
-fun Lagrange.Passkeys.Challenges.issue/2
-fun Lagrange.Passkeys.Challenges.issue/3
-fun Lagrange.Passkeys.Challenges.lifetime_seconds/0
-fun Lagrange.Passkeys.Challenges.spend/4
-fun Lagrange.Passkeys.Changes.Register.attributes/5
-fun Lagrange.Passkeys.Changes.Register.default_name/1
-fun Lagrange.Passkeys.Strategy.owner_field/1
-fun Lagrange.Passkeys.Strategy.transform/2
-fun Lagrange.Passkeys.Strategy.user_verification/1
-fun Lagrange.Passkeys.claimed/1
-fun Lagrange.Passkeys.encode/1
-fun Lagrange.Passkeys.options/2
-fun Lagrange.Passkeys.relying_party/1
-fun Lagrange.Passkeys.simulate_assertion/3
-fun Lagrange.Passkeys.user_handle/1
-fun Lagrange.Passkeys.verify_assertion/3
-fun Lagrange.Passkeys.verify_registration/3
-fun Lagrange.Platform.Application.check!/1
-fun Lagrange.Platform.Application.default_extensions/0
-fun Lagrange.Platform.Application.doctor!/0
-fun Lagrange.Platform.Config.all/0
-fun Lagrange.Platform.Config.all_env/1
-fun Lagrange.Platform.Config.jobs/0
-fun Lagrange.Platform.Config.oban/0
-fun Lagrange.Platform.Config.product_name/0
-fun Lagrange.Platform.Config.pubsub/0
-fun Lagrange.Platform.Config.repo/0
-fun Lagrange.Platform.Config.root_extras/0
-fun Lagrange.Platform.Config.task_supervisor/0
-fun Lagrange.Platform.Drain.Signal.install/0
+fun Lagrange.Outbox.recorded?/3
 fun Lagrange.Platform.Drain.begin/0
 fun Lagrange.Platform.Drain.child_spec/1
 fun Lagrange.Platform.Drain.start_link/1
@@ -298,9 +266,6 @@ fun Lagrange.Platform.Release.Database.superuser_config/1
 fun Lagrange.Platform.Release.Database.superuser_config/2
 fun Lagrange.Platform.Release.Database.verify/1
 fun Lagrange.Platform.Release.Database.with_conn/2
-fun Lagrange.Platform.Release.Template.build/2
-fun Lagrange.Platform.Release.Template.build/3
-fun Lagrange.Platform.Release.Template.files/0
 fun Lagrange.Platform.Release.commit/0
 fun Lagrange.Platform.Release.commit/1
 fun Lagrange.Platform.Release.create_operator/1
@@ -324,25 +289,8 @@ fun Lagrange.Platform.Release.with_repo/2
 fun Lagrange.Platform.Repo.PoolSize.default/0
 fun Lagrange.Platform.Repo.PoolSize.default/1
 fun Lagrange.Platform.Repo.PoolSize.shortfall/2
-fun Lagrange.Platform.RowLevelSecurity.apply/1
-fun Lagrange.Platform.RowLevelSecurity.coverage/1
-fun Lagrange.Platform.RowLevelSecurity.disable/1
-fun Lagrange.Platform.RowLevelSecurity.disable/2
-fun Lagrange.Platform.RowLevelSecurity.enable/1
-fun Lagrange.Platform.RowLevelSecurity.enable/2
-fun Lagrange.Platform.RowLevelSecurity.status/1
-fun Lagrange.Platform.RowLevelSecurity.tables/0
-fun Lagrange.Platform.Serving.serving?/0
-fun Lagrange.Platform.Serving.stop/0
-fun Lagrange.Platform.Starter.files/1
-fun Lagrange.Platform.Starter.files/2
-fun Lagrange.Platform.Starter.templates/0
-fun Lagrange.Platform.Suite.prepare/2
-fun Lagrange.Platform.Supervisor.start_link/0
-fun Lagrange.Platform.Supervisor.start_link/1
 fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
-fun Lagrange.Poll.until/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
 fun Lagrange.Product.Declaration.get/0
@@ -355,49 +303,15 @@ fun Lagrange.Product.Declaration.sources/0
 fun Lagrange.Product.Declaration.subject_names/0
 fun Lagrange.Product.Declaration.subjects/0
 fun Lagrange.Product.Declaration.urgent_subjects/0
-fun Lagrange.Product.Info.extensions/1
-fun Lagrange.Product.Info.identity/1
-fun Lagrange.Product.Info.kinds/1
-fun Lagrange.Product.Info.left_out/1
-fun Lagrange.Product.Info.meters/1
-fun Lagrange.Product.Info.sources/1
-fun Lagrange.Product.Info.subject_names/1
-fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
 fun Lagrange.Product.Names.table/1
 fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
-fun Lagrange.Product.Upgrade.Connection.migrate/1
-fun Lagrange.Product.Upgrade.Connection.migrate/2
-fun Lagrange.Product.Upgrade.drop_framework_pins/1
-fun Lagrange.Product.Upgrade.drop_framework_pins/2
-fun Lagrange.Product.Upgrade.drop_framework_pins/3
-fun Lagrange.Product.Upgrade.drop_framework_pins/4
-fun Lagrange.Product.Upgrade.gate_encapsulated/1
-fun Lagrange.Product.Upgrade.gate_host_playbook/1
-fun Lagrange.Product.Upgrade.leave_out_defaults/1
-fun Lagrange.Product.Upgrade.leave_out_defaults/2
-fun Lagrange.Product.Upgrade.move_config/3
-fun Lagrange.Product.Upgrade.notice_pin_shadows/1
-fun Lagrange.Product.Upgrade.products/1
-fun Lagrange.Product.Upgrade.rename_old_names/1
-fun Lagrange.Product.Upgrade.rename_old_names/2
-fun Lagrange.Product.Upgrade.rename_old_names/3
-fun Lagrange.Product.Upgrade.run/4
-fun Lagrange.Product.Upgrade.run/5
-fun Lagrange.Product.Wiring.findings/1
-fun Lagrange.Product.Wiring.prose_findings/1
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0
-fun Lagrange.Secrets.secret_for/4
 fun Lagrange.Slug.hyphenate/1
-fun Lagrange.Tenancy.FoundingBound.count/1
-fun Lagrange.Tenancy.FoundingBound.max/0
-fun Lagrange.Tenancy.FoundingBound.occupies_slot?/1
-fun Lagrange.Tenancy.FoundingBound.room_for_one?/1
-fun Lagrange.Tenancy.FoundingBound.slot_occupying/1
 fun Lagrange.Tenancy.Lifecycle.collect/2
 fun Lagrange.Tenancy.Lifecycle.first/2
 fun Lagrange.Tenancy.Lifecycle.participants/0
@@ -410,21 +324,9 @@ fun Lagrange.Tenancy.Plans.label/1
 fun Lagrange.Tenancy.Plans.paid?/1
 fun Lagrange.Tenancy.Plans.tokens_per_credit/0
 fun Lagrange.Tenancy.Plans.usd_per_credit/0
-fun Lagrange.Tenancy.Stranded.abandoned_provision?/1
-fun Lagrange.Tenancy.Stranded.claim_expired_unreleased?/1
-fun Lagrange.Tenancy.Stranded.claim_live?/1
-fun Lagrange.Tenancy.Stranded.conditions/0
-fun Lagrange.Tenancy.Stranded.has_members?/1
-fun Lagrange.Tenancy.Stranded.obstruction/1
-fun Lagrange.Tenancy.Stranded.past_grace?/1
-fun Lagrange.Tenancy.Stranded.stranded?/1
 fun Lagrange.Tenancy.TenantName.max_length/0
 fun Lagrange.Tenancy.TenantName.message/1
 fun Lagrange.Tenancy.TenantName.validate/1
-fun Lagrange.Tenancy.Workers.PurgeTenant.enqueue/1
-fun Lagrange.Tenancy.Workers.PurgeTenant.job/1
-fun Lagrange.Tenancy.Workers.PurgeTenant.job/2
-fun Lagrange.Tenancy.Workers.PurgeTenant.job/3
 fun Lagrange.Tenancy.Workers.TenantWorker.resumes?/1
 fun Lagrange.Tenancy.crontab/0
 fun Lagrange.Tenancy.download_export/1
@@ -447,24 +349,21 @@ fun Lagrange.Webhooks.event_types/0
 fun Lagrange.Webhooks.publish/3
 fun Lagrange.Webhooks.replay_delivery/1
 fun Lagrange.Webhooks.replay_delivery/2
-fun Mix.Tasks.Lagrange.Headless.headless/1
 fun Mix.Tasks.Lagrange.Host.Playbook.findings/1
 module Lagrange.Accounts
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Binding
+module Lagrange.Accounts.BoundSession
+module Lagrange.Accounts.BoundSessions
 module Lagrange.Accounts.ConfirmationLinkHandoff
-module Lagrange.Accounts.ConfirmationResend
-module Lagrange.Accounts.DomainJoining
 module Lagrange.Accounts.EmailDomainClaim
 module Lagrange.Accounts.Event
-module Lagrange.Accounts.IdentityMail
 module Lagrange.Accounts.IdentityUrl
 module Lagrange.Accounts.Invitation
 module Lagrange.Accounts.Locale
 module Lagrange.Accounts.MailLayout
 module Lagrange.Accounts.Membership
 module Lagrange.Accounts.MessengerLink
-module Lagrange.Accounts.Notification
 module Lagrange.Accounts.Notification.Channel
 module Lagrange.Accounts.Notification.Mail
 module Lagrange.Accounts.Notification.Telegram
@@ -472,33 +371,24 @@ module Lagrange.Accounts.Notification.Telegram.Updates
 module Lagrange.Accounts.NotificationPreference
 module Lagrange.Accounts.Organization
 module Lagrange.Accounts.OrganizationCreation
-module Lagrange.Accounts.PasswordReset
-module Lagrange.Accounts.PlatformRoles
 module Lagrange.Accounts.Telemetry
 module Lagrange.Accounts.TenantLifecycle
 module Lagrange.Accounts.User
-module Lagrange.Accounts.VerifyEmailDomain
-module Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.AdvisoryLock
-module Lagrange.ChallengeToken
-module Lagrange.Host
 module Lagrange.Http
 module Lagrange.Http.Destination
 module Lagrange.Json
 module Lagrange.Mailer
 module Lagrange.Mailer.CaptureAdapter
-module Lagrange.Mailer.Identity
 module Lagrange.Mailer.UnisenderGo
 module Lagrange.Mailer.UnisenderGo.Credential
 module Lagrange.Metering
 module Lagrange.Metering.Bounds
-module Lagrange.Metering.Calculations.PeriodPlatformTokens
 module Lagrange.Metering.Changes.DeidentifyTenantRecords
 module Lagrange.Metering.ConsumptionRecord
 module Lagrange.Metering.TenantLifecycle
 module Lagrange.Metering.Workers.MeteringWriter
 module Lagrange.Operators
-module Lagrange.Operators.Audit
 module Lagrange.Operators.AuditEvent
 module Lagrange.Operators.Changes.Audit
 module Lagrange.Operators.Checks.ActorIsOperator
@@ -506,84 +396,44 @@ module Lagrange.Operators.Checks.ActorIsOperatorAccount
 module Lagrange.Operators.Checks.RecentSecondFactor
 module Lagrange.Operators.Commands
 module Lagrange.Operators.Operator
-module Lagrange.Operators.Permissions
 module Lagrange.Operators.Token
-module Lagrange.Operators.Totp
 module Lagrange.Operators.Validations.HouseWorkOnly
-module Lagrange.Operators.Workers.PasskeyChallengeExpiryWorker
 module Lagrange.Outbox
+module Lagrange.Outbox.Listener
 module Lagrange.Outbox.Run
-module Lagrange.Passkeys
-module Lagrange.Passkeys.Challenges
-module Lagrange.Passkeys.Changes.IssueChallenge
-module Lagrange.Passkeys.Changes.Register
-module Lagrange.Passkeys.Preparations.VerifyPasskey
-module Lagrange.Passkeys.Strategy
 module Lagrange.Platform
-module Lagrange.Platform.Application
-module Lagrange.Platform.Config
 module Lagrange.Platform.Drain
-module Lagrange.Platform.Drain.Signal
-module Lagrange.Platform.Kernel
 module Lagrange.Platform.Release
 module Lagrange.Platform.Release.Database
-module Lagrange.Platform.Release.Template
 module Lagrange.Platform.Repo
 module Lagrange.Platform.Repo.PoolSize
-module Lagrange.Platform.RowLevelSecurity
-module Lagrange.Platform.Serving
-module Lagrange.Platform.Starter
-module Lagrange.Platform.Suite
-module Lagrange.Platform.Supervisor
-module Lagrange.Poll
 module Lagrange.Product
 module Lagrange.Product.Declaration
-module Lagrange.Product.Info
 module Lagrange.Product.Installer
-module Lagrange.Product.Meter
-module Lagrange.Product.NamedModules
 module Lagrange.Product.Names
 module Lagrange.Product.Runtime
-module Lagrange.Product.Upgrade
-module Lagrange.Product.Upgrade.Connection
-module Lagrange.Product.Upgrade.Layout
-module Lagrange.Product.Wiring
-module Lagrange.Secrets
 module Lagrange.Slug
 module Lagrange.Tenancy
 module Lagrange.Tenancy.ExportDownload
 module Lagrange.Tenancy.ExportRun
-module Lagrange.Tenancy.FairEngine
-module Lagrange.Tenancy.FoundingBound
 module Lagrange.Tenancy.Lifecycle
 module Lagrange.Tenancy.ListActiveTenants
 module Lagrange.Tenancy.Plans
-module Lagrange.Tenancy.Stranded
 module Lagrange.Tenancy.Tenant
 module Lagrange.Tenancy.TenantName
-module Lagrange.Tenancy.Workers.PurgeTenant
-module Lagrange.Tenancy.Workers.TenancyReconciler
 module Lagrange.Tenancy.Workers.TenantWorker
 module Lagrange.Verification
 module Lagrange.Verification.Resolver
 module Lagrange.Webhooks
 module Lagrange.Webhooks.Delivery
 module Lagrange.Webhooks.Inbound
-module Mix.Tasks.Lagrange.Accounts.GrantRole
-module Mix.Tasks.Lagrange.Db.Own
-module Mix.Tasks.Lagrange.Db.Preflight
-module Mix.Tasks.Lagrange.Db.Roles
 module Mix.Tasks.Lagrange.Doctor
 module Mix.Tasks.Lagrange.Gen.Extension
-module Mix.Tasks.Lagrange.Headless
 module Mix.Tasks.Lagrange.Host.Playbook
 module Mix.Tasks.Lagrange.Migrate
-module Mix.Tasks.Lagrange.Operators.Create
-module Mix.Tasks.Lagrange.Operators.Disable
-module Mix.Tasks.Lagrange.Operators.Enable
 module Mix.Tasks.Lagrange.Rls
-module Mix.Tasks.Lagrange.Tenancy.Export
-module Mix.Tasks.Lagrange.Tenancy.Purge
-module Mix.Tasks.LagrangeKernel.Install
-module Mix.Tasks.LagrangeKernel.Upgrade
-module Mix.Tasks.LagrangePlatform.Install
+task lagrange.doctor
+task lagrange.gen.extension
+task lagrange.host.playbook
+task lagrange.migrate
+task lagrange.rls

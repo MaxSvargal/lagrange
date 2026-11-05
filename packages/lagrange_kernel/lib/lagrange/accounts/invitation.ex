@@ -28,6 +28,7 @@ defmodule Lagrange.Accounts.Invitation do
   There is no `:destroy` and no general `:update`, which could move
   `tenant_id` or clear `accepted_at`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
@@ -60,7 +61,10 @@ defmodule Lagrange.Accounts.Invitation do
     # Scoped to this one action: it admits a member to their organization's
     # outstanding invitations only; anyone else falls through to the policy below.
     bypass action(:pending_for_tenant) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action_type(:read) do
@@ -74,7 +78,10 @@ defmodule Lagrange.Accounts.Invitation do
     end
 
     policy action(:invite) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action(:accept) do

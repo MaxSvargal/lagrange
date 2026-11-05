@@ -24,6 +24,7 @@ defmodule Lagrange.ModelAccess.Cli do
   `{:error, {:agent_home_busy, path}}` rather than blocking. A storage root
   shared by two separate clusters is outside this guard.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.ModelAccess.Cli.Invoke
   alias Lagrange.ModelAccess.Cli.Launch

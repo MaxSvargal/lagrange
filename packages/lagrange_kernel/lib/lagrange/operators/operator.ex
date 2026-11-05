@@ -8,6 +8,7 @@ defmodule Lagrange.Operators.Operator do
   needs both, in one request (`:sign_in_with_password`), and five failures
   lock the row for 15 minutes.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Operators,

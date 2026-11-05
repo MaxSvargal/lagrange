@@ -15,6 +15,12 @@ defmodule Lagrange.Engine.RunEvent.Validations.RunIsLive do
   ⚠️ So is `:run_restored` (`agents/FR-335`): the platform writes it after a
   failed run's end, once the restore has run.
 
+  ⚠️ So is a compensation's result that `Lagrange.Engine.Flow.LeftWork` writes
+  for a member who undid what a run whose person left kept done
+  (`engine/FR-571`): a `:step_compensated` or `:compensation_failed` event
+  whose changeset context carries `compensation_after_end: true`. The runner's
+  own compensations run before the failure, and stay refused after it.
+
   Nothing else is exempt. It asks `Lagrange.Scope.Checks.parent/3` for the run,
   so it shares the one read the ownership check and the tenant fill use
   (`tenancy/FR-017`).
@@ -34,9 +40,15 @@ defmodule Lagrange.Engine.RunEvent.Validations.RunIsLive do
       # written inside the transaction that sets it.
       :terminal -> :ok
       :run_restored -> :ok
+      kind when kind in [:step_compensated, :compensation_failed] -> undone(changeset)
       _other_kind -> live?(changeset, Ash.Changeset.get_attribute(changeset, :run_id))
     end
   end
+
+  defp undone(%{context: %{compensation_after_end: true}}), do: :ok
+
+  defp undone(changeset),
+    do: live?(changeset, Ash.Changeset.get_attribute(changeset, :run_id))
 
   # A run that cannot be read is not this validation's error to report. The
   # attribute's own `allow_nil? false` and the foreign key already refuse a

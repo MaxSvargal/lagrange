@@ -9,6 +9,8 @@ defmodule Lagrange.Accounts.MailLayout do
   option, which `Lagrange.Mailer.UnisenderGo` sends as the message's
   `global_language`.
   """
+  @moduledoc tier: :public
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   alias Lagrange.Accounts.Locale
   alias Swoosh.Email
@@ -44,10 +46,12 @@ defmodule Lagrange.Accounts.MailLayout do
   """
   @spec put(Email.t(), Locale.t(), String.t(), String.t(), action()) :: Email.t()
   def put(%Email{} = email, locale, title, body, action \\ nil) do
-    email
-    |> put_language(locale)
-    |> Email.html_body(html(locale, title, body, action))
-    |> Email.text_body(text(locale, title, body, action))
+    Gettext.with_locale(Atom.to_string(locale || Locale.default()), fn ->
+      email
+      |> put_language(locale)
+      |> Email.html_body(html(locale, title, body, action))
+      |> Email.text_body(text(title, body, action))
+    end)
   end
 
   @doc "`text` with the characters HTML reserves escaped."
@@ -79,9 +83,9 @@ defmodule Lagrange.Accounts.MailLayout do
     <tr><td style="background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;padding:32px 28px;font-family:#{@font};font-size:15px;line-height:1.6;color:#3f3f46;">
     <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;color:#18181b;">#{escape(title)}</h1>
     #{body}
-    #{button(locale, action)}
+    #{button(action)}
     </td></tr>
-    <tr><td style="padding:20px 4px 0;font-family:#{@font};font-size:12px;line-height:1.5;color:#71717a;">#{escape(footer(locale))}</td></tr>
+    <tr><td style="padding:20px 4px 0;font-family:#{@font};font-size:12px;line-height:1.5;color:#71717a;">#{escape(footer())}</td></tr>
     </table>
     </td></tr>
     </table>
@@ -90,21 +94,21 @@ defmodule Lagrange.Accounts.MailLayout do
     """
   end
 
-  defp button(_locale, nil), do: ""
+  defp button(nil), do: ""
 
-  defp button(locale, {label, url}) do
+  defp button({label, url}) do
     """
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px;">
     <tr><td style="border-radius:10px;background:#{@accent};"><a href="#{href(url)}" style="display:inline-block;padding:12px 22px;border-radius:10px;font-family:#{@font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">#{escape(label)}</a></td></tr>
     </table>
-    <p style="margin:16px 0 0;font-size:13px;color:#71717a;">#{escape(fallback(locale))}<br><span style="word-break:break-all;color:#3f3f46;">#{escape(url)}</span></p>
+    <p style="margin:16px 0 0;font-size:13px;color:#71717a;">#{escape(fallback())}<br><span style="word-break:break-all;color:#3f3f46;">#{escape(url)}</span></p>
     """
   end
 
   defp href(url), do: url |> to_string() |> String.replace("\"", "%22")
 
-  defp text(locale, title, body, action) do
-    [title, plain(body), text_action(action), footer(locale)]
+  defp text(title, body, action) do
+    [title, plain(body), text_action(action), footer()]
     |> Enum.reject(&(&1 == ""))
     |> Enum.join("\n\n")
   end
@@ -129,9 +133,12 @@ defmodule Lagrange.Accounts.MailLayout do
 
   defp brand, do: Lagrange.Platform.Config.product_name()
 
-  defp fallback(:ru), do: "Если кнопка не открывается, скопируйте этот адрес в браузер:"
-  defp fallback(_en), do: "If the button does not work, copy this address into your browser:"
+  defp fallback,
+    do: dgettext("mail", "If the button does not work, copy this address into your browser:")
 
-  defp footer(:ru), do: "Это автоматическое письмо от #{brand()}. Отвечать на него не нужно."
-  defp footer(_en), do: "This is an automated message from #{brand()}. There is no need to reply."
+  defp footer,
+    do:
+      dgettext("mail", "This is an automated message from %{brand}. There is no need to reply.",
+        brand: brand()
+      )
 end

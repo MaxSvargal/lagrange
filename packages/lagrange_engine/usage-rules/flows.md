@@ -8,10 +8,6 @@ section. Each step's body is a module implementing
 defmodule MyApp.Fanout do
   use Lagrange.Engine.Flow
 
-  pipeline_name(:fanout)
-  conversation(false)
-  capacity(holds_tenant_slot?: false)
-
   flow do
     step(:items, run: MyApp.Steps.Items, pure: true)
 
@@ -32,6 +28,12 @@ defmodule MyApp.Steps.Double do
   def run(state, _context), do: {:ok, %{"value" => state["item"] * 2}}
 end
 ```
+
+A flow with no `:model` step and no `model` section runs with no
+conversation, takes no tenant model slot, and is named after its module
+(`:fanout` here). A flow with a model step keeps the agent defaults. An
+option the flow declares (`pipeline_name`, `conversation`, `capacity`)
+wins over either.
 
 ## Steps
 
@@ -60,6 +62,11 @@ end
   A pure step has no `compensate`.
 - `compensate: Module` whose `compensate(result, context)` undoes the
   step. It answers `:ok` or a step result.
+- A run whose person left fails with `"actor_unavailable"` and undoes
+  nothing: its failure detail names the finished steps with a
+  `compensate` under `"compensation_pending"`. A member of the tenant undoes
+  them, once, with `Lagrange.Engine.compensate_run(run_id, scope: scope)`;
+  `context.scope` is that member's (`engine/FR-571`).
 - `requires:` `(state, context)` before the body, `ensures:`
   `(result, state)` after `{:ok, map}`, `invariant:` `(state, context)`
   once the result is in the state. Each is `{module, function}` or a
@@ -73,7 +80,8 @@ end
   one child per item, joined once.
 - `wait name` with `until: {m, f}` called as `(state, context)`, or
   `on: {:signal, name} | {:timer, ms}`; `every` (ms, default 60 000),
-  `deadline` (ms) and `on_deadline: step`.
+  `deadline` (ms, or `{m, f}` answering a `DateTime` once when the wait
+  begins) and `on_deadline: step`. A job step's `deadline` takes the same.
 - `branch name, when: [step: {m, f}], else: step`: the first arm that
   holds wins.
 - `flow name, Module` starts a child run on this run's input;

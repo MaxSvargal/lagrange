@@ -37,6 +37,7 @@ defmodule Lagrange.Hosting.FullstackImage do
   `Lagrange.Hosting.FullstackImage.Builder` checks the Dockerfile at runtime and does
   nothing without it. Production registers `beam`, which reads neither.
   """
+  @moduledoc tier: :public
 
   @root Path.expand(
           Application.compile_env(:lagrange_hosting, [__MODULE__, :root]) ||

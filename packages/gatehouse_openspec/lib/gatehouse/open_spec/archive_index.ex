@@ -5,6 +5,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
   remove or rename, and its Why's first sentence. Fails when the file differs
   from what `write/1` would write (`verification/FR-075`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 
@@ -72,6 +73,26 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
       "archive",
       "INDEX.tsv"
     ])
+  end
+
+  # The names of the archived changes: the `change` column of the index,
+  # or, with no index, the archive's folder names less their date prefix.
+  @doc false
+  @spec changes(Path.t()) :: [String.t()]
+  def changes(root) do
+    full = Path.join(root, path(root))
+
+    cond do
+      File.exists?(full) -> full |> File.read!() |> names()
+      File.dir?(Path.dirname(full)) -> root |> render() |> names()
+      true -> []
+    end
+  end
+
+  defp names(text) do
+    for line <- text |> String.split("\n", trim: true) |> Enum.drop(1),
+        [_date, change | _] = String.split(line, "\t"),
+        do: change
   end
 
   @doc "Writes the index from the archive."

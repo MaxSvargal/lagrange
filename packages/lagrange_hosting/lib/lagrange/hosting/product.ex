@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Product do
   (`platform/FR-034`). The product names its implementation as
   `{Lagrange.Hosting.Extension, product: MyProduct.HostingPort}`.
   """
+  @moduledoc tier: :extension
 
   @doc "The repository root holding the environment's source."
   @callback workspace(tenant_id :: String.t(), environment_id :: String.t()) ::

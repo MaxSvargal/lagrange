@@ -1,5 +1,6 @@
 defmodule Lagrange.Engine.Pipeline.Info do
   @moduledoc "Reads a pipeline declaration (`agents/FR-392`)."
+  @moduledoc tier: :public
   use Spark.InfoGenerator,
     extension: Lagrange.Engine.Pipeline.Dsl.Extension,
     sections: [
@@ -54,6 +55,11 @@ defmodule Lagrange.Engine.Pipeline.Info do
   @spec conversation?(module() | map()) :: boolean()
   def conversation?(dsl),
     do: Spark.Dsl.Extension.get_opt(dsl, [:identity], :conversation, true) != false
+
+  # What a spent verification bound does, `:fail` or `:park` (`engine/FR-561`).
+  @doc false
+  @spec on_bound(module() | map()) :: :fail | :park
+  def on_bound(dsl), do: Spark.Dsl.Extension.get_opt(dsl, [:identity], :on_bound, :fail)
 
   @doc "The declared capacity: `stage_cap` (integer, MFA or nil) and `holds_tenant_slot?`."
   @spec capacity(module() | map()) :: %{stage_cap: term(), holds_tenant_slot?: boolean()}

@@ -1,0 +1,3 @@
+# `mix lagrange.signals --check` findings allowed until the listener moves
+# to AshOban.Signals or its operation becomes a Reactor (`platform/FR-122`).
+# Shrink only: listener<TAB>emitter<TAB>reason.

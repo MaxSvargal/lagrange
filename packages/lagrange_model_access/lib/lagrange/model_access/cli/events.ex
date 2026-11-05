@@ -10,6 +10,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   CLI's stream rather than the backend. One event format from one CLI: no
   behaviour, callback or dispatch.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.ModelAccess.Backend
   alias Lagrange.ModelAccess.Bounds

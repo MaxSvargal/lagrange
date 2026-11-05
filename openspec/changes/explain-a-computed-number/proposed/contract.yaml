@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-218/S1
+    test: test/lagrange/resource/explain_test.exs
+    app: lagrange_resource
+  - id: platform/FR-111/S1
+    test: test/lagrange/resource/explain_hidden_rows_test.exs
+    app: lagrange_resource
+  - id: testing/FR-1014/S1
+    test: test/lagrange/resource/explain_kit_test.exs
+    app: lagrange_resource

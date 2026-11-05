@@ -7,6 +7,7 @@ defmodule Lagrange.Storage.TenantLifecycle do
   (`tenancy/FR-015`); its export copies its objects and keeps its archive
   under `exports/` (`tenancy/FR-031`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle
 
   alias Lagrange.Storage.Filesystem

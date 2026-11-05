@@ -9,6 +9,7 @@ defmodule Lagrange.Hosting.Actor do
 
   Build `%{owner_ref: ...}` nowhere else, so an actor-shape change is one diff.
   """
+  @moduledoc tier: :public
   alias Lagrange.Scope
 
   @spec build(Scope.t()) :: %{owner_ref: String.t()}

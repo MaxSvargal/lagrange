@@ -3,6 +3,7 @@ defmodule LagrangeAdminWeb.Format do
   How the admin writes a time, a count and a refusal on every screen. Times
   are UTC, so operators in other zones read the same value.
   """
+  @moduledoc tier: :public
 
   @doc "A time to the minute, as `YYYY-MM-DD HH:MM UTC`, or `nil`."
   @spec datetime(DateTime.t() | NaiveDateTime.t() | nil) :: String.t() | nil

@@ -1,53 +1,7 @@
-defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Domain do
-  @moduledoc false
-  use Ash.Domain, validate_config_inclusion?: false
-
-  resources do
-    allow_unregistered?(true)
-  end
-end
-
-defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment do
-  @moduledoc """
-  Promoted out of the archived change derive-races-and-declare-test-state.
-
-  An eval experiment's row seen through two actions: `:pause`, guarded by
-  `RequireState`, and `:pause_unguarded`, the same write with the guard removed.
-  """
-  use Ash.Resource,
-    domain: Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Domain,
-    data_layer: AshPostgres.DataLayer
-
-  postgres do
-    table("engine_eval_experiments")
-    repo(Lagrange.Platform.TestRepo)
-  end
-
-  attributes do
-    uuid_v7_primary_key(:id)
-    attribute(:status, :atom, allow_nil?: false, public?: true)
-  end
-
-  actions do
-    defaults([:read])
-
-    update :pause do
-      require_atomic?(false)
-      change({Lagrange.Resource.Changes.RequireState, state: :running})
-      change(set_attribute(:status, :paused))
-    end
-
-    update :pause_unguarded do
-      require_atomic?(false)
-      change(set_attribute(:status, :paused))
-    end
-  end
-end
-
 defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Seeds do
   @moduledoc "Seeds a running eval experiment and reads it back through the contract resource."
 
-  def seed(Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment, attributes) do
+  def seed(Lagrange.Engine.Test.DeriveRaces.Experiment, attributes) do
     status = Map.fetch!(Map.new(attributes), :status)
     key = "race-#{System.unique_integer([:positive])}"
 
@@ -62,7 +16,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Seeds do
       })
 
     Ash.get!(
-      Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment,
+      Lagrange.Engine.Test.DeriveRaces.Experiment,
       experiment.id,
       authorize?: false
     )
@@ -76,7 +30,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.RacesTest do
   """
   use Lagrange.Engine.Test.DataCase, async: true
 
-  alias Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment
+  alias Lagrange.Engine.Test.DeriveRaces.Experiment
 
   @moduletag given: [:tenant, scope: :platform_admin]
 
@@ -112,7 +66,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.RacesTest do
         defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.ExperimentRacesTest do
           use ExUnit.Case, register: false
           use Lagrange.Resource.Test.Transitions,
-            resource: Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Experiment,
+            resource: Lagrange.Engine.Test.DeriveRaces.Experiment,
             callers: 8,
             seed: {Lagrange.Promoted.DeriveRacesAndDeclareTestState.DeriveRaces.Seeds, :seed}
         end

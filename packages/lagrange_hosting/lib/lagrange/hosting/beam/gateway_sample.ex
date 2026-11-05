@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Beam.GatewaySample do
   against `memory.max` (`deployment/FR-035`). Pruned after 15 days; the
   capacity view reads the last 14. Platform-only, like `Gateway`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting,
     data_layer: AshPostgres.DataLayer,

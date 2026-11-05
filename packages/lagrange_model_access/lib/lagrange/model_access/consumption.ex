@@ -229,7 +229,7 @@ defmodule Lagrange.ModelAccess.Consumption do
       stage_ref: attribution[:stage_ref],
       call: attribution[:call] && to_string(attribution[:call]),
       backend_kind: Backend.recorded_as(:api),
-      backend_ref: "anthropic",
+      backend_ref: init["lagrange_provider"] || "anthropic",
       prompt_version: init["prompt_version"],
       funding_source:
         if(injected_as(attribution) == :tenant, do: :tenant_supplied, else: :platform_supplied),
@@ -241,6 +241,15 @@ defmodule Lagrange.ModelAccess.Consumption do
     |> Enum.with_index(1)
     |> Enum.each(fn {raw, n} -> enqueue_api_call(base, session_id, n, raw, outcome) end)
   end
+
+  # `model-access/FR-070`: a model the catalog does not price is priced at
+  # its highest list prices when the deployment sets no price of its own.
+  defp price_detail(%{"cost_estimated" => true}),
+    do:
+      "estimated by the platform from the provider's token counts at the catalog's highest list prices"
+
+  defp price_detail(_message),
+    do: "priced by the platform from the provider's token counts at the catalog's list prices"
 
   defp enqueue_api_call(
          base,
@@ -260,8 +269,7 @@ defmodule Lagrange.ModelAccess.Consumption do
         quantity: Decimal.new(1),
         amount: amount,
         currency: amount && "USD",
-        measurement_detail:
-          "priced by the platform from the provider's token counts at the catalog's list prices",
+        measurement_detail: price_detail(message),
         source_event_id: "#{identity}:requests"
       })
 

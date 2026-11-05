@@ -8,6 +8,7 @@ defmodule Gatehouse.Tests.Lanes do
   A lane is `{name, dir, args, env}`, `args` a `mix test` argument list or
   `{:script, path}`.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Settings
@@ -20,6 +21,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   defmodule Table do
     @moduledoc "The lane table of a project: its base lanes and how each splits."
+    @moduledoc tier: :extension
 
     @doc "One lane or more per suite, before partitioning."
     @callback base_lanes() :: [Gatehouse.Tests.Lanes.lane()]
@@ -438,6 +440,7 @@ defmodule Gatehouse.Tests.Lanes do
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
+    compiled = compiled(table, app_dir)
 
     tests =
       for [_, location] <-
@@ -461,7 +464,8 @@ defmodule Gatehouse.Tests.Lanes do
     files = modules |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
     failed = tests ++ files
 
-    if failed != [] and length(failed) <= 10 and not List.keymember?(modules, [], 1) do
+    if failed != [] and length(failed) <= 10 and not warned?(compiled, text) and
+         not List.keymember?(modules, [], 1) do
       retry = Path.join(dir, "#{name}-retry.log")
       Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
       File.rm(retry)
@@ -469,7 +473,9 @@ defmodule Gatehouse.Tests.Lanes do
       passed? =
         Enum.all?(retry_commands(args, tests, files), fn command ->
           {_out, retry_status} =
-            System.cmd("/bin/sh", ["-c", ~S(exec "$@" >>"$0" 2>&1), retry, "mix" | command],
+            System.cmd(
+              "/bin/sh",
+              ["-c", ~S(exec "$@" >>"$0" 2>&1), retry, "mix" | command ++ compiled],
               cd: cd,
               env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
             )
@@ -489,6 +495,11 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _root, _dir, _tmp, status), do: status
+
+  # A lane that treats warnings as errors and printed one failed on it, so a
+  # retry of the failed tests alone would pass it on their result.
+  defp warned?(compiled, text),
+    do: "--warnings-as-errors" in compiled and Regex.match?(~r/^\s*warning: /m, text)
 
   @doc false
   @spec retry_commands([String.t()], [String.t()], [Path.t()]) :: [[String.t()]]

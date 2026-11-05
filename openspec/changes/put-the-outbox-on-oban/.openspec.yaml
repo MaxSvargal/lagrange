@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [route-effects-by-commit-point, close-the-tenant-gaps-of-durable-listeners]
+blast_radius: coupled

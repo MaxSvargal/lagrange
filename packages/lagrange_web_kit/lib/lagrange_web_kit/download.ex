@@ -5,6 +5,7 @@ defmodule LagrangeWebKit.Download do
   (`assets/FR-018`), and a STORE/Zip64 archive written as it streams
   (`assets/FR-019`).
   """
+  @moduledoc tier: :public
   import Plug.Conn
 
   alias LagrangeWebKit.Download.ByteRange

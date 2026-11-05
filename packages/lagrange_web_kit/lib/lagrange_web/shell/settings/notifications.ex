@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Settings.Notifications do
   An organization's notifications region: one live switch per subject the
   product declares (`accounts/FR-048`).
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

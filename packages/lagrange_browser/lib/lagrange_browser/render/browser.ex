@@ -22,6 +22,7 @@ defmodule LagrangeBrowser.Render.Browser do
   runs first, and a cold build on a Docker host takes about two minutes. A
   caller that cannot wait that long builds it ahead of time with `warm/0`.
   """
+  @moduledoc tier: :public
 
   alias LagrangeBrowser.BrowserSandbox
   alias LagrangeBrowser.Render.Resources

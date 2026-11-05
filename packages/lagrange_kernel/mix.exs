@@ -9,12 +9,13 @@ defmodule LagrangeKernel.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
-      test_ignore_filters: [~r{promoted/(.*/)?support/}],
+      test_ignore_filters: [~r{promoted/(.*/)?support/}, "test/shares.exs"],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       aliases: aliases(),
       lockfile: lockfile(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, " <>
           "mail, webhooks and the product DSL.",
@@ -61,7 +62,7 @@ defmodule LagrangeKernel.MixProject do
   defp docs do
     [
       main: "readme",
-      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
       extras:
         ["README.md", "usage-rules.md"] ++
           ["documentation/getting-started.md"] ++
@@ -120,7 +121,7 @@ defmodule LagrangeKernel.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:ash_authentication, "~> 4.0"},
       {:assent, "~> 0.3.2", override: true},
       {:ash_events, "~> 0.8"},
@@ -134,6 +135,7 @@ defmodule LagrangeKernel.MixProject do
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:swoosh, "~> 1.16"},
+      {:gettext, "~> 1.0"},
       {:slugify, "~> 1.3"},
       {:yaml_elixir, "~> 2.11"},
       {:telemetry, "~> 1.0"},

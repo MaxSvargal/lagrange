@@ -1,0 +1,104 @@
+--- a/packages/gatehouse_openspec/priv/openspec/principles.md
++++ b/packages/gatehouse_openspec/priv/openspec/principles.md
+@@ -44,7 +44,7 @@
+ **Mechanism**: `mix openspec.ash.sync --check` runs in `mix precommit` and fails when a derived
+ section is stale or a public action lacks a description; `pawl hook derived-zone` refuses edits
+ landing inside a derived region. Both exist, so this clause is mechanically enforced rather than
+-review-enforced. What the sync check cannot see is still a human reading a diff.
++review-enforced. What the sync check cannot see is the reviewing agent's to read (Principle X).
+ 
+ **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
+ verify applications need a domain model they can inspect and reason about, and policies that
+@@ -171,7 +171,7 @@
+ | Task ordering and decomposition | the implementing agent |
+ | Approach within an approved contract | an independent agent, logged |
+ | Criterion wording, no behavior change | an independent agent, human notified |
+-| Requirement scope, or any behavior change | a human |
++| Requirement scope, or any behavior change | a human, or the reviewing agent within Principle X's limits |
+ | A principle in this document | a human; architecture review |
+ 
+ A Spec Change Request MUST state explicitly whether intended behavior changes. "Clarification"
+@@ -189,12 +189,49 @@
+ means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
+ strengthening one side's prompt.
+ 
+-**Unattended work is bounded by blast radius.** An agent running without a human in the loop
+-MUST NOT author changes to tenant context propagation, sandbox boundaries, credential handling,
+-billing and metering, or data offboarding. Those remain human-authored under Principles I and
+-II; an agent may implement them under review, but may not specify them. This promotes the
+-Isolation review gate from review-enforced to a permission boundary.
++**People own the specification; agents own the code.** *(Amended 2026-11-05.)* Three roles
++act on a change. An agent the loop runs (planner, implementer, reviewer, and any session or
++subagent marked as an agent) proposes intent and writes code; it never approves and never
++writes an approved contract. An orchestrator, the chat session that drives the loop for a
++person, approves what resolves automatically. A person decides what cannot: a change to these
++principles or the product's OpenSpec configuration; an unresolved reviewer finding or a
++contradiction between specifications; a contract that widens the blast radius beyond its
++proposal or touches tenant isolation, money or quantity semantics, security or data deletion;
++a production deploy or a push; spending over the budget. The orchestrator puts each such case
++to the person as one question with options and a recommendation. A person also answers asks,
++decides a Spec Change Request the reviewing agent may not decide, reviews results, and amends
++these principles. A person writes no code. Code is written by an implementing agent and judged
++by the gates and by an independent reviewing agent on a model other than the implementer's, and
++the runner archives a change whose gates and review passed. A person may review any change's
++result after it lands, and may reject it. Blast radius sets how much judging a change gets
++before it lands, not who writes it: a change to tenant context propagation, sandbox boundaries,
++credential handling, billing and metering, or data offboarding lands only after that review, a
++mutation run over its diff, and a person's acceptance of its result. An agent may draft such a
++change's specification under Principles I and II. Every change is approved by name, by a
++person or by the orchestrator. The plan (design, tasks and contract) carries that approval
++under the person's written rule `plan_approval: auto` when the reviewing agent finds nothing
++and the contract names nothing the proposal and specifications do not; any finding returns the
++plan for a decision. Approval is a permission boundary: an agent never approves, and no one
++edits an approved contract by hand. A contract reaches its place only through the approve
++command, which moves the proposed contract, sets the status and records who approved (person
++or orchestrator) and under which rule. The command refuses an agent actor, and the status
++check refuses an agent's diff that approves a change. One gap stays: nothing in the command
++tells an orchestrator's call from a person's keystroke; the orchestrator is trusted to name
++itself and to escalate what the list above names.
+ 
++**The reviewing agent decides a Spec Change Request within limits.** *(Amended 2026-11-05.)*
++Before a request reaches a person, deterministic checks run on the change with the request
++applied: the specification validates, no requirement id collides, and no scenario is removed
++without a replacement. Then a reviewing agent that cannot write, on the model that did not
++write the request, accepts it, rejects it or asks for a revision. The runner applies an
++accepted request in one commit naming the request, its evidence and the reviewer, and the
++change's finish then runs mutants over its diff. A person decides instead when the reviewer
++rejects twice or cannot decide; when the request edits a file outside its change, a requirement
++already archived, or a principle; when the change's blast radius is `critical`; when the
++reviewer marks it as touching tenant isolation, money, security or lost data; or while a breaker
++holds (too many accepted requests in a day, or people reverting accepted ones). The reviewer
++never writes, so it never judges a request of its own.
++
+ **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
+ hits a question only a human can settle MUST record it — a Spec Change Request in the change
+ folder, and a note on the task it blocks — and MUST then continue with every task that does not
+@@ -390,10 +427,12 @@
+ Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
+ 
+ **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
+-before starting, and MUST NOT be started for a change touching tenant context, sandbox
+-boundaries, credentials, billing, or offboarding. Every escalation is a Spec Change Request in
+-the change folder, never a direct edit — and, per the amendment above, an escalation blocks the
+-task it names, not the run: work that does not depend on the answer continues.
++before starting, and starts only for an approved change. A change touching tenant
++context, sandbox boundaries, credentials, billing, or offboarding lands only after the review,
++the mutation run and the person's acceptance Principle X names. Every escalation is a Spec Change Request in the
++change folder, never a direct edit, decided by the reviewing agent or a person as Principle X
++says — and, per the amendment above, an escalation blocks the task it names, not the run: work
++that does not depend on the answer continues.
+ 
+ **Code gates**: `mix precommit` and `mix prepush` (the steps are the aliases in `mix.exs`;
+ `prepush` runs the suites) MUST pass before merge. Compiler warnings are failures, not noise.
+@@ -445,7 +484,10 @@
+ mechanism — a permission boundary, a hook, a compiler or linter failure, a gate that reads an
+ artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
+ rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the
+-rule as enforced. No such gap is currently recorded; resolved markers are listed in
++rule as enforced. One gap is recorded: Principle X's reviewing agent, its decision of Spec
++Change Requests and the runner archive are drafts (the coding-loop changes) until they land,
++and until then a person archives a change after its gates and decides every Spec Change
++Request. Resolved markers are listed in
+ the repository's amendment records, without their tokens, so `git grep` for a
+ marker stays a working check. This rule is placed in Governance rather than among the
+ principles because it governs all of them.

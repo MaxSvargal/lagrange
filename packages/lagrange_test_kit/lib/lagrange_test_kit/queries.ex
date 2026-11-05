@@ -12,6 +12,7 @@ defmodule LagrangeTestKit.Queries do
   own process issued unless `from:` says otherwise. It listens to the query
   event of every repo `LagrangeTestKit.start/1` was given.
   """
+  @moduledoc tier: :public
 
   @type from :: :self | :callers | :any | pid()
   @type query :: %{

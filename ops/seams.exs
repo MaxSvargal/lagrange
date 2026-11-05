@@ -203,6 +203,8 @@
         "the module at compile time, and a product's config may name another"
   },
   "no_runtime_atoms" => %{
+    "packages/lagrange_engine/lib/lagrange/engine/flow/dsl/transformers/process_defaults.ex" =>
+      "a DSL transformer: names a flow's pipeline after its module, at compile time",
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>
@@ -245,6 +247,8 @@
       "a gate tool: names modules the specs cite, in a mix run",
     "packages/lagrange_admin_kit/lib/lagrange_admin_web/pages.ex" =>
       "names the admin's compiled live resources, a closed set",
+    "packages/lagrange_web_kit/lib/lagrange_web/shell/router/screens.ex" =>
+      "names the screen modules the project's source declares, as the router compiles",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex" =>
       "a generator: names the app's own modules, in a mix run",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex" =>
@@ -348,6 +352,8 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
+    "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
+      "counts the parses of a walk, a pure call that emits nothing",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },

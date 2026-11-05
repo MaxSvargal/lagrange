@@ -5,6 +5,7 @@ defmodule Gatehouse.Graph.Contexts do
   or in the file it names (`platform/FR-091`). A name is a module or a segment
   under the graph's namespace, or under each of a list of them.
   """
+  @moduledoc tier: :public
 
   @doc false
   def load(_root, nil), do: []

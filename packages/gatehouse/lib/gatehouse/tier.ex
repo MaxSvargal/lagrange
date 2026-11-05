@@ -20,7 +20,7 @@ defmodule Gatehouse.Tier do
   def framework(packages \\ Surface.packages()) do
     tiers =
       for package <- packages,
-          path <- Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex")),
+          path <- source_files(package),
           {module, tier} <- References.tiers(path),
           into: %{},
           do: {module, tier}
@@ -28,9 +28,55 @@ defmodule Gatehouse.Tier do
     {tiers, tiers |> Map.keys() |> Surface.namespaces()}
   end
 
+  @doc false
+  @spec surface_report([Path.t()]) :: String.t()
+  def surface_report(packages \\ Surface.packages()) do
+    Enum.map_join(packages, "\n", fn package ->
+      {tiers, _namespaces} = framework([package])
+      published = for {module, tier} <- Enum.sort(tiers), tier in @published, do: {module, tier}
+
+      Enum.join(
+        [
+          Path.basename(package)
+          | Enum.map(published, fn {m, tier} -> "  #{inspect(m)}  #{tier}" end)
+        ],
+        "\n"
+      )
+    end)
+  end
+
   @doc "Each `{module, file}` where a product file under `root` names an internal framework module."
   @spec references(Path.t(), framework()) :: [{module(), String.t()}]
-  def references(root, framework) do
+  def references(root, {tiers, namespaces}),
+    do: named(root, namespaces, &(is_map_key(tiers, &1) and tiers[&1] not in @published))
+
+  @doc false
+  @spec consumers_report(Path.t(), [Path.t()]) :: String.t()
+  def consumers_report(root, packages \\ Surface.packages()) do
+    by_module = root |> consumers(packages) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    lines =
+      for {module, files} <- Enum.sort(by_module) do
+        Enum.join([inspect(module) | Enum.map(files, &"  #{&1}")], "\n")
+      end
+
+    Enum.join(lines ++ ["#{map_size(by_module)} untagged framework modules named"], "\n")
+  end
+
+  defp consumers(root, packages) do
+    {_tiers, namespaces} = framework(packages)
+
+    untagged =
+      for package <- packages,
+          path <- source_files(package),
+          module <- References.untagged(path),
+          into: MapSet.new(),
+          do: module
+
+    named(root, namespaces, &MapSet.member?(untagged, &1))
+  end
+
+  defp named(root, namespaces, keep?) do
     references =
       Gatehouse.SourceCache.memoized(fn memo ->
         root
@@ -39,7 +85,9 @@ defmodule Gatehouse.Tier do
         |> Task.async_stream(
           fn file ->
             Gatehouse.SourceCache.memoized(memo, fn ->
-              for module <- internal(Path.join(root, file), framework), do: {module, file}
+              for module <- names(Path.join(root, file), namespaces),
+                  keep?.(module),
+                  do: {module, file}
             end)
           end,
           timeout: :infinity
@@ -132,11 +180,19 @@ defmodule Gatehouse.Tier do
   end
 
   defp internal(path, {tiers, namespaces}) do
-    for module <- path |> References.walk(namespaces) |> References.full_names(namespaces),
+    for module <- names(path, namespaces),
         is_map_key(tiers, module) and tiers[module] not in @published,
-        uniq: true,
         do: module
   end
+
+  defp names(path, namespaces) do
+    path
+    |> References.walk(namespaces)
+    |> References.full_names(namespaces)
+    |> Enum.uniq()
+  end
+
+  defp source_files(package), do: Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex"))
 
   defp files(root) do
     case git(root, ~w(ls-files --cached --others --exclude-standard -- *.ex *.exs)) do

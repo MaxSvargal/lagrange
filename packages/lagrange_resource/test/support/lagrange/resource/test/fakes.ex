@@ -59,7 +59,7 @@ defmodule Lagrange.Resource.Test.Fakes do
     def record(_entry), do: {:ok, :recorded}
 
     @impl true
-    def recorded?(_effect, _key), do: false
+    def recorded?(_effect, _key, _tenant_id), do: false
 
     @impl true
     def run_due, do: :ok

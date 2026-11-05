@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-04
+status: approved
+level: platform
+depends_on: [read-a-products-openspec-dialect, freeze-the-platform-foundations]
+blast_radius: contained
+autonomy: attended

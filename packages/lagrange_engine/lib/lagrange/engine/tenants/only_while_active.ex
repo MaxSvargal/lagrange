@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Tenants.OnlyWhileActive do
   (`tenancy/FR-018`): its read finds nothing and its generic action is
   cancelled. Reads and actions outside a trigger job are untouched.
   """
+  @moduledoc tier: :public
 
   use Ash.Resource.Preparation
 

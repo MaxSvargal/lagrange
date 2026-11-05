@@ -14,10 +14,15 @@ defmodule Gatehouse.DocRules do
   the byte ceilings and the `(unenforced)` ceiling; each optional),
   `known:` (refs that count as checks beside the gate steps) and
   `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
-  regex `pattern` fails, naming the file and line).
+  regex `pattern` fails, naming the file and line), `rule_words:` (the
+  words that make a paragraph a rule, as a regex alternation such as
+  `"verboten|interdit"` matched as whole words, case-insensitive and
+  Unicode-aware, or a `Regex`; unset, the English words above;
+  `verification/FR-1001`). Docs that hold no rule
+  paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
   """
 
-  alias Gatehouse.Config
+  alias Gatehouse.{Bookkeeping, Config}
 
   @settings [
     paths: ["AGENTS.md", "CLAUDE.md"],
@@ -25,7 +30,8 @@ defmodule Gatehouse.DocRules do
     bytes: nil,
     unenforced: nil,
     known: [],
-    forbidden: []
+    forbidden: [],
+    rule_words: nil
   ]
   @rule ~r/\b(?:must|never|always|do not|don't|shall)\b/i
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
@@ -108,7 +114,18 @@ defmodule Gatehouse.DocRules do
 
   @doc "The blocks of `text` that state a rule."
   @spec rules(String.t()) :: [block()]
-  def rules(text), do: Enum.filter(blocks(text), &Regex.match?(@rule, &1.text))
+  def rules(text), do: rules(text, @rule)
+
+  defp rules(text, pattern), do: Enum.filter(blocks(text), &Regex.match?(pattern, &1.text))
+
+  @doc false
+  @spec rule_pattern(String.t() | Regex.t() | nil) :: Regex.t()
+  def rule_pattern(nil), do: @rule
+  def rule_pattern(%Regex{} = pattern), do: pattern
+  def rule_pattern(words) when is_binary(words), do: Regex.compile!("\\b(?:#{words})\\b", "iu")
+
+  @doc false
+  def rule_pattern_of(root), do: rule_pattern(settings(root)[:rule_words])
 
   @doc "A block's citation: `{:check, refs}`, `:unenforced`, or `nil` for none."
   @spec citation(String.t()) :: {:check, [String.t()]} | :unenforced | nil
@@ -129,11 +146,13 @@ defmodule Gatehouse.DocRules do
   The problems and `(unenforced)` count of `docs`, `[{path, text}]`.
   `known?` answers whether a citation's ref names a gate step or a tracked file.
   """
-  @spec findings([{String.t(), String.t()}], (String.t() -> boolean())) ::
+  @spec findings([{String.t(), String.t()}], (String.t() -> boolean()), Regex.t()) ::
           {[problem()], non_neg_integer()}
-  def findings(docs, known?) do
+  def findings(docs, known?, pattern \\ @rule) do
     cited =
-      for {path, text} <- docs, block <- rules(text), do: {path, block, citation(block.text)}
+      for {path, text} <- docs,
+          block <- rules(text, pattern),
+          do: {path, block, citation(block.text)}
 
     problems =
       Enum.flat_map(cited, fn
@@ -156,9 +175,9 @@ defmodule Gatehouse.DocRules do
   """
   @spec check([{String.t(), String.t()}], (String.t() -> boolean())) ::
           :ok | {:error, [String.t()]}
-  def check(docs, known?) do
-    {problems, _count} = findings(docs, known?)
+  def check(docs, known?), do: docs |> findings(known?) |> elem(0) |> problem_lines()
 
+  defp problem_lines(problems) do
     lines =
       Enum.map(problems, fn
         {:uncited, path, line} ->
@@ -213,16 +232,19 @@ defmodule Gatehouse.DocRules do
 
   @doc "The number of rule blocks in `docs`."
   @spec rule_count([{String.t(), String.t()}]) :: non_neg_integer()
-  def rule_count(docs),
-    do: docs |> Enum.map(fn {_, text} -> length(rules(text)) end) |> Enum.sum()
+  def rule_count(docs), do: rule_count(docs, @rule)
+
+  defp rule_count(docs, pattern),
+    do: docs |> Enum.map(fn {_, text} -> length(rules(text, pattern)) end) |> Enum.sum()
 
   @doc """
   The lines naming a rule count other than `recorded`.
   """
   @spec guard([{String.t(), String.t()}], non_neg_integer(), String.t()) :: [String.t()]
-  def guard(docs, recorded, path \\ "the count") do
-    counted = rule_count(docs)
+  def guard(docs, recorded, path \\ "the count"),
+    do: count_lines(rule_count(docs), recorded, path)
 
+  defp count_lines(counted, recorded, path) do
     if counted == recorded,
       do: [],
       else: [
@@ -258,10 +280,7 @@ defmodule Gatehouse.DocRules do
   @doc "The rows of a bytes ceiling as `%{path => bytes}`."
   @spec read_bytes(String.t()) :: %{String.t() => non_neg_integer()}
   def read_bytes(text) do
-    for line <- String.split(text, "\n"),
-        line = String.trim(line),
-        line != "" and not String.starts_with?(line, "#"),
-        [path, bytes] = String.split(line),
+    for {_n, %{key: path, values: [bytes]}} <- Bookkeeping.numbered(:bytes, text),
         into: %{},
         do: {path, String.to_integer(bytes)}
   end
@@ -275,20 +294,18 @@ defmodule Gatehouse.DocRules do
     text
     |> String.split("\n")
     |> Enum.flat_map(fn line ->
-      case String.split(line) do
-        [path, bytes] when binary_part(path, 0, 1) != "#" ->
-          lower_row(line, path, String.to_integer(bytes), Map.fetch(sizes, path))
-
-        _ ->
-          [line]
+      with [word | _] <- String.split(line),
+           false <- String.starts_with?(word, "#"),
+           row = Bookkeeping.row(:bytes, line),
+           {:ok, size} <- Map.fetch(sizes, row.key) do
+        [Bookkeeping.lower_line(:bytes, row, size)]
+      else
+        :error -> []
+        _ -> [line]
       end
     end)
     |> Enum.join("\n")
   end
-
-  defp lower_row(_line, _path, _bytes, :error), do: []
-  defp lower_row(_line, path, bytes, {:ok, size}) when size < bytes, do: ["#{path} #{size}"]
-  defp lower_row(line, _path, _bytes, {:ok, _size}), do: [line]
 
   @doc """
   `mix gatehouse.doc_rules`: checks the docs against the gate steps, the
@@ -300,7 +317,8 @@ defmodule Gatehouse.DocRules do
     settings = settings(root)
     docs = docs(root)
     known? = repo_known(root)
-    {_problems, count} = findings(docs, known?)
+    pattern = rule_pattern(settings[:rule_words])
+    {problems, count} = findings(docs, known?, pattern)
     file = fn key -> settings[key] && Path.join(root, settings[key]) end
 
     if "--write" in argv, do: lower(docs, count, file.(:unenforced), file.(:bytes))
@@ -313,15 +331,18 @@ defmodule Gatehouse.DocRules do
         do: byte_notes(docs, file.(:bytes) |> File.read!() |> read_bytes(), settings[:bytes]),
         else: []
       ) ++
-        if(recorded, do: guard(docs, recorded, settings[:count]), else: []) ++
-        ceiling_notes(count, ceiling, settings[:unenforced])
+        if(recorded,
+          do: count_lines(rule_count(docs, pattern), recorded, settings[:count]),
+          else: []
+        ) ++
+        ceiling_notes(count, ceiling, settings[:unenforced]) ++ read_none(docs, pattern)
 
     for note <- notes, do: Mix.shell().info([:yellow, "reported: doc_rules: #{note}"])
 
-    case forbid(check(docs, known?), forbidden(root) ++ stale_bytes(docs, file.(:bytes))) do
+    case forbid(problem_lines(problems), forbidden(root) ++ stale_bytes(docs, file.(:bytes))) do
       :ok ->
         Mix.shell().info(
-          "doc_rules: every rule names its check; #{recorded || rule_count(docs)} rules, " <>
+          "doc_rules: every rule names its check; #{recorded || rule_count(docs, pattern)} rules, " <>
             "#{count} unenforced" <> if(ceiling, do: " (ceiling #{ceiling})", else: "")
         )
 
@@ -334,6 +355,12 @@ defmodule Gatehouse.DocRules do
         Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`
         """)
     end
+  end
+
+  defp read_none(docs, pattern) do
+    if rule_count(docs, pattern) == 0,
+      do: ["read 0 rule paragraphs in #{length(docs)} docs (`docs: [paths:]`)"],
+      else: []
   end
 
   defp lower(docs, count, unenforced, bytes) do

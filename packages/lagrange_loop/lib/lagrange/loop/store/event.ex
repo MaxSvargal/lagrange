@@ -1,0 +1,55 @@
+defmodule Lagrange.Loop.Store.Event do
+  @moduledoc "One step or verdict of a loop (`coding-loop/FR-006`)."
+  @moduledoc tier: :internal
+  use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
+
+  postgres do
+    table("events")
+    repo(Lagrange.Loop.Repo)
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      description("Every recorded step and verdict on the machine.")
+    end
+
+    create :record do
+      description("Records one step or verdict.")
+      accept([:loop_id, :task_run_id, :repo_root, :change, :task, :kind, :data])
+    end
+
+    read :of_loop do
+      description("The events of one loop, in order.")
+      argument(:loop_id, :uuid, allow_nil?: false)
+      filter(expr(loop_id == ^arg(:loop_id)))
+      prepare(build(sort: [seq: :asc]))
+    end
+
+    read :overflows_of_run do
+      description("The overflow events of one task run, in order.")
+      argument(:task_run_id, :uuid, allow_nil?: false)
+      filter(expr(task_run_id == ^arg(:task_run_id) and kind == "overflow"))
+      prepare(build(sort: [seq: :asc]))
+    end
+
+    read :in_repo do
+      description("The events of one repository, in order.")
+      argument(:repo_root, :string, allow_nil?: false)
+      filter(expr(repo_root == ^arg(:repo_root)))
+      prepare(build(sort: [seq: :asc]))
+    end
+  end
+
+  attributes do
+    integer_primary_key(:seq)
+    attribute(:loop_id, :uuid, allow_nil?: false, public?: true)
+    attribute(:task_run_id, :uuid, public?: true)
+    attribute(:repo_root, :string, allow_nil?: false, public?: true)
+    attribute(:change, :string, public?: true)
+    attribute(:task, :string, public?: true)
+    attribute(:kind, :string, allow_nil?: false, public?: true)
+    attribute(:data, :map, allow_nil?: false, default: %{}, public?: true)
+    create_timestamp(:inserted_at)
+  end
+end

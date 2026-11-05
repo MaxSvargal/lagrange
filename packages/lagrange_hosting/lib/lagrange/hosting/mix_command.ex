@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.MixCommand do
   a `mix deps.get` that keeps the compiled dependencies it did not change
   (`agents/FR-490`).
   """
+  @moduledoc tier: :public
 
   @skip "do deps.loadpaths --no-deps-check + "
   @untouched ["deps.", "hex."]

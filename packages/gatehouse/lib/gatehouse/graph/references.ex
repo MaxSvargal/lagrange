@@ -4,6 +4,7 @@ defmodule Gatehouse.Graph.References do
   AST so docs, comments and strings never count (`verification/FR-067`),
   and the modules a file defines.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.SourceCache
 
@@ -19,8 +20,16 @@ defmodule Gatehouse.Graph.References do
     * `{:atom, parts}` -- an `:"Elixir.Namespace..."` atom;
     * `{:via, parts}` -- `A.B` where `A` is a local alias of a `namespace` module.
   """
-  def walk(path, namespaces) when is_list(namespaces),
-    do: Enum.flat_map(namespaces, &walk(path, &1))
+  def walk(path, namespaces) when is_list(namespaces) do
+    heads = Enum.map(namespaces, &head/1)
+
+    # One read and one parse for every namespace: a repository-wide check walks
+    # each file under every top namespace the repository defines.
+    SourceCache.fetch(__MODULE__, {:walk, heads}, path, fn source ->
+      ast = Code.string_to_quoted!(source)
+      Enum.flat_map(heads, &walk_ast(ast, &1))
+    end)
+  end
 
   def walk(path, namespace) do
     namespace = head(namespace)
@@ -56,8 +65,10 @@ defmodule Gatehouse.Graph.References do
   defp segment({:atom, [namespace, segment | _]}, namespace), do: [segment]
   defp segment(_item, _namespace), do: []
 
-  defp walk_source(source, namespace) do
-    ast = Code.string_to_quoted!(source)
+  defp walk_source(source, namespace),
+    do: source |> Code.string_to_quoted!() |> walk_ast(namespace)
+
+  defp walk_ast(ast, namespace) do
     aliases = local_aliases(ast, namespace)
 
     {_ast, found} =
@@ -185,14 +196,18 @@ defmodule Gatehouse.Graph.References do
   @doc """
   The tier of each module `path` defines outside a `quote` (`platform/FR-060`):
   `:internal` for `@moduledoc false` or `tier: :internal`, `:extension` for
-  `tier: :extension`, `:public` for any other moduledoc, `:undocumented` for
-  none.
+  `tier: :extension`, `:public` for a text moduledoc with `tier: :public`,
+  `:untagged` for one without a tier, which a product may not name (`platform/FR-088`),
+  `:undocumented` for none.
   """
-  def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _}} -> {module, tier} end)
+  def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _, _}} -> {module, tier} end)
 
   @doc "The `facade:` each module of `path` names beside its tier: the module to use instead."
   def facades(path),
-    do: for({module, {_, facade}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
+    do: for({module, {_, facade, _}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
+
+  @doc false
+  def untagged(path), do: for({module, {_, _, false}} <- moduledocs(path), do: module)
 
   defp moduledocs(path) do
     SourceCache.fetch(
@@ -231,11 +246,12 @@ defmodule Gatehouse.Graph.References do
       cond do
         false in docs -> :internal
         meta[:tier] in [:internal, :extension] -> meta[:tier]
-        Enum.any?(docs, &(not Keyword.keyword?(&1))) -> :public
-        true -> :undocumented
+        Enum.all?(docs, &Keyword.keyword?/1) -> :undocumented
+        meta[:tier] == :public -> :public
+        true -> :untagged
       end
 
-    {tier, alias_name(meta[:facade])}
+    {tier, alias_name(meta[:facade]), false in docs or meta[:tier] != nil}
   end
 
   defp alias_name({:__aliases__, _, parts}), do: Module.concat(parts)

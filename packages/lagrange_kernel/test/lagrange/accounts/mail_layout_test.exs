@@ -42,7 +42,10 @@ defmodule Lagrange.Accounts.MailLayoutTest do
     email = framed(:ru)
 
     assert email.html_body =~ ~s(<html lang="ru">)
-    assert email.html_body =~ "Если кнопка не открывается"
+    # "If the button does not open" in Russian
+    assert email.html_body =~
+             "\u{0415}\u{0441}\u{043B}\u{0438} \u{043A}\u{043D}\u{043E}\u{043F}\u{043A}\u{0430} \u{043D}\u{0435} \u{043E}\u{0442}\u{043A}\u{0440}\u{044B}\u{0432}\u{0430}\u{0435}\u{0442}\u{0441}\u{044F}"
+
     refute email.html_body =~ "If the button does not work"
     assert MailLayout.language(email) == :ru
     assert UnisenderGo.message(email)["global_language"] == "ru"

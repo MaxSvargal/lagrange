@@ -45,6 +45,7 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
   request; an environment that cannot lose in-flight compute is
   `:always_running`, which this never touches.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_idle, max_attempts: 3
 
   alias Lagrange.Hosting.Environment

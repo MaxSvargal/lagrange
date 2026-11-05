@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-04
+status: approved
+level: platform
+depends_on: [keep-one-copy-of-the-tooling, stop-the-gates-reporting-green]
+blast_radius: contained
+autonomy: attended

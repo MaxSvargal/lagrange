@@ -65,6 +65,7 @@ if Mix.env() == :test do
     A missing `endpoint:`, or the case module a journey runs in, is a
     `CompileError` naming it.
     """
+    @moduledoc tier: :extension
 
     @journeys "test/*/journeys/**/*_test.exs"
     @state [:given, :actor]

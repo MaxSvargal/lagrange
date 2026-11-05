@@ -44,6 +44,7 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   """
   @moduledoc tier: :extension
 
+  alias Lagrange.Engine.Port.AgentRuns.Refused
   alias Lagrange.Engine.Port.EventView
   alias Lagrange.Engine.Port.RunView
   alias Lagrange.Engine.Port.Subscription
@@ -220,10 +221,37 @@ defmodule Lagrange.Engine.Port.AgentRuns do
     |> Keyword.get(:adapter, Lagrange.Engine.Port.Live)
   end
 
-  @doc "See `c:start_run/3`."
-  @spec start_run(String.t(), String.t(), opts()) :: {:ok, RunView.t()} | {:error, term()}
-  def start_run(thread_id, instruction, opts \\ []),
-    do: impl().start_run(thread_id, instruction, opts)
+  @doc "See `c:start_run/3`. A refusal is a `Refused` (`engine/FR-547`)."
+  @spec start_run(String.t(), String.t(), opts()) :: {:ok, RunView.t()} | {:error, Refused.t()}
+  def start_run(thread_id, instruction, opts \\ []) do
+    case impl().start_run(thread_id, instruction, opts) do
+      {:error, error} -> {:error, Refused.from(error)}
+      started -> started
+    end
+  end
+
+  @doc """
+  Sends the run `run_id` the signal `name` with `payload` (`engine/FR-547`).
+  A run already over refuses it with `:run_finished` and its state
+  (`engine/FR-547`), also when it ended between this read and the
+  engine's lock: `:ok` means the signal was written (`engine/FR-572`).
+  """
+  @spec signal(String.t(), atom(), map(), opts()) :: :ok | {:error, Refused.t()}
+  def signal(run_id, name, payload, opts) do
+    with {:ok, run} <- Lagrange.Engine.get_run(run_id, opts),
+         :ok <- running(run),
+         :ok <- Lagrange.Engine.signal(run.id, name, payload, opts) do
+      :ok
+    else
+      {:error, error} -> {:error, Refused.from(error)}
+    end
+  end
+
+  defp running(%{state: state}) do
+    if state in RunView.terminal_states(),
+      do: {:error, Refused.exception(reason: :run_finished, detail: state)},
+      else: :ok
+  end
 
   @doc "See `c:thread_history/2`."
   @spec thread_history(String.t(), opts()) :: {:ok, [run_history()]} | {:error, term()}

@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-120/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-120/S2
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-120/S3
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-121/S1
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-121/S2
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-121/S3
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-122/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-122/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-123/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-123/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-124/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-124/S2
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-125/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-125/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-126/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-127/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-127/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops

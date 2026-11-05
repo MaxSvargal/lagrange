@@ -8,6 +8,7 @@ defmodule Lagrange.Accounts.MessengerLink do
   The token is stored only as its hash; the plain token is returned once in
   `offer`'s `__metadata__.token`.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,

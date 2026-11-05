@@ -6,6 +6,7 @@ defmodule Gatehouse.SourceRules do
   build the common rules: a match only some files may hold, a match a file
   must hold, a match no file may hold, over line, regex and AST matchers.
   """
+  @moduledoc tier: :extension
 
   @callback rules() :: [%{name: String.t(), check: (Path.t() -> [map()])}]
 

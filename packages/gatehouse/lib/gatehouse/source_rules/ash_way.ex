@@ -5,6 +5,7 @@ defmodule Gatehouse.SourceRules.AshWay do
   names the `lib:` globs scanned and the `seams:` file whose `raw_ecto` and
   `read_then_filter` rows permit a file.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.SourceRules
 

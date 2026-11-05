@@ -8,8 +8,8 @@ defmodule Ops.Gates.NoRootWalkTest do
 
   @bodies %{
     "called.ex" => ~S|def a(root), do: Path.wildcard(Path.join(root, "**/*.ex"))|,
-    "piped.ex" => ~S|def b(root), do: root \|> Path.join("**/*.exs") \|> Path.wildcard()|,
-    "scoped.ex" => ~S|def c(root), do: root \|> Path.join("lib/**/*.ex") \|> Path.wildcard()|
+    "piped.ex" => ~S{def b(root), do: root |> Path.join("**/*.exs") |> Path.wildcard()},
+    "scoped.ex" => ~S{def c(root), do: root |> Path.join("lib/**/*.ex") |> Path.wildcard()}
   }
 
   @tag scenario: "verification/FR-903/S1"

@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.Routing.Targets do
   the context configured under `config :lagrange_hosting, Lagrange.Hosting.Routing.Targets,
   implementation:` (`platform/FR-012`).
   """
+  @moduledoc tier: :extension
 
   @typedoc "An environment's id, as Routing stores it."
   @type environment_id :: String.t()

@@ -6,6 +6,7 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
   and no file is left under its `contract/` directory (`testing/FR-080`). A row whose live test git records
   as renamed is repaired by `Gatehouse.OpenSpec.PromotedPointers.fix/2`.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

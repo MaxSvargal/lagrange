@@ -25,7 +25,7 @@ defmodule LagrangeTestKitWeb.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]
@@ -58,6 +58,8 @@ defmodule LagrangeTestKitWeb.MixProject do
        path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
       {:lagrange_storage,
        path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
+      {:lagrange_web_kit,
+       path: "../lagrange_web_kit", env: Mix.env(), only: :test, optional: true},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_live_view, "~> 1.2"},
       {:lazy_html, ">= 0.1.0"},

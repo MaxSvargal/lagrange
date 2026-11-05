@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Publish.Walker do
   belongs to the layer above. Named at `config :lagrange_hosting, Lagrange.Hosting.Publish,
   walker: Module`.
   """
+  @moduledoc tier: :extension
 
   @doc "Starts the walk of the deployment `snapshot` names."
   @callback start(snapshot :: map(), scope :: term()) :: :ok | {:error, term()}

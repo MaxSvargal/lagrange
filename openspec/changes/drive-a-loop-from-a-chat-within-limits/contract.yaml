@@ -1,0 +1,72 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-008/S1
+    test: test/lagrange/loop/detach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-008/S2
+    test: test/lagrange/loop/detach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-009/S1
+    test: test/lagrange/loop/mcp_server_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-009/S2
+    test: test/lagrange/loop/mcp_server_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-010/S1
+    test: test/lagrange/loop/on_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-010/S2
+    test: test/lagrange/loop/on_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-011/S1
+    test: test/lagrange/loop/pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-011/S2
+    test: test/lagrange/loop/pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-011/S3
+    test: test/lagrange/loop/pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-011/S4
+    test: test/lagrange/loop/pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-012/S1
+    test: test/lagrange/loop/limits_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-012/S3
+    test: test/lagrange/loop/limits_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S1
+    test: test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S2
+    test: test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S3
+    test: test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-014/S1
+    test: test/lagrange/loop/dispatchers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-014/S2
+    test: test/lagrange/loop/dispatchers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-037/S1
+    test: test/lagrange/loop/inbox_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-037/S2
+    test: test/lagrange/loop/inbox_test.exs
+    app: lagrange_loop
+  - id: model-access/FR-066/S1
+    test: test/lagrange/model_access/cli/usage_limit_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-066/S2
+    test: test/lagrange/model_access/cli/usage_limit_test.exs
+    app: lagrange_model_access

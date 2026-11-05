@@ -4,6 +4,8 @@
 - [x] 1.2 Add `Lagrange.Engine.Changes.ReplaceNul` to `RunEvent.emit` and the manifest action; verify `engine/FR-550/S1`, `S2` and the property `S3`; oracle: on `main` S1 fails with Postgres `22P05`.
 
 - [x] 1.3 Send `RunFeed.start/3`'s catch-up events through `deliver/2`; verify `web-shell/FR-412/S1`–`S3` with a run that writes between the read and the subscription; oracle: on `main` S1's `handle_feed/2` never receives events 8 and 9.
+  Order (design D7): lands before `split-the-core-from-the-agent-studio` task 3.1 moves `RunFeed`. If that move has landed, stop, write an SCR moving `web-shell/FR-412` to Axonn's tree, and go on with the other tasks.
+- [ ] 1.4 Before `split-the-core-from-the-agent-studio` task 1.3 writes its REMOVED deltas, confirm that `ops/moved.tsv` lists `test/lagrange_web/shell/live/run_feed_catch_up_test.exs` beside `run_feed.ex` and that `web-shell/FR-412` is among the REMOVED requirements; verify `openspec validate split-the-core-from-the-agent-studio --strict` and that `mix openspec.check` names no scenario of FR-412 as held by a missing file; oracle: a move list without the test leaves FR-412 held by a file that no longer exists, which `mix openspec.check` reports.
 
 ## 2. Alerts resolve by declaration
 

@@ -3,6 +3,7 @@ defmodule Lagrange.Engine.Feed do
   A run's live projection, folded from its events in `seq` order
   (`agents/FR-460`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Feed.Gate
   alias Lagrange.Engine.Feed.Stage

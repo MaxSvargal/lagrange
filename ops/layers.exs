@@ -39,6 +39,10 @@
       {[Lagrange.Engine, Lagrange.Platform.TestRepo],
        "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
          "kernel sits below the packages that define them"},
+    "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex" =>
+      {[Lagrange.Engine, Lagrange.Engine.Port.AgentRuns],
+       "an upgrader's table of the run-signal call a product spells and the facade it " <>
+         "moves to (`engine/FR-547`); nothing calls these, and the kernel sits below the engine"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
       {[
          Lagrange.Engine,
@@ -67,7 +71,6 @@
       "packages/lagrange_resource/",
       "packages/live_optimistic/",
       "packages/lagrange_site/",
-      "packages/lagrange_fonts/",
       "packages/lagrange_browser/",
       "packages/lagrange_canvas/",
       "packages/lagrange_payments/",

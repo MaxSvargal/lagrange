@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Invariants do
   that raises cannot undo the transition it was checking (`S3`); the next
   sweep checks the phase again.
   """
+  @moduledoc tier: :public
 
   require Logger
 

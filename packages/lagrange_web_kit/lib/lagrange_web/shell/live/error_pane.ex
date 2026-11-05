@@ -15,6 +15,7 @@ defmodule LagrangeWeb.Shell.Live.ErrorPane do
   page: the `report:` function given to `init/2` takes the scope and one
   entry, and drops and logs what it cannot store.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
 
   @bucket 20

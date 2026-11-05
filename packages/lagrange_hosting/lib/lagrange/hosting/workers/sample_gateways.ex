@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
   (`deployment/FR-035`, `sandbox/FR-287`). A gateway or sandbox that cannot be
   read this round is skipped and logged.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 1, unique: [period: 120]
 
   require Ash.Query

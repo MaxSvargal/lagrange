@@ -13,6 +13,7 @@ defmodule Lagrange.ModelAccess do
   `tenant_ref` is an opaque string, not a foreign key, so the row outlives
   the tenant.
   """
+  @moduledoc tier: :public
 
   use Lagrange.Domain,
     boundary: [check: [in: false, out: false]]

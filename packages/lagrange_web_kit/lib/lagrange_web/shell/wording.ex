@@ -15,6 +15,7 @@ defmodule LagrangeWeb.Shell.Wording do
   to one component stays in that component, where the reader looking at the
   markup can see it.
   """
+  @moduledoc tier: :public
 
   @doc """
   An identifier as a person reads it: underscores become spaces.

@@ -3,6 +3,7 @@ defmodule Lagrange.Observability.WallRecorder do
   Writes a recorded violation as an `Lagrange.Verification.Violation`, and one
   inside a run as a `:verification` wall on it (`verification/FR-005`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Verification.Recorder
 
   @codes %{

@@ -12,6 +12,7 @@ defmodule Lagrange.Hosting.TenantLifecycle do
   already passed the plan action's policy, and a scoped read would miss
   environments the actor is not a member of.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle
 
   require Ash.Query

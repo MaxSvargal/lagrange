@@ -132,7 +132,7 @@ defmodule Gatehouse.StepRun do
       line: finding.line,
       message: finding.message,
       fix: Gates.fix_text(step.fix),
-      blocks: Check.blocking?(check) or finding.blocking
+      blocks: Finding.blocks?(finding, Check.blocking?(check))
     }
   end
 
@@ -162,9 +162,8 @@ defmodule Gatehouse.StepRun do
     end
   end
 
-  defp print("json", step, rows) do
-    Mix.shell().info(JSON.encode!(%{step: step.name, status: status(rows), findings: rows}))
-  end
+  defp print("json", step, rows),
+    do: IO.puts(JSON.encode!(%{step: step.name, status: status(rows), findings: rows}))
 
   defp print("text", step, rows) do
     lines =

@@ -13,6 +13,7 @@ defmodule LagrangeSite.Html do
 
   The first match wins in both, and a missing attribute is `nil`.
   """
+  @moduledoc tier: :public
 
   @type attrs :: [{String.t(), term()}]
 

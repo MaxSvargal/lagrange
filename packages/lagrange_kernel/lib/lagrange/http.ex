@@ -6,6 +6,7 @@ defmodule Lagrange.Http do
   body is capped, the wait is capped, nothing is retried, and a failure names
   its kind.
   """
+  @moduledoc tier: :public
 
   require Logger
 

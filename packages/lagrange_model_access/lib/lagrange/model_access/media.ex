@@ -13,6 +13,7 @@ defmodule Lagrange.ModelAccess.Media do
     * `:latency` -- seconds before an open job is polled (default 120);
     * `:objects` -- options for `Lagrange.Storage.Objects` when no caller gives them.
   """
+  @moduledoc tier: :public
 
   require Logger
 

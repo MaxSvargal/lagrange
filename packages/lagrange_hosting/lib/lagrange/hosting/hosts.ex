@@ -7,6 +7,7 @@ defmodule Lagrange.Hosting.Hosts do
   declared into grants. `revoke/3` removes a grant and remembers the host as
   revoked, so it is not granted again on request.
   """
+  @moduledoc tier: :public
 
   require Logger
 

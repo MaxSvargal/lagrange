@@ -5,6 +5,7 @@ defmodule LagrangeGen.Lists do
   view, the `<Web>.Lists` controls that keep them in the address, and the
   generated test of an entity's search and pages.
   """
+  @moduledoc tier: :public
 
   alias LagrangeGen.Plan
 

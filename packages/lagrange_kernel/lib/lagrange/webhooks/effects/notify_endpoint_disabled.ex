@@ -2,10 +2,12 @@ defmodule Lagrange.Webhooks.Effects.NotifyEndpointDisabled do
   @moduledoc "Mails a tenant's members that an endpoint was disabled (`webhooks/FR-003`)."
   @moduledoc tier: :internal
   @behaviour Lagrange.Resource.Effect
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   import Swoosh.Email
 
   alias Lagrange.Accounts.IdentityMail
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.MailLayout
   alias Lagrange.Accounts.Notification.Mail
 
@@ -27,33 +29,32 @@ defmodule Lagrange.Webhooks.Effects.NotifyEndpointDisabled do
 
   defp mail(user, endpoint) do
     locale = user.locale
-    subject = subject(locale)
+
+    {subject, body} =
+      Gettext.with_locale(Atom.to_string(locale || Locale.default()), fn ->
+        {subject(), body(endpoint)}
+      end)
 
     new()
     |> to(to_string(user.email))
     |> subject(subject)
-    |> Mail.frame(locale, subject, body(locale, endpoint))
+    |> Mail.frame(locale, subject, body)
     |> IdentityMail.deliver_later()
   end
 
-  defp subject(:ru), do: "Адрес вебхука отключён"
-  defp subject(_en), do: "A webhook endpoint was disabled"
+  defp subject, do: dgettext("mail", "A webhook endpoint was disabled")
 
-  defp body(:ru, endpoint) do
-    """
-    <p>Доставки на <strong>#{MailLayout.escape(endpoint.url)}</strong> не удались
-    #{endpoint.failure_count} раз подряд, поэтому адрес отключён.</p>
-    <p>Пропущенные доставки сохранены. Включите адрес, когда он снова начнёт
-    отвечать, и повторите нужные доставки.</p>
-    """
-  end
-
-  defp body(_en, endpoint) do
-    """
-    <p>Deliveries to <strong>#{MailLayout.escape(endpoint.url)}</strong> failed
-    #{endpoint.failure_count} times in a row, so the endpoint was disabled.</p>
-    <p>The deliveries it missed are kept. Enable the endpoint once it answers,
-    and replay the ones you need.</p>
-    """
+  defp body(endpoint) do
+    dgettext(
+      "mail",
+      """
+      <p>Deliveries to <strong>%{url}</strong> failed
+      %{count} times in a row, so the endpoint was disabled.</p>
+      <p>The deliveries it missed are kept. Enable the endpoint once it answers,
+      and replay the ones you need.</p>
+      """,
+      url: MailLayout.escape(endpoint.url),
+      count: endpoint.failure_count
+    )
   end
 end

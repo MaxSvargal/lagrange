@@ -11,6 +11,7 @@ defmodule Mix.Tasks.Lagrange.Maintain do
       mix lagrange.maintain
       mix lagrange.maintain --json   # the summary as one JSON object
   """
+  @moduledoc tier: :public
 
   use Mix.Task
 

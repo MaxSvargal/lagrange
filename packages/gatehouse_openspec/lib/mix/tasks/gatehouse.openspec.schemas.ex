@@ -4,7 +4,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Schemas do
   @moduledoc """
   Links `openspec/schemas` under the `.gatehouse.exs` root to
   `Gatehouse.OpenSpec.Schemas.dir/0`, so the OpenSpec CLI finds the
-  workflow schemas of the dependency this repository resolved.
+  workflow schemas of the dependency this repository resolved. When
+  `openspec/schemas` is a directory of the product's own schemas, each
+  shipped schema it lacks is linked inside it instead.
 
       mix gatehouse.openspec.schemas
   """
@@ -14,7 +16,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Schemas do
   def run(_args) do
     case Gatehouse.OpenSpec.Schemas.link(Gatehouse.Config.root()) do
       {:error, reason} -> Mix.raise(reason)
-      :ok -> Mix.shell().info("openspec/schemas -> #{Gatehouse.OpenSpec.Schemas.dir()}")
+      :ok -> Mix.shell().info("openspec/schemas: linked #{Gatehouse.OpenSpec.Schemas.dir()}")
       :unchanged -> :ok
     end
   end

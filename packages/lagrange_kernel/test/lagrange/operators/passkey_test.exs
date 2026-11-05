@@ -40,7 +40,7 @@ defmodule Lagrange.Operators.PasskeyTest do
     Operators.register_operator_passkey(challenge.id, response, actor: operator)
   end
 
-  defp sign_in(authenticator, opts \\ [], bound \\ & &1) do
+  defp sign_in(authenticator, opts, bound \\ & &1) do
     {:ok, challenge} = Challenges.issue(PasskeyChallenge, :sign_in)
     response = SoftAuthenticator.assertion(authenticator, challenge.challenge, @admin ++ opts)
 

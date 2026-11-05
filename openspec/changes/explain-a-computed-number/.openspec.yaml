@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-04
+status: approved
+level: platform
+depends_on: [ship-conformance-kits-with-dsl-packages]
+blast_radius: contained
+autonomy: attended

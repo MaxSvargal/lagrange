@@ -8,6 +8,7 @@ defmodule Lagrange.Engine.RunFactsMove do
   runs against resources that no longer declare them; a column already
   dropped has nothing to move.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

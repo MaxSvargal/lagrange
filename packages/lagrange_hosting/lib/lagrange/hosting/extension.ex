@@ -3,6 +3,7 @@ defmodule Lagrange.Hosting.Extension do
   Hosting generated applications as a product registers it (`platform/FR-034`):
   `{Lagrange.Hosting.Extension, product: MyProduct.HostingPort}`.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Extension
 
   alias Lagrange.Hosting

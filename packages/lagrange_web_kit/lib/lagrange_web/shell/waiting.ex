@@ -35,6 +35,7 @@ defmodule LagrangeWeb.Shell.Waiting do
   The animation classes are the stylesheet's business, so the slot, line,
   label and dots each carry a `data-part` for selectors.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

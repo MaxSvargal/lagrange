@@ -18,7 +18,7 @@ defmodule Lagrange.Accounts.InvitationEffectAtomicityTest do
     def record(_entry), do: {:error, :outbox_refused}
 
     @impl true
-    def recorded?(effect, key), do: Lagrange.Outbox.recorded?(effect, key)
+    def recorded?(effect, key, tenant_id), do: Lagrange.Outbox.recorded?(effect, key, tenant_id)
 
     @impl true
     def run_due, do: :ok

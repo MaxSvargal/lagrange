@@ -41,6 +41,7 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   restores it at the next start. `{:confirming, hostname}` entries are left
   to the probe that removes them.
   """
+  @moduledoc tier: :public
   use GenServer
 
   require Logger

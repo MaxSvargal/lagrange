@@ -8,6 +8,7 @@ defmodule Gatehouse.SourceCache do
   same module and name under an older module hash (`verification/FR-902`); a
   file unread for a week is removed.
   """
+  @moduledoc tier: :public
 
   @table __MODULE__
   @unread_s 7 * 24 * 3600

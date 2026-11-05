@@ -9,6 +9,7 @@ defmodule Lagrange.Accounts.Notification.Telegram do
   bot_token:, bot_username:, webhook_secret:, operator_chat_id:`; a release without a bot token
   has no Telegram channel.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Accounts.Notification.Channel
 
   require Logger

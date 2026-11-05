@@ -11,6 +11,7 @@ defmodule LagrangeTestKit do
   like a tier no registry declares, and runs the shared start-up. A step
   whose module the suite does not load is skipped.
   """
+  @moduledoc tier: :public
 
   alias LagrangeTestKit.{Database, Tiers}
 
@@ -228,6 +229,7 @@ defmodule LagrangeTestKit do
         )
 
     formatters = [ExUnit.CLIFormatter | List.wrap(watchdog || [])]
+    preload()
 
     ExUnit.start(
       Keyword.merge(
@@ -292,6 +294,22 @@ defmodule LagrangeTestKit do
         start_repos?: false
       )
     )
+  end
+
+  # ⚠️ The node has one code server. A module first called inside a test is
+  # loaded through it, queued behind every other test's first calls; on a
+  # loaded machine that queue outlasted the 60 s test timeout. Loading every
+  # module of the suite's applications up front, in parallel, costs seconds
+  # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+  defp preload do
+    modules =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          module <- Application.spec(app, :modules) || [],
+          do: module
+
+    # A module that cannot load fails where a test calls it, as it would without this.
+    _loaded = Code.ensure_all_loaded(modules)
+    :ok
   end
 
   # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.

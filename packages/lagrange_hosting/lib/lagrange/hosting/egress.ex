@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.Egress do
   change exactly then, so they live in their own rows and are composed at
   every start (`Lagrange.Hosting.Provision.provision_compute/3`).
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

@@ -12,6 +12,7 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.State) do
     the function takes the context built so far and the option. A package
     adds names the same way under its `lagrange_given` app env.
     """
+    @moduledoc tier: :public
 
     alias Lagrange.Platform.TestSupport.Generators
 

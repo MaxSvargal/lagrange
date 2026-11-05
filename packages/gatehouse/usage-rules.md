@@ -18,6 +18,20 @@
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
   gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
+- One `gatehouse.run` reports every failure with its fix
+  (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
+  step whose prerequisite failed is skipped by name, and the run ends with a
+  table of steps, results, seconds and fixes. A message names the file and
+  line to edit.
+- A step marked `diff` reads the changed files (`Gatehouse.ChangedFiles`,
+  narrowed by its `paths:` globs) and runs whole when the diff cannot be
+  read. `prepush` runs every step whole and skips one that passed on the same
+  tree or whose scope ignores the differences (`verification/FR-069`,
+  `_build/prepush.passed`).
+- The `bookkeeping` merge driver merges `*.ceiling` and baseline `*.tsv` rows
+  by key (`verification/FR-050`, `FR-051`): a ceiling row both sides changed
+  adds if a count (ours + theirs - base), else takes each field's lower; a
+  baseline row conflicts, its marker naming the re-measure command.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
@@ -27,6 +41,11 @@
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- A lane table may split an app into partitions and give `:machine_global`
+  lanes of its own; a selected test file under no lane fails the step. Up to
+  ten failed tests of a red lane rerun alone, flaky if they pass. Seed repeats
+  take the files a push changed; `load-sensitive:` marks one that passed
+  alone under its seed and fails nothing (`testing/FR-079`).
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
@@ -41,6 +60,10 @@
   them.
   Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
   answers with the project dirs to check; the default planner checks them all.
+- `:prompt_names` (`mix gatehouse.prompt_names` alone) fails when a
+  shipped prompt, usage rule or installer text names a mix task the
+  workspace does not define or a repository path that does not exist. A
+  person adds an exception under `prompt_names: [allow: [{name, reason}]]`.
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
@@ -83,7 +106,9 @@
   `Gatehouse.Tier.framework/1` (each framework module's tier),
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
-  on `openspec/internal-framework-references.ceiling`.
+  on `openspec/internal-framework-references.ceiling`. A module is public
+  or extension only by `@moduledoc tier: :public` or `tier: :extension`;
+  `mix gatehouse.tier --surface` prints them by package.
 - `mix gatehouse.connection --ceiling <file>` holds the framework keys a
   product's config files set under a committed count. A framework key is a
   root key of a `config` call on an app that holds an `api.snapshot`, or a key

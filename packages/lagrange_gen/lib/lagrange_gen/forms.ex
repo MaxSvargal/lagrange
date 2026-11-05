@@ -7,6 +7,7 @@ defmodule LagrangeGen.Forms do
   lists them under the form, so what was saved is seen, each linking to its
   record page when its entity has one.
   """
+  @moduledoc tier: :public
 
   def call(web, operation, listed? \\ true)
 

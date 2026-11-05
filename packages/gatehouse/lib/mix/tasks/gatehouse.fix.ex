@@ -14,15 +14,6 @@ defmodule Mix.Tasks.Gatehouse.Fix do
   use Mix.Task
 
   @impl Mix.Task
-  def run(args) do
-    case Gatehouse.Gates.fix_env(Mix.Project.get(), Mix.env()) do
-      nil ->
-        Gatehouse.Gates.fix(args)
-
-      env ->
-        command = Enum.join(["mix gatehouse.fix" | args], " ")
-        status = Mix.shell().cmd(command, env: [{"MIX_ENV", to_string(env)}])
-        if status != 0, do: exit({:shutdown, status})
-    end
-  end
+  def run(args),
+    do: Gatehouse.Gates.in_gate_env("gatehouse.fix", args, fn -> Gatehouse.Gates.fix(args) end)
 end

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.start/1` loads every module of the loaded applications before `ExUnit.start/1`, so no test waits on the code server for a first load under load.
+- The committing tests' cleanup waits on a locked row without the repo's query deadline, bounded by the test's own timeout.
+- The generic tier `:benchmark` holds a test that asserts a wall-clock bound; it is off unless `LAGRANGE_BENCHMARK=1`.
 - The watchdog names what each open module is doing instead of what last started, so a finished test is no longer named as the hang (`testing/FR-922`).
 - A whole `:exclusive` claim on a `{:machine, _}` share is refused and names the share: as the module loads under `use LagrangeTestKit.Shares` or a case template's default `using`, and at the claim for every other path. A numeric claim stands (`testing/FR-937`).
 - `LagrangeTestKit.migration_paths/0` includes the standalone migration only for a product whose project resource is the standalone one, so a host product's suite no longer fails with 42P07 on `hosting_projects` (`testing/FR-920`).
@@ -20,6 +23,12 @@
   (`LagrangeTestKit.Bucket.connection/2`, `platform/FR-079`).
 
 ### Breaking
+
+- `lagrange_test_kit/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
 
 - `services.env` keys are `LAGRANGE_<pin>`; `AXONN_<pin>` is read until
   2026-12-31 with one line naming the new key (`deployment/FR-099`).

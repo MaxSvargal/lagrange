@@ -7,6 +7,7 @@ defmodule LagrangeAdminWeb.Links do
   `render`. A tenant shows as the first eight characters of its id, with the
   whole id in its title.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use LagrangeAdminWeb, :verified_routes
 

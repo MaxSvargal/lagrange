@@ -1,0 +1,74 @@
+# Lane mode
+
+Use it only while no `lagrange-loop` MCP server is connected and
+`Mix.Tasks.Lagrange.Loop` does not load in the product; once the loop
+loads, run `mix lagrange.loop` instead. Lane mode emulates the runner:
+you start lanes, review their hand-backs and land them leaving the
+records the runner leaves (`coding-loop/FR-145`), so switching to the
+runner changes nothing a reviewer reads. You never push.
+
+## Start lanes
+
+1. Startable changes: approved, every `depends_on` archived or merged into
+   the local base, not already in a lane. Order by `priority:`, then the
+   roadmap's waves.
+2. Group by write set: the paths each task names, the test files its
+   contract maps, the apps. Changes whose write sets overlap run in one
+   lane, in order. Disjoint ones run side by side, up to the lanes the
+   settings allow.
+3. Each lane: a new worktree and branch from the local base
+   (`loop/CHANGE/lane-N`, N counting from 1 per change), one sub-agent,
+   the model the settings pin for the change's blast radius. Its prompt
+   is fields, not instructions, in this order:
+   - the skill invocation line, if the role has a skill;
+   - `role` (coder for a lane), `change`, the worktree path and branch;
+   - `tasks`: the task ids of this lane's batch;
+   - `budget`: `session_tokens`, the soft share point, turns;
+   - the stop rules, one line each: commit each task, stop at a stable
+     point at the soft share, end with the hand-back;
+   - the escalation rule: a question the files cannot answer goes into
+     the hand-back, never to a person directly;
+   - the tool list;
+   - the line "Follow `lagrange-lane-protocol`.";
+   - then the data: the brief, `mix gatehouse.brief --change CHANGE`
+     output; the previous hand-back when you resume; the reserved
+     requirement ids if it writes specs.
+   The rules (git, commits, gates, text, budget, hand-back format) live
+   in `lagrange-lane-protocol`; do not restate them in the prompt.
+4. While lanes run, do proactive work and ask the operator product
+   questions. Do not wait idle on a lane.
+
+## Review a hand-back
+
+Review and route each hand-back with the `lagrange-reviewer` skill: its
+deterministic checks first (committed work, trial merge and gates with
+`mix gatehouse.handback`, the verdict record, protected paths, task
+records, named apps), then the judgement against the specs, then its
+route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
+one question to the person for an escalation item, or land.
+
+A hand-back lands only when at least these hold: the lane's work is
+committed, the trial merge with the base and the whole-tree checks are
+green, every ticked task states its verify step and, for behaviour, its
+`Fault-injection:` and `Caught-by:` lines, and the change's ids are free
+of collisions (`mix gatehouse.openspec.ids`).
+
+Pass: land as `lagrange-reviewer/references/landing.md` says, step by
+step: the archive commit on the lane's branch, the rebase, the finish
+gate, one merge commit naming the change, the verdict record entry and
+the review note marked `"driver": "lane"`. Then run the proactive pass
+and remove the worktree. Never a plain merge of the lane branch.
+
+Fail: send the findings back to the same lane (resume the same
+sub-agent so it keeps its context); spawn a fresh lane only when the
+resume fails. A finding that is a product question goes to the operator.
+
+## Lane hygiene
+
+- One writer per branch. After a resume, check the branch head before
+  acting on a completion notice.
+- A lane near its context limit is resumed with a message, not replaced.
+- Keep lanes' draft ids apart: give each lane its own reserved range, or
+  let the trial merge renumber a draft's colliding ids.
+- Record every lane decision you made in the change's design or in your
+  commit message, not only in chat.

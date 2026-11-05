@@ -10,6 +10,7 @@ defmodule LagrangeWeb.Shell.Header do
   `phx-connected`, and uses `class="hidden"` rather than the `hidden`
   attribute, which Preflight's `!important` would keep hidden.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

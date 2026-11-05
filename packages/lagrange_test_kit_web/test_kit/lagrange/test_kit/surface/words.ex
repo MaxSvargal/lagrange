@@ -6,6 +6,7 @@ if Mix.env() == :test do
     line and each engine refusal, drawn through its renderer and checked to
     read in every shipped locale as a translation of its English text.
     """
+    @moduledoc tier: :public
 
     alias Lagrange.Engine.Pipelines
     alias Lagrange.Engine.Role

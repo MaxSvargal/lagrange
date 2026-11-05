@@ -19,6 +19,7 @@ defmodule LagrangeSite.Digest do
   out of the source, so a designer reading one is reading the reference, not
   a summary written about it.
   """
+  @moduledoc tier: :public
 
   # Past this many bytes of stylesheet a capture is carrying a vendor bundle,
   # not a design system a person wrote. Under it, verbatim wins.

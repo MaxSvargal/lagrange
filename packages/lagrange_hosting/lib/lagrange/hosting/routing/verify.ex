@@ -30,6 +30,7 @@ defmodule Lagrange.Hosting.Routing.Verify do
   Not on the handshake path: this is called from a worker.
   `Authorize.decide/1` reads persisted state and performs no resolution.
   """
+  @moduledoc tier: :public
   alias Lagrange.Hosting.Routing.DomainRegistration
   alias Lagrange.Verification.Resolver
 

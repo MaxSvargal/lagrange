@@ -5,6 +5,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
     tree: it advises and never fails its step (`verification/FR-066`,
     `testing/FR-054`).
     """
+    @moduledoc tier: :public
     @behaviour Gatehouse.Check
 
     alias LagrangeGen.TestHygiene

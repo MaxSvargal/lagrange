@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.DataStore.Connection do
   pool timeout, so a caller can tell "the server refused this" from "the
   server was slow".
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.DataStore
 

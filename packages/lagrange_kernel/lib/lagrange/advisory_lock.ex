@@ -32,6 +32,7 @@ defmodule Lagrange.AdvisoryLock do
   ⚠️ `:erlang.phash2/2` is stable across nodes and releases for a binary, so two
   nodes locking the same id compute the same key.
   """
+  @moduledoc tier: :public
 
   @typedoc "The caller's namespace and the id it locks."
   @type lock :: {integer(), String.t()}

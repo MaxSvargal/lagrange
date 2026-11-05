@@ -11,6 +11,7 @@ defmodule LagrangeWeb.Shell.SettingsCard do
   `unbuilt={unbuilt_control?(row.control)}`, never a section-level boolean, so
   marker and control share one closed tag set.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 

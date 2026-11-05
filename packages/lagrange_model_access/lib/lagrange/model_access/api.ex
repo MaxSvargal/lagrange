@@ -19,22 +19,27 @@ defmodule Lagrange.ModelAccess.Api do
     * `:api_key` -- the platform's key; a launch's `:api_key` (an
       organization's own) wins;
     * `:provider` -- an `Lagrange.ModelAccess.Api.Provider`, by default
-      `Lagrange.ModelAccess.Api.Provider.Anthropic`;
+      `Lagrange.ModelAccess.Api.Provider.Anthropic`. A launch's
+      `:api_provider` wins: a binding to the OpenAI-compatible adapter runs on
+      its module and its own key, never the platform's (`model-access/FR-065`);
     * `:req_options` -- passed to the provider.
 
   `Lagrange.ModelAccess.Cli.interrupt/1` interrupts it as it does the CLI.
   """
+  @moduledoc tier: :public
 
   @behaviour Lagrange.ModelAccess.Cli.Driver
 
   alias Lagrange.Engine.Prompt.Boundary
   alias Lagrange.Engine.Roles.Model.Harness.Wire
+  alias Lagrange.ModelAccess.Api.Provider.OpenAICompatible
   alias Lagrange.ModelAccess.Api.Tools
   alias Lagrange.ModelAccess.Backend
   alias Lagrange.ModelAccess.Catalog
   alias Lagrange.ModelAccess.Cli
   alias Lagrange.ModelAccess.Cli.Egress
   alias Lagrange.ModelAccess.Cli.Interruption
+  alias Lagrange.ModelAccess.Credentials
 
   @interrupt {Cli, :interrupt}
   @default_model "claude-sonnet-5-5"
@@ -56,14 +61,16 @@ defmodule Lagrange.ModelAccess.Api do
   """
   @impl true
   def invoke(prompt, %{storage_path: storage_path} = paths, opts) do
-    case key(opts) do
+    {provider, opts} = Keyword.pop_lazy(opts, :api_provider, &provider/0)
+
+    case key(provider, opts) do
       nil ->
         {:error, :unauthenticated}
 
       key ->
         Cli.exclusively(storage_path, fn ->
           File.mkdir_p!(storage_path)
-          loop(prompt, paths, key, opts)
+          loop(prompt, paths, {provider, key}, opts)
         end)
     end
   end
@@ -91,6 +98,9 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp key(opts), do: present(Keyword.get(opts, :api_key)) || present(config()[:api_key])
 
+  defp key(OpenAICompatible, _opts), do: Credentials.get("OPENAI_COMPATIBLE_API_KEY") || ""
+  defp key(_provider, opts), do: key(opts)
+
   defp present(value) when is_binary(value) and value != "", do: value
   defp present(_none), do: nil
 
@@ -98,7 +108,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp provider, do: Keyword.get(config(), :provider, Lagrange.ModelAccess.Api.Provider.Anthropic)
 
-  defp loop(prompt, paths, key, opts) do
+  defp loop(prompt, paths, {provider, key}, opts) do
     token = Keyword.get(opts, :tool_grant)
     tools = Tools.definitions(opts, token)
     system = system(opts)
@@ -106,6 +116,7 @@ defmodule Lagrange.ModelAccess.Api do
     {session_id, history} = session(paths.storage_path, opts)
 
     state = %{
+      provider: provider,
       key: key,
       model: Catalog.provider_id(model, :anthropic) || model,
       opts: opts,
@@ -131,11 +142,12 @@ defmodule Lagrange.ModelAccess.Api do
     init = %{
       "type" => "system",
       "subtype" => "init",
-      "apiKeySource" => "ANTHROPIC_API_KEY",
+      "apiKeySource" => key_source(provider),
       "model" => state.model,
       "session_id" => session_id,
       "tools" => Tools.names(tools),
       "axonn_backend" => "api",
+      "lagrange_provider" => provider_name(provider),
       "prompt_version" => prompt_version(system)
     }
 
@@ -145,6 +157,12 @@ defmodule Lagrange.ModelAccess.Api do
   after
     Cli.flush_interrupts()
   end
+
+  defp key_source(OpenAICompatible), do: "OPENAI_COMPATIBLE_API_KEY"
+  defp key_source(_provider), do: "ANTHROPIC_API_KEY"
+
+  defp provider_name(OpenAICompatible), do: "openai_compatible"
+  defp provider_name(_provider), do: "anthropic"
 
   defp turn(%{halt: reason} = state) when not is_nil(reason),
     do: finish(state, "error_during_execution", {:halted, reason})
@@ -161,7 +179,7 @@ defmodule Lagrange.ModelAccess.Api do
 
     call =
       background(fn ->
-        provider().messages(body,
+        state.provider.messages(body,
           key: state.key,
           on_event: on_event,
           req_options: Keyword.get(config(), :req_options, [])
@@ -186,7 +204,7 @@ defmodule Lagrange.ModelAccess.Api do
   end
 
   defp failed(%{turns: 0} = state, reason, %{id: nil}) do
-    if provider().unauthenticated?(reason),
+    if state.provider.unauthenticated?(reason),
       do: {:error, {:unauthenticated, reason}},
       else: finish(state, "error_during_execution", {:provider, reason})
   end
@@ -336,7 +354,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp replied(state, reply) do
     usage = Map.merge(%{cache_read_input_tokens: 0, cache_creation_input_tokens: 0}, reply.usage)
-    price = Catalog.price(reply.model || state.model, usage)
+    {priced, price} = Catalog.price(reply.model || state.model, usage)
     content = reply.content
 
     state
@@ -344,27 +362,29 @@ defmodule Lagrange.ModelAccess.Api do
       "type" => "assistant",
       "session_id" => state.session_id,
       "uuid" => uuid(),
-      "message" => %{
-        "id" => reply.id,
-        "role" => "assistant",
-        "model" => reply.model || state.model,
-        "content" => content,
-        "stop_reason" => reply.stop_reason,
-        "usage" => %{
-          "input_tokens" => usage.input_tokens,
-          "output_tokens" => usage.output_tokens,
-          "cache_read_input_tokens" => usage.cache_read_input_tokens,
-          "cache_creation_input_tokens" => usage.cache_creation_input_tokens
-        },
-        "cost_usd" => price && Decimal.to_float(price)
-      }
+      "message" =>
+        %{
+          "id" => reply.id,
+          "role" => "assistant",
+          "model" => reply.model || state.model,
+          "content" => content,
+          "stop_reason" => reply.stop_reason,
+          "usage" => %{
+            "input_tokens" => usage.input_tokens,
+            "output_tokens" => usage.output_tokens,
+            "cache_read_input_tokens" => usage.cache_read_input_tokens,
+            "cache_creation_input_tokens" => usage.cache_creation_input_tokens
+          },
+          "cost_usd" => Decimal.to_float(price)
+        }
+        |> estimated(priced)
     })
     |> Map.merge(%{
       turns: state.turns + 1,
       text: reply.text,
       stop_reason: reply.stop_reason,
       messages: state.messages ++ [%{"role" => "assistant", "content" => content}],
-      cost: Decimal.add(state.cost, price || Decimal.new(0)),
+      cost: Decimal.add(state.cost, price),
       usage: %{
         input: state.usage.input + usage.input_tokens,
         output: state.usage.output + usage.output_tokens,
@@ -374,6 +394,10 @@ defmodule Lagrange.ModelAccess.Api do
     })
     |> save()
   end
+
+  # `model-access/FR-070`: a price taken at the catalog's highest is a ceiling.
+  defp estimated(message, :estimated), do: Map.put(message, "cost_estimated", true)
+  defp estimated(message, :ok), do: message
 
   defp finish(state, subtype, failure) do
     usage = state.usage

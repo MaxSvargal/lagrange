@@ -1,0 +1,29 @@
+## 1. Session hook
+
+- [x] 1.1 Write `testing/FR-1003/S5`, `S6` and `S7` first in `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs`, reading the `mix` stub's log, which also records `MIX_ENV`. S5 and S7 are red on `main`, where every step runs with no env. Then add the stamp and the test env to `session-start.sh`. Verify S1, S2, S5, S6 and S7. Oracle: a stamp written before the steps pass makes S2's next session skip `deps.get`, so S2 opens a second session after the failure and expects `deps.get` in the log again.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- wrote the stamp before the steps ran
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "testing/FR-1003/S2 a failed deps.get starts the session and names it"
+- [x] 1.2 Write `testing/FR-1003/S4` with a stub `mix compile` that sleeps past a wait shortened by `GATEHOUSE_PREPARE_WAIT` for the test, red on `main`. Then add the background subshell, the log and the named step. Verify S4. Oracle: a hook that kills the background step when it stops waiting passes the context check and leaves no stamp, so S4 waits for the stamp.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- killed the background step and its children (`pkill -P "$pid"; kill "$pid"`) when the wait ended
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it"
+
+## 2. Lane worktrees
+
+- [x] 2.1 Write `ops/test/seed_builds_test.exs` cases for `testing/FR-1045/S2` and `S3` first, with fixture checkouts whose `deps/` differ from the lock and a stubbed `mix deps.get`. Red on `main`, where `prepare/2` touches no `deps/`. Then add the deps step to `Ops.Lanes.prepare/2`. Verify S2 and S3. Oracle: cloning every dependency from the main checkout, even present ones, passes S3 but overwrites a dependency the worktree fetched for a newer lock, so S2 gives the worktree a newer `deps/oban` than the main checkout's.
+  Fault-injection: ops/lib/lanes.ex -- clone_missing_deps/2 removed and re-cloned every dependency of the main checkout, present ones included
+  Caught-by: ops/test/seed_builds_test.exs -- "a worktree's deps reach its lock: the missing ones cloned, the stale ones fetched, its own kept"
+- [x] 2.2 Write `testing/FR-1045/S1` as a test that runs a real `mix deps.get` offline against a fixture lock naming `elixir_make` and a cloned `deps/`; verify it. Then, in a fresh lane worktree, run the `lagrange_hosting` lane and record the result here. Oracle: a run that reuses the main checkout's `_build` hides a missing dependency, so the lane runs with its own `_build`.
+  {no-behavior: a test of 2.1's preparation against a real `mix deps.get` and a recorded lane run; no new logic}
+  Note (2026-11-05): `ops/test/seed_builds_test.exs` "a real offline deps.get brings a fresh worktree's deps to a lock naming elixir_make" passes with `HEX_OFFLINE=1`. Lane run: a fresh detached worktree of this branch at 2ccdef38 with no `deps/` and an empty `_build`; `Ops.Lanes.prepare_deps/3` with `HEX_OFFLINE=1` cloned 132 dependencies from the main checkout and stamped the lock in 25 s; `Gatehouse.Tests.Lanes.run/3` on the `lagrange_hosting` lane with `Ops.Lanes` as its table compiled everything in that worktree, `muontrap` included (`CC muontrap.o`), and printed `lagrange_hosting: Result: 489 passed (11 properties, 478 tests), 7 excluded`, exit 0, 868 s in all. Neither log holds `the dependency is not available`.
+- [x] 2.3 Run `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs` in the prepared worktree and fix what fails; it was edited without being run.
+  {no-behavior: a recorded run; it passed, so nothing was fixed}
+  Note (2026-11-05): in the fresh worktree of 2.2, `MIX_ENV=test mix test test/lagrange/hosting/extension_test.exs` in `packages/lagrange_hosting` printed `Result: 11 passed`; the whole lane run of 2.2 holds it too.
+- [x] 2.4 Replace the hand-copy recipe for a lane worktree's `deps/` in `docs/agents/testing-runs.md` with the gates' preparation; keep the `_build` warning.
+  {no-behavior: a docs paragraph; no logic}
+  Note (2026-11-05): `docs/agents/testing-runs.md` held no `deps/` copy recipe on this branch or on `main` (`command grep -n deps` finds none); the paragraph that says lane `deps/` come from the gates' preparation is added above the kept `_build` warning.
+
+## 3. Gates
+
+- [x] 3.1 Run `mix precommit` and `openspec validate prepare-a-worktree-once-per-lock --strict`.
+  {no-behavior: gate runs; no logic}
+  Note (2026-11-05): after merging local `main` again (b76d18fb), `mix precommit` passes, and `openspec validate prepare-a-worktree-once-per-lock --strict` prints that the change is valid.

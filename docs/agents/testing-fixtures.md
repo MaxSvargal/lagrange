@@ -19,16 +19,15 @@ values; the owner drains or stops it at the end. A named store, `put_env` or FSE
   `async: true` (the mode and truncate are repo-global).
 * A `Process.sleep/1` read-to-write window outside the connection needs no tag.
 
-Identity attributes need globally unique values.
-
 **A heavy module shares by declaration, not `async: false`**
 (`testing/FR-027`). `@moduletag shares: [:docker_host]` holds a resource
 for the module (`name: n`, `name: :exclusive`); an `ExUnit.Case` module
-adds `use LagrangeTestKit.Shares`. Resources: `test/shares.exs`.
-Use `with_config/2`, never `put_env/3`. A `:machine_global` module left `async: false` carries `# Sync: name -- cause` (`testing/FR-028`). (unenforced)
+adds `use LagrangeTestKit.Shares`. Resources: `test/shares.exs`, which the
+package's `mix.exs` lists in `test_ignore_filters` (else the loader warns and
+the lane, compiled with `--warnings-as-errors`, fails).
 
 Wait with `listen/1` and `assert_event/3` (`LagrangeTestKit.Events`), not a
-poll (the `test.ceiling` `polls` row caps them). (unenforced)
+poll (the `test.ceiling` `polls` row caps them).
 
 A view's timed redraw goes through `LagrangeWeb.Shell.Redraw.schedule/3`: set
 `with_config(:lagrange_web_kit, redraw: :manual)`, wait with
@@ -37,15 +36,15 @@ a product's `RedrawTest.fire/2`; never `:sys.get_state` a view.
 (check: source_rules)
 
 Admin screens seed their state with `Generators.CaptureStates.capture_in/2`
-and `RunStates.run_in/2`. (unenforced)
+and `RunStates.run_in/2`.
 
 ## Build fixtures through `Generators`
 
-Build a test's rows through the generators:
+Build rows through the generators:
 `Lagrange.Platform.TestSupport.Generators.*` (`packages/lagrange_kernel`),
 `Lagrange.Engine.Test.Generators` and `Lagrange.Hosting.Test.Generators`. Each
 goes through the resource's real create action, takes overrides, and draws
-unique identities.
+globally unique identities.
 When none fits, add one to a generator module, not a `defp`. Call a create
 interface directly only as the subject.
 
@@ -81,14 +80,12 @@ cannot judge the resource, and write its test by hand.
 
 ## Composed generated apps
 
-Build a generated app once per module (`testing/FR-043`). `Lagrange.TestKit.GeneratedApp.hold_workspace!/3` in
-`setup_all` holds a workspace; `ws.probe.(edit)` probes an edited copy and
-restores it. A product's catalog has one composed app per run
-(its test support's `Composition.catalog!/0`).
-An item's contribution is checked in-process (`contribution/1`, `check/2`
-against its `declared/1` routes, resources and files); its own suite runs
-only when its sources changed since it last passed (`unpassed/0`). A new
-catalog item gets a `declared/1` entry.
+Build a generated app once per module (`testing/FR-043`):
+`Lagrange.TestKit.GeneratedApp.hold_workspace!/3` in `setup_all`;
+`ws.probe.(edit)` probes an edited copy and restores it. A product catalog
+item (`Composition.catalog!/0`) is checked in-process (`contribution/1`,
+`check/2` against its `declared/1` routes, resources and files); its suite
+runs only when its sources changed since it last passed (`unpassed/0`).
 
 ## Declared test state
 
@@ -112,12 +109,11 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
   [{Lagrange.ModelAccess.Credentials, Lagrange.ModelAccess.Credentials.None}])`,
   whatever the shell exports. (unenforced)
 
-`Ops.TestPutEnv` in `precommit` fails on `Application.put_env` or `put_all_env` in a touched
-test file of an app or package that reads `Lagrange.Config`, and on
-`System.put_env` or `System.delete_env` in a touched test file or support
-module. The only OS env writes left are the run's own setup
-(`test_helper.exs`, the product's test container task) and the serial tests of a config
-file read with `Config.Reader`. (check: test_put_env)
+`Ops.TestPutEnv` (`precommit`) fails `Application.put_env`/`put_all_env` in a
+touched test of a `Lagrange.Config` reader, and `System.put_env`/`delete_env`
+in a touched test or support file. Left: the run's own setup
+(`test_helper.exs`, a test container task) and serial tests of a
+`Config.Reader` file. (check: test_put_env)
 
 ## Races are derived
 
@@ -152,7 +148,6 @@ sweep at suite start as well as an `on_exit`.
   makes `git grep` report a pin nothing pins.
 * A web suite failure naming a new module each run is load; a module red
   alone is a real defect.
-* Test support for a pipeline step does what the step does.
 * A long-lived reader calls `Lagrange.Owner.adopt(carried, drain: module)`;
   the owner calls `module.drain(owner)` at the test's end, and stops what
   registered under it or carries it in `$callers`.

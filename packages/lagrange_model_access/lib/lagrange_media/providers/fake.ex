@@ -10,6 +10,7 @@ defmodule LagrangeMedia.Providers.Fake do
   (`request[:size]`, 1024 by default). Webhooks are signed with
   `opts[:secret]` as HMAC-SHA256 in `x-fake-signature`.
   """
+  @moduledoc tier: :public
 
   @behaviour LagrangeMedia.Provider
 

@@ -3,6 +3,7 @@ defmodule LagrangeApp.Naming do
   Every name an application derives, derived once, for the platform and the
   generators alike.
   """
+  @moduledoc tier: :public
 
   @irregular %{
     "person" => "people",

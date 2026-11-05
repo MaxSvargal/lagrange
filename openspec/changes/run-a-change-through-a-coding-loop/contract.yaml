@@ -1,0 +1,162 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-001/S1
+    test: test/lagrange/loop/worktree_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-001/S2
+    test: test/lagrange/loop/worktree_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-001/S3
+    test: test/lagrange/loop/worktree_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-002/S1
+    test: test/lagrange/loop/task_picker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-003/S1
+    test: test/lagrange/loop/gate_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-003/S2
+    test: test/lagrange/loop/gate_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-004/S1
+    test: test/lagrange/loop/repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-004/S2
+    test: test/lagrange/loop/repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-004/S3
+    test: test/lagrange/loop/repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-005/S1
+    test: test/lagrange/loop/change_request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-005/S2
+    test: test/lagrange/loop/change_request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-006/S1
+    test: test/lagrange/loop/outcome_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-007/S1
+    test: test/lagrange/loop/cli_tier_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-007/S2
+    test: test/lagrange/loop/cli_tier_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S1
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S2
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S1
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S2
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S1
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S2
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S3
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S4
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-034/S1
+    test: test/lagrange/loop/status_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-034/S2
+    test: test/lagrange/loop/status_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-002/S2
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-002/S3
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-002/S4
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-007/S3
+    test: test/lagrange/loop/cli_tier_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S3
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-022/S4
+    test: test/lagrange/loop/models_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S5
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S6
+    test: test/lagrange/loop/handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-034/S3
+    test: test/lagrange/loop/status_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-034/S4
+    test: test/lagrange/loop/status_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-034/S5
+    test: test/lagrange/loop/status_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S1
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S2
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S3
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S4
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S5
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-052/S1
+    test: test/lagrange/loop/session_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-052/S2
+    test: test/lagrange/loop/session_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-052/S3
+    test: test/lagrange/loop/session_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-052/S4
+    test: test/lagrange/loop/recorded_stream_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S1
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S2
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S3
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S4
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S5
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S6
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S7
+    test: test/lagrange/loop/recorded_stream_test.exs
+    app: lagrange_loop
