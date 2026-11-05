@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Run.Reads do
   @moduledoc """
   The run's reads, the indexes they scan, its aggregates and its calculation
-  (`agents/FR-542`).
+  (`engine/FR-435`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
