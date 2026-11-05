@@ -33,6 +33,9 @@ and behaviours, and the engine that runs them.
   `setting :threshold, :decimal, default: 0` or
   `choice :route, [:single, :two_level], default: :single`. A variant is a
   coded step a `branch` picks from the choice; never store an edge as data.
+- A tenant's values are written with `Lagrange.Engine.write_flow_settings/3`
+  under the flow's `settings policy:` check; a flow naming none is written
+  by operators only. Never pass settings as run input.
 - Hook modules must not read the pipeline at compile time: the verifiers
   load them.
 - Never delete a role, stage or artifact type that runs have recorded:

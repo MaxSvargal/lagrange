@@ -147,3 +147,17 @@ Settled here:
 - A third layer between code and tenant (a plan's allowed choices): not
   now. Nothing in RESHER needs it, and adding one later is one more
   operand in the resolve, not a new resource.
+
+## Settled while building
+
+- `Profiles.Changes.Version` read the newest version with no tenant, so on
+  a multitenant row its numbering query raised `TenantRequired`. It now
+  reads under the write's tenant; rows with no multitenancy (`Tier`,
+  `PlanCap`, `Layer`, `GoldenSet`) read as before. Task 2.2's oracle
+  ("keying on `flow` without the tenant") is therefore injected as the
+  numbering query bypassing multitenancy, which is the same fault.
+- A write for a flow that is not registered is refused by the flow's
+  policy check (it has no policy to ask), before its values are checked.
+- `FlowSettings.flow` is the flow's registered name, the run's `pipeline`;
+  a write naming the module is stored under the name.
+

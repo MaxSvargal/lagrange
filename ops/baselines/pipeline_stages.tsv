@@ -132,3 +132,7 @@ flow_no_moment	settlement
 flow_no_moment	nudge
 bound_park	park_tries
 bound_fail	fail_tries
+settings_approval	drafting
+settings_approval	route_pick
+settings_approval	two_level
+settings_approval	single

@@ -34,7 +34,12 @@ defmodule Lagrange.Engine.FlowSettings do
 
   policies do
     policy action_type(:read) do
+      forbid_unless({Lagrange.Engine.FlowSettings.Checks.FlowPolicy, read?: true})
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
+
+    policy action(:write) do
+      authorize_if(Lagrange.Engine.FlowSettings.Checks.FlowPolicy)
     end
   end
 
@@ -84,6 +89,19 @@ defmodule Lagrange.Engine.FlowSettings do
     read :read do
       primary?(true)
       description("Every version of the tenant's flow settings.")
+    end
+
+    create :write do
+      description("""
+      Writes the tenant's next settings for a flow: its values checked and
+      cast through the flow's schema, numbered one above the tenant's newest.
+      """)
+
+      accept([:flow, :values])
+
+      change(set_attribute(:author_id, actor(:id)))
+      change(Lagrange.Engine.FlowSettings.Changes.CastValues)
+      change({Lagrange.Engine.Profiles.Changes.Version, key: [:flow], content: [:values]})
     end
 
     read :current do

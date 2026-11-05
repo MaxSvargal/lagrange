@@ -8,7 +8,9 @@
 
 - [x] 2.1 Add `Lagrange.Engine.FlowSettings` with `tenant_id` multitenancy, `flow`, `values`, `version`, `author_id`, the `(tenant_id, flow, version)` identity, `:current` and `:history`, and its migration; verify with `mix ash.codegen --check`.
   Verified: `mix ash.codegen --check` on `Lagrange.Engine` exits 0 with `20261105090732_flow_settings`; its unique index is `(tenant_id, flow, version)`.
-- [ ] 2.2 Add `:write`, running `Profiles.Changes.Version` keyed on `flow`, casting `values` through the flow's schema and authorizing through the flow's `policy` check; verify `engine/FR-552/S1`; oracle: keying the version on `flow` without the tenant gives S1's company A version 2 when company B wrote first.
+- [x] 2.2 Add `:write`, running `Profiles.Changes.Version` keyed on `flow`, casting `values` through the flow's schema and authorizing through the flow's `policy` check; verify `engine/FR-552/S1`; oracle: keying the version on `flow` without the tenant gives S1's company A version 2 when company B wrote first.
+  Fault-injection: `Profiles.Changes.Version` numbered with its query bypassing multitenancy (`multitenancy: :bypass_all`), so the newest version is read across tenants.
+  Caught-by: `test/lagrange/engine/flow/tenant_settings_test.exs` S1 "a company sets a two-level approval over a threshold" (1 of 2 failed: company A's row was version 2 after company C wrote first).
 - [ ] 2.3 Refuse an unknown key, a wrong type and a value outside a choice with one field error per key; verify `engine/FR-552/S2`; oracle: dropping unknown keys silently stores S2's row as a new version without `treshold`.
 
 ## 3. Pinning

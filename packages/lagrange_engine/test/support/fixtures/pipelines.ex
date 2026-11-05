@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.Flows.PlainFive,
       Lagrange.Engine.Test.Flows.Act,
       Lagrange.Engine.Test.Flows.Branches,
+      Lagrange.Engine.Test.SettingsFlows.Approval,
       Lagrange.Engine.Test.Flows.Child,
       Lagrange.Engine.Test.Flows.Parent,
       Lagrange.Engine.Test.Flows.DetachedParent,

@@ -58,6 +58,7 @@ defmodule Lagrange.Engine do
     end
 
     resource Lagrange.Engine.FlowSettings do
+      define(:write_flow_settings, action: :write, args: [:flow, :values])
       define(:current_flow_settings, action: :current, args: [:flow])
       define(:flow_settings_history, action: :history, args: [:flow])
     end
