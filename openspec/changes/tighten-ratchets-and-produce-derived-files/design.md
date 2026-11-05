@@ -9,29 +9,61 @@ a derived file or a ratchet row.
 
 ## Decisions
 
-### D1. Writers run before the commit, scoped by the staged diff
+### D1. Writers run within a time cap, the rest in the background
 
-The `PreToolUse` commit hook runs `mix gatehouse.fix --staged`: the fix
-of each step whose `paths:` match the staged files and whose fix is a
-writer (`{:run, command}` with `--write`). It stages the writers' output.
-A writer is fast and needs at most a compile, which the background gate
-then reuses. Alternative: fix after the commit with an amend (rejected:
-amending under the agent rewrites a commit it already reported).
+`PreToolUse` is reserved for checks that take milliseconds or a few
+seconds (`hand-back-a-lane-after-a-trial-merge` D1 keeps only the
+guards there). So the commit hook runs `mix gatehouse.fix --staged
+--cap 3s`: the fix of each step whose `paths:` match the staged files
+and whose fix is a writer (`{:run, command}` with `--write`), cheapest
+first, and stages their output, stopping at the cap. A writer that
+needs no compile (`mix format` on the staged files) fits; the cap is
+`MEASURED` in task 2.2 and recorded in `docs/agents/measurements.md`.
 
-### D2. Lowering on green, staged not committed
+The writers that do not fit (the api snapshot, the DSL cheat sheets,
+gettext, which need a compile) run first in the background gate run
+(`hand-back-a-lane-after-a-trial-merge` D1), before its steps, on the
+compile the run makes anyway. When a writer changes a file, the run
+judges the tree with the writer's output, records its verdict with a
+`derived:` list naming the files, and leaves them in the working tree;
+the next commit or the hand-back carries them, and the hand-back
+refuses uncommitted work as it does any other. A derived difference is
+therefore never a red verdict. When the loop drives (`GATEHOUSE_LOOP`
+set), no background run starts, and the loop's own check runs the
+writers through `mix gatehouse.fix` before it judges. Alternative: fix
+after the commit with an amend (rejected: amending under the agent
+rewrites a commit it already reported).
 
-After a green background run (`hand-back-a-lane-after-a-trial-merge` D1),
-`Gatehouse.Bookkeeping.lower_all/1` writes lowered rows and removes stale
-debt rows, and stages them. The next commit carries them; the hand-back
-refuses unstaged ratchet edits like any other. A red run writes nothing,
-so a row never falls on a broken measure.
+### D2. Lowering on green, in a commit of its own
+
+After a green background run, `Gatehouse.Bookkeeping.lower_all/1`
+writes lowered rows and removes stale debt rows, and commits them in a
+commit of their own, `Lower ratchet rows`, holding nothing else and
+naming each row. It never stages them for a lane's next commit, so a
+lowered row never mixes with the lane's work and a revert of either
+leaves the other. It writes nothing when the working tree holds any
+other change, and nothing while the coding loop drives the session
+(`GATEHOUSE_LOOP` set), because the loop needs a clean tip to rebase
+and land; the next green run in a person's session, or `mix
+gatehouse.lower --commit` by hand, lowers them then. A red run writes
+nothing, so a row never falls on a broken measure.
 
 ### D3. Tables in the build directory
 
 `Gatehouse.Table` and `Gatehouse.Codemap` write to `_build/docs/` and
 `mix gatehouse.brief --gates` and `--codemap` print them. The docs keep
-the prose and a line naming the command. `make-the-gates-agree`'s
-generated-file table loses the two rows.
+the prose and a line naming the command.
+
+This changes the living `testing/FR-301`, which has the gate compare a
+committed codemap table with a fresh generation: with no committed
+table there is nothing to be stale, so the requirement is modified to
+produce the table on demand. It also reconciles with
+`make-the-gates-agree` task 2.3, which moves the codemap check into the
+`generated` step's rows: this change, landing after it, removes the
+codemap row from `.gatehouse.exs` `generated:` and drops the committed
+gate table's comparison from `mix gates.check --write`, leaving the
+`generated` step with `prewarm_lock` and the other files that stay
+committed.
 
 ## Reuse record
 
@@ -48,11 +80,15 @@ generated-file table loses the two rows.
 - `testing/FR-1037` and `FR-1038`: hook and bookkeeping tests with
   fixture repositories.
 - `testing/FR-1039`: the doc rule refusing a committed marker.
+- `testing/FR-301`, modified: the codemap brief test.
 
 ## Risks / Trade-offs
 
 - [A slow writer at commit] only writers whose inputs the diff touches
-  run; the api snapshot needs a compile the agent already did.
+  run, under a stated cap; the rest run in the background on the
+  compile the gate makes anyway.
+- [A lowered row lost to a revert] lowered rows travel in their own
+  commit, so reverting a lane commit keeps them and the reverse.
 - [Agents read the tables in docs] the codemap prose names the brief
   command, and the lane brief prints both.
 

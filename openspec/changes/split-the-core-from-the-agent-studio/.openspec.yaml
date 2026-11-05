@@ -2,5 +2,5 @@ schema: lagrange
 created: 2026-11-05
 status: draft
 level: structure
-depends_on: [split-the-flow-runtime-from-agent-words, state-the-public-surface]
+depends_on: [split-the-flow-runtime-from-agent-words, state-the-public-surface, remove-confusing-names, point-every-package-edge-downward]
 blast_radius: coupled

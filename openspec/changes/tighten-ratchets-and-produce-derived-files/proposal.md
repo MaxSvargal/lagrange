@@ -28,13 +28,18 @@ or a module rewrites them, and the merges conflict.
 ## What Changes
 
 - **The commit runs the writers.** Before a commit is made, each
-  regenerating step whose inputs the diff touches (format, gettext, the
-  api snapshot, the DSL cheat sheets, the codemap) runs its writer and
-  its output is staged into the same commit.
+  regenerating step whose inputs the diff touches runs its writer and
+  its output is staged into the same commit, within a stated time cap
+  (format fits). Writers that need a compile (gettext, the api snapshot,
+  the DSL cheat sheets) run first in the background gate run; their
+  output is listed in the verdict and carried by the next commit or the
+  hand-back, never turned into a red verdict.
 - **A green run lowers its rows.** When every gate passes, each limit
   row above its measure is lowered to the measure plus its kind's
   headroom, and each debt row that no longer matches anything is
-  removed, both staged into the next commit with a line naming them.
+  removed, in a commit of their own that holds nothing else, never
+  mixed into a lane's commit and never while the coding loop needs a
+  clean tip.
 - **Derived tables are not committed.** The gate table and the codemap
   tables are produced into `_build/docs/` and printed by
   `mix gatehouse.brief`; the committed docs keep their prose and point
@@ -68,7 +73,9 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1037` to `testing/FR-1039`.
+- `testing`: adds `testing/FR-1037` to `testing/FR-1039`; modifies
+  `testing/FR-301` (the codemap table is produced on demand, not
+  committed).
 
 ## Impact
 

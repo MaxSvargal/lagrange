@@ -5,6 +5,13 @@ checks source references only. `remove-confusing-names` renames the
 deploy package and adds a generic rename step to the upgrader. This
 change moves the upgrader once, after that step exists.
 
+Two other drafts edit the upgrader this change moves, so it lands after
+them and moves their work with the rest instead of rebuilding it in
+`lagrange_devtools`: `version-the-public-surface` (its tasks 2.1, the
+`covers:` field on each upgrade step, and 2.2, `mix lagrange.upgrade
+--dry-run`) and `tell-a-caller-when-its-signal-missed-the-run` (its
+notices in `Upgrade.rename_call/3`, tasks 2.1 to 2.4).
+
 ## Decisions
 
 ### D1. One dev-only package for product tooling
@@ -30,6 +37,14 @@ compile edge to gen. The generation code moves to gen unchanged.
 `Gatehouse.Graph` already reads `deps/0` for the package graph; the
 layers check adds the rule over those edges, skipping `only: :test`.
 
+Open with `declare-the-public-surface-in-one-place` D4, which folds
+`layers` into one `surface` step; the lane amending that draft keeps
+`layers` as a step of its own. The `mix.exs` edge rule is one rule of
+whatever runs the layer check when this change lands: today the
+`layers` step, and inside `surface` if D4 folds it. Neither change adds
+a second step for it. Which of the two shapes holds is settled in
+declare's D4, and this change's task 1.2 follows it.
+
 ### D4. The engine's layer follows its graph
 
 `lagrange_engine` moves to `platform`. Its runtime edge is resource
@@ -47,6 +62,9 @@ upgrade runs from the new package.
 - `Gatehouse.Graph` package edges for D3.
 - `Lagrange.Product.Upgrade.rename_package` from `remove-confusing-names`
   for the module rename in D1.
+- The upgrader as `version-the-public-surface` (`covers:`, `--dry-run`)
+  and `tell-a-caller-when-its-signal-missed-the-run` (`rename_call/3`
+  notices) leave it, moved as is.
 - Rejected: Mix's `xref graph --label compile-connected` as the edge
   rule (it ignores optional edges).
 
