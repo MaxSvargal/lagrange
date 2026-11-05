@@ -13,6 +13,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     #{@example}
     ```
     """
+    @moduledoc tier: :public
     @shortdoc "Gives the chat tools that act as the person asking"
 
     use Igniter.Mix.Task

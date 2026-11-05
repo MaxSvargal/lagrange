@@ -3,8 +3,9 @@ defmodule Gatehouse.Steps do
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
-  `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules` and
-  `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
+  `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
+  `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
+  for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
 
@@ -222,6 +223,43 @@ defmodule Gatehouse.Steps do
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}
+    }
+  end
+
+  def step(:text) do
+    %{
+      step({:text, Gatehouse.Text})
+      | after: [],
+        fix:
+          {:edit,
+           "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
+    }
+  end
+
+  def step(:readonly) do
+    %Step{
+      name: "readonly",
+      checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
+      command: "Gatehouse.Readonly.run/1",
+      run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
+      guards: :security,
+      fix:
+        {:edit,
+         "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
+    }
+  end
+
+  def step(:test_integrity) do
+    %Step{
+      name: "test_integrity",
+      checks:
+        "an agent's diff keeps its tests' assertions and changes a test with its code (`verification/FR-1002`)",
+      command: "Gatehouse.SourceRules.TestIntegrity.run/1",
+      run: fn _argv -> Gatehouse.SourceRules.TestIntegrity.run(Gatehouse.Config.root()) end,
+      guards: :security,
+      fix:
+        {:edit,
+         "the test above: put its assertions back, or change the code it covers; a person commits a deliberate rewrite"}
     }
   end
 

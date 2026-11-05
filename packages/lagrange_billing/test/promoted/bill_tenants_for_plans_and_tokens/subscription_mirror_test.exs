@@ -28,7 +28,7 @@ defmodule Lagrange.Promoted.BillTenantsForPlansAndTokens.Billing.SubscriptionWri
   end
 
   describe "billing/FR-006/S1" do
-    @tag subject: "Lagrange.Billing/past-due-stays-paid-cancellation"
+    @tag scenario: "billing/FR-006/S1"
     test "past due stays paid; the cancellation makes it free", %{tenant: t, plan: p} do
       Support.subscribe!(t, p)
       assert Support.tenant!(t).plan == :pro

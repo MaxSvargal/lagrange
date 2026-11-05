@@ -16,6 +16,13 @@ callback LagrangeWeb.Shell.Live.TranscriptPane.Host.tracked/1
 callback LagrangeWeb.Shell.Live.panes/0
 callback LagrangeWeb.Shell.Pane.label/1
 callback LagrangeWeb.Shell.Pane.render/1
+event [:lagrange, :web, :capability_tier, :changed]
+event [:lagrange, :web, :capability_tier, :established]
+event [:lagrange, :web, :interaction, :declined]
+event [:lagrange, :web, :interaction, :painted]
+event [:lagrange, :web, :interaction, :resolved]
+event [:lagrange, :web, :interaction, :responded]
+event [:lagrange, :web, :redraw, :scheduled]
 fun LagrangeWeb.AssetController.not_found/1
 fun LagrangeWeb.AssetController.poster/2
 fun LagrangeWeb.AssetController.render_inline/0

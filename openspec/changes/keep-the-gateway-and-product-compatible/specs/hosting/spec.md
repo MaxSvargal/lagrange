@@ -2,7 +2,7 @@
 
 ### Requirement: `hosting/FR-002` - a sandbox crosses the gateway socket in a form both versions read
 
-A sandbox SHALL cross the gateway socket, in a request and in a reply, as a map with string keys. The reader SHALL ignore a key it does not know and SHALL give a missing key the struct's default. A new field's default SHALL be what a peer without the field does. The client SHALL offer only its own wire version in `hello`, and the gateway SHALL accept its own version and the one before it. When the gateway cannot serve the client's version, every request SHALL fail at once with an error naming both sides' versions, never `:bad_frame`, a timeout or a raised `KeyError`. The platform SHALL run each pinned ex_sandbox against every ex_sandbox ref its baseline table says a host may still run, in both directions.
+A sandbox SHALL cross the gateway socket, in a request and in a reply, as a map with string keys. The reader SHALL ignore a key it does not know and SHALL give a missing key the struct's default. A new field's default SHALL be what a peer without the field does. The client SHALL offer only its own wire version in `hello`, and the gateway SHALL accept its own version and the one before it. The gateway SHALL read a sandbox in either form at either version it accepts; the negotiated version SHALL pick only the form of its replies. When the gateway cannot serve the client's version, every request SHALL fail at once with an error naming both sides' versions, never `:bad_frame`, a timeout or a raised `KeyError`. The platform SHALL run each pinned ex_sandbox against every ex_sandbox ref its baseline table says a host may still run, in both directions.
 
 #### Scenario: a field the gateway does not know {#hosting/FR-002/S1}
 - **GIVEN** a version 3 sandbox map carrying a key the reader's struct lacks
@@ -17,7 +17,7 @@ A sandbox SHALL cross the gateway socket, in a request and in a reply, as a map 
 #### Scenario: a version the gateway does not speak {#hosting/FR-002/S3}
 - **GIVEN** a gateway that speaks versions 2 and 1
 - **WHEN** a version 3 client sends `hello` and then a request
-- **THEN** the request returns `{:error, {:gateway_version, %{client: 3, gateway: [2, 1]}}}` without waiting for a timeout, and the client logs one line naming both and the gateway step
+- **THEN** the request returns `{:error, {:gateway_version, %{client: 3, gateway: [2, 1]}}}` without waiting for a timeout, and the client logs one line naming both and the gateway step, once for that refusal however often it reconnects
 
 #### Scenario: the previous client against the pinned gateway {#hosting/FR-002/S4}
 - **GIVEN** the pinned ex_sandbox's gateway, and a client from a ref the baseline table names, on a peer node

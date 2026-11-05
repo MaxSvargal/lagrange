@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1022/S1
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1022/S2
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1022/S3
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1022/S4
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1022/S5
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1022/S6
+    test: test/gatehouse/open_spec/inferred_dependencies_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1025/S1
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1032/S1
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1032/S2
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1032/S3
+    test: test/gatehouse/open_spec/locks_test.exs
+    app: gatehouse_openspec

@@ -207,6 +207,47 @@ test per scenario drives the action or the endpoint, not a page.
   so there is no single moment it ended; the refusal event already
   tells it.
 
+- `Lagrange.Accounts.BoundSession` keys a row by the session token's
+  `jti` and the organization: a person's two devices are two rows, and a
+  switch drops the row in the organization left and writes one in the
+  new. The row is written where the binding is written
+  (`LagrangeWeb.TenantSession.bind/2`) and, for a session bound before
+  this change, on its first request; a sign-out drops it.
+- A request is written at most once every 30 seconds, so a page of
+  rapid events costs one write. The limit is checked against the last
+  written request plus that interval: a session never ends early and
+  ends at most 30 seconds late.
+- An idle end revokes the session's token, closes the row and tells the
+  session's live pages. The request that finds it idle keeps the
+  binding (`tenant_id`) and the page (`return_to`) and goes to sign-in,
+  so signing in again lands on the same page in the same organization.
+  `LagrangeWeb.Plugs.RequireUser` now keeps the page of any GET it
+  sends to sign-in, which the idle path then reaches.
+- In a live view, an event the person sends and a live navigation count
+  as requests; a timer at the deadline checks without counting. A
+  reconnect counts as nothing: past the deadline it ends the session
+  and goes to sign-in without the page, which the socket does not know
+  before its first navigation.
+- With no authority, every member manages the organization's sessions,
+  as every member does under the platform's other `ProductAllows`
+  checks. `ProductAllows` reads the organization from the query's
+  context when the read has no `tenant_id` argument.
+- The live list drops rows whose token is revoked or expired after the
+  read; a session whose token was revoked elsewhere disappears from the
+  list without its row being written.
+- `change_password` keeps the caller's session only when given its
+  token as `session_token`; without it every session ends, as before. It
+  still has no actor policy and no page: a product calls it with the
+  person's current password.
+- `accounts/FR-063/S1` is keyed in
+  `lagrange_web_kit` `test/lagrange_web/auth/binding_journal_test.exs`,
+  not the kernel path the contract names: the binding is told where the
+  web layer writes it (`OrganizationController`), so only a request
+  through the router shows both events.
+- The isolation kit's actor owns no seeded row and manages no sessions,
+  so `BoundSession` is an exception in the kernel's glue; its read case
+  runs in `bound_sessions_test.exs` without the per-member policy.
+
 ## Open Questions
 
 - Should a failed password attempt for a member appear in an

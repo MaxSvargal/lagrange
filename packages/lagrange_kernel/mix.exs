@@ -15,6 +15,7 @@ defmodule LagrangeKernel.MixProject do
       deps: deps(),
       aliases: aliases(),
       lockfile: lockfile(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, " <>
           "mail, webhooks and the product DSL.",
@@ -134,6 +135,7 @@ defmodule LagrangeKernel.MixProject do
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:swoosh, "~> 1.16"},
+      {:gettext, "~> 1.0"},
       {:slugify, "~> 1.3"},
       {:yaml_elixir, "~> 2.11"},
       {:telemetry, "~> 1.0"},

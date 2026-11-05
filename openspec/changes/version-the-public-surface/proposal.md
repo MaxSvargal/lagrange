@@ -1,6 +1,6 @@
 ## Why
 
-`api.snapshot` records modules and functions, while products also rely on telemetry events and mix tasks, which it doesn't record. A person running `mix lagrange.upgrade` cannot see what would break in their product until it fails to compile. A public function can be removed the same day it was deprecated.
+`api.snapshot` records modules and functions, while products also rely on telemetry events and mix tasks, which it doesn't record. A person running `mix lagrange.upgrade` cannot see what would break in their product until it fails to compile. A public function can be removed the same day it was deprecated. Until 2026-12-05 one `<package>/*` breaking entry names every dropped row of a package (`packages/gatehouse/lib/gatehouse/package_surface/api.ex:139-144`), so any row dropped later in the same version passes without a name; 23 packages carry such an entry (MEASURED 2026-11-05).
 
 Depends on: `state-the-public-surface`.
 
@@ -8,6 +8,7 @@ Depends on: `state-the-public-surface`.
 
 - **The snapshot holds events and tasks.** Rows of `event [...]` and `task lagrange.doctor` get the same breaking rules.
 - **An upgrade shows what it would cost.** `mix lagrange.upgrade <ref> --dry-run` lists each dropped row the product names, with files and whether an upgrader covers it.
+- **A package-wide breaking entry covers only its own commit's drops.** A later drop needs its own name.
 - **Removing a published row needs a window.** Either an upgrader rewrites it, or it has been `@deprecated` for 30 days.
 
 ## Capabilities

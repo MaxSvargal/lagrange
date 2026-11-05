@@ -441,6 +441,12 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
         type: :atom,
         doc: "The kind of a run that reached no stage of a role declaring `run_kind`."
       ],
+      on_bound: [
+        type: {:in, [:fail, :park]},
+        default: :fail,
+        doc:
+          "What a spent verification bound does (`engine/FR-561`): `:fail` ends the run `:verification_exhausted`, `:park` opens a `:bound_spent` gate carrying the last verdict."
+      ],
       capacity: [
         type: :keyword_list,
         default: [],

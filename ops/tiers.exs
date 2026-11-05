@@ -42,6 +42,14 @@ defmodule Ops.Tiers do
           {:live, ["packages/gatehouse", "packages/lagrange_engine", "packages/lagrange_kernel"]}
       ],
       [
+        tag: :gateway_wire,
+        needs: "the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built",
+        turned_on: "`LAGRANGE_GATEWAY_WIRE=1`",
+        switch: "LAGRANGE_GATEWAY_WIRE",
+        runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
+        lane: {:gate, ["packages/lagrange_hosting"]}
+      ],
+      [
         tag: :quarantine,
         needs: "nothing (it flips)",
         turned_on: "`--only quarantine`",

@@ -104,14 +104,15 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`)",
+          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,
           needs: [@compile_step],
           after: ["package_surface"],
           fix:
-            {:edit, "the product printed above: file its fix with the Lagrange commit it names"}
+            {:edit,
+             "the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first"}
         )
       ]
   end
@@ -245,7 +246,7 @@ defmodule Ops.Gates do
       ),
       step(
         "packages compile alone",
-        "kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
+        "kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
         run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
@@ -273,6 +274,9 @@ defmodule Ops.Gates do
             "**/*.sh"
           ]
       },
+      Gatehouse.Steps.step(:text),
+      Gatehouse.Steps.step(:readonly),
+      Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
@@ -402,6 +406,17 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each listener above: deliver it with AshOban.Signals, or make the operation a Reactor"}
+      ),
+      step(
+        "pubsub_check",
+        "no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`)",
+        command: "pubsub.check packages/*/lib",
+        paths: ["packages/*/lib/**/*.ex", "ops/baselines/pubsub_check.tsv"],
+        needs: [@compile_step],
+        run: task("pubsub.check", ["packages/*/lib"]),
+        fix:
+          {:edit,
+           "each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals"}
       ),
       step("described_actions", "every public action of a package resource has a `description`",
         paths: [

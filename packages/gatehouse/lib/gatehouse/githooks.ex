@@ -35,6 +35,28 @@ defmodule Gatehouse.Githooks do
     end
   end
 
+  @doc false
+  @spec check(Path.t()) :: :ok | {:error, String.t()}
+  def check(root) do
+    with {top, 0} <- git(root, ["rev-parse", "--show-toplevel"]),
+         {path, 0} when path != "" <- git(root, ["config", "core.hooksPath"]),
+         true <- outside?(path, top) do
+      {:error,
+       "core.hooksPath is #{path}, which is not a relative path inside the checkout #{top}; " <>
+         "its hooks come from elsewhere. Run `git config --unset core.hooksPath`, then " <>
+         "`mix gatehouse.githooks`"}
+    else
+      _inside_or_unset -> :ok
+    end
+  end
+
+  # `core.hooksPath` is shared by linked worktrees, so an absolute path inside
+  # this checkout still runs this checkout's hooks from theirs.
+  defp outside?(path, top) do
+    Path.type(path) == :absolute or
+      not String.starts_with?(Path.expand(path, top) <> "/", top <> "/")
+  end
+
   @doc """
   Registers the `bookkeeping` merge driver in the checkout at `root` and returns
   its command, naming the script of the `gatehouse` the project resolved.

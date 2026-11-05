@@ -11,7 +11,11 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
 
   setup %{tmp_dir: root} do
     config(root, [])
-    archive(root, "2026-10-01-route-hosts", "routing", ["routing/FR-001"], ["routing/FR-000"])
+
+    archive(root, "2026-10-01-route-hosts", "fixture-routing", ["fixture-routing/FR-001"], [
+      "fixture-routing/FR-000"
+    ])
+
     %{root: root}
   end
 
@@ -35,7 +39,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
 
   @tag subject: "verification/FR-075/S1"
   test "a requirement id leads to the change that decided it", %{root: root} do
-    archive(root, "2026-10-02-add-billing-ids", "verification", ["verification/FR-900"])
+    archive(root, "2026-10-02-add-billing-ids", "verification", ["fixture-verification/FR-900"])
     ArchiveIndex.write(root)
 
     assert [row] =
@@ -43,7 +47,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
              |> Path.join(@index)
              |> File.read!()
              |> String.split("\n")
-             |> Enum.filter(&(&1 =~ "verification/FR-900"))
+             |> Enum.filter(&(&1 =~ "fixture-verification/FR-900"))
 
     assert String.split(row, "\t") ==
              [
@@ -51,15 +55,19 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
                "add-billing-ids",
                "process",
                "verification",
-               "verification/FR-900",
+               "fixture-verification/FR-900",
                "",
                "",
                "",
                "Hosts need routes."
              ]
 
-    assert [route] = rows(root, "routing/FR-001")
-    assert String.split(route, "\t") |> Enum.slice(4, 2) == ["routing/FR-001", "routing/FR-000"]
+    assert [route] = rows(root, "fixture-routing/FR-001")
+
+    assert String.split(route, "\t") |> Enum.slice(4, 2) == [
+             "fixture-routing/FR-001",
+             "fixture-routing/FR-000"
+           ]
   end
 
   @tag subject: "verification/FR-075/S2"
@@ -67,7 +75,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
     ArchiveIndex.write(root)
     assert ArchiveIndex.findings(root) == []
 
-    archive(root, "2026-10-03-time-out-routes", "routing", ["routing/FR-002"])
+    archive(root, "2026-10-03-time-out-routes", "fixture-routing", ["fixture-routing/FR-002"])
 
     assert [finding] = ArchiveIndex.findings(root)
     assert finding.file == @index

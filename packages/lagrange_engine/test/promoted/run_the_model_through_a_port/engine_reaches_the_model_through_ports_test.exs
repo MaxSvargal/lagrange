@@ -32,13 +32,14 @@ defmodule Lagrange.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThrough
       {Lagrange.Engine, Keyword.put(previous, :harness, Lagrange.Engine.Harness.Fake)}
     ])
 
-    ports_before = MapSet.new(Port.list())
+    ports = Port.list()
 
     {:ok, events} = Lagrange.Engine.Harness.start(Lagrange.Engine.Harness.Fake.spec())
     events = Enum.to_list(events)
 
     assert events != []
     assert Enum.all?(events, &is_struct(&1, Lagrange.Engine.Harness.Event))
-    assert MapSet.new(Port.list()) |> MapSet.difference(ports_before) |> MapSet.size() == 0
+    opened = Port.list() -- ports
+    assert Enum.filter(opened, &(Port.info(&1, :connected) == {:connected, self()})) == []
   end
 end

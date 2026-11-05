@@ -33,6 +33,9 @@ fails on a difference or a step with no fix.
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused`; `mix fix` runs it |
 | `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
+| `text` | no Cyrillic outside the allowlist (`verification/FR-1040`) | whole |  |  | edit each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry |
+| `readonly` | an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`) | whole |  | security | edit nothing under the path above: undo the change, and ask a person to make it if it is needed |
+| `task_ledger` | an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`) | whole |  | security | edit the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
 | `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
@@ -47,6 +50,7 @@ fails on a difference or a step with no fix.
 | `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | diff |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
 | `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
 | `signal_listeners` | no inline signal listener runs in the commit of an emitter in another domain (`platform/FR-122`) | diff | `compile` |  | edit each listener above: deliver it with AshOban.Signals, or make the operation a Reactor |
+| `pubsub_check` | no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`) | diff | `compile` |  | edit each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals |
 | `described_actions` | every public action of a package resource has a `description` | diff | `compile` |  | edit each action above: give it a `description` |
 | `gettext` | a package's committed gettext catalogue is what a fresh extract and merge writes | diff |  |  | edit each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext |
 | `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
@@ -58,7 +62,7 @@ A step not listed is in an earlier table, run whole.
 
 | Step | Checks | Scope | Needs | Guards | Fix |
 |---|---|---|---|---|---|
-| `packages compile alone` | kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`) | whole |  |  | edit the package file and line the compiler above |
+| `packages compile alone` | kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`) | whole |  |  | edit the package file and line the compiler above |
 | `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
 | `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
@@ -67,7 +71,7 @@ A step not listed is in an earlier table, run whole.
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |
-| `canary` | the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`) | whole | `compile` |  | edit the product printed above: file its fix with the Lagrange commit it names |
+| `canary` | the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`) | whole | `compile` |  | edit the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first |
 
 `mix openspec.check`:
 

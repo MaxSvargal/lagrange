@@ -31,7 +31,7 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
 
     @tag subject: "Lagrange.ModelAccess.Cli.Provenance/command-args-passed-through-wrapper"
     test "the command and its args are passed through to the wrapper after `--`", ctx do
-      opts = Launch.port_options("claude", ["-p", "hello"], with_storage([], ctx))
+      opts = Launch.port_options("sh", ["-p", "hello"], with_storage([], ctx))
       args = Keyword.fetch!(opts, :args)
 
       assert "--" in args, "the wrapper needs `--` to separate its own flags from the child's"
@@ -99,8 +99,8 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
       assert String.starts_with?(resolved, "/"),
              "the command was not resolved to an absolute path"
 
-      # ⚠️ The SYMLINK IS FOLLOWED, so the basename is not `"claude"` -- it is
-      # the version directory's leaf.
+      # ⚠️ The SYMLINK IS FOLLOWED. `sh` is one on Debian, and `claude` is one
+      # into its version directory everywhere it is installed.
       assert File.read_link(resolved) == {:error, :einval}, """
       The invoked command is still a symlink. The grant is written against the
       resolved target, so a launch by the link is granted nothing on linux and
@@ -110,10 +110,10 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
       # And it is still the SAME FILE the name resolves to -- following the link
       # must not become launching something else. Compared by inode rather than
       # by path, because the path is the thing that just changed.
-      link = System.find_executable("claude")
+      link = System.find_executable("sh")
 
       assert File.stat!(resolved).inode == File.stat!(link).inode,
-             "the resolved path is not the same file `claude` names"
+             "the resolved path is not the same file `sh` names"
     end
   end
 
@@ -167,7 +167,7 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
       env = Keyword.fetch!(opts, :env)
       confiner = opts |> Keyword.fetch!(:args) |> Enum.find(&String.ends_with?(&1, "bwrap"))
 
-      stated = env |> Enum.filter(fn {name, _} -> name == "CLAUDE_CODE_BUBBLEWRAP" end)
+      stated = stated_bubblewrap(env)
 
       if confiner do
         assert stated == [{"CLAUDE_CODE_BUBBLEWRAP", "1"}], """
@@ -196,7 +196,7 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
       env = Keyword.fetch!(opts, :env)
       confiner = opts |> Keyword.fetch!(:args) |> Enum.find(&String.ends_with?(&1, "bwrap"))
 
-      stated = env |> Enum.filter(fn {name, _} -> name == "CLAUDE_CODE_BUBBLEWRAP" end)
+      stated = stated_bubblewrap(env)
 
       if confiner do
         assert stated == [{"CLAUDE_CODE_BUBBLEWRAP", "1"}]
@@ -204,6 +204,13 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
         assert stated == [],
                "a caller widened the CLI's own root gate by supplying the name itself"
       end
+    end
+  end
+
+  # MuonTrap's validation leaves the env as charlists.
+  defp stated_bubblewrap(env) do
+    for {name, value} <- env, name == ~c"CLAUDE_CODE_BUBBLEWRAP" do
+      {to_string(name), to_string(value)}
     end
   end
 

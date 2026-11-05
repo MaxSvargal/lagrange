@@ -125,5 +125,16 @@ fact_probe	noter
 flow_actor_approve	approve_payment
 flow_actor_notes	note_start
 flow_actor_notes	note_later
+flow_month_close	paid
+flow_month_close	close
+flow_month_close	remind
+flow_no_moment	settlement
+flow_no_moment	nudge
+bound_park	park_tries
+bound_fail	fail_tries
+settings_approval	drafting
+settings_approval	route_pick
+settings_approval	two_level
+settings_approval	single
 identity_undeclared	identity_noter
 identity_declared	identity_noter

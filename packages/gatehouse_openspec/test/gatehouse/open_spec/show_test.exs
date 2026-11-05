@@ -14,30 +14,30 @@ defmodule Gatehouse.OpenSpec.ShowTest do
       unlinked: "unlinked.baseline"
     )
 
-    put(root, "openspec/specs/routing/spec.md", """
+    put(root, "openspec/specs/fixture-routing/spec.md", """
     ## Requirements
 
-    ### Requirement: `routing/FR-001` — a route resolves
+    ### Requirement: `fixture-routing/FR-001` — a route resolves
 
     A host SHALL resolve to its app.
 
-    #### Scenario: a known host resolves {#routing/FR-001/S1}
+    #### Scenario: a known host resolves {#fixture-routing/FR-001/S1}
     - **WHEN** a known host is asked for
     - **THEN** its app answers
 
-    #### Scenario: an unknown host is refused {#routing/FR-001/S2}
+    #### Scenario: an unknown host is refused {#fixture-routing/FR-001/S2}
     - **WHEN** an unknown host is asked for
     - **THEN** nothing answers
 
-    ### Requirement: `routing/FR-002` — a route has a timeout
+    ### Requirement: `fixture-routing/FR-002` — a route has a timeout
 
-    #### Scenario: a slow app times out {#routing/FR-002/S1}
+    #### Scenario: a slow app times out {#fixture-routing/FR-002/S1}
     - **WHEN** the app is slow
     - **THEN** the route times out
 
-    ### Requirement: `routing/FR-005` — a route logs
+    ### Requirement: `fixture-routing/FR-005` — a route logs
 
-    #### Scenario: a request is logged {#routing/FR-005/S1}
+    #### Scenario: a request is logged {#fixture-routing/FR-005/S1}
     - **WHEN** a request arrives
     - **THEN** it is logged
     """)
@@ -46,14 +46,14 @@ defmodule Gatehouse.OpenSpec.ShowTest do
     defmodule A.RouteTest do
       use ExUnit.Case, async: true
 
-      @tag subject: "routing/FR-001/S1"
+      @tag subject: "fixture-routing/FR-001/S1"
       test "resolves", do: :ok
     end
     """)
 
     change(root, "time-out-routes", %{
-      "specs/routing/spec.md" =>
-        "## MODIFIED Requirements\n\n### Requirement: `routing/FR-001` — a route resolves\n"
+      "specs/fixture-routing/spec.md" =>
+        "## MODIFIED Requirements\n\n### Requirement: `fixture-routing/FR-001` — a route resolves\n"
     })
 
     put(root, "unlinked.baseline", "")
@@ -63,7 +63,7 @@ defmodule Gatehouse.OpenSpec.ShowTest do
   @tag subject: "verification/FR-080/S1"
   test "a requirement prints its text, each scenario's linked tests, and unlinked ones",
        %{root: root} do
-    assert {:ok, text} = Show.render(root, "routing/FR-001")
+    assert {:ok, text} = Show.render(root, "fixture-routing/FR-001")
 
     assert text =~ "A host SHALL resolve to its app."
 
@@ -71,26 +71,26 @@ defmodule Gatehouse.OpenSpec.ShowTest do
              ~r/known host resolves.*\n.*\n.*\n  Linked tests:\n  - apps\/a\/test\/route_test.exs:5/
 
     assert text =~ ~r/unknown host is refused.*\n.*\n.*\n  Linked tests: unlinked/
-    assert text =~ "Spec: openspec/specs/routing/spec.md"
+    assert text =~ "Spec: openspec/specs/fixture-routing/spec.md"
     assert text =~ "Active changes: time-out-routes"
     refute text =~ "FR-002"
   end
 
   @tag subject: "verification/FR-080/S2"
   test "a capability prints one index line per requirement", %{root: root} do
-    assert {:ok, text} = Show.render(root, "routing")
+    assert {:ok, text} = Show.render(root, "fixture-routing")
 
-    assert text =~ "# routing (openspec/specs/routing/spec.md)"
-    assert text =~ "routing/FR-001  a route resolves  (2 scenarios)"
-    assert text =~ "routing/FR-002  a route has a timeout  (1 scenarios)"
+    assert text =~ "# fixture-routing (openspec/specs/fixture-routing/spec.md)"
+    assert text =~ "fixture-routing/FR-001  a route resolves  (2 scenarios)"
+    assert text =~ "fixture-routing/FR-002  a route has a timeout  (1 scenarios)"
     refute text =~ "SHALL"
   end
 
   @tag subject: "verification/FR-080/S3"
   test "an unknown id fails naming the nearest ids", %{root: root} do
-    assert {:error, message} = Show.render(root, "routing/FR-004")
+    assert {:error, message} = Show.render(root, "fixture-routing/FR-004")
 
     assert message ==
-             "routing/FR-004 is in no living spec; nearest: routing/FR-005, routing/FR-002, routing/FR-001"
+             "fixture-routing/FR-004 is in no living spec; nearest: fixture-routing/FR-005, fixture-routing/FR-002, fixture-routing/FR-001"
   end
 end

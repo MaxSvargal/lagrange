@@ -57,6 +57,12 @@ defmodule Lagrange.Engine do
       define(:delete_thread, action: :soft_delete)
     end
 
+    resource Lagrange.Engine.FlowSettings do
+      define(:write_flow_settings, action: :write, args: [:flow, :values])
+      define(:current_flow_settings, action: :current, args: [:flow])
+      define(:flow_settings_history, action: :history, args: [:flow])
+    end
+
     resource Lagrange.Engine.Run do
       define(:admit_run, action: :admit)
 
@@ -70,6 +76,12 @@ defmodule Lagrange.Engine do
       define(:wait_run, action: :wait)
       define(:wake_run, action: :wake)
       define(:list_child_runs, action: :children, args: [:run_id])
+
+      define(:list_runs_for_subject,
+        action: :for_subject,
+        args: [:subject_resource, :subject_id]
+      )
+
       define(:get_run, action: :read, get_by: [:id])
       define(:list_runs, action: :read)
       define(:list_active_runs, action: :active)

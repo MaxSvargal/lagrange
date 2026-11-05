@@ -14,8 +14,19 @@
   `.openspec.yaml` is read once by the tree with a YAML parser
   (`Gatehouse.OpenSpec.Metadata`), and each change carries its parsed keys
   as `metadata` (`verification/FR-1024`).
+- `Status` fails a product whose change names a dangling `depends_on`, a
+  cycle, or a `stream:` that `openspec: [streams:]` does not list: a
+  dependency that names no open or archived change is now a finding
+  (`verification/FR-1012`).
 
 ### Changes
+
+- `mix gatehouse.openspec.bytes --write` lowers a spec's row to its size
+  rounded up to the next 1000 bytes, as `--reset` writes it, so the
+  headroom `--reset` gave survives (`verification/FR-071`).
+- `Gatehouse.OpenSpec.CitedIds` counts no `fixture-*` id, and fails one
+  cited outside a `test/` directory (`verification/FR-1030`). A `\n`, `\t`
+  or `\r` escape before an id is no longer read as part of its namespace.
 
 - A requirement id at the start of a heading's title reads with or without
   backticks (`verification/FR-999`).
@@ -34,9 +45,6 @@
 - `mix gatehouse.openspec.roadmap` prints each open change in its wave
   with its state, the archived changes and each milestone, as text,
   `--json` or `--markdown`, and writes no file (`verification/FR-1011`).
-- `Status` reports a `depends_on` cycle, a dependency that names no open
-  or archived change, and a `stream:` that `openspec: [streams:]` does
-  not list (`verification/FR-1012`).
 - `mix gatehouse.openspec.schemas` keeps a product's `openspec/schemas`
   directory: it links each shipped schema the directory lacks inside it
   and removes nothing (`verification/FR-1000`).

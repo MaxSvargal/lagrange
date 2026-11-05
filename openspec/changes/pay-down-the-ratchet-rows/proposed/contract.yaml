@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-071/S1
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-071/S2
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-071/S3
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-071/S4
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1030/S1
+    test: test/gatehouse/open_spec/cited_fixture_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1030/S2
+    test: test/gatehouse/open_spec/cited_fixture_test.exs
+    app: gatehouse_openspec

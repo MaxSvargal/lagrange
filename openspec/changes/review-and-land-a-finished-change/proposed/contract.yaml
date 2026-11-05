@@ -1,0 +1,105 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-019/S1
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S2
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S3
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S4
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-019/S5
+    test: test/lagrange/loop/reviewer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S1
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S2
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S3
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-032/S1
+    test: test/lagrange/loop/land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-032/S2
+    test: test/lagrange/loop/land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-032/S3
+    test: test/lagrange/loop/land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-026/S1
+    test: test/lagrange/loop/gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-026/S2
+    test: test/lagrange/loop/gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-026/S3
+    test: test/lagrange/loop/gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S2
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S3
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S4
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-035/S1
+    test: test/lagrange/loop/scr_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-035/S2
+    test: test/lagrange/loop/scr_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-035/S3
+    test: test/lagrange/loop/scr_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-035/S4
+    test: test/lagrange/loop/scr_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-035/S5
+    test: test/lagrange/loop/scr_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-036/S1
+    test: test/lagrange/loop/scr_breaker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-036/S2
+    test: test/lagrange/loop/scr_breaker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-036/S3
+    test: test/lagrange/loop/scr_breaker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-032/S4
+    test: test/lagrange/loop/land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-043/S1
+    test: test/lagrange/loop/review_record_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-043/S2
+    test: test/lagrange/loop/review_record_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-043/S3
+    test: test/lagrange/loop/review_record_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-043/S4
+    test: test/lagrange/loop/review_record_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-044/S1
+    test: test/lagrange/loop/rejection_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-044/S2
+    test: test/lagrange/loop/rejection_test.exs
+    app: lagrange_loop

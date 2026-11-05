@@ -131,6 +131,7 @@ defmodule LagrangePayments.RecurringTest do
       assert [%{amount: 900}] = Fake.charges()
     end
 
+    @tag scenario: "billing/FR-004/S1"
     test "a charge with a ref is confirmed, not charged again" do
       method = saved_method()
       assert {:paid, paid} = Renewal.step(Fake, charge(method), recorder())

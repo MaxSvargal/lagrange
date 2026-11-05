@@ -2,14 +2,19 @@ if Code.ensure_loaded?(Igniter) do
   defmodule LagrangeGen.Accounts.Igniter do
     @moduledoc "Applies `LagrangeGen.Accounts` to an existing application's files."
 
-    @files [
-      "mix.exs",
-      ".formatter.exs",
-      LagrangeGen.Plan.path(),
-      LagrangeGen.Plan.old_path(),
-      "AGENTS.md",
-      "test/test_helper.exs"
-    ]
+    # A function, not an attribute: calling `LagrangeGen.Plan` at compile time
+    # made this module compile-connected to it (`platform/FR-064`).
+    defp files do
+      [
+        "mix.exs",
+        ".formatter.exs",
+        LagrangeGen.Plan.path(),
+        LagrangeGen.Plan.old_path(),
+        "AGENTS.md",
+        "test/test_helper.exs"
+      ]
+    end
+
     @globs [
       "config/*.exs",
       "lib/**/*.{ex,heex}",
@@ -53,7 +58,7 @@ if Code.ensure_loaded?(Igniter) do
       app = to_string(LagrangeGen.app(igniter))
 
       igniter =
-        Enum.reduce(@files, igniter, &Igniter.include_existing_file(&2, &1))
+        Enum.reduce(files(), igniter, &Igniter.include_existing_file(&2, &1))
         |> then(fn igniter -> Enum.reduce(@globs, igniter, &Igniter.include_glob(&2, &1)) end)
 
       files =

@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1003/S1
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S2
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S4
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S5
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S6
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1003/S7
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1028/S1
+    test: test/seed_builds_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1028/S2
+    test: test/seed_builds_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1028/S3
+    test: test/seed_builds_test.exs
+    app: lagrange_ops

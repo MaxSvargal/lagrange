@@ -14,6 +14,7 @@ defmodule LagrangeBilling.MixProject do
       deps: deps(),
       aliases: [test: "test --no-start"],
       lockfile: lockfile(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "Lagrange billing: plans, subscriptions, credit packs and the payment provider, registered as an extension.",
       package: [
@@ -65,6 +66,7 @@ defmodule LagrangeBilling.MixProject do
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:swoosh, "~> 1.16"},
+      {:gettext, "~> 1.0"},
       {:yaml_elixir, "~> 2.11"}
     ]
   end

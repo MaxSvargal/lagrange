@@ -90,7 +90,7 @@ defmodule Gatehouse.BriefTest do
     assert brief.callees == ["Catalog"]
     assert brief.exports == ["Shop.Orders.Domain", "Shop.Orders.Order", "Shop.Orders.Pricing"]
     assert resources(brief) == %{"Shop.Orders.Order" => [:destroy, :read, :place]}
-    assert brief.requirements == ["orders/FR-001"]
+    assert brief.requirements == ["fixture-orders/FR-001"]
 
     assert brief.test_command ==
              "(cd apps/shop && mix test test/shop/orders test/shop/orders_test.exs)"

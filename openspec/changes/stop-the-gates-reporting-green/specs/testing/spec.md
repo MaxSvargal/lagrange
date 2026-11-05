@@ -34,11 +34,7 @@ A check that blocks SHALL fail when it could not reach its verdict, and name wha
 
 ### Requirement: `testing/FR-925` — the push gate does not depend on one machine's hook
 
-The repository SHALL run the full push gate outside the pusher's machine, for each pull request and each push to `main`. A checkout's hook path SHALL be checkable, and a path outside that checkout's packages SHALL be a finding.
-
-#### Scenario: the remote run is the gate {#testing/FR-925/S1}
-- **WHEN** the repository's workflow file is read
-- **THEN** it runs `mix prepush` on pull requests and pushes to `main`, and no second CI definition remains
+A checkout's hook path SHALL be checkable, and a path that is absolute or leads outside that checkout SHALL be a finding.
 
 #### Scenario: a hook from another checkout {#testing/FR-925/S2}
 - **WHEN** a checkout's hook path points into another checkout
@@ -46,7 +42,9 @@ The repository SHALL run the full push gate outside the pusher's machine, for ea
 
 ### Requirement: `testing/FR-926` — a test that commits does not run async
 
-A test module that commits to the shared database SHALL NOT be async.
+A test module that commits to the shared database SHALL NOT be async. The
+exception is a file a gate's seam names as the proof or the test kit's example of
+`testing/FR-083`, which runs beside async sandboxed tests.
 
 #### Scenario: an async test that commits {#testing/FR-926/S1}
 - **WHEN** a test module with `async: true` uses a known way of committing past the sandbox

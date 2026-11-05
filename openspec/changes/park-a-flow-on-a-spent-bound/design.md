@@ -34,6 +34,24 @@ The engine bounds repairs and fails a run when the bound is spent
   a fork of the session on a park; it was cut, since nothing else
   continues in that session.
 
+## Settled while building
+
+- **`on_bound` sits beside `pipeline_name`.** It is a top-level option
+  of the flow declaration, `:fail` by default, read by
+  `Pipeline.repair/5` where the bound is counted. Only a step with
+  `after:` checks has a bound, so only such a step can park.
+- **The gate is the engine's `:bound_spent`.** Declared in
+  `Lagrange.Engine.Declaration` beside `:verification_override`, so a
+  flow parks without declaring a gate of its own. It does not expire:
+  the risk below names a parked run as waiting on a person. Its actions
+  are `:try_again`, which reruns the step, and `:stop`, which cancels.
+- **The fresh bound is a carried count.** The gate's `awaited` holds
+  `"forgiven_rounds"`, every round counted so far, and the rerun's input
+  carries it like `"escalated_rounds"`; repair subtracts it, so the
+  rerun is the first round of a new bound. `awaited` also holds the last
+  verdict (`"verdict"`, the checks' carried values), the failures as
+  text, the round trips and the bound.
+
 ## Reuse record
 
 - Gates and asks, `Lagrange.Engine.Escalation`, the verdict a check
