@@ -9,7 +9,7 @@ A tier is one registry entry with one switch or probe: the kit's
 runs. A suite names its tiers in `LagrangeTestKit.start(tiers: ...)`.
 
 In Axonn, `:soak` holds `AxonnWeb.Browser.StudioPreviewCanvasTest`'s two
-36-stream cases, 25.1 s of a 285.2 s `apps/axonn_web` run: load-sensitive. The tag is earned by a workload with no
+36-stream cases, 25.1 s of a 285.2 s `apps/axonn_web` run: load-sensitive. It is earned by a workload with no
 shorter equivalent, not by slowness: measure what the long run buys before
 reaching for it. A soak test that fails only under the gate's own load is
 recorded as a finding.

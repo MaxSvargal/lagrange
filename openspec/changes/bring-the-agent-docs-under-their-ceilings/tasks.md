@@ -11,7 +11,8 @@ Each task: move or cut text by design D1, then `mix docs.rules --write`. Verify 
 
 - [x] 2.1 `docs/agents/measurements.md` (2,525 bytes over): move older records to `docs/measurements/2026.md` by design D2 and update each citation of a moved record.
   Verified: `measurements.md` keeps one `MEASURED <date>` summary per section with a pointer; the full older records and the per-step table moved to `docs/measurements/2026.md`, the 2026-11-05 suite records (seeds included) to `keep-the-package-suites-honest/design.md` "Measurements", where that change's ticked notes look. `testing-evidence.md`'s one citation now names `2026.md`. 3,326 bytes; the row fell from 5,768. {no-behavior: doc text moved; no logic to inject a fault into}
-- [ ] 2.2 `docs/agents/conventions.md` (767 over) and `docs/agents/testing-tiers.md` (3 over).
+- [x] 2.2 `docs/agents/conventions.md` (767 over) and `docs/agents/testing-tiers.md` (3 over).
+  Verified: conventions 15,525 (row 15,533 to 15,525), tiers 3,546 (3,548 to 3,546). The two-namespace text points at `domain.md`, which states it in full; the ceiling paragraph points at `gates.md` "Ratchets" and keeps `testing/FR-059`; change names, the call-class list and the empty "Testing" stub cut. {no-behavior: doc text; no logic to inject a fault into}
 - [x] 2.3 `docs/agents/testing-fixtures.md` (528 over), `docs/agents/testing-practices.md` (101 over) and `docs/agents/testing-evidence.md` (5 over).
   Verified: fixtures 8,438 (row 8,446 to 8,438), practices 5,571 (5,607 to 5,571), evidence 9,292 (9,298 to 9,292); restatements and change names cut, the `Ops.TestPutEnv` paragraph tightened, no rule lost. {no-behavior: doc text; no logic to inject a fault into}
 - [ ] 2.4 `docs/agents/testing-runs.md` (535 over) and `docs/agents/testing.md` (525 over).
