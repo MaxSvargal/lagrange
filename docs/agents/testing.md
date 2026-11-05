@@ -18,7 +18,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | While you are | Run | Costs |
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in the Axonn product's `apps/axonn`, reused server, MEASURED 2026-09-26 |
-| iterating inside one package | `MIX_DEPS_PATH=../../deps mix test --exclude machine_global:true` from `packages/<p>` | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
+| iterating inside one package | `MIX_DEPS_PATH=$PWD/../../deps mix test --exclude machine_global:true` from `packages/<p>` (absolute: a relative path resolves from each dependency's directory) | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
@@ -55,6 +55,7 @@ repository's `ops/tiers.exs`.
 | `:a11y` | a browser driver | `LAGRANGE_A11Y=1` | a product's web lane |
 | `:record_golden` | nothing; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
+| `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`

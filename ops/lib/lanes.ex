@@ -306,8 +306,9 @@ defmodule Ops.Lanes do
     end
   end
 
+  # Test files compile as strictly as `lib` (`testing/FR-1025`).
   @impl true
-  def compiled(_own_build), do: []
+  def compiled(_own_build), do: ["--warnings-as-errors"]
 
   @impl true
   def held(root, tests), do: Ops.TierLanes.held(root, tests)
@@ -334,6 +335,9 @@ defmodule Ops.Lanes do
   @impl true
   def cases, do: env_count("LAGRANGE_TEST_CASES")
 
+  # The gate runs from the root project, which loads the test kit; `ops`
+  # compiled on its own does not depend on it, and never calls this.
+  @compile {:no_warn_undefined, LagrangeTestKit.Database}
   @impl true
   def db_connections, do: LagrangeTestKit.Database.max_connections()
 

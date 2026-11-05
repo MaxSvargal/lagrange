@@ -165,6 +165,7 @@
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
       Ops.Gates.SourceRules.HostPackage,
+      Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,

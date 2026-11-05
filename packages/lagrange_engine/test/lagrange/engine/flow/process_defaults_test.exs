@@ -27,17 +27,17 @@ defmodule Lagrange.Engine.Flow.ProcessDefaultsTest do
     module
   end
 
-  @tag subject: "Lagrange.Engine.Flow#process-defaults"
+  @tag subject: "engine/FR-562/S1"
   test "engine/FR-562/S1: a model-free flow needs no agent options" do
     module =
-      compile("ReferenceCapture", "", "step :fetch, run: Lagrange.Engine.Test.Flows.Bodies.Mark")
+      compile("ReferenceCopy", "", "step :fetch, run: Lagrange.Engine.Test.Flows.Bodies.Mark")
 
     refute Info.conversation?(module)
     refute Info.capacity(module).holds_tenant_slot?
-    assert Info.pipeline_name(module) == :reference_capture
+    assert Info.pipeline_name(module) == :reference_copy
   end
 
-  @tag subject: "Lagrange.Engine.Flow#process-defaults"
+  @tag subject: "engine/FR-562/S2"
   test "engine/FR-562/S2: a flow with a model step keeps the conversation" do
     module = compile("Drafting", "pipeline_name(:drafting_s2)", "step :draft, executor: :model")
 
@@ -46,7 +46,7 @@ defmodule Lagrange.Engine.Flow.ProcessDefaultsTest do
     assert Info.pipeline_name(module) == :drafting_s2
   end
 
-  @tag subject: "Lagrange.Engine.Flow#process-defaults"
+  @tag subject: "engine/FR-562/S3"
   test "engine/FR-562/S3: an explicit option wins" do
     module =
       compile(

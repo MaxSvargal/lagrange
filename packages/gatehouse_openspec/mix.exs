@@ -12,7 +12,10 @@ defmodule Gatehouse.OpenSpec.MixProject do
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
-      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/fixtures/"])],
+      test_ignore_filters: [
+        &String.starts_with?(&1, ["test/support/", "test/fixtures/"]),
+        "test/shares.exs"
+      ],
       description:
         "OpenSpec process checks for gatehouse: change shape, ids, status, scenario-to-test links and the mutation recorder.",
       package: [

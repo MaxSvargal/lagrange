@@ -2,7 +2,7 @@ defmodule Lagrange.Engine.Flow.StatusWordsTest do
   @moduledoc "`engine/FR-563`: a flow's run reads in flow words."
   # protects: engine/FR-563/S1 - Flow.status/2 answers the current step,
   # the finished steps and the open asks by step, naming no stage or role.
-  # protects: engine/FR-563/S2 - every event a flow run publishes names its
+  # protects: engine/FR-563/S2 - every event a flow run emits names its
   # step under `step`, beside `stage` and `role` until their removal.
   use Lagrange.Engine.Test.DataCase, async: true
 

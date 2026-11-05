@@ -30,7 +30,7 @@ defmodule Lagrange.Engine.Flow.SettingsSectionTest do
     module
   end
 
-  @tag subject: "Lagrange.Engine.Flow#settings"
+  @tag subject: "Lagrange.Engine.Flow#settings-choice-without-default-refused"
   test "a choice without a default refuses the build, naming the flow and the choice" do
     error =
       assert_raise Spark.Error.DslError, fn ->
@@ -41,14 +41,14 @@ defmodule Lagrange.Engine.Flow.SettingsSectionTest do
     assert Exception.message(error) =~ "choice :route"
   end
 
-  @tag subject: "Lagrange.Engine.Flow#settings"
+  @tag subject: "Lagrange.Engine.Flow#settings-default-outside-choice-refused"
   test "a choice whose default is none of its values refuses the build" do
     assert_raise Spark.Error.DslError, ~r/choice :route.*:three_level/s, fn ->
       compile("choice :route, [:single, :two_level], default: :three_level")
     end
   end
 
-  @tag subject: "Lagrange.Engine.Flow#settings"
+  @tag subject: "Lagrange.Engine.Flow#settings-read-back-with-defaults"
   test "declared settings and choices read back with their defaults" do
     module =
       compile("""

@@ -85,24 +85,38 @@ defmodule Lagrange.HttpTest do
       refute_received :asked
     end
 
+    # The test accepts nothing while the request runs: the kernel queues each
+    # connection for `accept/2` either way, so counting them after the request
+    # returned is exact. An accepting process raced the request under load.
     @tag subject: "Lagrange.Http/service-never-answers-one-wait"
     test "a service that never answers is one wait of the receive timeout" do
-      {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
-      {:ok, port} = :inet.port(listen)
-
-      test = self()
-      accept = fn -> send(test, {:connected, :gen_tcp.accept(listen)}) end
-      holder = spawn(fn -> Stream.repeatedly(accept) |> Stream.run() end)
-      on_exit(fn -> Process.exit(holder, :kill) end)
-
-      started = System.monotonic_time(:millisecond)
+      {listen, port} = never_answering()
 
       assert {:error, %{kind: :unreachable, status: nil}} =
                Http.request(:port, url: "http://127.0.0.1:#{port}/", receive_timeout: 200)
 
-      assert_received {:connected, {:ok, _}}
-      refute_received {:connected, _}
+      assert {:ok, _} = :gen_tcp.accept(listen, 0)
+      assert {:error, :timeout} = :gen_tcp.accept(listen, 0)
+    end
+
+    # The timing half of the claim above: on a loaded machine the wall clock
+    # measures the machine. `mix test.live` runs it.
+    @tag :benchmark
+    @tag subject: "Lagrange.Http/service-never-answers-within-the-timeout"
+    test "a service that never answers costs about the receive timeout" do
+      {_listen, port} = never_answering()
+      started = System.monotonic_time(:millisecond)
+
+      assert {:error, %{kind: :unreachable}} =
+               Http.request(:port, url: "http://127.0.0.1:#{port}/", receive_timeout: 200)
+
       assert System.monotonic_time(:millisecond) - started < 5_000
     end
+  end
+
+  defp never_answering do
+    {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
+    {:ok, port} = :inet.port(listen)
+    {listen, port}
   end
 end

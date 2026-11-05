@@ -86,6 +86,7 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
 
   @tag criterion: "accounts/FR-056/S1"
   @tag scenario: "accounts/FR-056/S1"
+  @tag subject: "accounts/FR-056/S1/another-organization-refused-before-authority"
   test "a person of another organization is refused before the authority is asked", ctx do
     email = address()
 
@@ -141,6 +142,7 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
   end
 
   @tag criterion: "accounts/FR-057/S1"
+  @tag subject: "accounts/FR-057/S1/exit-answer-other-than-true-each-refuse"
   test "an exit and an answer other than true each refuse", ctx do
     for answer <- [:exit, :yes, nil] do
       Authority.answer(ctx.member, :invite, answer)
@@ -232,6 +234,7 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
     end
 
     @tag criterion: "accounts/FR-056/S1"
+    @tag subject: "accounts/FR-056/S1/refused-member-not-admitted"
     test "a member the authority refuses is not admitted to the organization's side", ctx do
       for {action, admitted?} <- reach(ctx) do
         Authority.answer(ctx.refused, action, false)
@@ -240,6 +243,7 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
     end
 
     @tag criterion: "accounts/FR-056/S1"
+    @tag subject: "accounts/FR-056/S1/another-organization-never-admitted"
     test "a person of another organization is not admitted, whatever the authority says", ctx do
       for {action, admitted?} <- reach(ctx) do
         refute admitted?.(ctx.stranger), "#{inspect(action)} admitted a stranger"
@@ -249,6 +253,7 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
     end
 
     @tag criterion: "accounts/FR-056/S1"
+    @tag subject: "accounts/FR-056/S1/member-authority-allows-admitted-each"
     test "a member the authority allows is admitted to each", ctx do
       for {action, admitted?} <- reach(ctx) do
         assert admitted?.(ctx.manager), "#{inspect(action)} refused an allowed member"

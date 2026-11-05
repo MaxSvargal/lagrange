@@ -54,25 +54,44 @@ defmodule Gatehouse.SourceRulesTest do
     String.trim(real)
   end
 
+  defp looping_root(name) do
+    dir = outside_tmp(name)
+    put(dir, "packages/x/lib/a.ex", "defmodule A, do: nil")
+    put(dir, "packages/x/lib/.hidden/b.ex", "")
+    File.mkdir_p!(Path.join(dir, "packages/x/tmp"))
+    File.ln_s!(dir, Path.join(dir, "packages/x/tmp/loop"))
+    dir
+  end
+
+  defp registered(dir) do
+    dir
+    |> Gatehouse.Registries.Source.files(["packages/**/*.ex"])
+    |> Enum.map(&elem(&1, 0))
+  end
+
   describe "the walk" do
     @tag scenario: "verification/FR-901/S1"
     test "a looping link back to the root does not stall either scan" do
-      dir = outside_tmp("walk")
-      put(dir, "packages/x/lib/a.ex", "defmodule A, do: nil")
-      put(dir, "packages/x/lib/.hidden/b.ex", "")
-      File.mkdir_p!(Path.join(dir, "packages/x/tmp"))
-      File.ln_s!(dir, Path.join(dir, "packages/x/tmp/loop"))
+      dir = looping_root("walk")
 
-      {micros, {files, registered}} =
-        :timer.tc(fn ->
-          {SourceRules.files(dir, "packages/**/*.ex"),
-           dir
-           |> Gatehouse.Registries.Source.files(["packages/**/*.ex"])
-           |> Enum.map(&elem(&1, 0))}
-        end)
+      # A walk that followed the link would list the root again under
+      # `tmp/loop/`, so the listing itself is the oracle; a walk that loops
+      # forever meets the test's timeout. The wall time is the benchmark's.
+      assert SourceRules.files(dir, "packages/**/*.ex") == ["packages/x/lib/a.ex"]
+      assert registered(dir) == ["packages/x/lib/a.ex"]
+    end
 
-      assert files == ["packages/x/lib/a.ex"]
-      assert registered == ["packages/x/lib/a.ex"]
+    # A wall-clock bound in a unit test grades the machine's load, not the
+    # walk: on a loaded machine this took 1.7 s (MEASURED 2026-11-05). The
+    # benchmark tier holds it; `mix test.live` runs it.
+    @tag :benchmark
+    @tag subject: "Gatehouse.SourceRules.files/2/looping-link-under-a-second"
+    test "both scans of a looping root finish in under a second" do
+      dir = looping_root("walk-bench")
+
+      {micros, _listed} =
+        :timer.tc(fn -> {SourceRules.files(dir, "packages/**/*.ex"), registered(dir)} end)
+
       assert micros < 1_000_000
     end
 

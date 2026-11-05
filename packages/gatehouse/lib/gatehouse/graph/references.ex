@@ -20,8 +20,16 @@ defmodule Gatehouse.Graph.References do
     * `{:atom, parts}` -- an `:"Elixir.Namespace..."` atom;
     * `{:via, parts}` -- `A.B` where `A` is a local alias of a `namespace` module.
   """
-  def walk(path, namespaces) when is_list(namespaces),
-    do: Enum.flat_map(namespaces, &walk(path, &1))
+  def walk(path, namespaces) when is_list(namespaces) do
+    heads = Enum.map(namespaces, &head/1)
+
+    # One read and one parse for every namespace: a repository-wide check walks
+    # each file under every top namespace the repository defines.
+    SourceCache.fetch(__MODULE__, {:walk, heads}, path, fn source ->
+      ast = Code.string_to_quoted!(source)
+      Enum.flat_map(heads, &walk_ast(ast, &1))
+    end)
+  end
 
   def walk(path, namespace) do
     namespace = head(namespace)
@@ -57,8 +65,10 @@ defmodule Gatehouse.Graph.References do
   defp segment({:atom, [namespace, segment | _]}, namespace), do: [segment]
   defp segment(_item, _namespace), do: []
 
-  defp walk_source(source, namespace) do
-    ast = Code.string_to_quoted!(source)
+  defp walk_source(source, namespace),
+    do: source |> Code.string_to_quoted!() |> walk_ast(namespace)
+
+  defp walk_ast(ast, namespace) do
     aliases = local_aliases(ast, namespace)
 
     {_ast, found} =

@@ -70,7 +70,8 @@ if Mix.env() == :test do
 
           test "every plan reads back from its atom and its name, and none from a stranger" do
             plans = @adapter.plans()
-            assert plans != [] and Enum.all?(plans, &is_atom/1)
+            refute Enum.empty?(plans)
+            assert Enum.all?(plans, &is_atom/1)
 
             for plan <- plans do
               assert @adapter.plan(plan) == plan
@@ -89,7 +90,8 @@ if Mix.env() == :test do
 
           test "token units are atoms" do
             units = @adapter.token_units()
-            assert units != [] and Enum.all?(units, &is_atom/1)
+            refute Enum.empty?(units)
+            assert Enum.all?(units, &is_atom/1)
           end
         end
       end

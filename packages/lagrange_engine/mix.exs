@@ -9,7 +9,13 @@ defmodule LagrangeEngine.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
-      test_ignore_filters: [~r{promoted/(.*/)?support/}],
+      test_ignore_filters: [
+        ~r{promoted/(.*/)?support/},
+        # Required by the tests beside it, or run alone with `mix run`.
+        ~r{^test/promoted/.*/fixtures\.exs$},
+        ~r{^test/bench/},
+        "test/shares.exs"
+      ],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),

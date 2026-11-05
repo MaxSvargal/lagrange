@@ -5,7 +5,7 @@ defmodule Lagrange.Outbox.DurableSignalTest do
   tenant and person, and `Lagrange.Outbox.Listener` makes it take effect
   once per signal. A posting that emits `:document_posted` stands in for
   any emitter, and the ledger's `:recalculate` for any durable listener.
-  The job is captured with `Oban.Testing`, as `platform/FR-022` captures
+  The job is read back with `Oban.Testing`, as `platform/FR-022` reads
   an effect's.
   """
   use Lagrange.Platform.DataCase, async: true

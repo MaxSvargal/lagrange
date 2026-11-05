@@ -67,7 +67,10 @@ defmodule Lagrange.Engine.Kernel do
         {:lagrange_engine, Lagrange.Engine.StageRunner, [await_ms: 1_000]},
         {:lagrange_engine, Lagrange.Engine.Tenants.ActiveCache, [ttl_ms: 0]},
         {:lagrange_engine, Lagrange.Engine.Prompt.Versions, [cache: false]},
-        {:lagrange_engine, Lagrange.Tracing, [enabled: false]}
+        {:lagrange_engine, Lagrange.Tracing, [enabled: false]},
+        # The resume runs at boot, before a test owns a connection: in a suite
+        # it would read outside every sandbox. Model access sets the same row.
+        {:lagrange_model_access, :resume_interrupted_steps?, false}
       ]
     ]
   end
