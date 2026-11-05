@@ -21,6 +21,16 @@
 
 ### Changes
 
+- `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
+  `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
+  it grades a change's `contract.yaml` against the product's Ash DSL and the
+  scenario tests in the change, exiting 0 to 3. A product names its domains,
+  default app, capability probes, solo task and parallelism under
+  `openspec: [ash_verify: [...]]` (`Gatehouse.OpenSpec.AshVerify.settings/1`);
+  with none set it reads the `ash_codegen:` projects' domains and runs in
+  the root. A `requires:` name no probe answers for is exit 3, listed under
+  `unknown_capabilities`. A product's solo task speaks
+  `Gatehouse.OpenSpec.AshVerify.Solo`.
 - `lagrange-orchestrator` runs lane mode only while no `lagrange-loop`
   server is connected and `Mix.Tasks.Lagrange.Loop` does not load;
   otherwise it runs `mix lagrange.loop` locally. Lanes get thin prompts

@@ -59,10 +59,12 @@ artifacts:
 
       This artifact is the convergence oracle's input. `mix openspec.check`
       reads its `scenarios:`, each naming the test that proves a scenario,
-      and checks them against the tests. The resource keys declare the DSL delta for
-      a resource verifier, where the product ships one: it introspects the
-      running DSL and reports the declared intent not yet built (remaining
-      work) and what was built but not declared (scope creep).
+      and checks them against the tests. `mix gatehouse.openspec.ash_verify`
+      grades the resource keys: it introspects the running DSL and exits 1
+      for declared intent not yet built (remaining work), 2 for what was
+      built but not declared (scope creep) and 3 when it cannot grade. A
+      product enables it through `ash_codegen: [projects:]` or
+      `openspec: [ash_verify: [...]]`.
 
       Two rules govern what may go in it:
 
@@ -82,20 +84,26 @@ artifacts:
       Cover, for each touched resource: module and its domain (the domain is
       required - domain-level policies are invisible without it), the operation
       (added/modified/removed), multitenancy strategy, and the added, modified
-      or removed attributes, actions, action arguments and policies.
+      or removed attributes, identities, actions, action arguments and the
+      minimum count of policies.
 
-      Declare escape hatches explicitly - manual actions, `modify_query`, inline
-      anonymous changes/validations/preparations. verify flags any it finds that
-      the contract did not declare, so an undeclared one reads as scope creep.
+      Escape hatches - manual actions, `modify_query`, inline anonymous
+      changes/validations/preparations - are not introspected, and the
+      contract has no key for them. Put their behavior in a prose
+      requirement in specs/, graded by a scenario.
 
-      Three things are opaque to introspection and must be declared as such
-      rather than diffed textually: anonymous functions, `expr(...)` bodies, and
-      attribute defaults that are functions or MFAs. Mark them `opaque` and put
-      the behavior in a prose requirement in specs/.
+      Three things are opaque to introspection: anonymous functions,
+      `expr(...)` bodies, and attribute defaults that are functions or MFAs.
+      Leave them out of the contract; a key for them exits 3. Put the
+      behavior in a prose requirement in specs/.
 
-      Set `requires:` when a criterion needs a host capability (playwright,
-      docker) to grade. verify then exits 3 - "contract impossible on this
-      host" - rather than grading that criterion as satisfied by default.
+      Set `requires:` when a criterion needs a host capability to grade.
+      The names are the package's probes (docker, sandbox_exec,
+      gitlab-runner, linux, systemd, production-host) and those the product
+      adds under `openspec: [ash_verify: [capabilities:]]`. verify exits 3 -
+      "contract impossible on this host" - when a probe says no or no probe
+      answers for the name, rather than grading the criterion as satisfied
+      by default.
 
       Do NOT author criterion ids. verify derives them from structure so they
       stay stable across rewording; the runner fingerprints repeat failures by

@@ -8,7 +8,7 @@ defmodule Contract.ConfirmationGateTest do
 
   Four scenarios, one `describe` each, tagged with `@describetag` rather than
   `@moduletag`: `contract.yaml` maps all four ids onto this one file, and
-  `mix openspec.ash.verify` runs it once per id with `--only scenario:<id>`. A
+  `mix gatehouse.openspec.ash_verify` runs it once per id with `--only scenario:<id>`. A
   `@moduletag` would make every id run every test, so a scenario could be
   reported green on the strength of another scenario's assertions.
 
