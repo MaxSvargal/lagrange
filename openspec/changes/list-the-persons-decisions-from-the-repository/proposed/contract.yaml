@@ -7,33 +7,33 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-1061/S1
+  - id: verification/FR-1065/S1
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1061/S2
+  - id: verification/FR-1065/S2
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1061/S3
+  - id: verification/FR-1065/S3
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1062/S1
+  - id: verification/FR-1066/S1
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1062/S2
+  - id: verification/FR-1066/S2
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1062/S3
+  - id: verification/FR-1066/S3
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1063/S1
+  - id: verification/FR-1067/S1
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1063/S2
+  - id: verification/FR-1067/S2
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1064/S1
+  - id: verification/FR-1068/S1
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1064/S2
+  - id: verification/FR-1068/S2
     test: test/gatehouse/open_spec/person_queue_test.exs
     app: gatehouse_openspec

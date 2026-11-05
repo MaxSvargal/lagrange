@@ -41,7 +41,7 @@ item at all.
 
 ## Capabilities
 
-- `verification`: adds `verification/FR-1061` to `verification/FR-1064`.
+- `verification`: adds `verification/FR-1065` to `verification/FR-1068`.
 
 ## Impact
 

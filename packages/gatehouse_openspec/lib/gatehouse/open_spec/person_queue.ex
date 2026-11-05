@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.PersonQueue do
   @moduledoc """
   The decisions that belong to the person, derived from the repository
-  (`verification/FR-1061` to `verification/FR-1064`): drafts the
+  (`verification/FR-1065` to `verification/FR-1068`): drafts the
   orchestrator may not approve, open SCRs, unticked attended tasks, patches
   waiting for a protected path, namespaces cited with no requirements, and
   debt rows ending within the window.

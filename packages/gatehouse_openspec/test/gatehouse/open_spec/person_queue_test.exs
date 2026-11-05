@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.PersonQueueTest do
-  # protects: the person's items are derived from the repository, each with a stable id, and drop out once answered (verification/FR-1061 to FR-1064)
+  # protects: the person's items are derived from the repository, each with a stable id, and drop out once answered (verification/FR-1065 to FR-1068)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
 
   defp anchors(root, opts \\ []), do: root |> items(opts) |> Enum.map(&{&1.type, &1.anchor})
 
-  @tag scenario: "verification/FR-1061/S1"
+  @tag scenario: "verification/FR-1065/S1"
   test "a critical draft is an approve item naming its reason and command", %{tmp_dir: root} do
     setup_root(root)
     change(root, "risky", %{"proposal.md" => @proposal})
@@ -61,7 +61,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.command == "mix gatehouse.openspec.approve risky --commit"
   end
 
-  @tag scenario: "verification/FR-1061/S2"
+  @tag scenario: "verification/FR-1065/S2"
   test "a draft the orchestrator may approve is not listed", %{tmp_dir: root} do
     setup_root(root)
     change(root, "plain", %{"proposal.md" => @proposal})
@@ -71,7 +71,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert items(root) == []
   end
 
-  @tag scenario: "verification/FR-1061/S3"
+  @tag scenario: "verification/FR-1065/S3"
   test "ids hold across runs and the JSON carries every field", %{tmp_dir: root} do
     setup_root(root)
     change(root, "a", %{"scr/001-x.md" => @scr})
@@ -95,7 +95,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert length(Enum.uniq(ids)) == 2
   end
 
-  @tag scenario: "verification/FR-1062/S1"
+  @tag scenario: "verification/FR-1066/S1"
   test "an open SCR carries its recommendation and a decision command", %{tmp_dir: root} do
     setup_root(root)
     change(root, "a", %{"scr/001-x.md" => @scr <> "Due: 2027-02-05\n"})
@@ -110,7 +110,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.command =~ "openspec/changes/a/scr/001-x.md"
   end
 
-  @tag scenario: "verification/FR-1062/S2"
+  @tag scenario: "verification/FR-1066/S2"
   test "an SCR with a decision line drops out", %{tmp_dir: root} do
     setup_root(root)
 
@@ -125,7 +125,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert anchors(root) == [{"scr", "openspec/changes/a/scr/003-z.md"}]
   end
 
-  @tag scenario: "verification/FR-1062/S3"
+  @tag scenario: "verification/FR-1066/S3"
   test "a Covers line folds the covered items into the covering one", %{tmp_dir: root} do
     setup_root(root)
 
@@ -143,7 +143,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert [_covered] = item.covers
   end
 
-  @tag scenario: "verification/FR-1063/S1"
+  @tag scenario: "verification/FR-1067/S1"
   test "unticked attended tasks are listed by kind; ticked ones are not", %{tmp_dir: root} do
     setup_root(root)
 
@@ -178,7 +178,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert Enum.find(items(root), &(&1.anchor =~ "#1.1")).recommendation == "add it now."
   end
 
-  @tag scenario: "verification/FR-1063/S2"
+  @tag scenario: "verification/FR-1067/S2"
   test "a waiting patch is listed until it is applied", %{tmp_dir: root} do
     setup_root(root)
     put(root, "guarded.txt", "one\n")
@@ -198,7 +198,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert items(root) == []
   end
 
-  @tag scenario: "verification/FR-1064/S1"
+  @tag scenario: "verification/FR-1068/S1"
   test "a namespace cited with ids no spec holds is an ownership item", %{tmp_dir: root} do
     setup_root(root)
     put(root, "lib/a.ex", "# cites #{@ns}/FR-7 and #{@ns}/FR-8\n")
@@ -210,7 +210,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.reason =~ "2 citations of 2 #{@ns} ids"
   end
 
-  @tag scenario: "verification/FR-1064/S2"
+  @tag scenario: "verification/FR-1068/S2"
   test "debt rows ending within the window form one deadline item per file", %{tmp_dir: root} do
     setup_root(root,
       bookkeeping: [ratchets: [{["ops/debt.tsv"], owner: "@p", debt: true}]]

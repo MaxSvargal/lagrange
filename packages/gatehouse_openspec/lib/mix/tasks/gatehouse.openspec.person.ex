@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Person do
   @moduledoc """
   Prints the open person items of the `.gatehouse.exs` root, grouped by
   type, as `Gatehouse.OpenSpec.PersonQueue.items/2` derives them
-  (`verification/FR-1061`). Each item carries a stable id, its anchor, the
+  (`verification/FR-1065`). Each item carries a stable id, its anchor, the
   reason, the anchor's recommendation and one command. `--within DAYS`
   (90) bounds the debt rows listed as a deadline. It writes no file.
 

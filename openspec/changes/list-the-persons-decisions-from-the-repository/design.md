@@ -74,8 +74,8 @@ A `.patch` or `.diff` at a change folder's top or under `patches/` is a
 applying it closes the item with no bookkeeping. Its preamble (the lines
 before the first `diff`) carries `Recommended:` and `Covers:`.
 
-`Covers:` lets one decision close several anchors: the combined
-`.gatehouse.exs` patch covers the two tasks that each asked for part of it.
+`Covers:` lets one decision close several anchors: the settings patch
+covers the two tasks that each asked for part of it.
 The covering item takes the covered items' type when they share one, the
 earliest due date, and lists their ids, so a person who knew the old id
 finds it.
@@ -94,7 +94,7 @@ the narrow view.
 
 ### D6 - The loop inbox reads the same JSON
 
-`--json` prints `{"items": [...]}` with the eight keys of FR-1061. The loop
+`--json` prints `{"items": [...]}` with the eight keys of FR-1065. The loop
 inbox of `drive-a-loop-from-a-chat-within-limits` SHALL read this output,
 not a second derivation, when that change reaches its inbox task; that
 change owns the wiring. The keys are additive: a consumer ignores keys it
@@ -117,9 +117,15 @@ named items with no anchor. Written in this change, outside protected paths:
   2027-02-05, D7 of split-the-core).
 - The draft `split-the-gates-out-of-the-testing-capability`, which the
   testing SCR names.
-- `Recommended:` preambles on the commit-msg patch and a combined
-  `.gatehouse.exs` patch (`readonly:` and `tick_requires:`), which leaves
-  out ship-russian 3.1's allow-entry removal while the ru catalogues remain.
+- A `Recommended:` preamble on the commit-msg patch, and this change's
+  `patches/gatehouse-exs.patch`: one settings edit, generated against
+  `main`, with the `readonly:` list of let-an-agent-rewrite D4 (holding
+  keep-repository 4.2's entry once), the `tick_requires:` of its D5, and
+  the two Russian `text: [allow:]` entries removed (ship-russian 3.1). The
+  text step fails on the Russian catalogues until they are deleted, so the
+  patch goes in the commit that deletes them. validate-the-platforms-prompts
+  2.5 is not in it: Lagrange lists its precommit steps in `Ops.Gates`, so
+  that task is reworded as code work.
 - `Recommended:` notes under the external tasks: ash_oban, Igniter,
   tell-a-caller 2.2, ship-russian 2.1 and 2.2.
 
@@ -142,7 +148,7 @@ there is at its `docs.rules` byte ceiling.
 
 ## Enforcement
 
-`test/gatehouse/open_spec/person_queue_test.exs` grades FR-1061 to FR-1064;
+`test/gatehouse/open_spec/person_queue_test.exs` grades FR-1065 to FR-1068;
 the fault injections in tasks 1.1 and 1.2 show an SCR that keeps its
 decision, a refused draft that drops out, a ticked task that lists, and a
 protected task read as external each fail a named test.
