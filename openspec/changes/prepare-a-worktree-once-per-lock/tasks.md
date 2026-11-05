@@ -1,0 +1,15 @@
+## 1. Session hook
+
+- [ ] 1.1 Write `testing/FR-1003/S5`, `S6` and `S7` first in `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs`, reading the `mix` stub's log, which also records `MIX_ENV`. S5 and S7 are red on `main`, where every step runs with no env. Then add the stamp and the test env to `session-start.sh`. Verify S1, S2, S5, S6 and S7. Oracle: a stamp written before the steps pass makes S2's next session skip `deps.get`, so S2 opens a second session after the failure and expects `deps.get` in the log again.
+- [ ] 1.2 Write `testing/FR-1003/S4` with a stub `mix compile` that sleeps past a wait shortened by `GATEHOUSE_PREPARE_WAIT` for the test, red on `main`. Then add the background subshell, the log and the named step. Verify S4. Oracle: a hook that kills the background step when it stops waiting passes the context check and leaves no stamp, so S4 waits for the stamp.
+
+## 2. Lane worktrees
+
+- [ ] 2.1 Write `ops/test/seed_builds_test.exs` cases for `testing/FR-1028/S2` and `S3` first, with fixture checkouts whose `deps/` differ from the lock and a stubbed `mix deps.get`. Red on `main`, where `prepare/2` touches no `deps/`. Then add the deps step to `Ops.Lanes.prepare/2`. Verify S2 and S3. Oracle: cloning every dependency from the main checkout, even present ones, passes S3 but overwrites a dependency the worktree fetched for a newer lock, so S2 gives the worktree a newer `deps/oban` than the main checkout's.
+- [ ] 2.2 Write `testing/FR-1028/S1` as a test that runs a real `mix deps.get` offline against a fixture lock naming `elixir_make` and a cloned `deps/`; verify it. Then, in a fresh lane worktree, run the `lagrange_hosting` lane and record the result here. Oracle: a run that reuses the main checkout's `_build` hides a missing dependency, so the lane runs with its own `_build`.
+- [ ] 2.3 Run `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs` in the prepared worktree and fix what fails; it was edited without being run.
+- [ ] 2.4 Replace the hand-copy recipe for a lane worktree's `deps/` in `docs/agents/testing-runs.md` with the gates' preparation; keep the `_build` warning.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` and `openspec validate prepare-a-worktree-once-per-lock --strict`.

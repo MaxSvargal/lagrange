@@ -1,0 +1,25 @@
+## 1. Tools
+
+- [ ] 1.1 Write the `--write` tests first on a fixture tree: S3 and S4 are red on `main`, where the row falls to 7400. Then pass sizes rounded up to the next 1000 from `SpecBytes.write/1` to `DocRules.lower_bytes/2`. Verify `verification/FR-071/S1` to `S4`. Oracle: rounding inside `DocRules.lower_bytes/2` passes S3 and S4 but also loosens the agent docs' rows, so a test of `mix docs.rules --write` must keep lowering a doc's row to its exact size.
+- [ ] 1.2 Write the fixture-namespace tests first. S1 is red on `main`, where `fixture-x` counts. Then skip `fixture-*` ids under `test/` in the cited-ids count, and fail them elsewhere. Verify `verification/FR-1030/S1` and `S2`. Oracle: skipping `fixture-*` everywhere passes S1 and fails S2.
+
+## 2. Cited ids
+
+- [ ] 2.1 Rename the fixture ids in tests to `fixture-*`: namespaces `x`, `cap`, `ghost`, `nrouting`, `nshop`, `nbilling`, `tbilling`, and the `orders` ids raised for the dialect tests' fixtures (commit 26028c13). Lower their rows with `mix gatehouse.openspec.cited --write`. Verify that the check passes and that each renamed namespace's row is 0. Oracle: renaming an id that a test uses to grade a real scenario breaks that test's key, so the package suites must stay green.
+- [ ] 2.2 Pay down the `agents` row (703) by design D3, one package per session, starting with `packages/lagrange_engine`. Lower the row after each package. Verify that the row falls by the count paid and that `mix openspec.check` passes. Oracle: re-citing to any living id passes the count, so each re-cite names the requirement whose text describes the cited line, and a reviewer can check it from the diff.
+- [ ] 2.3 Pay down `sandbox` (119), `routing` (107) and `studio` (96, with `studio-design`) by design D3, one namespace per session. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2.
+- [ ] 2.4 Pay down `deployment` (41), `design` (20), `shop` (9), `api` (8), `assets` (7), `agents-runs`, `kernel`, `testing`, `verification` and `platform` by design D3. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2. Dropping a citation from a moduledoc that is the only place a behaviour is named loses it, so such a case is adopted instead.
+
+## 3. Compile-connected edges
+
+- [ ] 3.1 Cut or record the kernel's seven new edges (`ActorPersister -> User`, five resources `-> Checks.ProductAllows`, `Outbox -> Outbox.SignalReceipt`) by design D4, and the gen edge `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan`. Verify that `mix gatehouse.compile_connected` reports neither package. Oracle: re-recording every edge without trying to cut it empties the report too, so each kept row names the DSL that forces it.
+- [ ] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
+- [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
+
+## 4. Agent docs
+
+- [ ] 4.1 Bring `codemap.md`, `conventions.md`, `gates.md`, `testing-fixtures.md`, `testing-practices.md`, `testing.md`, `testing-evidence.md` and `testing-tiers.md` under their rows in `docs/agents/bytes.ceiling`. Cut restated rules and move long forms behind a pointer. Verify that `mix docs.rules` reports none of them. Oracle: raising a row with `--reset` empties the report without cutting a byte, so the rows must not rise in the diff.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit` and `openspec validate pay-down-the-ratchet-rows --strict`.
