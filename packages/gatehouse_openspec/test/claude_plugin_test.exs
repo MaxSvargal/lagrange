@@ -16,6 +16,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     #!/usr/bin/env bash
     printf '%s\\n' "$*" >> "#{dir}/mix.log"
     printf '%s\\n' "${GATEHOUSE_ACTOR:-unset}" >> "#{dir}/actor.log"
+    printf '%s\\n' "${MIX_DEPS_PATH:-unset}" >> "#{dir}/deps_path.log"
     printf 'lib/broken.ex: fix: run mix format\\n'
     exit "${STUB_STATUS:-0}"
     """)
@@ -36,7 +37,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       env: [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"STUB_STATUS", status},
-        {"GATEHOUSE_ACTOR", "person"}
+        {"GATEHOUSE_ACTOR", "person"},
+        {"MIX_DEPS_PATH", nil}
       ]
     )
   end
@@ -80,6 +82,28 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     assert {output, 2} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx, "1")
     assert output =~ "lib/broken.ex"
     assert File.read!(ctx.log) == "test #{file}\n"
+  end
+
+  test "an edited test in a package without deps runs on the gated root's deps", ctx do
+    File.mkdir_p!(Path.join(ctx.project, "deps"))
+    package = Path.join(ctx.project, "packages/p")
+    File.mkdir_p!(Path.join(package, "test"))
+    File.write!(Path.join(package, "mix.exs"), "")
+    file = Path.join(package, "test/a_test.exs")
+
+    assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx)
+    assert File.read!(ctx.log) == "test #{file}\n"
+
+    assert File.read!(Path.join(ctx.dir, "deps_path.log")) ==
+             Path.join(ctx.project, "deps") <> "\n"
+  end
+
+  test "an edited test in a project with its own deps keeps them", ctx do
+    File.mkdir_p!(Path.join(ctx.project, "deps"))
+    file = Path.join(ctx.project, "test/a_test.exs")
+
+    assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx)
+    assert File.read!(Path.join(ctx.dir, "deps_path.log")) == "unset\n"
   end
 
   test "an edited source file runs no test", ctx do
