@@ -53,26 +53,31 @@ From the loop's routing table (coding-loop FR-054):
 - a change request its reviewer marks as touching tenant isolation, money,
   security or lost data;
 - a change request its reviewer marks as contradicting another specification;
-- a change request in a `critical` change;
-- a plan whose contract names an entry its proposal does not;
+- a change request that belongs to a `critical` change;
+- a plan returned by the planner for a contract entry its proposal does
+  not name;
 - a planned draft that `approve --by orchestrator` refuses;
 - a landed change's `accept` or `reject`;
 - a `critical` change waiting for a person's `accept`;
 - a held change-request breaker;
-- an item you escalated.
+- a deploy to production, or a push to a remote that any role asks for;
+- a start that would spend over the weekly budget (`run --spend-reserve`);
+- a `budget` hold of the machine, whose lifting is the person's
+  (`resume --budget`);
+- an item the orchestrator (you) escalated.
 
 From the approve command (verification FR-1008), `approve --by orchestrator`
 refuses:
 
 - a change that edits the principles or the `openspec:` settings;
 - a `critical` change;
-- a proposed contract naming a resource or scenario app its proposal does not.
+- a change whose proposed contract names a resource or scenario app its
+  proposal does not.
 
 From the principles and the loop's settings:
 
 - a push, of any branch;
 - a production deploy or rollback;
-- spending past the budget: `run --spend-reserve`, `resume --budget`;
 - a bound, the reserve, the plan or `weekly_tokens:`;
 - a standing rule's resume (`resume --rule`) and marking its approvals
   `seen`;

@@ -42,7 +42,7 @@ even then: relay them only with the operator's explicit words.
 |---|---|
 | `answer RUN TEXT` | an orchestrator item you can answer from the evidence (a park, a twice-rejected request, a plan finding, an overflow left open) |
 | `approve CHANGE...` | a person's draft that validates and needs no person; it runs `mix gatehouse.openspec.approve --commit` |
-| `priority CHANGE N` (`none` clears) | order of startable changes |
+| `priority CHANGE N` (N as none clears it) | order of startable changes |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
