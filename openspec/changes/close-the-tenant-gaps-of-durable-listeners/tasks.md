@@ -1,6 +1,8 @@
 ## 1. Durable listeners
 
-- [ ] 1.1 Write `durable_listener_actor_test.exs` first: S1 to S3 red on `main`, and S3 red only because `member?(_user, nil)` answers `true` (`actor_persister.ex:31`). Then check the loaded actor against the job's tenant at the listener's entry point, add a property over generated tenants, users and memberships, and verify `engine/FR-570/S1`, `S2` and `S3`. Oracle: a check that reads only the stored map's `tenant_id` passes S1 and S2 but lets S3's action run.
+- [x] 1.1 Write `durable_listener_actor_test.exs` first: S1 to S3 red on `main`, and S3 red only because `member?(_user, nil)` answers `true` (`actor_persister.ex:31`). Then check the loaded actor against the job's tenant at the listener's entry point, add a property over generated tenants, users and memberships, and verify `engine/FR-570/S1`, `S2` and `S3`. Oracle: a check that reads only the stored map's `tenant_id` passes S1 and S2 but lets S3's action run.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/outbox/listener.ex -- `acting_for_member?/1` answered `is_struct(user) or Binding.member?(user, tenant)`, trusting any loaded user
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/durable_listener_actor_test.exs:60 -- "a member who left before the job ran is not acted for"
 
 ## 2. Outbox
 

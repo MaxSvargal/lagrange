@@ -51,6 +51,20 @@ Alternatives: compensate as the runner with a tenant-only scope
 run with a new actor (rejected: the steps were decided for the old
 person).
 
+### D4. The check sits in the kernel's listener wrapper (implementation, 2026-11-05)
+
+The engine has no listener entry point of its own: every durable
+listener runs through `Lagrange.Outbox.Listener.run/4`, the wrapper
+`platform/FR-121` names. The check sits there, before the receipt is
+read. It reads the context's actor and tenant, which the
+`AshOban.Signals` worker filled from the job, and answers
+`AshOban.Errors.CancelJob` with `:actor_unavailable`, which the worker
+turns into `{:cancel, :actor_unavailable}`. The log line names the
+listener, the job id and the tenant, never the user. The kernel's
+persister is unchanged: a job without a tenant loads its actor as
+before. The scenarios' test lives in the engine package, as the
+contract places it, with a test-only emitter and listener.
+
 ## Reuse record
 
 - `AshOban.ActorPersister`, `AshOban.lookup_actor/3` and the kernel's
