@@ -5,6 +5,7 @@ defmodule Lagrange.Accounts.User.Senders.SendPasswordResetEmail do
   @moduledoc tier: :internal
 
   use AshAuthentication.Sender
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   import Swoosh.Email
 
@@ -35,7 +36,7 @@ defmodule Lagrange.Accounts.User.Senders.SendPasswordResetEmail do
   def build(user, token, locale \\ Locale.default()) do
     # `IdentityUrl`, not `url(~p"...")`: `:lagrange_kernel` has no Phoenix endpoint.
     url = IdentityUrl.absolute("/password-reset/#{URI.encode(to_string(token))}")
-    copy = copy(locale)
+    copy = Gettext.with_locale(Atom.to_string(locale), &copy/0)
 
     new()
     |> to(to_string(user.email))
@@ -43,31 +44,18 @@ defmodule Lagrange.Accounts.User.Senders.SendPasswordResetEmail do
     |> Layout.put(locale, copy.title, copy.body, {copy.button, url})
   end
 
-  defp copy(:ru) do
+  defp copy do
     %{
-      subject: "Сброс пароля",
-      title: "Сбросьте пароль",
-      button: "Сбросить пароль",
-      body: """
-      <p>Мы получили запрос на сброс пароля для вашего аккаунта. Нажмите кнопку
-      ниже и задайте новый пароль.</p>
-      <p>Если вы не запрашивали сброс, просто проигнорируйте это письмо: пароль
-      останется прежним.</p>
-      """
-    }
-  end
-
-  defp copy(_en) do
-    %{
-      subject: "Reset your password",
-      title: "Reset your password",
-      button: "Reset password",
-      body: """
-      <p>We received a request to reset the password for your account. Press the
-      button below to choose a new one.</p>
-      <p>If you did not ask for this, ignore this email: your password stays as
-      it is.</p>
-      """
+      subject: dpgettext("mail", "subject", "Reset your password"),
+      title: dgettext("mail", "Reset your password"),
+      button: dgettext("mail", "Reset password"),
+      body:
+        dgettext("mail", """
+        <p>We received a request to reset the password for your account. Press the
+        button below to choose a new one.</p>
+        <p>If you did not ask for this, ignore this email: your password stays as
+        it is.</p>
+        """)
     }
   end
 end

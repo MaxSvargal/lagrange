@@ -6,6 +6,7 @@ defmodule Lagrange.Accounts.Passkey.Changes.NotifyAdded do
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   import Swoosh.Email
 
@@ -29,7 +30,7 @@ defmodule Lagrange.Accounts.Passkey.Changes.NotifyAdded do
   def build(user) do
     url = IdentityUrl.absolute("/account/passkeys")
     locale = Locale.current(user.locale)
-    copy = copy(locale)
+    copy = Gettext.with_locale(Atom.to_string(locale), &copy/0)
 
     new()
     |> to(to_string(user.email))
@@ -37,27 +38,16 @@ defmodule Lagrange.Accounts.Passkey.Changes.NotifyAdded do
     |> MailLayout.put(locale, copy.title, copy.body, {copy.button, url})
   end
 
-  defp copy(:ru) do
+  defp copy do
     %{
-      subject: "К вашему аккаунту добавлен ключ доступа",
-      title: "Добавлен новый ключ доступа",
-      button: "Открыть ключи доступа",
-      body: """
-      <p>Новый ключ доступа теперь может входить в ваш аккаунт.</p>
-      <p>Если вы его не добавляли, удалите его и смените пароль.</p>
-      """
-    }
-  end
-
-  defp copy(_en) do
-    %{
-      subject: "A passkey was added to your account",
-      title: "A new passkey was added",
-      button: "Review passkeys",
-      body: """
-      <p>A new passkey can now sign in to your account.</p>
-      <p>If you did not add it, remove it and change your password.</p>
-      """
+      subject: dgettext("mail", "A passkey was added to your account"),
+      title: dgettext("mail", "A new passkey was added"),
+      button: dgettext("mail", "Review passkeys"),
+      body:
+        dgettext("mail", """
+        <p>A new passkey can now sign in to your account.</p>
+        <p>If you did not add it, remove it and change your password.</p>
+        """)
     }
   end
 end
