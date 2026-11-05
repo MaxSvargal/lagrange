@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: model-access/FR-071/S1
+    test: test/lagrange/model_access/unpriced_price_check_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-071/S2
+    test: test/lagrange/model_access/unpriced_price_check_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-072/S1
+    test: test/lagrange/model_access/estimated_price_test.exs
+    app: lagrange_model_access

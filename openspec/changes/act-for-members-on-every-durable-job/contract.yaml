@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-591/S1
+    test: test/lagrange/outbox/unchecked_listener_test.exs
+    app: lagrange_kernel
+  - id: engine/FR-591/S2
+    test: test/lagrange/engine/durable_paths_property_test.exs
+    app: lagrange_engine
+  - id: engine/FR-592/S1
+    test: test/lagrange/engine/flow/compensation_key_test.exs
+    app: lagrange_engine
+  - id: engine/FR-592/S2
+    test: test/lagrange/engine/flow/compensation_key_test.exs
+    app: lagrange_engine

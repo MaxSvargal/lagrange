@@ -325,11 +325,87 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     refused = Map.new(refused)
     assert refused["principles"] =~ "edits the principles (openspec/principles.md)"
     assert refused["settings"] =~ "edits the OpenSpec settings"
-    assert refused["resource"] =~ "names the resource Other.Thing, which its proposal does not"
-    assert refused["app"] =~ "names the app other_app, which its proposal does not"
+
+    assert refused["resource"] =~
+             "it names in its proposed contract the resource Other.Thing, which its proposal does not"
+
+    assert refused["app"] =~
+             "it names in its proposed contract the app other_app, which its proposal does not"
 
     assert {:ok, %{approved: approved}} = Approve.approve(root, ids, actor: :person)
     assert Enum.sort(approved) == Enum.sort(ids)
+  end
+
+  @tag scenario: "verification/FR-1049/S1"
+  test "a widened contract's reason reads as one clause after \"it\"", %{tmp_dir: root} do
+    config(root, proposed_contract: "proposed/contract.yaml")
+
+    valid(root, "a", %{
+      ".openspec.yaml" => "status: draft\nblast_radius: contained\n",
+      "proposal.md" => @named_proposal,
+      "proposed/contract.yaml" => contract("lagrange_x")
+    })
+
+    git_init(root)
+    commit(root, "fixture")
+
+    assert {output, status} = approve_task(root, "", ["a", "--by", "orchestrator"])
+    assert status != 0
+
+    assert output =~
+             "the person's to decide: it names in its proposed contract the app lagrange_x, which its proposal does not"
+
+    refute output =~ "it its"
+  end
+
+  describe "--check" do
+    defp widened_fixture(root) do
+      config(root, proposed_contract: "proposed/contract.yaml")
+      named = %{"proposal.md" => @named_proposal, "proposed/contract.yaml" => contract("demo")}
+      valid(root, "named", named)
+      valid(root, "widened", Map.put(named, "proposed/contract.yaml", contract("other_app")))
+      git_init(root)
+      commit(root, "fixture")
+    end
+
+    test "names an unmentioned app, exits non-zero and writes nothing, for an agent too", %{
+      tmp_dir: root
+    } do
+      widened_fixture(root)
+      head = git_out(root, ~w(rev-parse HEAD))
+
+      for actor <- ["", "agent"] do
+        assert {output, status} =
+                 approve_task(root, actor, ["named", "widened", "--by", "orchestrator", "--check"])
+
+        assert status != 0
+        assert output =~ "would approve named"
+        assert output =~ "1 would not be approved"
+
+        assert output =~
+                 "widened  the person's to decide: it names in its proposed contract the app other_app"
+      end
+
+      assert status(root, "named") == "status: draft\n"
+      assert status(root, "widened") == "status: draft\n"
+      assert File.regular?(Path.join(root, "openspec/changes/named/proposed/contract.yaml"))
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    test "exits 0 when every change would be approved, and takes no --commit", %{tmp_dir: root} do
+      widened_fixture(root)
+
+      assert {output, 0} =
+               approve_task(root, "agent", ["named", "--by", "orchestrator", "--check"])
+
+      assert output =~ "would approve named"
+      assert status(root, "named") == "status: draft\n"
+
+      assert {output, status} = approve_task(root, "", ["named", "--check", "--commit"])
+      assert status != 0
+      assert output =~ "--check writes nothing, so it takes no --commit"
+    end
   end
 
   test "the command takes --by orchestrator and refuses another value", %{tmp_dir: root} do

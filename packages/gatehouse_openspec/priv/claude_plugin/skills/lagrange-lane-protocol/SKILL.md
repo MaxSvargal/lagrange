@@ -1,0 +1,111 @@
+---
+name: lagrange-lane-protocol
+description: The working rules for any agent session in a Lagrange lane or coding-loop session that edits a worktree - git with one -C per command, how a task is committed, which gates run when, the session budget, and the hand-back format. Use when a prompt says "follow lagrange-lane-protocol", when working in a lane worktree, when implementing tasks of an OpenSpec change for the loop, or before handing back a lane.
+---
+
+# Lagrange lane protocol
+
+You are working in a worktree for one change, for an orchestrator or
+for the loop's runner. Your prompt names your role, the change, the
+tasks, your budget and your tools. These rules hold for every task, on
+every host. Your product's own skills and project rules still apply;
+where they say more, follow them too.
+
+## Git
+
+- **One `-C` per git command, with the worktree's absolute path:**
+  `git -C /abs/worktree status`. Never `cd` into a worktree and then
+  run git: hooks keyed on a session's directory would act on the wrong
+  checkout.
+- **Never chain a commit.** A `git commit` (or the task commit command
+  below) runs alone in its shell call, never joined to another command
+  by `&&`, `;` or a pipe.
+- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook.
+  A red hook is a finding to fix, not an obstacle.
+- **Never a bare `git stash`.** The stash stack is shared by every
+  worktree of the repository. If you must set work aside, prefer a
+  temporary commit on your branch. If you must stash: `git -C <wt> stash
+  push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
+  --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
+- **Never push.** Never `git push`, never a force, never a branch
+  delete on a remote. Pushing is a person's act.
+- Run other tools from the worktree in a subshell:
+  `(cd /abs/worktree && mix test)`. Never put a git command in it.
+
+## Committing a task
+
+- **When your prompt says the runner commits each task, make no commit
+  at all.** Leave your work in the worktree; the runner checks,
+  commits and ticks.
+- Otherwise (a lane), commit each task once, after its gate is green,
+  through `mix gatehouse.openspec.task_commit CHANGE TASK`. It writes
+  the one commit shape the runner writes (subject, `Change:` and
+  `Task:` trailers). Stage your files and the tick in `tasks.md` first.
+  Add trailers only with `--trailer`, and only `Test-Rewrite:`,
+  `Ratchet-Raise:` or `Co-Authored-By:`.
+- Until that command exists in the product, commit with
+  `git -C <wt> commit` and the same shape by hand:
+  `references/handback.md`, "Task commit shape".
+- Tick a task only with its verify step stated, and, for a task that
+  changed behaviour, its `Fault-injection:` and `Caught-by:` lines
+  under it.
+
+## Gates
+
+- After each task: the product's commit gate (`mix precommit` where the
+  product defines it). Fix everything it reports before the next task.
+- Before handing back a change that edits specs:
+  `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
+  (no collision) and `mix gatehouse.openspec.check`.
+- A finding that also fails on the base alone is not yours: name it in
+  the hand-back, do not fix it unless your task says so.
+- Never weaken a check, an assertion or a gate's configuration to pass.
+
+## Text
+
+- **English only** in every repository text: code, comments, specs,
+  commit messages, file names. Speak to a person in their language
+  only in chat.
+- Never edit approved specs, any `contract.yaml` or the principles. If
+  approved text cannot be met as written, write a spec change request
+  where the product keeps them and go on with independent tasks.
+- A change whose proposed contract lists an app names it in its
+  proposal as a whole word, and each resource module by its full name
+  or its last segment in backticks.
+
+## Budget
+
+- Your prompt gives `session_tokens` and the soft share point. At the
+  soft share, finish the step you are in, leave the tree at a stable
+  point (gate green, or the task's diff kept and named), and hand back
+  with a partial note. Never start a task you cannot finish inside the
+  budget.
+- Do not explore beyond your tasks. Read what the change and your
+  brief name first.
+
+## Stop and escalate
+
+- A question the files cannot answer, a contradiction between specs, or
+  a choice a person would notice: do not guess and do not ask a person
+  directly. Write it in your hand-back (or the closing note's ask, in
+  the loop) with the options you see, then go on with independent
+  tasks.
+- You never approve a change, call the loop's tools, or decide for a
+  person.
+
+## Hand-back
+
+End your session with one message in this format (details and an
+example: `references/handback.md`):
+
+```
+## Hand-back: <change or lane>
+Head: <full sha> on <branch>
+Tasks: <id> - <verify step> - Fault-injection: <...> / Caught-by: <...>
+Ids taken: <requirement and scenario ids, or none>
+Gates: <each command and its result>
+Decisions: <one line each, where recorded>
+Open questions: <each with options and your recommendation, or none>
+Base findings: <findings that fail on the base too, or none>
+Budget: <tokens used> of <session_tokens>
+```

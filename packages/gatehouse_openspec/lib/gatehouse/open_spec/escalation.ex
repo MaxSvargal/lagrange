@@ -18,7 +18,11 @@ defmodule Gatehouse.OpenSpec.Escalation do
 
   @settings_files ~w(.gatehouse.exs openspec/config.yaml)
 
-  @doc "Why `change` is the person's to decide; `[]` when the orchestrator may approve it."
+  @doc """
+  Why `change` is the person's to decide, each reason a clause that
+  follows "it" (`verification/FR-1049`); `[]` when the orchestrator may
+  approve it.
+  """
   @spec reasons(Path.t(), keyword(), Tree.change()) :: [String.t()]
   def reasons(root, settings, change) do
     dir = Path.join(root, change.dir)
@@ -68,12 +72,13 @@ defmodule Gatehouse.OpenSpec.Escalation do
         for %{"module" => module} <- List.wrap(contract.keys["resources"]),
             module = to_string(module),
             not names_module?(proposal, module),
-            do: "its proposed contract names the resource #{module}, which its proposal does not"
+            do:
+              "names in its proposed contract the resource #{module}, which its proposal does not"
 
       apps =
         for app <- Enum.uniq(for(%{app: app} <- contract.scenarios, app, do: app)),
             not (proposal =~ ~r/(?<![\w])#{Regex.escape(app)}(?![\w])/),
-            do: "its proposed contract names the app #{app}, which its proposal does not"
+            do: "names in its proposed contract the app #{app}, which its proposal does not"
 
       resources ++ apps
     else

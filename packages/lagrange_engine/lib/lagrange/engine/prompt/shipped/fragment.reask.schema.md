@@ -1,0 +1,1 @@
+Your previous turn ended without calling the StructuredOutput tool. Call it now, once, with your whole reply as its input, each key written as that key's description says. Do not write the reply as text.

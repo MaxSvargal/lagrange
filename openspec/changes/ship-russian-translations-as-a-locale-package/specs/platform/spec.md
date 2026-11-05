@@ -22,6 +22,16 @@ locale other than its `.pot` templates.
 - **WHEN** the locale package lacks one msgid a newer Lagrange added
 - **THEN** that message renders in English and every other message in Russian
 
+#### Scenario: the language picker names Russian in Russian {#platform/FR-210/S4}
+- **GIVEN** a product listing `lagrange_locale_ru`'s backend under `locales:`, after Lagrange deleted its own `ru` catalogues
+- **WHEN** a person opens the language picker
+- **THEN** Russian is offered under its own name, from the locale package's catalogue, and English under "English"
+
+#### Scenario: a product without it does not offer Russian {#platform/FR-210/S5}
+- **GIVEN** a product listing no locale backend, and a person whose stored locale is `ru`
+- **WHEN** the person opens the language picker
+- **THEN** only English is offered and selected, and the stored locale is unchanged
+
 ### Requirement: `platform/FR-211` - a locale package is checked against Lagrange's templates
 
 A locale package SHALL declare the Lagrange version range it translates,
