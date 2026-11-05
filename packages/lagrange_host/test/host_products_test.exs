@@ -39,10 +39,10 @@ defmodule LagrangeHost.HostProductsTest do
     @describetag scenario: "deployment/FR-094/S1"
 
     @tag subject: "deployment/FR-094/S1"
-    test "the derived playbook runs the per-product roles once per listed product and the rest once",
+    test "the derived tenant play runs the per-product roles once per listed product and the rest once",
          %{tmp_dir: root} do
       files = LagrangeHost.Playbook.derive(product(root, "{}\n"), root, [])
-      [play] = YamlElixir.read_from_string!(files["site.yml"])
+      [_host, play] = YamlElixir.read_from_string!(files["site.yml"])
 
       runs =
         for task <- hd(play["tasks"])["block"],
@@ -56,7 +56,8 @@ defmodule LagrangeHost.HostProductsTest do
 
       looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
       assert looped == ~w(accounts storage platform escrow)
-      assert {"firewall", :once} in runs and {"backups", :once} in runs
+      assert {"confinement", :once} in runs
+      refute Enum.any?(runs, fn {name, _run} -> name in ~w(firewall backups) end)
 
       assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
 

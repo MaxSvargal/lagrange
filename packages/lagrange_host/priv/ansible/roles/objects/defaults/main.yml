@@ -8,8 +8,10 @@ lagrange_garage_unit: /etc/systemd/system/garage.service
 lagrange_objects_endpoint: http://127.0.0.1:9000
 lagrange_objects_bucket: "{{ lagrange_product }}-assets"
 lagrange_objects_key_name: "{{ lagrange_product }}"
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+# Who installs what a tenant shares: the host its inventory names, or the owner-form host owner.
+lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
 lagrange_objects_stamp: "{{ lagrange_garage_home }}/.provisioned{{ lagrange_objects_stamp_suffix }}"
 lagrange_objects_rules_stamp: "{{ lagrange_garage_home }}/.bucket-rules{{ lagrange_objects_stamp_suffix }}"
-lagrange_objects_stamp_suffix: "{{ ('-' ~ lagrange_product) if lagrange_host_guest | bool else '' }}"
+lagrange_objects_stamp_suffix: "{{ ('-' ~ lagrange_product) if lagrange_host_tenant | bool else '' }}"
 lagrange_release_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"

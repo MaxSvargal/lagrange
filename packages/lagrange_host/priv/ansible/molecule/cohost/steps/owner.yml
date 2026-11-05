@@ -21,33 +21,38 @@
   tasks:
     - name: The roles
       block:
-        - name: Each guest's accounts
+        - name: Each other tenant's accounts
           ansible.builtin.include_role:
             name: accounts
-            tasks_from: guest_accounts.yml
-          loop: "{{ lagrange_host_guests }}"
+            tasks_from: tenant_accounts.yml
+          loop: "{{ lagrange_host_allocation | rejectattr('name', 'equalto', lagrange_product) | list }}"
           loop_control:
-            loop_var: lagrange_guest
+            loop_var: lagrange_tenant
 
         - name: The toolchain, which installs and holds mise
           ansible.builtin.import_role:
             name: toolchain
 
-        - name: Each guest's slices
+        - name: Each tenant's slices
           ansible.builtin.include_role:
             name: confinement
             tasks_from: slices.yml
 
-        - name: Each guest's ids and drop-ins
+        - name: Each other tenant's ids and drop-ins
           ansible.builtin.include_role:
             name: confinement
-            tasks_from: guests.yml
+            tasks_from: tenants.yml
 
         - name: The firewall
           ansible.builtin.include_role:
             name: firewall
 
-        - name: Garage, its layout and the owner's bucket
+        - name: Garage and its layout
+          ansible.builtin.import_role:
+            name: objects
+            tasks_from: host
+
+        - name: The owner's bucket
           ansible.builtin.import_role:
             name: objects
 
@@ -80,6 +85,11 @@
           ansible.builtin.include_role:
             name: platform
             tasks_from: marker.yml
+
+        - name: The host-wide marker
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: host_marker.yml
 
         - name: The ledger
           ansible.builtin.include_role:

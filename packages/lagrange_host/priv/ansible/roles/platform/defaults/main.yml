@@ -2,17 +2,18 @@ lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default=
 lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_products_removed: []
-lagrange_epmd_port: "{{ (lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
+lagrange_epmd_port: "{{ (lagrange_ledger_row if lagrange_host is defined else lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
 lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_host_guests: []
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
-lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_guest | bool else 'lagrange-status' }}"
-lagrange_host_cohosted: "{{ lagrange_host_guest | bool or lagrange_host_guests | length > 0 }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_tenant | bool else 'lagrange-status' }}"
+lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 or lagrange_host_allocation | default([]) | length > 1 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
-lagrange_host_contract: 1
-lagrange_host_db_connections: 22
-lagrange_host_named: "{{ (lagrange_host_ledger_held.products | default({}) | list) if lagrange_host_guest | bool else lagrange_host_guests | map(attribute='name') | list }}"
+lagrange_host_contract: 2
+lagrange_host_subuid: /etc/subuid
+lagrange_host_named: "{{ (lagrange_host_ledger_held.tenants | default({}) | list) if lagrange_host is defined else lagrange_host_allocation | default([]) | map(attribute='name') | list }}"
+lagrange_ledger_row: "{{ (lagrange_host_ledger_held.tenants | default({}))[lagrange_product] | default({}) }}"
 lagrange_host_reserved_ports:
   - {port: 80, claimant: "Caddy"}
   - {port: 443, claimant: "Caddy"}
@@ -31,7 +32,7 @@ lagrange_release_module: "{{ lagrange_product.split('_') | map('capitalize') | j
 lagrange_release_bin: "{{ lagrange_release_root }}/bin/{{ lagrange_release_name }}"
 lagrange_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
 lagrange_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ lagrange_release_name }}"
-lagrange_slot_table: "{{ (lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).slots | default(lagrange_default_slot_table) }}"
+lagrange_slot_table: "{{ lagrange_ledger_row.slots if lagrange_host is defined else (lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).slots | default(lagrange_default_slot_table) }}"
 lagrange_slots: "{{ lagrange_slot_table | list }}"
 lagrange_slot_stop_timeout: 720
 lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
@@ -84,7 +85,7 @@ lagrange_descriptor_units: []
 lagrange_gateway_unit: ""
 
 lagrange_platform_unit_templates: [product-setup.service, product.service, product@.service, product-setup@.service, product-epmd.service]
-lagrange_hardening_dropins: "{{ [] if lagrange_host_guest | bool else lagrange_hardening_machine_dropins }}"
+lagrange_hardening_dropins: "{{ [] if lagrange_host_tenant | bool else lagrange_hardening_machine_dropins }}"
 lagrange_hardening_machine_dropins:
   - {src: caddy-hardening.conf, unit: caddy}
   - {src: pgbouncer-hardening.conf, unit: pgbouncer}
@@ -99,7 +100,6 @@ lagrange_caddy_env: /etc/caddy/caddy.env
 lagrange_caddy_file: /etc/caddy/Caddyfile
 lagrange_caddy_src: "{{ lagrange_repo_root }}/ops/caddy/Caddyfile"
 lagrange_caddy_sites: /etc/caddy/sites
-lagrange_caddy_served: "{{ (lagrange_host_products + lagrange_host_guests) | selectattr('caddy_site', 'defined') | list }}"
 lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
 lagrange_marker_root: /etc

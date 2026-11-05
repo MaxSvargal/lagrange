@@ -1,5 +1,5 @@
 defmodule LagrangeHost.HostCohostTest do
-  @moduledoc "`deployment/FR-202`, `deployment/FR-206`: what an owner and a guest refuse before any change, on a machine they share."
+  @moduledoc "`deployment/FR-202`, `deployment/FR-206`, `deployment/FR-230`, `deployment/FR-231`: what the host and a tenant refuse before any change, on a machine they share."
   use ExUnit.Case, async: true
   use ExUnitProperties
 
@@ -15,14 +15,31 @@ defmodule LagrangeHost.HostCohostTest do
     "b" => %{"port_base" => 4100, "dist_port" => 4470}
   }
   @shop %{"name" => "shop", "slots" => @slots, "epmd_port" => 4371}
-  @ledger %{
-    "owner" => "demo",
-    "contract" => 1,
-    "products" => %{
-      "demo" => %{"slots" => @owner_slots, "epmd_port" => 4369, "db_connections" => 22},
-      "shop" => %{"slots" => @slots, "epmd_port" => 4371, "db_connections" => 22}
+  @owner_form_file Path.expand("fixtures/ledger/owner_form.json", __DIR__)
+  @external_resource @owner_form_file
+  @owner_form @owner_form_file |> File.read!() |> JSON.decode!()
+  @tenants [
+    %{"name" => "demo", "index" => 0, "domains" => ["demo.example"]},
+    %{"name" => "shop", "index" => 1, "domains" => ["shop.example", "www.shop.example"]}
+  ]
+  @subuid "demo:200000:65536\nshop:265536:65536\n"
+  @shop_at_2 [
+    %{"name" => "demo", "index" => 0, "domains" => ["demo.example"]},
+    %{"name" => "shop", "index" => 2, "domains" => ["shop.example"]}
+  ]
+
+  defp allocation(tenants \\ @tenants) do
+    {:ok, rows} = LagrangeHost.Allocation.rows(tenants)
+    rows
+  end
+
+  defp host_form(tenants \\ @tenants) do
+    %{
+      "host" => "box",
+      "contract" => 2,
+      "tenants" => Map.new(allocation(tenants), &{&1["name"], Map.delete(&1, "name")})
     }
-  }
+  end
 
   defp site(root) do
     File.mkdir_p!(Path.join(root, "ops"))
@@ -171,12 +188,36 @@ defmodule LagrangeHost.HostCohostTest do
     out
   end
 
+  defp tenant(extra \\ %{}) do
+    Map.merge(%{"lagrange_product" => "shop", "lagrange_host" => "box"}, extra)
+  end
+
+  defp host(root, extra \\ %{}) do
+    subuid = Path.join(root, "subuid")
+    unless File.exists?(subuid), do: File.write!(subuid, @subuid)
+
+    Map.merge(
+      %{
+        "lagrange_product" => "demo",
+        "lagrange_host_name" => "box",
+        "lagrange_host_allocation" => allocation(),
+        "lagrange_host_subuid" => subuid
+      },
+      extra
+    )
+  end
+
+  defp ledger_tasks(root), do: from(site(root)["pre_tasks"], ~w(host_ledger foreign_products))
+
+  defp ledger(root), do: File.read!(Path.join(root, "host.json"))
+
   describe "deployment/FR-202/S3" do
     @describetag scenario: "deployment/FR-202/S3"
 
     @tag subject: "deployment/FR-202/S3"
-    test "a guest with no ledger names the owner's converge", %{tmp_dir: root} do
-      assert refused(root, guest()) =~ "converge the owner demo"
+    test "a tenant with no ledger names the host repo's converge", %{tmp_dir: root} do
+      assert refused(root, tenant()) =~
+               "host.json does not exist: converge the host repo that declares box first"
     end
   end
 
@@ -184,81 +225,37 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-202/S4"
 
     @tag subject: "deployment/FR-202/S4"
-    test "a guest whose row is absent names the missing row", %{tmp_dir: root} do
-      ledger = update_in(@ledger["products"], &Map.delete(&1, "shop"))
-      assert refused(root, guest(), ledger: ledger) =~ "no row for shop"
+    test "a tenant whose row is absent names the missing row", %{tmp_dir: root} do
+      ledger = update_in(host_form()["tenants"], &Map.delete(&1, "shop"))
+      out = refused(root, tenant(), ledger: ledger)
+      assert out =~ "has no row for shop: add shop to lagrange_tenants"
+      assert out =~ "converge the host repo that declares box first"
     end
 
     @tag subject: "deployment/FR-202/S4"
-    test "a guest with other slots names both", %{tmp_dir: root} do
-      other = put_in(@shop["slots"]["a"]["port_base"], 4800)
-      out = refused(root, guest(%{"lagrange_products" => [other]}), ledger: @ledger)
-      assert out =~ "shop's slots here"
-      assert out =~ "4800"
-      assert out =~ "4200"
+    test "a tenant naming another host names both", %{tmp_dir: root} do
+      out = refused(root, tenant(%{"lagrange_host" => "other"}), ledger: host_form())
+      assert out =~ "this inventory names the host other"
+      assert out =~ "host.json names box"
+      assert out =~ "converge the host repo that declares other first"
+    end
+  end
+
+  describe "deployment/FR-230/S2" do
+    @describetag scenario: "deployment/FR-230/S2"
+
+    @tag subject: "deployment/FR-230/S2"
+    test "a tenant on an owner-form ledger names the host repo's converge", %{tmp_dir: root} do
+      out = refused(root, tenant(), ledger: @owner_form)
+      assert out =~ "host.json is in the owner form, written by demo"
+      assert out =~ "converge the host repo that declares box first, which adopts it"
     end
 
-    @tag subject: "deployment/FR-202/S4"
-    test "a guest with another port mapper names both", %{tmp_dir: root} do
-      other = Map.put(@shop, "epmd_port", 4373)
-      out = refused(root, guest(%{"lagrange_products" => [other]}), ledger: @ledger)
-      assert out =~ "epmd_port here is 4373"
-      assert out =~ "holds 4371"
-    end
-
-    @tag subject: "deployment/FR-202/S4"
-    test "a guest naming another owner names both", %{tmp_dir: root} do
-      out = refused(root, guest(%{"lagrange_host_owner" => "other"}), ledger: @ledger)
-      assert out =~ "the owner other"
-      assert out =~ "names demo"
-    end
-
-    @tag subject: "deployment/FR-202/S4"
-    test "a guest that fits passes with the owner marker counted from the ledger", %{
+    @tag subject: "deployment/FR-230/S2"
+    test "a tenant the ledger holds passes, counting the host's other tenants", %{
       tmp_dir: root
     } do
-      passed(root, guest(), ledger: @ledger, marked: ~w(demo shop))
-    end
-  end
-
-  describe "deployment/FR-202/S5" do
-    @describetag scenario: "deployment/FR-202/S5"
-
-    @tag subject: "deployment/FR-202/S5"
-    test "a second owner names the first", %{tmp_dir: root} do
-      vars =
-        owner(%{
-          "lagrange_product" => "shop",
-          "lagrange_products" => [@shop],
-          "lagrange_host_guests" => [
-            %{"name" => "third", "slots" => @owner_slots, "epmd_port" => 4373}
-          ]
-        })
-
-      assert refused(root, vars, ledger: @ledger) =~ "names demo as this host's owner"
-    end
-  end
-
-  describe "deployment/FR-202/S6" do
-    @describetag scenario: "deployment/FR-202/S6"
-
-    @tag subject: "deployment/FR-202/S6"
-    test "an owner retiring itself names the guest it still holds", %{tmp_dir: root} do
-      out =
-        refused(root, owner(%{"lagrange_products_removed" => ["demo"]}), ledger: @ledger)
-
-      assert out =~ "demo owns this host and shop is its guest"
-    end
-
-    @tag subject: "deployment/FR-202/S6"
-    test "an inventory with neither variable retiring the owner names the guest", %{tmp_dir: root} do
-      vars = %{
-        "lagrange_product" => "next",
-        "lagrange_products" => [%{"name" => "next"}],
-        "lagrange_products_removed" => ["demo"]
-      }
-
-      assert refused(root, vars, ledger: @ledger, marked: ~w(demo shop)) =~ "shop is its guest"
+      passed(root, tenant(), ledger: host_form(), marked: ~w(demo shop))
     end
   end
 
@@ -266,27 +263,12 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-202/S7"
 
     @tag subject: "deployment/FR-202/S7"
-    test "a guest stops on a marker neither its inventory nor the ledger names", %{tmp_dir: root} do
-      out = refused(root, guest(), ledger: @ledger, marked: ~w(demo shop ghost))
+    test "a tenant stops on a marker neither its inventory nor the ledger names", %{
+      tmp_dir: root
+    } do
+      out = refused(root, tenant(), ledger: host_form(), marked: ~w(demo shop ghost))
       assert out =~ "this host carries ghost"
       refute out =~ "this host carries demo"
-    end
-  end
-
-  describe "deployment/FR-202/S9" do
-    @describetag scenario: "deployment/FR-202/S9"
-
-    @tag subject: "deployment/FR-202/S9"
-    test "an owner without the guest row stops though the ledger holds it", %{tmp_dir: root} do
-      vars = owner(%{"lagrange_host_guests" => []})
-
-      assert refused(root, vars, ledger: @ledger, marked: ~w(demo shop)) =~
-               "this host carries shop"
-    end
-
-    @tag subject: "deployment/FR-202/S9"
-    test "an owner listing the guest passes, counting only its inventory", %{tmp_dir: root} do
-      passed(root, owner(), ledger: @ledger, marked: ~w(demo shop))
     end
   end
 
@@ -294,25 +276,110 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-202/S10"
 
     @tag subject: "deployment/FR-202/S10"
-    test "a guest naming a removal names the owner's inventory", %{tmp_dir: root} do
-      out = refused(root, guest(%{"lagrange_products_removed" => ["ghost"]}), ledger: @ledger)
-      assert out =~ "a guest removes nothing"
-      assert out =~ "the owner's inventory (demo's)"
+    test "a tenant naming a removal names the host's declaration", %{tmp_dir: root} do
+      out =
+        refused(root, tenant(%{"lagrange_products_removed" => ["ghost"]}), ledger: host_form())
+
+      assert out =~ "a tenant removes nothing: retire ghost in box's declaration"
     end
   end
 
-  describe "deployment/FR-206/S10" do
-    @describetag scenario: "deployment/FR-206/S10"
+  describe "deployment/FR-231/S1" do
+    @describetag scenario: "deployment/FR-231/S1"
 
-    @tag subject: "deployment/FR-206/S10"
-    test "a guest's row on a ledger port names both claimants", %{tmp_dir: root} do
-      ledger =
-        put_in(
-          @ledger["products"]["demo"]["slots"]["a"]["port_base"],
-          @slots["a"]["port_base"] + 3
-        )
+    @tag subject: "deployment/FR-231/S1"
+    test "the live owner-form ledger is adopted with the numbers it held", %{tmp_dir: root} do
+      tasks = ledger_tasks(root) ++ [writer()]
+      passed(root, host(root), ledger: @owner_form, tasks: tasks, env: with_filters(root))
 
-      assert refused(root, guest(), ledger: ledger) =~ "shop and demo both claim port 4203"
+      adopted = JSON.decode!(ledger(root))
+      assert adopted == host_form()
+
+      for {name, held} <- @owner_form["products"] do
+        assert Map.take(adopted["tenants"][name], ~w(slots epmd_port db_connections)) == held
+      end
+    end
+  end
+
+  describe "deployment/FR-231/S2" do
+    @describetag scenario: "deployment/FR-231/S2"
+
+    @tag subject: "deployment/FR-231/S2"
+    test "a held row its index does not allocate names the tenant and both numbers", %{
+      tmp_dir: root
+    } do
+      vars = host(root, %{"lagrange_host_allocation" => allocation(@shop_at_2)})
+      out = refused(root, vars, ledger: @owner_form)
+
+      assert out =~
+               "shop holds slot a 4200/4570, slot b 4300/4670, epmd_port 4371, subid_start 265536 on this host"
+
+      assert out =~
+               "index 2 allocates slot a 4400/4770, slot b 4500/4870, epmd_port 4373, subid_start 331072"
+
+      assert JSON.decode!(ledger(root)) == @owner_form
+    end
+
+    @tag subject: "deployment/FR-231/S2"
+    test "a subordinate id line the allocation would move names it", %{tmp_dir: root} do
+      File.write!(Path.join(root, "subuid"), "demo:200000:65536\nshop:300000:65536\n")
+      out = refused(root, host(root), ledger: @owner_form)
+
+      assert out =~
+               "shop holds slot a 4200/4570, slot b 4300/4670, epmd_port 4371, subid_start 300000"
+
+      assert out =~
+               "index 1 allocates slot a 4200/4570, slot b 4300/4670, epmd_port 4371, subid_start 265536"
+    end
+  end
+
+  describe "deployment/FR-228/S4" do
+    @describetag scenario: "deployment/FR-228/S4"
+
+    @tag subject: "deployment/FR-228/S4"
+    test "a tenant the ledger holds at another index names both allocations", %{tmp_dir: root} do
+      vars = host(root, %{"lagrange_host_allocation" => allocation(@shop_at_2)})
+      out = refused(root, vars, ledger: host_form())
+
+      assert out =~
+               "shop holds index 1 in #{root}/host.json (slot a 4200/4570, slot b 4300/4670, epmd_port 4371, subid_start 265536)"
+
+      assert out =~
+               "the declaration gives index 2 (slot a 4400/4770, slot b 4500/4870, epmd_port 4373, subid_start 331072)"
+
+      assert out =~ "retire shop first and declare it again to move it"
+      assert JSON.decode!(ledger(root)) == host_form()
+    end
+  end
+
+  describe "deployment/FR-228/S3" do
+    @describetag scenario: "deployment/FR-228/S3"
+
+    @shop_alone Enum.filter(@tenants, &(&1["name"] == "shop"))
+
+    @tag subject: "deployment/FR-228/S3"
+    test "a held tenant the declaration drops without retiring it is named", %{tmp_dir: root} do
+      vars = host(root, %{"lagrange_host_allocation" => allocation(@shop_alone)})
+      out = refused(root, vars, ledger: @owner_form)
+
+      assert out =~ "demo has a row in #{root}/host.json, and this declaration does not list it"
+      assert out =~ "declare demo again, or retire it by adding demo to lagrange_products_removed"
+      assert JSON.decode!(ledger(root)) == @owner_form
+    end
+
+    @tag subject: "deployment/FR-228/S3"
+    test "a retired tenant's row goes and the other keeps its numbers", %{tmp_dir: root} do
+      vars =
+        host(root, %{
+          "lagrange_product" => "shop",
+          "lagrange_host_allocation" => allocation(@shop_alone),
+          "lagrange_products_removed" => ["demo"]
+        })
+
+      tasks = ledger_tasks(root) ++ [writer()]
+      passed(root, vars, ledger: host_form(), tasks: tasks, env: with_filters(root))
+
+      assert JSON.decode!(ledger(root))["tenants"] == Map.take(host_form()["tenants"], ["shop"])
     end
   end
 
@@ -393,7 +460,7 @@ defmodule LagrangeHost.HostCohostTest do
             "The host-wide marker directory",
             "The host has been converged, whichever products it serves"
           ] do
-        assert out =~ ~r/TASK \[platform : #{Regex.escape(task)}\] \**\nskipping:/, task
+        refute out =~ "TASK [platform : #{task}]", task
       end
 
       assert out =~ ~r/TASK \[platform : The host has been converged\] \**\nchanged:/
@@ -405,6 +472,16 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert rendered(root, "platform", units, guest()) == ""
       assert rendered(root, "platform", units, owner()) == "caddy pgbouncer postgresql@"
+    end
+
+    test "the host writes a slice for every allocated tenant, and a tenant its own", %{
+      tmp_dir: root
+    } do
+      slices = "{{ lagrange_product_slices | join(' ') }}"
+
+      assert rendered(root, "confinement", slices, host(root)) == "demo.slice shop.slice"
+      assert rendered(root, "confinement", slices, owner()) == "demo.slice shop.slice"
+      assert rendered(root, "confinement", slices, tenant()) == "shop.slice"
     end
 
     @tag subject: "deployment/FR-202/S2"
@@ -438,7 +515,7 @@ defmodule LagrangeHost.HostCohostTest do
             "The unit",
             "Garage is enabled and running"
           ] do
-        assert out =~ ~r/TASK \[objects : #{Regex.escape(task)}\] \**\nskipping:/, task
+        refute out =~ "TASK [objects : #{task}]", task
       end
 
       assert out =~ "NOTICE: garage v2.0.0 is installed by the host owner demo"
@@ -450,6 +527,18 @@ defmodule LagrangeHost.HostCohostTest do
       out = refused(root, guest(vars), tasks: [objects()], args: ["--check"])
 
       assert out =~ "garage is not installed on this host; converge the host owner demo first"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a tenant names the host it was given, under another Garage and with none", %{
+      tmp_dir: root
+    } do
+      out = passed(root, tenant(garage(root, "v2.0.0")), tasks: [objects()], args: ["--check"])
+      assert out =~ "NOTICE: garage v2.0.0 is installed by the host box"
+
+      vars = Map.put(garage(root, "v1.3.0"), "lagrange_garage_bin", Path.join(root, "absent"))
+      out = refused(root, tenant(vars), tasks: [objects()], args: ["--check"])
+      assert out =~ "garage is not installed on this host; converge the host box first"
     end
   end
 
@@ -617,11 +706,28 @@ defmodule LagrangeHost.HostCohostTest do
       assert status != 0, out
       assert out =~ "does not run; converge the host owner demo first"
     end
-  end
 
-  test "both variables at once are refused", %{tmp_dir: root} do
-    assert refused(root, guest(%{"lagrange_host_guests" => [@shop]})) =~
-             "owns the host or is its guest"
+    @tag subject: "deployment/FR-202/S15"
+    test "a tenant's runner notice and refusal name the host it was given", %{tmp_dir: root} do
+      stub = Path.join(root, "ansible-playbook")
+      File.write!(stub, "#!/bin/sh\necho 'ansible-playbook [core 2.17.0]'\n")
+      File.chmod!(stub, 0o755)
+
+      check = %{
+        "ansible.builtin.include_role" => %{"name" => "drift", "tasks_from" => "runner.yml"}
+      }
+
+      vars = tenant(%{"lagrange_drift_ansible_core" => "2.18.6"})
+
+      {out, status} = converge(root, Map.put(vars, "lagrange_drift_runner", stub), tasks: [check])
+      assert status == 0, out
+      assert out =~ "NOTICE: #{stub} is ansible-core 2.17.0, installed by the host box"
+
+      absent = Map.put(vars, "lagrange_drift_runner", Path.join(root, "absent"))
+      {out, status} = converge(root, absent, tasks: [check])
+      assert status != 0, out
+      assert out =~ "does not run; converge the host box first"
+    end
   end
 
   describe "the converge lock" do
@@ -668,11 +774,19 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
-  describe "the ledger an owner writes" do
+  describe "the ledger the host writes" do
     defp writer do
       path = Path.join(LagrangeHost.package_roles(), "platform/tasks/host_ledger_write.yml")
       [task] = YamlElixir.read_from_file!(path)
+
       Map.update!(task, "ansible.builtin.copy", &Map.drop(&1, ~w(owner group)))
+      |> Map.put("vars", %{"lagrange_host_contract" => contract()})
+    end
+
+    defp contract do
+      Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+      |> YamlElixir.read_from_file!()
+      |> Map.fetch!("lagrange_host_contract")
     end
 
     defp with_filters(root) do
@@ -680,33 +794,66 @@ defmodule LagrangeHost.HostCohostTest do
       [{"ANSIBLE_FILTER_PLUGINS", plugins} | systemd_stubs(root, false)]
     end
 
-    defp write_vars(extra) do
-      owner(
-        Map.merge(
-          %{
-            "lagrange_host_contract" => 1,
-            "lagrange_host_db_connections" => 22,
-            "lagrange_host_guests" => [@shop]
-          },
-          extra
-        )
-      )
-      |> Map.put("lagrange_host_products", [%{"name" => "demo", "slots" => @owner_slots}])
+    @tag scenario: "deployment/FR-227/S1"
+    test "it holds the host, the contract and each allocated row, and a tenant passes", %{
+      tmp_dir: root
+    } do
+      passed(root, host(root), tasks: [writer()], env: with_filters(root))
+
+      assert JSON.decode!(ledger(root)) == host_form()
+      passed(root, tenant(), marked: ~w(demo shop))
     end
 
-    test "it holds only the design fields and the guest it names passes", %{tmp_dir: root} do
-      passed(root, write_vars(%{}), tasks: [writer()], env: with_filters(root))
+    test "the cohost scenario's rows are allocated, and its tenants read the ledger they write",
+         %{
+           tmp_dir: root
+         } do
+      vars = Path.join(LagrangeHost.priv(), "ansible/molecule/cohost/vars")
+      scenario = &YamlElixir.read_from_file!(Path.join(vars, &1 <> ".yml"))
+      demo_shop = [%{"name" => "demo", "index" => 0}, %{"name" => "shop", "index" => 1}]
 
-      assert JSON.decode!(File.read!(Path.join(root, "host.json"))) == @ledger
-      passed(root, guest(), marked: ~w(demo shop))
+      assert {:ok, scenario.("owner")["lagrange_host_allocation"]} ==
+               LagrangeHost.Allocation.rows(demo_shop)
+
+      assert {:ok, scenario.("owner_next")["lagrange_host_allocation"]} ==
+               LagrangeHost.Allocation.rows(demo_shop ++ [%{"name" => "next", "index" => 2}])
+
+      subuid = Path.join(root, "subuid")
+      File.write!(subuid, "shop:265536:65536\n")
+      owner = Map.put(scenario.("owner"), "lagrange_host_subuid", subuid)
+      passed(root, owner, tasks: [writer()], env: with_filters(root))
+
+      passed(root, owner, marked: ~w(demo shop))
+      passed(root, scenario.("guest"), marked: ~w(demo shop))
+
+      assert refused(root, scenario.("guest_next"), marked: ~w(demo shop)) =~
+               "has no row for next"
     end
 
-    test "an owner with no guest writes none", %{tmp_dir: root} do
-      vars = write_vars(%{"lagrange_host_guests" => []})
-      passed(root, vars, tasks: [writer()], env: with_filters(root))
+    test "a declaration with no allocation writes none", %{tmp_dir: root} do
+      passed(root, %{"lagrange_product" => "demo"}, tasks: [writer()], env: with_filters(root))
       refute File.exists?(Path.join(root, "host.json"))
     end
 
+    @tag scenario: "deployment/FR-202/S11"
+    test "a failure before the last task leaves the old ledger", %{tmp_dir: root} do
+      before = update_in(host_form()["tenants"], &Map.delete(&1, "shop"))
+      failing = %{"name" => "A role fails", "ansible.builtin.fail" => %{"msg" => "stops here"}}
+      tasks = ledger_tasks(root) ++ [failing, writer()]
+      opts = [ledger: before, tasks: tasks, env: with_filters(root)]
+
+      assert refused(root, host(root), opts) =~ "stops here"
+      assert JSON.decode!(ledger(root)) == before
+      assert refused(root, tenant(), ledger: before) =~ "has no row for shop"
+    end
+
+    @tag scenario: "deployment/FR-202/S4"
+    test "a host-form ledger of another host refuses before any change", %{tmp_dir: root} do
+      out = refused(root, host(root, %{"lagrange_host_name" => "next"}), ledger: host_form())
+      assert out =~ "host.json names the host box, and this declaration is next"
+    end
+
+    @tag scenario: "deployment/FR-227/S1"
     test "it is the last post-task, and the lock's release follows it", %{tmp_dir: root} do
       [post] = site(root)["post_tasks"]
 
@@ -717,78 +864,7 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
-  describe "guest accounts and ids" do
-    defp role_file(path), do: Path.join(LagrangeHost.package_roles(), path)
-
-    defp subid_check do
-      [check | _] = YamlElixir.read_from_file!(role_file("confinement/tasks/guests.yml"))
-      check
-    end
-
-    defp subid_vars(guests) do
-      %{
-        "lagrange_product" => "demo",
-        "lagrange_subid_start" => 200_000,
-        "lagrange_subid_count" => 65_536,
-        "lagrange_host_guests" => guests
-      }
-    end
-
-    test "disjoint ranges pass", %{tmp_dir: root} do
-      guests = [
-        %{"name" => "shop", "subid_start" => 265_536},
-        %{"name" => "next", "subid_start" => 331_072}
-      ]
-
-      passed(root, subid_vars(guests), tasks: [subid_check()])
-    end
-
-    test "a row with no subid_start names the guest", %{tmp_dir: root} do
-      out = refused(root, subid_vars([%{"name" => "shop"}]), tasks: [subid_check()])
-      assert out =~ "shop's row needs a subid_start"
-    end
-
-    test "a range on the owner's names the guest", %{tmp_dir: root} do
-      guests = [%{"name" => "shop", "subid_start" => 200_001}]
-      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
-    end
-
-    test "a range on another guest's names the guest", %{tmp_dir: root} do
-      guests = [
-        %{"name" => "shop", "subid_start" => 300_000},
-        %{"name" => "next", "subid_start" => 300_100}
-      ]
-
-      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
-    end
-
-    test "the three accounts come from the row and the ci account leaves the guest group", %{
-      tmp_dir: root
-    } do
-      tasks = Path.join(root, "tasks")
-      File.mkdir_p!(tasks)
-
-      File.cp!(
-        role_file("accounts/tasks/guest_accounts.yml"),
-        Path.join(tasks, "guest_accounts.yml")
-      )
-
-      File.write!(Path.join(tasks, "account.yml"), """
-      - ansible.builtin.debug:
-          msg: "ACCOUNT {{ lagrange_account.name }} {{ lagrange_account.home }} {{ lagrange_ci_forbidden_groups | join(',') }}"
-      """)
-
-      include = %{
-        "ansible.builtin.include_tasks" => %{"file" => Path.join(tasks, "guest_accounts.yml")},
-        "vars" => %{"lagrange_guest" => %{"name" => "shop"}}
-      }
-
-      out = passed(root, %{"lagrange_product" => "demo"}, tasks: [include])
-      assert out =~ "ACCOUNT shop /opt/shop shop,caddy"
-      assert out =~ "ACCOUNT shop-ci /var/lib/shop-ci shop,caddy"
-      assert out =~ "ACCOUNT shop-deploy /var/lib/shop-deploy shop,caddy"
-    end
-  end
+  defp role_file(path), do: Path.join(LagrangeHost.package_roles(), path)
 
   describe "a product's port mapper in its units" do
     defp render(root, src, vars) do
@@ -843,6 +919,33 @@ defmodule LagrangeHost.HostCohostTest do
       refute slot_env(root, Map.delete(@shop, "epmd_port")) =~ "ERL_EPMD_PORT"
     end
 
+    @tag scenario: "deployment/FR-230/S1", subject: "deployment/FR-230/S1"
+    test "a tenant's slots and port mapper come from its ledger row", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_release_name" => "shop",
+        "lagrange_slot_ready_ask" => "",
+        "lagrange_host" => "box",
+        "lagrange_host_ledger_held" => host_form()
+      }
+
+      for {slot, port, dist} <- [{"a", 4200, 4570}, {"b", 4300, 4670}] do
+        vars = Map.put(vars, "lagrange_slot", slot)
+        env = render(root, "platform/templates/slot.env.j2", vars)
+        assert env =~ "\nPORT=#{port}\n"
+        assert env =~ "\nERL_EPMD_PORT=4371\n"
+
+        assert render(root, "platform/templates/slot.vm.args.j2", vars) =~
+                 "inet_dist_listen_min #{dist} inet_dist_listen_max #{dist}\n"
+      end
+    end
+
+    @tag scenario: "deployment/FR-230/S1", subject: "deployment/FR-230/S1"
+    test "a tenant's PHX_HOST default is its row's first domain", %{tmp_dir: root} do
+      shown = %{"ansible.builtin.debug" => %{"msg" => "PHX {{ lagrange_phx_host_default }}"}}
+      out = passed(root, tenant(), ledger: host_form(), tasks: ledger_tasks(root) ++ [shown])
+      assert out =~ ~s("msg": "PHX shop.example")
+    end
+
     # Outside the per-product loop no lagrange_product_item is set, as on a guest's own run.
     defp outside_loop(root, src, product, products) do
       render(root, src, %{
@@ -880,6 +983,7 @@ defmodule LagrangeHost.HostCohostTest do
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
+      ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
@@ -1066,47 +1170,6 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
-  describe "deployment/FR-203/S1" do
-    @describetag scenario: "deployment/FR-203/S1"
-
-    @tag subject: "deployment/FR-203/S1"
-    test "the owner's Caddyfile imports the guest's site file", %{tmp_dir: root} do
-      for name <- ~w(demo shop),
-          do: File.write!(Path.join(root, name <> ".site"), "#{name}.example {\n}\n")
-
-      File.write!(Path.join(root, "Caddyfile.src"), "{\n}\n")
-
-      vars =
-        owner(%{
-          "lagrange_products" => [
-            %{
-              "name" => "demo",
-              "slots" => @owner_slots,
-              "caddy_site" => Path.join(root, "demo.site")
-            }
-          ],
-          "lagrange_host_guests" => [Map.put(@shop, "caddy_site", Path.join(root, "shop.site"))],
-          "lagrange_caddy_sites" => Path.join(root, "sites"),
-          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
-          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
-        })
-
-      tasks = [
-        %{
-          "ansible.builtin.include_role" => %{
-            "name" => "platform",
-            "tasks_from" => "caddy_sites.yml"
-          }
-        }
-      ]
-
-      out = passed(root, vars, tasks: tasks, args: ["--check", "--diff"])
-
-      assert out =~ ~r/changed: \[localhost\] => \(item=shop\)/
-      assert out =~ "+import #{root}/sites/demo.caddy\n+import #{root}/sites/shop.caddy\n"
-    end
-  end
-
   describe "deployment/FR-203/S3" do
     @describetag scenario: "deployment/FR-203/S3"
 
@@ -1173,7 +1236,7 @@ defmodule LagrangeHost.HostCohostTest do
     test "a guest naming a pooler port or a second cluster is refused by name", %{tmp_dir: root} do
       out =
         refused(root, guest(%{"lagrange_tenant_pool_port" => 6433}),
-          ledger: @ledger,
+          ledger: @owner_form,
           args: ["--check"]
         )
 
@@ -1185,7 +1248,7 @@ defmodule LagrangeHost.HostCohostTest do
         refused(
           root,
           guest(%{"lagrange_db_extra_clusters" => [%{"name" => "tenants", "port" => 5433}]}),
-          ledger: @ledger,
+          ledger: @owner_form,
           args: ["--check"]
         )
 
@@ -1195,7 +1258,7 @@ defmodule LagrangeHost.HostCohostTest do
     @tag subject: "deployment/FR-204/S4"
     test "the owner keeps its pooler", %{tmp_dir: root} do
       passed(root, owner(%{"lagrange_tenant_pool_port" => 6433}),
-        ledger: @ledger,
+        ledger: @owner_form,
         args: ["--check"]
       )
     end
@@ -1217,13 +1280,14 @@ defmodule LagrangeHost.HostCohostTest do
 
     @tag subject: "deployment/FR-202/S2"
     test "the platform role imports the edge for the owner alone" do
-      main =
-        YamlElixir.read_from_file!(
-          Path.join(LagrangeHost.package_roles(), "platform/tasks/main.yml")
-        )
+      edges =
+        for part <- ~w(host main) do
+          Path.join(LagrangeHost.package_roles(), "platform/tasks/#{part}.yml")
+          |> YamlElixir.read_from_file!()
+          |> Enum.count(&(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
+        end
 
-      [edge] = Enum.filter(main, &(&1["ansible.builtin.import_tasks"] == "caddy.yml"))
-      assert edge["when"] == "not lagrange_host_guest | bool"
+      assert edges == [1, 0]
     end
   end
 end

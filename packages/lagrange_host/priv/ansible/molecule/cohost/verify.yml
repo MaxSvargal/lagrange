@@ -8,17 +8,31 @@
         src: /etc/lagrange/host.json
       register: lagrange_verify_ledger
 
-    - name: It holds the owner's and the guest's rows and nothing else
+    # The rows hold slot b as allocated. No node serves slot b here: a tenant's dist ports share one firewall rule,
+    # so slot a's reach below exercises the rule slot b's port sits in.
+    - name: It names the host and holds the owner's and the guest's allocated rows and nothing else
       ansible.builtin.assert:
         that: (lagrange_verify_ledger.content | b64decode | from_json) == lagrange_verify_expected
         fail_msg: "the ledger holds {{ lagrange_verify_ledger.content | b64decode }}"
       vars:
         lagrange_verify_expected:
-          owner: demo
-          contract: 1
-          products:
-            demo: {slots: {a: {port_base: 4000, dist_port: 4370}}, epmd_port: 4369, db_connections: 22}
-            shop: {slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371, db_connections: 22}
+          host: cohost
+          contract: 2
+          tenants:
+            demo:
+              index: 0
+              slots: {a: {port_base: 4000, dist_port: 4370}, b: {port_base: 4100, dist_port: 4470}}
+              epmd_port: 4369
+              subid_start: 200000
+              subid_count: 65536
+              db_connections: 22
+            shop:
+              index: 1
+              slots: {a: {port_base: 4200, dist_port: 4570}, b: {port_base: 4300, dist_port: 4670}}
+              epmd_port: 4371
+              subid_start: 265536
+              subid_count: 65536
+              db_connections: 22
 
     - name: Each port mapper, read as its product's account
       ansible.builtin.command: runuser -u {{ item.account }} -- /usr/bin/epmd -port {{ item.port }} -names
@@ -348,7 +362,7 @@
       ansible.builtin.include_tasks: step.yml
       loop:
         - {name: owner-fails, play: owner, vars: owner_next, tree: demo, args: ["-e", "lagrange_cohost_fail=true"], refuses: "the owner fails before its last post-task"}
-        - {name: guest-of-failed-owner, play: guest, vars: guest_next, tree: shop, refuses: "no row for next"}
+        - {name: guest-of-failed-owner, play: guest, vars: guest_next, tree: shop, refuses: "has no row for next"}
       loop_control:
         loop_var: lagrange_step
         label: "{{ lagrange_step.name }}"

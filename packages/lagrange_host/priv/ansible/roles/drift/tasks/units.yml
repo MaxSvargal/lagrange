@@ -3,37 +3,15 @@
     argv: "{{ ['sh', '-c', lagrange_drift_read, 'sh', lagrange_drift_unit ~ '.timer'] + lagrange_drift_paths }}"
   vars:
     lagrange_drift_paths:
-      - /etc/systemd/system/axonn-drift.service
-      - /etc/systemd/system/axonn-drift.timer
       - /etc/systemd/system/{{ lagrange_drift_unit }}.service
       - /etc/systemd/system/{{ lagrange_drift_unit }}.timer
     lagrange_drift_read: >-
       t=$1; shift;
       for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done;
-      if systemctl is-enabled -q axonn-drift.timer 2>/dev/null || systemctl is-active -q axonn-drift.timer; then echo "unit axonn-drift.timer live"; fi;
       echo "unit $t $(systemctl is-enabled "$t" 2>/dev/null):$(systemctl is-active "$t" 2>/dev/null)"
   register: lagrange_drift_now
   changed_when: false
   check_mode: false
-
-- name: The old drift units, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
-  block:
-    - name: The old drift timer, stopped and disabled
-      ansible.builtin.systemd_service:
-        name: axonn-drift.timer
-        enabled: false
-        state: stopped
-      failed_when: false
-      when: "'unit axonn-drift.timer live' in lagrange_drift_now.stdout_lines | default(['unit axonn-drift.timer live'])"
-
-    - name: The old drift units removed
-      ansible.builtin.file:
-        path: "/etc/systemd/system/{{ item }}"
-        state: absent
-      loop: [axonn-drift.service, axonn-drift.timer]
-      notify: Reload systemd
-      when: lagrange_drift_now.stdout_lines | default([]) | select('search', '  /etc/systemd/system/' ~ item ~ '$') | list | length > 0
 
 - name: The drift service and timer
   ansible.builtin.template:

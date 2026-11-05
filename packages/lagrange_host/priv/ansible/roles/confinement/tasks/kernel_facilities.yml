@@ -1,8 +1,3 @@
-- name: The sysctl drop-in
-  ansible.builtin.import_tasks: sysctl_dropins.yml
-  vars:
-    lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf"]
-
 - name: The product slices
   ansible.builtin.import_tasks: slices.yml
 
