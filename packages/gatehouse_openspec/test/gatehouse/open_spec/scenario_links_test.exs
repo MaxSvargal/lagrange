@@ -93,19 +93,37 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
 
   # An unlinked row is a debt row (`testing/FR-929`): its tail is the
   # debt check's, and the row stays its scenario id.
+  # The ids are ones the platform's own specs hold, so citing them here
+  # adds no unheld citation (`testing/FR-298`).
   test "a baseline row's owner and end date leave its scenario id", %{root: root} do
+    File.rm!(Path.join(root, "openspec/specs/routing/spec.md"))
+
+    put(root, "openspec/specs/testing/spec.md", """
+    ## Requirements
+
+    ### Requirement: `testing/FR-929` - allowed debt has an owner and an end
+
+    #### Scenario: a row past its date {#testing/FR-929/S1}
+    - **WHEN** a row is past its date
+    - **THEN** it fails
+
+    #### Scenario: a row without an owner {#testing/FR-929/S2}
+    - **WHEN** a row names no owner
+    - **THEN** it fails
+    """)
+
     put(
       root,
       "unlinked.baseline",
-      "routing/FR-001/S2  # owner: @ana until: 2099-01-01\n" <>
-        "routing/FR-009/S1  # owner: @ana until: 2099-01-01\n"
+      "testing/FR-929/S2  # owner: @ana until: 2099-01-01\n" <>
+        "testing/FR-930/S1  # owner: @ana until: 2099-01-01\n"
     )
 
-    test_file(root, "apps/a/test/route_test.exs", ["routing/FR-001/S1"])
+    test_file(root, "apps/a/test/debt_test.exs", ["testing/FR-929/S1"])
 
     assert of(root, :unlinked) == []
     assert [%{message: stale}] = of(root, :stale_row)
-    assert stale =~ "routing/FR-009/S1"
+    assert stale =~ "testing/FR-930/S1"
     refute stale =~ "owner"
   end
 
