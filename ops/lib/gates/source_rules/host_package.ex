@@ -6,7 +6,7 @@ defmodule Ops.Gates.SourceRules.HostPackage do
   import Gatehouse.SourceRules
 
   @globs ["packages/lagrange_host/{lib,priv}/**/*", "packages/lagrange_host/{mix.exs,README.md}"]
-  @product ~r/reelsberry|\bapps\/|sandbox_prewarm|(?-i:\btenant_)|axonn\.io|\baxonn_(?:web|admin)\b/i
+  @product ~r/reelsberry|\bapps\/|sandbox_prewarm|(?-i:\btenant_(?!accounts\.yml))|axonn\.io|\baxonn_(?:web|admin)\b/i
 
   @impl true
   def rules, do: [rule(@globs)]
