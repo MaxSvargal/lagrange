@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: approved
 level: process
 depends_on: [keep-people-on-the-specs-and-agents-on-the-code]
 blast_radius: coupled
