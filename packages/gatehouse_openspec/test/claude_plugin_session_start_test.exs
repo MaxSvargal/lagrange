@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   The plugin's `SessionStart` hook prepares the checkout it opens in once per
   `mix.lock`, in the gates' env, without holding the session
   (`testing/FR-1003`). The `mix` stub logs each command's checkout, env and
-  arguments; `STUB_HOLD` holds `mix deps.get`, the first step, until a line arrives.
+  arguments; `STUB_HOLD` holds the step `STUB_HOLD_STEP` names (`mix compile`) until a line arrives.
   """
   use ExUnit.Case, async: true
 
@@ -23,7 +23,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
-    if [ "$1" = deps.get ] && [ -n "${STUB_HOLD:-}" ]; then
+    if [ "$1" = "${STUB_HOLD_STEP:-compile}" ] && [ -n "${STUB_HOLD:-}" ]; then
       # Opened read-write and bounded, so a hook that waits on the step ends.
       exec 3<>"$STUB_HOLD"
       read -t 30 -r _ <&3
@@ -98,6 +98,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     out
   end
 
+  @tag scenario: "testing/FR-1003/S1"
   test "testing/FR-1003/S1 a fresh linked worktree is prepared, not the main checkout", ctx do
     assert {_, 0} = session(ctx, Path.join(ctx.worktree, "lib"))
 
@@ -110,6 +111,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert git(ctx.main, ["status", "--porcelain"]) == ""
   end
 
+  @tag scenario: "testing/FR-1003/S2"
   test "testing/FR-1003/S2 a failed deps.get starts the session and names it", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps/dep_a"))
     assert {out, 0} = session(ctx, ctx.worktree, [{"STUB_FAIL", "deps.get"}])
@@ -127,7 +129,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
                "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
   end
 
-  test "testing/FR-1003/S4 the session entry ends the hook at five minutes" do
+  @tag subject: "testing/FR-1003"
+  test "the session entry is declared with a five-minute timeout" do
     hooks = JSON.decode!(File.read!(Path.join(@plugin, "hooks/hooks.json")))["hooks"]
 
     assert [%{"hooks" => [entry]}] = hooks["SessionStart"]
@@ -135,17 +138,19 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert entry["timeout"] == 300
   end
 
+  @tag scenario: "testing/FR-1003/S4"
   test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
        ctx do
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
-    # The first step is held, so the wait ends inside it however loaded the host is.
-    env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
+
+    # `mix compile` is held and the wait outlasts the stubbed `mix deps.get`, so the wait ends inside the compile.
+    env = [{"GATEHOUSE_PREPARE_WAIT", "3"}, {"STUB_HOLD", hold}]
 
     assert {out, 0} = session(ctx, ctx.worktree, env)
 
     text = context(out)
     assert text =~ ctx.worktree
-    assert text =~ "mix deps.get"
+    assert text =~ "mix compile"
     assert text =~ Path.join(ctx.worktree, "_build/gatehouse_prepare.log")
     refute File.exists?(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
 
@@ -156,6 +161,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 
+  @tag scenario: "testing/FR-1003/S5"
   test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
     stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
@@ -164,6 +170,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
   end
 
+  @tag scenario: "testing/FR-1003/S6"
   test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
     stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
@@ -178,6 +185,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
              lock_hash(ctx.worktree) <> " test\n"
   end
 
+  @tag scenario: "testing/FR-1003/S7"
   test "testing/FR-1003/S7 the hook compiles in the env the gates use and in no other", ctx do
     assert {_, 0} = session(ctx, ctx.worktree)
 
