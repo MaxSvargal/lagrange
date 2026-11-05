@@ -27,7 +27,7 @@ item at all.
 - The anchors missing on `main` are written: `Recommended:` lines in the
   open SCRs and patches, notes under the attended tasks, eight new SCRs,
   one combined settings patch, and the draft
-  `split-the-gates-out-of-the-testing-capability`.
+  `split-the-testing-capability`.
 
 ## Non-Goals
 

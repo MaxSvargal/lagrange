@@ -17,7 +17,7 @@
 
 ## 4. Retire the duplicate
 
-- [ ] 4.1 Remove `openspec/changes/split-the-gates-out-of-the-testing-capability/` and replace its name in `list-the-persons-decisions-from-the-repository` (design.md, proposal.md) and `move-the-openspec-process-tasks-into-gatehouse-openspec` (design.md) with `split-the-testing-capability`. Verify `git grep split-the-gates-out-of-the-testing-capability` finds nothing, and `mix gatehouse.openspec.status` states every change. Oracle: a name left in one file is found by the grep.
+- [ ] 4.1 Remove `openspec/changes/split-the-gates-out-of-the-testing-capability/`; its name in `list-the-persons-decisions-from-the-repository` and `move-the-openspec-process-tasks-into-gatehouse-openspec` is already replaced with `split-the-testing-capability`. Verify `git grep split-the-gates-out-of-the-testing-capability` finds nothing, and `mix gatehouse.openspec.status` states every change. Oracle: a name left in one file is found by the grep.
   {no-behavior: removing a draft and renaming it in two others; no logic}
 
 ## 5. Gates
