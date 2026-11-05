@@ -41,10 +41,11 @@ and no prose document may restate it.
   reach and are therefore the one place drift can re-enter. Each MUST be declared in its
   change's contract and MUST carry prose requirements and scenarios.
 
-**Mechanism**: `mix openspec.ash.sync --check` runs in `mix precommit` and fails when a derived
-section is stale or a public action lacks a description; `pawl hook derived-zone` refuses edits
-landing inside a derived region. Both exist, so this clause is mechanically enforced rather than
-review-enforced. What the sync check cannot see is the reviewing agent's to read (Principle X).
+**Mechanism**: a derived-section check among the product's `mix precommit` steps fails when a
+derived section is stale or a public action lacks a description, and the agent harness refuses
+edits landing inside a derived region. Where the product has both, this clause is mechanically
+enforced rather than review-enforced. What the check cannot see is the reviewing agent's to read
+(Principle X).
 
 **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
 verify applications need a domain model they can inspect and reason about, and policies that
@@ -429,7 +430,7 @@ dependency requires an explicit recorded decision.
 
 **Exclusivity gate (Principle III)**: no prose requirement may restate a declared attribute,
 constraint, identity, policy, or multitenancy setting. Derived sections MUST be current.
-Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
+Mechanism: the product's derived-section check, in `mix precommit`.
 
 **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
 before starting, and starts only for an approved change. A change touching tenant
@@ -460,9 +461,8 @@ to prove a business process, and states it as acts and the state claimed after e
 screenshots and pixel comparison MUST NOT be used as oracles; appearance is gated against
 published values instead. A browser test that fails intermittently is a defect in the test and
 MUST be repaired by waiting on a state predicate — never by a sleep, a retry, or a raised
-timeout. Mechanism: review-enforced, plus the runner's rejection of a diff that loosens a check
--- `pawl`, since the harness moved out of this repository. There is no linter for a sleep in a
-test.
+timeout. Mechanism: review-enforced, plus the agent harness's rejection of a diff that loosens a
+check. There is no linter for a sleep in a test.
 
 **Test-adequacy audit**: agent-authored business logic MUST be audited by introducing faults and
 confirming the suite fails, at two cadences. Per change, the implementing agent injects a fault
@@ -471,12 +471,13 @@ the mutant and the test that caught it in `tasks.md` — cheap, because the targ
 the suite is already scoped. On a recurring schedule, the audit runs mechanically over the whole
 of agent-authored business logic as a tracked trend, not a per-merge gate, so its cost does not
 sit on the critical path. A drop in detection rate is a defect in the suite and MUST be addressed
-as one. Mechanism: `mix mutants.check`, which runs in `mix verify` and fails a change whose
-behavior-changing task is ticked with no record, and `mix mutate`, which applies a fixed
+as one. Mechanism: `mix openspec.check`, which fails a change whose behavior-changing task is
+ticked without the lines the product's `.gatehouse.exs` names under `openspec: [tick_requires:]`,
+and `mix gatehouse.mutate`, which applies a fixed
 operator set to a diff or a named module, file or function, writes the record from a killed
 mutant, and with `--report` writes each module's survivor rate. Both halves exist because neither
 is sufficient: the record proves a claim was made, and no parser can distinguish a claimed
-injection from a performed one, while `mix mutate` measures the suite without asking anyone. Each carries a
+injection from a performed one, while `mix gatehouse.mutate` measures the suite without asking anyone. Each carries a
 recogniser self-test, because a parser or an operator set that has rotted passes everything in
 silence.
 

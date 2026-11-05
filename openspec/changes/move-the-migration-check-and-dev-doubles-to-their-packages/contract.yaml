@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-235/S1
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-235/S2
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-235/S3
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-217/S1
+    test: test/lagrange_gen/check_comments_test.exs
+    app: lagrange_gen
+  - id: platform/FR-217/S2
+    test: test/lagrange_gen/check_comments_test.exs
+    app: lagrange_gen
+  - id: platform/FR-217/S3
+    test: test/lagrange_gen/check_comments_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1076/S1
+    test: test/gatehouse/docs_reads_test.exs
+    app: gatehouse
+  - id: verification/FR-1076/S2
+    test: test/gatehouse/docs_reads_test.exs
+    app: gatehouse
+  - id: hosting/FR-007/S1
+    test: test/lagrange/hosting/sandboxes_fake_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-007/S2
+    test: test/lagrange/hosting/sandboxes_fake_test.exs
+    app: lagrange_hosting
