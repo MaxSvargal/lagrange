@@ -17,6 +17,7 @@ defmodule Ops.Gates.HostPackageTest do
     SourceRules.load()
     put(dir, "packages/lagrange_host/priv/bin/tool.sh", "#!/bin/sh\ncd apps/builder\n")
     put(dir, "packages/lagrange_host/lib/lagrange_host.ex", "defmodule LagrangeHost do\nend\n")
+    put(dir, "packages/lagrange_host/priv/ansible/main.yml", "- file: tenant_accounts.yml\n")
 
     assert [%{file: "packages/lagrange_host/priv/bin/tool.sh", line: 2}] =
              SourceRules.findings(dir, "host_package_names_no_product")

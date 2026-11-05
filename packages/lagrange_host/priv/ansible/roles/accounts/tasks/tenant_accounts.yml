@@ -1,0 +1,14 @@
+- name: The tenant's accounts, which the host's firewall and slices name before the tenant has run
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [service_accounts]
+  vars:
+    lagrange_ci_forbidden_groups: ["{{ lagrange_tenant.name }}", caddy, sudo, admin, postgres]
+  loop:
+    - {name: "{{ lagrange_tenant.name }}", home: "/opt/{{ lagrange_tenant.name }}", create_home: false, nologin_only: false}
+    - {name: "{{ lagrange_tenant.name }}-ci", home: "/var/lib/{{ lagrange_tenant.name }}-ci", create_home: true, nologin_only: true, home_mode: "0750"}
+    - {name: "{{ lagrange_tenant.name }}-deploy", home: "/var/lib/{{ lagrange_tenant.name }}-deploy", create_home: true, nologin_only: true, home_mode: "0750"}
+  loop_control:
+    loop_var: lagrange_account
+    label: "{{ lagrange_account.name }}"

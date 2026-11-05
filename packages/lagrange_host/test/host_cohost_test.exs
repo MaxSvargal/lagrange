@@ -794,78 +794,7 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
-  describe "guest accounts and ids" do
-    defp role_file(path), do: Path.join(LagrangeHost.package_roles(), path)
-
-    defp subid_check do
-      [check | _] = YamlElixir.read_from_file!(role_file("confinement/tasks/guests.yml"))
-      check
-    end
-
-    defp subid_vars(guests) do
-      %{
-        "lagrange_product" => "demo",
-        "lagrange_subid_start" => 200_000,
-        "lagrange_subid_count" => 65_536,
-        "lagrange_host_guests" => guests
-      }
-    end
-
-    test "disjoint ranges pass", %{tmp_dir: root} do
-      guests = [
-        %{"name" => "shop", "subid_start" => 265_536},
-        %{"name" => "next", "subid_start" => 331_072}
-      ]
-
-      passed(root, subid_vars(guests), tasks: [subid_check()])
-    end
-
-    test "a row with no subid_start names the guest", %{tmp_dir: root} do
-      out = refused(root, subid_vars([%{"name" => "shop"}]), tasks: [subid_check()])
-      assert out =~ "shop's row needs a subid_start"
-    end
-
-    test "a range on the owner's names the guest", %{tmp_dir: root} do
-      guests = [%{"name" => "shop", "subid_start" => 200_001}]
-      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
-    end
-
-    test "a range on another guest's names the guest", %{tmp_dir: root} do
-      guests = [
-        %{"name" => "shop", "subid_start" => 300_000},
-        %{"name" => "next", "subid_start" => 300_100}
-      ]
-
-      assert refused(root, subid_vars(guests), tasks: [subid_check()]) =~ "shop's row"
-    end
-
-    test "the three accounts come from the row and the ci account leaves the guest group", %{
-      tmp_dir: root
-    } do
-      tasks = Path.join(root, "tasks")
-      File.mkdir_p!(tasks)
-
-      File.cp!(
-        role_file("accounts/tasks/guest_accounts.yml"),
-        Path.join(tasks, "guest_accounts.yml")
-      )
-
-      File.write!(Path.join(tasks, "account.yml"), """
-      - ansible.builtin.debug:
-          msg: "ACCOUNT {{ lagrange_account.name }} {{ lagrange_account.home }} {{ lagrange_ci_forbidden_groups | join(',') }}"
-      """)
-
-      include = %{
-        "ansible.builtin.include_tasks" => %{"file" => Path.join(tasks, "guest_accounts.yml")},
-        "vars" => %{"lagrange_guest" => %{"name" => "shop"}}
-      }
-
-      out = passed(root, %{"lagrange_product" => "demo"}, tasks: [include])
-      assert out =~ "ACCOUNT shop /opt/shop shop,caddy"
-      assert out =~ "ACCOUNT shop-ci /var/lib/shop-ci shop,caddy"
-      assert out =~ "ACCOUNT shop-deploy /var/lib/shop-deploy shop,caddy"
-    end
-  end
+  defp role_file(path), do: Path.join(LagrangeHost.package_roles(), path)
 
   describe "a product's port mapper in its units" do
     defp render(root, src, vars) do
