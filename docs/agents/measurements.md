@@ -31,6 +31,10 @@ MEASURED 2026-11-05, load average about 60 on 14 cores: `package_names_its_depen
 
 MEASURED 2026-11-05: 30 runs wrote three fixture files per archived change, 1.7 s of writes against 0.25 s of rendering at load average about 60. The property took 5.7 s inside the `gatehouse_openspec` suite and 2.7 s alone; writing only the delta spec it checks, 0.9 s alone. 9,000 runs of each obligation-lock property, 6,000 of the archive property and twelve whole-suite runs found no failing seed.
 
+### Repeating the engine and kernel suites (`testing/FR-1025`)
+
+MEASURED 2026-11-05 on 14 cores, each run a separate `mix test --warnings-as-errors` from the package directory with the shared `deps`, so each drew its own seed. With the fixes in, the engine and kernel suites passed 20 runs each and failed none. Seven ran before merging `main`, at load average 25 to 47: engine seeds 466629, 385483, 647381, 244884, 420693, 813402, 843318; kernel 964256, 982381, 31344, 588544, 242049, 510080, 629225. Thirteen ran after it, at load average 8 to 25: engine 896787, 550629, 385319, 675852, 552958, 217252, 912399, 223636, 379390, 933563, 358703, 391207, 536517; kernel 385781, 143997, 224941, 612882, 38322, 467647, 754692, 844111, 761450, 613308, 991747, 40367, 934818. A run took 43 to 195 s.
+
 ### The browser the driver asked for ("Tiers")
 
 MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was a browser test failing a product assertion about canvas pan and zoom — a day spent on a viewport that was fine all along, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it.

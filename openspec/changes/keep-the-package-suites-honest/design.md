@@ -290,6 +290,14 @@ fault that keeps one added id per row still fails it on its second run.
   the evidence leaves; if a logical failure exists below one in 15,000
   runs, the property's shrunk example in the next failing log names it.
 
+- **The telemetry source rule crashes outside the test env.**
+  `Gatehouse.SourceRules.Telemetry` calls `Lagrange.Observability.Catalog.events/0`,
+  which reads `config :lagrange_kernel, :product`; only the test config
+  sets it. `mix precommit` and `mix gatehouse.step` run in `:test` and
+  pass, but `mix gatehouse.run precommit` typed by hand runs in `:dev`
+  and the step exits with an `ArgumentError` instead of a finding. It
+  predates this change (since d7ee6750) and is left to the gate's owner.
+
 ## Open Questions
 
 None.
