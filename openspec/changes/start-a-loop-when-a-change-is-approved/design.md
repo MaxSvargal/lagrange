@@ -9,7 +9,10 @@ what starts a loop, what may run beside what, who plans, and what the
 loop does when nothing may start. The owner's simplification review
 (2026-11-05) cut it to the watch, shape locks, lines of small changes, a
 light plan run, the approve tool, the waiting digest and the roadmap; the
-rest is deferred below.
+rest is deferred below. The owner's decisions of 2026-11-05 then made the
+plan's approval automatic by default, had the loop run the product's own
+skills, added the migration lock and the priority order, and queued
+updates to a running change to its next task boundary.
 
 ## Decisions
 
@@ -32,17 +35,83 @@ rest is deferred below.
   work that touches different resources. A shape change also runs `finish: [shape:]`, the product's check that the
   whole schema still fits together. `exclusive: true` is for the case no
   contract shows, set by a person. Among startable changes the watch takes
-  change-id order, the order people number their work in.
-- **Planning runs on drafts, and approval follows planning.** A person
-  approves a change once, with its design, tasks and contract present.
+  `priority:` first (lowest first, unset last; the key
+  `verification/FR-1011` already reads), then change-id order, the order
+  people number their work in.
+- **One migration lock per repository.** Two changes that each generate a
+  migration collide even when they touch different resources: both pick
+  the next timestamp and both rewrite the snapshot directory, and the
+  second landing's rebase then fails or, worse, passes with two
+  migrations in the wrong order. A contract that lists any resource
+  added, modified or removed takes the lock at start; a landing whose
+  diff touches `loop: [migration_paths:]` (default `priv/repo/migrations`
+  and `priv/resource_snapshots`) takes it before its rebase, which also
+  covers a change whose contract missed the resource. Alternative: lock
+  per migration directory (rejected: a product with one repo has one
+  directory, so the result is the same with more configuration). Shared
+  files that are not migrations stay with the shape locks
+  (`verification/FR-1025`) and any write locks
+  `infer-dependencies-from-contracts` adds; a lock on every file
+  two contracts both name would serialize nearly all of RESHER's work.
+- **A person approves the what; the plan follows under the person's
+  rule.** The owner's decision (2026-11-05): the person approves the
+  proposal and specs, and the planner writes design, tasks and contract
+  with no second approval (`loop: [plan_approval: :auto]`, the default).
   The plan run is a coder run, not a third role: the loop has two agent
   roles, a coder that writes and a reviewer that cannot, and the check
   decides which paths a coder may touch. It writes the three files on
-  `plan/<change>/<run>`; its check
-  is `openspec validate --strict` plus the product's process gate and
-  fails on any other file; the plan lands on the base as a finish does
-  (`coding-loop/FR-032`), without the archive. `plan: ready` asks for a new
-  plan; the merge clears it.
+  `plan/<change>/<run>`; its check is `openspec validate --strict` plus
+  the product's process gate and fails on any other file; the plan lands
+  on the base as a finish does (`coding-loop/FR-032`), without the
+  archive. `plan: ready` asks for a new plan; the landing clears it.
+  Under `:auto` the watch plans approved changes, and drafts wait for a
+  person (`coding-loop/FR-017/S5`), so no compute goes to a proposal no
+  one has accepted. Under `:human` it plans drafts as before.
+- **How auto approval keeps `coding-loop/FR-018` and principle X.**
+  FR-018 says the loop never sets a status to approved, and it still
+  never does: the person's approval commit sets it, and the plan's
+  landing keeps it. What the loop adds is a decision not to send the
+  plan back. That decision is the person's, written once as
+  `plan_approval: :auto` in `.gatehouse.exs`, the same shape as a
+  standing rule (`approve-small-work-by-a-standing-rule`): the landing
+  commit names the rule, the commit that last changed it and its author,
+  so `git log` shows which person's rule let each plan through. The
+  reviewer cannot approve; it can only return the plan to a person. The
+  three returns are the cases where the plan says more than the person
+  approved: any finding, an edit to specs (the check already refuses it,
+  and the return names it), and a contract that names a resource or app
+  the proposal and specs do not, or takes a shape lock on a change the
+  proposal calls `contained`. Alternative: approve after the check alone
+  (rejected: the check proves the plan is well formed, not that it plans
+  the approved behaviour; the reviewer on the other model is the cheapest
+  independent reader). Alternative: keep two approvals (kept as `:human`
+  for products that want it).
+- **The plan reviewer revives `coding-loop/FR-027`.** The id was reserved
+  for a spec review before approval. Under `:auto` the same review now
+  sits where it pays: after the plan, reading proposal, specs and plan
+  together, before the change starts. It reuses the reviewer of
+  `coding-loop/FR-019` with its read-only tools, other model and JSON
+  verdict; nothing new judges.
+- **The planner runs the product's own skill.** The plan run's first
+  prompt invokes `openspec-propose` for a first plan and
+  `openspec-update-change` for a revision (`loop: [skills: [plan:,
+  replan:]]`), under the product's `CLAUDE.md`, hooks and settings, as
+  the coder does (`coding-loop/FR-002`). A product's people and its
+  loop then plan by the same rules, and a product that changes its
+  planning skill changes both. A product with no such skill gets the
+  built-in prompt.
+- **An update waits for the task boundary** (`coding-loop/FR-042`). A
+  task's session holds the plan it started with; changing the plan under
+  it would leave the coder working to a contract that no longer exists,
+  and the check would grade it against the new one. So edits and notes
+  queue, coalesce, and apply between tasks: one runner commit brings the
+  base's proposal and specs onto the run branch, and one replan run
+  reads every queued note. A ticked task stays ticked unless a scenario
+  it names changed, because its tests still prove the rest. Alternative:
+  stop the loop and restart the change (rejected: it throws away the
+  finished tasks the update did not touch). An update to an archived
+  change is a new draft, because the archive is the record of what
+  landed.
 - **Three actors.** Agent sessions run as `agent` without the loop's MCP
   server; the loop's own commits (plans, archives) run as
   `runner`; the chat's `approve` tool runs as the person. The harness
@@ -151,8 +220,14 @@ rule's place.
 
 - **An approval starts work at once.** That is the point; `pause --all`
   holds it.
-- **A plan run writes tasks the person would not.** The person reads the
-  plan before approving.
+- **A plan run writes tasks the person would not.** Under `:auto` the
+  person does not read the plan before work starts. The reviewer reads
+  it against the approved specs, the contract may name nothing the
+  proposal does not, each task needs a scenario and an oracle, and the
+  person reviews the result (`review-and-land-a-finished-change`). A
+  product that wants to read every plan sets `plan_approval: :human`.
+- **A queued update arrives while a long task runs.** It waits for that
+  task to close; `pause CHANGE` stops it sooner.
 - **A contract that omits a shape change lets two loops collide.** The
   finish's rebase and gate still catch a conflict.
 - **A line's dependent waits on its dependency's landing.** A dependency
@@ -164,6 +239,9 @@ The start rule is one function over the base's metadata, the locks and the
 live loops, tested per scenario. The plan run's file limit is its check,
 which the runner runs. Approval is refused to an agent
 by the command and the status check (`verification/FR-1008`, `FR-1009`).
+The plan's auto landing is a pure function over the reviewer's verdict,
+the change requests, the plan's diff and the contract against the
+proposal and specs; its trailers are checked by the same test.
 A verdict that leaves a note item undecided fails the verdict's schema
 check and counts as `unknown` (`coding-loop/FR-040/S3`); the in-contract
 test is a function over the item's evidence, the contract and the diff,
@@ -195,12 +273,10 @@ it.
   approved in waves. Build when a product's watch idles more than a
   quarter of a week with approved work exhausted, and its maintenance
   findings (`mix lagrange.maintain --json`) are not acted on otherwise.
-- **The spec review before approval** (`coding-loop/FR-027`, its
-  `review.md` and its scenarios `S1` to `S4`; the id stays reserved).
-  `openspec validate --strict`, the process gate and the id check cover a
-  draft. Build it as the reviewer's third input
-  (`review-and-land-a-finished-change`) when change requests whose fault
-  layer is Plan or Spec reach more than one in five changes.
+- **A review of a draft's specs before a person approves them.**
+  `coding-loop/FR-027` now reviews the plan after approval. A review of
+  the specs alone before approval waits until change requests whose
+  fault layer is Spec reach more than one in five changes.
 - **Shared write locks for `critical` changes** (`critical_writers`, the
   former `FR-016/S4`) and the contract key `writes:`. One shape lock per
   resource is the collision the contracts can show today; build them

@@ -29,8 +29,8 @@ reasons too. The trigger is the change's status on the base.
 ## What Changes
 
 - **`mix lagrange.loop watch`** reads the base at an interval and starts a
-  loop for each approved change whose every `depends_on` is archived on
-  the base. Blast radius does not decide whether the watch starts a
+  loop for each approved, planned change whose every `depends_on` is
+  archived on the base, by `priority:` and then change id. Blast radius does not decide whether the watch starts a
   change, only how it is finished (`coding-loop/FR-019`, `FR-020`).
 - **Small changes in one package run as a line**: one worktree, one
   `deps` and `_build`, each change on its own branch with its own
@@ -38,16 +38,31 @@ reasons too. The trigger is the change's status on the base.
 - **Parallel work follows locks derived from the contracts**
   (`verification/FR-1025`): one loop at a time changes a resource's shape.
   `stream:` only
-  groups; `exclusive: true` stays as a person's override. `status` names
-  the lock each waiting change waits on.
-- **The loop plans drafts.** The watch starts a plan run for a draft on the
-  base that is not planned (`verification/FR-1011`), or that carries
-  `plan: ready`. The plan run is a coder run whose check allows only
-  design, tasks and contract; the runner grades them and brings them to
-  the base. The change stays a draft.
-- **A person approves by name** with `mix gatehouse.openspec.approve`
-  (`verification/FR-1008`), or through the loop's MCP tool calling it. The
-  next watch starts what was approved.
+  groups; `exclusive: true` stays as a person's override. Changes that
+  generate migrations or resource snapshots take one migration lock, so
+  they run and land one at a time. `status` names the lock each waiting
+  change waits on.
+- **The loop plans what a person approved.** A person approves a
+  change's proposal and specs by name with `mix gatehouse.openspec.approve`
+  (`verification/FR-1008`), or through the loop's MCP tool calling it.
+  The watch then starts a plan run (`coding-loop/FR-017`): a coder run
+  that invokes the product's own planning skill (`openspec-propose`, or
+  `openspec-update-change` for a revision) and whose check allows only
+  design, tasks and contract.
+- **The plan needs no second approval by default**
+  (`coding-loop/FR-027`, `loop: [plan_approval: :auto]`). A reviewer that
+  did not write the plan judges it; with no finding, no edit to specs and
+  no contract wider than the proposal, the runner lands it with the
+  change still approved, in a commit that names the person's rule, and
+  the next watch starts the change. Anything else lands the plan as a
+  draft with one question to a person. `plan_approval: :human` keeps
+  today's two approvals.
+- **An update reaches a running change at the next task boundary**
+  (`coding-loop/FR-042`). Edits to the proposal or specs and notes queue
+  in order, the planner revises the plan once with all of them, finished
+  tasks stay finished unless their scenarios changed, and the runner
+  reports what changed. An update to a landed change becomes a new
+  draft.
 - **When nothing can start, the loop says so once.** It sends one digest
   per base commit through `on_wait`, holding what `status`'s inbox holds:
   open asks and change requests, drafts waiting for approval, and
@@ -64,16 +79,18 @@ reasons too. The trigger is the change's status on the base.
   and plans only follow-ups.
 - **`roadmap`** passes `mix gatehouse.openspec.roadmap --json` through to
   a chat (`coding-loop/FR-039`).
-- **Deferred:** `on_idle` chores and the steward, the spec review before
-  approval (`coding-loop/FR-027`), and shared write locks for `critical`
-  changes; see the design's Deferred section.
+- **Deferred:** `on_idle` chores and the steward, and shared write locks
+  for `critical` changes; see the design's Deferred section.
 
 ## Non-Goals
 
 - A trigger on push, a hook in the remote, or a webhook.
 - A plan run that writes or edits a proposal or specs.
-- Approving from an agent's judgment (`verification/FR-1009`). Approval of
-  maintenance by a person's standing rule is
+- Approving a proposal or specs from an agent's judgment
+  (`verification/FR-1009`). The plan's approval under `:auto` comes from
+  the person's rule and the person's approval of the specs, not from the
+  reviewer; the reviewer can only send the plan back to a person.
+  Approval of maintenance by a person's standing rule is
   `approve-small-work-by-a-standing-rule`.
 - A committed roadmap file (`derive-the-roadmap-from-change-metadata`).
 
@@ -86,14 +103,16 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`,
-  `coding-loop/FR-025`, `coding-loop/FR-038` to `coding-loop/FR-041`.
+  `coding-loop/FR-025`, `coding-loop/FR-027`, `coding-loop/FR-038` to
+  `coding-loop/FR-042`.
 
 ## Impact
 
 - `packages/lagrange_loop`: the watch and its lock table, lines, the
   plan run, the waiting digest, `plan`, `watch` and `roadmap` mix tasks,
   MCP tools `plan`, `approve`, `roadmap` and `watch status`; `loop:` keys
-  `line_tasks`, `finish: [shape:]` and `followups_max`; the closing
+  `line_tasks`, `finish: [shape:]`, `followups_max`, `plan_approval`,
+  `migration_paths` and `skills: [plan:, replan:]`; the closing
   note's and the verdict's schemas gain items and decisions.
 - `packages/gatehouse_openspec`: none here; the locks come from
   `infer-dependencies-from-contracts`.
@@ -102,7 +121,8 @@ None.
 
 - RESHER: its 82 drafts already hold design, tasks and contract, so the
   watch plans none until a new draft lands; its owner approves a wave with
-  one command, and its roadmap's shape rules become locks read from the
+  one command, and a new draft's plan comes from RESHER's own
+  `openspec-propose` skill under its `CLAUDE.md` and hooks, and its roadmap's shape rules become locks read from the
   contracts; its register rules stay as a person's `exclusive:` until
   shared write locks are built. Cost: none beyond accurate `resources:`
   operations. Escape hatch: do not run the watch.
