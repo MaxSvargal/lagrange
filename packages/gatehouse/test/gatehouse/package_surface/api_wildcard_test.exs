@@ -69,11 +69,12 @@ defmodule Gatehouse.PackageSurface.ApiWildcardTest do
 
     runner(pkg, ~w(keep))
 
-    assert [unnamed] = Api.problems(pkg, before, @today)
+    assert [unnamed, abrupt] = Api.problems(pkg, before, @today)
     assert unnamed =~ "Pkg.Runner.r_three/0"
-    refute unnamed =~ "r_one"
+    assert unnamed =~ "### Breaking"
+    assert abrupt =~ "Pkg.Runner.r_three/0"
 
-    assert [unnamed] = Api.problems(pkg, :head, @today)
+    assert [unnamed, _abrupt] = Api.problems(pkg, :head, @today)
     assert unnamed =~ "Pkg.Runner.r_three/0"
   end
 

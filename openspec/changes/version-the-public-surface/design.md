@@ -72,3 +72,20 @@ None that change what gets built.
   made is the adding commit, so every row it drops passes. A row the
   parent's snapshot held and the adding commit's snapshot lacks is covered;
   no other row is.
+- `covers:` (D2) is a third element of an upgrade step,
+  `{commit, step, covers: ["fun M.f/2", ...]}`, which
+  `Lagrange.Product.Upgrade.run/5` ignores. The gate reads it from source:
+  every `covers:` list of string literals in a `lib/mix/tasks/*.upgrade.ex`
+  of any package beside the checked one. Literals only, so the gate needs
+  no compile; a computed list is not read.
+- The window (D3) reads the deprecation's age from git, not from its
+  `Removed after` date: a row may go when the package source at the last
+  commit at least 30 days before today deprecates it (`@deprecated`,
+  `@doc deprecated:` or `@moduledoc deprecated:`). That is the requirement's
+  "carried a deprecation for at least 30 days" measured directly; the
+  removal date stays `testing/FR-300`'s concern. `callback`, `dsl`, `event`
+  and `task` rows have no deprecation attribute, so only an upgrader opens
+  their window.
+- The window and the `### Breaking` entry are separate findings: a dropped
+  row needs both. A row a `<package>/*` flip entry covers (D5) or that
+  moved to another package needs neither.

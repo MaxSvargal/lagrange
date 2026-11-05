@@ -1,4 +1,5 @@
 defmodule Gatehouse.PackageSurface.Api do
+  @window_doc 30
   @flip {"state-the-public-surface", ~D[2026-12-05]}
 
   @moduledoc """
@@ -12,6 +13,9 @@ defmodule Gatehouse.PackageSurface.Api do
   drops a row the snapshot at `HEAD` held unless the first `##` version of
   the package's `CHANGELOG.md` names it under `### Breaking`. A row another
   package under the same `packages/` directory now holds has moved, not dropped.
+  A dropped row also needs notice (`platform/FR-101`): an upgrader of a
+  package beside it lists the row under `covers:`, or the source at the last
+  commit #{@window_doc} days before today deprecates it.
   Until #{Date.to_iso8601(elem(@flip, 1))}, one `<package>/*` entry naming
   `#{elem(@flip, 0)}` names the rows the commit adding it dropped, or every
   row while that commit is the one being made (`platform/FR-088`,
@@ -23,6 +27,7 @@ defmodule Gatehouse.PackageSurface.Api do
 
   @snapshot "api.snapshot"
   @changelog "CHANGELOG.md"
+  @window @window_doc
   @nameable [:public, :extension]
   @section [:Spark, :Dsl, :Section]
   @entity [:Spark, :Dsl, :Entity]
@@ -99,8 +104,76 @@ defmodule Gatehouse.PackageSurface.Api do
           do:
             "#{@snapshot} drops `#{row}`; name `#{short(row)}` under `### Breaking` in the first version of #{@changelog}"
 
-    stale ++ unnamed
+    gone = for row <- previous -- committed, row not in flipped, row not in moved, do: row
+    abrupt = gone -- (covered(package_root) ++ deprecated(package_root, gone, today))
+
+    early =
+      for row <- abrupt,
+          do:
+            "#{@snapshot} drops `#{row}` with no notice; let an upgrader cover it " <>
+              "(`covers: [#{inspect(row)}]`) or keep it `@deprecated` for #{@window} days first"
+
+    stale ++ unnamed ++ early
   end
+
+  # The rows the upgraders beside `package_root` say they rewrite: each
+  # `covers:` list of strings in a `lib/mix/tasks/*.upgrade.ex`.
+  @doc false
+  @spec covered(Path.t()) :: [String.t()]
+  def covered(package_root) do
+    for path <- Path.wildcard(Path.join([siblings(package_root), "lib/mix/tasks/*.upgrade.ex"])),
+        ast = PackageSurface.parse(path),
+        ast != nil,
+        row <- covers(ast),
+        uniq: true,
+        do: row
+  end
+
+  defp siblings(package_root) do
+    root = Path.expand(package_root)
+    packages = Path.dirname(root)
+    if Path.basename(packages) == "packages", do: Path.join(packages, "*"), else: root
+  end
+
+  defp covers(ast) do
+    {_, rows} =
+      Macro.prewalk(ast, [], fn
+        {:covers, list} = node, acc when is_list(list) ->
+          {node, acc ++ Enum.filter(list, &is_binary/1)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    rows
+  end
+
+  defp deprecated(_package_root, [], _today), do: []
+
+  defp deprecated(package_root, rows, today) do
+    before = today |> Date.add(-@window) |> Date.to_iso8601()
+
+    with {:ok, commit} <-
+           git(package_root, ["rev-list", "-1", "--before=#{before}T23:59:59Z", "HEAD"]),
+         commit when commit != "" <- String.trim(commit),
+         {:ok, hits} <- git(package_root, ["grep", "-l", "deprecated", commit, "--", "lib"]) do
+      subjects =
+        for hit <- String.split(hits, "\n", trim: true),
+            [_, file] = String.split(hit, ":", parts: 2),
+            {:ok, source} <- [show(package_root, commit, file)],
+            subject <- Gatehouse.Deprecations.subjects(source),
+            into: MapSet.new(),
+            do: subject
+
+      Enum.filter(rows, &(subject(&1) in subjects))
+    else
+      _ -> []
+    end
+  end
+
+  defp subject("module " <> module), do: module
+  defp subject("fun " <> mfa), do: mfa
+  defp subject(_row), do: nil
 
   defp parse_rows({:ok, text}),
     do: text |> String.split("\n", trim: true) |> Enum.reject(&String.starts_with?(&1, "#"))

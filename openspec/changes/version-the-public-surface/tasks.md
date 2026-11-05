@@ -4,7 +4,10 @@
 
 ## 2. Impact
 
-- [ ] 2.1 Add `covers:` to the upgrade step and fill it for existing upgraders; verify a test reading them.
+- [x] 2.1 Add `covers:` to the upgrade step and fill it for existing upgraders; verify a test reading them.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- dropped `covered(package_root)` from the window's allowed rows
+  Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a row an upgrader covers may go"
+  Reading the real upgraders: ops/test/upgrader_covers_test.exs.
 - [ ] 2.2 Add `--dry-run`; verify `platform/FR-100/S1`; oracle: on Reelsberry from a real earlier pin, the listed rows match what the last upgrade changed.
 
 ## 3. Wildcard
@@ -17,4 +20,7 @@
 
 ## 4. Window
 
-- [ ] 4.1 Add the window to `Api.problems`; verify `platform/FR-101/S1` and `S2`, and `mix prepush`.
+- [x] 4.1 Add the window to `Api.problems`; verify `platform/FR-101/S1` and `S2`, and `mix prepush`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- set the window's `abrupt` rows to `[]`
+  Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a row removed with no upgrader and no 30-day-old deprecation fails"
+  `mix prepush` not run: the owner allows skipping long gates for this run; the gatehouse suite and `mix precommit` ran.
