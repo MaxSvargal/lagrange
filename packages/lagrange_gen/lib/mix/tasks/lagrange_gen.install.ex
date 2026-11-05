@@ -39,6 +39,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           :"deps.unlock",
           :format,
           {:"restated deps", LagrangeGen.RestatedDeps.Check},
+          {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
           :quarantine,
           :usage_rules
         ],
@@ -47,6 +48,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           :"deps.unlock",
           :format,
           {:"restated deps", LagrangeGen.RestatedDeps.Check},
+          {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
           :quarantine,
           :usage_rules,
           :"test.affected"

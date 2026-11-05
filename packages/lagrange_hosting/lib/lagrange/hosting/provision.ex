@@ -129,10 +129,7 @@ defmodule Lagrange.Hosting.Provision do
          :ok <-
            Lagrange.Hosting.ImageUser.check(Lagrange.Hosting.Provision.template_ref(environment)),
          {:ok, allowlist} <-
-           ExSandbox.Egress.Allowlist.parse(
-             Lagrange.Hosting.Egress.allowed_for(environment),
-             ExSandbox.Egress.HostAliases.detect()
-           ) do
+           Lagrange.Hosting.Egress.parse(Lagrange.Hosting.Egress.allowed_for(environment)) do
       limits = Lagrange.Hosting.Provision.limits(environment)
 
       sandbox = %ExSandbox.Sandbox{

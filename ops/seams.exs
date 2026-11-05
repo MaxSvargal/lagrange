@@ -375,6 +375,8 @@
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
+    "packages/lagrange_host/test/host_gateway_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/old_names_test.exs" =>

@@ -63,7 +63,7 @@ the host names.
 | cgroup `axonn/model_access` default | `<slug>/model_access` | delegated per product; set it in config to keep another |
 | `axonn-sandbox.slice`, `axonn.slice` defaults | `<slug>-sandbox.slice`, `<slug>.slice` | set it in config to keep another |
 | `/var/lib/axonn/drift.json` default | `/var/lib/<slug>/drift.json` | matches `lagrange_drift_summary` |
-| `Axonn.Release.probe_sandbox()` in the probe unit | `{{ lagrange_release_module }}.probe_sandbox()` | none |
+| `Axonn.Release.probe_sandbox()` in the probe unit | `Lagrange.Hosting.SandboxProbe.run()` | `<Product>.Release.probe_sandbox/0` is unused; delete it |
 
 ### Read second until 2026-12-31
 
