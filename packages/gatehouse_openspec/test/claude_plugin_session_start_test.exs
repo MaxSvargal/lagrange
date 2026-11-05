@@ -1,5 +1,13 @@
 defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
+  @moduledoc """
+  The plugin's `SessionStart` hook prepares the checkout it opens in once per
+  `mix.lock`, in the gates' env, without holding the session
+  (`testing/FR-1003`). The `mix` stub logs each command's checkout, env and
+  arguments; `STUB_HOLD` holds `mix deps.get`, the first step, until a line arrives.
+  """
   use ExUnit.Case, async: true
+
+  # protects: testing/FR-1003
 
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
@@ -14,7 +22,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     File.write!(stub, """
     #!/usr/bin/env bash
-    printf '%s %s\\n' "$(basename "$PWD")" "$*" >> "#{dir}/mix.log"
+    printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
+    if [ "$1" = deps.get ] && [ -n "${STUB_HOLD:-}" ]; then
+      # Opened read-write and bounded, so a hook that waits on the step ends.
+      exec 3<>"$STUB_HOLD"
+      read -t 30 -r _ <&3
+    fi
     if [ "$1" = deps.get ]; then
       [ "${STUB_FAIL:-}" = deps.get ] && { echo 'could not reach hex.pm'; exit 1; }
       mkdir -p deps/dep_a
@@ -46,10 +59,35 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     System.shell("#{@script} < #{input}",
       env:
-        [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"CLAUDE_PROJECT_DIR", ctx.main}] ++
-          env
+        [
+          {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+          {"CLAUDE_PROJECT_DIR", ctx.main},
+          {"MIX_ENV", nil}
+        ] ++ env
     )
   end
+
+  defp lock_hash(checkout) do
+    :crypto.hash(:sha256, File.read!(Path.join(checkout, "mix.lock")))
+    |> Base.encode16(case: :lower)
+  end
+
+  defp stamp!(checkout, text) do
+    File.mkdir_p!(Path.join(checkout, "_build"))
+    File.write!(Path.join(checkout, "_build/gatehouse_prepared"), text)
+  end
+
+  defp fifo!(path) do
+    {_, 0} = System.cmd("mkfifo", [path])
+    path
+  end
+
+  # A pipe opened read-write never blocks its opener, so neither call can hang the test.
+  defp send_line(fifo, line),
+    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; echo "$1" >&3), fifo, line])
+
+  defp receive_line(fifo),
+    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
 
   defp context(""), do: nil
   defp context(out), do: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
@@ -66,20 +104,27 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert File.dir?(Path.join(ctx.worktree, "deps/dep_a"))
 
     assert File.read!(ctx.log) ==
-             "wt deps.get\nwt compile\nwt gatehouse.githooks\n"
+             "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
 
     refute File.exists?(Path.join(ctx.main, "deps"))
     assert git(ctx.main, ["status", "--porcelain"]) == ""
   end
 
   test "testing/FR-1003/S2 a failed deps.get starts the session and names it", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps/dep_a"))
     assert {out, 0} = session(ctx, ctx.worktree, [{"STUB_FAIL", "deps.get"}])
 
     text = context(out)
     assert text =~ ctx.worktree
     assert text =~ "mix deps.get"
     assert text =~ "could not reach hex.pm"
-    assert File.read!(ctx.log) == "wt deps.get\n"
+    assert File.read!(ctx.log) == "wt test deps.get\n"
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) ==
+             "wt test deps.get\n" <>
+               "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
   end
 
   test "testing/FR-1003/S4 the session entry ends the hook at five minutes" do
@@ -88,5 +133,59 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert [%{"hooks" => [entry]}] = hooks["SessionStart"]
     assert entry["command"] == "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/session-start.sh"
     assert entry["timeout"] == 300
+  end
+
+  test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
+       ctx do
+    hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    # The first step is held, so the wait ends inside it however loaded the host is.
+    env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
+
+    assert {out, 0} = session(ctx, ctx.worktree, env)
+
+    text = context(out)
+    assert text =~ ctx.worktree
+    assert text =~ "mix deps.get"
+    assert text =~ Path.join(ctx.worktree, "_build/gatehouse_prepare.log")
+    refute File.exists?(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+
+    # The stamp is a pipe, so the read below waits for the background step's write.
+    stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    send_line(hold, "go")
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
+  end
+
+  test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+    assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
+  end
+
+  test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    File.write!(Path.join(ctx.worktree, "mix.lock"), ~s(%{"oban": {:hex, :oban, "2.20.1"}}\n))
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) ==
+             "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
+
+    assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
+             lock_hash(ctx.worktree) <> " test\n"
+  end
+
+  test "testing/FR-1003/S7 the hook compiles in the env the gates use and in no other", ctx do
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    envs =
+      for line <- String.split(File.read!(ctx.log), "\n", trim: true),
+          do: Enum.at(String.split(line), 1)
+
+    assert "wt test compile" in String.split(File.read!(ctx.log), "\n")
+    assert Enum.uniq(envs) == ["test"]
   end
 end
