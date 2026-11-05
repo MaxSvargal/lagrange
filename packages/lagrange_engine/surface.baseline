@@ -47,7 +47,6 @@ dead Lagrange.TestKit.GeneratedApp.DepsCache.discard/1
 dead Lagrange.TestKit.GeneratedApp.DepsCache.fill!/1
 dead Lagrange.TestKit.GeneratedApp.DepsCache.root/0
 dead Lagrange.TestKit.GeneratedApp.DepsCache.whole?/1
-option attempts
 option consumes
 option default_run_kind
 option durable
