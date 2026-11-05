@@ -1,0 +1,22 @@
+## 1. Outcomes and defects
+
+- [ ] 1.1 Write `verification/FR-1130/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`, S1 and S2 over fixture event lists passed to `Gatehouse.OpenSpec.Metrics.week/2`, S3 over a fixture repository the test builds with git; all red on `main`, where the module does not exist. Then add the module and the outcomes of design D1 and D2. Verify S1 to S3. Oracle: attempts cut by head instead of by passing run give 6 attempts and fail S1; a change lead time measured from the lane start gives 90 and fails S3.
+- [ ] 1.2 Write `verification/FR-1131/S1` to `S3` first in the same file; red on `main`. Then add the defects of design D3. Verify S1 to S3. Oracle: attributing to the last landing before `B` passes S1 and fails S2's ambiguity; a rule that ignores `step_flake` counts S3's first history and fails it.
+
+## 2. Cost, waits, reliability, review
+
+- [ ] 2.1 Write `verification/FR-1132/S1` to `S4` first in the same file; red on `main`. Then add design D4. Verify S1 to S4. Oracle: dividing by landed instead of accepted tasks gives 2.50 and fails S1; adding overhead to the change gives 10.00 and fails S2; treating null USD as zero prints `2.00` and fails S4.
+- [ ] 2.2 Write `verification/FR-1133/S1` to `S3` first in the same file; red on `main`. Then add design D5. Verify S1 to S3. Oracle: a median by nearest rank gives 0 or 10 and fails S1's 5; counting every question instead of those under a never-ask brief gives 2 and fails S2; a share over all findings including undisposed ones fails S3 when the fixture adds one undisposed finding.
+
+## 3. The command and its targets
+
+- [ ] 3.1 Write `verification/FR-1134/S1` to `S4` first in `packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs` over fixture repositories the test builds; red on `main`. Then add `mix gatehouse.metrics`, the printer, `ops/baselines/metrics.tsv` handling with `--write` and `--raise`, `--repo` and the `metrics_week` event by design D6. Verify S1 to S4. Oracle: a command that exits 1 on a missed target fails S1; `--write` that takes the best week instead of the worst sets 40 and fails S2; a ratio printed for 3 landings fails S3.
+- [ ] 3.2 Seed `ops/baselines/metrics.tsv` with the figures of the first full week after `record-agent-work-in-one-event-shape` lands, owner this change, and record them as MEASURED in `docs/agents/measurements.md` with the hand-measured baselines of this design.
+  {no-behavior: data and a measurement}
+- [ ] 3.3 Add the weekly step to `lagrange-orchestrator`: run `mix gatehouse.metrics`, name each `MISSED` target in the plan with a lane or a person item, and raise the skill's version. Add the `--json` run to the nightly rung once `give-every-repository-one-gate-ladder-and-lane-worker` is on the base. Verify the skill's tests and `mix docs.rules`.
+  {no-behavior: skill text and a ladder row}
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate report-cost-speed-and-quality-each-week --strict`. Verify each exits 0.
+  {no-behavior: gate runs; no logic}

@@ -1,0 +1,208 @@
+## Context
+
+MEASURED 2026-11-06, the shared directory
+`<git-common-dir>/gatehouse/` of the Lagrange checkout:
+
+| Source | Rows | Shape | Missing |
+|---|---|---|---|
+| `ledger.tsv` (`verification/FR-078`) | 64,018, 29.0 MB, 2026-10-28 to 2026-11-05 | time, gate, step, status, seconds, short sha, message on 4,720 rows | lane, change, task, actor, model |
+| `friction.tsv` (`verification/FR-1106`, lane only) | 2, both a smoke test | time, source, key, branch, head, fix | change, task, actor |
+| `verdicts.jsonl` (`testing/FR-1033`, lane only) | 3, all `handback` `failed` | at, commit, tree, gate, status, failed[step, finding] | lane, actor; findings are raw text |
+| `ids.tsv` (`verification/FR-1105`, lane only) | 42 | id, branch, worktree, time | not an outcome |
+| loop events, Postgres `lagrange_loop` | 0 (database absent) | loop, task run, change, task, kind, data with model, effort, tokens, cost | sha, actor |
+| subagent transcripts, `$CLAUDE_CONFIG_DIR/projects/*/<session>/subagents/` | 1,726 files, 582 top-level sessions | per message usage, model, effort, branch, cwd, timestamp; `.meta.json` with type, parent tool use, finished | nothing reads them |
+| `docs/agents/measurements.md`, `docs/measurements/2026.md` | 9 and 6 MEASURED entries | prose | machine-readable form |
+
+Gate counts from the catch ledger, grouped by (time, gate, sha) into
+runs: `precommit` 1,945 runs on 851 heads, 72% of heads passed their
+first run; `prepush` 316 runs on 204 heads, 61%. Lead time from a
+lane's first commit to its merge on `main`, 126 merges since
+2026-10-30: median 37 min, p90 376 min. These are the baselines the
+report of `report-cost-speed-and-quality-each-week` starts from; they
+need lanes to be exact, which this change supplies.
+
+## Decisions
+
+### D1. One append-only JSON-lines file beside the ledgers
+
+`Gatehouse.Events.append(root, kind, data, opts)` writes one line to
+`<common>/gatehouse/events.jsonl`:
+
+```
+{"v":1,"id":"...","at":"2026-11-06T10:00:00Z","repo":"lagrange",
+ "lane":"lane/metrics","change":"record-agent-work-in-one-event-shape",
+ "task":"1.1","actor":"subagent","model":"sonnet","effort":"medium",
+ "sha":"<40 hex>","kind":"gate_step","source":"precommit","ctx":"lane",
+ "data":{"step":"format","status":"failed","seconds":1.4}}
+```
+
+`id` is a hash of the other keys, so a re-import or re-ingest can
+recognise its own rows. `repo` is the `repo:` key of `.gatehouse.exs`
+or the basename of the main checkout. `data` holds numbers, booleans
+and keys only (D4). One write per line with `:append`, under 4 KiB, so
+concurrent writers from several worktrees do not interleave.
+
+Alternatives: new columns in `ledger.tsv` (rejected: `Gatehouse.Report`
+parses five columns and `verification/FR-078` fixes them); a SQLite or
+DETS file (rejected: concurrent writers from several VMs and the
+shell hooks need a lock; a line append needs none); Postgres (rejected:
+gatehouse runs without a database).
+
+### D2. Context resolution
+
+In order, first value wins per key, and `ctx` names the last source
+used:
+
+1. `GATEHOUSE_ACTOR`, `GATEHOUSE_LANE`, `GATEHOUSE_CHANGE`,
+   `GATEHOUSE_TASK`, `GATEHOUSE_MODEL`, `GATEHOUSE_EFFORT` (the loop
+   runner sets them for its gate runs).
+2. The lane context file `gatehouse-lane.json` in the worktree's
+   private git directory (`git rev-parse --git-dir`), written by `mix
+   gatehouse.lane.start` (`start-and-hand-back-a-lane-by-command`)
+   with change, task class, model, effort and actor. Until that lands
+   the file is written by `mix gatehouse.events context --change C
+   --task T --actor A --model M --effort E`, which the orchestrator's
+   brief can call.
+3. Git: branch and head sha.
+4. Inference for `actor` only: `CLAUDECODE=1` means `orchestrator`,
+   otherwise `person` (proposal Q1). `ctx` is then `inferred`.
+
+The private git directory is per worktree, so two lanes never read
+each other's context, and nothing is committed.
+
+### D3. Writers
+
+| Writer | Kind | `data` |
+|---|---|---|
+| `Gatehouse.Catches.record/3` | `gate_step` | gate, step, status, seconds |
+| `Gatehouse.Gates` at gate end | `gate_run` | gate, status, seconds, steps failed |
+| `Gatehouse.HeavyRun.hold/2` | `wait` | on `heavy_run`, ms, holder label key |
+| `Gatehouse.OpenSpec.PersonQueue` run | `person_item` | item id, type, state `opened` or `closed` |
+| `Lagrange.Loop.Runner.record/5` | `loop_turn`, `loop_repair`, `loop_verdict`, `loop_outcome` | tokens, cost, wall ms, outcome |
+| `mix gatehouse.sessions ingest` | `agent_usage`, `agent_reliability`, `wait` | D5, D6 |
+| `Gatehouse.Friction` (lane) | `refusal` | source, key |
+| `Gatehouse.Verdicts` (lane) | `verdict` | gate, status, failed steps with signatures |
+| `mix gatehouse.review` (lane) | `review_finding`, `review_disposition` | D7 |
+| landing queue (lane) | `land` | state `enqueued`, `started`, `landed`, `returned` |
+| lane start and report (lane) | `lane_started`, `lane_reported` | class, model, effort |
+
+A writer calls `append` after its own write and ignores its result
+except to print it. The person queue is derived, so it diffs its items
+against the last `person_item` state per id: a new id is `opened`, a
+gone id is `closed`. The age of an item is coarse by the interval
+between runs; the report states that.
+
+### D4. Hygiene
+
+- **No text.** `Gatehouse.Events.append/4` rejects any string value in
+  `data` over 80 bytes or holding a space, and the writers pass keys.
+  A finding becomes `{step, signature}`, the signature being the first
+  12 hex of SHA-256 over its first line with digits, hex runs and
+  absolute paths replaced by placeholders, the normalisation of
+  `learn-from-each-incident`'s journal.
+- **Test rows.** Under `MIX_ENV=test`, or a root below
+  `System.tmp_dir!/0`, the event carries `"test":true`. Readers skip
+  them unless `--with-test`.
+- **Exclusion.** `mix gatehouse.events exclude ID... --reason KEY`
+  appends `{"kind":"exclude","data":{"ids":[...],"reason":KEY}}`. Rows
+  are never edited; readers apply exclusions.
+- **Retention.** `mix gatehouse.events compact` takes the file lock,
+  folds rows older than `events: [retain_days: 180]` into one
+  `aggregate` row per ISO week and (repo, lane, change, kind, actor,
+  model) with count and sums of each numeric field, and rewrites the
+  file through a temporary file and a rename. The weekly report runs it.
+
+### D5. Session ingest
+
+`mix gatehouse.sessions ingest [--dir DIR]`, default
+`$CLAUDE_CONFIG_DIR/projects` or `~/.claude/projects`:
+
+- Reads each top-level session file and each
+  `subagents/agent-<id>.jsonl` whose `cwd` is inside a worktree of this
+  checkout (same common git directory).
+- Per agent: the distinct assistant message ids, with usage taken once
+  per id (the file repeats it per content block); sums of input, cache
+  write, cache read and output tokens; the model with the most output
+  tokens; effort; tool uses; first and last timestamp; `finished` from
+  `.meta.json`; the parent's agent or session id.
+- Lane, change and task from the lane context file of the agent's
+  `cwd`, else its `gitBranch`. Actor: `subagent` for a sidechain,
+  `orchestrator` for a top-level session in an agent harness.
+- USD at the `prices:` table of `.gatehouse.exs`
+  (`%{"<model id>" => %{input: _, cache_write: _, cache_read: _,
+  output: _}}` in USD per million tokens, copied from the provider's
+  list with a `prices_as_of:` date);
+  a model without a row gives `usd: null`.
+- Idempotent by `(agent id, message count)`: an agent already ingested
+  with the same count adds nothing; a grown transcript adds a delta
+  event for the new message ids only. Readers sum deltas.
+- It keeps no text. The reader reads message text only to test the
+  never-ask markers of D6 and the trailing question mark, and stores
+  the booleans.
+
+### D6. Reliability from the same pass
+
+Per agent, in an `agent_reliability` event:
+
+- `handback_failed`: a sidechain marked finished whose last assistant
+  message has no text block, or whose lane has no `lane_reported`
+  event when the lane file exists.
+- `resumes` and `nudges`: `SendMessage` tool uses in the parent naming
+  the agent, after its last line (resume) or before it (nudge).
+- `questions`: `AskUserQuestion` uses, plus one when the final text
+  ends with `?`; `never_ask: true` when the agent's brief holds a marker
+  from `sessions: [never_ask: [...]]` in `.gatehouse.exs` (default
+  `"Do not stop to ask"`, `"never ask"`).
+- `stalls`: gaps of `stall_minutes` (15) or more between a tool result
+  or user line and the next assistant line. A long tool call is not a
+  stall.
+- `answer_ms` for each `AskUserQuestion` in an orchestrator session:
+  from the use to its result, emitted as a `wait` event `on: person`.
+
+### D7. Review findings
+
+`mix gatehouse.review` and the reviewer's verdict record each finding
+as `review_finding` with `{finding, change, file, rule, anchor}`, where
+`anchor` is a hash of the cited line's trimmed text and `finding` a
+hash of the rest, never the message. At landing, a finding whose anchor
+is no longer in the file, or whose next review run no longer reports
+it, gets `review_disposition` `confirmed` (the rule-yield rule of
+`review-each-diff`); one still present gets `dismissed`. `mix
+gatehouse.review --mark FINDING confirmed|dismissed` overrides both.
+
+## Reuse record
+
+- `Gatehouse.Catches.path/1`: the directory; `events.jsonl` is a
+  sibling.
+- `Gatehouse.Tests.Store.default/2`: the common-dir lookup.
+- `Lagrange.Loop.Agent.Stream.calls/1`: the dedupe by message id, the
+  same rule for the same harness format. Its code is in `lagrange_loop`,
+  which `gatehouse_openspec` must not depend on, so the rule is
+  restated in `Gatehouse.OpenSpec.Sessions` and both are tested against
+  the same fixture transcript.
+- `learn-from-each-incident`'s first-line normalisation: the signature.
+- `Gatehouse.OpenSpec.PersonQueue.items/1`: the person items and ids.
+- `review-each-diff`'s rule yield: the disposition rule.
+- Considered: OpenTelemetry spans (rejected: needs a collector; the
+  report reads a file). Considered: the harness's `/cost` output
+  (rejected: per session only, no lane).
+
+## Enforcement
+
+The scenarios of `verification/FR-1127` to `FR-1129` and
+`coding-loop/FR-168` to `FR-171` in the `gatehouse` and
+`gatehouse_openspec` suites, over fixture repositories, fixture
+transcripts and fixture ledgers the tests write. The no-text rule is
+a property over generated findings (`verification/FR-1128/S2`).
+
+## Risks / Trade-offs
+
+- **Two copies of the dedupe rule.** A fixture shared by both packages'
+  tests keeps them equal.
+- **Inferred actors.** Visible in the report's data-quality line.
+- **File growth.** About 7,000 gate-step rows a day at today's rate,
+  near 1 MB; compaction bounds it.
+
+## Open Questions
+
+The proposal's Q1 to Q5, each with a recommended answer.
