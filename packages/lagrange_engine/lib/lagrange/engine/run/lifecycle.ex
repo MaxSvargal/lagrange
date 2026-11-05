@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Run.Lifecycle do
   @moduledoc """
   The run's states, admissions and transitions, the sweeps that end it, their
-  effects and the terminal tail (`agents/FR-542`).
+  effects and the terminal tail (`engine/FR-435`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,

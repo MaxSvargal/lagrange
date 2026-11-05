@@ -80,10 +80,14 @@ defmodule Gatehouse.OpenSpec.SpecBytes do
 
   defp round_up(size), do: div(size + 999, 1000) * 1000
 
-  @doc "Lowers each row of the ceiling to its spec's size; never raises or adds one."
+  @doc """
+  Lowers each row of the ceiling to its spec's size rounded up as `reset/1`
+  rounds it; never raises or adds one.
+  """
   @spec write(Path.t()) :: :ok
   def write(root) do
     file = Path.join(root, Gatehouse.OpenSpec.settings(root)[:bytes])
-    File.write!(file, DocRules.lower_bytes(File.read!(file), sizes(root)))
+    rounded = Map.new(sizes(root), fn {path, size} -> {path, round_up(size)} end)
+    File.write!(file, DocRules.lower_bytes(File.read!(file), rounded))
   end
 end

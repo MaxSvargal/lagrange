@@ -1,7 +1,7 @@
 defmodule LagrangeAdminWeb.AgentsLive.Provenance do
   @moduledoc """
   How the agent screens say where a resolved value came from
-  (`agents/FR-277`, `admin-console/FR-024`): the layer's scope, key and
+  (`admin-console/FR-024`): the layer's scope, key and
   version, or the shipped default, and the plan cap that lowered it.
 
   Reads either form of a source: `%Lagrange.Engine.Profiles.Source{}` from a

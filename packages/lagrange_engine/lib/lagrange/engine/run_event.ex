@@ -97,8 +97,8 @@ defmodule Lagrange.Engine.RunEvent do
   # `:run_restored` says what restoring a failed run did (`agents/FR-335`):
   # `outcome` (`restored` or `left`), `ref`, and `commit` or `reason` and `paths`.
 
-  # `:stage_skipped` was written by the retired planner switch
-  # (`agents/FR-272`); older runs keep their rows, and nothing reads them.
+  # `:stage_skipped` was written by the retired planner switch; older runs
+  # keep their rows, and nothing reads them.
 
   # `:tool_withheld` says a launch went without a tool its profile granted
   # (`model-access/FR-030`): `tool` and `reason`. Not a `tool_refused` wall:
