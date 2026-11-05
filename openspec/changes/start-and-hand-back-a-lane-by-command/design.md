@@ -20,7 +20,7 @@ Related changes, and what each leaves to this one:
   `FR-147`) owns the lane protocol, the orchestrator's `lanes.md` and
   the hand-back fields in `lagrange-lane-protocol/references/handback.md`.
   This change edits their text and keeps their fields.
-- `share-the-machine-between-heavy-runs-and-agents` (`coding-loop/FR-148`)
+- `share-the-machine-between-heavy-runs-and-agents` (`coding-loop/FR-149`)
   owns the agent leases; the stop releases one when that code is loaded.
 
 ### Measurements
@@ -53,7 +53,7 @@ change and lane number or from the path, runs the held-and-clean test of
 worktree remove PATH` and `git branch -d BRANCH`. Both refuse by
 themselves when the tree is dirty or the branch unmerged, so a race
 between the test and the removal ends in a refusal, never a loss
-(`coding-loop/FR-151/S5`). An empty lane, whose branch head is an
+(`coding-loop/FR-152/S5`). An empty lane, whose branch head is an
 ancestor of the base, passes `-d` by git's own rule.
 
 ### D3. The report lives in the worktree's private git directory
@@ -103,13 +103,13 @@ wrong direction, hidden from `boundary`).
 
 ## Enforcement
 
-- `coding-loop/FR-150` and `FR-151`: tests in `gatehouse_openspec` over a fixture
+- `coding-loop/FR-151` and `FR-152`: tests in `gatehouse_openspec` over a fixture
   repository with a linked worktree and a `git` and `cp` shim on `PATH`
   that record their argument lists, as the handback tests do.
-- `coding-loop/FR-152`: the same fixture, reading the file under the
+- `coding-loop/FR-153`: the same fixture, reading the file under the
   worktree's git directory; S3 and S4 in `gatehouse`, beside the
   hand-back's tests.
-- `coding-loop/FR-153`: a plugin text test in `gatehouse_openspec`, and
+- `coding-loop/FR-154`: a plugin text test in `gatehouse_openspec`, and
   the `prompt_names` step, which fails when a named mix task does not
   exist.
 
@@ -134,5 +134,6 @@ hand keep working: the stop and the report read any worktree on a
 
 ## Open Questions
 
-See the proposal's Q1 to Q3; each has a recommended answer that the
-tasks follow unless a person decides otherwise.
+None open. The proposal's Q1 to Q3 were decided by the orchestrator on
+2026-11-06 as the proposal records them, and the tasks follow those
+answers.

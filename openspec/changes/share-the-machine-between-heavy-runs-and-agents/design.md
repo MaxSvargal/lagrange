@@ -18,7 +18,7 @@ Related changes, and what each leaves to this one:
   gatehouse.disk`; admission reads the same disk check.
 - `split-the-testing-capability` moves `testing/FR-935` into the new
   `gates` capability and says new gate requirements take `gates/FR-NNN`
-  ids. So `gates/FR-001` is written under `specs/gates/`. `testing/FR-935`
+  ids. So `gates/FR-002` is written under `specs/gates/`. `testing/FR-935`
   is modified under `specs/testing/`, where the living spec holds it
   today, and this change does not wait for the split: whichever archives
   second moves the delta (task 5.1), since the requirement's id and text
@@ -116,7 +116,7 @@ function first, so `coding-loop/FR-051`'s tests guard the move.
   the disk bound.
 - `Lagrange.Loop.Batch`, `Lagrange.Loop.Tasks` and
   `Lagrange.Loop.Plan.text/3`: the batching moved down and the dry run
-  compared in `coding-loop/FR-149/S4`.
+  compared in `coding-loop/FR-150/S4`.
 - `mix gatehouse.disk` as the precedent for a yes-or-wait command that
   exits 0 or 75 (`sysexits.h` `EX_TEMPFAIL`).
 - Rejected: macOS `launchd` throttling and `taskpolicy` (per process, not
@@ -125,13 +125,13 @@ function first, so `coding-loop/FR-051`'s tests guard the move.
 
 ## Enforcement
 
-- `testing/FR-935` and `gates/FR-001`: tests in `gatehouse` that spawn
+- `testing/FR-935` and `gates/FR-002`: tests in `gatehouse` that spawn
   real OS processes (as the existing `heavy_run_test.exs` does) on ports
   moved by `GATEHOUSE_HEAVY_PORT` and a state directory moved by
   `XDG_STATE_HOME`.
-- `coding-loop/FR-148`: tests over the readings seam and a temporary lease
+- `coding-loop/FR-149`: tests over the readings seam and a temporary lease
   directory.
-- `coding-loop/FR-149`: tests over fixture changes, one comparing with
+- `coding-loop/FR-150`: tests over fixture changes, one comparing with
   `Lagrange.Loop.Plan`; the skill text by a plugin test, and the
   `prompt_names` step holds that each named task exists.
 
@@ -161,5 +161,6 @@ their next gatehouse bump; slot 0 keeps them compatible meanwhile.
 
 ## Open Questions
 
-See the proposal's Q1 to Q3; each has a recommended answer that the
-tasks follow unless a person decides otherwise.
+None open. The proposal's Q1 to Q3 were decided by the orchestrator on
+2026-11-06 as the proposal records them, and the tasks follow those
+answers.

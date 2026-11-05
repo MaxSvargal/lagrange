@@ -7,60 +7,60 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-150/S1
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-150/S2
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-150/S3
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-150/S4
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-150/S5
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-150/S6
-    test: test/gatehouse/open_spec/lane_start_test.exs
-    app: gatehouse_openspec
   - id: coding-loop/FR-151/S1
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-151/S2
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-151/S3
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-151/S4
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-151/S5
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-151/S6
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+    test: test/gatehouse/open_spec/lane_start_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-152/S1
-    test: test/gatehouse/open_spec/lane_report_test.exs
+    test: test/gatehouse/open_spec/lane_stop_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-152/S2
-    test: test/gatehouse/lane_report_test.exs
-    app: gatehouse
+    test: test/gatehouse/open_spec/lane_stop_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-152/S3
-    test: test/mix/tasks/gatehouse_handback_test.exs
-    app: gatehouse
+    test: test/gatehouse/open_spec/lane_stop_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-152/S4
-    test: test/gatehouse/lane_report_test.exs
-    app: gatehouse
+    test: test/gatehouse/open_spec/lane_stop_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-152/S5
-    test: test/gatehouse/open_spec/lane_report_test.exs
+    test: test/gatehouse/open_spec/lane_stop_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-152/S6
+    test: test/gatehouse/open_spec/lane_stop_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-153/S1
-    test: test/claude_plugin/lane_commands_skill_test.exs
+    test: test/gatehouse/open_spec/lane_report_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-153/S2
+    test: test/gatehouse/lane_report_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-153/S3
+    test: test/mix/tasks/gatehouse_handback_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-153/S4
+    test: test/gatehouse/lane_report_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-153/S5
+    test: test/gatehouse/open_spec/lane_report_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S1
+    test: test/claude_plugin/lane_commands_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S2
     test: test/claude_plugin/lane_commands_skill_test.exs
     app: gatehouse_openspec

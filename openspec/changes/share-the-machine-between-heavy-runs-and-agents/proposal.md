@@ -24,27 +24,27 @@ showed 43 (MEASURED 2026-11-06, `sysctl -n vm.loadavg`, 14 schedulers,
 - **Slots instead of one lock (`testing/FR-935`, modified).** The machine
   has N heavy-run slots, each still a listening loopback port the kernel
   frees when its holder dies. N comes from the machine's schedulers and
-  total memory (`gates/FR-001`), or from one machine-wide file a person
+  total memory (`gates/FR-002`), or from one machine-wide file a person
   writes. Waiters queue first come, first served, in one machine-wide
   queue, and a waiter of class `landing` goes before every waiter of class
   `run`. A ticket whose process died is dropped by the next reader. Docker
   work (a Molecule scenario, an image build) also takes the machine's one
   Docker turn, so the Docker VM still sees one at a time.
-- **A run plans within its slot (`gates/FR-001`).** A run that holds one
+- **A run plans within its slot (`gates/FR-002`).** A run that holds one
   of N slots sizes its lanes with `Gatehouse.Budget.plan/2` over at most
   1/N of the schedulers and of the memory, so N runs started together do
   not each take the whole machine.
 - **`mix gatehouse.heavy --status`** prints the slots, their holders, the
   Docker turn and the queue, as text or JSON. It replaces the hand-made
   hold file.
-- **`mix gatehouse.admit` (`coding-loop/FR-148`).** It answers whether one
+- **`mix gatehouse.admit` (`coding-loop/FR-149`).** It answers whether one
   more agent may start: the one-minute load per scheduler, available
   memory, free disk above the hand-back floor, and the live agent leases
   on the machine against a cap from schedulers and memory. Exit 0 records
   a lease for the lane; exit 75 says what to wait for. Leases are
   machine-wide, so two orchestrators see each other's agents, and a lease
   ends when its worktree is gone, on `--release`, or after its hours.
-- **Lane mode batches like the runner (`coding-loop/FR-149`).** `mix
+- **Lane mode batches like the runner (`coding-loop/FR-150`).** `mix
   gatehouse.openspec.batches` prints the batches the runner's write-set
   rule (`coding-loop/FR-051`) forms, through the one function both use.
   The orchestrator starts one agent per batch, never one per task, and
@@ -72,22 +72,22 @@ showed 43 (MEASURED 2026-11-06, `sysctl -n vm.loadavg`, 14 schedulers,
 - Landing waits behind a non-landing run that queued later: possible
   today; target 0.
 
-## Risks and open questions
+## Risks and decided questions
 
 - **Q1. What slot count fits this machine?** The derived count is the
   smaller of schedulers over 6 and (total memory less 8 GiB) over 8 GiB,
-  at least 1: 2 here. The per-run figures are placeholders until task 1.4
-  measures a prepush's peak. Recommended: ship the formula, let a person
-  pin the count in the machine file, and replace the constants with the
-  measurement.
+  at least 1: 2 here. The per-run figures are placeholders until task
+  1.4 measures a prepush's peak. Decided (orchestrator, 2026-11-06):
+  ship the formula, let a person pin the count in the machine file, and
+  replace the constants with the measurement.
 - **Q2. Should admission count only load, or also the heavy-run queue?**
-  Recommended: load, memory, disk and leases only. A queue that is long
-  but whose holders are idle (a prepush waiting on a test DB) would
-  otherwise block agents that could run.
-- **Q3. Should a consumer on an older gatehouse take part?** It takes port
-  47047 only. Recommended: slot 0 is that port, so an older holder counts
-  as one slot and an older waiter waits for slot 0; no consumer must bump
-  first.
+  Decided (orchestrator, 2026-11-06): load, memory, disk and leases
+  only. A queue that is long but whose holders are idle (a prepush
+  waiting on a test DB) would otherwise block agents that could run.
+- **Q3. Should a consumer on an older gatehouse take part?** It takes
+  port 47047 only. Decided (orchestrator, 2026-11-06): slot 0 is that
+  port, so an older holder counts as one slot and an older waiter waits
+  for slot 0; no consumer must bump first.
 - Risk: pid reuse makes a dead ticket look alive. A ticket holds the pid
   and its start time, and both must match.
 - Risk: the load average lags a burst by tens of seconds. Admission
@@ -105,9 +105,9 @@ None.
 - `testing`: modifies `testing/FR-935`, which the living testing spec
   holds until `split-the-testing-capability` moves it to `gates`.
 - `gates` (new here unless `split-the-testing-capability` archives
-  first): adds `gates/FR-001`.
+  first): adds `gates/FR-002`.
 - `coding-loop` (created by `run-a-change-through-a-coding-loop`): adds
-  `coding-loop/FR-148` and `coding-loop/FR-149`.
+  `coding-loop/FR-149` and `coding-loop/FR-150`.
 
 ## Impact
 

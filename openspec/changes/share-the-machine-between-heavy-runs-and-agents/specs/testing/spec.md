@@ -4,7 +4,7 @@
 
 A full run of the test lanes, a push gate, a hand-back's trial merge, a
 Molecule scenario and a test's image build SHALL each hold one of the
-machine's heavy-run slots (`gates/FR-001`) while it runs, across every
+machine's heavy-run slots (`gates/FR-002`) while it runs, across every
 worktree, repository and session on the machine. A run that finds every
 slot held SHALL wait in one machine-wide queue and print its place and
 each holder's label, pid and directory. The queue SHALL be first come,

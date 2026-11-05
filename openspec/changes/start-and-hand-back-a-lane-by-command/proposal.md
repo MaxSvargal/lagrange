@@ -24,19 +24,19 @@ lifecycle depends on an agent or a person doing many things right:
 ## What Changes
 
 - **`mix gatehouse.lane.start CHANGE [--lane N] [--ids CAP:COUNT]`
-  (`coding-loop/FR-150`).** One idempotent command checks the disk floor,
+  (`coding-loop/FR-151`).** One idempotent command checks the disk floor,
   makes the branch `loop/CHANGE/lane-N` from the local base and its
   worktree, clones `deps/` and `_build/` copy-on-write by the
   preparation of `testing/FR-1028`, links the OpenSpec schemas and the
   git hooks, reserves ids by `verification/FR-1105`, and prints the
   lane's path, branch, base, ids and brief command. Run again, it does
   only the steps not done yet.
-- **`mix gatehouse.lane.stop CHANGE [--lane N]` (`coding-loop/FR-151`).**
+- **`mix gatehouse.lane.stop CHANGE [--lane N]` (`coding-loop/FR-152`).**
   It removes the lane's worktree and branch when the base holds the
   lane's work, or when the lane has none, and the worktree is clean,
   never with `--force` or `-D`. Otherwise it refuses and names the
   commits the base lacks or the unclean paths.
-- **A hand-back report the lane's state writes (`coding-loop/FR-152`).**
+- **A hand-back report the lane's state writes (`coding-loop/FR-153`).**
   Each lane has a report file in its worktree's private git directory,
   outside every commit. `mix gatehouse.lane.report` derives it from git
   and the verdict record alone: head, base, commits, uncommitted paths,
@@ -45,7 +45,7 @@ lifecycle depends on an agent or a person doing many things right:
   gatehouse.lane.note KIND TEXT` adds the agent's decisions and
   questions to it as they are made. `mix gatehouse.handback` writes it on
   every exit.
-- **The skills use them (`coding-loop/FR-153`).** The orchestrator
+- **The skills use them (`coding-loop/FR-154`).** The orchestrator
   starts and stops lanes with the commands and reads a finished lane's
   report instead of resuming it; the lane protocol notes each decision
   and question when it is made.
@@ -72,20 +72,23 @@ lifecycle depends on an agent or a person doing many things right:
 - Lanes started without deps, schemas or ids: not counted; target 0, as
   the start does all or exits non-zero.
 
-## Risks and open questions
+## Risks and decided questions
 
 - **Q1. Where does the report live?** In the worktree's private git
   directory (`git rev-parse --git-dir`), so it is never untracked, never
-  committed, and gone with the worktree. Recommended: that place; the
-  orchestrator reads it before it stops the lane, and the landing queue
-  copies the findings it needs into its own record.
+  committed, and gone with the worktree. Decided (orchestrator,
+  2026-11-06): that place; the orchestrator reads it before it stops the
+  lane, and the landing queue copies the findings it needs into its own
+  record.
 - **Q2. May `lane.stop` remove a lane that has commits the base lacks
-  when a person asks?** Recommended: no flag for it. A person who wants
-  that work gone runs `git worktree remove` and `git branch -D`
-  themselves; the command's promise is that it never loses work.
-- **Q3. Default worktree root.** Recommended: `lanes: [root:]` in
-  `.gatehouse.exs`, else a directory beside the main checkout named
-  after it with `-wt`, matching the owner's `lagrange-wt/` layout.
+  when a person asks?** Decided (orchestrator, 2026-11-06): no flag for
+  it. A person who wants that work gone runs `git worktree remove` and
+  `git branch -D` themselves; the command's promise is that it never
+  loses work.
+- **Q3. Default worktree root.** Decided (orchestrator, 2026-11-06):
+  `lanes: [root:]` in `.gatehouse.exs`, else a directory beside the main
+  checkout named after it with `-wt`, matching the owner's
+  `lagrange-wt/` layout.
 - Risk: an agent forgets to note a decision before its call is refused.
   The derived part of the report still holds everything git knows, and
   the protocol asks for notes as they are made, not at the end.
@@ -99,7 +102,7 @@ None.
 ### Modified Capabilities
 
 - `coding-loop` (created by `run-a-change-through-a-coding-loop`): adds
-  `coding-loop/FR-150` to `coding-loop/FR-153`.
+  `coding-loop/FR-151` to `coding-loop/FR-154`.
 
 ## Impact
 

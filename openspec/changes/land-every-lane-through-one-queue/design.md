@@ -14,18 +14,18 @@ Related changes, and what each leaves to this one:
 - `hand-back-a-lane-after-a-trial-merge` (`testing/FR-1034`) owns the
   verdict record keyed by tree. Its design places the record beside the
   pass ledger; this change requires that place to be the common git
-  directory (`gates/FR-002`).
+  directory (`gates/FR-003`).
 - `share-the-machine-between-heavy-runs-and-agents` adds the `landing`
-  class to the heavy-run queue (`gates/FR-001`), so a lander's finish
+  class to the heavy-run queue (`gates/FR-002`), so a lander's finish
   gate is served before lanes' runs.
 - `start-and-hand-back-a-lane-by-command` adds the lane report
-  (`coding-loop/FR-152`); a returned entry's findings are written there.
+  (`coding-loop/FR-153`); a returned entry's findings are written there.
 - `split-the-testing-capability` and
   `split-the-gates-out-of-the-testing-capability` are the hand-drafted
-  splits `verification/FR-1108` automates; each gets `splits: testing` in
+  splits `verification/FR-1113` automates; each gets `splits: testing` in
   its metadata in task 5.2 so the lander does not draft a third.
 - `.githooks/pre-push` (read-only to agents) runs `mix prepush` for a
-  push to trunk and `mix openspec.check` otherwise. `gates/FR-002` works
+  push to trunk and `mix openspec.check` otherwise. `gates/FR-003` works
   inside `mix prepush`, so the hook needs no edit.
 
 ### Measurements
@@ -102,7 +102,7 @@ the draft's grouping before approving it.
   `Gatehouse.Base` and the review note writer of `coding-loop/FR-043`.
 - `Gatehouse.HeavyRun` with `--class landing` from
   `share-the-machine-between-heavy-runs-and-agents`.
-- The verdict record of `testing/FR-1034` for `gates/FR-002`.
+- The verdict record of `testing/FR-1034` for `gates/FR-003`.
 - `Gatehouse.OpenSpec.TaskLedger`, `Gatehouse.OpenSpec.Metadata`,
   `Gatehouse.OpenSpec.SpecBytes` and `Gatehouse.OpenSpec.PersonQueue`
   (the critical archive waits there).
@@ -113,13 +113,13 @@ the draft's grouping before approving it.
 
 ## Enforcement
 
-- `coding-loop/FR-154` to `FR-156`: tests in `gatehouse_openspec` over a
+- `coding-loop/FR-155` to `FR-157`: tests in `gatehouse_openspec` over a
   fixture repository with a bare remote, two linked worktrees and a fast
   stand-in for `mix gatehouse.handback` and `mix prepush`, a seam the
   lander takes as its step runner.
-- `gates/FR-002`: tests in `gatehouse` over a fixture project whose
+- `gates/FR-003`: tests in `gatehouse` over a fixture project whose
   prepush steps are shims recording that they ran.
-- `verification/FR-1108`: a test over a fixture with a ceiling file.
+- `verification/FR-1113`: a test over a fixture with a ceiling file.
 - The skill text: a plugin test, and the `prompt_names` step.
 
 ## Risks / Trade-offs
@@ -150,5 +150,6 @@ status` first.
 
 ## Open Questions
 
-See the proposal's Q1 to Q4; each has a recommended answer that the
-tasks follow unless a person decides otherwise.
+None open. The proposal's Q1 to Q4 were decided by the orchestrator on
+2026-11-06 as the proposal records them, and the tasks follow those
+answers.
