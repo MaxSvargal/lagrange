@@ -1,0 +1,100 @@
+defmodule Lagrange.Loop.RolePrompt do
+  @moduledoc """
+  A role's prompt as fields, not instructions (`coding-loop/FR-143`): the
+  skill invocation line, the role, the change, the task ids, the budget,
+  the role's stop rules, the escalation rule, the tool list and the line
+  naming `lagrange-lane-protocol`, then the data the role cannot fetch
+  with its tools. Every piece of know-how lives in the skill the first
+  line invokes; the same fields render the same bytes on every host.
+  """
+  @moduledoc tier: :internal
+
+  @stop %{
+    coder: [
+      "The runner commits each task once its check passes; make no commit of your own, " <>
+        "and any git command you run names the worktree with one `-C` and its absolute path: " <>
+        "`git -C WORKTREE ...`.",
+      "At the soft share, reach a stable point and end the turn with a partial closing note.",
+      "End each task's turn with the closing note's JSON."
+    ],
+    planner: [
+      "The runner commits the change's planning files; make no commit of your own.",
+      "At the soft share, reach a stable point and end the turn with a partial closing note.",
+      "End the turn with the closing note's JSON."
+    ],
+    reviewer: ["Write nothing.", "End with the verdict's JSON."]
+  }
+
+  @escalation "A question the files cannot answer goes into the closing note, never to a person directly."
+
+  @tools %{
+    coder: "every tool the product's project settings allow",
+    planner: "every tool the product's project settings allow",
+    reviewer: "Read, Grep, Glob"
+  }
+
+  @protocol "Follow `lagrange-lane-protocol`."
+
+  defstruct role: :coder,
+            skill: nil,
+            change: nil,
+            tasks: [],
+            session_tokens: nil,
+            soft: nil,
+            left: nil,
+            turns: nil,
+            worktree: nil,
+            data: []
+
+  @type t :: %__MODULE__{}
+
+  @doc "The fixed text's lines as `{field, line}`, in field order."
+  @spec lines(t()) :: [{atom(), String.t()}]
+  def lines(%__MODULE__{} = p) do
+    invoke = if p.skill, do: [{:invoke, invocation(p)}], else: []
+
+    invoke ++
+      [
+        {:role, "Role: #{p.role}"},
+        {:change, "Change: #{p.change}"},
+        {:tasks, "Tasks: #{tasks(p.tasks)}"},
+        {:budget, "Budget: " <> budget(p)}
+      ] ++
+      Enum.map(Map.fetch!(@stop, p.role), &{:stop, "Stop: " <> stop(&1, p)}) ++
+      [
+        {:escalation, "Escalation: " <> @escalation},
+        {:tools, "Tools: " <> Map.fetch!(@tools, p.role)},
+        {:protocol, @protocol}
+      ]
+  end
+
+  @doc "The fixed text: the field lines, each ending in a newline."
+  @spec fixed(t()) :: String.t()
+  def fixed(%__MODULE__{} = p), do: Enum.map_join(lines(p), "", fn {_f, line} -> line <> "\n" end)
+
+  @doc "The whole prompt: the fixed text, then each non-empty data part."
+  @spec render(t()) :: String.t()
+  def render(%__MODULE__{} = p) do
+    Enum.join([fixed(p) | Enum.reject(p.data, &(&1 in [nil, ""]))], "\n")
+  end
+
+  defp invocation(%{role: :coder, tasks: [first | _]} = p), do: "/#{p.skill} #{p.change} #{first}"
+  defp invocation(p), do: "/#{p.skill} #{p.change}"
+
+  defp tasks([]), do: "none"
+  defp tasks(ids), do: Enum.join(ids, ", ")
+
+  defp budget(p) do
+    [
+      "session_tokens #{p.session_tokens || "none"}",
+      if(p.soft, do: "soft share at #{p.soft}"),
+      if(p.left, do: "#{p.left} left"),
+      "turns #{p.turns || "unlimited"}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(", ")
+  end
+
+  defp stop(rule, %{worktree: wt}) when is_binary(wt), do: String.replace(rule, "WORKTREE", wt)
+  defp stop(rule, _p), do: rule
+end

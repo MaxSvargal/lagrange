@@ -368,7 +368,7 @@ defmodule Lagrange.Loop.Runner do
     %{
       task: task,
       skill: skill,
-      fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], peak),
+      fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: check.findings,
       handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
@@ -591,11 +591,11 @@ defmodule Lagrange.Loop.Runner do
 
   defp repair(st, run, task, a, turn, findings) do
     record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
-    fixed = Prompt.fixed(st.worktree, st.config[:session_tokens], st.session.peak)
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
 
     attempt(st, run, task, %{
       a
-      | prompt: Prompt.repair(fixed, findings, turn.text),
+      | prompt: Prompt.repair(fields, findings, turn.text),
         resume: st.session.id,
         repairs: a.repairs + 1
     })
@@ -616,7 +616,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     st = %{st | session: session}
-    ctx = %{a.ctx | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0)}
+    ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
     prompt = Prompt.restart(ctx, %{findings: findings, files: files, failing: check.failing})
     attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
   end
@@ -762,7 +762,7 @@ defmodule Lagrange.Loop.Runner do
 
         ctx = %{
           a.ctx
-          | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0),
+          | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0),
             handoff:
               Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note)
         }
@@ -954,7 +954,7 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
-      fixed = Prompt.fixed(worktree, config[:session_tokens], 0)
+      fixed = Prompt.fields(worktree, task, config, entry, 0)
       {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
 
       ctx = %{

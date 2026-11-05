@@ -3,9 +3,13 @@ defmodule Lagrange.Loop.Prompt do
   The coder's system prompt, settings layer, closing-note schema and
   prompts (`coding-loop/FR-002`, `coding-loop/FR-033`). The system prompt,
   settings and schema are constants, so every session of the role starts
-  with the same prefix; every prompt puts its fixed text first.
+  with the same prefix; every prompt opens with its role's fields
+  (`Lagrange.Loop.RolePrompt`, `coding-loop/FR-143`), the skill's
+  invocation first when the prompt starts a task, then its data.
   """
   @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Config, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -82,34 +86,63 @@ defmodule Lagrange.Loop.Prompt do
   def soft_message, do: @soft
 
   @doc """
-  The fixed text every coder prompt opens with: the runner commits each
-  task, a git command names the worktree with one `-C`, and the budget.
+  The coder's fields for `task` in `worktree` under `config`, on the
+  model `entry`, with `peak` tokens of the session's budget spent.
   """
-  @spec fixed(Path.t(), pos_integer(), non_neg_integer()) :: String.t()
-  def fixed(worktree, budget, peak) do
-    """
-    The runner commits each task once its check passes; make no commit of your own.
-    Any git command you run names the worktree with one `-C` and its absolute path: `git -C #{worktree} ...`.
-    Session budget: session_tokens #{budget}, #{max(budget - peak, 0)} left.
-    """
+  @spec fields(Path.t(), map(), keyword(), keyword(), non_neg_integer()) :: RolePrompt.t()
+  def fields(worktree, task, config, entry, peak) do
+    budget = config[:session_tokens]
+
+    %RolePrompt{
+      role: :coder,
+      change: task.change,
+      tasks: [task.id],
+      session_tokens: budget,
+      soft: round(budget * config[:soft_share]),
+      left: max(budget - peak, 0),
+      turns: entry[:max_turns],
+      worktree: worktree
+    }
+  end
+
+  @doc """
+  The reviewer's prompt of `change` and its `tasks`: the invocation of
+  `skill`, the reviewer's fields under `config`, then `inputs`, the
+  data of `coding-loop/FR-019` the reviewer cannot fetch with its tools.
+  """
+  @spec reviewer(keyword(), String.t(), String.t(), [String.t()], String.t(), atom()) ::
+          String.t()
+  def reviewer(config, skill, change, tasks, inputs, radius \\ :coupled) do
+    budget = config[:session_tokens]
+
+    RolePrompt.render(%RolePrompt{
+      role: :reviewer,
+      skill: skill,
+      change: change,
+      tasks: tasks,
+      session_tokens: budget,
+      soft: round(budget * config[:soft_share]),
+      turns: Config.model(config, :reviewer, radius)[:max_turns],
+      data: [inputs]
+    })
   end
 
   @doc """
   A session's first prompt: the skill's invocation with the change and
   the task's number, or the built-in task text when the skill is absent,
-  then the handoff.
+  then the fields and the handoff.
   """
   @spec first(map()) :: String.t()
-  def first(ctx), do: Enum.join([ctx.fixed, task_text(ctx), ctx.handoff], "\n")
+  def first(ctx), do: Enum.join([head(ctx), body(ctx), ctx.handoff], "\n")
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
   def next(ctx) do
     Enum.join(
       [
-        ctx.fixed,
+        head(ctx),
         switch(ctx[:switch]),
-        task_text(ctx),
+        body(ctx),
         findings("Start check findings", ctx.findings)
       ],
       "\n"
@@ -117,11 +150,11 @@ defmodule Lagrange.Loop.Prompt do
   end
 
   @doc "A repair: the carried findings and the coder's last answer (`coding-loop/FR-004`)."
-  @spec repair(String.t(), [map()], String.t()) :: String.t()
-  def repair(fixed, findings, last) do
+  @spec repair(RolePrompt.t(), [map()], String.t()) :: String.t()
+  def repair(fields, findings, last) do
     Enum.join(
       [
-        fixed,
+        RolePrompt.fixed(fields),
         findings("The check failed. Fix these findings", findings),
         "Your last answer:\n#{last}"
       ],
@@ -134,8 +167,8 @@ defmodule Lagrange.Loop.Prompt do
   def restart(ctx, failure) do
     Enum.join(
       [
-        ctx.fixed,
-        task_text(ctx),
+        head(ctx),
+        body(ctx),
         ctx.handoff,
         "## Failure summary\n\nAn earlier session could not pass the check on this task.",
         findings("Open findings", failure.findings),
@@ -147,11 +180,11 @@ defmodule Lagrange.Loop.Prompt do
   end
 
   @doc "The answer to a parked task's ask (`coding-loop/FR-005`)."
-  @spec answer(String.t(), String.t(), String.t() | nil) :: String.t()
-  def answer(fixed, answer, file) do
+  @spec answer(RolePrompt.t(), String.t(), String.t() | nil) :: String.t()
+  def answer(fields, answer, file) do
     Enum.join(
       [
-        fixed,
+        RolePrompt.fixed(fields),
         "A person answered your ask.",
         if(file, do: "Change request: `#{file}`", else: ""),
         "Answer:\n#{answer}"
@@ -165,8 +198,8 @@ defmodule Lagrange.Loop.Prompt do
   def continue(ctx, note) do
     Enum.join(
       [
-        ctx.fixed,
-        task_text(ctx),
+        head(ctx),
+        body(ctx),
         ctx.handoff,
         "## Partial note of the earlier session\n\n" <> JSON.encode!(note),
         "The worktree holds the earlier session's diff. Continue from it."
@@ -180,8 +213,8 @@ defmodule Lagrange.Loop.Prompt do
   def rewrite(ctx, notes, reason) do
     Enum.join(
       [
-        ctx.fixed,
-        task_text(ctx),
+        head(ctx),
+        body(ctx),
         ctx.handoff,
         "## Partial notes of the earlier sessions\n\n" <>
           Enum.map_join(notes, "\n", &JSON.encode!/1),
@@ -192,10 +225,13 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
-  defp task_text(%{skill: skill} = ctx) when is_binary(skill),
-    do: "/#{skill} #{ctx.task.change} #{ctx.task.id}\n"
+  # The fields, opening with the skill's invocation when there is a skill.
+  defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
 
-  defp task_text(ctx) do
+  # The task's text when no skill carries it.
+  defp body(%{skill: skill}) when is_binary(skill), do: ""
+
+  defp body(ctx) do
     """
     ## Task #{ctx.task.id} of change #{ctx.task.change}
 

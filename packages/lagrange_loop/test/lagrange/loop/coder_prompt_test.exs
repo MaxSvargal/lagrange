@@ -110,7 +110,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert length(requests) == 3
 
     for r <- requests do
-      assert String.starts_with?(r.prompt, "The runner commits each task")
+      assert r.prompt =~ "\nStop: The runner commits each task once its check passes"
       assert r.prompt =~ "one `-C` and its absolute path: `git -C #{wt} ...`"
     end
 
