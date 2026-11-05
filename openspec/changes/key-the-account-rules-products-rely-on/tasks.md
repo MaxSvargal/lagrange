@@ -1,0 +1,22 @@
+## 1. Key the stated rules
+
+- [ ] 1.1 Write the web-kit test for `accounts/FR-047/S1` with a product that declares its home as `/projects`, in `packages/lagrange_web_kit/test/lagrange_web/controllers/invitation_home_test.exs`; verify it passes; oracle: an acceptance that redirects to `/` instead of the declared home fails S1.
+- [ ] 1.2 Write the throttle tests for `accounts/FR-049/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/auth/throttle_test.exs`; verify they pass; oracle: with the pair tier's 5 a minute raised to 6, S1's sixth attempt is tried and S1 fails; trusting `x-forwarded-for` from any peer fails S4.
+- [ ] 1.3 Write `accounts/FR-050/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/bind_refusal_test.exs`; verify they pass; oracle: a binding that falls back to the person's first organization on refusal fails S1.
+- [ ] 1.4 Write `accounts/FR-052/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs`; verify they pass; oracle: a scope that keeps the previous tenant after a switch serves S1's record.
+- [ ] 1.5 Write `accounts/FR-053/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs`, reusing the broadcast `membership_test.exs` asserts; verify they pass; oracle: a hook that ignores `:membership_withdrawn` keeps S1's page open past five seconds.
+
+## 2. State the tested rules
+
+- [ ] 2.1 Key `invitation_test.exs`'s existing-account test as `accounts/FR-078/S1` and write `S2` for `{:error, :already_member}` in `packages/lagrange_kernel/test/lagrange/accounts/invite_member_test.exs`; verify both pass; oracle: an invite that skips the membership check writes S2's invitation.
+- [ ] 2.2 Key `password_reset_test.exs`'s unregistered and registered tests as `accounts/FR-079/S1` and `S2`; verify they pass; oracle: a request that mails an unregistered address fails S1.
+- [ ] 2.3 Key or write `accounts/FR-080/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/password_reset_link_test.exs`; verify they pass; oracle: a reset that does not revoke its token lets S1's second use set a password.
+- [ ] 2.4 Write `accounts/FR-081/S1` in `packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs`; verify it passes; oracle: dropping `MailLayout.escape` around the organization's name puts S1's tag into the body.
+
+## 3. The product's per-address limit
+
+- [ ] 3.1 Add `address_limit` to the `sign_in` section with its bounds and read it in the throttle (D3); verify `accounts/FR-082/S1`, `S2` and `S3` in `packages/lagrange_web_kit/test/lagrange_web/auth/throttle_address_limit_test.exs`; oracle: a throttle that ignores the declaration tries S1's sixth attempt from a sixth client and S1 fails.
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate key-the-account-rules-products-rely-on --strict`.
