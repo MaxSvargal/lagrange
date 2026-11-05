@@ -27,4 +27,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate configure-flows-as-rows-over-coded-steps --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate configure-flows-as-rows-over-coded-steps --strict`.
+  Verified: after merging main, the engine suite passes 762 of 762, `mix precommit` exits 0, `mix ash.codegen --check` on `Lagrange.Engine` exits 0, and the strict validation reports the change valid.
