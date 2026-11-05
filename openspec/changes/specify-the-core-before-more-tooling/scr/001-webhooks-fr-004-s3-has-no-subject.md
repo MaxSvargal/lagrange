@@ -1,5 +1,7 @@
 # SCR-001: `webhooks/FR-004/S3` names a provider the framework no longer has
 
+Status: decided
+
 ## Trigger
 
 Signature: contradiction
@@ -90,3 +92,16 @@ Until it is decided, `webhooks/FR-004/S3` keeps its row in
   scenario nobody can test misleads a reader.
 - Reword S3 in a MODIFIED block. Rejected: any S3 that keeps its id
   still needs a subject the framework does not have.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). Applied to
+this change's `specs/webhooks/spec.md`: `webhooks/FR-004` is REMOVED and
+`webhooks/FR-006` ADDED with its text and its scenarios S1 and S2 word
+for word; `webhooks/FR-005` is MODIFIED to cite `webhooks/FR-006`. The
+`model-access` reference moves in `specs/model-access/spec.md`
+(`model-access/FR-047`, MODIFIED). The tests' `scenario:` tags, the
+moduledocs, the baseline row of `webhooks/FR-004/S3` and the obligation
+lock move in the archive commit (task 6.1), since `webhooks/FR-004` is
+living until then and retagging earlier would leave its S1 and S2
+unlinked. `proposed/contract.yaml` lists `webhooks/FR-006/S1` and `S2`.

@@ -52,20 +52,29 @@ approval of intent stays with a person.
   person no longer reads every behavior change of a draft before code is
   written to it; each accepted request is one runner commit a person can
   read and revert, and reverts trip the breaker.
-- **Three roles: agents, an orchestrator, a person** (owner's decision,
-  2026-11-05). Loop agents (planner, coder, reviewer, any session run
-  with `GATEHOUSE_ACTOR=agent`, and any subagent) never approve and never
-  write `contract.yaml`. The orchestrator, the chat session that drives
-  the loop for the person through the MCP `approve` tool or the command
-  run outside `GATEHOUSE_ACTOR=agent`, approves on its own what needs no
-  person. The person decides only the escalation list: a change to the
-  principles or the product's OpenSpec configuration; an unresolved
+- **Six roles: a person, an orchestrator, a runner and three agents**
+  (owner's decision, 2026-11-05; amended by SCR-001, owner, 2026-11-05).
+  Roles follow the table of `drive-a-loop-from-a-chat-within-limits`:
+  the person; the orchestrator (the chat session that drives the loop
+  through `mix lagrange.loop mcp` or the commands run outside
+  `GATEHOUSE_ACTOR=agent`); the runner (deterministic code); and the
+  planner, coder and reviewer agents, which never approve and never
+  write `contract.yaml`. The orchestrator approves on its own what needs
+  no person. The person decides only the escalation list: a change to
+  the principles or the product's OpenSpec configuration; an unresolved
   spec-reviewer finding or a contradiction between specs; a contract
   that widens the blast radius beyond the proposal or touches tenant
   isolation, money or quantity semantics, security, or data deletion; a
-  production deploy or a push; spending over the budget. The
-  orchestrator asks each as one question with options A, B and C and a
-  recommendation. The approve command enforces the part a file can
+  production deploy or a push to a remote; spending over the weekly
+  budget or lifting a budget hold. A staging deploy, its failure and a
+  staging pause are not on the list; they are the orchestrator's. The
+  runner, not the orchestrator, computes each item's addressee from the
+  item alone (`coding-loop/FR-054`): items on the list go to the person
+  through `on_wait`, every other item queues for the orchestrator, and
+  the orchestrator may re-address one to the person with `escalate` but
+  may not keep a listed item from the person. The orchestrator puts each
+  question it raises with the person as one question with options A, B
+  and C and a recommendation. The approve command enforces the part a file can
   show: `--by orchestrator` refuses a change that edits the principles
   or the `openspec:` settings, a `critical` change (the radius that
   names tenant isolation, money, security and lost data), and a proposed

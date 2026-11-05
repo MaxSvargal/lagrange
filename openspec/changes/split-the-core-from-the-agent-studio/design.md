@@ -175,6 +175,15 @@ staying keeps them valid. The decision point is a row in
 `ops/moved.tsv` with status `review 2027-02-05`, so the check of
 `platform/FR-143` lists it until it is settled.
 
+Decided 2026-11-05: "develop in Lagrange" (owner, 2026-11-05).
+`lagrange_hosting` stays and is developed in Lagrange, and the four
+hosting drafts below proceed as written. At the decision point
+(2027-02-05 or Reelsberry's sandbox decision, whichever is first) the
+question is revisited; if Reelsberry is then the only consumer, the
+package moves there whole, into Reelsberry's repository with its
+capabilities `hosting` and `hosting-routing`, and the open hosting tasks
+of the drafts go with it as the table says.
+
 The four drafts, checked against this decision on 2026-11-05 (amended):
 
 | Change | Status | What it edits in `lagrange_hosting` | Order | At the decision point, if hosting leaves |

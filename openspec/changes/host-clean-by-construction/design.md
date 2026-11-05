@@ -67,6 +67,8 @@ Alternative: move FR-412 out of this change now and specify it in Axonn's reposi
 
 Tasks 2.1, 2.2, 3.1 and 5.3 edit `lagrange_hosting` (`OutageNotice`, `StrandedSandboxes`, `Reconcile`, the unlisted-sandbox rule over `BrowserSandbox`). `split-the-core-from-the-agent-studio` D7 keeps `lagrange_hosting` in Lagrange until 2027-02-05 or Reelsberry's sandbox decision, whichever is first, and then either keeps it or moves it whole into Axonn's repository. A task of this change still open when the move is decided goes with the package: it is re-filed as a change in Axonn's tree, with the requirement ids it verifies, and a person drops it here. `lagrange_host` (`mix host.deploy`, tasks 4.x), `lagrange_observability` (2.1's attribute) and `lagrange_engine` (1.1, 1.2, 5.1) stay in Lagrange either way. The source rule of 5.3 checks hosting's call sites; if the package leaves, the rule goes with it.
 
+Decided 2026-11-05 (owner, 2026-11-05, on `split-the-core-from-the-agent-studio` D7): "develop in Lagrange". This change proceeds as written. If the decision point finds Reelsberry the only consumer, the package moves whole into Reelsberry's repository, and the open hosting tasks of this change are re-filed there in place of Axonn's.
+
 ### Enforcement
 
 FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 and FR-223 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test; web-shell/FR-412 by a RunFeed test whose run writes between the read and the subscription.

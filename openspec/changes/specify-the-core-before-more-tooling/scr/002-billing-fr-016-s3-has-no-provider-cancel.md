@@ -1,5 +1,7 @@
 # SCR-002: `billing/FR-016/S3` asks the provider to end a checkout, and no provider can be asked
 
+Status: decided
+
 ## Trigger
 
 Signature: contradiction
@@ -78,3 +80,23 @@ Until it is decided, `billing/FR-016/S3` keeps its row in
   the provider half, which no code does.
 - Keep the row for good. Rejected: a dated row expires, and the gap in
   the paid-abandoned path stays hidden.
+
+## Decision
+
+Decided 2026-11-05: both A and B (owner, 2026-11-05). Providers get an
+optional `cancel/1` callback: Stripe expires the Checkout Session,
+AmeriaBank and YooKassa cancel the order, and a provider without it
+keeps the local abandon. And a payment that still reaches an abandoned
+checkout is refunded and starts nothing.
+
+Applied to this change's `specs/billing/spec.md`: `billing/FR-001`
+lists the optional callback and gains S2, one provider at a time;
+`billing/FR-016`'s body and S3's THEN say both halves (abandon and ask
+the provider to end it, then refund a late payment and start nothing).
+Tasks 6.2 to 6.4 build and test it; `proposed/contract.yaml` lists
+`billing/FR-001/S2` and `billing/FR-016/S3`.
+
+Blast radius: critical, not coupled as first written. The answer moves
+money (a refund the platform did not issue before) and changes three
+providers' calls, so the change's `.openspec.yaml` says
+`blast_radius: critical` and its re-approval is the person's.
