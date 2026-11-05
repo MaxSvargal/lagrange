@@ -19,7 +19,7 @@
     ('644:root:root:' ~ (lookup('ansible.builtin.template', (item | regex_replace('^' ~ lagrange_product, 'product')) ~ '.j2') | hash('sha1')) ~ '  ' ~ lagrange_aa_dir ~ '/' ~ item) not in lagrange_aa_files_now.stdout_lines | default([])
 
 - name: The kernel's profiles, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
     - name: One profile attaches unshare
       ansible.builtin.import_tasks: apparmor_unshare_attachments.yml

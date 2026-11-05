@@ -9,11 +9,11 @@ lagrange_host_guests: []
 lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 # The tenants this inventory's own products do not provision through their own accounts and ids.
 lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 lagrange_product_slices: "{{ (lagrange_host_products + lagrange_host_guests) | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
 lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
 lagrange_aa_dir: /etc/apparmor.d
-lagrange_aa_profile_files: "{{ [] if lagrange_host_guest | bool else [lagrange_product ~ '-bwrap', lagrange_product ~ '-unshare'] }}"
+lagrange_aa_profile_files: "{{ [] if lagrange_host_tenant | bool else [lagrange_product ~ '-bwrap', lagrange_product ~ '-unshare'] }}"
 lagrange_subid_start: 200000
 lagrange_subid_count: 65536
 lagrange_sysctls:
