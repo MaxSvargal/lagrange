@@ -26,7 +26,7 @@
 
 ## 4. The SCR vocabulary
 
-- [ ] 4.1 Write `verification/FR-1121/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/scr_status_test.exs`; red on `main`. Then add `Gatehouse.OpenSpec.ScrStatus` (a `Gatehouse.Check`, advisory for archived SCRs) with the `scr_statuses:` map by design D5, update `priv/openspec/templates/scr.md`, and register the check. Verify S1 to S4. Oracle: S2 fails on `decided` and S1 passes on all four words; a check that accepts any value starting with a known word passes `decided-ish` text and fails S2's mutant row.
+- [x] 4.1 Write `verification/FR-1121/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/scr_status_test.exs`; red on `main`. Then add `Gatehouse.OpenSpec.ScrStatus` (a `Gatehouse.Check`, advisory for archived SCRs) with the `scr_statuses:` map by design D5, update `priv/openspec/templates/scr.md`, and register the check. Verify S1 to S4. Oracle: S2 fails on `decided` and S1 passes on all four words; a check that accepts any value starting with a known word passes `decided-ish` text and fails S2's mutant row.
   Fault-injection: the status is matched as a prefix instead of a whole word, and then `superseded` passes without `Superseded-by:`.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/scr_status_test.exs`.
 - [ ] 4.2 Write `verification/FR-1121/S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_test.exs`; red until the command writes the section. Then change the `scr` item's command to set the status and write the decision section. Verify S5 and `verification/FR-1066/S1`. Oracle: after the command runs, `ScrStatus` reports nothing for the file; appending only a `Decision:` line leaves `Status: proposed` and fails S5.

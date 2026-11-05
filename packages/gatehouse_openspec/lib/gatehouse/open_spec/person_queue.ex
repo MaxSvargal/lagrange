@@ -19,7 +19,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, Tree}
+  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, ScrStatus, Tree}
 
   @types ~w(approve scr protected-edit external-action ownership deadline)
   @radii ~w(critical coupled contained)
@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   defp change_items(root, settings, applied?) do
     tree = Tree.load(root, settings)
     changes = Tree.changes_dir(settings[:root])
-    scrs = scrs(root, changes)
+    scrs = scrs(root, changes, settings[:scr_statuses] || %{})
     patches = patches(root, changes, applied?)
     named = Enum.map(scrs ++ patches, &Path.basename(&1.anchor))
 
@@ -108,10 +108,10 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end
   end
 
-  defp scrs(root, changes) do
+  defp scrs(root, changes, statuses) do
     for path <- wildcard(root, Path.join(changes, "*/scr/*.md")),
         text = read(root, path),
-        not Regex.match?(@decided, text) do
+        open_scr?(text, statuses) do
       recommendation = recommended(text)
 
       item("scr", path,
@@ -126,6 +126,13 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
         covers: lines(text, ~r/^Covers:\s*(\S+)/m),
         blast_radius: radius(line(text, ~r/^##\s+Blast radius\s+[`*_]*([A-Za-z]+)/mi))
       )
+    end
+  end
+
+  defp open_scr?(text, statuses) do
+    case ScrStatus.status(text, statuses) do
+      {:ok, word} -> word == "proposed"
+      _ -> not Regex.match?(@decided, text)
     end
   end
 

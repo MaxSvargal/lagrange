@@ -35,7 +35,8 @@ defmodule Gatehouse.OpenSpec do
     milestones: [],
     freeze: [],
     tick_requires: [],
-    ash_verify: []
+    ash_verify: [],
+    scr_statuses: %{}
   ]
 
   @impl true
@@ -87,6 +88,9 @@ defmodule Gatehouse.OpenSpec do
   * `ash_verify` -- how `mix gatehouse.openspec.ash_verify` reads the product
     (`verification/FR-1077`), its keys listed at
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
+  * `scr_statuses` -- a map from a product's own word on an SCR's
+    `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
+    (`verification/FR-1121`); `%{}`, the four words only.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -133,7 +137,8 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.CitedIds.Lowered,
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs,
-      Gatehouse.OpenSpec.PersonFiles
+      Gatehouse.OpenSpec.PersonFiles,
+      Gatehouse.OpenSpec.ScrStatus
     ]
   end
 end
