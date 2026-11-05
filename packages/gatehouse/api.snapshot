@@ -201,6 +201,7 @@ fun Gatehouse.Tests.Closure.closure/3
 fun Gatehouse.Tests.Closure.closure_in/2
 fun Gatehouse.Tests.Closure.defined/1
 fun Gatehouse.Tests.Closure.defs/2
+fun Gatehouse.Tests.Closure.files/1
 fun Gatehouse.Tests.Closure.key/2
 fun Gatehouse.Tests.Closure.key/3
 fun Gatehouse.Tests.Closure.keys_in/2

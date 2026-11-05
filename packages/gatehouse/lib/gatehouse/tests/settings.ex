@@ -17,6 +17,7 @@ defmodule Gatehouse.Tests.Settings do
     :serial,
     :shared,
     :tree,
+    :digest,
     app_depth: 0,
     serial_tags: [],
     ports: nil,
@@ -75,6 +76,7 @@ defmodule Gatehouse.Tests.Settings do
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
+      digest: digest(section),
       app_depth: section[:app_depth],
       serial_tags: section[:serial_tags],
       ports: section[:ports],
@@ -113,6 +115,12 @@ defmodule Gatehouse.Tests.Settings do
 
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
+
+  defp digest(section) do
+    :sha256
+    |> :crypto.hash(inspect(section, limit: :infinity, printable_limit: :infinity))
+    |> Base.encode16(case: :lower)
+  end
 
   defp tag_regex([], _), do: ~r/(?!)/
 

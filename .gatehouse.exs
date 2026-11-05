@@ -23,7 +23,10 @@
       "config/**",
       "packages/*/priv/repo/migrations/**",
       "packages/*/priv/repo/splits.exs",
-      "ops/test/test_helper.exs"
+      "ops/test/test_helper.exs",
+      "ops/lib/lanes.ex",
+      "ops/lib/tier_lanes.ex",
+      "ops/tiers.exs"
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
