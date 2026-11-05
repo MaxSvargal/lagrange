@@ -1,0 +1,111 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-059/S1
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S2
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S4
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S7
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S3
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S5
+    test: test/gatehouse/bookkeeping_raise_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S6
+    test: test/gatehouse/bookkeeping_debt_test.exs
+    app: gatehouse
+  - id: testing/FR-053/S4
+    test: test/gatehouse/source_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-056/S1
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-056/S2
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-056/S3
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-056/S4
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-056/S5
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-071/S1
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-071/S2
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-071/S3
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1090/S1
+    test: test/gatehouse/bookkeeping_band_test.exs
+    app: gatehouse
+  - id: verification/FR-1090/S2
+    test: test/gatehouse/bookkeeping_band_test.exs
+    app: gatehouse
+  - id: verification/FR-1090/S3
+    test: test/gatehouse/bookkeeping_band_test.exs
+    app: gatehouse
+  - id: verification/FR-1090/S4
+    test: test/gatehouse/bookkeeping_band_test.exs
+    app: gatehouse
+  - id: verification/FR-1091/S1
+    test: test/gatehouse/doc_rules_pool_test.exs
+    app: gatehouse
+  - id: verification/FR-1091/S2
+    test: test/gatehouse/doc_rules_pool_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S1
+    test: test/gatehouse/limits_attribution_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S2
+    test: test/gatehouse/limits_attribution_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S3
+    test: test/gatehouse/limits_attribution_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S4
+    test: test/gatehouse/limits_attribution_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S5
+    test: test/gatehouse/limits_report_test.exs
+    app: gatehouse
+  - id: verification/FR-1092/S6
+    test: test/gatehouse/limits_report_test.exs
+    app: gatehouse
+  - id: verification/FR-1093/S1
+    test: test/gatehouse/bookkeeping_raise_test.exs
+    app: gatehouse
+  - id: verification/FR-1093/S4
+    test: test/gatehouse/bookkeeping_raise_test.exs
+    app: gatehouse
+  - id: verification/FR-1093/S2
+    test: test/gatehouse/open_spec/raise_decided_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1093/S3
+    test: test/gatehouse/open_spec/raise_decided_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1094/S1
+    test: test/gatehouse/doc_rules_hot_test.exs
+    app: gatehouse
+  - id: verification/FR-1094/S2
+    test: test/gatehouse/doc_rules_hot_test.exs
+    app: gatehouse
