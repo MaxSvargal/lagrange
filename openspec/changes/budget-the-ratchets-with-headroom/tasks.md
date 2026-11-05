@@ -83,5 +83,5 @@
 - [ ] 7.1 Two weeks after task 6.3, measure the proposal's metric: ratchet tool calls a week in lanes whose task is not ratchet work (lane transcripts), commits touching only ratchet files (git log), and gate runs carrying a limit warning (`Gatehouse.Catches` ledger). Record each with `MEASURED <date>` in `docs/measurements/2026.md` and in this design's "What the new model saves".
   {no-behavior: measurement only}
   Blocked: due two weeks after task 6.3 (2026-11-20).
-- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate budget-the-ratchets-with-headroom --strict`. Verify each exits 0.
+- [x] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate budget-the-ratchets-with-headroom --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
