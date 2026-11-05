@@ -5,7 +5,7 @@ Since PgBouncer restarted on the production host at 2026-11-02 22:07 UTC, every 
 ## What Changes
 
 - The lookup role and the provisioner role take the trimmed secret file value, the one `userlist.txt` presents.
-- A converge logs in as the lookup role at PgBouncer's upstream address with that value. It sets the role's password only when the login fails, and `--check` reports that as a pending change.
+- A converge logs in as the lookup role, and as the provisioner role, at PgBouncer's upstream address with that value. It sets a role's password only when its login fails, and `--check` reports that as a pending change. One task file, `tasks/login.yml`, holds the repair, and both roles' task files import it.
 - After the converge the same login must succeed, or the converge fails naming the role, the address and the secret file.
 - PgBouncer's `[databases]` line and the login read one variable for the upstream address.
 
@@ -21,14 +21,13 @@ None.
 
 ## Non-Goals
 
-- Repairing the provisioner role's password. It logs in on the production host today. Its value is trimmed, so a new host is in step, and the repair can extend to it when a host needs it.
 - Changing how a product generates a secret. Axonn's `cut -c1-32` writes the newline, and every reader of a secret file trims it.
 - Restarting PgBouncer. The userlist does not change, and PgBouncer retries the upstream login on its own.
 
 ## Impact
 
-- `lagrange_hosting`'s `sandbox_databases` role: `tasks/pgbouncer_lookup.yml`, `tasks/provisioner.yml`, `templates/pgbouncer.ini.j2` and `defaults/main.yml`.
-- A host whose lookup role holds another password is repaired at its next converge. A host in step sees no change.
+- `lagrange_hosting`'s `sandbox_databases` role: `tasks/login.yml`, `tasks/pgbouncer_lookup.yml`, `tasks/provisioner.yml`, `templates/pgbouncer.ini.j2` and `defaults/main.yml`, and its `molecule/sandbox_databases` scenario.
+- A host whose lookup or provisioner role holds another password is repaired at its next converge. A host in step sees no change.
 
 ## Consumers
 

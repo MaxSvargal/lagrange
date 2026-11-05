@@ -458,6 +458,8 @@
   "polls" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/completion_build_wait_test.exs" =>
       "times how long the probe keeps asking a server that reports it is building",
+    "packages/lagrange_host/test/slot_rpc_test.exs" =>
+      "times the peer wait a slot node takes at boot and `rpc` beside it must not",
     "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
