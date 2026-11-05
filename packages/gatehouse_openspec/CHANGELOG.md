@@ -35,6 +35,11 @@
   commits in: its `-C` options applied in order, else the session's
   `cwd` (`verification/FR-1050`). A commit into an ungated directory
   passes; two commits grade both checkouts.
+- `session-start.sh` records in the stamp, after the lock's hash and
+  env, each of `MIX_DEPS_PATH` and `MIX_BUILD_PATH` it prepared with, as
+  an absolute `NAME=path` line, and `scoped-tests.sh` runs an edited
+  test with the paths its checkout's stamp records; a checkout with no
+  stamp keeps the hook's environment (`verification/FR-1051`).
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

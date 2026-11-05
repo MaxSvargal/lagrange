@@ -7,7 +7,10 @@
 
 ## 2. Post-edit deps
 
-- [ ] 2.1 Write `verification/FR-1051/S1` and `S2` first with a `mix` stub on `PATH`, then record `MIX_DEPS_PATH` and `MIX_BUILD_PATH` in the stamp `session-start.sh` writes and export them in `scoped-tests.sh` from the edited file's checkout's stamp; verify S1 and S2, and that `testing/FR-1003`'s session-start scenarios still pass; oracle: reading the paths from the hook's own environment, as now, runs S1's stub without `MIX_DEPS_PATH`.
+- [x] 2.1 Write `verification/FR-1051/S1` and `S2` first with a `mix` stub on `PATH`, then record `MIX_DEPS_PATH` and `MIX_BUILD_PATH` in the stamp `session-start.sh` writes and export them in `scoped-tests.sh` from the edited file's checkout's stamp; verify S1 and S2, and that `testing/FR-1003`'s session-start scenarios still pass; oracle: reading the paths from the hook's own environment, as now, runs S1's stub without `MIX_DEPS_PATH`.
+  Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_scoped_tests_test.exs test/claude_plugin_session_start_test.exs test/claude_plugin/session_mismatch_test.exs test/claude_plugin_test.exs` 38 of 38, three runs; on the old hooks S1 and three more of the new file failed and S2 passed. The stamp's first line stays `<lock hash> <env>`, so `Ops.Lanes` and `testing/FR-1003` read it as before; the session-start test now clears the two paths so the runner's own do not reach its stamp.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/scoped-tests.sh -- the stamp is never read, so the test runs with the hook's own environment
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_scoped_tests_test.exs:71 -- "verification/FR-1051/S1 a recorded deps path"
 
 ## 3. Path guards
 
