@@ -53,7 +53,7 @@ defmodule LagrangeBrowser.MixProject do
       {:lagrange_site, path: "../lagrange_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "56441aff58cf900dbacc8b3cf135bab902f28c37",
+       ref: "71b2998029dc4c0eb1b03f4bde76c0b4978ded6b",
        override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},
