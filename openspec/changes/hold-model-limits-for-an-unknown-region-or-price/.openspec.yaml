@@ -1,6 +1,6 @@
 schema: axonn
 created: 2026-11-05
-status: in-progress
+status: approved
 level: platform
 depends_on: [keep-model-data-in-region, park-a-flow-on-a-spent-bound]
 blast_radius: coupled
