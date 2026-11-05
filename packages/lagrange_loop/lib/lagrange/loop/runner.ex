@@ -19,7 +19,20 @@ defmodule Lagrange.Loop.Runner do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Batch, Config, Gate, Git, Handoff, Preflight, Prompt, Skills, Tasks, Worktree}
+  alias Lagrange.Loop.{
+    Batch,
+    Config,
+    Gate,
+    Git,
+    Handoff,
+    PlanRun,
+    Preflight,
+    Prompt,
+    Skills,
+    Tasks,
+    Worktree
+  }
+
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
@@ -68,10 +81,10 @@ defmodule Lagrange.Loop.Runner do
       if reasons == [] do
         start(root, changes, base, config, coder, check, opts)
       else
-        refuse(root, changes, base, reasons)
+        refuse(root, changes, base, reasons, opts)
       end
     else
-      {:refused, reasons} -> refuse(root, changes, opts[:base], reasons)
+      {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
     end
   end
 
@@ -101,15 +114,33 @@ defmodule Lagrange.Loop.Runner do
          ]}
   end
 
-  defp refuse(root, changes, base, reasons) do
-    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+  defp refuse(root, changes, base, reasons, opts) do
+    loop =
+      opts[:loop] ||
+        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     Ash.update!(loop, %{outcome: :refused}, action: :finish)
     {:refused, reasons}
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
-    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+    mode = Keyword.get(opts, :mode, :code)
+
+    loop =
+      opts[:loop] ||
+        Ash.create!(
+          Loop,
+          %{
+            repo_root: root,
+            changes: changes,
+            base: base,
+            kind: Atom.to_string(mode),
+            owner: System.pid()
+          },
+          action: :start
+        )
+
     run = String.slice(loop.id, 0, 8)
 
     worktree =
@@ -119,7 +150,7 @@ defmodule Lagrange.Loop.Runner do
       )
 
     from = from(root, opts[:from], changes)
-    branches = Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    branches = Map.new(changes, &{&1, branch(mode, &1, run)})
     [first | rest] = changes
 
     :ok =
@@ -130,41 +161,60 @@ defmodule Lagrange.Loop.Runner do
     Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || base)))
     loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
 
+    depends =
+      Map.new(changes, fn c ->
+        {c, Enum.filter(Map.get(opts[:depends] || %{}, c, []), &(&1 in changes))}
+      end)
+
     st = %{
       loop: loop,
       root: root,
       run: run,
+      mode: mode,
       worktree: worktree,
       base: base,
       config: config,
       coder: coder,
-      check: check,
+      check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
+      depends: depends,
+      held: MapSet.new(),
       change: first,
       radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
       session: nil,
       last_check: nil,
       last_note: nil,
+      notes: List.wrap(Keyword.get(opts, :notes, [])),
+      prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}")
     }
 
     record(st, nil, nil, "loop_started", %{
       "worktree" => worktree,
       "base" => base,
-      "branches" => branches
+      "branches" => branches,
+      "mode" => Atom.to_string(mode)
     })
 
-    tasks = Enum.flat_map(changes, &Tasks.open(worktree, &1))
-    {st, outcomes} = run_tasks(st, tasks, [])
-    {st, outcomes} = finish(st, changes, outcomes)
+    tasks =
+      if mode == :plan,
+        do: [PlanRun.task(worktree, first)],
+        else: Enum.flat_map(changes, &Tasks.open(worktree, &1))
+
+    {st, done} = run_tasks(st, tasks, [])
+    {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
+    outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
+
+  defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
+  defp branch(_mode, change, run), do: Worktree.branch(change, run)
 
   defp from(_root, nil, _changes), do: %{}
 
@@ -181,26 +231,72 @@ defmodule Lagrange.Loop.Runner do
     Map.new(changes, &{&1, Worktree.branch(&1, run)})
   end
 
-  defp run_tasks(st, [], outcomes), do: {st, Enum.reverse(outcomes)}
+  defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
 
-  defp run_tasks(st, [task | rest], outcomes) do
-    {st, outcome} = run_task(st, task)
+  defp run_tasks(st, [task | rest], done) do
+    case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
+      nil ->
+        {st, outcome} = run_task(st, task)
+        done = [{task.change, outcome} | done]
 
-    if outcome in [:refused, :failed],
-      do: {st, Enum.reverse([outcome | outcomes])},
-      else: run_tasks(st, rest, [outcome | outcomes])
+        st =
+          if outcome in [:waiting, :stalled],
+            do: %{st | held: MapSet.put(st.held, task.change)},
+            else: st
+
+        if outcome in [:refused, :failed],
+          do: {st, Enum.reverse(done)},
+          else: run_tasks(st, rest, done)
+
+      parked ->
+        unless MapSet.member?(st.held, task.change),
+          do:
+            record(st, nil, task.change, "held", %{
+              "task" => task.id,
+              "reason" => "waits on #{parked}, whose task parked"
+            })
+
+        st = %{st | held: MapSet.put(st.held, task.change)}
+        run_tasks(st, rest, [{task.change, :waiting} | done])
+    end
   end
 
-  defp finish(st, changes, outcomes) do
-    if outcomes != [] and Enum.all?(outcomes, &(&1 == :converged)) do
-      Enum.reduce(changes, {st, outcomes}, fn change, {st, outcomes} ->
+  defp finish(st, changes, done) do
+    Enum.reduce(changes, {st, done}, fn change, {st, done} ->
+      mine = for {^change, outcome} <- done, do: outcome
+
+      if mine != [] and Enum.all?(mine, &(&1 == :converged)) do
         st = switch(st, change) |> elem(0)
         check = st.check.(st.worktree, st.config[:finish_gate], st.base)
         record(st, nil, change, "finish_gate", check_data(check))
-        if check.passed, do: {st, outcomes}, else: {st, outcomes ++ [:waiting]}
+        shape = shape(st, change)
+
+        if check.passed and shape,
+          do: {st, done},
+          else: {st, done ++ [{change, :waiting}]}
+      else
+        {st, done}
+      end
+    end)
+  end
+
+  defp shape(st, change) do
+    commands = st.config[:finish][:shape] || []
+
+    if commands != [] and Enum.any?(st.loop.locks || [], &String.starts_with?(&1, "shape:")) do
+      Enum.all?(commands, fn cmd ->
+        {out, status} = System.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
+
+        record(st, nil, change, "finish_shape", %{
+          "command" => cmd,
+          "status" => status,
+          "output" => String.slice(out, -2000, 2000)
+        })
+
+        status == 0
       end)
     else
-      {st, outcomes}
+      true
     end
   end
 
@@ -208,7 +304,12 @@ defmodule Lagrange.Loop.Runner do
     {st, switched} = switch(st, task.change)
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
-    {st, mode} = session_for(st, task, entry)
+
+    {st, mode} =
+      if Map.get(st, :mode) == :plan,
+        do: plan_session(st, task, entry),
+        else: session_for(st, task, entry)
+
     radius = st.radius[task.change]
 
     run =
@@ -260,9 +361,20 @@ defmodule Lagrange.Loop.Runner do
   defp switch(st, change) do
     from = st.branches[st.change]
     to = st.branches[change]
+    cut_from_dependency(st, change, to)
     :ok = Worktree.switch(st.worktree, to)
     files = Worktree.differing(st.worktree, from, to)
     {%{st | change: change, last_check: nil}, %{change: change, branch: to, files: files}}
+  end
+
+  defp cut_from_dependency(st, change, to) do
+    with [_ | _] = deps <- st.depends[change] || [],
+         dep = st.branches[List.last(deps)],
+         {:ok, _} <- Git.run(st.worktree, ["merge-base", "--is-ancestor", to, dep]),
+         false <- Git.commit(st.worktree, to) == Git.commit(st.worktree, dep) do
+      Git.run!(st.worktree, ["branch", "-f", to, dep])
+      record(st, nil, change, "branch_cut", %{"branch" => to, "from" => dep})
+    end
   end
 
   defp start_check(st, task) do
@@ -286,7 +398,8 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp coder_entry(st, change) do
-    entry = Config.model(st.config, :coder, st.radius[change])
+    role = if Map.get(st, :mode) == :plan, do: :planner, else: :coder
+    entry = Config.model(st.config, role, st.radius[change])
 
     case st.coder do
       nil -> entry
@@ -333,11 +446,41 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp plan_session(st, task, entry) do
+    prior = st[:prior]
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    batch = Batch.new(task, entry[:model], :line)
+
+    if prior && prior.session && prior.peak < soft do
+      record(st, nil, task.change, "planner_resumed", %{
+        "session" => prior.session,
+        "peak" => prior.peak
+      })
+
+      session = %{
+        id: prior.session,
+        model: entry,
+        batch: batch,
+        peak: prior.peak,
+        sizes: [],
+        ended: nil
+      }
+
+      {%{st | session: session}, :same}
+    else
+      session = %{id: nil, model: entry, batch: batch, peak: 0, sizes: [], ended: nil}
+      {%{st | session: session, last_note: (prior && prior.note) || st.last_note}, :new}
+    end
+  end
+
   defp mean(%{sizes: []}), do: nil
   defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
 
   defp skill(st, run, task) do
-    name = st.config[:skills][:code]
+    key =
+      if Map.get(st, :mode) == :plan, do: PlanRun.skill_key(st.worktree, task.change), else: :code
+
+    name = st.config[:skills][key]
 
     case Skills.find(st.worktree, name) do
       {:ok, invoked} ->
@@ -359,7 +502,8 @@ defmodule Lagrange.Loop.Runner do
       findings: check.findings,
       handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
-      switch: switched
+      switch: switched,
+      notes: Map.get(st, :notes, [])
     }
   end
 
@@ -634,8 +778,20 @@ defmodule Lagrange.Loop.Runner do
   defp ref(run, task), do: "refs/loop/#{String.slice(run.id, 0, 8)}/#{task.id}"
 
   defp close(st, run, task, a, note, overflow) do
-    :ok = Tasks.tick(st.worktree, task.change, task.id)
-    {:ok, sha} = Worktree.commit(st.worktree, "#{task.change}: task #{task.id}")
+    plan? = Map.get(st, :mode) == :plan
+    unless plan?, do: :ok = Tasks.tick(st.worktree, task.change, task.id)
+    subject = if plan?, do: "#{task.change}: plan", else: "#{task.change}: task #{task.id}"
+    {:ok, sha} = Worktree.commit(st.worktree, subject)
+
+    if plan?,
+      do:
+        record(st, run, task.change, "plan_closed", %{
+          "session" => st.session.id,
+          "peak" => st.session.peak,
+          "note" => note,
+          "commit" => sha
+        })
+
     size = st.session.peak - a.start_peak
     tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
 

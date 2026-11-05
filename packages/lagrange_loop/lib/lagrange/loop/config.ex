@@ -28,7 +28,25 @@ defmodule Lagrange.Loop.Config do
     skills: [code: "openspec-apply-change"],
     batch_tasks: 6,
     session_tokens: 220_000,
-    soft_share: 0.8
+    soft_share: 0.8,
+    interval: 60,
+    plan_approval: :auto,
+    task_share: 0.25,
+    line_tasks: 12,
+    finish: [],
+    migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
+    followups_max: 10,
+    on_wait: nil,
+    review_rounds: 2,
+    finish_repairs: 2,
+    push: nil,
+    scr_daily: 3
+  ]
+
+  @skills [
+    code: "openspec-apply-change",
+    plan: "openspec-propose",
+    replan: "openspec-update-change"
   ]
 
   @impl true
@@ -42,7 +60,9 @@ defmodule Lagrange.Loop.Config do
 
     section
     |> Keyword.put(:models, models)
-    |> Keyword.update!(:skills, &Keyword.merge([code: "openspec-apply-change"], &1))
+    |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
+    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
+    |> plan_approval!()
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
@@ -64,6 +84,16 @@ defmodule Lagrange.Loop.Config do
     Enum.any?(config[:models], fn {_role, by_radius} ->
       Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
     end)
+  end
+
+  defp plan_approval!(section) do
+    if section[:plan_approval] in [:auto, :human],
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [plan_approval: #{inspect(section[:plan_approval])}] is neither :auto nor :human"
+        )
   end
 
   defp models!(models) do

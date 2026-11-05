@@ -21,6 +21,10 @@
 
 ### Changes
 
+- `Gatehouse.OpenSpec.Approve.approve/3` is documented and public: the
+  coding loop's plan approval calls it with `by: {:rule, rule}`,
+  `person:` and `trailers:` (`coding-loop/FR-027`, change
+  `start-a-loop-when-a-change-is-approved`).
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

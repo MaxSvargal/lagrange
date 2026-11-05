@@ -100,7 +100,7 @@ defmodule Lagrange.Loop.Prompt do
   then the handoff.
   """
   @spec first(map()) :: String.t()
-  def first(ctx), do: Enum.join([ctx.fixed, task_text(ctx), ctx.handoff], "\n")
+  def first(ctx), do: Enum.join([ctx.fixed, task_text(ctx), notes(ctx), ctx.handoff], "\n")
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -110,6 +110,7 @@ defmodule Lagrange.Loop.Prompt do
         ctx.fixed,
         switch(ctx[:switch]),
         task_text(ctx),
+        notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
       "\n"
@@ -192,6 +193,9 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  defp task_text(%{skill: skill, task: %{plan: true}} = ctx) when is_binary(skill),
+    do: "/#{skill} #{ctx.task.change}\n"
+
   defp task_text(%{skill: skill} = ctx) when is_binary(skill),
     do: "/#{skill} #{ctx.task.change} #{ctx.task.id}\n"
 
@@ -202,6 +206,13 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.task.text}
     #{ctx.brief}
     """
+  end
+
+  defp notes(ctx) do
+    case Map.get(ctx, :notes, []) do
+      [] -> ""
+      notes -> "Notes for this run:\n" <> bullets(notes)
+    end
   end
 
   defp switch(nil), do: ""

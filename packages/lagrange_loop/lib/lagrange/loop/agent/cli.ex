@@ -74,6 +74,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       optional("--effort", model[:effort]) ++
       optional("--max-turns", model[:max_turns]) ++
       optional("--max-budget-usd", model[:max_budget_usd]) ++
+      optional("--tools", Map.get(request, :tools)) ++
       if(request.resume, do: ["--resume", session], else: ["--session-id", session])
   end
 
