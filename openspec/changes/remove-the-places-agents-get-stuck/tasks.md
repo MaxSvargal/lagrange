@@ -41,8 +41,10 @@
 
 - [ ] 5.1 After `hand-back-a-lane-after-a-trial-merge` task 1.2 adds `.claude/settings.json`, set `enabledPlugins` there to turn off the third-party `elixir` plugin, and add to `lagrange-orchestrator` that a Lagrange orchestration starts in a Lagrange checkout. Only when the owner chose A in the design's Open Question 1. Verify `mix gatehouse.hooks.check` in a Lagrange session lists no third-party `Bash` hook that runs `mix precommit`.
   {no-behavior: configuration and skill text}
+  Deferred: the design's Open Question 1 has no recorded answer from the owner, and the task runs only on A. `.claude/settings.json` exists (from `hand-back-a-lane-after-a-trial-merge`) and enables only `gatehouse-openspec@gatehouse`; nothing is changed until the owner chooses.
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate remove-the-places-agents-get-stuck --strict`. Verify each exits 0.
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate remove-the-places-agents-get-stuck --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: on the lane head `mix precommit` exits 0 (last row `dead_paths ok`), `mix gatehouse.openspec.ids` prints `id collisions: 0`, and `openspec validate remove-the-places-agents-get-stuck --strict` prints `Change 'remove-the-places-agents-get-stuck' is valid`. Tasks 1.1, 2.1 and 3.2 stay open under SCR-001 and 5.1 on the owner's Open Question 1.
