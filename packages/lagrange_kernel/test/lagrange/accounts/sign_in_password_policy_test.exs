@@ -92,7 +92,8 @@ defmodule Lagrange.Accounts.SignInPasswordPolicyTest do
     assert signs_in?(ctx.person, "twelve chars!")
   end
 
-  @tag subject: "Lagrange.Accounts.User.Changes.JudgePassword/another-organization-rule-stays-inside"
+  @tag subject:
+         "Lagrange.Accounts.User.Changes.JudgePassword/another-organization-rule-stays-inside"
   test "another organization's rule does not reach a person outside it", ctx do
     other = Generators.Tenancy.active_tenant()
     Authority.sign_in(other.id, :judge_password, 40)
