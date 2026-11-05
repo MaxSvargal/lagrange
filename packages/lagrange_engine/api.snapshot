@@ -220,6 +220,8 @@ dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.map.step
 dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.retire
 dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.step
 dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.wait
+dsl Lagrange.Engine.Flow.Dsl.Extension entity settings.choice
+dsl Lagrange.Engine.Flow.Dsl.Extension entity settings.setting
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.description
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.else
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.label
@@ -306,9 +308,22 @@ dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.on_deadline
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.shared?
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.until
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.wait.was
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.choice.default
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.choice.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.choice.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.choice.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.choice.values
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.policy
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.constraints
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.default
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.label
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.name
+dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.type
 dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.description
 dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.title
 dsl Lagrange.Engine.Flow.Dsl.Extension section flow
+dsl Lagrange.Engine.Flow.Dsl.Extension section settings
 dsl Lagrange.Engine.Flow.Dsl.Extension section start_form
 dsl Lagrange.Engine.Flow.Observability entity observability.slo
 dsl Lagrange.Engine.Flow.Observability option observability.slo.p50
@@ -393,6 +408,7 @@ dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.shared?
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.capacity
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.conversation
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.default_run_kind
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.on_bound
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.pipeline_name
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.invariants
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.module
@@ -601,6 +617,7 @@ fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.Stranded.finish/1
 fun Lagrange.Engine.Flow.Stranded.list/0
 fun Lagrange.Engine.Flow.Stranded.report/1
+fun Lagrange.Engine.Flow.runs_for/2
 fun Lagrange.Engine.Flow.status/2
 fun Lagrange.Engine.Gate.Ask.of/3
 fun Lagrange.Engine.Gate.Ask.of/4
@@ -1383,6 +1400,7 @@ module Lagrange.Engine.Flow
 module Lagrange.Engine.Flow.Context
 module Lagrange.Engine.Flow.Step
 module Lagrange.Engine.Flow.Stranded
+module Lagrange.Engine.FlowSettings
 module Lagrange.Engine.Gate
 module Lagrange.Engine.Gate.Ask
 module Lagrange.Engine.Gate.InvalidAnswer
@@ -1458,6 +1476,7 @@ module Lagrange.Engine.RunWall
 module Lagrange.Engine.RunWorkspace
 module Lagrange.Engine.Runtime
 module Lagrange.Engine.Runtime.Watcher
+module Lagrange.Engine.Signals
 module Lagrange.Engine.Stage
 module Lagrange.Engine.StageExecution
 module Lagrange.Engine.StageRunner

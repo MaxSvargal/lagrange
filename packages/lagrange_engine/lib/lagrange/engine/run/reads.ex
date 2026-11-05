@@ -228,6 +228,27 @@ defmodule Lagrange.Engine.Run.Reads do
     #
     # ⚠️ A third list on purpose: a run admitted and never started is in
     # neither `executing_states/0` nor `thread_slot_states/0`, and must go too.
+    # `id` breaks a tie inside one microsecond: a `uuid_v7` is time-ordered.
+    read :for_subject do
+      description("""
+      Every run admitted for one record, newest first (`engine/FR-557`).
+      """)
+
+      argument :subject_resource, :string do
+        allow_nil?(false)
+      end
+
+      argument :subject_id, :string do
+        allow_nil?(false)
+      end
+
+      filter(
+        expr(subject_resource == ^arg(:subject_resource) and subject_id == ^arg(:subject_id))
+      )
+
+      prepare(build(sort: [inserted_at: :desc, id: :desc]))
+    end
+
     read :children do
       description("The runs a flow run's `flow` steps started, oldest first.")
 
