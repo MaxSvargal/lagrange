@@ -7,6 +7,9 @@
   Caught-by: packages/gatehouse/test/gatehouse/source_rules_test.exs -- "verification/FR-901/S1" lists `tmp/loop/...` beside `packages/x/lib/a.ex`
   Fault-injection: ops/tiers.exs -- no `:benchmark` lane, and the kit registry without the tier
   Caught-by: ops/test/benchmark_tier_test.exs -- "mix test.live runs each suite's benchmarks"
+- [x] 1.4 Build `ReportTest`'s 100-commit history with one `git fast-import` instead of a `git commit` per commit, which ran past the 60 s test timeout under load. Oracle: a smaller history passes faster and drops the count the scenario asserts.
+  Fault-injection: packages/gatehouse/test/gatehouse/report_test.exs -- 32 library commits imported instead of 33
+  Caught-by: packages/gatehouse/test/gatehouse/report_test.exs -- the S3 report reads `{26, 32, 99}` against `{26, 33, 100}`
 
 ## 2. Warnings in tests
 
