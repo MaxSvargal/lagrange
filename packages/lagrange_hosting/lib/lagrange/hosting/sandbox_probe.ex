@@ -28,7 +28,8 @@ defmodule Lagrange.Hosting.SandboxProbe do
       template_ref: "release-probe",
       cpu_limit: 500,
       memory_limit_mb: 256,
-      disk_quota_mb: 64
+      disk_quota_mb: 64,
+      listed: false
     }
 
     answer =
