@@ -8,4 +8,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate park-a-flow-on-a-spent-bound --strict`.
+- [x] 2.1 Run `mix precommit` and `openspec validate park-a-flow-on-a-spent-bound --strict`.
+  Verified: 2026-11-05 `mix precommit` passed with 1.1 in, and `openspec validate park-a-flow-on-a-spent-bound --strict` reported the change valid.
