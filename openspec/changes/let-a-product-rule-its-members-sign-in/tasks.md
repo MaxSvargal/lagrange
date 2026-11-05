@@ -26,10 +26,10 @@
 - [x] 3.1 Record the person's last request on the session and end it past `idle_after/1` in the session plug and LiveView mount; verify `accounts/FR-062/S1` and `S2`; oracle: a heartbeat-only LiveView ends after the limit.
   Fault-injection: `BindOrganization` no longer asks `BoundSessions.seen`; then it forgets the page; then the idle check never trips; then a live event is not counted.
   Caught-by: idle_session_test.exs "an idle session ends and returns after sign-in" (first, second, third), "a request inside the limit keeps the session" (first), "a heartbeat does not keep a session alive" (third), "an event the person sends keeps the session" (fourth).
-- [ ] 3.2 Emit `[:lagrange, :accounts, :binding, :ended]` with its reason from `Lagrange.Accounts.Telemetry`; verify `accounts/FR-063/S1`.
-  Deferred: needs the server-side sessions resource, through 3.1: `accounts/FR-063/S1` ends a binding for idleness. The event is already emitted for a sign-out, a switch and a product refusal.
-  Fault-injection: the sign-out emits no end; then the switch names the organization it moves to; then the product refusal emits no end; then a non-member's refusal emits one.
-  Caught-by: binding_journal_test.exs "a sign-out ends the binding", "a switch ends the binding it leaves", "a product refusal ends the binding", "a person of another organization ends no binding there".
+- [x] 3.2 Emit `[:lagrange, :accounts, :binding, :ended]` with its reason from `Lagrange.Accounts.Telemetry`; verify `accounts/FR-063/S1`.
+  Keyed in `lagrange_web_kit` (design.md).
+  Fault-injection: the sign-out emits no end; then the switch names the organization it moves to; then the product refusal emits no end; then a non-member's refusal emits one; then `BindOrganization` no longer asks `BoundSessions.seen`; then the idle check never trips.
+  Caught-by: binding_journal_test.exs "a sign-out ends the binding", "a switch ends the binding it leaves", "a product refusal ends the binding", "a person of another organization ends no binding there", "an idle end reaches the journal" (fifth, sixth).
 
 ## 4. Account rules a product relies on
 

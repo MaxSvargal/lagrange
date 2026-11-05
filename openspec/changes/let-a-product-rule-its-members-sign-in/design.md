@@ -239,6 +239,11 @@ test per scenario drives the action or the endpoint, not a page.
   token as `session_token`; without it every session ends, as before. It
   still has no actor policy and no page: a product calls it with the
   person's current password.
+- `accounts/FR-063/S1` is keyed in
+  `lagrange_web_kit` `test/lagrange_web/auth/binding_journal_test.exs`,
+  not the kernel path the contract names: the binding is told where the
+  web layer writes it (`OrganizationController`), so only a request
+  through the router shows both events.
 - The isolation kit's actor owns no seeded row and manages no sessions,
   so `BoundSession` is an exception in the kernel's glue; its read case
   runs in `bound_sessions_test.exs` without the per-member policy.
