@@ -9,9 +9,12 @@ Every change whose `.openspec.yaml` has `status: draft` SHALL declare a
 naming a path that exists relative to the repository root or to a
 directory `openspec: [consumer_roots:]` names, and holds a `Cost:` line
 and an `Escape hatch:` line; or it reads `one (incubating)` and neither
-the proposal nor `tasks.md` names a `packages/<name>/lib` path. A path
-whose consumer root is not on disk SHALL be reported as unchecked and
-SHALL NOT fail. The check reads each change's `proposal.md` beside its
+the proposal nor `tasks.md` names a `packages/<name>/lib` path. A
+relative consumer root SHALL resolve against the main checkout of the
+repository, so a linked worktree resolves it as the main checkout does
+wherever the worktree sits. A path whose consumer root is not on disk
+SHALL be reported as `not checked: <root>` and SHALL neither pass nor
+fail. The check reads each change's `proposal.md` beside its
 `.openspec.yaml`. `Gatehouse.OpenSpec.Consumers` SHALL find every change
 that fails, and `mix gatehouse.openspec.check` SHALL run it.
 
@@ -30,7 +33,7 @@ that fails, and `mix gatehouse.openspec.check` SHALL run it.
 #### Scenario: a consumer root that is not checked out {#verification/FR-058/S4}
 - **GIVEN** `consumer_roots: ["../shop"]` and no `../shop` directory
 - **WHEN** the check reads a platform draft whose first consumer names `apps/shop/lib/shop.ex`, with `Cost:` and `Escape hatch:` lines
-- **THEN** it passes and reports the path as unchecked
+- **THEN** it does not fail, and reports `not checked: ../shop` naming the path
 
 ## ADDED Requirements
 

@@ -8,8 +8,12 @@
 - [x] 1.3 Port `openspec_check/change_files.ex` to `Gatehouse.OpenSpec.ChangeFiles` with the `change_files:` setting and the `proposed` and `scr` defaults; test in `test/gatehouse/open_spec/change_files_test.exs` with `# protects: verification/FR-1070`; verify `verification/FR-1070/S1` to `S3`. Planned fault: read archived changes too; a fixture archive holding a `.log` must stay unreported.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/change_files.ex -- iterated `["archive" | entries]` so archived changes are read
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/change_files_test.exs:46 -- "an archived change is not read"
-- [ ] 1.4 Add `ChangeFiles` to the check list and the Lagrange gate list; verify `mix gatehouse.openspec.check` passes over Lagrange's open changes.
-  Blocked: SCR-001; the `change files` gate step reports until the `change_files:` setting lands.
+- [x] 1.4 Add `ChangeFiles` to the check list and the Lagrange gate list; verify `mix gatehouse.openspec.check` passes over Lagrange's open changes.
+  Fault-injection: openspec/changes/state-the-public-surface/notes.log -- a stray file in an open change, on a copy with `patches/scr-001-settings.patch` applied
+  Caught-by: ops/lib/gates.ex:136 -- the `change files` step returns an error naming `notes.log` (SCR-001; it blocks once the orchestrator applies the settings patch)
+- [x] 1.5 Resolve a relative consumer root against the main checkout, and report a root not on disk as `not checked: <root>`, so a lane's verdict matches the main checkout's (SCR-001 revised); verify `verification/FR-058/S4`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/consumers.ex -- `main_checkout(root)` replaced by `root`, so a lane resolves `../shop` beside itself
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/consumers_test.exs:167 -- "a linked worktree elsewhere resolves a relative root as its main checkout does"
 
 ## 2. Tasks
 
@@ -18,7 +22,7 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_sync_test.exs:118 -- "a domain's capability comes from its name in kebab case, or from the setting"
 - [x] 2.2 Run `gatehouse.openspec.ash_sync` in Lagrange with `--write`, hand the diff under `openspec/specs/` to a person to commit, then add `--check` to Lagrange's `list(:openspec_check)`; verify `verification/FR-1069/S3`.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/export_download.ex -- the `record` action's description shortened, so the DSL and openspec/specs/tenancy/contract.md disagree
-  Caught-by: ops/lib/gates.ex:262 -- the `ash sync` step of `mix openspec.check` raises "derived zone(s) are stale: openspec/specs/tenancy/contract.md" (SCR-002: S3 is graded by this step)
+  Caught-by: ops/lib/gates.ex:266 -- the `ash sync` step of `mix openspec.check` raises "derived zone(s) are stale: openspec/specs/tenancy/contract.md" (SCR-002: S3 is graded by this step)
 - [x] 2.3 Port `openspec.evidence.ex` to `gatehouse.openspec.evidence` and add the unresolved `Evidence:` link rule; port axonn's `openspec_evidence_test.exs` to `test/gatehouse/open_spec/evidence_test.exs` with `# protects: verification/FR-1071`; verify `verification/FR-1071/S1` to `S3`. Planned fault: move a paragraph that holds `SHALL`; a fixture with a dated normative paragraph must keep it.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/evidence.ex -- dropped the `not Regex.match?(@normative, para)` condition
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/evidence_test.exs:67 -- "a dated paragraph no archived delta holds is left and named"

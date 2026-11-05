@@ -133,7 +133,11 @@ defmodule Ops.Gates do
           {:edit,
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
-      change_files(),
+      spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
+        fix:
+          {:edit,
+           "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
+      ),
       spec_check("consumers", Gatehouse.OpenSpec.Consumers,
         fix:
           {:edit,
@@ -263,27 +267,6 @@ defmodule Ops.Gates do
       checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
       fix: {:run, "mix gatehouse.openspec.ash_sync"},
       run: task("gatehouse.openspec.ash_sync", ["--check"])
-    }
-  end
-
-  # Reports, not blocks, until the change_files: setting of
-  # move-the-openspec-process-tasks-into-gatehouse-openspec SCR-001 lands.
-  defp change_files do
-    %Step{
-      name: "change files",
-      fix:
-        {:edit,
-         "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"},
-      run: fn _argv ->
-        case Gatehouse.Gates.run_check(Gatehouse.OpenSpec.ChangeFiles, Gatehouse.Config.root()) do
-          {_, ""} ->
-            :ok
-
-          {_, text} ->
-            Mix.shell().info([:yellow, "change files: reported\n", text])
-            {:warned, text}
-        end
-      end
     }
   end
 

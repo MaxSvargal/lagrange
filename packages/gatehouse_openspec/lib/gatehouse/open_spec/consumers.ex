@@ -3,9 +3,11 @@ defmodule Gatehouse.OpenSpec.Consumers do
   A draft declares its `level:`, and a draft at `level: platform` names its
   consumers in a `## Consumers` section of its `proposal.md`
   (`verification/FR-058`). A first consumer's path is looked up under the
-  project root and each `openspec: [consumer_roots:]` directory; while a
-  consumer root is not on disk, a path found nowhere is reported as
-  unchecked rather than failed.
+  project root and each `openspec: [consumer_roots:]` directory. A relative
+  root resolves against the main checkout of the repository, so a linked
+  worktree, wherever it sits, looks in the same place the main checkout
+  does. While a consumer root is not on disk, a path found nowhere is
+  reported as `not checked: <root>`, neither passed nor failed.
   """
   @moduledoc tier: :public
 
@@ -22,7 +24,8 @@ defmodule Gatehouse.OpenSpec.Consumers do
   def findings(root) do
     settings = Gatehouse.OpenSpec.settings(root)
     tree = Tree.load(root, settings)
-    roots = Enum.map(settings[:consumer_roots], &Path.expand(&1, root))
+    base = main_checkout(root)
+    roots = Map.new(settings[:consumer_roots], &{&1, Path.expand(&1, base)})
 
     for change <- tree.changes,
         Metadata.text(change.metadata, "status") == "draft",
@@ -89,11 +92,11 @@ defmodule Gatehouse.OpenSpec.Consumers do
 
   defp first(change, consumer, root, roots) do
     paths = paths(consumer)
-    missing = Enum.reject(roots, &File.dir?/1)
+    missing = for {entry, dir} <- Enum.sort(roots), not File.dir?(dir), do: entry
 
     cond do
       Enum.any?(
-        for(dir <- [root | roots], path <- paths, do: Path.join(dir, path)),
+        for(dir <- [root | Map.values(roots)], path <- paths, do: Path.join(dir, path)),
         &File.exists?/1
       ) ->
         []
@@ -105,12 +108,25 @@ defmodule Gatehouse.OpenSpec.Consumers do
             file: Path.join(change.dir, "proposal.md"),
             advisory: true,
             message:
-              "unchecked: the first consumer's #{Enum.map_join(paths, ", ", &"`#{&1}`")} is not in this checkout, and the consumer root(s) #{Enum.map_join(missing, ", ", &Path.relative_to(&1, root))} are not on disk"
+              "#{change.id}: not checked: #{Enum.join(missing, ", ")}; the first consumer's #{Enum.map_join(paths, ", ", &"`#{&1}`")} is in no consumer root on disk"
           }
         ]
 
       true ->
         [fail(change, "the first consumer names no path that exists: #{String.trim(consumer)}")]
+    end
+  end
+
+  # The main checkout's directory when `root` is the top of a linked
+  # worktree (its `.git` is a file naming a gitdir with a `commondir`), so
+  # a lane resolves `../sibling` where the main checkout does; else `root`.
+  defp main_checkout(root) do
+    with {:ok, "gitdir: " <> gitdir} <- File.read(Path.join(root, ".git")),
+         gitdir = gitdir |> String.trim() |> Path.expand(root),
+         {:ok, common} <- File.read(Path.join(gitdir, "commondir")) do
+      common |> String.trim() |> Path.expand(gitdir) |> Path.dirname()
+    else
+      _ -> root
     end
   end
 

@@ -114,7 +114,7 @@ defmodule Gatehouse.OpenSpec.ConsumersTest do
 
     assert failed(root) == []
     assert [%{advisory: true, message: message}] = Consumers.findings(root)
-    assert message =~ "unchecked"
+    assert message =~ "shop-consumer: not checked: ../shop;"
     assert message =~ "apps/shop/lib/shop.ex"
     assert {:ok, _} = Gatehouse.Gates.run_check(Consumers, root)
   end
@@ -136,5 +136,39 @@ defmodule Gatehouse.OpenSpec.ConsumersTest do
     """)
 
     assert Consumers.findings(project) == []
+  end
+
+  @tag subject: "Gatehouse.OpenSpec.Consumers/a-lane-resolves-roots-from-the-main-checkout"
+  test "a linked worktree elsewhere resolves a relative root as its main checkout does",
+       %{tmp_dir: tmp} do
+    main = Path.join(tmp, "platform")
+    lane = Path.join(tmp, "lanes/one")
+    put(tmp, "shop/apps/shop/lib/shop.ex", "")
+    config(main, consumer_roots: ["../shop"])
+    git_init(main)
+    commit(main, "settings")
+    git(main, ["worktree", "add", "-q", "-b", "one", lane])
+
+    shop_draft = fn path ->
+      draft(lane, "shop-consumer", "platform", """
+      ## Consumers
+
+      - Shop: `#{path}`
+      - Builder: the render flow
+
+      Cost: small.
+      Escape hatch: call the adapter.
+      """)
+    end
+
+    # `../shop` from the lane is `lanes/shop`, which is not on disk; from
+    # the main checkout it is `shop`, which is.
+    shop_draft.("apps/shop/lib/shop.ex")
+    assert Consumers.findings(lane) == []
+
+    shop_draft.("apps/shop/lib/gone.ex")
+
+    assert [%{advisory: false, message: "shop-consumer: the first consumer names" <> _}] =
+             Consumers.findings(lane)
   end
 end

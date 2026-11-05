@@ -2,7 +2,7 @@
 # module sort.tsv promotes, then checks that every promoted module reads at
 # its tier and states it. From the Lagrange root:
 #
-#     mix run --no-start openspec/changes/state-the-public-surface/tag.exs
+#     mix run --no-start openspec/changes/state-the-public-surface/spike/tag.exs
 alias Gatehouse.Graph.References
 
 sort = Path.join(__DIR__, "sort.tsv")
