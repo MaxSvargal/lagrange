@@ -34,3 +34,10 @@
 
 - [ ] 4.1 After this change set's testing ids archive, declare `testing` and `verification` frozen; verify `mix openspec.check`.
   Deferred: waits on this change set's testing ids archiving (design D1).
+
+## 5. Owner answers
+
+- [ ] 5.1 (attended) The owner answers `scr/001-webhooks-fr-004-s3-has-no-subject.md`, `scr/002-billing-fr-016-s3-has-no-provider-cancel.md` and `scr/003-billing-fr-009-s2-is-a-product-screen.md`, each by writing its decision and date in the SCR; the spec and contract edits each answer names follow as their own task. Verify: each answered scenario's row leaves `ops/baselines/unlinked_scenarios.baseline` and `mix openspec.check` passes; oracle: dropping a scenario's row without linking or moving the scenario fails `mix openspec.check` with an unlinked finding.
+  Deferred: a person decides; agents do not answer an SCR.
+- [ ] 5.2 (attended) Close 2.3 before the baseline rows' debt date (2027-01-27): link the 20 billing scenarios or record each as an SCR. Verify: `mix openspec.check` reports no billing row in the baseline; oracle: a billing row dropped while its scenario is still unlinked fails it.
+  Deferred: 2.3 is open; this task holds its date.

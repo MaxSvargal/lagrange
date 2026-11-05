@@ -29,6 +29,18 @@ Restarting the release slot so it boots with the socket was rejected, because a 
 
 Until `keep-one-copy-of-the-tooling` gives `host.deploy` a gateway hook, the call sits in Axonn's `ops/host/deploy.sh`, handed over as a change in Axonn's tree. `gateway_adopt` lives in Lagrange's `gateway.sh`, which that script already sources, so the hook later moves one line.
 
+### D4. Adoption follows the hosting decision point (amended 2026-11-05)
+
+`adopt_gateway/1` (task 2.1) is the one part of this change in
+`lagrange_hosting`. `split-the-core-from-the-agent-studio` D7 keeps the
+package in Lagrange until 2027-02-05 or Reelsberry's sandbox decision,
+whichever is first. If the decision moves the package into Axonn's
+repository while task 2.1 is open, the task is re-filed there with
+`deployment/FR-225/S1` and `S2`, and a person drops it here. The alert
+(task 1.1) and `gateway_adopt` (task 2.2) are `lagrange_host` parts and
+stay. The release command name the shell function calls is the boundary
+between them, so it does not change with the move.
+
 ### Enforcement
 
 FR-224 by the `deploy.degraded` observation in `product-alert`, tested in `test_product_alert.py` and keyed from `alerting_deploy_degraded_test.exs`. FR-225 by `adopt_gateway/1`, tested against a fake gateway mechanism, and by `gateway_adopt` in `gateway.sh`, tested with a stub release.

@@ -33,7 +33,8 @@ None.
 - `lagrange_host`: `mix host.deploy`, `LagrangeHost.Logs`.
 - `lagrange_browser`: `BrowserSandbox` (already unlisted; covered by the new rule).
 - `lagrange_engine`: `StageLease.bulk_records/3`, the RunEvent `:emit` and stage `:record_manifest` actions.
-- `lagrange_web_kit`: `LagrangeWeb.Shell.Live.RunFeed.start/3`.
+- `lagrange_web_kit`: `LagrangeWeb.Shell.Live.RunFeed.start/3`, which leaves for Axonn's repository with the chat studio (`split-the-core-from-the-agent-studio`). The fix lands here first and moves with the file (design D7).
+- If `lagrange_hosting` leaves at its decision point (`split-the-core-from-the-agent-studio` D7), the tasks still open on it move with it (design D8).
 - `ops/lib/gates/source_rules/`: three rules (alert resolution, unlisted sandboxes, bulk errors).
 - Products: any `fire_alert!` call or `%ExSandbox.Sandbox{}` literal in a product fails the new rules until it declares.
 
