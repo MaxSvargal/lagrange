@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.Extension do
 
   alias Lagrange.Hosting
   alias Lagrange.Hosting.Routing
+  alias Lagrange.Hosting.SandboxSettings
   alias Lagrange.Hosting.Workers
 
   @impl Lagrange.Extension
@@ -75,6 +76,45 @@ defmodule Lagrange.Hosting.Extension do
   @impl Lagrange.Extension
   def config_keys do
     [
+      {:lagrange_hosting, nil,
+       [
+         sandbox_mechanisms: [
+           type: :map,
+           variable: "LAGRANGE_SANDBOX_MECHANISMS",
+           not_in: [:test],
+           parse: &SandboxSettings.mechanisms/1
+         ]
+       ]},
+      {:ex_sandbox, :gateway_client,
+       [
+         socket_path: [
+           type: :string,
+           variable: "LAGRANGE_SANDBOX_GATEWAY_SOCKET",
+           parse: &SandboxSettings.socket/1
+         ]
+       ]},
+      {:ex_sandbox, :beam,
+       [
+         exec_path: [
+           type: :list,
+           variable: "LAGRANGE_SANDBOX_TOOLCHAIN",
+           parse: &SandboxSettings.exec_path/1
+         ],
+         extra_ro_binds: [
+           type: :list,
+           variable: "LAGRANGE_SANDBOX_MECHANISMS",
+           parse: &SandboxSettings.extra_ro_binds/1
+         ],
+         exec_env: [
+           type: :list,
+           variable: "LAGRANGE_SANDBOX_MECHANISMS",
+           parse: &SandboxSettings.exec_env/1
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.Schema,
+       [prewarm_dir: [type: :string, variable: "LAGRANGE_SANDBOX_PREWARM"]]},
+      {:lagrange_browser, LagrangeBrowser.BrowserSandbox,
+       [host_root: [type: :string, variable: "LAGRANGE_BROWSER_ROOT"]]},
       {:lagrange_hosting, :sandbox_database,
        [
          hostname: [
@@ -147,7 +187,7 @@ defmodule Lagrange.Hosting.Extension do
   end
 
   defp boot_recovery do
-    gateway = Application.get_env(:ex_sandbox, :gateway_client, [])[:socket_path]
+    gateway = Hosting.Registry.gateway_socket()
 
     cond do
       is_binary(gateway) ->

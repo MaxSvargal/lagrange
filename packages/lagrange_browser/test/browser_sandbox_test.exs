@@ -166,4 +166,8 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
     assert :ok = BrowserSandbox.close(session, "test")
     assert_received {:discharged, :holder}
   end
+
+  test "the package declares the libraries it encapsulates" do
+    assert Application.get_env(:lagrange_browser, :lagrange_encapsulates) == [ExSandbox]
+  end
 end

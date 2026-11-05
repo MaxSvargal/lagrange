@@ -20,7 +20,7 @@ defmodule LagrangeEngine.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib mix.exs README.md usage-rules.md usage-rules LICENSE)
+        files: ~w(lib test_kit mix.exs README.md usage-rules.md usage-rules LICENSE)
       ],
       docs: docs()
     ]
@@ -55,7 +55,7 @@ defmodule LagrangeEngine.MixProject do
 
   defp given(_env), do: []
 
-  defp elixirc_paths(:test), do: ["lib", "dev/fakes", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/fakes", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
   defp elixirc_paths(_), do: ["lib"]
 

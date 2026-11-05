@@ -5,7 +5,10 @@ defmodule Gatehouse.HeavyRunTest do
   @moduletag :tmp_dir
   @moduletag timeout: 120_000
 
-  @prelude "Application.ensure_all_started(:mix)\n"
+  @prelude """
+  Application.ensure_all_started(:mix)
+  Application.put_env(:gatehouse, :docker_free_bytes, {:ok, 1_000_000_000_000})
+  """
 
   @table """
   defmodule Table do

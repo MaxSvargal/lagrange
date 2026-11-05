@@ -37,6 +37,8 @@
   Fault-injection: ops/lib/gates/source_rules/old_names.ex -- moved each row's end one day late (`Date.after?(today, ends)` to `Date.after?(today, Date.add(ends, 1))`)
   Caught-by: ops/test/gates/old_names_test.exs -- "a window row fails the gate once its own end date has passed"
   Checked instead of `mix prepush`: `ops/test` (one canary test fails on the base commit too) and the five `old_names*` source rules over this tree, each with 0 findings.
+- [ ] 2.5 Write `seen:` on an overflowing limit row from the write path, drop it when the measure falls, fail an unowned overflow past the grace, and add `mix gatehouse.debt.own`; verify `testing/FR-1025/S1` to `S5`; oracle: on the current code S1's `mix openspec.check` passes with `spec bytes: reported`.
+- [ ] 2.6 Stamp today's overflows in Lagrange with the migration of 2.1; verify the count of `seen:` rows equals the count of reported overflows in one `mix precommit --all` and `mix openspec.check`.
 
 ## 3. Products
 

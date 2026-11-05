@@ -20,6 +20,8 @@ own-package LagrangeGen.Backend.replace/3
 own-package LagrangeGen.Backend.spelled/2
 own-package LagrangeGen.Build.files/2
 own-package LagrangeGen.Build.test_path/2
+own-package LagrangeGen.Encapsulated.message/1
+own-package LagrangeGen.Encapsulated.references/2
 own-package LagrangeGen.Entitlements.resources/2
 own-package LagrangeGen.Entitlements.tests/2
 own-package LagrangeGen.Entitlements.wire/3
@@ -163,7 +165,7 @@ product LagrangeGen.TestHygiene.findings_in/3
 product LagrangeGen.Traits.expand/1
 product LagrangeGen.Traits.of/1
 product LagrangeGen.dependencies/0
-product Mix.Tasks.LagrangeGen.Prewarm.Lock.lock/3
 product Mix.Tasks.LagrangeGen.Upgrade.upgrades/0
 test-only LagrangeGen.Plan.roles/1
 test-only LagrangeGen.Recipes.problems/2
+env lib/lagrange_gen/encapsulated/check.ex 1

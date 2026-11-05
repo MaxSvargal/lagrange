@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix host.rehearse FIXTURE` takes the machine's heavy-run turn when Gatehouse is loaded, so a release build waits for a prepush and a prepush names the rehearsal it waits for (`testing/FR-1008`).
 ### Breaking
 
 - `lagrange_host/*`: a module whose text moduledoc carries no `tier:` tag is
@@ -23,6 +24,7 @@
 - `mix host.probe` reports the descriptor headroom of each active unit in `lagrange_descriptor_units`, read by the new `/usr/local/bin/<product>-descriptors`, and fails when one holds 80% of its soft open-files limit or more. The host alert warns at 50% and turns critical at 80%; the watch unit records the counts as root before each check. A host gets both at its next converge, and until then the probe warns that the reader did not run (`deployment/FR-213`).
 - A converge removes each name the product's epmd holds for a node that is gone: a name whose port has no listener loses its peerless loopback epmd connection to `ss -K`. A running node's connection, and any connection from off loopback, is never touched. The task reports `changed` only for a removal, and `--check` names the pending ones. On a kernel without `CONFIG_INET_DIAG_DESTROY` it reports the stale names and kills nothing. The `epmd_names` tag runs it alone (`deployment/FR-217`).
 - A release slot unit sets `LimitNOFILE=65536`, the sandbox gateway's value, instead of systemd's soft 1024 (`deployment/FR-216`). A slot takes it when it next restarts after a converge.
+- `mix host.gateway` switches the host's sandbox gateway to the build's locked ex_sandbox and relaunches the running sandboxes through it, and `mix host.probe --capabilities` prints the capability table the serving account sees (`deployment/FR-233`). Both run `priv/bin/gateway-switch.sh` and `priv/bin/probe-capabilities.sh` from the build's framework checkout, so a product's `ops/host/deploy.sh --gateway` and `ops/host/probe.sh` are unneeded and go at its next pin.
 - A restore drill no longer fires `fail-files-snapshot`. The hourly files snapshot only backs up; `forget` moves to the weekly `files-prune`, which applies the same retention before it prunes. Every restic step that takes a lock waits for it up to `lagrange_backup_restic_lock_wait` (6h), and a lock still held then fails the unit. `files-prune` signals as `files-prune`, so an hourly `ok` no longer clears its failure. Needs restic 0.16 or newer, which Ubuntu 24.04's package is.
 - The restore drill compares permanent tables only. A physical restore empties every unlogged table, so a row in one, such as `oban_peers` on any Oban product, no longer fails the drill.
 - `:integration_docker` tests run only when asked for or in the push gate's tier (`testing/FR-936`).

@@ -79,7 +79,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
           {"63757e74", &Upgrade.replace_removed_packages/1},
-          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal)}
+          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal)},
+          {"177a49a6", &Upgrade.gate_encapsulated/1},
+          {"19b587ea", &Upgrade.fetch_locked/1}
         ],
         checkout
       )

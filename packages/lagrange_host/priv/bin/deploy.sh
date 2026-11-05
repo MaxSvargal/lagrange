@@ -3,8 +3,9 @@
 #
 #   --push USER@HOST   from the product checkout: refuse a tree with changes HEAD
 #                      does not hold, send HEAD into the host's /opt/<product>/build
-#                      checkout as the build account, fetch its dependencies, then
-#                      run this script's host half there
+#                      checkout as the build account, seed deps/lagrange there with
+#                      the framework revision mix.lock pins when it is a git dep,
+#                      fetch its dependencies, then run this script's host half there
 #   --host SHA         on the host, as root: take the deploy lock, build SHA as the
 #                      build account, activate it as the cutover account
 #   --rollback         on the host, as root: under the same lock, switch to the
@@ -70,21 +71,42 @@ if [ -n "$PUSH_TARGET" ]; then
 	[ -z "$changed" ] || die "the checkout has changes HEAD does not hold; commit or remove them first:
 $changed"
 	sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
-	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
-
-	# shellcheck disable=SC2029
-	git -C "$REPO_ROOT" bundle create - HEAD | ssh "$PUSH_TARGET" "set -e
+	# The framework's origin can be private, so a git pin travels with the push and is
+	# seeded at the locked revision; mix deps.get then finds it and fetches nothing.
+	read -r FRAMEWORK_URL FRAMEWORK_REV <<<"$(sed -n 's/^ *"lagrange": {:git, "\([^"]*\)", "\([0-9a-f]\{40\}\)".*/\1 \2/p' "$REPO_ROOT/mix.lock" 2>/dev/null)" || true
+	FRAMEWORK="$REPO_ROOT/deps/lagrange"
+	seed=""
+	if [ -n "$FRAMEWORK_REV" ]; then
+		[ "$(git -C "$FRAMEWORK" rev-parse HEAD 2>/dev/null)" = "$FRAMEWORK_REV" ] ||
+			die "$FRAMEWORK is not at $FRAMEWORK_REV, the lagrange revision mix.lock pins; run mix deps.get"
+		seed="as_build mkdir -p $BUILD_DIR/deps/lagrange
+[ -d $BUILD_DIR/deps/lagrange/.git ] || as_build git -C $BUILD_DIR/deps/lagrange init -q
+as_build git -C $BUILD_DIR/deps/lagrange config remote.origin.url $FRAMEWORK_URL
+as_build git -C $BUILD_DIR/deps/lagrange fetch -q \"\$bundle\" HEAD
+as_build git -C $BUILD_DIR/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV"
+	fi
+	prelude="set -e
 bundle=\$(mktemp)
 trap 'rm -f \"\$bundle\"' EXIT
 cat >\"\$bundle\"
 chmod 0644 \"\$bundle\"
 . $LAGRANGE_ACCOUNTS_ENV
 AS=\"\${LAGRANGE_AS:-/usr/local/bin/lagrange-as}\"
+as_build() { sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" \"\$@\"; }"
+	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
+
+	# shellcheck disable=SC2029
+	git -C "$REPO_ROOT" bundle create - HEAD | ssh "$PUSH_TARGET" "$prelude
 sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $BUILD_DIR
-[ -d $BUILD_DIR/.git ] || sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR init -q
-sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
-sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR checkout -q --force --detach $sha
-sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" git -C $BUILD_DIR clean -q -ffd
+[ -d $BUILD_DIR/.git ] || as_build git -C $BUILD_DIR init -q
+as_build git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
+as_build git -C $BUILD_DIR checkout -q --force --detach $sha
+as_build git -C $BUILD_DIR clean -q -ffd"
+
+	[ -z "$seed" ] || say "sending lagrange $FRAMEWORK_REV to $PUSH_TARGET:$BUILD_DIR/deps/lagrange"
+	# shellcheck disable=SC2029
+	if [ -n "$seed" ]; then git -C "$FRAMEWORK" bundle create - HEAD; fi | ssh "$PUSH_TARGET" "$prelude
+$seed
 cd $BUILD_DIR && sudo -n \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
 for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
 	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT \"\$dir/deploy.sh\" --host $sha $NO_START

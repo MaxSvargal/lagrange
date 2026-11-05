@@ -388,6 +388,7 @@ defmodule Lagrange.Engine.RunEvent do
       #
       # A settle that forgot its call's name borrows the invoke's rather than being
       # refused; declared first, so the validation below reads the repair.
+      change({Lagrange.Engine.Changes.ReplaceNul, attributes: [:payload]})
       change(Lagrange.Engine.Changes.NameASettledCall)
 
       validate(Lagrange.Engine.RunEvent.Validations.DeclaredKind)
