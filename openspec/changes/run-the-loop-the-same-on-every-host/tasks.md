@@ -1,6 +1,9 @@
 ## 1. Host profile
 
-- [ ] 1.1 Write `coding-loop/FR-140/S1` and `S2` first in `test/host_profile_test.exs`, then add the profile reader in `lagrange_loop`: the path from `LAGRANGE_LOOP_HOST` or the XDG default, the eight keys with their defaults, a refusal naming any other key and the file; verify S1 and S2 pass; oracle: accepting unknown keys with a warning instead of refusing passes S2 and fails S1.
+- [x] 1.1 Write `coding-loop/FR-140/S1` and `S2` first in `test/host_profile_test.exs`, then add the profile reader in `lagrange_loop`: the path from `LAGRANGE_LOOP_HOST` or the XDG default, the eight keys with their defaults, a refusal naming any other key and the file; verify S1 and S2 pass; oracle: accepting unknown keys with a warning instead of refusing passes S2 and fails S1.
+  Verify: `cd packages/lagrange_loop && mix test test/host_profile_test.exs`; S1 at :32 drives `mix lagrange.loop watch` and `run` through the task's dispatcher, S2 at :49 reads `status --json`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_profile.ex -- closed/2 lets every key through and values/2 keeps only the eight keys, so `repairs` is dropped silently
+  Caught-by: packages/lagrange_loop/test/host_profile_test.exs:40 -- "a profile holding a behaviour key refuses the watch, naming the key and the file"
 - [ ] 1.2 Write `coding-loop/FR-140/S3` first, then let `lanes`, `plan`, `weekly_tokens` and `reserve` from the profile replace the `loop:` values on that host and print the profile block in `status --json` and `status`; verify S3; oracle: reading `lanes` from `loop:` only reports lanes 3 and S3 fails on both its report and its turn count.
 
 ## 2. Service unit

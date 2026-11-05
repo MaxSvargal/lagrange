@@ -11,18 +11,57 @@ defmodule Lagrange.Loop.Status do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.{Config, HostProfile}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @window 20
 
-  @doc "The status report of the repository at `root`."
-  @spec report(Path.t()) :: String.t()
-  def report(root) do
+  @doc """
+  The status report of the repository at `root`, opening with the host
+  profile's block when `profile` is given (`coding-loop/FR-140`).
+  """
+  @spec report(Path.t(), HostProfile.t() | nil) :: String.t()
+  def report(root, profile \\ nil) do
+    {loops, runs, events} = rows(root)
+    text = format(loops, runs, metrics(events))
+
+    case profile do
+      nil -> text
+      profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+    end
+  end
+
+  @doc "The report of `report/2` as data for `status --json`."
+  @spec json(Path.t(), HostProfile.t()) :: map()
+  def json(root, profile) do
+    {loops, runs, events} = rows(root)
+
+    %{
+      "profile" => HostProfile.block(profile, Config.load(root)),
+      "loops" =>
+        Enum.map(loops, &%{"id" => &1.id, "changes" => &1.changes, "outcome" => &1.outcome}),
+      "runs" =>
+        Enum.map(
+          runs,
+          &%{
+            "id" => &1.id,
+            "loop" => &1.loop_id,
+            "change" => &1.change,
+            "task" => &1.task,
+            "state" => &1.state,
+            "ask" => &1.ask
+          }
+        ),
+      "metrics" => metrics(events)
+    }
+  end
+
+  defp rows(root) do
     root = Path.expand(root)
     loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     runs = TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     events = Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
-    format(loops, runs, metrics(events))
+    {loops, runs, events}
   end
 
   @doc "The figures of `events` (`kind`, `data`, `loop_id`, `change`), in order."
