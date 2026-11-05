@@ -33,4 +33,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate grade-what-an-agent-changed --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate grade-what-an-agent-changed --strict`.
+  Both pass after merging `main` (e1bf5900); `readonly`, `task_ledger` and the `source_rules` test integrity rule run in `precommit`.
