@@ -20,6 +20,10 @@ packages/lagrange_engine/lib/lagrange/engine/x.ex
 # Removed: expire-compat-packages-in-one-change deleted it, and its delta drops the name when it archives.
 packages/lagrange_platform
 
+# Removed: budget-the-ratchets-with-headroom deleted them with its config patch; its testing/FR-059 and verification/FR-056 deltas drop the rule count, and its verification/FR-071 delta names the old row file only as one no longer read.
+docs/agents/rules.count
+openspec/specs/bytes.ceiling
+
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents
 Axonn.Agents.Workers.RunStageWorker
