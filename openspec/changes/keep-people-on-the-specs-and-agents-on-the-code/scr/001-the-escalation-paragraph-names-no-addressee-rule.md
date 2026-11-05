@@ -1,5 +1,7 @@
 # SCR-001: the escalation paragraph names no addressee rule and no staging boundary
 
+Recommended: accept the proposed replacement: six roles, each with the rule that addresses it.
+
 ## Trigger
 
 Signature: contradiction

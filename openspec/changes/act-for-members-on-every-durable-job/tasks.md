@@ -12,6 +12,7 @@
 ## 3. Upstream
 
 - [ ] 3.1 (attended, person) Propose to ash_oban that `lookup_actor` receive the job's tenant, so a persister can check membership itself; record the issue link in `Lagrange.Accounts.ActorPersister`'s moduledoc; verify the link resolves; oracle: none.
+  Recommended: file the ash_oban issue as written (lookup_actor receives the job's tenant); the local membership check stays until a release carries it.
 
 ## 4. Gates
 

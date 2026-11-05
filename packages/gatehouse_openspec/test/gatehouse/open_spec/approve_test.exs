@@ -294,6 +294,52 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert File.regular?(Path.join(root, "openspec/changes/b/proposed/contract.yaml"))
   end
 
+  @tag scenario: "verification/FR-1008/S1"
+  test "two long-named contained drafts commit as one, under a hook holding the subject to 72", %{
+    tmp_dir: root
+  } do
+    config(root, proposed_contract: "proposed/contract.yaml")
+    ids = ~w(close-the-push-guard-and-worktree-gaps schedule-the-debt-before-its-dates)
+
+    files = %{
+      ".openspec.yaml" => "status: draft\nblast_radius: contained\n",
+      "proposal.md" => @named_proposal,
+      "proposed/contract.yaml" => contract("demo")
+    }
+
+    for id <- ids, do: valid(root, id, files)
+    git_init(root)
+    commit(root, "fixture")
+
+    # The commit-msg rule of docs/commit-conventions.md: subject and body
+    # lines at most 72 columns.
+    hook = Path.join(root, ".git/hooks/commit-msg")
+
+    File.write!(hook, """
+    #!/bin/sh
+    awk 'length($0) > 72 { print "commit-msg: line " NR " is " length($0); bad = 1 } END { exit bad }' "$1"
+    """)
+
+    File.chmod!(hook, 0o755)
+
+    assert {:ok, %{approved: approved, refused: [], commit: sha}} =
+             Approve.approve(root, ids, by: :orchestrator, actor: :person, commit: true)
+
+    assert Enum.sort(approved) == Enum.sort(ids)
+    assert git_out(root, ~w(rev-parse HEAD)) == sha <> "\n"
+    message = git_out(root, ~w(log -1 --format=%B))
+    assert message =~ ~r/\AApprove 2 changes\n\n- close-the-push-guard-and-worktree-gaps\n/
+    assert message =~ "- schedule-the-debt-before-its-dates\n"
+    assert message =~ "Approved-By: orchestrator\n"
+
+    for id <- ids do
+      assert status(root, id) == "status: approved\nblast_radius: contained\n"
+      assert File.regular?(Path.join(root, "openspec/changes/#{id}/contract.yaml"))
+    end
+
+    assert git_out(root, ~w(status --porcelain)) == ""
+  end
+
   test "the orchestrator leaves the principles, the settings and a widened contract to the person",
        %{tmp_dir: root} do
     config(root, proposed_contract: "proposed/contract.yaml")

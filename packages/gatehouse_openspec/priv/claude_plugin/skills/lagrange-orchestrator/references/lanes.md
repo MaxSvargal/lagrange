@@ -1,8 +1,11 @@
 # Lane mode
 
-Use it only when no `lagrange-loop` MCP server is connected. You do what
-the runner would: start lanes, review their hand-backs, merge into the
-local base. You never push.
+Use it only while no `lagrange-loop` MCP server is connected and
+`Mix.Tasks.Lagrange.Loop` does not load in the product; once the loop
+loads, run `mix lagrange.loop` instead. Lane mode emulates the runner:
+you start lanes, review their hand-backs and land them leaving the
+records the runner leaves (`coding-loop/FR-145`), so switching to the
+runner changes nothing a reviewer reads. You never push.
 
 ## Start lanes
 
@@ -14,53 +17,49 @@ local base. You never push.
    lane, in order. Disjoint ones run side by side, up to the lanes the
    settings allow.
 3. Each lane: a new worktree and branch from the local base
-   (`lane/<change>`), one sub-agent, the model the settings pin for the
-   change's blast radius. Its prompt holds:
-   - the change and its worktree path and branch;
-   - `mix gatehouse.brief --change CHANGE` output, or the paths to read;
-   - the reserved requirement ids if it writes specs;
-   - the gates to run and the commit rules: `mix precommit` after each
-     task, commit with git's `-C` flag on the worktree, never push, never
-     `--no-verify`, English only;
-   - its budget: `session_tokens` and the soft share; stop at a stable
-     point with a partial note when it reaches the soft share;
-   - for a lane that writes or edits a change's specs: before it hands
-     back, run `mix gatehouse.openspec.approve CHANGE --by orchestrator
-     --check` and fix what it names until it exits 0. It writes nothing,
-     runs for any actor, and catches what `approve --by orchestrator`
-     refuses, such as a proposed contract naming an app or resource the
-     proposal does not, which would leave the change waiting on the
-     person for a missing word;
-   - what to hand back: head commit, tasks ticked with their verify step
-     and fault-injection record, decisions, open questions.
+   (`loop/CHANGE/lane-N`, N counting from 1 per change), one sub-agent,
+   the model the settings pin for the change's blast radius. Its prompt
+   is fields, not instructions, in this order:
+   - the skill invocation line, if the role has a skill;
+   - `role` (coder for a lane), `change`, the worktree path and branch;
+   - `tasks`: the task ids of this lane's batch;
+   - `budget`: `session_tokens`, the soft share point, turns;
+   - the stop rules, one line each: commit each task, stop at a stable
+     point at the soft share, end with the hand-back;
+   - the escalation rule: a question the files cannot answer goes into
+     the hand-back, never to a person directly;
+   - the tool list;
+   - the line "Follow `lagrange-lane-protocol`.";
+   - then the data: the brief, `mix gatehouse.brief --change CHANGE`
+     output; the previous hand-back when you resume; the reserved
+     requirement ids if it writes specs.
+   The rules (git, commits, gates, text, budget, hand-back format) live
+   in `lagrange-lane-protocol`; do not restate them in the prompt.
 4. While lanes run, do proactive work and ask the operator product
    questions. Do not wait idle on a lane.
 
 ## Review a hand-back
 
-Validate before you merge. All must hold:
+Review and route each hand-back with the `lagrange-reviewer` skill: its
+deterministic checks first (committed work, trial merge and gates with
+`mix gatehouse.handback`, the verdict record, protected paths, task
+records, named apps), then the judgement against the specs, then its
+route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
+one question to the person for an escalation item, or land.
 
-1. The lane committed everything: no uncommitted work in its worktree.
-2. Trial merge with the current base: `mix gatehouse.handback` where it
-   exists; otherwise merge the base into a scratch worktree of the lane's
-   head and run there `mix gatehouse.openspec.ids`,
-   `mix gatehouse.openspec.check`, `mix precommit` and, before the merge
-   into the base, `mix prepush`. Findings that also fail on the base
-   alone are not the lane's.
-3. Every ticked task states its verify step, and a task that changed
-   behaviour carries its fault-injection record (`Fault-injection:` and
-   `Caught-by:` lines).
-4. The diff stays inside the change's write set; no edit to approved
-   specs, a `contract.yaml` or the principles.
-5. For a change with specs: its proposal names every app and resource
-   module its proposed contract lists. A miss is a finding for the lane
-   (add the name to the proposal's Impact), not a reason to escalate.
-6. Read the diff for what gates miss: the spec's scenarios actually
-   asserted, no weakened check, no narrative comments.
+A hand-back lands only when at least these hold: the lane's work is
+committed, the trial merge with the base and the whole-tree checks are
+green, every ticked task states its verify step and, for behaviour, its
+`Fault-injection:` and `Caught-by:` lines, and the change's ids are free
+of collisions (`mix gatehouse.openspec.ids`).
 
-Pass: merge the lane branch into the local base (no fast-forward when it
-keeps the lane's history readable), run the proactive pass, remove the
-worktree. Fail: send the findings back to the same lane (resume the same
+Pass: land as `lagrange-reviewer/references/landing.md` says, step by
+step: the archive commit on the lane's branch, the rebase, the finish
+gate, one merge commit naming the change, the verdict record entry and
+the review note marked `"driver": "lane"`. Then run the proactive pass
+and remove the worktree. Never a plain merge of the lane branch.
+
+Fail: send the findings back to the same lane (resume the same
 sub-agent so it keeps its context); spawn a fresh lane only when the
 resume fails. A finding that is a product question goes to the operator.
 

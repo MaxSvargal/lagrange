@@ -22,7 +22,8 @@
   Blocked: SCR-001. The chat's framing and escaping are done in `LagrangeAi.Chat.system/2`, which the template now calls, and S2 passes; S1 still names the deleted Knowledge. The escaping test (`LagrangeAi.Chat.system/2/escapes-the-closing-mark`) becomes S1 when SCR-001 is accepted.
   Fault-injection: packages/lagrange_ai/lib/lagrange_ai/chat.ex -- `escape_close/1` returned the passage unchanged
   Caught-by: packages/lagrange_ai/test/lagrange_ai/chat_template_test.exs -- "a passage cannot close the block it sits in"
-- [ ] 2.5 (attended) A person adds the `prompt_names` step to `precommit` in `.gatehouse.exs`.
+- [ ] 2.5 After 2.1 and 2.2, add a `prompt_names` step running `mix gatehouse.prompt_names` to `Ops.Gates.checks/0` in `ops/lib/gates.ex`, so `mix precommit` runs it; verify `mix precommit` passes on `main`.
+  Reworded 2026-11-05: Lagrange's `.gatehouse.exs` sets `gates: Ops.Gates`, so the precommit list comes from `Ops.Gates.list(:precommit)` and a step entry in the settings file has no effect; no person edit is needed.
 
 ## 3. Smaller corrections
 

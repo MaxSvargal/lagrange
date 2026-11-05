@@ -44,6 +44,27 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
+| `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
+
+## Skills for Claude Code and Cursor
+
+The plugin carries its skills under `priv/claude_plugin/skills/`, the one
+source. `mix gatehouse.openspec.skills` copies them where each agent
+reads skills: `.claude/skills/` for Claude Code, `.cursor/skills/` for
+Cursor alone. With both agents in one scope only `.claude/skills/` is
+written, because Cursor reads it too. `--scope user` writes under the home
+directory instead of the project.
+
+Every file it writes is recorded with its SHA-256 in
+`.gatehouse/skills.json`. A rerun writes nothing; a shipped update reaches
+a copy nobody touched. A file it did not write, or one edited since, is
+reported and left, and the run exits non-zero. `--check` names drift
+(`missing`, `outdated`, `edited`, `foreign`) and writes nothing.
+`--uninstall` removes only its own unchanged files.
+
+At project scope, once `mix lagrange.loop` loads, it also adds the
+`lagrange-loop` MCP server to `.mcp.json` and `.cursor/mcp.json`, keeping
+any other server; at user scope it prints the `claude mcp add` line.
 
 ## Process defaults
 

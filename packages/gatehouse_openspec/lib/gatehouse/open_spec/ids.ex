@@ -14,12 +14,7 @@ defmodule Gatehouse.OpenSpec.Ids do
   * held twice inside one spec;
   * held by two spec files, reported once as this shape.
 
-  When the spec holds the id, the change renumbers; when only in-flight
-  changes contest it, the earliest `created:` keeps it. The finding for an
-  ADDED collision names the next free id of its namespace, counting every
-  heading in the specs, the open changes and the archive, as
-  `mix gatehouse.openspec.id_next` does. A tree with no id at all is an
-  advisory finding, read 0 requirements (`verification/FR-1001`).
+  Who renumbers and the advisory empty tree: `collisions/1`.
   """
   @moduledoc tier: :public
 
@@ -102,6 +97,13 @@ defmodule Gatehouse.OpenSpec.Ids do
   `{id, :two_changes, changes}`, `{id, :also_in_spec, [change]}`,
   `{id, :misfiled, [change]}`, `{id, :duplicate_heading, [path]}` or
   `{id, :duplicate_across, paths}`.
+
+  When the spec holds the id, the change renumbers; when only in-flight
+  changes contest it, the earliest `created:` keeps it. The finding for an
+  ADDED collision names the next free id of its namespace, counting every
+  heading in the specs, the open changes and the archive, as
+  `mix gatehouse.openspec.id_next` does. A tree with no id at all is an
+  advisory finding, read 0 requirements (`verification/FR-1001`).
   """
   def collisions(%Tree{} = tree) do
     held = held_ids(tree)

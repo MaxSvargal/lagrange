@@ -145,6 +145,11 @@ defmodule Ops.Gates do
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
       ),
+      spec_check("proposed contract", Gatehouse.OpenSpec.ProposedContract,
+        fix:
+          {:edit,
+           "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
+      ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
       ),

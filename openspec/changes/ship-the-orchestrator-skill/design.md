@@ -107,6 +107,29 @@ carries it: `verification/FR-1010` makes the status check report it.
    never by a daily figure; the draft's daily share stays a forecast
    input. No conflict in behaviour, noted for the reader.
 
+## Decisions made while building the name check
+
+- A requirement "names the loop's MCP server" when its text says "MCP
+  server", names `mix lagrange.loop mcp`, or cites `coding-loop/FR-009`
+  (the requirement that defines the server's tools). Without the last
+  form `inbox`, which `coding-loop/FR-037` names while citing FR-009/S2,
+  would count as unnamed.
+- Only requirement text counts, not scenarios, so a scenario's example
+  name (`approve_all` in FR-121/S1) cannot vouch for itself.
+- `references/tools.md` writes tools in command line form; the check
+  reads the first word of each code span in its `##` sections other than
+  the mix commands section as a loop tool name.
+- The built server's tool list is read from `tools/0` on
+  `Mix.Tasks.Lagrange.Loop`. A module that loads without it fails the
+  check, so the day the module lands the check asks for the wiring
+  instead of silently reading the drafts.
+- FR-054 entries and FR-1008 refusals are matched by text: each clause
+  of the requirement's list (split at commas, "or" and "and", with "a
+  change request" carried into that entry's clauses) must have all its
+  content words in one bullet of the escalation section; FR-1008's must
+  be in the bullet list that follows the paragraph citing it. The
+  reference was reworded to quote the requirements' clauses.
+
 ## Alternatives rejected
 
 - **The skill in `usage-rules/skills/`.** No manifest change, but
@@ -150,7 +173,17 @@ carries it: `verification/FR-1010` makes the status check report it.
 
 ## Assumptions
 
-- Claude Code accepts a list for the manifest's `skills`.
+- Claude Code accepts a list for the manifest's `skills`. MEASURED
+  2026-11-05 with Claude Code 2.1.280: `claude plugin validate --strict`
+  passes the plugin and the marketplace; with `CLAUDE_CONFIG_DIR` set to
+  a scratch directory, `claude plugin marketplace add <repo>`, `claude
+  plugin install gatehouse-openspec@gatehouse` and `claude plugin
+  details` list seven skills, `lagrange-orchestrator` among them; a copy
+  whose `skills` is the single string `./usage-rules/skills/` lists six,
+  without it. A `claude -p --plugin-dir` session registers
+  `gatehouse-openspec:lagrange-orchestrator` in its init event, but a
+  child session here could not sign in, so whether the trigger phrase
+  loads the skill is left to the live tier (task 3.2).
 - The loop server's tool list is readable without a running loop
   (a function on the server module, or `tools/list` over a short-lived
   stdio session).

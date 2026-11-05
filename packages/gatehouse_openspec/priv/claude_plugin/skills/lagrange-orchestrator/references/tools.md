@@ -13,6 +13,11 @@ taking the command line's arguments. Below, calls are written in command
 line form. While a chat is connected the loop counts an orchestrator as
 present; agents the loop runs never get these tools.
 
+With no server connected but the loop installed in the product
+(`Mix.Tasks.Lagrange.Loop` loads), run the same commands locally on the
+command line, `mix lagrange.loop` followed by the command and its
+arguments. The loop then runs the same way it does on its machine.
+
 `--by orchestrator` goes on every deciding command you call on your own:
 `answer`, `approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`,
 `accept`, `reject`. Drop it only when you relay the operator's own words
@@ -42,7 +47,7 @@ even then: relay them only with the operator's explicit words.
 |---|---|
 | `answer RUN TEXT` | an orchestrator item you can answer from the evidence (a park, a twice-rejected request, a plan finding, an overflow left open) |
 | `approve CHANGE...` | a person's draft that validates and needs no person; it runs `mix gatehouse.openspec.approve --commit` |
-| `priority CHANGE N` (`none` clears) | order of startable changes |
+| `priority CHANGE N` (N as none clears it) | order of startable changes |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
@@ -72,6 +77,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | end a lane: trial merge with the base and whole-tree checks |
+| `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
 | `mix precommit` | the commit gate, after each task |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
 | `mix host.status` | staging host state |
