@@ -25,7 +25,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Metadata, Status, Tree, Validity}
+  alias Gatehouse.OpenSpec.{Metadata, ProposedContract, Status, Tree, Validity}
 
   @type by :: :person | {:rule, String.t()}
   @type result :: %{
@@ -113,9 +113,16 @@ defmodule Gatehouse.OpenSpec.Approve do
 
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
-          :ok -> nil
+          :ok -> proposed_refusal(root, settings, change)
           {:error, reason} -> "openspec validate --strict: " <> reason
         end
+    end
+  end
+
+  defp proposed_refusal(root, settings, change) do
+    case ProposedContract.change_findings(root, settings, change) do
+      [] -> nil
+      findings -> "proposed contract: " <> Enum.map_join(findings, "; ", & &1.message)
     end
   end
 

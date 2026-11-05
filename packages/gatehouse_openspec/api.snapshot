@@ -84,6 +84,7 @@ module Gatehouse.OpenSpec.MutationRecorder
 module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders
 module Gatehouse.OpenSpec.PromotedPointers
+module Gatehouse.OpenSpec.ProposedContract
 module Gatehouse.OpenSpec.ScenarioLinks
 module Gatehouse.OpenSpec.SpecBytes
 module Gatehouse.OpenSpec.SpecRefs

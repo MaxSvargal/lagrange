@@ -110,6 +110,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.Ids,
       Gatehouse.OpenSpec.Freeze,
       Gatehouse.OpenSpec.Status,
+      Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,

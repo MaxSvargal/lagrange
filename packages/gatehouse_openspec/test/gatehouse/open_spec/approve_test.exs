@@ -21,11 +21,11 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
   @spec_delta """
   ## ADDED Requirements
 
-  ### Requirement: `demo/FR-001` a thing
+  ### Requirement: `verification/FR-1008` a thing
 
   The system SHALL do a thing.
 
-  #### Scenario: it does {#demo/FR-001/S1}
+  #### Scenario: it does {#verification/FR-1008/S1}
   - **WHEN** asked
   - **THEN** it does
   """
@@ -34,7 +34,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     change(
       root,
       id,
-      Map.merge(%{"proposal.md" => @proposal, "specs/demo/spec.md" => @spec_delta}, files)
+      Map.merge(%{"proposal.md" => @proposal, "specs/verification/spec.md" => @spec_delta}, files)
     )
   end
 
@@ -199,7 +199,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
     valid(root, "a", %{
       "proposed/contract.yaml" =>
-        "scenarios:\n  - id: demo/FR-001/S1\n    test: test/a_test.exs\n    app: demo\n"
+        "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/a_test.exs\n    app: demo\n"
     })
 
     git_init(root)
@@ -209,7 +209,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
              Approve.approve(root, ~w(a), commit: true, actor: :person)
 
     dir = Path.join(root, "openspec/changes/a")
-    assert File.read!(Path.join(dir, "contract.yaml")) =~ "demo/FR-001/S1"
+    assert File.read!(Path.join(dir, "contract.yaml")) =~ "verification/FR-1008/S1"
     refute File.exists?(Path.join(dir, "proposed"))
 
     assert git_out(root, ["show", "--no-renames", "--name-status", "--format=", sha])
@@ -220,6 +220,21 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
                "A\topenspec/changes/a/contract.yaml",
                "D\topenspec/changes/a/proposed/contract.yaml"
              ])
+  end
+
+  @tag scenario: "verification/FR-1033/S1"
+  test "a proposed contract the check refuses is named and nothing moves", %{tmp_dir: root} do
+    config(root, proposed_contract: "proposed/contract.yaml")
+    proposed = "scenarios:\n  - id: verification/FR-1033/S9\n    test: test/a_test.exs\n"
+    valid(root, "a", %{"proposed/contract.yaml" => proposed})
+
+    assert {:ok, %{approved: [], refused: [{"a", reason}]}} =
+             Approve.approve(root, ~w(a), actor: :person)
+
+    assert reason =~ "proposed contract: a: openspec/changes/a/proposed/contract.yaml"
+    assert reason =~ "verification/FR-1033/S9"
+    assert status(root, "a") == "status: draft\n"
+    assert File.read!(Path.join(root, "openspec/changes/a/proposed/contract.yaml")) == proposed
   end
 
   test "an approved change with no proposed contract has nothing to commit", %{tmp_dir: root} do
