@@ -46,7 +46,12 @@ defmodule LagrangeHost.HostEdgeTest do
 
   defp render(root, template, vars) do
     dest = Path.join(root, Path.basename(template, ".j2"))
-    vars = Map.merge(%{"lagrange_edge_parts" => parts(), "lagrange_edge_roles_path" => @roles_path}, vars)
+
+    vars =
+      Map.merge(
+        %{"lagrange_edge_parts" => parts(), "lagrange_edge_roles_path" => @roles_path},
+        vars
+      )
 
     {out, status} =
       System.cmd(
@@ -173,7 +178,9 @@ defmodule LagrangeHost.HostEdgeTest do
     test "the host's Caddyfile imports each tenant's site, validated as rendered", %{
       tmp_dir: root
     } do
-      {out, status} = sites(root, [Map.delete(@demo, "extensions") |> Map.delete("edge"), @shop], 0)
+      {out, status} =
+        sites(root, [Map.delete(@demo, "extensions") |> Map.delete("edge"), @shop], 0)
+
       assert status == 0, out
 
       assert out =~ ~r/changed: \[localhost\] => \(item=shop.caddy\)/
@@ -182,7 +189,10 @@ defmodule LagrangeHost.HostEdgeTest do
 
       calls = File.read!(Path.join(root, "caddy.calls"))
       assert calls =~ "caddy validate --adapter caddyfile --config -\n"
-      assert calls =~ "\t\tname ask\n\t}\n}\n# Managed by Ansible (role platform), from demo's row.\ndemo.example {\n"
+
+      assert calls =~
+               "\t\tname ask\n\t}\n}\n# Managed by Ansible (role platform), from demo's row.\ndemo.example {\n"
+
       assert calls =~ "shop.example, www.shop.example {\n"
     end
   end
@@ -306,22 +316,37 @@ defmodule LagrangeHost.HostEdgeTest do
     @tag subject: "deployment/FR-236/S1"
     test "the hosting part renders demo's ask site and catch-all from its slots and base domain",
          %{tmp_dir: root} do
-      [demo, _shop] = rows!([Map.update!(@demo, "extensions", &(&1 ++ ["lagrange_storage"])), @shop])
+      [demo, _shop] =
+        rows!([Map.update!(@demo, "extensions", &(&1 ++ ["lagrange_storage"])), @shop])
 
-      site = render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{"lagrange_edge_row" => demo})
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => demo
+        })
+
       serving = slots_options("/_lagrange/serving")
 
-      assert site =~ "http://127.0.0.1:4009 {\n\tbind localhost\n\treverse_proxy 127.0.0.1:4001 127.0.0.1:4101 {\n"
+      assert site =~
+               "http://127.0.0.1:4009 {\n\tbind localhost\n\treverse_proxy 127.0.0.1:4001 127.0.0.1:4101 {\n"
+
       assert site =~ "https:// {\n\ttls {\n\t\ton_demand\n\t\tissuer acme\n\t}\n"
 
       assert site =~
                ~s|\t@frame expression {host}.matches("^frames-[0-9a-f]{32}[.]") && {host}.endsWith(".demo.example")\n| <>
-                 "\thandle @frame {\n\t\treverse_proxy 127.0.0.1:4002 127.0.0.1:4102 {\n" <> serving
+                 "\thandle @frame {\n\t\treverse_proxy 127.0.0.1:4002 127.0.0.1:4102 {\n" <>
+                 serving
 
-      assert site =~ "\t@gallery host gallery.demo.example\n\thandle @gallery {\n\t\treverse_proxy 127.0.0.1:4004 127.0.0.1:4104 {\n"
-      assert site =~ "\t@admin host admin.demo.example\n\thandle @admin {\n\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n"
+      assert site =~
+               "\t@gallery host gallery.demo.example\n\thandle @gallery {\n\t\treverse_proxy 127.0.0.1:4004 127.0.0.1:4104 {\n"
+
+      assert site =~
+               "\t@admin host admin.demo.example\n\thandle @admin {\n\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n"
+
       assert site =~ "\thandle_path /_demo/assets/* {\n\t\treverse_proxy 127.0.0.1:9000\n\t}\n"
-      assert site =~ ~r"handle_path /store/\* \{.*\n\thandle \{\n\t\treverse_proxy 127.0.0.1:4000 127.0.0.1:4100 \{\n"s
+
+      assert site =~
+               ~r"handle_path /store/\* \{.*\n\thandle \{\n\t\treverse_proxy 127.0.0.1:4000 127.0.0.1:4100 \{\n"s
+
       refute site =~ "{$"
     end
 
@@ -332,7 +357,9 @@ defmodule LagrangeHost.HostEdgeTest do
       {out, status} = sites(root, [@demo, @shop], 0)
       assert status == 0, out
 
-      assert out =~ "+import #{root}/sites/shop.caddy\n+import #{root}/sites/demo-lagrange_hosting.caddy\n"
+      assert out =~
+               "+import #{root}/sites/shop.caddy\n+import #{root}/sites/demo-lagrange_hosting.caddy\n"
+
       refute out =~ "sites/demo.caddy"
       assert out =~ ~r/changed: \[localhost\] => \(item=demo-lagrange_hosting.caddy\)/
 
