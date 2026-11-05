@@ -28,6 +28,7 @@ defmodule Gatehouse.Config do
     :mutation,
     :shell,
     :source_rules,
+    :text,
     :ash_codegen,
     :sobelow,
     :heavy_run,

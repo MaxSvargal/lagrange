@@ -1,0 +1,27 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>The <strong>%{environment}</strong> environment of\n<strong>%{project}</strong> has stopped.</p>\n<p>Environment %{sandbox_ref}</p>\n<p>It starts again the next time something asks for it.</p>\n"
+msgstr "<p>Окружение <strong>%{environment}</strong> проекта\n<strong>%{project}</strong> остановлено.</p>\n<p>Окружение %{sandbox_ref}</p>\n<p>Оно снова запустится, когда к нему обратятся.</p>\n"
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "An environment stopped in %{project}"
+msgstr "Окружение в %{project} остановлено"
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "Environment stopped"
+msgstr "Окружение остановлено"

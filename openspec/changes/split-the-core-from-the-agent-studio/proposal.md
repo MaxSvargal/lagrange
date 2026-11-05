@@ -69,8 +69,9 @@ owner permitted the move into Axonn's repository on 2026-11-05.
   that runs agents lists it; the admin kit loses its engine edge.
 - **The engine stays an optional Lagrange package,** compiled only into
   a product that lists it. Its shipped prompts keep no Russian text: the
-  Russian examples in `prompt/shipped/reader.progress.md` leave the
-  template (D6a).
+  Russian examples in `prompt/shipped/reader.progress.md` become
+  translation data by `ship-russian-translations-as-a-locale-package`
+  (D6a).
 - **`lagrange_hosting` stays an optional Lagrange package for now,** with
   a recorded decision point (D7): it leaves for Axonn's repository if no
   second product lists it by 2027-02-05.
@@ -130,8 +131,7 @@ no studio capability.
 - `packages/lagrange_admin_kit`: agent pages and `atlas_live/` (with
   `AtlasLive.Feed`) leave `live/` for the new
   `packages/lagrange_engine_admin`.
-- `packages/lagrange_engine`: the Russian examples of
-  `prompt/shipped/reader.progress.md`; nothing else moves.
+- `packages/lagrange_engine`: nothing moves.
 - `packages/lagrange_test_kit_web`: the engine edge and the chat studio's
   journeys.
 - `packages/lagrange_hosting`: unchanged; D7 records its decision point.

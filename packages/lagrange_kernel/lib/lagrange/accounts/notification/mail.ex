@@ -17,6 +17,7 @@ defmodule Lagrange.Accounts.Notification.Mail do
   """
   @moduledoc tier: :public
   @behaviour Lagrange.Accounts.Notification.Channel
+  use Gettext, backend: Lagrange.Accounts.Gettext
 
   require Logger
 
@@ -72,22 +73,19 @@ defmodule Lagrange.Accounts.Notification.Mail do
   in `locale`.
   """
   @spec because(Locale.t(), String.t(), String.t()) :: String.t()
-  def because(locale \\ Locale.default(), label, url)
-
-  def because(:ru, label, url) do
-    """
-    <p>Вы получили это письмо, потому что у вас включено уведомление
-    «<strong>#{MailLayout.escape(label)}</strong>». Изменить настройку можно здесь:</p>
-    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
-    """
-  end
-
-  def because(_en, label, url) do
-    """
-    <p>You are receiving this because your <strong>#{MailLayout.escape(label)}</strong> notification
-    preference is on. You can change it here:</p>
-    <p><a href="#{MailLayout.escape(url)}">#{MailLayout.escape(url)}</a></p>
-    """
+  def because(locale \\ Locale.default(), label, url) do
+    Gettext.with_locale(Atom.to_string(locale || Locale.default()), fn ->
+      dgettext(
+        "mail",
+        """
+        <p>You are receiving this because your <strong>%{label}</strong> notification
+        preference is on. You can change it here:</p>
+        <p><a href="%{url}">%{url}</a></p>
+        """,
+        label: MailLayout.escape(label),
+        url: MailLayout.escape(url)
+      )
+    end)
   end
 
   @doc "Marks `email` as written in `locale`; `deliver/3` draws it in that language."

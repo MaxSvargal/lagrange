@@ -16,7 +16,7 @@ defmodule Gatehouse.DocRules do
   `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
   regex `pattern` fails, naming the file and line), `rule_words:` (the
   words that make a paragraph a rule, as a regex alternation such as
-  `"нельзя|запрещено"` matched as whole words, case-insensitive and
+  `"verboten|interdit"` matched as whole words, case-insensitive and
   Unicode-aware, or a `Regex`; unset, the English words above;
   `verification/FR-1001`). Docs that hold no rule
   paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).

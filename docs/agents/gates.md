@@ -33,6 +33,7 @@ fails on a difference or a step with no fix.
 | `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused`; `mix fix` runs it |
 | `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
+| `text` | no Cyrillic outside the allowlist (`verification/FR-1040`) | whole |  |  | edit each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry |
 | `readonly` | an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`) | whole |  | security | edit nothing under the path above: undo the change, and ask a person to make it if it is needed |
 | `task_ledger` | an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`) | whole |  | security | edit the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |

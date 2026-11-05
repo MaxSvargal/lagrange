@@ -1,0 +1,15 @@
+--- a/.githooks/commit-msg
++++ b/.githooks/commit-msg
+@@ -28,7 +28,11 @@
+   exit 1
+ fi
+
+-len=$(printf '%s' "$subject" | wc -c | tr -d ' ')
++# Characters, not bytes: a UTF-8 continuation byte is not counted.
++len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
+ [ "$len" -gt 72 ] && say "subject is $len characters; the limit is 72, the target 50"
++
++# verification/FR-1041: the `text: [cyrillic:]` rule of .gatehouse.exs.
++"$(git rev-parse --show-toplevel)/packages/gatehouse/priv/githooks/commit-msg-text" "$body_file" || fail=1
+
+ case $subject in

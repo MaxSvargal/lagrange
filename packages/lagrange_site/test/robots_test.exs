@@ -57,12 +57,16 @@ defmodule LagrangeSite.RobotsTest do
   describe "a body in UTF-8 or not" do
     @tag subject: "LagrangeSite.Robots.allows?/2/letter-holding-byte-0x85-not"
     test "a letter holding the byte 0x85 is not cut into a wider rule" do
-      body = "User-agent: *\nDisallow: /хлеб"
+      body = "User-agent: *\nDisallow: /\u{0445}\u{043B}\u{0435}\u{0431}"
 
-      assert :ok = Robots.allows?("https://reference.test/хор", serving(body))
+      assert :ok =
+               Robots.allows?("https://reference.test/\u{0445}\u{043E}\u{0440}", serving(body))
 
-      assert {:error, %{rule: "/хлеб"}} =
-               Robots.allows?("https://reference.test/хлеб/x", serving(body))
+      assert {:error, %{rule: "/\u{0445}\u{043B}\u{0435}\u{0431}"}} =
+               Robots.allows?(
+                 "https://reference.test/\u{0445}\u{043B}\u{0435}\u{0431}/x",
+                 serving(body)
+               )
     end
 
     @tag subject: "LagrangeSite.Robots.allows?/2/invalid-byte-does-not-hide"

@@ -1,0 +1,27 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>The <strong>%{environment}</strong> environment of\n<strong>%{project}</strong> has stopped.</p>\n<p>Environment %{sandbox_ref}</p>\n<p>It starts again the next time something asks for it.</p>\n"
+msgstr ""
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "An environment stopped in %{project}"
+msgstr ""
+
+#: lib/lagrange/hosting/senders/send_environment_stopped_email.ex
+#, elixir-autogen, elixir-format
+msgid "Environment stopped"
+msgstr ""
