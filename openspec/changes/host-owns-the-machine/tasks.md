@@ -40,10 +40,10 @@ The design and the `FR-228` delta first gave dist ports as `4070 + 200 i`. That 
 
 ## 3. Ledger and tenant pre-task (*independent* of 2, 4, 5, 6)
 
-- [ ] 3.1 Rewrite `host_ledger.py`: `lagrange_host_ledger_rows` in host form from `lagrange_host_allocation`, `lagrange_host_refusal` with the tenant branch only, and `lagrange_host_ledger_adopt` from the owner form; verify `deployment/FR-230/S2`, `deployment/FR-231/S1`, `deployment/FR-231/S2`; oracle: refusal and adoption tests in `test/host_cohost_test.exs`, each naming the difference, and adoption of the live owner-form fixture returning the same numbers.
-- [ ] 3.2 Point `platform/tasks/host_ledger.yml` and `host_ledger_write.yml` at the new filters, with adoption before the write and the write last on the host play; verify `deployment/FR-227/S1`, `deployment/FR-202/S11`; oracle: a local `ansible-playbook` run writes the host form, and a forced failure before the last task leaves the old file.
-- [ ] 3.3 Make a tenant read its slots, port mapper port and domains from its ledger row into the slot env and the product's `PHX_HOST` default; verify `deployment/FR-230/S1`; oracle: `slot_env` test renders index 1's numbers from a host-form ledger fixture, and `ERL_EPMD_PORT=4371` is present.
-- [ ] 3.4 Refuse a moved index while the ledger holds a row, naming the tenant and both allocations; verify `deployment/FR-228/S4`; oracle: a refusal test in `test/host_cohost_test.exs`.
+- [x] 3.1 Rewrite `host_ledger.py`: `lagrange_host_ledger_rows` in host form from `lagrange_host_allocation`, `lagrange_host_refusal` with the tenant branch only, and `lagrange_host_ledger_adopt` from the owner form; verify `deployment/FR-230/S2`, `deployment/FR-231/S1`, `deployment/FR-231/S2`; oracle: refusal and adoption tests in `test/host_cohost_test.exs`, each naming the difference, and adoption of the live owner-form fixture returning the same numbers.
+- [x] 3.2 Point `platform/tasks/host_ledger.yml` and `host_ledger_write.yml` at the new filters, with adoption before the write and the write last on the host play; verify `deployment/FR-227/S1`, `deployment/FR-202/S11`; oracle: a local `ansible-playbook` run writes the host form, and a forced failure before the last task leaves the old file.
+- [x] 3.3 Make a tenant read its slots, port mapper port and domains from its ledger row into the slot env and the product's `PHX_HOST` default; verify `deployment/FR-230/S1`; oracle: `slot_env` test renders index 1's numbers from a host-form ledger fixture, and `ERL_EPMD_PORT=4371` is present.
+- [x] 3.4 Refuse a moved index while the ledger holds a row, naming the tenant and both allocations; verify `deployment/FR-228/S4`; oracle: a refusal test in `test/host_cohost_test.exs`.
 
 ## 4. Edge (*independent* of 2, 3, 5, 6)
 
