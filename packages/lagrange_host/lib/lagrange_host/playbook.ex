@@ -259,13 +259,8 @@ defmodule LagrangeHost.Playbook do
 
   defp edge(parts) do
     "lagrange_edge_parts:\n" <>
-      Enum.map_join(Enum.sort(parts), fn {name, part} ->
-        runtime =
-          part
-          |> Map.take(~w(site handle env exclusive catch_all runtime_routes globals contract)a)
-          |> Map.new(fn {key, value} -> {to_string(key), value} end)
-
-        "  #{name}: #{JSON.encode!(runtime)}\n"
+      Enum.map_join(Enum.sort(LagrangeHost.Edge.runtime(parts)), fn {name, part} ->
+        "  #{name}: #{JSON.encode!(part)}\n"
       end)
   end
 

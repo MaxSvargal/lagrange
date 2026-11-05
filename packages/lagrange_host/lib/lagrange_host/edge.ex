@@ -45,6 +45,20 @@ defmodule LagrangeHost.Edge do
     end)
   end
 
+  @doc """
+  What the platform role renders each part from, as `extensions.yml` holds it: every field but
+  the settings' types, which `check/2` reads on the controller.
+  """
+  @spec runtime(%{String.t() => part()}) :: %{String.t() => %{String.t() => term()}}
+  def runtime(parts) do
+    Map.new(parts, fn {name, part} ->
+      {name,
+       part
+       |> Map.drop([:settings, :required])
+       |> Map.new(fn {key, value} -> {to_string(key), value} end)}
+    end)
+  end
+
   @doc "The package a roles directory belongs to, `<package>/priv/ansible/roles`."
   @spec package(Path.t()) :: String.t()
   def package(dir), do: Path.basename(Path.expand("../../..", dir))

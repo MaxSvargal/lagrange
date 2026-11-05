@@ -21,7 +21,6 @@ lagrange_host_reserved_ports:
   - {port: 3901, claimant: "Garage"}
   - {port: 3902, claimant: "Garage"}
   - {port: 3903, claimant: "Garage"}
-  - {port: 4009, claimant: "the host's ask endpoint"}
   - {port: 5432, claimant: "the platform cluster"}
   - {port: 5433, claimant: "the tenants cluster"}
   - {port: 6432, claimant: "the pooler"}
@@ -100,6 +99,10 @@ lagrange_caddy_env: /etc/caddy/caddy.env
 lagrange_caddy_file: /etc/caddy/Caddyfile
 lagrange_caddy_src: "{{ lagrange_repo_root }}/ops/caddy/Caddyfile"
 lagrange_caddy_sites: /etc/caddy/sites
+# The extensions' edge parts, which `mix lagrange.host.playbook` writes into extensions.yml, and
+# the roles path their templates are found beside (`<package>/priv/ansible`).
+lagrange_edge_parts: {}
+lagrange_edge_roles_path: "{{ lookup('ansible.builtin.config', 'DEFAULT_ROLES_PATH') }}"
 lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
 lagrange_marker_root: /etc

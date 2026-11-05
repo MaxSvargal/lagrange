@@ -1,0 +1,79 @@
+# Managed by Ansible (role platform), from {{ lagrange_edge_row.name }}'s row: the lagrange_hosting edge part.
+{% set edge = lagrange_edge_row.edge.lagrange_hosting %}
+{% set base = edge.base_domain %}
+{% set serving = lagrange_edge_row.serving_path | default('/_lagrange/serving') %}
+# The ask endpoint's one URL reaches both slots' internal endpoints through this loopback site.
+http://127.0.0.1:4009 {
+	bind localhost
+	reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 1 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 1 }} {
+		lb_policy first
+		lb_try_duration 30s
+		lb_try_interval 250ms
+		health_uri {{ serving }}
+		health_interval 1s
+		health_timeout 1s
+	}
+}
+
+# On-demand TLS for every host name, this tenant's own included. The catch-all is the
+# last import, and a runtime route is placed ahead of it.
+https:// {
+	tls {
+		on_demand
+		issuer {{ edge.tls_issuer | default('acme') }}
+	}
+
+	@frame expression {host}.matches("^frames-[0-9a-f]{32}[.]") && {host}.endsWith(".{{ base }}")
+	handle @frame {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 2 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 2 }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ serving }}
+			health_interval 1s
+			health_timeout 1s
+		}
+	}
+
+	@gallery host gallery.{{ base }}
+	handle @gallery {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 4 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 4 }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ serving }}
+			health_interval 1s
+			health_timeout 1s
+		}
+	}
+
+	@admin host admin.{{ base }}
+	handle @admin {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 5 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 5 }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ serving }}
+			health_interval 1s
+			health_timeout 1s
+		}
+	}
+
+	handle_path /_{{ lagrange_edge_row.name }}/assets/* {
+		reverse_proxy 127.0.0.1:9000
+	}
+
+{% for ext in lagrange_edge_row.extensions | default([]) if (lagrange_edge_parts[ext] | default({})).handle is defined %}
+{{ lookup('ansible.builtin.template', (lagrange_edge_roles_path | select('search', '/' ~ ext ~ '/priv/ansible/roles/?$') | first) ~ '/../' ~ lagrange_edge_parts[ext].handle) }}
+{% endfor %}
+	handle {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 0 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 0 }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ serving }}
+			health_interval 1s
+			health_timeout 1s
+		}
+	}
+}

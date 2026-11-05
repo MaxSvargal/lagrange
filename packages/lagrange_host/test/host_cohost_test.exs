@@ -1116,7 +1116,7 @@ defmodule LagrangeHost.HostCohostTest do
       check all(
               {reserved, claimant} <-
                 member_of([
-                  {4009, "the host's ask endpoint"},
+                  {9443, "the backup TLS front"},
                   {5432, "the platform cluster"},
                   {443, "Caddy"}
                 ]),
