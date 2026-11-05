@@ -1,0 +1,27 @@
+status: draft
+level: structure
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-142/S1
+    test: test/lagrange_web/core_only_fixture_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-142/S2
+    test: test/lagrange_web/core_only_fixture_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-143/S1
+    test: test/gates/studio_layer_test.exs
+    app: lagrange_studio
+  - id: platform/FR-143/S2
+    test: test/gates/studio_layer_test.exs
+    app: lagrange_studio
+  - id: admin-console/FR-063/S1
+    test: test/lagrange_engine_admin/agent_pages_fixture_test.exs
+    app: lagrange_engine_admin
+  - id: admin-console/FR-063/S2
+    test: test/lagrange_engine_admin/agent_pages_fixture_test.exs
+    app: lagrange_engine_admin

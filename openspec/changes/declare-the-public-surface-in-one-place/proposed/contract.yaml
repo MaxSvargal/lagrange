@@ -1,0 +1,30 @@
+status: draft
+level: structure
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-144/S1
+    test: test/lagrange/boundary_test.exs
+    app: lagrange_resource
+  - id: platform/FR-144/S2
+    test: test/lagrange/boundary_test.exs
+    app: lagrange_resource
+  - id: platform/FR-144/S3
+    test: test/surface_step_test.exs
+    app: lagrange_ops
+  - id: platform/FR-145/S1
+    test: test/gatehouse/package_surface/classes_test.exs
+    app: gatehouse
+  - id: platform/FR-145/S2
+    test: test/gatehouse/package_surface/classes_test.exs
+    app: gatehouse
+  - id: platform/FR-146/S1
+    test: test/published_entry_points_test.exs
+    app: lagrange_ops
+  - id: platform/FR-146/S2
+    test: test/published_entry_points_test.exs
+    app: lagrange_ops

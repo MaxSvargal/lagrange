@@ -166,6 +166,67 @@ approval of intent stays with a person.
 | `approve-small-work-by-a-standing-rule` | none: deferred; the new text names one standing rule, `plan_approval: auto`, whose audit shape that draft defines |
 | `.gatehouse.exs` | `openspec: [proposed_contract: "proposed/contract.yaml"]` (`verification/FR-1033`) |
 
+## Implementation decisions (tasks 1.1 to 1.3)
+
+- The actor is `Gatehouse.Actor.current/0` and the base is
+  `Gatehouse.Base`, both in the `gatehouse` package, which owns
+  `verification/FR-1003` and may read the OS env. The status check reads
+  a change's former `status:` with `Gatehouse.Base.show/3`, at the commit
+  where HEAD left the base, so a base HEAD shares no commit with finds
+  nothing. There is no second actor or base resolver.
+- `Gatehouse.OpenSpec.Approve.approve/3` is the one approval path. The mix
+  task calls it with `by: :person` and refuses `agent` and `runner`
+  before it; the runner's plan approval (`coding-loop/FR-027`) calls it
+  with `by: {:rule, rule}` and `person:`, and its trailers read
+  `Approved-By: runner`, `Approval-Rule: <rule>`, `Person:`. An agent is
+  refused in both. It carries `@doc false` until a caller outside its
+  package exists (`testing/FR-305`).
+- A change is approved when it is a draft or already approved; an
+  approved one still has its proposed contract moved (a replan). A
+  `draft` with ticked work is not refused: approval is what that finding
+  asks for. Each change is validated alone with `--strict`, the command
+  derived from the `validate:` setting, and its proposed contract must
+  pass `Gatehouse.OpenSpec.ProposedContract`; a failing change is named
+  and left. `--commit` stages the approved change folders whole, so what
+  was validated is what is committed.
+- `--by orchestrator` (task 1.4) is `by: :orchestrator`, and
+  `Gatehouse.OpenSpec.Escalation` reads the escalation list from the
+  change's files only: a patch target or a `tasks.md` line naming a
+  `principles.md`; a patch to `.gatehouse.exs` or `openspec/config.yaml`,
+  or a task line naming `openspec/config.yaml` or a backticked
+  `openspec:` key;
+  `blast_radius: critical`; a proposed contract resource whose module, or
+  whose last segment in backticks, the proposal does not name, and a
+  scenario app the proposal does not name as a word. The design and the
+  proposal are not scanned, since they discuss the principles without
+  editing them. Each test errs toward the person: a task that only reads
+  the principles is still refused. A refused change is named with every
+  reason, after the validity and proposed contract checks. The trailers
+  read `Approved-By: orchestrator`, `Approval-Rule:
+  outside-the-escalation-list` and `Person:` from git config, the person
+  the orchestrator acts for. The runner may not use it.
+- The agent rule of the status check compares each approved change with
+  its status at the fork from the base (`Gatehouse.Base.fork/2`); a base
+  HEAD shares no commit with finds nothing rather than failing every run.
+- No YAML reader of `contract.yaml` existed (the loop and the archive
+  checks match lines), so `Gatehouse.OpenSpec.Contract` is that reader;
+  the proposed contract check uses it, and other readers should move to it.
+- Ids are checked against the change's own deltas, and only full ids
+  `tasks.md` names that those deltas hold must be listed, so a task citing
+  another capability for context adds nothing.
+- The lane drafts were placed by content, not file name: a file holding a
+  whole contract (`status:`, `scenarios:`) became `proposed/contract.yaml`
+  as written, and a file holding only `scenarios:` entries was appended to
+  a copy of the change's `contract.yaml`. Every whole draft for a change
+  that has a `contract.yaml` lists all of its entries.
+- Once the proposed contract check ran over the tree, each proposed
+  contract missing a scenario of its own deltas got that scenario, so
+  approving it moves a whole contract. Where no test file was named, the
+  path follows the requirement's existing entries or, for a new
+  requirement, its subject (`batch_test.exs`, `session_budget_test.exs`,
+  `soft_limit_test.exs`, `priority_test.exs`); the lane that writes the
+  test may move it.
+
 ## Risks / Trade-offs
 
 - **The critical areas lose a person's eyes on the code.** See the trade
@@ -179,6 +240,9 @@ approval of intent stays with a person.
   each call of a tool that is not pre-approved, the trailers that make
   every approval auditable, and the person's review of results; the
   patch states this gap.
+- **This change is a draft with ticked tasks.** Until a person approves
+  it, the status check reports `draft` with work ticked; no agent sets
+  its status.
 
 ## Enforcement
 
