@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: platform
+depends_on: [give-each-loop-role-a-versioned-skill, run-a-change-through-a-coding-loop, start-a-loop-when-a-change-is-approved, review-and-land-a-finished-change, drive-a-loop-from-a-chat-within-limits, deploy-a-stable-base-to-staging, pace-the-loop-to-a-weekly-budget-and-tune-it-live]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
