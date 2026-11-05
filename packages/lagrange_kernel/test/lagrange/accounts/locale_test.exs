@@ -22,6 +22,10 @@ defmodule Lagrange.Accounts.LocaleTest do
       assert is_binary(Locale.label(value)) and Locale.label(value) != "",
              "#{inspect(value)} has no label, so a language picker would show an identifier"
     end
+
+    assert Locale.label(:en) == "English"
+    # "Russian" in Russian
+    assert Locale.label(:ru) == "\u{0420}\u{0443}\u{0441}\u{0441}\u{043A}\u{0438}\u{0439}"
   end
 
   @tag subject: "Lagrange.Accounts/registration-takes-request-language"
