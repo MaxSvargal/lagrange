@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `web-shell/FR-412` — a product words its own tool calls
+### Requirement: `web-shell/FR-418` — a product words its own tool calls
 
 The transcript SHALL draw the sentence the configured transcript host's
 `tool_wording/2` gives for a tool call. When the host gives `nil` or does
@@ -9,16 +9,16 @@ sentence is the call's own description when the call carries one. Otherwise
 it names the tool's kind and the file's base name, never what the file or
 command means in a product's project.
 
-#### Scenario: the host's words win {#web-shell/FR-412/S1}
+#### Scenario: the host's words win {#web-shell/FR-418/S1}
 - **WHEN** a host's `tool_wording/2` answers `"Checked the pricing page"` for a `Read` call
 - **THEN** the transcript row reads "Checked the pricing page"
 
-#### Scenario: a host without the callback gets the harness sentence {#web-shell/FR-412/S2}
+#### Scenario: a host without the callback gets the harness sentence {#web-shell/FR-418/S2}
 - **WHEN** the host does not implement `tool_wording/2` and the transcript draws a `Bash` call of `mix compile` with no description, then a `Read` call of `lib/app_web/router.ex`
 - **THEN** the rows read "Run a command" and "Check router.ex"
 - **AND** neither reads "Check that the app builds" nor "the app's pages list"
 
-#### Scenario: a nil answer falls through {#web-shell/FR-412/S3}
+#### Scenario: a nil answer falls through {#web-shell/FR-418/S3}
 - **WHEN** the host's `tool_wording/2` answers `nil` for a `Bash` call whose input carries the description "List the files"
 - **THEN** the row reads "List the files"
 

@@ -321,7 +321,7 @@ order in tasks.md follows it, with `written_here` first because D1 uses it.
       yet.
   - The act declares it with `expect: :event`. The runner then waits for
     the telemetry message and the count change, under a bound that covers
-    the debounce (`verification/FR-906/S6`).
+    the debounce (`verification/FR-1019/S6`).
   - axonn's adoption task adds `expect: :event` to its editor acts.
 - **Console budget (class 7).**
   - The kit's `js_logger:` module counts error-level console messages and
@@ -354,7 +354,7 @@ order in tasks.md follows it, with `written_here` first because D1 uses it.
   act. It checks each with the same `visible=true` locator that
   `assert_has` uses: one `PhoenixTest.Playwright` locator count per
   selector, at timeout 0.
-- A selector that is visible fails, as `verification/FR-907` describes.
+- A selector that is visible fails, as `verification/FR-1020` describes.
 - `stays:` is the escape hatch. It asserts visibility after the act and
   skips the pre-check.
 
@@ -491,7 +491,7 @@ interferes with, that work.
 | 4 unscoped global reads | decide_test, run_history | Confirms D2 and FR-913's exemptions. axonn's `own_run_ids` stays app-side because it is engine-specific. |
 | 5 wall-clock deadlines | stage_continuation, conformance timing | Confirms FR-048. Adds net-of-baseline (FR-048/S6). |
 | 6 node-global allowances | auth throttle per client IP | Adds FR-918 (per-context client address). |
-| 7 host starvation | WebGL on SwiftShader, hook push loop | Adds FR-908 (console budget, reduced motion). |
+| 7 host starvation | WebGL on SwiftShader, hook push loop | Adds FR-1021 (console budget, reduced motion). |
 | 8 tooling | retry filters, per-iteration cleanup, `MatchError` | Rebase onto the fixes. Updates the D3 reuse record and D8. |
 | 9 missing sync point | lease tick race | D10 guidance. |
 | 10 unreproduced | six tests, several in one lane | Data only. Adds the burst rule to FR-916 (S5). |
@@ -529,7 +529,7 @@ interferes with, that work.
 | FR-911 reset row | `source_rules` / `check_tests` row with `async_only`, counted against `hygiene_node_reset`. |
 | FR-911 shared-sandbox and DDL row | Same, counted against `hygiene_shared_takeover`. |
 | FR-918 client address | Kit default on every context it opens. |
-| verification/FR-908 | Journey runner and ack helper, plus the kit's `js_logger:`. |
+| verification/FR-1021 | Journey runner and ack helper, plus the kit's `js_logger:`. |
 | FR-912 scoped count | Kit function. |
 | FR-913 count row | `source_rules` row, counted against `hygiene_unscoped_count`. |
 | FR-914 start row | `source_rules` row, counted against `hygiene_unsupervised_start`. |
@@ -538,8 +538,8 @@ interferes with, that work.
 | FR-917 repeat | `package_repeat` / `product_repeat`. |
 | FR-076 (modified) | FairEngine drain-time clause and the kits' scoped staging. |
 | FR-048 (modified) | `source_rules` row with the `:perf` tag exemption, plus the `:perf` tier. |
-| verification/FR-906 | Journey runner, plus the public helper. |
-| verification/FR-907 | Journey runner, at runtime. |
+| verification/FR-1019 | Journey runner, plus the public helper. |
+| verification/FR-1020 | Journey runner, at runtime. |
 
 ## Risks / Trade-offs
 

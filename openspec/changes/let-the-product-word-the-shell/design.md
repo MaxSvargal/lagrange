@@ -39,7 +39,7 @@ Reelsberry uses none of these.
 
 **Goals:**
 - After stage 2, the kit holds no Axonn word, and a product that supplies
-  nothing gets a shell with generic words (`web-shell/FR-412` to
+  nothing gets a shell with generic words (`web-shell/FR-418` to
   `FR-416`).
 - Axonn never sees a broken head: stage 1 changes nothing for it, and the
   stage 2 pin bump rewrites its event and header names by upgrader.
@@ -135,7 +135,7 @@ Reelsberry uses none of these.
    (`model-access/FR-059`). What is left:
    - In stage 2, the upgrader moves each product's `health_uri` and tests
      to `/_lagrange/serving`. The edge route in `caddy_client.ex` checks
-     that path too (`deployment/FR-221`). This is safe once the product's
+     that path too (`deployment/FR-234`). This is safe once the product's
      live release answers the new path, which every pin since
      `standardize-the-product-connection` (2026-11-02) does. A rollback
      to the stage 1 pin answers both.
@@ -158,7 +158,7 @@ Reelsberry uses none of these.
 - The catalogue clause is held by the `FR-416/S3` test. The existing
   catalogue gate (`Ops.Gates.Runs.catalogues/1`) fails a `.pot` left
   stale after the msgids leave.
-- `FR-412` to `FR-415` and `FR-549` are held by the scenario tests in
+- `FR-413` to `FR-415`, `FR-418` and `FR-551` are held by the scenario tests in
   contract.yaml.
 
 **Reuse record.**
