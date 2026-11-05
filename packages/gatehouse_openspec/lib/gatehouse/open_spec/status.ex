@@ -21,7 +21,6 @@ defmodule Gatehouse.OpenSpec.Status do
   alias Gatehouse.Finding
   alias Gatehouse.OpenSpec.{ArchiveIndex, Metadata, Roadmap, Tree}
 
-  @task_line ~r/^\s*- \[(?<box>[ xX])\]/
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
   @impl true
@@ -180,27 +179,13 @@ defmodule Gatehouse.OpenSpec.Status do
 
   defp strip_marker(text), do: String.replace(text, @operator, "")
 
-  defp tasks(nil), do: []
-
   defp tasks(body) do
-    body
-    |> String.split("\n")
-    |> Enum.reduce([], fn line, acc ->
-      case {Regex.named_captures(@task_line, line), acc} do
-        {%{"box" => box}, _} ->
-          text = line |> String.replace(~r/^\s*- \[[ xX]\]\s*/, "") |> String.trim()
-          [%{ticked?: String.downcase(box) == "x", text: text} | acc]
-
-        {nil, [task | rest]} ->
-          if String.match?(line, ~r/^\s+\S/),
-            do: [%{task | text: task.text <> " " <> String.trim(line)} | rest],
-            else: acc
-
-        {nil, []} ->
-          acc
-      end
-    end)
-    |> Enum.reverse()
+    for %{box: box} = task <- Gatehouse.OpenSpec.Tasks.parse(body), box != :in_progress do
+      %{
+        ticked?: box == :ticked,
+        text: Enum.join(Enum.reject([task.id, task.text], &(&1 in [nil, ""])), " ")
+      }
+    end
   end
 
   @doc "Each change of `tree` with its status, ticked flag and verdict."
@@ -224,16 +209,7 @@ defmodule Gatehouse.OpenSpec.Status do
 
   defp ticked?(nil), do: false
 
-  defp ticked?(body) do
-    body
-    |> String.split("\n")
-    |> Enum.any?(fn line ->
-      case Regex.named_captures(@task_line, line) do
-        %{"box" => box} -> String.downcase(box) == "x"
-        nil -> false
-      end
-    end)
-  end
+  defp ticked?(body), do: Enum.any?(Gatehouse.OpenSpec.Tasks.parse(body), &(&1.box == :ticked))
 
   @doc """
   `:missing` when the field is absent, `:off_vocabulary` when it is a word

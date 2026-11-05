@@ -1,0 +1,109 @@
+defmodule Lagrange.Loop.Preflight do
+  @moduledoc """
+  The checks before a change's first coder turn (`coding-loop/FR-021`):
+  each change validates strictly, the base ref exists, the tools the
+  settings name are on `PATH`, the coder's environment holds no variable
+  `forbidden_env` matches (named, never its value), the loop's database
+  answers, and the finish gate passes on the base head in a scratch
+  worktree. Each failed check is one reason.
+
+  Options replace a check for a test: `:validate` (`fn root, change ->
+  :ok | {:error, text} end`), `:database` (`fn -> :ok | {:error, text}
+  end`), `:finish` (`fn dir -> check end`) and `:prepare` (default true).
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Git, Prompt, Worktree}
+
+  @doc "The reasons to refuse the start, empty when it may go on."
+  @spec run(map(), keyword()) :: [String.t()]
+  def run(start, opts \\ []) do
+    validate = Keyword.get(opts, :validate, &validate/2)
+    database = Keyword.get(opts, :database, &database/0)
+    base? = Git.commit(start.root, start.base) != nil
+
+    List.flatten([
+      Enum.flat_map(start.changes, &error(validate.(start.root, &1))),
+      if(base?, do: [], else: ["the base ref #{start.base} is missing"]),
+      for(
+        tool <- start.config[:tools],
+        !System.find_executable(to_string(tool)),
+        do: "the tool #{tool} loop: [tools:] names is not on PATH"
+      ),
+      forbidden(start.env, start.config[:forbidden_env]),
+      error(database.()),
+      if(base?, do: red_base(start, opts), else: [])
+    ])
+  end
+
+  defp error(:ok), do: []
+  defp error({:error, text}), do: [text]
+
+  defp validate(root, change) do
+    case System.find_executable("openspec") do
+      nil ->
+        {:error, "openspec is not on PATH, so #{change} cannot be validated"}
+
+      exe ->
+        case System.cmd(exe, ["validate", change, "--strict"], cd: root, stderr_to_stdout: true) do
+          {_, 0} -> :ok
+          {out, _} -> {:error, "#{change} fails openspec validate --strict:\n#{String.trim(out)}"}
+        end
+    end
+  end
+
+  defp database do
+    case Lagrange.Loop.Store.Loop |> Ash.Query.limit(1) |> Ash.read() do
+      {:ok, _} -> :ok
+      {:error, e} -> {:error, "the loop's database is unreachable: #{Exception.message(e)}"}
+    end
+  rescue
+    e -> {:error, "the loop's database is unreachable: #{Exception.message(e)}"}
+  catch
+    :exit, reason -> {:error, "the loop's database is unreachable: #{inspect(reason)}"}
+  end
+
+  @doc "The variables of `env` a `forbidden_env` pattern (`*` matches any run) matches, one reason each."
+  @spec forbidden(map(), [String.t()]) :: [String.t()]
+  def forbidden(env, patterns) do
+    for {name, _value} <- Enum.sort(env),
+        pattern <- patterns,
+        matches?(name, pattern),
+        uniq: true,
+        do:
+          "the environment holds #{name}, which forbidden_env #{inspect(pattern)} forbids in the coder's environment"
+  end
+
+  defp matches?(name, pattern) do
+    regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"
+    Regex.match?(Regex.compile!(regex), name)
+  end
+
+  defp red_base(start, opts) do
+    finish = Keyword.fetch!(opts, :finish)
+    dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
+    Git.run!(start.root, ["worktree", "add", "-q", "--detach", dir, start.base])
+
+    try do
+      prepared = if Keyword.get(opts, :prepare, true), do: Worktree.prepare(dir), else: :ok
+
+      case {prepared, finish.(dir)} do
+        {{:error, reason}, _} ->
+          [
+            "the base #{start.base} could not be prepared for the finish gate: #{inspect(reason, limit: 5)}"
+          ]
+
+        {:ok, %{passed: true}} ->
+          []
+
+        {:ok, check} ->
+          [
+            "the base #{start.base} is red: the finish gate #{start.config[:finish_gate]} fails before any task, so no coder repairs what it did not break\n" <>
+              Prompt.findings("Findings", check.findings)
+          ]
+      end
+    after
+      Git.run(start.root, ["worktree", "remove", "--force", dir])
+    end
+  end
+end

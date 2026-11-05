@@ -174,7 +174,9 @@ defmodule Lagrange.ModelAccess.Cli.Args do
       case `HOME` ever points somewhere populated.
     * `--setting-sources ""` -- loads no user, project or local settings. The
       empty value must reach `execve` as a real empty argument; through a
-      word-splitting shell the next flag is consumed as its value.
+      word-splitting shell the next flag is consumed as its value. A caller
+      that runs in a product's checkout passes `:setting_sources` (such as
+      `"project"`) to load that checkout's settings and hooks.
     * `--tools` -- the built-in tool set. Defaults to `"default"` (all
       built-ins); a role that knows what it needs passes `:tools`.
     * `--disallowedTools` -- `:disallowed_tools`, built-ins taken out of the
@@ -205,7 +207,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
       "--mcp-config",
       mcp_config(opts),
       "--setting-sources",
-      "",
+      Keyword.get(opts, :setting_sources, ""),
       "--tools",
       tools
     ] ++

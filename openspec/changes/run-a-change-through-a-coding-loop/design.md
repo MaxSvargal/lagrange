@@ -27,10 +27,12 @@ and its OpenSpec change under the engine, and moves the four grading rules
   (2026-11-05): "one session per task is wrong and wasteful"; batch
   tasks by blast radius so batches do not overlap, and let one agent do
   several tasks, even from several changes, when that is sensible. The
-  evidence is the measured cost of a fresh session: in the 21-lane manual
-  run of 2026-11-05 every session read 75 to 100 KB of rules (about 20 to
-  25 thousand tokens) and spent a median of about 7 minutes before its
-  first edit (measured 2026-11-05 over that run's transcripts). The cached
+  evidence is the measured cost of a fresh session: over the 40 lane
+  sessions of 2026-11-05 that made an edit, a session's context grew by a
+  median of about 98 thousand tokens past the shared prefix before its
+  first edit, about 11 KB of it rules read through tool calls, and took a
+  median of 11 minutes to get there (MEASURED 2026-11-06,
+  `docs/agents/measurements.md`). The cached
   prefix (system prompt, tools, `CLAUDE.md`) is shared across fresh
   sessions, but the rules, skills and code a session reads through tool
   calls are not: they sit after the prompt, which differs per task, so
@@ -70,10 +72,10 @@ and its OpenSpec change under the engine, and moves the four grading rules
   pinned model's window less its output reserve, naming both figures,
   so a product on a smaller window sets a smaller budget instead of
   meeting the harness's own compaction mid-task. With a ramp-up of about
-  25000 tokens (the same measurement) and tasks capped at a quarter of the
+  98000 tokens (the same measurement) and tasks capped at a quarter of the
   budget by the planner (`coding-loop/FR-017`), a session holds the
-  ramp-up and at least three full-size tasks, and more of the usual
-  smaller ones; `batch_tasks: 6` caps the count so a wrong turn carried
+  ramp-up and two full-size tasks, and more of the usual smaller ones;
+  `batch_tasks: 6` caps the count so a wrong turn carried
   forward stays bounded even when tasks are tiny. Both are guesses the
   figures of `coding-loop/FR-034` test.
 - **Everyone knows the budget.** The planner writes `{tokens: N}` on each

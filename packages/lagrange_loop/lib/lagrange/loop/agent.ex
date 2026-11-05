@@ -1,0 +1,37 @@
+defmodule Lagrange.Loop.Agent do
+  @moduledoc """
+  The coder's session, one turn at a time (`coding-loop/FR-007`). The loop
+  runs `Lagrange.Loop.Agent.Cli`, the agent CLI in the worktree; a test
+  runs a scripted agent in its place.
+
+  A request holds the prompt, the fixed system prompt and settings layer,
+  the worktree, the model entry, the session to resume (`nil` for a new
+  one), the closing note's schema and `on_call`, a function called with
+  each model call's context that answers `:halt` to stop the session at
+  the hard limit (`coding-loop/FR-053`).
+  """
+  @moduledoc tier: :extension
+
+  @type request :: %{
+          prompt: String.t(),
+          system: String.t(),
+          settings: String.t(),
+          cwd: Path.t(),
+          model: keyword(),
+          resume: String.t() | nil,
+          schema: map(),
+          env: [{String.t(), String.t()}],
+          on_call: (non_neg_integer() -> :cont | :halt)
+        }
+
+  @type turn :: %{
+          session_id: String.t(),
+          text: String.t(),
+          note: map() | nil,
+          events: [map()],
+          wall_ms: non_neg_integer(),
+          halted: boolean()
+        }
+
+  @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
+end
