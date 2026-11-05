@@ -7,28 +7,28 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1053/S1
+  - id: testing/FR-1063/S1
     test: test/canary_cache_test.exs
     app: lagrange_ops
-  - id: testing/FR-1053/S2
+  - id: testing/FR-1063/S2
     test: test/canary_cache_test.exs
     app: lagrange_ops
-  - id: testing/FR-1054/S1
+  - id: testing/FR-1064/S1
     test: test/canary_removed_package_test.exs
     app: lagrange_ops
-  - id: testing/FR-1054/S2
+  - id: testing/FR-1064/S2
     test: test/canary_removed_package_test.exs
     app: lagrange_ops
-  - id: testing/FR-1055/S1
+  - id: testing/FR-1065/S1
     test: test/canary_test.exs
     app: lagrange_ops
-  - id: testing/FR-1056/S1
+  - id: testing/FR-1066/S1
     test: test/canary_test.exs
     app: lagrange_ops
-  - id: testing/FR-1056/S2
+  - id: testing/FR-1066/S2
     test: test/canary_test.exs
     app: lagrange_ops
-  - id: testing/FR-1056/S3
+  - id: testing/FR-1066/S3
     test: test/canary_test.exs
     app: lagrange_ops
   - id: testing/FR-1057/S1

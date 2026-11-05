@@ -22,7 +22,7 @@ scenarios:
   - id: platform/FR-128/S2
     test: test/lagrange/platform/invariant_sink_boot_check_test.exs
     app: lagrange_kernel
-  - id: platform/FR-214/S1
+  - id: platform/FR-219/S1
     test: test/lagrange/resource/invariants_reconcile_test.exs
     app: lagrange_resource
   - id: testing/FR-1050/S1

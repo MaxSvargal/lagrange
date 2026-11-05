@@ -1,50 +1,50 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1053` - a canary result is reused only for the range it measured
+### Requirement: `testing/FR-1063` - a canary result is reused only for the range it measured
 
 The `canary` step's recorded outcome SHALL be reused only when the
 pushed range's base commit, its head commit and every canary product's
 fetched head are the ones the outcome was recorded for. A change in any
 of them SHALL run the step again.
 
-#### Scenario: the base moved {#testing/FR-1053/S1}
+#### Scenario: the base moved {#testing/FR-1063/S1}
 - **GIVEN** a recorded `canary` pass for base B1, head H and product heads P
 - **WHEN** `origin/main` moves so the range's base is B2, with H and P unchanged, and `mix prepush` runs
 - **THEN** the `canary` step runs again and its outcome is recorded for B2
 
-#### Scenario: nothing moved {#testing/FR-1053/S2}
+#### Scenario: nothing moved {#testing/FR-1063/S2}
 - **GIVEN** the recorded pass of S1
 - **WHEN** `mix prepush` runs with base B1, head H and product heads P
 - **THEN** the step's recorded pass is reused and no product is fetched
 
-### Requirement: `testing/FR-1054` - the canary reads a product's own Mix projects
+### Requirement: `testing/FR-1064` - the canary reads a product's own Mix projects
 
 The removed-package check SHALL read a product's root `mix.exs` and, when
 the root project declares `apps_path`, each `<apps_path>/*/mix.exs`, and
 no other `mix.exs` file. It SHALL NOT select or skip files by the names
 of the directories that hold them.
 
-#### Scenario: an umbrella app whose name starts with test {#testing/FR-1054/S1}
+#### Scenario: an umbrella app whose name starts with test {#testing/FR-1064/S1}
 - **GIVEN** a canary product with `apps_path: "apps"` whose `apps/testkit/mix.exs` lists a package the pushed range removes
 - **WHEN** the pre-push to main runs
 - **THEN** the push is refused naming `apps/testkit/mix.exs` and its line
 
-#### Scenario: a fixture project is not the product {#testing/FR-1054/S2}
+#### Scenario: a fixture project is not the product {#testing/FR-1064/S2}
 - **GIVEN** a canary product whose only mention of a removed package is in `fixtures/old/mix.exs`, outside its root project and its `apps_path`
 - **WHEN** the pre-push to main runs
 - **THEN** the check passes and names the package as unused by every product
 
-### Requirement: `testing/FR-1055` - one gate run fetches each product once
+### Requirement: `testing/FR-1065` - one gate run fetches each product once
 
 Within one gate run, the removed-package check and the canary build SHALL
 read the same fetched checkout of each canary product, fetched once.
 
-#### Scenario: a push that removes a package {#testing/FR-1055/S1}
+#### Scenario: a push that removes a package {#testing/FR-1065/S1}
 - **GIVEN** a pushed range that removes a package no product names, and two canary products
 - **WHEN** `mix prepush` runs the `canary` step with the build on
 - **THEN** each product's remote is fetched exactly once
 
-### Requirement: `testing/FR-1056` - a package changed when the range touches a file it ships
+### Requirement: `testing/FR-1066` - a package changed when the range touches a file it ships
 
 For the Breaking report of `testing/FR-1044`, a package SHALL count as
 changed when the pushed range touches a file it ships: a path its
@@ -52,17 +52,17 @@ changed when the pushed range touches a file it ships: a path its
 otherwise its `lib/`, `priv/`, `config/` or `mix.exs`. A range touching
 only its tests or docs SHALL NOT count.
 
-#### Scenario: a config change {#testing/FR-1056/S1}
+#### Scenario: a config change {#testing/FR-1066/S1}
 - **GIVEN** a pushed range that changes only `packages/p/config/config.exs`, no Breaking line in `packages/p/CHANGELOG.md`, and a failing canary product
 - **WHEN** the canary runs
 - **THEN** its report names `p` as missing a Breaking entry
 
-#### Scenario: a declared asset {#testing/FR-1056/S2}
+#### Scenario: a declared asset {#testing/FR-1066/S2}
 - **GIVEN** a package whose `mix.exs` lists `assets` under `package: [files:]`, and a range that changes only `assets/app.css` in it, with a failing canary product
 - **WHEN** the canary runs
 - **THEN** its report names the package as missing a Breaking entry
 
-#### Scenario: tests only {#testing/FR-1056/S3}
+#### Scenario: tests only {#testing/FR-1066/S3}
 - **GIVEN** a range that changes only `packages/p/test/p_test.exs`, and a failing canary product
 - **WHEN** the canary runs
 - **THEN** its report names no missing entry for `p`

@@ -13,10 +13,10 @@ scenarios:
   - id: testing/FR-1051/S2
     test: test/gatehouse/gates_budget_test.exs
     app: gatehouse
-  - id: testing/FR-1052/S1
+  - id: testing/FR-1062/S1
     test: test/gatehouse/quiet_output_test.exs
     app: gatehouse
-  - id: testing/FR-1052/S2
+  - id: testing/FR-1062/S2
     test: test/gatehouse/quiet_output_test.exs
     app: gatehouse
   - id: testing/FR-1031/S1
