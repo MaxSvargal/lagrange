@@ -22,8 +22,8 @@
 
 ## 3. Text
 
-- [ ] 3.1 {operator: apply `principle-x.patch` under the amendment procedure} The amendment record and its Sync Impact Report are in `design.md`. The patch is already applied to `principles.md`; the operator ticks this task.
-- [ ] 3.3 {operator: apply `principle-x-roles.patch` under the amendment procedure} It brings Principle X's roles paragraph in line with SCR-001; apply it after `principle-x.patch`. The record is the second amendment in `design.md`.
+- [x] 3.1 {operator: apply `principle-x.patch` under the amendment procedure} The amendment record and its Sync Impact Report are in `design.md`. The patch is already applied to `principles.md`; the operator ticks this task.
+- [x] 3.3 {operator: apply `principle-x-roles.patch` under the amendment procedure} It brings Principle X's roles paragraph in line with SCR-001; apply it after `principle-x.patch`. The record is the second amendment in `design.md`.
 - [ ] 3.2 Update `openspec/config.yaml` (archive belongs to the runner after its finish checks, or a person), `docs/agents/triage-labels.md` (`ready-for-agent` is `status: approved`; `ready-for-human` names an open ask), `docs/agents/conventions.md` (no `autonomy:`), `packages/gatehouse_openspec/priv/openspec/templates/scr.md` ("Behavior change?" says who decides under Principle X) and the other rows of the Sync Impact Report; verify with `rg -n "autonomy|human-authored|human act" openspec/config.yaml docs/agents`.
 
 ## 4. Gates
