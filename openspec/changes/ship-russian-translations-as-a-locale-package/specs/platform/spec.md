@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: `platform/FR-210` - a product adds a language by a locale package
+
+Every Lagrange Gettext backend SHALL, for a message its own catalogue
+does not translate in the current locale, return the translation of the
+first locale backend in `config :lagrange_web_kit, locales:` that holds
+one, keyed by the Lagrange package, the domain, the context and the
+msgid, and otherwise its msgid. Lagrange SHALL hold no catalogue for a
+locale other than its `.pot` templates.
+
+#### Scenario: a product with the locale package reads Russian {#platform/FR-210/S1}
+- **GIVEN** a product depending on `lagrange_locale_ru` and listing its backend under `locales:`
+- **WHEN** a person whose locale is `ru` receives the password reset mail and opens the sign-in page
+- **THEN** the mail and the page are in Russian, from the locale package's catalogues
+
+#### Scenario: a product without it reads English {#platform/FR-210/S2}
+- **WHEN** a product lists no locale backend and a person's locale is `ru`
+- **THEN** every Lagrange string renders as its English msgid, and nothing fails
+
+#### Scenario: a missing message falls back per message {#platform/FR-210/S3}
+- **WHEN** the locale package lacks one msgid a newer Lagrange added
+- **THEN** that message renders in English and every other message in Russian
+
+### Requirement: `platform/FR-211` - a locale package is checked against Lagrange's templates
+
+A locale package SHALL declare the Lagrange version range it translates,
+and its check SHALL compare its catalogues with the `.pot` templates that
+version of each Lagrange package ships, failing on an obsolete msgid and
+reporting each untranslated one with its count.
+
+#### Scenario: a new Lagrange msgid is reported {#platform/FR-211/S1}
+- **WHEN** the locale package is checked against a Lagrange version that added two msgids to `lagrange_kernel`'s `mail.pot`
+- **THEN** the check reports the two msgids as untranslated, and passes
+
+#### Scenario: a removed msgid fails {#platform/FR-211/S2}
+- **WHEN** its catalogue holds a msgid no template of that version holds
+- **THEN** the check fails naming the msgid and its catalogue
