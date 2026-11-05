@@ -117,9 +117,8 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-155` to `FR-157`.
-- `gates` (created by `share-the-machine-between-heavy-runs-and-agents`
-  or `split-the-testing-capability`, whichever archives first): adds
-  `gates/FR-003`.
+- `gates` (created by `split-the-testing-capability`, or by this change
+  if it archives first): adds `gates/FR-003`.
 - `verification`: adds `verification/FR-1113`.
 
 ## Impact

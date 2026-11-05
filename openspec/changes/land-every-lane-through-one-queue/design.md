@@ -16,7 +16,7 @@ Related changes, and what each leaves to this one:
   pass ledger; this change requires that place to be the common git
   directory (`gates/FR-003`).
 - `share-the-machine-between-heavy-runs-and-agents` adds the `landing`
-  class to the heavy-run queue (`gates/FR-002`), so a lander's finish
+  class to the heavy-run queue (`testing/FR-935`), so a lander's finish
   gate is served before lanes' runs.
 - `start-and-hand-back-a-lane-by-command` adds the lane report
   (`coding-loop/FR-153`); a returned entry's findings are written there.
@@ -61,7 +61,7 @@ lock's `heartbeat` after each step so `status` can show what it is doing.
 
 `Gatehouse.OpenSpec.Land` implements the six steps of `landing.md` as
 functions over git and mix, in that order: archive (when D4 says so),
-rebase, `mix gatehouse.handback`, `mix prepush` inside a `landing` slot,
+rebase, `mix gatehouse.handback`, `mix prepush` holding the heavy-run lock as a `landing` waiter,
 the ancestry check and `merge --no-ff`, the tree check, the review note.
 `landing.md` keeps the steps as text for a person landing by hand and
 names `mix gatehouse.land` as the normal route. The runner's
