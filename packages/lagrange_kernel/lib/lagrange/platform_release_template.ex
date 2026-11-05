@@ -7,6 +7,10 @@ defmodule Lagrange.Platform.Release.Template do
   the triple from `build/3` to `LagrangeTestKit.Database.mix_build/3` as its
   `:build`. The build runs in this package, under its test repo, so it hands that repo the
   role the running suite connects as (`testing/FR-921`).
+
+  The build compiles into `_build/template`, apart from the package's `_build/test`, where
+  another compile, such as a `--force` one, removes beams the build is still loading.
+  Template builds hold the kit's role lock, so one writes it at a time.
   """
 
   @package Path.expand("../..", __DIR__)
@@ -38,7 +42,11 @@ defmodule Lagrange.Platform.Release.Template do
 
     {@package,
      ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
-     [{"MIX_DEPS_PATH", deps}, {"LAGRANGE_TEST_DB_USER", role}]}
+     [
+       {"MIX_DEPS_PATH", deps},
+       {"MIX_BUILD_PATH", Path.join(@package, "_build/template")},
+       {"LAGRANGE_TEST_DB_USER", role}
+     ]}
   end
 
   defp unique_versions!(dirs) do

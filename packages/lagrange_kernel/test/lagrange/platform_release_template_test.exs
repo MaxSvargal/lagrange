@@ -106,6 +106,14 @@ defmodule Lagrange.Platform.Release.TemplateTest do
         _ -> []
       end)
 
+  @tag subject: "Lagrange.Platform.Release.Template.build/2/own-build-path"
+  test "the build compiles into a build path of its own, not the package's shared one" do
+    {dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
+
+    assert {"MIX_BUILD_PATH", build} = List.keyfind(env, "MIX_BUILD_PATH", 0)
+    refute Path.expand(build) in [Path.join(dir, "_build/test"), Mix.Project.build_path()]
+  end
+
   @tag subject: "Lagrange.Platform.Release.Template.build/2/migrates-every-tenant-table"
   test "a product-style path list still migrates every tenant table the build's config declares" do
     {_dir, args, _env} = Template.build(product_paths(), Mix.Project.deps_path())
