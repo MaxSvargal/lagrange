@@ -32,14 +32,19 @@ defmodule Lagrange.Engine.Flow.Signals do
     })
   end
 
-  @doc "Writes the signal for `run_id` as the platform, and wakes a waiting run's check."
+  @doc """
+  Writes the signal for `run_id` as the platform, and wakes a waiting run's
+  check. Whether the run is over is decided under the run's lock, in the
+  transaction that would write the signal: a run found over answers
+  `{:error, {:run_finished, state}}` and takes nothing (`engine/FR-572`).
+  """
   @spec deliver(String.t(), atom() | String.t(), map()) :: :ok | {:error, term()}
   def deliver(run_id, name, payload) do
     [Run, RunEvent, Stage]
     |> Events.transact(fn ->
       case locked(run_id) do
         {:ok, %Run{state: state}} when state in [:completed, :failed, :cancelled, :expired] ->
-          {:ok, :over}
+          {:error, {:run_finished, state}}
 
         {:ok, run} ->
           Engine.emit_run_event!(

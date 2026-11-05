@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.signal/4` answers `{:error, {:run_finished, state}}` for a run it finds over under the run's lock, in place of `:ok`, and `Lagrange.Engine.Port.AgentRuns.signal/4` refuses it with `%Refused{reason: :run_finished, detail: state}` also when the run ended between its read and the lock (`engine/FR-572`).
 - A flow run whose person left fails without undoing its finished steps, and its failure detail names those with a compensation under `"compensation_pending"`. `Lagrange.Engine.compensate_run/2` runs them once as a member of the run's tenant whom the run's policies permit, and answers the detail with the results under `"compensated"` and `"compensation_failed"` (`engine/FR-571`).
 - A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).
 - A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).

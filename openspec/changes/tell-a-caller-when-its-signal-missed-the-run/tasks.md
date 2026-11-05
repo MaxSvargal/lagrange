@@ -1,6 +1,10 @@
 ## 1. Signal
 
-- [ ] 1.1 Write `signal_race_test.exs` first, with a seam that completes the run between the facade's read and the engine's lock. S1 is red on `main` (the call answers `:ok`). Then make `Flow.Signals.deliver/3` answer `{:error, {:run_finished, state}}` under the lock and map it in `Refused.from/1`. Verify `engine/FR-572/S1` and `S2`. Oracle: widening only the facade's pre-check, for example re-reading the run after the engine call, still passes S1 sometimes and fails it under the seam, because the read is outside the lock.
+- [x] 1.1 Write `signal_race_test.exs` first, with a seam that completes the run between the facade's read and the engine's lock. S1 is red on `main` (the call answers `:ok`). Then make `Flow.Signals.deliver/3` answer `{:error, {:run_finished, state}}` under the lock and map it in `Refused.from/1`. Verify `engine/FR-572/S1` and `S2`. Oracle: widening only the facade's pre-check, for example re-reading the run after the engine call, still passes S1 sometimes and fails it under the seam, because the read is outside the lock.
+  Fault-injection: `Flow.Signals.deliver/3` answers `{:ok, :over}` for a terminal run again (the code on `main`).
+  Caught-by: `packages/lagrange_engine/test/lagrange/engine/port/signal_race_test.exs:43` (S1 gets `:ok`).
+  Fault-injection: `Refused.from/1` loses its `{:run_finished, state}` clause.
+  Caught-by: `packages/lagrange_engine/test/lagrange/engine/port/signal_race_test.exs:43` (detail is the tuple, not `:completed`).
 
 ## 2. Upgrade
 

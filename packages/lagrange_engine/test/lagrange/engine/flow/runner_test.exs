@@ -70,7 +70,7 @@ defmodule Lagrange.Engine.Flow.RunnerTest do
     assert field(received, "payload") == %{"answer" => "yes"}
     assert done.run.state == :completed
 
-    assert :ok ==
+    assert {:error, {:run_finished, :completed}} ==
              Lagrange.Engine.signal(done.run.id, :answered, %{"answer" => "late"}, scope: scope)
 
     after_end = Test.resume(done)
