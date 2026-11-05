@@ -2,6 +2,8 @@ defmodule Lagrange.Engine.Flow.PinnedSettingsTest do
   @moduledoc "`engine/FR-553`: a run keeps the settings it was admitted with."
   # protects: engine/FR-553/S1 - a run paused before a settings edit takes the
   # branch its pinned settings pick; a run admitted after takes the new one.
+  # protects: engine/FR-553/S2 - status answers the pinned values and their
+  # version after a later write.
   use Lagrange.Engine.Test.DataCase, async: true
 
   alias Lagrange.Engine.Test
@@ -46,5 +48,21 @@ defmodule Lagrange.Engine.Flow.PinnedSettingsTest do
     report = Test.run(Approval, %{"topic" => "a chair"}, scope: scope)
     assert report.run.settings_version == nil
     assert report.run.settings == %{"threshold" => "0", "route" => "single"}
+  end
+
+  @tag scenario: "engine/FR-553/S2"
+  test "the run shows which settings it ran with", %{tenant: tenant} do
+    {_manager, scope} = Given.actor(:member, tenant)
+
+    for route <- [:two_level, :two_level, :single],
+        do: write(%{route: route, threshold: 10}, scope)
+
+    report = Test.run(Approval, %{"topic" => "a lamp"}, scope: scope)
+    write(%{route: :two_level}, scope)
+
+    assert {:ok, status} = Lagrange.Engine.Flow.status(report.run.id, scope: scope)
+    assert status.settings_version == 3
+    assert %{route: :single, threshold: threshold} = status.settings
+    assert Decimal.equal?(threshold, 10)
   end
 end

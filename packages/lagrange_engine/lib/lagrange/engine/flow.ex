@@ -15,6 +15,8 @@ defmodule Lagrange.Engine.Flow do
       ]
     ]
 
+  alias Lagrange.Engine.Flow.Settings
+
   @doc """
   A flow run's state and its steps, oldest first, read under the caller's
   `scope:` (`engine/FR-555`). Each step names who acted, the run's stored
@@ -24,7 +26,9 @@ defmodule Lagrange.Engine.Flow do
   In flow words (`engine/FR-563`): `step` is the step the run is on,
   `finished` the names of the steps it finished in order, `asks` its open
   asks as `%{step:, gate_id:, kind:}`, and `outcome` its terminal state, or
-  `nil` while it runs.
+  `nil` while it runs. `settings` and `settings_version` are the settings
+  the run pinned at admission, cast through the flow's schema, and the row
+  version they came from, `nil` for code defaults (`engine/FR-553`).
   """
   @terminal [:completed, :failed, :cancelled, :expired]
 
@@ -41,7 +45,9 @@ defmodule Lagrange.Engine.Flow do
          finished: for(%{finished_at: %DateTime{}} = stage <- stages, do: stage.role),
          asks: asks(gates, stages),
          outcome: if(run.state in @terminal, do: run.state),
-         steps: Enum.map(stages, &step/1)
+         steps: Enum.map(stages, &step/1),
+         settings: Settings.load(Lagrange.Engine.Pipelines.for_run(run), run.settings),
+         settings_version: run.settings_version
        }}
     end
   end

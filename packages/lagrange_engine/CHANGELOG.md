@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Flow.status/2` answers `settings`, the run's pinned settings cast through its flow's schema, and `settings_version`, the row version they came from (`engine/FR-553`).
 - A flow run pins its settings at admission: `Run.settings` holds its flow's code defaults under the tenant's current row and `Run.settings_version` that row's version, `nil` with no row; a step reads them as `Flow.Context.settings`, cast through the flow's schema, whatever the row says later (`engine/FR-553`).
 - A settings write with an unknown key, a value of the wrong type or a choice outside its values is refused with one error on `values` per key, its `path` the key, and inserts nothing (`engine/FR-552`).
 - `Lagrange.Engine.write_flow_settings/3` writes a tenant's next settings row for a flow, its values cast through the flow's `settings` schema and authorized by the flow's `policy` check; `current_flow_settings/2` and `flow_settings_history/2` read them (`engine/FR-552`).
