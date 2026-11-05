@@ -27,6 +27,7 @@ None.
 
 ## Impact
 
+- `gatehouse`: the namespace gate (`platform/FR-095`, a step over `Gatehouse.PackageSurface`) and its test `namespace_rule_test.exs`.
 - Packages named above, `ops/layers.exs:26,46`, `ops/lib/package_tests.ex:16`, `ops/lib/test_put_env.ex:27`, `ops/baselines/boundary_opt_outs.tsv:15`, `docs/agents/codemap.md:23,31`, `lagrange_engine/config/test_with_platform.exs:3`.
 - `lagrange_host`: 367 references in the package, 119 elsewhere, 80 changes. Axonn 164 in 44 files. Reelsberry 1.
 - `Lagrange.Product.Upgrade`: a new step.

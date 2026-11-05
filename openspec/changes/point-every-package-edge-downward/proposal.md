@@ -81,7 +81,8 @@ None.
   playbook task, `mix.exs`).
 - `packages/lagrange_gen`: three generators; `lagrange_payments`,
   `lagrange_ai`: thin installers, `mix.exs`.
-- `ops/layers.exs`: the engine's row, three `reaches` rows gone;
-  `Gatehouse.Graph` layers check: `mix.exs` edges.
+- `ops/layers.exs`: the engine's row, three `reaches` rows gone.
+- `gatehouse`: the `Gatehouse.Graph` layers check reads `mix.exs` edges
+  (`packages/gatehouse`, test `layer_edges_test.exs` for `platform/FR-155/S1` and `S2`).
 - Axonn, Reelsberry: add `{:lagrange_devtools, only: :dev}`, written by
   the last upgrade the kernel runs.
