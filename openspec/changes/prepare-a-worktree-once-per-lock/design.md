@@ -79,6 +79,26 @@ saves fetches; it never decides what is right.
 - **A background compile and the agent's first compile meet.** Mix's
   build lock serialises them; the agent waits for it rather than racing.
 
+## Choices made while implementing
+
+- **`trap '' HUP` in place of `nohup`.** D3 names `nohup`; the background
+  subshell ignores SIGHUP with `trap '' HUP` instead, so the whole step loop,
+  not one command, outlives the session's start. Neither starts a new
+  session (`setsid` is not on macOS by default), so a signal sent to the
+  hook's process group still reaches the steps.
+- **The S4 stub holds `mix compile` on a pipe opened read-write with a 30 s
+  read bound.** A hook that waits on compile, as `main`'s does, ends after
+  30 s and fails S4 instead of hanging the suite; the test writes and reads
+  its pipes through `bash` so no open blocks the BEAM.
+- **`Ops.Lanes.prepare_deps/3` runs only in a linked worktree** and unsets
+  `MIX_DEPS_PATH`, `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE` and
+  `MIX_EXS` for its `mix deps.get`, so the fetch lands in the worktree's own
+  `deps/` against its own lock whatever the calling lane set. The main
+  checkout is left to its session hook.
+- **The lane writes the hook's stamp after `deps.get` alone.** The spec
+  shares one stamp; a session that opens such a worktree later then skips
+  `mix compile`, which `mix precommit` runs anyway.
+
 ## Open Questions
 
 None.

@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   The plugin's `SessionStart` hook prepares the checkout it opens in once per
   `mix.lock`, in the gates' env, without holding the session
   (`testing/FR-1003`). The `mix` stub logs each command's checkout, env and
-  arguments; `STUB_HOLD` holds `mix compile` until a line arrives.
+  arguments; `STUB_HOLD` holds `mix deps.get`, the first step, until a line arrives.
   """
   use ExUnit.Case, async: true
 
@@ -23,14 +23,14 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
+    if [ "$1" = deps.get ] && [ -n "${STUB_HOLD:-}" ]; then
+      # Opened read-write and bounded, so a hook that waits on the step ends.
+      exec 3<>"$STUB_HOLD"
+      read -t 30 -r _ <&3
+    fi
     if [ "$1" = deps.get ]; then
       [ "${STUB_FAIL:-}" = deps.get ] && { echo 'could not reach hex.pm'; exit 1; }
       mkdir -p deps/dep_a
-    fi
-    if [ "$1" = compile ] && [ -n "${STUB_HOLD:-}" ]; then
-      # Opened read-write and bounded, so a hook that waits on compile ends.
-      exec 3<>"$STUB_HOLD"
-      read -t 30 -r _ <&3
     fi
     exit 0
     """)
@@ -138,13 +138,14 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
        ctx do
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    # The first step is held, so the wait ends inside it however loaded the host is.
     env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
 
     assert {out, 0} = session(ctx, ctx.worktree, env)
 
     text = context(out)
     assert text =~ ctx.worktree
-    assert text =~ "mix compile"
+    assert text =~ "mix deps.get"
     assert text =~ Path.join(ctx.worktree, "_build/gatehouse_prepare.log")
     refute File.exists?(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
 
