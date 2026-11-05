@@ -20,5 +20,18 @@ defmodule LagrangeHost.HostDeployTest do
 
       assert File.read!(log) == "building\nboom\n"
     end
+
+    test "a guest's deploy hands its product name to the script", %{tmp_dir: dir} do
+      script = Path.join(dir, "deploy.sh")
+      File.write!(script, "#!/bin/sh\necho \"product $LAGRANGE_PRODUCT\"\n")
+      File.chmod!(script, 0o755)
+      log = Path.join(dir, "deploy.log")
+
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert 0 = LagrangeHost.Deploy.tee(script, [], log, env: [{"LAGRANGE_PRODUCT", "shop"}])
+      end)
+
+      assert File.read!(log) == "product shop\n"
+    end
   end
 end
