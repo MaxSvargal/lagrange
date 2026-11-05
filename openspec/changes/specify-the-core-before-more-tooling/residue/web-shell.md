@@ -32,10 +32,16 @@ Each group lands as its own small change with residue only (design D3).
    what their sentence does before the server answers.
    `Transcript.Presenter`, `Live.TranscriptPane`, `Composer`, `Chat`,
    `Draft`, `Live.Drafts`, `Live.FirstResponse`, `Interaction`.
+   Deferred: waits for split-the-core (`split-the-core-from-the-agent-studio`),
+   which moves these studio modules.
 4. **The rail and the run feed**: `Rail`, `Rail.Presenter`,
    `Rail.Changes`, `Live.RailPane`, `Live.RunFeed`, `Live.Activity`.
+   Deferred: waits for split-the-core (`split-the-core-from-the-agent-studio`),
+   which moves these studio modules.
 5. **Capability tiers and the budget gate**: `CapabilityTier`, `Tiers`,
    `Live.CapabilityTier`, `BudgetGate`, `Plan`, `Waiting`.
+   Deferred: waits for split-the-core (`split-the-core-from-the-agent-studio`),
+   which moves these studio modules.
 6. **Errors a person sees**: `Live.ErrorPane`, `ErrorHTML`, `ErrorJSON`.
 7. **Layout and settings**: `Layout`, `Header`, `SettingsCard`,
    `SettingsLayout`, `Settings.Members`, `Settings.Notifications`,
@@ -43,6 +49,8 @@ Each group lands as its own small change with residue only (design D3).
    `WorkspaceViews`. Mostly markup; likely little residue.
 8. **Words**: `Wording`, `Vocabulary`, `Guide`, `Suggestions`. Copy, not
    rules; likely an exemption rather than requirements.
+   Deferred: waits for split-the-core (`split-the-core-from-the-agent-studio`),
+   which moves these studio modules.
 9. **Request plumbing**: `Plugs.BackgroundAnswer`, `Plugs.RawBody`,
    `Download`, `Serving`. `RawBody` serves `webhooks`; `Download` and
    `Serving` cite `assets` and `deployment`.

@@ -24,8 +24,10 @@
 
 - [x] 3.1 Read the engine's published surface, list behaviour with no requirement, and open a change for the first group; verify the list is saved and the change passes `openspec validate`.
   Saved as `residue/engine.md`: 129 public or extension modules, 94 citing no `engine` requirement, in ten groups. The first, how a run stops and hears a person, is `specify-how-a-run-stops-and-hears-a-person` (`engine/FR-564` to `FR-567`, the next free ids by `mix gatehouse.openspec.id_next engine`); `openspec validate specify-how-a-run-stops-and-hears-a-person --strict` passes.
+  Group 5, flow retry and compensation, is paused: `Deferred:` in `residue/engine.md`; it waits for `run-a-flow-through-one-deep-interface`, which reshapes it.
 - [x] 3.2 Do the same for web shell and hosting; verify the same way.
   Saved as `residue/web-shell.md` (86 public or extension modules, 76 citing no `web-shell` requirement, nine groups) and `residue/hosting.md` (104, 90 citing no `hosting` or `hosting-routing` requirement, eleven groups). The first groups are `specify-what-the-web-edge-promises` (`web-shell/FR-418` to `FR-420`) and `specify-what-a-restore-trusts` (`hosting/FR-003` to `FR-006`), ids from `mix gatehouse.openspec.id_next`; both pass `openspec validate --strict`.
+  Web shell groups 3, 4, 5 and 8 (composer, rail, tiers, wording) are paused: `Deferred:` in `residue/web-shell.md`; they wait for `split-the-core-from-the-agent-studio`, which moves those studio modules.
 - [x] 3.3 Record a decision on `lagrange_site` and `browser`, ids or an accepted exemption; verify by a line in `docs/agents/codemap.md`.
 
 ## 4. Freeze

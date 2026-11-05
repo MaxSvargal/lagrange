@@ -32,6 +32,8 @@ declaration cannot state (design D3).
    `Escalation`.
 5. **Flow step retry and compensation**. `Flow.Step`, `Flow.Stranded`,
    `Continuation`.
+   Deferred: waits for run-a-flow (`run-a-flow-through-one-deep-interface`),
+   which reshapes flow retry and compensation.
 6. **Walls and invariants**. `Invariants`, `Invariant`, `Walls`, `RunWall`.
 7. **Run archive and compaction**. `RunArchive`, `RunFactsMove`.
 8. **Executor replay**. `Executor.Recording`, `Evals.*`.
