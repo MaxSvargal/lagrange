@@ -35,8 +35,8 @@ scenarios:
     test: test/lagrange_web/auth/idle_session_test.exs
     app: lagrange_web_kit
   - id: accounts/FR-063/S1
-    test: test/lagrange/accounts/sign_in_journal_test.exs
-    app: lagrange_kernel
+    test: test/lagrange_web/auth/binding_journal_test.exs
+    app: lagrange_web_kit
   - id: accounts/FR-064/S1
     test: test/lagrange_web/auth/sign_in_refusal_test.exs
     app: lagrange_web_kit
