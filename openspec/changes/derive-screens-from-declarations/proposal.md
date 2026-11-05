@@ -71,7 +71,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: adds `web-shell/FR-417` (a screen over the product base),
+- `web-shell`: adds `web-shell/FR-429` (a screen over the product base),
   `FR-413` (fields and columns by type), `FR-414` (actions by policy),
   `FR-415` (routes and menu from the screen modules) and `FR-416` (two ways
   out).

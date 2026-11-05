@@ -21,7 +21,7 @@ defmodule LagrangeWeb.Shell.Router do
   (`web-shell/FR-410`).
 
   `lagrange_screens/1` mounts every product screen (`LagrangeWeb.Screen`)
-  it finds in the project's sources (`web-shell/FR-415`).
+  it finds in the project's sources (`web-shell/FR-427`).
   """
   @moduledoc tier: :public
 
@@ -207,12 +207,12 @@ defmodule LagrangeWeb.Shell.Router do
 
   @doc """
   Mounts every module under the project's `elixirc_paths` that calls
-  `use LagrangeWeb.Screen`, at its `path` (`web-shell/FR-415`), and defines
+  `use LagrangeWeb.Screen`, at its `path` (`web-shell/FR-427`), and defines
   `__screens__/0`, the list `LagrangeWeb.Shell.UI.SideNav.screen_nav/1`
   draws. A new screen file recompiles the router. Two screens sharing a
   `key` or holding overlapping paths fail compilation naming both
-  (`web-shell/FR-417`). A screen naming `live_view:` routes its path to
-  that LiveView (`web-shell/FR-416`).
+  (`web-shell/FR-429`). A screen naming `live_view:` routes its path to
+  that LiveView (`web-shell/FR-428`).
 
     * `paths:` the source directories to search instead.
     * `pipe_through:` the pipelines, `[:browser, :require_member]` by default.

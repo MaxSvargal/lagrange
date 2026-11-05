@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Test.ShelvesLive do
-  @moduledoc "The shelves screen's own LiveView (`web-shell/FR-416/S1`)."
+  @moduledoc "The shelves screen's own LiveView (`web-shell/FR-428/S1`)."
   use Phoenix.LiveView
 
   def render(assigns) do
@@ -10,7 +10,7 @@ defmodule LagrangeWeb.Test.ShelvesLive do
 end
 
 defmodule LagrangeWeb.Test.Screens.Shelves do
-  @moduledoc "A screen that leaves the template for its own LiveView (`web-shell/FR-416/S1`)."
+  @moduledoc "A screen that leaves the template for its own LiveView (`web-shell/FR-428/S1`)."
   use LagrangeWeb.Screen,
     key: :shelves,
     area: "Storage",
@@ -30,7 +30,7 @@ defmodule LagrangeWeb.Test.Screens.Shelves do
 end
 
 defmodule LagrangeWeb.Test.Screens.PriceTag do
-  @moduledoc "A field module of a screen's own, drawing a price as a tag (`web-shell/FR-416`)."
+  @moduledoc "A field module of a screen's own, drawing a price as a tag (`web-shell/FR-428`)."
   use Backpex.Field, config_schema: []
 
   @impl Backpex.Field

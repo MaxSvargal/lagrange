@@ -25,12 +25,12 @@ next read of the base after the approval reaches it, whoever approved it.
 ### Requirement: `coding-loop/FR-028` — the loop approves by a standing rule and checks the result before the merge
 
 When a rule covers a maintenance draft on the base
-(`verification/FR-1020`), the watch SHALL, for a rule in mode `on` and
+(`verification/FR-1108`), the watch SHALL, for a rule in mode `on` and
 under its `per_day`, approve it with `--by-rule` as `runner`, and for a
 rule in mode `shadow`, record "would approve under the rule" and the
 person's later approve or close as agreement or disagreement. Before
 taking the merge lock, the finish of a change a rule approved SHALL run
-`mix gatehouse.openspec.rule check` (`verification/FR-1021`) in place of
+`mix gatehouse.openspec.rule check` (`verification/FR-1109`) in place of
 any spec review; a failure, or any reviewer finding, SHALL park the
 change with an ask for a person's approval and leave the base unchanged.
 

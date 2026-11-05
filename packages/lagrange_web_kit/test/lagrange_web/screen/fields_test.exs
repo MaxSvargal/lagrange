@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Screen.FieldsTest do
-  @moduledoc "A screen's columns and fields, drawn by attribute type (`web-shell/FR-413`)."
+  @moduledoc "A screen's columns and fields, drawn by attribute type (`web-shell/FR-425`)."
   use Lagrange.Platform.DataCase, async: true
 
   import Phoenix.ConnTest
@@ -12,7 +12,7 @@ defmodule LagrangeWeb.Screen.FieldsTest do
     %{owner: person()}
   end
 
-  @tag scenario: "web-shell/FR-413/S1"
+  @tag scenario: "web-shell/FR-425/S1"
   test "a reference column shows the unit's title as a link to the unit's card",
        %{owner: owner} do
     kilogram = unit("Kilogram")
@@ -30,7 +30,7 @@ defmodule LagrangeWeb.Screen.FieldsTest do
            "the owner, whose policy allows editing, sees the edit control"
   end
 
-  @tag scenario: "web-shell/FR-413/S2"
+  @tag scenario: "web-shell/FR-425/S2"
   test "the unit picker offers only the units the actor may read", %{owner: owner} do
     unit("Kilogram")
     unit("Secret unit", true)

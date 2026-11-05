@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Screen.Dsl do
   @moduledoc """
   The checks `LagrangeWeb.Screen` adds to AshBackpex's section, run before
-  AshBackpex derives the page (`web-shell/FR-417`, `web-shell/FR-413`): a
+  AshBackpex derives the page (`web-shell/FR-429`, `web-shell/FR-425`): a
   field the resource lacks fails naming the screen and the field, a
   `Ash.Type.Decimal` field with no `module` is drawn by
   `LagrangeWeb.Screen.Decimal`, a reference's picker offers only the rows
