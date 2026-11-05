@@ -1131,47 +1131,6 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
-  describe "deployment/FR-203/S1" do
-    @describetag scenario: "deployment/FR-203/S1"
-
-    @tag subject: "deployment/FR-203/S1"
-    test "the owner's Caddyfile imports the guest's site file", %{tmp_dir: root} do
-      for name <- ~w(demo shop),
-          do: File.write!(Path.join(root, name <> ".site"), "#{name}.example {\n}\n")
-
-      File.write!(Path.join(root, "Caddyfile.src"), "{\n}\n")
-
-      vars =
-        owner(%{
-          "lagrange_products" => [
-            %{
-              "name" => "demo",
-              "slots" => @owner_slots,
-              "caddy_site" => Path.join(root, "demo.site")
-            }
-          ],
-          "lagrange_host_guests" => [Map.put(@shop, "caddy_site", Path.join(root, "shop.site"))],
-          "lagrange_caddy_sites" => Path.join(root, "sites"),
-          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
-          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
-        })
-
-      tasks = [
-        %{
-          "ansible.builtin.include_role" => %{
-            "name" => "platform",
-            "tasks_from" => "caddy_sites.yml"
-          }
-        }
-      ]
-
-      out = passed(root, vars, tasks: tasks, args: ["--check", "--diff"])
-
-      assert out =~ ~r/changed: \[localhost\] => \(item=shop\)/
-      assert out =~ "+import #{root}/sites/demo.caddy\n+import #{root}/sites/shop.caddy\n"
-    end
-  end
-
   describe "deployment/FR-203/S3" do
     @describetag scenario: "deployment/FR-203/S3"
 

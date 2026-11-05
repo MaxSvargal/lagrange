@@ -109,17 +109,23 @@ Rejected: computing in a Jinja filter as well (two formulas drift, which is what
 {{ domains | join(", ") }} {
   encode zstd gzip
   handle_path /store/* {
-    reverse_proxy 127.0.0.1:9000
+    @not_put not method PUT
+    respond @not_put 405
+    reverse_proxy 127.0.0.1:9000 {
+      header_up Host {upstream_hostport}
+    }
   }
-  reverse_proxy 127.0.0.1:{{ a.port_base }} 127.0.0.1:{{ b.port_base }} {
-    lb_policy first
-    health_uri {{ serving_path }}
-    health_interval 1s
+  handle {
+    reverse_proxy 127.0.0.1:{{ a.port_base }} 127.0.0.1:{{ b.port_base }} {
+      lb_policy first
+      health_uri {{ serving_path }}
+      health_interval 1s
+    }
   }
 }
 ```
 
-`serving_path` defaults to `/_lagrange/serving` and a row may set `serving_path`. The host repo keeps the machine-level `Caddyfile` with global options and `import sites/*.caddy`, through `lagrange_caddy_src` as today. `caddy_sites.yml` becomes a `template` loop over `lagrange_host_allocation` and `caddy validate` runs on the assembled configuration before the reload handler. `caddy.env.j2` renders `LAGRANGE_ASK_ENDPOINT` and the ask upstream from the row whose `extensions` names `lagrange_hosting`, and nothing when no row does. The slot env template reads the row's slots from `lagrange_host_allocation` instead of `lagrange_slot_table`.
+The `/store/*` route is the browser's direct upload as Reelsberry's live site carries it: the URL was signed for the store's own address, so the Host goes up as the upstream's, and anything but a `PUT` answers 405. `serving_path` defaults to `/_lagrange/serving` and a row may set `serving_path`. The host repo keeps the machine-level `Caddyfile` with global options and `import sites/*.caddy`, through `lagrange_caddy_src` as today. `caddy_sites.yml` becomes a `template` loop over `lagrange_host_allocation`. Each rendered site goes through `caddy validate` on its standard input before any site lands, in check mode too, and `caddy validate` still runs on the assembled configuration before the reload handler. `caddy.env.j2` renders `LAGRANGE_ASK_ENDPOINT`, the ask upstream, `LAGRANGE_BASE_DOMAIN` (the row's first domain) and the platform, frame, gallery and admin upstreams from the row whose `extensions` names `lagrange_hosting`, and none of them when no row does. The slot env template reads the row's slots from `lagrange_host_allocation` instead of `lagrange_slot_table`.
 
 Reelsberry's live Caddyfile is the template's source, so its rendered site should equal it up to the health path. Axonn's could not be read while drafting, so the migration diffs `caddy adapt` before and after rather than trusting the template, and a difference stops the migration until the template covers it.
 

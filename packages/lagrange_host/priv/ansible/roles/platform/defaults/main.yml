@@ -100,7 +100,6 @@ lagrange_caddy_env: /etc/caddy/caddy.env
 lagrange_caddy_file: /etc/caddy/Caddyfile
 lagrange_caddy_src: "{{ lagrange_repo_root }}/ops/caddy/Caddyfile"
 lagrange_caddy_sites: /etc/caddy/sites
-lagrange_caddy_served: "{{ (lagrange_host_products + lagrange_host_guests) | selectattr('caddy_site', 'defined') | list }}"
 lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
 lagrange_marker_root: /etc
