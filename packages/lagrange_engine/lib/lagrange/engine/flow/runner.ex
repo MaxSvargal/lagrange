@@ -810,14 +810,17 @@ defmodule Lagrange.Engine.Flow.Runner do
   # its result as a `:step_compensated` or `:compensation_failed` run event
   # (`engine/FR-571`).
   @spec compensate_as(Run.t(), Lagrange.Scope.t(), Step.t(), Stage.t()) :: :ok
-  def compensate_as(%Run{} = run, scope, %Step{} = step, %Stage{} = stage),
-    do:
-      compensate(
-        %{run: run, scope: scope, attempt: 1, item: nil, after_end: true},
-        step,
-        stage,
-        1
-      )
+  def compensate_as(%Run{} = run, scope, %Step{} = step, %Stage{} = stage) do
+    # `step` came from `compensable/1`, so the run's flow is registered.
+    {:ok, module} = module(run)
+
+    compensate(
+      %{run: run, module: module, scope: scope, attempt: 1, item: nil, after_end: true},
+      step,
+      stage,
+      1
+    )
+  end
 
   defp compensate(ctx, step, stage, attempt) do
     context = context(%{ctx | attempt: attempt}, step, stage.started_at)
