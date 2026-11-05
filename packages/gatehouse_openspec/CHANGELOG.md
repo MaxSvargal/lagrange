@@ -21,6 +21,13 @@
 
 ### Changes
 
+- The plugin's commit gate runs beside the agent (`testing/FR-1033`):
+  `precommit.sh` keeps the `readonly` and `test_integrity` guards in
+  front and refuses a commit on top of a red verdict, and the new
+  `PostToolUse` hook `background-gate.sh` runs the rest of
+  `mix gatehouse.run precommit` after the commit in a shadow worktree,
+  recording the verdict by tree hash. Nothing starts under
+  `GATEHOUSE_LOOP`.
 - `Gatehouse.OpenSpec.Renumber` renumbers a lane's draft ids the base has
   since taken during `mix gatehouse.handback`'s trial merge, in the
   change, the lane's tests and its contract draft, as one commit; an id

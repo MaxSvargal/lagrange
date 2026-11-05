@@ -432,7 +432,9 @@
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
-      "the generated-app gate graders write a sleeping test for the hygiene check to find"
+      "the generated-app gate graders write a sleeping test for the hygiene check to find",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "support_require" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
@@ -460,7 +462,9 @@
     "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
-      "the package's wait primitive, which the subprocess tests use where no event is emitted"
+      "the package's wait primitive, which the subprocess tests use where no event is emitted",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "wall_clock" => %{
     "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>

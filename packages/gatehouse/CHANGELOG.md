@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.step readonly` and `mix gatehouse.step test_integrity`
+  run the shipped guard steps when no gate lists them, so the plugin's
+  commit hook can run them in front of every agent commit
+  (`testing/FR-1033`).
 - `mix gatehouse.handback` ends a lane (`testing/FR-1034`): it refuses
   uncommitted or untracked work naming the paths, merges the base into a
   throwaway worktree of the lane's head, runs the prepush gate there with

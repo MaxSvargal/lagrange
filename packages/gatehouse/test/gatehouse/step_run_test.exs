@@ -181,6 +181,26 @@ defmodule Gatehouse.StepRunTest do
     assert_raise Mix.Error, ~r/usage/, fn -> StepRun.main(["clean", "--format", "xml"], dir) end
   end
 
+  # testing/FR-1033: the plugin's commit hook runs `readonly` and
+  # `test_integrity` before each agent commit, in projects whose gates
+  # run them inside another step or not at all.
+  test "a guard step no gate lists runs as the step Gatehouse ships", %{tmp_dir: dir} do
+    keyword(dir)
+
+    for args <- [
+          ~w(init -q -b main),
+          ~w(add -A),
+          ~w(-c user.name=t -c user.email=t@t commit -qm base)
+        ] do
+      {_, 0} = System.cmd("git", args, cd: dir)
+    end
+
+    for name <- ["readonly", "test_integrity"] do
+      assert {name, StepRun.main([name], dir)} == {name, 0}
+      assert printed() =~ name
+    end
+  end
+
   test "JSON keeps what the step itself prints off stdout", %{tmp_dir: dir} do
     defmodule Noisy do
       @moduledoc "Prints as it runs."

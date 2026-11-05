@@ -26,8 +26,16 @@
 
 ## 3. Background gate
 
-- [ ] 3.1 Write `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` for `testing/FR-1033/S1` to `S4` first. Verify red: S1's commit waits for the gate.
-- [ ] 3.2 Split the precommit hook by D1, keeping `readonly`, `test_integrity` and the contract guard in front with `GATEHOUSE_ACTOR`, skipping the background part under `GATEHOUSE_LOOP`, and writing the verdict record keyed by tree hash. Verify 3.1, and record foreground gate time per lane-hour for the next wave as `MEASURED`.
+- [x] 3.1 Write `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` for `testing/FR-1033/S1` to `S4` first. Verify red: S1's commit waits for the gate.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/precommit.sh -- the whole gate run in front of the commit, as before the change
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs -- "testing/FR-1033/S1 a commit returns at once and its verdict lands later"
+  Red against the old hook: 5 of 6 failed; S1's commit took 30647 ms behind the 30 s gate.
+- [x] 3.2 Split the precommit hook by D1, keeping `readonly`, `test_integrity` and the contract guard in front with `GATEHOUSE_ACTOR`, skipping the background part under `GATEHOUSE_LOOP`, and writing the verdict record keyed by tree hash. Verify 3.1, and record foreground gate time per lane-hour for the next wave as `MEASURED`.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/background-gate.sh -- the `GATEHOUSE_LOOP` check removed
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs -- "testing/FR-1033/S4 under the coding loop the commit is made and no gate starts"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/precommit.sh -- the red-verdict refusal never taken
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs -- "testing/FR-1033/S2 a commit over a red verdict is refused naming it, the step and the file"
+  `precommit.sh` refuses a commit on a red verdict (`--amend` builds on the parent) and runs `mix gatehouse.step readonly` and `test_integrity` as the agent; `Gatehouse.StepRun` runs those two shipped guards when no gate lists them, since Lagrange runs `test_integrity` inside `source_rules`. The contract guard stays the `PreToolUse` write guard of 1.2, which refuses before the edit exists. `background-gate.sh` (`PostToolUse`) queues the commit and starts `gate-worker.sh` detached, which runs `mix gatehouse.run precommit --json` in a shadow worktree and appends the verdict to `Gatehouse.Verdicts`' record. The worker does not take a `Gatehouse.Budget` slot yet. `docs/agents/measurements.md` holds the guards' wall time; the per-lane-hour figure waits for the next wave.
 
 ## 4. Brief
 

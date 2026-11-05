@@ -86,3 +86,20 @@ MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs`
 The four flows rows were taken back to back in one run on 2026-10-16. Pure steps cut inserts by 2.6x and jobs by 5x, but not wall time: 13.28 ms against 12.09 ms per step, so `PureFive` is not faster per step on this machine. A wait costs one job and one insert per check, where one sweep job would check every row.
 
 ⚠️ Wall time is load-bound. Four runs gave 77.81, 102.68, 96.96 and 179.27 ms per step while other agents ran suites on the same machine; only the middle two agree within 20%. The inserts and the jobs were identical in all four runs, so they are the comparable numbers; compare wall time only between runs taken back to back.
+
+## From the commit gate (`testing/FR-1033`)
+
+### What stays in front of a commit
+
+MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merge`, load average 46 to 55 from parallel lanes on the same machine.
+
+| What runs before the commit | Wall time |
+| --- | --- |
+| `mix precommit` before the change (the step times of one run, summed) | 222 s |
+| `mix gatehouse.step readonly` as the hook runs it | 33.8 s, 37.3 s |
+| the same with `MIX_ENV=test` already set (no gate-env re-run) | 16.2 s |
+| `mix gatehouse.step test_integrity` as the hook runs it | 30.3 s |
+
+Each guard's own work is under 1 s (`readonly` took 0.1 s inside the gate); the rest is booting `mix` twice per step under that load. The background job runs the rest of the gate after the commit.
+
+The proposal's metric, foreground gate time per lane-hour (9.68 of 30.35 lane-hours before), needs the next wave's transcripts and the same scripts; it is not measured yet.
