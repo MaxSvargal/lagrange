@@ -7,7 +7,7 @@
     group: root
     mode: "0755"
   notify: Restart garage
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: Read the Garage version
   ansible.builtin.command: "{{ lagrange_garage_bin }} --version"
@@ -21,7 +21,7 @@
     that: (lagrange_garage_read.stdout | default('')).split()[1:2] == [lagrange_garage_version]
     fail_msg: garage is {{ lagrange_garage_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_garage_version }}
     quiet: true
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: Read-back, the owner's Garage is installed
   ansible.builtin.assert:
@@ -30,7 +30,7 @@
       garage is not installed on this host; converge the host owner
       {{ lagrange_host_owner }} first, which installs and runs it
     quiet: true
-  when: lagrange_host_guest | bool
+  when: lagrange_host_tenant | bool
 
 - name: A guest's Garage pin that differs from the installed Garage is a notice
   ansible.builtin.debug:
@@ -38,7 +38,7 @@
       NOTICE: {{ lagrange_garage_read.stdout.split()[0:2] | join(' ') }} is installed by the host owner
       {{ lagrange_host_owner }}; this product pins {{ lagrange_garage_version }} and installs nothing
   when:
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
     - (lagrange_garage_read.stdout | default('')).split()[1:2] != [lagrange_garage_version]
 
 - name: The secrets Garage and the platform share
@@ -59,7 +59,7 @@
   no_log: true
 
 - name: Garage's account, directories, configuration and unit, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
     - name: The garage service account
       ansible.builtin.user:
@@ -108,7 +108,7 @@
     name: garage.service
     enabled: true
     state: started
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: Whether this host has been given its bucket and key before
   ansible.builtin.stat:

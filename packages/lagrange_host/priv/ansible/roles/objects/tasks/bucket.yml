@@ -24,7 +24,7 @@
       garage layout assign -z local -c 20G "$node"
       garage layout apply --version "$(( ${version:-0} + 1 ))"
   when:
-    - not lagrange_host_guest | bool
+    - not lagrange_host_tenant | bool
     - lagrange_garage_layout_probe is changed
   changed_when: true
 
