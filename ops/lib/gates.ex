@@ -261,6 +261,8 @@ defmodule Ops.Gates do
             "packages/*/{lib,test_kit,test}/**",
             "packages/*/{mix.exs,usage-rules.md}",
             "packages/*/test.ceiling",
+            "packages/*/priv/**",
+            "services.env",
             "ops/lib/gates/source_rules**",
             "ops/seams.exs",
             ".gatehouse.exs",

@@ -149,7 +149,8 @@
       Ops.Gates.SourceRules.DockerVolumes,
       Ops.Gates.SourceRules.BulkErrors,
       Ops.Gates.SourceRules.AlertResolution,
-      Ops.Gates.SourceRules.UnlistedSandbox
+      Ops.Gates.SourceRules.UnlistedSandbox,
+      Ops.Gates.SourceRules.ServicePins
     ],
     exclude: [
       ~r{(^|/)packages/[^/]+/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
