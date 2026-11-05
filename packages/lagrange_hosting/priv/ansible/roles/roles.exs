@@ -16,7 +16,7 @@
     "lagrange_descriptor_units" => ["ex-sandbox-gateway.service"],
     "lagrange_gateway_unit" => "ex-sandbox-gateway.service"
   },
-  # The sandbox edge, read from Axonn's live Caddyfile (`deployment/FR-236`).
+  # The sandbox edge (`deployment/FR-236`).
   edge: %{
     site: "edge/sandboxes.caddy.j2",
     env: "edge/sandboxes.env.j2",

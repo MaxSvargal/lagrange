@@ -201,11 +201,10 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   defp platform_route?(%{"@id" => id}) when is_binary(id), do: String.starts_with?(id, prefix())
   defp platform_route?(_route), do: false
 
-  @doc """
-  The namespace this release writes in: every route and error route whose `@id` starts
-  with the product's name and `-` (`deployment/FR-237`). A tenant name holds no `-`, so
-  one tenant's namespace never starts another's, and every route outside it is the host's.
-  """
+  # The namespace this release writes in: every route and error route whose `@id` starts
+  # with the product's name and `-` (`deployment/FR-237`). A tenant name holds no `-`, so
+  # one tenant's namespace never starts another's, and every route outside it is the host's.
+  @doc false
   @spec prefix() :: String.t()
   def prefix, do: Lagrange.Config.product_slug() <> "-"
 
