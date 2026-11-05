@@ -63,7 +63,7 @@ None.
 - No code. The app lagrange_engine keeps grading `agents/FR-489/S1` and
   `S2` with its existing test; the app lagrange_web_kit keeps its
   download tests, which already write the names as escapes.
-- Closes `keep-repository-text-in-english` task 4.1.
+- Closes `keep-repository-text-in-english` task 4.1 and carries out that change's SCR-001 (two living specs hold Cyrillic examples).
 
 ## Consumers
 
