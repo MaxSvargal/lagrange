@@ -1,0 +1,57 @@
+- name: The password pgbouncer presents for {{ lagrange_login_role }}
+  ansible.builtin.slurp:
+    src: "{{ lagrange_login_secret }}"
+  register: lagrange_login_password
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: The login pgbouncer makes upstream, as {{ lagrange_login_role }}
+  vars:
+    lagrange_login_value: "{{ lagrange_login_password.content | default('') | b64decode | trim }}"
+  no_log: true
+  block:
+    - name: Does it log in where pgbouncer does, with what pgbouncer presents, as {{ lagrange_login_role }}
+      community.postgresql.postgresql_ping:
+        login_user: "{{ lagrange_login_role }}"
+        login_password: "{{ lagrange_login_value }}"
+        login_host: "{{ lagrange_pgb_upstream_host }}"
+        port: "{{ lagrange_tenant_pool_port }}"
+        db: postgres
+      register: lagrange_login_before
+      changed_when: not (lagrange_login_before.is_available | default(false))
+      failed_when: false
+      check_mode: false
+
+    - name: The role on the tenant cluster, {{ lagrange_login_role }}
+      community.postgresql.postgresql_user:
+        name: "{{ lagrange_login_role }}"
+        password: "{{ lagrange_login_value or omit }}"
+        no_password_changes: "{{ not (lagrange_restore | default(false) | bool or lagrange_login_before is changed) }}"
+        role_attr_flags: "{{ lagrange_login_flags }}"
+        login_unix_socket: "{{ lagrange_db_socket }}"
+        port: "{{ lagrange_tenant_pool_port }}"
+        db: postgres
+      become: true
+      become_user: postgres
+      when: not ansible_check_mode
+
+    - name: The login after the converge, as {{ lagrange_login_role }}
+      community.postgresql.postgresql_ping:
+        login_user: "{{ lagrange_login_role }}"
+        login_password: "{{ lagrange_login_value }}"
+        login_host: "{{ lagrange_pgb_upstream_host }}"
+        port: "{{ lagrange_tenant_pool_port }}"
+        db: postgres
+      register: lagrange_login_after
+      changed_when: false
+      when: not ansible_check_mode
+
+- name: Read-back, it logs in where pgbouncer does, with what pgbouncer presents, as {{ lagrange_login_role }}
+  ansible.builtin.assert:
+    that: lagrange_login_after.is_available
+    fail_msg: >-
+      {{ lagrange_login_role }} cannot log in at {{ lagrange_pgb_upstream_host }}:{{ lagrange_tenant_pool_port }} with the
+      trimmed value of {{ lagrange_login_secret }}, so pgbouncer cannot authenticate it upstream
+    quiet: true
+  when: not ansible_check_mode
