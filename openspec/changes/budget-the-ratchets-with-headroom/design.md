@@ -317,3 +317,13 @@ touches it, and a migrated row is its old row plus its band.
   change removes them with the rows. The `S4` rounding test is deleted.
 - A band is per kind, not per key, so `packages/*/test.ceiling` stays
   exact: its `lines` key would need a band the others must not get.
+- With the cap live, `openspec/specs/testing/spec.md` is reported at
+  160060 bytes against 160000 (measured 2026-11-06). The living spec is
+  read-only to a lane, and trimming 60 bytes there would be undone by
+  the archives: the open deltas on `testing` from this chain add about
+  7.4 KB (`give-every-ratchet-an-owner-and-an-end` 2.1 KB,
+  `tighten-ratchets-and-produce-derived-files` 4.1 KB, this change
+  1.2 KB). `split-the-testing-capability` moves about 18.9 KB out, so it
+  archives first; task 6.1 then moves this change's `testing/FR-059`
+  delta to `gates`, and the spec lands near 148 KB, under the cap. The
+  finding stays reported, never blocking, until then.

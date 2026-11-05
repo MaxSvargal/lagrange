@@ -5,8 +5,10 @@
   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
-    count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
+    # Loaded by every session: over its row fails the diff that touched it
+    # (verification/FR-1094, owner decisions 2 and 3).
+    hot: ["CLAUDE.md", "AGENTS.md"],
     unenforced: "docs/agents/unenforced-rules.ceiling"
   ],
   tests: [
@@ -53,6 +55,13 @@
        owner: "declare-the-public-surface-in-one-place", ratchet: :down},
       {["ops/baselines/compile_connected.tsv", "ops/baselines/unlinked_scenarios.baseline"],
        owner: "@maxsvargal", debt: true},
+      # Budgets carry a band and fall only past two (verification/FR-1090):
+      # bytes max(10%, 512), counts max(10%, 1). Violation counts and the
+      # inventories stay pinned.
+      {["docs/agents/bytes.ceiling", "ops/baselines/memory.tsv"],
+       owner: "@maxsvargal", band: {10, 512}},
+      {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
+       owner: "@maxsvargal", band: {10, 1}},
       {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
        owner: "@maxsvargal", ratchet: :down}
     ],
@@ -216,7 +225,9 @@
     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline",
-    bytes: "openspec/specs/bytes.ceiling",
+    # One readability cap for every living spec (verification/FR-071,
+    # owner decision 1); no per-spec rows.
+    spec_cap: 160_000,
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
     cited: "ops/baselines/cited_ids.tsv",
