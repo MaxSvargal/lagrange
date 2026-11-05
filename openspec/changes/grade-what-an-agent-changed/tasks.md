@@ -1,6 +1,9 @@
 ## 1. Base
 
-- [ ] 1.1 Add the `base:` setting and one resolver (`--base`, then `base:`, then `main`) with the on-base test; verify `verification/FR-1003/S3` and `S5`; oracle: with `base: "develop"` unset, S3's step compares against `main` and finds nothing.
+- [x] 1.1 Add the `base:` setting and one resolver (`--base`, then `base:`, then `main`) with the on-base test; verify `verification/FR-1003/S3` and `S5`; oracle: with `base: "develop"` unset, S3's step compares against `main` and finds nothing.
+  `Gatehouse.Base` resolves the ref, says why a checkout is on it, and lists and reads the diff against it; `Gatehouse.Actor` reads `GATEHOUSE_ACTOR`. The S3 repository's oracle holds in `changes/2`: against `main` the branch lists no `.gatehouse.exs`. S3 is tagged with the read-only step (2.2) and S5 once all three steps exist (2.3) (design.md, Implementation notes). A named branch at the base commit is checked, not skipped; the spec's wider text goes to the owner as `scr/001-a-fresh-branch-at-the-base-skips-its-first-commit.md`.
+  Fault-injection: `ref/1` reading `base:` before the caller's `--base`; the resolution-order test fails with `develop` for `release`. `Gatehouse.Gates.main/3` takes `base:` for the run; the flag itself lands in 3.1.
+  Caught-by: `packages/gatehouse/test/gatehouse/base_ref_test.exs`.
 
 ## 2. Diff checks
 

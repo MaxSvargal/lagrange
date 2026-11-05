@@ -380,11 +380,15 @@ defmodule Gatehouse.Gates do
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
+  `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
+  (`Gatehouse.Base`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
+
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", fn -> run_gate(gate, config, opts) end),
-      else: run_gate(gate, config, opts)
+      do: Gatehouse.HeavyRun.hold("mix prepush", run),
+      else: run.()
   end
 
   defp run_gate(gate, config, opts) do

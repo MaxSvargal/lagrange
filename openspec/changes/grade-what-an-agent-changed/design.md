@@ -74,6 +74,41 @@ so an agent cannot reach a commit without them. The base resolver is one
 function every one of the three checks calls. A test per scenario drives
 the step over a temporary repository with a base branch.
 
+## Implementation notes
+
+- **The soft dependency.** `stop-the-gates-reporting-green` is partly
+  done on `main`. This change needs only its task 1.1, the four step
+  outcomes with `{:skipped, reason}` and `{:warned, detail}`, and that task
+  is done. Its open tasks are not read here: the canary's full run, remote
+  enforcement, the async rule and the compile race. No gap is left.
+- **The diff is against the ref itself.** `Gatehouse.Base.changes/2` runs
+  `git diff REF`, a two-dot diff of the working tree, plus untracked files.
+  `Gatehouse.ChangedFiles` reads the same way. S3's oracle needs this: a
+  branch from `develop` that sets `.gatehouse.exs` to `main`'s text differs
+  from `develop` and not from `main`. A merge-base diff would find the
+  change against both refs.
+- **`--base` is carried in the application env.** `Gatehouse.Base.with_ref/2`
+  sets `:gatehouse, :base` for one gate run and restores it afterwards.
+  Steps run in their own processes, so the flag cannot travel through a
+  step's arguments. `Gatehouse.Base.ref/1` reads the env first.
+- **A detached HEAD at the base is the base; a named branch is not.**
+  `Gatehouse.Base.skip/2` skips on the base branch and on a detached HEAD
+  at the base commit, as the decision above says. A named branch cut from
+  the base and not yet committed to is checked; otherwise every new
+  branch's first commit would pass unread. The spec text is wider:
+  `scr/001-a-fresh-branch-at-the-base-skips-its-first-commit.md`.
+- **An unknown base fails the step.** A base that names no commit is
+  refused with a message that says how to name one. A project whose trunk
+  is not `main` therefore learns about `base:` on its first run.
+- **One actor reader.** `Gatehouse.Actor.current/0` parses
+  `GATEHOUSE_ACTOR`. `Gatehouse.Actor.outcome/3` turns findings into
+  `{:error, _}` for an agent, or `{:warned, _}` with a report for anyone
+  else. Each check takes `actor:` and `base:` options, so its tests set
+  neither the environment nor the application env.
+- **Where S3 and S5 are tagged.** Task 1.1 adds the resolver before any
+  step reads it. S3 is tagged on the read-only step's test (task 2.2). S5
+  is tagged once all three steps exist (task 2.3).
+
 ## Deferred
 
 By the owner's simplification review (2026-11-05):
