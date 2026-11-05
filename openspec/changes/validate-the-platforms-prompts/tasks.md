@@ -6,10 +6,10 @@
 
 ## 2. Platform texts
 
-- [ ] 2.1 Add `mix gatehouse.prompt_names` (design D3); verify `platform/FR-213/S1`, `S2` and `S3`; oracle: skipping every line that holds a product name anywhere passes S3 and lets a real defect through on a mixed line, which S1's fixture includes.
+- [ ] 2.1 Add `mix gatehouse.prompt_names` (design D3); verify `platform/FR-215/S1`, `S2` and `S3`; oracle: skipping every line that holds a product name anywhere passes S3 and lets a real defect through on a mixed line, which S1's fixture includes.
 - [ ] 2.2 Reword `schemas/lagrange/schema.yaml` lines 5, 59, 169 and 251 and `templates/contract.yaml` lines 3 and 71 so they name what Lagrange ships (`mix openspec.check`, `mix gatehouse.openspec.*`) and drop the exit codes no Lagrange code returns, or attribute them to the product that ships them; `mix gatehouse.prompt_names` passes on both.
 - [ ] 2.3 Decide `LagrangeAi.Knowledge`: delete it (no caller outside its tests) or give it a tenant attribute through Ash; record the decision here.
-- [ ] 2.4 Frame and escape passages in `lagrange_ai/priv/templates/chat/chat.ex` `system/2` and `Knowledge.system/2` (design D2), unless 2.3 deletes Knowledge; verify `platform/FR-214/S1` and `S2`; oracle: framing without escaping passes S2 and fails S1.
+- [ ] 2.4 Frame and escape passages in `lagrange_ai/priv/templates/chat/chat.ex` `system/2` and `Knowledge.system/2` (design D2), unless 2.3 deletes Knowledge; verify `platform/FR-216/S1` and `S2`; oracle: framing without escaping passes S2 and fails S1.
 - [ ] 2.5 (attended) A person adds the `prompt_names` step to `precommit` in `.gatehouse.exs`.
 
 ## 3. Smaller corrections

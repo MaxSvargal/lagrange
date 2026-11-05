@@ -57,7 +57,7 @@ None.
 ### Modified Capabilities
 
 - `engine`: adds `engine/FR-596`.
-- `platform`: adds `platform/FR-213` and `platform/FR-214`.
+- `platform`: adds `platform/FR-215` and `platform/FR-216`.
 
 ## Impact
 

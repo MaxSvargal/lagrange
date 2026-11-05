@@ -34,8 +34,8 @@ coding agent in a product or in this repository), **person**.
 | 7 | `.../shipped/fragment.contract*.md`, `fragment.language.md`, `fragment.section.*`, `fragment.task.stands.md`, `fragment.resume.paused.md`, `fragment.resume.sent_back.md` | model | Every key and variable named exists; each contract matches its parser | none |
 | 8 | `lagrange_engine/.../prompt/boundary.ex` | model | Data-not-instructions statement present | none |
 | 9 | `lagrange_kernel/priv/templates/starter/.../summarizer.ex` | model | Missing reply contract | fixed `a575b90c` |
-| 10 | `lagrange_ai/priv/templates/chat/chat.ex:134` `system/2` | model | Record passages sit in the system prompt under a heading with no data-not-instructions framing; a record a customer wrote steers the assistant | D2, `platform/FR-214` |
-| 11 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` `@rule`, `system/2` | model | A document body is placed between `<document>` tags unescaped, so a body holding `</document>` ends the block | D2, `platform/FR-214` |
+| 10 | `lagrange_ai/priv/templates/chat/chat.ex:134` `system/2` | model | Record passages sit in the system prompt under a heading with no data-not-instructions framing; a record a customer wrote steers the assistant | D2, `platform/FR-216` |
+| 11 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` `@rule`, `system/2` | model | A document body is placed between `<document>` tags unescaped, so a body holding `</document>` ends the block | D2, `platform/FR-216` |
 | 12 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` | person | Raw SQL on `knowledge_passages` with no tenant column; `add` and `documents` unused, `turn` called only by tests; the generated chat does not use it | task 2.3 (decide to keep or delete) |
 | 13 | `lagrange_gen/.../lagrange_gen.install.ex:59` `@agents_md` | agent | Lists nine probe checks; the probe also reports `role`, `plan` and `not_covered`, and the wiring check `route`, `event`, `csrf`, `required`, `flash`, `seed`. Says "The proof" under "The probe" | task 3.1 |
 | 14 | `lagrange_ai` `install.chat` guide | person | Every env var named exists | none |
