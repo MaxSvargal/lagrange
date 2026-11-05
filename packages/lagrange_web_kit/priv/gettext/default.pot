@@ -262,6 +262,11 @@ msgstr ""
 msgid "August"
 msgstr ""
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Awaiting a decision"
+msgstr ""
+
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "Back to the studio"
@@ -643,6 +648,11 @@ msgstr ""
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Handed over to %{stage}"
+msgstr ""
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "History"
 msgstr ""
 
 #: lib/lagrange_web/auth/reset_form.ex
@@ -1100,6 +1110,11 @@ msgstr ""
 msgid "Prompt"
 msgstr ""
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr ""
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Ran %{count} command"
@@ -1295,6 +1310,11 @@ msgstr ""
 msgid "Run the tests"
 msgstr ""
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Running"
+msgstr ""
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Save the changes"
@@ -1483,6 +1503,11 @@ msgstr ""
 #: lib/lagrange_web/shell/rail.ex
 #, elixir-autogen, elixir-format
 msgid "Switch between the agent and the sessions"
+msgstr ""
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Tasks"
 msgstr ""
 
 #: lib/lagrange_web/shell/budget_gate.ex
