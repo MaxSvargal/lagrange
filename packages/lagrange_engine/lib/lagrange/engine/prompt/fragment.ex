@@ -18,6 +18,12 @@ defmodule Lagrange.Engine.Prompt.Fragment do
   when this module compiles: a subject with no shipped template, or one
   that reads a variable it does not declare, fails the build.
 
+  A reader's input is the person's own text, fenced in the template by a
+  tag the template states holds no instruction (`engine/FR-596`). The tag's
+  closing mark inside that text is escaped here, before any version
+  renders, so the text cannot end its block and a published version cannot
+  drop the escaping.
+
   What stays code: the boundary note, the reply's keys
   and skeleton (handed in as `{{ keys }}`), the tools' names and input
   schemas, and which variables a template may read.
@@ -51,6 +57,12 @@ defmodule Lagrange.Engine.Prompt.Fragment do
     "reader.progress" => %{"text" => [:role, :phase, :body]},
     "reader.size" => %{"text" => [:pages, :body]},
     "reader.waiting" => %{"text" => [:objective, :language]}
+  }
+
+  @fenced %{
+    "reader.progress" => {:body, "sentence"},
+    "reader.size" => {:body, "sentence"},
+    "reader.waiting" => {:objective, "objective"}
   }
 
   for subject <- Map.keys(@declared), do: @external_resource(Path.join(@dir, subject <> ".md"))
@@ -95,8 +107,20 @@ defmodule Lagrange.Engine.Prompt.Fragment do
 
   def render(subject, call, assigns, source) do
     template = Prompt.template(source, call) || shipped_template!(subject, call)
-    Template.render!(template, Map.new(assigns), "#{subject} #{call}")
+    Template.render!(template, fence(subject, Map.new(assigns)), "#{subject} #{call}")
   end
+
+  defp fence(subject, assigns) do
+    case Map.fetch(@fenced, subject) do
+      {:ok, {key, tag}} -> Map.replace_lazy(assigns, key, &escape_close(&1, tag))
+      :error -> assigns
+    end
+  end
+
+  defp escape_close(text, tag) when is_binary(text),
+    do: Regex.replace(Regex.compile!("</(?=\\s*#{tag}\\b)", "i"), text, "<\\\\/")
+
+  defp escape_close(other, _tag), do: other
 
   defp shipped_template!(subject, call) do
     case entry(subject) do

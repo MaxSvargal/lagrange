@@ -1,10 +1,20 @@
-# contract.yaml — the machine-checkable resource delta for this change.
+# contract.yaml - the machine-checkable resource delta for this change.
 #
-# This file is the convergence oracle's input. `mix openspec.ash.verify` reads
-# it, introspects the running Ash DSL, and grades the implementation against it:
+# This file is the convergence oracle's input. `mix openspec.check` reads its
+# `scenarios:`, each naming the test that proves a scenario, and checks them
+# against the tests. `mix gatehouse.openspec.ash_verify CHANGE`, from
+# gatehouse_openspec, grades the rest: it introspects the running Ash DSL,
+# runs the scenario tests inside the change, and exits
 #
-#   remaining_work = declared_intent − declared_actual   -> exit 1
-#   scope_creep    = declared_actual − declared_intent   -> exit 2
+#   0  every claim holds and every scenario passes
+#   1  remaining work: declared intent not yet built, or a failing scenario
+#   2  scope creep: built but declared neither here nor in .baseline.json
+#   3  cannot grade: a missing or unknown capability, an ungraded key, an
+#      unknown module, an ungradeable scenario, or a contract stating nothing
+#
+# A product enables it with no setting when `ash_codegen: [projects:]` in
+# .gatehouse.exs names its Ash apps; otherwise it sets `openspec: [ash_verify:
+# [domains:, app:, capabilities:, solo_task:, parallel:]]` there.
 #
 # Two rules that make that grading possible:
 #
@@ -18,7 +28,7 @@
 #      edit its own grading criteria is not being graded. Changing it requires
 #      a Spec Change Request (gatehouse_openspec's templates/scr.md).
 #
-# Criterion IDs are DERIVED, never authored. verify computes them from
+# Criterion IDs are DERIVED, never authored. The verifier computes them from
 # structure -- `resource:MyApp.Design.Variant/attribute:label`,
 # `resource:.../action:open/argument:seed` -- so they stay stable when prose is
 # reworded. The runner fingerprints repeat failures by these ids, so an
@@ -27,10 +37,14 @@
 version: 1
 
 # Host capabilities required to GRADE this contract, not to build it.
-# A criterion that needs Playwright or Docker cannot be honestly evaluated on a
-# host that lacks them. Naming it here makes verify exit 3 ("contract
+# A criterion that needs a browser or Docker cannot be honestly evaluated on a
+# host that lacks them. Naming it here makes the verifier exit 3 ("contract
 # impossible on this host") instead of grading the criterion as satisfied by
 # default -- which is how a browser-dependent contract silently passes on macOS.
+# The names are the package's probes (docker, sandbox_exec, gitlab-runner,
+# linux, systemd, production-host) and those the product adds under
+# `openspec: [ash_verify: [capabilities:]]`; a name no probe answers for is
+# exit 3 as well.
 requires: []
 
 # Resources this change touches. Omit the key entirely for a change that
@@ -55,26 +69,38 @@ resources: []
 #         operation: added          # added | modified | removed
 #         type: :string
 #         allow_nil?: false
+#         public?: true
+#         default: ":draft"          # a static default, by its inspected form
+#         constraints:
+#           one_of: [":draft", ":live"]   # met while each named value is accepted
+#
+#     identities:
+#       - name: one_label_per_tenant
+#         keys: [tenant_id, label]  # graded as a set
 #
 #     actions:
 #       - name: open
 #         operation: added
 #         type: create              # create | read | update | destroy | action
+#         accept: [label]           # graded as the whole set a write takes
 #         arguments:
 #           - name: seed
 #             type: :string
 #             allow_nil?: true
+#
+#     policies:
+#       minimum: 1                  # a count, not their content; see below
 
 # ---------------------------------------------------------------------------
 # WHAT THIS FILE CANNOT SAY
 #
-# The keys above are the whole vocabulary. `mix openspec.ash.verify` exits 3 on
-# any other key that carries content, rather than accepting it and grading
-# nothing -- an author who writes a criterion the grader silently drops is in a
-# worse position than one who wrote no criterion at all.
+# The keys above are the whole vocabulary. Write no other key: a grader must
+# refuse a key it does not know rather than accept it and grade nothing -- an
+# author who writes a criterion the grader silently drops is in a worse
+# position than one who wrote no criterion at all.
 #
-# Four keys used to appear here as examples and were never graded. They are
-# gone rather than commented, because a commented example is something a reader
+# Two keys used to appear here as examples and are not graded. They are gone
+# rather than commented, because a commented example is something a reader
 # uncomments:
 #
 #   invariants:    a rule spanning resources. Belongs in a compile-time
@@ -84,15 +110,18 @@ resources: []
 #                  touching. `every_resource_declares_multitenancy` and the
 #                  Lagrange.ModelAccess.Credential exception to it are argued in
 #                  that resource's own moduledoc.
-#   policies:      authorization is the one area where "wrong" means
-#                  unauthorized access, and this task can only count policies,
-#                  which nets a swapped-for-laxer policy to zero. Write a
-#                  scenario instead: a test that asserts the actor is refused.
 #   escape_hatch:  a manual action, modify_query or inline anonymous
 #                  change/validation. Not introspected. Prose requirement.
-#   default:       static defaults are introspectable and this task does not
-#                  read them; function and MFA defaults are opaque to
-#                  introspection entirely. Prose requirement or a scenario.
+#
+# Two graded keys say less than they seem to:
+#
+#   policies:      `minimum` only counts policies, which nets a
+#                  swapped-for-laxer policy to zero. Authorization is the one
+#                  area where "wrong" means unauthorized access: also write a
+#                  scenario, a test that asserts the actor is refused.
+#   default:       a static default is graded by its inspected form; a
+#                  function or MFA default is opaque to introspection. Leave
+#                  it out and write a prose requirement or a scenario.
 #
 # The general rule is unchanged from the top of this file. A statement that
 # cannot be settled by introspecting the DSL is a prose requirement and belongs

@@ -41,6 +41,12 @@ repository while task 2.1 is open, the task is re-filed there with
 stay. The release command name the shell function calls is the boundary
 between them, so it does not change with the move.
 
+Decided 2026-11-05 (owner, 2026-11-05, on `split-the-core-from-the-agent-studio`
+D7): "develop in Lagrange". This change proceeds as written. If the
+decision point finds Reelsberry the only consumer, the package moves
+whole into Reelsberry's repository, and an open task 2.1 is re-filed
+there in place of Axonn's.
+
 ### Enforcement
 
 FR-224 by the `deploy.degraded` observation in `product-alert`, tested in `test_product_alert.py` and keyed from `alerting_deploy_degraded_test.exs`. FR-225 by `adopt_gateway/1`, tested against a fake gateway mechanism, and by `gateway_adopt` in `gateway.sh`, tested with a stub release.

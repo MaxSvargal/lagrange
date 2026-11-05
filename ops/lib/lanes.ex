@@ -3,6 +3,10 @@ defmodule Ops.Lanes do
   Lagrange's lane table for `Gatehouse.Tests.Lanes` (`testing/FR-064`): one
   lane per package with a test helper and one for `ops`, and the contract,
   tier and live sets.
+
+  `LAGRANGE_TEST_LANES`, `LAGRANGE_TEST_CASES` and `LAGRANGE_TEST_PARTITIONS`
+  pin the lanes at once, their cases and a split lane's partitions; unset,
+  `Gatehouse.Budget` sizes them from the machine (`testing/FR-901`).
   """
   @behaviour Gatehouse.Tests.Lanes.Table
 

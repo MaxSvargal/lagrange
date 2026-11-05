@@ -1,7 +1,7 @@
 defmodule LagrangeTestKit.ScenarioReport do
   @moduledoc """
   An `ExUnit` formatter that writes one TSV row per test, naming the scenario
-  each test carries, for `mix openspec.ash.verify` and `mix verify.change`.
+  each test carries, for `mix gatehouse.openspec.ash_verify` and `mix verify.change`.
 
       test     <module> <name> <state> <quarantine> <scenario> <file>
       summary  <total> <failed> <excluded> <skipped> <invalid> COMPLETE

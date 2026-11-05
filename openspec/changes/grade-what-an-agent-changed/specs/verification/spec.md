@@ -38,8 +38,9 @@ read these values from here.
 The base ref this step and `verification/FR-1002` and `FR-1004` compare
 against SHALL be `mix gatehouse.run --base REF` when given, else the
 `base:` setting, else `main`. When the current branch is the base branch,
-or HEAD is the base commit, the read-only, task-ledger and test-integrity
-steps SHALL end `skipped` and say why.
+or HEAD is detached at the base commit, the read-only, task-ledger and
+test-integrity steps SHALL end `skipped` and say why. A named branch at
+the base commit SHALL be checked.
 
 #### Scenario: the gate config {#verification/FR-1003/S1}
 - **WHEN** an agent's diff changes `.gatehouse.exs`

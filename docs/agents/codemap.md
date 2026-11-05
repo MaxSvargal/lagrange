@@ -37,7 +37,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `live_optimistic` | library | Draws a LiveView press at once and settles it on the server's reply, with no client store. |
 <!-- codemap:end -->
 
-Spec ids (decided 2026-11-05, `specify-the-core-before-more-tooling` 3.3): `lagrange_site` and `lagrange_browser` get requirement ids, not an exemption. Both guard egress under a caller's destination policy, a security promise a reader must find in a spec. Their ids come from a later change, residue only. (unenforced)
+Spec ids (2026-11-05, `specify-the-core-before-more-tooling` 3.3): `lagrange_site` and `lagrange_browser` guard egress under a caller's destination policy, so they get requirement ids later, not an exemption.
 
 Layers (ADR 0008): a package may name the layers below it, never above.
 `ops/contexts.exs` assigns every directory its layer and rank; no L1

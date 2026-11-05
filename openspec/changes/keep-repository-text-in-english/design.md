@@ -4,8 +4,8 @@ Owner decision, 2026-11-05: Lagrange's repository text is English. Russian
 is spoken in the chat with the person. Products built on Lagrange (RESHER
 writes its docs and commits in Russian) keep their own choice. A follow-up
 from the owner the same day: Lagrange holds no Russian at all in the end,
-not even translations; those leave as a locale package
-(`ship-russian-translations-as-a-locale-package`), and the allowlist holds
+not even translations; those leave Lagrange, and each product carries
+its own (`ship-russian-translations-as-a-locale-package`, its SCR-001), and the allowlist holds
 only temporary entries, each naming the change that removes it.
 
 ## Decisions
@@ -89,7 +89,7 @@ and after).
 
 `Lagrange.Accounts.Locale.label/1` reads each language's name from its own
 catalogue (`pgettext("language", "Russian")` in `ru`), not a literal. Once
-the `ru` catalogue moves out, a product without the locale package reads
+the `ru` catalogue moves out, a product without its own `ru` catalogue reads
 "Russian".
 
 ### D8. Non-Latin test input is written as escapes
@@ -115,7 +115,7 @@ added.
 | `packages/gatehouse/test/gatehouse/doc_rules_test.exs` | escapes: the test is about rule words in another language |
 | `packages/lagrange_billing/lib/lagrange/billing/senders/send_payment_due_email.ex` | Gettext (D7) |
 | `packages/lagrange_browser/priv/template-recorder/structure.test.mjs` | translated: the heading text is incidental |
-| `packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md` | allowlisted: its Russian example phrases move into translation data the locale package provides, by `ship-russian-translations-as-a-locale-package` |
+| `packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md` | allowlisted: its Russian example phrases move into translation data each product provides, by `ship-russian-translations-as-a-locale-package` |
 | `packages/lagrange_engine/test/lagrange/deliverables_test.exs` | escapes: non-Latin product names in file names |
 | `packages/lagrange_hosting/lib/lagrange/hosting/routing/label.ex` | translated: the doc says "a Cyrillic name" |
 | `packages/lagrange_hosting/lib/lagrange/hosting/senders/send_environment_stopped_email.ex` | Gettext (D7) |
@@ -146,8 +146,8 @@ The allowlist then holds four entries, each temporary:
 |---|---|
 | `packages/*/priv/gettext/ru/LC_MESSAGES/*.po` | `ship-russian-translations-as-a-locale-package` |
 | `packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md` | `ship-russian-translations-as-a-locale-package` |
-| `openspec/specs/{agents,assets}/spec.md` | this change, task 4.1 (a person) |
-| `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md` | this change, task 4.1 (a person) |
+| `openspec/specs/{agents,assets}/spec.md` | this change, task 4.1, carried by `translate-the-agents-and-assets-specs` |
+| `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md` | this change, task 4.1, carried by `translate-the-agents-and-assets-specs` |
 
 ## Reuse record (Principle XI)
 

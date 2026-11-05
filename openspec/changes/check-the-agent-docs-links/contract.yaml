@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1081/S1
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1081/S2
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1081/S3
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1082/S1
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1082/S2
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1082/S3
+    test: test/gatehouse/doc_links_test.exs
+    app: gatehouse
+  - id: verification/FR-1083/S1
+    test: test/diff_scope_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1083/S2
+    test: test/diff_scope_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1083/S3
+    test: test/doc_links_whole_tree_test.exs
+    app: lagrange_ops
