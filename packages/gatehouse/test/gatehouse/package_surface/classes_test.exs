@@ -74,8 +74,8 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     assert class(tmp, "fr305a_pkg", {Fr305A.Rates, :lookup, 0}) == :dead
   end
 
-  @tag subject: "testing/FR-305/S2/an-own-package-function-must-be-hidden"
-  test "a documented function only its own package calls fails, suggesting `@doc false`",
+  @tag subject: "testing/FR-305/S2/an-own-package-function-is-reported-not-stored"
+  test "a documented function of a public module only its own package calls is reported, not stored",
        %{tmp_dir: tmp} do
     project(tmp, [])
 
@@ -83,24 +83,71 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       tmp,
       "fr305b_pkg",
       [
-        {"lib/pkg.ex", "defmodule Fr305B.Pkg do\n  def helper, do: :ok\nend\n"},
+        {"lib/pkg.ex",
+         "defmodule Fr305B.Pkg do\n  @moduledoc \"A package.\"\n  @moduledoc tier: :public\n  def helper, do: :ok\nend\n"},
         {"lib/user.ex",
          "defmodule Fr305B.User do\n  @doc false\n  def go, do: Fr305B.Pkg.helper()\nend\n"}
       ],
       baseline: ""
     )
 
-    error = assert_raise Mix.Error, fn -> PackageSurface.main([], tmp) end
-    assert error.message =~ "Fr305B.Pkg.helper/0 is documented and only its own package calls it"
-    assert error.message =~ "add `@doc false`"
+    assert {:warned, _} = PackageSurface.main([], tmp)
+    report = Enum.join(drain([]), "\n")
+    assert report =~ "unused: Fr305B.Pkg helper/0: no other package or product names it"
 
-    write(
-      tmp,
-      "packages/fr305b_pkg/lib/pkg.ex",
-      "defmodule Fr305B.Pkg do\n  @doc false\n  def helper, do: :ok\nend\n"
-    )
+    PackageSurface.main(["--write"], tmp)
+    refute File.read!(Path.join(tmp, "packages/fr305b_pkg/surface.baseline")) =~ "helper"
+    assert {:warned, _} = PackageSurface.main([], tmp)
+    assert PackageSurface.Check.findings(tmp) |> Enum.filter(& &1.blocking) == []
+  end
+
+  @tag subject: "platform/FR-145/S1/a-helper-inside-an-internal-module"
+  test "a public function of an internal module its own package calls passes with no row",
+       %{tmp_dir: tmp} do
+    project(tmp, [])
+
+    pkg =
+      package(
+        tmp,
+        "fr145a_kernel",
+        [
+          {"lib/kernel.ex",
+           "defmodule Fr145A.Kernel do\n  @moduledoc \"The kernel.\"\n  def helper, do: :ok\nend\n"},
+          {"lib/user.ex",
+           "defmodule Fr145A.User do\n  @moduledoc \"A user.\"\n  @moduledoc tier: :public\n  @doc false\n  def go, do: Fr145A.Kernel.helper()\nend\n"}
+        ],
+        baseline: ""
+      )
 
     assert PackageSurface.main([], tmp) == :ok
+    refute Enum.join(drain([]), "\n") =~ "unused:"
+    PackageSurface.main(["--write"], tmp)
+    refute File.read!(Path.join(pkg, "surface.baseline")) =~ "helper"
+  end
+
+  @tag subject: "platform/FR-145/S2/a-public-function-nobody-calls"
+  test "a public function of a public module nobody names is reported as unused, with no row",
+       %{tmp_dir: tmp} do
+    project(tmp, [])
+
+    pkg =
+      package(
+        tmp,
+        "fr145b_kernel",
+        [
+          {"lib/kernel.ex",
+           "defmodule Fr145B.Kernel do\n  @moduledoc \"The kernel.\"\n  @moduledoc tier: :public\n  def orphan, do: :ok\nend\n"}
+        ],
+        baseline: ""
+      )
+
+    assert {:warned, _} = PackageSurface.main([], tmp)
+    report = Enum.join(drain([]), "\n")
+    assert report =~ "unused: Fr145B.Kernel orphan/0"
+    refute report =~ "not in surface.baseline"
+
+    PackageSurface.main(["--write"], tmp)
+    refute File.read!(Path.join(pkg, "surface.baseline")) =~ "orphan"
   end
 
   @tag subject: "testing/FR-305/S3/a-behaviour-callback-is-not-dead"
@@ -125,39 +172,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     assert PackageSurface.main([], tmp) == :ok
   end
 
-  test "a function only a product calls keeps its product row without the product checkout",
-       %{tmp_dir: tmp} do
-    project(tmp, products: ["tmp/canary/*"])
-
-    package(
-      tmp,
-      "fr305d_pkg",
-      [{"lib/pkg.ex", "defmodule Fr305D.Pkg do\n  def only_product, do: :ok\nend\n"}],
-      baseline: ""
-    )
-
-    write(tmp, "tmp/canary/shop/mix.exs", "defmodule Shop.MixProject do\nend\n")
-
-    write(
-      tmp,
-      "tmp/canary/shop/lib/shop.ex",
-      "defmodule Shop do\n  def go, do: Fr305D.Pkg.only_product()\nend\n"
-    )
-
-    assert class(tmp, "fr305d_pkg", {Fr305D.Pkg, :only_product, 0}) == :product
-    PackageSurface.main(["--write"], tmp)
-
-    assert File.read!(Path.join(tmp, "packages/fr305d_pkg/surface.baseline")) =~
-             "product Fr305D.Pkg.only_product/0"
-
-    File.rm_rf!(Path.join(tmp, "tmp/canary"))
-    assert class(tmp, "fr305d_pkg", {Fr305D.Pkg, :only_product, 0}) == :product
-    assert {:warned, _} = PackageSurface.main([], tmp)
-    assert_received {:mix_shell, :info, [report]} when is_binary(report)
-    assert Enum.any?(drain([report]), &(&1 =~ "product rows unverified: 1"))
-  end
-
-  test "a product row stays unverified while a product checkout lacks the product lock entry",
+  test "a function only a product calls is product only while the checkout holds the product lock entry",
        %{tmp_dir: tmp} do
     project(tmp, products: ["tmp/canary/*"], product_lock: :framework)
 
@@ -165,7 +180,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       tmp,
       "fr305e_pkg",
       [{"lib/pkg.ex", "defmodule Fr305E.Pkg do\n  def only_product, do: :ok\nend\n"}],
-      baseline: "product Fr305E.Pkg.only_product/0\n"
+      baseline: ""
     )
 
     lock = ~s(%{"framework": {:git, "https://example.test/framework.git", "abc", []}}\n)
@@ -192,11 +207,10 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       "defmodule Shop do\n  def go, do: Fr305E.Pkg.only_product()\nend\n"
     )
 
-    write(tmp, "tmp/canary/other/mix.lock", "%{}\n")
+    write(tmp, "tmp/canary/other/mix.lock", lock)
     assert class(tmp, "fr305e_pkg", {Fr305E.Pkg, :only_product, 0}) == :product
 
-    write(tmp, "tmp/canary/other/mix.lock", lock)
-    File.rm!(Path.join(tmp, "tmp/canary/shop/lib/shop.ex"))
+    write(tmp, "tmp/canary/other/mix.lock", "%{}\n")
     assert class(tmp, "fr305e_pkg", {Fr305E.Pkg, :only_product, 0}) == :dead
   end
 
@@ -222,12 +236,11 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
            end
            """}
         ],
-        baseline:
-          "dead Fr305F.Pkg.adopted/0\nproduct Fr305F.Pkg.dropped/0\nproduct Fr305F.Pkg.local/0\n",
+        baseline: "dead Fr305F.Pkg.adopted/0\ndead Fr305F.Pkg.dropped/0\n",
         compile: true
       )
 
-    assert {:warned, _} = PackageSurface.main([], tmp)
+    assert PackageSurface.main([], tmp) == :ok
 
     write(tmp, "tmp/canary/shop/mix.exs", "defmodule Shop.MixProject do\nend\n")
 
@@ -240,13 +253,12 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
     assert {:warned, _} = PackageSurface.main([], tmp)
     report = Enum.join(drain([]), "\n")
     assert report =~ "dead Fr305F.Pkg.adopted/0 no longer holds: it is product now"
-    assert report =~ "product Fr305F.Pkg.dropped/0 no longer holds: it is dead now"
-    assert report =~ "product Fr305F.Pkg.local/0 no longer holds: it is own-package now"
+    refute report =~ "own-package"
     assert Gatehouse.PackageSurface.Check.findings(tmp) |> Enum.filter(& &1.blocking) == []
 
     File.write!(
       Path.join(pkg, "surface.baseline"),
-      "dead Fr305F.Pkg.gone/0\ndead Fr305F.Pkg.adopted/0\nproduct Fr305F.Pkg.dropped/0\nproduct Fr305F.Pkg.local/0\n"
+      "dead Fr305F.Pkg.gone/0\ndead Fr305F.Pkg.adopted/0\ndead Fr305F.Pkg.dropped/0\n"
     )
 
     assert_raise Mix.Error, ~r/dead Fr305F\.Pkg\.gone\/0 no longer holds/, fn ->

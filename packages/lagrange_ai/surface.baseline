@@ -1,20 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-own-package LagrangeAi.Chat.turn/2
-own-package LagrangeAi.Fake.embedding/1
-own-package LagrangeAi.Gateway.chat/2
-own-package LagrangeAi.Knowledge.passages/1
-own-package LagrangeAi.Knowledge.system/2
-product LagrangeAi.Knowledge.add/3
-product LagrangeAi.Knowledge.documents/1
-product LagrangeAi.Knowledge.migration/0
-product LagrangeAi.Knowledge.remove/2
-product LagrangeAi.Knowledge.search/3
-test-only LagrangeAi.Fake.requests/0
-test-only LagrangeAi.Fake.reset/0
-test-only LagrangeAi.Fake.script/1
-test-only LagrangeAi.Gateway.embed/1
+dead LagrangeAi.Knowledge.add/3
+dead LagrangeAi.Knowledge.documents/1
+dead LagrangeAi.Knowledge.migration/0
 test-only LagrangeAi.Knowledge.turn/2
-test-only LagrangeAi.Limiter.clear/0
-test-only LagrangeAi.Limiter.hit/3
-test-only LagrangeAi.Limiter.setting/3
 env lib/lagrange_ai/gateway.ex 1

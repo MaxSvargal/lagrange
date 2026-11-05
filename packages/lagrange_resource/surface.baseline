@@ -1,27 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-dead Lagrange.Resource.RowLevelSecurity.setting/0
-dead Lagrange.Scope.from_session/2
-dead Lagrange.TestKit.PoolSize.max_cases/2
+dead Lagrange.Scope.Checks.owner_of/3
 option export_reason
-own-package Lagrange.Resource.Effects.Info.declares?/1
-own-package Lagrange.Resource.Effects.applies?/3
-own-package Lagrange.Resource.Effects.entry/5
-own-package Lagrange.Resource.Effects.outbox/0
-own-package Lagrange.Resource.Objectives.funnel_store/0
-own-package Lagrange.Resource.RowLevelSecurity.outside_transaction/1
-own-package Lagrange.Resource.Span.outcome/1
-own-package Lagrange.Resource.Span.report_tenant/1
-own-package Lagrange.Verification.Runtime.mode/0
-own-package Lagrange.Verification.Runtime.record/1
-product Lagrange.Owner.as/2
-product Lagrange.Resource.Effects.Check.findings/3
-product Lagrange.Resource.Effects.Check.scan/2
-product Lagrange.Resource.Feed.absorb/2
-product Lagrange.Resource.Feed.new/2
-product Lagrange.Resource.Feed.rows/1
-product Lagrange.Resource.TenantIsolation.describe/1
-product Lagrange.Scope.Checks.owner_of/3
-product Mix.Tasks.Effects.Check.message/2
 env lib/lagrange/config.ex 2
 env lib/lagrange/resource.ex 2
 env lib/lagrange/resource/effects/check.ex 1

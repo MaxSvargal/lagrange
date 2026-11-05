@@ -42,14 +42,22 @@ function is surface only when its module is public; an unused public
 function is reported, not stored. `env`, `option`, `data`, `dead` and
 `test-only` describe other facts and stay.
 
-`platform/FR-145` says no row names a function of an internal module,
-while this decision keeps `dead` and `test-only` rows for every module.
-Read together: the two classes the tier answers (`own-package`,
-`product`) are never stored for any module; `dead` and `test-only` stay
-for every module until their own changes, since a function nothing calls
-is dead code whatever its tier. The `unhidden` failure of
-`testing/FR-305` S2 goes with the `own-package` class: an own-package
-function of a public module is reported as unused, never a failure.
+Built as: a function of a public or extension module is surface and is
+never a row; when no other package and no product names it (classes
+`own-package`, `test-only`, `dead`), the step reports one `unused:` line
+per module, listing its functions, and passes. A function of any other
+module is not surface: only its `dead` and `test-only` classes are rows,
+since the tree alone shows that nothing calls it (a product may not name
+an internal module). `own-package` and `product` are never rows, so a
+`product` class no longer survives from a recorded row when no product
+checkout is read: it is judged from the tree. The `unhidden` failure of
+`testing/FR-305` S2 goes with the `own-package` class. `FR-145`'s text
+was tightened to say this, after the first draft's "no row for an
+internal module's function" contradicted `dead` rows staying.
+
+Measured on this tree (MEASURED 2026-11-05, no product checkout): of
+the public-module functions, 932 are `own-package`, 148 `dead` and 108
+`test-only`, all now reported, not stored.
 
 ### D4. One step, one compile; `layers` stays its own step
 
@@ -71,6 +79,20 @@ The layer rule over package `mix.exs` edges
 skips `only: :test` edges, and fails an edge from a package to one of a
 higher layer, naming both. No second step is added for it, and `surface`
 does not run it.
+
+### D5. `ops/contexts.exs` exports wait for the products' tiers
+
+Task 2.2's last step, deleting `exports:` from `ops/contexts.exs`, is not
+done in the lane that built 2.1 and the baseline rewrite. Four readers use
+those lists: `Ops.Layers` (`ops/lib/layers.ex`), `Gatehouse.Graph` and
+`Gatehouse.Graph.Contexts` (the `platform/FR-003`, `FR-030`, `FR-031`
+check) and `Gatehouse.Brief`. `Gatehouse.Graph` also runs in Axonn and
+Reelsberry against their own contexts files, whose modules carry no
+tiers until `state-the-public-surface` task 4.2 (an owner task in those
+repos). Switching the graph to tiers before then would turn every
+cross-context reference in both products into a violation. The step
+lands with 1.x, after 4.2, and the modified `FR-003` and `FR-047` take
+effect then.
 
 ## Reuse record
 
@@ -104,6 +126,16 @@ does not run it.
 - [Axonn names an internal module] the tier flip already counted those;
   Boundary refuses only inside the framework, since products compile
   apart from it.
+
+- [Product-called functions read as dead] about 80 former `product`
+  rows are functions of untagged modules that a product calls (the tier
+  flip's debt); with no checkout read they class `dead` and became
+  `dead` rows. `Gatehouse.Maintain.Delete.dead/1` now deletes nothing
+  unless a product checkout was read, so a maintenance pass cannot
+  delete them; tagging those modules public (debt 32) clears the rows.
+- [Report volume] about 1,190 functions of public modules are reported
+  as `unused:` lines, one line per module, on every surface run; they
+  are reported, never failing.
 
 ## Migration Plan
 

@@ -25,10 +25,13 @@ naming both modules.
 
 ### Requirement: `platform/FR-145` - an internal module's functions are not surface
 
-The surface check SHALL NOT keep a row for a public function of an
-internal module. A public function of a public module that no other
+The surface check SHALL NOT keep an own-package or product row for any
+function, and SHALL NOT keep any row for a function of a public or
+extension module. A public function of a public module that no other
 package and no product names SHALL be reported once, with the module,
-and SHALL NOT be stored as a baseline row.
+and SHALL NOT be stored as a baseline row. A function of an internal
+module that nothing calls, or only tests call, keeps its `dead` or
+`test-only` row.
 
 #### Scenario: a helper inside an internal module {#platform/FR-145/S1}
 - **GIVEN** a public function of an internal kernel module called only from the kernel

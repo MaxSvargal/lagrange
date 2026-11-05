@@ -10,17 +10,18 @@ defmodule Gatehouse.PackageSurface do
   `callback`, `cross-package`, `product`, `own-package`, `test-only` or
   `dead`. Callers come from the compiler's call data of each compiled
   package (`Gatehouse.PackageSurface.Callers`) and from parsed source for
-  test files, products and an uncompiled package. A documented
-  `own-package` function the baseline does not hold fails: hide it with
-  `@doc false` or `tier: :internal`.
+  test files, products and an uncompiled package.
 
-  `<package>/surface.baseline` holds `dead`, `test-only`, `own-package` and
-  `product` rows of `<Module>.<name>/<arity>`, `option <name>`,
-  `data <file> <form>` and `env <file> <count>` rows; `<package>/options.ceiling`
-  holds `options <n>`. Both only shrink. A `product` row records the last run
-  that read the products; with none to read, or while a checkout's
-  `mix.lock` lacks the `product_lock:` entry, it is kept, unverified. What a
-  product checkout holds is only reported: the tree alone decides the verdict.
+  A function of a public or extension module is surface and gets no row: one
+  no other package and no product names is reported as unused, once per
+  module (`platform/FR-145`). A function of any other module is not surface:
+  only its `dead` and `test-only` classes are rows.
+
+  `<package>/surface.baseline` holds `dead` and `test-only` rows of
+  `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
+  `env <file> <count>` rows; `<package>/options.ceiling` holds
+  `options <n>`. Both only shrink. What a product checkout holds is only
+  reported: the tree alone decides the verdict.
 
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
   the package directories, `.` for a single project), `consumers:` (globs
@@ -53,12 +54,8 @@ defmodule Gatehouse.PackageSurface do
     callbacks: [],
     os_env_exempt: []
   ]
-  @classes %{
-    dead: "dead",
-    test_only: "test-only",
-    own_package: "own-package",
-    product: "product"
-  }
+  @classes %{dead: "dead", test_only: "test-only"}
+  @published [:public, :extension]
 
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
@@ -105,8 +102,9 @@ defmodule Gatehouse.PackageSurface do
 
   @doc """
   Each export of `package_root` as `{module, name, max_arity}` with its
-  `class` and whether its module is `hidden?` (`tier: :internal`), from the
-  callers in `uses` (`testing/FR-305`).
+  `class`, whether its module is `hidden?` (`tier: :internal`) and whether
+  it is `public?` (a public or extension tier), from the callers in `uses`
+  (`testing/FR-305`).
   """
   def classes(package_root, %{classes: classes}) when is_binary(package_root), do: classes
 
@@ -115,10 +113,6 @@ defmodule Gatehouse.PackageSurface do
     own = Map.get_lazy(uses, :own, fn -> own_uses(package_root) end)
     products = Map.get(uses, :products)
     callbacks = Map.get(uses, :callbacks, [])
-
-    recorded =
-      if products, do: MapSet.new(), else: read_baseline(Path.join(package_root, @baseline)).rows
-
     tiers = package_root |> lib_files() |> Enum.reduce(%{}, &Map.merge(&2, References.tiers(&1)))
     package = Path.expand(package_root)
 
@@ -133,7 +127,6 @@ defmodule Gatehouse.PackageSurface do
             do: {Path.expand(from) == package, where}
 
       in? = fn uses -> Enum.any?(arities, &called?(uses, module, name, &1)) end
-      row = "#{@classes.product} #{inspect(module)}.#{name}/#{max}"
 
       class =
         cond do
@@ -146,9 +139,6 @@ defmodule Gatehouse.PackageSurface do
           products && in?.(products) ->
             :product
 
-          MapSet.member?(recorded, row) ->
-            :product
-
           in?.(own.lib) or {true, :lib} in origins ->
             :own_package
 
@@ -159,7 +149,8 @@ defmodule Gatehouse.PackageSurface do
             :dead
         end
 
-      {{module, name, max}, %{class: class, hidden?: tiers[module] == :internal}}
+      {{module, name, max},
+       %{class: class, hidden?: tiers[module] == :internal, public?: tiers[module] in @published}}
     end
   end
 
@@ -170,23 +161,16 @@ defmodule Gatehouse.PackageSurface do
     }
   end
 
-  @doc """
-  Each documented function of `package_root` only its own package calls that
-  its `surface.baseline` does not hold (`testing/FR-305`); none for a
-  package with no baseline, whose rows are only reported.
-  """
-  def unhidden(package_root, uses) do
-    path = Path.join(package_root, @baseline)
-    allowed = read_baseline(path).rows
-
-    for {{module, name, arity}, %{class: :own_package, hidden?: false}} <-
-          Enum.sort(classes(package_root, tree_only(uses))),
-        File.exists?(path),
-        row = "#{@classes.own_package} #{inspect(module)}.#{name}/#{arity}",
-        row not in allowed,
-        do:
-          "#{inspect(module)}.#{name}/#{arity} is documented and only its own package calls it: " <>
-            "add `@doc false` or give its module `tier: :internal`"
+  defp unused_published(package_root, uses) do
+    package_root
+    |> classes(uses)
+    |> Enum.filter(fn {_mfa, info} ->
+      info.public? and info.class in [:own_package, :test_only, :dead]
+    end)
+    |> Enum.group_by(fn {{module, _, _}, _} -> module end, fn {{_, name, arity}, _} ->
+      {name, arity}
+    end)
+    |> Enum.sort()
   end
 
   @doc "Every public function under `<package_root>/lib` as `{module, name, min_arity, max_arity}`, less `@impl` and `@doc false` ones."
@@ -783,25 +767,16 @@ defmodule Gatehouse.PackageSurface do
     path = Path.join(package_root, @baseline)
     allowed = read_baseline(path)
     measured = measure(package_root, uses)
-    ratcheted? = File.exists?(path)
 
     rows =
       for row <- measured.rows,
           row not in allowed.rows,
-          not (ratcheted? and String.starts_with?(row, @classes.own_package <> " ")),
           do: "not in #{@baseline}: #{row}"
 
-    unverified =
-      case Map.get(uses, :products, :absent) do
-        nil ->
-          case Enum.count(measured.rows, &String.starts_with?(&1, @classes.product <> " ")) do
-            0 -> []
-            n -> ["product rows unverified: #{n}, no product checkout under `products:`"]
-          end
-
-        _read ->
-          []
-      end
+    unused =
+      for {module, functions} <- unused_published(package_root, uses),
+          do:
+            "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
 
     env =
       for {file, count} <- measured.env,
@@ -828,7 +803,7 @@ defmodule Gatehouse.PackageSurface do
 
     moved = stale_rows(package_root, uses) -- stale(package_root, uses)
 
-    rows ++ unverified ++ env ++ dsl_errors ++ over ++ os_env ++ moved
+    rows ++ unused ++ env ++ dsl_errors ++ over ++ os_env ++ moved
   end
 
   @doc """
@@ -895,11 +870,10 @@ defmodule Gatehouse.PackageSurface do
 
   defp measure(package_root, uses) do
     unused =
-      for {{module, name, arity}, %{class: class, hidden?: hidden?}} <-
+      for {{module, name, arity}, %{class: class, public?: false}} <-
             classes(package_root, uses),
           row = @classes[class],
           row != nil,
-          not (class == :own_package and hidden?),
           uniq: true,
           do: "#{row} #{inspect(module)}.#{name}/#{arity}"
 
@@ -1131,16 +1105,16 @@ defmodule Gatehouse.PackageSurface do
     else
       outcome = check_with(package, uses, exempt)
 
-      case {stale(package, uses), unhidden(package, uses)} do
-        {[], []} ->
+      case stale(package, uses) do
+        [] ->
           Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
           outcome
 
-        {stale, unhidden} ->
+        stale ->
           {:error,
            "package_surface: #{relative(package, root)}:\n" <>
-             Enum.map_join(stale ++ unhidden, "\n", &"  #{&1}") <>
-             "\nFix: hide an own-package function; then `mix gatehouse.surface --write` drops the stale rows."}
+             Enum.map_join(stale, "\n", &"  #{&1}") <>
+             "\nFix: `mix gatehouse.surface --write` drops the stale rows."}
       end
     end
   end
