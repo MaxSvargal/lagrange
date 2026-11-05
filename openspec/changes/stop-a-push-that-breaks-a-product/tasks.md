@@ -1,6 +1,8 @@
 ## 1. Removed packages
 
-- [ ] 1.1 Write `test/canary_removed_package_test.exs` first: a fixture Lagrange repository whose range deletes a package, and a fixture product that lists it. S1 is red on `main`, where the push proceeds. Then add the check to `Ops.Canary` and refuse in `mix prepush`'s canary step, also under `LAGRANGE_CANARY=0`. Verify `testing/FR-1026/S1`, `S2` and `S3`, and that `testing/FR-295/S1` and `S2` still pass. Oracle: matching the package name as text in `mix.exs` refuses S2 when a comment names the package, so S2's fixture product mentions it in a comment.
+- [x] 1.1 Write `test/canary_removed_package_test.exs` first: a fixture Lagrange repository whose range deletes a package, and a fixture product that lists it. S1 is red on `main`, where the push proceeds. Then add the check to `Ops.Canary` and refuse in `mix prepush`'s canary step, also under `LAGRANGE_CANARY=0`. Verify `testing/FR-1026/S1`, `S2` and `S3`, and that `testing/FR-295/S1` and `S2` still pass. Oracle: matching the package name as text in `mix.exs` refuses S2 when a comment names the package, so S2's fixture product mentions it in a comment.
+  Fault-injection: ops/lib/canary.ex -- replaced deps_in/1's AST walk with a line regex `{:(\w+),` over the mix.exs text
+  Caught-by: ops/test/canary_removed_package_test.exs -- "a removed package no product names passes and is named as unused"
 - [ ] 1.2 Run the check against local `main` and record its output in this task's note: it must refuse e99f3aa0 for axonn and Reelsberry. Verify by reading the output. Oracle: a check that reads the products at the range's head instead of their fetched `main` passes trivially.
 
 ## 2. Breaking entries
