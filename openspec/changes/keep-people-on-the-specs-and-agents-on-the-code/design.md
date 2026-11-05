@@ -192,8 +192,8 @@ approval of intent stays with a person.
 - `--by orchestrator` (task 1.4) is not accepted yet, so no orchestrator
   path exists without its refusals.
 - The agent rule of the status check compares each approved change with
-  its status at the base tip through `git show`; a base git cannot
-  resolve finds nothing rather than failing every run.
+  its status at the fork from the base (`Gatehouse.Base.fork/2`); a base
+  HEAD shares no commit with finds nothing rather than failing every run.
 - No YAML reader of `contract.yaml` existed (the loop and the archive
   checks match lines), so `Gatehouse.OpenSpec.Contract` is that reader;
   the proposed contract check uses it, and other readers should move to it.
@@ -205,6 +205,13 @@ approval of intent stays with a person.
   as written, and a file holding only `scenarios:` entries was appended to
   a copy of the change's `contract.yaml`. Every whole draft for a change
   that has a `contract.yaml` lists all of its entries.
+- Once the proposed contract check ran over the tree, each proposed
+  contract missing a scenario of its own deltas got that scenario, so
+  approving it moves a whole contract. Where no test file was named, the
+  path follows the requirement's existing entries or, for a new
+  requirement, its subject (`batch_test.exs`, `session_budget_test.exs`,
+  `soft_limit_test.exs`, `priority_test.exs`); the lane that writes the
+  test may move it.
 
 ## Risks / Trade-offs
 
