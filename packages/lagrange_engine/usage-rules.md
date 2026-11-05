@@ -58,6 +58,13 @@ record. `Lagrange.Engine.Flow.runs_for/2` answers that record's runs,
 newest first, under the caller's `scope:`, and each event of such a run
 carries `subject_resource` and `subject_id`.
 
+React to a run ending with a listener on `Lagrange.Engine.Signals`
+(`run_completed`, `run_failed`, `run_cancelled`, `run_expired`) in
+`signals_in`, never with an engine PubSub subscription or a poll. The run
+emits in the transaction that ends it, under its tenant: deliver with
+`{AshOban.Signals, queue: ...}` and a `Lagrange.Outbox.Listener` body for
+work after the commit, inline for work that must commit with the end.
+
 ## Test fixtures
 
 Build engine rows in a test through `Lagrange.Engine.Test.Generators`

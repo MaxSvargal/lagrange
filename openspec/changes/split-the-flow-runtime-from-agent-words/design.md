@@ -234,3 +234,14 @@ Settled while building:
   synchronous step asks it too, though only a submitted job uses it. The
   test fixture holds the tenant's zone as the fixed offset +04:00: the
   engine ships no time zone database.
+- A run's end signal is emitted dynamically by one change on each ending
+  action, because `emit`'s static form takes the tenant from the
+  changeset and cannot name the step a `complete` has just cleared. The
+  step is the failed step, else the step the run was on before the move.
+  An emit that fails, an inline listener's failure among them, fails the
+  move: the end and what the product does with it commit together or not
+  at all. On the gate-expiry path that leaves the run parked and logged,
+  as any other failed run expiry is.
+- The engine's test listener on `run_completed` is durable, so every
+  engine test whose run completes enqueues one `effects` job that nothing
+  drains; the test kit drains only the engine's own queues.

@@ -1579,6 +1579,7 @@ module Lagrange.Engine.RunWall
 module Lagrange.Engine.RunWorkspace
 module Lagrange.Engine.Runtime
 module Lagrange.Engine.Runtime.Watcher
+module Lagrange.Engine.Signals
 module Lagrange.Engine.Stage
 module Lagrange.Engine.StageExecution
 module Lagrange.Engine.StageRunner

@@ -42,8 +42,11 @@
 
 - [x] 5.1 Add `Lagrange.Engine.Signals` with the run signals of design D5, each carrying the run, pipeline, step, subject, outcome and tenant; verify with `mix compile --warnings-as-errors` in `lagrange_engine`.
   Verified: 2026-11-05 `mix compile --warnings-as-errors` passed in `lagrange_engine`, once the unreachable clause in `Lagrange.Engine.Reuse.profile/4` that already failed it on `main` was removed.
-- [ ] 5.2 Declare `emit` on the `Run` updates `complete`, `fail`, `strand`, `cancel`, `reroute` and `expire`, with the tenant passed explicitly; verify `engine/FR-559/S1` and `S2`; oracle: emitting from `ExpireRunWithGate`'s after-commit hook instead of the run's `expire` action gives S2 no signal in the run's expiring transaction.
-  Deferred: time.
+- [x] 5.2 Declare `emit` on the `Run` updates `complete`, `fail`, `strand`, `cancel`, `reroute` and `expire`, with the tenant passed explicitly; verify `engine/FR-559/S1` and `S2`; oracle: emitting from `ExpireRunWithGate`'s after-commit hook instead of the run's `expire` action gives S2 no signal in the run's expiring transaction.
+  Fault-injection: `ExpireRunWithGate` reacted with `run_expired` after `expire_run/3` committed, and `expire` lost `EmitEnd`.
+  Caught-by: `test/lagrange/engine/flow/transition_signals_test.exs` S2 "a listener that refuses the expiry keeps the run parked" (1 of 3 failed).
+  Fault-injection: `EmitEnd` emitted without `tenant: run.tenant_id`.
+  Caught-by: `test/lagrange/engine/flow/transition_signals_test.exs` S2 "an expired run is not silent" (1 of 3 failed).
 
 ## 6. Gates
 
