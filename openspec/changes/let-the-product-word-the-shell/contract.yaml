@@ -1,0 +1,82 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-412/S1
+    test: test/lagrange_web/shell/wording_tool_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-412/S2
+    test: test/lagrange_web/shell/wording_tool_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-412/S3
+    test: test/lagrange_web/shell/wording_tool_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-413/S1
+    test: test/lagrange_web/shell/wording_run_event_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-413/S2
+    test: test/lagrange_web/shell/wording_run_event_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-413/S3
+    test: test/lagrange_web/shell/wording_run_event_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-414/S1
+    test: test/lagrange_web/shell/product_supplied_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-414/S2
+    test: test/lagrange_web/shell/product_supplied_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-414/S3
+    test: test/lagrange_web/shell/product_supplied_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-414/S4
+    test: test/lagrange_web/shell/product_supplied_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-415/S1
+    test: test/lagrange_web/shell/product_supplied_chrome_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-415/S2
+    test: test/lagrange_web/shell/product_supplied_chrome_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-415/S3
+    test: test/lagrange_web/shell/product_supplied_chrome_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-416/S1
+    test: test/lagrange_web/shell/no_product_name_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-416/S2
+    test: test/lagrange_web/shell/no_product_name_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-416/S3
+    test: test/lagrange_web/shell/no_product_name_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-416/S4
+    test: test/lagrange_web/shell/no_product_name_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-417/S1
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-417/S2
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-417/S3
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-417/S4
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: deployment/FR-221/S1
+    test: test/lagrange/hosting/routing/slot_health_route_test.exs
+    app: lagrange_hosting
+  - id: engine/FR-549/S1
+    test: test/lagrange/engine/pipeline_records_test.exs
+    app: lagrange_engine
+  - id: engine/FR-549/S2
+    test: test/lagrange/engine/pipeline_records_test.exs
+    app: lagrange_engine
+  - id: engine/FR-549/S3
+    test: test/lagrange/engine/pipeline_records_test.exs
+    app: lagrange_engine
