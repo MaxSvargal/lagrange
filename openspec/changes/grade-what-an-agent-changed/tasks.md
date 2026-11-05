@@ -39,7 +39,7 @@
 ## 5. Owner answer
 
 - [x] 5.1 (attended) The owner answers `scr/001-a-fresh-branch-at-the-base-skips-its-first-commit.md` (accept the proposed text of `verification/FR-1003`, or keep it); a spec edit follows the answer as its own task, since `openspec/specs/**` is read-only to agents. Verify: the SCR records the decision and date, and `verification/FR-1003/S5` passes under the text chosen; oracle: a `Gatehouse.Base.skip/2` that skips a named branch at the base commit fails S5.
-  Deferred: a person decides; the code follows the proposed text until then (design.md, `Gatehouse.Base.skip/2`).
+  Decided by the owner (2026-11-05): the proposed text is accepted, and `Gatehouse.Base.skip/2` follows it (design.md).
   Answered 2026-11-05: accepted (owner, 2026-11-05), recorded in the SCR's `## Decision`; `verification/FR-1003`'s base sentence in `specs/verification/spec.md` now reads as the SCR proposed. `base_ref_test.exs` passes 10 of 10 under it.
   Fault-injection: `on_base/2` skipping any HEAD at the base commit, a named branch included; "is nil on a named branch not yet committed to" fails (9 of 10).
   Caught-by: `packages/gatehouse/test/gatehouse/base_ref_test.exs`.
