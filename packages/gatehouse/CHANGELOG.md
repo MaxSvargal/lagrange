@@ -6,6 +6,9 @@
   its failed tests with the same flag, and does not retry at all once its
   log holds a compiler warning, so a flaky test passing alone no longer
   turns a warning into a green lane (`testing/FR-1025`).
+- `Gatehouse.Graph.References.walk/2` over a list of namespaces reads and
+  parses the file once and walks it per namespace, where it parsed once
+  per namespace; its result is the same list.
 - `priv/mix/step_alias.exs` defines `Gatehouse.StepAlias`: a host
   project that requires it and adds `Gatehouse.StepAlias.aliases()` to its
   aliases gets `mix gatehouse.step NAME --format json` with only the JSON

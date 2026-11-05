@@ -9,7 +9,7 @@ defmodule Lagrange.Engine.Flow.SubjectTest do
 
   @moduletag given: [:tenant, scope: :platform_admin]
 
-  @tag subject: "Lagrange.Engine.Flow.Runner#subject"
+  @tag subject: "Lagrange.Engine.Flow.Runner#subject-stored"
   test "a run admitted with a subject stores it", %{scope: scope} do
     id = Ecto.UUID.generate()
 
@@ -23,7 +23,7 @@ defmodule Lagrange.Engine.Flow.SubjectTest do
              {"Lagrange.Engine.Test.Flows.Probe", id}
   end
 
-  @tag subject: "Lagrange.Engine.Flow.Runner#subject"
+  @tag subject: "Lagrange.Engine.Flow.Runner#subject-absent"
   test "a run admitted without a subject stores none", %{scope: scope} do
     assert {:ok, run} = Runner.start(AskFlows.Write, %{"topic" => "cats"}, scope: scope)
     assert {run.subject_resource, run.subject_id} == {nil, nil}

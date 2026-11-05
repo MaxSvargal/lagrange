@@ -19,6 +19,10 @@ MEASURED 2026-09-17: another checkout's recompile rewrote all 514 of an applicat
 
 MEASURED 2026-11-05, load average about 50 on 14 cores: gatehouse's looping-link walk took 1.7 s against a 1 s bound, and the engine's quiet-tenant claim 552 ms against a 500 ms bound with an 18.7 ms idle baseline (seed 868876), both with nothing wrong. Both bounds moved to the `:benchmark` tier; the same claim measured 18.9 ms idle and 34.7 ms under the other tenant's load when run alone.
 
+### Walking every lib file under every namespace (`platform/FR-067`)
+
+MEASURED 2026-11-05, load average about 60 on 14 cores: `package_names_its_dependencies_test.exs` walked 1,829 lib files under 28 top namespaces. With one parse per namespace its S1 test took 104.6 s and S2 71.1 s, both past the 60 s timeout in a full run; with one parse per file, 15.6 s and 5.7 s. A cached walk still read and hashed the file once per namespace: 1.5 s per 100 files.
+
 ### The browser the driver asked for ("Tiers")
 
 MEASURED 2026-09-15, during `move-onto-elixir-1-20`: bumping the npm pin to `playwright 1.63.0` moved the required Chromium to revision `1243` while this machine's registry held `1228` and `1234`. The driver-only probe passed, the browser suite ran, and what the operator was shown was a browser test failing a product assertion about canvas pan and zoom — a day spent on a viewport that was fine all along, because the only honest diagnosis, `Executable doesn't exist at .../chromium_headless_shell-1243/...`, was two layers below the failure being reported. Note the spelling: `browsers.json` says `chromium-headless-shell` and the registry directory is `chromium_headless_shell-1243`, and headless Chromium is a different download from headed Chromium, not a flag on it.

@@ -152,6 +152,25 @@ Loading every suite's test files once with `--warnings-as-errors`
 Dependency compile warnings print during the same run but are not
 counted: Mix compiles dependencies before it loads the test files.
 
+### D12. The ops suite was red on `main` for two causes, not one
+
+`package_tests_test.exs` `:vocabulary` and `:overlap` failed because the
+engine and kernel tests had grown builder words ("capture" in a fixture
+flow's name) and duplicate or missing subject keys. The words are
+renamed (`ReferenceCopy`, "read back"), each duplicate gets its own
+scenario key, and each unkeyed test a `subject` tag; the ceilings in
+`ops/baselines` are not raised.
+
+`package_names_its_dependencies_test.exs:34` failed two ways. The
+kernel's upgrader names `Lagrange.Engine` in its table of calls to
+rewrite: a string table, not a call, and the kernel sits below the
+engine, so `ops/layers.exs` declares it as a reach with its reason. And
+the test timed out at 60 s: `Gatehouse.Graph.References.walk/2` over a
+list of namespaces read and parsed a file once per namespace, 28 times
+for each of 1,829 lib files. It now reads and parses once and walks the
+AST per namespace; the test went from 104.6 s to 15.6 s and its sibling
+from 71.1 s to 5.7 s (MEASURED 2026-11-05).
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.

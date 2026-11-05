@@ -74,6 +74,7 @@ defmodule Lagrange.Engine.Flow.ActorPoliciesTest do
   end
 
   @tag scenario: "engine/FR-555/S2"
+  @tag subject: "engine/FR-555/S2/each-step-its-own-actor"
   test "each step names the person it ran as, not the run's current one", %{tenant: tenant} do
     {manager, scope} = person(tenant, "manager")
     {deputy, _deputy_scope} = person(tenant, "deputy")

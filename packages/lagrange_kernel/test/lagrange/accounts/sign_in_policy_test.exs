@@ -52,6 +52,7 @@ defmodule Lagrange.Accounts.SignInPolicyTest do
     assert Authority.admit_calls(ctx.operator) == []
   end
 
+  @tag subject: "Lagrange.Accounts.SignInPolicy/another-organization-refused-before-authority"
   test "a person of another organization is refused before the authority is asked", ctx do
     Authority.sign_in(ctx.tenant.id, :admit, :admit)
 
@@ -83,12 +84,14 @@ defmodule Lagrange.Accounts.SignInPolicyTest do
     assert {:ok, _scope} = Binding.bind(ctx.member, ctx.tenant.id)
   end
 
+  @tag subject: "Lagrange.Accounts.SignInPolicy/raising-authority-refuses-binding"
   test "a raising authority refuses the binding", ctx do
     Authority.sign_in(ctx.tenant.id, :admit, :raise)
 
     assert {:error, :refused_by_product} = Binding.bind(ctx.member, ctx.tenant.id)
   end
 
+  @tag subject: "Lagrange.Accounts.SignInPolicy/product-without-authority-binds-as-before"
   test "a product without an authority binds as before", ctx do
     with_config(:lagrange_kernel, product: Lagrange.Platform.Test.FixtureProduct)
 
