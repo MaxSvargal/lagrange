@@ -52,7 +52,12 @@ defmodule Lagrange.Hosting.StrandedSandboxes do
 
     if rule && not Enum.any?(firing, &(&1.rule == rule)) do
       Lagrange.Observability.fire_alert!(
-        %{rule: rule, burn: (counts.failed + counts.stuck) * 1.0, fired_at: now},
+        %{
+          rule: rule,
+          resolves: :condition,
+          burn: (counts.failed + counts.stuck) * 1.0,
+          fired_at: now
+        },
         authorize?: false
       )
     end

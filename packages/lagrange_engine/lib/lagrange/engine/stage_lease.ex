@@ -102,6 +102,7 @@ defmodule Lagrange.Engine.StageLease do
       Ash.bulk_update!(query, action, input,
         strategy: :atomic,
         return_records?: true,
+        return_errors?: true,
         authorize?: false
       )
 

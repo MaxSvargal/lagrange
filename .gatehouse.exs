@@ -140,7 +140,10 @@
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
-      Ops.Gates.SourceRules.DockerVolumes
+      Ops.Gates.SourceRules.DockerVolumes,
+      Ops.Gates.SourceRules.BulkErrors,
+      Ops.Gates.SourceRules.AlertResolution,
+      Ops.Gates.SourceRules.UnlistedSandbox
     ],
     exclude: [
       ~r{(^|/)packages/[^/]+/lib/lagrange/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
