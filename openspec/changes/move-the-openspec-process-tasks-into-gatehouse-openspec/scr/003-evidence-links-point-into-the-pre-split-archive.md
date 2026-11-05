@@ -52,7 +52,10 @@ of the 32 lines to a permalink of the archived delta in the repository
 that holds it. The link is
 `https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/<change>/specs/<cap>/spec.md`.
 Each path was checked to exist at that commit of the remote's `main`.
-The patch deletes `Evidence: .` and the blank line after it. No line was
+The patch deletes `Evidence: .` and the blank line after it. The longer
+links put three specs over their rows in `openspec/specs/bytes.ceiling`,
+so the patch also raises accounts to 90000 and deployment and model-access
+to 96000. No line was
 deleted for being uncited: every delta exists, and each line still
 stands under the paragraph it supports. `mix gatehouse.openspec.evidence
 --check` joins `list(:openspec_check)` as the `evidence` step. It passes
