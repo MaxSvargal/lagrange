@@ -63,3 +63,12 @@ Snapshots gain rows in one commit. The window applies from landing onward. Rollb
 ## Open Questions
 
 None that change what gets built.
+
+## Implementation notes
+
+- D5: the adding commit is the newest commit `git log -S` lists for the
+  `<package>/*` text on the package's `CHANGELOG.md` whose changelog still
+  holds the text. While the entry is not committed yet, the commit being
+  made is the adding commit, so every row it drops passes. A row the
+  parent's snapshot held and the adding commit's snapshot lacks is covered;
+  no other row is.

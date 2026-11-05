@@ -9,8 +9,11 @@
 
 ## 3. Wildcard
 
-- [ ] 3.1 Write `packages/gatehouse/test/gatehouse/package_surface/api_wildcard_test.exs` for `platform/FR-156/S1` and `S2` first over a git fixture; verify red on S1 against `flip?/3` in `packages/gatehouse/lib/gatehouse/package_surface/api.ex:139-144`.
-- [ ] 3.2 Make the `<package>/*` entry cover the set its adding commit dropped, by D5; verify S1 and S2 and `mix gatehouse.api` on this tree; oracle: matching the entry by text alone, as today, passes R3 in S1.
+- [x] 3.1 Write `packages/gatehouse/test/gatehouse/package_surface/api_wildcard_test.exs` for `platform/FR-156/S1` and `S2` first over a git fixture; verify red on S1 against `flip?/3` in `packages/gatehouse/lib/gatehouse/package_surface/api.ex:139-144`.
+- [x] 3.2 Make the `<package>/*` entry cover the set its adding commit dropped, by D5; verify S1 and S2 and `mix gatehouse.api` on this tree; oracle: matching the entry by text alone, as today, passes R3 in S1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- the old text-only `flip?` check (every dropped row passes while the entry is present)
+  Caught-by: packages/gatehouse/test/gatehouse/package_surface/api_wildcard_test.exs -- "a later drop under the wildcard needs its own name"
+  `mix gatehouse.api` on this tree: 23 snapshot(s) match.
 
 ## 4. Window
 

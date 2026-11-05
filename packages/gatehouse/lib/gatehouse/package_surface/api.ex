@@ -13,7 +13,9 @@ defmodule Gatehouse.PackageSurface.Api do
   the package's `CHANGELOG.md` names it under `### Breaking`. A row another
   package under the same `packages/` directory now holds has moved, not dropped.
   Until #{Date.to_iso8601(elem(@flip, 1))}, one `<package>/*` entry naming
-  `#{elem(@flip, 0)}` names every row (`platform/FR-088`).
+  `#{elem(@flip, 0)}` names the rows the commit adding it dropped, or every
+  row while that commit is the one being made (`platform/FR-088`,
+  `platform/FR-156`).
   """
 
   alias Gatehouse.Graph.References
@@ -69,7 +71,11 @@ defmodule Gatehouse.PackageSurface.Api do
     current = rows(package_root)
     previous = if previous == :head, do: at_head(package_root, committed), else: previous
     breaking = breaking(package_root)
-    flip? = flip?(breaking, Path.basename(package_root), today)
+
+    flipped =
+      if flip?(breaking, Path.basename(package_root), today),
+        do: flipped(package_root, previous -- committed),
+        else: MapSet.new()
 
     stale =
       if committed == current,
@@ -87,7 +93,7 @@ defmodule Gatehouse.PackageSurface.Api do
 
     unnamed =
       for row <- previous -- committed,
-          not flip?,
+          row not in flipped,
           not named?(breaking, row),
           row not in moved,
           do:
@@ -117,12 +123,9 @@ defmodule Gatehouse.PackageSurface.Api do
   end
 
   defp at_head(package_root, fallback) do
-    case System.cmd("git", ["show", "HEAD:./" <> @snapshot],
-           cd: package_root,
-           stderr_to_stdout: true
-         ) do
-      {text, 0} -> parse_rows({:ok, text})
-      _ -> fallback
+    case show(package_root, "HEAD", @snapshot) do
+      {:ok, text} -> parse_rows({:ok, text})
+      :error -> fallback
     end
   end
 
@@ -141,6 +144,47 @@ defmodule Gatehouse.PackageSurface.Api do
 
     Date.compare(today, until) != :gt and String.contains?(breaking, "`#{package}/*`") and
       String.contains?(breaking, change)
+  end
+
+  defp flipped(package_root, dropped) do
+    needle = "`#{Path.basename(package_root)}/*`"
+
+    case adding_commit(package_root, needle) do
+      nil ->
+        MapSet.new(dropped)
+
+      commit ->
+        MapSet.new(snapshot_at(package_root, commit <> "^") -- snapshot_at(package_root, commit))
+    end
+  end
+
+  defp adding_commit(package_root, needle) do
+    case git(package_root, ["log", "-S", needle, "--format=%H", "--", @changelog]) do
+      {:ok, text} ->
+        text
+        |> String.split("\n", trim: true)
+        |> Enum.find(fn commit ->
+          case show(package_root, commit, @changelog) do
+            {:ok, changelog} -> String.contains?(changelog, needle)
+            :error -> false
+          end
+        end)
+
+      :error ->
+        nil
+    end
+  end
+
+  defp snapshot_at(package_root, ref),
+    do: parse_rows(with(:error <- show(package_root, ref, @snapshot), do: {:error, :absent}))
+
+  defp show(package_root, ref, file), do: git(package_root, ["show", "#{ref}:./#{file}"])
+
+  defp git(package_root, args) do
+    case System.cmd("git", args, cd: package_root, stderr_to_stdout: true) do
+      {text, 0} -> {:ok, text}
+      _ -> :error
+    end
   end
 
   defp named?(breaking, row),
