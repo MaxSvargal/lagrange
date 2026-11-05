@@ -6,6 +6,12 @@
 - `Lagrange.Billing.Payments` reads `payments` from the definition's `billing` section (`platform/FR-102`).
 ### Breaking
 
+- `lagrange_billing/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `priv/billing/plans.yaml` is now `plans.sample.yaml`, neutral and never a
   default. `seed_plans/0` and `mix lagrange.billing.seed_plans` read
   `config :lagrange_billing, :plans_path`, a path or `{app, relative_path}`, and

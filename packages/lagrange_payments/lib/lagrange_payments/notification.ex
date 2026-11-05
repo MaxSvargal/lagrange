@@ -20,6 +20,7 @@ defmodule LagrangePayments.Notification do
       update, so many confirmations write one `paid_at`. `payment` carries
       the `provider` id and `ref` that paid.
   """
+  @moduledoc tier: :public
 
   require Logger
 

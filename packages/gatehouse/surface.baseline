@@ -4,6 +4,7 @@ data lib/gatehouse/codemap.ex Code.eval_file
 data lib/gatehouse/config.ex Code.eval_file
 data lib/gatehouse/graph.ex Code.eval_file
 data lib/gatehouse/graph/contexts.ex Code.eval_file
+data lib/gatehouse/readonly.ex Code.eval_string
 data lib/gatehouse/source_rules.ex Code.eval_file
 data lib/gatehouse/tests/closure.ex Code.eval_file
 data lib/gatehouse/tests/suite_checks.ex Code.eval_file
@@ -25,7 +26,6 @@ own-package Gatehouse.Bookkeeping.default_kinds/0
 own-package Gatehouse.Bookkeeping.kind/2
 own-package Gatehouse.Bookkeeping.merge_files/6
 own-package Gatehouse.Bookkeeping.number/1
-own-package Gatehouse.Bookkeeping.row/2
 own-package Gatehouse.Bookkeeping.settings/1
 own-package Gatehouse.BoundaryAdopt.apply_edits/2
 own-package Gatehouse.BoundaryAdopt.enable/1
@@ -324,3 +324,4 @@ test-only Gatehouse.SourceRules.AshWay.raw?/1
 test-only Gatehouse.SourceRules.AshWay.read_then_filter?/1
 test-only Gatehouse.Tests.Quarantine.exclude/0
 env lib/gatehouse/source_cache.ex 1
+env lib/gatehouse/base.ex 2

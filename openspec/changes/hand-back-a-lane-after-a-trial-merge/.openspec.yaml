@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: process
+depends_on: [make-the-gates-agree, prepare-the-checkout-a-session-opens, prepare-a-worktree-once-per-lock, stop-a-push-that-breaks-a-product]
+blast_radius: coupled

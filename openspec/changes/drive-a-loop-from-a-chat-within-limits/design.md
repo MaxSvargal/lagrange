@@ -14,15 +14,54 @@ CLI is signed in with.
   and the coder on a server. Rejected: the coder edits the worktree and
   the runner grades the same worktree, so either the worktree or the gate
   would run on two machines, with two copies of the branch and the hooks.
-- **The loop is code; the person's chat is a dispatcher.** Scheduling,
-  state, grading and bounds stay in the engine, because a model that
-  holds them loses them when its context is compacted or its process
-  ends, cannot replay why it skipped a task, and drifts over a long run.
-  The person's agent chat drives the loop's commands through
-  `mix lagrange.loop mcp` and helps read a failure; it starts nothing on
-  its own. Alternative: the chat spawns and watches coder sessions
-  itself. Rejected for those reasons; it stays fine for one-off parallel
-  work outside the loop.
+- **The loop is code; the person's chat is the orchestrator.**
+  Scheduling, state, grading and bounds stay in the engine, because a
+  model that holds them loses them when its context is compacted or its
+  process ends, cannot replay why it skipped a task, and drifts over a
+  long run. The owner's decision of 2026-11-05 sets the roles:
+
+  | Role | Who | Decides | Never |
+  |---|---|---|---|
+  | Person | a human | the proposal and specs; the escalation items (`coding-loop/FR-054`); `accept` and `reject` of landed changes; lifting the change-request breaker; production | - |
+  | Orchestrator | the agent in the person's chat, through `mix lagrange.loop mcp` | approvals that need no person (`approve --by orchestrator`); `priority:`; the loop's questions it can answer; an out-of-turn staging deploy or a staging pause | anything unattended depends on it: it runs only while the chat is open |
+  | Runner | deterministic code, no model | order, locks, queue, batches, grading, landing, reverts, the staging deploy by rule, each item's addressee | judgment a rule cannot state |
+  | Planner | one model session per change | design, tasks, the proposed contract, a replan | what runs, any approval |
+  | Coder | a model session per batch | the task's code and tests | commits, ticks, the specs |
+  | Reviewer | a read-only model session | verdicts | any write |
+
+  The orchestrator acts through the same commands as the person, marked
+  `--by orchestrator` (`coding-loop/FR-009`), so `log` tells the two
+  apart. Alternative: the chat spawns and watches coder sessions
+  itself. Rejected for the reasons above; it stays fine for one-off
+  parallel work outside the loop.
+- **The loop's questions go to the orchestrator first**
+  (`coding-loop/FR-054`). Most of what the loop asks (a park on a spent
+  bound, a request rejected twice, a plan finding, an overflow the
+  planner could not decide, a staging failure) is a question an agent
+  that reads the evidence can answer or turn into a note. Sending all of
+  it to the person made the person the loop's bottleneck for questions
+  they would answer by asking the chat. So the runner computes each
+  item's addressee from the item alone, by a fixed table: the escalation
+  list that `keep-people-on-the-specs-and-agents-on-the-code` records
+  (principles and `openspec:` settings, an unresolved spec finding or a
+  contradiction, a contract wider than its proposal or touching tenant
+  isolation, money, security or lost data, landed results, the
+  change-request breaker) goes to the person through `on_wait`;
+  everything else queues for the orchestrator. The table is in the
+  runner, not in the orchestrator's judgment, so an orchestrator cannot
+  keep an escalation item from the person, and `--by orchestrator` on a
+  person's item is refused. The orchestrator can always widen the
+  person's share with `escalate`. Because the orchestrator runs only
+  while a chat is open, its items queue and hold only the run they name;
+  the person's idle digest counts them (`coding-loop/FR-025`), so a
+  person who opens no chat still learns that questions wait.
+  Alternatives: everything to the person (rejected by the owner: the
+  person repeats the orchestrator's reading); the orchestrator required
+  for progress (rejected: nothing unattended may depend on an open
+  chat); an orchestrator item that escalates itself after a timeout
+  (rejected for now: it turns the person's channel into a timer, and
+  the digest's count already reaches them; revisit if queued items age
+  past a day in practice).
 - **MCP over standard input and output.** The chat names a command such
   as `ssh server 'cd /srv/product && mix lagrange.loop mcp'`, so the
   server opens no port and the person's SSH key is the only credential.
@@ -83,11 +122,14 @@ CLI is signed in with.
   are held the same way: a row naming target, reason, setter and lift,
   listed in `status`. Each later draft adds a target, not a pause of its
   own.
-- **The inbox is what waits on a person, and only that.** A person is the
-  last step of the loop's ladder (repairs, one restart, a change request,
-  the reviewer), so `status` leads with the items only a person can move,
-  each with why it reached them and where the evidence is
+- **The inbox is what waits on a decision, and says on whom.** The
+  orchestrator and then the person are the last steps of the loop's
+  ladder (repairs, one restart, a change request, the reviewer), so
+  `status` leads with the items only they can move, each with its
+  addressee, why it reached them and where the evidence is
   (`coding-loop/FR-037`); `on_wait` and the digest carry the same item.
+  `inbox --wait` lets an open chat block on the next item instead of
+  polling `status`.
   A tool is added by adding a subcommand (`coding-loop/FR-009`); the
   loop's agents get none, so nothing in a coder's or reviewer's session
   can answer, approve or resume.
@@ -119,6 +161,17 @@ CLI is signed in with.
   lock.
 
 ## Risks / Trade-offs
+
+- **The addressee table misses a case.** An item the table sends to the
+  orchestrator may still need the person, for example a park whose
+  findings reveal a money rule the change did not name. The orchestrator
+  escalates it; when no chat is open the item waits, holding only its
+  change, and the digest counts it. The table grows when a review of
+  escalated items shows a kind the orchestrator always escalates.
+- **`--by orchestrator` is the caller's word.** Nothing in a command
+  tells a person's keystroke from the orchestrator's call, the gap
+  `keep-people-on-the-specs-and-agents-on-the-code` records. The harness
+  asking before each call that is not pre-approved is the guard.
 
 - **A chat answers an ask the person did not give.** The answer tool is
   not pre-approved, so the person sees each answer before it goes; the

@@ -20,6 +20,8 @@ these gates, so this one lands first.
 - **One enforcement that does not live on a laptop.** A GitHub Actions workflow runs
   `mix prepush`. `.gitlab-ci.yml` leaves once its mirror is confirmed dead.
   `mix gatehouse.githooks --check` finds a hook path that points outside the checkout.
+  The workflow is deferred: the owner declined GitHub CI on 2026-11-05, and it waits
+  on `lane/gates-ci` (design D22, `deferred.md`).
 - **A test that commits is not async.** A source rule finds it, and the two known tests
   move to `async: false`.
 
@@ -38,7 +40,7 @@ None.
 - `gatehouse`: `Gatehouse.Gates` (`attempt/2`, the ledger hash), `gatehouse.githooks`.
 - `ops/lib/canary.ex`, `ops/lib/gates.ex`, `ops/lib/gates/runs.ex`, `.gatehouse.exs`.
 - `gatehouse_openspec`: the validity pass.
-- New `.github/workflows/`. `.gitlab-ci.yml` goes.
+- New `.github/workflows/`. `.gitlab-ci.yml` goes. Deferred with the workflow (D22).
 - `lagrange_engine` tests `directive_exactly_once_test.exs` and `directive_withdraw_race_test.exs`.
 - No product code. A product's ledger format gains two values through its pin.
 

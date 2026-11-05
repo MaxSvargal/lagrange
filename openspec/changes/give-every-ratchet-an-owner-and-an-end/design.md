@@ -110,6 +110,33 @@ does not fail for it. An expired or ownerless debt row ends `failed`.
     `mix gatehouse.boundary_opt_outs`.
   - Each `--write` drops the stale rows. Running them here dropped one
     gone edge and three gone apps from the Lagrange baselines.
+- Lagrange's `ratchets:` table (2.2) has four entries:
+  - `boundary_opt_outs.tsv` is debt owned by the change
+    `declare-the-public-surface-in-one-place`, which replaces it. Its rows
+    took that owner before `mix gatehouse.debt.init` ran, so the tool
+    wrote only the dates. The rows are not paid down here.
+  - `packages/*/surface.baseline` and `boundary_exemptions.tsv` are owned by
+    the same change and stay limits (`ratchet: :down`). Their readers
+    compare whole lines, so a tail would break them, and that change
+    replaces both.
+  - `compile_connected.tsv` and `unlinked_scenarios.baseline` are debt
+    owned by `@maxsvargal`, the one author git blame gives.
+  - Every other ceiling, baseline, register and lock is a limit with
+    `ratchet: :down` and the same owner. That is how they already behaved.
+- The design also lists internal references, framework keys and
+  registries as debt. They stay limits for now: their readers either
+  compare whole lines (`registries.baseline`, `spec_refs.baseline`) or
+  are counts that only fall (`framework_vocabulary.tsv`). Making one of
+  them debt first needs its reader to read past a row's tail, as
+  `ScenarioLinks` now does.
+- `ScenarioLinks` reads an unlinked row with `Bookkeeping.row/2`, so the
+  owner and date after `#` are not part of its scenario id.
+- Unlinked rows take one date per capability: the latest date the tool
+  gave any row of that capability. A capability's dates fall between
+  2027-01-18 and 2027-01-30. All rows were older than 60 days, so each
+  date is either 30 days from the run or landing plus 90 days.
+- `mix prepush` was not run (the lane rule). The checks that read these
+  files were run instead (see 2.2).
 
 ### Reuse record (Principle XI)
 

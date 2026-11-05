@@ -339,7 +339,9 @@ defmodule Lagrange.Engine.Reuse do
   defp profile(run, stage, _identity, profiles) do
     subject = Subjects.for_call(stage.role, Map.get(stage, :pass), :execute)
     context = profiles || Loader.context(run, subject)
-    resolved = Profiles.resolve(subject, %{context | attempt: Map.get(stage, :attempt) || 1})
-    Map.from_struct(resolved.profile)
+
+    Map.from_struct(
+      Profiles.resolve(subject, %{context | attempt: Map.get(stage, :attempt) || 1}).profile
+    )
   end
 end

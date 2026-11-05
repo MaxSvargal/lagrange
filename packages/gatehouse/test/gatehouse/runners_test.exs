@@ -34,6 +34,47 @@ defmodule Gatehouse.RunnersTest do
       assert output =~ "fix: run `mix format`"
     end
 
+    @tag subject: "Gatehouse.Gates/gate-tasks-rerun-in-the-declared-env"
+    test "a step run by name in dev answers in the environment precommit prefers" do
+      dir =
+        project(
+          cli: "def cli, do: [preferred_envs: [precommit: :test]]",
+          inputs: ~S|if(Mix.env() == :test, do: ["lib/**/*.ex"], else: [])|
+        )
+
+      {output, status} =
+        System.cmd("mix", ["gatehouse.step", "format"],
+          cd: dir,
+          env: List.keyreplace(@env, "MIX_ENV", 0, {"MIX_ENV", "dev"}),
+          stderr_to_stdout: true
+        )
+
+      assert status == 1, output
+      assert output =~ "lib/broken.ex"
+    end
+
+    @tag subject: "Gatehouse.Gates/gate-tasks-rerun-in-the-declared-env"
+    test "a JSON step rerun over a cold gate build prints one JSON object on stdout" do
+      dir =
+        project(
+          cli: "def cli, do: [preferred_envs: [precommit: :test]]",
+          inputs: ~S|if(Mix.env() == :test, do: ["lib/**/*.ex"], else: [])|
+        )
+
+      dev = List.keyreplace(@env, "MIX_ENV", 0, {"MIX_ENV", "dev"})
+      {_output, 0} = System.cmd("mix", ["compile"], cd: dir, env: dev, stderr_to_stdout: true)
+      File.rm_rf!(Path.join(dir, "_build/test"))
+
+      {stdout, status} =
+        System.cmd("sh", ["-c", "mix gatehouse.step format --format json 2>/dev/null"],
+          cd: dir,
+          env: dev
+        )
+
+      assert status == 1, stdout
+      assert %{"step" => "format", "status" => "blocked"} = JSON.decode!(stdout)
+    end
+
     @tag subject: "verification/FR-082/S3"
     @tag :lefthook
     test "lefthook pre-commit fails over a blocking defect" do
@@ -59,12 +100,17 @@ defmodule Gatehouse.RunnersTest do
     end
   end
 
-  defp project do
+  defp project(opts \\ []) do
     dir = Path.join(System.tmp_dir!(), "gatehouse-runner-#{System.unique_integer([:positive])}")
     on_exit(fn -> File.rm_rf!(dir) end)
     File.mkdir_p!(Path.join(dir, "lib"))
     File.write!(Path.join(dir, "lib/broken.ex"), @unformatted)
-    File.write!(Path.join(dir, ".formatter.exs"), "[inputs: [\"lib/**/*.ex\"]]\n")
+
+    File.write!(
+      Path.join(dir, ".formatter.exs"),
+      "[inputs: #{opts[:inputs] || ~s(["lib/**/*.ex"])}]\n"
+    )
+
     File.write!(Path.join(dir, ".gitignore"), "_build\ndeps\n")
 
     File.write!(Path.join(dir, "mix.exs"), """
@@ -79,6 +125,8 @@ defmodule Gatehouse.RunnersTest do
           deps: [{:gatehouse, path: #{inspect(@package)}}]
         ]
       end
+
+      #{opts[:cli]}
     end
     """)
 

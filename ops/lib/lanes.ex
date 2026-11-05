@@ -28,8 +28,78 @@ defmodule Ops.Lanes do
 
   @impl true
   def prepare(lanes, _dir) do
+    prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
     lanes
+  end
+
+  @doc """
+  Brings a linked worktree's `deps/` to its `mix.lock` once per lock
+  (`testing/FR-1028`): clones each dependency directory the worktree lacks
+  from the main checkout, copy-on-write where the disk has it, then runs
+  `mix deps.get` in the gates' env, which fetches what is missing and
+  replaces what does not match the lock. It writes the stamp of
+  `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
+  exists. A failed `mix deps.get` raises, naming `root` and Mix's output.
+  The main checkout is left to its own session hook.
+  """
+  def prepare_deps(root, mix \\ "mix", env \\ []) do
+    stamp = Path.join(root, "_build/gatehouse_prepared")
+    want = lock_stamp(root)
+
+    with main when main != nil <- main_checkout(root),
+         false <- File.dir?(Path.join(root, "deps")) and File.read(stamp) == {:ok, want} do
+      clone_missing_deps(Path.join(main, "deps"), Path.join(root, "deps"))
+
+      case System.cmd(mix, ["deps.get"],
+             cd: root,
+             env: deps_get_env() ++ env,
+             stderr_to_stdout: true
+           ) do
+        {_, 0} ->
+          File.mkdir_p!(Path.dirname(stamp))
+          File.write!(stamp, want)
+
+        {output, _} ->
+          tail = output |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
+
+          Mix.raise(
+            "could not bring #{root}'s deps/ to its mix.lock: `mix deps.get` failed:\n" <> tail
+          )
+      end
+    end
+
+    :ok
+  end
+
+  # The hook's stamp: the lock's sha256 and the env the gates compile in.
+  defp lock_stamp(root) do
+    lock =
+      case File.read(Path.join(root, "mix.lock")),
+        do: (
+          {:ok, text} -> text
+          _ -> ""
+        )
+
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+  end
+
+  defp clone_missing_deps(from, to) do
+    with {:ok, deps} <- File.ls(from) do
+      File.mkdir_p!(to)
+
+      for dep <- deps,
+          File.dir?(Path.join(from, dep)),
+          not File.exists?(Path.join(to, dep)),
+          do: clone(Path.join(from, dep), Path.join(to, dep))
+    end
+  end
+
+  # The worktree's own deps/, lock and build, whatever the calling lane set.
+  defp deps_get_env do
+    [{"MIX_ENV", "test"}] ++
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {name, nil}
   end
 
   @doc """
@@ -37,8 +107,10 @@ defmodule Ops.Lanes do
   graph from a sibling package's, else from the main checkout's when `root`
   is a linked worktree, by copy-on-write clone where the disk has it, so the
   packages and worktrees compile each shared dependency once. A source counts
-  only when its graph holds the same optional dependencies of that
-  dependency, which its build compiled against. A dependency a package's
+  only when it is finished, holding the `.app` a build writes last, and its
+  graph holds the same optional dependencies of that dependency, which its
+  build compiled against. A copy lands whole or not at all, and a package left
+  without one compiles its own. A dependency a package's
   `config/` configures, and a path dependency, is never seeded: a path
   dependency's optional modules follow the package that built it.
   """
@@ -64,7 +136,7 @@ defmodule Ops.Lanes do
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
           graph[dep] == :hex,
-          File.dir?(Path.join([lib, dep, "ebin"])),
+          File.exists?(Path.join([lib, dep, "ebin", dep <> ".app"])),
           key = {dep, held(optional, dep, graph)},
           reduce: %{} do
         acc -> Map.put_new(acc, key, Path.join(lib, dep))
@@ -172,17 +244,31 @@ defmodule Ops.Lanes do
   end
 
   defp main_dirs(root) do
+    case main_checkout(root) do
+      nil ->
+        []
+
+      main ->
+        for dir <- Path.wildcard(Path.join(main, "packages/*")),
+            File.dir?(Path.join(dir, "_build/test/lib")),
+            do: {dir, main}
+    end
+  end
+
+  # The main checkout when `root` is the top of a linked worktree, else nil.
+  defp main_checkout(root) do
     with {out, 0} <-
-           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"], cd: root),
+           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"],
+             cd: root,
+             stderr_to_stdout: true
+           ),
          [top, common] <- String.split(out, "\n", trim: true),
          true <- physical(top) == physical(root),
          main = Path.dirname(Path.expand(common, root)),
          true <- physical(main) != physical(root) do
-      for dir <- Path.wildcard(Path.join(main, "packages/*")),
-          File.dir?(Path.join(dir, "_build/test/lib")),
-          do: {dir, main}
+      main
     else
-      _ -> []
+      _ -> nil
     end
   end
 
@@ -201,9 +287,22 @@ defmodule Ops.Lanes do
   end
 
   defp clone(source, target) do
+    partial =
+      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+
+    File.rm_rf!(partial)
+    with :ok <- copy(source, partial), do: File.rename(partial, target)
+    File.rm_rf!(partial)
+  end
+
+  defp copy(source, target) do
     case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      _ -> File.cp_r!(source, target)
+      {_, 0} ->
+        :ok
+
+      _ ->
+        File.rm_rf!(target)
+        with {:ok, _} <- File.cp_r(source, target), do: :ok
     end
   end
 

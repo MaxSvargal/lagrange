@@ -37,7 +37,8 @@ defmodule Lagrange.Engine.DirectiveExactlyOnceTest do
   * **Each taker got its sentences oldest first.** The person's order, which
     the lock must not shuffle.
   """
-  use Lagrange.Engine.Test.DataCase, async: true
+  # Sync: shared_sandbox -- commits past the sandbox, so a reader across tenants sees its rows
+  use Lagrange.Engine.Test.DataCase, async: false
   use ExUnitProperties
 
   import Lagrange.TestKit.Context, only: [tenant_opts: 1]

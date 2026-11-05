@@ -1,7 +1,4 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
-fun LagrangeTestKit.Clock.advance/1
-fun LagrangeTestKit.Clock.freeze/0
-fun LagrangeTestKit.Clock.freeze/1
 fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
@@ -37,8 +34,6 @@ fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
-fun LagrangeTestKit.NetworkGuard.install/0
-fun LagrangeTestKit.NetworkGuard.install/1
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.as/2
@@ -50,16 +45,10 @@ fun LagrangeTestKit.Owner.open/2
 fun LagrangeTestKit.Owner.owner_of/1
 fun LagrangeTestKit.Owner.value/1
 fun LagrangeTestKit.Owner.value/2
-fun LagrangeTestKit.Ports.expect_port/3
-fun LagrangeTestKit.Ports.stub_port/2
 fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
-fun LagrangeTestKit.RowLevelSecurity.bypassing/3
-fun LagrangeTestKit.RowLevelSecurity.enforced/3
-fun LagrangeTestKit.Seed.seed!/1
-fun LagrangeTestKit.Seed.seed!/2
 fun LagrangeTestKit.Shares.capacities/0
 fun LagrangeTestKit.Shares.capacities/1
 fun LagrangeTestKit.Shares.claim/1
@@ -71,7 +60,6 @@ fun LagrangeTestKit.Shares.override/2
 fun LagrangeTestKit.Shares.start_link/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
-fun LagrangeTestKit.Watchdog.after_suite/1
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
@@ -79,20 +67,13 @@ fun LagrangeTestKit.start/1
 fun LagrangeTestKit.start_platform/1
 fun LagrangeTestKit.surface/0
 module LagrangeTestKit
-module LagrangeTestKit.Clock
 module LagrangeTestKit.Config
 module LagrangeTestKit.ConnCase
 module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
-module LagrangeTestKit.NetworkGuard
-module LagrangeTestKit.NetworkGuard.RefusedHost
 module LagrangeTestKit.Owner
-module LagrangeTestKit.Ports
 module LagrangeTestKit.Queries
-module LagrangeTestKit.RowLevelSecurity
-module LagrangeTestKit.Seed
 module LagrangeTestKit.Shares
 module LagrangeTestKit.TenantIsolation
-module LagrangeTestKit.Watchdog

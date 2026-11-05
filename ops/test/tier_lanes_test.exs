@@ -40,6 +40,20 @@ defmodule Ops.TierLanesTest do
     assert Ops.TierLanes.held(@root, [molecule, plain]) == %{molecule => :integration_docker}
   end
 
+  test "the gateway wire tier is one hosting lane with its switch on, held from plain runs" do
+    assert "gateway_wire" in Ops.Lanes.held_tags()
+
+    assert [{"tier-gateway_wire-hosting", "packages/lagrange_hosting", args, env}] =
+             for({:gateway_wire, lane} <- Ops.TierLanes.gate([]), do: lane)
+
+    assert args == ["--only", "gateway_wire"]
+    assert {"LAGRANGE_GATEWAY_WIRE", "1"} in env
+
+    peer = "packages/lagrange_hosting/test/lagrange/hosting/gateway_wire_versions_test.exs"
+    plain = "packages/lagrange_hosting/test/lagrange/hosting/gateway_wire_test.exs"
+    assert Ops.TierLanes.held(@root, [peer, plain]) == %{peer => :gateway_wire}
+  end
+
   @tag subject: "testing/FR-936/S3"
   test "testing/FR-936/S3 a probe answering no takes the tier's lanes out and says so", %{
     tmp_dir: dir

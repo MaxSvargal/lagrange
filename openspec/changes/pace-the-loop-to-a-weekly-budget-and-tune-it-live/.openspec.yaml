@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: platform
+depends_on: [start-a-loop-when-a-change-is-approved, drive-a-loop-from-a-chat-within-limits]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop

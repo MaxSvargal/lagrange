@@ -12,7 +12,7 @@ LagrangeTestKit.start_platform(
   product: Lagrange.Platform.Test.FixtureProduct,
   migrations: migrations,
   oban: [queues: [commands: 1] ++ Lagrange.Hosting.Extension.queues()],
-  tiers: [:machine_global, :integration_caddy, :integration_cli],
+  tiers: [:machine_global, :integration_caddy, :integration_cli, :gateway_wire],
   reaper: Lagrange.Hosting.Suite.SandboxReaper,
   sweeper: Lagrange.Hosting.Suite.DatabaseSweeper,
   after: fn ->
