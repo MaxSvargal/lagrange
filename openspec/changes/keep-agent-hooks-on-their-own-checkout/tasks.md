@@ -25,4 +25,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate keep-agent-hooks-on-their-own-checkout --strict`.
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate keep-agent-hooks-on-their-own-checkout --strict`.
+  {no-behavior: runs the gates over the change's commits}
+  Verify: `mix precommit` exits 0, with the warnings the base carries; `mix gatehouse.openspec.ids` prints "id collisions: 0"; `openspec validate keep-agent-hooks-on-their-own-checkout --strict` prints "Change 'keep-agent-hooks-on-their-own-checkout' is valid".
