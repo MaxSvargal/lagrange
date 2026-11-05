@@ -1,3 +1,5 @@
+Freeze reason: RESHER holds four changes exclusive by hand for want of write locks.
+
 ## ADDED Requirements
 
 ### Requirement: `verification/FR-1022` — a module an open change uses and another adds is a dependency
@@ -55,3 +57,28 @@ take no lock.
 - **GIVEN** a contract that lists the existing `App.Stock.Item` as `modified` with one added attribute, and adds `App.Stock.Lot`
 - **WHEN** `locks` runs for the change
 - **THEN** it prints a shape lock on `App.Stock.Item` and nothing for `App.Stock.Lot`
+
+### Requirement: `verification/FR-1032` - a change that writes a resource it does not reshape takes a write lock
+
+A contract SHALL be able to list, under `writes:`, resources whose rows
+the change posts or reposts without changing their shape, each with a
+`reason:`. `mix gatehouse.openspec.locks` SHALL print a shared write lock
+for each such resource, and SHALL report two open changes as conflicting
+when one holds a shape lock and the other a write lock on the same
+resource and neither is reachable from the other through `depends_on`.
+Two write locks on one resource SHALL NOT conflict.
+
+#### Scenario: a repost beside a reshape {#verification/FR-1032/S1}
+- **GIVEN** open change A whose contract lists `App.Stock.Movement` as `modified`, and open change B whose contract lists it under `writes:` with a reason
+- **WHEN** `locks --json` runs
+- **THEN** it prints a shape lock for A, a write lock for B, and one conflict naming A, B and `App.Stock.Movement`
+
+#### Scenario: ordered changes do not conflict {#verification/FR-1032/S2}
+- **GIVEN** the changes of S1, with B depending on A
+- **WHEN** `locks --json` runs
+- **THEN** it prints both locks and no conflict
+
+#### Scenario: two writers share {#verification/FR-1032/S3}
+- **GIVEN** two open changes both listing `App.Stock.Movement` under `writes:` and neither modifying it
+- **WHEN** `locks --json` runs
+- **THEN** it prints two write locks and no conflict

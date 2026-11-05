@@ -1,0 +1,3 @@
+# `mix pubsub.check` findings allowed until the module folds the topic in a
+# live view or its reaction moves to a durable signal listener
+# (`platform/FR-120`). Shrink only: file<TAB>module<TAB>reason.

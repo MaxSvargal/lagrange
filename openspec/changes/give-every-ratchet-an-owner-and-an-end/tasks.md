@@ -17,16 +17,22 @@
 - [x] 1.4 Give the kinds table an owner per file and `headroom:` or `ratchet: :down` per limit kind, and make a lowering write keep the headroom; verify `testing/FR-930/S3`; oracle: a limit kind with neither fails, and a write never raises a row.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping.ex -- dropped `target < count` from `lower_line/4`, so a write sets the row to the measure plus headroom even above the old row
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_test.exs -- "a lowered limit keeps its headroom and is never raised"
-- [ ] 1.5 End a reported overflow's step `warned`, and fail an expired or ownerless debt row; verify `testing/FR-059/S1`, `S2`, `S4` and `S6`; oracle: a limit overflow alone leaves the gate passing.
-  Deferred: S6 holds (`bookkeeping_debt_test.exs` fails an expired or ownerless row); S1, S2 and S4 need the `warned` step outcome that `stop-the-gates-reporting-green` is finishing, which this lane does not edit.
+- [x] 1.5 End a reported overflow's step `warned`, and fail an expired or ownerless debt row; verify `testing/FR-059/S1`, `S2`, `S4` and `S6`; oracle: a limit overflow alone leaves the gate passing.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- dropped `report: true` from a ceiling overflow's finding
+  Caught-by: packages/gatehouse/test/gatehouse/reported_overflow_test.exs -- "a package's counts over their rows are reported"
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.graph.ex -- dropped `"baseline"` from the reported rules, so an edge over its row fails `--check`
+  Caught-by: packages/gatehouse/test/gatehouse/reported_overflow_test.exs -- "a domain edge over its baseline is reported"
+  S6 holds in `bookkeeping_debt_test.exs`. The `warned` outcome came with `stop-the-gates-reporting-green` 1.1, so no gate code changed here. S1 is graded on Gatehouse's halves of a product's tests check, a `test.ceiling` row and `Speed`'s slow file; Axonn's own `support_lines` row is its check, run when it takes the pin (3.2).
 
 ## 2. Migrate
 
 - [x] 2.1 Build `mix gatehouse.debt.init`; verify on a copy of Lagrange that each debt row gains both fields and each limit row is unchanged.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping/debt_init.ex -- shortened the end date from the row's commit day plus 90 days to plus 60 days
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_debt_init_test.exs -- "each debt row gains its owner and end date, and limit rows stay"
-- [ ] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
-  Deferred: needs the Lagrange `ratchets:` table, owner decisions per capability and `mix prepush`.
+- [x] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex -- read an unlinked row as its whole trimmed line again, owner and date included
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_test.exs -- "a baseline row's owner and end date leave its scenario id"
+  Checked instead of `mix prepush`: `mix gatehouse.step bookkeeping.debt` passed over the tree and blocked when one compile-connected row was dated 2020-01-01; `mix gatehouse.compile_connected` and `mix gatehouse.boundary_opt_outs` read the annotated rows and report only the overflows they reported before; the gatehouse and gatehouse_openspec suites and `mix precommit` passed.
 - [x] 2.3 Move `old_names.tsv`'s 64 dates to the column; verify the old-name gate; oracle: a window row past its date fails.
   Fault-injection: ops/lib/gates/source_rules/old_names.ex -- moved each row's end one day late (`Date.after?(today, ends)` to `Date.after?(today, Date.add(ends, 1))`)
   Caught-by: ops/test/gates/old_names_test.exs -- "a window row fails the gate once its own end date has passed"

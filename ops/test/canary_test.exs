@@ -1,5 +1,5 @@
 defmodule Ops.CanaryTest do
-  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`)."
+  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1027`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -101,6 +101,62 @@ defmodule Ops.CanaryTest do
       repo(lagrange, Map.merge(files, %{"ops/canary.exs" => canary, ".gitignore" => "/tmp/\n"}))
 
     {lagrange, commit}
+  end
+
+  @changelog "# Changelog\n\n## Unreleased\n\n### Breaking\n\n### Changes\n\n- Earlier.\n"
+
+  # A range on top of `origin/main` that changes `gatehouse_openspec`'s `lib`
+  # and adds `entry` under `heading` in its CHANGELOG, with a failing product.
+  defp breaking_range(tmp, heading, entry) do
+    package = "packages/gatehouse_openspec"
+
+    {lagrange, _} =
+      lagrange(
+        tmp,
+        %{
+          "marker" => "here",
+          "#{package}/mix.exs" => "defmodule G.MixProject, do: nil\n",
+          "#{package}/lib/g.ex" => "defmodule G, do: nil\n",
+          "#{package}/CHANGELOG.md" => @changelog
+        },
+        @failing_precommit
+      )
+
+    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
+    File.write!(Path.join(lagrange, "#{package}/lib/g.ex"), "defmodule G, do: def(g, do: 1)\n")
+
+    File.write!(
+      Path.join(lagrange, "#{package}/CHANGELOG.md"),
+      String.replace(@changelog, "#{heading}\n\n", "#{heading}\n\n#{entry}\n")
+    )
+
+    for args <- [
+          ["add", "-A"],
+          ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "g"]
+        ],
+        do: {_, 0} = System.cmd("git", args, cd: lagrange, stderr_to_stdout: true)
+
+    lagrange
+  end
+
+  @tag scenario: "testing/FR-1027/S1"
+  test "a failing product names a changed package whose CHANGELOG gained no Breaking line",
+       %{tmp_dir: tmp} do
+    lagrange = breaking_range(tmp, "### Changes", "- `G.g/0` now returns 1.")
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "fail fixture precommit: openspec.ash.sync"
+    assert warning =~ "no Breaking entry: gatehouse_openspec"
+  end
+
+  @tag scenario: "testing/FR-1027/S2"
+  test "a failing product with the Breaking entry present is reported as before",
+       %{tmp_dir: tmp} do
+    lagrange = breaking_range(tmp, "### Breaking", "- `G.g/0` now returns 1.")
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "fail fixture precommit: openspec.ash.sync"
+    refute warning =~ "Breaking"
   end
 
   @tag subject: "testing/FR-295/S1"

@@ -17,13 +17,19 @@ its holds, such as the change-request breaker.
 - **A loop outlives its terminal.** `run --detach` outlives the SSH
   connection that started it, and `stop` ends it between steps. The loop,
   its worktrees, its database and its coder sit on one machine.
-- **A chat drives the loop.** `mix lagrange.loop mcp` serves the loop's
-  commands over MCP on standard input and output, so a person's agent
-  chat drives it through SSH; a coder's session never reaches it.
-- **A waiting run tells a person.** A run that starts waiting runs the
-  product's `on_wait` command with the run as JSON on standard input, and
-  `status` shows an inbox of what waits on a person, each item with its
-  reason and evidence (`coding-loop/FR-037`).
+- **A chat drives the loop as its orchestrator.** `mix lagrange.loop
+  mcp` serves the loop's commands over MCP on standard input and output,
+  so a person's agent chat drives it through SSH; a coder's session never
+  reaches it. The chat acts for the person with `--by orchestrator`, and
+  `log` names who acted.
+- **Questions go to the orchestrator first** (`coding-loop/FR-054`). The
+  runner addresses each item: the escalation list to the person through
+  the product's `on_wait` command, everything else to the orchestrator's
+  queue, read with `inbox`. The orchestrator answers, replans or
+  escalates; it cannot decide a person's item. With no chat open its
+  items wait and hold only their own change.
+- **The inbox says what waits, and on whom** (`coding-loop/FR-037`),
+  each item with its addressee, reason and evidence.
 - **Holds.** `pause` and `resume` take `LOOP` or `--all`; a hold names its
   target, reason, setter and what lifts it, and lets the step in progress
   finish. `resume` refuses an agent.
@@ -56,15 +62,16 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-008` to `coding-loop/FR-014` and
-  `coding-loop/FR-037`.
+- `coding-loop`: adds `coding-loop/FR-008` to `coding-loop/FR-014`,
+  `coding-loop/FR-037` and `coding-loop/FR-054`.
 - `model-access`: adds `model-access/FR-066` (the CLI tier reads a spent
   subscription as a refusal).
 
 ## Impact
 
 - `packages/lagrange_loop`: `run --detach`, `stop`, `mcp`, `on_wait`,
-  `pause`, `resume`, `limits`, the inbox, the holds and limits tables;
+  `pause`, `resume`, `limits`, `inbox`, `escalate`, `--by orchestrator`,
+  the addressee table, the inbox, the holds, limits and presence tables;
   `loop:` keys `on_wait` and `limit_wait`.
 - `packages/lagrange_model_access`: `Cli.Events` classifies the harness's
   usage-limit result as refused for `:quota`.

@@ -85,6 +85,14 @@ fun Lagrange.Accounts.Binding.refusal_message/2
 fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2
+fun Lagrange.Accounts.BoundSessions.bound/4
+fun Lagrange.Accounts.BoundSessions.due/2
+fun Lagrange.Accounts.BoundSessions.due/3
+fun Lagrange.Accounts.BoundSessions.forget/2
+fun Lagrange.Accounts.BoundSessions.jti/1
+fun Lagrange.Accounts.BoundSessions.seen/3
+fun Lagrange.Accounts.BoundSessions.seen/4
+fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
 fun Lagrange.Accounts.EmailDomainClaim.join_label/0
@@ -356,6 +364,8 @@ fun Lagrange.Webhooks.replay_delivery/2
 module Lagrange.Accounts
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Binding
+module Lagrange.Accounts.BoundSession
+module Lagrange.Accounts.BoundSessions
 module Lagrange.Accounts.ConfirmationLinkHandoff
 module Lagrange.Accounts.EmailDomainClaim
 module Lagrange.Accounts.Event

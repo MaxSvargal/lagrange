@@ -24,7 +24,15 @@ defmodule LagrangeWeb.Plugs.RequireUser do
     Lagrange.Accounts.Telemetry.access_refused(__MODULE__, :no_authenticated_user)
 
     conn
+    |> remember_path()
     |> redirect(to: LagrangeWeb.Auth.Door.path(conn, "sign-in"))
     |> halt()
   end
+
+  # Sign-in brings the person back to the page they asked for
+  # (`accounts/FR-062`).
+  defp remember_path(%{method: "GET"} = conn),
+    do: put_session(conn, :return_to, Phoenix.Controller.current_path(conn))
+
+  defp remember_path(conn), do: conn
 end

@@ -132,6 +132,18 @@ is `Lagrange.Resource.PubSub.Check` with `mix pubsub.check`, shaped like
 seeded from its first run, each row with a reason, and a precommit step
 in `Ops.Gates`. Together a PubSub topic has one kind of reader.
 
+Settled while building it (2026-11-05): the check reads the prefixes from
+the `pub_sub` sections in the source it scans, a declared `prefix` or else
+each `publish` topic's first literal, so it needs no compile and a product
+scans its own resources with its own subscribers. A topic resolves through
+a string, `"prefix:" <> rest`, an interpolation or a module attribute of
+the same module; a topic a function returns is not resolved. Like the
+listener check, the step fails on a new finding or a stale allowance line,
+as FR-120 says. Lagrange names no subscribe helper: `Lagrange.Engine.Events.join/1`
+carries any topic, and `RunFeed` calls it from inside the view's process.
+The first run over `packages/*/lib` found nothing, so the allowance has no
+row.
+
 ### D4. The tenant joins the outbox identity
 
 A key such as a period or a report name is natural per tenant. The
