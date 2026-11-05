@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1047/S1
+    test: test/mix/tasks/gatehouse_flake_test.exs
+    app: gatehouse
+  - id: testing/FR-1047/S2
+    test: test/mix/tasks/gatehouse_flake_test.exs
+    app: gatehouse
+  - id: testing/FR-1047/S3
+    test: test/mix/tasks/gatehouse_flake_test.exs
+    app: gatehouse
+  - id: testing/FR-1048/S1
+    test: test/gatehouse/source_rules/telemetry_test.exs
+    app: gatehouse
+  - id: testing/FR-1048/S2
+    test: test/gatehouse/source_rules/telemetry_test.exs
+    app: gatehouse
