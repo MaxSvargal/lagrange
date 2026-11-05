@@ -1,11 +1,11 @@
 ## 1. Small removals
 
-- [ ] 1.1 Remove `lagrange_fonts` and rename `LagrangeFonts.*` to `LagrangeSite.Fonts.*`; verify `mix prepush`, and that `ops/layers.exs` and `codemap.md` hold no entry.
+- [ ] 1.1 Rename `LagrangeFonts.*` to `LagrangeSite.Fonts.*`; the package itself goes in `expire-compat-packages-in-one-change` task 3.3, which this change waits for. Verify `mix prepush`, and that `ops/layers.exs` and `codemap.md` hold no entry.
 
 ## 2. Rename step and platform package
 
 - [ ] 2.1 Add `rename_package`; verify `platform/FR-096/S1` and `S2`.
-- [ ] 2.2 Move the tenancy export tests to `lagrange_storage/test`, then remove `lagrange_platform` from `ops/layers.exs:46`, `package_tests.ex:16`, `test_put_env.ex:27`, `boundary_opt_outs.tsv:15`, `codemap.md:31` and `test_with_platform.exs:3`, and update `platform/FR-008`; verify `mix prepush`; oracle: the tests that moved still run and pass.
+- [ ] 2.2 Rebase on `main` after `expire-compat-packages-in-one-change` archives; it deletes `packages/lagrange_platform` and its rows (its task 3.3) and modifies `platform/FR-008`. Move the tenancy export tests to `lagrange_storage/test` if they are not already there, then remove each `lagrange_platform` reference that is left in `ops/layers.exs`, `package_tests.ex`, `test_put_env.ex`, `boundary_opt_outs.tsv`, `codemap.md` and `test_with_platform.exs`. If `platform/FR-008` still needs a change, write it as a MODIFIED delta whose text starts from the archived requirement in `openspec/specs/platform/spec.md`, never from this change's older copy. Verify `mix prepush` and `openspec validate remove-confusing-names --strict`; oracle: the tests that moved still run and pass, and `git grep -n 'lagrange_platform'` outside `openspec/` finds only `old_names.tsv` rows.
 - [ ] 2.3 Add the upgrader row, and record why the `:lagrange_platform` atom stays; verify on a copy of Reelsberry.
 
 ## 3. Namespaces and deploy

@@ -1,0 +1,91 @@
+## Context
+
+Three findings from `route-effects-by-commit-point` (2026-11-05) share
+one root. A piece of work that outlives its request loses the tenant
+it ran under: the durable listener's stored actor, the outbox check, and
+a run whose actor left. Each is a tenant-isolation or money question,
+so the change is `critical`.
+
+## Decisions
+
+### D1. The listener's job checks membership against its own tenant
+
+`AshOban.ActorPersister.store/1` receives the actor only, so the stored
+map cannot learn the tenant from its argument. The job, however, runs
+under a tenant: AshOban keeps it in the job's arguments. The check
+therefore moves to where both are known. The kernel's persister keeps
+loading the user. The engine's listener entry point compares the
+loaded user with the job's tenant through `Binding.member?/2`, the same
+call the run path uses (`actor_persister.ex:32`). A stored map that
+names a tenant keeps its own check, so a run is unchanged. A stored map
+without a tenant is no longer trusted: `member?(_user, nil)` stops
+answering `true` for a tenant job.
+
+Alternatives: put the tenant into the actor's metadata before
+`store/1` (rejected: every caller that builds an actor would have to
+remember it, and a job stored before the change would still pass);
+store the tenant in a second job argument the persister reads
+(rejected: `lookup/1` gets the stored map only).
+
+### D2. `recorded?/3` takes the tenant and refuses to guess
+
+A tenant-scoped effect checked without a tenant raises
+`ArgumentError` naming the effect. That is a bug in the caller, and an
+answer drawn from every tenant is wrong. An effect the outbox stores
+without a tenant (a platform effect) keeps `recorded?/2`.
+
+### D3. A run its actor left records pending compensations
+
+The run's failure detail gains `compensation_pending`: the finished
+steps that declare a compensation, newest first. `compensate/2` takes
+the run and an actor. It loads the actor through the same check as a
+step (`RoleContext.step_scope/1`). It runs the pending compensations
+through the runner's existing `compensate/2` in the order `failed/3`
+uses, and records each result in the detail. A second call finds
+nothing pending and does nothing. The actor must be a member of the
+run's tenant and pass the run's policies. Otherwise the call is
+refused and nothing runs.
+
+Alternatives: compensate as the runner with a tenant-only scope
+(rejected by D1 of `act-for-a-person-through-ash-actions`); retry the
+run with a new actor (rejected: the steps were decided for the old
+person).
+
+## Reuse record
+
+- `AshOban.ActorPersister`, `AshOban.lookup_actor/3` and the kernel's
+  `Lagrange.Accounts.ActorPersister`.
+- `Lagrange.Accounts.Binding.member?/2`.
+- `Lagrange.Engine.Run.Changes.RecordActor`, which already stores the
+  tenant for runs.
+- `Lagrange.Engine.RoleContext.step_scope/1` and the runner's
+  `compensate/2` and `finished/1`.
+- `Lagrange.Outbox` and the effects test kit
+  (`Lagrange.Resource.Effects.Testing`).
+- The upgrade steps of `lagrange_kernel.upgrade` for the `recorded?`
+  call sites (`platform/FR-075`).
+
+## Enforcement
+
+- A property test over generated tenants, users and memberships proves
+  that no listener job runs its action for a non-member
+  (`engine/FR-570`).
+- `recorded?/3` raises on a missing tenant for a tenant-scoped effect,
+  so a caller that forgets the tenant fails its test at once
+  (`platform/FR-140`).
+- The compensation entry point goes through `step_scope/1`, the one
+  place the actor is checked (`engine/FR-571`).
+
+## Risks / Trade-offs
+
+- **Jobs stored before the change.** A job for a user who is still a
+  member keeps running. A job for a user who left is cancelled, which
+  is the fix.
+- **Compensation stays a person's act.** A tenant whose admins never
+  look at failed runs keeps the half-done work. The run view shows the
+  pending list, and that is the most the platform can do without acting
+  for nobody.
+
+## Open Questions
+
+None.
