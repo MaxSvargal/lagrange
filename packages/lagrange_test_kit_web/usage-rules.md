@@ -3,9 +3,24 @@
 The web test kits of a Lagrange product, compiled under the test env only.
 
 - Depend on it from the web layer with `env: Mix.env(), only: :test`.
-- Write a person's path through a page as a `LagrangeWeb.Journey`: `given`,
-  `actor` and steps, one journey per test; `smoke: true` runs it in a
-  browser. Do not hand-roll a LiveView walk the journey can express.
+- Write a person's path through a page as a `LagrangeWeb.Journey` in
+  `test/<app>_web/journeys/`: `given`, `actor`, then `visit`, `fill`, `press`,
+  `answer` and `expect`, one journey per test, keyed
+  `journey:<module>/<name>`; a failure names the step. `lint/1` refuses a
+  `press` no reachable gate declares. Do not hand-roll a LiveView walk the
+  journey can express.
+- `smoke: true` runs a journey in a browser (`:playwright`), under the app's
+  `smoke.ceiling`; a smoke journey holds a `needs: :browser` step.
+- An `act` runs in a browser; end it with `needs: :live` and it runs against
+  the LiveView, no browser session opened. Every other step is `:live`. Name
+  the client hooks an act drives with `hooks: [...]`; a registered hook no
+  browser act names is listed in the app's `test/journey_hooks.uncovered`,
+  which only shrinks (a product's `precommit` step `journey_acts`).
+- A journey waits in the page: the product's `BrowserCase.await_page/4` for
+  the top page, a frame probe inside a frame, or an event. `Eventually` and
+  monotonic-deadline loops in a journey file or the support it requires are
+  refused (`journey_waits` source rule); the files it still allows only
+  shrink.
 - Check a generic renderer with `LagrangeWeb.Surface.Test`, which derives one
   suite from the declarations it draws.
 - Find English left in a translated page with
