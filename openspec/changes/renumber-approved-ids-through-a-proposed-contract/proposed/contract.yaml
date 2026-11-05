@@ -7,18 +7,18 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-1108/S1
+  - id: verification/FR-1111/S1
     test: test/gatehouse/open_spec/renumber_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1108/S2
+  - id: verification/FR-1111/S2
     test: test/gatehouse/open_spec/renumber_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1109/S1
+  - id: verification/FR-1112/S1
     test: test/gatehouse/open_spec/approve_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1109/S2
+  - id: verification/FR-1112/S2
     test: test/gatehouse/open_spec/approve_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1109/S3
+  - id: verification/FR-1112/S3
     test: test/gatehouse/open_spec/approve_test.exs
     app: gatehouse_openspec

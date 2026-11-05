@@ -7,9 +7,9 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-218/S1
+  - id: platform/FR-220/S1
     test: test/claude_plugin_test.exs
     app: gatehouse_openspec
-  - id: platform/FR-218/S2
+  - id: platform/FR-220/S2
     test: test/claude_plugin_test.exs
     app: gatehouse_openspec

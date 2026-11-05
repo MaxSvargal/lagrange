@@ -1,6 +1,6 @@
 ## 1. Test first
 
-- [ ] 1.1 Write `platform/FR-218/S1` and `S2` in `packages/gatehouse_openspec/test/claude_plugin_test.exs`, reusing its listing of the shipped files (design D2). Verify both are red on `main`: S1 on `priv/claude_plugin/pawl/conf.sh` and the two descriptions, S2 on `usage-rules.md:6`. Oracle: a check that reads only `priv/claude_plugin/` passes after the files are deleted and misses the two descriptions, so S1's red run must name `plugin.json` and `marketplace.json`.
+- [ ] 1.1 Write `platform/FR-220/S1` and `S2` in `packages/gatehouse_openspec/test/claude_plugin_test.exs`, reusing its listing of the shipped files (design D2). Verify both are red on `main`: S1 on `priv/claude_plugin/pawl/conf.sh` and the two descriptions, S2 on `usage-rules.md:6`. Oracle: a check that reads only `priv/claude_plugin/` passes after the files are deleted and misses the two descriptions, so S1's red run must name `plugin.json` and `marketplace.json`.
 
 ## 2. Retire the adapter
 

@@ -37,7 +37,7 @@ contradiction is in that result, not in code or tasks.
 
 > - **GIVEN** the collision of S1 where the lane's change has `status: approved`
 > - **WHEN** the trial merge runs
-> - **THEN** it renumbers by `verification/FR-1108`: the change, its tests and `proposed/contract.yaml` name the next free id, `contract.yaml` is unchanged, and the person queue holds one ids-only approve item
+> - **THEN** it renumbers by `verification/FR-1111`: the change, its tests and `proposed/contract.yaml` name the next free id, `contract.yaml` is unchanged, and the person queue holds one ids-only approve item
 
 ## Behavior change?
 

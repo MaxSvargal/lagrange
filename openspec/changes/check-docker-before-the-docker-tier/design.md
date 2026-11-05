@@ -69,7 +69,7 @@ as kind `docker` when D1's probe fails at the step's end, beside
 
 ## Enforcement
 
-`testing/FR-1062` scenarios in
+`testing/FR-1076` scenarios in
 `packages/gatehouse/test/gatehouse/docker_health_test.exs`, through a
 `docker` executable seam (a script on `PATH` that answers per argument),
 run by `package_tests`. No test needs a real Docker.

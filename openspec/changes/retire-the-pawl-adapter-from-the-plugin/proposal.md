@@ -50,7 +50,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-218`.
+- `platform`: adds `platform/FR-220`.
 
 ## Impact
 

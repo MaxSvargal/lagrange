@@ -52,7 +52,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1108` and `verification/FR-1109`.
+- `verification`: adds `verification/FR-1111` and `verification/FR-1112`.
 
 ## Impact
 

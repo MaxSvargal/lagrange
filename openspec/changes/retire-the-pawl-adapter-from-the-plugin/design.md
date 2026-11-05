@@ -23,7 +23,7 @@ file in its own tree already, since the instruction was to copy it.
 
 ### D2. A test, not a reviewer, keeps it out
 
-`platform/FR-218` reads every file under the plugin's shipped roots
+`platform/FR-220` reads every file under the plugin's shipped roots
 (`.claude-plugin/`, `priv/claude_plugin/`, `usage-rules.md`,
 `usage-rules/`) and fails on the word pawl, case-insensitive. The
 CHANGELOG is history and is excluded; so are archived changes.
@@ -46,7 +46,7 @@ lagrange.loop setup`.
 
 ## Enforcement
 
-`platform/FR-218/S1` in `test/claude_plugin_test.exs`, run by
+`platform/FR-220/S1` in `test/claude_plugin_test.exs`, run by
 `package_tests` in `mix precommit`.
 
 ## Risks

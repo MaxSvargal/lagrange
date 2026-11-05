@@ -55,7 +55,7 @@ today; `:agent` stays refused.
 
 ## Enforcement
 
-`verification/FR-1108` and `FR-1109` scenarios in
+`verification/FR-1111` and `FR-1112` scenarios in
 `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs`
 and `approve_test.exs`, run by `package_tests`. The protected-path hook
 already refuses an agent's write to an approved `contract.yaml`; this
