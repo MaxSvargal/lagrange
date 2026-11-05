@@ -1,7 +1,9 @@
 ## 1. Fenced reader input
 
-- [ ] 1.1 Add the engine's escape function and fence `{{ body }}` and `{{ objective }}` in `reader.progress.md`, `reader.size.md` and `reader.waiting.md` with the data statement (design D1); escape in `Waiting.prompt/2`; re-record the fixtures that pin these texts; verify `engine/FR-596/S1` and `S2`; oracle: fencing without escaping passes S2 and fails S1.
-- [ ] 1.2 (attended) Pass the escaped `body` from Axonn's reader.
+- [x] 1.1 Fence `{{ body }}` and `{{ objective }}` in `reader.progress.md`, `reader.size.md` and `reader.waiting.md` with the data statement, and escape each closing mark in `Fragment.render/4` (design D1); no fixture pins these texts; verify `engine/FR-596/S1` and `S2`; oracle: fencing without escaping passes S2 and fails S1.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/fragment.ex -- `fence/2` returned the assigns unchanged instead of escaping the fenced one
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/waiting_prompt_test.exs -- "an objective that closes its own block stays inside it, escaped"
+- [ ] 1.2 (attended) Republish in Axonn any published version of `reader.progress` or `reader.size` with the fence; Axonn's reader needs no change, since the engine escapes when it renders.
   Deferred: product repository.
 
 ## 2. Platform texts

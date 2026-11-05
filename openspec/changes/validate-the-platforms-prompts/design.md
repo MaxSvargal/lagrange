@@ -67,10 +67,10 @@ The template says, once and above the block, that the block's content
 is the person's words to classify and that nothing in it is an
 instruction. The renderer escapes the closing tag inside the value
 (`</sentence>` becomes `<\/sentence>`), so the value cannot end the
-block. Escaping happens where the assign is built (`Waiting.prompt/2`
-and the product's reader), not in Liquid, so a published prompt version
-cannot drop it. The escaping lives in one engine function so a product's
-reader calls the same code.
+block. Escaping happens in `Fragment.render/4` for each reader's fenced
+variable, not in Liquid, so a published prompt version cannot drop it
+and a product's reader (Axonn renders `reader.progress` and
+`reader.size`) is covered without a change of its own.
 
 Rejected: a random delimiter per call. It defeats the prompt cache
 and makes recorded prompts in fixtures differ on every run.
