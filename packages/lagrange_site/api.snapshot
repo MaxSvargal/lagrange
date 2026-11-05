@@ -1,9 +1,4 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
-fun LagrangeFonts.FontCatalog.families/0
-fun LagrangeFonts.FontCatalog.hostable?/1
-fun LagrangeFonts.FontCatalog.hostable?/2
-fun LagrangeFonts.FontCatalog.id/1
-fun LagrangeFonts.FontFaces.read/2
 fun LagrangeFonts.FontHosting.host/1
 fun LagrangeFonts.FontHosting.host/2
 fun LagrangeFonts.FontHosting.max_face_bytes/0
@@ -21,8 +16,6 @@ fun LagrangeFonts.Fonts.hosting_candidates/1
 fun LagrangeFonts.Fonts.hosting_candidates/2
 fun LagrangeFonts.Fonts.open?/1
 fun LagrangeFonts.Fonts.requested/1
-fun LagrangeSite.Address.resolve/1
-fun LagrangeSite.Address.resolve/2
 fun LagrangeSite.Digest.markup/1
 fun LagrangeSite.Digest.scripts/1
 fun LagrangeSite.Digest.style_verbatim_limit/0
@@ -50,13 +43,10 @@ fun LagrangeSite.Nav.same_host?/2
 fun LagrangeSite.Robots.agent/0
 fun LagrangeSite.Robots.allows?/1
 fun LagrangeSite.Robots.allows?/2
-module LagrangeFonts.FontCatalog
-module LagrangeFonts.FontFaces
 module LagrangeFonts.FontHosting
 module LagrangeFonts.FontLicence
 module LagrangeFonts.FontSlug
 module LagrangeFonts.Fonts
-module LagrangeSite.Address
 module LagrangeSite.Digest
 module LagrangeSite.Discovery
 module LagrangeSite.Fetch
@@ -64,4 +54,3 @@ module LagrangeSite.Html
 module LagrangeSite.Links
 module LagrangeSite.Nav
 module LagrangeSite.Robots
-module Mix.Tasks.LagrangeSite.RefreshFontCatalog
