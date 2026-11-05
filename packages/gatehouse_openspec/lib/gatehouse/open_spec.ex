@@ -3,41 +3,7 @@ defmodule Gatehouse.OpenSpec do
 
   @moduledoc """
   The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
-  in `.gatehouse.exs`:
-
-  * `root` -- the OpenSpec directory, `"openspec"` by default.
-  * `trees` -- directories that are, or hold, projects with a `test/`
-    directory (`["."]` for a single project, `["apps"]` for an umbrella).
-  * `source_dirs` -- each project's directories a test key may name a
-    module in; `sources` -- further directories under the root.
-  * `unlinked` -- the baseline of scenarios no test keys yet.
-  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
-    -- the limit, in bytes, of each open change's `design.md`.
-  * `lock` -- the obligation lock of the living requirements.
-  * `refs` -- the baseline of backticked names a living spec may leave unresolved.
-  * `cited` -- the ceiling, per namespace, of requirement ids the source
-    cites and no spec holds.
-  * `upstream` -- roots of the projects this one builds on, whose living
-    requirements and scenarios a test key, and whose source modules a
-    subject, may name.
-  * `validate` -- the command that validates the tree, `tolerated_invalid`
-    the names it may reject.
-  * `statuses` and `renames` -- the `status:` vocabulary, and the words
-    `mix gatehouse.openspec.status --fix` rewrites.
-  * `graders` -- globs of the files whose `source_of(Module)` references
-    are checked; `misfiled_contracts` and `tolerated_contracts` -- globs
-    of contract tests filed outside their change, and those let stand.
-  * `mutate` -- the command a survivor's task names.
-  * `proposed_contract` -- the path, relative to a change folder, where a
-    draft keeps its contract before approval; `nil`, a draft has none
-    (`verification/FR-1024`).
-  * `streams` -- the `stream:` names a change may carry; `nil`, any.
-  * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
-  * `milestones` -- each milestone's name and what a person sees when it
-    is reached, as `[m1: "a company with its warehouses"]`
-    (`verification/FR-1011`).
-  * `tick_requires` -- the lines a task ticked in an agent's diff carries
-    under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  in `.gatehouse.exs`; its keys are listed at `settings/1`.
   """
   @moduledoc tier: :public
 
@@ -81,7 +47,43 @@ defmodule Gatehouse.OpenSpec do
   def paths,
     do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
 
-  @doc "The `openspec:` section under `root` with its defaults filled in."
+  @doc """
+  The `openspec:` section under `root` with its defaults filled in. Keys:
+
+  * `root` -- the OpenSpec directory, `"openspec"` by default.
+  * `trees` -- directories that are, or hold, projects with a `test/`
+    directory (`["."]` for a single project, `["apps"]` for an umbrella).
+  * `source_dirs` -- each project's directories a test key may name a
+    module in; `sources` -- further directories under the root.
+  * `unlinked` -- the baseline of scenarios no test keys yet.
+  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
+    -- the limit, in bytes, of each open change's `design.md`.
+  * `lock` -- the obligation lock of the living requirements.
+  * `refs` -- the baseline of backticked names a living spec may leave unresolved.
+  * `cited` -- the ceiling, per namespace, of requirement ids the source
+    cites and no spec holds.
+  * `upstream` -- roots of the projects this one builds on, whose living
+    requirements and scenarios a test key, and whose source modules a
+    subject, may name.
+  * `validate` -- the command that validates the tree, `tolerated_invalid`
+    the names it may reject.
+  * `statuses` and `renames` -- the `status:` vocabulary, and the words
+    `mix gatehouse.openspec.status --fix` rewrites.
+  * `graders` -- globs of the files whose `source_of(Module)` references
+    are checked; `misfiled_contracts` and `tolerated_contracts` -- globs
+    of contract tests filed outside their change, and those let stand.
+  * `mutate` -- the command a survivor's task names.
+  * `proposed_contract` -- the path, relative to a change folder, where a
+    draft keeps its contract before approval; `nil`, a draft has none
+    (`verification/FR-1024`).
+  * `streams` -- the `stream:` names a change may carry; `nil`, any.
+  * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
+  * `milestones` -- each milestone's name and what a person sees when it
+    is reached, as `[m1: "a company with its warehouses"]`
+    (`verification/FR-1011`).
+  * `tick_requires` -- the lines a task ticked in an agent's diff carries
+    under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
 

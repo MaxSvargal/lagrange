@@ -30,8 +30,9 @@ runner changes nothing a reviewer reads. You never push.
      the hand-back, never to a person directly;
    - the tool list;
    - the line "Follow `lagrange-lane-protocol`.";
-   - then the data the lane cannot fetch itself: the previous hand-back
-     when you resume, the reserved requirement ids if it writes specs.
+   - then the data: the brief, `mix gatehouse.brief --change CHANGE`
+     output; the previous hand-back when you resume; the reserved
+     requirement ids if it writes specs.
    The rules (git, commits, gates, text, budget, hand-back format) live
    in `lagrange-lane-protocol`; do not restate them in the prompt.
 4. While lanes run, do proactive work and ask the operator product
@@ -45,6 +46,12 @@ deterministic checks first (committed work, trial merge and gates with
 records, named apps), then the judgement against the specs, then its
 route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
 one question to the person for an escalation item, or land.
+
+A hand-back lands only when at least these hold: the lane's work is
+committed, the trial merge with the base and the whole-tree checks are
+green, every ticked task states its verify step and, for behaviour, its
+`Fault-injection:` and `Caught-by:` lines, and the change's ids are free
+of collisions (`mix gatehouse.openspec.ids`).
 
 Pass: land as `lagrange-reviewer/references/landing.md` says, step by
 step: the archive commit on the lane's branch, the rebase, the finish

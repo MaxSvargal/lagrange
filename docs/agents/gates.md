@@ -81,6 +81,7 @@ A step not listed is in an earlier table, run whole.
 | openspec validate | edit the change file and line `openspec validate --all` printed above |
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
+| proposed contract | edit each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios |
 | contract test location | edit each contract test printed above: move it to the path it names |
 | pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
 | scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |
