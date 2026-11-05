@@ -222,6 +222,16 @@ defmodule Ops.Gates do
     ]
   end
 
+  # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
+  # the globs of `Ops.DocLinks`.
+  defp doc_links do
+    %{
+      Gatehouse.Steps.step(:doc_links)
+      | check: Ops.DocLinks,
+        run: fn argv -> Gatehouse.DocLinks.run(@root, argv, globs: Ops.DocLinks.globs()) end
+    }
+  end
+
   # Reports, not blocks, while names an open change will ship (and the
   # principles template's patch) remain: blocking waits on
   # make-the-principles-template-product-neutral task 1.2.
@@ -303,6 +313,7 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
       prompt_names(),
+      doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",

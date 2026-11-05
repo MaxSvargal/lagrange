@@ -52,6 +52,11 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.DocLinks.findings/2
+fun Gatehouse.DocLinks.globs/1
+fun Gatehouse.DocLinks.globs/2
+fun Gatehouse.DocLinks.run/2
+fun Gatehouse.DocLinks.run/3
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
@@ -293,6 +298,7 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
+module Gatehouse.DocLinks
 module Gatehouse.Finding
 module Gatehouse.Gate
 module Gatehouse.Gates
