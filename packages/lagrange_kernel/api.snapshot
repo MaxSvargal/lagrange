@@ -2,6 +2,7 @@
 callback Lagrange.Accounts.Authority.admit/2
 callback Lagrange.Accounts.Authority.allow?/4
 callback Lagrange.Accounts.Authority.granted/3
+callback Lagrange.Accounts.Authority.idle_after/1
 callback Lagrange.Accounts.Authority.judge_password/2
 callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Outbox.Listener.listen/3
@@ -89,6 +90,14 @@ fun Lagrange.Accounts.Binding.refusal_message/2
 fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2
+fun Lagrange.Accounts.BoundSessions.bound/4
+fun Lagrange.Accounts.BoundSessions.due/2
+fun Lagrange.Accounts.BoundSessions.due/3
+fun Lagrange.Accounts.BoundSessions.forget/2
+fun Lagrange.Accounts.BoundSessions.jti/1
+fun Lagrange.Accounts.BoundSessions.seen/3
+fun Lagrange.Accounts.BoundSessions.seen/4
+fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
 fun Lagrange.Accounts.ConfirmationResend.resend/1
@@ -494,6 +503,8 @@ module Lagrange.Accounts.ActorPersister
 module Lagrange.Accounts.ApiToken
 module Lagrange.Accounts.Authority
 module Lagrange.Accounts.Binding
+module Lagrange.Accounts.BoundSession
+module Lagrange.Accounts.BoundSessions
 module Lagrange.Accounts.ConfirmationLinkHandoff
 module Lagrange.Accounts.ConfirmationResend
 module Lagrange.Accounts.DomainJoining

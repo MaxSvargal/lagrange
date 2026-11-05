@@ -14,6 +14,9 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
     * The product's authority no longer admits the person to it
       (`accounts/FR-060`) -- the session is unbound, the person stays signed
       in, and is sent to `/organizations` with the authority's message.
+    * The session went idle past the organization's limit
+      (`accounts/FR-062`) -- it has ended; the person is sent to sign-in,
+      which brings them back to this page.
 
   It re-checks on every request, since a membership can end inside a session.
   The same memberships read answers `:organizations`, the header switcher's
@@ -26,6 +29,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   import Phoenix.Controller, only: [redirect: 2, put_flash: 3]
 
   alias Lagrange.Accounts.Binding
+  alias Lagrange.Accounts.BoundSessions
 
   @product_refusals [:refused_by_product, :password_change_required]
 
@@ -44,7 +48,9 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
       tenant_id ->
         case Binding.verify_organizations(user, tenant_id) do
           {:ok, organizations} ->
-            assign(conn, :organizations, organizations)
+            conn
+            |> assign(:organizations, organizations)
+            |> seen(user, tenant_id)
 
           {:error, reason} when reason in @product_refusals ->
             unbind(conn, user, tenant_id, reason)
@@ -56,6 +62,26 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   end
 
   def call(conn, _opts), do: conn
+
+  # The person's request on the bound session (`accounts/FR-062`): past the
+  # organization's idle limit the session has ended, and sign-in brings the
+  # person back to this page, still bound.
+  defp seen(conn, user, tenant_id) do
+    case BoundSessions.seen(user, tenant_id, get_session(conn, "user_token")) do
+      {:ok, _deadline} ->
+        conn
+
+      {:error, :idle} ->
+        conn
+        |> remember_path()
+        |> delete_session("user_token")
+        |> assign(:current_user, nil)
+        |> Phoenix.Controller.fetch_flash()
+        |> put_flash(:info, "You were signed out after a period of inactivity.")
+        |> redirect(to: LagrangeWeb.Auth.Door.path(conn, "sign-in"))
+        |> halt()
+    end
+  end
 
   defp remember_path(%{method: "GET"} = conn),
     do: put_session(conn, :return_to, Phoenix.Controller.current_path(conn))

@@ -27,6 +27,10 @@ defmodule Lagrange.Platform.TestSupport.Isolation do
       {Lagrange.Accounts.Membership, by_membership},
       {Lagrange.Accounts.Invitation, by_membership},
       {Lagrange.Accounts.Event, by_membership},
+      {Lagrange.Accounts.BoundSession,
+       "a member reads only their own session unless the access model lets them manage " <>
+         "sessions, and the kit's actor owns no seeded row; its cases run without the " <>
+         "policy in Lagrange.Accounts.BoundSessionsTest"},
       {Lagrange.Tenancy.Tenant,
        "the row is the tenant: its read compares the row's own id with the scope's"}
     ]

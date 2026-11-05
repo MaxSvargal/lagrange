@@ -370,6 +370,7 @@ defmodule LagrangeWeb.AuthController do
     ended_binding(user, get_session(conn, "tenant_id"))
 
     conn
+    |> LagrangeWeb.TenantSession.unbind()
     # ⚠️ `:lagrange_kernel`, the app whose `ash_domains` hold `Lagrange.Accounts`.
     #
     # `clear_session/2` resolves the resources whose tokens it must revoke from
