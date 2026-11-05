@@ -48,4 +48,4 @@ MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs`
 
 ### Fresh-session ramp-up ("why batch tasks")
 
-MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit, counted up to each session's first edit tool call: a median of 11.0 minutes (quartiles 6.7-14.0), 98K tokens of context growth past the shared 52K prefix (quartiles 75K-115K), and 10.6 KB of rules read through tool calls (quartiles 6.7-17.9 KB). The first tool call comes after a median of 3 seconds. Full record: `2026.md`.
+MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit, up to each session's first edit: a median of 11.0 minutes (quartiles 6.7-14.0), 98K tokens of context growth past the shared 52K prefix (quartiles 75K-115K), and 10.6 KB of rules read through tool calls (quartiles 6.7-17.9 KB). The first tool call comes after a median of 3 seconds. Full record: `2026.md`.
