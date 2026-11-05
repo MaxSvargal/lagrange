@@ -41,6 +41,7 @@ defmodule Lagrange.Engine.Flow.TenantSettingsTest do
   end
 
   @tag scenario: "engine/FR-552/S1"
+  @tag subject: "Lagrange.Engine.Flow.Settings#write-only-through-flow-policy"
   test "only the flow's policy writes the row", %{tenant: tenant} do
     {_nobody, anonymous} = Given.actor(:anonymous, tenant)
 
@@ -59,6 +60,7 @@ defmodule Lagrange.Engine.Flow.TenantSettingsTest do
   end
 
   @tag scenario: "engine/FR-552/S2"
+  @tag subject: "Lagrange.Engine.Flow.Settings#write-refused-per-key"
   test "a wrong type and a value outside a choice are refused per key", %{tenant: tenant} do
     {_manager, scope} = Given.actor(:member, tenant)
 

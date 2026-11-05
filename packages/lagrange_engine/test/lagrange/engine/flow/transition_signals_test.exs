@@ -70,6 +70,7 @@ defmodule Lagrange.Engine.Flow.TransitionSignalsTest do
   end
 
   @tag scenario: "engine/FR-559/S2"
+  @tag subject: "Lagrange.Engine.Flow.Runner#refused-expiry-keeps-run-parked"
   test "a listener that refuses the expiry keeps the run parked", %{scope: scope} do
     %Run{id: record_id} = record(scope)
     report = asking(scope, record_id)

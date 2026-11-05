@@ -26,7 +26,7 @@ defmodule Lagrange.Engine.Flow.RunSubjectTest do
     |> Ash.read!(authorize?: false)
   end
 
-  @tag subject: "Lagrange.Engine.Flow.Runner#subject"
+  @tag subject: "Lagrange.Engine.Flow.Runner#subject-stored"
   test "a run admitted with a subject stores it", %{scope: scope} do
     %Run{id: id} = record(scope)
 
@@ -36,7 +36,7 @@ defmodule Lagrange.Engine.Flow.RunSubjectTest do
     assert {run.subject_resource, run.subject_id} == {"Lagrange.Engine.Run", id}
   end
 
-  @tag subject: "Lagrange.Engine.Flow.Runner#subject"
+  @tag subject: "Lagrange.Engine.Flow.Runner#subject-none-stored"
   test "a run admitted without a subject stores none", %{scope: scope} do
     assert {:ok, run} = Runner.start(AskFlows.Write, %{"topic" => "cats"}, scope: scope)
     assert {run.subject_resource, run.subject_id} == {nil, nil}
@@ -55,7 +55,7 @@ defmodule Lagrange.Engine.Flow.RunSubjectTest do
     assert length(runs(tenant.id)) == before
   end
 
-  @tag subject: "Lagrange.Engine.Flow.Runner#subject"
+  @tag subject: "Lagrange.Engine.Flow.Runner#subject-missing-refused"
   test "a subject that does not exist is refused", %{scope: scope} do
     id = Ecto.UUID.generate()
 

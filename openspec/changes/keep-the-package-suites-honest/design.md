@@ -205,6 +205,14 @@ for each of 1,829 lib files. It now reads and parses once and walks the
 AST per namespace; the test went from 104.6 s to 15.6 s and its sibling
 from 71.1 s to 5.7 s (MEASURED 2026-11-05).
 
+Merging `main` turned `:vocabulary` and `:overlap` red again: main's
+new engine tests held one subject across three tests twice and four
+scenarios across two tests each, and a comment and a test name used
+"publish" and "page". Each such test gets its own `subject` beside the
+scenario it keeps, and the words are reworded. The checks run only in
+the ops suite, not in `precommit`, so a lane learns of a new hit only
+when it runs that suite.
+
 ### D13. The `gatehouse_openspec` property failure was a timeout
 
 The three properties were hunted directly: 9,000 runs of each
