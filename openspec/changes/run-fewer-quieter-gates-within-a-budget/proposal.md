@@ -28,21 +28,31 @@ lines naming 7 Gatehouse.OpenSpec and gen modules, Axonn's 175.
 
 ## What Changes
 
-- **A step budget.** The gate list holds at most 30 steps across
-  precommit, prepush and openspec.check. `mix gates.check` fails a list
-  over budget, naming the budget and the steps added since it was met.
+- **A step budget.** The gate list holds at most a stated number of
+  steps across precommit, prepush and openspec.check: today's count plus
+  the steps open in lanes plus headroom, lowered with each merge toward
+  30. `mix gates.check` fails a list over budget, naming the budget and
+  the steps added since it was met.
 - **Steps that caught nothing fold.** `Gatehouse.Report`'s catch ledger
-  picks them: a step with no catch in its window moves to the nightly
-  digest or merges with its neighbour.
+  picks them: a precommit step with no catch in its window and no
+  `guards:` moves to prepush, and a step that caught defects may merge
+  with its neighbour. Nothing leaves prepush or openspec.check; the
+  obligation lock, `ash_codegen`, `canary` and `openspec.check` carry a
+  `guards:` value and stay.
 - **Quiet output.** A gate run prints the failed steps with their first
   finding, and one summary line. A `warned` step whose finding did not
   change since the last recorded run prints nothing; the full log goes
-  to a file the summary names.
-- **Credo hosts the AST rules.** `source_rules`, `complexity` and
-  `doc_rules` checks become Credo checks run by one `credo` step; each
-  keeps its message and requirement id.
-- **The unenforced rules end.** Each of the 39 paragraphs becomes a
-  check or leaves the docs; the ceiling falls to 0.
+  to a file the summary names. `--json` output, which the coding loop
+  parses, keeps every finding.
+- **Credo hosts the per-file Elixir AST rules.** Those source rules and
+  the `complexity` limits become Credo checks run by one `credo` step;
+  each keeps its message and requirement id. Shell rules, Markdown doc
+  rules, rules over the lines a diff adds and rules that read the base
+  ref stay `Gatehouse.SourceRules` modules, and that extension point
+  stays open to products.
+- **The unenforced rules get an owner.** Each of the 39 paragraphs is
+  listed with an owner and becomes a check or leaves the docs; one with
+  no owner stays tagged. The ceiling falls with each one handled.
 - **A product preset.** `use Gatehouse.Preset, :product` in a product's
   `.gatehouse.exs` gives the standard steps; the file lists only
   deviations.
@@ -57,13 +67,15 @@ lines naming 7 Gatehouse.OpenSpec and gen modules, Axonn's 175.
 
 ## Metric
 
-- Gate steps: 52 today; target 30 or fewer.
+- Gate steps: 52 today; target 30 or fewer, by merges only (a demotion
+  to prepush moves cost off the commit path but keeps the count).
 - Gate output reaching the agent on a passing precommit: about 48 KB
   today; target under 2 KB.
 - Median precommit wall time: 130 s today; target under 45 s for the
   commit-time subset, `MEASURED` on the same machine.
-- Gatehouse `lib` lines for AST rules: 2,618 today; target 1,200 or fewer.
-- Unenforced rule paragraphs: 39 today; target 0.
+- Gatehouse `lib` lines for AST rules: 2,618 today; target: less the
+  lines of the rules that move to Credo, `MEASURED` after task 3.2.
+- Unenforced rule paragraphs without an owner: 39 today; target 0.
 - A product's `.gatehouse.exs`: 51 lines (Reelsberry) today; target 20 or
   fewer.
 
