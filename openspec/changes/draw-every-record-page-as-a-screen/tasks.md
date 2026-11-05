@@ -11,5 +11,5 @@
 ## 3. Generator
 
 - [ ] 3.1 Write `packages/lagrange_gen/test/mix/tasks/gen_entity_screen_test.exs` for `web-shell/FR-419/S1` first. Verify red.
-- [ ] 3.2 Make the generators write screens by D2 and delete `RecordPages` with its templates and tests. Verify 3.1 and record generator `lib` lines as `MEASURED`.
+- [ ] 3.2 Make the generators write screens by D2. First move `boards/1`, `views/1` and `linked/2` (`record_pages.ex:20-23,87`) with their tests to `LagrangeGen.Screens`, add the upgrader rename of `LagrangeGen.RecordPages.linked/2`, and verify the moved tests and the upgrader test; then delete `RecordPages` with its templates and remaining tests. Verify 3.1 and record generator `lib` lines as `MEASURED`.
 - [ ] 3.3 Run `mix precommit`, `mix openspec.check` and `openspec validate draw-every-record-page-as-a-screen --strict`.
