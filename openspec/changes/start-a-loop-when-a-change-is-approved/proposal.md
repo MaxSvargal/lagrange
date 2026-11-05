@@ -12,6 +12,12 @@ code, review and archive, runs by itself. Three things are missing:
   night waits for the morning.
 - **Planning has no runner.** A draft with a proposal and specs still
   needs `design.md`, `tasks.md` and a contract before a loop can take it.
+- **A risk a coder or reviewer names is lost when the change lands.**
+  A closing note's "what is fragile" (`coding-loop/FR-033`) and a
+  reviewer's non-blocking remark go to a run event and nowhere else. On
+  2026-11-05 Lagrange's lanes left 30 such items as prose in session
+  notes; of 25 checked against `main`, 21 held in whole or in part, and
+  turning them into drafts took a session of its own.
 - **Nothing says what may run next, or what to do when nothing may.** The
   order lives in each change's `depends_on`, and RESHER also keeps it in a
   hand-written roadmap with its own parallelism rules, which already
@@ -46,6 +52,16 @@ reasons too. The trigger is the change's status on the base.
   per base commit through `on_wait`, holding what `status`'s inbox holds:
   open asks and change requests, drafts waiting for approval, and
   approved changes that wait with the reason.
+- **The reviewer decides every risk a closing note names**
+  (`coding-loop/FR-040`): fix it now, the default inside the change's
+  contract, or defer it with a reason; the reviewer reads the diff
+  itself, and a risk it finds that no note named counts against the
+  notes in `status`.
+- **A deferred risk lands as a draft** (`coding-loop/FR-041`): written in
+  the archive commit with its evidence, or added to an open draft that
+  holds the same evidence, listed in the inbox, never approved by the
+  loop. Past `loop: [followups_max:]` open follow-ups, the watch starts
+  and plans only follow-ups.
 - **`roadmap`** passes `mix gatehouse.openspec.roadmap --json` through to
   a chat (`coding-loop/FR-039`).
 - **Deferred:** `on_idle` chores and the steward, the spec review before
@@ -70,14 +86,15 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`,
-  `coding-loop/FR-025`, `coding-loop/FR-038` and `coding-loop/FR-039`.
+  `coding-loop/FR-025`, `coding-loop/FR-038` to `coding-loop/FR-041`.
 
 ## Impact
 
 - `packages/lagrange_loop`: the watch and its lock table, lines, the
   plan run, the waiting digest, `plan`, `watch` and `roadmap` mix tasks,
   MCP tools `plan`, `approve`, `roadmap` and `watch status`; `loop:` keys
-  `line_tasks` and `finish: [shape:]`.
+  `line_tasks`, `finish: [shape:]` and `followups_max`; the closing
+  note's and the verdict's schemas gain items and decisions.
 - `packages/gatehouse_openspec`: none here; the locks come from
   `infer-dependencies-from-contracts`.
 

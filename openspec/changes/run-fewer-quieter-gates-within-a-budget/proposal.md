@@ -1,0 +1,88 @@
+## Why
+
+The gates cost more than the work they guard. `docs/agents/gates.md`
+lists 52 steps: 22 in `mix precommit`, 10 more in `mix prepush`, 19 in
+`mix openspec.check` and 1 live. Over the last wave's 30.35 lane-hours,
+agents sat blocked on a gate for 9.68 h (31.9%); `mix precommit` ran 150
+times with a median of 130 s, a p90 of 509 s and a maximum of 1,428 s,
+and 6 of 128 foreground runs hit the 600 s tool timeout (MEASURED
+2026-11-05 from the lane transcripts, research-experience section 1).
+Each full precommit log is about 48 KB, mostly `warned` lines that did not
+change; 202 of 229 runs were piped through `tail` or `grep` to find the
+one line that mattered. The `mix openspec.check` run of this change
+printed 9 `reported:` lines and two `warned` steps over files it did not
+touch.
+
+The process tooling is larger than the five smaller runtime packages
+together: gatehouse 19,552 `lib` lines, gatehouse_openspec 4,466 and
+ops/lib 3,900. Three of its parts are what Credo's check API exists for:
+`Gatehouse.SourceRules` (1,693 lines with its 9 rule modules under
+`packages/gatehouse/lib/gatehouse/source_rules/`), `Gatehouse.Complexity`
+(471) and `Gatehouse.DocRules` (454). Credo is not in `mix.lock`.
+39 rule paragraphs in `CLAUDE.md` and `docs/agents/` are tagged
+`(unenforced)` (`docs/agents/unenforced-rules.ceiling`), and the last
+check counted 40.
+
+A product copies the gate list: Reelsberry's `.gatehouse.exs` is 51
+lines naming 7 Gatehouse.OpenSpec and gen modules, Axonn's 175.
+
+## What Changes
+
+- **A step budget.** The gate list holds at most 30 steps across
+  precommit, prepush and openspec.check. `mix gates.check` fails a list
+  over budget, naming the budget and the steps added since it was met.
+- **Steps that caught nothing fold.** `Gatehouse.Report`'s catch ledger
+  picks them: a step with no catch in its window moves to the nightly
+  digest or merges with its neighbour.
+- **Quiet output.** A gate run prints the failed steps with their first
+  finding, and one summary line. A `warned` step whose finding did not
+  change since the last recorded run prints nothing; the full log goes
+  to a file the summary names.
+- **Credo hosts the AST rules.** `source_rules`, `complexity` and
+  `doc_rules` checks become Credo checks run by one `credo` step; each
+  keeps its message and requirement id.
+- **The unenforced rules end.** Each of the 39 paragraphs becomes a
+  check or leaves the docs; the ceiling falls to 0.
+- **A product preset.** `use Gatehouse.Preset, :product` in a product's
+  `.gatehouse.exs` gives the standard steps; the file lists only
+  deviations.
+
+## Non-Goals
+
+- Running gates in the background or before hand-back.
+  `hand-back-a-lane-after-a-trial-merge` owns that.
+- Classifying failed tests. `spend-fewer-heavy-runs` owns the rerun.
+- Distinguishing `warned` from `ok`. `stop-the-gates-reporting-green`
+  owns step outcomes; this change only stops printing unchanged ones.
+
+## Metric
+
+- Gate steps: 52 today; target 30 or fewer.
+- Gate output reaching the agent on a passing precommit: about 48 KB
+  today; target under 2 KB.
+- Median precommit wall time: 130 s today; target under 45 s for the
+  commit-time subset, `MEASURED` on the same machine.
+- Gatehouse `lib` lines for AST rules: 2,618 today; target 1,200 or fewer.
+- Unenforced rule paragraphs: 39 today; target 0.
+- A product's `.gatehouse.exs`: 51 lines (Reelsberry) today; target 20 or
+  fewer.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `testing`: adds `testing/FR-1029` to `testing/FR-1032`.
+
+## Impact
+
+- `packages/gatehouse`: `Gatehouse.Gates`, `Gatehouse.Report`,
+  `source_rules/`, `complexity.ex`, `doc_rules.ex`, a new
+  `Gatehouse.Preset`, the `credo` dependency.
+- `ops/lib/gates.ex`, `.gatehouse.exs`, `docs/agents/gates.md`
+  (generated), `docs/agents/*.md` (unenforced paragraphs).
+- Products: `.gatehouse.exs` may shrink to the preset; no change is
+  forced.

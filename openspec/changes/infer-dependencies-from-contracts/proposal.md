@@ -21,14 +21,19 @@ every other change names the modules it uses in its artifacts.
 - **Shape locks derived from the contract.** A resource the contract
   modifies or removes takes a shape lock. `mix gatehouse.openspec.locks`
   prints them, and the watch holds them (`coding-loop/FR-016`).
+- **Write locks from `writes:`.** A change that reposts a register
+  without reshaping it lists the resource under `writes:`; it takes a
+  shared write lock that conflicts with another change's shape lock.
+  RESHER keeps four changes exclusive by hand for want of it (158
+  `design.md:51`).
 
 ## Non-Goals
 
 - Reading code to infer order or locks: an open change has no code yet.
 - Removing a dependency the artifacts do not imply: a person may order
   work for reasons the artifacts do not show.
-- Write locks and resource owners. The owner's simplification review
-  (2026-11-05) deferred them (design, Deferred).
+- Resource owners. The owner's simplification review (2026-11-05)
+  deferred them (design, Deferred).
 
 ## Capabilities
 
@@ -38,7 +43,8 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1022` and `verification/FR-1025`.
+- `verification`: adds `verification/FR-1022`, `verification/FR-1025`
+  and `verification/FR-1032`.
 
 ## Impact
 

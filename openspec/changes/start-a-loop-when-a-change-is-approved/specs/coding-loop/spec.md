@@ -170,3 +170,95 @@ product's root, unchanged, and change nothing.
 #### Scenario: the roadmap from a chat {#coding-loop/FR-039/S1}
 - **WHEN** a person's chat calls `roadmap`
 - **THEN** it returns the same JSON as `mix gatehouse.openspec.roadmap --json`, and the tree is unchanged
+
+### Requirement: `coding-loop/FR-040` - the reviewer decides every risk a closing note names
+
+Each coder session's closing note (`coding-loop/FR-033`) SHALL list each
+risk, deferral or open problem it leaves as an item with an id, its text
+and, when it has one, its evidence. The reviewer's prompt
+(`coding-loop/FR-019`) SHALL hold the items of every closing note of the
+change as claims to judge, beside the diff the reviewer reads itself. Its
+verdict SHALL decide each item as `fix`, `follow_up` or `dismiss`, each
+with evidence: a file and line, a scenario id or a test. A verdict that
+leaves an item undecided SHALL count as `unknown`. An item is inside the
+change's contract when its evidence names a scenario id in the change's
+contract or a file the change's diff changes. A `fix` item, and a
+`follow_up` item inside the contract whose decision states no reason,
+SHALL be a blocking finding that goes to the repair run of
+`coding-loop/FR-019`. An item whose fix would change the change's own
+specification SHALL be filed as a change request (`coding-loop/FR-035`),
+not decided as a follow-up. Each blocking finding SHALL name the note
+item it answers, or none. Over the last 20 reviewed changes, `status`
+SHALL show the share of blocking findings that named no note item, and
+SHALL name the removal rule "closing notes miss what review finds" when
+that share is over one half.
+
+#### Scenario: fix now {#coding-loop/FR-040/S1}
+- **GIVEN** a closing note whose item says a retry has no backoff, with evidence a line of a file the change's diff changes
+- **WHEN** the reviewer decides the item `fix`
+- **THEN** the verdict blocks, a repair run's coder receives the item's text and evidence as a finding, and no draft change is written
+
+#### Scenario: a deferral inside the contract without a reason {#coding-loop/FR-040/S2}
+- **GIVEN** a closing note item whose evidence names a scenario id in the change's contract
+- **WHEN** the reviewer decides it `follow_up` and states no reason
+- **THEN** the item goes to the repair run as a blocking finding, and no draft change is written
+
+#### Scenario: an undecided item {#coding-loop/FR-040/S3}
+- **GIVEN** a closing note with two items
+- **WHEN** the reviewer's verdict decides one of them
+- **THEN** the verdict counts as `unknown`, and a new reviewer session judges again
+
+#### Scenario: a risk the note missed {#coding-loop/FR-040/S4}
+- **GIVEN** 20 reviewed changes whose 30 blocking findings include 18 that named no note item
+- **WHEN** a person runs `status`
+- **THEN** it shows 18 of 30 findings missed by the closing notes, and names the removal rule "closing notes miss what review finds"
+
+### Requirement: `coding-loop/FR-041` - a deferred risk becomes a draft on the base
+
+When a change's reviewer passes with `follow_up` items, the runner SHALL
+match each against the open drafts on the base before it writes
+anything: the reviewer names the draft an item matches, if any, and a
+draft whose proposal's `## Evidence` section names the same scenario id
+or test always matches. In the archive commit (`coding-loop/FR-020`),
+the runner SHALL append a matched item's text, evidence and origin change
+to that draft's `## Evidence` section, and SHALL write one draft change
+under `openspec/changes/` for each unmatched item: metadata with
+`status: draft`, and a proposal whose Why names the item and its origin
+change and whose `## Evidence` section holds its evidence. Spec text the
+reviewer proposes SHALL be written only when it passes the deterministic
+checks of `coding-loop/FR-035`; otherwise the draft holds the proposal
+alone. The archive commit's body SHALL name each draft written or
+extended. The run table SHALL record each follow-up draft with its
+origin change, and `status`'s inbox (`coding-loop/FR-037`) SHALL list
+each one still a draft on the base, with its origin and the path of its
+evidence. The loop SHALL NOT approve a follow-up draft
+(`coding-loop/FR-018`). When the follow-up drafts on the base number more
+than `loop: [followups_max:]` (default 10), the watch SHALL start no
+approved change that is not a follow-up draft, SHALL start plan runs
+(`coding-loop/FR-017`) only for follow-up drafts, and the inbox SHALL
+show the count and the limit.
+
+#### Scenario: a follow-up {#coding-loop/FR-041/S1}
+- **GIVEN** a reviewer's passing verdict with one `follow_up` item outside the contract, whose evidence is `packages/lagrange_engine/lib/lagrange/engine/x.ex:40`
+- **WHEN** the change lands
+- **THEN** the base holds a new draft change whose proposal's `## Evidence` names that file and line and the origin change, the archive commit's body names the draft, and `status`'s inbox lists it with its origin
+
+#### Scenario: an item an open draft already holds {#coding-loop/FR-041/S2}
+- **GIVEN** an open draft whose `## Evidence` names the test `test/lagrange/loop/watch_test.exs`
+- **WHEN** a landing change's reviewer defers an item whose evidence names the same test
+- **THEN** no new draft is written, and that draft's `## Evidence` gains the item and its origin change in the archive commit
+
+#### Scenario: the backlog limit {#coding-loop/FR-041/S3}
+- **GIVEN** `followups_max: 2`, three follow-up drafts on the base, an approved follow-up change and an approved change that is not a follow-up, neither with an open dependency
+- **WHEN** the watch reads the base
+- **THEN** it starts the follow-up change only, and the inbox shows three follow-up drafts against the limit of 2
+
+#### Scenario: a follow-up is only a draft {#coding-loop/FR-041/S4}
+- **GIVEN** a follow-up draft the runner wrote
+- **WHEN** the watch reads the base twice
+- **THEN** the draft's metadata still reads `status: draft`, and no loop runs its tasks
+
+#### Scenario: proposed spec text that fails a check {#coding-loop/FR-041/S5}
+- **GIVEN** a follow-up item whose proposed spec text reuses a requirement id the base already holds
+- **WHEN** the runner writes the draft
+- **THEN** the draft holds the proposal with the item's evidence and no `specs/` directory

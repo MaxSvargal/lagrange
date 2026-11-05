@@ -24,7 +24,7 @@ defmodule LagrangeBilling.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md", "CHANGELOG.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [
           Extension: &(&1[:tier] == :extension),
           Billing: ~r/^Lagrange\.Billing(\.|$)/

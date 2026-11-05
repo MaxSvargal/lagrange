@@ -8,6 +8,12 @@
 
 ### Breaking
 
+- `lagrange_resource/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `Lagrange.Extension.tenant_content/0` is gone. `Lagrange.Env.renamed/1` and `renamed/2` are gone, since a row's `former:` holds an old name.
 - `Lagrange.Extension` gains two optional callbacks: `boot/0`, run once the
   boot checks pass, and `running/0`, the run ids a drain waits for.

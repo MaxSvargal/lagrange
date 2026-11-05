@@ -1,0 +1,17 @@
+## 1. Flaky tests
+
+- [ ] 1.1 Reproduce first. From `packages/lagrange_engine` with `MIX_DEPS_PATH=../../deps`, run the whole package suite with `--repeat-until-failure 20` and record each failing test and seed. This finds the surface lane's unnamed test too. Then fix `agent_run_stranded_test.exs`, `stage_lease_test.exs` and `compaction_pass_log_test.exs` at their cause (design D1), and allow or stop in tests the boot task that raises `DBConnection.OwnershipError` from `Lagrange.Platform`. Verify the whole suite passes 20 repeats. Oracle: a fix proven by running the test alone passes 15 of 15 on `main` already (MEASURED 2026-11-05), so it proves nothing; a `Process.sleep` or a retry that passes the repeat run is refused by `openspec/config.yaml`'s flake rule.
+- [ ] 1.2 Do the same for `packages/lagrange_kernel`: run its whole suite with `--repeat-until-failure 20`, then fix `product/slug_test.exs`, `http_test.exs` and `accounts/passkey_test.exs` at their cause. Verify the whole suite passes 20 repeats. Oracle: as in 1.1, the test alone is not the oracle; marking a test `async: false` without naming the shared state it touched hides the cause, so the fault-injection record names that state.
+
+## 2. Warnings in tests
+
+- [ ] 2.1 Write `test/gates/test_warnings_test.exs` first on a fixture package with an unused default, red on `main`. Then pass `--warnings-as-errors` in the gate's test lanes (`Ops.Lanes`, `Ops.PackageTests`) and drop the unused default at `packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs:43`. Verify `testing/FR-1025/S1` and `S2`. Oracle: adding the flag to `compile` only passes S2 and fails S1, because `mix compile` never compiles test files.
+
+## 3. Identity options
+
+- [ ] 3.1 Write `flow/identity_defaults_run_test.exs` first: two flows, one with and one without the options, both admitted and run end to end. Verify `engine/FR-573/S1`. Oracle: a test that compares `Info` answers of the two flows passes when a reader bypasses `Info`, so the test compares tenant slot counts and conversation rows of real runs.
+- [ ] 3.2 Add the source rule over `get_opt/4` and `get_entities/2` reads of `conversation` and `capacity` outside `Lagrange.Engine.Pipeline.Info`, with `test/gates/identity_options_test.exs` first. Verify `engine/FR-573/S2`. Oracle: matching the option name as text flags `Info` itself and its docs, so the rule matches the call form and exempts the `Info` module by name.
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit` and `openspec validate keep-the-package-suites-honest --strict`.

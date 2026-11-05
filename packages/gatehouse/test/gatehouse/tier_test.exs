@@ -8,7 +8,8 @@ defmodule Gatehouse.TierTest do
 
   @framework %{
     "api.snapshot" => "module Fw.Open\n",
-    "lib/fw/open.ex" => "defmodule Fw.Open do\n  @moduledoc \"Open.\"\nend\n",
+    "lib/fw/open.ex" =>
+      "defmodule Fw.Open do\n  @moduledoc \"Open.\"\n  @moduledoc tier: :public\nend\n",
     "lib/fw/hidden.ex" => "defmodule Fw.Hidden do\n  @moduledoc false\nend\n",
     "lib/fw/inner.ex" => "defmodule Fw.Inner do\n  @moduledoc tier: :internal\nend\n",
     "lib/fw/kit.ex" => "defmodule Fw.Kit do\n  @moduledoc tier: :extension\nend\n"

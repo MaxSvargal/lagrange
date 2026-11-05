@@ -28,7 +28,18 @@ The window rule reads `@deprecated` with its date from `testing/FR-300`. A row i
 |---|---|
 | Events and tasks tracked | Snapshot rows, `FR-099` |
 | Window | Check in `Gatehouse.Api`, `FR-101` |
+| Wildcard set | Check in `Gatehouse.PackageSurface.Api`, `FR-156` |
 | Impact shown | `FR-100`, with `covers:` read from upgraders |
+
+### D5. The wildcard holds a fixed set
+
+`flip?/3` (`packages/gatehouse/lib/gatehouse/package_surface/api.ex:139-144`)
+accepts any dropped row while the CHANGELOG text holds `<package>/*` and
+the date is before 2026-12-05, so a later drop in the same Unreleased
+version passes unnamed. The check finds the commit that added the entry
+(`git log -S` on the CHANGELOG), and allows the rows in its parent's
+snapshot that its own snapshot lacks. Rejected: ending the window early,
+which leaves products the same blind spot until then.
 
 ### Reuse record (Principle XI)
 

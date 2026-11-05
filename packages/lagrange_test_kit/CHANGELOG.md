@@ -21,6 +21,12 @@
 
 ### Breaking
 
+- `lagrange_test_kit/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `services.env` keys are `LAGRANGE_<pin>`; `AXONN_<pin>` is read until
   2026-12-31 with one line naming the new key (`deployment/FR-099`).
 
