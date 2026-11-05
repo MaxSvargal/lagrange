@@ -26,12 +26,11 @@ defmodule Lagrange.ModelAccess.Config do
     end
   end
 
-  @doc """
-  The per-million-token input and output prices in USD the deployment sets
-  for a model the catalog does not price (`model-access/FR-070`), read from
-  `OPENAI_COMPATIBLE_USD_PER_MTOK` as two numbers, `"0.5,1.5"`. `nil` when it
-  is unset or does not hold two non-negative numbers.
-  """
+  # The per-million-token input and output prices in USD the deployment sets
+  # for a model the catalog does not price (`model-access/FR-070`), read from
+  # `OPENAI_COMPATIBLE_USD_PER_MTOK` as two numbers, `"0.5,1.5"`. `nil` when it
+  # is unset or does not hold two non-negative numbers.
+  @doc false
   @spec unpriced_usd_per_mtok() :: %{input: Decimal.t(), output: Decimal.t()} | nil
   def unpriced_usd_per_mtok do
     with value when is_binary(value) <- Lagrange.Env.get("OPENAI_COMPATIBLE_USD_PER_MTOK"),
