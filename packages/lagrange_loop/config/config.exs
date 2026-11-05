@@ -1,0 +1,18 @@
+import Config
+
+config :ash, default_string_length_count: :codepoints
+config :lagrange_loop, ash_domains: [Lagrange.Loop.Store]
+
+if config_env() == :test do
+  config :lagrange_loop, Lagrange.Loop.Repo,
+    url:
+      "ecto://#{System.get_env("LAGRANGE_DB_SUPERUSER", "postgres")}:" <>
+        "#{System.get_env("LAGRANGE_DB_SUPERPASS", "postgres")}@" <>
+        "#{System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("LAGRANGE_DB_HOST", "localhost")}:" <>
+        "#{System.get_env("LAGRANGE_TEST_DB_PORT") || System.get_env("LAGRANGE_DB_PORT", "5432")}/" <>
+        "lagrange_loop_test#{System.get_env("MIX_TEST_PARTITION")}",
+    pool: Ecto.Adapters.SQL.Sandbox,
+    pool_size: 10
+
+  config :logger, level: :warning
+end

@@ -1,0 +1,152 @@
+defmodule Lagrange.Loop.Test.ScriptedAgent do
+  @moduledoc """
+  A coder that plays a script instead of a model: each turn takes the next
+  step, writes its files into the worktree, reports its calls' usage as
+  `stream-json` events (calling `on_call` per call, as the CLI adapter
+  does) and ends with its closing note. Every request is logged.
+
+  A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
+  `calls:` (contexts, or `{context, tools}`; default `[1000]`), `output:`
+  (tokens per call, default 100), `note:` (a map, or `:none`),
+  `soft_note:` (the note when the stable-point message reached the
+  turn), `compact:` (a compaction event), `cost:` and `run:` (a function
+  of the request, run before the files are written).
+  """
+
+  @behaviour Lagrange.Loop.Agent
+
+  @note %{"done" => "did the task", "fragile" => "nothing", "next" => "the next task"}
+
+  @doc "A script of `steps`; pass it as `agent_opts: [script: script]`."
+  def start(steps) do
+    tag = System.unique_integer([:positive])
+
+    {:ok, pid} =
+      Elixir.Agent.start_link(fn -> %{steps: steps, log: [], sessions: 0, tag: tag} end)
+
+    pid
+  end
+
+  @doc "The requests the script received, in order."
+  def requests(script), do: Elixir.Agent.get(script, &Enum.reverse(&1.log))
+
+  @doc "The steps the script has not played."
+  def left(script), do: Elixir.Agent.get(script, & &1.steps)
+
+  @impl true
+  def turn(request, opts) do
+    script = Keyword.fetch!(opts, :script)
+
+    {step, session} =
+      Elixir.Agent.get_and_update(script, fn state ->
+        {step, steps} =
+          case state.steps do
+            [step | rest] -> {step, rest}
+            [] -> {%{}, []}
+          end
+
+        n = if request.resume, do: state.sessions, else: state.sessions + 1
+        session = request.resume || "session-#{state.tag}-#{n}"
+        {{step, session}, %{state | steps: steps, sessions: n}}
+      end)
+
+    if fun = step[:run], do: fun.(request)
+
+    for {path, content} <- Map.get(step, :write, %{}) do
+      file = Path.join(request.cwd, path)
+      File.mkdir_p!(Path.dirname(file))
+      File.write!(file, content)
+    end
+
+    for path <- Map.get(step, :delete, []), do: File.rm(Path.join(request.cwd, path))
+
+    edits? = Map.get(step, :write, %{}) != %{}
+    calls = Map.get(step, :calls, [1000])
+    last = length(calls) - 1
+
+    {events, halted, soft} =
+      calls
+      |> Enum.with_index()
+      |> Enum.reduce_while({[], false, false}, fn {call, i}, {events, _halted, soft} ->
+        {context, tools} =
+          case call do
+            {context, tools} -> {context, tools}
+            context -> {context, if(edits? and i == last, do: ["Edit"], else: ["Read"])}
+          end
+
+        event = %{
+          "type" => "assistant",
+          "session_id" => session,
+          "message" => %{
+            "id" => "msg-#{session}-#{System.unique_integer([:positive])}",
+            "usage" => %{
+              "input_tokens" => context,
+              "output_tokens" => Map.get(step, :output, 100)
+            },
+            "content" =>
+              Enum.map(
+                tools,
+                &%{
+                  "type" => "tool_use",
+                  "id" => "tu-#{System.unique_integer([:positive])}",
+                  "name" => &1
+                }
+              )
+          }
+        }
+
+        soft = soft or soft_seen?(request)
+
+        case request.on_call.(context) do
+          :halt -> {:halt, {[event | events], true, soft}}
+          :cont -> {:cont, {[event | events], false, soft or soft_seen?(request)}}
+        end
+      end)
+
+    events =
+      if step[:compact],
+        do: [%{"type" => "system", "subtype" => "compact_boundary"} | events],
+        else: events
+
+    note =
+      cond do
+        soft and Map.has_key?(step, :soft_note) -> step.soft_note
+        Map.get(step, :note) == :none -> nil
+        true -> Map.get(step, :note, @note)
+      end
+
+    result = %{
+      "type" => "result",
+      "session_id" => session,
+      "result" => "turn done",
+      "structured_output" => note,
+      "total_cost_usd" => Map.get(step, :cost, 0.01)
+    }
+
+    events = Enum.reverse(if halted, do: events, else: [result | events])
+
+    Elixir.Agent.update(script, fn state ->
+      %{
+        state
+        | log: [Map.merge(request, %{session: session, soft: soft, halted: halted}) | state.log]
+      }
+    end)
+
+    {:ok,
+     %{
+       session_id: session,
+       text: "turn done",
+       note: if(halted, do: nil, else: note),
+       events: events,
+       wall_ms: 5,
+       halted: halted
+     }}
+  end
+
+  defp soft_seen?(request) do
+    case List.keyfind(request.env, "LAGRANGE_LOOP_SOFT", 0) do
+      {_, file} -> File.exists?(file)
+      nil -> false
+    end
+  end
+end
