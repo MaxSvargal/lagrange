@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `priv/githooks/commit-msg-repair` repairs a commit message's layout in
+  place before a `commit-msg` hook judges it (`verification/FR-1100`):
+  it capitalises the subject, drops one final period from it and
+  rewraps at 72 columns each body paragraph with a longer line, keeping
+  trailers, indented lines, one-token overflows, comments and the
+  `commit --verbose` diff as typed, and names each repair.
+  `priv/githooks/fix-line KEY...` prints the `fix:` line of each refusal
+  key from the new `priv/refusal_fixes.tsv` (`verification/FR-1102`).
 - `Gatehouse.Tests.Repeat.packages/4` reports each seed that ran no tests
   with its seed and the tail of its output, where it said only "a seed
   ran no tests"; `package_reports/4` takes those lines.

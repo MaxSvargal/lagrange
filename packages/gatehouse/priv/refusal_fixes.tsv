@@ -1,0 +1,10 @@
+# verification/FR-1102: the repair each refusal key names, one row per key. A refusal ends with "fix: <line>".
+commit_msg.subject_empty	write a subject line, a title of about 50 characters and at most 72 (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_long	shorten the subject to 72 characters, the target 50, and move the detail into the body (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_period	end the subject without a period; it is a title (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_lowercase	capitalise the subject's first letter (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_past_tense	open the subject in the imperative, so it completes "this commit will ..." (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_placeholder	say in the subject what the commit does (docs/commit-conventions.md#say-what-changed-and-why-in-the-subject)
+commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit-conventions.md#the-body)
+commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
+commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)

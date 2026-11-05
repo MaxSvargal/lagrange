@@ -1,6 +1,7 @@
 ## 1. Commit message repair
 
 - [ ] 1.1 Write `verification/FR-1100/S1` to `S3` first in `packages/gatehouse/test/gatehouse/commit_msg_repair_test.exs` over a fixture repository whose `core.hooksPath` holds Lagrange's `.githooks/commit-msg`; S1 is red on `main`, where the hook refuses. Then add `packages/gatehouse/priv/githooks/commit-msg-repair` by design D1 and call it from `.githooks/commit-msg` before the checks (the approval of this change is the person's leave to edit `.githooks/**`). Verify S1 to S3 and the existing `commit_msg_text_test.exs`. Oracle: `fmt -w 72` over the whole body passes S1 and fails S2, which joins the trailer and the indented line; a repair that also cuts a long subject passes S1 and fails S3.
+  Deferred: SCR-001. The repair, `fix-line`, `priv/refusal_fixes.tsv` and S1 to S3 are built; S1 to S3 pass 3 of 3 against the hook with `scr/001-commit-msg-hook.patch` applied, fail S1 and S3 against the hook as it is, and both oracles fail as stated. The lane cannot write `.githooks/commit-msg` (the session's protected-path hook refuses it), so the test skips until the main session applies the patch; the box stays open until then.
 
 ## 2. Formatting at the commit
 

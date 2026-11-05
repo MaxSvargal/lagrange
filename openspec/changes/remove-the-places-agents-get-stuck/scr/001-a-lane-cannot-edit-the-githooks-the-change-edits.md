@@ -1,0 +1,100 @@
+# SCR-001: a lane cannot edit the `.githooks/**` files this change edits
+
+## Trigger
+
+Signature: contradiction
+Criterion: `verification/FR-1100` (S1 to S3), `verification/FR-1102/S2`,
+and the `.githooks` half of tasks 1.1 and 2.1
+Iterations affected: 1 (task 1.1)
+Cost to date on this criterion: $0.00
+
+## Current text
+
+> Then add `packages/gatehouse/priv/githooks/commit-msg-repair` by
+> design D1 and call it from `.githooks/commit-msg` before the checks
+> (the approval of this change is the person's leave to edit
+> `.githooks/**`).
+
+and task 2.1: "add `packages/gatehouse/priv/githooks/pre-commit` by
+design D2 and `.githooks/pre-commit` that calls it".
+
+## Why the loop cannot satisfy it
+
+The lane ran as a subagent of an orchestrator session rooted in another
+checkout. That session's `PreToolUse` hook
+(`.claude/hooks/protected_paths.sh`, list `config/readonly_paths.txt`)
+refuses every `Write` or `Edit` whose path matches `(^|/)\.githooks/`,
+and every `Bash` command that writes to such a path, whatever the
+checkout and whatever the change says. The hook has no notion of a
+change's leave: approval of a protected edit is open only to the main
+session (`approve` with `--commit` is refused to a subagent). The
+first edit of `.githooks/commit-msg` was refused with "Protected path
+... the agent does not change it; if it is wrong, write an SCR". Going
+around the hook through a shell is the bypass the rule forbids.
+
+Everything else of the two tasks is built and tested:
+
+- `packages/gatehouse/priv/githooks/commit-msg-repair`, `fix-line` and
+  `priv/refusal_fixes.tsv` (D1, D3).
+- `packages/gatehouse/test/gatehouse/commit_msg_repair_test.exs`, S1 to
+  S3. It copies the repository's own `.githooks/commit-msg` into its
+  fixture, so it skips with this SCR's number until the hook calls the
+  repair, and runs by itself once it does.
+- Run against the patched hook (`001-commit-msg-hook.patch`), the file
+  passes 3 of 3 and `commit_msg_text_test.exs` 3 of 3. Against the hook
+  as it is, S1 and S3 fail. Both oracles of task 1.1 fail as the task
+  says: `fmt -w 72` over the body fails S2, a repair that cuts the
+  subject fails S3.
+
+## Fault layer
+
+Plan
+
+The plan takes the change's approval as the leave to edit `.githooks/**`.
+The harness the lane runs under does not read approvals: only the main
+session or the person can write those paths. The code and the tests are
+done; the edit of two protected files is not the lane's to make.
+
+## Proposed replacement
+
+> The person or the orchestrator's main session applies
+> `scr/001-commit-msg-hook.patch` (`git apply`) to `.githooks/commit-msg`,
+> and, after task 2.1, adds `.githooks/pre-commit` as given in
+> `scr/001-pre-commit-hook.patch`. The lane builds every other part of
+> tasks 1.1 and 2.1, and those tasks are ticked in the commit that
+> applies the patches, once the skipped scenarios run green.
+
+## Behavior change?
+
+**NO**
+
+The patches are the edits the tasks describe, unchanged. Only who makes
+them changes: the main session instead of the lane.
+
+## Blast radius
+
+contained
+Capabilities affected: verification
+
+## Downstream regeneration required
+
+- [ ] contract.yaml
+- [ ] specs/verification/spec.md
+- [x] tasks.md: a `Deferred:` line under 1.1 and 2.1 names this SCR
+- [ ] tests for `verification/FR-1100/S1` to `S3`: none; the module
+  skip lifts itself when the hook calls `commit-msg-repair`
+
+## Alternatives considered
+
+- Write `.githooks/commit-msg` through a shell command the hook does not
+  parse: rejected, it is the bypass the protected-path rule exists to
+  stop, whatever the change's text says.
+- Call the repair from gatehouse's own `priv/githooks/commit-msg` and
+  point `core.hooksPath` there: rejected, it changes how `mix setup`
+  installs hooks for every checkout, which no task of this change asks
+  for, and `.githooks/commit-msg` would still hold the old checks.
+- Teach the protected-path hook to read a change's leave: rejected for
+  this lane, the hook lives in the other checkout's `.claude/hooks/`,
+  which is protected too; it is a decision for the person, and the
+  approach of `keep-agent-hooks-on-their-own-checkout` (a Lagrange
+  session runs Lagrange's hooks) removes the case where it arises.
