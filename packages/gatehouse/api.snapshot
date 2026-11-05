@@ -236,6 +236,7 @@ fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
+fun Gatehouse.Tests.Repeat.package_reports/4
 fun Gatehouse.Tests.Repeat.packages/3
 fun Gatehouse.Tests.Repeat.packages/4
 fun Gatehouse.Tests.Repeat.product/3

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.Repeat.packages/4` reports each seed that ran no tests
+  with its seed and the tail of its output, where it said only "a seed
+  ran no tests"; `package_reports/4` takes those lines.
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

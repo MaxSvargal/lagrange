@@ -34,9 +34,12 @@ defmodule Gatehouse.Tests.Repeat do
       changed
       |> Task.async_stream(
         fn dir ->
+          {:ok, empty} = Agent.start_link(fn -> [] end)
+
           results =
             SuiteChecks.seeded_runs(Path.join(root, dir), runs,
               side_by_side: true,
+              progress: &note_empty(empty, &1),
               ports: Keyword.get(opts, :ports, []),
               env: Keyword.get(opts, :env, []),
               max_cases: Lanes.max_cases(table),
@@ -44,7 +47,9 @@ defmodule Gatehouse.Tests.Repeat do
               mix: Keyword.get(opts, :mix, "mix")
             )
 
-          package_reports(dir, runs, results)
+          reports = package_reports(dir, runs, results, Agent.get(empty, &Enum.reverse/1))
+          Agent.stop(empty)
+          reports
         end,
         timeout: :infinity,
         max_concurrency: max(length(changed), 1)
@@ -60,11 +65,26 @@ defmodule Gatehouse.Tests.Repeat do
   def changed_dirs(dirs, paths),
     do: Enum.filter(dirs, fn dir -> Enum.any?(paths, &String.starts_with?(&1, dir <> "/")) end)
 
-  @doc "The report lines for one package's seeded `results` of `runs` seeds."
-  def package_reports(dir, runs, results) do
-    List.duplicate("  #{dir}: a seed ran no tests", runs - length(results)) ++
+  @doc """
+  The report lines for one package's seeded `results` of `runs` seeds. Each
+  seed that ran no tests is reported with its line from `empty` (its seed
+  and the tail of its output) when one is given, so the report says why.
+  """
+  def package_reports(dir, runs, results, empty \\ []) do
+    missing = runs - length(results)
+    told = for line <- Enum.take(empty, missing), do: "  #{dir}: #{line}"
+
+    List.duplicate("  #{dir}: a seed ran no tests", missing - length(told)) ++
+      told ++
       for %{test: test, seed: seed} = report <- SuiteChecks.differing(results),
           do: "  #{dir}: #{test} fails with --seed #{seed}\n#{report.detail}"
+  end
+
+  # Keeps the progress line of a seed that ran no tests, which holds the tail of its output.
+  defp note_empty(agent, line) do
+    if String.contains?(line, " ran no tests "),
+      do: Agent.update(agent, &[line | &1]),
+      else: :ok
   end
 
   @doc """
