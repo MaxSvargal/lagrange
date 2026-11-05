@@ -18,14 +18,19 @@ defmodule Lagrange.Accounts.InvitationResendEffectTest do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, operator_password_auth?: true)
     tenant = Generators.Tenancy.active_tenant()
     email = "resent-#{System.unique_integer([:positive])}@example.test"
-    %{operator: operator!(), invitation: Accounts.invite!(email, tenant.id, authorize?: false)}
+
+    %{
+      tenant: tenant,
+      operator: operator!(),
+      invitation: Accounts.invite!(email, tenant.id, authorize?: false)
+    }
   end
 
   @tag subject: "Lagrange.Accounts/resend-records-replacement-effect"
   test "a resend records the replacement's effect", ctx do
     {:ok, old} = Accounts.resend_invitation(ctx.invitation, actor: ctx.operator, context: @reason)
 
-    Testing.assert_effect(:send_invitation, key: old.superseded_by_id)
+    Testing.assert_effect(:send_invitation, key: old.superseded_by_id, tenant: ctx.tenant)
   end
 
   @tag subject: "Lagrange.Accounts/rolled-back-resend-records-effect"
@@ -39,7 +44,7 @@ defmodule Lagrange.Accounts.InvitationResendEffectTest do
       end)
 
     assert is_nil(Ash.get!(Invitation, ctx.invitation.id, authorize?: false).superseded_by_id)
-    Testing.refute_effect(:send_invitation, key: replacement_id)
+    Testing.refute_effect(:send_invitation, key: replacement_id, tenant: ctx.tenant)
   end
 
   defp operator! do

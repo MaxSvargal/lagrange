@@ -116,7 +116,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
     disabled = reload(endpoint)
     refute disabled.enabled
     assert disabled.failure_count == 3
-    Testing.assert_effect(:notify_endpoint_disabled, key: endpoint.id)
+    Testing.assert_effect(:notify_endpoint_disabled, key: endpoint.id, tenant: ctx.tenant)
 
     publish(ctx)
     assert [_only_the_first] = deliveries(endpoint)

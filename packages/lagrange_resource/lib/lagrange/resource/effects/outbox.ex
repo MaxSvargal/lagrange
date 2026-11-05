@@ -18,8 +18,13 @@ defmodule Lagrange.Resource.Effects.Outbox do
   @doc "Records `entry` in the caller's transaction; a second entry for one effect and key is a duplicate."
   @callback record(entry()) :: {:ok, :recorded | :duplicate} | {:error, term()}
 
-  @doc "Whether a run exists for `effect` and `key`."
-  @callback recorded?(effect :: atom(), key :: String.t()) :: boolean()
+  @doc """
+  Whether a run exists for `effect` and `key` in `tenant_id`; `nil` for a
+  platform effect. A tenant effect asked about without a tenant raises
+  (`platform/FR-140`).
+  """
+  @callback recorded?(effect :: atom(), key :: String.t(), tenant_id :: String.t() | nil) ::
+              boolean()
 
   @doc "Makes one attempt at each run that is due, in the calling process."
   @callback run_due() :: :ok

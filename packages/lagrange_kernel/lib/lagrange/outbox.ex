@@ -60,14 +60,37 @@ defmodule Lagrange.Outbox do
     |> Oban.insert()
   end
 
+  @doc """
+  Whether `effect` has a run for `key` in `tenant_id` (`platform/FR-140`).
+  An effect recorded under a tenant is a tenant effect: asked about without
+  a tenant, it raises `ArgumentError` rather than answer from every tenant.
+  """
   @impl Lagrange.Resource.Effects.Outbox
-  def recorded?(effect, key) do
+  @spec recorded?(atom() | String.t(), String.t(), String.t() | nil) :: boolean()
+  def recorded?(effect, key, tenant_id \\ nil)
+
+  def recorded?(effect, key, nil) do
+    effect = to_string(effect)
+
+    if Run |> Ash.Query.filter(effect == ^effect and not is_nil(tenant_id)) |> any_run?() do
+      raise ArgumentError,
+            "effect #{effect} is recorded per tenant: pass the tenant to Lagrange.Outbox.recorded?/3"
+    end
+
+    Run
+    |> Ash.Query.filter(effect == ^effect and key == ^key and is_nil(tenant_id))
+    |> any_run?()
+  end
+
+  def recorded?(effect, key, tenant_id) do
     effect = to_string(effect)
 
     Run
-    |> Ash.Query.filter(effect == ^effect and key == ^key)
-    |> Ash.exists?(authorize?: false)
+    |> Ash.Query.filter(effect == ^effect and key == ^key and tenant_id == ^tenant_id)
+    |> any_run?()
   end
+
+  defp any_run?(query), do: Ash.exists?(query, authorize?: false)
 
   @impl Lagrange.Resource.Effects.Outbox
   def run_due do
