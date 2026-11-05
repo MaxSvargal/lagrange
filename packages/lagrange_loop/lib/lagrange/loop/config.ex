@@ -11,6 +11,10 @@ defmodule Lagrange.Loop.Config do
   optionally `effort:`, `window:` (its context window, default 1000000),
   `max_output:` (its output reserve, default 64000), `max_turns:` and
   `max_budget_usd:`.
+
+  `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
+  (default `openspec-apply-change`) and `review:` (default
+  `lagrange-reviewer`, from the gatehouse-openspec plugin).
   """
   @moduledoc tier: :extension
 
@@ -30,7 +34,7 @@ defmodule Lagrange.Loop.Config do
     budget: [],
     tier: :delegated_cli,
     models: [coder: "opus", fallback: "sonnet"],
-    skills: [code: "openspec-apply-change"],
+    skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     session_tokens: 220_000,
     soft_share: 0.8
@@ -49,7 +53,10 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
     |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
-    |> Keyword.update!(:skills, &Keyword.merge([code: "openspec-apply-change"], &1))
+    |> Keyword.update!(
+      :skills,
+      &Keyword.merge([code: "openspec-apply-change", review: "lagrange-reviewer"], &1)
+    )
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."

@@ -27,7 +27,8 @@ defmodule Lagrange.Loop.Case do
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>
   %{tasks: text, contract: yaml, files: %{path => content}, radius:}}`,
-  `config:` (the `loop:` section's source) and `files:`.
+  `config:` (the `loop:` section's source) and `files:`. The checkout
+  holds a `lagrange-lane-protocol` skill unless `protocol: false`.
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")
@@ -48,6 +49,14 @@ defmodule Lagrange.Loop.Case do
     """)
 
     write!(root, "lib/app.ex", "defmodule App do\nend\n")
+
+    if Keyword.get(opts, :protocol, true) do
+      write!(
+        root,
+        ".claude/skills/lagrange-lane-protocol/SKILL.md",
+        "---\nname: lagrange-lane-protocol\n---\n"
+      )
+    end
 
     for {name, change} <- changes do
       dir = Path.join(["openspec", "changes", name])

@@ -7,12 +7,28 @@ defmodule Lagrange.Loop.Skills do
   `.claude/settings.local.json` and found through the project's
   `extraKnownMarketplaces` directory source, the installed plugin list or a
   known marketplace under `CLAUDE_CONFIG_DIR` (default `~/.claude`).
+
+  A skill's record (`coding-loop/FR-144`) names it, how it is invoked,
+  its source (the worktree path `.claude/skills/<name>`, or
+  `plugin@version`) and the SHA-256 of its directory's files read in name
+  order, so a run shows which instructions it ran.
   """
 
+  @type skill :: %{name: String.t(), invoked: String.t(), source: String.t(), dir: Path.t()}
+
+  @doc "How the worktree invokes the skill `name`, or `:error` when no source provides it."
   @spec find(Path.t(), String.t(), keyword()) :: {:ok, String.t()} | :error
   def find(worktree, name, opts \\ []) do
-    if File.regular?(Path.join([worktree, ".claude", "skills", name, "SKILL.md"])) do
-      {:ok, name}
+    with {:ok, skill} <- resolve(worktree, name, opts), do: {:ok, skill.invoked}
+  end
+
+  @doc "The skill `name` as the worktree finds it, or `:error`."
+  @spec resolve(Path.t(), String.t(), keyword()) :: {:ok, skill()} | :error
+  def resolve(worktree, name, opts \\ []) do
+    local = Path.join([".claude", "skills", name])
+
+    if File.regular?(Path.join([worktree, local, "SKILL.md"])) do
+      {:ok, %{name: name, invoked: name, source: local, dir: Path.join(worktree, local)}}
     else
       config = Keyword.get_lazy(opts, :config_dir, &config_dir/0)
       settings = settings(worktree)
@@ -21,13 +37,52 @@ defmodule Lagrange.Loop.Skills do
       |> enabled()
       |> Enum.find_value(:error, fn key ->
         with {:ok, dir} <- plugin_dir(worktree, settings, config, key),
-             {:ok, plugin} <- provides(dir, key, name) do
-          {:ok, "#{plugin}:#{name}"}
+             {:ok, plugin, version, skill_dir} <- provides(dir, key, name) do
+          {:ok,
+           %{
+             name: name,
+             invoked: "#{plugin}:#{name}",
+             source: "#{plugin}@#{version}",
+             dir: skill_dir
+           }}
         else
           _ -> nil
         end
       end)
     end
+  end
+
+  @doc "The records of the skills `names` the worktree finds, in order; an absent one is left out."
+  @spec records(Path.t(), [String.t()], keyword()) :: [map()]
+  def records(worktree, names, opts \\ []) do
+    for name <- names, {:ok, skill} <- [resolve(worktree, name, opts)] do
+      %{
+        "name" => skill.name,
+        "invoked" => skill.invoked,
+        "source" => skill.source,
+        "hash" => hash(skill.dir)
+      }
+    end
+  end
+
+  @doc """
+  The SHA-256, lowercase hex, of every file under `dir` read in the order
+  of their relative paths, each path and its bytes framed by their sizes.
+  """
+  @spec hash(Path.t()) :: String.t()
+  def hash(dir) do
+    dir
+    |> Path.join("**")
+    |> Path.wildcard(match_dot: true)
+    |> Enum.filter(&File.regular?/1)
+    |> Enum.map(&{Path.relative_to(&1, dir), &1})
+    |> Enum.sort()
+    |> Enum.reduce(:crypto.hash_init(:sha256), fn {rel, file}, acc ->
+      body = File.read!(file)
+      :crypto.hash_update(acc, [<<byte_size(rel)::64>>, rel, <<byte_size(body)::64>>, body])
+    end)
+    |> :crypto.hash_final()
+    |> Base.encode16(case: :lower)
   end
 
   defp config_dir do
@@ -108,6 +163,7 @@ defmodule Lagrange.Loop.Skills do
   defp provides(dir, key, name) do
     manifest = json(Path.join(dir, ".claude-plugin/plugin.json"))
     plugin = Map.get(manifest, "name") || elem(split(key), 0)
+    version = Map.get(manifest, "version") || "unversioned"
 
     roots =
       case Map.get(manifest, "skills") do
@@ -116,9 +172,10 @@ defmodule Lagrange.Loop.Skills do
         _ -> ["skills"]
       end
 
-    if Enum.any?(roots, &File.regular?(Path.join([dir, &1, name, "SKILL.md"]))),
-      do: {:ok, plugin},
-      else: :error
+    case Enum.find(roots, &File.regular?(Path.join([dir, &1, name, "SKILL.md"]))) do
+      nil -> :error
+      root -> {:ok, plugin, version, Path.expand(Path.join(root, name), dir)}
+    end
   end
 
   defp json(path) do

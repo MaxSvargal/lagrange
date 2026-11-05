@@ -246,7 +246,8 @@ defmodule Lagrange.Loop.Runner do
       "task" => task.id,
       "estimate" => task.estimate,
       "session" => if(mode == :same, do: st.session.id),
-      "peak" => st.session.peak
+      "peak" => st.session.peak,
+      "skills" => if(mode != :same, do: session_skills(st))
     })
 
     ctx = context(st, task, start_check, skill, switched)
@@ -348,6 +349,11 @@ defmodule Lagrange.Loop.Runner do
 
   defp mean(%{sizes: []}), do: nil
   defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
+
+  # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
+  defp session_skills(st) do
+    Skills.records(st.worktree, [st.config[:skills][:code], "lagrange-lane-protocol"])
+  end
 
   defp skill(st, run, task) do
     name = st.config[:skills][:code]
