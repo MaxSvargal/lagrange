@@ -58,11 +58,11 @@ defmodule Gatehouse.Deprecations do
   end
 
   @doc false
-  @spec subjects(String.t()) :: [String.t()]
-  def subjects(source) do
+  @spec dates(String.t()) :: %{String.t() => Date.t() | nil}
+  def dates(source) do
     case Code.string_to_quoted(source, columns: false) do
-      {:ok, ast} -> for found <- walk(ast, []), do: found.subject
-      {:error, _} -> []
+      {:ok, ast} -> Map.new(walk(ast, []), &{&1.subject, &1.date})
+      {:error, _} -> %{}
     end
   end
 

@@ -22,6 +22,9 @@ scenarios:
   - id: platform/FR-101/S2
     test: test/gatehouse/api_window_test.exs
     app: gatehouse
+  - id: platform/FR-101/S3
+    test: test/gatehouse/api_window_test.exs
+    app: gatehouse
   - id: platform/FR-156/S1
     test: test/gatehouse/package_surface/api_wildcard_test.exs
     app: gatehouse
