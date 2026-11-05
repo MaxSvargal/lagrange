@@ -70,6 +70,33 @@ defmodule Lagrange.Loop.HostProfile do
     end)
   end
 
+  @doc """
+  `config` as this host runs it: each machine budget the profile holds
+  put over the `loop:` value, every other key untouched.
+  """
+  @spec on_host(t(), keyword()) :: keyword()
+  def on_host(%__MODULE__{} = profile, config) do
+    Enum.reduce(budgets(profile, config), config, fn
+      {_key, %{source: "loop"}}, config ->
+        config
+
+      {key, %{value: value}}, config when key in [:weekly_tokens, :reserve] ->
+        Keyword.update(config, :budget, [{key, value}], &Keyword.put(&1, key, value))
+
+      {key, %{value: value}}, config ->
+        Keyword.put(config, key, value)
+    end)
+  end
+
+  @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
+  @spec turns_dir(t()) :: Path.t()
+  def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
+
+  @doc "Where the loop puts a run's worktree for the checkout of `profile`."
+  @spec worktrees_dir(t()) :: Path.t()
+  def worktrees_dir(%__MODULE__{root: root, checkout: checkout}),
+    do: Path.join([root, "worktrees", Path.basename(checkout)])
+
   @doc "The profile block `status` prints: its file, values and budgets."
   @spec block(t(), keyword()) :: map()
   def block(%__MODULE__{} = profile, config) do

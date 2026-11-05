@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.Config do
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
   `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
   at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
-  `fallback:`, each one model entry or one per blast radius.
+  `fallback:`, each one model entry or one per blast radius. `lanes:`,
+  `plan:` and `budget: [weekly_tokens:, reserve:]` are the machine
+  budgets a host profile may replace on its host (`coding-loop/FR-140`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -23,6 +25,9 @@ defmodule Lagrange.Loop.Config do
     repairs: 2,
     forbidden_env: [],
     tools: [],
+    lanes: nil,
+    plan: nil,
+    budget: [],
     tier: :delegated_cli,
     models: [coder: "opus", fallback: "sonnet"],
     skills: [code: "openspec-apply-change"],
@@ -42,6 +47,8 @@ defmodule Lagrange.Loop.Config do
 
     section
     |> Keyword.put(:models, models)
+    |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
     |> Keyword.update!(:skills, &Keyword.merge([code: "openspec-apply-change"], &1))
   end
 
@@ -132,6 +139,16 @@ defmodule Lagrange.Loop.Config do
               "the model of the role it checks; name another model"
     end
   end
+
+  defp lanes!(nil), do: nil
+  defp lanes!(n) when is_integer(n) and n > 0, do: n
+
+  defp lanes!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
+      )
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

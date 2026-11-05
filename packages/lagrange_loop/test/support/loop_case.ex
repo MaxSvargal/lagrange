@@ -17,7 +17,12 @@ defmodule Lagrange.Loop.Case do
     end
   end
 
-  setup %{tmp_dir: dir}, do: {:ok, dir: dir}
+  # Every loop test reads a host profile path that holds no file, so a
+  # profile on the machine running the tests never reaches it.
+  setup %{tmp_dir: dir} do
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs")})
+    {:ok, dir: dir}
+  end
 
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>

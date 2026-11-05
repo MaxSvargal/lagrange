@@ -57,7 +57,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> log(List.first(prefix)) end)
 
       ["answer", run, text] ->
-        with_repo(fn -> answer(run, text, opts) end)
+        with_repo(fn -> answer(run, text, opts, profile) end)
 
       _ ->
         Mix.raise(
@@ -137,10 +137,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp answer(run, text, opts) do
+  defp answer(run, text, opts, profile) do
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
-    case Runner.answer(File.cwd!(), run, text, agent_opts: agent_opts) do
+    case Runner.answer(File.cwd!(), run, text, agent_opts: agent_opts, profile: profile) do
       {:ok, outcome} ->
         Mix.shell().info("run #{run}: #{outcome}")
         code = Runner.exit_code(outcome)

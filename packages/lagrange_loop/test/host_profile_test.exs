@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.HostProfileTest do
   # protects: a host profile sets only where and how much, never how: a
   # behaviour key refuses every command before a run starts, no profile
-  # gives the defaults, and status names the profile and its values.
+  # gives the defaults, status names the profile and its values, and a
+  # profile's lanes bound the turns of every loop on the machine.
   use Lagrange.Loop.Case, async: false
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -64,6 +65,60 @@ defmodule Lagrange.Loop.HostProfileTest do
       assert budget["source"] == "loop", key
       assert budget["value"] == budget["loop"], key
     end
+  end
+
+  @tag scenario: "coding-loop/FR-140/S3"
+  test "a profile's lanes replace the loop: lanes on that host, in status and in the turns", %{
+    dir: dir
+  } do
+    machine = Path.join(dir, "machine")
+    path = profile!(dir, "[lanes: 1, root: #{inspect(machine)}]")
+    with_env(%{"LAGRANGE_LOOP_HOST" => path})
+
+    change = %{"c" => %{tasks: tasks(["1.1 One"])}}
+    a = repo!(Path.join(dir, "a"), change, config: "[lanes: 3]")
+    b = repo!(Path.join(dir, "b"), change, config: "[lanes: 3]")
+
+    assert status_json(a)["profile"]["budgets"]["lanes"] ==
+             %{"value" => 1, "source" => "profile", "loop" => 3}
+
+    mix_loop(a, ["status"])
+    assert_received {:mix_shell, :info, [text]}
+    assert text =~ "Host profile: #{path}"
+    assert text =~ "lanes: 1 (profile; loop: 3)"
+
+    test = self()
+
+    held = fn name ->
+      %{
+        write: %{"lib/#{name}.ex" => "defmodule #{String.upcase(name)} do\nend\n"},
+        run: fn _request ->
+          send(test, {:turn, name, self()})
+
+          receive do
+            :go -> :ok
+          end
+        end
+      }
+    end
+
+    first = Task.async(fn -> run_loop(a, ["c"], [held.("a")]) end)
+    assert_receive {:turn, "a", turn_a}, 30_000
+
+    second = Task.async(fn -> run_loop(b, ["c"], [held.("b")]) end)
+    refute_receive {:turn, "b", _}, 1_000
+
+    send(turn_a, :go)
+    assert_receive {:turn, "b", turn_b}, 30_000
+    send(turn_b, :go)
+
+    assert {{:ok, :converged, loop_a}, _} = Task.await(first, 60_000)
+    assert {{:ok, :converged, loop_b}, _} = Task.await(second, 60_000)
+
+    assert events(loop_a, "turn_waiting") == []
+
+    assert [%{data: %{"lanes" => 1, "source" => "profile"}}] =
+             events(loop_b, "turn_waiting")
   end
 
   test "a value of the wrong kind refuses, naming the key", %{dir: dir} do

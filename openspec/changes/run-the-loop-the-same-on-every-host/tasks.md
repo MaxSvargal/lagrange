@@ -4,7 +4,12 @@
   Verify: `cd packages/lagrange_loop && mix test test/host_profile_test.exs`; S1 at :32 drives `mix lagrange.loop watch` and `run` through the task's dispatcher, S2 at :49 reads `status --json`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_profile.ex -- closed/2 lets every key through and values/2 keeps only the eight keys, so `repairs` is dropped silently
   Caught-by: packages/lagrange_loop/test/host_profile_test.exs:40 -- "a profile holding a behaviour key refuses the watch, naming the key and the file"
-- [ ] 1.2 Write `coding-loop/FR-140/S3` first, then let `lanes`, `plan`, `weekly_tokens` and `reserve` from the profile replace the `loop:` values on that host and print the profile block in `status --json` and `status`; verify S3; oracle: reading `lanes` from `loop:` only reports lanes 3 and S3 fails on both its report and its turn count.
+- [x] 1.2 Write `coding-loop/FR-140/S3` first, then let `lanes`, `plan`, `weekly_tokens` and `reserve` from the profile replace the `loop:` values on that host and print the profile block in `status --json` and `status`; verify S3; oracle: reading `lanes` from `loop:` only reports lanes 3 and S3 fails on both its report and its turn count.
+  Verify: `cd packages/lagrange_loop && mix test test/host_profile_test.exs`; S3 at :71 reads `status --json` and `status`, then runs two loops on one machine root with `lanes: 1`; the whole package passes (65 tests).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_profile.ex -- budgets/2 never looks at the profile's given values, so `lanes` comes from `loop:` only
+  Caught-by: packages/lagrange_loop/test/host_profile_test.exs:82 -- "a profile's lanes replace the loop: lanes on that host, in status and in the turns"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- config/2 reads `Config.load/1` without `HostProfile.on_host/2`, so the turns run under `loop: [lanes: 3]`
+  Caught-by: packages/lagrange_loop/test/host_profile_test.exs:109 -- "a profile's lanes replace the loop: lanes on that host, in status and in the turns"
 
 ## 2. Service unit
 

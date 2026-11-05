@@ -1,0 +1,85 @@
+defmodule Lagrange.Loop.TurnSlots do
+  @moduledoc """
+  The machine's limit of coder turns at once (`coding-loop/FR-012`), with
+  the limit the host profile or `loop: [lanes:]` gives (`coding-loop/FR-140`):
+  one file per running turn under the profile's `root`, created
+  exclusively and naming its owner, so loops in other processes on the
+  same machine see it. A slot whose owner is gone is free.
+  """
+  @moduledoc tier: :internal
+
+  @poll 250
+
+  @doc """
+  Runs `fun` once fewer than `lanes` turns hold a slot in `dir`, calling
+  `waiting` once when it has to wait; `nil` lanes is no limit. The slot
+  is freed when `fun` returns or raises, never before.
+  """
+  @spec hold(Path.t(), pos_integer() | nil, (-> any()), (-> any())) :: any()
+  def hold(_dir, nil, fun, _waiting), do: fun.()
+
+  def hold(dir, lanes, fun, waiting) do
+    File.mkdir_p!(dir)
+    slot = acquire(dir, lanes, waiting, false)
+
+    try do
+      fun.()
+    after
+      File.rm(slot)
+    end
+  end
+
+  defp acquire(dir, lanes, waiting, waited?) do
+    live = live(dir)
+
+    slot =
+      if length(live) < lanes,
+        do: Enum.find_value(0..(lanes - 1), &take(Path.join(dir, "slot-#{&1}")))
+
+    case slot do
+      nil ->
+        unless waited?, do: waiting.()
+        Process.sleep(@poll)
+        acquire(dir, lanes, waiting, true)
+
+      slot ->
+        slot
+    end
+  end
+
+  defp live(dir) do
+    dir
+    |> Path.join("slot-*")
+    |> Path.wildcard()
+    |> Enum.reject(fn path ->
+      if stale?(path), do: File.rm(path) == :ok, else: false
+    end)
+  end
+
+  defp take(path) do
+    case File.open(path, [:write, :exclusive]) do
+      {:ok, io} ->
+        IO.write(io, "#{System.pid()} #{:erlang.pid_to_list(self())}")
+        File.close(io)
+        path
+
+      {:error, _} ->
+        nil
+    end
+  end
+
+  defp stale?(path) do
+    with {:ok, body} <- File.read(path),
+         [os_pid, pid] <- String.split(body, " ", parts: 2) do
+      if os_pid == System.pid(),
+        do: not Process.alive?(:erlang.list_to_pid(String.to_charlist(pid))),
+        else: not os_alive?(os_pid)
+    else
+      _ -> false
+    end
+  end
+
+  defp os_alive?(os_pid) do
+    match?({_, 0}, System.cmd("kill", ["-0", os_pid], stderr_to_stdout: true))
+  end
+end
