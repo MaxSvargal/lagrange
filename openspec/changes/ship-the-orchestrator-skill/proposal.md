@@ -82,7 +82,8 @@ None.
 - `packages/gatehouse_openspec`: `priv/claude_plugin/skills/lagrange-orchestrator/`,
   `.claude-plugin/plugin.json` (`skills` becomes a list),
   `test/claude_plugin_test.exs`, `CHANGELOG.md`.
-- `ops`: `test/orchestrator_skill_names_test.exs` (the name check) and
+- `ops` (app `lagrange_ops`): `test/orchestrator_skill_names_test.exs`
+  (the name check) and
   `test/orchestrator_skill_live_test.exs` (live tier, a stub loop server).
 - `.claude-plugin/marketplace.json`: the plugin's description.
 

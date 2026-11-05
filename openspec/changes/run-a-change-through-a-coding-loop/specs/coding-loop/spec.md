@@ -421,6 +421,11 @@ session's peak context, budget and budget left.
 - **WHEN** the session receives task 1.2
 - **THEN** 1.2's prompt states 220000 and 130000 left
 
+#### Scenario: the peak is read per call from a recorded stream {#coding-loop/FR-052/S4}
+- **GIVEN** a `stream-json` transcript recorded from the agent CLI over one session of three model calls, whose per-call input, cache-creation and cache-read tokens peak at the second call, and whose `result` event carries usage summed over the session
+- **WHEN** the runner reads the transcript
+- **THEN** the session's peak equals the second call's sum of input, cache-creation and cache-read tokens, not the `result` event's total, and the run event records that figure
+
 ### Requirement: `coding-loop/FR-053` — an overflowing task stops at a stable point, keeps its work, and ends in a named outcome
 
 When a session's context passes `loop: [soft_share:]` (default 0.8) of
@@ -429,6 +434,12 @@ next tool result, to reach a stable point now: finish the current edit,
 stop, and end the turn with a closing note marked `partial` that holds
 what is done, what is not, what it learned, the next step, the files
 that form a stable part, and its estimate of the tokens the rest needs.
+The loop's `PostToolUse` hook SHALL deliver that message through the
+channel a recorded run of the agent CLI showed reaching the model inside
+a running turn: the hook's `additionalContext`, or, when the recording
+shows that it does not, the hook's `decision: "block"` with the message
+as `reason`. The recordings SHALL be kept with the loop's tests and
+SHALL name the agent CLI version they were made with.
 When the context reaches `session_tokens`, the runner SHALL stop the
 session. A task SHALL count as overflowed when its turn ended with a
 `partial` note (kind `soft`), was stopped (kind `hard`), or the agent
@@ -496,3 +507,8 @@ each outcome spent until the task closed.
 - **GIVEN** among the last 20 tasks, two `continue` and one `split` for tasks naming `app: stock`
 - **WHEN** a person runs `status`
 - **THEN** it lists the three overflowed tasks with kind, estimate, actual size and outcome, and counts two `continue` and one `split` for `stock` with their tokens
+
+#### Scenario: the stable-point channel is the recorded one {#coding-loop/FR-053/S7}
+- **GIVEN** two `stream-json` transcripts recorded from the agent CLI with the loop's hook installed, one per channel, each naming its CLI version, where the hook's output carries a marker token and the model's text before the turn ends names that token in exactly one of them
+- **WHEN** the loop's hook builds the stable-point output
+- **THEN** it uses the channel of the transcript whose model text names the token, and the test fails when the hook's channel differs from that transcript's

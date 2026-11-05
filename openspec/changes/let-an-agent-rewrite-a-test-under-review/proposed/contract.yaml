@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1044/S1
+    test: test/gatehouse/source_rules/test_rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1044/S2
+    test: test/gatehouse/source_rules/test_rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1044/S3
+    test: test/gatehouse/source_rules/test_rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1044/S4
+    test: test/gatehouse/rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1044/S5
+    test: test/gatehouse/rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1044/S6
+    test: test/gatehouse/rewrite_test.exs
+    app: gatehouse
+  - id: verification/FR-1045/S1
+    test: test/gates/lagrange_guards_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1045/S2
+    test: test/gatehouse/open_spec/task_ledger_scoped_ticks_test.exs
+    app: gatehouse_openspec
