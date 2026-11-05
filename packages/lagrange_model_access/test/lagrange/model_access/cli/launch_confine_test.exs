@@ -5,9 +5,9 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
   alias Lagrange.ModelAccess.Cli.Launch
 
   @moduletag :tmp_dir
-  @moduletag scenario: "platform/FR-107/S4"
 
-  test "the launch names the command, the arguments, the directory and the environment",
+  @tag scenario: "platform/FR-107/S4"
+  test "the launch names the command, the arguments, the directory and the env",
        %{tmp_dir: dir} do
     program = System.find_executable("true")
 
@@ -18,6 +18,7 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
     assert is_list(env)
   end
 
+  @tag subject: "platform/FR-107/a-part-the-host-cannot-enforce-is-named"
   test "a part the host cannot enforce is named with its detail", %{tmp_dir: dir} do
     missing = Path.join(dir, "missing")
 
@@ -27,6 +28,7 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
     assert detail =~ "missing"
   end
 
+  @tag subject: "platform/FR-106/the-package-declares-the-libraries-it-encapsulates"
   test "the package declares the libraries it encapsulates" do
     assert Application.get_env(:lagrange_model_access, :lagrange_encapsulates) == [
              ExSandbox,
