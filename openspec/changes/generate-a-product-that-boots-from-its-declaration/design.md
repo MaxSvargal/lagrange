@@ -2,12 +2,14 @@
 
 `port-the-products-to-the-standard-connection` defines one product shape
 and moves health, export and telemetry into the platform.
-`split-the-core-from-the-agent-studio` makes the studio an optional
-package, `put-the-outbox-on-oban` is the first framework migration that
-drops columns, `point-every-package-edge-downward` names the devtools
-dependency a product carries, and `run-fewer-quieter-gates-within-a-budget`
-defines the gate preset the generator writes; this change lands after
-all of them. This change
+`split-the-core-from-the-agent-studio` moves the chat studio into
+Axonn's repository and the agent pages with the live feed into the
+optional package `lagrange_engine_admin`, `put-the-outbox-on-oban` is
+the first framework migration that drops columns,
+`point-every-package-edge-downward` names the devtools dependency a
+product carries, and `run-fewer-quieter-gates-within-a-budget` defines
+the gate preset the generator writes; this change lands after all of
+them. This change
 generates that shape and removes the rest of what a product restates.
 The extension mechanism already lets a package contribute children
 (`Lagrange.Platform.tree/3`, `Boot.gathered(:children, oban)`).
@@ -42,14 +44,15 @@ them is loaded and fail compilation otherwise. RESHER's
 existing `children` callback. The admin endpoint's child is returned
 only when its host key is set.
 
-The studio is optional, through the `studio` capability that
-`split-the-core-from-the-agent-studio` adds (`studio/FR-001`). The live
-agent feed is a studio module after that change
-(`LagrangeStudio.AtlasLive.Feed`), so the admin kit no longer returns
-it: the studio's extension returns it, and only when `lagrange_studio`
-is a dependency. A product without the studio starts four framework
-children, not five, and `mix lagrange.new` lists the studio only when
-asked (`--studio`).
+The agents are optional. After `split-the-core-from-the-agent-studio`
+the live agent feed is `LagrangeEngineAdmin.AtlasLive.Feed` in the
+optional package `lagrange_engine_admin` (`admin-console/FR-063`), so
+the admin kit no longer returns it: that package's extension returns it,
+and only when the product lists the package. A product without agents
+starts four framework children, not five. `mix lagrange.new` lists
+`lagrange_engine` and `lagrange_engine_admin` only when asked
+(`--agents`). The chat studio is not offered: it lives in Axonn's
+repository, its one consumer, and a published studio waits for a second.
 
 ### D4. One source per wiring fact
 

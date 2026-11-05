@@ -25,7 +25,7 @@ the platform from that extension's children. A product's supervision
 tree SHALL NOT need to name a framework process. The admin endpoint
 SHALL start when the admin extension is declared and its host is
 configured. The live agent feed SHALL start only when the product lists
-the studio package.
+the agent pages package.
 
 #### Scenario: the web kit's processes {#platform/FR-148/S1}
 - **GIVEN** a fixture product that declares the web kit extension and whose application children are its repo, `{Lagrange.Platform, []}` and its endpoint
@@ -37,8 +37,8 @@ the studio package.
 - **WHEN** it starts
 - **THEN** the admin endpoint is not running, and the boot log names the missing host key once
 
-#### Scenario: no studio, no feed {#platform/FR-148/S3}
-- **GIVEN** the fixture product of S1 declaring the admin extension with its host configured, and not listing `lagrange_studio`
+#### Scenario: no agent pages, no feed {#platform/FR-148/S3}
+- **GIVEN** the fixture product of S1 declaring the admin extension with its host configured, and not listing `lagrange_engine_admin`
 - **WHEN** it starts
 - **THEN** the admin endpoint is running and no agent feed process is running
 

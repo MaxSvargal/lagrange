@@ -6,7 +6,7 @@
 ## 2. Processes and wiring
 
 - [ ] 2.1 Write `packages/lagrange_kernel/test/lagrange/platform/children_test.exs` for `platform/FR-148/S1` to `S3` first. Verify red: the counter is not started.
-- [ ] 2.2 Return four children from the web kit, admin kit and model access extensions, and the feed from the studio's extension, by D3. Verify 2.1 and `mix test` in the four packages.
+- [ ] 2.2 Return four children from the web kit, admin kit and model access extensions, and the feed from the extension of `lagrange_engine_admin`, by D3. Verify 2.1 and `mix test` in the four packages.
 - [ ] 2.3 Write `test/lagrange/platform/wiring_once_test.exs` for `platform/FR-149/S1` and `S2` first. Verify red on the `product:` fetch.
 - [ ] 2.4 Make the child options optional, derive domains, add the `queues` DSL section, and remove `same_product!/1`, with upgrade steps that drop the child options and the `oban_config/2` call. Verify 2.3 and the upgrader test on a Reelsberry copy.
 
@@ -18,7 +18,7 @@
 ## 4. Generator
 
 - [ ] 4.1 Write `packages/lagrange_gen/test/mix/tasks/lagrange_new_test.exs` for `platform/FR-147/S1` and `S2` first, tagged heavy. Verify red.
-- [ ] 4.2 Write `mix lagrange.new` by D1, with `{:lagrange_devtools, ..., only: :dev}` in the generated `mix.exs` and the studio only under `--studio`. Verify 4.1, record the line count and the wall time from `new` to green as `MEASURED`.
+- [ ] 4.2 Write `mix lagrange.new` by D1, with `{:lagrange_devtools, ..., only: :dev}` in the generated `mix.exs` and the engine with its admin pages only under `--agents`. Verify 4.1, record the line count and the wall time from `new` to green as `MEASURED`.
 
 ## 5. Products and gates
 

@@ -43,9 +43,10 @@ run admission, so it is a runs resource. `Tuning` holds what an operator
 tunes agents with and reads across tenants: profile layers, evals,
 prompt versions, and `ClientError`, the browser errors seen in studio
 previews, which operators read beside replays. No product names a
-`Tuning` interface today; the studio pages that do
-(`split-the-core-from-the-agent-studio`) move with the studio, and the
-resources stay in the engine package with their migrations.
+`Tuning` interface today; the agent pages that do move into the
+optional package `lagrange_engine_admin`
+(`split-the-core-from-the-agent-studio`), and the resources stay in the
+engine package with their migrations.
 
 The split list is printed from `Gatehouse.Graph.References` before the
 move and reviewed. A `define` stays public only when a declared product

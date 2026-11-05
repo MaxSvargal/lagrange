@@ -47,9 +47,9 @@ against a design target of 8.
 - **The platform starts its own processes.** The web kit, admin kit and
   model access extensions contribute four of the children above through
   the extension `children` already gathered; the admin endpoint starts
-  when the admin extension is declared. The studio is optional: the
-  atlas feed comes from the studio's extension, only when the product
-  lists `lagrange_studio`.
+  when the admin extension is declared. Agents are optional: the atlas
+  feed comes from the extension of `lagrange_engine_admin`, only when the
+  product lists it.
 - **Wiring has one source.** `{Lagrange.Platform, []}` reads the product
   from config; `:product` as a child option goes. Domains come from the
   product's OTP app. Oban queues are declared in the product DSL and
@@ -103,7 +103,7 @@ None.
 - `packages/lagrange_kernel`: `Lagrange.Platform` child options, the
   product DSL's queues, the framework migration path.
 - `packages/lagrange_web_kit`, `lagrange_admin_kit`, `lagrange_model_access`
-  and `lagrange_studio`: extension children.
+  and `lagrange_engine_admin`: extension children.
 - `Lagrange.Product.Upgrade`: steps that drop the child option, the
   `oban_config/2` call and the hand-started children.
 
