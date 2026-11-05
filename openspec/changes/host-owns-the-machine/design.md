@@ -35,6 +35,8 @@ lagrange_tenants:
     index: 0
     domains: [axonn.example]
     extensions: [lagrange_hosting, lagrange_model_access]
+    edge:
+      lagrange_hosting: {base_domain: axonn.example}
   - name: reelsberry
     index: 1
     domains: [reelsberry.example, www.reelsberry.example]
@@ -108,22 +110,85 @@ Rejected: computing in a Jinja filter as well (two formulas drift, which is what
 ```
 {{ domains | join(", ") }} {
   encode zstd gzip
-  handle_path /store/* {
-    reverse_proxy 127.0.0.1:9000
-  }
-  reverse_proxy 127.0.0.1:{{ a.port_base }} 127.0.0.1:{{ b.port_base }} {
-    lb_policy first
-    health_uri {{ serving_path }}
-    health_interval 1s
+  {% for part in handles %}{% include part.handle %}{% endfor %}
+  handle {
+    reverse_proxy 127.0.0.1:{{ a.port_base }} 127.0.0.1:{{ b.port_base }} {
+      lb_policy first
+      health_uri {{ serving_path }}
+      health_interval 1s
+    }
   }
 }
 ```
 
-`serving_path` defaults to `/_lagrange/serving` and a row may set `serving_path`. The host repo keeps the machine-level `Caddyfile` with global options and `import sites/*.caddy`, through `lagrange_caddy_src` as today. `caddy_sites.yml` becomes a `template` loop over `lagrange_host_allocation` and `caddy validate` runs on the assembled configuration before the reload handler. `caddy.env.j2` renders `LAGRANGE_ASK_ENDPOINT` and the ask upstream from the row whose `extensions` names `lagrange_hosting`, and nothing when no row does. The slot env template reads the row's slots from `lagrange_host_allocation` instead of `lagrange_slot_table`.
+`serving_path` defaults to `/_lagrange/serving` and a row may set `serving_path`. `handles` are the handle templates of the edge parts the row's `extensions` name, in the order the extensions are listed. The site holds no other route, so `/store/*` is in a site only when its row names `lagrange_storage`. The slot env template reads the row's slots from `lagrange_host_allocation` instead of `lagrange_slot_table`.
 
-Reelsberry's live Caddyfile is the template's source, so its rendered site should equal it up to the health path. Axonn's could not be read while drafting, so the migration diffs `caddy adapt` before and after rather than trusting the template, and a difference stops the migration until the template covers it.
+`caddy_sites.yml` is a `template` loop over `lagrange_host_allocation`. Each rendered file goes through `caddy validate` on its standard input before any file lands, in check mode too, and `caddy validate` runs on the assembled configuration before the reload handler.
 
-Rejected: a tenant registers its site through a helper the host installs (a second writer of `/etc/caddy`, and a tenant that can take the edge down). A tenant row with a free-text snippet (a hand-written file by another name).
+### The edge is assembled from the extensions' edge parts
+
+The machine's `Caddyfile` in the host repo holds global options and nothing else, through `lagrange_caddy_src` as today. The host's converge adapts it alone and refuses one that defines a site or a route, naming the file. It appends one `import` per rendered file, as `caddy_sites.yml` already does. A product never ships Caddy text. A gap in edge behaviour is a platform change to an extension's edge part, released with a Lagrange ref.
+
+An extension declares its edge part in its `roles.exs`, beside its roles and vars. A package with no roles may hold a manifest with only an edge part, and the playbook then lists it in a row's `extensions` like any other.
+
+```elixir
+# packages/lagrange_hosting/priv/ansible/roles/roles.exs
+edge: %{
+  site: "edge/sandboxes.caddy.j2",
+  env: "edge/sandboxes.env.j2",
+  settings: %{"base_domain" => :host_name, "tls_issuer" => {:one_of, ~w(acme internal)}},
+  required: ["base_domain"],
+  exclusive: true,
+  catch_all: true,
+  runtime_routes: %{server: "srv0"},
+  globals: ~w(on_demand_tls.ask servers.ask metrics.per_host admin persist_config),
+  contract: %{"ask_port" => 4009, "ask_path" => "/internal/tls/authorize",
+              "slot_offsets" => %{"platform" => 0, "ask" => 1, "frame" => 2,
+                                  "gallery" => 4, "admin" => 5}}
+}
+
+# packages/lagrange_storage/priv/ansible/roles/roles.exs
+%{edge: %{handle: "edge/store.caddy.j2", contract: %{"objects_port" => 9000}}}
+```
+
+Each field has one job.
+
+- `site` renders top-level site blocks to `/etc/caddy/sites/<tenant>-<extension>.caddy`. `handle` renders routes the row's own site includes.
+- `env` renders lines into `/etc/caddy/caddy.env` for the global options that read the environment. The fragments themselves hold literal values.
+- `settings` names each value the part reads from the row and its type. Machine values stay in the host row under `edge`, keyed by extension. `mix lagrange.host.playbook` checks them when it writes `allocation.yml`. It refuses an extension the row does not name, a setting the part does not declare, a value of the wrong type and a required setting left out, names the row and the setting, and writes nothing. A row key no requirement declares is refused the same way. No type takes Caddy text. `:host_name` is a DNS name, and `{:one_of, words}` is one of the words.
+- `exclusive` holds the part to one row per machine. A second row naming it is refused before anything is written, naming both rows and the extension. `mix host.converge` runs the same check, so a hand-edited `allocation.yml` meets it too.
+- `catch_all` marks a site that serves every host name, and it requires `exclusive`. Its row renders no site of its own, because the catch-all serves the row's domains, and the row's handles go inside the catch-all instead. Its file is the last import, so every named site precedes it. Caddy sorts a site without a host after named ones as well, and step 0's `caddy adapt` shows the catch-all as the last route of its server.
+- `runtime_routes` names the server the part's release writes at runtime through the admin socket. It requires `exclusive`, so a machine has one runtime writer at most. The next section holds its rules.
+- `globals` lists the global options the part needs. The host's converge reads them from the adapted machine `Caddyfile` and refuses when one is missing, naming it.
+- `contract` is what the fragment relies on from the tenant's release: the machine ports it listens on, the slot port offsets it routes to and the paths it asks. Contract ports join the claims `port_overlap/2` checks.
+
+`lagrange_hosting`'s part is the sandbox edge, read from Axonn's live `ops/caddy/Caddyfile`. Its site file holds the ask site `http://127.0.0.1:4009` and the `https://` catch-all with on-demand TLS, the frame, gallery and admin handles, `/_<tenant>/assets/*` to the object store, and the platform handle last. Upstreams are the row's slots plus the contract's offsets, the base domain and issuer are the row's settings, and the health path is the row's `serving_path`. Its env is `LAGRANGE_ASK_ENDPOINT` for the global `on_demand_tls` block. These are the lines `caddy.env.j2` renders today from the row whose `extensions` names `lagrange_hosting`, moved into the part.
+
+`lagrange_storage`'s part is one handle, the browser's direct upload as both live sites carry it. The URL was signed for the store's own address, so the Host goes up as the upstream's, and anything but a `PUT` answers 405.
+
+```
+handle_path /store/* {
+  @not_put not method PUT
+  respond @not_put 405
+  reverse_proxy 127.0.0.1:9000 {
+    header_up Host {upstream_hostport}
+  }
+}
+```
+
+Fragments render from the host's Lagrange pin, and the release behind them runs at the tenant's. The host's converge writes each part's `contract` into the ledger row of the tenant that holds it. A tenant's converge compares that with the `contract` its own pin's extension declares and refuses before any change when they differ, naming the extension and the first differing field. A contract changes only with the host contract integer, so a host and a tenant that agree on the integer agree on every contract.
+
+Axonn's live Caddyfile has no named site. Every host name it serves goes through the catch-all, its own domains included, which is why its row renders the `lagrange_hosting` part and no site of its own. Reelsberry's live site is the tenant template plus the `lagrange_storage` handle. The migration diffs `caddy adapt` before and after rather than trusting either render, and a difference stops the migration until the part covers it.
+
+Rejected: a tenant registers its site through a helper the host installs (a second writer of `/etc/caddy`, and a tenant that can take the edge down). A product snippet, a row or inventory key holding Caddy text rendered into the tenant's site (a hand-written file by another name, and one bad snippet fails `caddy validate` for every tenant). A product-owned Caddyfile (the owner form again, with the machine's edge waiting on one product's pin). Settings as free strings or maps (Caddy text comes back in through a value). A `capabilities` row key in place of `extensions` (the playbook already derives `extensions` from the product's Lagrange extensions, and two lists of one fact drift apart).
+
+### Runtime routes have a namespace
+
+`Lagrange.Hosting.Routing.CaddyClient` writes sandbox routes to `srv0` over `/run/caddy-admin/admin.sock` while the release runs. The host neither renders nor owns them. The namespace of a tenant whose part declares `runtime_routes` is every route and error route on that server whose `@id` starts with the tenant's name and `-`. A tenant name holds no `-`, which `Allocation.rows/1` checks, so one tenant's prefix never starts another's.
+
+The writer's prefix is the product's name instead of the literal `axonn-`, which is the same string for Axonn, so nothing moves on the live machine. `place/3` already puts the new set at the front and keeps every other route and error route in content and order. A property test holds that, so a write changes nothing outside the namespace. The release account of the tenant holding the part is the one tenant account in the `caddy` group, as Axonn's is today.
+
+The host's drift cannot see this through Ansible check mode, which compares files. `lagrange-drift` gains an edge read-back. It reads the live configuration from the admin socket, drops the routes and error routes in each declared namespace, and compares the rest with `caddy adapt` of `/etc/caddy`. Any other difference is drift and names its first JSON path. A runtime write outside the namespace therefore shows up within one drift interval.
 
 ### Machine secrets belong to the host
 
@@ -149,17 +214,21 @@ The previous change rejected "tenant" because the word already names the tenants
 - `mix lagrange.upgrade` and the upgrader convention keyed by ref (`lagrange_billing.upgrade`, `lagrange_storage.upgrade`): the new `lagrange_host.upgrade` follows it, so a product's pin bump runs it without a new entry point.
 - `accounts/tasks/account.yml`, `confinement/tasks/guests.yml`, `accounts/tasks/guest_accounts.yml`: the loops stay and read allocated rows; the files are renamed to `tenants.yml` and `tenant_accounts.yml`.
 - The `drift` role: already a check-mode converge on a timer; the host's instance points at the host tree.
-- `caddy_sites.yml` and `caddy.env.j2`: kept; copy becomes template.
+- `caddy_sites.yml` and `caddy.env.j2`: kept; copy becomes template, and the hosting lines of `caddy.env.j2` move into `lagrange_hosting`'s edge part.
+- `roles.exs` and the playbook's literal reader: kept; an `edge` key joins `roles`, `parts` and `vars`.
+- `CaddyClient.place/3`: kept; it already keeps every route it did not install, and only its prefix changes.
 - `molecule/cohost` and its owner probe, snapshot and process id oracles: reused for host and tenants and for the migration scenarios.
 - Considered and not adopted: Ansible's `community.general.random_string` and `lookup('password')` for allocation (they are not a function of the index); an Ansible `vars_plugin` to compute the table on the controller (a second place for the formula, in Python); Caddy's JSON API for per-tenant routes (a daemon or a persistent config store the host would then own).
 
 ### Enforcement
 
-`mix lagrange.host.playbook` writes `allocation.yml` and `mix host.converge` refuses a stale one, so no converge runs on numbers the formula did not produce. `port_overlap/2` runs before every converge. `base/tasks/old_names.yml` gains the deleted variables and keys, so an inventory that sets one stops before any change and names the line. `role_scope_test.exs` asserts the manifest's scope holds `lagrange_host_tenant` and none of the deleted names. A `git grep` for each deleted name over `packages/` and `openspec/specs/` is the deletion sweep's oracle and runs in `mix precommit` through the existing dead-names check.
+`mix lagrange.host.playbook` writes `allocation.yml` and `mix host.converge` refuses a stale one, so no converge runs on numbers the formula did not produce. `port_overlap/2` runs before every converge. The edge checks run in the same place: settings against each part's declared types, one row per exclusive part, no undeclared row key, and a machine `Caddyfile` with no site. `base/tasks/old_names.yml` gains the deleted variables and keys, so an inventory that sets one stops before any change and names the line. `role_scope_test.exs` asserts the manifest's scope holds `lagrange_host_tenant` and none of the deleted names. A `git grep` for each deleted name over `packages/` and `openspec/specs/` is the deletion sweep's oracle and runs in `mix precommit` through the existing dead-names check.
 
 ## Risks / Trade-offs
 
-- [The template does not cover Axonn's live site] → the migration runs `caddy adapt` on the old and the new configuration and diffs the JSON before the first host converge. A difference is a template change in this change, or a `serving_path` on the row, before the host converges. Nothing reloads until the diff is empty up to the health path.
+- [The parts do not cover Axonn's live site] → the migration runs `caddy adapt` on the old and the new configuration and diffs the JSON before the first host converge. A difference is a change to an edge part in this change, or a `serving_path` on the row, before the host converges. Nothing reloads until the diff is empty up to the health path.
+- [A reload drops the runtime routes] → with `persist_config off`, any reload replaces the whole configuration, and sandbox routes are gone until `CaddyReconciler`'s next pass. The owner's converge has the same gap today, so this change does not widen it. A reload that carries the namespace across is a follow-up change.
+- [`lagrange_storage` is not in a row's `extensions`] → the playbook lists packages with a role manifest, and 4.6 gives `lagrange_storage` one holding only its edge part. Reelsberry's render in step 0 shows whether its row names it.
 - [Adoption passes but a number was never in the ledger, such as the owner's own `subid_start`] → the adoption filter compares what the owner form holds and reads `/etc/subuid` for the rest, and refuses when the machine's line differs from the allocation.
 - [A tenant's converge at the old pin runs after the host has rewritten the ledger] → it finds no `owner` key and refuses before any change, which is the guest's existing behaviour for a ledger it cannot read. The operator moves the pin.
 - [Two repos per machine for a single-product operator] → a product alone sets neither variable and keeps one repo; the second repo appears only with the second product.
@@ -170,7 +239,7 @@ The previous change rejected "tenant" because the word already names the tenants
 
 Steps on `130.17.18.224`, each with its check and its way back.
 
-0. Build the host repo from Axonn's inventory: `axonn` index 0 with Axonn's domains and `extensions: [lagrange_hosting, lagrange_model_access]`, `reelsberry` index 1 with its domains, `lagrange_host_adopts_from: axonn`. `mix lagrange.host.playbook` writes `allocation.yml`; its rows must equal the ledger on the machine byte for byte, read with `mix host.status`. `mix host.escrow_init`. `caddy adapt` the rendered sites against the live `/etc/caddy` and stop on a difference. `mix host.converge --check` must show the ledger rewrite, the secrets copy, the site renders and nothing in any unit. Nothing has changed on the machine.
+0. Build the host repo from Axonn's inventory: `axonn` index 0 with Axonn's domains, `extensions: [lagrange_hosting, lagrange_model_access]` and `edge: {lagrange_hosting: {base_domain: <Axonn's base domain>}}`, `reelsberry` index 1 with its domains, `lagrange_host_adopts_from: axonn`. The host repo's `Caddyfile` is the global options block of Axonn's `ops/caddy/Caddyfile` and nothing else. `mix lagrange.host.playbook` writes `allocation.yml`; its rows must equal the ledger on the machine byte for byte, read with `mix host.status`. `mix host.escrow_init`. `caddy adapt` the rendered `/etc/caddy` against the live one and stop on a difference. The diff is the acceptance check for both edge parts and Reelsberry's site. `mix host.converge --check` must show the ledger rewrite, the secrets copy, the site renders and nothing in any unit. Nothing has changed on the machine.
 1. `mix host.converge` from the host repo. Checks: the ledger is host form with the same numbers; `/etc/lagrange/secrets` equals the owner's for the moved names; `nft list ruleset` differs only in comments; every slot, Postgres, Caddy and Garage `MainPID` is unchanged; the owner probe recorded 2xx throughout. Back: `mix host.converge` from Axonn at its old pin rewrites the owner-form ledger and copies the sites back; nothing else moved.
 2. Axonn: `mix lagrange.upgrade <ref>`. The upgrader strips the guest row, `ops/caddy/sites/reelsberry.caddy`, `lagrange_default_slot_table` and the moved secret names, and fails naming `lagrange_host: axonn-prod` as the line to add to `group_vars/all/product.yml`. Add it, `mix host.converge --check` must show only `axonn-as`, `axonn-status`, `axonn-drift` and nothing in the slot env; then `mix host.converge`. Checks: slot env files byte for byte as before, process ids as before. Back: revert the pin commit, `mix host.converge`; the host-form ledger stays, so this back path requires the host repo's converge to have run, which step 1 did.
 3. Reelsberry: the same, with `lagrange_host_owner: axonn` becoming `lagrange_host: axonn-prod` and `slots.yml` removed.
@@ -180,5 +249,5 @@ Rollback before step 1 is nothing. After step 1 and before step 2, Axonn's old-p
 
 ## Open Questions
 
-- Axonn's live Caddyfile. Step 0's `caddy adapt` diff answers whether the template needs more than `serving_path`. It changes a template line, not a spec or a task.
+- Axonn's live Caddyfile was read for `lagrange_hosting`'s part. Step 0's `caddy adapt` diff answers whether the part needs more than `serving_path`. It changes a fragment line, not a spec or a task.
 - Whether `harden-the-shared-host` is archived before this change lands. If after, its delta's `owner` and `guest` wording is corrected in `openspec-update-change` when it archives; if before, this change's deletion sweep covers the main specs. Either order works; the sweep's grep is the oracle.
