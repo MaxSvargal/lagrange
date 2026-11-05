@@ -20,7 +20,7 @@
 - Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
   `Gatehouse.OpenSpec.Roadmap.maintenance?/3` whether a draft is planned or
   a maintenance draft; never restate the rule.
-- Grade a change with `mix openspec.ash.verify <change>`; take its
+- Grade a change with `mix gatehouse.openspec.ash_verify <change>`; take its
   `.baseline.json` with `--snapshot` when the change starts. A product's
   Ash domains, default app and `requires:` probes go under
   `openspec: [ash_verify: [...]]`, never in a copy of the task.

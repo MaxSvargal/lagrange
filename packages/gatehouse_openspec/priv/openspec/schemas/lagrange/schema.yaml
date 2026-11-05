@@ -59,10 +59,12 @@ artifacts:
 
       This artifact is the convergence oracle's input. `mix openspec.check`
       reads its `scenarios:`, each naming the test that proves a scenario,
-      and checks them against the tests. The resource keys declare the DSL delta for
-      a resource verifier, where the product ships one: it introspects the
-      running DSL and reports the declared intent not yet built (remaining
-      work) and what was built but not declared (scope creep).
+      and checks them against the tests. `mix gatehouse.openspec.ash_verify`
+      grades the resource keys: it introspects the running DSL and exits 1
+      for declared intent not yet built (remaining work), 2 for what was
+      built but not declared (scope creep) and 3 when it cannot grade. A
+      product enables it through `ash_codegen: [projects:]` or
+      `openspec: [ash_verify: [...]]`.
 
       Two rules govern what may go in it:
 

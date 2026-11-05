@@ -1,6 +1,6 @@
 defmodule Gatehouse.OpenSpec.AshVerify.Output do
   @moduledoc """
-  The grade of `mix openspec.ash.verify` as lines for a person or as JSON
+  The grade of `mix gatehouse.openspec.ash_verify` as lines for a person or as JSON
   carrying `exit_code` (`verification/FR-1070`).
   """
   @moduledoc tier: :internal

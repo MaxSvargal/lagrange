@@ -39,6 +39,7 @@ one setting.
 
 | Axonn | Package |
 |---|---|
+| task `openspec.ash.verify` | `gatehouse.openspec.ash_verify`, the package prefix; a product keeps the old name as a root alias |
 | `Lagrange.Config.ash_domains(:axonn)` | `domains:` (a list, or an MFA); `nil` reads `Gatehouse.AshCodegen.domains/1` |
 | default app `axonn`, found under `apps/` or `packages/` | `app:`, found under `openspec: [trees:]`; `nil` is the root |
 | `AXONN_*` env probes | `capabilities:`, merged over `default_capabilities/0` |
@@ -125,10 +126,14 @@ consumer's build.
   schema and template.
   - Mitigation: this change does not touch schema lines 5, 59, 169 or 251,
     or template lines 3 and 71.
-  - That task's finding 17 no longer holds for `openspec.ash.verify`.
-- When Axonn takes the pin, two `Mix.Tasks.Openspec.Ash.Verify` modules
-  exist until Axonn deletes its copy.
-  - Mitigation: task 4.1 deletes it in the same commit as the pin bump.
+  - That task's finding 17 no longer holds for `gatehouse.openspec.ash_verify`.
+- The task is named `gatehouse.openspec.ash_verify`, not Axonn's
+  `openspec.ash.verify`, so a product's scripts and docs that call the old
+  name break when it drops its copy.
+  - Mitigation: task 4.2 has Axonn add the root alias
+    `"openspec.ash.verify": ["gatehouse.openspec.ash_verify"]`. The two
+    modules never collide, so Axonn may take the pin before it deletes its
+    copy.
 - The task stays one public entry. `Facts` depends on Ash's introspection
   API, which can drift between Ash 3.x minors. Mitigation: the settings
   test builds a real resource and checks every fact kind.

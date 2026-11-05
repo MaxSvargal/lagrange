@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 Reason (`testing/FR-931`): the `lagrange` schema and its contract template
-promise `mix openspec.ash.verify` and its exit codes, and no Lagrange code
-provides them. Only one product holds the task.
+promise a contract verifier and its exit codes, and no Lagrange code
+provides one. Only one product holds the task.
 
 ### Requirement: `verification/FR-1069` - a product configures the contract verifier and keeps no copy
 
-`gatehouse_openspec` SHALL ship `mix openspec.ash.verify`. A product SHALL
+`gatehouse_openspec` SHALL ship `mix gatehouse.openspec.ash_verify`. A product SHALL
 configure it only under `openspec: [ash_verify: [...]]` in `.gatehouse.exs`,
 with the keys `domains`, `app`, `capabilities`, `solo_task` and `parallel`,
 and the task SHALL refuse any other key. With no key set, it SHALL grade the

@@ -1,11 +1,20 @@
-# contract.yaml — the machine-checkable resource delta for this change.
+# contract.yaml - the machine-checkable resource delta for this change.
 #
 # This file is the convergence oracle's input. `mix openspec.check` reads its
 # `scenarios:`, each naming the test that proves a scenario, and checks them
-# against the tests. The resource keys declare the Ash DSL delta for a resource verifier,
-# where the product ships one: it introspects the running DSL and reports the
-# declared intent not yet built (remaining work) and what was built but not
-# declared (scope creep).
+# against the tests. `mix gatehouse.openspec.ash_verify CHANGE`, from
+# gatehouse_openspec, grades the rest: it introspects the running Ash DSL,
+# runs the scenario tests inside the change, and exits
+#
+#   0  every claim holds and every scenario passes
+#   1  remaining work: declared intent not yet built, or a failing scenario
+#   2  scope creep: built but declared neither here nor in .baseline.json
+#   3  cannot grade: a missing or unknown capability, an ungraded key, an
+#      unknown module, an ungradeable scenario, or a contract stating nothing
+#
+# A product enables it with no setting when `ash_codegen: [projects:]` in
+# .gatehouse.exs names its Ash apps; otherwise it sets `openspec: [ash_verify:
+# [domains:, app:, capabilities:, solo_task:, parallel:]]` there.
 #
 # Two rules that make that grading possible:
 #
@@ -29,7 +38,7 @@ version: 1
 
 # Host capabilities required to GRADE this contract, not to build it.
 # A criterion that needs a browser or Docker cannot be honestly evaluated on a
-# host that lacks them. Naming it here makes verify exit 3 ("contract
+# host that lacks them. Naming it here makes the verifier exit 3 ("contract
 # impossible on this host") instead of grading the criterion as satisfied by
 # default -- which is how a browser-dependent contract silently passes on macOS.
 # The names are the package's probes (docker, sandbox_exec, gitlab-runner,

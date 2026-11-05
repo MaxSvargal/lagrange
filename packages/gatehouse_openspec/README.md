@@ -45,7 +45,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
 | `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
-| `mix openspec.ash.verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
+| `mix gatehouse.openspec.ash_verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
 
 ## Skills for Claude Code and Cursor
 

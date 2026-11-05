@@ -1,6 +1,6 @@
 defmodule Gatehouse.OpenSpec.AshVerify do
   @moduledoc """
-  The grader behind `mix openspec.ash.verify` (`verification/FR-1069`,
+  The grader behind `mix gatehouse.openspec.ash_verify` (`verification/FR-1069`,
   `verification/FR-1070`, `verification/FR-1071`): a change's
   `contract.yaml` against the product's Ash DSL and the scenario tests in
   the change. Exit 0 is satisfied, 1 remaining work, 2 scope creep, 3

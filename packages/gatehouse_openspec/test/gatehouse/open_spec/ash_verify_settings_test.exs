@@ -34,7 +34,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest.Catalog do
 end
 
 defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
-  # protects: a product configures mix openspec.ash.verify under openspec: [ash_verify:], the defaults name no product, and the DSL facts are read from the configured domains (verification/FR-1069)
+  # protects: a product configures mix gatehouse.openspec.ash_verify under openspec: [ash_verify:], the defaults name no product, and the DSL facts are read from the configured domains (verification/FR-1069)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify

@@ -1,7 +1,7 @@
 ## Why
 
-The `lagrange` schema and its contract template tell an agent to run
-`mix openspec.ash.verify` and promise exit codes 1, 2 and 3
+The `lagrange` schema and its contract template told an agent to run
+`mix openspec.ash.verify` and promised exit codes 1, 2 and 3
 (`packages/gatehouse_openspec/priv/openspec/schemas/lagrange/schema.yaml:5`,
 `templates/contract.yaml:3`). No Lagrange code has that task. It lives
 only in Axonn, at `apps/axonn/dev/mix_tasks/openspec.ash.verify.ex`
@@ -14,8 +14,11 @@ task 2.1. It ships alone so the template's promise holds now.
 
 ## What Changes
 
-- `gatehouse_openspec` ships `mix openspec.ash.verify`, with the same task
-  name, flags, vocabulary, JSON keys and exit codes 0 to 3.
+- `gatehouse_openspec` ships `mix gatehouse.openspec.ash_verify`, with
+  Axonn's flags, vocabulary, JSON keys and exit codes 0 to 3. It takes the
+  package prefix, as every package task does
+  (`move-the-openspec-process-tasks-into-gatehouse-openspec` design D2); a
+  product that wants the old name keeps a root alias.
 - Anything that named Axonn becomes a setting under
   `openspec: [ash_verify: [domains:, app:, capabilities:, solo_task:, parallel:]]`.
   With nothing set, the task reads the `ash_codegen:` projects' domains and
@@ -56,7 +59,7 @@ None.
 ## Impact
 
 - `gatehouse_openspec`:
-  - the task `openspec.ash.verify`;
+  - the task `gatehouse.openspec.ash_verify`;
   - the module `Gatehouse.OpenSpec.AshVerify` and its parts;
   - the `ash_verify:` key of `openspec:`;
   - Ash as a test-only dependency;

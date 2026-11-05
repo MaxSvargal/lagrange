@@ -1,4 +1,4 @@
-defmodule Mix.Tasks.Openspec.Ash.Verify do
+defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
   use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Grades an implementation against a change's contract.yaml"
   @moduledoc """
@@ -7,11 +7,11 @@ defmodule Mix.Tasks.Openspec.Ash.Verify do
   (`verification/FR-1069`). Exits 0 satisfied, 1 remaining work, 2 scope
   creep, 3 cannot grade.
 
-      mix openspec.ash.verify <change>
-      mix openspec.ash.verify <change> --snapshot
-      mix openspec.ash.verify <change> --format json --strict
-      mix openspec.ash.verify <change> --isolate regressions --isolate-limit 5
-      mix openspec.ash.verify <change> --order-dependent-is-work --emit-tasks
+      mix gatehouse.openspec.ash_verify <change>
+      mix gatehouse.openspec.ash_verify <change> --snapshot
+      mix gatehouse.openspec.ash_verify <change> --format json --strict
+      mix gatehouse.openspec.ash_verify <change> --isolate regressions --isolate-limit 5
+      mix gatehouse.openspec.ash_verify <change> --order-dependent-is-work --emit-tasks
   """
   use Mix.Task
 
@@ -40,7 +40,7 @@ defmodule Mix.Tasks.Openspec.Ash.Verify do
     change =
       case args do
         [change | _] -> change
-        [] -> Mix.raise("usage: mix openspec.ash.verify <change> [--format json]")
+        [] -> Mix.raise("usage: mix gatehouse.openspec.ash_verify <change> [--format json]")
       end
 
     settings = AshVerify.settings()

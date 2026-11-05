@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.AshVerifyTest do
-  # protects: the exit grade of mix openspec.ash.verify and its precedence 3 > 2 > 1 > 0, scope creep against the baseline, and capabilities (verification/FR-1070, FR-1071)
+  # protects: the exit grade of mix gatehouse.openspec.ash_verify and its precedence 3 > 2 > 1 > 0, scope creep against the baseline, and capabilities (verification/FR-1070, FR-1071)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.AshVerify
