@@ -1,0 +1,18 @@
+## 1. Rule counts
+
+- [ ] 1.1 Find the two rule paragraphs counted but not recorded (design D4) and keep or fold each; set `docs/agents/rules.count` in the same commit when one is kept. Verify `mix docs.rules` no longer reports the rule count. Oracle: setting the count to 54 with no paragraph named passes the same report, so the commit message names each kept paragraph and its file.
+- [ ] 1.2 Turn one `(unenforced)` rule into a `(check: <step or test>)` citation, adding the test or step it needs, or drop a rule that a gate already enforces under another paragraph. Verify `mix docs.rules` reports at most 39 unenforced rules and `mix openspec.check` passes. Oracle: retagging a rule `(check: ...)` with a step that does not enforce it passes the count, so the cited step or test must fail on a fixture that breaks the rule, named in the task note.
+
+## 2. Bytes
+
+Each task: move or cut text by design D1, then `mix docs.rules --write`. Verify the doc is absent from `mix docs.rules`'s byte findings and its row did not rise (`git diff docs/agents/bytes.ceiling` shows no `+` row above its `-` row). Oracle for every task: a row edited up passes the report, so the diff check is part of verification.
+
+- [ ] 2.1 `docs/agents/measurements.md` (2,525 bytes over): move older records to `docs/measurements/2026.md` by design D2 and update each citation of a moved record.
+- [ ] 2.2 `docs/agents/conventions.md` (767 over) and `docs/agents/testing-tiers.md` (3 over).
+- [ ] 2.3 `docs/agents/testing-fixtures.md` (528 over), `docs/agents/testing-practices.md` (101 over) and `docs/agents/testing-evidence.md` (5 over).
+- [ ] 2.4 `docs/agents/testing-runs.md` (535 over) and `docs/agents/testing.md` (525 over).
+- [ ] 2.5 `docs/agents/codemap.md` (106 over) and `docs/agents/gates.md` (1,827 over), by design D3.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix docs.rules`, `mix precommit` and `mix openspec.check`. Verify `docs.rules` prints no finding.
