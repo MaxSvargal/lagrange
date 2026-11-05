@@ -37,41 +37,46 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     graph = graph(tree, archived)
     waves = waves(graph)
 
-    changes =
-      for change <- tree.changes do
-        open_deps = graph.open[change.id]
-
-        %{
-          id: change.id,
-          status: Metadata.text(change.metadata, "status"),
-          state: state(root, change, settings, open_deps),
-          wave: waves[change.id],
-          depends_on: Metadata.names(change.metadata, "depends_on"),
-          open_dependencies: open_deps,
-          radius: Metadata.text(change.metadata, "blast_radius"),
-          stream: Metadata.text(change.metadata, "stream"),
-          exclusive: Metadata.text(change.metadata, "exclusive") == "true",
-          milestone: Metadata.text(change.metadata, "milestone"),
-          origin: Metadata.text(change.metadata, "origin"),
-          maintenance: maintenance?(root, change, settings),
-          proposal: Path.join(change.dir, "proposal.md")
-        }
-      end
+    changes = for change <- tree.changes, do: row(root, change, settings, graph, waves)
 
     %{
       changes: changes,
       archived: archived,
-      waves:
-        for(
-          {wave, ids} <- changes |> Enum.filter(& &1.wave) |> Enum.group_by(& &1.wave, & &1.id),
-          do: %{wave: wave, changes: Enum.sort(ids)}
-        )
-        |> Enum.sort_by(& &1.wave),
+      waves: wave_rows(changes),
       unwaved: for(change <- changes, change.wave == nil, do: change.id),
       milestones: milestones(settings[:milestones], tree, graph),
       cycles: cycles(graph),
       dangling: graph.dangling
     }
+  end
+
+  defp row(root, change, settings, graph, waves) do
+    open_deps = graph.open[change.id]
+    meta = change.metadata
+
+    %{
+      id: change.id,
+      status: Metadata.text(meta, "status"),
+      state: state(root, change, settings, open_deps),
+      wave: waves[change.id],
+      depends_on: Metadata.names(meta, "depends_on"),
+      open_dependencies: open_deps,
+      radius: Metadata.text(meta, "blast_radius"),
+      stream: Metadata.text(meta, "stream"),
+      exclusive: Metadata.text(meta, "exclusive") == "true",
+      milestone: Metadata.text(meta, "milestone"),
+      origin: Metadata.text(meta, "origin"),
+      maintenance: maintenance?(root, change, settings),
+      proposal: Path.join(change.dir, "proposal.md")
+    }
+  end
+
+  defp wave_rows(changes) do
+    for(
+      {wave, ids} <- changes |> Enum.filter(& &1.wave) |> Enum.group_by(& &1.wave, & &1.id),
+      do: %{wave: wave, changes: Enum.sort(ids)}
+    )
+    |> Enum.sort_by(& &1.wave)
   end
 
   @doc """

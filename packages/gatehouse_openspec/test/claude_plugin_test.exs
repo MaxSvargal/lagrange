@@ -138,6 +138,15 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     @tag scenario: "coding-loop/FR-120/S1"
     test "ships in the manifest's second skills directory" do
       assert File.regular?(Path.join(@orchestrator, "SKILL.md"))
+      manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
+      dirs = List.wrap(manifest["skills"])
+
+      assert "./usage-rules/skills/" in dirs
+
+      assert Enum.any?(
+               dirs,
+               &File.regular?(Path.join([@package, &1, "lagrange-orchestrator/SKILL.md"]))
+             )
     end
 
     @tag scenario: "coding-loop/FR-120/S2"
@@ -149,6 +158,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       [description] = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
       assert description =~ "orchestrate the loop"
       assert description =~ "run the lagrange loop"
+      assert description =~ "be the orchestrator"
+      assert description =~ "drive the loop"
       assert length(String.split(text, "\n")) < 300
     end
 
