@@ -165,6 +165,8 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   # names the file at all.
   @no_memory_env_name "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
 
+  @bubblewrap_env_name "CLAUDE_CODE_BUBBLEWRAP"
+
   @doc """
   The `:env` list for one invocation: credentials in, parent session out.
 
@@ -194,7 +196,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
     platform_names =
       scrubbed_env_vars() ++
         Enum.map(fan_out_env(), &elem(&1, 0)) ++
-        scratch_env_vars() ++ [@no_memory_env_name, @api_key_env_name]
+        scratch_env_vars() ++ [@no_memory_env_name, @api_key_env_name, @bubblewrap_env_name]
 
     checked = Enum.map(credentials, &checked_env_pair!/1)
     supplied = Enum.reject(checked, fn {name, _value} -> name in platform_names end)
@@ -360,7 +362,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   # is bwrap; elsewhere it would wrongly skip the CLI's own sandboxing.
   defp bubblewrap_env(opts) do
     if Keyword.get(opts, :bubblewrap?, false) do
-      [{"CLAUDE_CODE_BUBBLEWRAP", "1"}]
+      [{@bubblewrap_env_name, "1"}]
     else
       []
     end
