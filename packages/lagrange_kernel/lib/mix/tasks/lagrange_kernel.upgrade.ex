@@ -53,6 +53,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @recorded_answer "an effect the outbox holds per tenant now raises here; pass the tenant " <>
                        "the effect ran under, `recorded?(effect, key, tenant_id)` (`platform/FR-140`)"
 
+    @recorded_callback {Lagrange.Resource.Effects.Outbox, :recorded?, 2}
+    @recorded_callback_answer "the callback is `recorded?(effect, key, tenant_id)` now, `nil` for a " <>
+                                "platform effect; answer for that tenant only (`platform/FR-140`)"
+
     @impl Mix.Task
     def run(argv) do
       if super(argv) == :issues, do: exit({:shutdown, 1})
@@ -98,7 +102,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            covers: ["fun Lagrange.Engine.signal/4"]},
           {"177a49a6", &Upgrade.gate_encapsulated/1},
           {"19b587ea", &Upgrade.fetch_locked/1},
-          {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)}
+          {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)},
+          {"8292ced0",
+           &Upgrade.notice_callbacks(&1, @recorded_callback, @recorded_callback_answer),
+           covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]}
         ],
         checkout
       )

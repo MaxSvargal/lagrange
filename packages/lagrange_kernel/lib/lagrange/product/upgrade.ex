@@ -117,6 +117,70 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # Adds one notice per product module that declares `@behaviour behaviour`
+    # and defines `function/arity`, naming its file and the definition's line,
+    # and `answer`: what the implementation changes by hand. Rewrites nothing.
+    @doc false
+    @spec notice_callbacks(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
+    def notice_callbacks(igniter, {behaviour, function, arity}, answer) do
+      igniter = include_sources(igniter)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          quoted = Rewrite.Source.get(source, :quoted),
+          implements?(quoted, behaviour),
+          line <- definition_lines(quoted, function, arity),
+          reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{path}:#{line} implements #{inspect(behaviour)}.#{function}/#{arity}: #{answer}"
+          )
+      end
+    end
+
+    defp implements?(quoted, behaviour) do
+      quoted
+      |> Zipper.zip()
+      |> Zipper.find(fn
+        {:@, _, [{:behaviour, _, [name]}]} -> alias_parts(name) == Module.split(behaviour)
+        _ -> false
+      end)
+      |> Kernel.!=(nil)
+    end
+
+    defp alias_parts({:__aliases__, _, parts}) when is_list(parts),
+      do: Enum.map(parts, &to_string/1)
+
+    defp alias_parts(_), do: nil
+
+    defp definition_lines(quoted, function, arity) do
+      {_zipper, lines} =
+        quoted
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          case zipper.node do
+            {:def, meta, [head | _]} ->
+              if defines?(head, function, arity),
+                do: {zipper, [Keyword.get(meta, :line) | lines]},
+                else: {zipper, lines}
+
+            _ ->
+              {zipper, lines}
+          end
+        end)
+
+      lines |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp defines?({:when, _, [head | _]}, function, arity), do: defines?(head, function, arity)
+
+    defp defines?({function, _, args}, function, arity) when is_list(args),
+      do: length(args) == arity
+
+    defp defines?(_head, _function, _arity), do: false
+
     defp call_sites(igniter, {module, function, arity}) do
       call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
