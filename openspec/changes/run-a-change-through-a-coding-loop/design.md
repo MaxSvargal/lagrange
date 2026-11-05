@@ -53,6 +53,28 @@ and its OpenSpec change under the engine, and moves the four grading rules
   to hand it back. The invocation stays `--output-format stream-json`,
   which carries the same `result`, because the run events and the digest
   read the stream.
+- **The product's own skill, not a prompt assembled in Lagrange.** The
+  owner's decision (2026-11-05): the coder runs the skill the product's
+  people run for the same step, `openspec-apply-change` with the change
+  and the task number by default (`loop: [skills: [code:]]` names
+  another), under the product's `CLAUDE.md`, hooks and settings. The
+  skill holds the product's way of working (where change requests go,
+  which gates to run while iterating, which paths are closed), and
+  people tune it in their own sessions; a second prompt kept in
+  Lagrange would restate it and drift. The loop adds only what the skill
+  cannot know: the handoff (`coding-loop/FR-033`) after the invocation.
+  It uses Claude Code's own facilities for this: a skill invoked by
+  name in `claude -p`, `--resume` for repairs, `stream-json` for the
+  events, and the product's hooks and MCP settings as the session loads
+  them. There is no agent protocol of Lagrange's own. A skill counts as
+  present when the worktree holds `.claude/skills/<name>/SKILL.md`;
+  without one the loop falls back to its built-in prompt and says so
+  in `log`, so a product with no OpenSpec skills still runs. A skill
+  that commits or ticks by itself changes nothing the runner relies on:
+  the check grades the diff against the base (`coding-loop/FR-003`), and
+  the loop's task commit holds whatever the skill left uncommitted. The
+  skill is invoked in the prompt, not the system prompt, so the prefix
+  per role stays byte-identical (`coding-loop/FR-033/S4`).
 - **The ladder before a person.** Repairs resume the coder's session up
   to `repairs` (default 2), since feedback-driven repair gains little past
   two or three rounds (FeedbackEval, arXiv 2504.06939; Debugging Decay
@@ -102,8 +124,8 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **Settings are a `loop:` section.** `.gatehouse.exs` raises on an
   unknown top-level key, so the loop declares `loop:` as a
   `Gatehouse.Config.Section` under `extensions:`: `gate`,
-  `finish_gate`, `repairs`, `forbidden_env` and `models` (`coder:` and
-  `fallback:`) here, and the keys later drafts add.
+  `finish_gate`, `repairs`, `forbidden_env`, `models` (`coder:` and
+  `fallback:`) and `skills` (`code:`) here, and the keys later drafts add.
   `Gatehouse.Config` raises when a
   listed extension is not loaded, and CI runs the gates with
   `MIX_ENV=test`, so the package is `only: [:dev, :test]`, not `:dev`.
