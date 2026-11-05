@@ -55,6 +55,7 @@ The design and the `FR-228` delta first gave dist ports as `4070 + 200 i`. That 
   Renamed and looping over `lagrange_host_other_tenants`, the allocated rows less the inventory's own products; `test/host_tenant_provisioning_test.exs` runs both loops (accounts stubbed, ids in check mode). The root run and its second run wait for the `cohost` scenario (10.x).
 - [x] 5.2 Make `firewall/templates/nftables.conf.j2` group rows from `lagrange_host_allocation`; verify `deployment/FR-206/S3`; oracle: a two-tenant render holds one rule per port mapper port and one dist rule per tenant, and the single-product render is byte for byte as before.
 - [ ] 5.3 Move the machine secrets to the host play with adoption from `lagrange_host_adopts_from`; verify `deployment/FR-231/S3`; oracle: a local run with a seeded `/etc/demo/secrets` copies each name, generates none, and a second run reports no change.
+  Open: the target is the host play from 2.3 (group 2's), and the move edits the `objects`, `backups`, `escrow` and pooler roles that 6.1 also edits; the oracle needs a root run.
 
 ## 6. Gate rename across the roles (*independent* of 2 to 5; one commit per role)
 
